@@ -84,6 +84,40 @@ run as dashed lines, and **Input differences...** lists what differs.
 
 ![Results › Compare with two runs of template 22, one day and two days long: the summary with a difference column](../images/compare_tab.png)
 
+To save the comparison of two runs as a file:
+
+1. Tick exactly two runs in **Results › Compare**.
+2. Click **Export JSON...** (or **File › Export Run Comparison...**).
+3. Choose the file.
+
+The file is the one that `spacemissionstudio compare A B --out` writes:
+the input differences, each figure with `b - a`, the events and the
+provenance of the two runs.
+
+### Reproduce a bundle
+
+A reproduction bundle is a folder that runs a result again. To run one
+again on this computer and compare it with its results:
+
+1. Click **Reports › Reproduce a Bundle...** (or **File › Reproduce a
+   Bundle...**).
+2. Choose the folder of the bundle.
+   The app checks `bundle.json` and the SHA-256 of each file.
+3. If the scenario has script blocks, read their code in the dialog.
+   Click **Yes** only if you trust it.
+4. Wait for the run. **Cancel Run** (`Esc`) stops it.
+
+You should see **Results › Compare** with the run of the bundle and the
+new run. Above the tables is the report of `spacemissionstudio reproduce`:
+
+| Line | What it tells |
+|---|---|
+| **REPRODUCED** or **NOT REPRODUCED** | The number of series, and the largest difference or each series that differs |
+| **USED:** | A copy of the bundle that the run used |
+| **DIFFERS:** | What is not the same as on the computer of the bundle: versions, platform, data files |
+
+The new run stays in **Run › History**.
+
 ## Use the Timeline
 
 1. Press `Ctrl+6`, or click **Timeline** on the navigation rail.
@@ -159,6 +193,7 @@ one line always has a legend, so colour is never the only sign.
 | **Timeline** | **Export CSV...** | The events shown, in seconds and UTC, one column for each measured value |
 | **Timeline** | `Ctrl+C` | The selected rows, as tab-separated text |
 | **Results › Output** | **Export CSV...** | Every report, in SI units |
+| **Results › Compare** | **Export JSON...** (or **File › Export Run Comparison...**) | The comparison of two ticked runs, as `compare --out` writes it |
 
 **Reports › Exports** lists every export with the view that makes it,
 and when the app last wrote it.

@@ -59,6 +59,12 @@ spacemissionstudio earth-orientation     # lists the Earth orientation files
 spacemissionstudio spaceweather-resolve scenario.json   # which space-weather data a run uses
 ```
 
+In the app, **Scenario › Environment** shows the space-weather file that
+the run will read. It is under the space-weather fields: the file and
+its days, the data file and its days, and the MSFC prediction. **Tools ›
+Space-Weather File of the Run** opens it. It changes when you change the
+source, a file, the solar activity, the duration or the epoch.
+
 ## Update
 
 Each time that the app starts, **Home** shows the card

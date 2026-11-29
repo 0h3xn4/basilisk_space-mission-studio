@@ -64,7 +64,6 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
-import json
 import logging
 import math
 import sys
@@ -401,9 +400,8 @@ def cmd_compare(args: argparse.Namespace) -> int:
     for line in run_comparison.lines(found):
         print(line)
     if args.out is not None:
-        record = found.to_dict() | {"provenance": {"a": a.provenance, "b": b.provenance}}
         try:
-            args.out.write_text(json.dumps(record, indent=2, default=str), encoding="utf-8")
+            args.out.write_text(run_comparison.json_text(found, a.provenance, b.provenance), encoding="utf-8")
         except OSError as exc:
             print(f"ERROR: could not write {args.out}: {exc}", file=sys.stderr)
             return 1
@@ -1877,54 +1875,15 @@ def cmd_link_budget(args: argparse.Namespace) -> int:
     scenario, file_record = loaded
     from .engine import link_budget
 
-    spacecraft = next((sc for sc in scenario.spacecraft if sc.name == args.spacecraft), None) if args.spacecraft \
-        else next((sc for sc in scenario.spacecraft if sc.rf_link is not None), None)
-    if spacecraft is None or spacecraft.rf_link is None:
-        print(f"ERROR: {args.spacecraft or 'no spacecraft'}: no rf_link to budget", file=sys.stderr)
-        return 3
-    station = next((gs for gs in scenario.ground_stations if gs.name == args.station), None) if args.station \
-        else (scenario.ground_stations[0] if scenario.ground_stations else None)
-    if station is None:
-        print(f"ERROR: no ground station {args.station or ''}".rstrip(), file=sys.stderr)
-        return 3
-    elevation_source = ("option: link-budget --elevation-deg" if args.elevation_deg is not None
-                        else f"scenario: ground_stations[{station.name}].min_elevation_deg")
-    elevation = station.min_elevation_deg if args.elevation_deg is None else args.elevation_deg  # [deg]
-    if args.range_km is not None:
-        range_m, range_source = args.range_km * 1e3, "option: link-budget --range-km"
-        where = f"at {args.range_km:g} km"
-        if args.elevation_deg is None and link_budget.atmospheric_model(scenario) != "none":
-            print("ERROR: give --elevation-deg with --range-km: link.atmospheric_loss takes the elevation",
-                  file=sys.stderr)
-            return 2
-    else:
-        if spacecraft.orbit.type != "classical_elements":
-            print("ERROR: give --range-km: the minimum-elevation range needs the orbit's classical elements",
-                  file=sys.stderr)
-            return 2
-        a_m = spacecraft.orbit.semi_major_axis_km * 1e3  # [m]
-        try:
-            range_m = link_budget.slant_range_at_elevation_m(a_m, station, elevation)
-        except ValueError:
-            range_m = float("nan")
-        if not range_m > 0.0:
-            print("ERROR: the orbit does not rise above that elevation", file=sys.stderr)
-            return 3
-        range_source = (f"computed: rho = sqrt(r^2 - (R cos(eps))^2) - R sin(eps), r = a = {a_m:.10g} m "
-                        f"(scenario: orbit.semi_major_axis_km), eps = {elevation:g} deg ({elevation_source}), "
-                        f"R = R_E + {station.altitude_m:g} m")
-        where = f"at {range_m / 1e3:,.1f} km, the slant range at {elevation:g} deg elevation"
-    from .engine import gaseous_attenuation
-
-    try:
-        traces = link_budget.link_budget_traces(range_m, spacecraft.rf_link, station, args.pointing_deg, scenario,
-                                                range_source, "option: link-budget --pointing-deg", elevation,
-                                                elevation_source)
-    except gaseous_attenuation.GaseousAttenuationError as exc:
+    try:  # the app's Link Budget at a Geometry computes it the same way (decision FA-13)
+        found = link_budget.budget_at_geometry(scenario, args.spacecraft, args.station, args.range_km,
+                                               args.elevation_deg, args.pointing_deg)
+    except link_budget.GeometryError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
-        return 2
-    print(f"{spacecraft.name} to {station.name}, {where}:")
-    for key in ("eirp", "fspl", "pointing_loss", "atmospheric_loss", "received", "n0", "cn0", "ebno", "margin"):
+        return exc.status
+    traces = found.traces
+    print(f"{found.spacecraft.name} to {found.station.name}, {found.where}:")
+    for key in link_budget.FIGURES:
         if key not in traces:
             continue
         trace = traces[key]
@@ -1941,8 +1900,9 @@ def cmd_link_budget(args: argparse.Namespace) -> int:
     if args.out is not None:
         from .engine import analysis_records
 
-        record = analysis_records.link_budget_record(scenario, spacecraft.name, station.name, range_m, range_source,
-                                                     args.pointing_deg, traces, elevation)
+        record = analysis_records.link_budget_record(scenario, found.spacecraft.name, found.station.name,
+                                                     found.range_m, found.range_source, args.pointing_deg, traces,
+                                                     found.elevation_deg)
         return _write_record(args, record, file_record)
     return 0
 

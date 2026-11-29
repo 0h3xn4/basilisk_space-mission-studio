@@ -86,9 +86,20 @@ The link closes when the station sees the spacecraft and the margin is
 0 dB or more. A project configuration can ask for more margin
 (`link.required_margin_db`, [the link model](../models/link-data-and-power.md)).
 
-To size the link before a run, type
-`spacemissionstudio link-budget scenario.json`. It gives the budget at
-the longest range of a pass, at the minimum elevation of the station.
+To size the link before a run:
+
+1. Click **Tools › Link Budget at a Geometry...**.
+2. Choose the spacecraft and the ground station.
+3. Type the **Range**, or tick **Slant range of the orbit at the
+   elevation**.
+4. Type the **Elevation** and the **Pointing error**.
+   You should see each value of the budget with its unit, and if the
+   link closes.
+5. Click **Show calculation** to see how each value was computed.
+
+After a run, **What if...** on **Results › Dashboard** opens the window
+at the geometry of the time cursor. The command
+`spacemissionstudio link-budget scenario.json` gives the same values.
 Add `--explain` to see how each value was computed
 ([Use the command line](command-line.md)).
 

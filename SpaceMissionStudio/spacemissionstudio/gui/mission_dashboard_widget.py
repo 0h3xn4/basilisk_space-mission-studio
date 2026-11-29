@@ -151,11 +151,15 @@ class MissionDashboardWidget(QWidget):
 
     calculation_requested = Signal(object)
     run_requested = Signal()  # the empty state's Run (FA-6)
+    # What if...: the link budget at the time cursor's geometry in Tools › Link Budget at a Geometry (FA-13),
+    # {spacecraft, station, range_km, elevation_deg, pointing_deg} (the last three None without a link then).
+    what_if_requested = Signal(dict)
     template_requested = Signal(str)  # its Open Template 19: the template's file name
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self._link_inputs = None  # (range, rf_link, station, angle, the sources) of the budget shown
+        self._what_if: dict | None = None  # the geometry What if... opens the link budget at
         self._power_inputs = None  # (spacecraft, battery capacity [W*h] or None, the cursor [s] or None)
         self._result: ResultSet | None = None
         self._scenario: Scenario | None = None
@@ -270,7 +274,18 @@ class MissionDashboardWidget(QWidget):
                                            "equation, its inputs and their sources")
         self.calculation_button.setEnabled(False)
         self.calculation_button.clicked.connect(self.show_calculation)
-        rf_form.addRow(self.calculation_button)
+        self.what_if_button = QPushButton("What if...")
+        self.what_if_button.setToolTip("The link budget at another range, elevation or pointing error, starting "
+                                       "from the time cursor's (Tools › Link Budget at a Geometry...)")
+        self.what_if_button.setEnabled(False)
+        self.what_if_button.clicked.connect(self._on_what_if)
+        rf_buttons = QWidget()
+        rf_buttons_row = QHBoxLayout(rf_buttons)
+        rf_buttons_row.setContentsMargins(0, 0, 0, 0)
+        rf_buttons_row.addWidget(self.calculation_button)
+        rf_buttons_row.addWidget(self.what_if_button)
+        rf_buttons_row.addStretch(1)
+        rf_form.addRow(rf_buttons)
         self._arrange_cards(2)
 
         self._set_panels_visible(False)
@@ -331,6 +346,10 @@ class MissionDashboardWidget(QWidget):
         explanation = self.explanation()
         if explanation is not None:
             self.calculation_requested.emit(explanation)
+
+    def _on_what_if(self) -> None:
+        if self._what_if is not None:
+            self.what_if_requested.emit(dict(self._what_if))
 
     def power_explanation(self) -> Explanation | None:
         """How the Power card's figures were read at the time cursor: the
@@ -500,6 +519,10 @@ class MissionDashboardWidget(QWidget):
         breakdown = None
         self._link_inputs = None
         self.calculation_button.setEnabled(False)
+        self._what_if = ({"spacecraft": sc_config.name, "station": gs_config.name, "range_km": None,
+                          "elevation_deg": None, "pointing_deg": None}
+                         if rf_link is not None and gs_config is not None else None)
+        self.what_if_button.setEnabled(self._what_if is not None)
         if rf_link is not None and gs_config is not None and slant_range_m is not None \
                 and has_access and is_comms_mode and (elevation_deg is not None or not atmospheric):
             try:
@@ -518,6 +541,8 @@ class MissionDashboardWidget(QWidget):
             self._link_inputs = (slant_range_m, rf_link, gs_config, pointing_error_deg or 0.0, range_source,
                                  angle_source, f"Link: {sc_name} to {gs_name}", elevation_deg, elevation_source)
             self.calculation_button.setEnabled(True)
+            self._what_if.update(range_km=slant_range_m / 1000.0, elevation_deg=elevation_deg,
+                                 pointing_deg=pointing_error_deg or 0.0)
 
         if breakdown is None:
             for label in (self.eirp_label, self.fspl_label, self.pointing_loss_label, self.atmospheric_loss_label,

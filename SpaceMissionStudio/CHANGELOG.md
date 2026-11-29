@@ -51,6 +51,19 @@ fixes bugs.
   3D View, the map, Timeline, Compare and Dashboard each have a **Run**
   button; Output offers **Go to Mission Sequence** (add a Report step
   there) and Dashboard **Open Template 19**.
+- **The last command-line-only features are in the app.** Results ›
+  Compare has **Export JSON...** (also **File › Export Run
+  Comparison...**): the same file `compare --out` writes, for the two
+  runs you tick. **Reports › Reproduce a Bundle...** checks a
+  reproduction bundle, runs it again with progress and Cancel, asks first
+  if the bundle has script blocks, and then shows the bundle's run and
+  the new one side by side in Compare, with the report `reproduce`
+  prints. **Tools › Link Budget at a Geometry...** gives the downlink's
+  budget at a range, elevation and pointing error you pick, with Show
+  calculation; the Dashboard's **What if...** opens it at the time
+  cursor. **Scenario › Environment** now names the space-weather file
+  the run will read, with its days, before you run. The feature-access
+  page has no "CLI only" row left, and a test keeps it so.
 
 ### Fixed
 

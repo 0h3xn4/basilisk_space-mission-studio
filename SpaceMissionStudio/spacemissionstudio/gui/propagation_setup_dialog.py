@@ -111,6 +111,7 @@ from ..schema.scenario import (
 from .field_text import body_label, field_title, labelled
 from .feedback import ProblemBanner, bring_into_view, clear_field_error, clear_on_edit, show_field_error
 from .problem_location import PROPAGATION, locate
+from .space_weather_file import SpaceWeatherFileView
 from .theme import PAGE_INSET, ROW_HEIGHT, set_role
 from .widgets import ComboBox, PreciseDoubleSpinBox, RowHeightDelegate, SpinBox, finish_form, own_tooltip, set_off_reason
 
@@ -175,6 +176,7 @@ class PropagationSetupDialog(QDialog):
         content_layout.addWidget(self._build_gravity_group(gravity))
         content_layout.addWidget(self._build_sim_settings_group(sim_settings))
         content_layout.addWidget(self._build_space_weather_group(space_weather))
+        self.duration_days_spin.valueChanged.connect(self.space_weather_file.refresh)
         content_layout.addStretch(1)
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
@@ -591,6 +593,15 @@ class PropagationSetupDialog(QDialog):
             "location (e.g. a read-only home directory)."
         )
         form.addRow("Cache directory (advanced)", self.cache_dir_edit)
+
+        # The file the run will read, beside the source (FA-12): shown once the Environment page gives the
+        # epoch (ScenarioEditorWidget), found again 250 ms after a change, in a worker.
+        self.space_weather_file = SpaceWeatherFileView()
+        group_layout.addWidget(self.space_weather_file)
+        for signal in (self.space_weather_source_combo.currentTextChanged, self.local_file_edit.textChanged,
+                       self.forecast_percentile_combo.currentIndexChanged, self.msfc_file_edit.textChanged,
+                       self.cache_dir_edit.textChanged, self.atmosphere_model_combo.currentIndexChanged):
+            signal.connect(self.space_weather_file.refresh)
 
         self._on_atmosphere_model_changed(self.atmosphere_model_combo.currentIndex())
         self._on_space_weather_source_changed(self.space_weather_source_combo.currentText())

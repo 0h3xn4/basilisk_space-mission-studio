@@ -208,6 +208,10 @@ class Reproduction:
     substitutions: list[str] = field(default_factory=list)  # references pointed at the bundle's copies
     differences: list[str] = field(default_factory=list)  # versions, platform, data files, events
     run_warnings: list[str] = field(default_factory=list)
+    # The new run itself (the app keeps it in Run › History and compares it in Results › Compare); not in
+    # the report's lines.
+    scenario: object = field(default=None, repr=False, compare=False)  # schema.scenario.Scenario, as run
+    result: object = field(default=None, repr=False, compare=False)  # engine.results.ResultSet
 
     @property
     def reproduced(self) -> bool:
@@ -358,10 +362,20 @@ def _environment_differences(recorded: dict, new: dict) -> list[str]:
     return out
 
 
-def reproduce(bundle, out_dir, rtol: float = DEFAULT_RTOL, allow_scripts: bool = False) -> Reproduction:
+def reproduce(bundle, out_dir, rtol: float = DEFAULT_RTOL, allow_scripts: bool = False, *,
+              on_progress=None, should_cancel=None, on_step=None) -> Reproduction:
     """Run the bundle's scenario again into ``out_dir`` and compare. Raises
     :class:`BundleError` for a bundle that does not check out, and lets a
-    failed run's exception through."""
+    failed run's exception through.
+
+    The app's worker (Reports › Reproduce a Bundle..., decision FA-14)
+    gives ``on_progress(partial, fraction)`` and ``should_cancel()``: the
+    run then goes in chunks, as the app's Run does
+    (``SimulationService.run_live``; a Mission Sequence gets
+    ``should_cancel`` and ``on_step(number, total, command)``), and a
+    cancel raises the engine's ``SimulationCancelled`` or
+    ``MissionEngineCancelled``. Without them it runs in one piece, as
+    before. The comparison is the same either way."""
     from .engine.events import extract_events
     from .engine.results import output_path
     from .engine.service import SimulationService
@@ -384,14 +398,19 @@ def reproduce(bundle, out_dir, rtol: float = DEFAULT_RTOL, allow_scripts: bool =
     if runs_sequence(scenario.mission_sequence):
         from .engine.mission_engine import MissionEngine
 
-        result, _summary = MissionEngine(scenario, service=service, allow_scripts=allow_scripts).run()
+        hooks = {key: value for key, value in (("should_cancel", should_cancel), ("on_step", on_step))
+                 if value is not None}
+        result, _summary = MissionEngine(scenario, service=service, allow_scripts=allow_scripts, **hooks).run()
+    elif on_progress is not None or should_cancel is not None:
+        result = service.run_live(on_progress or (lambda _partial, _fraction: None), should_cancel=should_cancel)
     else:
         result = service.run()
     out_dir.mkdir(parents=True, exist_ok=True)
     result.export_csv(out_dir)
     output_path(out_dir, SCENARIO_AS_RUN).write_text(scenario_text(scenario), encoding="utf-8")
 
-    report = Reproduction(bundle, out_dir, rtol, substitutions=substitutions, run_warnings=list(result.warnings))
+    report = Reproduction(bundle, out_dir, rtol, substitutions=substitutions, run_warnings=list(result.warnings),
+                          scenario=scenario, result=result)
     found = []
     for old in sorted(bundle.glob("*.csv")):
         if old.name in NOT_SERIES:
