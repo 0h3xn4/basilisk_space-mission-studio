@@ -6954,3 +6954,113 @@ change; the golden files are byte-identical.
   keys at the right end of a row (`Ctrl+Shift+E`) were cut. A row now
   takes the list's width, its name elided before the keys, as the
   palette already drew it; the list never scrolls sideways.
+
+## Documentation in Simplified Technical English, group 4: the model pages (2026-11-29)
+
+The owner's request (group 1): all documentation updated, nothing stale,
+and improved with ASD-STE100 Simplified Technical English. Group 4 is the
+21 pages of `docs/models/`, rewritten by `docs/developer/writing-style.md`
+(decision DOC-1).
+
+- **Decision DOC-10: the model pages only; the reference pages wait.**
+  The backlog item named `docs/models/`, `docs/reference/` and
+  `docs/api.md`. The feature-access work edited `docs/reference/` at the
+  same time, so this group took `docs/models/` alone. The reference pages
+  and `docs/api.md` stay in `BACKLOG.md` as their own item. The 21 pages
+  are `GROUP_4` in `tests/test_writing_style.py`.
+- **Decision DOC-11: the math stays as it is.** Every equation, symbol,
+  unit, number, assumption, validity range and source citation is
+  unchanged. The rules of the standard apply to the prose around them.
+  Code blocks and tables are not reflowed, except where a cell named a
+  place in the window that has moved (the **End of Life** tab, the
+  **Scenario** area). A script compared the numbers, code spans, code
+  lines, table rows and citations of each page before and after; the only
+  ones missing are the history of DOC-12 and the cells of DOC-14.
+- **Decision DOC-12: history leaves the model pages.** The standard says
+  a user document tells what is true now. Three passages told what
+  changed and when:
+  - `constants.md`, "What was unified (2026-10-30)", a table of the
+    values before the one set, and "It used a fixed 37 until 2026-10-30";
+  - `lifetime.md`, "before 2.0.0 a 600 km orbit at the critical
+    inclination was reported to re-enter at once" and "Until 2026-10-30
+    the estimate raised an error instead";
+  - `flight-software-and-navigation.md`, "The editor labelled it `[-]`
+    before".
+
+  `docs/changes.md` holds each of these with its before and after values
+  ("one set of physical constants" and "the rest of the one set", both
+  2026-10-30; "the lifetime's traces; a decay reaching the ground within a
+  step"), and `constants.md` points to it. A rationale that needs the old
+  value keeps it: the 1e-10 tolerance (`dynamics-run-control.md`) still
+  says what Basilisk's 1e-4 gave and which templates changed, because that
+  is why the value is what it is.
+- **Decision DOC-13: a list of sources is a table.** The 19 sources of
+  `materials.md` were a numbered list; the check reads a numbered item as
+  a step (20 words). Each source is a citation of 21 to 30 words that must
+  stay exact, so the list became a table ("No." and "Source"), with the
+  same numbers and text. A script compared every value and source of the
+  page with `config/materials.py`: 0 differences.
+- **Decision DOC-14: stale facts corrected** (each against the code):
+  - **ITU-R P.676-13 Part 1:** the page said the installers download it.
+    They do not include it (the ITU allows a copy only with written
+    permission, `docs/legal/DATA_TERMS.md` D1). The page now gives the three
+    ways: `gaseous-attenuation --fetch`, `--import`, and the **Reference
+    data** window (**Download...**, **Gaseous attenuation (ITU-R P.676-13,
+    data file Part 1)**, or **Import file...**). It also said "Reference
+    data > Download", with ">".
+  - **The lifetime's density:** the page named NRLMSISE-00 and the
+    exponential model only. `engine/lifetime.py` also takes the tabular
+    model, with the warning `lifetime.tabular_atmosphere`.
+  - **The propellant budget's place:** "the Budget page" is
+    **Budgets › Propellant** (it moved from Run › Budget); its inputs are
+    **Scenario › Spacecraft › Budget (AD10)**.
+  - **Where Show calculation is** (the index): **Budgets › Propellant**,
+    **Run › End of Life**, **Results › Dashboard** (the link and the
+    **Power** card), the **Timeline**, and a card of **Results ›
+    Overview**. The index also lists the data totals and the power at the
+    time cursor, which have traces too.
+  - **The atmosphere tables' files:** "fetched once at installation" is
+    now "the installers include them; a source installation downloads
+    them with `kernels-status`".
+  - **The mean elements' trace:** not an **Open** button on the Overview
+    card. Click the card, then **Open** beside its source in the
+    **Calculation** panel.
+  - **Names of the window:** the "reference-data panel" is the
+    **Reference data** window with **Out of date**; "the editor" is the
+    **Scenario** area; `Record every` is **Record every [s]**
+    (`sim_settings.record_interval_s`); Abort is **Cancel Run**; the
+    mission sequence editor is the **Mission sequence** page; "the app's
+    **to check**" is the count on the **Overview** page ("Overview (1 to
+    check)"); **Generate Walker constellation...** and **New from
+    template...** also have their **Tools › Scenario** items of develop's
+    menu bar; the gain `c_gain` shows as **Control gain [1/s]**.
+  - **The index's "Not yet covered":** it reported a check of 2026-10-30.
+    Now it says that every area of parameters has its page, which
+    `tests/test_config.py` checks.
+  - **`materials.md`, "Generated from the code":** no generator writes the
+    page. It now says that `config/materials.py` is the reference and that
+    `tests/test_thermal_library.py` checks the table.
+  - **Smaller additions:** the index's row for the dynamics page names
+    the shadows (`dynamics.shadowing_bodies`), which that page covers; the
+    integrators' schema names and the default (`rkf78`); `engine/shadows.py`, `engine/atmosphere_tables.py`,
+    `engine/gaseous_attenuation.py` and `engine/solar_degradation.py` in
+    the code lists.
+- **Decision DOC-15: the anchors stay.** Every heading that a document,
+  the in-app Help or the code links to keeps its text, so its anchor stays
+  (for example `#the-atmospheric-gases-atmospheric_loss`,
+  `#solar-array-degradation-degradation`, `#how-each-event-was-found`,
+  `#the-activity-timeline`, `#fixed-rules-and-why`). Three headings
+  changed, none linked from anywhere: "What was unified (2026-10-30)"
+  (removed, DOC-12), "The mission sequence's numerical settings" and "In
+  the editor". The index gained "How a number was computed". The text
+  that tests read stays: each parameter's short name in code
+  (`tests/test_config.py`), each model's name and title
+  (`tests/test_model_registry.py`), the materials table's rows
+  (`tests/test_thermal_library.py`), and "Estimated", which
+  `engine/propellant_budget.py` cites.
+- **Found, not changed (no code change in this work):** three texts that
+  the window shows say "spacecraft editor": the status line of
+  **Budgets › Propellant** (`gui/budget_widget.py`), a tooltip of the
+  phasing formation dialog (`gui/phasing_formation_dialog.py`) and the
+  rule `import.power_defaults` (`engine/findings.py`). The term list
+  calls it the **Scenario** area. `BACKLOG.md`, "Later", has an item.

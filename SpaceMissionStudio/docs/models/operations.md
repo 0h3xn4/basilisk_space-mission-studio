@@ -1,32 +1,42 @@
 # Operations planning: the method and the files
 
-How the planner (requirement SRS-F-30) builds a plan, how the simulation
-flies it, how the two are compared, and the files it reads and writes.
-The how-to is [Operations planning](../user-manual/operations.md). The
-design and its decisions (O-nn) are in
-`docs/developer/operations-planning-design.md` and
-`docs/developer/operations-planning-decisions.md`. The checks are in
-[the V&V record](../../compliance/validation/operations-vv.md).
+This page tells about the planner (requirement SRS-F-30):
 
-Nothing in the planner changes the Basilisk framework. It uses
-Basilisk's own modules (an orbit-only propagation, `groundLocation`,
-`simpleSolarPanel`'s equation, the storage unit, the guidance modes,
-`C2EP`) and two SpaceMissionStudio `SysModel`s, the plan executor.
+- how it builds a plan;
+- how the simulation flies the plan;
+- how the app compares the two;
+- which files it reads and writes.
+
+- **How-to:** [Operations planning](../user-manual/operations.md).
+- **Design and decisions (O-nn):**
+  `docs/developer/operations-planning-design.md` and
+  `docs/developer/operations-planning-decisions.md`.
+- **Checks:** [the V&V record](../../compliance/validation/operations-vv.md).
+
+Nothing in the planner changes the Basilisk framework. It uses Basilisk's
+own modules: an orbit-only propagation, `groundLocation`, the equation of
+`simpleSolarPanel`, the storage unit, the guidance modes and `C2EP`. It
+adds two SpaceMissionStudio `SysModel`s, the plan executor.
 
 ## Time
 
-Inside, times are simulation seconds: TDB seconds since the scenario's
-epoch, as everywhere in the app. In files they are UTC with a `Z`,
-rounded to the millisecond, converted with ERFA (leap seconds included).
-Both are written (O-05).
+- Inside, times are simulation seconds: TDB seconds since the epoch of
+  the scenario, as everywhere in the app.
+- In files, times are UTC with a `Z`, rounded to the millisecond, and
+  converted with ERFA (leap seconds included).
+- The files have the two forms (O-05).
 
 ## Geometry
 
-The planner samples each spacecraft's position, attitude references, the
-Sun and the Earth's orientation on a uniform grid of `geometry.step_s`
-(10 s unless the section says otherwise; a tool convention). The grid
-starts at the horizon's start, and its last sample is at or before its
-end (O-21). There are three sources:
+The planner samples these values on a uniform grid of `geometry.step_s`
+(10 s unless the section gives a different value; a tool convention):
+
+- the position and the attitude references of each spacecraft;
+- the Sun;
+- the orientation of the Earth.
+
+The grid starts at the start of the horizon. Its last sample is at or
+before the end of the horizon (O-21). There are three sources:
 
 | `geometry.source` | Trajectory | Earth orientation |
 |---|---|---|
@@ -34,60 +44,72 @@ end (O-21). There are three sources:
 | `run` | A finished run that covers the horizon | The run's |
 | `analytic` | Mean elements with J2 secular rates (`cl_mean_osc_map`) | ERFA `c2t06a` (IAU 2006/2000A, with the IERS polar motion and UT1 - UTC when the files cover the horizon) |
 
-The analytic source agrees with the propagation to about 7 km over a
-day. ITRF93 and IAU_EARTH differ by about 10 km on the ground, which
+The analytic source agrees with the propagation to about 7 km over a day.
+ITRF93 and IAU_EARTH are different by about 10 km on the ground. That
 moves an off-nadir angle by up to 1 deg (see Limitations).
 
 ## Opportunities
 
-- **Target windows:** the spans where every limit of a target holds:
-  off-nadir angle, the spacecraft's elevation seen from the target, the
-  Sun's elevation at the target, and the validity span. Edges are
-  interpolated linearly between samples. A polygon is sampled at cell
-  centres (`cell_km`). A window's coverage is the share of cells inside
-  the instrument's footprint (`detector.field_of_view_deg`), and its
-  ground sample distance comes from the detector's pixel pitch and focal
-  length.
-- **Passes:** the spans where a station sees the spacecraft above its
-  minimum elevation and its azimuth mask (the mask's elevation is
-  interpolated by azimuth and wraps at 360 deg). The peak comes from a
-  parabola through the three samples around it. The predicted link
-  margin at the lowest and the highest elevation comes from the app's
-  link budget.
+- **Target windows.** A window is a span where every limit of a target
+  holds:
+  - the off-nadir angle;
+  - the elevation of the spacecraft, seen from the target;
+  - the elevation of the Sun at the target;
+  - the validity span.
+
+  The edges are interpolated linearly between samples. A polygon is
+  sampled at cell centres (`cell_km`). The coverage of a window is the
+  share of cells inside the footprint of the instrument
+  (`detector.field_of_view_deg`). Its ground sample distance comes from
+  the pixel pitch and the focal length of the detector.
+- **Passes.** A pass is a span where a station sees the spacecraft above
+  its minimum elevation and its azimuth mask.
+  - The elevation of the mask is interpolated by azimuth, and wraps at
+    360 deg.
+  - The peak comes from a parabola through the three samples around it.
+  - The predicted link margin at the lowest and the highest elevation
+    comes from the app's link budget.
 - **Eclipses:** a cylindrical shadow.
 
 ## Attitude and slews
 
-Each pointing mode's attitude is computed as the guidance the executor
-flies computes it (O-09): `sunSafePoint` (`sun`), `hillPoint` (`nadir`),
-`locationPointing` (`target`, `station`) and `inertial3D` (`inertial`).
-A pointed axis turns by the smallest rotation.
+The planner computes the attitude of each pointing mode in the same way
+as the guidance that the executor flies (O-09). The modes:
+`sunSafePoint` (`sun`), `hillPoint` (`nadir`), `locationPointing`
+(`target`, `station`) and `inertial3D` (`inertial`). A pointed axis turns by the smallest rotation.
 
-A slew's duration comes from a model of the attitude controller (O-08):
-the closed-loop MRP PD response `I θ'' = -K tan(θ/4) - P θ'`. The model
-uses the largest principal inertia, the controller's K and P, and the
-wheels' torque and momentum limits about the weakest axis. It counts the
-slew as done when the angle settles within half of
-`results.pointing_converged_deg` (2.5 deg). Half the threshold is a
-margin: the one-axis model ignores the three-axis coupling and a moving
-target (O-25). With `agility.source: limits` a bang-coast-bang profile of
-a given rate and acceleration is used instead (Wie).
+The duration of a slew comes from a model of the attitude controller
+(O-08): the closed-loop MRP PD response `I θ'' = -K tan(θ/4) - P θ'`.
+
+- The model uses the largest principal inertia, the controller's K and
+  P, and the torque and momentum limits of the wheels about the weakest
+  axis.
+- The slew is done when the angle settles within half of
+  `results.pointing_converged_deg` (2.5 deg).
+- Half the threshold is a margin: the one-axis model ignores the
+  three-axis coupling and a moving target (O-25).
+- With `agility.source: limits`, the model is a bang-coast-bang profile
+  of a given rate and acceleration (Wie).
 
 ## Resources
 
-The energy is the power budget's equation:
+The energy is the equation of the power budget:
 
 `S A η cos θ f_sun - loads`
 
-with θ from the planned attitude, integrated with clipping at 0 and the
-capacity. The loads are the bus idle power, the activity's power and the
-power of instruments and the transmitter while they are on. The memory
-grows with each instrument's data rate while it is on (always-on
-instruments all the time). During a contact it drains at the link's data
-rate while the predicted margin closes. It is clipped at 0 and at
-capacity; data above the capacity is lost.
+- θ comes from the planned attitude. The energy is integrated, with
+  clipping at 0 and at the capacity.
+- The loads are the bus idle power, the power of the activity, and the
+  power of the instruments and the transmitter while they are on.
 
-Each value is the state at the end of its step; the plan file labels it
+The memory increases with the data rate of each instrument while the
+instrument is on (always-on instruments all the time).
+
+- During a contact, it drains at the data rate of the link while the
+  predicted margin closes.
+- It is clipped at 0 and at the capacity. Data above the capacity is lost.
+
+Each value is the state at the end of its step. The plan file labels it
 with that time (O-26).
 
 ## The scheduler
@@ -96,35 +118,42 @@ A deterministic, priority-driven constructive pass (O-10; Wolfe and
 Sorensen 2000; Lemaître et al. 2002), then an optional seeded
 improvement:
 
-1. Place the locked activities, fixed maneuvers and exclusions.
-2. Contacts: passes in time order. When several spacecraft want a pass
-   (contention), the lower `contact_priority` wins, then the spacecraft
-   with the least contact time so far (O-12). A contact takes the pass,
-   less the station's setup and handover times, while the station has
-   capacity and the spacecraft is free.
-3. Requests (acquisitions, calibrations, momentum management, user
-   activities): ordered by priority, then fewest opportunities, then
-   earliest deadline, then name. For each, its opportunities are tried
-   from the best (the smallest off-nadir angle) down. The first that
-   keeps every hard constraint is taken. A request that collides with
-   exactly one contact may shorten it, down to the contact type's
-   `min_duration_s` (O-21).
-4. After each insertion, the energy and memory are evaluated
-   incrementally from the insertion's time. An insertion that breaks a
-   limit is undone.
+1. Place the locked activities, the fixed maneuvers and the exclusions.
+2. Place the contacts: the passes in time order.
+   - When several spacecraft want a pass (contention), the lower
+     `contact_priority` wins. Then the spacecraft with the least contact
+     time so far wins (O-12).
+   - A contact takes the pass, less the setup and handover times of the
+     station. It does so while the station has capacity and the
+     spacecraft is free.
+3. Place the requests (acquisitions, calibrations, momentum management,
+   user activities). Their order is priority, then fewest opportunities,
+   then earliest deadline, then name.
+   - For each request, the scheduler tries its opportunities from the
+     best (the smallest off-nadir angle) down. It takes the first that
+     keeps every hard constraint.
+   - A request that collides with exactly one contact can shorten it,
+     down to the `min_duration_s` of the contact type (O-21).
+4. After each insertion, evaluate the energy and the memory
+   incrementally from the time of the insertion. Undo an insertion that
+   breaks a limit.
 
 **Hard constraints:**
-- the battery's planned floor (`min_soc`) and the memory capacity,
+
+- the planned floor of the battery (`min_soc`) and the memory capacity,
   checked sample by sample;
 - one pointing at a time, with the slew between activities;
-- the station's capacity, with its setup and handover times;
-- per-orbit and per-day activity limits, and contact time per day;
+- the capacity of the station, with its setup and handover times;
+- the activity limits per orbit and per day, and the contact time per
+  day;
 - exclusion windows and outages;
 - star-tracker exclusion: at least one tracker clear of the Sun, the
   Earth's limb (with its atmosphere) and the Moon.
 
-**Reasons (O-13).** For a request it could not place, the planner records
-one reason per chance tried and reports the most frequent. The reasons:
+**Reasons (O-13).** For a request that it could not place, the planner
+records one reason for each chance tried. It reports the most frequent
+reason. The reasons:
+
 - `no_opportunity`
 - `outside_validity`
 - `too_short`
@@ -145,52 +174,63 @@ comes a quality term:
 
 `-Σ (w_off_nadir η/η_max + w_gsd GSD/GSD_max + w_early (t - t_start)/horizon) - w_slew Σ slew time / horizon`
 
-The sum runs over the acquisitions. The same per-acquisition term orders
-the candidates of a request. With `objective: weighted`,
-`Σ priority_weight[p] · count[p]` replaces the lexicographic part. The
-weights' defaults (off-nadir 1, the others 0) are conventions of this
-tool.
+- The sum is over the acquisitions. The same term, for one acquisition,
+  orders the candidates of a request.
+- With `objective: weighted`, `Σ priority_weight[p] · count[p]` replaces
+  the lexicographic part.
+- The defaults of the weights (off-nadir 1, the others 0) are
+  conventions of this tool.
 
-**Improvement.** For `improvement_iterations` steps, seeded with
-`scheduler.seed`: take one to three unlocked activities out at random,
-place every request not held, and keep the result only when the score is
-better (a large-neighbourhood search). The same inputs and seed give the
-same plan.
+**Improvement.** A large-neighbourhood search, for
+`improvement_iterations` steps, seeded with `scheduler.seed`:
+
+1. Take one to three unlocked activities out, at random.
+2. Place every request that is not held.
+3. Keep the result only when the score is better.
+
+The same inputs and seed give the same plan.
 
 ## The plan and the Mission Sequence
 
-A plan is a layer of its own, not compiled into Mission Sequence
-commands (O-02). The Mission Sequence is an imperative program over one
-run. A plan is declarative and in UTC. It holds activities per spacecraft
-and is checked against resources before any run. A module inside the run
-flies it.
+A plan is a layer of its own. The app does not compile it into Mission
+Sequence commands (O-02).
 
-The two meet at maneuvers. The Mission Sequence's maneuvers are planning
-events the scheduler works around. When the scenario has no sequence,
-the planned maneuvers become a generated one (propagate to the burn,
-burn, propagate to the plan's end; O-16).
+- The Mission Sequence is an imperative program over one run.
+- A plan is declarative and in UTC. It holds activities per spacecraft,
+  and the app checks it against the resources before any run. A module
+  inside the run flies it.
+
+The two meet at maneuvers. The maneuvers of the Mission Sequence are
+planning events that the scheduler works around. When the scenario has
+no sequence, the planned maneuvers become a generated sequence (O-16).
+It propagates to the burn, burns, and propagates to the end of the plan.
 
 ## Flying the plan
 
-`PlanWriter` (priority 60) writes, at every step, the mode and the
-device commands of the activity in force. `PlanArbitrator` passes the
-guidance of that mode to the controller (O-14). Instruments and the
-transmitter are switched through Basilisk's `DeviceCmdMsg`
-(the data nodes) and `DeviceStatusMsg` (their power sinks; O-15).
+- `PlanWriter` (priority 60) writes, at every step, the mode and the
+  device commands of the activity in force.
+- `PlanArbitrator` passes the guidance of that mode to the controller
+  (O-14).
+- The app switches the instruments and the transmitter through
+  Basilisk's `DeviceCmdMsg` (the data nodes) and `DeviceStatusMsg` (their
+  power sinks; O-15).
+
 Contingency rules act inside the run:
-- below `safe_mode_soc`: Sun pointing and instruments off, until the
+
+- below `safe_mode_soc`: Sun pointing and the instruments off, until the
   state of charge is above `recover_soc` again;
-- above `memory_fraction` of the memory: acquisitions of priority
-  `drop_priority` or lower are dropped.
+- above `memory_fraction` of the memory: the run drops the acquisitions of
+  priority `drop_priority` or lower.
 
 The run records `<spacecraft>.plan.mode`, `.activity`,
 `.pointing_error_deg` and `.contingency`. A scenario run without a plan
-builds no executor and is unchanged.
+builds no executor and does not change.
 
 ## Verification
 
-The flight is compared with the plan where the run flew. The default
-tolerances are conventions (O-19), adjustable in `verification`:
+The app compares the flight with the plan where the run flew. The default
+tolerances are conventions (O-19). You can change them in
+`verification`:
 
 | Check | Default |
 |---|---|
@@ -209,7 +249,7 @@ tolerances are conventions (O-19), adjustable in `verification`:
   - `extra_request` (a target or request kept `enabled: false`);
   - `delayed_maneuver`.
 - **Replanning from T** keeps, with their ids, the activities that start
-  more than 1 ms before T (O-22). It counts what they did as done and
+  more than 1 ms before T (O-22). It counts what they did as done, and
   places nothing new before T.
 - **Robustness** draws, per run (`numpy.random.default_rng(seed)`):
   - lost passes;
@@ -217,11 +257,11 @@ tolerances are conventions (O-19), adjustable in `verification`:
   - a uniform factor on every slew time;
   - an initial state of charge.
 
-  It re-checks the plan activity by activity, or replans. The batch is a
-  Monte Carlo batch of kind `operations` (O-18).
+  It checks the plan again, activity by activity, or plans again. The
+  batch is a Monte Carlo batch of kind `operations` (O-18).
 - **Comparison** lists, per request, whether each plan holds it. Per
-  spacecraft it gives the activities, contact time, lowest state of
-  charge, data lost and the score.
+  spacecraft, it gives the activities, the contact time, the lowest state
+  of charge, the data lost and the score.
 
 ## The plan file
 
@@ -242,11 +282,12 @@ tolerances are conventions (O-19), adjustable in `verification`:
 ## The activity timeline
 
 `activities.json` (`spacemissionstudio-activities`, version 1) has:
+
 - `provenance`;
 - `horizon`;
-- `activities`: each with the plan file's fields, as UTC, and
+- `activities`: each with the fields of the plan file, as UTC, and
   `predicted`;
-- `unscheduled`: with the reason's text.
+- `unscheduled`: with the text of the reason.
 
 `activities.csv` has the same columns, one row per activity, and a
 `.provenance.json` beside it.
@@ -257,6 +298,7 @@ tolerances are conventions (O-19), adjustable in `verification`:
 `provenance`, `terminology` and `requests`, in release order.
 
 Each request has these fields:
+
 - `release_time_utc`;
 - `spacecraft`;
 - `command`;
@@ -264,17 +306,20 @@ Each request has these fields:
 - `activity`.
 
 The commands are:
+
 - `SET_POINTING` (`mode`, and `target` or `station`);
 - `INSTRUMENT_ON`, `INSTRUMENT_OFF` (`instrument`);
 - `TRANSMITTER_ON`, `TRANSMITTER_OFF` (`station`);
 - `LOAD_ON`, `LOAD_OFF` (`power_w`);
 - `MANEUVER` (`delta_v_m_s`, `frame`).
 
-The terms follow the Packet Utilization Standard's time-based scheduling
-service (ECSS-E-ST-70-41C, service 11): time-tagged requests with a
-release time. They are not telecommands: no packet, binary format or
-database (XTCE, SCOS, YAMCS) is written. `commands.csv` has the same
-rows.
+The terms follow the time-based scheduling service of the Packet
+Utilization Standard (ECSS-E-ST-70-41C, service 11): time-tagged requests
+with a release time.
+
+- They are not telecommands. The app writes no packet, binary format or
+  database (XTCE, SCOS, YAMCS).
+- `commands.csv` has the same rows.
 
 ## Other products
 

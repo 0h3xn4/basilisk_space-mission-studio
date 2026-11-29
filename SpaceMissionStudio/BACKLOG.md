@@ -28,11 +28,12 @@
   `tests/test_template_catalog.py` reads; run `scripts/sync_help.py`.
   Add it to `CHECKED`. About 5 hours.
 
-- Documentation in Simplified Technical English, group 4: the model and
-  reference pages (`docs/models/*.md`, `docs/reference/*.md`,
-  `docs/api.md`). The same rules; keep each rule's value, unit and
-  source exactly, and the examples that `tests/test_api.py` and
-  `tests/test_config.py` read. Add them to `CHECKED`. About 5 hours.
+- Documentation in Simplified Technical English, group 4, the rest: the
+  reference pages (`docs/reference/*.md`) and `docs/api.md`. The model
+  pages are done (decision DOC-10). The same rules; keep each rule's
+  value, unit and source exactly, and the examples that
+  `tests/test_api.py` reads. Add them to `CHECKED` as `GROUP_4B`. About 3
+  hours.
 
 - Documentation in Simplified Technical English, group 5: the developer
   documents (`CONTRIBUTING.md`, `docs/developer/*.md`, `docs/DESIGN.md`,
@@ -72,6 +73,15 @@
 
 Not for an unattended run: these wait until phase A is done and the
 owner has answered the plan's open questions.
+
+- Three texts of the window say "spacecraft editor", where the term list
+  says the **Scenario** area: the status line of **Budgets ›
+  Propellant** (`gui/budget_widget.py`, "Inputs: the spacecraft editor's
+  Budget (AD10) tab"), a tooltip of the phasing formation dialog
+  (`gui/phasing_formation_dialog.py`) and the rule
+  `import.power_defaults` (`engine/findings.py`). Found in the
+  documentation rewrite (decision DOC-15). About 30 minutes with the
+  tests that quote them.
 
 - Two texts name a place in the window differently from the window:
   the Exports page (`gui/exports_page.py`) gives **Export Orbits as
@@ -114,6 +124,15 @@ owner has answered the plan's open questions.
   a template could also carry a project configuration.
 
 ## Done
+
+- Documentation in Simplified Technical English, group 4: the model
+  pages (`docs/models/*.md`, 21 pages), on branch `docs/ste-models`
+  (2026-11-29). Each page rewritten by the writing standard, its math,
+  numbers and citations kept; the stale facts corrected (the ITU data
+  file, the lifetime's tabular atmosphere, Budgets › Propellant, the
+  places of Show calculation, the window's names). `GROUP_4` in
+  `tests/test_writing_style.py`. Decisions DOC-10 to DOC-15. The
+  reference pages and `docs/api.md` are a new item above.
 
 - The pointing page's timing test on a loaded CI runner (2026-11-25,
   branch `fix/pointing-timing-best-of-five`): the best of five under

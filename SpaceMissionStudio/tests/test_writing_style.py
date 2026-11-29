@@ -50,7 +50,32 @@ GROUP_1 = (
     "packaging/README.md",
     "spacemissionstudio/data/spaceweather/README.md",
 )
-CHECKED = GROUP_1
+# Group 4, the model pages (decision DOC-10): docs/models/. The equations,
+# symbols, units, numbers and sources stay exact; the prose follows the standard.
+GROUP_4 = (
+    "docs/models/README.md",
+    "docs/models/constants.md",
+    "docs/models/dynamics-run-control.md",
+    "docs/models/environment-and-data.md",
+    "docs/models/explain.md",
+    "docs/models/flight-software-and-navigation.md",
+    "docs/models/lifetime.md",
+    "docs/models/link-data-and-power.md",
+    "docs/models/materials.md",
+    "docs/models/model-analyses.md",
+    "docs/models/monte-carlo-statistics.md",
+    "docs/models/operations.md",
+    "docs/models/orbit-control.md",
+    "docs/models/pre-run-checks.md",
+    "docs/models/propellant-budget.md",
+    "docs/models/reading-results.md",
+    "docs/models/reentry.md",
+    "docs/models/roe-formation.md",
+    "docs/models/scenario-limits.md",
+    "docs/models/thermal.md",
+    "docs/models/value-marks.md",
+)
+CHECKED = GROUP_1 + GROUP_4
 
 
 def _checker():

@@ -1,34 +1,38 @@
 # Analyses built on the 3D model
 
-What SpaceMissionStudio computes from a spacecraft's 3D model and its
-mounted equipment, how, and from what sources. Every value used is cited
-here or in `config/materials.py`; what could not be sourced is left out
-and listed in [decision D-12](../developer/model-analyses-decisions.md).
-The design is [model-analyses-design.md](../developer/model-analyses-design.md).
+This page tells what SpaceMissionStudio computes from a spacecraft's 3D
+model and its mounted equipment, how, and from which sources.
 
-None of this changes how Basilisk computes drag, solar radiation pressure
-or anything else: the analyses read what the run computed, or compute
-from the model on their own. Drag and SRP have no self-shadowing.
+- **Sources:** this page or `config/materials.py` cites every value. A
+  value that could not be sourced is not used.
+  [Decision D-12](../developer/model-analyses-decisions.md) lists those
+  values.
+- **Design:** [model-analyses-design.md](../developer/model-analyses-design.md).
+- **Basilisk is not changed.** The analyses read what the run computed,
+  or compute from the model on their own. Basilisk computes drag, solar
+  radiation pressure (SRP) and the rest as always. Drag and SRP have no
+  self-shadowing.
 
 ## Ray casting
 
-Every geometric analysis casts rays against the model's parts
+Every geometric analysis casts rays against the parts of the model
 (`model3d/raycast.py`):
 
 - exact intersections for boxes, panels, prisms, cylinders, cones and
-  spheres, in each part's own frame;
+  spheres, in the frame of each part;
 - imported meshes as triangles (Möller–Trumbore) in a bounding-volume
   hierarchy;
 - a cone (a field of view, a plume) sampled uniformly in solid angle on a
-  Fibonacci spiral, and a face sampled uniformly over its true surface;
-- the blocked or shaded fraction reported with its binomial standard error
-  `sqrt(f (1 - f) / N)`, `N` the samples (`model_analyses.samples`,
-  default 256).
+  Fibonacci spiral;
+- a face sampled uniformly over its true surface;
+- the blocked or shaded fraction `f`, with its binomial standard error
+  `sqrt(f (1 - f) / N)`. `N` is the number of samples
+  (`model_analyses.samples`, default 256).
 
-A model with a part that could not be built (an unreadable mesh file, a
-missing group) is not analysed: the analysis stops and names the part,
-because the part would otherwise be missing from every view, shadow and
-fragment without a word.
+If the app cannot build a part of the model (an unreadable mesh file, a
+missing group), it does not analyse the model. The analysis stops and
+names the part. Without this stop, the part would be missing from every
+view, shadow and fragment, with no message.
 
 ## Design checks (no run)
 
@@ -40,21 +44,30 @@ fragment without a word.
 | Mass budget | Each part's and unit's growth allowance from AIAA S-120-2006 by maturity and subsystem (decision D-13), an optional system margin, the propellant, against a user mass limit | `design.mass_over_limit` |
 | Launcher | The stowed configuration's largest distance outside a cylinder, box or profile envelope, and the mass and centre of mass against its limits | `design.envelope_protrusion`, `design.launcher_limit` |
 
-Stiffness and fundamental frequencies need a structural model: they are
-not checked.
+The app does not check stiffness and fundamental frequencies. They need
+a structural model.
 
 ## Disturbance torques (in the run)
 
-Recorded each step for a spacecraft with
-`model_analyses.disturbance_torques` (decisions D-07, D-19): the
-aerodynamic and SRP torques Basilisk's effectors computed, moved to the
-centre of mass; the gravity gradient `3 mu / R^5 r x (I r)`; the residual
-dipole `m x B` with WMM. The budget gives each source's largest and mean
-magnitude, its orbit average, the momentum (the integrated torque), the
-largest momentum in one orbit, and the analytical worst cases
-(`analyses/disturbances.py`). Wheels and magnetorquers smaller than the
-need are findings (`design.wheel_capacity`, `design.dipole_capacity`),
-with no margin (decision D-18).
+With `model_analyses.disturbance_torques` set, the run records these
+torques at each step for the spacecraft (decisions D-07, D-19):
+
+- the aerodynamic and SRP torques that Basilisk's effectors computed,
+  moved to the centre of mass;
+- the gravity gradient, `3 mu / R^5 r x (I r)`;
+- the residual dipole, `m x B`, with the World Magnetic Model (WMM).
+
+The budget gives, for each source (`analyses/disturbances.py`):
+
+- the largest and the mean magnitude;
+- the orbit average;
+- the momentum (the integrated torque) and the largest momentum in one
+  orbit;
+- the analytical worst cases.
+
+Wheels and magnetorquers that are smaller than the need are findings
+(`design.wheel_capacity`, `design.dipole_capacity`). There is no margin
+(decision D-18).
 
 ## After the run
 

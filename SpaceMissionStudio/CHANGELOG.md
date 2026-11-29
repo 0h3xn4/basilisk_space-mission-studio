@@ -75,6 +75,17 @@ fixes bugs.
   version 8, the real menu and button names). A new writing standard,
   `docs/developer/writing-style.md`, holds the rules and the app's own
   names for its parts, and `scripts/check_writing.py` checks them.
+- **The model pages are rewritten in Simplified Technical English, with
+  their math untouched.** The 21 pages of `docs/models/` (every model,
+  rule and assumption) now use short sentences, lists and tables, and the
+  app's own names for its places; every equation, unit, number, validity
+  range and source citation is as it was. Their facts were checked
+  against the code, and the stale ones were corrected: the ITU-R P.676-13
+  data file is not in the installers (you fetch or import it), the
+  lifetime estimate also takes the tabular atmosphere, the propellant
+  budget lives in Budgets › Propellant, and the index lists every place
+  where Show calculation opens a trace. The history of old values moved
+  to `docs/changes.md`, where it already was.
 
 ## 2.16.0 (2026-11-24)
 
