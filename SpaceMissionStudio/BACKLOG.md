@@ -55,19 +55,6 @@
   the what-if events, round-tripping the section exactly (templates 35
   and 36 unchanged). About 24 hours.
 
-- Reproduce a bundle in the app (feature access). `spacemissionstudio
-  reproduce` runs a reproduction bundle again and compares the results;
-  the app has no counterpart. Reports › Reproduce a Bundle...: choose
-  the folder, run in a worker with progress and cancel, show the
-  comparison per series with the tolerance, keep the run in History.
-  About 6 hours.
-
-- The run comparison as JSON in Results › Compare (feature access,
-  decision FA-9). The command line's `compare --out`. About 1.5 hours.
-  Needs the owner: its row in Reports › Exports changes the count of
-  `tests/gui/test_reports_and_settings.py::test_every_export_is_listed_never_written_at_first`
-  (23 to 24), and a GUI test may change only how it reaches a widget.
-
 
 - A project file that holds everything, with Import and Export. The
   owner asked for it on 2026-11-29: "some kind of project file that
@@ -114,6 +101,12 @@
 
 Not for an unattended run: these wait until phase A is done and the
 owner has answered the plan's open questions.
+
+- A theme switch adds a JSON error to the Problems panel (found on
+  2026-11-29, on develop too). With template 19 open, View › Theme: Dark
+  adds "JSON view: line 1, column 1: Expecting value" (offscreen, the
+  first switch). Find why the JSON view reads an empty text then. About
+  1 hour.
 
 - Three texts of the window say "spacecraft editor", where the term list
   says the **Scenario** area: the status line of **Budgets ›
@@ -165,6 +158,20 @@ owner has answered the plan's open questions.
   a template could also carry a project configuration.
 
 ## Done
+
+- Reproduce a bundle in the app (feature access), on branch
+  `feature/cli-features-in-gui` (2026-11-29): Reports › Reproduce a
+  Bundle... and File › Reproduce a Bundle...; the check and the run in
+  workers with progress and Cancel, the consent dialog for script blocks,
+  the report and both runs in Results › Compare, the new run in Run ›
+  History. Decision FA-14.
+- The run comparison as JSON in Results › Compare (feature access), on
+  the same branch: Export JSON... and File › Export Run Comparison...,
+  the bytes of `compare --out`, and the Exports row "Run comparison"
+  (the count 23 to 24, logged in `docs/ui/TEST_CHANGES.md`). Decisions
+  FA-9, FA-11. With them `link-budget` (Tools › Link Budget at a
+  Geometry..., FA-13) and `spaceweather-resolve` (Scenario › Environment,
+  FA-12) got their paths; no command is CLI only now (FA-15).
 
 - Documentation in Simplified Technical English, group 4: the model
   pages (`docs/models/*.md`, 21 pages), on branch `docs/ste-models`

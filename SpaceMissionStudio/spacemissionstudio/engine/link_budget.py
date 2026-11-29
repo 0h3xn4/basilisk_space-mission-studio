@@ -570,3 +570,94 @@ def link_margin_series(result: ResultSet, ground_station_name: str, spacecraft_n
 
     return TimeSeries(f"{prefix}.link_margin_db", range_series.time_s, ("link_margin_db",),
                        margin_db.reshape(-1, 1), units="dB")
+
+
+# -- the budget at one chosen geometry (``link-budget``; the app's Link Budget at a Geometry, FA-13) ------------
+
+# Where the command line's inputs come from, as its traces and messages name them.
+CLI_INPUTS = {"range": "--range-km", "elevation": "--elevation-deg",
+              "range_source": "option: link-budget --range-km",
+              "elevation_source": "option: link-budget --elevation-deg",
+              "pointing_source": "option: link-budget --pointing-deg"}
+
+
+class GeometryError(ValueError):
+    """The inputs give no budget; ``status`` is the command line's exit
+    status for it (2 a usage error, 3 an input the scenario does not have)."""
+
+    def __init__(self, message: str, status: int) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+@dataclass
+class GeometryBudget:
+    """:func:`budget_at_geometry`'s answer: who to whom, the range and the
+    elevation with their sources, where it is ("at 1,234.5 km, the slant
+    range at 10 deg elevation") and the traces of
+    :func:`link_budget_traces`."""
+
+    spacecraft: object  # schema.scenario.SpacecraftConfig
+    station: GroundStationConfig
+    range_m: float  # [m]
+    range_source: str
+    elevation_deg: float  # [deg]
+    elevation_source: str
+    where: str
+    traces: dict
+
+
+def budget_at_geometry(scenario, spacecraft: str | None = None, station: str | None = None,
+                       range_km: float | None = None, elevation_deg: float | None = None,
+                       pointing_deg: float = 0.0, inputs: dict | None = None) -> GeometryBudget:
+    """The link budget of ``spacecraft``'s ``rf_link`` (the first with one
+    when None) to ``station`` (the first station when None) at one
+    geometry: ``range_km``, else the slant range of its circular orbit
+    (radius ``a``) at ``elevation_deg`` (the station's minimum elevation
+    when None), with a pointing error of ``pointing_deg``. ``inputs`` names
+    where the range, elevation and pointing come from
+    (:data:`CLI_INPUTS`: the command line's options). Raises
+    :class:`GeometryError`."""
+    inputs = CLI_INPUTS | (inputs or {})
+    sc = next((s for s in scenario.spacecraft if s.name == spacecraft), None) if spacecraft \
+        else next((s for s in scenario.spacecraft if s.rf_link is not None), None)
+    if sc is None or sc.rf_link is None:
+        raise GeometryError(f"{spacecraft or 'no spacecraft'}: no rf_link to budget", 3)
+    gs = next((g for g in scenario.ground_stations if g.name == station), None) if station \
+        else (scenario.ground_stations[0] if scenario.ground_stations else None)
+    if gs is None:
+        raise GeometryError(f"no ground station {station or ''}".rstrip(), 3)
+    elevation_source = (inputs["elevation_source"] if elevation_deg is not None
+                        else f"scenario: ground_stations[{gs.name}].min_elevation_deg")
+    elevation = gs.min_elevation_deg if elevation_deg is None else elevation_deg  # [deg]
+    if range_km is not None:
+        range_m, range_source = range_km * 1e3, inputs["range_source"]
+        where = f"at {range_km:g} km"
+        if elevation_deg is None and atmospheric_model(scenario) != "none":
+            raise GeometryError(f"give {inputs['elevation']} with {inputs['range']}: link.atmospheric_loss takes "
+                                "the elevation", 2)
+    else:
+        if sc.orbit.type != "classical_elements":
+            raise GeometryError(f"give {inputs['range']}: the minimum-elevation range needs the orbit's classical "
+                                "elements", 2)
+        a_m = sc.orbit.semi_major_axis_km * 1e3  # [m]
+        try:
+            range_m = slant_range_at_elevation_m(a_m, gs, elevation)
+        except ValueError:
+            range_m = float("nan")
+        if not range_m > 0.0:
+            raise GeometryError("the orbit does not rise above that elevation", 3)
+        range_source = (f"computed: rho = sqrt(r^2 - (R cos(eps))^2) - R sin(eps), r = a = {a_m:.10g} m "
+                        f"(scenario: orbit.semi_major_axis_km), eps = {elevation:g} deg ({elevation_source}), "
+                        f"R = R_E + {gs.altitude_m:g} m")
+        where = f"at {range_m / 1e3:,.1f} km, the slant range at {elevation:g} deg elevation"
+    try:
+        traces = link_budget_traces(range_m, sc.rf_link, gs, pointing_deg, scenario, range_source,
+                                    inputs["pointing_source"], elevation, elevation_source)
+    except gases.GaseousAttenuationError as exc:
+        raise GeometryError(str(exc), 2) from exc
+    return GeometryBudget(sc, gs, range_m, range_source, elevation, elevation_source, where, traces)
+
+
+# The figures the command line prints, in its order (each where the budget has it).
+FIGURES = ("eirp", "fspl", "pointing_loss", "atmospheric_loss", "received", "n0", "cn0", "ebno", "margin")

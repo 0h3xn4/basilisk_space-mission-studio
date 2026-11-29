@@ -27,6 +27,7 @@ scenario differences :func:`.scenario_diff.diff`'s. Basilisk-free.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 
 from . import events as event_model
@@ -77,6 +78,19 @@ def compare(a_scenario: dict, a_result, b_scenario: dict, b_result, a_label: str
     for label in list(a_table) + [k for k in b_table if k not in a_table]:
         found.events.append((label, a_table.get(label, (0, 0.0)), b_table.get(label, (0, 0.0))))
     return found
+
+
+def record(found: Comparison, a_provenance: dict | None, b_provenance: dict | None) -> dict:
+    """What ``compare --out`` writes (and Results › Compare › Export...):
+    :meth:`Comparison.to_dict` with each run's provenance (its
+    ``RunProvenance.to_dict()``, as the run store keeps it)."""
+    return found.to_dict() | {"provenance": {"a": a_provenance, "b": b_provenance}}
+
+
+def json_text(found: Comparison, a_provenance: dict | None, b_provenance: dict | None) -> str:
+    """:func:`record` as the JSON text of the file, the same bytes from the
+    command line and from the app."""
+    return json.dumps(record(found, a_provenance, b_provenance), indent=2, default=str)
 
 
 def lines(found: Comparison) -> list[str]:

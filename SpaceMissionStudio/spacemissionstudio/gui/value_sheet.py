@@ -79,6 +79,7 @@ class ValueSheet(QWidget):
         while self.grid.count():
             item = self.grid.takeAt(0)
             if item.widget() is not None:
+                item.widget().hide()  # not drawn under the new rows until it is deleted
                 item.widget().deleteLater()
         self.rows = [tuple(row) for row in rows]
         tips = list(tips)

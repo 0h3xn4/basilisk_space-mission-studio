@@ -59,11 +59,11 @@ them):
 
 | Status | Rows |
 |---|---|
-| OK | 173 |
+| OK | 181 |
 | Fixed | 18 |
-| Backlog | 5 |
-| CLI only | 2 |
-| All | 198 |
+| Backlog | 2 |
+| CLI only | 0 |
+| All | 201 |
 
 The audit fixed these items:
 
@@ -73,6 +73,15 @@ The audit fixed these items:
 - each export in the command palette;
 - the empty states of eight run views;
 - the menu and area lists of the User Manual.
+
+On 2026-11-29 the owner asked that every feature be usable from the
+GUI. Four command-line features got their path in the app (decisions
+FA-11 to FA-14), and "CLI only" is empty:
+
+- `compare --out`: Results › Compare › Export JSON...;
+- `spaceweather-resolve`: Scenario › Environment, the file the run reads;
+- `link-budget`: Tools › Link Budget at a Geometry...;
+- `reproduce`: Reports › Reproduce a Bundle....
 
 ## Scenario
 
@@ -90,6 +99,7 @@ The audit fixed these items:
 | Customize a template | **Home** › a template › Customize... | [§5](../../USER_MANUAL.md#5-tweaking-a-template-without-the-full-editor) | `tests/gui/test_template_wizard.py` | OK |
 | General settings (name, epoch, duration, mode) | **Scenario › General** | [§6](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor) | `tests/gui/test_scenario_editor.py` | OK |
 | Environment (gravity, space weather, atmosphere) | **Scenario › Environment** | [§6](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor) | `tests/gui/test_propagation_setup_dialog.py` | OK |
+| The space-weather file the run reads, before the run | Tools › Space-Weather File of the Run (`tools.space_weather_file`); **Scenario › Environment** (under the space-weather fields) | [§6](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
 | Mission sequence | **Scenario › Mission sequence** | [Mission sequence](../user-manual/mission-sequence.md) | `tests/gui/test_mission_sequence_editor.py` | OK |
 | Ground stations | **Scenario › Ground stations** | [§6](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor) | `tests/gui/test_ground_station_editor.py` | OK |
 | Add a ground station | Tools › Scenario › Add Ground Station (`scenario.add_ground_station`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_feature_access_gui.py::test_the_scenario_commands_click_the_pages_buttons` | Fixed (FA-3) |
@@ -212,6 +222,7 @@ The audit fixed these items:
 | The 3D View in its own window | View › Own Windows › Open 3D View in Own Window (`view.window.3d_view`) | [§3](../../USER_MANUAL.md#open-a-view-in-its-own-window) | `tests/gui/test_own_windows.py` | OK |
 | The map in its own window | View › Own Windows › Open Map in Own Window (`view.window.map`) | [§3](../../USER_MANUAL.md#open-a-view-in-its-own-window) | `tests/gui/test_own_windows.py` | OK |
 | Live status readouts | **Results › Dashboard**; empty: Run, Open Template 19 | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_mission_dashboard_widget.py` | Fixed (FA-6) |
+| The link budget at a chosen geometry | Tools › Link Budget at a Geometry... (`tools.link_budget`); **Results › Dashboard** › What if...; its Show calculation | [§6](../../USER_MANUAL.md#data-handling-and-the-downlink) | `tests/gui/test_cli_features_gui.py::test_the_link_budget_window_gives_link_budgets_numbers` | OK |
 | Mission output (Report steps) | **Results › Output**; empty: Go to Mission Sequence | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_feature_access_gui.py::test_the_run_views_empty_states_lead_to_their_action` | Fixed (FA-6) |
 | Compare runs | **Results › Compare** | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_compare_tab.py` | OK |
 | Events: passes, eclipses, burns | Go › Go to Timeline (`go.timeline`, `Ctrl+6`) | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_event_timeline_widget.py` | OK |
@@ -250,7 +261,8 @@ The audit fixed these items:
 | Check a CCSDS file | Tools › Check a CCSDS File... (`tools.ccsds_check`) | [Orbit files](../user-manual/orbit-files.md) | `tests/gui/test_ccsds_gui.py::test_the_check_dialog_lists_each_issue` | OK |
 | Events, mission output | **Timeline** › Export CSV...; **Results › Output** › Export CSV... | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_export_files.py` | OK |
 | Flight software project | Tools › Flight Software (`tools.flight_software`) › Export... | [§6](../../USER_MANUAL.md#exporting-the-flight-software) | `tests/gui/test_fsw_workbench_widget.py` | OK |
-| A run comparison as JSON | none (the command line's `compare --out`) | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/test_cli.py` | Backlog: about 1.5 hours; its Exports row changes a test's count (FA-9) |
+| A run comparison as JSON | File › Export Run Comparison... (`file.export_comparison`); **Results › Compare** › Export JSON...; Reports › Exports › Run comparison | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_cli_features_gui.py::test_compare_export_writes_what_compare_out_writes` | OK |
+| Run a reproduction bundle again and compare | File › Reproduce a Bundle... (`file.reproduce_bundle`); **Reports** › Reproduce a Bundle...; the report and both runs in **Results › Compare** | [§7](../../USER_MANUAL.md#reproduce-a-bundle) | `tests/gui/test_cli_features_gui.py::test_reproduce_a_bundle_prints_reproduces_lines_and_compares_the_runs` | OK |
 
 ## Settings
 
@@ -298,17 +310,18 @@ The audit fixed these items:
 Each `spacemissionstudio` command, every one of its flags, and where a
 user of the app does the same
 ([Use the command line](../user-manual/command-line.md)). A command is
-"CLI only" when it serves scripts, batch jobs or an administrator and the
-app has the result another way.
+"CLI only" only when the owner agrees to it: it serves scripts, batch
+jobs or an administrator, and the app has the result another way. No
+command is CLI only now (FA-15).
 
 | Command | Flags | GUI counterpart | Test | Status |
 |---|---|---|---|---|
 | `validate` | `--explain` | The Problems panel (`Ctrl+J`); a problem's rule in its tooltip | `tests/test_cli.py` | OK |
 | `run` | `--out-dir` `--oem` `--oem-stride` `--oem-interpolation` `--allow-scripts` `--bundle` `--explain` `--save` `--store` | Run (`Ctrl+R`); Results › Plots › Export all... (CSV, bundle, OEM with its stride and interpolation); the run's script steps ask first; Show calculation; every run is kept (Run › History). `--store` (another run store) is for scripts | `tests/test_cli.py` | OK |
 | `runs` | `--store` | **Run › History** | `tests/test_cli.py` | OK |
-| `compare` | `--store` `--out` | **Results › Compare**; `--out` (JSON) has no counterpart | `tests/test_cli.py` | Backlog: the JSON file, about 1.5 hours (FA-9) |
+| `compare` | `--store` `--out` | **Results › Compare**; Export JSON... (File › Export Run Comparison...) writes the `--out` file. `--store` (another run store) is for scripts | `tests/gui/test_cli_features_gui.py::test_compare_export_writes_what_compare_out_writes` | OK |
 | `assumptions` | `--area` `--changed` `--yaml` | **Scenario › Assumptions** (the areas, the changed ones in bold, New... writes a configuration file) | `tests/test_cli.py` | OK |
-| `reproduce` | `--out-dir` `--rtol` `--allow-scripts` | none: open the bundle's `scenario_as_run.json`, Run, then Results › Compare | `tests/test_reproduction.py` | Backlog: Reports › Reproduce a Bundle..., about 6 hours |
+| `reproduce` | `--out-dir` `--rtol` `--allow-scripts` | Reports › Reproduce a Bundle... (File menu): the check, the run with progress and Cancel, the report, both runs in Results › Compare; script blocks run only after the dialog (`--allow-scripts`). The new run is kept in Run › History, not in a folder (`--out-dir`); the tolerance is the default 1e-6 (`--rtol` is for scripts) | `tests/gui/test_cli_features_gui.py::test_reproduce_a_bundle_prints_reproduces_lines_and_compares_the_runs` | OK |
 | `monte-carlo` | `--archive-dir` `--overwrite` `--allow-scripts` `--case` `--out-dir` `--runs` `--processes` `--summarize` `--csv` `--report` | Run Mode › Monte Carlo (archive folder on **Run › Run**, runs and processes in **Scenario › Monte Carlo**); Run This Case; Open Monte Carlo Results...; Export table CSV..., Export report... | `tests/test_monte_carlo_report.py` | OK |
 | `lifetime` | `--spacecraft` `--deorbit-perigee-km` `--max-years` `--forecast-percentile` `--drag-coeff` `--out` `--explain` | **Run › End of Life**: its fields, Export JSON..., Show calculation | `tests/test_lifetime.py` | OK |
 | `model` | `--spacecraft` `--apply` `--export-obj` | Tools › 3D Model...; Apply the model; Export .obj... | `tests/test_model3d.py` | OK |
@@ -325,7 +338,7 @@ app has the result another way.
 | `plan compare` | `--out` | **Run › Plan** › Compare with... | `tests/test_operations_phase3.py` | OK |
 | `reentry` | `--spacecraft` `--population-density` `--out` | **Run › End of Life › Re-entry casualty (preliminary)**: Population density, Save... | `tests/test_reentry.py` | OK |
 | `budget` | `--spacecraft` `--run` `--launch-delays` `--altitudes` `--out` `--explain` | **Budgets › Propellant**: Compute budget (after a run for orbit control), Launch delays, Altitude trade, Show calculation, Copy as CSV. `--out` (JSON) is for scripts | `tests/test_propellant_budget.py` | OK |
-| `link-budget` | `--spacecraft` `--station` `--range-km` `--elevation-deg` `--pointing-deg` `--explain` `--out` | none at a chosen range: the app shows the link margin over a run (Results › Dashboard, Show calculation) | `tests/test_link_budget.py` | CLI only: a what-if at one geometry for scripts; the app gives the run's own geometry |
+| `link-budget` | `--spacecraft` `--station` `--range-km` `--elevation-deg` `--pointing-deg` `--explain` `--out` | Tools › Link Budget at a Geometry... (Results › Dashboard › What if...): Spacecraft, Ground station, Range or the orbit's slant range, Elevation, Pointing error; Show calculation (`--explain`). `--out` (JSON) is for scripts | `tests/gui/test_cli_features_gui.py::test_the_link_budget_window_gives_link_budgets_numbers` | OK |
 | `network` | `--offline` | **Settings › Network** › Work offline | `tests/test_network.py` | OK |
 | `kernels-status` | none | Tools › Check Reference Data; Tools › Reference Data... › Download... | `tests/test_cli.py` | OK |
 | `earth-orientation` | `--fetch` `--import` `--rollback` | Tools › Reference Data... › Download..., Import..., Roll back | `tests/gui/test_data_panel_widget.py` | OK |
@@ -341,7 +354,7 @@ app has the result another way.
 | `export-fsw` | `--spacecraft` `--out` `--steps` `--overwrite` `--record` | **Reports › Flight Software** › Export... (recorded in the scenario) | `tests/gui/test_fsw_workbench_widget.py` | OK |
 | `fsw-status` | none | **Reports › Flight Software**: each card's status (up to date, stale) | `tests/gui/test_fsw_workbench_widget.py` | OK |
 | `sil` | `--spacecraft` `--binary` `--transport` `--deadline-ms` `--step-timeout` `--handshake-timeout` `--report` `--residuals-csv` `--max-error` | Run Mode › SIL; **Run › Run** (spacecraft, program, options); Reports › Flight Software › Save report... | `tests/gui/test_sil_widgets.py` | OK |
-| `spaceweather-resolve` | none | none before a run: the run's provenance (Results › Overview) names the file used | `tests/test_spaceweather.py` | CLI only: a check before a batch job; the app shows the file each run used |
+| `spaceweather-resolve` | none | **Scenario › Environment**: the file the run reads, its days, the data file and the notes (Tools › Space-Weather File of the Run) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
 | `spaceweather-download` | `--dataset` | Tools › Reference Data... › Download... › Space weather (the full file) | `tests/test_spaceweather.py` | OK |
 | `generate-constellation` | `--out` `--template-spacecraft` `--total-satellites` `--planes` `--phasing-factor` `--altitude-km` `--inclination-deg` `--pattern` `--eccentricity` `--arg-periapsis-deg` `--raan-offset-deg` `--name-prefix` `--phasing-keeping` `--phasing-control-law` `--append` | Tools › Scenario › Generate Walker Constellation...: each option in the dialog | `tests/gui/test_constellation_dialog.py` | OK |
 | `generate-phasing-formation` | `--out` `--chief` `--follower-name` `--template-spacecraft` `--radial-km` `--along-track-km` `--cross-track-km` `--reconfiguration-interval-days` `--tolerance-fraction` `--restore-tolerance-fraction` `--correction-window-days` `--max-drift-days` `--max-delta-semi-major-axis-km` `--station-keeping-target-altitude-km` `--station-keeping-deadband-km` `--thrust-n` `--isp-s` `--propellant-kg` `--eclipse-sunlit-threshold` `--min-on-time-s` `--eccentricity-neutral-burns` `--control-law` | Tools › Scenario › Generate Phasing Formation...: each option in the dialog | `tests/gui/test_phasing_formation_dialog.py` | OK |
@@ -350,8 +363,11 @@ app has the result another way.
 
 Some flags are for scripts only. The rows above name them:
 
-- `run --store` and `runs --store`: a run store that is not the app's;
-- `budget --out`: the budget as JSON;
+- `run --store`, `runs --store` and `compare --store`: a run store that
+  is not the app's;
+- `budget --out` and `link-budget --out`: the budget as JSON;
+- `reproduce --out-dir` and `--rtol`: the new run's folder (the app keeps
+  the run in Run › History) and another tolerance;
 - `spaceweather-download --dataset SW-Last5Years`: the smaller file.
 
 In the app, the file dialogs do what the other `--out` and `--out-dir`
@@ -376,10 +392,15 @@ code in step.
   pages, settings and exports open; this page names every command with
   the keys it has; the new paths work end to end.
 - `tests/test_feature_access.py`: every command-line command and flag has
-  its row in [CLI](#cli); each manual link and each test this page names
+  its row in [CLI](#cli), with a path in the app. A "CLI only" row needs
+  its reason and its command on the test's short list, which is empty
+  now. Each manual link and each test this page names
   exists; the status counts of [Summary](#summary) are right; every
   scenario field is named in the GUI code or listed in
   [Scenario fields without a form](#scenario-fields-without-a-form).
+- `tests/gui/test_cli_features_gui.py`: the paths of `compare --out`,
+  `spaceweather-resolve`, `link-budget` and `reproduce` work end to end,
+  with the command line's numbers.
 - `tests/gui/test_menu_bar.py`: every command is in exactly one menu.
 
 ---

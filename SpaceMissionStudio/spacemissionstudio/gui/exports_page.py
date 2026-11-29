@@ -67,6 +67,9 @@ EXPORTS = (
            "<file>.provenance.json beside it"),
     Export("output_csv", "Mission output", "CSV", "Results › Output › Export CSV...", "File chosen",
            "<file>.provenance.json", "<file>.provenance.json beside it"),
+    Export("comparison_json", "Run comparison", "JSON", "Results › Compare › Export JSON...", "File chosen",
+           "In the file", "In the file: each run's provenance (the scenario's SHA-256, the versions and the data "
+           "files), as 'compare --out' writes it"),
     Export("monte_carlo_csv", "Monte Carlo runs", "CSV", "Results › Monte Carlo › Export table CSV...",
            "monte_carlo_runs.csv", "<file>.provenance.json",
            "<file>.provenance.json beside it, with the batch's own (archive.provenance.json)"),

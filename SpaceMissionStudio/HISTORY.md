@@ -22421,3 +22421,69 @@ editor" (the propellant budget's status line, a tooltip of the phasing
 formation dialog, the rule `import.power_defaults`). `BACKLOG.md`,
 "Later", has an item. The reference pages and `docs/api.md` are still to
 do (`BACKLOG.md`).
+
+## The command line's features in the app (2026-11-29)
+
+**Why.** The owner wants no feature hidden: everything usable from the
+GUI. After the feature-access audit (#335) four commands still had no
+path in the app: `compare --out` and `reproduce` were in the backlog,
+`link-budget` and `spaceweather-resolve` were "CLI only". Decisions
+FA-11 to FA-16 in `docs/DECISIONS.md`.
+
+**What changed.**
+- Results › Compare › **Export JSON...** and **File › Export Run
+  Comparison...**: the comparison of two ticked runs, written in a worker
+  by `engine.run_comparison.json_text`, which `compare --out` now calls
+  too. Reports › Exports has the row "Run comparison" (24 rows).
+- Scenario › Environment: a sheet under the space-weather fields names
+  the file the run will read (`spaceweather.resolve_for`, the command
+  line's call), with its days, the data file and its days, the MSFC
+  prediction and the resolver's notes; found in a worker, 250 ms after
+  a change, only while the page is shown. **Tools › Space-Weather File
+  of the Run** opens it.
+- **Tools › Link Budget at a Geometry...**: a window of its own with
+  the spacecraft, station, range (or the orbit's slant range at the
+  elevation), elevation and pointing error; a value sheet of the figures,
+  the verdict as a status, and Show calculation. The CLI's geometry code
+  moved to `engine.link_budget.budget_at_geometry`; `link-budget` prints
+  the same. The Dashboard's RF link card has **What if...**, which opens
+  the window at the time cursor's geometry.
+- **Reports › Reproduce a Bundle...** (and the File menu): the check and
+  the run in two workers, with the progress strip and Cancel Run (`Esc`);
+  Run's consent dialog, worded for the bundle, before a script block
+  runs; then Results › Compare with the bundle's run (read back from its
+  CSV files) as the base, the new run (kept in Run › History, mode
+  "Reproduction") and the report `reproduce` prints.
+  `reproduction.reproduce` got keyword-only hooks for progress and
+  cancel; without them it runs as before.
+- `tests/test_feature_access.py` fails on a command without a path in
+  the app, unless the backlog has it or the owner agreed to it as CLI
+  only (the list is empty). `docs/reference/feature-access.md`: OK 181,
+  Fixed 18, Backlog 2, CLI only 0, 201 rows (before: 173, 18, 5, 2, 198).
+- The User Manual (sections 3, 6 and 7, with "Reproduce a bundle") and
+  the term list of the writing standard name the new commands and the
+  window.
+
+**Found on the way.** `ValueSheet.set_rows` deletes the old rows later
+(`deleteLater`); a sheet filled twice in one event-loop turn drew the
+old rows under the new ones until then (the link budget window, filled
+from its scenario and then from the Dashboard's geometry). It now hides
+them first. The cache's space-weather file names run to 80 characters:
+in the sheet they pushed the Environment form wider than the page, so
+they are cut in the middle.
+
+**Found, not changed.** On develop too: with a scenario open, View ›
+Theme: Dark adds the error "JSON view: line 1, column 1: Expecting value"
+to the Problems panel (offscreen, template 19, the first switch).
+`BACKLOG.md`, "Later", has an item.
+
+**How it was checked.** The new GUI tests
+(`tests/gui/test_cli_features_gui.py`) run each path from its command
+and compare it with the command line: the same bytes for the comparison
+file, the same file and notes for the space weather, the same figures,
+verdict and `--explain` traces for the link budget (with a range and
+from the orbit), and the same lines for a reproduced bundle; a folder
+that is not a bundle is refused, Cancel keeps nothing, and a script
+block runs only after Yes. A bundle reproduced in one piece and in
+chunks gave the same lines (largest difference 0 of scale). Screenshots
+of each new part at 1280 x 720, light and dark.

@@ -33,6 +33,13 @@ After a run its run and the one before it are ticked. With exactly the
 shown run and one other ticked, Results draws that other dashed (and
 choosing a run under Results' "Compare with" ticks the pair here).
 Delete removes a saved run from disk (not the run shown).
+
+**Export JSON...** writes the comparison of exactly two ticked runs, the
+older as ``a``, as the command line's ``compare --out`` writes it
+(:func:`engine.run_comparison.json_text`, decision FA-11), in a worker
+thread. A reproduced bundle (Reports › Reproduce a Bundle..., FA-14)
+lists the bundle's run as an extra run before the others: it is the base,
+and it cannot be deleted (it stays in its folder).
 """
 
 from __future__ import annotations
@@ -41,7 +48,7 @@ from pathlib import Path
 
 import numpy as np
 import plotly.graph_objects as go
-from PySide6.QtCore import QTimer, QUrl, Qt, Signal
+from PySide6.QtCore import QThread, QTimer, QUrl, Qt, Signal
 
 from . import webengine_setup  # sets the Chromium flags, before QtWebEngine is imported
 from PySide6.QtWebEngineWidgets import QWebEngineView  # noqa: E402
@@ -50,15 +57,16 @@ from PySide6.QtWidgets import (QHBoxLayout, QLabel, QListWidget, QListWidgetItem
 
 from .. import temp_folders
 from ..engine import events as event_model
-from ..engine import run_summary, scenario_diff
+from ..engine import run_comparison, run_summary, scenario_diff
 from ..engine.series_names import device_column_labels
 from ..plot_categories import shown as _shown_in
-from . import plot_page, units
+from . import export_log, plot_page, units
 from .background_threads import wait_for_pandas
 from .data_table import DataTable, Row
+from .feedback import report
 from .theme import SERIES_COLORS, TOKENS, on_change, set_role
 from .theme import plotly_template as pt
-from .widgets import ComboBox, EmptyState
+from .widgets import ComboBox, EmptyState, set_off_reason
 
 _S_PER_H = 3600.0  # [s/h]
 
@@ -82,7 +90,52 @@ def _signed(value: float, decimals: int) -> str:
 
 
 def _short(record) -> str:
-    return f"Run {record.number}"
+    return getattr(record, "short_name", "") or f"Run {record.number}"
+
+
+def comparison_label(record) -> str:
+    """How the JSON names a run: "run 2", as ``compare 1 2 --out`` does."""
+    return getattr(record, "comparison_label", "") or f"run {record.number}"
+
+
+def run_provenance(record) -> dict | None:
+    """The run's provenance as the run store keeps it (``compare --out``
+    writes the saved one); a run not saved yet gives its result's."""
+    saved = getattr(record, "saved", None)
+    if saved is not None:
+        return saved.provenance
+    provenance = getattr(record, "provenance_record", None)
+    if provenance is not None:
+        return provenance
+    result = record.result
+    return result.provenance.to_dict() if result is not None and result.provenance is not None else None
+
+
+class _ExportWorker(QThread):
+    """The comparison of two runs computed and written off the GUI thread."""
+
+    finished_ok = Signal(str)  # the path written
+    failed = Signal(str)
+
+    def __init__(self, path: Path, a, b, parent=None) -> None:
+        super().__init__(parent)
+        # What the job reads, taken now on the GUI thread: the records' series are read back there.
+        self._path = Path(path)
+        self._inputs = (a.scenario, a.result, comparison_label(a), run_provenance(a),
+                        b.scenario, b.result, comparison_label(b), run_provenance(b))
+
+    def run(self) -> None:
+        a_scenario, a_result, a_label, a_provenance, b_scenario, b_result, b_label, b_provenance = self._inputs
+        try:
+            found = run_comparison.compare(a_scenario, a_result, b_scenario, b_result, a_label, b_label)
+            self._path.write_text(run_comparison.json_text(found, a_provenance, b_provenance), encoding="utf-8")
+        except Exception as exc:  # noqa: BLE001 -- said in a toast, never a crashed thread
+            self.failed.emit(str(exc))
+            return
+        self.finished_ok.emit(str(self._path))
+
+
+_EXPORTS: set = set()  # the export threads running, kept until each ends (not a widget's child)
 
 
 def _shown(name: str, series):
@@ -97,6 +150,7 @@ class CompareWidget(QWidget):
     compare_chosen = Signal(object)  # the run Results draws dashed, or None
     delete_requested = Signal(object)  # a gui.run_history.RunRecord
     run_requested = Signal()  # the empty state's Run (FA-6)
+    export_changed = Signal()  # Export JSON... turned on or off (File › Export Run Comparison... follows it)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -137,9 +191,20 @@ class CompareWidget(QWidget):
         main = QWidget()
         main_layout = QVBoxLayout(main)
         main_layout.setContentsMargins(0, 0, 0, 0)
+        self._build_reproduction_panel(main_layout)
+        status_row = QHBoxLayout()
         self.status_label = QLabel("")
         self.status_label.setWordWrap(True)
-        main_layout.addWidget(self.status_label)
+        status_row.addWidget(self.status_label, 1)
+        # As compare --out writes it (FA-11); secondary: the top bar's Run is the one accent (UI-03).
+        self.export_button = QPushButton("Export JSON...")
+        self.export_button.setToolTip("Write the comparison of the two ticked runs as JSON: the scenario "
+                                      "differences, the figures with b - a, the events and both provenances, "
+                                      "as 'spacemissionstudio compare --out' writes it.")
+        self.export_button.clicked.connect(self.on_export)
+        status_row.addWidget(self.export_button, 0, Qt.AlignmentFlag.AlignTop)
+        main_layout.addLayout(status_row)
+        self._export_worker: _ExportWorker | None = None
         self.views = QTabWidget()
         self.summary_table = _table()
         self.summary_table.setAccessibleName("Summary")
@@ -176,6 +241,7 @@ class CompareWidget(QWidget):
         self.content.setSizes([300, 900])  # [px]
 
         self._page_dir = temp_folders.temporary_directory(temp_folders.COMPARE_PAGE)
+        self._extra_runs: list = []  # a reproduced bundle's run, listed before the others (FA-14)
         self._runs: list = []
         self._current = None
         self._checked: set = set()
@@ -186,13 +252,71 @@ class CompareWidget(QWidget):
         self.figure: go.Figure | None = None
         self.set_runs([], None)
 
+    # -- a reproduced bundle (FA-14) -----------------------------------------
+
+    def _build_reproduction_panel(self, layout) -> None:
+        """The answer of Reports › Reproduce a Bundle...: its verdict as a
+        status, then the lines 'reproduce' prints, one note each (the series
+        that differ and DIFFERS: lines as warnings)."""
+        from .badges import MUTED, StatusBadge
+        from .theme import SPACE
+        from .value_sheet import NoteList
+
+        self.reproduction_panel = QWidget()
+        self.reproduction_panel.setObjectName("reproductionPanel")
+        column = QVBoxLayout(self.reproduction_panel)
+        column.setContentsMargins(0, 0, 0, SPACE["sm"])
+        column.setSpacing(SPACE["xs"])
+        head = QHBoxLayout()
+        self.reproduction_verdict = StatusBadge(MUTED, "")
+        head.addWidget(self.reproduction_verdict)
+        self.reproduction_title = set_role(QLabel(""), tone="secondary")
+        self.reproduction_title.setWordWrap(True)
+        head.addWidget(self.reproduction_title, 1)
+        self.reproduction_close = set_role(QPushButton("Close"), variant="ghost")
+        self.reproduction_close.setToolTip("Hide the reproduction's report; the bundle's run stays in the list.")
+        self.reproduction_close.clicked.connect(self.reproduction_panel.hide)
+        head.addWidget(self.reproduction_close, 0, Qt.AlignmentFlag.AlignTop)
+        column.addLayout(head)
+        self.reproduction_warnings = NoteList("warning")
+        column.addWidget(self.reproduction_warnings)
+        self.reproduction_notes = NoteList("note")
+        column.addWidget(self.reproduction_notes)
+        self.reproduction_panel.hide()
+        layout.addWidget(self.reproduction_panel)
+
+    def show_reproduction(self, bundle: Path, lines: list[str], reproduced: bool) -> None:
+        """Show the report of a reproduction of ``bundle``: ``lines`` as
+        'reproduce' prints them (the verdict first)."""
+        from .badges import DANGER, SUCCESS
+
+        verdict, rest = (lines[0], [line.strip() for line in lines[1:]]) if lines else ("", [])
+        self.reproduction_verdict.set_status(SUCCESS if reproduced else DANGER, verdict.partition(":")[0])
+        self.reproduction_title.setText(f"{verdict.partition(':')[2].strip()}. The bundle: {bundle}")
+        self.reproduction_title.setToolTip(str(bundle))
+        warned = [line for line in rest if line.startswith("DIFFERS:") or not
+                  (line.startswith("USED:") or line.startswith("largest difference:"))]
+        self.reproduction_warnings.set_notes(warned if not reproduced else
+                                             [line for line in warned if line.startswith("DIFFERS:")])
+        self.reproduction_notes.set_notes([line for line in rest if line not in self.reproduction_warnings.notes])
+        self.reproduction_panel.show()
+
+    def reproduction_text(self) -> str:
+        """The report shown, as lines (for tests and copying)."""
+        if self.reproduction_panel.isHidden():
+            return ""
+        head = f"{self.reproduction_verdict.text()}: {self.reproduction_title.text()}"
+        return "\n".join(part for part in (head, self.reproduction_warnings.text(), self.reproduction_notes.text())
+                         if part)
+
     # -- the run list -------------------------------------------------------
 
     def set_runs(self, runs: list, current, chosen_number=None, store_root: Path | None = None) -> None:
         """``runs``: ``gui.run_history.RunRecord`` objects, oldest first;
         ``current``: the one the run views show; ``chosen_number``: the run
-        Results compares with it, if any."""
-        self._runs, self._current = list(runs), current
+        Results compares with it, if any. The extra runs
+        (:meth:`set_extra_runs`) come first."""
+        self._runs, self._current = list(self._extra_runs) + list(runs), current
         numbers = {r.number for r in self._runs}
         self._summaries = {n: s for n, s in self._summaries.items() if n in numbers}
         self._event_tables = {n: t for n, t in self._event_tables.items() if n in numbers}
@@ -225,6 +349,12 @@ class CompareWidget(QWidget):
             self.store_label.setText(f"Saved in {_home_relative(Path(store_root))}")
         self._update_delete_button()
         self._refresh()
+
+    def set_extra_runs(self, records: list) -> None:
+        """Runs listed before the session's, not from the run store: a
+        reproduced bundle's own run (FA-14). Each has a number of its own
+        (below 1, so no saved run has it). Call :meth:`set_runs` after."""
+        self._extra_runs = list(records)
 
     def follow_results_choice(self, number) -> None:
         """Results' "Compare with" changed: tick the shown run and ``number``
@@ -273,9 +403,93 @@ class CompareWidget(QWidget):
     def _update_delete_button(self, *_args) -> None:
         record = self._selected_record()
         shown = record is not None and self._current is not None and record.number == self._current.number
-        self.delete_button.setEnabled(record is not None and not shown)
+        extra = record is not None and record in self._extra_runs
+        self.delete_button.setEnabled(record is not None and not shown and not extra)
         self.delete_button.setToolTip("The run shown cannot be deleted." if shown
-                                      else "Remove the selected run from disk.")
+                                      else "The bundle's run stays in its folder: it is not in the run store."
+                                      if extra else "Remove the selected run from disk.")
+
+    # -- Export JSON... (FA-11) ---------------------------------------------
+
+    def export_pair(self):
+        """(a, b): the two ticked runs, the older first, when exactly two
+        are ticked, both can be read and no export goes; else None."""
+        runs = self.checked_runs()
+        if len(runs) != 2 or self._export_worker is not None or any(r.result is None for r in runs):
+            return None
+        return runs[0], runs[1]
+
+    def export_unavailable(self) -> str:
+        """Why Export JSON... is off now ("" when it is on)."""
+        if self._export_worker is not None:
+            return "Off: an export of the comparison goes. Wait for it to end."
+        runs = self.checked_runs()
+        if len(runs) != 2:
+            return (f"Off: {len(runs)} run(s) are ticked. Tick exactly two runs in Results › Compare: the file "
+                    "compares a pair, as 'compare A B --out' does.")
+        if any(r.result is None for r in runs):
+            return "Off: a ticked run could not be read back (see the Log)."
+        return ""
+
+    def _update_export_button(self) -> None:
+        reason = self.export_unavailable()
+        set_off_reason(self.export_button, not reason, reason)
+        self.export_changed.emit()
+
+    def on_export(self) -> None:
+        """Export JSON...: ask for the file, then :meth:`export_comparison`."""
+        from PySide6.QtWidgets import QFileDialog
+
+        pair = self.export_pair()
+        if pair is None:
+            reason = self.export_unavailable()
+            if reason:
+                report(self, reason.removeprefix("Off: "), kind="info")
+            return
+        a, b = pair
+        name = f"comparison_{comparison_label(a)}_{comparison_label(b)}.json".replace(" ", "_")
+        path, _filter = QFileDialog.getSaveFileName(self, "Export the run comparison as JSON", name, "JSON (*.json)")
+        if path:
+            self.export_comparison(Path(path))
+
+    def export_comparison(self, path: Path) -> bool:
+        """Write the comparison of the two ticked runs to ``path`` in a
+        worker; a toast says when it is written. False when it cannot start."""
+        pair = self.export_pair()
+        if pair is None:
+            return False
+        worker = self._export_worker = _ExportWorker(Path(path), *pair)
+        worker.finished_ok.connect(self._on_exported)
+        worker.failed.connect(self._on_export_failed)
+        _EXPORTS.add(worker)
+        worker.finished.connect(lambda: _EXPORTS.discard(worker))
+        self._update_export_button()
+        worker.start()
+        return True
+
+    def wait_for_export(self, timeout_ms: int = 30000) -> None:
+        """Wait for an export that goes (for tests and the window's close)."""
+        worker = self._export_worker
+        if worker is not None:
+            worker.wait(timeout_ms)
+            from PySide6.QtCore import QCoreApplication
+
+            QCoreApplication.processEvents()
+
+    def _end_export(self) -> None:
+        worker, self._export_worker = self._export_worker, None
+        if worker is not None:
+            worker.wait()
+        self._update_export_button()
+
+    def _on_exported(self, path: str) -> None:
+        self._end_export()
+        export_log.record("comparison_json", path)
+        report(self, f"Exported the run comparison to {path}", kind="success")
+
+    def _on_export_failed(self, message: str) -> None:
+        self._end_export()
+        report(self, f"Could not export the run comparison: {message}")
 
     def _on_delete(self) -> None:
         record = self._selected_record()
@@ -303,6 +517,7 @@ class CompareWidget(QWidget):
         QTimer.singleShot(0, self, self._refresh)
 
     def _refresh(self) -> None:
+        self._update_export_button()
         runs = self.checked_runs()
         for table in (self.summary_table, self.inputs_table, self.events_table):
             table.clear()

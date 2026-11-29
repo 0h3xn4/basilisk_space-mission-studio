@@ -48,7 +48,8 @@ Entry = Union[str, tuple[str, Sequence["Entry"]]]
 MENUS: tuple[tuple[str, tuple[Entry, ...]], ...] = (
     ("&File", ("file.new", "file.open", ("Open &Recent", (RECENT,)), "-",
                "file.save", "file.save_as", "-",
-               "file.change_history", "tools.ccsds_export", "file.export_oem", "file.export_bundle", "-",
+               "file.change_history", "tools.ccsds_export", "file.export_oem", "file.export_bundle",
+               "file.export_comparison", "-", "file.reproduce_bundle", "-",
                "file.quit")),
     ("&Edit", ("edit.undo", "edit.redo", "-", "edit.settings")),
     ("&View", ("view.inspector", "view.calculation", "view.problems", "view.explain", "-",
@@ -78,8 +79,8 @@ MENUS: tuple[tuple[str, tuple[Entry, ...]], ...] = (
                                       "budgets.pointing.remove_requirement", "-",
                                       "budgets.pointing.add_contributor", "budgets.pointing.remove_contributor",
                                       "budgets.pointing.add_sensors")), "-",
-                "tools.ccsds_check", "-",
-                "tools.reference_data", "run.check_data")),
+                "tools.link_budget", "-", "tools.ccsds_check", "-",
+                "tools.reference_data", "run.check_data", "tools.space_weather_file")),
     ("&Help", ("help.manual", "help.shortcuts", "-",
                "help.licences", "help.about")),
 )
