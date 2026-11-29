@@ -1,28 +1,34 @@
 # Reading a run's results
 
-How SpaceMissionStudio turns a run's recorded series into the figures,
-events and status marks you read:
-- the headline figures (Results › Overview, Compare, `run`);
-- the events (Timeline, `events.csv`);
-- the critical marks on the overview's cards;
-- the mission dashboard's badges.
+This page tells how SpaceMissionStudio turns the recorded series of a run
+into the figures, events and status marks that you read:
 
-Code: `spacemissionstudio/engine/run_summary.py`, `engine/events.py`,
-`gui/results_overview.py` and `gui/mission_dashboard_widget.py`. How to use
-them: [Read the results](../user-manual/read-the-results.md).
+- the headline figures (**Results › Overview**, **Results › Compare**,
+  `run`);
+- the events (the **Timeline** area, `events.csv`);
+- the critical marks on the cards of **Results › Overview**;
+- the badges of **Results › Dashboard**.
 
-Nothing here is simulated or estimated: each figure and event is read
-from what the run recorded, and appears only when the run recorded what
-it comes from.
+**Code:** `spacemissionstudio/engine/run_summary.py`, `engine/events.py`,
+`gui/results_overview.py` and `gui/mission_dashboard_widget.py`.
+
+**How to use them:** [Read the results](../user-manual/read-the-results.md).
+
+Nothing here is simulated or estimated.
+
+- The app reads each figure and event from what the run recorded.
+- A figure or event shows only when the run recorded what it comes from.
 
 ## The run's own values
 
-A run is read with the values it was run with. The parameters below, and
-`link.required_margin_db`
-([RF link, data handling and power](link-data-and-power.md)), are read
-back from the run's provenance (`configuration`). A run kept in the
-history and shown later is judged by its own rules, not by the
-configuration open now. A run without provenance uses the defaults.
+The app reads a run with the values that it was run with.
+
+- It reads the parameters below, and `link.required_margin_db`
+  ([RF link, data handling and power](link-data-and-power.md)), back from
+  the provenance of the run (`configuration`).
+- A run kept in the history and shown later is judged by its own rules,
+  not by the configuration that is open now.
+- A run without provenance uses the defaults.
 
 ## Headline figures
 
@@ -38,9 +44,9 @@ configuration open now. A run without provenance uses the defaults.
 | Eclipses, eclipse time [min] | The eclipse events below |
 | Data downlinked [Gbit] | The data-handling ledger, at the end |
 
-**Results › Overview** also shows each spacecraft's orbit after the run
-length (`engine.run_summary.overview_figures`; Compare, `run --explain`
-and the golden files keep the figures above):
+**Results › Overview** also shows the orbit of each spacecraft after the
+run length (`engine.run_summary.overview_figures`). **Results › Compare**,
+`run --explain` and the golden files keep the figures above.
 
 | Figure | Read from |
 |---|---|
@@ -48,112 +54,134 @@ and the golden files keep the figures above):
 | Altitude [km] | The distance from the centre (`position_N`) less the central body's equatorial radius, a sphere: its mean when its lowest and highest agree to 0.1 km, else a lowest and a highest altitude. None around a body without one radius (a small body) |
 
 **The mean semi-major axis change** averages over whole orbits.
-First-order mean elements still wobble at the orbital period, so a
-difference of two single samples would carry that wobble. The
-orbit's period comes from the median semi-major axis and the central
-body's GM, as the run recorded it.
+
+- First-order mean elements still oscillate at the orbital period. Thus a
+  difference of two single samples would include that oscillation.
+- The period of the orbit comes from the median semi-major axis and the
+  GM of the central body, as the run recorded it.
 
 ### How each figure was computed
 
-Each figure carries its trace (`engine.trace`), written by the summary
-from the values it computed with:
+Each figure has its trace (`engine.trace`). The summary writes it from the
+values that it computed with:
+
 - the equation, for example `da = (mean of a over the last window - mean
   of a over the first) / 1000`, with `window = N * 2 pi sqrt(a_med^3 /
   mu)`;
-- each input with its unit and source: the series it was read from
-  (`last run:`) and which sample (its last, its first, or the time of
-  the lowest value), the parameter (`parameter:
-  results.sma_window_orbits`), or the constant;
-- the values on the way: each controller's delta-V, each tank's mass at
-  the start and the end, the passes and contact time per station, the
-  umbra and penumbra eclipses.
+- each input, with its unit and source:
+  - the series that it was read from (`last run:`), and which sample (its
+    last, its first, or the time of the lowest value);
+  - the parameter (`parameter: results.sma_window_orbits`);
+  - or the constant;
+- the values on the way:
+  - the delta-V of each controller;
+  - the mass of each tank at the start and at the end;
+  - the passes and the contact time per station;
+  - the umbra and penumbra eclipses.
 
-The semi-major axis change also opens how the mean elements were made
-([Environment and data](environment-and-data.md), "Fixed rules").
+The trace of the semi-major axis change also opens the trace of the mean
+elements ([Environment data](environment-and-data.md#fixed-rules-and-why)).
 
-The central body's GM is the run's own when its provenance recorded it.
-Otherwise it is Basilisk's for the body the run's frame is centred on,
-or the Earth's, and the trace says which.
+The GM of the central body is the run's own GM when its provenance
+recorded it. Else it is Basilisk's GM for the body that the frame of the
+run is centred on, or the Earth's. The trace says which.
 
-`run --explain` prints the figures and their traces after the run. In
-the app, a card of Results › Overview opens its figure's trace in the
-Calculation panel. `tests/test_trace.py` recomputes each figure from its
-trace's inputs alone.
+Where to see the traces:
+
+- `run --explain` prints the figures and their traces after the run.
+- In the app, click a card of **Results › Overview**. The **Calculation**
+  panel shows the trace of its figure.
+- `tests/test_trace.py` computes each figure again from the inputs of its
+  trace alone.
 
 ## Events
 
-Each event is a contiguous run of samples in which a recorded series says
-the event is on, from its first to its last such sample.
+An event is a contiguous set of samples in which a recorded series says
+that the event is on. It goes from the first to the last such sample.
 
-- **Pass:** a station's `has_access` is on. The detail gives the highest
-  elevation.
+- **Pass:** the `has_access` of a station is on. The detail gives the
+  highest elevation.
 - **Eclipse:** the illumination factor is below 1, so any shading counts.
-  It is listed as **umbra** when its lowest sunlight is below
-  `umbra_sunlight_fraction` (1 %), else as **penumbra** with its lowest
-  sunlight.
-- **Burn:** a station-keeping controller's burn flag (east-west and
-  north-south for GEO), or a phasing or ROE formation controller's burn
-  state. Each carries the delta-V it gave.
-- **Thruster firing:** any thruster's on-time is above zero.
-- **Mode:** comms pointing (ground station or Sun), and the phasing and
-  ROE controllers' drifts.
-- **Downlink:** a window in which the link closes and data went down, with
-  how much.
+  - It is **umbra** when its lowest sunlight is below
+    `umbra_sunlight_fraction` (1 %).
+  - Else it is **penumbra**, with its lowest sunlight.
+- **Burn:** the burn flag of a station-keeping controller (east-west and
+  north-south for GEO), or the burn state of a phasing or ROE formation
+  controller. Each burn has the delta-V that it gave.
+- **Thruster firing:** the on-time of a thruster is more than zero.
+- **Mode:** comms pointing (ground station or Sun), and the drifts of the
+  phasing and ROE controllers.
+- **Downlink:** a window in which the link closes and data went down,
+  with how much.
 
 ### How each event was found
 
-`events.trace_of(result, event)` gives an event's trace (`engine.trace`),
-from the run, when it is asked for:
-- **The span:** the series and its rule (for example `has_access != 0`,
-  `illumination_factor < 1`, `round(state) == 1` for a phasing burn), the
-  first and last samples where the rule is true (`t_start`, `t_end`), and
-  the samples either side where it is false (`t_before`, `t_after`). The
-  event began between `t_before` and `t_start` and ended between `t_end`
-  and `t_after`: its times are known to within a recording interval.
-- **What it carries:**
-  - a burn's delta-V: the controller's cumulative delta-V at the sample
-    after the burn less at the sample before it;
-  - a downlink's data: the data downlinked by the window's last sample
-    less by the sample before it;
-  - a pass's highest elevation, at its sample;
-  - an eclipse's lowest sunlight at its sample, and umbra or penumbra
-    against `umbra_sunlight_fraction`.
+`events.trace_of(result, event)` gives the trace of an event
+(`engine.trace`), from the run, when you ask for it:
 
-Extraction and the trace use the same rules (`_BURN_SOURCES`,
-`_MODE_SOURCES` and the `_on_*` functions). `tests/test_trace.py` finds
-every event of a run again from its trace alone. In the app, **Show
-calculation** on the Timeline opens the selected event's trace.
-`events.csv` is unchanged.
+- **The span:**
+  - the series and its rule, for example `has_access != 0`,
+    `illumination_factor < 1`, or `round(state) == 1` for a phasing burn;
+  - the first and the last sample where the rule is true (`t_start`,
+    `t_end`);
+  - the samples on each side where it is false (`t_before`, `t_after`).
+
+  The event began between `t_before` and `t_start`, and ended between
+  `t_end` and `t_after`. Its times are known to within a recording
+  interval.
+- **What it carries:**
+  - the delta-V of a burn: the cumulative delta-V of the controller at
+    the sample after the burn, less at the sample before it;
+  - the data of a downlink: the data downlinked by the last sample of the
+    window, less by the sample before it;
+  - the highest elevation of a pass, at its sample;
+  - the lowest sunlight of an eclipse at its sample, and umbra or
+    penumbra against `umbra_sunlight_fraction`.
+
+The extraction and the trace use the same rules (`_BURN_SOURCES`,
+`_MODE_SOURCES` and the `_on_*` functions).
+
+- `tests/test_trace.py` finds every event of a run again, from its trace
+  alone.
+- In the app, select an event in the **Timeline** area and click **Show
+  calculation**.
 
 ## Critical marks
 
-A card on Results › Overview is neutral unless the run crosses a limit
-the scenario or the project sets. A critical card shows an icon and its
-words, as well as a colour.
+A card on **Results › Overview** is neutral unless the run crosses a limit
+that the scenario or the project sets. A critical card shows an icon and
+its words, and also a colour.
 
-- **Link margin:** the lowest margin below `link.required_margin_db`
+- **Link margin:** the lowest margin is below `link.required_margin_db`
   (0 dB): "Link margin below 0 dB".
-- **Battery:** the lowest charge at or below `battery_critical_fraction`
-  (0) of the battery's capacity. At 0 this means an empty battery:
-  "Battery empty". With a project's depth-of-discharge limit, for example
-  0.3, it reads "Battery at or below 30% of capacity". The capacity is the
-  scenario's as run; without it, only an empty battery is critical.
+- **Battery:** the lowest charge is at or below
+  `battery_critical_fraction` (0) of the capacity of the battery.
+  - At 0, this means an empty battery: "Battery empty".
+  - With a depth-of-discharge limit of a project, for example 0.3, it
+    reads "Battery at or below 30% of capacity".
+  - The capacity is the scenario's capacity as run. Without it, only an
+    empty battery is critical.
 
-The mission dashboard reads the moment under the time cursor:
+**Results › Dashboard** reads the moment under the time cursor:
+
 - **Pointing:** "Converged" while the comms-pointing error is below
   `pointing_converged_deg` (5°), else "Slewing".
 - **Link:** "Link OK" while the link closes by `link.required_margin_db`.
 - **Battery:** the state of charge, as a share of the capacity from 0 to
-  100 %. The net power is marked critical while negative.
+  100 %. The net power is critical while it is negative.
 
 ## The run's warnings
 
-A run's warnings say how to read its results; none changes them. Each
-names its rule (`engine/findings.py`): what the rule is, what it found
-against its limit, why it matters and the fix. The window lists the
-shown run's warnings in the Problems panel, their rule on hover, and
-`run --explain` and `lifetime --explain` print them. A saved run keeps them (`run.json`'s `warning_rules`, beside the
-text).
+The warnings of a run tell how to read its results. No warning changes
+them. Each warning names its rule (`engine/findings.py`): what the rule
+is, what it found against its limit, why it is important, and the
+correction.
+
+- The **Problems** panel lists the warnings of the run shown. Put the
+  pointer on a warning to see its rule.
+- `run --explain` and `lifetime --explain` print them.
+- A saved run keeps them (`warning_rules` of `run.json`, beside the
+  text).
 
 | Warning | Rule | Given when | Limit |
 |---|---|---|---|
@@ -174,10 +202,12 @@ text).
 
 ## Rules and parameters
 
-Each is a named parameter, `results.<name>`.
-`spacemissionstudio assumptions --area results` lists the values in
-effect, and a project configuration file changes them
-([Change a parameter](../user-manual/project-configuration.md)).
+Each rule is a named parameter, `results.<name>`.
+
+- `spacemissionstudio assumptions --area results` lists the values in
+  effect.
+- A project configuration file changes them
+  ([Change a parameter](../user-manual/project-configuration.md)).
 
 | Parameter | Default | Unit | What it changes | Source |
 |---|---|---|---|---|
@@ -188,18 +218,17 @@ effect, and a project configuration file changes them
 
 ## Assumptions
 
-- A figure is only as fine as the run's recording interval: a pass or an
-  eclipse starts and ends on recorded samples.
+- A figure is only as fine as the recording interval of the run: a pass
+  or an eclipse starts and ends on recorded samples.
 - The battery limit is a reading of the result, not a constraint on the
   simulation: Basilisk's battery still runs down to 0.
 
 ## Checked against
 
-- `tests/test_run_summary.py`: the figures against hand-built runs,
-  including the semi-major axis averaging and a central body other than
-  the Earth.
+- `tests/test_run_summary.py`: the figures against hand-built runs, with
+  the semi-major axis averaging and a central body other than the Earth.
 - `tests/test_events.py`: each kind of event against hand-built series.
 - `tests/gui/test_results_overview.py` and
-  `tests/gui/test_mission_dashboard_widget.py`: the marks and badges.
+  `tests/gui/test_mission_dashboard_widget.py`: the marks and the badges.
 - `tests/test_run_findings.py`: every warning of a run names its rule,
   and a saved run keeps it.
