@@ -1,80 +1,103 @@
 # Build your own scenario
 
-How to make a mission of your own: either start from a starter template,
-or build one up from an empty scenario.
+Make a mission of your own: start from a starter template, or build it
+from an empty scenario.
 
-## The quick way: start from a starter
+## Start from a starter template
 
-1. On **Home**, open **22 - Starter: your first LEO satellite**
-   (one satellite, orbit only) or **23 - Starter: complete
-   small-satellite mission** (sensors, wheels, power and a radio link).
-2. **Save As...** (Ctrl+Shift+S) and give it your own name.
-3. Change what you need in the **Scenario** area. Each template's
-   description says what to change first.
+1. On **Home**, open one of the two starter templates:
+   - **22 - Starter: your first LEO satellite**: one satellite, orbit
+     only;
+   - **23 - Starter: complete small-satellite mission**: sensors, wheels,
+     power and a radio link.
+2. Click **File › Save As...** (`Ctrl+Shift+S`) and give it a name of
+   your own.
+3. Change what you need in the **Scenario** area.
+   The template's description tells what to change first.
 
-## From an empty scenario
+## Start from an empty scenario
 
-1. **New Scenario** (Ctrl+N). Type a **Name** and set the **Epoch (UTC)**.
-   The epoch matters: it decides where the Sun and Moon are, how dense the
-   upper atmosphere is, and when ground stations see you. Leave
-   **Simulation mode** on *Orbit only* for now.
-2. **Environment** (in the scenario tree): for a satellite around Earth,
-   - tick **Enable spherical-harmonics gravity**, **Degree/order** 10;
-   - add **sun** and **moon** as third-body perturbers;
-   - set **Duration** to 1 day;
-   - leave the atmosphere on the bundled, real space-weather data.
-3. **Spacecraft**: **Add** (or **New from template...** for a 100 to
-   500 kg preset). On **Orbit / mass**:
-   - semi-major axis = 6378 km + altitude, so 6928 km for 550 km;
-   - for an Earth-observation orbit, press **Compute Sun-sync inclination
-     for this altitude** and **Compute RAAN for LTAN...** (10:30 is usual).
-     The note under the field marks the value computed; if you change it,
-     **Give a reason...** records why, and the value is then marked
-     overridden ([Computed and overridden values](../models/value-marks.md));
-   - or choose the TLE orbit type and paste a real satellite's TLE
-     (switching the orbit type asks whether to convert the orbit you
-     have or use the new page's values);
-   - or take the orbit from another tool's CCSDS OPM or OMM with
-     **Import CCSDS OPM/OMM...**
-     ([Exchange orbits with other tools](orbit-files.md#in-the-app));
-   - set **Dry mass**, and tick **Enable atmospheric drag** with its area
-     (and **Enable solar radiation pressure**).
-4. **Ground stations > Add**: a name, latitude, longitude and the lowest
-   usable elevation (10 deg is common).
-5. Check the bottom of the Scenario area. **✓ valid** means you can run; otherwise
-   the message names the field to fix, and the **Problems** panel
-   takes you to it with a double-click. **Scenario > Overview** already shows
-   the orbit type and the predicted ground passes.
-6. **Save As...** (Ctrl+Shift+S), then **Run** (`Ctrl+R`).
+1. Click **File › New Scenario** (`Ctrl+N`).
+   You should see the **General** page.
+2. Type a **Name** and set the **Epoch (UTC)**.
+   The epoch sets the positions of the Sun and the Moon. It also sets the
+   density of the upper atmosphere and the times of the ground passes.
+3. Keep **Simulation mode** at **Orbit only** for now.
+4. Click **Environment** in the scenario tree. For a satellite around the
+   Earth:
+   - tick **Enable spherical-harmonics gravity (Earth, Mars)** and set
+     **Degree/order** to 10;
+   - tick **Sun** and **Moon** under **Third-body perturbers**;
+   - set **Duration [days]** to 1.
+5. Keep the atmosphere on the bundled, real space-weather data.
+6. Click **Spacecraft** in the scenario tree, then **Add**.
+   To start from a 150, 300 or 500 kg preset, click
+   **New from template...** instead.
+7. On the spacecraft's **Orbit / mass** page, set the orbit. Use one of
+   these:
 
-## Then grow it, one step at a time
+   | Orbit input | How |
+   |---|---|
+   | **Classical elements** | Set **Semi-major axis [km]** to 6378 km plus the altitude: 6928 km for 550 km |
+   | A Sun-synchronous orbit | Click **Compute Sun-sync inclination for this altitude**, then **Compute RAAN for LTAN...** (10:30 is usual) |
+   | **Two-Line Element (TLE)** | Paste the two lines of a real satellite |
+   | A CCSDS OPM or OMM file | Click **Import CCSDS OPM/OMM...** ([Orbit files](orbit-files.md#in-the-app)) |
 
-Run after each step, so that when a result changes you know why.
+   A note under a computed field marks the value as computed. If you
+   change it, **Give a reason...** records why, and the value is then
+   overridden ([Computed and overridden values](../models/value-marks.md)).
+   When you change the orbit type, the app asks whether to convert the
+   orbit that you have.
+8. Set **Dry mass [kg]**.
+9. Tick **Enable atmospheric drag** and set its area. Tick
+   **Enable solar radiation pressure** too, if you need it.
+10. Click **Ground stations** in the scenario tree, then **Add**.
+11. Set the **Name**, the latitude, the longitude and the
+    **Minimum elevation mask [deg]** (10 deg is usual).
+12. Look at the problem count in the status bar.
+    **No problems** means that you can run. Else press `Ctrl+J` to open
+    the **Problems** panel, and double-click a problem to go to its
+    field.
+13. Click **Overview** in the scenario tree.
+    You should see the orbit type and the predicted ground passes.
+14. Click **File › Save As...** and save the scenario.
+15. Click **Run** (`Ctrl+R`).
 
-1. Switch **Simulation mode** to *Full attitude* and pick a pointing mode
-   ([Attitude and hardware](attitude-and-hardware.md)).
+## Add to it, one step at a time
+
+Run after each step. Then you know why a result changes.
+
+1. Set **Simulation mode** to **Full attitude** and choose a pointing
+   mode ([Attitude and hardware](attitude-and-hardware.md)).
 2. Add sensors and actuators.
-3. Add station keeping ([Orbit keeping and formations](orbit-keeping-and-formations.md)).
+3. Add station keeping
+   ([Orbit keeping and formations](orbit-keeping-and-formations.md)).
 4. Add power, a radio link or data handling
    ([Power, link and data](power-link-and-data.md)).
 5. Add a [Mission Sequence](mission-sequence.md).
 
-Template 23 is this process, finished.
+Template 23 is the result of these steps.
 
-## As text instead
+## Edit the scenario as text
 
-**Form · JSON**, at the top of the Scenario area, shows the scenario as
-the file it is saved as, and edits it. Press `Ctrl+Space` for the fields
-an object can still have, each with its default, and the choices or names
-a field takes; the key under the cursor is described under the text.
-Every problem is underlined where it is, `Ctrl+.` offers a fix, and `F2`
-renames a spacecraft, ground station or part everywhere
+Click **JSON** at the top of the **Scenario** area. The page shows the
+scenario as the text of its file, and you can edit it.
+
+| Key | Does |
+|---|---|
+| `Ctrl+Space` | Shows the fields that an object can have, with their defaults, and the values that a field takes |
+| `Ctrl+.` | Offers a fix for the problem under the cursor |
+| `F2` | Renames a spacecraft, a ground station or a part everywhere |
+
+The page underlines each problem where it is, and describes the key
+under the cursor. Click **Form** to go back to the forms
 ([the JSON page](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor)).
 
-## From Python instead
+## Build it in Python
 
 [`examples/build_a_scenario.py`](../../examples/build_a_scenario.py)
-builds the same kind of scenario in code and prints the summary that **Scenario > Overview** shows.
+builds the same kind of scenario in code. It prints the summary that
+**Scenario › Overview** shows.
 
 **More detail:** User Manual section 6,
 [Building your own scenario, step by step](../../USER_MANUAL.md#building-your-own-scenario-step-by-step).

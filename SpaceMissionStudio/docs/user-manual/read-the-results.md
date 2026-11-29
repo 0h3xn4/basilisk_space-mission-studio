@@ -1,154 +1,202 @@
 # Read the results
 
-How to find what a run produced: plots, events, reports, the time cursor
-and the exported files.
+Find what a run made: the plots, the events, the reports, the time
+cursor and the exported files.
 
-## Where things are
+## Where the results are
 
 | Where | What it shows | Needs a run? |
 |---|---|---|
-| **Results > Overview** | The shown run's headline figures (click one for how it was computed), and its provenance | Yes |
-| **Results > Plots** | A catalog of the run's plots and a grid of up to six, with a readout | Yes |
-| **Results > Dashboard** | Pointing mode, power and link at a glance (for a comms-pointing spacecraft) | Yes |
-| **Results > Output** | What each `report` command in a Mission Sequence recorded | Yes |
-| **Results > Monte Carlo** | The spread of a batch (shown when the scenario has Monte Carlo on or a batch is open) | A batch |
-| **Results > Model Analyses** | Disturbance torques, blinding, shading and the other analyses on the 3D model (shown after a run that asked for them; [Analyses built on the 3D model](model-analyses.md#analyses-of-a-run)) | Yes |
-| **Timeline** | Passes, eclipses, burns and mode changes, as a timeline and a table | Yes |
-| **Results > Compare** | Two or more saved runs: a summary with differences, the inputs that differ, events, plots | Two runs |
-| **Run > Run** | What the next run uses, for the mode chosen beside **Run** (single, Monte Carlo or SIL) | No |
-| **Run > History** | Every run kept, newest first, with its status, start and duration; **Show everything recorded** opens a run's whole record | Yes |
-| **Run > Log** | What the app logged in this session, with every message a toast showed; a failed run opens it | No |
-| **Run > End of Life** | Orbital lifetime and deorbit check | No |
-| **Budgets > Equipment** | The equipment list, power modes, system modes and power settings, as tables you edit ([Equipment list and power budget](budgets.md)) | No |
-| **Budgets > Power** | The power budget per system mode: per item, subsystem and bus, with margins and losses | No |
-| **Budgets > Mass** | The mass budget with the equipment list and the AIAA S-120 growth allowances | No |
-| **Budgets > Propellant** | Delta-V and propellant budget (until 2.10.0: **Run > Budget**) | No (better after a run) |
-| **Run > Design Checks** | The 3D model's fields of view, thrusters and plumes, mass budget and launcher envelope ([Check the design](model-analyses.md#check-the-design-no-run)) | No |
-| **Reports > Exports** | Every export the app makes, where it is made, and when this machine last wrote one | No |
-| **Reports > Flight Software** | Export the flight software, or run it in the loop | No |
-| Right: **Inspector** | The field you are in: its value, accepted range and help | No |
-| Right: **Calculation** | How a number was computed: its equation, its inputs with their units and sources; **Show calculation** opens it | No |
-| **Scenario > Overview** | What the scenario is set up to do, and warnings before you run | No |
-| **Scenario > Assumptions** | Every named parameter with its value, unit and source ([Change a parameter](project-configuration.md)) | No |
-| Bottom: **Problems** | What does not validate or looks implausible, by severity, field and object; double-click one to go to its field | No |
-| **Reference data** window (status bar, or **Settings > Reference data**) | Every reference data file, its status and where it came from | No |
+| **Results › Overview** | The headline figures of the shown run (click one to see how it was computed), and its provenance | Yes |
+| **Results › Plots** | A catalog of the plots of the run, and a grid of up to six plots, with a readout | Yes |
+| **Results › 3D View** | The run in 3D and on a map ([3D View](3d-view.md)) | Yes |
+| **Results › Dashboard** | The pointing mode, the power and the link at the time cursor (for a comms-pointing spacecraft) | Yes |
+| **Results › Output** | What each `report` command of a Mission Sequence recorded | Yes |
+| **Results › Compare** | Two or more saved runs: a summary with the differences, the inputs that differ, the events, the plots | Two runs |
+| **Results › Monte Carlo** | The spread of a batch. Shown when the scenario has Monte Carlo on, or a batch is open | A batch |
+| **Results › Model Analyses** | Disturbance torques, blinding, shading and the other analyses of the 3D model. Shown after a run that asked for them ([Analyses of a run](model-analyses.md#analyses-of-a-run)) | Yes |
+| **Timeline** | The passes, eclipses, burns and mode changes, as a timeline and a table | Yes |
+| **Run › Run** | What the next run uses, for the run mode beside **Run** (**Single run**, **Monte Carlo** or **SIL**) | No |
+| **Run › History** | Every kept run, newest first, with its status, start and duration. **Show everything recorded** opens the full record of a run | Yes |
+| **Run › Log** | What the app logged in this session, with each message of a notification. A failed run opens it | No |
+| **Run › End of Life** | The orbital lifetime and the deorbit check ([Lifetime](lifetime-and-budget.md)) | No |
+| **Run › Design Checks** | The fields of view, thrusters and plumes, mass budget and launcher envelope of the 3D model ([Check the design](model-analyses.md#check-the-design-no-run)) | No |
+| **Run › Thermal** | The thermal analysis of the last run ([Thermal analysis](thermal.md)) | Yes |
+| **Run › Plan** | The operations plan ([Operations planning](operations.md)) | No |
+| **Budgets › Equipment** | The equipment list, the power modes, the system modes and the power settings, as tables that you edit ([Equipment list and power budget](budgets.md)) | No |
+| **Budgets › Power** | The power budget of each system mode: by item, subsystem and bus, with margins and losses | No |
+| **Budgets › Mass** | The mass budget with the equipment list and the AIAA S-120 growth allowances | No |
+| **Budgets › Pointing** | The pointing error budget | No |
+| **Budgets › Propellant** | The delta-V and propellant budget | No (better after a run) |
+| **Reports › Exports** | Every export of the app, where the app makes it, and when this computer last wrote one | No |
+| **Reports › Flight Software** | Export the flight software, or fly it in the loop | No |
+| **Inspector** (at the right, `Ctrl+I`) | The field that you are in: its value, its allowed range and its help | No |
+| **Calculation** panel (at the right) | How a number was computed: its equation, and its inputs with units and sources. **Show calculation** opens it | No |
+| **Scenario › Overview** | What the scenario does, and the warnings before you run | No |
+| **Scenario › Assumptions** | Every named parameter with its value, unit and source ([Change a parameter](project-configuration.md)) | No |
+| **Problems** panel (at the bottom, `Ctrl+J`) | What does not validate or looks wrong, by severity, field and object. Double-click a problem to go to its field | No |
+| **Reference data** window (**Tools › Reference Data...**) | Every reference data file, its status and its source | No |
 
 ## Find a plot
 
-1. On **Results > Plots**, type a few letters in **Search plots**, for example
-   `altitude` or `rw_speeds`, and press Enter, or click a plot in the
-   catalog. Hover an entry to see its code name (for example
-   `sat-1.position_N`), which is also its CSV file name.
-2. Or click one of the **Suggested** buttons: the series the scenario's
-   description points at.
-3. Tick more plots to see them together (up to six); **Layout** sets the
-   grid, and the plots always fill it: clear a tick and the grid shrinks,
-   and a spare cell is taken by the last plot. Zooming one zooms them all.
-   The grid is kept for the scenario.
-4. **X-axis** switches every plot between elapsed time, the calendar date
-   and the orbit number. **Events** draws eclipses, passes and burns
-   behind the lines.
-5. Point at a plot: the readout under the catalog lists every shown
-   value at that moment, with units.
+1. Click **Results** on the navigation rail, then the tab **Plots**.
+2. Type some letters in **Search plots**, for example `altitude` or
+   `rw_speeds`, and press `Enter`. Or click a plot in the catalog.
+   Put the pointer on an entry to see its code name, for example
+   `sat-1.position_N`. It is also the name of its CSV file.
+3. Or click one of the buttons after **Suggested:**.
+   They show the series that the description of the scenario names.
+4. To show more plots together (up to six), tick them.
+   **Layout:** sets the grid. The plots always fill it. When you clear a
+   tick, the grid becomes smaller, and the last plot takes a spare cell.
+   When you zoom one plot, all of them zoom. The app keeps the grid for
+   the scenario.
+5. To change the time axis of every plot, use **X-axis:**: the elapsed
+   time, the calendar date or the orbit number.
+6. To draw events behind the lines, use the buttons after **Events:**:
+   **Passes**, **Eclipses**, **Burns**, **Thruster firings**, **Modes**,
+   **Downlinks**.
+7. Put the pointer on a plot.
+   The readout under the catalog lists each shown value at that time,
+   with its unit.
 
 ## Compare two runs
 
-Run again after a change, then open **Results > Compare**. The run and the one
-before it are ticked; tick others to add them. The oldest ticked run is
-the base:
+1. Change the scenario and run it again.
+2. Click **Results › Compare**.
+   The run and the one before it are ticked. Tick other runs to add
+   them. The oldest ticked run is the base.
 
-* **Summary**: delta-V, propellant, link margin, battery, passes,
-  eclipses, data and more, with a **Δ** column per run.
-* **Inputs**: what you changed, old to new.
-* **Events**: each kind of event counted, with its total time.
-* **Plots**: one series of every ticked run, overlaid.
+| Tab | What it shows |
+|---|---|
+| **Summary** | Delta-V, propellant, link margin, battery, passes, eclipses, data and more, with a **Δ** column for each run |
+| **Inputs** | What you changed, old to new |
+| **Events** | The number of each kind of event, with its total time |
+| **Plots** | One series of each ticked run, one over the other |
 
-Every run is saved in `~/.spacemissionstudio/runs` (the newest 20), so
-you can compare with a run from an earlier session: opening a scenario
-lists its own earlier runs (those of a scenario with the same name).
-**Delete run...**
-removes one. On **Results > Plots**, **Compare with** draws an earlier run's
-curves dashed, and **Input differences...** lists what differs.
+The app keeps the newest 20 runs in `~/.spacemissionstudio/runs`. So you
+can compare with a run of an earlier session. When you open a scenario,
+the app lists its earlier runs (the runs of a scenario with the same
+name). **Delete run...** removes one.
 
-![Results > Compare with two runs of template 22, one day and two days long: the summary with a difference column](../images/compare_tab.png)
+On **Results › Plots**, **Compare with:** draws the curves of an earlier
+run as dashed lines, and **Input differences...** lists what differs.
 
-On the **Timeline**, the search box (**Ctrl+F**) and the station list
-narrow the timeline and the table. Each value has its own column with
-its unit, such as "Max elevation [deg]". Select rows and press
-**Ctrl+C** to paste them into a spreadsheet; the arrow keys move the
-time cursor from event to event. **Show calculation** says how the
-selected event was found: the series and rule behind it, and the samples
-it starts and ends on.
+![Results › Compare with two runs of template 22, one day and two days long: the summary with a difference column](../images/compare_tab.png)
+
+## Use the Timeline
+
+1. Press `Ctrl+6`, or click **Timeline** on the navigation rail.
+2. To find events, type in **Search events (Ctrl+F)**, or choose a
+   station.
+   The search and the station narrow the timeline and the table.
+3. Read the table.
+   Each value has its own column with its unit, for example
+   "Max elevation [deg]".
+4. To copy rows into a spreadsheet, select them and press `Ctrl+C`.
+5. To see how the app found an event, select it and click
+   **Show calculation**.
+   You should see the series and the rule, and the samples where the
+   event starts and ends.
+
+The arrow keys move the time cursor from event to event.
 
 ![The Timeline after a run of template 22: a timeline of the Berlin passes and the eclipses, above a table of every event](../images/events_tab.png)
 
-## Look at one moment
+## Look at one time
 
-Click a plot, or click on the **Timeline**, to set the **time
-cursor**, or press **Alt+Right** in Results. A red line marks it
-on every view; the Timeline says what is in progress then, and
-**Results > Dashboard** shows the values at that moment. In Results
-**Alt+Left**/**Alt+Right** move it a sample (with **Shift**, ten),
-**Alt+PgUp**/**Alt+PgDown** to the previous or next event, and
-**Alt+Home**/**Alt+End** to the run's start or end (the Time Cursor
-commands). **Clear Time Cursor**, at the top of Results and the Timeline
-(**Alt+Backspace**), removes it.
+1. To set the time cursor, click a plot or the **Timeline**.
+   Or press `Alt+Right` in the **Results** area.
+   You should see a red line on each view. The **Timeline** tells what
+   happens at that time, and **Results › Dashboard** shows the values.
+2. Move the cursor with the keys (**Go › Time Cursor**):
+
+   | Keys | Moves the cursor |
+   |---|---|
+   | `Alt+Left`, `Alt+Right` | One sample back or on |
+   | `Alt+Shift+Left`, `Alt+Shift+Right` | Ten samples back or on |
+   | `Alt+PgUp`, `Alt+PgDown` | To the previous or the next event |
+   | `Alt+Home`, `Alt+End` | To the start or the end of the run |
+
+3. To remove the cursor, press `Alt+Backspace`, or click
+   **Clear Time Cursor** at the top of the **Results** area or the
+   **Timeline**.
 
 ## Units
 
-Every axis and number shows its unit. The plots use display units
-(**Display units (altitudes in km, °, h)**): altitudes and semi-major
-axes in km, angles in degrees, body rates in degrees per second, wheel
-speeds in RPM, the elapsed time in hours since t0 (TDB, the simulation's
-clock). Position stays in m, velocity and delta-V in m/s. To see the values as the run recorded them, in SI (m, rad,
-rad/s, s), as the CSV exports hold them, choose **Settings > Appearance >
-Plot units > As recorded**. The Thermal plots' time axis follows the same
-choice. The exports are SI either way.
+Each axis and each number shows its unit. By default, the plots use
+display units (**Display units (altitudes in km, °, h)**):
 
-Each line of a plot has its own colour, and the first six colours are
-easy to tell apart, also with a colour-vision deficiency. A plot with
-more than one line always has a legend, so colour is never the only cue.
+| Quantity | Display unit |
+|---|---|
+| Altitudes, semi-major axes | km |
+| Angles | deg |
+| Body rates | deg/s |
+| Wheel speeds | RPM |
+| Elapsed time | h since t0 (TDB, the clock of the simulation) |
+| Position | m |
+| Velocity, delta-V | m/s |
+
+You can see the values as the run recorded them, in SI units (m, rad,
+rad/s, s) as in the CSV exports. Go to **Settings › Appearance › Plot units**.
+Choose **As recorded (SI, as the CSV exports)**. The time axis of the
+**Thermal** plots follows the same choice. The exports are in SI units
+in all cases.
+
+Each line of a plot has its own colour. The first six colours are easy to
+tell apart, also with a colour-vision deficiency. A plot with more than
+one line always has a legend, so colour is never the only sign.
 
 ## Save what you see
 
-| Button | Writes |
+| Where | Button | Writes |
+|---|---|---|
+| **Results › Plots** | **Export CSV...** | Every series, in SI units, one `.csv` for each series |
+| **Results › Plots** | **Save PNG...**, **Save SVG...** | The selected plot (click a plot to select it) |
+| **Results › Plots** | **Export all...** | Every shown plot as PNG or SVG, with its data as CSV and `provenance.json` |
+| **Results › Plots** | **Export all... › Reproduction bundle...** (or **File › Export Reproduction Bundle...**) | The shown run as a folder that `spacemissionstudio reproduce` runs again and compares: each series, the provenance, the scenario as run and copies of the files that it refers to |
+| **Results › Plots** | **Export all... › CCSDS ephemeris (OEM)...** (or **File › Export Ephemeris as CCSDS OEM...**) | The trajectory of each spacecraft as a CCSDS OEM, for GMAT, STK or another tool ([Exchange orbits with other tools](orbit-files.md#in-the-app)) |
+| **Timeline** | **Export CSV...** | The events shown, in seconds and UTC, one column for each measured value |
+| **Timeline** | `Ctrl+C` | The selected rows, as tab-separated text |
+| **Results › Output** | **Export CSV...** | Every report, in SI units |
+
+**Reports › Exports** lists every export with the view that makes it,
+and when the app last wrote it.
+
+### What each export records
+
+Each export records its provenance: the software versions, the checksum
+of each input, and the warnings of the run. So you can tell later what
+made it and what it was warned of.
+
+- A run from a saved file without unsaved edits also records the name of
+  the file and the checksum of its bytes. If an older version wrote the
+  file, it records what loading changed.
+- It records the values that the run used and that your file does not
+  give (`effective_defaults` in `provenance.json`). Examples are the
+  attitude gains from the inertia of the spacecraft and the 90 deg field
+  of view of a sun sensor. Another is the inertia of a wheel from the
+  Basilisk catalogue (`device_parameters`). A `null` there means
+  that the engine set nothing, and the Basilisk value applies.
+
+| Export | Where its provenance is |
 |---|---|
-| Results: **Export CSV...** | Every series, in SI units, one `.csv` per series |
-| Results: **Save PNG...** / **Save SVG...** | The selected plot (click a plot to select it) |
-| Results: **Export all...** | Every shown plot as PNG or SVG, with its data as CSV and `provenance.json` |
-| Results: **Export all...** › **Reproduction bundle...** | The shown run as a folder that `spacemissionstudio reproduce` runs again and compares: every series, the provenance, the scenario as run and copies of the files it refers to |
-| Results: **Export all...** › **CCSDS ephemeris (OEM)...** | Each spacecraft's trajectory as a CCSDS OEM, for GMAT, STK or another tool ([Exchange orbits with other tools](orbit-files.md#in-the-app)) |
-| Timeline: **Export CSV...** | The events shown, in seconds and UTC, one column per measured value |
-| Timeline: **Ctrl+C** | The selected rows, as tab-separated text |
-| Results > Output: **Export CSV...** | Every report, in SI units |
-
-Every export records its provenance: the software versions, the
-checksum of every input, and the run's warnings, so you can tell later
-exactly what produced it and what it was warned of. A run started from a
-saved file with no unsaved edits also records the file's name and the
-checksum of its bytes, and what loading it changed if it was written by
-an older version.
-
-It also records the values the run used that your file does not give
-(`effective_defaults` in `provenance.json`). For example, the attitude
-gains worked out from the spacecraft's inertia, a sun sensor's 90 deg
-field of view, or a wheel's inertia from Basilisk's catalogue
-(`device_parameters`). A `null` there means the engine set nothing and
-Basilisk's own value applies.
-The Results export writes a `provenance.json` into its folder; the
-Timeline and Output exports write `<file>.provenance.json` beside
-the CSV; PNG and SVG files carry it inside the image. **Reports > Exports**
-lists every export with the view that makes it and when it was last
-written.
+| **Results › Plots** exports | `provenance.json` in the folder |
+| **Timeline** and **Results › Output** exports | `<file>.provenance.json` beside the CSV |
+| PNG and SVG files | In the image |
 
 ## From the command line
 
 `spacemissionstudio run scenario.json --out-dir out` writes the same CSV
 files, `events.csv` and `provenance.json` into `out/`, and
-`scenario_as_run.json`, the scenario as it was run. Add `--oem` for the
-CCSDS ephemeris, `--bundle` for a reproduction bundle, `--explain` for how
-each headline figure was computed, and `--save` to keep the run for
-`spacemissionstudio runs` and `compare`.
+`scenario_as_run.json`: the scenario as the run used it.
+
+| Flag | Adds |
+|---|---|
+| `--oem` | The CCSDS ephemeris |
+| `--bundle` | A reproduction bundle |
+| `--explain` | How each headline figure was computed |
+| `--save` | Keeps the run for `spacemissionstudio runs` and `compare` |
 
 **More detail:** User Manual section 7,
 [Reading the results](../../USER_MANUAL.md#7-reading-the-results).

@@ -1,46 +1,49 @@
 # Add your own models and rules (plugins)
 
-How to give SpaceMissionStudio your organization's own models, checks
-and parameters without editing its code: write them in a small Python
-package of your own, install it next to SpaceMissionStudio, and they are
-there, recorded with every run like the built-in ones.
+Add the models, checks and parameters of your organization without a
+change to the code of SpaceMissionStudio.
+
+Write them in a small Python package of your own, and install it next to
+SpaceMissionStudio. The app then loads them, and records them with each
+run, as it does its own.
 
 ## What a plugin can add
 
-| It can add | How it shows | Recorded |
+| It can add | Where it shows | Recorded |
 |---|---|---|
-| **Parameters** of its own, `<plugin>.<name>` | On the Assumptions page and in `assumptions`, set in a project configuration file like any other ([Change a parameter](project-configuration.md)) | In the run's configuration |
-| **Rules**: a pre-run check, with its rule, why it matters and how to fix what it finds | With the other pre-run warnings, under the rule `<plugin>.<rule>` | In the run's warnings |
-| **Models** of a choice that takes one (below) | As one more model of that choice, with its method, inputs, outputs, assumptions, references and evidence | In the run's models, naming the plugin |
+| **Parameters** of its own, `<plugin>.<name>` | On the **Assumptions** page and in `assumptions`. A project configuration file sets them, as any other parameter ([Change a parameter](project-configuration.md)) | In the configuration of the run |
+| **Rules**: a pre-run check, with its rule, why it matters and how to fix what it finds | With the other pre-run warnings, under the rule `<plugin>.<rule>` | In the warnings of the run |
+| **Models** for a choice that takes one (below) | As one more model of that choice, with its method, inputs, outputs, assumptions, references and evidence | In the models of the run, with the name of the plugin |
 
-The choices that take a plugin's model:
+These choices take the model of a plugin:
 
-| Choice | The plugin's model gives |
+| Choice | The model of the plugin gives |
 |---|---|
-| `link.atmospheric_loss` | `implementation(rf_link, elevation_deg, scenario)`: the loss [dB] at that elevation. It is in the link margin, the margin series and the live link of data handling and flight software, as the ITU-R P.676 model is, and the link-budget calculation shows it as "Atmospheric gases". |
-| `power.degradation` | `implementation(years, scenario)`: F(t) [-], the fraction the arrays keep after that many years in orbit. The ultraviolet and thermal-cycling factors apply as for the built-in models. |
-| `propellant_budget.margin_policy` | No code: the margins it sets (`sets`) are the model. |
+| `link.atmospheric_loss` | `implementation(rf_link, elevation_deg, scenario)`: the loss [dB] at that elevation. The loss is in the link margin, the margin series and the live link of data handling and flight software, as for the ITU-R P.676 model. The link-budget calculation shows it as "Atmospheric gases" |
+| `power.degradation` | `implementation(years, scenario)`: F(t) [-], the fraction that the arrays keep after that many years in orbit. The ultraviolet and thermal-cycling factors apply, as for the built-in models |
+| `propellant_budget.margin_policy` | No code: the margins that it sets (`sets`) are the model |
 
-What a plugin **cannot** add is anything Basilisk must simulate: a
-sensor, an actuator, a flight-software mode, an atmosphere or a shadow
-model. Those are wired into the simulation and still need
-SpaceMissionStudio's code.
+A plugin **cannot** add something that Basilisk must simulate: a sensor,
+an actuator, a flight-software mode, an atmosphere or a shadow model.
+These are part of the simulation, and they need a change to the code of
+SpaceMissionStudio.
 
-A plugin is Python code: it runs with your rights, as any package you
-install does. Install only plugins you trust.
+**Caution:** a plugin is Python code. It runs with your rights, as each
+package that you install does. Install only plugins that you trust.
 
-## Write one
+## Write a plugin
 
-A plugin is a function `register(api)` that the package names as an entry point
-in the group `spacemissionstudio.models`. The entry point's name
-(`acme` below) is the plugin's name: the area of its parameters and the
-prefix of its rules. It must be new: lower-case letters, digits and
-underscores, and not one of SpaceMissionStudio's own areas.
+A plugin is a function `register(api)`. The package names it as an
+entry point in the group `spacemissionstudio.models`. The name of the
+entry point (`acme` below) is the name of the plugin: the area of its
+parameters and the prefix of its rules. The name must be new. Use
+lower-case letters, digits and underscores, and not one of the areas of
+SpaceMissionStudio.
 
-This example adds one parameter of each model, a check and three models.
-Its references are placeholders: put your own document's number there.
-The code below is run as it is by the tests
-(`tests/test_plugins.py`), so it works.
+This example adds four parameters, a check and three models. Its
+references are placeholders: put the number of your own document there.
+The tests (`tests/test_plugins.py`) run the code below as it is, so it
+works.
 
 ```python
 """acme_rules: ACME's own SpaceMissionStudio models and checks."""
@@ -115,20 +118,21 @@ def register(api):
         enough_stations, parameter=stations)
 ```
 
-A check gives one item for each thing it finds: the message, or the
-message, the value found and the limit. A check that fails to run says
-so in a warning ("check not run"); it does not stop the other checks.
+A check gives one item for each thing that it finds: the message, or the
+message, the value found and the limit. When a check fails to run, the
+app gives a warning ("check not run"). The other checks continue.
 
-Declare the entry point in your package's `pyproject.toml`, and install
-it in the same Python environment as SpaceMissionStudio
-(`pip install -e .` while you work on it):
+1. Declare the entry point in the `pyproject.toml` of your package:
 
-```toml
-[project.entry-points."spacemissionstudio.models"]
-acme = "acme_rules:register"
-```
+   ```toml
+   [project.entry-points."spacemissionstudio.models"]
+   acme = "acme_rules:register"
+   ```
 
-## Check it
+2. Install the package in the same Python environment as
+   SpaceMissionStudio. While you work on it, use `pip install -e .`.
+
+## Check the plugin
 
 ```console
 $ spacemissionstudio plugins
@@ -138,20 +142,24 @@ acme  (acme-rules 1.0)
   models: link.atmospheric_loss: acme_flat, power.degradation: acme_linear, propellant_budget.margin_policy: acme_margins
 ```
 
-The Assumptions page names the loaded plugins under its file field, and
+In the app, click **Assumptions** in the scenario tree. The line
+**Plugins:** under the file field names the loaded plugins. The page
 lists their parameters with the others, as `spacemissionstudio
-assumptions` does. Their models are among the values each choice may take.
+assumptions` does. Their models are in the values that each choice can
+take.
 
-A plugin that fails to load (an error in `register`, a name already
-taken, a model of a choice that takes none) is left out, with everything
-it had added taken back, and the reason is shown on the Assumptions page
-and by `plugins`. That command then exits with status 5.
-The other plugins still load. `SPACEMISSIONSTUDIO_PLUGINS=0` in the
-environment loads none.
+A plugin can fail to load: an error in `register`, a name that is
+already used, or a model for a choice that takes none. Then the app
+leaves it out, and removes all that it added. The **Assumptions** page
+and `plugins` give the reason, and `plugins` exits with status 5. The
+other plugins still load.
+
+To load no plugin, set `SPACEMISSIONSTUDIO_PLUGINS=0` in the
+environment.
 
 ## Choose its models
 
-A plugin's models are chosen like the built-in ones, in the project
+Choose the models of a plugin as the built-in ones, in the project
 configuration file:
 
 ```yaml
@@ -163,13 +171,14 @@ parameters:
 
 ## What a run records
 
-- The provenance (`provenance.json`, Results › Provenance) lists the
-  plugins loaded: name, distribution, version and what each added.
-- Each model used is recorded with its plugin's name.
-- Each value is recorded where it came from, as for the built-in parameters.
+- The provenance (`provenance.json`, **Results › Overview ›
+  Provenance**) lists the loaded plugins: the name, the distribution, the
+  version and what each one added.
+- The run records each model that it used, with the name of its plugin.
+- It records where each value came from, as for the built-in parameters.
 - A colleague who opens your exported file sees which plugins it needs.
-  A configuration that chooses a plugin's model is refused, naming the
-  model, where the plugin is not installed.
+  Where the plugin is not installed, the app refuses a configuration
+  that chooses its model, and names the model.
 
 ---
 
