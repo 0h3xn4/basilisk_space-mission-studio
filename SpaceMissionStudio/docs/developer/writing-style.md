@@ -94,7 +94,7 @@ here and in every document of the list in `tests/test_writing_style.py`.
 | Area | Pages and main buttons |
 |---|---|
 | **Home** | The template cards in nine categories; in a card's details **Open template** and **Customize and open...**; **New blank scenario**; **Open a scenario file...**; the card **Fetch or update reference data?** with **Fetch now** and **Not now** |
-| **Scenario** | **Form** and **JSON** (the JSON page); **3D Model**; **Change History**. The tree: **Overview** (Explain), **General**, **Environment**, **Spacecraft** (each spacecraft: **Orbit / mass**, **Power / propulsion / link budget**, **3D model**, **Budget (AD10)**), **Ground stations**, **Mission sequence**, **Monte Carlo**, **Assumptions** |
+| **Scenario** | **Form** and **JSON** (the JSON page); **3D Model**; **Change History**. The tree: **Overview** (Explain), **General**, **Environment**, **Spacecraft** (each spacecraft: **Orbit / mass**, **Sensors / actuators** and **Attitude control** in full attitude, **Power / propulsion / link budget**, **3D model**, **Budget (AD10)**), **Ground stations**, **Mission sequence**, **Monte Carlo**, **Assumptions** |
 | **Run** | Tabs **Run**, **End of Life**, **Design Checks**, **Thermal**, **Plan**, **History**, **Log**; buttons **Run**, **Cancel Run**, **Check Reference Data** |
 | **Results** | Tabs **Overview**, **Plots**, **3D View**, **Dashboard**, **Output**, **Compare**, and **Model Analyses** and **Monte Carlo** when the run has them |
 | **Budgets** | Tabs **Equipment**, **Power**, **Mass**, **Pointing**, **Propellant** |
@@ -123,7 +123,7 @@ here and in every document of the list in `tests/test_writing_style.py`.
 | **View** | **Inspector**, **Calculation**, **Problems**, **Explain**, **Own Windows**, **3D View**, **Menu Bar**, **Status Bar: All Details**, **Navigation: Icons Only**, the three themes, **Reset Layout**, **Command Palette...** (`Ctrl+K`) |
 | **Go** | **Go to Home** to **Go to Reports** (`Ctrl+1` to `Ctrl+7`), **Time Cursor** |
 | **Run** | **Run** (`Ctrl+R`), **Cancel Run** (`Esc`), **Run Mode**, **Live plot**, **End of Life**, **Budget**, **Design Checks**, **Thermal**, **Plan**, **Open Monte Carlo Results...**, **Run This Case** (`Ctrl+Shift+R`) |
-| **Tools** | **3D Model...**, **Flight Software**, **Scenario**, **Budgets**, **Pointing Budget**, **Link Budget at a Geometry...**, **Check a CCSDS File...**, **Reference Data...**, **Check Reference Data**, **Space-Weather File of the Run** |
+| **Tools** | **3D Model...**, **Flight Software**, **Scenario** (add a spacecraft or a ground station, the generators), **Budgets**, **Pointing Budget**, **Link Budget at a Geometry...**, **Check a CCSDS File...**, **Reference Data...**, **Check Reference Data**, **Space-Weather File of the Run** |
 | **Help** | **User Manual** (`F1`), **Keyboard Shortcuts** (`Ctrl+/`), **Third-Party Licences...**, **About SpaceMissionStudio** |
 
 ### Things and files

@@ -7065,6 +7065,101 @@ and improved with ASD-STE100 Simplified Technical English. Group 4 is the
   rule `import.power_defaults` (`engine/findings.py`). The term list
   calls it the **Scenario** area. `BACKLOG.md`, "Later", has an item.
 
+## Documentation in Simplified Technical English, group 2: the how-to guides (2026-11-29)
+
+The 28 pages of `docs/user-manual/` are rewritten by the writing standard
+(decision DOC-1) and added to `CHECKED` as `GROUP_2` in
+`tests/test_writing_style.py`. Group 1 is decisions DOC-1 to DOC-9, group 4
+DOC-10 to DOC-15.
+
+- **Decision DOC-16: one form for a how-to page.** A title, one line
+  that says what the page is for, a "Before you start" line where the
+  task needs something first, then numbered steps: one action a step,
+  imperative, 20 words at most, and "You should see ..." after the steps
+  whose result matters. Options, fields, files and outcomes are short
+  tables, not paragraphs. A page links to the User Manual or the model
+  page for the method instead of explaining it again (the Monte Carlo
+  page now points to the command-line page for the options of
+  `monte-carlo`). **Why:** the owner asked for less prose; a step list
+  is checkable against the window, one step at a time. The pages are
+  about 15 % longer in words: STE keeps the articles, a long sentence
+  becomes two, and a list of options becomes a table with a header.
+- **Decision DOC-17: the window's labels, with the code beside them.**
+  The pages name what the window shows: the FSW modes by their labels
+  (**Target pointing**, with `locationPointing` in code), the bodies as
+  the lists show them (**Sun**, **Moon**, **Mars barycentre**,
+  **433 Eros**), each field with its unit as its form row writes it
+  (**Duration [days]**, **Minimum elevation mask [deg]**). The code
+  names stay where a user types them (the JSON page, a configuration
+  file, the command line).
+- **Decision DOC-18: every anchor stays.** Each heading that a link
+  points to (from the repository, `spacemissionstudio/help/`, the
+  compliance documents, the code and the CHANGELOG) keeps its text:
+  `#reproduce-a-result`, `#3d-models`, `#in-the-app`, `#work-offline`,
+  `#choose-a-model`, `#power-panel-and-battery`, `#build-a-constellation`,
+  the four of the operations page, the four of the IDM-CIC page, the two
+  of the thermal page, the three of the model analyses page and
+  `#equipment-stowed-configuration-materials-and-the-analyses`. One
+  heading that no link used is renamed ("Set up a batch" is "Prepare a
+  batch": "set up" is on the list of words not to use). Every relative
+  link and anchor of the SpaceMissionStudio Markdown files resolves (a
+  script with GitHub's heading slugs). `scripts/sync_help.py` copies only
+  `USER_MANUAL.md` and its images, so it was not run.
+- **Decision DOC-19: printed output is what the commands print now.**
+  `validate` prints schema version 8; the lifetime of template 22 with
+  the bundled space weather is 2047-04-08 (it was 2047-04-07); the
+  example of `model` is template 28's real output, not an output for a
+  file that does not exist; the first lines of `assumptions` are the
+  real ones. The blocks that tests read are byte for byte as before: the
+  `budgets` and `pointing` examples and the `budgets` output of
+  `budgets.md`, the plugin and the `plugins` output of `plugins.md`.
+- **Decision DOC-20: stale facts corrected.** Each is in the HISTORY
+  entry of this work. The main ones: "✓ valid" at the bottom of the
+  Scenario area (the status bar's problem count says **No problems**);
+  **File › New from template** (no such item: Home or the palette);
+  **Ctrl+K** for the CCSDS export and check (they are **File › Export
+  Orbits as CCSDS...** and **Tools › Check a CCSDS File...**); the run's
+  OEM and bundle are also in the **File** menu; "the Power tab" of the
+  spacecraft (the group **Equipment list and power modes** on
+  **Power / propulsion / link budget**); "Spacecraft › Edit › 3D model"
+  and "Spacecraft › Solar arrays"; "File › New, Open"; the reference
+  data statuses (**Present**, **Missing**, **Out of date**, **Not
+  downloaded**); the ITU-R P.676-13 file "installed with the tool" (it
+  is downloaded on request); the lifetime sweep's 2.65 years (2.66); the
+  3D model editor's "Analyses" (it has no such tab); the exit status 5
+  of a Monte Carlo requirement, missing from the exit-code table; the
+  `thermal` options `--sweep`, `--sensitivity`, `--relative` and
+  `--monte-carlo`, missing from the command-line page.
+- **Decision DOC-21: two pages outside the group corrected where they
+  were wrong.** `docs/reference/feature-access.md` gave the station
+  keeping, optical navigation and landmark navigation groups on **Orbit
+  / mass** and **Attitude control**; they are on **Power / propulsion /
+  link budget**. Its "Customize..." is **Customize and open...** and its
+  "Import..." is **Import CCSDS OPM/OMM...**. The term list of
+  `docs/developer/writing-style.md` gains the **File** menu's two run
+  exports, **Tools › Scenario** and **Tools › Pointing Budget**, and the
+  pages **Sensors / actuators** and **Attitude control**. Only the
+  facts changed; the rewrite of those pages is in later groups.
+- **Decision DOC-22: no release history in a how-to.** "Until 2.10.0 it
+  was Run › Budget" and "They were the Save SVG... buttons" are gone (the
+  CHANGELOG has them). What a user must know stays: a scenario with a
+  `budgets` section needs 2.11.0 or later, a version 2 section 2.16.0 or
+  later, and a Monte Carlo batch of 2.13.1 or earlier has no data file
+  record.
+- **Found, not changed (no code change in this work):** besides the two
+  texts of DOC-9, these texts of the app name a place differently from
+  the window. `gui/exports_page.py` gives "Scenario › 3D Model... ›
+  Export .obj..." (the Scenario area's button is **3D Model**; the menu
+  item is **Tools › 3D Model...**), and so do a tooltip of
+  `gui/reentry_section.py` and a note of `gui/design_checks_widget.py` and "Run › End of Life › Re-entry
+  casualty › Save..." (the group is **Re-entry casualty
+  (preliminary)**). The tooltip of **Check Reference Data**
+  (`gui/main_window.py`) says "the Reference data dialog's Download...
+  menu" (the window is the **Reference data** window). Two placeholders
+  use "e.g.": "Filter settings, e.g. 'correction'" (the Customize dialog)
+  and "Field contains, e.g. dry_mass_kg" (the change history window).
+  `BACKLOG.md`, "Later", has them with the item of DOC-9.
+
 ## The command line's features in the app (2026-11-29)
 
 The owner wants no feature hidden: everything usable from the GUI. Four

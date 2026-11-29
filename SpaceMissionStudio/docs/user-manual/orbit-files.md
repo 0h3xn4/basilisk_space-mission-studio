@@ -1,58 +1,69 @@
 # Exchange orbits with other tools (CCSDS and TLE)
 
-How to bring a real orbit in (a TLE or a CCSDS message), and how to hand
-your orbits to other tools as standard CCSDS files.
+Bring a real orbit in (a TLE or a CCSDS message), and give your orbits
+to other tools as standard CCSDS files.
 
 ## Start from a TLE
 
-On the spacecraft's **Orbit / mass** page, choose the TLE orbit type
-and paste the two lines (from [CelesTrak](https://celestrak.org), for
-example). The app propagates the TLE with SGP4 to the scenario's epoch and
-converts it to the simulation's frame. **Scenario > Overview** warns when the
-TLE's epoch is more than 3 days from the scenario's: SGP4 grows less
-accurate the further it propagates.
+1. Open the spacecraft's **Orbit / mass** page.
+2. Choose the orbit type **Two-Line Element (TLE)**.
+3. Paste the two lines into **TLE line 1** and **TLE line 2**, for
+   example from [CelesTrak](https://celestrak.org).
+   You should see the **TLE epoch** under the lines.
 
-Template **39** has one spacecraft for each orbit form: a TLE (a
+The app propagates the TLE with SGP4 to the epoch of the scenario, and
+converts it to the frame of the simulation. **Scenario › Overview**
+warns when the TLE epoch is more than 3 days from the scenario epoch:
+SGP4 becomes less accurate the further it propagates.
+
+Template **39** has one spacecraft for each orbit input: a TLE (a
 synthetic one, not a real satellite), a position and velocity, and
 classical elements.
 
 ## CCSDS orbit messages
 
-CCSDS 502.0-B-3 defines three text (KVN) messages that flight-dynamics
-tools, GMAT among them, read and write:
+CCSDS 502.0-B-3 defines three text (KVN) messages. Flight-dynamics
+tools read and write them, GMAT for example:
 
 | Message | Holds | The app can |
 |---|---|---|
-| OPM (Orbit Parameter Message) | One state: position and velocity at an epoch | write, read, check |
-| OMM (Orbit Mean-elements Message) | Mean elements, for example a TLE | read, check |
-| OEM (Orbit Ephemeris Message) | A trajectory: many states over time | write, check |
+| OPM (Orbit Parameter Message) | One state: position and velocity at an epoch | Write, read, check |
+| OMM (Orbit Mean-elements Message) | Mean elements, for example a TLE | Read, check |
+| OEM (Orbit Ephemeris Message) | A trajectory: many states over time | Write, check |
 
-Each can be done in the app or on the command line; both write and read
-the same files.
+The app and the command line write and read the same files.
 
 ### In the app
 
-| To | Do |
+| To | Do this |
 |---|---|
-| Set a spacecraft's orbit from an OPM or OMM | On its **Orbit / mass** page, **Import CCSDS OPM/OMM...** |
-| Write every spacecraft's starting orbit | `Ctrl+K`, **Export Orbits as CCSDS...** (one OPM per spacecraft, an OMM for a TLE spacecraft) |
-| Write a run's trajectory | **Results › Plots › Export all... › CCSDS ephemeris (OEM)...** |
-| Check any OPM, OMM or OEM | `Ctrl+K`, **Check a CCSDS File...** |
+| Set the orbit of a spacecraft from an OPM or OMM | On its **Orbit / mass** page, click **Import CCSDS OPM/OMM...** |
+| Write the start orbit of each spacecraft | Click **File › Export Orbits as CCSDS...**: one OPM for each spacecraft, an OMM for a TLE spacecraft |
+| Write the trajectory of a run | Click **File › Export Ephemeris as CCSDS OEM...**, or **Results › Plots › Export all... › CCSDS ephemeris (OEM)...** |
+| Check an OPM, OMM or OEM | Click **Tools › Check a CCSDS File...** |
 
-- **Import:** an OPM becomes a Cartesian state, an OMM with TLE mean
-  elements a TLE orbit. An OPM's state is at its own epoch: when that is
-  not the scenario's, the app asks to move the scenario epoch to it (every
-  spacecraft then starts at that time), or changes nothing. A message for
-  another central body, or one that does not conform, is refused with the
-  reason. The scenario records the file, as below.
-- **Ephemeris:** choose how many recorded states to keep (every Nth, and
-  always the last; at least the 8 that the degree-7 interpolation needs)
-  and the interpolation the file suggests (Lagrange for GMAT).
-- **Check:** a window of its own says whether the file conforms, then lists each
-  issue with its line and the clause of the standard it breaks.
+**Import.** An OPM becomes a Cartesian state. An OMM with TLE mean
+elements becomes a TLE orbit.
 
-**Reports › Exports** lists the orbit and ephemeris exports with the last
-time each was written.
+- The state of an OPM is at its own epoch. When that epoch is not the
+  scenario epoch, the app asks to move the scenario epoch to it. Then
+  each spacecraft starts at that time. You can also choose to change
+  nothing.
+- The app refuses a message for another central body, or one that does
+  not conform, and gives the reason.
+- The scenario records the file
+  ([Where the orbit came from](#where-the-orbit-came-from)).
+
+**Ephemeris.** Choose which recorded states to keep: every Nth, and
+always the last. Keep at least the 8 that the degree-7 interpolation
+needs. Choose the interpolation that the file suggests: Lagrange for
+GMAT.
+
+**Check.** A window of its own tells whether the file conforms. Then it
+lists each issue with its line and the clause of the standard.
+
+**Reports › Exports** lists the orbit and ephemeris exports, with the
+last time that the app wrote each.
 
 ### On the command line: write
 
@@ -61,9 +72,9 @@ $ spacemissionstudio ccsds-export spacemissionstudio/scenarios/templates/22_star
 wrote opm/my-sat.opm
 ```
 
-One OPM per spacecraft, with the starting state in EME2000 and UTC, plus
-the osculating Keplerian elements. To write the whole trajectory instead,
-add `--oem` to a run:
+The command writes one OPM for each spacecraft. The OPM holds the start
+state in EME2000 and UTC, and the osculating Keplerian elements. To write
+the full trajectory, add `--oem` to a run:
 
 ```bash
 spacemissionstudio run scenario.json --out-dir out --oem
@@ -71,12 +82,17 @@ spacemissionstudio run scenario.json --out-dir out --oem
 
 `--oem-stride N` keeps every Nth state.
 
-**For GMAT:** GMAT R2026a reads only OEM version 1.0 with Lagrange
-interpolation, and the app writes version 3.0 (the current standard).
-Write with Lagrange interpolation (`--oem-interpolation lagrange`, or
-Lagrange in the app), then change the first line to
-`CCSDS_OEM_VERS = 1.0` in a copy for GMAT; that is how the app's OEMs
-were checked against GMAT.
+### For GMAT
+
+GMAT R2026a reads only OEM version 1.0 with Lagrange interpolation. The
+app writes version 3.0, the current standard.
+
+1. Write the OEM with Lagrange interpolation: `--oem-interpolation
+   lagrange`, or Lagrange in the app.
+2. Make a copy of the file for GMAT.
+3. In the copy, change the first line to `CCSDS_OEM_VERS = 1.0`.
+
+That is how the OEMs of the app were checked against GMAT.
 
 ### On the command line: read
 
@@ -85,16 +101,20 @@ $ spacemissionstudio ccsds-import opm/my-sat.opm scenario.json --spacecraft my-s
 my-sat: orbit set from opm/my-sat.opm -> scenario2.json
 ```
 
-An OPM sets the spacecraft's starting orbit; an OMM with TLE mean elements
-sets a TLE orbit. If the message's epoch differs from the scenario's, it
-stops and says so; `--set-epoch` moves the scenario to the message's
-epoch. Without `--out` the scenario file is overwritten.
+An OPM sets the start orbit of the spacecraft. An OMM with TLE mean
+elements sets a TLE orbit. If the epoch of the message is not the
+scenario epoch, the command stops and tells you. `--set-epoch` moves the
+scenario to the epoch of the message. Without `--out`, the command
+writes over the scenario file.
 
-The scenario records where the orbit came from, whether imported in the
-app or here: the file's path and SHA-256 and the values read (`imports`).
-If the file changes, or is not there any more, the pre-run checks say so
-(`import.source_changed`, `import.source_missing`), and each run records
-it in its provenance; import it again to take the new orbit.
+### Where the orbit came from
+
+The scenario records the source of the orbit (`imports`), from the app
+or from the command line. It holds the path of the file, its SHA-256 and
+the values read. If the file changes, or is not there any more, the pre-run
+checks tell you (`import.source_changed`, `import.source_missing`). Each
+run records it in its provenance. Import the file again to take the new
+orbit.
 
 ### On the command line: check
 
@@ -103,17 +123,16 @@ $ spacemissionstudio ccsds-validate opm/my-sat.opm
 opm/my-sat.opm: conforms
 ```
 
-A file that breaks the standard gets a list of conformance errors
-instead. An OEM cannot be imported: it is a trajectory, not a starting
-state. Which parts of the standard are covered
-is in the
-[implementation conformance statement](../../compliance/ics_ccsds_502.csv).
+For a file that does not conform, the command lists the errors. You
+cannot import an OEM: it is a trajectory, not a start state. The
+[implementation conformance statement](../../compliance/ics_ccsds_502.csv)
+tells which parts of the standard the app covers.
 
 ## Results as CSV
 
-Every run also writes plain CSV files in SI units
-([Read the results](read-the-results.md)), which any spreadsheet or
-analysis tool reads.
+Each run also writes plain CSV files in SI units
+([Read the results](read-the-results.md)). Any spreadsheet or analysis
+tool reads them.
 
 ---
 

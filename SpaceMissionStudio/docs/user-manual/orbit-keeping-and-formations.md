@@ -1,109 +1,145 @@
 # Keep an orbit, fly a formation or a constellation
 
-How to hold a satellite's altitude or GEO slot, keep one spacecraft at a
-set distance from another, and build a Walker constellation.
+Hold the altitude or the GEO slot of a satellite, keep a spacecraft at a
+set distance from another one, and build a Walker constellation.
 
-All of these are on the spacecraft's **Power / propulsion / link
-budget** page, except the two generators, which are buttons under the
-**Spacecraft** list.
+The orbit keeping and the formations are groups on the spacecraft's
+**Power / propulsion / link budget** page. The two generators are
+buttons under the **Spacecraft** list, and commands in
+**Tools › Scenario**.
 
 ## Hold a LEO altitude against drag
 
-1. Open the spacecraft (its node in the scenario tree, or **Edit** in
-   the list) and tick **Station keeping (altitude
-   maintenance, delta-V + fuel tracking)**.
-2. Set **Target altitude [km]** and **Deadband below target [km]**: a
-   reboost burn starts when the altitude falls below the target by more
-   than the deadband.
-3. Set the thruster: **Reboost thrust [N]**, **Reboost thruster Isp [s]**,
+1. Open the spacecraft's **Power / propulsion / link budget** page.
+2. Tick **Station keeping (altitude maintenance, delta-V + fuel tracking)**.
+3. Set **Target altitude [km]** and **Deadband below target [km]**.
+   A reboost burn starts when the altitude is lower than the target by
+   more than the deadband.
+4. Set the thruster: **Reboost thrust [N]**, **Reboost thruster Isp [s]**,
    **Propellant available [kg]** and **Minimum thruster on-time [s]**.
-4. Make sure drag is on (**Orbit / mass** page). Without drag the deadband
-   may never be crossed; **Scenario > Overview** warns you.
+5. On the **Orbit / mass** page, check that **Enable atmospheric drag**
+   is ticked.
+   Without drag, the altitude may never leave the deadband.
+   **Scenario › Overview** warns you.
+6. Run the scenario.
+   You should see each burn on the **Timeline**, with its delta-V.
 
-Each burn appears on the **Timeline** with its delta-V. Template **18**
-does this at 400 km.
+Template **18** does this at 400 km.
 
 ## Hold a GEO slot
 
-Tick **GEO station keeping (east-west and north-south boxes)** and set
-**Slot longitude (east) [deg]**, **Longitude box half-width [deg]**,
-**Inclination limit [deg]** and the thruster. East-west burns hold the
-longitude; north-south burns at the nodes hold the inclination. Template
-**03** holds 10 deg E within 0.05 deg.
+1. Tick **GEO station keeping (east-west and north-south boxes)**.
+2. Set **Slot longitude (east) [deg]**,
+   **Longitude box half-width [deg]** and **Inclination limit [deg]**.
+3. Set the thruster: **Thrust [N]**, **Thruster Isp [s]** and
+   **Propellant available [kg]**.
+
+East-west burns hold the longitude. North-south burns at the nodes hold
+the inclination. Template **03** holds 10 deg E within 0.05 deg.
 
 ## Keep a distance from another spacecraft (formation)
 
-The quick way: **Generate phasing formation...** under the Spacecraft
-list. Pick the **Chief (orbit source)**, a **Template (everything else)**
-for the follower, a **New follower name**, the offset (**Along-track (T)
-[km]**, and radial and cross-track if you want), and the thruster. It adds
-the follower with **Phasing keeping** and its own station keeping already
-filled in.
+### With the generator
 
-When the scenario's gravity includes J2 (**Degree/order** 2 or more on
-the **Environment** page), the follower is placed by its *mean* elements: it
-gets the chief's mean semi-major axis, so it does not drift off on its
-own. With the same osculating semi-major axis instead, a 50 km follower
-was at about 38 km after a day, and the controller paid for the
-difference. Its stored orbit is then osculating, with a true anomaly.
+1. Under the **Spacecraft** list, click **Generate phasing formation...**
+   (or **Tools › Scenario › Generate Phasing Formation...**).
+2. Choose the **Chief (orbit source)**.
+3. Choose a **Template (everything else)** for the follower.
+4. Type a **New follower name**.
+5. Set the offset: **Along-track (T) [km]**, and if necessary
+   **Radial (R) [km]** and **Cross-track (N) [km]**.
+6. Set the thruster, then click **OK**.
+   The app adds the follower, with phasing keeping and its own station
+   keeping.
 
-By hand: on the follower, tick **Phasing keeping**, choose the **Chief
-spacecraft** and the **Target separation**, and pick a **Control law**:
+When the gravity of the scenario includes J2 (**Degree/order** 2 or more
+on the **Environment** page), the app places the follower by its *mean*
+elements. It gets the mean semi-major axis of the chief, so it does not
+drift away by itself. The follower's stored orbit is then osculating,
+with a true anomaly. An example of the other case: with the
+same osculating semi-major axis, a 50 km follower was at about 38 km
+after a day. The controller paid for the difference.
 
-| Control law | Good for |
-|---|---|
-| Drift orbit (default) | Long missions; the fewest burns. Template 05 holds 50 km within 5 km for 0.014 m/s in 90 days. |
-| Mean orbital elements (Basilisk `meanOEFeedback`) | Holding tens of metres, at much higher delta-V. Template 24. |
-| Hill-frame PD (Basilisk `hillFrameRelativeControl`) | Close formations, about 1 km, for short phases |
+### By hand
 
-None of them fires in eclipse. **Scenario > Overview** draws the formation and
-warns when a law asks for more thrust than the thruster has.
+1. Open the follower's **Power / propulsion / link budget** page.
+2. Tick **Phasing keeping (constellation-wide, vs. a chief spacecraft)**.
+3. Choose the **Chief spacecraft** and set the **Target separation**.
+4. Choose a **Control law**:
 
-To hold a whole relative orbit (radial and cross-track motion too, for
-example a passively safe helix) rather than one distance, use an ROE
-formation instead: [Fly a formation with relative orbital
-elements](roe-formation.md), and template **29**.
+   | Control law | Use it for |
+   |---|---|
+   | **Drift orbit (occasional burns)** (default) | Long missions, with the fewest burns. Template 05 holds 50 km within 5 km for 0.014 m/s in 90 days |
+   | **Mean orbital elements (Basilisk meanOEFeedback)** | Holding tens of metres, at much more delta-V. Template 24 |
+   | **Hill-frame PD (Basilisk hillFrameRelativeControl)** | Close formations of about 1 km, for short phases |
+
+No control law fires in eclipse. **Scenario › Overview** draws the
+formation. It warns when a law needs more thrust than the thruster has.
+
+To hold a full relative orbit (also the radial and cross-track motion,
+for example a passively safe helix), use an ROE formation:
+[Fly a formation with relative orbital elements](roe-formation.md), and
+template **29**.
 
 ## Build a constellation
 
-**Generate Walker constellation...** under the Spacecraft list copies one
-**Template spacecraft** into a Walker pattern: **Total satellites (T)**,
-**Number of planes (P)**, **Phasing factor (F)**, **Altitude [km]**,
-**Inclination [deg]** and the **Pattern** (delta: planes spread over
-360 deg; star: over 180 deg). Template **04** is a 6-satellite, 2-plane
-delta.
+1. Under the **Spacecraft** list, click
+   **Generate Walker constellation...** (or
+   **Tools › Scenario › Generate Walker Constellation...**).
+2. Choose the **Template spacecraft** to copy.
+3. Set the pattern:
 
-The pattern is one of mean elements. When the scenario's gravity includes
-J2 (**Degree/order** 2 or more), each satellite's mean elements are converted
-to the osculating ones the run starts from (stored with a true anomaly),
-so the satellites keep their spacing: with equal osculating elements, two
-satellites 90 deg apart at 550 km and 53 deg closed to about 76 deg in a
-day. With point-mass gravity the pattern is stored as it is. Templates
-**04** and **05** keep the elements they were made with (equal
-osculating ones); generate them again to place them by mean elements.
+   | Field | What it sets |
+   |---|---|
+   | **Total satellites (T)** | The number of satellites |
+   | **Number of planes (P)** | The number of orbit planes |
+   | **Phasing factor (F)** | The phase between the planes |
+   | **Altitude [km]**, **Inclination [deg]** | The orbit |
+   | **Pattern** | delta: planes spread over 360 deg; star: over 180 deg |
 
-**Hold each plane's spacing** keeps the satellites in their slots. It
-is offered when the template spacecraft has station keeping, because the
-same thruster and propellant do the phasing:
+4. Click **OK**.
 
-- each plane's first satellite (`sat-01-01`, `sat-02-01`, ...) is the
-  plane's chief, and keeps only its own station keeping;
-- every other satellite of the plane gets phasing keeping that holds its
-  slot's distance ahead of the chief: slot *k* of *S* holds
-  *a* x *k* x 360/*S* deg of arc, with *a* the pattern's semi-major axis;
-- **Phasing control law** chooses how the distance is held, as for one
-  follower (above);
-- a template that already has phasing keeping keeps its tolerances and
-  windows; only the chief, the distance and the law change.
+Template **04** is a delta of 6 satellites in 2 planes.
 
-It needs at least two satellites per plane. With point-mass gravity it
-also needs a small eccentricity, such as 0.001: the controller cannot
-measure the phase of an exactly circular orbit. The phasing error each
-follower records swings by about 2*e* rad over an orbit, the gap between
-true and mean anomaly, and settles once the controller's one-orbit
-smoothing has filled.
+The pattern is one of mean elements. When the gravity includes J2
+(**Degree/order** 2 or more), the app converts the mean elements. Each
+satellite starts from the osculating elements that they give. It stores
+them with a true anomaly. Thus the satellites keep their spacing.
 
-From the command line:
+With
+equal osculating elements instead, two satellites 90 deg apart at 550 km
+and 53 deg came to about 76 deg in a day. With point-mass gravity, the
+app stores the pattern as it is.
+
+Templates **04** and **05** keep the elements that they were made with
+(equal osculating elements). Generate them again to place them by mean
+elements.
+
+### Hold each plane's spacing
+
+**Hold each plane's spacing** keeps the satellites in their slots. The
+dialog offers it when the template spacecraft has station keeping,
+because the phasing uses the same thruster and propellant.
+
+- The first satellite of each plane (`sat-01-01`, `sat-02-01`, ...) is
+  the chief of the plane. It keeps only its own station keeping.
+- Each other satellite of the plane gets phasing keeping. It holds the
+  distance of its slot ahead of the chief. Slot *k* of *S* holds
+  *a* x *k* x 360/*S* deg of arc, with *a* the semi-major axis of the
+  pattern.
+- **Phasing control law** chooses how to hold the distance, as for one
+  follower (above).
+- A template that already has phasing keeping keeps its tolerances and
+  windows. Only the chief, the distance and the law change.
+
+It needs at least two satellites in each plane. With point-mass gravity,
+it also needs a small eccentricity, such as 0.001: the controller cannot
+measure the phase of an orbit that is exactly circular. The phasing
+error of each follower then swings by about 2*e* rad over an orbit: the
+gap between the true and the mean anomaly. It settles when the
+controller's one-orbit smoothing has filled.
+
+### From the command line
 
 ```bash
 spacemissionstudio generate-constellation in.json --out walker.json \
@@ -118,10 +154,11 @@ spacemissionstudio generate-phasing-formation in.json --out formation.json \
 ## Thrust all the time
 
 **Constant thrust (continuous, orbit-frame-relative)** fires a thruster
-for the whole run in a fixed direction in the orbit frame, for example a
-low-thrust orbit raise. Its plots show the delta-V and the propellant
-left. Template **40** raises an orbit against drag with a 1 mN electric
-thruster beside a twin without one.
+for the full run, in a fixed direction of the orbit frame. An example is
+a low-thrust orbit raise. Set the **Frame**, the **Direction** and
+the thruster. Its plots show the delta-V and the propellant that stays.
+Template **40** raises an orbit against drag with a 1 mN electric
+thruster, beside a twin without one.
 
 **More detail:** User Manual section 6,
 [Formation control laws](../../USER_MANUAL.md#formation-control-laws).

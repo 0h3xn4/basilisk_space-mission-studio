@@ -22422,6 +22422,101 @@ formation dialog, the rule `import.power_defaults`). `BACKLOG.md`,
 "Later", has an item. The reference pages and `docs/api.md` are still to
 do (`BACKLOG.md`).
 
+## Documentation in Simplified Technical English, group 2: the how-to guides (2026-11-29)
+
+**What was asked.** The owner's request of group 1 continues: all
+documentation updated, nothing stale, and in ASD-STE100 Simplified
+Technical English. Group 2 is the 28 how-to pages of
+`docs/user-manual/` (4206 lines before). Decisions DOC-16 to DOC-22.
+
+**How the facts were checked.** Each page was read against the code,
+not against the other documents:
+
+- the menu bar, dumped from the running window (offscreen) with its
+  items and shortcuts;
+- the widgets of the window with templates 07, 18, 19, 23, 26, 28 to 31,
+  33, 35, 37 and 41 open: every button, tab, group, label, list and
+  placeholder;
+- the form rows of the spacecraft editor, the Environment page, the
+  dialogs (Customize, the three generators, the IDM-CIC import, SIL, the
+  Reference data window, the startup card) and the thermal and model
+  editors, from their `addRow`, `QCheckBox`, `QGroupBox` and `addItem`
+  strings;
+- `docs/reference/feature-access.md` for the paths of each feature;
+- the argparse of the command line (`cli.build_parser()`): every
+  command, flag and default;
+- the printed examples, run again: `run`, `validate` (also `--explain`),
+  `ccsds-export`, `ccsds-validate`, `lifetime`, `budget --explain`,
+  `model` on template 28, and `assumptions` with a configuration file.
+
+**What was stale.**
+
+- `build-your-own-scenario.md`: "✓ valid at the bottom of the Scenario
+  area"; the status bar's problem count says **No problems**. The third
+  bodies are **Sun** and **Moon** in the list, not "sun" and "moon".
+- `operations.md`: "File › New from template" does not exist.
+- `orbit-files.md`: the orbit export and the file check were "Ctrl+K"
+  only; they are **File › Export Orbits as CCSDS...** and **Tools › Check
+  a CCSDS File...**, and the run's OEM is also **File › Export Ephemeris
+  as CCSDS OEM...**.
+- `budgets.md`: "the spacecraft editor's Power tab" is the group
+  **Equipment list and power modes** on **Power / propulsion / link
+  budget**; "Until 2.10.0 it was Run > Budget" was history.
+- `thermal.md`: "Spacecraft › Edit › 3D model" and "Spacecraft › Solar
+  arrays" are not paths of the window; "(They were the Save SVG... and
+  Save PNG... buttons)" was history.
+- `3d-model.md`: "File › New, Open" are **File › New Scenario** and
+  **File › Open...**; "3D Model... at the top of the Scenario area" is
+  the button **3D Model** (or **Tools › 3D Model...**).
+- `idm-cic.md`: "Scenario › 3D Model..." and "File › Save As"; the
+  design checks are not "the 3D model editor's Analyses" (no such tab).
+- `attitude-and-hardware.md`, `optical-navigation.md`,
+  `small-body-navigation.md`: the FSW modes and the bodies by their code
+  names; the lists show **Target pointing**, **Inertial hold**,
+  **Mars barycentre**, **433 Eros**.
+- `reference-data.md`: the statuses "ok, missing, out of date, not
+  downloaded" are **Present**, **Missing**, **Out of date** and **Not
+  downloaded**; "Check Reference Data (the Run area)" is also in
+  **Tools**, and the window is **Tools › Reference Data...**.
+- `project-configuration.md`: the ITU-R P.676-13 file "is installed with
+  the tool"; it is downloaded on request. `validate` printed schema
+  version 6 (it prints 8) here and in `command-line.md`.
+- `lifetime-and-budget.md` and `command-line.md`: the lifetime of
+  template 22 is 2047-04-08 with the bundled space weather (2047-04-07
+  before); the sweep prints 2.66 years at 400 km (2.65).
+- `command-line.md`: the `thermal` flags `--sweep`, `--sensitivity`,
+  `--relative` and `--monte-carlo` were missing; the exit status 5 of a
+  Monte Carlo requirement was missing from the exit-code table; the
+  `model` example was the output of a file that does not exist (now
+  template 28's); `spaceweather-download` named "Reference data >
+  Download" with ">".
+- `read-the-results.md`: the table of where things are lacked
+  **Results › 3D View**, **Run › Thermal**, **Run › Plan** and
+  **Budgets › Pointing**.
+- `docs/reference/feature-access.md` put the station keeping, optical
+  navigation and landmark navigation groups on **Orbit / mass** and
+  **Attitude control**; they are on **Power / propulsion / link budget**.
+  Its "Customize..." and "Import..." are **Customize and open...** and
+  **Import CCSDS OPM/OMM...**.
+
+**What stayed exactly.** The blocks that tests read: the two JSON
+examples and the `budgets` output of `budgets.md`
+(`tests/test_budgets_import_and_cli.py`, `tests/test_pointing_budget.py`),
+and the plugin code and the `plugins` output of `plugins.md`
+(`tests/test_plugins.py`). Every heading that a link points to.
+
+**How it was checked.** The writing check finds no problem in the 28
+pages. Every relative link and anchor of the SpaceMissionStudio Markdown
+files resolves (a script with GitHub's heading slugs). The full suite,
+ruff, the compliance generators (twice, no change on the second run),
+`check_drds.py` and pre-commit pass; the results are in the pull
+request. The pages are 4911 lines and about 38 600 words (4206 lines and
+33 551 words before): the steps are one action a line, and the options
+are tables.
+
+**Found, not changed.** Texts of the app that name a place differently
+from the window are in `BACKLOG.md`, "Later", with the two of group 1.
+
 ## The command line's features in the app (2026-11-29)
 
 **Why.** The owner wants no feature hidden: everything usable from the

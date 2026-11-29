@@ -1,104 +1,142 @@
 # See it in 3D
 
-**Results › 3D View** shows the last run in 3D, or a run while it runs.
-It is part of the app: nothing to install, nothing downloaded, nothing
-sent anywhere.
+Look at the last run in 3D, or at a run while it runs, on
+**Results › 3D View**.
 
-- **What it shows:** the Earth (NASA's Blue Marble, turning, lit by the
-  Sun, with its atmosphere's rim) under NASA's star map, the Moon, each
-  spacecraft (its [3D model](3d-model.md), or a 1 m cube without one)
-  turned by the run's attitude, with its path, trail, body axes, arrows
-  to the Sun, to nadir and along its velocity, its instruments' fields
-  of view and its thrusters' plumes; the ground stations (a glyph and a
-  name, a line to each spacecraft they see, and a ring on the surface:
-  what they see above their minimum elevation at that spacecraft's
-  altitude, brighter while it is in view); the ground track (on by
-  default: solid where flown, dashed where still to fly); labels; and a
-  panel with the UTC time, the speed and the followed spacecraft's
-  altitude and speed.
-- **Globe, Map or Both** (`G`, `M`, `B`; also **View > 3D View**): the
-  globe, a flat [map](#the-2d-map) of the ground tracks, or both side by
-  side. Your choice is kept.
-- **Play** (Space) plays the run. The speed beside it is simulated time
-  per second; it starts at the speed that plays the whole run in about
-  30 s.
-- **The slider** picks a time. It and the shared time cursor move
-  together: click a plot or the Timeline and the view follows; pause or
-  drag here and the plots' cursor follows.
-- **View** (`[` and `]`): **Whole orbit** (the spacecraft drawn larger
-  than they are; the note says by how much), **Follow** a spacecraft (true
-  size), **Earth-fixed** (the camera turns with the Earth), or **From** a
-  spacecraft along a body axis or an instrument, with its field of view.
-- **Colours**: the 3D model's own colours, or, after Run › Thermal has
-  solved this run, **Temperature: <case>**: each part in its thermal
-  node's temperature at the time shown, with a colour bar in °C
-  ([Thermal analysis](thermal.md#see-the-temperatures-as-the-run-plays-back)).
-- **Show** switches each part on or off, remembered for next time, and
-  **Reduced quality** (chosen by itself without a graphics card, or when
-  frames are slow; your own choice is kept).
-- Drag to turn the view, scroll to zoom, right-drag to pan, double-click
-  or Home to reset.
-- **Open in Own Window** (the last button of the row, or `Ctrl+Shift+D`):
-  the same view in a window of its own, with its run, camera and
-  playback; a run shown live goes on there. `Ctrl+Shift+D` in that
-  window, **Bring Back** or closing the window puts it back
-  ([Open a view in its own window](../../USER_MANUAL.md#open-a-view-in-its-own-window)).
+The view is part of the app. You install nothing, the app downloads
+nothing and sends nothing.
+
+## Look at a run
+
+1. Run a scenario (`Ctrl+R`).
+2. Click **Results** on the navigation rail, then the tab **3D View**.
+   You should see the Earth, each spacecraft with its path, and the
+   ground stations.
+3. Click **Play** (`Space`) to play the run.
+   The speed beside it is simulated time per second. It starts at the
+   speed that plays the full run in about 30 s.
+4. To go to a time, drag the slider.
+   The slider and the time cursor move together. Click a plot or the
+   **Timeline**, and the view follows. Pause or drag here, and the
+   cursor of the plots follows.
+5. Choose a camera in the camera list (or press `[` and `]`):
+
+   | View | The camera |
+   |---|---|
+   | **Whole orbit** | The full orbit. The spacecraft are drawn larger than they are; the note tells by how much |
+   | **Follow** (a spacecraft) | Around the spacecraft, at its true size |
+   | **Earth-fixed** | Turns with the Earth |
+   | **From** (a spacecraft) | Along a body axis or an instrument, with its field of view |
+
+6. To turn the view, drag. To zoom, scroll. To pan, drag with the right
+   button. To reset, double-click or press `Home`.
+
+| Key or control | Does |
+|---|---|
+| **Globe** (`G`), **Map** (`M`), **Both** (`B`) | Shows the globe, the [2D map](#the-2d-map) or both side by side. Also **View › 3D View**. The app keeps your choice |
+| **Show** | Shows or hides each item, and sets **Reduced quality**. The app keeps your choice |
+| The colours list | **Model colours**, or **Temperature:** and a case after **Run › Thermal** solved the run |
+| **Open in Own Window** (`Ctrl+Shift+D`) | Moves the view to a window of its own |
+
+## What the view shows
+
+| Item | What you see |
+|---|---|
+| The Earth | NASA's Blue Marble, turning, lit by the Sun, with the rim of its atmosphere, under NASA's star map |
+| The Moon | At its position |
+| Each spacecraft | Its [3D model](3d-model.md), or a 1 m cube without one, turned by the attitude of the run |
+| For each spacecraft | Its path and trail, its body axes, arrows to the Sun, to nadir and along the velocity, the fields of view of its instruments and the plumes of its thrusters |
+| Each ground station | A glyph and a name, a line to each spacecraft that it sees, and a ring on the surface: what it sees above its minimum elevation at the altitude of the spacecraft. The ring is brighter while the spacecraft is in view |
+| The ground track | Solid where flown, dashed where still to fly. On by default |
+| The panel | The UTC time, the speed, and the altitude and speed of the followed spacecraft |
+
+**Reduced quality** comes on by itself without a graphics card, or when
+the frames are slow. When you set it yourself, the app keeps your
+choice.
+
+## Show the temperatures
+
+1. Solve the run on **Run › Thermal**
+   ([Thermal analysis](thermal.md#see-the-temperatures-as-the-run-plays-back)).
+2. In the colours list, choose **Temperature:** and the case.
+   Each part shows the temperature of its thermal node at the time
+   shown, with a colour bar in °C.
+
+## Open the view in its own window
+
+1. Click **Open in Own Window**, the last button of the row, or press
+   `Ctrl+Shift+D`.
+   You should see the same view in a window of its own, with its run,
+   camera and playback. A live run continues there.
+2. To bring it back, press `Ctrl+Shift+D` in that window, click
+   **Bring Back**, or close the window.
+
+See [Open a view in its own window](../../USER_MANUAL.md#open-a-view-in-its-own-window).
 
 ## The 2D map
 
-The map shows the same run at the same time as the globe, on NASA's Blue
-Marble, flat (equirectangular: longitude across, latitude up).
+The map shows the same run at the same time as the globe. It is NASA's
+Blue Marble, flat (equirectangular: longitude across, latitude up).
 
-- Each spacecraft's ground track in its colour: solid where it has flown,
-  dashed where it is still to fly. A dot ringed light and dark shows
-  where it is now. The legend names the colours.
-- Each ground station: its glyph and name, a line to each spacecraft it
-  sees, and its visibility circle for each spacecraft at that
-  spacecraft's altitude now (the area where the spacecraft is above the
-  station's minimum elevation). The circle is green and thicker while the
-  spacecraft is in view.
-- The night side is shaded. A grid marks every 30°.
-- Latitudes are geocentric (from the Earth's centre), as on the globe:
-  at most about 0.19° from the geodetic latitude of a map or GPS.
-- **Show** (on the map's bar) switches the tracks, the stations, day and
-  night, the grid and the labels; your choice is kept.
-- It follows **Play**, the slider and the time cursor, and it is drawn
-  live while a run runs.
-- **Open in Own Window** (on the map's bar, or **View > Own Windows >
-  Open Map in Own Window**): the map in a window of its own, with its own
-  **Play** (Space) and the time; **Go live** is End. Bring it back as any
-  view; it then shows beside the globe.
+| Item | What you see |
+|---|---|
+| Each spacecraft | Its ground track in its colour: solid where flown, dashed where still to fly. A dot with a light and a dark ring shows where it is now. The legend names the colours |
+| Each ground station | Its glyph and name, and a line to each spacecraft that it sees |
+| The visibility circle | For each spacecraft, at its altitude now: where the spacecraft is above the minimum elevation of the station. The circle is green and thicker while the spacecraft is in view |
+| The night side | Shaded |
+| The grid | A line each 30° |
 
-## While it runs
+The latitudes are geocentric (from the centre of the Earth), as on the
+globe. They are at most about 0.19° from the geodetic latitude of a map
+or a GPS.
 
-Check **Show in 3D View while running** on the Run area's **Run** page
-(remembered). The next single run opens the 3D View and is drawn as it
-is computed, with a **LIVE** badge: the spacecraft and their growing
-paths and ground tracks, the Earth turning, the Sun moving; on the map
-too.
+- **Show** on the bar of the map shows or hides each item. The items
+  are the tracks, the stations, day and night, the grid and the labels. The app keeps
+  your choice.
+- The map follows **Play**, the slider and the time cursor. It is drawn
+  live during a run.
+- To show the map in a window of its own, click **Open in Own Window**
+  on its bar. Or click **View › Own Windows › Open Map in Own Window**.
+  The window has its own **Play** (`Space`) and the time, and
+  **Go live** (`End`). When you bring it back, it shows beside the globe.
 
-- **Pace** (beside it): **As fast as possible**, or **1×** to **1000×
-  real time**, so a run can be watched; it can change during the run.
-- **Pause** (Space), the slider or the time cursor go back while the run
-  goes on; **Go live** (End) returns to the newest state.
-- At the end, or on **Cancel**, the run's result replaces what was drawn
-  live, in the same view.
-- Ordinary runs, Mission Sequences and runs over 100 days; not SIL.
-  Watching does not change the run's results.
+## Watch a run while it runs
 
-A spacecraft without an attitude in the run (a translation-only run) is
-drawn aligned with the inertial axes, and the note says so. The Earth's
-turning, the Sun and the Moon are drawn from standard formulas (the Earth
-rotation angle, the Astronomical Almanac's solar and lunar positions),
-close enough to see where things are, not to measure them: the plots and
-exports hold the run's numbers.
+1. Click **Run** on the navigation rail, then the tab **Run**.
+2. Tick **Show in 3D View while running**.
+   The app keeps this setting.
+3. Choose the **Pace**: **As fast as possible**, or **1× real time** to
+   **1000× real time** to watch the run.
+   You can change the pace during the run.
+4. Click **Run** (`Ctrl+R`).
+   You should see **Results › 3D View** with a **LIVE** badge. The
+   spacecraft and their paths and ground tracks grow as the app computes
+   them. The map is live too.
+5. To look back, pause (`Space`), drag the slider or move the time
+   cursor. The run continues.
+6. To go back to the newest state, click **Go live** (`End`).
+
+At the end of the run, or after **Cancel Run**, the result of the run
+replaces the live drawing in the same view.
+
+The live view works for normal runs, Mission Sequences and runs longer
+than 100 days. It does not work in SIL. To watch a run does not change
+its results.
 
 ## Limits
 
-- After a run the 3D View keeps up to 1,500 frames spread over it.
-- Live, it shows each spacecraft's state about 200 times an orbit (at
-  most every dynamics step); between two states the spacecraft does not
-  move.
+- A spacecraft without an attitude in the run (a translation-only run)
+  is drawn aligned with the inertial axes. The note tells so.
+- The rotation of the Earth and the positions of the Sun and the Moon
+  come from standard formulas. These are the Earth rotation angle, and
+  the solar and lunar positions of the Astronomical Almanac. They show where
+  things are, but they are not for measurements. The plots and the
+  exports hold the numbers of the run.
+- After a run, the 3D View keeps up to 1,500 frames, spread over the
+  run.
+- Live, it shows the state of each spacecraft about 200 times an orbit,
+  at most once each dynamics step. Between two states the spacecraft
+  does not move.
 
 **More detail:** User Manual section 9,
 [3D visualization](../../USER_MANUAL.md#9-3d-visualization).

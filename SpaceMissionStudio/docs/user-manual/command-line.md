@@ -1,12 +1,17 @@
 # Use the command line
 
-How to check, run and analyse scenarios without the GUI, for scripts,
-batch jobs and CI. Every command uses the same engine as the app.
+Check, run and analyse scenarios without the GUI: for scripts, batch
+jobs and CI. Each command uses the same engine as the app.
 
-`spacemissionstudio --help` lists the commands; `spacemissionstudio
-<command> --help` shows one command's options; `spacemissionstudio
---version` shows the SpaceMissionStudio, Basilisk and Python versions. A command that fails exits
-with a non-zero status and prints `ERROR:` or `INVALID:` with the reason.
+| Command | Shows |
+|---|---|
+| `spacemissionstudio --help` | The list of commands |
+| `spacemissionstudio <command> --help` | The options of one command |
+| `spacemissionstudio --version` | The versions of SpaceMissionStudio, Basilisk and Python |
+
+A command that fails exits with a status that is not zero
+([Exit codes](#exit-codes)). It prints `ERROR:` or `INVALID:` with the
+reason.
 
 ## Contents
 
@@ -24,49 +29,68 @@ with a non-zero status and prints `ERROR:` or `INVALID:` with the reason.
 
 | Command | What it does |
 |---|---|
-| `validate scenario.json` | Checks the file without running it. Does not need Basilisk. |
-| `run scenario.json --out-dir out` | Runs it and writes one CSV per quantity, `events.csv`, `provenance.json` and `scenario_as_run.json` |
-| `monte-carlo scenario.json --archive-dir mc` | Runs the scenario's Monte Carlo batch and writes its provenance, `archive.provenance.json`. `--archive-dir` must be empty or hold an earlier batch, which `--overwrite` replaces; `--allow-scripts` runs the Mission Sequence's `script_block` commands in every run |
-| `monte-carlo scenario.json --archive-dir mc --case 7 --out-dir case7` | Runs case 7 of the batch in `mc` again, with the same draws and seeds, and writes what `run --out-dir` writes; `provenance.json` names the batch and the case (`monte_carlo_case`). Refused (status 1) when the scenario or a reference data file (space weather, Earth orientation, ...) changed since the batch: the message gives both SHA-256 hashes |
-| `monte-carlo scenario.json --archive-dir mc --runs 200 --processes 8 --report mc.md --csv runs.csv` | Runs 200 cases on 8 processes for this batch only (the scenario file is not changed; `archive.provenance.json` records both values in `monte_carlo_settings`), then writes the batch report (Markdown for `.md`, JSON for `.json`) and the Runs table with `runs.csv.provenance.json` beside it |
-| `monte-carlo --summarize mc --csv runs.csv --report mc.json` | Runs nothing: prints the batch in `mc` (summary, requirements, outcome statistics, the strongest correlations) and writes its Runs table (default `monte_carlo_runs.csv`) and, with `--report`, its report. Status 5 when a requirement with an allowed probability is not shown met, 1 for a folder without a batch |
+| `validate scenario.json` | Checks the file without a run. It does not need Basilisk. `--explain` gives the rule of each warning |
+| `run scenario.json --out-dir out` | Runs the scenario. Writes one CSV for each quantity, `events.csv`, `provenance.json` and `scenario_as_run.json` |
 | `run scenario.json --save` | Also keeps the run in the run store, as the app does (`--store DIR` for another folder) |
-| `runs` | Lists the runs kept in the run store: the app's and `run --save`'s (`--store DIR` for another folder) |
-| `compare 3 5 --out comparison.json` | Two kept runs side by side (Results > Compare): the scenario differences, the headline figures with the difference, the events; `--out` writes JSON with both runs' provenance (`--store DIR` for another folder); in the app, **Export JSON...** |
+| `runs` | Lists the runs in the run store: those of the app and of `run --save` (`--store DIR` for another folder) |
+| `compare 3 5 --out comparison.json` | Two kept runs side by side (**Results › Compare**): the differences of the scenarios, the headline figures with the difference, the events. `--out` writes JSON with the provenance of both runs (`--store DIR` for another folder). In the app: **Export JSON...** in **Results › Compare** |
+| `monte-carlo scenario.json --archive-dir mc` | Runs the Monte Carlo batch of the scenario and writes its provenance, `archive.provenance.json`. `--archive-dir` must be empty or hold an earlier batch; `--overwrite` replaces it. `--allow-scripts` runs the `script_block` commands of the Mission Sequence in each run |
+| `monte-carlo scenario.json --archive-dir mc --case 7 --out-dir case7` | Runs case 7 of the batch in `mc` again, with the same draws and seeds. Writes what `run --out-dir` writes. `provenance.json` names the batch and the case (`monte_carlo_case`). Refused (status 1) when the scenario or a reference data file changed after the batch; the message gives both SHA-256 hashes |
+| `monte-carlo scenario.json --archive-dir mc --runs 200 --processes 8 --report mc.md --csv runs.csv` | Runs 200 cases on 8 processes for this batch only. The scenario file does not change; `archive.provenance.json` records both values (`monte_carlo_settings`). Then writes the batch report (Markdown for `.md`, JSON for `.json`) and the **Runs** table, with `runs.csv.provenance.json` beside it |
+| `monte-carlo --summarize mc --csv runs.csv --report mc.json` | Runs nothing. Prints the batch in `mc` (summary, requirements, outcome statistics, the strongest correlations). Writes its **Runs** table (default `monte_carlo_runs.csv`) and, with `--report`, its report |
+| `reproduce out --out-dir again` | Runs a reproduction bundle again and compares the results ([Reproduce a result](#reproduce-a-result)) |
 | `gui` | Starts the app |
 
 ```console
 $ spacemissionstudio validate spacemissionstudio/scenarios/templates/22_starter_first_leo_satellite.json
-OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 6, epoch 2030-01-01T08:30:00
+OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 8, epoch 2030-01-01T08:30:00
 ```
 
-Useful `run` options:
+The options of `run`:
 
-| Option | Does |
+| Option | What it does |
 |---|---|
-| `--oem` | Also writes each spacecraft's ephemeris as a CCSDS OEM file (`--oem-stride N` writes every Nth recorded state; `--oem-interpolation hermite` or `lagrange` sets the interpolation the file suggests, degree 7: GMAT reads only `lagrange`) |
-| `--allow-scripts` | Runs the scenario's `script_block` commands. They are unrestricted Python: use it only for files you trust and have read. |
+| `--out-dir DIR` | The output folder (default `results`) |
+| `--oem` | Also writes the ephemeris of each spacecraft as a CCSDS OEM file. `--oem-stride N` writes every Nth recorded state. `--oem-interpolation hermite` (default) or `lagrange` sets the interpolation that the file suggests, degree 7. GMAT reads only `lagrange` |
+| `--allow-scripts` | Runs the `script_block` commands of the scenario. They are Python without limits: use the option only for files that you trust and have read |
 | `--bundle` | Also makes `--out-dir` a reproduction bundle that `reproduce` can run again (see below) |
-| `--explain` | After the run, its headline figures (as Results > Overview shows them) and its data-handling totals, and how each was computed: the series and sample it was read from, the parameters and constants. Each of the run's warnings is followed by its rule ([Reading a run's results](../models/reading-results.md)) |
+| `--explain` | After the run, prints its headline figures (as **Results › Overview** shows them) and its data-handling totals, and how each was computed: the series and the sample, the parameters and the constants. Each warning of the run is followed by its rule ([Reading a run's results](../models/reading-results.md)) |
+| `--save`, `--store DIR` | Keeps the run in the run store |
 
-`scenario_as_run.json` is the scenario exactly as it was run, after an
-older file was brought up to date: running it again runs the same
-scenario. `provenance.json` names the file you gave and the SHA-256 of
-its bytes, the SHA-256 of the scenario as run, every data file used with
-its SHA-256, and the run's warnings (`run_warnings`). It also gives the
-values used that your file does not give: the engine's defaults for the
-keys a device's `params` leave out, with the value applied
-(`effective_defaults`), and each wheel's and thruster's values from
-Basilisk's catalogue (`device_parameters`).
+### What a run writes
 
-`validate` also prints the pre-run checks' warnings (`WARNING:`). With
-`--explain`, each is followed by the rule behind it: what the rule is,
-what it found against its limit, why it matters, how to fix it and how
-to override it, with the parameter that sets the limit
-([Pre-run checks](../models/pre-run-checks.md)). A file past one of the
-scenario file's limits is `INVALID` (exit status 1), and `--explain`
-follows that line with the limit's rule
-([The scenario file's limits](../models/scenario-limits.md)):
+`scenario_as_run.json` is the scenario as the run used it, after the app
+brought an older file up to date. When you run it again, you run the
+same scenario.
+
+`provenance.json` holds:
+
+- the name of the file that you gave and the SHA-256 of its bytes;
+- the SHA-256 of the scenario as run;
+- each data file used, with its SHA-256;
+- the warnings of the run (`run_warnings`);
+- the values used that your file does not give (`effective_defaults`).
+  These are the defaults of the engine for the keys that the `params` of
+  a device leave out;
+- the values of each wheel and thruster from the Basilisk catalogue
+  (`device_parameters`).
+
+`run` checks that it can write to `--out-dir` before it starts. If it
+cannot, it stops with exit code 3. Give each run its own empty folder. The
+folder can hold files that this run did not write. Then `run` names them
+in a `WARNING` at the end: they are not results of this run.
+
+### Warnings and their rules
+
+`validate` also prints the warnings of the pre-run checks (`WARNING:`).
+With `--explain`, each warning is followed by its rule. The rule tells
+what it found against its limit, why it matters, how to fix it and how to
+override it. The rule names the parameter that sets the limit
+([Pre-run checks](../models/pre-run-checks.md)).
+
+A file past one of the limits of the scenario file is `INVALID` (exit
+status 1). `--explain` follows that line with the rule of the limit
+([The scenario file's limits](../models/scenario-limits.md)).
 
 ```console
 $ spacemissionstudio validate late.json --explain
@@ -78,46 +102,57 @@ WARNING: the dynamics step is 120 s: above 60 s the orbit loses accuracy (...)
   override: A warning does not stop the run: run it as it is if the setup is intended. The limit is the parameter checks.long_step_s (spacemissionstudio assumptions).
 ```
 
-A file written by an older version is brought up to date as it loads.
+### Files of older versions
+
+The app brings a file of an older version up to date when it loads it.
 `validate` lists each value that changed in a `MIGRATED:` line, and the
 run records them (`scenario_file_migrations`):
 
 ```console
 $ spacemissionstudio validate old.json
-OK: 'old' -- 1 spacecraft, schema version 6, epoch 2030-01-01T00:00:00
+OK: 'old' -- 1 spacecraft, schema version 8, epoch 2030-01-01T00:00:00
 MIGRATED: schema 1 -> 2: space_weather.source 'celestrak' -> 'synthetic'
 MIGRATED: schema 2 -> 3: space_weather.source 'synthetic' -> 'bundled'
 ```
 
-`archive.provenance.json` in a Monte Carlo folder names the file you gave
-and the SHA-256 of its bytes and of the scenario. Under `nominal_run` it
-gives what every run shares: the integrator and its tolerances, the time
-step, the central body, the frames and every data file with its SHA-256.
-It gives no seeds: each run draws its own, and they are in its
-`run<N>.json`.
+### The Monte Carlo provenance
 
-`run` checks that it can write to `--out-dir` before it starts, and stops
-with exit code 3 if it cannot. Give each run its own empty folder: if the
-folder already holds files this run did not write, `run` names them in a
-`WARNING` at the end, because they are not this run's results.
+`archive.provenance.json` in a Monte Carlo folder names the file that
+you gave, the SHA-256 of its bytes and of the scenario. Under
+`nominal_run`, it gives what all runs share. These are the integrator
+and its tolerances, the time step, the central body, the frames, and each
+data file with its SHA-256. It gives no seeds: each run draws its own, and
+they are in its `run<N>.json`.
 
-A scenario file is refused (`INVALID:`, exit code 1) if it is larger than
-20 MB, has more than 1000 spacecraft, a description longer than 100 000
-characters, a name (of a spacecraft, part, sensor, actuator or ground
-station) longer than 64 characters, or a dynamics time step below 0.001 s. `lifetime --max-years` takes more
-than 0 and at most 100 years, and a CCSDS file larger than 500 MB is not
-read. These limits sit far above any real scenario; they stop a mistyped
-or damaged file from filling the memory or the disk.
+### Limits of the input
+
+The app refuses a scenario file (`INVALID:`, exit code 1) in these
+cases:
+
+| Limit | Value |
+|---|---|
+| File size | Larger than 20 MB |
+| Spacecraft | More than 1000 |
+| Description | Longer than 100 000 characters |
+| A name (of a spacecraft, part, sensor, actuator or ground station) | Longer than 64 characters |
+| Dynamics time step | Less than 0.001 s |
+
+Also, `lifetime --max-years` takes more than 0 and at most 100 years,
+and the app does not read a CCSDS file larger than 500 MB. These limits
+are far above a real scenario. They stop a mistyped or damaged file from
+filling the memory or the disk.
 
 ### Reproduce a result
 
 `run --bundle` makes the output folder a reproduction bundle. Beside the
-results and `scenario_as_run.json` it holds:
+results and `scenario_as_run.json`, it holds:
 
-- `inputs/`: copies of the files the scenario refers to (its project
-  configuration file, a model's meshes, your own
-  space-weather or MSFC file) and of the space-weather files the run read;
-- `bundle.json`: each copy, with the path it stands for and its SHA-256.
+- `inputs/`: copies of the files that the scenario refers to, and of
+  the space-weather files that the run read. Examples are the project
+  configuration file, the meshes of a model, and your own space-weather
+  or MSFC file;
+- `bundle.json`: each copy, with the path that it stands for and its
+  SHA-256.
 
 Send the folder to a colleague. `reproduce` runs it again and compares:
 
@@ -128,79 +163,86 @@ REPRODUCED: 19 series within 1e-06 of their scale
   largest difference: leo-sat-1.eclipse.illumination_factor [time_s]: 0 of scale (0)
 ```
 
-A series agrees when every value is within `--rtol` (default 1e-6) of
-the largest value in its column. `--allow-scripts` runs the scenario's
-`script_block` commands, as for `run`: only for a bundle you trust and
-have read. `reproduce` also says:
+A series agrees when each value is within `--rtol` (default 1e-6) of
+the largest value in its column. `--allow-scripts` runs the
+`script_block` commands of the scenario, as for `run`: use it only for a
+bundle that you trust and have read. `reproduce` also tells:
 
-- which copies it used (`USED:`): your files, or the bundle's space weather
-  when this computer's differs;
-- what differs (`DIFFERS:`): the versions, the platform, and any
-  reference-data file whose SHA-256 is not the one recorded.
+- which copies it used (`USED:`): your files, or the space weather of
+  the bundle when that of this computer is different;
+- what is different (`DIFFERS:`): the versions, the platform, and each
+  reference-data file whose SHA-256 is not the recorded one.
 
-The reference data itself (SPICE kernels, gravity fields, Earth
-orientation) is not copied: `de430.bsp` alone is 114 MB. A noisy sensor's
-output can differ between Windows and Linux, as Basilisk draws its noise
-from the C++ standard library. The exit code is 0 when every series agrees,
-5 when one does not, and 1 when a file in the bundle is not the one it was
-made with. The GUI writes the same bundle from Results › Plots ›
-**Export all...** › **Reproduction bundle...**. **Reports › Reproduce a
-Bundle...** runs a bundle again in the app and shows the same report
+The bundle does not hold the reference data itself (SPICE kernels,
+gravity fields, Earth orientation): `de430.bsp` alone is 114 MB. The
+output of a noisy sensor can be different on Windows and Linux, because
+Basilisk draws its noise from the C++ standard library.
+
+| Exit code | Means |
+|---|---|
+| 0 | Each series agrees |
+| 5 | A series does not agree |
+| 1 | A file in the bundle is not the file that it was made with |
+
+The app writes the same bundle from **File › Export Reproduction
+Bundle...**, or **Results › Plots › Export all... › Reproduction
+bundle...**. **Reports › Reproduce a Bundle...** runs a bundle again in
+the app and shows the same report
 ([Reproduce a bundle](read-the-results.md#reproduce-a-bundle)).
 
 ## Analyse
 
 | Command | What it does |
 |---|---|
-| `lifetime scenario.json` | Re-entry date, and the 5-year and 25-year checks (`--spacecraft`, `--max-years`, `--drag-coeff`, a value or `own` for the spacecraft's, `--forecast-percentile 5\|50\|95` for MSFC's solar-activity percentile, `--deorbit-perigee-km` to lower the perigee with the orbit thruster first) |
-| `reentry scenario.json` | A preliminary re-entry casualty estimate from the 3D model: the fragments that reach the ground and the casualty area (`--spacecraft`, `--population-density` people per km² for the risk, `--out`); see [Preliminary re-entry casualty estimate](../models/reentry.md) |
-| `budget scenario.json` | Delta-V and propellant budget, ESA AD10 style (`--spacecraft`; `--run` runs the scenario first, for orbit control and formation keeping) |
-| `budget scenario.json --launch-delays` | The same, for launches 1 to 5 years late |
-| `budget scenario.json --altitudes 400,450,500` | Which altitude fits the tank |
-| `lifetime scenario.json --out life.json` | Also writes the lifetime as JSON |
-| `budget scenario.json --out budget.json` | Also writes the budget as JSON |
-| `lifetime scenario.json --explain` | After the result, how each figure was computed: the orbit, mass, ballistic coefficient, deorbit burn, lifetime and each rule's verdict, with their inputs and sources; each warning is followed by its rule |
-| `link-budget scenario.json` | The downlink's Eb/N0 budget at the longest range of a pass (`--spacecraft`, `--station`, `--range-km`, `--elevation-deg` for the default range, `--pointing-deg`, `--explain`, `--out`); in the app, **Tools › Link Budget at a Geometry...** |
-| `budget scenario.json --explain` | After the table, how each number was computed: the equation, each input with its unit and where it came from, and the AD10 section |
-| `spaceweather-resolve scenario.json` | Which space-weather file a run would use; in the app, **Scenario › Environment** |
-| `spaceweather-download [--dataset SW-All]` | Downloads CelesTrak's space-weather file (needs internet; running it is the consent), as Reference data > Download does |
-| `budget scenario.json --launch-delays --out sweep.json` | Writes the launch-delay sweep, every launch date's budget, as JSON with its provenance (`--altitudes` writes the altitude trade the same way) |
-| `assumptions [scenario.json]` | The named parameters: value, unit and source, and which ones the scenario's configuration file changes (`--changed`, `--area`, `--yaml` for the defaults file); see [Change a parameter](project-configuration.md) |
-| `history scenario.json` | The scenario's change history, newest first: who changed what, when and why (`--spacecraft`, `--field`; reads only); see [The change history](change-history.md) |
-| `plugins` | The plugins installed: each one's parameters, rules and models, and any that could not be loaded (exit status 5); see [Add your own models and rules](plugins.md) |
+| `lifetime scenario.json` | The re-entry date, and the 5-year and 25-year checks. Options: `--spacecraft`, `--max-years`, `--drag-coeff` (a value, or `own` for the value of the spacecraft), `--forecast-percentile 5\|50\|95` (the MSFC solar-activity percentile), `--deorbit-perigee-km` (lower the perigee with the orbit thruster first), `--out FILE.json`, `--explain` |
+| `reentry scenario.json` | A preliminary re-entry casualty estimate from the 3D model: the fragments that reach the ground and the casualty area. Options: `--spacecraft`, `--population-density` (people per km², for the risk), `--out`. See [Preliminary re-entry casualty estimate](../models/reentry.md) |
+| `budget scenario.json` | The delta-V and propellant budget, ESA AD10 style. Options: `--spacecraft`; `--run` (run the scenario first, for orbit control and formation keeping); `--out FILE.json`; `--explain` |
+| `budget scenario.json --launch-delays` | The same budget for launches 1 to 5 years late |
+| `budget scenario.json --altitudes 400,450,500` | The altitude that the tank permits |
+| `budget scenario.json --launch-delays --out sweep.json` | Writes each launch date's budget as JSON, with its provenance. `--altitudes` writes the altitude trade in the same way |
+| `budgets scenario.json` | The static power budget of the `budgets` section of a spacecraft, for each system mode, without a run. Options: `--spacecraft`, `--csv`, `--explain`, `--pointing` (the pointing error budget). See [Equipment list and power budget](budgets.md) |
+| `link-budget scenario.json` | The Eb/N0 budget of the downlink at the longest range of a pass. Options: `--spacecraft`, `--station`, `--range-km`, `--elevation-deg` (for the default range), `--pointing-deg`, `--explain`, `--out`. In the app: **Tools › Link Budget at a Geometry...** |
+| `check-design scenario.json` | The design checks of a 3D model, without a run: field-of-view obstruction, thruster authority and plumes, mass budget, launcher envelope. Options: `--spacecraft`, `--samples` (rays per cone), `--explain`, `--out` (the record), `--tables DIR` (the CSV tables). See [Analyses built on the 3D model](model-analyses.md) |
+| `model-analyses scenario.json` | Runs the scenario and reports its model analyses: disturbance torques with the wheel and magnetorquer sizing, blinding, antenna obstruction, array shading, exposure and brightness. Options: `--spacecraft`, `--out`, `--tables DIR` |
+| `thermal scenario.json` | Runs the scenario and solves the thermal model of each spacecraft: the temperatures of each case, the heaters (with their sized power), the radiators and the findings. Options: `--spacecraft`, `--case NAME` (repeatable), `--no-sizing`, `--out` (the record), `--tables DIR` (the tables and series as CSV, the plots as SVG). See [Thermal analysis](thermal.md) |
+| `thermal scenario.json --sweep PATH=V1,V2,...` | Solves the first case at each value of a parameter (repeatable) |
+| `thermal scenario.json --sensitivity [PATHS] --relative 0.1` | The one-at-a-time sensitivity of the first case: each parameter up and down by `--relative` (default 0.1) |
+| `thermal scenario.json --monte-carlo DIR` | Runs the `monte_carlo` section of the thermal model and saves the batch in DIR |
+| `thermal scenario.json --generate OUT.json` | Writes the scenario with a thermal model made from each 3D model (`--replace` replaces a model that is there) |
+| `plan schedule scenario.json` | Plans the `operations` section of the scenario: the activities, the requests not placed and why, the resources. Options: `--geometry propagation\|run\|analytic`, `--from-run`, `--seed`, `--iterations`, `--plan-out plan.json`, `--out DIR` (the operations products). See [Operations planning](operations.md) |
+| `plan opportunities`, `plan verify`, `plan export`, `plan replan`, `plan robustness`, `plan compare` | The windows and passes (`--csv`); fly and check a plan (`--strict`); the operations products; plan again from a time (`--from UTC`); the robustness batch (`--runs`, `--seed`, `--lost-pass-probability`, `--margin-sigma-db`, `--slew-spread`, `--soc-range`, `--replan`); compare two plans |
+| `spaceweather-resolve scenario.json` | The space-weather file that a run uses. In the app: **Scenario › Environment** |
+| `assumptions [scenario.json]` | The named parameters: value, unit and source, and which ones the configuration file of the scenario changes. Options: `--changed`, `--area`, `--yaml` (the file of defaults). See [Change a parameter](project-configuration.md) |
+| `history scenario.json` | The change history of the scenario, newest first: who changed what, when and why. Options: `--spacecraft`, `--field`. It only reads. See [The change history](change-history.md) |
+| `plugins` | The plugins installed: the parameters, rules and models of each one, and the plugins that could not load (exit status 5). See [Add your own models and rules](plugins.md) |
 
 ```console
 $ spacemissionstudio lifetime spacemissionstudio/scenarios/templates/22_starter_first_leo_satellite.json
-my-sat: re-entry 2047-04-07, 17.26 years from 2030-01-01
+my-sat: re-entry 2047-04-08, 17.26 years from 2030-01-01
   5-year rule: not met
   25-year guideline: met
 WARNING: space weather uses MSFC's prediction (nov2026f10-prd.txt), 50th percentile F10.7 and Ap
 WARNING: past 2041-10 MSFC's last 132 months repeat (ESA AD10 Sec. 5.9)
 ```
 
-The two `WARNING` lines are normal: they say which space-weather data was
-used. This took about 40 s.
+The two `WARNING` lines are normal: they tell which space-weather data
+the estimate used. This command took about 40 s.
 
-With `--out`, `lifetime` and `budget` also write what they computed and
-what from:
+### What `--out` writes
 
-- `inputs`: the options you gave.
-- `model`: the values used that are not in the scenario file. For a
-  lifetime, the drag area and coefficient, the mass, the ballistic
-  coefficient and the 120 km re-entry perigee. For a budget, its rules
-  and margins, such as `propellant_budget.cam_count_factor` (4).
-- `results`: the figures printed. A lifetime adds the perigee and apogee
-  height over time (`decay`). A budget's rows each carry their traces,
-  `delta_v_trace` and `propellant_trace`, the same `--explain` prints.
-  `traces` holds the efficiency, exhaust speed, dry mass and propellant
-  total.
-- `warnings` or `notes`: as printed.
-- `provenance`: the tool and Basilisk versions, the file you gave and the
-  SHA-256 of its bytes, the scenario's SHA-256, and each space-weather file
-  read with its SHA-256. After `budget --run`, also the run's own record.
+With `--out`, `lifetime` and `budget` also write what they computed, and
+from what:
 
-`--out` and `--explain` concern the budget itself. They do not go with
-`--launch-delays` or `--altitudes` (exit code 2).
+| Key | What it holds |
+|---|---|
+| `inputs` | The options that you gave |
+| `model` | The values used that are not in the scenario file. For a lifetime: the drag area and coefficient, the mass, the ballistic coefficient and the 120 km re-entry perigee. For a budget: its rules and margins, such as `propellant_budget.cam_count_factor` (4) |
+| `results` | The figures printed. A lifetime adds the perigee and apogee height over time (`decay`). Each row of a budget has its traces, `delta_v_trace` and `propellant_trace`, the same that `--explain` prints. `traces` holds the efficiency, exhaust speed, dry mass and propellant total |
+| `warnings` or `notes` | As printed |
+| `provenance` | The tool and Basilisk versions, the file that you gave and the SHA-256 of its bytes, the SHA-256 of the scenario, and each space-weather file read, with its SHA-256. After `budget --run`, also the record of the run |
+
+`--out` and `--explain` are for the budget itself. You cannot use them
+with `--launch-delays` or `--altitudes` (exit code 2).
 
 ```console
 $ spacemissionstudio budget spacemissionstudio/scenarios/templates/18_leo_station_keeping.json --explain
@@ -216,63 +258,78 @@ Effective exhaust speed: Ve = 14709.975 [m/s]
 ...
 ```
 
-Each input says where it came from: `scenario:` (a field of the file),
-`parameter:` (a named parameter, as in effect), `constant:`, `last run:`
-(a series of the run), `computed:`, `trace:` (another number above) or
-`option:` (an option of the command, such as `lifetime --drag-coeff`).
+Each input tells where it came from:
+
+| Prefix | Source |
+|---|---|
+| `scenario:` | A field of the file |
+| `parameter:` | A named parameter, as in effect |
+| `constant:` | A constant |
+| `last run:` | A series of the run |
+| `computed:` | A computed value |
+| `trace:` | Another number above |
+| `option:` | An option of the command, such as `lifetime --drag-coeff` |
 
 ## Build scenarios
 
 | Command | What it does |
 |---|---|
-| `generate-constellation in.json --out out.json --total-satellites 12 --planes 3 --phasing-factor 1 --altitude-km 780 --inclination-deg 86.4` | A Walker constellation from one spacecraft. Also: `--pattern delta\|star`, `--eccentricity`, `--arg-periapsis-deg`, `--raan-offset-deg`, `--name-prefix`, `--template-spacecraft`, `--append` to add the satellites to the file's spacecraft instead of replacing them, and `--phasing-keeping` (with `--phasing-control-law drift_orbit\|mean_oe\|hill_pd`) to have each plane's satellites hold their spacing from its first one; the template needs station keeping |
-| `generate-phasing-formation in.json --out out.json --chief chief-1 --follower-name follower-1 --along-track-km 50` | A follower that holds a distance ahead of a chief. `--along-track-km` is the held separation; `--radial-km` and `--cross-track-km` only set the starting geometry. `--template-spacecraft` clones another spacecraft than the chief. Further options set the reconfiguration and correction windows and tolerances (`--reconfiguration-interval-days`, `--tolerance-fraction`, `--restore-tolerance-fraction`, `--correction-window-days`, `--max-drift-days`, `--max-delta-semi-major-axis-km`), the station-keeping altitude and deadband (`--station-keeping-target-altitude-km`, `--station-keeping-deadband-km`), the shared thruster (`--thrust-n`, `--isp-s`, `--min-on-time-s`, `--propellant-kg`), when a reboost may fire (`--eclipse-sunlit-threshold`, `--eccentricity-neutral-burns`), and `--control-law drift_orbit\|mean_oe\|hill_pd` (`generate-phasing-formation --help` explains each) |
-| `generate-roe-formation in.json --out out.json --chief chief-1 --follower-name follower-1 --safe 0,300,300` | A follower in a formation of relative orbital elements: `--safe along,radial,cross[,phase]` [m, deg] for a passively safe helix, or `--roe` with the six ROE in metres; `--control-law impulsive` (default) or `continuous`. Clones the chief (or `--template-spacecraft`), whose station keeping provides the thruster |
+| `generate-constellation in.json --out out.json --total-satellites 12 --planes 3 --phasing-factor 1 --altitude-km 780 --inclination-deg 86.4` | A Walker constellation from one spacecraft. Also: `--pattern delta\|star`, `--eccentricity`, `--arg-periapsis-deg`, `--raan-offset-deg`, `--name-prefix`, `--template-spacecraft`, and `--append` (add the satellites to the spacecraft of the file, not replace them). `--phasing-keeping` (with `--phasing-control-law drift_orbit\|mean_oe\|hill_pd`) makes the satellites of each plane hold their spacing from the first one; the template needs station keeping |
+| `generate-phasing-formation in.json --out out.json --chief chief-1 --follower-name follower-1 --along-track-km 50` | A follower that holds a distance ahead of a chief. `--along-track-km` is the held separation; `--radial-km` and `--cross-track-km` only set the start geometry. `--template-spacecraft` copies a spacecraft other than the chief. More options set the windows and tolerances, the station-keeping altitude and deadband, the shared thruster, when a reboost can fire, and `--control-law drift_orbit\|mean_oe\|hill_pd`. `generate-phasing-formation --help` tells each one |
+| `generate-roe-formation in.json --out out.json --chief chief-1 --follower-name follower-1 --safe 0,300,300` | A follower in a formation of relative orbital elements. `--safe along,radial,cross[,phase]` [m, deg] gives a passively safe helix, or `--roe` the six ROE in metres. `--control-law impulsive` (default) or `continuous`. It copies the chief (or `--template-spacecraft`), whose station keeping gives the thruster |
 
 ## 3D models
 
-A spacecraft's 3D model (the `model` block of a spacecraft in the
-scenario file) gives its mass, center of mass, inertia and the facets
-drag and solar pressure act on.
+The 3D model of a spacecraft is the `model` block of the spacecraft in
+the scenario file. It gives the mass, center of mass and inertia, and
+the facets that drag and solar pressure act on.
 
 | Command | What it does |
 |---|---|
-| `model scenario.json` | Lists each model's parts, the mass properties and facets it gives, and whether the spacecraft's stored values still match |
+| `model scenario.json` | Lists the parts of each model, the mass properties and facets that it gives, and whether the stored values of the spacecraft still agree |
 | `model scenario.json --apply` | Writes those values into the scenario file |
-| `model scenario.json --spacecraft sat-1 --export-obj sat.obj` | Writes the model as a Wavefront `.obj` (and `.mtl`), body frame, metres, +z up |
-| `check-design scenario.json` | The design checks of a model, with no run: field-of-view obstruction, thruster authority and plumes, mass budget, launcher envelope (`--spacecraft`, `--samples` rays per cone, `--explain`, `--out` for the record, `--tables DIR` for the CSV tables); see [Analyses built on the 3D model](model-analyses.md) |
-| `model-analyses scenario.json` | Runs the scenario and reports its model analyses: disturbance torques with the wheel and magnetorquer sizing, blinding, antenna obstruction, array shading, exposure and brightness (`--spacecraft`, `--out`, `--tables DIR`) |
-| `plan schedule scenario.json` | Plans the scenario's `operations` section: the activities, the requests not placed and why, the resources (`--geometry propagation|run|analytic`, `--from-run`, `--seed`, `--iterations`, `--plan-out plan.json`, `--out DIR` for the operations products); also `plan opportunities` (windows and passes), `plan verify scenario.json plan.json` (fly and check, `--strict`), `plan export`, `plan replan --from UTC`, `plan robustness` (`--runs`, `--seed`, `--lost-pass-probability`, `--margin-sigma-db`, `--slew-spread`, `--soc-range`, `--replan`) and `plan compare`; see [Operations planning](operations.md) |
-| `thermal scenario.json` | Runs the scenario and solves each spacecraft's thermal model: every case's temperatures, heaters (with their sized power) and radiators, and the findings (`--spacecraft`, `--case NAME` (repeatable), `--no-sizing`, `--out` for the record, `--tables DIR` for the tables and series as CSV and the plots as SVG); `--generate OUT.json` writes the scenario with a thermal model generated from each 3D model instead (`--replace` an existing one); see [Thermal analysis](thermal.md) |
-| `idm-info model.idm` | Lists an IDM-CIC model's elements, configurations and what an import would approximate, and the devices, system modes, solar array panels and properties it finds; writes nothing (`--configuration`, `--body-element`) |
-| `budgets scenario.json` | The static power budget of a spacecraft's `budgets` section per system mode, with no run: load, with margins, at the source, per bus, the duty-cycle average and the findings (`--spacecraft`, `--csv` for the totals as CSV, `--explain`); see [Equipment list and power budget](budgets.md) |
-| `idm-import model.idm scenario.json --spacecraft sat-1` | Builds or updates the spacecraft's 3D model from an IDM-CIC model (`--configuration`, `--stowed-configuration`, `--body-element`, `--apply-facets`, `--out`), with `--origin element\|cog` the origin of the body frame at the body element's or at the centre of gravity, with `--devices` the sensors and actuators found by name (and the thrusters with a plume cone, onto the 3D model's equipment), with `--bus-load MODE`, `--solar-panels +`/`-` and `--battery` the power budget's bus load, panel and battery, with `--budgets` the spacecraft's equipment list and system modes (its `budgets` section), and with `--property-map 'NAME=KIND.PARAM[UNIT]'` (`none` for none) values from the team's properties; see [Import a spacecraft from IDM-CIC](idm-cic.md) |
+| `model scenario.json --spacecraft sat-1 --export-obj sat.obj` | Writes the model as a Wavefront `.obj` (and `.mtl`): body frame, metres, +z up |
+| `idm-info model.idm` | Lists the elements, configurations and approximations of an IDM-CIC model, and the devices, system modes, solar array panels and properties that it finds. It writes nothing. Options: `--configuration`, `--body-element` |
+| `idm-import model.idm scenario.json --spacecraft sat-1` | Makes or updates the 3D model of the spacecraft from an IDM-CIC model. See [Import a spacecraft from IDM-CIC](idm-cic.md) for its options |
+
+The options of `idm-import`:
+
+| Option | What it does |
+|---|---|
+| `--configuration`, `--stowed-configuration`, `--body-element` | The configurations and the body element to use |
+| `--apply-facets` | Makes facets from the imported shapes |
+| `--origin element\|cog` | The origin of the body frame: at the origin of the body element, or at the centre of gravity |
+| `--devices` | Adds the sensors and actuators found by name (and the thrusters with a plume cone, to the equipment of the 3D model) |
+| `--bus-load MODE`, `--solar-panels +\|-`, `--battery` | Set the bus load, the panel and the battery of the power budget |
+| `--budgets` | Writes the equipment list and the system modes (the `budgets` section) |
+| `--property-map 'NAME=KIND.PARAM[UNIT]'` | Takes values from the properties of your team (`none` for none) |
+| `--out` | Writes the result to another file |
 
 ```console
-$ spacemissionstudio model octagon.json
-sat-1: 3D model, 2 part(s): bus (prism, 120 kg), dish (cone, 4 kg)
+$ spacemissionstudio model spacemissionstudio/scenarios/templates/28_octagonal_bus_3d_model.json
+octa-sat: 3D model, 6 part(s): bus (prism, 232 kg), panel +y (panel, 10 kg), panel -y (panel, 10 kg), dish (cone, 6 kg), star tracker (box, 2 kg), battery (box, 40 kg)
   mass properties (computed):
-    mass 124 kg
-    center of mass [0, 0, 0.0173029] m from B
-    inertia about it [kg m^2]: Ixx 19.1419, Iyy 19.1419, Izz 16.0379, Ixy 0, Ixz 0, Iyz 0
-    principal moments [kg m^2]: 16.0379, 19.1419, 19.1419
-      axis 1: [0.0000, 0.0000, 1.0000] (0.0 deg from the nearest body axis)
-      axis 2: [0.0000, 1.0000, 0.0000] (0.0 deg from the nearest body axis)
-      axis 3: [1.0000, 0.0000, 0.0000] (0.0 deg from the nearest body axis)
-  facets: 27, 5.59 m^2 in all; seen from +x 1.06, -x 1.06, +y 1.06, -y 1.06, +z 1.11, -z 1.11 m^2
+    mass 300 kg
+    center of mass [0.0482278, 0, -0.0626667] m from B
+    inertia about it [kg m^2]: Ixx 133.815, Iyy 76.8373, Izz 118.048, Ixy 0, Ixz 6.31382, Iyz 0
+    principal moments [kg m^2]: 76.8373, 115.831, 136.032
+      axis 1: [0.0000, -1.0000, 0.0000] (0.0 deg from the nearest body axis)
+      axis 2: [-0.3313, 0.0000, 0.9435] (19.3 deg from the nearest body axis)
+      axis 3: [-0.9435, 0.0000, -0.3313] (19.3 deg from the nearest body axis)
+  facets: 36, 16.7 m^2 in all; seen from +x 1.96, -x 2, +y 1.78, -y 1.78, +z 5.27, -z 5.27 m^2
   stored values: match the model
 ```
 
-`validate` also warns when the stored values differ from the model. The
-file formats are in the ICD (`compliance/docs/ICD.md`, 5.3.11).
+`validate` also warns when the stored values are different from the
+model. The ICD gives the file formats (`compliance/docs/ICD.md`, 5.3.11).
 
 ## Orbit files (CCSDS)
 
 | Command | What it does |
 |---|---|
 | `ccsds-validate file.opm ...` | Checks OPM, OMM or OEM files against the standard |
-| `ccsds-export scenario.json --out dir` | Writes each spacecraft's starting state as an OPM (an OMM for a TLE spacecraft) |
-| `ccsds-import file.opm scenario.json --spacecraft sat-1` | Sets a spacecraft's orbit from an OPM or OMM (`--set-epoch` moves the scenario epoch to the OPM's; `--out` writes the result to another file instead of overwriting) |
+| `ccsds-export scenario.json --out dir` | Writes the start state of each spacecraft as an OPM (an OMM for a TLE spacecraft) |
+| `ccsds-import file.opm scenario.json --spacecraft sat-1` | Sets the orbit of a spacecraft from an OPM or OMM. `--set-epoch` moves the scenario epoch to the epoch of the OPM. `--out` writes the result to another file; without it, the command writes over the scenario |
 
 See [Orbit files](orbit-files.md).
 
@@ -280,13 +337,13 @@ See [Orbit files](orbit-files.md).
 
 | Command | What it does |
 |---|---|
-| `export-fsw scenario.json --spacecraft sat-1 --out dir` | Writes the attitude flight software as a C project (`--steps N` flight-software steps to record for its tests, 200 by default; `--overwrite` replaces an earlier export; `--record` records the export in the scenario file) |
-| `fsw-status scenario.json` | Says whether recorded exports are up to date |
-| `sil scenario.json --spacecraft sat-1 --binary prog` | Runs an external flight-software program in the loop (`--transport auto\|unix\|tcp`, `--deadline-ms` after which a late answer counts as a dropped step, `--step-timeout` and `--handshake-timeout` in seconds, `--report`, `--residuals-csv`, `--max-error`) |
+| `export-fsw scenario.json --spacecraft sat-1 --out dir` | Writes the attitude flight software as a C project. `--steps N`: the flight-software steps to record for its tests (200 by default). `--overwrite` replaces an earlier export. `--record` records the export in the scenario file |
+| `fsw-status scenario.json` | Tells whether the recorded exports are up to date |
+| `sil scenario.json --spacecraft sat-1 --binary prog` | Runs an external flight-software program in the loop. Options: `--transport auto\|unix\|tcp`; `--deadline-ms` (a later answer counts as a dropped step); `--step-timeout` (default 10 s) and `--handshake-timeout` (default 30 s); `--report`; `--residuals-csv`; `--max-error` |
 
-The `sil --report` file also has a `provenance` section: the tool and
-Basilisk versions, the scenario's SHA-256, the time, and the run's own
-record under `run`.
+The `sil --report` file also has a `provenance` section. It holds the
+tool and Basilisk versions, the SHA-256 of the scenario, the time, and
+the record of the run under `run`.
 
 See [Flight software and SIL](flight-software-and-sil.md).
 
@@ -294,11 +351,12 @@ See [Flight software and SIL](flight-software-and-sil.md).
 
 | Command | What it does |
 |---|---|
-| `network [--offline on\|off]` | Shows whether downloads are allowed (online or offline, and who set it), the hosts each download may contact, the administrator's policy file and the network log; `--offline` sets your own choice, refused (status 2) when your administrator or `SPACEMISSIONSTUDIO_OFFLINE` sets it ([Network use and offline mode](../reference/network.md)) |
-| `kernels-status` | Downloads any missing support file (SPICE kernels, gravity fields, magnetic model, albedo maps; internet), then lists each with where it is, or why it could not be fetched |
-| `earth-orientation` | Shows the Earth orientation files; `--fetch` downloads new ones, `--import` installs them from disk, `--rollback` undoes the last change |
-| `small-bodies` | Shows the asteroid Eros files (ephemeris and shape); `--fetch` downloads them, `--import FILE` installs the ephemeris kernel `eros_1900_2100.bsp` from disk; see [Small bodies](small-body-navigation.md) |
-| `gaseous-attenuation` | Shows the ITU-R P.676-13 data file (Part 1) that `link.atmospheric_loss` reads; `--fetch` downloads it, `--import FILE` installs the ITU's `R11010000020001TXTM.txt` from disk |
+| `network [--offline on\|off]` | Tells whether downloads are permitted (online or offline, and who set it), the hosts that each download can contact, the policy file of your administrator and the network log. `--offline` sets your own choice. It is refused (status 2) when your administrator or `SPACEMISSIONSTUDIO_OFFLINE` sets it ([Network use and offline mode](../reference/network.md)) |
+| `kernels-status` | Downloads each missing support file (SPICE kernels, gravity fields, magnetic model, albedo maps; needs internet). Then lists each file, with where it is, or why the download failed |
+| `earth-orientation` | Shows the Earth orientation files. `--fetch` downloads new files, `--import` installs them from disk, `--rollback` cancels the last change |
+| `small-bodies` | Shows the files of the asteroid Eros (ephemeris and shape). `--fetch` downloads them. `--import FILE` installs the ephemeris kernel `eros_1900_2100.bsp` from disk. See [Small bodies](small-body-navigation.md) |
+| `gaseous-attenuation` | Shows the ITU-R P.676-13 data file (Part 1) that `link.atmospheric_loss` reads. `--fetch` downloads it. `--import FILE` installs the ITU file `R11010000020001TXTM.txt` from disk |
+| `spaceweather-download [--dataset SW-All]` | Downloads the CelesTrak space-weather file (needs internet; to run the command is the consent), as **Download...** in the **Reference data** window does. `--dataset SW-Last5Years` gets the smaller file |
 
 See [Reference data](reference-data.md).
 
@@ -309,19 +367,20 @@ A script can tell from the exit code what happened:
 | Code | Means |
 |---|---|
 | 0 | Done |
-| 1 | The input was refused (`INVALID:`); the message names what to correct |
+| 1 | The input was refused (`INVALID:`). The message names what to correct |
 | 2 | A component is missing (Basilisk, a SPICE kernel for `kernels-status`, PySide6 for `gui`), or the command line is wrong |
-| 3 | The run or analysis failed, including a Monte Carlo batch in which a run failed |
-| 4 | An internal error of SpaceMissionStudio; report it with the log file it names |
-| 5 | The command ran, but its check did not pass: `fsw-status` found an export that is not up to date, `sil --max-error` found a residual over the limit, `reproduce` found a series that differs, or `plugins` found a plugin that could not be loaded |
+| 3 | The run or the analysis failed. This includes a Monte Carlo batch in which a run failed |
+| 4 | An internal error of SpaceMissionStudio. Report it with the log file that it names |
+| 5 | The command ran, but its check did not pass: `fsw-status` found an export that is not up to date, `sil --max-error` found a residual over the limit, `reproduce` found a series that is different, a Monte Carlo requirement is not shown met, or `plugins` found a plugin that did not load |
 
 ## From Python
 
-The [examples](../../examples/README.md) call the same engine from
-Python: build a scenario, run a template, sweep a parameter, read a Monte
-Carlo batch.
+The [examples](../../examples/README.md) use the same engine from
+Python. They build a scenario, run a template, sweep a parameter and read
+a Monte Carlo batch. See also [the Python API](../api.md).
 
-**More detail:** `spacemissionstudio <command> --help` lists every option.
+**More detail:** `spacemissionstudio <command> --help` lists each
+option.
 
 ---
 

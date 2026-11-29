@@ -12,15 +12,6 @@
   A `BUDGETS_VERSION` step with a migration; tests with a hand case.
   About 3 hours.
 
-- Documentation in Simplified Technical English, group 2: the how-to
-  guides (`docs/user-manual/*.md`, 28 pages). Rewrite each page by
-  `docs/developer/writing-style.md` (decision DOC-1): shorter, steps as
-  numbered lists, the names of the term list, paths with "›"; check
-  every menu path, button name and shortcut against the code. Add the
-  pages to `CHECKED` in `tests/test_writing_style.py`. Do not change
-  `docs/reference/feature-access.md` or the pages of the feature-access
-  work until it is merged. About 5 hours.
-
 - Documentation in Simplified Technical English, group 3: the User
   Manual (`USER_MANUAL.md`). The same rules; keep its section numbers
   and anchors (the SUM, the how-to pages and the app's help cite them)
@@ -124,7 +115,16 @@ owner has answered the plan's open questions.
   dialog (Settings > Reference data, Download... > Support data)", with
   ">" (the window writes "›") and "dialog" (the window is the
   **Reference data** window). Found in the documentation rewrite
-  (decision DOC-9). About 30 minutes with the tests that quote them.
+  (decision DOC-9). Group 2 (decisions DOC-16 to DOC-22) found more:
+  the Exports page's "Scenario › 3D Model... › Export .obj..." (the button is
+  **3D Model**, the menu item **Tools › 3D Model...**; also in
+  `gui/reentry_section.py` and `gui/design_checks_widget.py`) and "Run › End of
+  Life › Re-entry casualty › Save..." (the group is **Re-entry casualty
+  (preliminary)**); the tooltip of **Check Reference Data**, "the
+  Reference data dialog's Download... menu"; the placeholders "Filter
+  settings, e.g. 'correction'" and "Field contains, e.g. dry_mass_kg"
+  ("e.g." is on the standard's list). About 45 minutes with the tests
+  that quote them.
 
 - A pointing error budget, scope C: the absolute, relative and mean
   performance errors measured from a run's attitude error series over
@@ -182,6 +182,13 @@ owner has answered the plan's open questions.
   `tests/test_writing_style.py`. Decisions DOC-10 to DOC-15. The
   reference pages and `docs/api.md` are a new item above.
 
+- Documentation in Simplified Technical English, group 2: the how-to
+  guides (2026-11-29, branch `docs/ste-howtos`). The 28 pages of
+  `docs/user-manual/` follow the writing standard, are in `GROUP_2` of
+  `tests/test_writing_style.py`, and their menu paths, labels,
+  shortcuts and printed outputs were checked against the app; the stale
+  ones are fixed (decisions DOC-16 to DOC-22). Three wrong paths of
+  `docs/reference/feature-access.md` and the term list are corrected too.
 - The pointing page's timing test on a loaded CI runner (2026-11-25,
   branch `fix/pointing-timing-best-of-five`): the best of five under
   50 ms, as the other 50 ms tests of the GUI thread; the limit stays.
