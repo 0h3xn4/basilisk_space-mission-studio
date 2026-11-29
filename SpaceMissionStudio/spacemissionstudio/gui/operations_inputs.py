@@ -375,10 +375,11 @@ class _Window(_Input):
         self.start, self.end = QLineEdit(), QLineEdit()
         for edit, what in ((self.start, "start"), (self.end, "end")):
             edit.setPlaceholderText(f"{what}, ISO 8601 UTC")
-            edit.setMaximumWidth(FIELD_WIDTH["choice"])
+            edit.setMaximumWidth(FIELD_WIDTH["number"])
             edit.setAccessibleName(f"{spec.label}: {what}")
             edit.textEdited.connect(self._poke)
             row.addWidget(edit, 1)
+        row.addStretch(0)
         self.focus = self.start
 
     def set_tooltip(self, tip: str) -> None:

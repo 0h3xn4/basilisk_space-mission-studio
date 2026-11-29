@@ -7250,3 +7250,78 @@ byte-identical.
 - **Decision FA-16: no new keys.** None of the four is a frequent action
   (a comparison file, a bundle, a what-if, a check before a run): each is
   in its menu and the command palette, without a shortcut.
+
+## The operations form: Scenario › Operations (2026-11-29)
+
+The feature-access audit's last gap: the scenario's operations section
+was edited only in Scenario › JSON. It now has a form. No engine,
+record, check or file-format change; the golden files are byte-identical.
+The numbers start at FA-17: FA-11 to FA-16 are those of the command
+line's features in the app (merged first).
+
+- **Decision FA-17: the schema's help for the operations records.** The
+  form's tooltips take the field's description from the schema, as the
+  JSON page's hover does. `scripts/build_field_help.py` now reads
+  `schema/operations.py` too, and `schema/fields.py` lists the
+  section's lists, fixed choices and name references. This adds help
+  text only: no record, field, default, check or file format changes.
+  The JSON page so completes and explains the fields inside the
+  operations lists too, and `tests/test_feature_access.py` now walks
+  every operations record and holds each field to the form.
+- **Decision FA-18: the Operations node shows while the scenario has the
+  section.** The section is optional, and most scenarios have none. A
+  scenario without it gets one from Add Operations Section: Tools ›
+  Scenario, the palette, and Run › Plan's empty state (beside Open
+  Template 35). The new section plans every spacecraft over one day from
+  the epoch; it invents no mission value (O-07). An always-shown node
+  with an empty state was the alternative; it changes the tree that
+  `tests/gui/test_workspace.py::test_the_areas_and_what_they_hold` pins
+  for a scenario without the section, and a GUI test may change only how
+  it reaches a widget. Remove Operations Section (on the Operations page)
+  needs no confirmation: Undo brings the section back, as with Remove of
+  a ground station.
+- **Decision FA-19: a page per part, the whole section.** The backlog
+  named five parts; the form has all of them, so no field of the section
+  is left to the JSON page: the Operations page (horizon, geometry),
+  Activity types, Targets, Requests, Station planning, Spacecraft
+  planning, Scheduler, What-if events and Verification. A list page is a
+  table (Add, Duplicate, Remove) with the form of the row picked under
+  it, as the device lists are. Station and spacecraft settings are named
+  by their station or spacecraft: Add and Duplicate take the next one
+  without settings, and are off with the reason when there is none. The
+  locks stay on Run › Plan (a plan product); the Operations page says
+  how many there are. The section's `version` has no field: there is one
+  version.
+- **Decision FA-20: only what the user changes is written.** A form
+  reads back a value only when it differs from the record's (20 stays
+  20.0, a weight left at its default is not added), so an untouched
+  section saves byte for byte. A field shows only for the kinds that use
+  it. A hidden field is cleared only where the validation needs it (a
+  contact's duration, a maneuver's impulse, a what-if event's fields of
+  another kind); the others keep their value. A number that can be
+  missing has a tick box: always for an optional one, and for a required
+  one while it has no value, so a new target never shows a latitude of 0
+  that it does not hold.
+- **Decision FA-21: a new name follows.** Renaming an activity type
+  renames it in the targets, requests, locks and the spacecraft's
+  contact activity; renaming a target or a request renames it in the
+  what-if events and the locks. A renamed spacecraft or ground station
+  already followed (`schema.operations.rename`).
+- **Decision FA-22: four commands to add an item.** Add Activity Type,
+  Add Target, Add Request and Add What-if Event, with Add Operations
+  Section, are in Tools › Scenario and the palette. Each shows its page
+  and clicks its Add (FA-3). No keys (FA-16): none is a frequent action.
+  Each is off, with the reason, while the scenario has no section (Add
+  Operations Section while it has one).
+- **Decision FA-23: Import targets.** `operations.targets.read` read
+  targets from a CSV or GeoJSON file, but no command or page used it.
+  Targets › Import... now does, in a worker. The targets come after the
+  others with their own names; a repeated name is a problem in Problems,
+  as it would be in the file.
+- **Decision FA-24: an edit applies after 300 ms, and text that cannot
+  be read is not applied.** As on a spacecraft's page, an edit is
+  applied once typing pauses. A line of a mask or a window list that is
+  not two values is held as the form's error (Problems lists it and the
+  scenario cannot be saved or run) and the section keeps its value. A
+  value that reads but breaks a rule (a duration of 0 s) is applied, and
+  the scenario's validation says why, at the field.

@@ -107,6 +107,7 @@ Where each piece lives in the app, and which template shows it best:
 | Ground stations | Scenario tree > **Ground stations** > its name | 19, 22 |
 | Mission sequence | Scenario tree > **Mission sequence** | 08, 16, 23, 46 |
 | Monte Carlo | Scenario tree > **Monte Carlo** | 09, 25, 37, 44 |
+| Operations planning: targets, activities, requests, scheduler | Scenario tree > **Operations** and its pages | 35, 36 |
 | Results | the Results and Timeline areas, Results > Compare (Section 7) | any |
 
 **Orbit only or full attitude?** *Orbit only* simulates where each
@@ -319,8 +320,10 @@ A few things to notice right away:
     submenus:
     * **Scenario**: Add Spacecraft, New Spacecraft from Template...,
       Generate Walker Constellation..., Generate Phasing Formation...,
-      Generate ROE Formation... and Add Ground Station. Each command
-      shows its page and does what the button on that page does.
+      Generate ROE Formation..., Add Ground Station, Add Operations
+      Section, Add Activity Type, Add Target, Add Request and Add What-if
+      Event. Each command shows its page and does what the button on
+      that page does.
     * **Budgets**: Add Equipment Item, Remove Equipment Item and Copy as
       CSV.
     * **Pointing Budget**: the commands of the pointing budget (Section 6,
@@ -744,6 +747,11 @@ fixed:
   mass unchanged. For propellant, use the **Budgets > Propellant** page (Section 11)
   or a fuel tank with station-keeping or constant thrust (continuous
   low thrust in the orbit frame; template 40).
+* **Operations** – only while the scenario has an operations section
+  (Section 6, "Operations planning"): the planning horizon and the
+  geometry, and a page each for the activity types, targets, requests,
+  station planning, spacecraft planning, the scheduler, the what-if
+  events and the verification tolerances.
 * **Monte Carlo** – see Section 10.
 * **Assumptions** – the rules and margins the analyses use, each with
   its value in effect, unit and source, and the project configuration
@@ -1273,13 +1281,29 @@ temperature. Templates 33 and 34 show it; see
 
 ### Operations planning
 
-A scenario can carry an `operations` section (edit it in **Scenario ›
-JSON**): a planning horizon, targets to image (points, or polygons, also
-read from CSV or GeoJSON) with their priorities and limits, the kinds of
-activity (acquisitions, contacts, calibrations, maneuvers, ...), the
-ground stations' masks and capacity, and each spacecraft's limits (the
-lowest planned state of charge, activities per orbit and per day,
-contact time per day, exclusion windows).
+A scenario can have an operations section. It holds:
+
+* a planning horizon and the source of the geometry;
+* the activity types: acquisitions, contacts, calibrations, momentum
+  management, maneuvers and user activities;
+* the targets to image (points or polygons) with their priorities and
+  limits;
+* the requests for the other activities;
+* the masks, capacity and setup of the ground stations;
+* the limits of each spacecraft: the lowest planned state of charge, the
+  activities per orbit and per day, the contact time per day, the
+  exclusion windows, the agility and the contingency rules;
+* the settings of the scheduler, the what-if events and the tolerances
+  of the verification.
+
+The **Scenario** area shows the section as the node **Operations**, with
+a page for each part. A list page has a table with **Add**,
+**Duplicate** and **Remove**, and the form of the row that you select.
+An edit applies when you stop typing, and **Edit › Undo** takes it
+back. **Import...** on the **Targets** page reads targets from a CSV or
+GeoJSON file. A scenario without the section gets one from **Add
+Operations Section** (on **Run › Plan**, or **Tools › Scenario**). The
+**JSON** page shows the same section as text.
 
 **Run › Plan** finds the target windows, the passes and the eclipses,
 and schedules the horizon. It respects the slews (from a model of the

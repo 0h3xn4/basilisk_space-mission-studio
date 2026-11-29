@@ -12,6 +12,25 @@ fixes bugs.
 
 ### Added
 
+- **The operations section has a form: Scenario › Operations.** Until
+  now the planner's inputs (activity types, targets, requests, the
+  scheduler, the what-if events, the verification tolerances) could only
+  be edited as JSON. A scenario with an operations section now has an
+  Operations node in the Scenario tree, with the horizon and geometry on
+  its page and a page for each part under it. The lists are tables with
+  Add, Duplicate and Remove and a form for the row you pick; fields that
+  only apply to some kinds (a contact's shortest pass, a maneuver's
+  impulse) show only for them. Edits apply as you type, mark the field
+  and list the problem when a value breaks a rule, show on the JSON page
+  and go back with Undo; renaming an activity type, a target or a
+  request carries the new name into everything that uses it. Templates
+  35 and 36 go through every page and save byte for byte. A scenario
+  without the section gets one from Add Operations Section (Tools ›
+  Scenario, or the empty Run › Plan page), and Tools › Scenario adds an
+  activity type, target, request or what-if event in one step. Targets ›
+  Import... reads targets from a CSV or GeoJSON file, which only the
+  library could do before. The JSON page's completion and help now know
+  the fields inside the operations lists too.
 - **Five new templates cover the features that still had none.**
   *43 - 3D model: cylinders, spheres and an imported mesh* builds a
   150 kg microsatellite from a cylinder bus, a sphere tank, a cylinder

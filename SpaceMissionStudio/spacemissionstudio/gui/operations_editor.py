@@ -229,10 +229,15 @@ class _Page(QObject):
     def apply(self) -> None:
         raise NotImplementedError
 
-    def sync(self) -> None:
-        """The section changed elsewhere (a load, Undo, the JSON page, a
-        rename): show it."""
+    def sync(self, reset: bool = False) -> None:
+        """The section changed elsewhere (a rename; ``reset``: a new section
+        from a load, Undo or the JSON page, which drops a waiting edit and a
+        text that could not be read): show it."""
         raise NotImplementedError
+
+    def _reset(self) -> None:
+        self._timer.stop()
+        self.owner.set_form_error(self, "")
 
     def clear_marks(self) -> None:
         for widget in self._marked:
@@ -290,11 +295,15 @@ class _SettingsPage(_Page):
             self._shown = copy.deepcopy(section)
             self.owner.commit(section)
 
-    def sync(self) -> None:
-        if not self.built or self.pending:
+    def sync(self, reset: bool = False) -> None:
+        if not self.built:
+            return
+        if reset:
+            self._reset()
+        elif self.pending:
             return
         section = self.owner.section
-        if section is not None and not _same_keys(self.specs, section, self._shown):
+        if section is not None and (reset or not _same_keys(self.specs, section, self._shown)):
             self._make_form()
         self.refresh_extra()
 
@@ -511,11 +520,13 @@ class _ListPage(_Page):
         return {"activity_types": "activity type", "targets": "target", "requests": "request",
                 "stations": "station", "spacecraft": "spacecraft"}[self.kind.group]
 
-    def sync(self) -> None:
+    def sync(self, reset: bool = False) -> None:
         if not self.built:
             return
+        if reset:
+            self._reset()
         items = self.owner.list_of(self.kind.group)
-        if items == self.items:
+        if items == self.items and not reset:
             self._update_buttons()
             return
         if self.pending:
@@ -524,7 +535,7 @@ class _ListPage(_Page):
         self.items = copy.deepcopy(items)
         self._show_table()
         row = self.row if 0 <= self.row < len(self.items) else (0 if self.items else -1)
-        if before is None or row < 0 or self.items[row] != before or self.form is None:
+        if reset or before is None or row < 0 or self.items[row] != before or self.form is None:
             self.pick(row)
         else:
             self._update_buttons()
@@ -670,6 +681,7 @@ class OperationsEditor(QObject):
         """Show ``section`` (None: the scenario has none, and no node)."""
         if self._applying:
             return
+        replaced = section is not self.section  # a load, Undo, the JSON page: not an edit of the pages
         self.section = section
         if section is None:
             self._remove_nodes()
@@ -677,7 +689,7 @@ class OperationsEditor(QObject):
         if self.root_item is None:
             self._make_nodes()
         for page in self.pages:
-            page.sync()
+            page.sync(reset=replaced)
 
     def _make_nodes(self) -> None:
         tree = self.page_tree
@@ -942,4 +954,3 @@ class OperationsEditor(QObject):
                 labels.setdefault(spec.key, spec.label.split(" (")[0])
         labels.setdefault("what_if", "what-if event")
         return labelled(text, lambda code: labels.get(code, labels.get(code.rsplit(".", 1)[-1], "")))
-

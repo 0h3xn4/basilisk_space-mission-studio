@@ -21,6 +21,55 @@ app never writes a telecommand.
 [The V&V record](../../compliance/validation/operations-vv.md) tells what
 was checked, and how well it agrees.
 
+## Edit the operations section
+
+The **Scenario** area shows the section as the node **Operations**. Each
+part of the section has a page under it. A scenario without the section
+has no **Operations** node. To add a section, click
+**Add Operations Section** on **Run › Plan**. You can also use
+**Tools › Scenario › Add Operations Section**. The new section plans each
+spacecraft for one day from the scenario epoch.
+
+| Page | What you edit |
+|---|---|
+| **Operations** | The horizon (start and end, in UTC) and the geometry (source and step). **Remove Operations Section** removes the section |
+| **Activity types** | Each kind of activity: kind, pointing, duration, setup and teardown, the pointed equipment or a boresight, the instruments, the transmitter and the load. A maneuver also has its impulse and frame |
+| **Targets** | Each place to image: a point or a polygon, the priority, the activity type, the off-nadir limit, the band of Sun elevation and the spacecraft. **Import...** reads targets from a CSV or GeoJSON file |
+| **Requests** | Each calibration, maneuver or other activity: the activity type, the spacecraft, the priority, the count in each period, and a window or a fixed time |
+| **Station planning** | The settings of each ground station: capacity, setup, handover, the horizon mask and the windows without contacts |
+| **Spacecraft planning** | Each planned spacecraft: the pointing between activities, the contact activity type, the limits, the agility, the detector and the contingency rules |
+| **Scheduler** | The objective, the improvement steps, the seed, the score weights, and the priority weights of a weighted sum |
+| **What-if events** | The events that **Replan** applies: a lost pass, an outage, an extra request, a delayed maneuver |
+| **Verification** | The tolerances of **Fly and verify** |
+
+To edit a list:
+
+1. Click a row of the table.
+   The form of the row opens under the table.
+2. Change a value.
+   The app applies the value when you stop typing for 0.3 s. The
+   **JSON** page, **Edit › Undo** and **Run › Plan** use the new value.
+3. To add a row, click **Add**.
+4. To copy the row, click **Duplicate**.
+5. To remove the row, click **Remove**.
+   **Edit › Undo** brings it back.
+
+The form shows only the fields of the kind that you select. A number with
+a tick box before it can have no value: clear the tick box to remove the
+value. A field with a value that is not correct shows the problem under
+it. The **Problems** panel lists the problem too. Double-click the
+problem to go to the field.
+
+When you rename an activity type, a target or a request, the new name
+goes into each item that uses it. These items are targets, requests,
+locks and what-if events.
+
+**Tools › Scenario** also has **Add Activity Type**, **Add Target**,
+**Add Request** and **Add What-if Event**. The command palette (`Ctrl+K`)
+finds each of them. **Run › Plan** locks, unlocks and moves activities
+(`operations.locked`). The **Operations** page shows how many activities
+are locked.
+
 ## Plan a week of operations
 
 1. On **Home**, open template 35.
@@ -61,12 +110,14 @@ was checked, and how well it agrees.
    You should see the activities of the plan, under
    **Planned activities**.
 
-To change what the plan asks for, edit the `operations` section in
-**Scenario › JSON**. The completion and the help know each field. You
-can add a target, or change a priority, the off-nadir limit, the contact
-time per day, or the mask or capacity of a station. Then click **Plan**
-again. The **Customize and open...** dialog of templates 35 and 36 offers
-the most useful of these values.
+To change what the plan asks for, edit the section on its pages under
+**Scenario › Operations** (see
+[Edit the operations section](#edit-the-operations-section)). For
+example, add a target, or change a priority, the off-nadir limit, the
+contact time per day, or the mask or capacity of a station. Then click
+**Plan** again. The **JSON** page shows the same section as text, with
+completion and help for each field. The **Customize and open...** dialog
+of templates 35 and 36 offers the most useful of these values.
 
 ### Fix an activity by hand
 
@@ -189,7 +240,8 @@ To replan from a different time, for example after you edit the section:
    time cursor.
 2. Click **Replan**.
 
-The `what_if` events of the scenario apply:
+The events on the page **Scenario › Operations › What-if events**
+apply:
 
 - a lost pass;
 - a station or instrument outage;
