@@ -49,6 +49,7 @@ from types import NoneType, UnionType
 
 from . import budgets as _budgets
 from . import command as _command
+from . import operations as _operations
 from . import scenario as _scenario
 from . import thermal as _thermal
 
@@ -95,6 +96,13 @@ LIST_ITEMS = {
     ("RoeFormationConfig", "targets"): "RoeTargetConfig",
     ("Scenario", "mission_sequence"): "Command",
     ("Command", "children"): "Command",
+    ("OperationsConfig", "targets"): "TargetConfig",
+    ("OperationsConfig", "activity_types"): "ActivityTypeConfig",
+    ("OperationsConfig", "requests"): "RequestConfig",
+    ("OperationsConfig", "stations"): "StationPlanningConfig",
+    ("OperationsConfig", "spacecraft"): "SpacecraftPlanningConfig",
+    ("OperationsConfig", "locked"): "LockedActivityConfig",
+    ("OperationsConfig", "what_if"): "WhatIfConfig",
 }
 #: A field's fixed choices: the constant of ``schema/scenario.py`` the validation checks it against.
 CHOICES = {
@@ -140,6 +148,15 @@ CHOICES = {
     ("PointingContributorConfig", "kind"): "POINTING_CONTRIBUTOR_KINDS",
     ("PointingContributorConfig", "behaviour"): "POINTING_BEHAVIOURS",
     ("PointingContributorConfig", "distribution"): "POINTING_DISTRIBUTIONS",
+    ("GeometryConfig", "source"): "GEOMETRY_SOURCES",
+    ("TargetConfig", "kind"): "TARGET_KINDS",
+    ("ActivityTypeConfig", "kind"): "ACTIVITY_KINDS",
+    ("ActivityTypeConfig", "pointing"): "POINTING_MODES",
+    ("ActivityTypeConfig", "frame"): "MANEUVER_FRAMES",
+    ("RequestConfig", "per"): "REQUEST_PERIODS",
+    ("AgilityConfig", "source"): "AGILITY_SOURCES",
+    ("SchedulerConfig", "objective"): "OBJECTIVES",
+    ("WhatIfConfig", "kind"): "WHAT_IF_KINDS",
 }
 #: What kind of name a field refers to: "spacecraft", "ground_station", "part" or "material".
 REFERENCES = {
@@ -157,6 +174,13 @@ REFERENCES = {
     ("ThermalFaceConfig", "coating"): "material",
     ("ThermalNodeConfig", "material"): "material",
     ("ThermalConductorConfig", "material"): "material",
+    ("RequestConfig", "spacecraft"): "spacecraft",
+    ("StationPlanningConfig", "station"): "ground_station",
+    ("SpacecraftPlanningConfig", "spacecraft"): "spacecraft",
+    ("LockedActivityConfig", "spacecraft"): "spacecraft",
+    ("LockedActivityConfig", "station"): "ground_station",
+    ("WhatIfConfig", "station"): "ground_station",
+    ("WhatIfConfig", "spacecraft"): "spacecraft",
 }
 
 
@@ -164,14 +188,14 @@ def record(name: str) -> type | None:
     """The record class ``name`` of ``schema/scenario.py`` (or
     ``schema/command.py``'s ``Command``), or None."""
     cls = (getattr(_scenario, name, None) or getattr(_command, name, None) or getattr(_thermal, name, None)
-           or getattr(_budgets, name, None))
+           or getattr(_budgets, name, None) or getattr(_operations, name, None))
     return cls if isinstance(cls, type) and dataclasses.is_dataclass(cls) else None
 
 
 def constant(name: str):
     """The constant ``name`` of ``schema/scenario.py`` or ``schema/command.py``."""
     return (getattr(_scenario, name, None) or getattr(_command, name, None) or getattr(_thermal, name, None)
-            or getattr(_budgets, name, ()))
+            or getattr(_budgets, name, None) or getattr(_operations, name, ()))
 
 
 @cache

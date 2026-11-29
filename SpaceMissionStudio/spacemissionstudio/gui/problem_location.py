@@ -26,7 +26,10 @@ U-12). The messages come from ``Scenario.validate()`` and
 - ``<spacecraft>: <field path> ...``: that spacecraft, its field when the
   message names one (``my-sat: dry_mass_kg must be ...``,
   ``my-sat: orbit: ... eccentricity ...``);
-- ``<ground station>: <field> ...``: that ground station.
+- ``<ground station>: <field> ...``: that ground station;
+- ``operations: ...``: the operations section (Scenario › Operations):
+  ``operations: activity type 'image': duration_s ...`` is about the field
+  ``operations.activity_types[image].duration_s``.
 
 :func:`locate` turns a message into a :class:`ProblemLocation`. No Qt here;
 the windows decide what to open for a location.
@@ -47,6 +50,7 @@ SPACECRAFT = "spacecraft"
 GROUND_STATION = "ground_station"
 MISSION_SEQUENCE = "mission_sequence"
 JSON_VIEW = "json_view"  # the Scenario Editor's JSON page (gui/json_view.py)
+OPERATIONS = "operations"  # the operations section (gui/operations_editor.py)
 
 _PROPAGATION_SECTIONS = ("sim_settings", "gravity", "space_weather")
 _SPACECRAFT_FIELDS = {f.name for f in dataclasses.fields(SpacecraftConfig)}
@@ -81,7 +85,8 @@ class ProblemLocation:
     def describe(self) -> str:
         """Where to look, for a tooltip: "my-sat, orbit.eccentricity"."""
         where = {SCENARIO: "the scenario", PROPAGATION: "the propagation setup",
-                 MISSION_SEQUENCE: "the mission sequence", JSON_VIEW: "the JSON page"}.get(self.area, self.name)
+                 MISSION_SEQUENCE: "the mission sequence", JSON_VIEW: "the JSON page",
+                 OPERATIONS: "the operations section"}.get(self.area, self.name)
         return f"{where}, {self.path}" if self.path else where
 
 
@@ -94,6 +99,8 @@ def locate(text: str, spacecraft_names: Iterable[str] = (), station_names: Itera
         return ProblemLocation(SCENARIO, path=match.group(0) if match else "")
     if text.startswith("JSON view: "):
         return ProblemLocation(JSON_VIEW)
+    if text.startswith("operations: ") or text.startswith("operations must"):
+        return ProblemLocation(OPERATIONS, path=operations_path(text))
     step = _STEP.match(text)
     if step:
         return ProblemLocation(MISSION_SEQUENCE, path=step.group(0))
@@ -124,3 +131,78 @@ def _spacecraft_path(rest: str) -> str:
 def _station_path(rest: str) -> str:
     match = _PATH.match(rest)
     return match.group(0) if match and match.group(0) in _STATION_FIELDS else ""
+
+
+# The operations section's messages (schema/operations.py): "operations: <what> '<name>': <field> ...".
+_OPERATIONS_ITEMS = (("activity type", "activity_types"), ("locked activity", "locked"), ("target", "targets"),
+                     ("request", "requests"), ("station", "stations"), ("spacecraft", "spacecraft"))
+_QUOTED = re.compile(r"'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"")
+_SECTIONS = ("horizon", "geometry", "scheduler", "verification")
+_NESTED = ("agility", "contingency", "detector")
+
+
+def _first_field(rest: str, record) -> str:
+    """The first field of ``record`` that ``rest`` names, or ""."""
+    names = {f.name for f in dataclasses.fields(record)}
+    for word in re.findall(r"[a-z_][a-z0-9_]*", rest):
+        if word in names:
+            return word
+    return ""
+
+
+def operations_path(text: str) -> str:
+    """The place in the scenario an ``operations: ...`` message is about:
+    ``operations.activity_types[image].duration_s``,
+    ``operations.what_if[0].station``, ``operations.scheduler.seed``,
+    ``operations.targets`` (the list), or ``operations``."""
+    import ast
+
+    from ..schema import operations as schema
+
+    rest = text[len("operations: "):] if text.startswith("operations: ") else ""
+    for section in _SECTIONS:
+        if rest.startswith(section):
+            record = {"horizon": schema.HorizonConfig, "geometry": schema.GeometryConfig,
+                      "scheduler": schema.SchedulerConfig, "verification": schema.VerificationConfig}[section]
+            field = _first_field(rest[len(section):], record) if section != "horizon" else ""
+            return f"operations.{section}" + (f".{field}" if field else "")
+    what_if = re.match(r"what_if\[(\d+)\]", rest)
+    if what_if:
+        field = _first_field(rest[what_if.end():].replace("what_if", ""), schema.WhatIfConfig)
+        return f"operations.what_if[{what_if.group(1)}]" + (f".{field}" if field else "")
+    for word, group in _OPERATIONS_ITEMS:
+        if not rest.startswith(word + " "):
+            continue
+        quoted = _QUOTED.match(rest, len(word) + 1)
+        if quoted is None:
+            continue
+        try:
+            name = ast.literal_eval(quoted.group(0))
+        except (ValueError, SyntaxError):
+            continue
+        after = rest[quoted.end():]
+        record = {"activity_types": schema.ActivityTypeConfig, "locked": schema.LockedActivityConfig,
+                  "targets": schema.TargetConfig, "requests": schema.RequestConfig,
+                  "stations": schema.StationPlanningConfig, "spacecraft": schema.SpacecraftPlanningConfig}[group]
+        path = f"operations.{group}[{name}]"
+        if group == "spacecraft":
+            nested = next((part for part in _NESTED if after.startswith(f": {part}")), "")
+            if nested:
+                sub = {"agility": schema.AgilityConfig, "contingency": schema.ContingencyConfig,
+                       "detector": schema.DetectorConfig}[nested]
+                field = _first_field(after[len(nested) + 2:], sub)
+                return f"{path}.{nested}" + (f".{field}" if field else "")
+        if group == "activity_types" and after.startswith(" on "):  # its devices on a spacecraft
+            field = "instruments" if "instrument" in after else "equipment" if "equipment" in after else \
+                "transmitter" if "transmitter" in after else ""
+        else:
+            field = _first_field(after, record)
+            if not field and group == "activity_types" and "contact" in after:
+                field = "kind"
+        return path + (f".{field}" if field else "")
+    for word, group in _OPERATIONS_ITEMS:  # "a request needs a name", "requests must be unique"
+        if rest.startswith((f"a {word} ", f"{group} ")):
+            return f"operations.{group}"
+    if "spacecraft to plan" in rest:
+        return "operations.spacecraft"
+    return "operations"
