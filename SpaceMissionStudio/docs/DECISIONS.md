@@ -6955,13 +6955,124 @@ change; the golden files are byte-identical.
   takes the list's width, its name elided before the keys, as the
   palette already drew it; the list never scrolls sideways.
 
+## Documentation in Simplified Technical English, group 4: the model pages (2026-11-29)
+
+The owner's request (group 1): all documentation updated, nothing stale,
+and improved with ASD-STE100 Simplified Technical English. Group 4 is the
+21 pages of `docs/models/`, rewritten by `docs/developer/writing-style.md`
+(decision DOC-1).
+
+- **Decision DOC-10: the model pages only; the reference pages wait.**
+  The backlog item named `docs/models/`, `docs/reference/` and
+  `docs/api.md`. The feature-access work edited `docs/reference/` at the
+  same time, so this group took `docs/models/` alone. The reference pages
+  and `docs/api.md` stay in `BACKLOG.md` as their own item. The 21 pages
+  are `GROUP_4` in `tests/test_writing_style.py`.
+- **Decision DOC-11: the math stays as it is.** Every equation, symbol,
+  unit, number, assumption, validity range and source citation is
+  unchanged. The rules of the standard apply to the prose around them.
+  Code blocks and tables are not reflowed, except where a cell named a
+  place in the window that has moved (the **End of Life** tab, the
+  **Scenario** area). A script compared the numbers, code spans, code
+  lines, table rows and citations of each page before and after; the only
+  ones missing are the history of DOC-12 and the cells of DOC-14.
+- **Decision DOC-12: history leaves the model pages.** The standard says
+  a user document tells what is true now. Three passages told what
+  changed and when:
+  - `constants.md`, "What was unified (2026-10-30)", a table of the
+    values before the one set, and "It used a fixed 37 until 2026-10-30";
+  - `lifetime.md`, "before 2.0.0 a 600 km orbit at the critical
+    inclination was reported to re-enter at once" and "Until 2026-10-30
+    the estimate raised an error instead";
+  - `flight-software-and-navigation.md`, "The editor labelled it `[-]`
+    before".
+
+  `docs/changes.md` holds each of these with its before and after values
+  ("one set of physical constants" and "the rest of the one set", both
+  2026-10-30; "the lifetime's traces; a decay reaching the ground within a
+  step"), and `constants.md` points to it. A rationale that needs the old
+  value keeps it: the 1e-10 tolerance (`dynamics-run-control.md`) still
+  says what Basilisk's 1e-4 gave and which templates changed, because that
+  is why the value is what it is.
+- **Decision DOC-13: a list of sources is a table.** The 19 sources of
+  `materials.md` were a numbered list; the check reads a numbered item as
+  a step (20 words). Each source is a citation of 21 to 30 words that must
+  stay exact, so the list became a table ("No." and "Source"), with the
+  same numbers and text. A script compared every value and source of the
+  page with `config/materials.py`: 0 differences.
+- **Decision DOC-14: stale facts corrected** (each against the code):
+  - **ITU-R P.676-13 Part 1:** the page said the installers download it.
+    They do not include it (the ITU allows a copy only with written
+    permission, `docs/legal/DATA_TERMS.md` D1). The page now gives the three
+    ways: `gaseous-attenuation --fetch`, `--import`, and the **Reference
+    data** window (**Download...**, **Gaseous attenuation (ITU-R P.676-13,
+    data file Part 1)**, or **Import file...**). It also said "Reference
+    data > Download", with ">".
+  - **The lifetime's density:** the page named NRLMSISE-00 and the
+    exponential model only. `engine/lifetime.py` also takes the tabular
+    model, with the warning `lifetime.tabular_atmosphere`.
+  - **The propellant budget's place:** "the Budget page" is
+    **Budgets › Propellant** (it moved from Run › Budget); its inputs are
+    **Scenario › Spacecraft › Budget (AD10)**.
+  - **Where Show calculation is** (the index): **Budgets › Propellant**,
+    **Run › End of Life**, **Results › Dashboard** (the link and the
+    **Power** card), the **Timeline**, and a card of **Results ›
+    Overview**. The index also lists the data totals and the power at the
+    time cursor, which have traces too.
+  - **The atmosphere tables' files:** "fetched once at installation" is
+    now "the installers include them; a source installation downloads
+    them with `kernels-status`".
+  - **The mean elements' trace:** not an **Open** button on the Overview
+    card. Click the card, then **Open** beside its source in the
+    **Calculation** panel.
+  - **Names of the window:** the "reference-data panel" is the
+    **Reference data** window with **Out of date**; "the editor" is the
+    **Scenario** area; `Record every` is **Record every [s]**
+    (`sim_settings.record_interval_s`); Abort is **Cancel Run**; the
+    mission sequence editor is the **Mission sequence** page; "the app's
+    **to check**" is the count on the **Overview** page ("Overview (1 to
+    check)"); **Generate Walker constellation...** and **New from
+    template...** also have their **Tools › Scenario** items of develop's
+    menu bar; the gain `c_gain` shows as **Control gain [1/s]**.
+  - **The index's "Not yet covered":** it reported a check of 2026-10-30.
+    Now it says that every area of parameters has its page, which
+    `tests/test_config.py` checks.
+  - **`materials.md`, "Generated from the code":** no generator writes the
+    page. It now says that `config/materials.py` is the reference and that
+    `tests/test_thermal_library.py` checks the table.
+  - **Smaller additions:** the index's row for the dynamics page names
+    the shadows (`dynamics.shadowing_bodies`), which that page covers; the
+    integrators' schema names and the default (`rkf78`); `engine/shadows.py`, `engine/atmosphere_tables.py`,
+    `engine/gaseous_attenuation.py` and `engine/solar_degradation.py` in
+    the code lists.
+- **Decision DOC-15: the anchors stay.** Every heading that a document,
+  the in-app Help or the code links to keeps its text, so its anchor stays
+  (for example `#the-atmospheric-gases-atmospheric_loss`,
+  `#solar-array-degradation-degradation`, `#how-each-event-was-found`,
+  `#the-activity-timeline`, `#fixed-rules-and-why`). Three headings
+  changed, none linked from anywhere: "What was unified (2026-10-30)"
+  (removed, DOC-12), "The mission sequence's numerical settings" and "In
+  the editor". The index gained "How a number was computed". The text
+  that tests read stays: each parameter's short name in code
+  (`tests/test_config.py`), each model's name and title
+  (`tests/test_model_registry.py`), the materials table's rows
+  (`tests/test_thermal_library.py`), and "Estimated", which
+  `engine/propellant_budget.py` cites.
+- **Found, not changed (no code change in this work):** three texts that
+  the window shows say "spacecraft editor": the status line of
+  **Budgets › Propellant** (`gui/budget_widget.py`), a tooltip of the
+  phasing formation dialog (`gui/phasing_formation_dialog.py`) and the
+  rule `import.power_defaults` (`engine/findings.py`). The term list
+  calls it the **Scenario** area. `BACKLOG.md`, "Later", has an item.
+
 ## Documentation in Simplified Technical English, group 2: the how-to guides (2026-11-29)
 
 The 28 pages of `docs/user-manual/` are rewritten by the writing standard
 (decision DOC-1) and added to `CHECKED` as `GROUP_2` in
-`tests/test_writing_style.py`. Group 1 is decisions DOC-1 to DOC-9.
+`tests/test_writing_style.py`. Group 1 is decisions DOC-1 to DOC-9, group 4
+DOC-10 to DOC-15.
 
-- **Decision DOC-10: one form for a how-to page.** A title, one line
+- **Decision DOC-16: one form for a how-to page.** A title, one line
   that says what the page is for, a "Before you start" line where the
   task needs something first, then numbered steps: one action a step,
   imperative, 20 words at most, and "You should see ..." after the steps
@@ -6973,7 +7084,7 @@ The 28 pages of `docs/user-manual/` are rewritten by the writing standard
   is checkable against the window, one step at a time. The pages are
   about 15 % longer in words: STE keeps the articles, a long sentence
   becomes two, and a list of options becomes a table with a header.
-- **Decision DOC-11: the window's labels, with the code beside them.**
+- **Decision DOC-17: the window's labels, with the code beside them.**
   The pages name what the window shows: the FSW modes by their labels
   (**Target pointing**, with `locationPointing` in code), the bodies as
   the lists show them (**Sun**, **Moon**, **Mars barycentre**,
@@ -6981,7 +7092,7 @@ The 28 pages of `docs/user-manual/` are rewritten by the writing standard
   (**Duration [days]**, **Minimum elevation mask [deg]**). The code
   names stay where a user types them (the JSON page, a configuration
   file, the command line).
-- **Decision DOC-12: every anchor stays.** Each heading that a link
+- **Decision DOC-18: every anchor stays.** Each heading that a link
   points to (from the repository, `spacemissionstudio/help/`, the
   compliance documents, the code and the CHANGELOG) keeps its text:
   `#reproduce-a-result`, `#3d-models`, `#in-the-app`, `#work-offline`,
@@ -6994,7 +7105,7 @@ The 28 pages of `docs/user-manual/` are rewritten by the writing standard
   link and anchor of the SpaceMissionStudio Markdown files resolves (a
   script with GitHub's heading slugs). `scripts/sync_help.py` copies only
   `USER_MANUAL.md` and its images, so it was not run.
-- **Decision DOC-13: printed output is what the commands print now.**
+- **Decision DOC-19: printed output is what the commands print now.**
   `validate` prints schema version 8; the lifetime of template 22 with
   the bundled space weather is 2047-04-08 (it was 2047-04-07); the
   example of `model` is template 28's real output, not an output for a
@@ -7002,7 +7113,7 @@ The 28 pages of `docs/user-manual/` are rewritten by the writing standard
   real ones. The blocks that tests read are byte for byte as before: the
   `budgets` and `pointing` examples and the `budgets` output of
   `budgets.md`, the plugin and the `plugins` output of `plugins.md`.
-- **Decision DOC-14: stale facts corrected.** Each is in the HISTORY
+- **Decision DOC-20: stale facts corrected.** Each is in the HISTORY
   entry of this work. The main ones: "✓ valid" at the bottom of the
   Scenario area (the status bar's problem count says **No problems**);
   **File › New from template** (no such item: Home or the palette);
@@ -7019,7 +7130,7 @@ The 28 pages of `docs/user-manual/` are rewritten by the writing standard
   of a Monte Carlo requirement, missing from the exit-code table; the
   `thermal` options `--sweep`, `--sensitivity`, `--relative` and
   `--monte-carlo`, missing from the command-line page.
-- **Decision DOC-15: two pages outside the group corrected where they
+- **Decision DOC-21: two pages outside the group corrected where they
   were wrong.** `docs/reference/feature-access.md` gave the station
   keeping, optical navigation and landmark navigation groups on **Orbit
   / mass** and **Attitude control**; they are on **Power / propulsion /
@@ -7029,7 +7140,7 @@ The 28 pages of `docs/user-manual/` are rewritten by the writing standard
   exports, **Tools › Scenario** and **Tools › Pointing Budget**, and the
   pages **Sensors / actuators** and **Attitude control**. Only the
   facts changed; the rewrite of those pages is in later groups.
-- **Decision DOC-16: no release history in a how-to.** "Until 2.10.0 it
+- **Decision DOC-22: no release history in a how-to.** "Until 2.10.0 it
   was Run › Budget" and "They were the Save SVG... buttons" are gone (the
   CHANGELOG has them). What a user must know stays: a scenario with a
   `budgets` section needs 2.11.0 or later, a version 2 section 2.16.0 or

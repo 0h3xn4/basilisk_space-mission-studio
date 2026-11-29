@@ -19,11 +19,12 @@
   `tests/test_template_catalog.py` reads; run `scripts/sync_help.py`.
   Add it to `CHECKED`. About 5 hours.
 
-- Documentation in Simplified Technical English, group 4: the model and
-  reference pages (`docs/models/*.md`, `docs/reference/*.md`,
-  `docs/api.md`). The same rules; keep each rule's value, unit and
-  source exactly, and the examples that `tests/test_api.py` and
-  `tests/test_config.py` read. Add them to `CHECKED`. About 5 hours.
+- Documentation in Simplified Technical English, group 4, the rest: the
+  reference pages (`docs/reference/*.md`) and `docs/api.md`. The model
+  pages are done (decision DOC-10). The same rules; keep each rule's
+  value, unit and source exactly, and the examples that
+  `tests/test_api.py` reads. Add them to `CHECKED` as `GROUP_4B`. About 3
+  hours.
 
 - Documentation in Simplified Technical English, group 5: the developer
   documents (`CONTRIBUTING.md`, `docs/developer/*.md`, `docs/DESIGN.md`,
@@ -105,6 +106,15 @@
 Not for an unattended run: these wait until phase A is done and the
 owner has answered the plan's open questions.
 
+- Three texts of the window say "spacecraft editor", where the term list
+  says the **Scenario** area: the status line of **Budgets ›
+  Propellant** (`gui/budget_widget.py`, "Inputs: the spacecraft editor's
+  Budget (AD10) tab"), a tooltip of the phasing formation dialog
+  (`gui/phasing_formation_dialog.py`) and the rule
+  `import.power_defaults` (`engine/findings.py`). Found in the
+  documentation rewrite (decision DOC-15). About 30 minutes with the
+  tests that quote them.
+
 - Two texts name a place in the window differently from the window:
   the Exports page (`gui/exports_page.py`) gives **Export Orbits as
   CCSDS...** under "Tools ›", but the menu bar has it under **File**; the
@@ -112,8 +122,8 @@ owner has answered the plan's open questions.
   dialog (Settings > Reference data, Download... > Support data)", with
   ">" (the window writes "›") and "dialog" (the window is the
   **Reference data** window). Found in the documentation rewrite
-  (decision DOC-9). Group 2 (decisions DOC-10 to DOC-16) found more: the Exports
-  page's "Scenario › 3D Model... › Export .obj..." (the button is
+  (decision DOC-9). Group 2 (decisions DOC-16 to DOC-22) found more:
+  the Exports page's "Scenario › 3D Model... › Export .obj..." (the button is
   **3D Model**, the menu item **Tools › 3D Model...**; also in
   `gui/reentry_section.py` and `gui/design_checks_widget.py`) and "Run › End of
   Life › Re-entry casualty › Save..." (the group is **Re-entry casualty
@@ -156,12 +166,21 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- Documentation in Simplified Technical English, group 4: the model
+  pages (`docs/models/*.md`, 21 pages), on branch `docs/ste-models`
+  (2026-11-29). Each page rewritten by the writing standard, its math,
+  numbers and citations kept; the stale facts corrected (the ITU data
+  file, the lifetime's tabular atmosphere, Budgets › Propellant, the
+  places of Show calculation, the window's names). `GROUP_4` in
+  `tests/test_writing_style.py`. Decisions DOC-10 to DOC-15. The
+  reference pages and `docs/api.md` are a new item above.
+
 - Documentation in Simplified Technical English, group 2: the how-to
   guides (2026-11-29, branch `docs/ste-howtos`). The 28 pages of
   `docs/user-manual/` follow the writing standard, are in `GROUP_2` of
   `tests/test_writing_style.py`, and their menu paths, labels,
   shortcuts and printed outputs were checked against the app; the stale
-  ones are fixed (decisions DOC-10 to DOC-16). Three wrong paths of
+  ones are fixed (decisions DOC-16 to DOC-22). Three wrong paths of
   `docs/reference/feature-access.md` and the term list are corrected too.
 - The pointing page's timing test on a loaded CI runner (2026-11-25,
   branch `fix/pointing-timing-best-of-five`): the best of five under

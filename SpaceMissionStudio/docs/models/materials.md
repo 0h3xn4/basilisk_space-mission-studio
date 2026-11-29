@@ -1,20 +1,28 @@
 # The material library
 
-The materials a part or face can name (`config/materials.py`). Every value
-carries its source; a value no read source gave is left blank, never
-filled in (model-analyses decision D-12). A model can add its own
-materials (`model.materials`), each with the source of its values.
+A part or a face of the 3D model can name a material of the library
+(`config/materials.py`).
 
-Generated from the code: `config/materials.py` is the reference.
+- **Every value has its source.** When no source that the project could
+  read gives a value, the cell is empty. The app never fills it in
+  (model-analyses decision D-12).
+- **A model can add its own materials** (`model.materials`), each with
+  the source of its values.
+- **The reference is the code.** `config/materials.py` holds the values.
+  `tests/test_thermal_library.py` checks that the table below lists every
+  key with its values.
 
-For the thermal model (thermal decision T-38): a coating whose key ends in
-`_uv_<n>esh` is the same coating as Henninger measured it after `n`
-equivalent Sun hours of ultraviolet, the report's own aged value. The
-library has no end-of-life optics for a mission's duration, no thermal
-conductivities and no honeycomb-panel properties: no source this project
-could read gives them. Give them in the thermal model (a case's optics
-override, a conductor's conductivity, a node's capacitance) or as a
-model material with its own source.
+**For the thermal model** (thermal decision T-38):
+
+- A coating whose key ends in `_uv_<n>esh` is the same coating as
+  Henninger measured it after `n` equivalent Sun hours (ESH) of
+  ultraviolet. The value is the report's own aged value.
+- The library has no end-of-life optics for a mission's duration, no
+  thermal conductivities and no honeycomb-panel properties. No source
+  that this project could read gives them.
+- Give them in the thermal model (a case's optics override, a
+  conductor's conductivity, a node's capacitance), or as a model material
+  with its own source.
 
 | Key | Description | Density [kg/m^3] | Melting [K] | Heat of fusion [J/kg] | Specific heat [J/(kg K)] | Absorptance [-] | Emittance [-] | AO erosion yield [cm^3/atom] |
 |---|---|---|---|---|---|---|---|---|
@@ -78,24 +86,31 @@ model material with its own source.
 
 ## Sources
 
-1. NASA DAS 3.0 User's Guide (Liou et al., NASA/TP-2019-220300, 2019), Appendix C.6, Table C-4 "Properties of DAS 3 Built-In Materials"
-2. NASA DAS 3.0 User's Guide (Liou et al., NASA/TP-2019-220300, 2019), Appendix C.6, Table C-4 "Properties of DAS 3 Built-In Materials"; DAS gives 450 < cp < 1110: the midpoint
-3. NASA DAS 3.0 User's Guide (Liou et al., NASA/TP-2019-220300, 2019), Appendix C.6, Table C-4 "Properties of DAS 3 Built-In Materials"; DAS gives 482 < cp < 608: the midpoint
-4. NASA DAS 3.0 User's Guide (Liou et al., NASA/TP-2019-220300, 2019), Appendix C.6, Table C-4 "Properties of DAS 3 Built-In Materials"; DAS gives 385 < cp < 472: the midpoint
-5. NASA DAS 3.0 User's Guide (Liou et al., NASA/TP-2019-220300, 2019), Appendix C.6, Table C-4 "Properties of DAS 3 Built-In Materials"; DAS gives 800 < cp < 1600: the midpoint
-6. Henninger, Solar Absorptance and Thermal Emittance of Some Common Spacecraft Thermal-Control Coatings, NASA RP-1121, 1984 (normal emittance at about 300 K; tolerance about 0.02), White Coatings
-7. Henninger, Solar Absorptance and Thermal Emittance of Some Common Spacecraft Thermal-Control Coatings, NASA RP-1121, 1984 (normal emittance at about 300 K; tolerance about 0.02), Black Coatings
-8. Henninger, Solar Absorptance and Thermal Emittance of Some Common Spacecraft Thermal-Control Coatings, NASA RP-1121, 1984 (normal emittance at about 300 K; tolerance about 0.02), Metals
-9. Henninger, Solar Absorptance and Thermal Emittance of Some Common Spacecraft Thermal-Control Coatings, NASA RP-1121, 1984 (normal emittance at about 300 K; tolerance about 0.02), Vapor-Deposited
-10. Henninger, Solar Absorptance and Thermal Emittance of Some Common Spacecraft Thermal-Control Coatings, NASA RP-1121, 1984 (normal emittance at about 300 K; tolerance about 0.02), Films and Tapes
-11. de Groh & Banks, Atomic Oxygen Erosion Data From the MISSE 2-8 Missions, NASA/TM-2019-219982, 2019, Table 3 (MISSE 2, Al-backed FEP)
-12. de Groh & Banks, Atomic Oxygen Erosion Data From the MISSE 2-8 Missions, NASA/TM-2019-219982, 2019, Table 3 (the yield of Kapton H, taken for the Kapton film of the outer layer)
-13. de Groh & Banks, Atomic Oxygen Erosion Data From the MISSE 2-8 Missions, NASA/TM-2019-219982, 2019, Table 3 (reference value for 4.5 eV LEO atomic oxygen)
-14. de Groh & Banks, Atomic Oxygen Erosion Data From the MISSE 2-8 Missions, NASA/TM-2019-219982, 2019, Table 3 (MISSE 2)
-15. de Groh & Banks, Atomic Oxygen Erosion Data From the MISSE 2-8 Missions, NASA/TM-2019-219982, 2019, Table 3 (MISSE 7)
-16. de Groh & Banks, Atomic Oxygen Erosion Data From the MISSE 2-8 Missions, NASA/TM-2019-219982, 2019, Table 3 (MISSE 8)
-17. Russell & Jones, Development of a High Efficiency UVR/IRR Coverglass for Triple Junction Solar Cells, SPRAT XIX, 2007, Table 1 (AR-coated coverglass)
-18. Henninger, Solar Absorptance and Thermal Emittance of Some Common Spacecraft Thermal-Control Coatings, NASA RP-1121, 1984 (normal emittance at about 300 K; tolerance about 0.02), Anodized Aluminum Samples
-19. Henninger, Solar Absorptance and Thermal Emittance of Some Common Spacecraft Thermal-Control Coatings, NASA RP-1121, 1984 (normal emittance at about 300 K; tolerance about 0.02), Composite Coatings
+The numbers in brackets in the table above refer to these sources.
 
-The atomic oxygen erosion yield is not a meaningful number for most metals, whose oxide shields them; silver is an exception (its oxide spalls). Banks, de Groh & Miller, NASA/TM-2004-213400; Banks, Miller & de Groh, NASA/TM-2004-213223.
+| No. | Source |
+|---|---|
+| [1] | NASA DAS 3.0 User's Guide (Liou et al., NASA/TP-2019-220300, 2019), Appendix C.6, Table C-4 "Properties of DAS 3 Built-In Materials" |
+| [2] | NASA DAS 3.0 User's Guide (Liou et al., NASA/TP-2019-220300, 2019), Appendix C.6, Table C-4 "Properties of DAS 3 Built-In Materials"; DAS gives 450 < cp < 1110: the midpoint |
+| [3] | NASA DAS 3.0 User's Guide (Liou et al., NASA/TP-2019-220300, 2019), Appendix C.6, Table C-4 "Properties of DAS 3 Built-In Materials"; DAS gives 482 < cp < 608: the midpoint |
+| [4] | NASA DAS 3.0 User's Guide (Liou et al., NASA/TP-2019-220300, 2019), Appendix C.6, Table C-4 "Properties of DAS 3 Built-In Materials"; DAS gives 385 < cp < 472: the midpoint |
+| [5] | NASA DAS 3.0 User's Guide (Liou et al., NASA/TP-2019-220300, 2019), Appendix C.6, Table C-4 "Properties of DAS 3 Built-In Materials"; DAS gives 800 < cp < 1600: the midpoint |
+| [6] | Henninger, Solar Absorptance and Thermal Emittance of Some Common Spacecraft Thermal-Control Coatings, NASA RP-1121, 1984 (normal emittance at about 300 K; tolerance about 0.02), White Coatings |
+| [7] | Henninger, Solar Absorptance and Thermal Emittance of Some Common Spacecraft Thermal-Control Coatings, NASA RP-1121, 1984 (normal emittance at about 300 K; tolerance about 0.02), Black Coatings |
+| [8] | Henninger, Solar Absorptance and Thermal Emittance of Some Common Spacecraft Thermal-Control Coatings, NASA RP-1121, 1984 (normal emittance at about 300 K; tolerance about 0.02), Metals |
+| [9] | Henninger, Solar Absorptance and Thermal Emittance of Some Common Spacecraft Thermal-Control Coatings, NASA RP-1121, 1984 (normal emittance at about 300 K; tolerance about 0.02), Vapor-Deposited |
+| [10] | Henninger, Solar Absorptance and Thermal Emittance of Some Common Spacecraft Thermal-Control Coatings, NASA RP-1121, 1984 (normal emittance at about 300 K; tolerance about 0.02), Films and Tapes |
+| [11] | de Groh & Banks, Atomic Oxygen Erosion Data From the MISSE 2-8 Missions, NASA/TM-2019-219982, 2019, Table 3 (MISSE 2, Al-backed FEP) |
+| [12] | de Groh & Banks, Atomic Oxygen Erosion Data From the MISSE 2-8 Missions, NASA/TM-2019-219982, 2019, Table 3 (the yield of Kapton H, taken for the Kapton film of the outer layer) |
+| [13] | de Groh & Banks, Atomic Oxygen Erosion Data From the MISSE 2-8 Missions, NASA/TM-2019-219982, 2019, Table 3 (reference value for 4.5 eV LEO atomic oxygen) |
+| [14] | de Groh & Banks, Atomic Oxygen Erosion Data From the MISSE 2-8 Missions, NASA/TM-2019-219982, 2019, Table 3 (MISSE 2) |
+| [15] | de Groh & Banks, Atomic Oxygen Erosion Data From the MISSE 2-8 Missions, NASA/TM-2019-219982, 2019, Table 3 (MISSE 7) |
+| [16] | de Groh & Banks, Atomic Oxygen Erosion Data From the MISSE 2-8 Missions, NASA/TM-2019-219982, 2019, Table 3 (MISSE 8) |
+| [17] | Russell & Jones, Development of a High Efficiency UVR/IRR Coverglass for Triple Junction Solar Cells, SPRAT XIX, 2007, Table 1 (AR-coated coverglass) |
+| [18] | Henninger, Solar Absorptance and Thermal Emittance of Some Common Spacecraft Thermal-Control Coatings, NASA RP-1121, 1984 (normal emittance at about 300 K; tolerance about 0.02), Anodized Aluminum Samples |
+| [19] | Henninger, Solar Absorptance and Thermal Emittance of Some Common Spacecraft Thermal-Control Coatings, NASA RP-1121, 1984 (normal emittance at about 300 K; tolerance about 0.02), Composite Coatings |
+
+**Atomic oxygen erosion of metals.** The erosion yield has no meaning
+for most metals, because their oxide shields them. Silver is an
+exception: its oxide spalls. Sources: Banks, de Groh & Miller,
+NASA/TM-2004-213400; Banks, Miller & de Groh, NASA/TM-2004-213223.

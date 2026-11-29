@@ -22359,12 +22359,75 @@ Budgets, so the pointing commands moved to a Tools › Pointing Budget
 submenu of their own, and DESIGN.md's shortcut table needed the two new
 keys. Decisions FA-1 to FA-10.
 
+## Documentation in Simplified Technical English, group 4: the model pages (2026-11-29)
+
+**What was asked.** The owner's request of group 1: all documentation
+updated, nothing stale, and improved with ASD-STE100 Simplified Technical
+English. Group 4 is the model pages, `docs/models/` (21 pages, 3571
+lines). They explain the physics and the rules of each model, so the
+math had to stay exact (decisions DOC-10 to DOC-15).
+
+**What was wrong.** The writing check found 165 problems in the 21 pages:
+sentences of up to 63 words, paragraphs of more than six sentences, one
+"just", one "set up". Some facts were stale:
+- the link page said the installers download the ITU-R P.676-13 data
+  file; they do not include it (the ITU's terms);
+- the lifetime page named two density models, not the tabular one;
+- the propellant budget was "the Budget page", which is now
+  **Budgets › Propellant**;
+- the index listed **Show calculation** on "the Budget and End of Life
+  pages, the Dashboard's link and the Timeline", and omitted the data
+  totals and the power at the time cursor;
+- the window's names: "the editor", "the reference-data panel",
+  `Record every`, Abort, "the app's **to check**".
+
+**What changed.**
+- Each page rewritten: short sentences, lists and tables before prose,
+  one name for one thing, the term list's names and paths with "›".
+- The equations, code blocks, parameter tables, numbers and citations
+  kept; a script compared them before and after on each page. The only
+  differences are the removed history and the table cells that named a
+  moved place.
+- History out of the pages (`constants.md`'s table of the values before
+  the one set, two sentences of `lifetime.md`, one of the flight-software
+  page); `docs/changes.md` already held each with its values.
+- `materials.md`: the 19 sources as a table, the same text; every value
+  and source compared with `config/materials.py` (0 differences).
+- `tests/test_writing_style.py`: `GROUP_4`, the 21 pages.
+
+**Lines per page (before, after).** README 124, 165; constants 88, 81;
+dynamics-run-control 161, 199; environment-and-data 140, 163; explain 94,
+115; flight-software-and-navigation 147, 162; lifetime 172, 209;
+link-data-and-power 393, 464; materials 101, 116; model-analyses 73, 86;
+monte-carlo-statistics 351, 414; operations 288, 333; orbit-control 149,
+172; pre-run-checks 145, 174; propellant-budget 224, 257;
+reading-results 205, 234; reentry 94, 108; roe-formation 138, 162;
+scenario-limits 48, 57; thermal 219, 282; value-marks 217, 277. In all,
+3571 and 4230 lines: a list takes more lines than a paragraph with the
+same facts.
+
+**How it was checked.** The writing check finds no problem in the 21
+pages. Every relative link and anchor of the SpaceMissionStudio Markdown
+files resolves (a script with GitHub's heading slugs; only the generated
+Help, whose links the app resolves itself, was left out). The tests that
+read the pages pass: `test_config.py` (each parameter named on its
+page), `test_model_registry.py` (each model's name and title),
+`test_thermal_library.py` (the materials table). Each menu path and button
+name was read from the code; the menu bar was dumped from the running
+window (offscreen) on develop after the feature-access merge.
+
+**Found, not changed.** Three texts of the window say "spacecraft
+editor" (the propellant budget's status line, a tooltip of the phasing
+formation dialog, the rule `import.power_defaults`). `BACKLOG.md`,
+"Later", has an item. The reference pages and `docs/api.md` are still to
+do (`BACKLOG.md`).
+
 ## Documentation in Simplified Technical English, group 2: the how-to guides (2026-11-29)
 
 **What was asked.** The owner's request of group 1 continues: all
 documentation updated, nothing stale, and in ASD-STE100 Simplified
 Technical English. Group 2 is the 28 how-to pages of
-`docs/user-manual/` (4206 lines before). Decisions DOC-10 to DOC-16.
+`docs/user-manual/` (4206 lines before). Decisions DOC-16 to DOC-22.
 
 **How the facts were checked.** Each page was read against the code,
 not against the other documents:
