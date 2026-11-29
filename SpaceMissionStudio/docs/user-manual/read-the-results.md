@@ -72,6 +72,38 @@ curves dashed, and **Input differences...** lists what differs.
 
 ![Results > Compare with two runs of template 22, one day and two days long: the summary with a difference column](../images/compare_tab.png)
 
+To save the comparison of two runs as a file:
+
+1. Tick exactly two runs in **Results › Compare**.
+2. Click **Export JSON...** (or **File › Export Run Comparison...**).
+3. Choose the file.
+
+The file is the one that `spacemissionstudio compare A B --out` writes:
+the input differences, each figure with `b - a`, the events and the
+provenance of the two runs.
+
+### Reproduce a bundle
+
+A reproduction bundle is a folder that runs a result again. To run one
+again on this computer and compare it with its results:
+
+1. Click **Reports › Reproduce a Bundle...** (or **File › Reproduce a
+   Bundle...**).
+2. Choose the bundle's folder. The app checks `bundle.json` and the
+   SHA-256 of each file.
+3. If the scenario has script blocks, read their code in the dialog.
+   Click **Yes** only if you trust it.
+4. Wait for the run. **Cancel Run** (`Esc`) stops it.
+
+You should see **Results › Compare** with the bundle's run and the new
+run. Above the tables is the report of `spacemissionstudio reproduce`:
+
+* **REPRODUCED** or **NOT REPRODUCED**, and the largest difference;
+* **USED:** the copies of the bundle that the run used;
+* **DIFFERS:** what is not the same as on the bundle's computer.
+
+The new run stays in **Run › History**.
+
 On the **Timeline**, the search box (**Ctrl+F**) and the station list
 narrow the timeline and the table. Each value has its own column with
 its unit, such as "Max elevation [deg]". Select rows and press
@@ -121,6 +153,7 @@ more than one line always has a legend, so colour is never the only cue.
 | Timeline: **Export CSV...** | The events shown, in seconds and UTC, one column per measured value |
 | Timeline: **Ctrl+C** | The selected rows, as tab-separated text |
 | Results > Output: **Export CSV...** | Every report, in SI units |
+| Results › Compare: **Export JSON...** | The comparison of two ticked runs, as `compare --out` writes it |
 
 Every export records its provenance: the software versions, the
 checksum of every input, and the run's warnings, so you can tell later

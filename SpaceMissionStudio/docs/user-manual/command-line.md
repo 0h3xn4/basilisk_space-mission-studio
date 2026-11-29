@@ -32,7 +32,7 @@ with a non-zero status and prints `ERROR:` or `INVALID:` with the reason.
 | `monte-carlo --summarize mc --csv runs.csv --report mc.json` | Runs nothing: prints the batch in `mc` (summary, requirements, outcome statistics, the strongest correlations) and writes its Runs table (default `monte_carlo_runs.csv`) and, with `--report`, its report. Status 5 when a requirement with an allowed probability is not shown met, 1 for a folder without a batch |
 | `run scenario.json --save` | Also keeps the run in the run store, as the app does (`--store DIR` for another folder) |
 | `runs` | Lists the runs kept in the run store: the app's and `run --save`'s (`--store DIR` for another folder) |
-| `compare 3 5 --out comparison.json` | Two kept runs side by side (Results > Compare): the scenario differences, the headline figures with the difference, the events; `--out` writes JSON with both runs' provenance (`--store DIR` for another folder) |
+| `compare 3 5 --out comparison.json` | Two kept runs side by side (Results > Compare): the scenario differences, the headline figures with the difference, the events; `--out` writes JSON with both runs' provenance (`--store DIR` for another folder); in the app, **Export JSON...** |
 | `gui` | Starts the app |
 
 ```console
@@ -144,7 +144,9 @@ output can differ between Windows and Linux, as Basilisk draws its noise
 from the C++ standard library. The exit code is 0 when every series agrees,
 5 when one does not, and 1 when a file in the bundle is not the one it was
 made with. The GUI writes the same bundle from Results › Plots ›
-**Export all...** › **Reproduction bundle...**.
+**Export all...** › **Reproduction bundle...**. **Reports › Reproduce a
+Bundle...** runs a bundle again in the app and shows the same report
+([Reproduce a bundle](read-the-results.md#reproduce-a-bundle)).
 
 ## Analyse
 
@@ -158,9 +160,9 @@ made with. The GUI writes the same bundle from Results › Plots ›
 | `lifetime scenario.json --out life.json` | Also writes the lifetime as JSON |
 | `budget scenario.json --out budget.json` | Also writes the budget as JSON |
 | `lifetime scenario.json --explain` | After the result, how each figure was computed: the orbit, mass, ballistic coefficient, deorbit burn, lifetime and each rule's verdict, with their inputs and sources; each warning is followed by its rule |
-| `link-budget scenario.json` | The downlink's Eb/N0 budget at the longest range of a pass (`--spacecraft`, `--station`, `--range-km`, `--elevation-deg` for the default range, `--pointing-deg`, `--explain`, `--out`) |
+| `link-budget scenario.json` | The downlink's Eb/N0 budget at the longest range of a pass (`--spacecraft`, `--station`, `--range-km`, `--elevation-deg` for the default range, `--pointing-deg`, `--explain`, `--out`); in the app, **Tools › Link Budget at a Geometry...** |
 | `budget scenario.json --explain` | After the table, how each number was computed: the equation, each input with its unit and where it came from, and the AD10 section |
-| `spaceweather-resolve scenario.json` | Which space-weather file a run would use |
+| `spaceweather-resolve scenario.json` | Which space-weather file a run would use; in the app, **Scenario › Environment** |
 | `spaceweather-download [--dataset SW-All]` | Downloads CelesTrak's space-weather file (needs internet; running it is the consent), as Reference data > Download does |
 | `budget scenario.json --launch-delays --out sweep.json` | Writes the launch-delay sweep, every launch date's budget, as JSON with its provenance (`--altitudes` writes the altitude trade the same way) |
 | `assumptions [scenario.json]` | The named parameters: value, unit and source, and which ones the scenario's configuration file changes (`--changed`, `--area`, `--yaml` for the defaults file); see [Change a parameter](project-configuration.md) |

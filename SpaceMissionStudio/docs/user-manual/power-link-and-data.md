@@ -68,10 +68,20 @@ closes when the station is in view and the margin is 0 dB or more; a
 project configuration can require more (`link.required_margin_db`,
 [the link model](../models/link-data-and-power.md)).
 
-To size the link before a run, `spacemissionstudio link-budget
-scenario.json` gives the budget at the longest range of a pass, at the
-station's minimum elevation. Add `--explain` for how each figure was
-computed ([Use the command line](command-line.md)).
+To size the link before a run:
+
+1. Click **Tools › Link Budget at a Geometry...**.
+2. Choose the spacecraft and the ground station.
+3. Type the **Range**, or tick **Slant range of the orbit at the
+   elevation**.
+4. Type the **Elevation** and the **Pointing error**.
+
+You should see each figure of the budget with its unit, and if the link
+closes. **Show calculation** opens how each figure was computed. After a
+run, **What if...** on **Results › Dashboard** opens the window at the
+time cursor's geometry. `spacemissionstudio link-budget scenario.json`
+gives the same numbers; `--explain` prints the calculation
+([Use the command line](command-line.md)).
 
 To point the antenna at the station during passes, use **Comms
 pointing** on the **Attitude control** page (template **19**).
