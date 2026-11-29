@@ -399,7 +399,23 @@ class ScenarioEditorWidget(QWidget):
         _Debounce(form, "environment").settled.connect(self._on_form_settled)
         self.environment_page.layout().addWidget(form)
         self._environment_form = form
+        form.space_weather_file.set_inputs(self._space_weather_inputs)  # the file the run reads (FA-12)
         self._show_sequence_length()
+
+    def _space_weather_inputs(self) -> tuple:
+        """What the Environment page's space-weather file is found for: the
+        form's space weather and duration as typed, the epoch, the project
+        configuration file and whether a spacecraft has drag on."""
+        form = self._environment_form
+        base_dir = self._base_dir_provider() if self._base_dir_provider else None
+        return (form.to_space_weather(), self.epoch_edit.text().strip(), form.to_sim_settings().duration_days,
+                self._config_file, base_dir, any(sc.enable_drag for sc in self.spacecraft_list.to_list()))
+
+    def refresh_space_weather_file(self, *_args) -> None:
+        """The epoch, a spacecraft's drag or the configuration changed: the
+        Environment page finds its space-weather file again (when shown)."""
+        if self._environment_form is not None:
+            self._environment_form.space_weather_file.refresh()
 
     def _show_sequence_length(self) -> None:
         """The note under Duration: how long the Mission Sequence runs (audit G4)."""
@@ -460,6 +476,7 @@ class ScenarioEditorWidget(QWidget):
         self.mission_sequence_editor.changed.connect(self.changed)
         self.mission_sequence_editor.changed.connect(self._show_sequence_length)
         self.epoch_edit.textChanged.connect(self._show_sequence_length)  # an epoch stop counts from it
+        self.changed.connect(self.refresh_space_weather_file)  # the epoch, drag, the configuration (FA-12)
         self.mission_sequence_editor.form_shown.connect(self._on_step_form_shown)
         layout.addWidget(self.mission_sequence_editor)
         return group

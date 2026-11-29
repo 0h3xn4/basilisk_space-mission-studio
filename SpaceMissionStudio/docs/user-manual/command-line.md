@@ -33,7 +33,7 @@ reason.
 | `run scenario.json --out-dir out` | Runs the scenario. Writes one CSV for each quantity, `events.csv`, `provenance.json` and `scenario_as_run.json` |
 | `run scenario.json --save` | Also keeps the run in the run store, as the app does (`--store DIR` for another folder) |
 | `runs` | Lists the runs in the run store: those of the app and of `run --save` (`--store DIR` for another folder) |
-| `compare 3 5 --out comparison.json` | Two kept runs side by side (**Results › Compare**): the differences of the scenarios, the headline figures with the difference, the events. `--out` writes JSON with the provenance of both runs (`--store DIR` for another folder) |
+| `compare 3 5 --out comparison.json` | Two kept runs side by side (**Results › Compare**): the differences of the scenarios, the headline figures with the difference, the events. `--out` writes JSON with the provenance of both runs (`--store DIR` for another folder). In the app: **Export JSON...** in **Results › Compare** |
 | `monte-carlo scenario.json --archive-dir mc` | Runs the Monte Carlo batch of the scenario and writes its provenance, `archive.provenance.json`. `--archive-dir` must be empty or hold an earlier batch; `--overwrite` replaces it. `--allow-scripts` runs the `script_block` commands of the Mission Sequence in each run |
 | `monte-carlo scenario.json --archive-dir mc --case 7 --out-dir case7` | Runs case 7 of the batch in `mc` again, with the same draws and seeds. Writes what `run --out-dir` writes. `provenance.json` names the batch and the case (`monte_carlo_case`). Refused (status 1) when the scenario or a reference data file changed after the batch; the message gives both SHA-256 hashes |
 | `monte-carlo scenario.json --archive-dir mc --runs 200 --processes 8 --report mc.md --csv runs.csv` | Runs 200 cases on 8 processes for this batch only. The scenario file does not change; `archive.provenance.json` records both values (`monte_carlo_settings`). Then writes the batch report (Markdown for `.md`, JSON for `.json`) and the **Runs** table, with `runs.csv.provenance.json` beside it |
@@ -186,7 +186,9 @@ Basilisk draws its noise from the C++ standard library.
 
 The app writes the same bundle from **File › Export Reproduction
 Bundle...**, or **Results › Plots › Export all... › Reproduction
-bundle...**.
+bundle...**. **Reports › Reproduce a Bundle...** runs a bundle again in
+the app and shows the same report
+([Reproduce a bundle](read-the-results.md#reproduce-a-bundle)).
 
 ## Analyse
 
@@ -199,7 +201,7 @@ bundle...**.
 | `budget scenario.json --altitudes 400,450,500` | The altitude that the tank permits |
 | `budget scenario.json --launch-delays --out sweep.json` | Writes each launch date's budget as JSON, with its provenance. `--altitudes` writes the altitude trade in the same way |
 | `budgets scenario.json` | The static power budget of the `budgets` section of a spacecraft, for each system mode, without a run. Options: `--spacecraft`, `--csv`, `--explain`, `--pointing` (the pointing error budget). See [Equipment list and power budget](budgets.md) |
-| `link-budget scenario.json` | The Eb/N0 budget of the downlink at the longest range of a pass. Options: `--spacecraft`, `--station`, `--range-km`, `--elevation-deg` (for the default range), `--pointing-deg`, `--explain`, `--out` |
+| `link-budget scenario.json` | The Eb/N0 budget of the downlink at the longest range of a pass. Options: `--spacecraft`, `--station`, `--range-km`, `--elevation-deg` (for the default range), `--pointing-deg`, `--explain`, `--out`. In the app: **Tools › Link Budget at a Geometry...** |
 | `check-design scenario.json` | The design checks of a 3D model, without a run: field-of-view obstruction, thruster authority and plumes, mass budget, launcher envelope. Options: `--spacecraft`, `--samples` (rays per cone), `--explain`, `--out` (the record), `--tables DIR` (the CSV tables). See [Analyses built on the 3D model](model-analyses.md) |
 | `model-analyses scenario.json` | Runs the scenario and reports its model analyses: disturbance torques with the wheel and magnetorquer sizing, blinding, antenna obstruction, array shading, exposure and brightness. Options: `--spacecraft`, `--out`, `--tables DIR` |
 | `thermal scenario.json` | Runs the scenario and solves the thermal model of each spacecraft: the temperatures of each case, the heaters (with their sized power), the radiators and the findings. Options: `--spacecraft`, `--case NAME` (repeatable), `--no-sizing`, `--out` (the record), `--tables DIR` (the tables and series as CSV, the plots as SVG). See [Thermal analysis](thermal.md) |
@@ -209,7 +211,7 @@ bundle...**.
 | `thermal scenario.json --generate OUT.json` | Writes the scenario with a thermal model made from each 3D model (`--replace` replaces a model that is there) |
 | `plan schedule scenario.json` | Plans the `operations` section of the scenario: the activities, the requests not placed and why, the resources. Options: `--geometry propagation\|run\|analytic`, `--from-run`, `--seed`, `--iterations`, `--plan-out plan.json`, `--out DIR` (the operations products). See [Operations planning](operations.md) |
 | `plan opportunities`, `plan verify`, `plan export`, `plan replan`, `plan robustness`, `plan compare` | The windows and passes (`--csv`); fly and check a plan (`--strict`); the operations products; plan again from a time (`--from UTC`); the robustness batch (`--runs`, `--seed`, `--lost-pass-probability`, `--margin-sigma-db`, `--slew-spread`, `--soc-range`, `--replan`); compare two plans |
-| `spaceweather-resolve scenario.json` | The space-weather file that a run uses |
+| `spaceweather-resolve scenario.json` | The space-weather file that a run uses. In the app: **Scenario › Environment** |
 | `assumptions [scenario.json]` | The named parameters: value, unit and source, and which ones the configuration file of the scenario changes. Options: `--changed`, `--area`, `--yaml` (the file of defaults). See [Change a parameter](project-configuration.md) |
 | `history scenario.json` | The change history of the scenario, newest first: who changed what, when and why. Options: `--spacecraft`, `--field`. It only reads. See [The change history](change-history.md) |
 | `plugins` | The plugins installed: the parameters, rules and models of each one, and the plugins that could not load (exit status 5). See [Add your own models and rules](plugins.md) |

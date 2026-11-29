@@ -30,6 +30,9 @@ from pathlib import Path
 _ROOT = Path(__file__).resolve().parents[1]
 _PAGE = _ROOT / "docs" / "reference" / "feature-access.md"
 _STATUSES = ("OK", "Fixed", "Backlog", "CLI only")
+# Commands the owner agreed to keep on the command line only, each with its reason (FA-15: every command has
+# its path in the app since 2026-11-29, so none is). The page's row says the same reason.
+_CLI_ONLY: dict[str, str] = {}
 
 # Scenario fields whose names are not in the GUI code, each with its reason (the page's table
 # "Scenario fields without a form" says the same to a reader).
@@ -101,6 +104,24 @@ def test_every_command_line_command_and_flag_has_its_row():
         listed = re.findall(r"`(--[a-z0-9-]+)`", rows[command][1])
         assert sorted(listed) == sorted(flags), command
         assert rows[command][2], command  # the app's counterpart, or "none" with the reason
+
+
+def test_every_command_line_command_has_a_path_in_the_app_or_a_reason():
+    """No feature hidden (the owner, 2026-11-29, decision FA-15): each
+    command's row gives where the app does the same. A row without one
+    ("none ...") must be in the backlog, with its reason, or a "CLI only"
+    command the owner agreed to (:data:`_CLI_ONLY`, with its reason)."""
+    for command, row in ((row[0].strip("`"), row) for row in _sections()["CLI"]):
+        counterpart, status = row[2], row[-1]
+        kind = next((s for s in _STATUSES if status.startswith(s)), None)
+        if kind == "CLI only":
+            assert command in _CLI_ONLY and ":" in status, command
+        elif kind == "Backlog":
+            assert ":" in status, command
+        else:
+            assert kind in ("OK", "Fixed") and not counterpart.lower().startswith("none"), command
+    assert sorted(_CLI_ONLY) == sorted(row[0].strip("`") for row in _sections()["CLI"]
+                                       if row[-1].startswith("CLI only"))
 
 
 def _table_rows():

@@ -234,13 +234,15 @@ A few things to notice right away:
     at the top ([Equipment list and power budget](docs/user-manual/budgets.md)).
   * **Timeline**: passes, eclipses, burns and mode changes (Section 7).
   * **Reports**: **Exports** and **Flight Software** (export the
-    attitude flight software and run it in the loop, Section 6).
+    attitude flight software and run it in the loop, Section 6). The
+    header's **Reproduce a Bundle...** runs a reproduction bundle again
+    and compares it with the bundle (Section 7, "Reproduce a bundle").
     **Exports** lists every file the app writes: plot data (CSV), plot
     images (PNG, SVG, **Export all**), the reproduction bundle
     (`spacemissionstudio reproduce` runs it again, Section 7), events,
     mission output, the Monte Carlo runs table, the lifetime estimate,
     the budget, the flight-software project, the SIL report, the 3D
-    model and the CCSDS orbit files. A long entry wraps onto a second
+    model, the CCSDS orbit files and the run comparison (JSON). A long entry wraps onto a second
     line, so every entry reads whole. Each row gives the
     format, the view and button that make it, where it goes by default,
     the provenance written with it (the versions, the run or the
@@ -297,8 +299,9 @@ A few things to notice right away:
   * **File**: New Scenario, Open..., **Open Recent** (the same recent
     scenarios as Home), Save, Save As..., Change History..., Export Orbits
     as CCSDS..., Export Ephemeris as CCSDS OEM... and Export Reproduction
-    Bundle... (the run shown, as Results › Plots › Export all... does)
-    and Quit.
+    Bundle... (the run shown, as Results › Plots › Export all... does),
+    Export Run Comparison... (Results › Compare's **Export JSON...**),
+    Reproduce a Bundle... (Section 7) and Quit.
   * **Edit**: Undo, Redo and **Settings...** (`Ctrl+,`).
   * **View**: the Inspector, Calculation and Problems panels, Explain,
     **Own Windows** (a view in a window of its own, below), **3D View**
@@ -309,8 +312,10 @@ A few things to notice right away:
   * **Run**: Run, Cancel Run, the run mode, Live plot, End of Life,
     Budget, Design Checks, Thermal, Plan, Open Monte Carlo Results... and
     Run This Case (`Ctrl+Shift+R`, below).
-  * **Tools**: 3D Model..., Flight Software, three submenus, Check a
-    CCSDS File..., Reference Data... and Check Reference Data. The
+  * **Tools**: 3D Model..., Flight Software, three submenus, Link Budget
+    at a Geometry... (Section 6, "Data handling and the downlink"), Check
+    a CCSDS File..., Reference Data..., Check Reference Data and
+    Space-Weather File of the Run (Section 6, Environment). The
     submenus:
     * **Scenario**: Add Spacecraft, New Spacecraft from Template...,
       Generate Walker Constellation..., Generate Phasing Formation...,
@@ -379,8 +384,8 @@ A few things to notice right away:
 * The **Calculation** panel, a tab beside the Inspector: how a computed
   number was reached. **Show calculation** on the **Propellant** and **End of
   Life** pages, and beside the link budget on the Dashboard, opens it, and
-  so does a card of the run's **Overview**. It
-  gives the result, the equation and the standard it comes from, then
+  so does a card of the run's **Overview**. The **Link Budget at a
+  Geometry** window has one too. It gives the result, the equation and the standard it comes from, then
   each input and intermediate value with its unit and, under it, its
   source: a scenario field (`scenario:`), a named parameter at the value
   in effect (`parameter:`), a physical constant (`constant:`), a series
@@ -647,7 +652,20 @@ fixed:
   Standard Atmosphere 1976 to 86 km, Earth-GRAM 2016's to 200 km,
   NRLMSISE-00's to 499.5 km), with no drag above its top
   ([Environment data](docs/models/environment-and-data.md); template 42 flies the tabular model and
-  compares it with the others). With a Mission Sequence its steps decide
+  compares it with the others).
+
+  **The space-weather file the run reads**, under the space-weather
+  fields, shows the file before you run:
+  * the file and its days: the run's days and 10 days on each side;
+  * the data file that it is made from, and the days of that file;
+  * the MSFC prediction, when the run needs it;
+  * the notes on the data, for example a forecast and its percentile.
+
+  It is the file that `spacemissionstudio spaceweather-resolve` names.
+  The app finds it again when you change the source, a file, the solar
+  activity, the duration or the epoch. When a run cannot read its space
+  weather, the sheet says why. **Tools › Space-Weather File of the Run**
+  opens it. With a Mission Sequence its steps decide
   how long the run is; a note under **Duration** then says how long
   ("58 min + 2 event or condition stops"), and Overview shows the same. The rkf45 and rkf78 integrators adapt
   their steps inside each dynamics step to a relative error of 1e-10
@@ -1038,7 +1056,16 @@ all Basilisk modules (`simpleInstrument`, `partitionedStorageUnit`,
   After a run, the Dashboard shows the link budget at the time cursor
   (else the run's end) while the station is in view and **Comms
   pointing** has turned the spacecraft to it; its **Show calculation** opens how the margin was
-  computed, the range and pointing error taken from the run. The Power
+  computed, the range and pointing error taken from the run. **What
+  if...** beside it opens **Tools › Link Budget at a Geometry...** at the
+  cursor's range, elevation and pointing error. That window gives the
+  budget at a geometry that you choose, without a run. Its fields are
+  the spacecraft, the ground station, the **Range**, the **Elevation**
+  and the **Pointing error**. **Slant range of the orbit at the
+  elevation** replaces the range, for an orbit given as classical
+  elements. The window shows each figure with its unit and if the link
+  closes. **Show calculation** opens how each figure was computed. The
+  numbers are those of `spacemissionstudio link-budget`. The Power
   card's **Show calculation** opens how its figures were read: the
   battery series and sample at the cursor, and the state of charge from
   the battery's capacity.
@@ -1625,6 +1652,43 @@ run, it and the run before it are ticked. The oldest ticked run is the
 
 With the run shown and one other ticked, Results draws that other run
 dashed; choosing a run under **Compare with** ticks the pair here.
+
+**Export JSON...** (also **File › Export Run Comparison...**) saves the
+comparison of two ticked runs to a JSON file. The older run is `a`. The
+file has the input differences, each figure with `b - a`, the events and
+the provenance of the two runs. It is the file that
+`spacemissionstudio compare A B --out` writes. With one or three runs
+ticked, the button is off and its tooltip says why.
+
+### Reproduce a bundle
+
+**Reports › Reproduce a Bundle...** (also in the **File** menu) runs a
+reproduction bundle again on this computer and compares the results, as
+`spacemissionstudio reproduce` does:
+
+1. Choose the bundle's folder.
+2. The app checks the bundle: `bundle.json`, the SHA-256 of each copied
+   file and of the scenario. A folder that is not a bundle, or a changed
+   file, stops here; the Log says why.
+3. If the bundle's scenario has script blocks, a dialog shows their
+   code. It asks if they can run (the command line's `--allow-scripts`).
+   **No** stops here.
+4. The scenario runs again with the progress at the bottom of the window.
+   **Cancel Run** (`Esc`) stops it at the next step; nothing is kept.
+
+Results › Compare then opens. The bundle's run (the base) and the new
+run are ticked. The report above the tables has the lines that the
+command line prints:
+
+* **REPRODUCED** or **NOT REPRODUCED**, with the number of series and the
+  tolerance (1e-6 of the scale of each series);
+* the largest difference, or each series that differs;
+* **USED:** each copy of the bundle that the run used;
+* **DIFFERS:** what is not the same as on the computer that made the
+  bundle: versions, platform, data files.
+
+The new run stays in **Run › History** (mode **Reproduction**). The
+bundle's run stays in its folder: you cannot delete it from Compare.
 
 **History** (the Run area) lists the open scenario's runs, newest first: its status
 (**Done**, **Cancelled**, **Failed**, or for a Monte Carlo batch with

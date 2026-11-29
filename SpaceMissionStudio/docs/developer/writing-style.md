@@ -99,7 +99,7 @@ here and in every document of the list in `tests/test_writing_style.py`.
 | **Results** | Tabs **Overview**, **Plots**, **3D View**, **Dashboard**, **Output**, **Compare**, and **Model Analyses** and **Monte Carlo** when the run has them |
 | **Budgets** | Tabs **Equipment**, **Power**, **Mass**, **Pointing**, **Propellant** |
 | **Timeline** | The events of the run: passes, eclipses, burns, modes |
-| **Reports** | Tabs **Exports** and **Flight Software** |
+| **Reports** | Tabs **Exports** and **Flight Software**; button **Reproduce a Bundle...** |
 | **Settings** | Sections **Appearance**, **Reference data**, **Network**, **Change history**, **Layout**, **Keyboard**, **About** |
 | **Help** | Opens the User Manual (`F1`) |
 
@@ -112,17 +112,18 @@ here and in every document of the list in `tests/test_writing_style.py`.
 | Customize dialog | **Customize and open...** on a template card |
 | User Manual | **Help** on the navigation rail, **Help › User Manual**, `F1` |
 | **About SpaceMissionStudio** | **Help › About SpaceMissionStudio**, or **Settings › About** |
+| **Link Budget at a Geometry** window | **Tools › Link Budget at a Geometry...**, or **What if...** on **Results › Dashboard** |
 
 ### Menus and shortcuts
 
 | Menu | Items (shortcut) |
 |---|---|
-| **File** | **New Scenario** (`Ctrl+N`), **Open...** (`Ctrl+O`), **Open Recent**, **Save** (`Ctrl+S`), **Save As...** (`Ctrl+Shift+S`), **Change History...**, **Export Orbits as CCSDS...**, **Export Ephemeris as CCSDS OEM...**, **Export Reproduction Bundle...**, **Quit** |
+| **File** | **New Scenario** (`Ctrl+N`), **Open...** (`Ctrl+O`), **Open Recent**, **Save** (`Ctrl+S`), **Save As...** (`Ctrl+Shift+S`), **Change History...**, **Export Orbits as CCSDS...**, **Export Ephemeris as CCSDS OEM...**, **Export Reproduction Bundle...**, **Export Run Comparison...**, **Reproduce a Bundle...**, **Quit** |
 | **Edit** | **Undo** (`Ctrl+Z`), **Redo** (`Ctrl+Shift+Z`; `Ctrl+Y` on Windows), **Settings...** (`Ctrl+,`) |
 | **View** | **Inspector**, **Calculation**, **Problems**, **Explain**, **Own Windows**, **3D View**, **Menu Bar**, **Status Bar: All Details**, **Navigation: Icons Only**, the three themes, **Reset Layout**, **Command Palette...** (`Ctrl+K`) |
 | **Go** | **Go to Home** to **Go to Reports** (`Ctrl+1` to `Ctrl+7`), **Time Cursor** |
 | **Run** | **Run** (`Ctrl+R`), **Cancel Run** (`Esc`), **Run Mode**, **Live plot**, **End of Life**, **Budget**, **Design Checks**, **Thermal**, **Plan**, **Open Monte Carlo Results...**, **Run This Case** (`Ctrl+Shift+R`) |
-| **Tools** | **3D Model...**, **Flight Software**, **Scenario** (add a spacecraft or a ground station, the generators), **Budgets**, **Pointing Budget**, **Check a CCSDS File...**, **Reference Data...**, **Check Reference Data** |
+| **Tools** | **3D Model...**, **Flight Software**, **Scenario** (add a spacecraft or a ground station, the generators), **Budgets**, **Pointing Budget**, **Link Budget at a Geometry...**, **Check a CCSDS File...**, **Reference Data...**, **Check Reference Data**, **Space-Weather File of the Run** |
 | **Help** | **User Manual** (`F1`), **Keyboard Shortcuts** (`Ctrl+/`), **Third-Party Licences...**, **About SpaceMissionStudio** |
 
 ### Things and files

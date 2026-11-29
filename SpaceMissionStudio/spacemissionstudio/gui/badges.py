@@ -83,6 +83,15 @@ class StatusBadge(QWidget):
         self.text_label.setText(text)
         self.setAccessibleName(text)
 
+    def set_status(self, kind: str, text: str) -> None:
+        """Another status: its icon, tint and words."""
+        if kind not in KINDS:
+            raise ValueError(f"unknown status kind {kind!r}")
+        self.kind = kind
+        set_role(self.text_label, tone=kind if kind != MUTED else "secondary")
+        self.set_text(text)
+        self._restyle()
+
     def icon_name(self) -> str:
         return STATUS_ICONS[self.kind]
 

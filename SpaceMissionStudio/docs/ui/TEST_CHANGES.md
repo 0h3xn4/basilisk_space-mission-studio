@@ -3052,3 +3052,28 @@ New tests:
   Tools › Scenario commands, the File exports and the run views' empty
   states end to end; a long palette entry neither scrolls the list
   sideways nor hides the keys (FA-10).
+
+## The command line's features in the app (2026-11-29)
+
+One existing test changed, as decision FA-9 allowed: Reports › Exports
+has one more row, "Run comparison" (decision FA-11).
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `tests/gui/test_reports_and_settings.py::test_every_export_is_listed_never_written_at_first` | `len(EXPORTS) == 23`; the set of the 22 export names | `len(EXPORTS) == 24`; the same set and "Run comparison" | The new row of `compare --out` (FA-9, FA-11). The test lists every row's name, so the new name is in its set; the headings, the "never" and the non-empty cells are checked as before |
+
+No other test changed how it reaches a widget or what it checks.
+
+New tests:
+- `tests/gui/test_cli_features_gui.py`: Export JSON... writes the bytes of
+  `compare --out`, and File › Export Run Comparison... and the Exports row
+  open Compare; Scenario › Environment names the file
+  `spaceweather-resolve` names, with its days and notes; the Link Budget
+  at a Geometry window gives `link-budget`'s figures, verdict and
+  `--explain` traces, with a range given and from the orbit, and opens
+  from the Dashboard's What if...; Reproduce a Bundle... prints
+  `reproduce`'s lines, compares the two runs, refuses a folder that is
+  not a bundle, cancels, and runs script blocks only after the dialog.
+- `tests/test_feature_access.py::test_every_command_line_command_has_a_path_in_the_app_or_a_reason`:
+  a command without a path in the app fails unless it is in the backlog
+  or on the owner's CLI-only list, with its reason (FA-15).

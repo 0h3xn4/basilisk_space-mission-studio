@@ -74,7 +74,7 @@ from .menu_bar import build_menu_bar
 from .breakout import BACK_TEXT, OPEN_TEXT, SHORTCUT as BREAKOUT_SHORTCUT, Breakouts
 from .app_shell import (DockTitleBar, NoScenarioState, RunProgressStrip, StatusBarItems, StatusChip,
                         SteadyToolButton, TopBar, source_of)
-from .feedback import StaleResultsBanner, report, show_status, show_toast
+from .feedback import StaleResultsBanner, bring_into_view, report, show_status, show_toast
 from .icons import toolbar_icon
 from .data_panel_widget import NOT_READ, DataPanelWidget
 from .event_timeline_widget import EventTimelineWidget
@@ -114,6 +114,7 @@ from .widgets import TabWidget, connect_while_alive, make_window, show_window
 from .theme import (CONTENT_MAX_WIDTH_PX, INSPECTOR_MIN_WINDOW_PX, INSPECTOR_WIDTH, apply_theme, current_theme,
                     follow_system, icon, resolve_theme, set_theme_setting, theme_setting)
 from .compare_widget import CompareWidget
+from .link_budget_window import LinkBudgetWindow
 from .workspace_panels import InspectorWidget, LogViewWidget, ProblemsWidget, install_log_view
 
 _FILE_FILTER = "SpaceMissionStudio scenario (*.json)"
@@ -508,6 +509,10 @@ class MainWindow(QMainWindow):
         self._licences_dialog = None  # Help > Third-Party Licences' window, once opened
         self._about_dialog = None  # Help > About's window, once opened
         self._history_window = None  # File > Change History's window, once opened
+        self._link_budget_window = None  # Tools > Link Budget at a Geometry's window, once opened (FA-13)
+        self._reproduction = None  # Reports > Reproduce a Bundle...: the one going (gui.reproduce_bundle, FA-14)
+        self.mission_dashboard_widget.what_if_requested.connect(self.on_link_budget_what_if)
+        self.compare_widget.export_changed.connect(self._refresh_comparison_command)
         self.data_dialog.setWindowTitle("Reference data")
         self.data_dialog.resize(1120, 480)  # [px] every column without a sideways scroll on a 1280 x 720 screen (UI-49)
         data_layout = QVBoxLayout(self.data_dialog)
@@ -878,6 +883,25 @@ class MainWindow(QMainWindow):
                 keywords=("export", "run --bundle", "run --oem")).setData(view_action)
             self.commands.set_available(command_id, _NO_RUN_SHOWN)
         self.results_widget.run_exports_changed.connect(self._refresh_run_export_commands)
+        # The command line's compare --out, reproduce, link-budget and spaceweather-resolve in the app (FA-11 to
+        # FA-14). None is frequent enough for keys of its own.
+        add("file.export_comparison", "Export Run Comparison...", self.on_export_comparison, category="File",
+            area="results", keywords=("compare --out", "comparison JSON", "export"),
+            tip="The comparison of the two runs ticked in Results › Compare as JSON, as 'spacemissionstudio compare "
+                "--out' writes it: the scenario differences, the figures, the events and both provenances.")
+        self.reproduce_bundle_action = add(
+            "file.reproduce_bundle", "Reproduce a Bundle...", self.on_reproduce_bundle, category="File",
+            area="reports", qicon=icon("repeat"), keywords=("reproduce", "reproduction bundle", "run again"),
+            tip="Run a reproduction bundle again and compare every series with the bundle's, as "
+                "'spacemissionstudio reproduce' does; then the two runs side by side in Results › Compare.")
+        add("tools.link_budget", "Link Budget at a Geometry...", self.on_link_budget, category="Tools",
+            area="results", keywords=("link-budget", "what if", "link margin", "slant range", "downlink"),
+            tip="The downlink's budget at a range, elevation and pointing error you choose, as "
+                "'spacemissionstudio link-budget' gives it, with Show calculation.")
+        add("tools.space_weather_file", "Space-Weather File of the Run", self.on_space_weather_file,
+            category="Tools", area="scenario", keywords=("spaceweather-resolve", "space weather", "F10.7", "Ap"),
+            tip="Scenario › Environment: the space-weather file the run will read and its days, as "
+                "'spacemissionstudio spaceweather-resolve' finds it.")
 
         # The inspector on the right, the Problems panel at the bottom, and
         # the layout back (U-05, M2b). Showing a panel from the keyboard
@@ -1046,6 +1070,8 @@ class MainWindow(QMainWindow):
             self.shell.page(area_id).add_command(self.clear_cursor_action)
         # Budgets: the spacecraft picker (shown when there are several) in the header.
         self.shell.page("budgets").add_widget(self.budgets_views.selector)
+        # Reports: Reproduce a Bundle... (FA-14), the command line's reproduce.
+        self.shell.page("reports").add_command(self.reproduce_bundle_action)
 
         self.shell.area_changed.connect(self._on_area_changed)
         self.shell.area_changed.connect(self.budgets_views.refresh_if_stale)  # computed when shown
@@ -1517,7 +1543,8 @@ class MainWindow(QMainWindow):
                  "design_checks": self.design_checks_widget, "reentry_json": self.lifetime_widget,
                  "model_analyses": self.model_analyses_scroll, "thermal": self.thermal_widget,
                  "plan": self.plan_scroll, "operations": self.plan_scroll, "operations_robustness": self.plan_scroll,
-                 "fsw_project": self.flight_software_widget, "sil_report": self.flight_software_widget}
+                 "fsw_project": self.flight_software_widget, "sil_report": self.flight_software_widget,
+                 "comparison_json": self.compare_widget}
         self.show_view(views.get(key, self.results_widget))  # the plot exports: Results › Plots
 
     def on_open_3d_model(self) -> None:
@@ -1656,6 +1683,141 @@ class MainWindow(QMainWindow):
     def _refresh_run_export_commands(self, available: bool) -> None:
         for command_id in ("file.export_bundle", "file.export_oem"):
             self.commands.set_available(command_id, "" if available else _NO_RUN_SHOWN)
+
+    # -- the command line's features in the app (FA-11 to FA-14) ------------------------------
+    def on_export_comparison(self) -> None:
+        """File › Export Run Comparison... (``compare --out``): Results ›
+        Compare in view, then its Export JSON..., or why not (FA-11)."""
+        self.show_view(self.compare_widget)
+        self._refresh_compare_if_shown()
+        self.compare_widget.on_export()
+
+    def _refresh_comparison_command(self) -> None:
+        """The command says what Export JSON... says while Compare is shown
+        (a hidden Compare is refreshed when shown: the command shows it)."""
+        if "file.export_comparison" not in self.commands:
+            return
+        reason = self.compare_widget.export_unavailable() if self.compare_widget.isVisibleTo(self) else ""
+        tip = reason.removeprefix("Off: ") if "an export" in reason else ""
+        self.commands.set_available("file.export_comparison", tip)
+
+    def on_link_budget(self) -> LinkBudgetWindow:
+        """Tools › Link Budget at a Geometry... (``link-budget``, FA-13): its
+        window, with the scenario open."""
+        window = self._link_budget_window
+        if window is None:
+            window = self._link_budget_window = LinkBudgetWindow(self)
+            window.calculation_requested.connect(self.show_calculation)
+            self.scenario_editor.changed.connect(self._refresh_link_budget_window)
+        self._refresh_link_budget_window()
+        show_window(window)
+        return window
+
+    def on_link_budget_what_if(self, geometry: dict) -> None:
+        """Results › Dashboard's What if...: the window at the time cursor's geometry."""
+        self.on_link_budget().set_geometry(**geometry)
+
+    def _refresh_link_budget_window(self) -> None:
+        window = self._link_budget_window
+        if window is None or not window.isVisible() and window.budget is not None:
+            return
+        try:
+            scenario = self.scenario_editor.to_scenario() if self._scenario_open else None
+        except ScenarioValidationError:
+            scenario = None
+        window.set_scenario(scenario)
+
+    def on_space_weather_file(self) -> None:
+        """Tools › Space-Weather File of the Run (``spaceweather-resolve``,
+        FA-12): Scenario › Environment, at the file the run reads."""
+        editor = self.scenario_editor
+        self.show_view(editor)
+        editor.page_tree.show_page(editor.environment_page)
+        form = editor._environment_form
+        if form is not None:
+            form.space_weather_file.refresh()
+            QTimer.singleShot(0, self, lambda: bring_into_view(form.space_weather_file))
+
+    def on_reproduce_bundle(self) -> None:
+        """Reports › Reproduce a Bundle... (``reproduce``, FA-14): choose the
+        bundle's folder, then :meth:`reproduce_bundle`."""
+        blocker = _RUN_GOING if getattr(self, "_running", False) else ""
+        if blocker:
+            report(self, blocker, kind="info")
+            return
+        folder = QFileDialog.getExistingDirectory(self, "Reproduce a bundle (choose the bundle's folder)")
+        if folder:
+            self.reproduce_bundle(Path(folder))
+
+    def reproduce_bundle(self, folder: Path) -> bool:
+        """Check the bundle in ``folder``, ask before its script blocks run,
+        run it again and compare, in workers with the progress strip and
+        Cancel (Esc). False when it cannot start (a run goes)."""
+        from .reproduce_bundle import BundleReproduction
+
+        if getattr(self, "_running", False):
+            report(self, _RUN_GOING, kind="info")
+            return False
+        job = self._reproduction = BundleReproduction(Path(folder), self._confirm_bundle_scripts, self)
+        job.phase.connect(self.run_progress.set_phase)
+        job.fraction.connect(self.run_progress.set_fraction)
+        job.finished_ok.connect(self._on_reproduced)
+        job.failed.connect(self._on_reproduction_failed)
+        job.cancelled.connect(self._on_reproduction_cancelled)
+        job.refused.connect(self._on_reproduction_refused)
+        self._start_busy(f"Reproducing the bundle {Path(folder).name}...")
+        self.commands.set_available("run.cancel")
+        self.commands.set_available("file.reproduce_bundle", _RUN_GOING)
+        _run_logger.info("Reproducing the bundle %s", folder)
+        job.start()
+        return True
+
+    def _confirm_bundle_scripts(self, blocks) -> bool:
+        return self._confirm_script_blocks(blocks, bundle=True)
+
+    def _end_reproduction(self, message: str, state: str, text: str) -> None:
+        self._stop_busy(message, state, text)
+        self.commands.set_available("file.reproduce_bundle", "")
+
+    def _on_reproduced(self, outcome) -> None:
+        """The bundle ran again: its new run kept (Run › History), both runs
+        in Results › Compare with the report, and a toast with the verdict."""
+        job, self._reproduction = self._reproduction, None
+        report_ = outcome.report
+        verdict = report_.lines()[0]
+        self._end_reproduction(f"{verdict}.", "done" if report_.reproduced else "failed",
+                               "Reproduced" if report_.reproduced else "Not reproduced")
+        record = self.run_history.add(report_.scenario.to_dict(), report_.result, report_.scenario.epoch_utc)
+        self._runs_since_open.add(record.number)
+        self._run_modes[record.number], self._run_seconds[record.number] = "Reproduction", self.last_run_seconds
+        for line in report_.lines():
+            _run_logger.info("Reproduction of %s: %s", report_.bundle, line)
+        if job is not None:
+            job.clean_up()  # the new run's files: the run is kept in the run store
+        self.compare_widget.set_extra_runs([outcome.bundle_run])
+        self.show_view(self.compare_widget)
+        self._compare_stale = True
+        self._refresh_compare_if_shown()
+        self.compare_widget.set_checked([outcome.bundle_run.number, record.number])
+        self.compare_widget.show_reproduction(report_.bundle, report_.lines(), report_.reproduced)
+        self.results_widget.set_runs(self._listed_runs(), self.results_widget._current_run)
+        self._refresh_history()
+        report(self, f"Bundle {report_.bundle.name}: {verdict}", kind="success" if report_.reproduced else "warning")
+
+    def _on_reproduction_failed(self, message: str) -> None:
+        self._reproduction = None
+        self._end_reproduction("Reproduction failed.", "failed", "Failed")
+        self._report_run_problem(f"Reproduction failed: {message}")
+
+    def _on_reproduction_cancelled(self) -> None:
+        self._reproduction = None
+        self._end_reproduction("Reproduction cancelled.", "cancelled", "Cancelled")
+        show_toast(self, "Reproduction cancelled: nothing was kept", kind="info")
+
+    def _on_reproduction_refused(self, message: str) -> None:
+        self._reproduction = None
+        self._end_reproduction("Reproduction not run.", "idle", "Ready")
+        report(self, message, kind="info")
 
     def _show_scenario_editor(self) -> None:
         self.show_view(self.scenario_editor)
@@ -2807,11 +2969,13 @@ class MainWindow(QMainWindow):
         names = [sc.name for sc in scenario.spacecraft if exportable_reason(scenario, sc) is None]
         self.run_page.set_sil_spacecraft(names, self.flight_software_widget._folder_of)
 
-    def _confirm_script_blocks(self, blocks) -> bool:
+    def _confirm_script_blocks(self, blocks, bundle: bool = False) -> bool:
         """Ask before running ``script_block`` code (SRS-S-03): it is
         unrestricted Python from the scenario file. Shows all of each
         block's code (a scrollable view), with its length and SHA-256;
-        the default answer is No."""
+        the default answer is No. ``bundle``: the scenario of a
+        reproduction bundle (Reproduce a Bundle..., the command line's
+        ``reproduce --allow-scripts``)."""
         def entry(path, command) -> str:
             code = str(command.params.get("code", ""))
             digest = hashlib.sha256(code.encode("utf-8")).hexdigest()
@@ -2819,8 +2983,9 @@ class MainWindow(QMainWindow):
                     + f": {len(code)} characters, SHA-256 {digest}\n{code}")
 
         listing = "\n\n".join(entry(path, command) for path, command in blocks)
-        box = QMessageBox(QMessageBox.Icon.Warning, "Run script blocks?",
-                          f"This scenario has {len(blocks)} script block(s). They run as unrestricted Python, "
+        what = "The bundle's scenario" if bundle else "This scenario"
+        box = QMessageBox(QMessageBox.Icon.Warning, "Run the bundle's script blocks?" if bundle else "Run script blocks?",
+                          f"{what} has {len(blocks)} script block(s). They run as unrestricted Python, "
                           "with your user's access to files and the network. Run them only if you trust the "
                           "scenario and have read all of the code (Show Details).",
                           QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, self)
@@ -3040,6 +3205,11 @@ class MainWindow(QMainWindow):
             self.commands.set_available("run.cancel", _RUN_CANCELLING)
             self.run_progress.cancelling()
             self.statusBar().showMessage("Cancelling... the run stops at its next checkpoint.")
+        elif self._reproduction is not None:
+            self._reproduction.request_cancel()  # Reproduce a Bundle... (FA-14): at its next checkpoint
+            self.commands.set_available("run.cancel", _RUN_CANCELLING)
+            self.run_progress.cancelling()
+            self.statusBar().showMessage("Cancelling... the reproduction stops at its next checkpoint.")
         elif self._mc_worker is not None and self._mc_worker.isRunning():
             self._mc_worker.request_cancel()  # audit G3: the cases finished stay
             self.commands.set_available("run.cancel", _RUN_CANCELLING)
@@ -3408,7 +3578,8 @@ class MainWindow(QMainWindow):
         # effect at the next chunk/command checkpoint, not instantly -- so
         # closing waits for a single run, rather than firing an implicit
         # abort the user never asked for. A Monte Carlo batch asks first.
-        if self._run_worker is not None and self._run_worker.isRunning():
+        if (self._run_worker is not None and self._run_worker.isRunning()) or \
+                (self._reproduction is not None and self._reproduction.running):
             self._report_run_problem("A simulation is still running: wait for it to finish, or cancel it (Esc), "
                                      "before closing SpaceMissionStudio.", level=logging.INFO)
             event.ignore()

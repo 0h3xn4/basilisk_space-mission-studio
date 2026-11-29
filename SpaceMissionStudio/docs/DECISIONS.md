@@ -7159,3 +7159,94 @@ DOC-10 to DOC-15.
   use "e.g.": "Filter settings, e.g. 'correction'" (the Customize dialog)
   and "Field contains, e.g. dry_mass_kg" (the change history window).
   `BACKLOG.md`, "Later", has them with the item of DOC-9.
+
+## The command line's features in the app (2026-11-29)
+
+The owner wants no feature hidden: everything usable from the GUI. Four
+commands had no path in the app: `compare --out` (backlog, FA-9),
+`reproduce` (backlog), `link-budget` and `spaceweather-resolve` (CLI
+only, FA-7). Each now has one, with the command line's own code and
+numbers. No schema or file-format change; the golden files are
+byte-identical.
+
+- **Decision FA-11: the run comparison as JSON, from Results › Compare.**
+  `engine.run_comparison.json_text` writes the file; `compare --out` and
+  the app call it, so the bytes are the same. **Export JSON...** sits at
+  the right of Compare's status line. It is on with exactly two runs
+  ticked: the file compares a pair, the older is `a` and the names are
+  "run 2", as the command line writes them. It computes and writes in a
+  worker thread, and a toast says where. **File › Export Run
+  Comparison...** shows Compare and does the same (Compare fills itself
+  only when shown, as FA-2's commands show their page first). Reports ›
+  Exports has its row, "Run comparison", which opens Compare, as every
+  row opens its view (FA-5). FA-9's count change of
+  `test_every_export_is_listed_never_written_at_first` (23 to 24) needs
+  the new name in that test's set of names too: the set lists every row.
+  `docs/ui/TEST_CHANGES.md` has both.
+- **Decision FA-12: the space-weather file under the space-weather
+  fields.** Scenario › Environment's Atmosphere and drag group ends with
+  a value sheet: the file the run reads with its first and last day, the
+  data file with its days, and the MSFC prediction when the run needs
+  one; the resolver's notes as a note list, a resolve error as a warning.
+  It is `engine.spaceweather.resolve_for` for the epoch and the duration,
+  the call of `spaceweather-resolve`. The resolver reads the data file and
+  can write the CSV into the cache, so it runs in a worker, 250 ms after
+  the last change of the source, a file, the solar activity, the
+  duration, the epoch, a spacecraft's drag or the configuration, and only
+  while the page is shown. An atmosphere that reads no space weather says
+  so instead; with no spacecraft with drag a note says the run reads the
+  file only with drag. The cache's file names run to 80 characters: the
+  sheet cuts them in the middle at 280 px (the tooltip has the path), so
+  the form does not grow wider than the page. **Tools › Space-Weather
+  File of the Run** opens the page at the sheet.
+- **Decision FA-13: the link budget at a geometry in a window of its
+  own.** The budget needs no run, so it is not a Dashboard card (the
+  Dashboard shows only after a Comms pointing run), and the area tab
+  lists are fixed by tests (`test_workspace.py`, `test_budgets_area.py`).
+  **Tools › Link Budget at a Geometry...** opens a window, not modal, as
+  Change History is; the Dashboard's RF link card has **What if...**
+  beside Show calculation, which opens it at the time cursor's range,
+  elevation and pointing error (rounded to the fields' steps, 0.1 km and
+  0.01 deg). The CLI's geometry code moved to
+  `engine.link_budget.budget_at_geometry`; `link-budget` prints the same
+  text and returns the same exit codes. The window's traces name its
+  fields as their source ("option: Link Budget at a Geometry, Range")
+  where the command line names its options. **Show calculation** gives
+  the margin first, as the Dashboard does, then every trace in the order
+  `--explain` prints. The budget is a few equations: it is computed on
+  the GUI thread 250 ms after the last edit, as the Dashboard computes
+  its own. `--out` stays for scripts: a Save... would be one more Exports
+  row and one more change of FA-9's count.
+- **Decision FA-14: Reproduce a Bundle... in the Reports header and the
+  File menu.** It checks the bundle (`reproduction.read_manifest`,
+  `bundled_scenario`) in a worker, asks before the scenario's script
+  blocks run (Run's dialog, which says that the bundle's scripts run),
+  then runs `reproduction.reproduce` in a second worker, with the
+  progress strip and **Cancel Run** (`Esc`), one job at a time with Run.
+  `reproduce` got keyword-only hooks (`on_progress`, `should_cancel`,
+  `on_step`): with them the run goes in chunks, as the app's Run
+  (`run_live`, or the Mission Sequence's checks), so Cancel stops it at
+  the next chunk; without them it runs in one piece, as before. A bundle
+  reproduced both ways gave the same lines (largest difference 0 of
+  scale). `Reproduction` also holds the new run's scenario and result,
+  outside its lines. The new run goes to a temporary folder
+  (`temp_folders.REPRODUCTION`), is kept in Run › History with the mode
+  "Reproduction", and the folder is deleted. Results › Compare then lists
+  the bundle's run, read back from its CSV files, before the session's
+  runs (number 0, so no saved run has it; it cannot be deleted from
+  there), ticks it with the new run, and shows the report above the
+  tables: the verdict as a status, the other lines `reproduce` prints as
+  notes (a differing series and the DIFFERS: lines as warnings). The
+  tolerance is the command line's default, 1e-6; `--rtol` and
+  `--out-dir` are for scripts. The window does not close while a
+  reproduction runs, as for a run.
+- **Decision FA-15: a command without a path in the app fails a test.**
+  `tests/test_feature_access.py` now checks that each command's row names
+  where the app does the same; a row with "none" must be in the backlog
+  with its reason, and a "CLI only" row needs its command on the test's
+  `_CLI_ONLY` list, with the reason. The list is empty: the owner asked
+  for every feature in the app, and the four rows changed to OK, as he
+  asked, not to Fixed.
+- **Decision FA-16: no new keys.** None of the four is a frequent action
+  (a comparison file, a bundle, a what-if, a check before a run): each is
+  in its menu and the command palette, without a shortcut.
