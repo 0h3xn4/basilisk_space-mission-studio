@@ -1,36 +1,45 @@
 # Model power, the radio link and onboard data
 
-How to add a solar panel and battery, a downlink to a ground station, and
+Add a solar panel and a battery, a downlink to a ground station, and
 instruments that fill an onboard memory.
 
-All three are groups on the spacecraft's **Power / propulsion /
-link budget** page. The power budget, and any antenna pattern other than
-*Fixed gain*, need *Full attitude*: they depend on where the spacecraft
-points.
+All three are groups on the spacecraft's
+**Power / propulsion / link budget** page. The power budget needs
+**Full attitude**, because the power depends on where the spacecraft
+points. An antenna pattern other than **Fixed gain** needs it too.
 
 ## Power: panel and battery
 
-Tick **Power budget (solar panel + battery)** and set:
+1. Tick **Power budget (solar panel + battery)**.
+2. Set the fields:
 
-| Field | Meaning |
-|---|---|
-| Panel area [m^2], Panel efficiency [-] | The solar cells |
-| Panel normal (body frame, 3 components) | Which way the cells face |
-| Bus idle power [W] | What the spacecraft always draws |
-| Battery capacity [W*hr], initial state of charge [-] | The battery |
+   | Field | What it sets |
+   |---|---|
+   | **Panel area [m^2]**, **Panel efficiency [-]** | The solar cells |
+   | **Panel normal (body frame, 3 components)** | The direction in which the cells point |
+   | **Bus idle power [W]** | The power that the spacecraft always uses |
+   | **Battery capacity [W*hr]**, **Battery initial state of charge [-]** | The battery |
 
-The run records the battery's charge and the power in and out. Watch it
-drop in eclipse. Flexible solar arrays can feed the same budget from
-their own cells (template **27**).
+3. Run the scenario.
+   The run records the battery charge and the power in and out. The
+   charge decreases in eclipse.
 
-An [IDM-CIC import](idm-cic.md#power-from-the-model) can set the bus
-idle power from the power of the imported equipment in one of the
-model's system modes (or their duty-cycle average), the panel area and
-normal from its solar arrays' panels, and the battery capacity from a
-property your team keeps. The file does not give the panel efficiency:
-set it yourself.
+Flexible solar arrays can supply the same budget from their own cells
+(template **27**).
 
-The panel efficiency is the beginning-of-life one, and by default it does
+An [IDM-CIC import](idm-cic.md#power-from-the-model) can set these
+values from the model:
+
+- the bus idle power, from the power of the imported equipment in one
+  system mode of the model, or from the duty-cycle average;
+- the panel area and normal, from the panels of its solar arrays;
+- the battery capacity, from a property of your team.
+
+The file does not give the panel efficiency. Set it yourself.
+
+### Degradation of the cells
+
+The panel efficiency is the beginning-of-life value. By default it does
 not change. To see the end of life, choose a degradation model in the
 project configuration file
 ([Change a parameter](project-configuration.md)):
@@ -42,62 +51,85 @@ parameters:
   power.years_in_orbit_at_start: 5.0      # [year] the run starts 5 years after launch
 ```
 
-`radiation_dose` is NRL and NASA's fit for triple-junction cells; it
-needs your orbit's yearly displacement damage dose from SPENVIS
-(`power.displacement_damage_dose_per_year_mev_g`). The run then records
-`<spacecraft>.power.degradation_factor`, the fraction of the efficiency
-kept. The equations, their sources and flight data to choose a rate from
-are in [the power model](../models/link-data-and-power.md#solar-array-degradation-degradation).
+| Model | What it uses |
+|---|---|
+| `none` (default) | No change |
+| `yearly_rate` | A loss each year (`power.degradation_per_year`) |
+| `radiation_dose` | The NRL and NASA fit for triple-junction cells. It needs the yearly displacement damage dose of your orbit from SPENVIS (`power.displacement_damage_dose_per_year_mev_g`) |
+
+The run then records `<spacecraft>.power.degradation_factor`: the
+fraction of the efficiency that the cells keep. The equations, their
+sources and flight data to choose a rate from are in
+[the power model](../models/link-data-and-power.md#solar-array-degradation-degradation).
 
 ## Radio link to the ground
 
-1. Add a ground station (**Ground stations > Add**).
-2. Tick **Downlink RF link budget** and set **TX power [W]**, **Carrier
-   frequency [GHz]**, **Data rate [Mbit/s]**, **TX antenna gain [dBi]**,
-   the losses and **Required Eb/N0 [dB]**.
-3. Choose an **Antenna pattern**:
+1. Add a ground station: click **Ground stations** in the scenario tree,
+   then **Add**.
+2. On the spacecraft's **Power / propulsion / link budget** page, tick
+   **Downlink RF link budget**.
+3. Set **TX power [W]**, **Carrier frequency [GHz]**,
+   **Data rate [Mbit/s]** and **TX antenna gain [dBi]**.
+4. Set the losses and **Required Eb/N0 [dB]**.
+5. Choose an **Antenna pattern**:
 
-| Pattern | Use it for |
-|---|---|
-| Fixed gain | An antenna that tracks the station, or a first estimate |
-| Patch antenna (cos^n from the peak gain) | A patch antenna on one face, before you have its datasheet |
-| Gain table from the datasheet | A real antenna's datasheet: gain against angle |
+   | Pattern | Use it for |
+   |---|---|
+   | **Fixed gain** | An antenna that follows the station, or a first estimate |
+   | **Patch antenna (cos^n from the peak gain)** | A patch antenna on one face, before you have its datasheet |
+   | **Gain table from the datasheet** | A real antenna: the gain against the angle from its datasheet |
 
-The run records, per station, `link_margin_db` and `link_closed`. The link
-closes when the station is in view and the margin is 0 dB or more; a
-project configuration can require more (`link.required_margin_db`,
-[the link model](../models/link-data-and-power.md)).
+6. Run the scenario.
+   The run records `link_margin_db` and `link_closed` for each station.
 
-To size the link before a run, `spacemissionstudio link-budget
-scenario.json` gives the budget at the longest range of a pass, at the
-station's minimum elevation. Add `--explain` for how each figure was
-computed ([Use the command line](command-line.md)).
+The link closes when the station sees the spacecraft and the margin is
+0 dB or more. A project configuration can ask for more margin
+(`link.required_margin_db`, [the link model](../models/link-data-and-power.md)).
 
-To point the antenna at the station during passes, use **Comms
-pointing** on the **Attitude control** page (template **19**).
+To size the link before a run, type
+`spacemissionstudio link-budget scenario.json`. It gives the budget at
+the longest range of a pass, at the minimum elevation of the station.
+Add `--explain` to see how each value was computed
+([Use the command line](command-line.md)).
+
+To point the antenna at the station during the passes, use the
+**Attitude control** page. Tick
+**Comms pointing: Sun-pointing, ground station when in view** there
+(template **19**).
 
 ## Instruments and memory
 
-Tick **Data handling: instruments, memory and downlink** and set the
-**Memory capacity [Gbit]**, the **Transmitter power draw [W]**, and one
-row per instrument with its data rate (housekeeping counts as an
-instrument). With the RF link on, the transmitter sends whenever the link
-closes. A full memory takes nothing more; the run counts what was lost.
+1. Tick **Data handling: instruments, memory and downlink**.
+2. Set **Memory capacity [Gbit]** and **Transmitter power draw [W]**.
+3. Under **Instruments**, add one row for each instrument, with its data
+   rate.
+   The housekeeping data is also an instrument.
+4. Run the scenario.
+
+With the RF link on, the transmitter sends data each time that the link
+closes. A full memory takes no more data, and the run counts the data
+lost.
 
 The run records `data_handling.stored`, `data_generated`,
-`data_downlinked` and `data_lost`, and the Timeline lists each
-downlink. Template **26** fills a 3 Gbit memory from a camera and sends it
-to Berlin.
+`data_downlinked` and `data_lost`. The **Timeline** lists each downlink.
+Template **26** fills a 3 Gbit memory from a camera and sends the data to
+Berlin.
 
-## Thermal
+## Thermal sensor
 
-A `thermal` sensor (**Sensors / actuators** page) models a component on an
-outside face that heats in sunlight and cools in eclipse. Template **20**.
+A `thermal` sensor on the **Sensors / actuators** page models a
+component on an outer face. It becomes warm in sunlight and cool in
+eclipse (template **20**). For a full thermal model, see
+[Thermal analysis](thermal.md).
 
 ## Templates to learn from
 
-19 (power and link together), 23 (a complete small satellite), 26 (data
-from instrument to ground), 20 (thermal).
+| Template | What it shows |
+|---|---|
+| 19 | Power and link together |
+| 23 | A complete small satellite |
+| 26 | Data from the instrument to the ground |
+| 20 | A thermal sensor |
 
 **More detail:** User Manual section 6,
 [Data handling and the downlink](../../USER_MANUAL.md#data-handling-and-the-downlink).

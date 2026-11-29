@@ -1,41 +1,54 @@
 # The change history
 
-Every save of a scenario records what it changed, in a file beside it:
-`mission.json` gets `mission.history.jsonl`. The scenario file itself is
-unchanged, so it stays clean for version control; keep the history file
-with it (or not: nothing reads it to run).
+See what each save of a scenario changed, when, by whom and why.
 
-## What is recorded
+Each save adds what it changed to a file beside the scenario:
+`mission.json` gets `mission.history.jsonl`. The app does not change
+the scenario file for this, so the file stays clean for version control.
+Keep the history file with the scenario if you want the record. No run
+reads it.
 
-One line per value that a save changes, with:
+## Read the history in the app
+
+1. Open and save the scenario at least once.
+   A scenario that is not saved has no history yet.
+2. Click **File › Change History...**, or click **Change History** at the
+   top of the **Scenario** area.
+   You should see the window **Change history:** and the file name. It
+   lists every change, newest first.
+3. To see the changes of one spacecraft, choose it in the list at the
+   top left.
+   The list also shows the scenario's `created` and `replaced` lines.
+4. To find a field, type part of its name in the field filter, for
+   example `dry_mass` or `orbit`.
+
+The window only reads the file. Open it again to read the file again.
+
+## Read the history on the command line
+
+```bash
+spacemissionstudio history mission.json --spacecraft sat-1 --field dry_mass
+```
+
+The command prints the same lines, newest first. `--spacecraft` and
+`--field` are optional.
+
+## What a line holds
+
+Each value that a save changes gets one line:
 
 | Field | What it holds |
 |---|---|
-| `format` | the line's format, 1 |
-| `time_utc` | when it was saved |
-| `author` | who saved it: the name set in **Settings > Change history > Author**, else your operating-system user name |
-| `source` | `app`, or the command that saved it (`spacemissionstudio generate-constellation`, ...) |
+| `format` | The format of the line, 1 |
+| `time_utc` | The time of the save |
+| `author` | The name in **Settings › Change history › Author**, else your operating-system user name |
+| `source` | `app`, or the command that saved the file (`spacemissionstudio generate-constellation`) |
 | `kind` | `created` (the first save), `edit`, `override` or `replaced` |
-| `path` | the value's place in the scenario file, as `spacecraft[sat-1].dry_mass_kg` |
-| `old`, `new` | its value before and after |
-| `reason` | why: for an override, the reason you gave it (**Give a reason...**), which an override must have |
+| `path` | The place of the value in the scenario file, for example `spacecraft[sat-1].dry_mass_kg` |
+| `old`, `new` | The value before and after the save |
+| `reason` | For an override, the reason you gave with **Give a reason...** |
 
-A change is found by comparing the file on disk with what is saved, so it
-is recorded the same whether it was made in a form, in the JSON page (a rename
-there included) or by a command. A save that changes nothing writes nothing. The lines are
-only ever added to; nothing rewrites them.
-
-- **An override** is a value you marked overridden
-  ([Computed and overridden values](../models/value-marks.md)): its line
-  has `kind` `override` and the reason you gave.
-- **The marks and preset records** themselves are not lines: they are the
-  record of those values, already in the scenario file.
-- **A file that was not a scenario** (unreadable, not JSON) and is then
-  saved over gets one `replaced` line.
-- **A history that cannot be written** (a read-only folder, a full disk)
-  does not stop the save: the app says so, and the command line warns.
-
-## An example
+An example:
 
 ```json
 {"author": "ana", "format": 1, "kind": "created", "new": "my mission", "old": null, "path": "", "reason": "", "source": "app", "time_utc": "2026-11-02T12:00:00Z"}
@@ -43,41 +56,46 @@ only ever added to; nothing rewrites them.
 {"author": "ana", "format": 1, "kind": "override", "new": 98.0, "old": 97.8, "path": "spacecraft[sat-1].orbit.inclination_deg", "reason": "launcher's injection", "source": "app", "time_utc": "2026-11-02T12:06:00Z"}
 ```
 
-## The author
+## How the app finds the changes
 
-**Settings > Change history > Author** sets the name every save records,
-in the app and on the command line alike: it is kept in a plain file,
-`~/.spacemissionstudio/author.txt`. Leave it empty and saves record your
-operating-system user name ("unknown" when there is none).
+The app compares the file on disk with the text that it saves. So the
+record is the same for an edit in a form, in the JSON page (a rename
+too) or by a command. The app only adds lines. It never changes or
+removes a line.
 
-## Reading the history
+| Case | What the history gets |
+|---|---|
+| A save that changes nothing | No line |
+| A value that you marked overridden ([Computed and overridden values](../models/value-marks.md)) | A line of kind `override` with your reason |
+| The value marks and the preset records | No line: the scenario file already holds them |
+| A file that was not a scenario (not JSON, not readable), saved over | One `replaced` line |
+| A history file that the app cannot write (a read-only folder, a full disk) | No line. The save continues; the app tells you, and the command line writes a warning |
+| A line that is not a change (edited by hand, cut short) | The reader skips it and names it. The file keeps it |
 
-- **In the app:** **Change History...** (the Scenario area's commands, or
-  the command palette) opens a window of its own beside the main window,
-  and lists every change, newest first: the time, the
-  author, what saved it, the kind, the field, the old and the new value,
-  and the reason. Choose a spacecraft to see its changes (and the
-  scenario's created and replaced lines), or type part of a field's name
-  (`dry_mass`, `orbit`). The view only reads the file; asking again
-  brings the window back, read again. A scenario not saved yet has no
-  history: it starts with the first save.
-- **On the command line:**
+## Set the author
 
-      spacemissionstudio history mission.json [--spacecraft sat-1] [--field dry_mass]
+1. Click **Settings** on the navigation rail.
+2. In the section **Change history**, type your name in **Author**.
 
-  prints the same, newest first.
-
-A line that is not a change (the file edited by hand, a line cut short)
-is skipped and named, never removed from the file.
+The app and the command line both use this name. The app keeps it in
+the plain file `~/.spacemissionstudio/author.txt`. When the field is
+empty, a save records your operating-system user name, or "unknown".
 
 ## Undo names the edit
 
-Undo and Redo (the top bar, Ctrl+Z, Ctrl+Shift+Z) are labelled with the
-edit they change back: "Undo dry_mass_kg (sat-1)", or "Undo 3 changes"
-when one step changed several values. The tooltip gives the old and new
-value, and after the step the status bar says what was undone. Undo
-works on the edits since the scenario was opened; the history file keeps
-what was saved.
+**Edit › Undo** (`Ctrl+Z`) and **Edit › Redo** (`Ctrl+Shift+Z`,
+`Ctrl+Y` on Windows) show the edit that they change back. An example is
+"Undo dry_mass_kg (sat-1)". When one step changed several values, they
+show "Undo 3 changes". The tooltip gives the old and the new value.
+After the step, the status bar tells what changed back.
+
+Undo works on the edits since you opened the scenario. The history file
+keeps what you saved.
 
 Code: `spacemissionstudio/history.py`, `gui/change_history_dialog.py`,
 `gui/undo_history.py`.
+
+---
+
+**Next:** [Change a parameter](project-configuration.md) ·
+[How-to guides](README.md)

@@ -50,7 +50,38 @@ GROUP_1 = (
     "packaging/README.md",
     "spacemissionstudio/data/spaceweather/README.md",
 )
-CHECKED = GROUP_1
+# Group 2, the how-to guides (decision DOC-10).
+GROUP_2 = (
+    "docs/user-manual/README.md",
+    "docs/user-manual/3d-model.md",
+    "docs/user-manual/3d-view.md",
+    "docs/user-manual/attitude-and-hardware.md",
+    "docs/user-manual/budgets.md",
+    "docs/user-manual/build-your-own-scenario.md",
+    "docs/user-manual/change-history.md",
+    "docs/user-manual/command-line.md",
+    "docs/user-manual/customize-a-template.md",
+    "docs/user-manual/flight-software-and-sil.md",
+    "docs/user-manual/idm-cic.md",
+    "docs/user-manual/lifetime-and-budget.md",
+    "docs/user-manual/mission-sequence.md",
+    "docs/user-manual/model-analyses.md",
+    "docs/user-manual/monte-carlo.md",
+    "docs/user-manual/operations.md",
+    "docs/user-manual/optical-navigation.md",
+    "docs/user-manual/orbit-files.md",
+    "docs/user-manual/orbit-keeping-and-formations.md",
+    "docs/user-manual/plugins.md",
+    "docs/user-manual/power-link-and-data.md",
+    "docs/user-manual/project-configuration.md",
+    "docs/user-manual/read-the-results.md",
+    "docs/user-manual/reference-data.md",
+    "docs/user-manual/roe-formation.md",
+    "docs/user-manual/run-a-template.md",
+    "docs/user-manual/small-body-navigation.md",
+    "docs/user-manual/thermal.md",
+)
+CHECKED = GROUP_1 + GROUP_2
 
 
 def _checker():

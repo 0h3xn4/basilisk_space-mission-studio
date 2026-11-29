@@ -1,106 +1,155 @@
 # Manage the reference data, and work offline
 
-How to see which data files the app uses, update them, install them from
-disk on a machine without internet, and undo an update.
+See which data files the app uses, and update them. Install them from
+disk on a computer without internet, and undo an update.
 
 ## What the app needs
 
 | Data | Used for | Comes from | Size |
 |---|---|---|---|
 | SPICE kernels (leap seconds, planet positions, masses, orientations) | Time, Sun and Moon positions | NAIF | about 116 MB with the next three |
-| Gravity fields (GGM03S, GGM2B) | Earth's and Mars's detailed gravity | the Basilisk repository | |
+| Gravity fields (GGM03S, GGM2B) | The detailed gravity of Earth and Mars | the Basilisk repository | |
 | Magnetic model (WMM2025) | Torque rods, magnetometers | the Basilisk repository | |
 | Albedo maps (Earth CERES, Mars TES) | Reflected sunlight on the sun sensors | the Basilisk repository | |
 | Atmosphere profiles (U.S. Standard Atmosphere 1976, Earth-GRAM 2016 and NRLMSISE-00 nominal profiles) | The tabular atmosphere (`atmosphere_model` "tabular") | the Basilisk repository | |
-| Space weather (observed F10.7 and Ap) | Atmospheric density, so drag | CelesTrak; a copy is bundled | about 3 MB |
-| Solar-activity prediction | Drag after the observed record ends | NASA MSFC; bundled | small |
-| Earth orientation (IERS-based NAIF Earth PCKs) | Measured Earth rotation | NAIF | about 36 MB |
-| 433 Eros ephemeris and shape model | A run around Eros ([small bodies](small-body-navigation.md)) | NAIF and the Basilisk repository; downloaded on request | about 5 MB |
-| ITU-R P.676-13, data file Part 1 | The atmospheric gases' attenuation of the radio link, when a project chooses it (`link.atmospheric_loss`) | the ITU; downloaded on request (the installers may not carry it: the ITU allows its reproduction only with permission) | 44 kB |
+| Space weather (observed F10.7 and Ap) | Atmospheric density, and so drag | CelesTrak; the app includes a copy | about 3 MB |
+| Solar-activity prediction | Drag after the end of the observed record | NASA MSFC; the app includes it | small |
+| Earth orientation (IERS-based NAIF Earth PCKs) | The measured rotation of the Earth | NAIF | about 36 MB |
+| 433 Eros ephemeris and shape model | A run around Eros ([small bodies](small-body-navigation.md)) | NAIF and the Basilisk repository; downloaded when you ask | about 5 MB |
+| ITU-R P.676-13, data file Part 1 | The attenuation of the radio link by the gases of the atmosphere, when a project chooses it (`link.atmospheric_loss`) | the ITU; downloaded when you ask | 44 kB |
 
-Runs never download anything. Space weather is always real data: the
-observed record, then MSFC's prediction. There is no synthetic profile.
+A run never downloads data. The space weather is always real data: the
+observed record, then the MSFC prediction. The app has no synthetic
+profile. The installers do not include the ITU file: the ITU permits its
+reproduction only with permission.
 
 ## Check what you have
 
-Open the **Reference data** window (**Check Reference Data** (the Run area), **Settings > Reference data**, or the reference data entry in the status bar). It lists every
-file with its status (ok, missing, out of date, or not downloaded), the
-dates it covers, where it came from and its SHA-256. **Not downloaded**,
-in grey, is an optional file that is fetched only when you ask: the Eros
-files and the ITU-R P.676-13 file. Nothing needs it until a scenario runs
-around Eros or a project sets `link.atmospheric_loss: itu_r_p676`, so it
-does not count as needing attention; hover over its status to see what it
-is for, and **Download...** gets it. From the command line:
+1. Click **Tools › Reference Data...**.
+   You should see the **Reference data** window.
+
+   | Other ways to open it |
+   |---|
+   | **Settings › Reference data › Reference Data...** |
+   | **Tools › Check Reference Data**, or **Check Reference Data** in the **Run** area |
+   | The reference data entry of the status bar (**View › Status Bar: All Details** shows it always) |
+
+2. Read the status of each file:
+
+   | Status | Meaning |
+   |---|---|
+   | **Present** | The file is installed |
+   | **Missing** | The file is not installed, or the app cannot read it |
+   | **Out of date** | The data of the file end too long ago. Download a newer file |
+   | **Not downloaded** | An optional file that the app gets only when you ask: the Eros files and the ITU-R P.676-13 file |
+
+A **Not downloaded** file is not a problem. Nothing needs it until a
+scenario runs around Eros, or a project sets
+`link.atmospheric_loss: itu_r_p676`. Put the pointer on its status to see
+what it is for.
+
+The window also gives the dates that each file covers, where it came
+from and its SHA-256.
+
+From the command line:
 
 ```bash
-spacemissionstudio kernels-status        # downloads any missing support file, then lists them
+spacemissionstudio kernels-status        # downloads each missing support file, then lists them
 spacemissionstudio earth-orientation     # lists the Earth orientation files
-spacemissionstudio spaceweather-resolve scenario.json   # which space-weather data a run would use
+spacemissionstudio spaceweather-resolve scenario.json   # which space-weather data a run uses
 ```
 
 ## Update
 
-Each time the GUI starts, a **Fetch or update reference data?** card on
-**Home** offers to fetch
-the support data, CelesTrak's latest space weather and the Earth
-orientation files. Tick what you want and press **Fetch now**, or
-**Not now**: nothing is downloaded then.
+Each time that the app starts, **Home** shows the card
+**Fetch or update reference data?**. It offers the support data, the
+latest CelesTrak space weather and the Earth orientation files.
 
-At any time, in the **Reference data** window, **Download...** offers five downloads: *Support
-data*, *Space weather*, *Earth orientation*, *Small bodies* and *Gaseous
-attenuation* (ITU-R P.676-13 Part 1). Each asks first, naming
-the source, the files and their size; the default is No. Afterwards it
-says what changed.
+1. Tick the data that you want.
+2. Click **Fetch now**, or **Not now** to download nothing.
 
-From the command line: `spacemissionstudio kernels-status` (support data),
-`spacemissionstudio earth-orientation --fetch`, `spacemissionstudio
-small-bodies --fetch` and `spacemissionstudio gaseous-attenuation --fetch`. Part 1 is installed only if it is the ITU's
-file, byte for byte (its size and SHA-256 are in the code).
+At any time, use the **Reference data** window:
 
-Hosts to allow through a firewall: `naif.jpl.nasa.gov`,
-`raw.githubusercontent.com`, `celestrak.org`, `www.itu.int`, and
-`pypi.org` for the install itself.
+1. Click **Download...**.
+2. Choose one of the five downloads:
+
+   | Download | What it gets |
+   |---|---|
+   | **Support data** | SPICE kernels, gravity fields, magnetic model, albedo maps |
+   | **Space weather** | Observed F10.7 and Ap, and the 45-day forecast |
+   | **Earth orientation** | The IERS-based NAIF Earth PCKs |
+   | **Small bodies** | 433 Eros: the ephemeris and the shape model |
+   | **Gaseous attenuation** | ITU-R P.676-13, data file Part 1 |
+
+   The app asks first. It names the source, the files and their size.
+   The default answer is **No**.
+3. Click **Yes**.
+   After the download, the app tells what changed.
+
+| On the command line | Downloads |
+|---|---|
+| `spacemissionstudio kernels-status` | The support data |
+| `spacemissionstudio earth-orientation --fetch` | The Earth orientation files |
+| `spacemissionstudio small-bodies --fetch` | The Eros files |
+| `spacemissionstudio gaseous-attenuation --fetch` | The ITU-R P.676-13 Part 1 file |
+| `spacemissionstudio spaceweather-download` | The CelesTrak space weather |
+
+The app installs the ITU file only if it is the ITU's file, byte for
+byte. Its size and SHA-256 are in the code.
+
+To let the downloads through a firewall, allow these hosts:
+`naif.jpl.nasa.gov`, `raw.githubusercontent.com`, `celestrak.org`,
+`www.itu.int`, and `pypi.org` for the install itself. **Settings ›
+Network** lists each host with its purpose.
 
 ## Work offline
 
-1. On a machine with internet, install the app and fetch the data
-   (above). Copy the files you need, for example from
-   `~/.cache/SpaceMissionStudio/earth_orientation/` or a CelesTrak
+1. On a computer with internet, install the app and get the data
+   (above).
+2. Copy the files that you need, for example from
+   `~/.cache/SpaceMissionStudio/earth_orientation/`, or a CelesTrak
    `SW-All.csv`.
-2. On the offline machine, **Import file...** in the **Reference data**
-   window installs a
-   space-weather, Earth orientation, Eros ephemeris or ITU-R P.676-13
-   Part 1 file from disk. From the command line: `spacemissionstudio
-   earth-orientation --import FILE.bpc`, `spacemissionstudio
-   small-bodies --import FILE`, `spacemissionstudio
-   gaseous-attenuation --import FILE.txt`.
-3. Support data (SPICE kernels, gravity, magnetic model, albedo maps,
-   atmosphere profiles) goes into
-   Basilisk's own cache; copy that folder (`kernels-status` prints where
-   it is).
+3. On the offline computer, open the **Reference data** window.
+4. Click **Import file...** and choose the kind of file: space weather,
+   Earth orientation, the Eros ephemeris or ITU-R P.676-13 Part 1.
+5. Choose the file.
+6. For the support data (SPICE kernels, gravity, magnetic model, albedo
+   maps, atmosphere profiles), copy the folder of Basilisk's own cache.
+   `spacemissionstudio kernels-status` prints where it is.
 
-Without Earth orientation files, runs use a simpler Earth rotation model
-and say so. Without the support data, Run stops and names the missing
-file.
+On the command line, step 4 is one of these:
+`spacemissionstudio earth-orientation --import FILE.bpc`,
+`spacemissionstudio small-bodies --import FILE` or
+`spacemissionstudio gaseous-attenuation --import FILE.txt`.
+
+Without Earth orientation files, a run uses a simpler model of the
+Earth's rotation, and tells you so. Without the support data, the run
+stops and names the missing file.
+
+To stop all downloads, tick **Work offline: no downloads** in
+**Settings › Network** ([Network use and offline mode](../reference/network.md)).
 
 ## Undo an update
 
-**Roll back...** in the **Reference data** window puts back the version that the last download or
-import replaced. From the command line: `spacemissionstudio
-earth-orientation --rollback`.
+1. In the **Reference data** window, click **Roll back...**.
+2. Choose **Space weather** or **Earth orientation**.
+   The app puts back the version that the last download or import
+   replaced.
 
-## Where files are kept
+On the command line: `spacemissionstudio earth-orientation --rollback`.
+
+## Where the files are
 
 | What | Where |
 |---|---|
-| Support data | Installed with the `.deb` or the Windows setup: inside the install folder (`.../site-packages/supportData/`). Otherwise Basilisk's cache, for example `~/.cache/bsk_support_data/` |
+| Support data | With the `.deb` or the setup program: in the install folder (`.../site-packages/supportData/`). Else in Basilisk's cache, for example `~/.cache/bsk_support_data/` |
 | Space-weather downloads | `~/.cache/SpaceMissionStudio/spaceweather/` |
-| Earth orientation | Downloads and imports: `~/.cache/SpaceMissionStudio/earth_orientation/`, used first. The installers also put a copy, as current as the installer, inside the install folder |
-| ITU-R P.676-13 Part 1 | Downloads and imports: `~/.cache/SpaceMissionStudio/itu_p676/`. The installers do not carry it (ITU allows its reproduction only with permission); download it with **Download...** or `gaseous-attenuation --fetch` |
-| Eros ephemeris | `~/.cache/SpaceMissionStudio/small_bodies/` (the shape model goes into Basilisk's cache, with the support data) |
+| Earth orientation | Downloads and imports: `~/.cache/SpaceMissionStudio/earth_orientation/`, used first. The installers also put a copy in the install folder, as new as the installer |
+| ITU-R P.676-13 Part 1 | Downloads and imports: `~/.cache/SpaceMissionStudio/itu_p676/`. The installers do not include it. Get it with **Download...** or `gaseous-attenuation --fetch` |
+| Eros ephemeris | `~/.cache/SpaceMissionStudio/small_bodies/`. The shape model goes in Basilisk's cache, with the support data |
 
-**More detail:** User Manual section 7, the **Reference data** paragraph of
-[Reading the results](../../USER_MANUAL.md#7-reading-the-results).
+**More detail:** User Manual section 7, the **Reference data** paragraph
+of [Reading the results](../../USER_MANUAL.md#7-reading-the-results).
 
 ---
 

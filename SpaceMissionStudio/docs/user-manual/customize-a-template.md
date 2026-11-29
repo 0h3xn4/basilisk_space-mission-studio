@@ -1,22 +1,26 @@
 # Customize a template
 
-How to change a template's key settings (altitude, mass, duration, ...)
-without learning the whole Scenario Editor.
+Change the main settings of a template (altitude, mass, duration) in a
+short dialog, without the full **Scenario** area.
 
-1. On **Home**, click the template's card, then **Customize and
-   open...** in its description on the right. (**Open template** opens
-   it as it is.)
-2. The dialog lists every setting of that template, with its current
-   value. The most important ones are under **Key settings** at the top.
-   - The list on the left jumps to a section.
-   - The filter box finds a setting by name, for example `drag` or
-     `duration`.
-3. Change what you need, then click **Open in editor**. The changed
-   mission opens in the **Scenario** area, ready to run.
-4. **Save As...** (Ctrl+Shift+S) to keep it under your own name.
+1. On **Home**, click the card of the template.
+2. In the card's details, click **Customize and open...**.
+   You should see the dialog **Customize:** and the template's name. It
+   lists every setting of the template with its value. The most
+   important settings are under **Key settings** at the top.
+3. To go to a section, click it in the list at the left.
+4. To find a setting, type part of its name in the filter box, for
+   example `drag` or `duration`.
+5. Change the values that you need.
+6. Click **Open in editor**.
+   You should see the changed mission in the **Scenario** area. It is a
+   new scenario, not saved yet.
+7. Click **File › Save As...** (`Ctrl+Shift+S`) and give it a name of
+   your own.
 
-The template file on disk is never changed, so you can always start
-again from a clean copy.
+To open a template without changes, click **Open template** in step 2.
+The app never changes the template file, so you can always start again
+from the original.
 
 **More detail:** User Manual section 5,
 [Tweaking a template](../../USER_MANUAL.md#5-tweaking-a-template-without-the-full-editor).

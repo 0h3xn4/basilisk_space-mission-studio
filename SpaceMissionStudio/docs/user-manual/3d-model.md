@@ -1,13 +1,16 @@
 # Build a 3D model of your spacecraft
 
-A spacecraft's 3D model gives it its mass, center of mass and moments of
-inertia, the flat plates (facets) drag and sunlight push on, and its look
-in the 3D views. You build it from simple shapes, import it from a CAD or
-modelling tool as an `.obj` file, or mix both. Template 28, "Octagonal
-bus from a 3D model", is a worked example. Template 43 mixes cylinders,
-spheres and a camera imported from a synthetic `.obj` file in
-millimetres (`scenarios/meshes/43_synthetic_camera.obj`, at
-`../meshes/` from the template).
+Give a spacecraft its mass, center of mass and moments of inertia. The
+model also gives the flat plates (facets) that drag and sunlight push
+on, and the look of the spacecraft in the 3D views.
+
+You can build the model from simple shapes, import it from a CAD or
+modelling tool as an `.obj` file, or do both.
+
+| Template | What it shows |
+|---|---|
+| 28, "Octagonal bus from a 3D model" | A worked example |
+| 43, "3D model: cylinders, spheres and an imported mesh" | Cylinders, spheres and a camera imported from a synthetic `.obj` file in millimetres (`scenarios/meshes/43_synthetic_camera.obj`, at `../meshes/` from the template) |
 
 ![The 3D model editor: an octagonal bus with two solar panels and a dish](../images/model_editor.png)
 
@@ -24,223 +27,253 @@ millimetres (`scenarios/meshes/43_synthetic_camera.obj`, at
 
 ## Open the editor
 
-Click **3D Model...** at the top of the Scenario area (or `Ctrl+K`, "3d model");
-with several spacecraft, pick the one to model. The editor opens in a
-window of its own: move it, minimise it or put it on another screen, and
-keep working in the main window while it is open. Each spacecraft has one
-editor; asking for it again brings it to the front. **OK** stores the
-model and applies it to the spacecraft as it is then (a rename or another
-edit made meanwhile in the main window is kept), and **Undo** takes it
-back. **Cancel**, or closing the window, asks first when you changed
-something; so do **File › New**, **Open** and closing SpaceMissionStudio
-while an editor holds changes.
+1. Click **3D Model** at the top of the **Scenario** area, or
+   **Tools › 3D Model...**.
+   You can also open the spacecraft's **3D model** page in the scenario
+   tree, and click **Build a 3D model...** (or
+   **Open 3D model editor...** when it has a model).
+2. If the scenario has more than one spacecraft, choose the spacecraft.
+   You should see the 3D model editor in a window of its own.
 
-On a spacecraft's **3D model** page (scenario tree > **Spacecraft** > its name > **3D model**):
-**Build a 3D model...** (**Open 3D model editor...** once it has one). On the left is the list
-of parts, in the middle the selected part's settings, on the right the
-model in 3D: drag to turn it, scroll to zoom. The red, green and blue
-lines are the body axes x, y and z at point B; the black diamond is the
-center of mass.
+| Part of the editor | What it shows |
+|---|---|
+| Left | The list of parts |
+| Middle | The settings of the selected part |
+| Right | The model in 3D. Drag to turn it, scroll to zoom. The red, green and blue lines are the body axes x, y and z at point B. The black diamond is the center of mass |
+
+You can move the editor, make it small or put it on another screen, and
+work in the main window while it is open. Each spacecraft has one
+editor. When you open it again, the app brings it to the front.
+
+| Button | What it does |
+|---|---|
+| **OK** | Stores the model and applies it to the spacecraft as it is then. A rename or another edit made in the main window in the meantime stays. **Edit › Undo** cancels it |
+| **Cancel**, or close the window | Asks first when you changed something |
+
+**File › New Scenario**, **File › Open...** and **File › Quit** also ask
+first while an editor holds changes.
 
 ## Build from shapes
 
-**Add** gives:
+1. Click **Add** and choose a shape:
 
-| Shape | Sizes |
+   | Shape | Sizes |
+   |---|---|
+   | Box | Length x, y, z |
+   | Prism | Width across flats and height. **Sides** 8 makes an octagon, 6 a hexagon |
+   | Cylinder | Diameter, height |
+   | Cone | Base diameter, height (base at -z, tip at +z) |
+   | Sphere | Diameter |
+   | Panel | Width (x), length (y), thickness (z): a solar panel or a radiator |
+
+2. Set its **Position** (its centre, from B) and **Rotation** (roll,
+   pitch, yaw, applied yaw first).
+3. Set its **Mass**.
+4. Set how the mass is spread. Use **Solid (through the volume)**, or
+   **Shell (over the surface)** for a panel or a dish.
+5. Clear **Counts toward the spacecraft's mass** for a part that you
+   draw for a flexible solar array.
+   That mass belongs to the settings of the array.
+
+| Button or check box | What it does |
 |---|---|
-| Box | length x, y, z |
-| Prism | width across flats and height; **Sides** 8 makes an octagon, 6 a hexagon |
-| Cylinder | diameter, height |
-| Cone | base diameter, height (base at -z, tip at +z) |
-| Sphere | diameter |
-| Panel | width (x), length (y), thickness (z): a solar panel or a radiator |
-
-For each part set:
-
-- its **Position** (its centre, from B) and **Rotation**: roll, pitch,
-  yaw, applied yaw first;
-- its **Mass**, and whether it is spread through the volume (**Solid**)
-  or over the surface (**Shell**: a panel, a dish);
-- whether it **counts toward the spacecraft's mass**. Untick it for a
-  part drawn for a flexible solar array: that mass belongs to the array's
-  own settings.
-
-**Duplicate** copies the selected part, for example a second panel;
-change its position. Untick **Shown** to hide a part from the views; it
-keeps its mass and facets.
+| **Duplicate** | Copies the selected part, for example a second panel. Then change its position |
+| **Delete** | Removes the selected part |
+| **Shown** | Clear it to hide a part from the views. The part keeps its mass and facets |
 
 ## Import an .obj file
 
-**Import .obj...** reads a Wavefront `.obj`. Every object or group in the
-file becomes a part, with the file's colours. `.obj` files store neither
-a unit nor which way is up, so the import asks:
+1. Click **Import .obj...** and choose a Wavefront `.obj` file.
+   Each object or group in the file becomes a part, with the colours of
+   the file.
+2. Set the **Units**: metres, millimetres, centimetres or inches.
+   An `.obj` file does not store a unit.
+3. Set the **Up axis**: **Z up (as the body frame)**, or
+   **Y up (most modelling tools)**.
+   An `.obj` file does not store which way is up.
+4. To keep the scenario and its model together, tick
+   **Copy the file into the scenario's folder (models/)**.
+   This needs a saved scenario.
+5. Give each imported part its mass.
+   Each imported part starts with a mass of 0.
 
-- **Units**: metres, millimetres, centimetres or inches.
-- **Up axis**: Z up as the body frame, or Y up (most modelling tools).
+You can move, turn, scale, hide or delete imported parts, and add shapes
+next to them. The triangles stay as imported.
 
-**Copy the file into the scenario's folder** keeps the scenario and its
-model together; it needs the scenario saved first. Each imported part
-starts with a mass of 0: give each its mass. You can move, turn, scale,
-hide or delete imported parts and add shapes next to them; the
-triangles themselves stay as imported.
+A **Solid** mass needs a closed surface. An open surface, such as a
+single sheet, works only as a **Shell**, and the editor tells you so.
 
-A **Solid** mass needs a closed surface. An open one, such as a single
-sheet, only works as a **Shell**, and the editor says so.
-
-To build the model from a concurrent-engineering model made in IDM-CIC,
-use **Import IDM-CIC model...** instead: see
-[Import a spacecraft from IDM-CIC](idm-cic.md).
+To build the model from a concurrent-engineering model of IDM-CIC, click
+**Import IDM-CIC model...** instead
+([Import a spacecraft from IDM-CIC](idm-cic.md)).
 
 ## Mass, center of mass and inertia
 
-The **Mass properties** tab has three sources:
+The tab **Mass properties** has three sources:
 
-- **Computed from the parts**: the parts' masses, with their sizes and
-  places, give the total mass, the center of mass and the inertia about
-  it.
-- **Typed in**: type the mass, center of mass (from B) and the inertia
-  about the center of mass. **Start from the computed values** fills the
-  boxes with what the parts give.
-- **Imported from a file**: **Import file...** reads a JSON or CSV file,
-  for instance a mass report from a CAD tool turned into this format (the
-  scenario keeps the file's path and SHA-256: a later change of the file
-  is a pre-run warning, `import.source_changed`):
+| Source | What it uses |
+|---|---|
+| **Computed from the parts** | The masses, sizes and places of the parts give the total mass, the center of mass and the inertia about it |
+| **Typed in** | The mass, the center of mass (from B) and the inertia about the center of mass that you type. **Start from the computed values** fills the fields with the values of the parts |
+| **Imported from a file** | **Import file...** reads a JSON or CSV file, for example a mass report from a CAD tool in this format |
 
-  ```
-  quantity,value
-  mass_kg,152.4
-  com_x_m,0.012
-  com_y_m,-0.004
-  com_z_m,0.31
-  Ixx,18.2
-  Iyy,21.5
-  Izz,14.9
-  Ixy,-0.3
-  Ixz,0.1
-  Iyz,0.2
-  inertia_about,center_of_mass
-  products_of_inertia,tensor
-  ```
+The scenario keeps the path and the SHA-256 of an imported file. A later
+change of the file is a pre-run warning (`import.source_changed`). An
+example of the CSV format:
 
-  Units are kg, m and kg m^2, in body axes. `inertia_about` is
-  `center_of_mass`, or `origin` for values about B (moved to the center
-  of mass for you). `products_of_inertia` says how the off-diagonal
-  values are signed: `tensor` (Ixy = -∫xy dm) or `integral`
-  (+∫xy dm, as some CAD tools report them). The JSON form has the same
-  keys; the full format is in the ICD (`compliance/docs/ICD.md`, 5.3.11).
+```
+quantity,value
+mass_kg,152.4
+com_x_m,0.012
+com_y_m,-0.004
+com_z_m,0.31
+Ixx,18.2
+Iyy,21.5
+Izz,14.9
+Ixy,-0.3
+Ixz,0.1
+Iyz,0.2
+inertia_about,center_of_mass
+products_of_inertia,tensor
+```
+
+| Key | Meaning |
+|---|---|
+| Units | kg, m and kg m^2, in body axes |
+| `inertia_about` | `center_of_mass`, or `origin` for values about B. The app moves them to the center of mass |
+| `products_of_inertia` | How the off-diagonal values are signed: `tensor` (Ixy = -∫xy dm) or `integral` (+∫xy dm, as some CAD tools give them) |
+
+The JSON form has the same keys. The ICD gives the full format
+(`compliance/docs/ICD.md`, 5.3.11).
 
 **Result** shows the mass, the center of mass, the inertia and the
 principal moments with their axes.
 
 ## Surfaces: drag and solar pressure
 
-Each part's outer faces become facets, with the part's drag and
-reflection coefficients. Untick a face that touches another part (the
-face of a box mounted on the bus) so it does not count as exposed.
-Curved shapes give one facet per segment, sharing the true area. An
-imported mesh gives one facet per flat plane. The **Surfaces** tab shows
-the number of facets and the area seen from each axis. Parts do not
-shade each other in the simulation.
+The outer faces of each part become facets, with the drag and reflection
+coefficients of the part.
+
+- Clear a face that touches another part, for example the face of a box
+  on the bus. Then it does not count as exposed.
+- Curved shapes give one facet for each segment, with the true area.
+- An imported mesh gives one facet for each flat plane.
+- The tab **Surfaces** shows the number of facets and the area seen from
+  each axis.
+- In the simulation, the parts do not shade each other.
 
 ## What the model changes
 
-On **OK**, the model's values go into the spacecraft, and a message
-names what was written:
+When you click **OK**, the values of the model go into the spacecraft. A
+message names what the app wrote:
 
-- **dry mass**: the model's mass, plus any flexible solar arrays';
+- the **dry mass**: the mass of the model, plus that of the flexible
+  solar arrays;
 - the **center of mass**;
-- the **inertia**, including any products of inertia;
+- the **inertia**, with the products of inertia;
 - the **surface facets**, in full-attitude scenarios.
 
-The **Use** tab says what the next run takes from them in this scenario:
-in an orbit-only run only the dry mass (for drag and solar pressure); in a
-full-attitude run the mass properties drive the attitude dynamics and the
-facets the drag and solar pressure forces and torques. After a run, an
-edit to the model marks the results as out of date, as any edit does.
+The tab **Use** tells what the next run takes from them in this
+scenario:
 
-While the model provides them, those fields are shown but locked. The
-**Use** tab switches each off, and **Export .obj...** saves the model.
+| Simulation mode | What the run uses |
+|---|---|
+| **Orbit only** | Only the dry mass (for drag and solar pressure) |
+| **Full attitude** | The mass properties drive the attitude dynamics. The facets give the drag and solar-pressure forces and torques |
 
-The center of mass matters: facets, thrusters and sensors are placed from
-B, so a center of mass away from B gives drag, sunlight and thrust a
-torque. If the model and the spacecraft's values drift apart (after an
-edit in the file, say), the 3D model page and the Scenario Editor's
-warnings say so; **Apply the model** on the **3D model** page puts them
-back in line, and so does **OK** in the editor. An IDM-CIC import can
-put B at the model's centre of gravity, moving everything on the
-spacecraft with it (see
-[The origin of the body frame](idm-cic.md#the-origin-of-the-body-frame)).
+After a run, an edit to the model marks the results as out of date, as
+each edit does. While the model gives these fields, the app shows them
+locked. The tab **Use** switches each one off.
+
+The center of mass matters. Facets, thrusters and sensors are placed
+from B, so a center of mass away from B gives drag, sunlight and thrust a
+torque.
+
+The model and the values of the spacecraft can become different, for
+example after an edit of the file. Then the **3D model** page and the
+warnings of the **Scenario** area tell you so. **Apply the model** on the
+**3D model** page puts them back in line, and so does **OK** in the
+editor. An IDM-CIC import can put B at the centre of gravity of the
+model, and move all of the spacecraft with it
+([The origin of the body frame](idm-cic.md#the-origin-of-the-body-frame)).
 
 Elsewhere in the app:
 
-- The **Problems** panel lists a model that cannot be built or
-  whose values are out of date; double-click it to open that
-  spacecraft's model editor.
-- **Scenario > Overview** shows a "3D model, N parts" badge for each spacecraft with a
-  model, and the center of mass offset; click the badge to open the
-  model editor.
+- The **Problems** panel lists a model that the app cannot build, or
+  whose values are out of date. Double-click it to open the model editor
+  of that spacecraft.
+- **Scenario › Overview** shows a "3D model, N parts" badge for each
+  spacecraft with a model, and the offset of the center of mass. Click
+  the badge to open the model editor.
+
+To save the model as a file, click **Export .obj...**.
 
 ## From the command line
 
-`spacemissionstudio model scenario.json` reports each model;
-`--apply` writes its values into the file; `--export-obj` saves it. See
-[Use the command line](command-line.md#3d-models).
+| Command | What it does |
+|---|---|
+| `spacemissionstudio model scenario.json` | Reports each model |
+| `... --apply` | Writes its values into the file |
+| `... --export-obj FILE` | Saves it as `.obj` |
+
+See [Use the command line](command-line.md#3d-models).
 
 ## Equipment, stowed configuration, materials and the analyses
 
-The model can also carry the spacecraft's mounted equipment (with
-boresights, fields of view and exclusion angles), a stowed configuration,
-materials and maturity categories, and a launcher envelope. With them the
-tool checks the design and analyses a run: see
-[Analyses built on the 3D model](model-analyses.md). The model is also
-the base of the spacecraft's thermal model: **Generate from the 3D
-model** (group **Thermal model** on the same page) makes a node per part,
-its faces and the contacts between parts; see
-[Thermal analysis](thermal.md#build-a-thermal-model-from-your-3d-model).
+The model can also hold:
 
-In the 3D model editor:
+- the mounted equipment of the spacecraft, with boresights, fields of
+  view and exclusion angles;
+- a stowed configuration;
+- materials and maturity categories;
+- a launcher envelope.
 
-- **Equipment** lists what is mounted on the model. **Add** puts an item
-  of the model's own on it (a camera, a nozzle, solar cells, a radiator,
-  a unit with a mass): give it a part to move with, a position and a
-  boresight in that part's frame, a field of view, the Sun, Earth and
-  Moon exclusion angles, a plume half-angle for a nozzle, a mass, a
-  thrust, a maturity and a subsystem. The spacecraft's sensors,
-  actuators and RF antenna are listed too: **Mount on the model** gives
-  one a place, and a position or boresight left unticked comes from its
-  own definition (a thruster's position and direction, a sun sensor's
-  normal). The device itself is still edited in its own form. An
-  IDM-CIC import adds a thruster whose plume is drawn as a cone here, as
-  a nozzle named after its equipment
+With them, the app checks the design and analyses a run
+([Analyses built on the 3D model](model-analyses.md)).
+
+The model is also the base of the thermal model of the spacecraft. In
+the group **Thermal model** on the **3D model** page, click
+**Generate from the 3D model**. The app makes a node for each part, its
+faces and the contacts between parts
+([Thermal analysis](thermal.md#build-a-thermal-model-from-your-3d-model)).
+
+The analyses of a run are chosen in the group **Model analyses** on the
+**3D model** page of the spacecraft.
+
+### The tabs of the 3D model editor
+
+| Tab | What it holds |
+|---|---|
+| **Equipment** | What is mounted on the model. **Add** puts an item of the model on it: a camera, a nozzle, solar cells, a radiator, a unit with a mass. Give it a part to move with, a position and a boresight in the frame of that part, a field of view, the Sun, Earth and Moon exclusion angles, a plume half-angle for a nozzle, a mass, a thrust, a maturity and a subsystem |
+| **Stowed** | The pose of the selected part folded for launch: tick **This part moves for launch (it has a stowed pose)**, then set its position and rotation. The tab also switches the view between the deployed and the stowed configuration. Equipment on a part moves with it |
+| **Materials** | The own materials of the model, with their values and their sources. When you rename one, the app renames it in the parts and faces that use it. You cannot delete a material in use |
+| **Budget and launcher** | The mass budget (the margin policy, a system margin in place of the margin of the policy, the mass limit and its source), and the launcher envelope that the stowed configuration must fit: a cylinder, a box or a profile of heights and radii, its separation plane and axis, and its mass and centre-of-mass limits with their source |
+
+About the **Equipment** tab:
+
+- The tab also lists the sensors, actuators and RF antenna of the
+  spacecraft. **Mount on the model** gives one a place. A position or
+  boresight that you do not tick comes from the definition of the
+  device. Examples are the position and direction of a thruster, and the
+  normal of a sun sensor.
+  You still edit the device itself in its own form.
+- An IDM-CIC import adds a thruster whose plume is drawn as a cone here,
+  as a nozzle named after its equipment
   ([Devices found in the model](idm-cic.md#devices-found-in-the-model)).
 - The view draws each field of view as a translucent cone along its
-  boresight and each plume as an amber cone behind its nozzle; the item
-  selected in the Equipment tab is drawn stronger.
-- **Stowed** gives the selected part its pose folded for launch (tick
-  "moves for launch", then its position and rotation) and switches the
-  view between the deployed and stowed configurations. Equipment on a
-  part moves with it.
-- Renaming a part renames it wherever it is named (mounts, stowed poses,
-  face properties); a part that carries equipment cannot be deleted until
-  the equipment is moved.
+  boresight, and each plume as an amber cone behind its nozzle. The item
+  selected in the tab is drawn stronger.
 
-- The part form also gives each part a **material** (the library's
-  sourced materials, or the model's own), a **maturity** category and a
-  **subsystem** for the mass budget, and, under **Per face**, a material
-  and reflection coefficients for one face in place of the part's (blank
-  keeps the part's).
-- **Materials** holds the model's own materials, with their values and
-  where they come from. Renaming one renames it in the parts and faces
-  that use it; one in use cannot be deleted.
-- **Budget and launcher** sets the mass budget (the margin policy, a
-  system margin in place of the policy's, the mass limit and its source)
-  and the launcher envelope the stowed configuration is checked against:
-  a cylinder, a box or a profile of heights and radii, its separation
-  plane and axis, and its mass and centre-of-mass limits with their
-  source.
+The part form also gives each part:
 
-The analyses of a run are chosen in the spacecraft editor's **3D model**
-page.
+- a **material**: a sourced material of the library, or one of the model;
+- a **maturity** category and a **subsystem**, for the mass budget;
+- under **Per face**, a material and reflection coefficients for one
+  face, in place of those of the part (blank keeps those of the part).
+
+When you rename a part, the app renames it everywhere it is named
+(mounts, stowed poses, face properties). You cannot delete a part that
+carries equipment until you move the equipment.
 
 ---
 

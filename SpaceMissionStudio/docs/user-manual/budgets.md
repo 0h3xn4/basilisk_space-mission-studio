@@ -1,100 +1,113 @@
 # Equipment list and power budget
 
-How to give a spacecraft an equipment list and system modes, and get its
-static power budget per mode: the load, the load with margins and the
-power the source must deliver. The calculation is System Budget Studio's
-static budget, with the same reference numbers
+Give a spacecraft an equipment list and system modes. Then get its
+static power budget for each mode: the load, the load with margins, and
+the power that the source must supply.
+
+The calculation is the static budget of System Budget Studio, with the
+same reference numbers
 ([design note](../developer/system-budget-phase1-design.md)).
 
 The budget is a design check. It does not change a run: the run still
-uses the spacecraft's `dry_mass_kg` and its power budget's bus load.
+uses the `dry_mass_kg` of the spacecraft and the bus load of its power
+budget.
 
-You edit the section in the **Budgets** area of the window (below), on
-the **JSON** page of the Scenario Editor, or let the IDM-CIC import make
-it. Template 38 ("Budgets: equipment list, power, mass and propellant")
-has a complete section to try: 12 items, four system modes whose duty
-cycles add up to 1, two buses, a 3D model with a mass limit, a small
-pointing budget and a propellant budget. Each of its numbers is an example, and its source
-says so. The spacecraft editor's **Power** tab shows a summary of it, and
+You can edit the section in three ways:
+
+- in the **Budgets** area (below);
+- on the **JSON** page of the **Scenario** area;
+- with the IDM-CIC import ([Make it from an IDM-CIC model](#make-it-from-an-idm-cic-model)).
+
+Template 38 ("Budgets: equipment list, power, mass and propellant") has
+a complete section to try:
+
+- 12 items, two buses, and four system modes whose duty cycles add up
+  to 1;
+- a 3D model with a mass limit;
+- a small pointing budget and a propellant budget.
+
+ Each of its numbers is an
+example, and its source says so.
+
+The group **Equipment list and power modes** on the spacecraft's
+**Power / propulsion / link budget** page shows a summary of the section.
 **Run › Design Checks** shows its masses in the mass budget.
 
 ## The Budgets area
 
-**Budgets** is the area after **Results** in the navigation rail
-(`Ctrl+5`, or **Go > Go to Budgets**). It has five pages. When the
-scenario has more than one spacecraft, pick one with **Spacecraft** at
-the top; every page, **Propellant** too, shows that spacecraft.
+1. Click **Budgets** on the navigation rail, or press `Ctrl+5`
+   (**Go › Go to Budgets**).
+   You should see five tabs: **Equipment**, **Power**, **Mass**,
+   **Pointing** and **Propellant**.
+2. If the scenario has more than one spacecraft, choose one in
+   **Spacecraft** at the top.
+   Each tab shows that spacecraft.
 
-**Equipment** edits the section in tables:
+### Edit the equipment
 
-- **Equipment list**: one row per item, with its name, subsystem, mass
-  column, bus, maturity, mass, the source of the mass and **Mass in
-  model**. Double-click a cell, or select it and type, to change it;
-  `Enter` keeps the change, `Esc` drops it. Clear a number to make it a
-  placeholder.
-- **Power modes of** the item picked: name, average power and its
-  source, peak power and its source (empty: the average), duty cycle.
-- **System modes**: name, duty cycle, and for each item with power modes
-  the power mode it is in. "not listed" means that the mode gives the
-  item no power mode: its power is unknown in that mode.
-- **Power settings**: the distribution loss, the system power margin,
-  each bus's converter efficiency (the bus name can be changed here) and
-  the power margin of each maturity category.
+The tab **Equipment** edits the section in tables:
 
-A placeholder shows **TBD** behind a caution icon. A new item, power
-mode or bus starts with placeholders: the window never guesses a number.
-Each change goes into the scenario at once: **Undo** (`Ctrl+Z`) takes
-it back and **Save** writes it. A change that makes the section invalid,
-for example a name used twice, shows in the **Problems** panel. Double-
-click the problem to come back to the page. A spacecraft without a
-section shows **Add Budgets Section**. It adds a section with one bus,
-"main", and placeholders for the efficiency, the distribution loss and
-the system margin.
-
-**Power** shows the power budget of each system mode: the load, the load
-with the margins, the power at the source, and the peak. When the duty
-cycles of the modes add up to 1, the last row is the duty-cycle average.
-Pick a **System mode** to see its items, subsystems and buses. A badge
-says **Complete** or **Unknown values**; the notes under it say which
-number is missing. A cell that cannot be computed says "unknown".
-**Computed with** lists the margins, losses and efficiencies the budget
-used.
-
-**Mass** shows the mass budget: the lines of the 3D model and of the
-equipment list, with the AIAA S-120 growth allowances, and the totals. A
-placeholder mass reads "unknown", and the badge says the totals are
-incomplete. It is the same budget as **Run › Design Checks**.
-
-**Pointing** is the pointing error budget: requirements and error
-contributors in tables, and the result per requirement with its margin
-and status ([The pointing error budget](#the-pointing-error-budget)).
-
-**Propellant** is the delta-V and propellant budget. Until 2.10.0 it was
-**Run > Budget**; it works as before
-([Lifetime and propellant budget](lifetime-and-budget.md)).
-
-Each page has **Copy as CSV**. The CSV ends with the scenario's
-provenance (the versions, the scenario's SHA-256 and the time).
-
-| Keys | Does |
+| Table | What it holds |
 |---|---|
-| `Ctrl+5` | Go to the Budgets area |
+| **Equipment list** | One row for each item: name, subsystem, mass column, bus, maturity, mass, the source of the mass, and **Mass in model** |
+| **Power modes of** the item picked | Name, average power and its source, peak power and its source (empty: the average), duty cycle |
+| **System modes** | Name, duty cycle, and the power mode of each item with power modes. "not listed" means that the mode gives the item no power mode: its power in that mode is unknown |
+| **Power settings** | The distribution loss, the system power margin, the converter efficiency of each bus (you can change the bus name here), and the power margin of each maturity category |
+
+1. To change a cell, double-click it, or select it and type.
+2. Press `Enter` to keep the change, or `Esc` to cancel it.
+3. To make a number a placeholder, clear it.
+   A placeholder shows **TBD** behind a caution icon.
+
+A new item, power mode or bus starts with placeholders: the app never
+guesses a number. Each change goes into the scenario at once. **Undo**
+(`Ctrl+Z`) cancels it, and **Save** writes it.
+
+A change that makes the section invalid, for example a name used twice,
+shows in the **Problems** panel. Double-click the problem to come back
+to the page.
+
+A spacecraft without a section shows **Add Budgets Section**. The button
+adds a section with one bus, "main", and placeholders for the
+efficiency, the distribution loss and the system margin.
+
+### Read the budgets
+
+| Tab | What it shows |
+|---|---|
+| **Power** | The power budget of each system mode: the load, the load with the margins, the power at the source, and the peak. When the duty cycles of the modes add up to 1, the last row is the duty-cycle average. Choose a **System mode** to see its items, subsystems and buses. A badge says **Complete** or **Unknown values**, and the notes under it say which number is missing. A cell that the app cannot compute says "unknown". **Computed with** lists the margins, losses and efficiencies that the budget used |
+| **Mass** | The mass budget: the lines of the 3D model and of the equipment list, with the AIAA S-120 growth allowances, and the totals. A placeholder mass reads "unknown", and the badge says that the totals are incomplete. It is the same budget as on **Run › Design Checks** |
+| **Pointing** | The pointing error budget: the requirements and the error contributors in tables, and the result of each requirement with its margin and status ([The pointing error budget](#the-pointing-error-budget)) |
+| **Propellant** | The delta-V and propellant budget ([Lifetime and propellant budget](lifetime-and-budget.md)) |
+
+Each tab has **Copy as CSV**. The CSV ends with the provenance of the
+scenario: the versions, the SHA-256 of the scenario and the time.
+
+### Keys
+
+| Keys | What they do |
+|---|---|
+| `Ctrl+5` | Go to the **Budgets** area |
 | `Ctrl+Shift+N` | Add an item to the equipment list |
-| `Ctrl+Del` | Remove the item picked (Budgets › Equipment only) |
-| `Ctrl+Shift+C` | Copy the page shown as CSV |
+| `Ctrl+Del` | Remove the item picked (**Budgets › Equipment** only) |
+| `Ctrl+Shift+C` | Copy the tab shown as CSV |
 | `Ctrl+C` | Copy the selected rows of a table as tab-separated text |
-| `Ctrl+Shift+D` | Open the Budgets area in its own window, or bring it back |
-| `Ctrl+Shift+E` | Add a pointing requirement (Budgets › Pointing) |
-| `Ctrl+Shift+T` | Add a pointing contributor (Budgets › Pointing) |
+| `Ctrl+Shift+D` | Open the **Budgets** area in its own window, or bring it back |
+| `Ctrl+Shift+E` | Add a pointing requirement (**Budgets › Pointing**) |
+| `Ctrl+Shift+T` | Add a pointing contributor (**Budgets › Pointing**) |
 
-The commands are also in **Tools > Budgets** and in the command palette
-(`Ctrl+K`, type "budget").
+The commands are also in **Tools › Budgets** and **Tools › Pointing
+Budget**, and in the command palette (`Ctrl+K`, type "budget").
 
-The area can open in a window of its own (the button at the right of
-its tabs, `Ctrl+Shift+D` or **View > Own Windows**; [Open a view in its
-own window](../../USER_MANUAL.md#open-a-view-in-its-own-window)). There it
-counts as shown: it is computed after each edit, and the keys above act
-on it. Its **Spacecraft** list goes with it.
+### Open the area in its own window
+
+Click **Open in Own Window** at the right of the tabs, or press
+`Ctrl+Shift+D`. You can also use
+**View › Own Windows › Open Budgets in Own Window**
+([Open a view in its own window](../../USER_MANUAL.md#open-a-view-in-its-own-window)).
+In its own window, the area counts as shown: the app computes it after
+each edit, and the keys above act on it. Its **Spacecraft** list goes
+with it.
 
 ## The budgets section
 
@@ -130,49 +143,39 @@ Each spacecraft can have a `budgets` section:
 }
 ```
 
-**Every number has a source.** A number is written as `{"value": ...,
+**Every number has a source.** Write a number as `{"value": ...,
 "source": "..."}`. When you do not know it yet, write `{"value": null,
-"source": "TBD"}`: a placeholder. A placeholder (a null value, or the
-source "TBD") is never counted as zero: every result that needs it is
-**unknown**. A number without a source is refused.
+"source": "TBD"}`: a placeholder. The app never counts a placeholder (a
+null value, or the source "TBD") as zero. Each result that needs it is
+**unknown**. The app refuses a number without a source.
 
-The fields:
+| Field | What it holds |
+|---|---|
+| `buses` | The power buses, each with its converter efficiency (0 to 1) |
+| `distribution_loss` | The part of the power lost between the source and the loads (0 to less than 1) |
+| `power_margins` | A power margin in percent for each maturity category of the mass policy of the spacecraft (`estimated`, `layout`, `pre_release`, `released`, `existing`, `measured`) |
+| `system_power_margin_percent` | The margin on the sum of the margined loads |
+| `equipment` | One entry for each item (below) |
+| `modes` | The system modes. `units` gives each item one of its power modes. An item that a mode does not list has an unknown power in that mode. `duty_cycle` (optional) is the part of the time in the mode. When all modes have one and they add up to 1, the budget also gives the time-weighted average |
 
-- `buses`: the power buses, each with its converter efficiency (0 to 1).
-- `distribution_loss`: the share lost between the source and the loads
-  (0 to below 1).
-- `power_margins`: a power margin in percent for each maturity category
-  of the spacecraft's mass policy (`estimated`, `layout`, `pre_release`,
-  `released`, `existing`, `measured`).
-- `system_power_margin_percent`: the margin on the sum of the margined
-  loads.
-- `equipment`: one entry per item.
-  - `subsystem`: the functional subsystem (AOCS, DHS, EPS...). The
-    budget groups by it.
-  - `mass_column`: an AIAA S-120 column (`electronics`, `structure`,
-    `wire_harness`...) for the mass growth allowance. Empty: the largest
-    allowance of the row.
-  - `bus`: the bus the item draws from (needed when it has power modes).
-  - `maturity`: its maturity category, for the mass growth allowance and
-    the power margin.
-  - `mass_kg`, or `mass_in_model: true` when the 3D model already holds
-    the item's mass.
-  - `power_modes`: each with its `average_w` (while on), `peak_w`
-    (default: the average) and `duty_cycle` (the share of the time it is
-    on, default 1). An item without power modes, a structure for
-    example, is in the mass budget only.
-- `modes`: the system modes. `units` gives each item one of its power
-  modes. An item a mode does not list has an unknown power in that mode.
-  `duty_cycle` (optional) is the share of the time in the mode; when all
-  modes have one and they add up to 1, the budget also gives the
-  time-weighted average.
+The fields of an item in `equipment`:
 
-Names are unique in each list. The section has its own `version`. A
-scenario file with a `budgets` section is at schema version 5, which
-SpaceMissionStudio 2.10.0 and earlier cannot open. The section's own
-version is 2 since the pointing error budget: a version 1 section opens
-as before and is saved as version 2, which 2.15.0 and earlier cannot
-read.
+| Field | What it holds |
+|---|---|
+| `subsystem` | The functional subsystem (AOCS, DHS, EPS). The budget groups by it |
+| `mass_column` | An AIAA S-120 column (`electronics`, `structure`, `wire_harness`) for the mass growth allowance. Empty: the largest allowance of the row |
+| `bus` | The bus that the item uses (necessary when it has power modes) |
+| `maturity` | Its maturity category, for the mass growth allowance and the power margin |
+| `mass_kg`, or `mass_in_model: true` | The mass, or `true` when the 3D model already holds the mass of the item |
+| `power_modes` | Each with its `average_w` (while on), `peak_w` (default: the average) and `duty_cycle` (the part of the time that it is on, default 1). An item without power modes, for example a structure, is in the mass budget only |
+
+The names in each list are unique. The section has its own `version`.
+
+**Older versions:** a scenario file with a `budgets` section is at
+schema version 5. SpaceMissionStudio 2.10.0 and earlier cannot open it.
+The section's own version is 2 since the pointing error budget. A
+version 1 section opens as before, and the app saves it as version 2.
+Version 2.15.0 and earlier cannot read version 2.
 
 ## How the budget is computed
 
@@ -185,21 +188,30 @@ For each system mode:
 | Bus load | the sum of the effective powers on the bus |
 | With the system margin | the sum of the margined powers × (1 + system margin / 100) |
 | At the source | load / (converter efficiency × (1 − distribution loss)), for the load and for the margined load |
-| Peak | every item at its peak at once, with the same margins and losses |
+| Peak | every item at its peak at the same time, with the same margins and losses |
 | Spacecraft | the sum of the buses |
 
-A missing margin still gives the load and the power at the source
-without margins.
+When a margin is missing, the budget still gives the load and the power
+at the source without margins.
 
 ## Make it from an IDM-CIC model
 
-`spacemissionstudio idm-import model.idm scenario.json --spacecraft sat-1
---budgets` writes the section from the model: one item per imported unit
-that draws power, its power modes, and one system mode per system mode
-with its duty cycle (see [Import from IDM-CIC](idm-cic.md#power-from-the-model)).
-The model gives no converter efficiency, distribution loss or margin, so
-they are placeholders: set them. Import the model again later and the
-items you renamed, their maturity and bus, and your own items stay.
+```bash
+spacemissionstudio idm-import model.idm scenario.json --spacecraft sat-1 --budgets
+```
+
+The command writes the section from the model
+([Import from IDM-CIC](idm-cic.md#power-from-the-model)):
+
+- one item for each imported unit that uses power, with its power modes;
+- one system mode for each system mode of the model, with its duty
+  cycle.
+
+ The model
+gives no converter efficiency, distribution loss or margin, so they are
+placeholders: set them. When you import the model again later, the app
+keeps the items that you renamed, their maturity and bus, and your own
+items.
 
 ## Print the budget
 
@@ -214,9 +226,13 @@ my-sat: power budget, 2 system mode(s), 1 item(s) with power modes
   duty-cycle average: load 4 W, at the source with margins 5.2381 W
 ```
 
-`--spacecraft NAME` picks a spacecraft (default: the first), `--csv`
-prints the totals of each mode as CSV, and `--explain` each finding's
-rule. From Python: `api.power_budget(scenario)` ([The Python API](../api.md)).
+| Option | What it does |
+|---|---|
+| `--spacecraft NAME` | Chooses a spacecraft (default: the first) |
+| `--csv` | Prints the totals of each mode as CSV |
+| `--explain` | Prints the rule of each finding |
+
+From Python: `api.power_budget(scenario)` ([The Python API](../api.md)).
 
 ## The pointing error budget
 
@@ -242,22 +258,33 @@ budget that **Budgets › Pointing** edits:
 }
 ```
 
-- A requirement: `index` (`absolute`, `mean`, `relative`, `drift`,
-  `reproducibility`), `kind` (`performance`, `knowledge`), `axis` (`x`,
-  `y`, `z`, `line_of_sight`), `limit_arcsec`, `probability` (no default),
-  `interpretation` (`temporal`, `ensemble`, `mixed`; recorded), the
-  windows `window_s` and `stability_s`, and the system `modes` it
-  applies to.
-- A contributor: `kind` (`performance`, `knowledge`, `both`), `behaviour`
-  (`bias`, `random`, `periodic`, `drift`, `transient`), `distribution`
-  (`gaussian`: the spread is a 1-sigma; `uniform`: a half-width;
-  `sinusoidal`: an amplitude), per axis `mean_arcsec` and
-  `spread_arcsec` (an axis left out: the contributor does not act about
-  it), `period_s` for a periodic one, a correlated `group`, and the
-  `equipment` item or scenario `sensor` it comes from.
+A requirement has these fields:
 
-Which indices a contributor enters, by its behaviour (a periodic one by
-the share of it that the window sees):
+| Field | Values |
+|---|---|
+| `index` | `absolute`, `mean`, `relative`, `drift`, `reproducibility` |
+| `kind` | `performance`, `knowledge` |
+| `axis` | `x`, `y`, `z`, `line_of_sight` |
+| `limit_arcsec` | The limit |
+| `probability` | No default |
+| `interpretation` | `temporal`, `ensemble`, `mixed` (recorded) |
+| `window_s`, `stability_s` | The windows |
+| `modes` | The system modes that it applies to |
+
+A contributor has these fields:
+
+| Field | Values |
+|---|---|
+| `kind` | `performance`, `knowledge`, `both` |
+| `behaviour` | `bias`, `random`, `periodic`, `drift`, `transient` |
+| `distribution` | `gaussian` (the spread is 1 sigma), `uniform` (a half-width), `sinusoidal` (an amplitude) |
+| `mean_arcsec`, `spread_arcsec` | For each axis. When an axis is not given, the contributor does not act about it |
+| `period_s` | For a periodic contributor |
+| `group` | A correlated group |
+| `equipment`, `sensor` | The equipment item or the scenario sensor that it comes from |
+
+The behaviour of a contributor sets the indices that it goes into. A
+periodic contributor goes in by the part of it that the window sees:
 
 | Behaviour | Absolute | Mean | Relative | Drift | Reproducibility |
 |---|---|---|---|---|---|
@@ -267,33 +294,38 @@ the share of it that the window sees):
 | drift | yes | yes | no | yes | yes |
 | transient | yes | yes | yes | no | no |
 
-Per index and axis the means add, independent deviations add as a root
-sum of squares and a group's add linearly. The value about an axis is
-|mean| + k × std, k the two-sided normal factor of the probability
-(3.0 for 0.9973); about the line of sight it is the length of the mean
-across it plus the larger deviation of its two axes times
-sqrt(−2 ln(1 − probability)). A placeholder makes every value that
-needs it **TBD**, never zero.
+For each index and axis:
+
+- the means add;
+- independent deviations add as a root sum of squares;
+- the deviations of a group add linearly.
+
+The value about an axis is |mean| + k × std. Here k is the two-sided
+normal factor of the probability (3.0 for 0.9973). About the line of
+sight, the value is the length of the mean across it plus a deviation
+term. That term is the larger deviation of its two axes times
+sqrt(−2 ln(1 − probability)). A
+placeholder makes each value that needs it **TBD**, never zero.
 
 ```console
 $ spacemissionstudio budgets scenario.json --pointing
 ```
 
-prints the result table and, per requirement, the contributors that
-enter it with their share and why a value is TBD; `--csv` prints it as
-CSV.
+The command prints the result table. For each requirement, it prints the
+contributors that go into it, with their share, and why a value is TBD.
+`--csv` prints it as CSV.
 
 ## What the checks say
 
-The Problems panel lists what the section leaves unknown:
+The **Problems** panel lists what the section leaves unknown:
 
 | Rule | When |
 |---|---|
-| `budget.placeholder` | a number the budget uses is a placeholder or is not given |
-| `budget.unit_not_in_mode` | a system mode does not give an item one of its power modes |
-| `budget.no_margin` | an item has no maturity, or its maturity has no power margin |
-| `budget.mode_duty_sum` | every mode has a duty cycle, and they do not add up to 1 |
-| `budget.mass_unknown` | an item's mass is a placeholder: the mass budget leaves it out |
+| `budget.placeholder` | A number that the budget uses is a placeholder, or is not given |
+| `budget.unit_not_in_mode` | A system mode does not give an item one of its power modes |
+| `budget.no_margin` | An item has no maturity, or its maturity has no power margin |
+| `budget.mode_duty_sum` | Each mode has a duty cycle, and they do not add up to 1 |
+| `budget.mass_unknown` | The mass of an item is a placeholder: the mass budget leaves it out |
 
 ---
 

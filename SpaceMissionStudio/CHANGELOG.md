@@ -76,6 +76,19 @@ fixes bugs.
   `docs/developer/writing-style.md`, holds the rules and the app's own
   names for its parts, and `scripts/check_writing.py` checks them.
 
+- **The how-to guides are rewritten in the same Simplified Technical
+  English.** All 28 pages of `docs/user-manual/` now open with what the
+  page is for, give each task as numbered steps with what you should see
+  after the important ones, and put options and outputs in short tables.
+  Every menu path, button, field, shortcut and printed output was checked
+  against the app, and the stale ones are fixed: for example the CCSDS
+  export and check live in **File** and **Tools** (not only the command
+  palette), there is no **File › New from template**, the Scenario area
+  shows **No problems** in the status bar rather than "✓ valid", the
+  pointing modes and bodies carry the names the lists show, and
+  `validate` prints schema version 8. Every link and anchor into these
+  pages still works.
+
 ## 2.16.0 (2026-11-24)
 
 SpaceMissionStudio 2.16.0 adds a pointing error budget, lets a Monte
