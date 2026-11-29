@@ -37,12 +37,6 @@ _CLI_ONLY: dict[str, str] = {}
 # Scenario fields whose names are not in the GUI code, each with its reason (the page's table
 # "Scenario fields without a form" says the same to a reader).
 _WITHOUT_FORM = {
-    # The operations section is edited in Scenario › JSON (backlog: a form, about 24 hours).
-    ("OperationsConfig", "activity_types"), ("OperationsConfig", "requests"), ("OperationsConfig", "scheduler"),
-    ("OperationsConfig", "what_if"), ("SchedulerConfig", "objective"), ("SchedulerConfig", "weights"),
-    ("SchedulerConfig", "priority_weights"), ("SchedulerConfig", "improvement_iterations"),
-    ("VerificationConfig", "soc_points"), ("VerificationConfig", "memory_fraction"),
-    ("VerificationConfig", "sun_elevation_deg"),
     # A record the flight-software export writes, not an input.
     ("FswExportRecord", "config_digest"), ("FswExportRecord", "exported_utc"),
     ("FswExportRecord", "basilisk_revision"),

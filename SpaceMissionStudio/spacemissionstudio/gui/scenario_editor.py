@@ -69,7 +69,7 @@ from ..schema.scenario import (
     resolve_value_path,
     value_mark_status,
 )
-from .feedback import bring_into_view, clear_field_error, show_field_error
+from .feedback import bring_into_view, clear_field_error, show_field_error, show_toast
 from .json_view import ScenarioJsonView
 from . import mission_guide
 from .mission_guide import MissionGuide
@@ -78,8 +78,9 @@ from .page_tree import PageTree, embed_dialog, watch_edits
 from .ground_station_editor import GroundStationListWidget
 from .mission_sequence_editor import MissionSequenceEditorWidget
 from .monte_carlo_editor import SCALAR_DISPERSION_QUANTITIES, MonteCarloGroupWidget
-from .problem_location import (GROUND_STATION, JSON_VIEW, MISSION_SEQUENCE, PROPAGATION, SCENARIO, SPACECRAFT,
-                               locate)
+from .operations_editor import OperationsEditor, default_section
+from .problem_location import (GROUND_STATION, JSON_VIEW, MISSION_SEQUENCE, OPERATIONS, PROPAGATION, SCENARIO,
+                               SPACECRAFT, locate)
 from .spacecraft_editor import SpacecraftEditorDialog, SpacecraftLabels, SpacecraftListWidget, tab_titles
 from .shell import INSET_INSIDE, inset_page, inset_stack
 from .theme import CONTENT_MAX_WIDTH_PX
@@ -193,6 +194,8 @@ class ScenarioEditorWidget(QWidget):
     navigate_requested = Signal(str)
     # Form or JSON (the Form · JSON toggle, M4b): True in JSON mode.
     mode_changed = Signal(bool)
+    # The scenario has an operations section (Scenario › Operations) or not.
+    operations_presence_changed = Signal(bool)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -251,6 +254,14 @@ class ScenarioEditorWidget(QWidget):
         self.mission_sequence_item = tree.add_page("Mission sequence", self.mission_sequence_page)
         self.monte_carlo_item = tree.add_page("Monte Carlo", self.monte_carlo_page)
         self.assumptions_item = tree.add_page("Assumptions", self.assumptions_page)
+        # Scenario › Operations (decision FA-18): its node while the scenario has the section.
+        self.operations_editor = OperationsEditor(
+            tree, lambda: (self.spacecraft_list.to_list(), [gs.name for gs in self.ground_station_list.to_list()]),
+            lambda: self.monte_carlo_item, self)
+        self.operations_editor.edited.connect(self._on_operations_edited)
+        self.operations_editor.form_error_changed.connect(self._on_operations_form_error)
+        self.operations_editor.remove_requested.connect(self.remove_operations_section)
+        self.operations_editor.presence_changed.connect(self.operations_presence_changed)
         tree.page_shown.connect(self._on_page_shown)
         tree.section_shown.connect(self._on_section_shown)
         self.spacecraft_list.set_edit_handler(self.show_spacecraft)
@@ -268,6 +279,7 @@ class ScenarioEditorWidget(QWidget):
         # each error and plausibility warning (problems_changed), the top bar
         # and the status bar count them, and a field with an error is marked.
 
+        self.changed.connect(self._sync_operations)  # before revalidate: a renamed station follows on its page
         self.changed.connect(self.revalidate)
         self.changed.connect(self._on_changed_for_json)
         self._rebuild_environment_form()
@@ -747,6 +759,8 @@ class ScenarioEditorWidget(QWidget):
                 debounce.flush()
         if hasattr(self, "mission_sequence_editor"):
             self.mission_sequence_editor.flush()
+        if hasattr(self, "operations_editor"):
+            self.operations_editor.flush()
 
     # -- the JSON page ---------------------------------------------------------
     def _on_changed_for_json(self) -> None:
@@ -843,7 +857,7 @@ class ScenarioEditorWidget(QWidget):
         analysis, which MainWindow adds)."""
         return page in (self.scenario_page, self.environment_page, self.spacecraft_page, self.ground_station_page,
                         self.mission_sequence_page, self.monte_carlo_page, self.assumptions_page,
-                        self.json_page) or self._node_of(page) is not None
+                        self.json_page) or self._node_of(page) is not None or self.operations_editor.owns(page)
 
     def _show_node(self, nodes: list, row: int):
         node = nodes[row]
@@ -938,6 +952,11 @@ class ScenarioEditorWidget(QWidget):
                 item = self.mission_sequence_item
             elif location.area == JSON_VIEW:
                 json_problems += 1
+            elif location.area == OPERATIONS:
+                item = self.operations_editor.item_for(location.path)
+                root = self.operations_editor.root_item
+                if item is not None and item is not root:
+                    count(root, severity)  # the Operations node counts its pages' problems too
             if item is not None:
                 count(item, severity)
         for item, _page_widget in self.page_tree.items():
@@ -1016,13 +1035,71 @@ class ScenarioEditorWidget(QWidget):
 
     def set_operations(self, section) -> None:
         """Replaces the operations planner's section (Run › Plan: a lock, an
-        unlock); it has no form here but must survive every edit."""
+        unlock; Add and Remove Operations Section). Scenario › Operations
+        shows it."""
+        self.flush_forms()
         self._operations = copy.deepcopy(section)
+        self.operations_editor.set_section(self._operations)
         self.changed.emit()
 
     def operations(self):
         """The operations section as edited (a copy; None when the scenario has none)."""
         return copy.deepcopy(self._operations)
+
+    def has_operations(self) -> bool:
+        return self._operations is not None
+
+    def add_operations_section(self) -> bool:
+        """Add Operations Section: a new section (a day from the epoch, every
+        spacecraft planned) and its page. False when there is one already."""
+        if self._operations is not None:
+            self.operations_editor.show()
+            return False
+        self.set_operations(default_section(self._draft_scenario()))
+        self.operations_editor.show()
+        return True
+
+    def remove_operations_section(self) -> None:
+        """Remove Operations Section (Undo brings it back)."""
+        if self._operations is not None:
+            self.set_operations(None)
+            show_toast(self.window(), "Removed the operations section (Undo brings it back)", kind="info")
+
+    def show_operations(self, page: str = "") -> bool:
+        """The Operations node's page ``page`` ("activity_types", "targets",
+        "requests", "stations", "spacecraft", "what_if", "scheduler",
+        "verification"; "" the Operations page); False without a section."""
+        editor = self.operations_editor
+        if not editor.present:
+            return False
+        target = {"scheduler": getattr(editor, "scheduler_page", None),
+                  "verification": getattr(editor, "verification_page", None)}.get(page)
+        editor.show(target or editor.list_pages.get(page) or editor.overview)
+        return True
+
+    def show_operations_problem(self, path: str, message: str) -> None:
+        """Problems: the operations page, row and field ``path`` names."""
+        if self.operations_editor.present:
+            self.operations_editor.show_problem(path, message)
+
+    def _on_operations_edited(self, section) -> None:
+        """An edit on a page of Scenario › Operations."""
+        self._operations = section
+        self.changed.emit()
+
+    def _on_operations_form_error(self, message: str) -> None:
+        key = id(self.operations_editor)
+        if message:
+            self._form_errors[key] = message
+        else:
+            self._form_errors.pop(key, None)
+        self.revalidate()
+
+    def _sync_operations(self) -> None:
+        """After any edit: Scenario › Operations shows the section (a renamed
+        spacecraft or station followed into it)."""
+        if hasattr(self, "operations_editor"):
+            self.operations_editor.set_section(self._operations)
 
     def set_budgets(self, spacecraft: str, section) -> bool:
         """Replaces the ``budgets`` section of the spacecraft named
@@ -1083,6 +1160,7 @@ class ScenarioEditorWidget(QWidget):
         self._show_sequence_length()  # the Environment form was built before the sequence was filled
         self._fsw_exports = list(scenario.fsw_exports)
         self._operations = copy.deepcopy(getattr(scenario, "operations", None))
+        self.operations_editor.set_section(self._operations)
         self._value_marks = [copy.copy(mark) for mark in scenario.value_marks]
         self._presets = [copy.copy(record) for record in scenario.presets]
         self._imports = [copy.copy(record) for record in scenario.imports]
@@ -1158,6 +1236,8 @@ class ScenarioEditorWidget(QWidget):
             return text
         if location.area == PROPAGATION and self._environment_form is not None:
             return self._environment_form.problem_text(text)
+        if location.area == OPERATIONS:
+            return self.operations_editor.problem_text(text)
         if location.area in (SPACECRAFT, GROUND_STATION):
             prefix = f"{location.name}: "
             return prefix + self._labels_form(location.area, location.name).problem_text(text[len(prefix):])
@@ -1236,6 +1316,7 @@ class ScenarioEditorWidget(QWidget):
                     if not errors or getattr(warning, "rule_id", "") != "check.not_run"]
         warnings = self._range_warnings() + warnings
         self.problems = problems + [("warning", warning) for warning in warnings]
+        self.operations_editor.show_problems(self.problems)  # its fields marked where they are
         self.mission_guide.update_state(len(scenario.spacecraft), len(scenario.ground_stations), valid=not errors,
                                         orbit_only=self.simulation_mode_combo.currentData() == "orbit_only")
         self._update_problem_counts()
@@ -1323,6 +1404,8 @@ class ScenarioEditorWidget(QWidget):
         if self.mission_sequence_page.isAncestorOf(box):
             item = self.mission_sequence_editor.tree.currentItem()
             return self.mission_sequence_editor.path_of(item) if item is not None else "mission_sequence"
+        if self.operations_editor.owns_widget(box):
+            return "Operations"
         for page, owner in ((self.environment_page, "Environment"), (self.monte_carlo_page, "Monte Carlo")):
             if page.isAncestorOf(box):
                 return owner

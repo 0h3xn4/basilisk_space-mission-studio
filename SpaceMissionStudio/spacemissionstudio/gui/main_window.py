@@ -86,8 +86,8 @@ from .mission_dashboard_widget import MissionDashboardWidget
 from .mission_output_widget import MissionOutputWidget
 from .monte_carlo_results_widget import RUN_CASE_TIP, MonteCarloResultsWidget
 from .results_widget import ResultsWidget
-from .problem_location import (GROUND_STATION, JSON_VIEW, MISSION_SEQUENCE, PROPAGATION, SCENARIO, SPACECRAFT,
-                               locate)
+from .problem_location import (GROUND_STATION, JSON_VIEW, MISSION_SEQUENCE, OPERATIONS, PROPAGATION, SCENARIO,
+                               SPACECRAFT, locate)
 from .run_worker import MonteCarloWorker, RunWorker
 from .scenario_editor import ScenarioEditorWidget
 from .budget_widget import BudgetWidget
@@ -365,6 +365,7 @@ class MainWindow(QMainWindow):
         self.plan_widget.monte_carlo_saved.connect(self._show_thermal_monte_carlo)
         self.plan_widget.set_scenario_provider(self.scenario_editor.to_scenario)
         self.plan_widget.template_requested.connect(self._open_template_named)  # its empty state (UI-22)
+        self.plan_widget.add_section_requested.connect(self._on_add_operations_section)  # its empty state (FA-18)
         self.plan_widget.set_time_cursor(self.time_cursor)
         self.scenario_editor.navigate_requested.connect(self._on_guide_navigate)
 
@@ -870,6 +871,21 @@ class MainWindow(QMainWindow):
                  "Add a ground station and open its page (Scenario › Ground stations › Add).")):
             add(command_id, label, self._on_scenario_button_command, category="Scenario", area="scenario", tip=tip,
                 keywords=("spacecraft", "constellation", "formation", "ground station")).setData(button)
+        # Scenario › Operations (decision FA-21): the section, and a record of its lists, each shown on its page.
+        for command_id, label, page, tip in (
+                ("scenario.add_operations", "Add Operations Section", "",
+                 "Add an operations section, the input of Run › Plan, and open Scenario › Operations."),
+                ("scenario.add_activity_type", "Add Activity Type", "activity_types",
+                 "Add an activity type of the operations section and open its form."),
+                ("scenario.add_target", "Add Target", "targets",
+                 "Add a target to image to the operations section and open its form."),
+                ("scenario.add_request", "Add Request", "requests",
+                 "Add a request (a calibration, a maneuver, ...) to the operations section and open its form."),
+                ("scenario.add_what_if", "Add What-if Event", "what_if",
+                 "Add a what-if event (a lost pass, an outage, ...) that Replan applies, and open its form.")):
+            add(command_id, label, self._on_operations_command, category="Scenario", area="scenario", tip=tip,
+                keywords=("operations", "plan", "activity", "target", "request", "what-if")).setData(page)
+        self.scenario_editor.operations_presence_changed.connect(self._refresh_operations_commands)
         # Results › Plots › Export all...'s run exports, also in File (decision FA-4): window actions that do the
         # view's own actions, on whenever the view's Export all... is.
         for command_id, label, view_action, tip in (
@@ -1158,6 +1174,7 @@ class MainWindow(QMainWindow):
             self.shell.page(area_id).show_empty(not is_open)
         for command_id in self._SCENARIO_COMMANDS:  # off with the reason, in the palette too (UI audit UI-40)
             self.commands.set_available(command_id, "" if is_open else _NO_SCENARIO_OPEN)
+        self._refresh_operations_commands()
         self._set_running(self._run_going())  # the run commands: not while a run goes either
         self._refresh_clear_cursor()
         # Home's own primary (Open template) while Run cannot start for want of a scenario (UI-03).
@@ -1611,6 +1628,8 @@ class MainWindow(QMainWindow):
             editor.show_step(location.path)
         elif location.area == JSON_VIEW:
             editor.show_json()
+        elif location.area == OPERATIONS:
+            editor.show_operations_problem(location.path, text)
 
     def _show_page(self, widget: QWidget) -> None:
         if widget is self.data_panel_widget:
@@ -1671,6 +1690,46 @@ class MainWindow(QMainWindow):
         page = (self.scenario_editor.ground_station_page if button is self.scenario_editor.ground_station_list.add_button
                 else self.scenario_editor.spacecraft_page)
         self.show_view(page)
+        if button.isEnabled():
+            button.click()
+        else:
+            show_toast(self, button.toolTip().split("\n")[0] or "Not available now.", kind="info")
+
+    _OPERATIONS_COMMANDS = ("scenario.add_operations", "scenario.add_activity_type", "scenario.add_target",
+                            "scenario.add_request", "scenario.add_what_if")
+
+    def _refresh_operations_commands(self, *_args) -> None:
+        """Add Operations Section while the scenario has none; the commands
+        that add to it while it has one (each says why it is off)."""
+        has = self.scenario_editor.has_operations()
+        for command_id in self._OPERATIONS_COMMANDS:
+            if not self._scenario_open:
+                reason = _NO_SCENARIO_OPEN
+            elif command_id == "scenario.add_operations":
+                reason = "The scenario has an operations section already: Scenario › Operations edits it." if has \
+                    else ""
+            else:
+                reason = "" if has else ("The scenario has no operations section: Tools › Scenario › Add "
+                                         "Operations Section adds one.")
+            self.commands.set_available(command_id, reason)
+
+    def _on_add_operations_section(self) -> None:
+        self.show_view(self.scenario_editor)
+        self.scenario_editor.add_operations_section()
+
+    def _on_operations_command(self) -> None:
+        """A Tools › Scenario command of the operations section: its page,
+        then the page's Add (off: its reason as a note)."""
+        page = self.sender().data()
+        if not page:
+            self._on_add_operations_section()
+            return
+        editor = self.scenario_editor
+        self.show_view(editor)
+        if not editor.show_operations(page):
+            show_toast(self, "The scenario has no operations section: Add Operations Section adds one.", kind="info")
+            return
+        button = editor.operations_editor.list_pages[page].add_button
         if button.isEnabled():
             button.click()
         else:
