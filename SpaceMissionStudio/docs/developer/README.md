@@ -140,6 +140,20 @@ done
 git diff --exit-code -- compliance/docs
 ```
 
+**The PDF editions.** `scripts/build_pdf_docs.py` prints a document as a
+PDF (decision PDF-1). It needs pandoc, Node.js with the `playwright`
+package and its Chromium, and poppler's `pdfinfo`. Nothing is fetched
+during the build. The PDFs go to `build/pdf/`, which git ignores:
+
+```bash
+python scripts/build_pdf_docs.py --doc icd    # build/pdf/SMS-ICD.pdf
+python scripts/build_pdf_docs.py --all        # every registered document
+python scripts/build_pdf_docs.py --list       # the registered documents
+```
+
+`tests/test_pdf_docs.py` builds the ICD and checks the PDF. It skips
+the PDF checks when one of the tools is missing.
+
 **The bundled manual's links.** `spacemissionstudio/help/USER_MANUAL.md`
 is a copy that lives inside the package, so its relative links to other
 files (`GETTING_STARTED.md` and so on) do not resolve on GitHub. The app
