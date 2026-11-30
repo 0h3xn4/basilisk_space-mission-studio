@@ -1,9 +1,8 @@
 # Releasing
 
-How to cut a SpaceMissionStudio release. The formal procedure is in the
-Software Maintenance Plan,
-[`compliance/docs/SMP.md`](../../compliance/docs/SMP.md) section 10.6; this
-page is the checklist.
+This page is the checklist for a SpaceMissionStudio release. The formal
+procedure is in the Software Maintenance Plan,
+[`compliance/docs/SMP.md`](../../compliance/docs/SMP.md) section 10.6.
 
 **Contents**
 
@@ -18,13 +17,13 @@ page is the checklist.
 
 - The release branch has green CI on every job (`test` and the
   `platforms` job).
-- The bundled space weather is current: download the latest CelesTrak
+- The bundled space weather is current. Download the latest CelesTrak
   `SW-All.txt` and NASA MSFC tables into
-  `spacemissionstudio/data/spaceweather/` (see the `README.md` there),
-  then run the tests. The forecast part ages within months.
+  `spacemissionstudio/data/spaceweather/` (see the `README.md` there).
+  Then run the tests. The forecast part ages within months.
 - If the release moves to a new Basilisk version, requalify it first
-  (SMP section 8, "Requalify a new Basilisk release"): run the full suite
-  and the validation against it before changing
+  (SMP section 8, "Requalify a new Basilisk release"). Run the full suite
+  and the validation against it. Do this before you change
   `QUALIFIED_BASILISK_VERSION` in `spacemissionstudio/dependencies.py`.
 
 ## 2. Set the version
@@ -44,17 +43,17 @@ The `.deb` reads `spacemissionstudio.__version__`, so it needs no change.
 
 - [`CHANGELOG.md`](../../CHANGELOG.md): move the "Unreleased" entries
   under a new `## X.Y.Z (date)` heading. The release notes are built from
-  this section (section 5), so write it for someone deciding whether to
-  download:
-  - start with one or two paragraphs that say what the release is for:
-    they become the notes' summary. The first paragraph is also the
-    release's text in software centres (the `.deb`'s AppStream metadata,
-    `packaging/metainfo.py`), so it must stand alone;
-  - then the list of changes, which becomes "What's new";
-  - optionally, after the list, `### Who should update` and
-    `### Known limits` (each runs to the next `###` heading): they get a
-    section of their own, and the known limits follow the standing ones
-    (the unsigned Windows setup, no installer for ARM Linux).
+  this section (section 5). Thus write it for a person who decides
+  whether to download:
+  - Start with one or two paragraphs that say what the release is for.
+    They become the summary of the notes. The first paragraph is also
+    the text of the release in software centres (the AppStream metadata
+    of the `.deb`, `packaging/metainfo.py`). Thus it must stand alone.
+  - Then write the list of changes, which becomes "What's new".
+  - After the list, you can add `### Who should update` and
+    `### Known limits`. Each runs to the next `###` heading and gets a
+    section of its own. The known limits follow the standing ones (the
+    unsigned Windows setup, no installer for ARM Linux).
 - [`HISTORY.md`](../../HISTORY.md): a short entry for the release.
 - [`README.md`](../../README.md): the version badge and the "Version" and
   "Platforms" lines of its status section (they name the release).
@@ -78,96 +77,119 @@ git diff --exit-code -- compliance/docs
 
 ## 5. Build
 
-**The release files are built in CI.** Pushing the tag (section 6) starts
-the workflow `.github/workflows/spacemissionstudio-release.yml` ("SpaceMissionStudio
-release"). On GitHub's runners it:
+**The release files are built in CI.** The tag (section 6) starts the
+workflow `.github/workflows/spacemissionstudio-release.yml`
+("SpaceMissionStudio release"). On GitHub's runners it does these steps:
 
-- checks that the tag matches the version files and that the CHANGELOG
-  has a section for the version;
-- runs the SpaceMissionStudio workflow on the tagged commit (job
-  `tests`): lint, the document checks, the whole test suite on Linux and
-  Windows and pip-audit on every pinned package. Nothing is attached
-  unless it passes;
-- builds the wheel, sdist and the self-contained `.deb` (the bundled
-  Python of `packaging/bundle_python.py`) on Linux; checks what the `.deb`
-  gives the desktop: the desktop entry (`desktop-file-validate`), the icon
-  at every hicolor size and the AppStream metadata (`appstreamcli validate
-  --no-net`, which fails on a warning); installs the `.deb`
-  with the network cut off and runs the installed tool offline: version,
-  support data, every template validated, template 01 run from the
-  bundled kernels, the Earth orientation files found and the main window
-  opened in Inter;
-- builds the bundled Python on Windows, then the setup program around
-  it, installs it silently and runs it the same way;
-- takes each installer's software bill of materials
-  (`SPACEMISSIONSTUDIO_SBOM.cdx.json`, written by `bundle_python.py`;
-  every package with the file installed and its SHA-256) and attaches it
-  beside the installer as `spacemissionstudio_X.Y.Z_amd64.cdx.json` and
-  `spacemissionstudio-X.Y.Z-setup.cdx.json`;
-- downloads the complete source of the Qt and PySide6 libraries the
-  installers carry (`packaging/legal/qt-sources.json`), checked against
-  the size and SHA-256 Qt publishes, with `SHA256SUMS-sources`, and signs
-  a build provenance of every built file (Sigstore; `gh attestation
-  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`);
-- writes `SHA256SUMS-linux` and `SHA256SUMS-windows` (the bills of
-  materials included), checks every file against them and attaches all
-  of them, and the source archives, to the tag's release. A release
+- It checks that the tag matches the version files, and that the
+  CHANGELOG has a section for the version.
+- It runs the SpaceMissionStudio workflow on the tagged commit (job
+  `tests`). This is lint, the document checks, the whole test suite on
+  Linux and Windows, and pip-audit on every pinned package. Nothing is
+  attached unless it passes.
+- On Linux it builds the wheel, the sdist and the self-contained `.deb`
+  (the bundled Python of `packaging/bundle_python.py`).
+- It checks what the `.deb` gives the desktop:
+  - the desktop entry (`desktop-file-validate`);
+  - the icon at every hicolor size;
+  - the AppStream metadata (`appstreamcli validate --no-net`, which fails
+    on a warning).
+- It installs the `.deb` with the network cut off and runs the installed
+  tool offline. It checks the version and the support data, and
+  validates every template. It runs template 01 from the bundled
+  kernels, finds the Earth orientation files and opens the main window
+  in Inter.
+- On Windows it builds the bundled Python, then the setup program around
+  it. It installs the setup program silently and runs it the same way.
+- It takes the software bill of materials of each installer
+  (`SPACEMISSIONSTUDIO_SBOM.cdx.json`, written by `bundle_python.py`).
+  The bill lists every package with the file installed and its SHA-256.
+  It attaches it beside the installer as
+  `spacemissionstudio_X.Y.Z_amd64.cdx.json` and
+  `spacemissionstudio-X.Y.Z-setup.cdx.json`.
+- It downloads the complete source of the Qt and PySide6 libraries that
+  the installers carry (`packaging/legal/qt-sources.json`). It checks
+  them against the size and SHA-256 that Qt publishes, with
+  `SHA256SUMS-sources`. It signs a build provenance of every built file
+  (Sigstore; `gh attestation verify <file> --repo 0h3xn4/basilisk_space-mission-studio`).
+- It writes `SHA256SUMS-linux` and `SHA256SUMS-windows` (with the bills
+  of materials), and checks every file against them. It attaches all of
+  them, and the source archives, to the release of the tag. A release
   that does not exist yet is created as a draft. An existing release
   keeps its notes unless they are empty, and its files are replaced.
-- writes the notes with `packaging/release_notes.py`, in a fixed layout:
-  summary, who should update, downloads with their sizes, install or
-  upgrade, how to check a download (with the installers' SHA-256), what's
-  new, what the installers contain (the Python, Basilisk and PySide6
-  versions and the bundled space weather, read from this checkout), how
-  the files were checked (linking the run), and the known limits. The
-  text comes from the CHANGELOG section (section 3); a release without
-  one gets no notes and the job fails. To see the notes before tagging:
-  `python3 packaging/release_notes.py --version X.Y.Z --files <folder
-  with the four packages> --run-url <any URL>`.
+- It writes the notes with `packaging/release_notes.py`, in a fixed
+  layout:
+  1. summary;
+  2. who should update;
+  3. downloads with their sizes;
+  4. install or upgrade;
+  5. how to check a download (with the SHA-256 of the installers);
+  6. what's new;
+  7. what the installers contain: the Python, Basilisk and PySide6
+     versions and the bundled space weather, read from this checkout;
+  8. how the files were checked (with a link to the run);
+  9. the known limits.
 
-Actions > "SpaceMissionStudio release" > Run workflow, with the tag, runs
-it again for an existing tag. A pull request that changes the workflow
-runs the tests, the build and the install jobs for its own commit and
-attaches nothing.
+  The text comes from the CHANGELOG section (section 3). A release
+  without one gets no notes, and the job fails. To see the notes before
+  you tag, run
+  `python3 packaging/release_notes.py --version X.Y.Z --files <folder with the four packages> --run-url <any URL>`.
 
-To check a build locally before tagging, from the `SpaceMissionStudio`
-folder:
+To run the workflow again for an existing tag, use **Actions** ›
+"SpaceMissionStudio release" › **Run workflow**, with the tag. A pull
+request that changes the workflow runs the tests, the build and the
+install jobs for its own commit. It attaches nothing.
+
+To check a build on your computer before you tag, use these commands
+from the `SpaceMissionStudio` folder:
 
 | Artifact | Command | Output |
 |---|---|---|
 | Wheel (any platform) | `packaging/build_wheel.sh` (Windows: `packaging\build_wheel.ps1`) | `dist/spacemissionstudio-X.Y.Z-py3-none-any.whl` |
 | Linux installer | `packaging/build_deb.sh` (about 8 minutes; downloads CPython, the packages and the support data) | `dist/spacemissionstudio_X.Y.Z_amd64.deb` |
-| Windows installer | Windows only (`bundle_python.py --platform windows`, then Inno Setup): the release workflow above, or Actions > "SpaceMissionStudio Windows installer" > Run workflow | `spacemissionstudio-X.Y.Z-setup.exe` |
+| Windows installer | Windows only (`bundle_python.py --platform windows`, then Inno Setup): the release workflow above, or **Actions** › "SpaceMissionStudio Windows installer" › **Run workflow** | `spacemissionstudio-X.Y.Z-setup.exe` |
 
 [`packaging/README.md`](../../packaging/README.md) explains each one and
 what has been verified where.
 
 ## 6. Publish
 
-- Check the commit first: Actions > "SpaceMissionStudio release check" >
-  Run workflow, on `develop` (`.github/workflows/spacemissionstudio-release-check.yml`).
-  It changes nothing. It fails unless CI passed on the commit at
-  `develop`'s head, pip-audit finds no vulnerability that
-  `packaging/audit-exceptions.txt` does not accept (today's advisories),
-  the version files agree, the CHANGELOG's newest section is that version
-  dated today, no Unreleased entries are left out, the tag does not exist
-  yet and the notes render (`packaging/release_check.py`, which also runs
-  locally). Its summary names the commit and gives the two commands
-  below with it filled in. Tag that commit, once.
-- Tag it, preferably with Actions > "SpaceMissionStudio tag release" >
-  Run workflow, giving the version (`.github/workflows/spacemissionstudio-tag-release.yml`;
-  the assistant can start it when asked to tag). It runs the release
-  check above and stops on any failure; otherwise it tags exactly the
-  commit the check passed and starts the release workflow for the tag
-  (a tag pushed with a workflow's token starts no workflow by itself).
+- Check the commit first: **Actions** › "SpaceMissionStudio release
+  check" › **Run workflow**, on `develop`
+  (`.github/workflows/spacemissionstudio-release-check.yml`). It changes
+  nothing. It fails unless all of these are true:
+  - CI passed on the commit at the head of `develop`;
+  - pip-audit finds no vulnerability that
+    `packaging/audit-exceptions.txt` does not accept (today's
+    advisories);
+  - the version files agree;
+  - the newest section of the CHANGELOG is that version, dated today;
+  - no Unreleased entries are left out;
+  - the tag does not exist yet;
+  - the notes render (`packaging/release_check.py`, which also runs on
+    your computer).
+
+  Its summary names the commit and gives the two commands below with it
+  filled in. Tag that commit, once.
+- Tag it, preferably with **Actions** › "SpaceMissionStudio tag
+  release" › **Run workflow**, with the version
+  (`.github/workflows/spacemissionstudio-tag-release.yml`; the assistant
+  can start it when asked to tag). It runs the release check above and
+  stops on any failure. Else it tags exactly the commit that the check
+  passed. Then it starts the release workflow for the tag (a tag pushed
+  with a workflow's token starts no workflow by itself).
+
   With **publish** ticked, the release workflow publishes the release
-  once every file is built, installed, checked against its checksum and
-  attached; any failure leaves it a draft (or creates none). Without it,
-  the release stays a draft for a person to check and publish. The owner
-  asked for publishing to be automatic from 2.8.0 on (2026-11-15), and
-  the assistant starts the workflow with it when asked to publish.
-  If a tag ruleset (Settings > Rules > Rulesets) restricts creating
-  tags, GitHub Actions needs to be on its bypass list. Or tag by hand:
+  when every file is built, installed, checked against its checksum and
+  attached. Any failure leaves it a draft (or creates none). Without
+  **publish**, the release stays a draft for a person to check and
+  publish. The owner asked for automatic publication from 2.8.0 on
+  (2026-11-15). The assistant starts the workflow with **publish** when
+  asked to publish.
+
+  If a tag ruleset (**Settings** › **Rules** › **Rulesets**) restricts
+  the creation of tags, GitHub Actions must be on its bypass list. Or
+  tag by hand:
 - Tag the release commit (`develop` after the release pull request is
   merged) and push the tag:
 
@@ -178,32 +200,49 @@ what has been verified where.
 
   The release workflow (section 5) builds, checks and attaches the files
   to a draft release titled "SpaceMissionStudio X.Y.Z". If the tests, the
-  Linux or the Windows job fail, nothing is attached; fix the cause and run the
-  workflow again for the tag.
+  Linux job or the Windows job fail, nothing is attached. Fix the cause
+  and run the workflow again for the tag.
 - Read the draft on
-  <https://github.com/0h3xn4/basilisk_space-mission-studio/releases>: the
-  eleven files (the wheel, the sdist, each installer and its bill of
-  materials, `SHA256SUMS-linux` and `SHA256SUMS-windows`, and from 2.7.0
-  the two Qt source archives and `SHA256SUMS-sources`), and the notes, which say which platform has which file and
-  name the workflow run that installed them. Then publish it.
-- After publishing, download the assets from the release and run
+  <https://github.com/0h3xn4/basilisk_space-mission-studio/releases>.
+  Check the eleven files:
+  - the wheel and the sdist;
+  - each installer and its bill of materials;
+  - `SHA256SUMS-linux` and `SHA256SUMS-windows`;
+  - from 2.7.0, the two Qt source archives and `SHA256SUMS-sources`.
+
+  Check the notes. They say which platform has which file, and name the
+  workflow run that installed them. Then publish the draft.
+- After the publication, download the assets from the release. Run
   `sha256sum -c SHA256SUMS-linux` and `sha256sum -c SHA256SUMS-windows`.
-- Update the records that name the release: the Software Release
-  Document (status, baseline commit), `compliance/human_actions.md` H05,
-  and the compliance assessments (then run `compliance/tools/build_matrix.py`).
+- Update the records that name the release:
+  - the Software Release Document (status, baseline commit);
+  - `compliance/human_actions.md` H05;
+  - the compliance assessments (then run
+    `compliance/tools/build_matrix.py`).
 
 **Tag name: use `spacemissionstudio-vX.Y.Z`, not `vX.Y.Z`.** This fork
 keeps Basilisk's own workflows, and a `v*` tag starts two of them:
-`publish-container.yml`, which pushes a *Basilisk* image tagged with the
-version and `latest` to this repository's GHCR, and `publish-wheels.yml`,
-which builds Basilisk wheels and tries to upload them to PyPI. Both ran
-for a `v3.0.0` tag of the earlier numbering: PyPI refused the upload (no trusted publisher for
-the fork), and the container run was cancelled after its arm64 image had
-been pushed. A `spacemissionstudio-v*` tag starts neither. The
-SpaceMissionStudio workflow also runs on a tag push, on the commit
-`develop` already passed.
 
-**Releases.** The tool was renewed on 2026-10-14 and its numbering
+- `publish-container.yml` pushes a *Basilisk* image tagged with the
+  version and `latest` to the GHCR of this repository;
+- `publish-wheels.yml` builds Basilisk wheels and tries to upload them
+  to PyPI.
+
+Both ran for a `v3.0.0` tag of the earlier numbering. PyPI refused the
+upload (no trusted publisher for the fork). The container run was
+cancelled after its arm64 image had been pushed. A
+`spacemissionstudio-v*` tag starts neither. The SpaceMissionStudio
+workflow also runs on a tag push, on the commit that `develop` already
+passed.
+
+**Releases.** The record of each release follows, as it was written at
+the time. It is a historical record (`packaging/release_check.py` and
+the HISTORY cite it), so the writing check does not read it. The record
+of a new release goes at its end.
+
+<!-- check-writing: off -->
+
+The tool was renewed on 2026-10-14 and its numbering
 restarted at 1.0.0; the releases and tags of the earlier numbering
 (1.0.0 to 3.0.0) were removed. 1.0.0 is a Linux release: the wheel,
 sdist, `.deb` and `SHA256SUMS-linux`, without the Windows setup program
@@ -785,6 +824,8 @@ tagged `d15f889` at 01:53:58, the CHANGELOG's day. The release workflow
 Windows tests too. It built, installed and checked every file, attached
 the eleven and published the release 58 minutes after the tag. It was
 never a public release without files.
+
+<!-- check-writing: on -->
 
 ---
 

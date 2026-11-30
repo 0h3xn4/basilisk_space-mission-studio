@@ -51,7 +51,7 @@
   "distribution_loss": "[-] ratio in [0, 1), lost between source and loads",
   "equipment": "list[BudgetEquipmentConfig]",
   "modes": "list[BudgetModeConfig]",
-  "pointing": "the pointing error budget (version 2); absent: none",
+  "pointing": "the pointing error budget (version 2 on); absent: none",
   "power_margins": "list[PowerMarginConfig]",
   "system_power_margin_percent": "[%] 0 to 1000, on the sum of the margined loads"
  },
@@ -355,6 +355,7 @@
   "tolerance_fraction": "[-] trigger threshold, as a fraction of the current target separation"
  },
  "PointingConfig": {
+  "attitude_fix_interval_s": "[s] above 0, time between attitude fixes; absent: not given",
   "contributors": "list[PointingContributorConfig]",
   "line_of_sight": "\"x\", \"y\" or \"z\": the body axis along the line of sight; \"\" not stated",
   "requirements": "list[PointingRequirementConfig]"

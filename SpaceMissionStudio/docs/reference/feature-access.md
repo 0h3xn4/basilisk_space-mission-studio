@@ -4,12 +4,12 @@ This page lists each feature of SpaceMissionStudio. For each feature it
 gives the place in the app, the User Manual section, the test of that
 path, and the status.
 
-On 2026-11-24 the owner asked for an audit:
+The page is the result of an audit that the owner asked for on
+2026-11-24:
 
 > Make sure that no feature is hidden and that the users can actually use them.
 
-This page is the result of that audit. The tests keep it true (decision
-FA-1).
+The tests keep the page true (decision FA-1).
 
 **Contents**
 
@@ -34,28 +34,29 @@ FA-1).
 
 ## How to read this page
 
-- **GUI path**: the menu, then the item (`View › Problems`), the command's
-  id in the action registry (`view.problems`) and its keys (`Ctrl+J`). A
-  command is also in the command palette (`Ctrl+K`) under its menu
-  category and name. A path without a menu is an area of the navigation
-  rail and its page (**Run › Thermal**).
+- **GUI path**: the menu, then the item (`View › Problems`), the
+  command's id in the action registry (`view.problems`) and its keys
+  (`Ctrl+J`). The command palette (`Ctrl+K`) also has each command,
+  under its menu category and name. A path without a menu is an area of
+  the navigation rail and its page (**Run › Thermal**).
 - **Manual**: the section of the [User Manual](../../USER_MANUAL.md) (in
   the app: **Help**, `F1`) or the how-to page.
 - **Test**: the test that follows the path in the app (offscreen, with
-  pytest-qt) or, for the command line, runs the command.
+  pytest-qt). For the command line, the test runs the command.
 - **Status**:
-  - **OK**: reachable and usable; nothing changed.
-  - **Fixed**: hidden or incomplete before; this change made it reachable
-    (the decision in brackets, [`docs/DECISIONS.md`](../DECISIONS.md)).
-  - **Backlog**: still hidden; it is in [`BACKLOG.md`](../../BACKLOG.md)
-    under "Next release" with its hours and the reason.
-  - **CLI only**: a command-line feature without a counterpart in the app,
-    on purpose; the reason is given.
+  - **OK**: you can find and use the feature; the audit changed nothing.
+  - **Fixed**: the feature was hidden or incomplete, and the audit made
+    it available. The brackets give the decision
+    ([`docs/DECISIONS.md`](../DECISIONS.md)).
+  - **Backlog**: the feature is still hidden. [`BACKLOG.md`](../../BACKLOG.md)
+    has it under "Next release", with its hours and the reason.
+  - **CLI only**: a command-line feature without a counterpart in the
+    app, on purpose. The row gives the reason.
 
 ## Summary
 
-The counts of the tables below (`tests/test_feature_access.py` checks
-them):
+The counts of the rows of the tables below
+(`tests/test_feature_access.py` checks them):
 
 | Status | Rows |
 |---|---|
@@ -74,18 +75,19 @@ The audit fixed these items:
 - the empty states of eight run views;
 - the menu and area lists of the User Manual.
 
-On 2026-11-29 the owner asked that every feature be usable from the
-GUI. Four command-line features got their path in the app (decisions
-FA-11 to FA-14), and "CLI only" is empty:
+On 2026-11-29 the owner asked that you can use every feature from the
+GUI. Thus "CLI only" has no rows. These four command-line features have
+their path in the app (decisions FA-11 to FA-14):
 
-- `compare --out`: Results › Compare › Export JSON...;
-- `spaceweather-resolve`: Scenario › Environment, the file the run reads;
-- `link-budget`: Tools › Link Budget at a Geometry...;
-- `reproduce`: Reports › Reproduce a Bundle....
+- `compare --out`: **Results › Compare › Export JSON...**;
+- `spaceweather-resolve`: **Scenario › Environment**, the file that the
+  run reads;
+- `link-budget`: **Tools › Link Budget at a Geometry...**;
+- `reproduce`: **Reports › Reproduce a Bundle...**.
 
-The operations section got its form, **Scenario › Operations**
-(decisions FA-17 to FA-24), and "Backlog" is empty. Its targets can be
-imported from a CSV or GeoJSON file: before, only the library read them.
+"Backlog" has no rows. The operations section has its form,
+**Scenario › Operations** (decisions FA-17 to FA-24). The form imports
+targets from a CSV or GeoJSON file.
 
 ## Scenario
 
@@ -315,12 +317,13 @@ imported from a CSV or GeoJSON file: before, only the library read them.
 
 ## CLI
 
-Each `spacemissionstudio` command, every one of its flags, and where a
-user of the app does the same
-([Use the command line](../user-manual/command-line.md)). A command is
-"CLI only" only when the owner agrees to it: it serves scripts, batch
-jobs or an administrator, and the app has the result another way. No
-command is CLI only now (FA-15).
+Each `spacemissionstudio` command, each of its flags, and the place
+where a user of the app does the same
+([Use the command line](../user-manual/command-line.md)).
+
+A command is "CLI only" only when the owner agrees. Such a command
+serves scripts, batch jobs or an administrator, and the app gives the
+result in another way. No command is CLI only (FA-15).
 
 | Command | Flags | GUI counterpart | Test | Status |
 |---|---|---|---|---|
@@ -375,17 +378,17 @@ Some flags are for scripts only. The rows above name them:
   is not the app's;
 - `budget --out` and `link-budget --out`: the budget as JSON;
 - `reproduce --out-dir` and `--rtol`: the new run's folder (the app keeps
-  the run in Run › History) and another tolerance;
+  the run in **Run › History**) and another tolerance;
 - `spaceweather-download --dataset SW-Last5Years`: the smaller file.
 
-In the app, the file dialogs do what the other `--out` and `--out-dir`
-flags do.
+In the app, the file dialogs do the work of the other `--out` and
+`--out-dir` flags.
 
 ## Scenario fields without a form
 
-Each field of the scenario file has a form field, or it is on this list
-with its reason. `tests/test_feature_access.py` keeps the list and the
-code in step.
+Each field of the scenario file has a form field, or this list gives
+it with its reason. `tests/test_feature_access.py` keeps the list and
+the code in step.
 
 | Field | Why it has no form field | Status |
 |---|---|---|
@@ -394,17 +397,19 @@ code in step.
 
 ## What the tests check
 
-- `tests/gui/test_feature_access_gui.py`: every command of the window has its
-  palette entry and runs from it (dialogs answered at once); the palette's
-  pages, settings and exports open; this page names every command with
-  the keys it has; the new paths work end to end.
+- `tests/gui/test_feature_access_gui.py`: every command of the window has
+  its palette entry and runs from it (the test answers the dialogs at
+  once). The palette's pages, settings and exports open. This page names
+  every command with the keys it has. The paths that the audit added
+  work end to end.
 - `tests/test_feature_access.py`: every command-line command and flag has
   its row in [CLI](#cli), with a path in the app. A "CLI only" row needs
-  its reason and its command on the test's short list, which is empty
-  now. Each manual link and each test this page names
-  exists; the status counts of [Summary](#summary) are right; every
-  scenario field is named in the GUI code or listed in
-  [Scenario fields without a form](#scenario-fields-without-a-form).
+  its reason, and its command on the short list of the test (the list is
+  empty). Each manual link and each test that this page names exists.
+  The status counts of [Summary](#summary) are correct. The GUI code
+  names every scenario field, or
+  [Scenario fields without a form](#scenario-fields-without-a-form)
+  lists it.
 - `tests/gui/test_cli_features_gui.py`: the paths of `compare --out`,
   `spaceweather-resolve`, `link-budget` and `reproduce` work end to end,
   with the command line's numbers.

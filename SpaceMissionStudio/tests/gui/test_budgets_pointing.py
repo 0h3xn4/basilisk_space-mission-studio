@@ -495,3 +495,34 @@ def test_the_page_shows_a_large_budget_in_steps_under_50_ms(window, qtbot):
     assert page.results_table.row_count() == 12 and page.contributors_table.model.rowCount() == 30
     assert min(tables) < 0.050, tables
     assert min(results) < 0.050, results
+
+
+def test_the_time_between_attitude_fixes_goes_into_the_scenario_and_gives_a_gyroscope_its_angle(unopened, tmp_path):
+    """PE-21: the page's "Time between attitude fixes [s]" and its source go
+    into the scenario (empty: TBD). With 100 s, Add Scenario Sensors gives
+    imu-1 (1e-5 rad/s for a 1 s tick) 1e-5 * sqrt(100) rad = 20.626480624709636 arcsec
+    about each axis, and the source names the rule."""
+    data = _with_pointing({}, template=fx.MODEL_TEMPLATE)
+    _open(unopened, tmp_path, data)
+    unopened.show_view(unopened.budgets_views.pointing_page)
+    page = _page(unopened)
+    assert page.fix_interval_edit.text() == "" and page.fix_interval_edit.placeholderText() == "TBD"
+    assert page.fix_interval_edit.accessibleName() == "Time between attitude fixes [s]"
+    page.fix_interval_edit.setText("100")
+    page.fix_interval_edit.editingFinished.emit()
+    interval = _pointing(unopened).attitude_fix_interval_s
+    assert interval.value == 100.0 and interval.placeholder  # a number without a source is TBD until given
+    assert page.fix_source_edit.text() == "TBD"
+    page.fix_source_edit.setText("star tracker update plan rev A")
+    page.fix_source_edit.editingFinished.emit()
+    interval = _pointing(unopened).attitude_fix_interval_s
+    assert (interval.value, interval.source) == (100.0, "star tracker update plan rev A") and not interval.placeholder
+    page.add_sensors_action.trigger()
+    gyro = next(c for c in _pointing(unopened).contributors if c.sensor == "imu-1")
+    assert gyro.spread_arcsec["x"].value == pytest.approx(20.626480624709636, rel=1e-12)
+    assert page.contributors_table.cell(1, 4) == "20.626480624709636"
+    assert "sqrt(100 s x 1 s)" in page.contributors_table.cell(1, 11)
+    page.fix_interval_edit.setText("")
+    page.fix_source_edit.setText("")
+    page.fix_source_edit.editingFinished.emit()
+    assert _pointing(unopened).attitude_fix_interval_s is None

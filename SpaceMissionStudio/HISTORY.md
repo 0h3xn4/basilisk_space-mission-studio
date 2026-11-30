@@ -22745,6 +22745,382 @@ template 35 planned over six hours (analytic geometry) with one
 calibration, then three after the request was changed in the form.
 Screenshots of each page in both themes at 1280 x 800.
 
+## Documentation in Simplified Technical English, group 3: the User Manual (2026-11-30)
+
+**What was asked.** The owner's request of group 1 continues: all
+documentation updated, nothing stale, and in ASD-STE100 Simplified
+Technical English. Group 3 is `USER_MANUAL.md` (2485 lines and about
+24 400 words before), which the app also shows as its help. Decisions
+DOC-23 to DOC-29.
+
+**How the facts were checked.** The manual was read against the code,
+not against the other documents:
+
+- the menu bar, dumped from the running window (offscreen) with its
+  items, submenus and shortcuts;
+- the area headers, the top bar and the run mode controls of the window
+  with template 22 open;
+- each bold name of the manual, searched in the strings of
+  `spacemissionstudio/` (a script); the few that were not found are the
+  stale facts below;
+- the code of the Settings page (sections, the **Layout** check boxes,
+  **UI scale**, **Plot units**), the status bar (`app_shell.py`,
+  `set_details`), Home (`load_scenario_widget.py`), the Environment page
+  (`propagation_setup_dialog.py`), the lifetime and budget pages, the
+  SIL dialog and the reference data downloads (`engine/reference_data.py`).
+
+**What was stale.**
+
+- Status bar: "It always shows the Basilisk version, the reference data,
+  ... and the frames". These entries show only when they need attention;
+  **View › Status Bar: All Details** shows them always.
+- Section 6 and section 11: "a validation message at the very bottom of
+  the Scenario area". The area has no footer (UI audit B5). The
+  **Problems** panel lists the problems, the field shows its message,
+  and the top bar and the status bar count them.
+- Home: "while a filter hides some, it says 6 of 37": there are 47
+  templates ("6 of 47").
+- The orbit form question: "Use the ... page's values" is **Use the
+  page's values**.
+- The area headers: "3D Model..." at the top of the Scenario area is
+  **3D Model**; the Run area's "Open Monte Carlo Results..." is **Open
+  Monte Carlo Results**; the Reports header's "Reproduce a Bundle..." is
+  **Reproduce a Bundle**. The menu items keep "...". The Scenario header
+  also has **Change History**, which the manual did not name there.
+- Building a scenario: the third bodies are **Sun** and **Moon** in the
+  list, not "sun" and "moon".
+- Section 11: the duration is set on the **Environment** page (**Duration
+  [days]**), not "in Propagation setup"; "Record every" is **Record
+  every [s]**; the support data is about 116 MB with the albedo maps
+  (it said "around 117 MB" without them).
+- Section 7: "the free-text Description box at the top of the Scenario
+  Editor" is the **Description** field of the **General** page.
+- The **View** menu list lacked **Status Bar: All Details**; the
+  **Tools › Budgets** items now give their keys (`Ctrl+Shift+N`,
+  `Ctrl+Del`, `Ctrl+Shift+C`); the **X-axis** choices are named as the
+  list names them (**Elapsed time**, **Epoch (UTC)**, **Orbit number**);
+  the reference data window also opens from **Tools › Reference
+  Data...** and **Check Reference Data** is also in **Tools**.
+- History: "This holds from 1.1.1; the 1.1.0 installers ...", "3.11 to
+  3.13 are no longer supported" and "until 2.10.0 this was Run >
+  Budget" (DOC-27).
+- Paths with ">" (**Settings > Reference data**, **Run > End of Life**,
+  **View > Own Windows > Open Map in Own Window**, **Download... >
+  Support data** and others) are written with "›".
+
+**What stayed exactly.** The 13 section numbers and every heading, so
+every anchor (section 6 with the off and on markers, DOC-24). The
+"Which template next?" table that `tests/test_template_catalog.py`
+reads. The code blocks, the images and the tables of fixed data.
+
+**How it was checked.** The writing check finds no problem in the
+manual (368 before). The 202 relative links into the manual, and the
+links and anchors of the manual itself, resolve (a script with GitHub's
+heading slugs). `scripts/sync_help.py` copied the manual to the help.
+The tests that read the manual or the help pass
+(`tests/test_writing_style.py`, `tests/test_template_catalog.py`,
+`tests/gui/test_help.py`, `tests/test_gui_strings.py`,
+`tests/test_feature_access.py` and the other files that name the help),
+and ruff passes on `tests`. The manual is 3078 lines and about 27 700
+words (2485 lines and 24 371 words before): the steps are one action a
+line, and the lists of options are tables.
+
+**Found, not changed.** The stale-results banner says "Scenario
+Editor", the **Problems** panel names the Environment page's object
+"Propagation setup", and the term list gives two header buttons with
+"..." that the window shows without it (DOC-29, "Found, not
+changed").
+
+## Documentation in Simplified Technical English, group 4, the rest: the reference pages and the API page (2026-11-30)
+
+**What was asked.** The rest of group 4 (decision DOC-10): the six
+reference pages of `docs/reference/` and `docs/api.md` (2223 lines
+before), by the same writing standard. Every value, unit and source had
+to stay exact, and the examples that `tests/test_api.py` runs, too
+(decisions DOC-30 to DOC-34).
+
+**What was wrong.** The writing check found 161 problems in the seven
+pages: `capabilities.md` 68, `limitations.md` 60, `network.md` 16,
+`data-and-standards.md` 11, `api.md` 4, `feature-access.md` 1,
+`template-coverage.md` 1. Sentences had up to 122 words; the paths used
+">"; "Reference data dialog" and "scenario editor" are on the list of
+words not to use. Some facts were stale:
+- `data-and-standards.md` said that the install scripts install
+  `bsk[all]==2.12.0` and that the installers download the support data;
+  the installers contain both, and the scripts install only the
+  Basilisk that `--basilisk-wheel` names;
+- the bundled space weather was "updated 2026-11-15" (2026-11-19);
+- "Known limits of 2.0.0" gave the space weather of five releases and a
+  pause that 2.14.1 removed;
+- "Planned, not yet built" named spherical-harmonics gravity away from
+  Earth, which Mars has;
+- names of the window: "scenario editor", "Run in SIL mode", "Record
+  every", the Mission Sequence's "GUI editor", the "Reference data
+  dialog".
+
+**What changed.**
+- Each page rewritten: short sentences, lists and tables before prose,
+  one name for one thing, the term list's names and paths with "›".
+- The numbers, units, measurements, sources and references kept; a
+  script compared them before and after on each page. The only
+  differences are the release numbers of the removed history.
+- The tables that tests parse (`feature-access.md`) and the four Python
+  examples of `api.md` are byte for byte as before. The API table
+  changed in two cells only (the paths with "›").
+- History out of the pages: the release history of the space weather,
+  the MRP gains' "no longer a trap", "until 2.10.0", "2.0.0 fixed", the
+  story of the Basilisk wheel.
+- `tests/test_writing_style.py`: `GROUP_4B`, the seven pages.
+
+**Lines per page (before, after).** capabilities 603, 785;
+data-and-standards 165, 216; feature-access 417, 422; limitations 530,
+583; network 185, 213; template-coverage 163, 166; api 160, 162. In all,
+2223 and 2547 lines.
+
+**How it was checked.** The writing check finds no problem in the seven
+pages. Every relative link and anchor of the seven pages resolves, and
+the three anchors that other pages link to stay. The tests that read the
+pages pass: `tests/test_api.py`, `tests/test_feature_access.py`,
+`tests/gui/test_feature_access_gui.py`,
+`tests/gui/test_cli_features_gui.py` and `tests/test_release_notes.py`
+(45 tests). Each label of the window that the pages name was found in
+`spacemissionstudio/gui/`; each count (commands, templates, scripts,
+hosts, flags, coverage limits) was read from the code or the CI
+workflow.
+
+**Found, not changed.** The module docstring of `api.py` leaves
+`template` out of the functions that need no Basilisk and names only
+four kinds of record; `api.validate` is annotated `-> list[str]` but
+returns findings. No code changed in this work.
+
+## Documentation in Simplified Technical English, group 6: the compliance documents, stale facts (2026-11-30)
+
+**What was asked.** The owner's request of group 1: all documentation
+updated, nothing stale. Group 6 is the compliance documents
+(`compliance/`), stale facts only: versions, counts, paths and names that
+are no longer true. The DRD structure, the section numbers and the
+generated parts stay (decisions DOC-35 to DOC-39).
+
+**What was checked.** Each hand-written Markdown file of `compliance/`
+(the 19 documents of `docs/` that are not generated, the README, the
+logs and records, `validation/`, `reviews/`):
+- every path in a code span, against the repository (a script; a
+  bare module name such as `engine/service` was read as `.py`);
+- every `tests/...::name` node (176), against the test sources: all
+  exist;
+- every `spacemissionstudio <command>` and its options, against the CLI
+  (`ICD_cli.md`): all exist;
+- the versions: the tool 2.17.0 (`pyproject.toml`,
+  `spacemissionstudio/__init__.py`, `CHANGELOG.md`), Basilisk 2.12.0
+  (`QUALIFIED_BASILISK_VERSION`), scenario schema version 8
+  (`CURRENT_SCHEMA_VERSION`), the tested package versions
+  (`packaging/constraints.txt`): all agree;
+- the counts: templates (47), package modules (329 in
+  `SDD_components.md`), test designs (349 in `SUITP_test_cases.md`), the
+  requirements per standard (783, 347, 92, 152, 715), the deviations
+  (D-13), the human actions (H13), the security items (S-18), the failure
+  modes (FM-12), the vendored FSW sources (15 modules, 71 files and the
+  licence);
+- the CI workflow, job and artefact names
+  (`.github/workflows/spacemissionstudio*.yml`), the lint rule set
+  (`pyproject.toml`) and the menu names of the SUM, against the code.
+
+**What was wrong, and what changed** (file: old → new):
+- `compliance/docs/SDD.md` 5.3: "the 80 modules of the package" → "the
+  329 modules of the package" (the rows of RD1, `SDD_components.md`).
+- `compliance/docs/SUITP.md` 7.2: "the 80 components of RD2" → "the 329
+  components of RD2".
+- `compliance/docs/SUITP.md` 7.4: "The 33 templates" → "The 47
+  templates".
+- `compliance/docs/SUITP.md` 8.1: "RD1 lists the 100 test designs" →
+  "RD1 lists the 349 test designs".
+- `compliance/docs/SUITP.md` 10.2.3, step 4: `metrics.py ... --fail-under
+  90` → `metrics.py ... --fail-under 90 --fail-under-branch 80`, the
+  command CI runs (the branch gate of decision 15).
+- `compliance/docs/SPAP.md` 6.4: the security analysis holds "S-01 to
+  S-12" → "S-01 to S-18".
+- `compliance/docs/coding_standard.md` C-5: "the ISC copyright header" →
+  "the EUPL licence header" (the tool is EUPL-1.2; 1.0.0 to 2.6.0 were
+  ISC).
+- `compliance/docs/coding_standard.md` C-8: "bugbear B; B007 and B023
+  ignored" → "bugbear B, flake8-bandit S; B007, B023 and B905 ignored"
+  (`[tool.ruff.lint]` in `pyproject.toml`).
+- `compliance/reviews/code_review_guide.md`: `RING_POINTS` →
+  `lifetime.ring_points` (the module constant is now a named parameter);
+  the "Lines" column, now → was: `propellant_budget.py` 1099 ← 772,
+  `lifetime.py` 902 ← 591, `planet_rotation.py` 126 ← 104,
+  `geodetic_atmosphere.py` + `geodesy.py` 85 + 164 ← 85 + 171,
+  `time_system.py` + `frames.py` 197 + 102 ← 184 + 103,
+  `earth_orientation.py` 398 ← 277, `spaceweather.py` 864 ← 668,
+  `tle.py` 136 ← 156, `ccsds_odm.py` 943 ← 911, `schema/command.py` +
+  `mission_engine.py` 537 + 905 ← 449 + 855; the scope "about 5,300 of
+  the package's 29,000 lines" → "about 6,500 of the package's 108,000
+  lines".
+
+**How it was checked.** `compliance/tools/check_drds.py`: 16 documents, 0
+problems. `build_icd_schema.py`, `build_sdd_components.py` and
+`build_test_specs.py` were run on a copy of the HEAD commit with these
+edits: `compliance/docs` is the same before and after. (In the shared
+working tree, other work in progress on the pointing budget changes
+three generated files; those changes were not kept here.) The tests that
+read `compliance/` pass: `test_standards_text.py`, `test_metrics_gate.py`,
+`test_legal.py`, `test_ccsds_odm.py` (88 passed).
+
+**Found, not changed.**
+- `SDD.md`, status: "It describes the design as implemented (version
+  2.0.0; ...)". The SDD was extended after 2.0.0, but a new version in
+  the status would claim a design review of the later releases. It needs
+  the owner's decision.
+- `SRelD.md`, status: 2.17.0 "prepared 2026-11-30, not yet published".
+  The release record belongs to the release steps (tag and publish
+  workflows), not to this item.
+- `SRF.md` (the software items table) and `SDD.md` 4.7 (reused components): PyYAML (6.0.3 in
+  `packaging/constraints.txt`) is a dependency but has no row. It needs
+  new content, not a corrected value.
+- `coding_standard.md` C-11 rule 3: network access "only through" two
+  fetch functions; the tool now has more downloads (small bodies, ITU-R
+  P.676-13, kernels) behind the network gateway (S-18). It needs a
+  rewrite of the rule, not a value.
+- `SDP.md` 3 (the term "CI"): lists three of the tool's workflows; the licences,
+  release-check, tag-release, signoff and SIL-stress workflows are not
+  named. The list is short, not wrong.
+- `SValP.md` 6: "SRS-S-01 to S-03"; the SRS now has SRS-S-01 to S-05.
+  It is not clear if the plan means a subset.
+- `security_analysis.md` 4: the "Before treatment" table names
+  `gui/vizard_launcher.py` and `engine/vizard.py`, which no longer exist.
+  It is a record of the findings at that time.
+- `SUM.md`: "The SUM and the UM are each under 40 pages", and the sizes
+  117 MB and 42 MB: not measured here.
+
+```markdown
+## Documentation in Simplified Technical English, group 5: the developer documents (2026-11-30)
+
+**What was asked.** The owner's request of group 1 continues: all
+documentation updated, nothing stale, and in ASD-STE100 Simplified
+Technical English. Group 5 is the developer documents: `CONTRIBUTING.md`,
+`docs/DESIGN.md`, the 22 pages of `docs/developer/` other than the
+standard, and the folder READMEs not in group 1. Decisions DOC-40 to
+DOC-46.
+
+**How the facts were checked.** Each command, CI job, file name, path
+and script name was read against the repository: the eight
+`.github/workflows/spacemissionstudio*.yml` files and their jobs, the
+pull request template, `scripts/check_signoff.py`,
+`packaging/constraints.txt`, `packaging/bundle_python.py`, the package
+folders of `spacemissionstudio/`, `gui/app_shell.py` (the status bar),
+`gui/menu_bar.py`, `cli.py` and `api.py`.
+
+**What was stale.**
+
+- `CONTRIBUTING.md`: no word on the sign-off. The sign-off workflow
+  (`spacemissionstudio-signoff.yml`), `scripts/check_signoff.py` and the
+  pull request template say that this file explains it. It now has a
+  "Sign-off" section: `git commit -s`, the Developer's Certificate of
+  Origin 1.1, checked for pull requests from forks.
+- `CONTRIBUTING.md`: "run what CI runs" listed `build_traceability`
+  with the generators that `git diff --exit-code -- compliance/docs`
+  compares. It writes `compliance/traceability_matrix.csv`, and CI runs
+  it after the tests without a comparison; the list is now the four that
+  CI compares. CI's whitespace and end-of-file hooks (`pre-commit`) were
+  missing; they are a step now. "**Settings > About** >" is
+  **Settings › About** ›.
+- `docs/developer/README.md`: "Three more workflows are
+  SpaceMissionStudio's own"; there are seven. The table now also has
+  `spacemissionstudio-release-check.yml`,
+  `spacemissionstudio-tag-release.yml`, `spacemissionstudio-licences.yml`
+  and `spacemissionstudio-signoff.yml`. The `test` job also validates the
+  desktop entry and the AppStream metadata and runs the network audit
+  (`scripts/network_audit.py`). "More developer pages" listed 7 of the
+  22 pages; the table lists all. The conventions now name the
+  `Signed-off-by:` line.
+- `docs/developer/architecture.md`: the package table had no
+  `thermal/`, `operations/` or `legal.py`, and the packages beside
+  `engine/` did not name `thermal/` and `operations/`.
+- `docs/developer/upstream-sync.md`: the places to change for a new
+  Basilisk missed `bsk-opnav==` in `packaging/constraints.txt` and the
+  `bsk==` of `.github/workflows/spacemissionstudio.yml` and
+  `spacemissionstudio-sil-stress.yml`. The files that the fork changed
+  outside `SpaceMissionStudio/` missed
+  `.github/pull_request_template.md`.
+- `docs/DESIGN.md`: "The app shell ..., with no menu bar and no
+  toolbar"; the menu bar is there since 2.8.0 (`gui/menu_bar.py`). The
+  status bar "Basilisk version, reference data, Earth orientation data,
+  frames" show only when they need attention; **View › Status Bar: All
+  Details** shows them always. "Help › About" is **Help › About
+  SpaceMissionStudio**. The example message "... must be" with "> 0" on
+  the next line showed as a block quote on GitHub; it is a code span.
+  Paths with ">" (**Settings › Appearance**, **Settings › Layout**,
+  **File › Open Recent**, **View › Menu Bar**, **View › Own Windows**,
+  **Go › Time Cursor**, **Settings › Keyboard**) are written with "›".
+- `docs/developer/releasing.md`: the GitHub paths with ">" (Actions,
+  Settings › Rules › Rulesets) are written with "›". No step changed.
+- `docs/developer/thermal-decisions.md` T-32: "a Run tab (beside End of
+  Life, Budget and Design Checks)"; a note now says that Budget moved to
+  **Budgets › Propellant**.
+- `docs/developer/windows-views-design.md`: "View > Separate Windows"
+  is **View › Separate Windows** (now **View › Own Windows**).
+- `docs/developer/pointing-error-budget-design.md`: "There is no
+  pointing requirement in the scenario" (Step 0, before the budget was
+  built) is in the past tense.
+- `docs/developer/system-budget-decisions.md`: "**Tools > Budgets**" is
+  **Tools › Budgets**.
+
+**What stayed exactly.** The blocks that tests read: the token table
+and the shortcut table of `docs/DESIGN.md`
+(`tests/gui/test_design_rules.py`); the code blocks of `releasing.md`
+section 4 and 6; the decision IDs, section numbers and anchors of every
+log that docstrings and tests cite (`windows-views-design.md` sections
+2, 3 and 5, `pointing-error-budget-design.md` 3.2,
+`system-budget-decisions.md`, `thermal-design.md`,
+`operations-planning-design.md`, `model-analyses-design.md`,
+`idm-cic-integration.md`, `json-editor.md`). The release records of
+1.0.0 to 2.17.0 are byte for byte as before.
+
+**How it was checked.** The writing check finds no problem in the 27
+files. Every relative link and anchor of the 27 files resolves (a script
+with GitHub's heading slugs). These tests pass:
+`tests/gui/test_design_rules.py`, `tests/test_pointing_budget.py`,
+`tests/test_power_budget_reference.py`, `tests/gui/test_ground_map.py`,
+`tests/gui/test_icons.py`, `tests/test_licences_tool.py`,
+`tests/test_hashed_installs.py`, `tests/test_legal.py`,
+`tests/test_ccsds_odm.py` and `tests/test_writing_style.py` (366
+tests). ruff and the pre-commit whitespace and end-of-file hooks pass.
+
+**Found, not changed.**
+`packaging/legal/texts/python-build-standalone-20261013/README.md` has
+two sentences over 25 words. It is listed with its SHA-256 in the
+folder's `SHA256SUMS`, so it stays as it is (decision DOC-44).
+```
+
+## Pointing budget: a gyroscope's angle error from the time between attitude fixes (2026-11-30)
+
+The backlog item of decision PE-21. A gyroscope's rate noise gives an
+angle error only over a time, so Add Scenario Sensors gave it "TBD".
+
+- `schema/budgets.py`: `PointingConfig.attitude_fix_interval_s`, a
+  sourced value above 0 s, optional. `BUDGETS_VERSION` is 3, with the
+  step `_migrate_2_to_3` (it only sets the version).
+- `engine/pointing_budget.py`: `gyro_angle_error_rad` and
+  `GYRO_NOISE_TICK_S` (1 s, the tick of the device catalog's
+  `gyro_noise_rad_s`). `sensor_contributor` takes the time; a gyroscope
+  gets `gyro_noise_rad_s` x sqrt(T x 1 s) about each axis, with the rule
+  and its numbers in the source. Without the time, or with a TBD time,
+  it stays "TBD" with the same text as before.
+- `gui/budgets_area.py`: Budgets › Pointing has **Time between attitude
+  fixes [s]** and its **Source** under the title.
+- Template 38 is saved at section version 3 (one line); its two hashes
+  are recorded again. Its golden file is byte-identical.
+- Records: decisions PE-22 to PE-26, `docs/changes.md`,
+  `docs/ui/TEST_CHANGES.md`, the ICD, SRS-F-32, the design note and the
+  User Manual.
+
+**How it was checked.** The hand case 1e-5 rad/s over 100 s gives
+20.626480624709636 arcsec about each axis; a time that is TBD or not
+given, and a gyroscope without a rate noise, stay TBD; the field's round
+trip and refusals; a version 2 section opens as version 3 with nothing
+else changed; the GUI fields into the scenario and Add Scenario Sensors
+with them.
+
 ### Release 2.17.0 published (2026-11-30)
 
 The release pull request #343 was merged at 01:13 UTC on 2026-11-30 as

@@ -17,6 +17,35 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-11-30: Budgets section version 3 (decisions PE-22 to PE-26)
+
+**No computed number changes. The scenario hashes of template 38
+change.** A spacecraft's `budgets` section is now at its own version 3.
+Version 3 adds the optional `pointing.attitude_fix_interval_s`, the time
+between attitude fixes (PE-21). The migration from 2 to 3 sets the
+version and changes nothing else, as the step from 1 to 2 did.
+
+Template 38 is the only template with a budgets section. It is saved at
+section version 3: in its file, only the line `"version": 2` of the
+budgets section changed to `"version": 3`. The template has no time
+between attitude fixes and no gyroscope contributor. The version is part
+of the saved text and of the scenario's canonical JSON, so both of its
+hashes in `tests/data/scenario_hashes.json` change (2 values).
+
+| Template | Hash | Before (section version 2) | After (section version 3) |
+|---|---|---|---|
+| 38 budgets | saved text SHA-256 | `ad33a05e6ab8...` | `a4ba12edc05b...` |
+| 38 budgets | scenario SHA-256 | `a77b619e29d3...` | `8872ad77f7fb...` |
+
+How it was checked: the saved text at version 3 with the section version
+set back to 2 gives the recorded version 2 hash, and so does the
+canonical JSON. So the version is the only difference. The golden output
+file of template 38 (`tests/golden/`) does not change: it holds no
+section version, and the run does not read the pointing budget.
+
+A file with a version 3 budgets section does not open in
+SpaceMissionStudio 2.17.0 or earlier. Every older file still opens.
+
 ## 2026-11-24: Scenario schema version 8 (decisions MC-37 and MC-38)
 
 **No computed number changes. The scenario hashes of the templates
