@@ -850,6 +850,20 @@ on a later day, the heading moves to that day first. By the owner's
 decision (SRelD K-45), the release pull request may be merged with CI's
 "Windows (MAX Python)" job red, for the Basilisk framework test
 `LambertInputValidation` only.
+It was published on 2026-11-30 at 11:57 UTC (SRelD issue 62). #347 was
+opened with `gh api`, because the GitHub MCP tools were retired that
+morning: pull requests, merges and workflow starts now use `gh api`.
+#347 was merged at 10:15 UTC as `5c0c86e`. On its head only "Windows
+(MAX Python)" was red, for that framework test (1 of 842). CI on
+`5c0c86e`
+([run 46398300160](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/46398300160)) passed at the first attempt, at
+10:58. The tag workflow
+([run 46405023773](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/46405023773)) passed the release check and
+tagged `5c0c86e` at 11:00:05, the CHANGELOG's day. The release workflow
+([run 46405185516](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/46405185516)) passed at the first attempt, the
+Windows tests too. It built, installed and checked every file, attached
+the eleven and published the release 58 minutes after the tag. It was
+never a public release without files.
 
 <!-- check-writing: on -->
 
