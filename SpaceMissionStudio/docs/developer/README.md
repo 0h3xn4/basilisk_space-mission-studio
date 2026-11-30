@@ -1,11 +1,11 @@
 # Developer guide
 
-How to set up SpaceMissionStudio for development, run its tests and
-checks, and keep its generated files current.
+This guide tells how to prepare SpaceMissionStudio for development, run
+its tests and checks, and keep its generated files current.
 
 **Contents**
 
-1. [Set up](#1-set-up)
+1. [Prepare the environment](#1-prepare-the-environment)
 2. [Run the tests](#2-run-the-tests)
 3. [Lint](#3-lint)
 4. [Generated files: regenerate, never edit](#4-generated-files-regenerate-never-edit)
@@ -13,7 +13,7 @@ checks, and keep its generated files current.
 6. [What CI runs](#6-what-ci-runs)
 7. [More developer pages](#7-more-developer-pages)
 
-## 1. Set up
+## 1. Prepare the environment
 
 You need Python 3.14 (CI uses 3.14), git, and on Linux glibc 2.34
 or newer. From a terminal:
@@ -148,10 +148,10 @@ checks; check `USER_MANUAL.md` itself.
 
 ## 5. Conventions
 
-- **Code:** `compliance/docs/coding_standard.md`, and the repository-wide
-  rules in `../AGENTS.md` (unit comments on physical values, a docstring
-  on every test), and the EUPL-1.2 licence header of
-  `spacemissionstudio/legal.py` on every new source file
+- **Code:** follow `compliance/docs/coding_standard.md` and the rules of
+  `../AGENTS.md` for the full repository. These include unit comments on
+  physical values and a docstring on each test. Each new source file has
+  the EUPL-1.2 licence header of `spacemissionstudio/legal.py`
   (`tests/test_legal.py` checks it).
 - **Basilisk is not modified.** No edits to `../src`, no patches, no
   monkey-patching of its internals. Where Basilisk falls short, the tool
@@ -163,6 +163,8 @@ checks; check `USER_MANUAL.md` itself.
 - **Commits:** one logical change each. Code commits name the requirement
   they address (for example `SRS-F-19: ...`, from
   `compliance/docs/SRS.md`); documentation commits start with `docs:`.
+  Each commit has a `Signed-off-by:` line (`git commit -s`; see
+  [Contributing](../../CONTRIBUTING.md#sign-off)).
   The root `.pre-commit-config.yaml` also has Basilisk's `[#1234]`
   commit-message hook; it is upstream's convention and applies only if
   you install the commit-msg hook.
@@ -179,19 +181,22 @@ request that touches `SpaceMissionStudio/`:
 |---|---|---|
 | `changes` | Ubuntu | Decides which of the next jobs run: `docs` when a push or pull request changes only Markdown files, `test` and `platforms` otherwise |
 | `docs` | Ubuntu, when only Markdown files changed | Whitespace hooks, the compliance-document checks, `tests/gui/test_help.py` |
-| `test` | Ubuntu, Python 3.14 | Lint; compliance-document checks; reference data download; the full suite with coverage; the offline tests; metrics (statement coverage at least 90 %, branch at least 80 %); `pip-audit` of the pinned packages (`packaging/constraints.txt`, `constraints-dev.txt`); traceability, ICS and compliance matrix |
+| `test` | Ubuntu, Python 3.14 | Lint; the desktop entry and the AppStream metadata; compliance-document checks; reference data download; the full suite with coverage; the offline tests; the network audit (`scripts/network_audit.py`); metrics (statement coverage at least 90 %, branch at least 80 %); `pip-audit` of the pinned packages (`packaging/constraints.txt`, `constraints-dev.txt`); traceability, ICS and compliance matrix |
 | `platforms` | `windows-latest`, Python 3.14 | Reference data download and the full suite |
 
-**Reference data downloads.** Both jobs download the support data
+**Reference data downloads.** The `test` and `platforms` jobs download
+four sets of data, each in its own step. They are the support data
 (`kernels-status`), the Earth orientation files, the 433 Eros files and
-the ITU-R P.676-13 data file, each in its own step, through
-[`scripts/retry_download.py`](../../scripts/retry_download.py): a failed
-download runs again, four attempts in all, 60 s apart, so a source that
-is away for a few minutes does not stop CI. After the last attempt the
-step fails with the command's own exit status; a download is never
-skipped. Each failed attempt is a warning in the step's log. The same
-wrapper runs the downloads of `spacemissionstudio-sil-stress.yml`. To
-run a download the same way here:
+the ITU-R P.676-13 data file. Each step uses
+[`scripts/retry_download.py`](../../scripts/retry_download.py). A failed
+download runs again, four attempts in all, 60 s apart. Thus a source
+that is away for a few minutes does not stop CI.
+
+After the last attempt, the step fails with the command's own exit
+status. A download is never skipped. Each failed attempt is a warning in
+the step's log. The same wrapper runs the downloads of
+`spacemissionstudio-sil-stress.yml`. To run a download the same way on
+your computer:
 `python scripts/retry_download.py -- spacemissionstudio gaseous-attenuation --fetch`
 (`--attempts N`, `--pause S`).
 
@@ -206,38 +211,40 @@ the loaded libraries. The output is in that step's log and in the
 crash. Before the tests, the job crashes one Python process on purpose
 to check that cores are written and readable, and warns if not.
 
-Three more workflows are SpaceMissionStudio's own: `spacemissionstudio-release.yml`
-(builds and attaches a tag's release files; see [Releasing](releasing.md)),
-`spacemissionstudio-windows-installer.yml` (builds and installs the Windows
-setup program) and `spacemissionstudio-sil-stress.yml` (by hand or when its file changes: the
-SIL link test, many times over, on Windows). Basilisk's own workflows (in
-`.github/workflows/`, from upstream) also run; they build and test Basilisk itself, on Linux and Windows only
-(their macOS jobs were removed: `docs/DECISIONS.md`, macOS removed).
+SpaceMissionStudio has seven more workflows of its own:
+
+| Workflow | When | What |
+|---|---|---|
+| `spacemissionstudio-release.yml` | A tag `spacemissionstudio-v*`, or by hand | Builds the release files of a tag, tests them and attaches them (see [Releasing](releasing.md)) |
+| `spacemissionstudio-release-check.yml` | By hand, or called by the tag workflow | Checks that a commit is ready to tag (`packaging/release_check.py`) |
+| `spacemissionstudio-tag-release.yml` | By hand | Runs the release check, tags the commit and starts the release workflow ([Releasing](releasing.md), section 6) |
+| `spacemissionstudio-windows-installer.yml` | A change to its files, or by hand | Builds and installs the Windows setup program |
+| `spacemissionstudio-licences.yml` | A change to the files that feed the wheel | The licence gate of the wheel ([`packaging/legal/README.md`](../../packaging/legal/README.md)) |
+| `spacemissionstudio-signoff.yml` | A pull request from a fork | Checks the `Signed-off-by:` line of each commit (`scripts/check_signoff.py`) |
+| `spacemissionstudio-sil-stress.yml` | By hand, or a change to its file | The SIL link test, many times, on Windows |
+
+Basilisk's own workflows (in `.github/workflows/`, from upstream) also
+run. They build and test Basilisk itself, on Linux and Windows only.
+Their macOS jobs were removed (`docs/DECISIONS.md`, macOS removed).
 
 ## 7. More developer pages
 
-- [Architecture](architecture.md): how the code is organised.
-- [Releasing](releasing.md): cutting a release.
-- [Writing style](writing-style.md): how to write the documentation
-  (Simplified Technical English), the app's names for its parts, and
-  `scripts/check_writing.py`.
-- [IDM-CIC import: design](idm-cic-integration.md): how the importer of
-  IDM-CIC models (© CNES) reads a model and maps it into a spacecraft,
-  and the decisions taken when it was built.
-- [The JSON page as a code editor](json-editor.md): the scenario's text
-  highlighted, its problems marked where they are, completion and help
-  from the schema, and refactoring (rename, go to definition, quick
-  fixes, format), with the decisions taken.
-- [Analyses built on the 3D model](model-analyses-design.md): the design
-  of the design checks and model analyses, with its
-  [decision log](model-analyses-decisions.md).
-- [Monte Carlo: plan](monte-carlo-plan.md): what a batch does today,
-  its gaps with file and line references, and the phases that make it
-  useful.
-- [Syncing with upstream Basilisk](upstream-sync.md): taking a new
-  Basilisk, and refreshing the upstream part of the root README.
-- [`compliance/`](../../compliance/README.md): the ECSS and CCSDS
-  compliance work, requirements, design and verification documents.
+| Page | What it tells |
+|---|---|
+| [Architecture](architecture.md) | How the code is organised |
+| [Releasing](releasing.md) | How to make a release |
+| [Writing style](writing-style.md) | How to write the documentation (Simplified Technical English), the app's names for its parts, and `scripts/check_writing.py` |
+| [IDM-CIC import: design](idm-cic-integration.md) | How the importer reads an IDM-CIC model (© CNES) and maps it into a spacecraft, with its decisions |
+| [The JSON page as a code editor](json-editor.md) | Highlighting, problem marks, completion and help from the schema, and refactoring (rename, go to definition, quick fixes, format), with its decisions |
+| [Analyses built on the 3D spacecraft model: design](model-analyses-design.md) | The design checks and the model analyses, with the [decision log](model-analyses-decisions.md), the [progress](model-analyses-progress.md) and the [sources](model-analyses-sources.md) |
+| [Monte Carlo: plan](monte-carlo-plan.md) | What a batch does, its gaps with file and line references, and the phases that make it useful |
+| [Mission operations planning: design](operations-planning-design.md) | The operations section, the planner and the scheduler, with the [decision log](operations-planning-decisions.md) and the [progress](operations-planning-progress.md) |
+| [Spacecraft thermal analysis: design](thermal-design.md) | The thermal model, with the [decision log](thermal-decisions.md) and the [progress](thermal-progress.md) |
+| [System Budget Studio merge, phase 1](system-budget-phase1-design.md) | The equipment list and the static budgets, with the [merge plan](system-budget-merge-design.md) and the [decision log](system-budget-decisions.md) |
+| [Pointing error budget: design](pointing-error-budget-design.md) | The pointing budget |
+| [Windows and views (design)](windows-views-design.md) | Own windows, the ground map and the other views of 2.12.0 |
+| [Syncing with upstream Basilisk](upstream-sync.md) | How to take a new Basilisk, and refresh the upstream part of the root README |
+| [`compliance/`](../../compliance/README.md) | The ECSS and CCSDS compliance work: requirements, design and verification documents |
 
 ---
 

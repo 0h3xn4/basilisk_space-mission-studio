@@ -66,6 +66,20 @@ fixes bugs.
   file sizes. The text, the DRD sections and the generated parts are
   unchanged.
 
+```markdown
+- **The developer documents are rewritten in the same Simplified
+  Technical English.** `CONTRIBUTING.md`, the design system
+  (`docs/DESIGN.md`), the developer guide and the other pages of
+  `docs/developer/` now use short sentences, lists and tables, and "›"
+  paths. The design and decision logs keep their IDs, numbers and
+  sections, and the release checklist keeps every step. Stale facts are
+  fixed: `CONTRIBUTING.md` now explains the sign-off (`git commit -s`)
+  that pull requests from forks need, the developer guide lists all of
+  SpaceMissionStudio's workflows and developer pages, and the design
+  system says that the window has a menu bar and that the status bar
+  shows the Basilisk version only when it needs attention.
+```
+
 ## 2.17.0 (2026-11-30)
 
 SpaceMissionStudio 2.17.0 puts every feature within reach of the window

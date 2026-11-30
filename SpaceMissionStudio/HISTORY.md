@@ -22991,3 +22991,103 @@ read `compliance/` pass: `test_standards_text.py`, `test_metrics_gate.py`,
   It is a record of the findings at that time.
 - `SUM.md`: "The SUM and the UM are each under 40 pages", and the sizes
   117 MB and 42 MB: not measured here.
+
+```markdown
+## Documentation in Simplified Technical English, group 5: the developer documents (2026-11-30)
+
+**What was asked.** The owner's request of group 1 continues: all
+documentation updated, nothing stale, and in ASD-STE100 Simplified
+Technical English. Group 5 is the developer documents: `CONTRIBUTING.md`,
+`docs/DESIGN.md`, the 22 pages of `docs/developer/` other than the
+standard, and the folder READMEs not in group 1. Decisions DOC-40 to
+DOC-46.
+
+**How the facts were checked.** Each command, CI job, file name, path
+and script name was read against the repository: the eight
+`.github/workflows/spacemissionstudio*.yml` files and their jobs, the
+pull request template, `scripts/check_signoff.py`,
+`packaging/constraints.txt`, `packaging/bundle_python.py`, the package
+folders of `spacemissionstudio/`, `gui/app_shell.py` (the status bar),
+`gui/menu_bar.py`, `cli.py` and `api.py`.
+
+**What was stale.**
+
+- `CONTRIBUTING.md`: no word on the sign-off. The sign-off workflow
+  (`spacemissionstudio-signoff.yml`), `scripts/check_signoff.py` and the
+  pull request template say that this file explains it. It now has a
+  "Sign-off" section: `git commit -s`, the Developer's Certificate of
+  Origin 1.1, checked for pull requests from forks.
+- `CONTRIBUTING.md`: "run what CI runs" listed `build_traceability`
+  with the generators that `git diff --exit-code -- compliance/docs`
+  compares. It writes `compliance/traceability_matrix.csv`, and CI runs
+  it after the tests without a comparison; the list is now the four that
+  CI compares. CI's whitespace and end-of-file hooks (`pre-commit`) were
+  missing; they are a step now. "**Settings > About** >" is
+  **Settings › About** ›.
+- `docs/developer/README.md`: "Three more workflows are
+  SpaceMissionStudio's own"; there are seven. The table now also has
+  `spacemissionstudio-release-check.yml`,
+  `spacemissionstudio-tag-release.yml`, `spacemissionstudio-licences.yml`
+  and `spacemissionstudio-signoff.yml`. The `test` job also validates the
+  desktop entry and the AppStream metadata and runs the network audit
+  (`scripts/network_audit.py`). "More developer pages" listed 7 of the
+  22 pages; the table lists all. The conventions now name the
+  `Signed-off-by:` line.
+- `docs/developer/architecture.md`: the package table had no
+  `thermal/`, `operations/` or `legal.py`, and the packages beside
+  `engine/` did not name `thermal/` and `operations/`.
+- `docs/developer/upstream-sync.md`: the places to change for a new
+  Basilisk missed `bsk-opnav==` in `packaging/constraints.txt` and the
+  `bsk==` of `.github/workflows/spacemissionstudio.yml` and
+  `spacemissionstudio-sil-stress.yml`. The files that the fork changed
+  outside `SpaceMissionStudio/` missed
+  `.github/pull_request_template.md`.
+- `docs/DESIGN.md`: "The app shell ..., with no menu bar and no
+  toolbar"; the menu bar is there since 2.8.0 (`gui/menu_bar.py`). The
+  status bar "Basilisk version, reference data, Earth orientation data,
+  frames" show only when they need attention; **View › Status Bar: All
+  Details** shows them always. "Help › About" is **Help › About
+  SpaceMissionStudio**. The example message "... must be" with "> 0" on
+  the next line showed as a block quote on GitHub; it is a code span.
+  Paths with ">" (**Settings › Appearance**, **Settings › Layout**,
+  **File › Open Recent**, **View › Menu Bar**, **View › Own Windows**,
+  **Go › Time Cursor**, **Settings › Keyboard**) are written with "›".
+- `docs/developer/releasing.md`: the GitHub paths with ">" (Actions,
+  Settings › Rules › Rulesets) are written with "›". No step changed.
+- `docs/developer/thermal-decisions.md` T-32: "a Run tab (beside End of
+  Life, Budget and Design Checks)"; a note now says that Budget moved to
+  **Budgets › Propellant**.
+- `docs/developer/windows-views-design.md`: "View > Separate Windows"
+  is **View › Separate Windows** (now **View › Own Windows**).
+- `docs/developer/pointing-error-budget-design.md`: "There is no
+  pointing requirement in the scenario" (Step 0, before the budget was
+  built) is in the past tense.
+- `docs/developer/system-budget-decisions.md`: "**Tools > Budgets**" is
+  **Tools › Budgets**.
+
+**What stayed exactly.** The blocks that tests read: the token table
+and the shortcut table of `docs/DESIGN.md`
+(`tests/gui/test_design_rules.py`); the code blocks of `releasing.md`
+section 4 and 6; the decision IDs, section numbers and anchors of every
+log that docstrings and tests cite (`windows-views-design.md` sections
+2, 3 and 5, `pointing-error-budget-design.md` 3.2,
+`system-budget-decisions.md`, `thermal-design.md`,
+`operations-planning-design.md`, `model-analyses-design.md`,
+`idm-cic-integration.md`, `json-editor.md`). The release records of
+1.0.0 to 2.17.0 are byte for byte as before.
+
+**How it was checked.** The writing check finds no problem in the 27
+files. Every relative link and anchor of the 27 files resolves (a script
+with GitHub's heading slugs). These tests pass:
+`tests/gui/test_design_rules.py`, `tests/test_pointing_budget.py`,
+`tests/test_power_budget_reference.py`, `tests/gui/test_ground_map.py`,
+`tests/gui/test_icons.py`, `tests/test_licences_tool.py`,
+`tests/test_hashed_installs.py`, `tests/test_legal.py`,
+`tests/test_ccsds_odm.py` and `tests/test_writing_style.py` (366
+tests). ruff and the pre-commit whitespace and end-of-file hooks pass.
+
+**Found, not changed.**
+`packaging/legal/texts/python-build-standalone-20261013/README.md` has
+two sentences over 25 words. It is listed with its SHA-256 in the
+folder's `SHA256SUMS`, so it stays as it is (decision DOC-44).
+```

@@ -6,9 +6,9 @@ to the open questions in section 7. Phase 0 (the decisions in
 Studio's README) is under way.
 
 System Budget Studio (`0h3xn4/system-budget-studio`, Apache-2.0, last
-release 2.15.1) is an offline tool for the system budgets of a satellite:
-power, mass, link, thermal, delta-v, pointing and slews, each with
-margins and a source for every number. SpaceMissionStudio covers a much
+release 2.15.1) is an offline tool for the system budgets of a satellite.
+The budgets are power, mass, link, thermal, delta-v, pointing and slews,
+each with margins and a source for every number. SpaceMissionStudio covers a much
 larger part of mission analysis, and several of its models overlap with
 System Budget Studio. The owner decided (2026-11-17) to stop the two-tool
 approach: System Budget Studio becomes a feature of SpaceMissionStudio.
@@ -40,11 +40,15 @@ approach: System Budget Studio becomes a feature of SpaceMissionStudio.
   Budget Studio D-055). That format was never checked against real
   SpaceMissionStudio output, which has no `orbit.csv`, `eclipse.csv` or
   `passes_*.csv`.
-- **The budgets complete SpaceMissionStudio.** SpaceMissionStudio has no
-  equipment list of its own with power and mass per unit, power modes
-  only through the IDM-CIC import (which reduces them to one bus load),
-  no static power budget, no Eb/N0 tables per modulation and coding, no "TBD"
-  placeholder state, and no PDF or XLSX report.
+- **The budgets complete SpaceMissionStudio.** SpaceMissionStudio does
+  not have these:
+  - an equipment list of its own with power and mass for each unit;
+  - power modes, except through the IDM-CIC import (which reduces them to
+    one bus load);
+  - a static power budget;
+  - Eb/N0 tables for each modulation and coding;
+  - a "TBD" placeholder state;
+  - a PDF or XLSX report.
 
 ## 3. Inventory and overlap
 
@@ -151,11 +155,19 @@ thermal milestone. Phases 3, 4, 5 and 7 are small. Phase 6 is medium.
 
 ## 8. Not ported, and why
 
-SGP4 propagation, the eclipse and pass geometry, the orbit designer
-(unless phase 1 finds a missing helper), the single-node thermal model and
-the beta sweep, the delta-v budget, the mass properties, the scenario
-rules and the pointing layers, the IDM-CIC importer, and the interim CSV
-adapter. SpaceMissionStudio has a model for each of them, and the owner
+These parts of System Budget Studio are not ported:
+
+- SGP4 propagation;
+- the eclipse and pass geometry;
+- the orbit designer (unless phase 1 finds a missing helper);
+- the single-node thermal model and the beta sweep;
+- the delta-v budget;
+- the mass properties;
+- the scenario rules and the pointing layers;
+- the IDM-CIC importer;
+- the interim CSV adapter.
+
+SpaceMissionStudio has a model for each of them, and the owner
 decided that SpaceMissionStudio wins every overlap. A System Budget
 Studio user who needs one of these results gets it from the
 SpaceMissionStudio model after the import.

@@ -1,10 +1,12 @@
 # Pointing error budget: design (Step 0)
 
 The owner asked for a pointing error budget (feedback, 2026-11-18). On
-2026-11-19 a check found none in the app: the Budgets area has mass,
-power and propellant, and phase 4 of the System Budget Studio merge plan
-(`system-budget-merge-design.md`) ports only the hold power per pointing
-mode. This page is Step 0: what exists, the concepts, a design, the
+2026-11-19 a check found none in the app. The Budgets area had mass,
+power and propellant. Phase 4 of the System Budget Studio merge plan
+(`system-budget-merge-design.md`) ports only the hold power for each
+pointing mode.
+
+This page is Step 0: what exists, the concepts, a design, the
 choices and the questions for the owner. **No code changed in this
 step.** The owner chooses the scope (section 7) before any code.
 
@@ -18,9 +20,10 @@ step.** The owner chooses the scope (section 7) before any code.
 - **Base:** `develop` at `7a9a25f` (release 2.14.1).
 
 **Clean room.** The design uses only the public concepts of the ECSS
-control performance standard, ECSS-E-ST-60-10C (15 November 2008): the
-error indices, the time windows, the statistical interpretations, the
-classes of contributors and the idea of a summation per index. It does
+control performance standard, ECSS-E-ST-60-10C (15 November 2008). These
+are the error indices, the time windows, the statistical
+interpretations, the classes of contributors and the idea of a summation
+for each index. It does
 not copy another tool's name, user interface, file format or numbers.
 No text or table of the standard is reproduced; the concepts are
 described in our own words. **Every number has a source or is "TBD".**
@@ -35,9 +38,9 @@ described in our own words. **Every number has a source or is "TBD".**
 | Monte Carlo batches with dispersions of attitude, rate and inertia | `engine/monte_carlo.py` | The ensemble view of the indices (option D, after Monte Carlo phase B) |
 | Planner slews and pointing modes | `operations/attitude.py`, `engine/fsw.py` | The modes a requirement applies to |
 
-There is no pointing requirement in the scenario, no list of error
-contributors, and no index (absolute, relative, knowledge) anywhere in
-the engine or the GUI.
+The scenario had no pointing requirement and no list of error
+contributors. The engine and the GUI had no index (absolute, relative,
+knowledge).
 
 ## 2. The concepts (in our words)
 
@@ -47,8 +50,8 @@ points. A *knowledge error* is the difference between the direction the
 spacecraft believes it points (its estimate) and the real direction.
 
 **Time windows.** An index looks at the error over a stated window: the
-*observation period* (for example the length of one image), and for a
-stability index a shorter *stability time* inside it.
+*observation period* (for example the length of one image). A stability
+index also has a shorter *stability time* inside it.
 
 **Indices.** For performance (and in the same way for knowledge):
 - *absolute*: the error at any instant;
@@ -61,15 +64,15 @@ stability index a shorter *stability time* inside it.
   windows a long time apart (for example one orbit or one pass).
 
 **Statistical interpretation.** A requirement says with what
-probability the error stays under its limit and over what population:
-over time for one spacecraft (*temporal*), over the possible
-spacecraft and conditions at one time (*ensemble*), or over both
+probability the error stays under its limit, and over what population.
+The population is one of these: time for one spacecraft (*temporal*);
+the possible spacecraft and conditions at one time (*ensemble*); or both
 (*mixed*). The interpretation decides how contributors combine.
 
-**Contributors and their classes.** Each contributor (a sensor's noise,
-a misalignment, a thermal distortion, a controller residual, an
-actuator's jitter) has a time behaviour, which decides which indices it
-enters, and a distribution:
+**Contributors and their classes.** A contributor is, for example, a
+sensor's noise, a misalignment, a thermal distortion, a controller
+residual or an actuator's jitter. Each has a time behaviour, which
+decides which indices it enters, and a distribution:
 - *time behaviour*: constant (a bias), random and stationary (noise),
   periodic (an orbit-periodic distortion), a drift, or a transient;
 - *distribution*: Gaussian, uniform, or another bounded shape, given by
@@ -79,9 +82,9 @@ enters, and a distribution:
 index combine. For independent contributors the means add and the
 variances add (the standard deviations add root-sum-square); the
 correlated ones add linearly. The result is compared with the limit at
-the requirement's probability level (for a Gaussian result, the
-standard-normal factor of that level times the standard deviation, plus
-the mean).
+the probability level of the requirement. For a Gaussian result, this
+value is the standard-normal factor of that level times the standard
+deviation, plus the mean.
 
 ## 3. Design
 
@@ -119,11 +122,13 @@ zero.
 
 For each requirement, per axis:
 1. Select the contributors that enter the index, from their behaviour
-   and the window (a table in the code, written from section 2, with a
-   test per row): a bias enters absolute and mean, not relative; random
-   noise enters absolute and relative; a periodic term enters an index
-   by the share of its amplitude seen in the window; a drift enters
-   drift and reproducibility.
+   and the window. The rule is a table in the code, written from
+   section 2, with a test for each row:
+   - a bias enters absolute and mean, not relative;
+   - random noise enters absolute and relative;
+   - a periodic term enters an index by the share of its amplitude seen
+     in the window;
+   - a drift enters drift and reproducibility.
 2. Sum: means linearly, standard deviations root-sum-square, correlated
    groups linearly first.
 3. The value at the requirement's probability (Gaussian factor; a
@@ -138,9 +143,9 @@ like the other budgets.
 
 ### 3.3 GUI
 
-A "Pointing" tab in the Budgets area, after Mass: the requirements as an
-`EditableTable`, the contributors as an `EditableTable`, and the result
-as a `DataTable` with each margin's status (icon and text, design
+A "Pointing" tab in the Budgets area, after Mass. It shows the
+requirements and the contributors, each as an `EditableTable`. The result
+is a `DataTable` with each margin's status (icon and text, design
 rule 1). Empty states with their primary action. No new dependency.
 
 ### 3.4 Records (hard rules)
@@ -187,8 +192,8 @@ by hand as a number with its source.
    (PE-5), or a value the owner names with its source?
 3. **Line of sight:** is a half-cone line-of-sight requirement needed in
    the first step, or per-axis only (PE-6)?
-4. **Periodic contributors:** the window share rule of 3.2 step 1 (PE-7)
-   or only "the full amplitude enters every index it can"
+4. **Periodic contributors:** use the window share rule of 3.2 step 1
+   (PE-7)? Or use only "the full amplitude enters every index it can"
    (conservative, simpler)?
 5. **Place:** a tab of the Budgets area (PE-1), or a page of its own?
 
@@ -216,9 +221,9 @@ PE-1 to PE-9 are no longer provisional (`docs/DECISIONS.md`).
 | Report and CLI: `budgets --pointing` (`--csv`), `api.pointing_budget` | `cli.py`, `api.py` | done |
 | Option B: the scenario's star trackers, gyroscopes and sun sensors as knowledge contributors | `engine/pointing_budget.py` (`sensor_contributors`) | done; a gyroscope's angle is "TBD" (PE-15) |
 
-**Next (not in this step):** option C, the indices measured from a run's
-attitude error series over the requirement's windows, is its own item;
-option D waits for Monte Carlo phase B. A use of the statistical
+**Next (not in this step):** option C is its own item. It measures the
+indices from a run's attitude error series over the windows of the
+requirement. Option D waits for phase B of the Monte Carlo plan. A use of the statistical
 interpretation in the sum (PE-14) and an angle for a gyroscope's noise
 (PE-15) need a rule from the owner.
 

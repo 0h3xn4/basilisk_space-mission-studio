@@ -1,11 +1,10 @@
 # Architecture
 
-How SpaceMissionStudio's code is organised, in one page. The full design
-is in the Software Design Document,
-[`compliance/docs/SDD.md`](../../compliance/docs/SDD.md), and every module
-is listed in
+This page tells how the code of SpaceMissionStudio is organised. The
+full design is in the Software Design Document,
+[`compliance/docs/SDD.md`](../../compliance/docs/SDD.md).
 [`compliance/docs/SDD_components.md`](../../compliance/docs/SDD_components.md)
-(generated, so it is always complete).
+lists every module. A script writes it, so it is always complete.
 
 ## Layers
 
@@ -25,12 +24,13 @@ Each layer uses only the layers below it.
    data/    bundled data files (space weather)
 ```
 
-`model3d/`, `analyses/`, `idm/`, the IDM-CIC mapping modules and
-`ccsds_files.py` sit beside `engine/`, at its level: the GUI and the CLI
-both call them, and they use `schema/`, `config/` and parts of `engine/`
-(results, findings, the device catalogue, the CCSDS messages). The package also
-ships the templates (`scenarios/templates/`) and the copy of the User
-Manual the app shows (`help/`).
+Some packages are beside `engine/`, at its level: `model3d/`,
+`analyses/`, `thermal/`, `operations/`, `idm/`, the IDM-CIC mapping
+modules and `ccsds_files.py`. The GUI and the CLI both call them. They
+use `schema/`, `config/` and parts of `engine/` (results, findings, the
+device catalogue, the CCSDS messages). The package also contains the
+templates (`scenarios/templates/`) and the copy of the User Manual that
+the app shows (`help/`).
 
 | Package | What it holds | Needs Basilisk |
 |---|---|---|
@@ -43,10 +43,13 @@ Manual the app shows (`help/`).
 | `network.py` | The only way the tool reaches the network: each download a purpose with its only hosts, the offline policy (the user's, an administrator's), the guard on all Python network use that the CLI and GUI turn on, and the network log ([Network use and offline mode](../reference/network.md)). A test fails if another module imports a networking library | No |
 | `plugins.py`, `history.py`, `reproduction.py`, `output_provenance.py` | Plugins found by entry point (`spacemissionstudio.models`); a scenario's change history in a `.history.jsonl` file beside it; reproduction bundles (a run's folder that can run itself again); provenance inside output files | No |
 | `dependencies.py`, `constants.py`, `logging_setup.py`, `temp_folders.py`, `_offline.py` | The qualified Basilisk version and its check; the physical constants the tool's own calculations use; logging to the terminal and `~/.spacemissionstudio/logs/`; the temporary folders and their clean-up; keeping Basilisk's import-time request off the network | No |
+| `legal.py` | Where the licence texts of an installation are, for **Help › Third-Party Licences...** and the **About SpaceMissionStudio** box | No |
 | `fsw_export/` | Exports a spacecraft's attitude flight software as a standalone C project | Only to record a run |
 | `sil/` | Software in the loop: the transport contract, the session, the runner, the comparison report | Only to run |
 | `model3d/` | 3D spacecraft models: shapes and `.obj` files, mass properties (and reading them from a file: `mass_import.py`), surface facets, mounted equipment, the stowed configuration, ray casting (`raycast.py`), moving the body frame's origin (`origin.py`), and applying them to a spacecraft | No (numpy only) |
 | `analyses/` | Analyses built on the 3D model: the design checks (fields of view, thrusters and plumes, mass budget, launcher envelope), a run's model analyses (disturbance budget, blinding, obstruction, shading, exposure, brightness), the preliminary re-entry estimate, and their records and tables | Only for the device defaults (thrusters, wheels) and the atmosphere table, imported inside functions |
+| `thermal/` | The spacecraft thermal analysis: a lumped-parameter (nodal) model built on the 3D model and solved after a run on its recorded states. Design: [Spacecraft thermal analysis](thermal-design.md) | No |
+| `operations/` | Mission operations planning: from targets, passes and requests to a time-tagged plan for each spacecraft with no conflicts, flown in the simulation to check it, and the operations products. Design: [Mission operations planning](operations-planning-design.md) | Only to propagate and to fly the plan |
 | `idm/` | Reading IDM-CIC models (`.idm` files; IDM-CIC is © CNES) with the tool's own code: the archive, its values, objects, frames and shapes, the power modes (`power.py`) and a team's properties (`properties.py`); it knows nothing of scenarios | No |
 | `idm_import.py`, `idm_devices.py`, `idm_properties.py` | Mapping an IDM-CIC model into a spacecraft: the 3D model, mass properties, stowed poses, the power budget and the body frame's origin, re-imports that keep your edits (`idm_import.py`); the sensors and actuators found by name, with their axes, and the thrusters added to the 3D model from their plume cones (`idm_devices.py`); device and battery values from a team's properties (`idm_properties.py`). Design: [IDM-CIC import](idm-cic-integration.md) | No |
 | `ccsds_files.py` | CCSDS orbit data message files for a scenario (validate, export, import, a run's OEM), shared by the CLI and the GUI; the messages themselves are `engine/ccsds_odm.py`'s | Only to export an OPM, imported inside a function |
@@ -60,21 +63,22 @@ Nothing is duplicated between the GUI and the CLI: both call `schema` and
 1. The scenario JSON file is read and validated
    (`schema.load_scenario`, `Scenario.validate`). An invalid field raises
    `ScenarioValidationError`, naming it, before anything is built.
-2. `SimulationService` builds one Basilisk simulation: one process, one
-   task at the scenario's dynamics step, with SPICE, the environment
-   models, the spacecraft, its flight software and recorders.
-3. The simulation runs in chunks (`run_live`). After each chunk the GUI
-   updates the live plot and checks for **Cancel Run**, so a cancel takes
-   effect at the next chunk and keeps the results so far.
+2. `SimulationService` builds one Basilisk simulation. It has one
+   process and one task at the dynamics step of the scenario. The task
+   holds SPICE, the environment models, the spacecraft, its flight
+   software and the recorders.
+3. The simulation runs in chunks (`run_live`). After each chunk, the GUI
+   updates the live plot and looks for **Cancel Run**. Thus a cancel
+   stops the run at the next chunk and keeps the results to that time.
 4. The recorded messages become a `ResultSet` of `TimeSeries`
    (`engine/results.py`), plus events and warnings.
 5. The CLI writes them as CSV files with `provenance.json`; the GUI shows
    them in the Results, Timeline and other areas.
 
-Runs longer than about 100 days are split into segments, each a fresh
-simulation started from the previous one's final state, because
 Basilisk's 64-bit nanosecond clock limits one simulation to about 104
-days (`engine/long_run.py`).
+days. Thus a run of more than about 100 days is split into segments
+(`engine/long_run.py`). Each segment is a new simulation that starts
+from the final state of the segment before it.
 
 ## Threads and processes
 
@@ -96,11 +100,11 @@ days (`engine/long_run.py`).
   `background_threads.FIRST_IMPORTS`. plotly reads pandas without
   waiting for an import in progress, so the GUI thread's plots call
   `background_threads.wait_for_pandas()` first.
-- A signal that a child sends as it is deleted (an item widget's model
-  reset, a tab or stacked widget's `currentChanged`) is connected with
-  `widgets.connect_while_alive`, which holds the owner's method weakly:
-  Python's collector can delete the child after it cleared the owner's
-  wrapper (SRelD K-44).
+- Some signals come from a child while Qt deletes it: the model reset
+  of an item widget, and `currentChanged` of a tab or stacked widget.
+  `widgets.connect_while_alive` connects such a signal and holds the
+  method of the owner weakly. The reason: Python's collector can delete
+  the child after it cleared the wrapper of the owner (SRelD K-44).
 
 ## Where things live
 

@@ -64,29 +64,34 @@ must print nothing (or only `README.md`, SpaceMissionStudio section).
 - Steps 14-16 (2026-11-16): what-if events, replanning from a time
   (O-22), contingency rules in the executor, the robustness batch (a
   `MonteCarloBatch` of kind `operations`), plan comparison.
-- Step 9 and the dashboard (Step 12) (2026-11-16): Run › Plan with the
-  Gantt chart (drag within the window), Lock, Unlock, Delete, Lose this
-  pass, Replan, Compare, Robustness, Export, Fly and verify (Stop works),
-  the plan status at the time cursor; the plan's activities on the
-  Timeline ("Planned activities"); unplaced requests and verification
-  flags in Problems; the editor keeps the section (O-23, O-24).
-- Steps 17-19 (2026-11-16): templates 35 (a week of the 150 kg imager,
-  three stations, a daily contact budget) and 36 (three imagers sharing
-  two stations), with claims, goldens (with the plan), hashes, wizard
-  pages and README rows; flying template 35 led to O-25 (slew margin)
-  and O-26 (resource times, verification span); the V&V record; SRS-F-30
-  and its verification row; the User Manual, the how-tos (Plan a week of
-  operations, Fly and verify a plan, Export operations products, Replan
-  after a lost pass), the model page with the file formats,
-  capabilities, limitations, glossary, CHANGELOG, HISTORY, the root
-  README's mention.
+- Step 9 and the dashboard (Step 12) (2026-11-16):
+  - **Run › Plan** with the Gantt chart (drag within the window);
+  - Lock, Unlock, Delete, Lose this pass, Replan, Compare, Robustness,
+    Export, and Fly and verify (Stop works);
+  - the plan status at the time cursor;
+  - the plan's activities on the Timeline ("Planned activities");
+  - unplaced requests and verification flags in Problems;
+  - the editor keeps the section (O-23, O-24).
+- Steps 17-19 (2026-11-16):
+  - templates 35 (a week of the 150 kg imager, three stations, a daily
+    contact budget) and 36 (three imagers that share two stations);
+  - their claims, goldens (with the plan), hashes, wizard pages and
+    README rows;
+  - a flight of template 35 led to O-25 (slew margin) and O-26 (resource
+    times, verification span);
+  - the V&V record; SRS-F-30 and its verification row;
+  - the User Manual and the how-tos (Plan a week of operations, Fly and
+    verify a plan, Export operations products, Replan after a lost pass);
+  - the model page with the file formats;
+  - capabilities, limitations, glossary, CHANGELOG, HISTORY, and the
+    mention in the root README.
 
 ## Deviations from the design
 
-- Performance (design 2.7 aimed at "a week for three spacecraft, fifty
-  targets and three stations in a few seconds"): a week of one
-  spacecraft with twenty targets takes 9 s to schedule without the
-  improvement step and 31 s with 20 steps, after a speed-up of the
-  removal path; the geometry adds about 12 s per spacecraft-week.
+- Performance (the aim of design 2.7: "a week for three spacecraft,
+  fifty targets and three stations in a few seconds"). After a speed-up
+  of the removal path, the schedule of a week of one spacecraft with
+  twenty targets takes 9 s without the improvement step. With 20 steps
+  it takes 31 s. The geometry adds about 12 s for each spacecraft-week.
 - The flown plan is checked on the Plan page and not shown as a run in
   Results (O-24); the plan's dashboard is the status at the time cursor.

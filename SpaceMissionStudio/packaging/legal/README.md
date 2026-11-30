@@ -22,8 +22,8 @@ provider forbids redistribution (`redistribution_status: restricted`) with no `w
 Data whose redistribution right is `open` warns; `--strict` makes it fail. `notices` writes
 `THIRD_PARTY_NOTICES`: one entry per component, then each distinct licence text once.
 
-The tool decides nothing about the law. An entry whose licence is unclear is **left out**, so the check
-fails until a person has read the source and written the entry (with the evidence and the date).
+The tool decides nothing about the law. An entry whose licence is not clear is **left out**. The check
+then fails until a person reads the source and writes the entry, with the evidence and the date.
 
 ## Where it runs
 

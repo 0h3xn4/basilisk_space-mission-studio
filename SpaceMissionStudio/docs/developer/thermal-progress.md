@@ -57,51 +57,63 @@ must print nothing (or only `README.md`, SpaceMissionStudio section).
   central body's orientation (`ephemeris.<body>.dcm_PN`) for a thermal
   spacecraft; `tests/test_thermal_schema.py`.
 
-- Step 2: `thermal/geometry.py` (facets from the derived model, contacts
-  with exact overlap and the covered area taken off each face,
-  enclosures, the shading screen by ray casting), `thermal/library.py`
-  (sourced optics, specific heat, the bare-joint coefficient T-26),
-  `thermal/conductors.py` (the calculator), `thermal/generate.py` (nodes
-  per part, contact and mounting conductors);
-  `tests/test_thermal_geometry.py`.
+- Step 2:
+  - `thermal/geometry.py`: facets from the derived model, contacts with
+    exact overlap and the covered area taken off each face, enclosures,
+    the shading screen by ray casting;
+  - `thermal/library.py`: sourced optics, specific heat, the bare-joint
+    coefficient T-26;
+  - `thermal/conductors.py`: the calculator;
+  - `thermal/generate.py`: nodes for each part, contact and mounting
+    conductors;
+  - `tests/test_thermal_geometry.py`.
 
-- Step 3: `thermal/environment.py` (solar factor with distance and
-  eclipse, plate-to-sphere view factor checked against direct
-  integration, OLR defaults from the NASA guideline by inclination band,
-  Mars by radiative balance, period, inclination, beta; the albedo map
-  found offline or the mean used with a warning), `thermal/albedo.py`
-  (Basilisk's albedo module stand-alone, one instrument per distinct
-  normal); `tests/thermal_fixtures.py` (a synthetic run),
-  `tests/test_thermal_environment.py`.
+- Step 3:
+  - `thermal/environment.py`: the solar factor with distance and
+    eclipse; the plate-to-sphere view factor, checked against direct
+    integration; OLR defaults from the NASA guideline by inclination
+    band; Mars by radiative balance; period, inclination, beta; the
+    albedo map found offline, or the mean used with a warning;
+  - `thermal/albedo.py`: Basilisk's albedo module stand-alone, one
+    instrument for each distinct normal;
+  - `tests/thermal_fixtures.py` (a synthetic run),
+    `tests/test_thermal_environment.py`.
 
-- Step 4: `thermal/network.py` (facet ownership and optics resolution,
-  MLI scaling, capacitances with their sources, conductors, heat pipes,
-  links, dissipations from the power budget, heaters),
-  `thermal/solver.py` (BDF2 + Newton, steady state, orbit-periodic start
-  carrying the step history, energy balance, step check, heater sizing);
-  `tests/test_thermal_solver.py` (plate, faceted sphere, conductor, heat
-  pipe, MLI, energy balance, periodic start against a cold transient,
-  sizing against E T^4, step check).
+- Step 4:
+  - `thermal/network.py`: facet ownership and optics resolution, MLI
+    scaling, capacitances with their sources, conductors, heat pipes,
+    links, dissipations from the power budget, heaters;
+  - `thermal/solver.py`: BDF2 + Newton, steady state, orbit-periodic
+    start with the step history, energy balance, step check, heater
+    sizing;
+  - `tests/test_thermal_solver.py`: plate, faceted sphere, conductor,
+    heat pipe, MLI, energy balance, periodic start against a cold
+    transient, sizing against E T^4, step check.
 
 - Step 5: `thermal/cases.py` (presets from the NASA guideline by band
   with the beta correction, T-27, T-28; overrides by path on a copy with
   type checks; the section's environment over the preset);
   `tests/test_thermal_cases.py`.
 
-- Steps 6-8: `thermal/checks.py` (rules `thermal.*` in
-  `engine/findings.py`; in the Problems panel through
-  `plausibility_warnings`; the shading screen cached on the model),
-  `thermal/results.py` (heat flows by kind and item, orbit averages,
-  summary and margins, heaters with sized power, radiators, limit events
-  of kind `thermal limit`, series), `thermal/analysis.py` (prepare once,
-  solve per case), `thermal/records.py` (JSON record, CSV tables and
-  series with provenance), `api.thermal`, `api.thermal_model`, CLI
-  `thermal` (`--generate`, `--case`, `--no-sizing`, `--out`, `--tables`);
-  the solver steps on the eclipse transitions (step check 1.7 K -> 0.19 K
-  on template 32) and sizes heaters by warm-started regula falsi (9.2 s ->
-  2.7 s); type hints of the thermal records resolved in their own module
-  when a scenario file loads. Tests: `test_thermal_checks.py`,
-  `test_thermal_analysis.py` (a real run).
+- Steps 6-8:
+  - `thermal/checks.py`: rules `thermal.*` in `engine/findings.py`; in
+    the Problems panel through `plausibility_warnings`; the shading
+    screen cached on the model;
+  - `thermal/results.py`: heat flows by kind and item, orbit averages,
+    summary and margins, heaters with sized power, radiators, limit
+    events of kind `thermal limit`, series;
+  - `thermal/analysis.py`: prepare once, solve for each case;
+  - `thermal/records.py`: JSON record, CSV tables and series with
+    provenance;
+  - `api.thermal`, `api.thermal_model`, the CLI command `thermal`
+    (`--generate`, `--case`, `--no-sizing`, `--out`, `--tables`);
+  - the solver steps on the eclipse transitions (step check 1.7 K -> 0.19 K
+    on template 32);
+  - the solver sizes heaters by warm-started regula falsi (9.2 s -> 2.7 s);
+  - type hints of the thermal records resolved in their own module when
+    a scenario file loads;
+  - tests: `test_thermal_checks.py`, `test_thermal_analysis.py` (a real
+    run).
 
 - Step 9: `gui/thermal_editor.py` (the 3D model tab's Thermal model group,
   a table per kind of record, Generate, Conductance; T-32),

@@ -12,8 +12,8 @@ Nothing in this note changes a file format, the engine or a golden file (section
 `QGroupBox` frames (`:170-221`) in a `QScrollArea` (`gui/main_window.py:336-338`).
 
 **Root cause.** `QSvgWidget` paints the SVG into its whole rectangle with the renderer's default
-`IgnoreAspectRatio`, so x and y stretch differently: at 1400 x 380 px, x 1.56 and y 0.90, so text
-and legend are 1.7 times too wide. The SVG ignores the theme (white in dark mode), and the group
+`IgnoreAspectRatio`. Thus x and y stretch differently: at 1400 x 380 px, x 1.56 and y 0.90. The text
+and the legend are 1.7 times too wide. The SVG ignores the theme (white in dark mode), and the group
 boxes break "no group-box frames".
 
 **Change (GUI only).**
@@ -25,7 +25,7 @@ boxes break "no group-box frames".
   in a worker, debounced about 250 ms after a resize, and on `theme.on_change`. Defaults stay, so
   Save SVG/PNG and `spacemissionstudio thermal --tables` write the 2.11.0 files. A new T-nn amends
   T-31 ("the screen and both exports are the same picture"): same content, screen size and theme.
-- Page (thermal gap analysis, phase 1, item 2): a toolbar row, then tabs (Temperatures, Heat flows,
+- Page (thermal gap analysis, phase 1, item 2): a row of buttons, then tabs (Temperatures, Heat flows,
   Summary, Heaters and radiators, 3D model, Studies, Notes). No group boxes, no outer scroll area.
   Findings go to the Problems panel, with one status line on the page.
 
@@ -45,13 +45,14 @@ widget in another window, with no copy.
   It opens through `show_window()`. `Breakouts.register(view_id, widget, title)` (one per
   `MainWindow`). **Detach** reparents the same widget object into the window. Its old slot (tab
   index and text kept) gets an `EmptyState` ("3D View is in a separate window", **Bring back**,
-  primary). **Re-attach** (the shortcut, Bring back, or closing the window) moves it back. One
-  widget moves, so nothing is built twice: the web view, the scene, the live timer and the cursor stay.
+  primary). **Re-attach** (the shortcut, Bring back, or closing the window) moves it back.
+- One widget moves, so nothing is built twice: the web view, the scene, the live timer and the cursor
+  stay.
 - **Geometry per view**: `layout.ini` (`main_window.py:1422-1425`), key `breakout/<id>/geometry`,
   written on re-attach and on quit. It is restored only when the rectangle is on a screen that still
   exists. Otherwise the window is centred on the main window's screen.
 - **Keyboard**: registry command `view.breakout` "Open in Separate Window / Bring Back",
-  `Ctrl+Shift+D` (free in 2.11.0), on the view shown. View > Separate Windows has one entry per view.
+  `Ctrl+Shift+D` (free in 2.11.0), on the view shown. **View › Separate Windows** (now **View › Own Windows**) has one entry per view.
   All are in Ctrl+K. Main-window shortcuts are `WindowShortcut`s, so the window adds the global
   actions (`addActions`): Ctrl+K, Ctrl+S, Ctrl+R and Ctrl+Shift+D work there too.
 - **Theme**: `apply_theme` styles the whole `QApplication` (`theme/apply.py:164-168`), so a new
@@ -67,11 +68,15 @@ widget in another window, with no copy.
 - **WebGL**: a `QWebEngineView` that moves to another native window can lose its context.
   `mission_view.js` has no `webglcontextlost`/`restored` handler. Add one: rebuild the renderer and
   call `MV.load(MV.data, {keepCamera: true})`.
-- **Tests (offscreen)**, new `tests/gui/test_breakout.py`: the same `web_view` and `scene` objects
-  after detach and re-attach. The placeholder shows. `Ctrl+Shift+D` toggles. Geometry round-trips
-  through a temporary HOME. A theme switch restyles the window. Close re-attaches. A live run runs
-  while detached. `WEBGL_lose_context` recovers. Add DESIGN.md shortcut rows
-  (`test_design_rules.py:78`) and View menu entries (`test_shell_reachability.py:369`).
+- **Tests (offscreen)**, new `tests/gui/test_breakout.py`:
+  - the same `web_view` and `scene` objects after detach and re-attach;
+  - the placeholder shows; `Ctrl+Shift+D` toggles;
+  - geometry round-trips through a temporary HOME;
+  - a theme switch restyles the window; close re-attaches;
+  - a live run runs while detached; `WEBGL_lose_context` recovers.
+
+  Add DESIGN.md shortcut rows (`test_design_rules.py:78`) and View menu entries
+  (`test_shell_reachability.py:369`).
 
 **Views in 2.12.0.** The 3D globe, the live map (section 3) and Thermal. **Budgets** is cheap too,
 but B-21 (`docs/developer/system-budget-decisions.md:212`) acts "only on the Budgets page shown":
@@ -81,9 +86,9 @@ does a detached page count as shown (Q2)?
 
 **Live data path today.** "Show in 3D View while running" makes a `LiveFeed`
 (`main_window.py:2482-2484`); a probe pushes `(t, r, v, sigma)` (`engine/live_view.py:206-280`).
-`MissionViewWidget._live_tick` (`gui/mission_view_widget.py:486-516`, 20 Hz, `:89`) drains it,
-extends the scene **on the GUI thread** (`live_frames` -> `scene3d.extend_scene`, `:175-181`,
-bounded by `LIVE_BATCH_STATES`, "about 20 ms", `:91`) and sends `MV.append(JSON)` (`:535-546`).
+`MissionViewWidget._live_tick` (`gui/mission_view_widget.py:486-516`, 20 Hz, `:89`) drains it.
+It extends the scene **on the GUI thread** (`live_frames` -> `scene3d.extend_scene`, `:175-181`,
+bounded by `LIVE_BATCH_STATES`, "about 20 ms", `:91`). Then it sends `MV.append(JSON)` (`:535-546`).
 `extend_scene` already computes `ground_track_deg` (geocentric, `engine/scene3d.py:92,226,459-460`)
 and `station_visible` (`:465-468`); a finished run has the same arrays (`:518`).
 
@@ -93,9 +98,9 @@ Change: on by default (owner item 4), as a decision, with the test change logged
 
 **Station not recognisable (defect).** A station is an 8 px square `THREE.Points`
 (`mission_view.js:425-437`, `theme/mission_view_style.py:36`) in near-white `#F4F5F7`
-(`theme/palettes.py:79`): lost on clouds and ice, no outline, no shape. Change: a 14 px screen-size
-sprite (triangle on a mast) with a 1 px dark outline, the label kept, and a surface ring at the
-visibility circle (below), stronger while a spacecraft is in view. Colours from `palettes.py`; no
+(`theme/palettes.py:79`): lost on clouds and ice, no outline, no shape. The change: a 14 px screen-size
+sprite (triangle on a mast) with a 1 px dark outline, and the label kept. A surface ring at the
+visibility circle (below) is stronger while a spacecraft is in view. Colours from `palettes.py`; no
 status colours.
 
 **Live 2D map (new): `gui/ground_map_widget.py: GroundMapWidget`.**
@@ -106,8 +111,8 @@ status colours.
   `NASA_IMAGES.txt`). No new asset, no new licence. The map's tooltip gives the NASA credit.
 - Tracks: `scene.crafts[k].ground_track_deg`, split where `|dlon| > 180 deg`, in each craft's
   categorical colour, with a marker at the playback frame.
-- Stations: the globe's glyph, a label, and a visibility circle per spacecraft at its current
-  altitude: Earth central angle `lambda = acos(R / (R + h) * cos(eps)) - eps`, `eps =
+- Stations: the globe's glyph, a label, and a visibility circle for each spacecraft at its current
+  altitude. The circle has the Earth central angle `lambda = acos(R / (R + h) * cos(eps)) - eps`, `eps =
   min_elevation_deg` (Wertz and Larson, *Space Mission Analysis and Design*, 3rd ed., section 5.2).
   A contact (`station_visible`) draws the station-to-subpoint line.
 - Off the GUI thread: a worker paints the static layer (texture plus tracks) into a `QImage` at
@@ -119,9 +124,10 @@ status colours.
 
 **Shared feed without double work.** `LiveFeed.drain` removes samples (`live_view.py:173-187`,
 pinned by `test_live_view.py:70`), so no second consumer can drain it. Extract `LiveScene` (QObject,
-one per run) from `_live_tick`: it owns the 20 Hz drain, runs `extend_scene` and the
-`frames_payload` JSON in one serial worker, and emits `extended(start, stop)`. The globe only calls
-`runJavaScript`; the map's worker adds segments. Extract `Playback` (frame, playing, following,
+one per run) from `_live_tick`. It owns the 20 Hz drain. It runs `extend_scene` and the
+`frames_payload` JSON in one serial worker, and emits `extended(start, stop)`.
+
+The globe only calls `runJavaScript`; the map's worker adds segments. Extract `Playback` (frame, playing, following,
 speed), so globe and map follow one clock and the shared `TimeCursor`. A hidden view skips its work
 and catches up on show, as now (`mission_view_widget.py:439-447`). Detach is a reparent, so docked
 and detached never both work. The GUI thread only gets signals and paints (D-182/D-183 in System
@@ -138,7 +144,7 @@ triangle (`mission_view_widget.py:129`), but `scene3d.spacecraft_mesh` drops eac
 
 Change: `spacecraft_mesh` also returns `part_of_triangle` (display data). The 3D View gets a Colour
 list "Model | Temperature: <case>", enabled when `ThermalWidget.analysis` belongs to the run shown.
-A worker resamples each node to the scene's frame times and maps it to RGB on a fixed scale per
+A worker resamples each node to the scene's frame times. It maps it to RGB on a fixed scale for each
 case (stops in `theme/palettes.py`, the diverging scale of `TEMPERATURE_SCALE`). The page gets the
 table once; `MV.setFrame` writes the colour attribute. A colour bar overlay shows degC.
 
@@ -165,9 +171,9 @@ Measured: plate on #FAFAFA 17.1, on #EBEBEB 15.0; rim on #303030 5.15, on #1D1D1
 plate 3.45, body on plate 9.18. Add `APP_ICON["plate"]`/`["rim"]` and a contrast test in
 `test_icons.py` (3 : 1 or more against all four panels). `test_icons.py:55-78` still passes.
 
-**Later (2026-11-17).** The owner chose a new drawing: a mission scene (the Earth from the Blue
-Marble texture, an orbit, a satellite with a link beam, the Sun) inside the same plate, in the
-scene's navy: plate `#1A2C57`, rim `#5B7FC7` (rim on #303030 3.33, on #1D1D1D 4.26; plate on
+**Later (2026-11-17).** The owner chose a new drawing inside the same plate, in the scene's navy.
+It is a mission scene: the Earth from the Blue Marble texture, an orbit, a satellite with a link
+beam, the Sun. The colours: plate `#1A2C57`, rim `#5B7FC7` (rim on #303030 3.33, on #1D1D1D 4.26; plate on
 #FAFAFA 13.05, on #EBEBEB 11.43). The plate's geometry, the sizes, the SVG, the `.ico` and the
 tests stay. See `docs/DECISIONS.md`, "The app icon shows a mission".
 
@@ -185,8 +191,8 @@ has none). So App Center shows no screenshots, details, licence or age rating.
 
 **Id and file.** Keep the desktop id `spacemissionstudio.desktop`: `gui/app.py:104` sets it,
 `tests/gui/test_app.py:43` pins it, and dock favourites store it. Use a reverse-DNS component id
-with `launchable`: `io.github._0h3xn4.SpaceMissionStudio` (a segment that starts with a digit gets a
-leading `_`, as on Flathub). File: `/usr/share/metainfo/io.github._0h3xn4.SpaceMissionStudio.metainfo.xml`.
+with `launchable`: `io.github._0h3xn4.SpaceMissionStudio`. A segment that starts with a digit gets a
+leading `_`, as on Flathub. File: `/usr/share/metainfo/io.github._0h3xn4.SpaceMissionStudio.metainfo.xml`.
 
 ```xml
 <component type="desktop-application"><id>io.github._0h3xn4.SpaceMissionStudio</id>
@@ -260,14 +266,18 @@ additions are display data. Thermal files keep the 900 x 420 defaults. The 36 fi
 
 Total about 28-40 h. PR-4 does not depend on the others and can go first. PR-3 builds on PR-2.
 
-**Risks.** (1) WebGL context loss on reparent (some drivers, SwiftShader): the handler and a test.
-(2) Wayland ignores a saved position (it keeps the size), and a saved screen can be gone: validate
-and fall back. (3) The `LiveScene` extraction touches a subtle, tested path (cancel, the result
-replacing frames): keep the public names, and repeat the live tests before merge. (4)
-`np.concatenate` in `extend_scene` is O(n) per tick: it moves to the worker. (5) AppStream: the
-digit segment in the id, a public repository for the screenshot URLs, and the pre-install page.
-(6) A geocentric track differs slightly from geodetic plots: the label says which. (7) Scope: the
-thermal range chart (G4) stays in the thermal plan.
+**Risks.**
+
+1. WebGL context loss on reparent (some drivers, SwiftShader): the handler and a test.
+2. Wayland ignores a saved position (it keeps the size), and a saved screen can be gone: validate
+   and fall back.
+3. The `LiveScene` extraction touches a subtle, tested path (cancel, the result replacing frames).
+   Keep the public names, and repeat the live tests before merge.
+4. `np.concatenate` in `extend_scene` is O(n) for each tick: it moves to the worker.
+5. AppStream: the digit segment in the id, a public repository for the screenshot URLs, and the
+   pre-install page.
+6. A geocentric track differs slightly from geodetic plots: the label says which.
+7. Scope: the thermal range chart (G4) stays in the thermal plan.
 
 **Questions for the owner, answered from the owner's feedback (2026-11-17).**
 - Q1, ground tracks on by default: **yes**. The owner wrote "I am missing the ground-tracks on the earth surface". The one changed test line is logged in `docs/ui/TEST_CHANGES.md` with this reason.

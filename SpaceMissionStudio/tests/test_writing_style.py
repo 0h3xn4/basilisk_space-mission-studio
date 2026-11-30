@@ -120,7 +120,39 @@ GROUP_4B = (
     "docs/reference/network.md",
     "docs/reference/template-coverage.md",
 )
-CHECKED = GROUP_1 + GROUP_2 + GROUP_3 + GROUP_4 + GROUP_4B
+# Group 5, the developer documents (decision DOC-40). The shortcut
+# table of docs/DESIGN.md and the release records of releasing.md are
+# between the off and on markers (decision DOC-41).
+GROUP_5 = (
+    "CONTRIBUTING.md",
+    "docs/DESIGN.md",
+    "docs/developer/README.md",
+    "docs/developer/architecture.md",
+    "docs/developer/idm-cic-integration.md",
+    "docs/developer/json-editor.md",
+    "docs/developer/model-analyses-decisions.md",
+    "docs/developer/model-analyses-design.md",
+    "docs/developer/model-analyses-progress.md",
+    "docs/developer/model-analyses-sources.md",
+    "docs/developer/monte-carlo-plan.md",
+    "docs/developer/operations-planning-decisions.md",
+    "docs/developer/operations-planning-design.md",
+    "docs/developer/operations-planning-progress.md",
+    "docs/developer/pointing-error-budget-design.md",
+    "docs/developer/releasing.md",
+    "docs/developer/system-budget-decisions.md",
+    "docs/developer/system-budget-merge-design.md",
+    "docs/developer/system-budget-phase1-design.md",
+    "docs/developer/thermal-decisions.md",
+    "docs/developer/thermal-design.md",
+    "docs/developer/thermal-progress.md",
+    "docs/developer/upstream-sync.md",
+    "docs/developer/windows-views-design.md",
+    "packaging/legal/README.md",
+    "packaging/legal/texts/qt/README.md",
+    "tests/data/ccsds/README.md",
+)
+CHECKED = GROUP_1 + GROUP_2 + GROUP_3 + GROUP_4 + GROUP_4B + GROUP_5
 
 
 def _checker():

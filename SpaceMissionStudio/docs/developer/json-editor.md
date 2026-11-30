@@ -10,21 +10,12 @@ of it was released in 2.5.0.
 
 ## Steps
 
-1. **Highlighting and problems in place** (done): syntax colours,
-   line numbers, the current line and matching bracket, the scenario's
-   problems underlined at their key or value with the message on hover
-   and under the text, F8 between them, Enter keeping the indentation.
-2. **Completion and hover help** (done): the keys allowed at the cursor, the
-   fixed choices of a value, the names the scenario already has (parts,
-   ground stations, spacecraft), each with its type, default and unit;
-   the same help when pointing at a key.
-3. **Refactoring** (done): rename a spacecraft, ground station or 3D
-   model part everywhere it is named; go from a name to its definition;
-   format the document; quick fixes for a wrong key, a value that is not
-   one of its choices and a name that does not exist.
-4. **Completion inside `params`** (done, JE-10): a device's parameters
-   as its form offers them, a mission step's kinds and the parameters
-   its kind reads; a step parameter no kind reads is a warning.
+| Step | Status | What it gives |
+|---|---|---|
+| 1. **Highlighting and problems in place** | Done | Syntax colours, line numbers, the current line and the matching bracket; the scenario's problems underlined at their key or value, with the message on hover and under the text; F8 between them; Enter keeps the indentation |
+| 2. **Completion and hover help** | Done | The keys allowed at the cursor, the fixed choices of a value, the names the scenario already has (parts, ground stations, spacecraft), each with its type, default and unit; the same help when you point at a key |
+| 3. **Refactoring** | Done | Rename a spacecraft, ground station or 3D model part everywhere it is named; go from a name to its definition; format the document; quick fixes for a wrong key, a value that is not one of its choices and a name that does not exist |
+| 4. **Completion inside `params`** | Done (JE-10) | A device's parameters as its form offers them, a mission step's kinds and the parameters that its kind reads; a step parameter that no kind reads is a warning |
 
 ## Decisions
 
@@ -44,32 +35,37 @@ of it was released in 2.5.0.
 ## How it works
 
 - `json_positions.tokens(text)` splits a text into strings (a key when a
-  colon follows), numbers, literals and punctuation, with their places;
-  the highlighter runs it on each line (a JSON string cannot span
+  colon follows), numbers, literals and punctuation, with their places.
+  The highlighter runs it on each line (a JSON string cannot span
   lines). `index(text)` reads every value with the place of its key and
-  of itself, by path, and stops where the text stops being JSON, so a
-  text being typed still gives what comes before. On the largest
+  of itself, by path. It stops where the text stops being JSON. Thus a
+  text that you type still gives what comes before. On the largest
   template (30 kB) it takes about 4 ms.
 - `ScenarioJsonView.set_problems` takes the Problems list's
   `(severity, message)` pairs on every validation
-  (`ScenarioEditor._update_problem_counts`) and marks them while the
-  text shows the scenario; a mark is a `QTextCursor` selection, so it
-  follows the text while an edit is typed and is replaced once the edit
-  is applied and validated. Text that is not JSON keeps its own mark:
+  (`ScenarioEditor._update_problem_counts`). It marks them while the
+  text shows the scenario. A mark is a `QTextCursor` selection. Thus it
+  follows the text while you type an edit, and a new mark replaces it
+  when the edit is applied and validated. Text that is not JSON keeps its own mark:
   the line shaded and the place underlined with the parser's reason.
-- `JsonEditor` draws the gutter (line numbers, a dot in the worst
-  problem's colour on each line with one), the current line, the
-  matched bracket (bold, on `code.bracket`) and the wavy underlines; its
-  tooltip and `problem_at_cursor` give the messages at a place.
+- `JsonEditor` draws the gutter, the current line, the matched bracket
+  (bold, on `code.bracket`) and the wavy underlines. The gutter has the
+  line numbers and, on each line with a problem, a dot in the colour of
+  the worst problem. Its tooltip and `problem_at_cursor` give the
+  messages at a place.
 
 Completion and help (step 2):
 
 - `json_positions.context_at(text, position)` reads the text up to the
-  place with a stack of the objects and lists open there: a key being
-  typed (or to start) of the object at a path, or the value of a key or
-  a list item, with the word typed so far and the characters a
-  completion replaces (with the closing quote when there is one); the
-  keys the object has, before and after the place, are not offered again.
+  place, with a stack of the objects and lists that are open there. The
+  result is one of these:
+  - a key that you type (or start) in the object at a path;
+  - the value of a key or of a list item.
+
+  It also gives the word typed so far and the characters that a
+  completion replaces (with the closing quote, if there is one). The
+  keys that the object has, before and after the place, are not offered
+  again.
 - `json_assist.completions` turns that into what is offered
   (`schema.fields`); `help_at` describes the key at a place.
 - `JsonEditor` shows them in a `QCompleter` list; `ScenarioJsonView`
@@ -89,30 +85,15 @@ read beside it; completion, help and the quick fixes use it, and
 
 ## Tests
 
-`tests/test_json_positions.py`: the tokens, every value of every template
-read back from its place, a text cut short, field paths, a problem's
-place (by name, index and key, the deepest that exists, a real
-validation message), what is marked, and the matching bracket.
-`tests/gui/test_json_editor.py`: the colours from the theme and after a
-theme change, the gutter, the bracket marks, problems underlined in
-their colour with a dot, the message at the cursor and F8 / Shift+F8, a
-mark following the text, Enter's indentation, and template 22's JSON
-page marking a dry mass of -1 kg on its value.
-
-Step 2: `tests/test_schema_fields.py` (the help file, records at paths,
-every template's objects against their records, choices, descriptions,
-names), `tests/test_json_assist.py` (the context of a place, keys with
-defaults, choices, names, booleans, a key's help), and in
-`tests/gui/test_json_editor.py` the orbit type's choices chosen with the
-keyboard, Ctrl+Space in a new sensor and Escape, and a key's description
-under the text.
-
-Step 3: `tests/test_json_refactor.py` (the name at a place, its
-definition, renaming a spacecraft and a part with their references and
-the names refused, formatting, unknown keys and their fixes, choices and
-names), and in `tests/gui/test_json_editor.py` F2 renaming in template 05
-with Undo, F12 and Ctrl+., and a misspelt key marked and the text
-formatted with Shift+Alt+F.
+| Step | Test file | What it checks |
+|---|---|---|
+| 1 | `tests/test_json_positions.py` | The tokens; every value of every template read back from its place; a text cut short; field paths; a problem's place (by name, index and key, the deepest that exists, a real validation message); what is marked; the matching bracket |
+| 1 | `tests/gui/test_json_editor.py` | The colours from the theme and after a theme change; the gutter; the bracket marks; problems underlined in their colour with a dot; the message at the cursor and F8 / Shift+F8; a mark that follows the text; Enter's indentation; template 22's JSON page that marks a dry mass of -1 kg on its value |
+| 2 | `tests/test_schema_fields.py` | The help file; records at paths; every template's objects against their records; choices, descriptions, names |
+| 2 | `tests/test_json_assist.py` | The context of a place; keys with defaults; choices, names, booleans; a key's help |
+| 2 | `tests/gui/test_json_editor.py` | The orbit type's choices chosen with the keyboard; Ctrl+Space in a new sensor and Escape; a key's description under the text |
+| 3 | `tests/test_json_refactor.py` | The name at a place and its definition; renaming a spacecraft and a part with their references, and the names refused; formatting; unknown keys and their fixes; choices and names |
+| 3 | `tests/gui/test_json_editor.py` | F2 renaming in template 05 with Undo; F12 and Ctrl+.; a misspelt key marked and the text formatted with Shift+Alt+F |
 
 Inside `params`: `tests/test_schema_fields.py` checks each step kind's
 params against what its validation reads; `tests/test_json_assist.py`

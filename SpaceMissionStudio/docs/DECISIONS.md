@@ -7570,3 +7570,83 @@ facts only: versions, counts, paths and names.
   statement that cannot be checked against the code, or that needs new
   content and not a corrected value, is listed under "Found, not changed"
   in `HISTORY.md`.
+
+```markdown
+## Documentation in Simplified Technical English, group 5: the developer documents (2026-11-30)
+
+The 27 developer documents are rewritten by the writing standard
+(decision DOC-1) and added to `CHECKED` as `GROUP_5` in
+`tests/test_writing_style.py`: `CONTRIBUTING.md`, `docs/DESIGN.md`, the
+22 pages of `docs/developer/` other than the standard, and three folder
+READMEs. Group 1 is decisions DOC-1 to DOC-9, group 4 DOC-10 to DOC-15,
+group 2 DOC-16 to DOC-22.
+
+- **Decision DOC-40: the design logs keep their content.** The
+  decision, progress, design and plan logs of `docs/developer/` record
+  what was decided and when. Their decision IDs, numbers, section
+  numbers, file and line references, measurements and dates stay as they
+  were. Only the prose changed: a long sentence became two, a long
+  paragraph was split, a list in a sentence became a list, and
+  **Alternatives:** and **Why:** start their own paragraph where a
+  paragraph was too long. A historical "today" (a line number, a count
+  of that day) is not brought up to date. **Why:** code docstrings and
+  tests cite these files by section (for example
+  `windows-views-design.md` section 3, `pointing-error-budget-design.md`
+  3.2); a log that changes its facts is no longer a log.
+- **Decision DOC-41: two blocks are not checked, each for a reason.**
+  The lines between `<!-- check-writing: off -->` and
+  `<!-- check-writing: on -->` are:
+  - the shortcut table of `docs/DESIGN.md`. Its rows are the palette's
+    key `Category > Command`, with ">", and
+    `tests/gui/test_design_rules.py` reads each row in that form. The
+    check reports " > " outside code, and a code span would break the
+    test. The text above the table says why it is not checked;
+  - the release records of `docs/developer/releasing.md` section 6
+    ("Releases", 1.0.0 to 2.17.0). They are a historical record, written
+    at each release; `packaging/release_check.py` and `HISTORY.md` cite
+    their lessons. A new record goes at their end, inside the block.
+
+  Everything else of the two files is checked. **Why:** the rule allows
+  the markers only for a quote or a record that must not change; both
+  blocks are such.
+- **Decision DOC-42: the release checklist keeps every step.**
+  `docs/developer/releasing.md` sections 1 to 6 keep their numbers,
+  headings, anchors, commands and the meaning of every step; the
+  unattended release procedure (`CLAUDE.md`, "Backlog and release
+  procedure") cites sections 2 to 4 and 6. The code blocks are byte for
+  byte as before. The lists of the release workflow's steps, of the
+  release check's conditions, of the notes' layout and of the eleven
+  files are now lists. The GitHub paths are written with "›"
+  (**Actions** › "SpaceMissionStudio release" › **Run workflow**).
+- **Decision DOC-43: verbatim quotes are block quotes.** In
+  `model-analyses-sources.md` three quotes of NASA documents (one with
+  "i.e.") stand as block quotes, which the check does not read. A long
+  citation separates its parts with semicolons; its words are
+  unchanged. A message that the window shows
+  (`must be > 0`) is in a code span in `docs/DESIGN.md`.
+- **Decision DOC-44: one README is not rewritten.**
+  `packaging/legal/texts/python-build-standalone-20261013/README.md` is
+  listed with its SHA-256 in the `SHA256SUMS` of its folder. A rewrite
+  would make the record wrong, and `SHA256SUMS` is a record of the files
+  as read on 2026-11-09. The file stays as it is and is not in
+  `GROUP_5`. `compliance/README.md` is in the compliance work, and
+  `docs/reference/` is its own group.
+- **Decision DOC-45: one heading renamed.** "1. Set up" of the
+  developer guide is "1. Prepare the environment" ("set up" is on the
+  list of words not to use). Only the guide's own contents linked
+  `#1-set-up`. Every other heading of the 27 files keeps its text, so
+  every anchor that a document, the code or a test uses stays
+  (`#4-generated-files-regenerate-never-edit`, "Messages", "Known gaps",
+  the six sections of `releasing.md`).
+- **Decision DOC-46: stale facts corrected.** Each is in the HISTORY
+  entry of this work. The main ones: `CONTRIBUTING.md` did not explain
+  the sign-off that `spacemissionstudio-signoff.yml` and the pull
+  request template say it explains; the developer guide named three of
+  the seven other workflows and seven of the 22 developer pages;
+  `docs/DESIGN.md` said the shell has no menu bar and that the status
+  bar always shows the Basilisk version and the reference data; the
+  architecture page had no `thermal/`, `operations/` or `legal.py`; the
+  upstream-sync page missed the `bsk-opnav` pin and the two workflows'
+  `bsk==` pins.
+- **Found, not changed (no code change in this work):** none new.
+```

@@ -37,9 +37,9 @@ Every non-trivial choice made while building the feature
   - Reordering parts, which the editor cannot do today, changes nothing.
   - Deleting a part leaves a dangling reference, which validation
     reports by name.
-- **Not stable:** face names of an imported mesh (`plane k`, ranked by
-  area) change when the mesh or its scale changes, so a face property
-  names one of the shape's face groups. For a mesh part, a property is
+- **Not stable:** the face names of an imported mesh (`plane k`, ranked
+  by area) change when the mesh or its scale changes. Thus a face
+  property names one of the shape's face groups. For a mesh part, a property is
   per part only.
 
 ## D-03: Mounting extends the existing definitions; new items only for what has none
@@ -47,9 +47,9 @@ Every non-trivial choice made while building the feature
 - **Chosen:**
   - An optional `mount` on `SensorConfig` and `ActuatorConfig`, and
     `antenna_mount` on `RFLinkConfig`.
-  - A mount takes what the definition already has (a thruster's `r_B` and
-    `tHat_B`, a sun sensor's `nHat_B` and `fov_deg`, the antenna's
-    boresight and beamwidth) and adds only what is missing.
+  - A mount takes what the definition already has and adds only what is
+    missing. Examples: a thruster's `r_B` and `tHat_B`, a sun sensor's
+    `nHat_B` and `fov_deg`, the antenna's boresight and beamwidth.
   - `model.equipment` holds items the scenario has no definition for: a
     payload camera, an orbit-thruster nozzle, a solar-cell panel, a
     radiator, a unit.
@@ -79,10 +79,10 @@ Every non-trivial choice made while building the feature
   Mission Sequence.
 - **Why:**
   - Basilisk's hub takes `mHub`, `IHubPntBc_B` and `r_BcB_B` as properties
-    that can be written between steps through its public API. Writing new
-    values mid-run is a step change of the inertia and centre of mass
-    with no exchange of angular momentum between the bus and the moving
-    parts: the attitude would carry the wrong momentum after it.
+    that can be written between steps through its public API. New values
+    written mid-run are a step change of the inertia and centre of mass.
+    They have no exchange of angular momentum between the bus and the
+    moving parts. Thus the attitude has the wrong momentum after it.
   - A physical deployment needs the parts as state effectors (hinged
     bodies), which the model does not have (D-04).
 
@@ -134,11 +134,11 @@ Every non-trivial choice made while building the feature
 - **Alternative, planned first:** an in-run module multiplying the body
   panel's `panelEfficiency` by `1 - f_shade` each step, as the degradation
   module does.
-- **Why it was dropped:** the efficiency is already written each step by
-  the degradation module at priority 51, just before the panels at 50; a
-  module that multiplied it would have to run strictly between the two,
-  which integer task priorities cannot express without moving the
-  degradation module, a change to existing behaviour. The body panel is
+- **Why it was dropped:** the degradation module already writes the
+  efficiency each step, at priority 51, immediately before the panels at
+  50. A module that multiplied it must run strictly between the two.
+  Integer task priorities cannot express this without a move of the
+  degradation module, which changes existing behaviour. The body panel is
   also not a face of the model, so which faces shade it would be a guess.
   The brief allows presenting the shading alongside.
 
@@ -160,8 +160,8 @@ Every non-trivial choice made while building the feature
 - **Why:**
   - The Moog ESPA and SpaceX Rideshare user's guides could not be
     reached from the environment this was built in.
-  - The only ESPA figures found were on a NASA GSFC slide, and they
-    disagree with the commonly quoted envelope (24 x 24 x 38 in against
+  - The only ESPA figures found were on a NASA GSFC slide. They do not
+    agree with the commonly quoted envelope (24 x 24 x 38 in against
     24 x 28 x 38 in).
   - The brief says to leave out any envelope that cannot be sourced.
 - **Adding one later:** add an `Envelope` with its source.
@@ -190,8 +190,9 @@ reads.
 ## D-13: Mass growth allowance from AIAA S-120-2006
 
 - **Chosen:** the mass budget's default policy is AIAA S-120-2006's mass
-  growth allowance table: six maturity codes (estimated to measured) by
-  eleven subsystem columns, electronics split by unit mass. It is taken
+  growth allowance table. It has six maturity codes (estimated to
+  measured) and eleven subsystem columns, with electronics split by unit
+  mass. It is taken
   from NASA GRC COMPASS report CD-2012-72, Table 2.3, which reproduces it.
 - **Subsystem:** a part's `subsystem` picks the column. A subsystem that
   is no S-120 column takes the row's largest allowance (the conservative
@@ -241,24 +242,24 @@ reads.
   observer's horizon by at least a parameter, by default 0 deg (geometric
   sunset).
 - **Why:** 0 deg is a definition rather than a sourced darkness level. The
-  twilight definitions (civil 6 deg, nautical 12 deg, astronomical 18 deg
-  below the horizon) could not be read in a primary source here, so the
-  user sets one of them.
+  twilight definitions are civil 6 deg, nautical 12 deg and astronomical
+  18 deg below the horizon. We could not read them in a primary source
+  here, so the user sets one of them.
 
 ## D-18: Wheel and magnetorquer sizing flags a shortfall, with no margin
 
-- **Chosen:** the wheels' momentum capacity per body axis and the
-  magnetorquers' dipole are compared with what the disturbances need, and
-  a ratio below 1 is a finding. The ratio is shown, so a margin can be
+- **Chosen:** the wheels' momentum capacity for each body axis and the
+  magnetorquers' dipole are compared with what the disturbances need. A
+  ratio below 1 is a finding. The ratio is shown, so a margin can be
   read off it.
 - **Alternatives:** require a margin above 1 (a factor on the momentum
   per orbit), as handbooks do.
-- **Why:** no margin factor for wheel or magnetorquer sizing could be read
-  in a primary source here (the SMAD rules of thumb are among the values
-  not verified, D-12). Flagging only a shortfall needs no number.
-- **The dipole needed** is `|H_orbit| / (P |B|_mean)`, the least that
-  could remove one orbit's momentum with the field always perpendicular:
-  a lower bound, said so in the finding.
+- **Why:** we could not read a margin factor for wheel or magnetorquer
+  sizing in a primary source here. The SMAD rules of thumb are among the
+  values not verified (D-12). Flagging only a shortfall needs no number.
+- **The dipole needed** is `|H_orbit| / (P |B|_mean)`. It is the least
+  dipole that could remove one orbit's momentum with the field always
+  perpendicular: a lower bound, and the finding says so.
 
 ## D-19: The disturbance torques are recorded by an app module, from Basilisk's own values
 
@@ -267,9 +268,9 @@ reads.
   after the spacecraft in the task. It reads the drag and SRP effectors'
   public `forceExternal_B` and `torqueExternalPntB_B` and moves the
   torque to the centre of mass (`T_c = T_B - r_CB x F`). It computes the
-  gravity-gradient torque from the state (SP-8024's vector form) and the
-  residual-dipole torque from WMM, which is added to the run only for a
-  non-zero dipole.
+  gravity-gradient torque from the state (SP-8024's vector form). It
+  computes the residual-dipole torque from WMM, which is added to the run
+  only for a non-zero dipole.
 - **Alternatives:** record Basilisk's `gravityGradientOutMsg`, which
   exists only when the run applies the gravity-gradient effector; compute
   the facet torques again in the app.
@@ -305,8 +306,8 @@ and by D-25 for the rest.*
 
 - **Chosen:** mounts, equipment, stowed poses, materials, maturity, face
   properties, the mass budget and the launcher are edited in the scenario
-  file (the Scenario's JSON view, which validates them with their
-  messages); the spacecraft editor's 3D model page edits the run analyses
+  file. The Scenario's JSON view validates them with their messages. The
+  spacecraft editor's 3D model page edits the run analyses
   (`model_analyses`). The 3D model editor does not yet have Equipment and
   Stowed tabs, nor draw the fields of view and plume cones.
 - **Why:** the time went to the analyses, their validation and their
@@ -314,23 +315,23 @@ and by D-25 for the rest.*
   Analyses, End of Life), the CLI and the API. The editor tabs are the
   first follow-up (`docs/reference/limitations.md`).
 - **The bus presets** (`engine/spacecraft_templates.py`, 100 to 500 kg)
-  are left as they are: giving them a 3D model would replace their box
-  facets and mass properties with the model's, which changes their runs'
-  results; the brief allows updating them only where results do not
-  change.
+  are left as they are. A 3D model would replace their box facets and
+  mass properties with the model's, which changes their runs' results.
+  The brief allows updates to them only where results do not change.
 
 ## D-22: Three commits by kind, not one per step
 
-- **Chosen:** the branch is committed as the developer documents (design,
-  decisions, progress, sources), then the code with its tests and the
-  generated compliance documents, then the user documentation and the
-  V&V record. The full suite and coverage ran on the final state before
-  the commits.
+- **Chosen:** the branch is committed in three parts:
+  1. the developer documents (design, decisions, progress, sources);
+  2. the code with its tests and the generated compliance documents;
+  3. the user documentation and the V&V record.
+
+  The full suite and coverage ran on the final state before the commits.
 - **Alternative:** a commit per step of the plan, each passing the suite.
 - **Why:** the steps share files (`cli.py`, `api.py`, `engine/findings.py`,
   `engine/service.py`, the main window, the parameter registry and its
-  test), so per-step commits made afterwards would need partial staging
-  that no suite run had checked. A commit whose state was never tested
+  test). Commits for each step, made afterwards, would need partial
+  staging that no suite run had checked. A commit whose state was never tested
   would be worse than a larger one that was. This deviates from the
   brief's "small reviewable commits"; the progress file's step list is
   the reading order for review.
@@ -340,7 +341,7 @@ and by D-25 for the rest.*
 A review of the branch (PR #209) found seven points.
 
 - **Fixed:**
-  - A part that could not be built was missing from the scene, so the
+  - A part that could not be built was missing from the scene. Thus the
     analyses ran without it, and the re-entry estimate left its mass out.
     The analyses now refuse such a model and name the part
     (`analyses.common.derived_and_scene`).
@@ -379,11 +380,11 @@ A review of the branch (PR #209) found seven points.
   - **Stowed** gives the selected part a stowed pose, and switches the
     view between the deployed and stowed configurations.
   - The view draws each field of view as a translucent cone along the
-    boresight, each plume as a cone along minus the boresight, and
-    other items as a short line. The selected item is drawn stronger.
-    A cone has a constant slant length (45 % of the model's largest
-    size), so a field of view wider than 180 deg opens backwards
-    rather than flattening.
+    boresight, and each plume as a cone along minus the boresight. It
+    draws other items as a short line. The selected item is drawn
+    stronger. A cone has a constant slant length (45 % of the model's
+    largest size). Thus a field of view wider than 180 deg opens
+    backwards and does not flatten.
 - **Fixed with it:**
   - Renaming a part in the editor left the mounts, stowed poses and
     face properties that named it dangling, and OK then refused the
@@ -416,14 +417,14 @@ A review of the branch (PR #209) found seven points.
     - A material in use cannot be deleted, and a library name is
       refused.
   - **Budget and launcher** edits the mass budget (policy, system
-    margin, mass limit and its source) and the launcher envelope (a
-    library envelope, or a custom cylinder, box or profile, with its
-    plane, axis, limits and source). Each is a checkable group:
+    margin, mass limit and its source). It also edits the launcher
+    envelope: a library envelope, or a custom cylinder, box or profile,
+    with its plane, axis, limits and source. Each is a checkable group:
     unticked, the model has none.
-- **Fixed with it:** the bottom tabs are now in scroll areas. Since
-  D-24 added the Equipment tab, the tallest tab's form squeezed the
-  parts list, the part form and the 3D view to about 150 px at
-  1600 x 900. The `model_editor.png` screenshot is re-captured with the
+- **Fixed with it:** the bottom tabs are now in scroll areas. After
+  D-24 added the Equipment tab, the form of the tallest tab was too
+  large. It squeezed the parts list, the part form and the 3D view to
+  about 150 px at 1600 x 900. The `model_editor.png` screenshot is re-captured with the
   seven tabs.
 - **Result:** nothing in a model needs the JSON view any more. The
   limitations page keeps only the empty launcher library (D-11).

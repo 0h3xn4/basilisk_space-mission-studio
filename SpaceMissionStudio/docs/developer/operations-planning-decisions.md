@@ -22,42 +22,47 @@ minutes.
 Sequence's maneuvers are planning events; planned maneuvers become a
 generated Mission Sequence when the scenario has none. **Alternatives:**
 compile the plan into propagate/assignment commands. **Why:** the
-sequence has no pointing, devices or resources, its event stops are
-known only when it runs, and step-resolution switching through commands
+sequence has no pointing, devices or resources. Its event stops are
+known only when it runs. Switching at step resolution through commands
 would need thousands of them (design section 3).
 
 ## O-03 Trajectory source: a run, a planning propagation, or analytic (2026-11-16)
 
-**Chosen:** `geometry.source` = `run` (a finished run's recorded
-states), `propagation` (default: the scenario made orbit-only and run by
-the existing service over the horizon) or `analytic` (the Kepler +
-J2-secular propagator already used by `predict_passes`, shared rather
-than copied). **Alternatives:** analytic only (fast, but drag and the
-force model differ from the simulation the plan is checked against);
-run only (a full-attitude run before every plan). **Why:** the brief
-asks for the app's own propagated trajectory where possible; an
-orbit-only propagation costs about 7 s per spacecraft-week at 30 s
-(measured, design 1.14) and has the simulation's force model; the
-analytic source stays for quick what-ifs and is flagged in the plan's
-provenance.
+**Chosen:** `geometry.source` is one of these:
+
+- `run`: a finished run's recorded states;
+- `propagation` (default): the scenario made orbit-only and run by the
+  existing service over the horizon;
+- `analytic`: the Kepler + J2-secular propagator that `predict_passes`
+  already uses, shared and not copied.
+
+**Alternatives:** analytic only (fast, but drag and the force model
+differ from the simulation that the plan is checked against); run only
+(a full-attitude run before every plan). **Why:** the brief asks for the
+app's own propagated trajectory where possible. An orbit-only
+propagation costs about 7 s for each spacecraft-week at 30 s (measured,
+design 1.14) and has the simulation's force model. The analytic source
+stays for quick what-ifs and is flagged in the plan's provenance.
 
 ## O-04 Earth orientation and Sun for planning (2026-11-16)
 
 **Chosen:** record the central body's `J20002Pfix` and the Sun's
-position for a scenario with an `operations` section (extending the
-thermal analysis's recording, T-16) and use them; the analytic source
-uses the full IAU_EARTH model (pole right ascension and declination
-rates and the prime meridian) and ERFA's `epv00` for the Sun.
-**Alternatives:** the prime-meridian-only angle of `predict_passes`.
-**Why:** IAU_EARTH's pole has moved about 0.17 deg from J2000 by 2026
-(-0.641 and -0.557 deg per century), about 18 km on the ground: too much
-for target windows. `predict_passes` is left as it is (its outputs are
+position for a scenario with an `operations` section, and use them. This
+extends the recording of the thermal analysis (T-16). The analytic
+source uses the full IAU_EARTH model (pole right ascension and
+declination rates and the prime meridian) and ERFA's `epv00` for the
+Sun. **Alternatives:** the prime-meridian-only angle of
+`predict_passes`.
+
+**Why:** IAU_EARTH's pole has moved about 0.17 deg
+from J2000 by 2026 (-0.641 and -0.557 deg per century). That is about
+18 km on the ground: too much for target windows. `predict_passes` is left as it is (its outputs are
 only a pre-run summary).
 
 **Revised (2026-11-16):** the analytic source uses ERFA's IAU 2006/2000A
-celestial-to-terrestrial matrix (`c2t06a`, with the polar motion and
-UT1 - UTC of the IERS files when they cover the horizon, else zero) in
-place of IAU_EARTH. Against a run on the ITRF93 kernels the station
+celestial-to-terrestrial matrix (`c2t06a`) in place of IAU_EARTH. It
+uses the polar motion and UT1 - UTC of the IERS files when they cover
+the horizon, else zero. Against a run on the ITRF93 kernels the station
 geometry agrees to about 13 m on the ground; IAU_EARTH was 0.094 deg (about
 10 km) off.
 
@@ -72,9 +77,9 @@ leap seconds and TDB - TT exactly; one conversion place.
 
 ## O-06 One `operations` section at scenario level with its own version (2026-11-16)
 
-**Chosen:** `Scenario.operations` (optional, `version` 1), holding
-targets, activity types, requests, station planning settings, per
-spacecraft planning settings, scheduler settings, locked activities,
+**Chosen:** `Scenario.operations` (optional, `version` 1). It holds
+targets, activity types, requests, station planning settings, planning
+settings for each spacecraft, scheduler settings, locked activities,
 what-if events and contingency rules. `CURRENT_SCHEMA_VERSION` stays 4.
 **Alternatives:** settings spread over `GroundStationConfig` and
 `SpacecraftConfig`. **Why:** stations and spacecraft are shared with the
@@ -92,28 +97,37 @@ improvement iterations, geometry step) are recorded as conventions here.
 
 ## O-08 Slew time from the controller the simulation flies (2026-11-16)
 
-**Chosen:** `agility.source = "controller"`: the closed-loop slew time of
-the spacecraft's own MRP feedback (`L = -K sigma - P omega`, gains as
-`engine.control_gains` scales them), on the largest principal inertia,
-with the wheels' torque and momentum limits, integrated to the
-convergence threshold `results.pointing_converged_deg`; or
-`"limits"`: user maximum rate and acceleration, bang-coast-bang (Wie).
+**Chosen:** `agility.source` is one of these:
+
+- `"controller"`: the closed-loop slew time of the spacecraft's own MRP
+  feedback (`L = -K sigma - P omega`, gains as `engine.control_gains`
+  scales them). It uses the largest principal inertia and the wheels'
+  torque and momentum limits. It is integrated to the convergence
+  threshold `results.pointing_converged_deg`.
+- `"limits"`: user maximum rate and acceleration, bang-coast-bang (Wie).
+
 **Alternatives:** bang-coast-bang only. **Why:** a time-optimal slew is
-faster than the simulated PD controller, so a plan built on it would
-fail its own verification; the controller model predicts what the run
+faster than the simulated PD controller. Thus a plan built on it would
+fail its own verification. The controller model predicts what the run
 will do.
 
 ## O-09 Attitude of each mode as Basilisk's guidance computes it (2026-11-16)
 
-**Chosen:** the planner's attitude per mode follows the modules the
-executor will fly (Hill frame for `nadir`, boresight on the target with
-the minimum rotation for `target` and `station`, the Sun axis on the Sun
-for `sun`, a fixed attitude for `inertial`). **Why:** the energy model
-and the slew angles depend on it; matching the flown guidance keeps the
-plan and the simulation close. The free rotation about a pointed axis is
-taken as the minimum rotation from the previous attitude, the
-eigen-axis behaviour of `locationPointing` and `sunSafePoint`; it is an
-approximation of the closed-loop path, checked by the verification.
+**Chosen:** the planner's attitude for each mode follows the modules
+that the executor flies:
+
+- `nadir`: the Hill frame;
+- `target` and `station`: the boresight on the target, with the minimum
+  rotation;
+- `sun`: the Sun axis on the Sun;
+- `inertial`: a fixed attitude.
+
+**Why:** the energy model and the slew angles depend on it. The same
+guidance as the flight keeps the plan and the simulation close. The free
+rotation about a pointed axis is taken as the minimum rotation from the
+previous attitude, the eigen-axis behaviour of `locationPointing` and
+`sunSafePoint`. It is an approximation of the closed-loop path, checked
+by the verification.
 
 ## O-10 Priority-driven constructive scheduling with seeded improvement (2026-11-16)
 
@@ -214,23 +228,27 @@ shown with the results.
 ## O-20 AEM version 2.0 from the CCSDS XML schema; Blue Book unreachable (2026-11-16)
 
 **Found:** `public.ccsds.org`, `orekit.org` and other mirrors are
-refused by this environment's network policy. **Chosen:** the AEM 2.0
+refused by this environment's network policy.
+
+**Chosen:** the AEM 2.0
 keywords and the quaternion order (`Q1 Q2 Q3 QC`, scalar last) from the
-CCSDS NDM/XML 4.0.0 schema for AEM 2.0, read from the `ccsds-ndm` 3.1.1
-package (GPL-3.0; only read as a reference, nothing copied or bundled).
-The schema confirms the keywords and the order; the rotation's
+CCSDS NDM/XML 4.0.0 schema for AEM 2.0. We read the schema from the
+`ccsds-ndm` 3.1.1 package (GPL-3.0; only read as a reference, nothing
+copied or bundled).
+The schema confirms the keywords and the order. The rotation's
 direction is taken as from `REF_FRAME_A` (EME2000) to `REF_FRAME_B`
-(`SC_BODY_1`), the convention of version 1's `ATTITUDE_DIR = A2B`,
-and is stated in each file's `COMMENT`. To confirm against the Blue
+(`SC_BODY_1`), the convention of version 1's `ATTITUDE_DIR = A2B`.
+Each file's `COMMENT` states it. To confirm against the Blue
 Book (section 4 of CCSDS 504.0-B-2) when it can be read.
 
 ## O-21 A uniform sample grid; a contact gives way to a request down to its minimum (2026-11-16)
 
 **Chosen:** the geometry is sampled on a uniform grid from the horizon's
 start (the last sample at or before its end). A contact takes its whole
-pass, but a request that collides with exactly one unlocked contact may
-shorten it from its start or its end, never below the contact type's
-`min_duration_s`; the change is undone if anything else breaks.
+pass. But a request that collides with exactly one unlocked contact can
+shorten it from its start or its end. It never shortens it below the
+contact type's `min_duration_s`, and the change is undone if anything
+else breaks.
 **Alternatives:** `linspace` over the horizon (a step that is not the one
 asked for); contacts that never give way. **Why:** every profile and the
 flown run share the step; an acquisition at the edge of a pass is worth
@@ -238,41 +256,45 @@ more than the pass's last minute.
 
 ## O-22 Replanning keeps what started before T (2026-11-16)
 
-**Chosen:** a replan from T keeps, with their ids, the activities that
-start more than 1 ms before T (UTC text is rounded to the millisecond),
-counts what they satisfied as done, places nothing new before T and fills
-the rest; the battery and memory follow from the kept activities.
+**Chosen:** a replan from T keeps the activities that start more than
+1 ms before T, with their ids. (UTC text is rounded to the millisecond.)
+It counts what they satisfied as done, places nothing new before T and
+fills the rest. The battery and memory follow from the kept activities.
 **Why:** the rolling-horizon practice; a contact that starts at T (the
 pass lost) must not count as flown because of rounding.
 
 ## O-23 Plan edits in the GUI go through the scenario's locks (2026-11-16)
 
-**Chosen:** Run › Plan's Lock, Unlock and a move write the scenario's
-`operations.locked` (so they are saved, undone and seen by the CLI);
-a move locks the activity at its new time, held within its window or
-pass, and plans the rest again. Delete takes an activity out of the plan
-shown and re-checks the others in time order, ids kept (the plan is a
-product; the scenario holds no deletions). **Alternatives:** edits held
+**Chosen:** Lock, Unlock and a move on **Run › Plan** write the
+scenario's `operations.locked`. Thus they are saved, undone and seen by
+the CLI. A move locks the activity at its new time, held within its
+window or pass, and plans the rest again.
+
+Delete removes an activity from the plan shown. It checks the others
+again in time order, and keeps their ids. The plan is a product, and
+the scenario holds no deletions. **Alternatives:** edits held
 only in the GUI. **Why:** one source of truth for what the user fixed.
 
 ## O-24 The flown plan is checked on the Plan page, not shown as a run (2026-11-16)
 
 **Chosen:** Fly and verify runs the simulation with the plan executor on
-a background thread (in 20 chunks, so Stop works) and shows the
-verification and the flown mode and pointing error at the time cursor on
-the Plan page; the plan status at the cursor (activity now and next,
-mode, state of charge, memory, activities done) is the plan's dashboard.
+a background thread (in 20 chunks, so Stop works). The Plan page shows
+the verification, and the flown mode and pointing error at the time
+cursor. The plan status at the cursor is the plan's dashboard: activity
+now and next, mode, state of charge, memory, activities done.
 **Alternatives:** feed the flown run to Results like a normal run.
 **Why:** a run from Run is reproducible from the scenario alone; a flown
 plan also needs the plan file, so it is kept apart from the run history.
 
 ## O-25 The planner's slews settle to half the verification threshold (2026-11-16)
 
-**Found:** flying template 35, the slews of the one-axis model (MRP PD on
-the largest principal inertia, settled to `results.pointing_converged_deg`,
-5 deg) left the flown attitude 0.7 to 0.9 deg beyond 5 deg at the start of
-two activities: the model ignores the three-axis coupling and a target
-that moves during the slew. **Chosen:** the model settles to half the
+**Found:** template 35 was flown. At the start of two activities, the
+slews of the one-axis model left the flown attitude 0.7 to 0.9 deg
+beyond 5 deg. The model is an MRP PD on the largest principal inertia,
+settled to `results.pointing_converged_deg` (5 deg). It ignores the
+three-axis coupling and a target that moves during the slew.
+
+**Chosen:** the model settles to half the
 threshold (2.5 deg); the verification still checks 5 deg. Measured on the
 same six hours: every activity starts 1.0 to 3.1 deg off. **Alternatives:**
 a longer setup in each template (moves the problem to the user); a
@@ -283,8 +305,8 @@ slew.
 ## O-26 Resource profiles are labelled at the end of each step (2026-11-16)
 
 **Found:** each profile value is the state after the step [t_k, t_k +
-step) (the energy and memory are sums over the step), but the plan file
-labelled it t_k: with a 30 s step and a 40 Mbit/s camera the planned
+step) (the energy and memory are sums over the step). But the plan file
+labelled it t_k. With a 30 s step and a 40 Mbit/s camera, the planned
 memory led the flown one by half an image. The verification also
 compared every planned sample, after the end of a shorter flight too.
 **Chosen:** `resources.time_s` is t_k + step; the verification compares

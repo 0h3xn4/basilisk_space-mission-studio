@@ -6,9 +6,9 @@ in [model-analyses-decisions.md](model-analyses-decisions.md), and the
 progress in [model-analyses-progress.md](model-analyses-progress.md).
 Implemented and released in 2.1.0 (2026-11-04); the methods as built are
 in [docs/models/model-analyses.md](../models/model-analyses.md). Where
-the code differs from this plan, the code is the reference: the materials
+the code differs from this plan, the code is the reference. The materials
 are in `config/materials.py` and the launcher envelopes in
-`config/envelopes.py`, and the geometry and ephemeris helpers are one
+`config/envelopes.py`. The geometry and ephemeris helpers are one
 module, `analyses/run_geometry.py`.
 
 Target: spacecraft of 100 kg and above (ESPA-class microsatellites and
@@ -22,10 +22,10 @@ Basilisk modules only through their public API.
 ### 1.1 The 3D model
 
 - **Schema** (`schema/scenario.py`): `SpacecraftConfig.model` is a
-  `SpacecraftModelConfig` holding `parts` (`ModelPartConfig`), `meshes`
-  (imported `.obj` files), the mass-property source (computed, typed or
-  imported) and two switches: apply the mass properties and apply the
-  facets.
+  `SpacecraftModelConfig`. It holds `parts` (`ModelPartConfig`), `meshes`
+  (imported `.obj` files) and the mass-property source (computed, typed or
+  imported). It also holds two switches: apply the mass properties and
+  apply the facets.
 - **Primitives:** box, prism (regular n-gon), cylinder, cone, sphere,
   panel (a thin box), and a group of an imported `.obj` mesh. Each shape
   has its own local frame, centred on its bounding box.
@@ -169,13 +169,13 @@ Sensors and actuators are generic `SensorConfig`/`ActuatorConfig` records
     solid angle over the spherical cap (a Fibonacci spiral). The result
     comes with the binomial standard error `sqrt(p(1-p)/N)`.
   - `face_shadow_fraction(face, direction, samples)`: the fraction of a
-    face shaded from a direction, from stratified sample points on the
+    face shaded from a direction. It uses stratified sample points on the
     face, offset by 1e-6 of the model size along the normal. The standard
     error is reported the same way.
 - **Caching:** a `Scene` is cached per configuration and model hash.
-  Over a run, a direction's results are cached by direction rounded to
-  0.25 deg in the body frame, so an inertially fixed or Sun-pointing
-  attitude computes once per distinct direction. The cache bin is a
+  Over a run, the results are cached by direction, rounded to 0.25 deg
+  in the body frame. Thus an inertially fixed or Sun-pointing attitude
+  computes once for each distinct direction. The cache bin is a
   parameter, and its effect is part of the reported error.
 - **Performance** is measured on the largest bus template (the new
   template 32, 300 kg) and recorded in `compliance/validation/`.
@@ -203,9 +203,9 @@ The existing definitions are reused, with mounting added to them:
 
   A mount only adds what is missing, so nothing is defined twice.
 - **`model.equipment`:** a list of `MountedEquipmentConfig` (`name`,
-  `kind`, a mount, `mass_kg`, maturity) for equipment the scenario has no
-  definition for: a payload camera, an orbit thruster's nozzle, a
-  radiator, a generic unit. Its `kind` is one of `camera`, `antenna`,
+  `kind`, a mount, `mass_kg`, maturity). It is for equipment that the
+  scenario has no definition for: a payload camera, an orbit thruster's
+  nozzle, a radiator, a generic unit. Its `kind` is one of `camera`, `antenna`,
   `thruster`, `star_tracker`, `sun_sensor`, `solar_cell`, `radiator`,
   `unit`.
 - **`mounted_items(sc, configuration)`:** every mounted item with its
@@ -216,9 +216,9 @@ The existing definitions are reused, with mounting added to them:
     `rename_part` follows a rename everywhere, and the editor calls it.
   - Validation rejects a mount, pose, face property or equipment item
     that names a part the model does not have.
-- **The 3D model editor** draws every mounted item as a marker, with its
-  boresight and its field-of-view cone (or plume cone) as a translucent
-  mesh, and has an **Equipment** tab.
+- **The 3D model editor** draws every mounted item as a marker. It draws
+  the boresight and the field-of-view cone (or plume cone) of the item as
+  a translucent mesh. It has an **Equipment** tab.
 
 ### 2.3 Stowed and deployed configurations
 
@@ -311,10 +311,11 @@ Shared helpers:
 ### 3.2 Field of view and obstruction (`analyses/fov.py`)
 
 - **Static:** for each mounted sensor, camera and antenna, `cone_blockage`
-  from its position along its boresight, over its field of view, with the
-  part it is mounted on excluded. The result is the blocked fraction, the
-  parts that block it with their shares, and the standard error, in the
-  deployed configuration and optionally the stowed one. Model parts do
+  from its position along its boresight, over its field of view. The part
+  that it is mounted on is excluded. The result is the blocked fraction,
+  the parts that block it with their shares, and the standard error. It
+  is computed in the deployed configuration and optionally in the stowed
+  one. Model parts do
   not articulate (decision D-04), so "over the range of motion" means the
   two configurations.
 - **Over the run (`blinding`):** for each mount with exclusion angles, a
@@ -332,8 +333,8 @@ Shared helpers:
   when every star tracker is blinded at once. The summary gives each
   sensor's availability and the longest outage.
 - **Antenna obstruction:** during each pass, the ray from the antenna to
-  the ground station (the station's position in N, rotated into B by the
-  attitude), checked with `visible`. Series
+  the ground station, checked with `visible`. The station's position is
+  in N, rotated into B by the attitude. Series
   `<gs>.access_to_<sc>.antenna_obstructed` (0/1), shown with the link
   margin. A pass's obstructed time is reported.
 
@@ -373,13 +374,13 @@ Shared helpers:
 
 ### 3.4 Thrusters (`analyses/thrusters.py`)
 
-- **Authority:** for every thruster with a position and direction
-  (attitude thrusters, and orbit-thruster nozzles mounted as equipment),
-  the torque arm `r - r_c` and the 6 x N matrix
-  `[t; (r - r_c) x t] * F`.
+- **Authority:** the torque arm `r - r_c` and the 6 x N matrix
+  `[t; (r - r_c) x t] * F`. They are computed for every thruster with a
+  position and direction: attitude thrusters, and orbit-thruster nozzles
+  mounted as equipment.
 - **Centre-of-mass drift** with propellant use: the matrix at the
   beginning of life (full tank at `tank_position_b_m`) and at the end of
-  life (empty), with the change in each torque arm.
+  life (empty). The change in each torque arm is also given.
 - **Plume impingement:** a user-set plume half-angle per thruster.
   `cone_blockage` from the nozzle along `-tHat` gives the fraction of the
   cone each part intercepts. This is geometry only, with no plume flow
@@ -392,9 +393,9 @@ Shared helpers:
     margin policy, and `subsystem`, for grouping;
   - `model.mass_budget`: the policy, the system margin, the mass limit,
     and the limit's source text.
-- **The report:** the mass per part, per subsystem and in total, the
-  maturity margin of each, the total with margins, the system margin, and
-  the result against the limit. It is exported as CSV and JSON.
+- **The report:** the mass for each part, for each subsystem and in
+  total; the maturity margin of each; the total with margins; the system
+  margin; the result against the limit. It is exported as CSV and JSON.
 
 ### 3.6 Launcher compatibility (`analyses/launcher.py`)
 
@@ -456,11 +457,13 @@ Shared helpers:
   `m = m_sun - 2.5 log10(ratio)`. No specular term: it cannot be
   validated here (decision D-10).
 - **When it is computed:** for each ground station and optional
-  observer site, only while the observer is in darkness (the Sun below
-  the observer's horizon by at least a depression angle, a parameter
-  with the default 0 deg, geometric sunset: decision D-17), the
-  spacecraft is sunlit, and it is above the observer's horizon (minimum
-  elevation).
+  observer site, only when all of these are true:
+  - the observer is in darkness: the Sun is below the observer's horizon
+    by at least a depression angle;
+  - the depression angle is a parameter with the default 0 deg, geometric
+    sunset (decision D-17);
+  - the spacecraft is sunlit;
+  - the spacecraft is above the observer's horizon (minimum elevation).
 - **Outputs:** series `<site>.brightness_of_<sc>.visual_magnitude` (NaN
   when not visible) and events of kind `visible` on the Timeline.
 
@@ -473,14 +476,15 @@ the End of Life page, labelled as preliminary.
    with mass becomes a fragment. Its shape, dimensions and mass come from
    the model, and its material from the part.
 2. **Each fragment's trajectory:** planar flight over a spherical Earth
-   with point-mass gravity, starting from a circular-orbit speed and a
+   with point-mass gravity. It starts from a circular-orbit speed and a
    flight-path angle of zero (stated assumptions). The density is the US
    Standard Atmosphere 1976 table Basilisk ships, already in the app.
-   The drag coefficient is 1 on the mean projected area: for any convex
-   body tumbling randomly in Newtonian flow (`C_p = 2 cos^2`), the drag
-   averaged over orientations is `q S / 4`. `S / 4` is the mean projected
-   area (Cauchy's theorem), so `C_d = 1` on it. The derivation is in
-   `docs/models/reentry.md`.
+   The drag coefficient is 1 on the mean projected area. The reason: for
+   any convex body that tumbles randomly in Newtonian flow
+   (`C_p = 2 cos^2`), the drag averaged over orientations is `q S / 4`.
+
+   `S / 4` is the mean projected area (Cauchy's theorem), so `C_d = 1` on
+   it. The derivation is in `docs/models/reentry.md`.
 3. **Heating:** the Sutton–Graves stagnation-point flux
    `q_s = k sqrt(rho / R_n) V^3`, with `k = 1.748e-4 kg^0.5 / m` derived
    from Sutton and Graves's report (decision D-15).
@@ -489,16 +493,17 @@ the End of Life page, labelled as preliminary.
    - With a local flux `q_s cos(theta)` over the windward side, the heat
      absorbed by a randomly tumbling convex body is also `q_s S / 4`.
    - Re-radiation `epsilon sigma S T^4` has no sourced emissivity at
-     re-entry temperatures, so it is bracketed (decision D-14): each
+     re-entry temperatures, so it is bracketed (decision D-14). Each
      fragment is computed with none (demise-prone) and with
      `epsilon = 1` (survival-prone). The survival-prone bound is the one
      reported, the other beside it.
 4. **Demise:** a lumped-mass energy balance from 300 K. The fragment
    demises when the absorbed energy reaches `m [c_p (T_m - T_0) + h_f]`.
    Partial melting leaves the mass not yet melted.
-5. **Casualty:** a fragment that reaches the ground with more than the
-   cited kinetic-energy threshold adds `(sqrt(A_h) + sqrt(A_i))^2` to the
-   casualty area `A_c`, with `A_h` the cited human cross-section.
+5. **Casualty:** a fragment can reach the ground with more than the
+   cited kinetic-energy threshold. Such a fragment adds
+   `(sqrt(A_h) + sqrt(A_i))^2` to the casualty area `A_c`. `A_h` is the
+   cited human cross-section.
 6. **Risk:** `E_c = A_c * rho_pop`. The population density is entered by
    the user, with no default (decision D-16); without it the casualty
    area is given alone. The risk is compared with the cited threshold and
@@ -544,9 +549,9 @@ were left out (decision D-12 lists them).
 3. `model3d/equipment.py`, stowed `derive`, `model3d/materials.py`.
 4. Static checks: `fov`, `thrusters`, `mass_budget`, `launcher`. Then
    their CLI, API, findings and the Design checks page.
-5. Run analyses: the ephemeris and geometry helpers, `blinding` and
-   antenna obstruction, `disturbances` (with the recorders), `shading`
-   (with the in-run module), `exposure`, `brightness`. Then series,
+5. Run analyses: the ephemeris and geometry helpers; `blinding` and
+   antenna obstruction; `disturbances` (with the recorders); `shading`
+   (with the in-run module); `exposure`, `brightness`. Then series,
    events, CLI, API and the Model analyses tab.
 6. Re-entry on End of Life.
 7. The 3D model editor: the Equipment and Stowed tabs, materials and

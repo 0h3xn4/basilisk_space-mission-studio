@@ -194,9 +194,9 @@ Per Q6, the messages may show values.
 `PowerChoice` gets one more flag: `budgets`. When it is set,
 `apply_power` also writes the `budgets` section:
 
-- one item per placed unit with a power mode, `source_id` = the unit's
-  `fullId`, `subsystem` = the IDM subsystem, `mass_in_model` true when the
-  model import placed its shapes, else `mass_kg` from the unit;
+- one item for each placed unit with a power mode: `source_id` = the
+  unit's `fullId`; `subsystem` = the IDM subsystem; `mass_in_model` true
+  when the model import placed its shapes, else `mass_kg` from the unit;
 - one power mode per IDM equipment power mode the system modes use, with
   `average_w` = `peak_w` = the IDM power, source "IDM-CIC file `<name>`";
 - one system mode per IDM system mode, with its duty cycle; a unit the
@@ -211,12 +211,15 @@ The import records target `"budgets"` (`IMPORT_TARGETS`). The CLI gets
 
 - A **Budgets** area after Results, icon "budget", `Ctrl+5`. Timeline
   and Reports move to `Ctrl+6` and `Ctrl+7` (B-11).
-- Tabs: **Equipment** (an editable grid with a model/view table: name,
-  subsystem, bus, maturity, mass and source, and the power of each mode),
-  **Power** (the budget of the selected spacecraft per mode: rows, per
-  subsystem, per bus, totals, and an "unknown" badge with the reason),
-  **Mass** (the mass budget table of Design Checks, with the new lines),
-  **Propellant** (the `BudgetWidget`, moved from Run › Budget).
+- The tabs:
+  - **Equipment**: an editable grid with a model/view table (name,
+    subsystem, bus, maturity, mass and source, and the power of each
+    mode);
+  - **Power**: the budget of the selected spacecraft for each mode (rows,
+    for each subsystem, for each bus, totals, and an "unknown" badge with
+    the reason);
+  - **Mass**: the mass budget table of Design Checks, with the new lines;
+  - **Propellant**: the `BudgetWidget`, moved from **Run › Budget**.
 - The editor keeps the section through a channel like `set_operations`.
 - Every empty list has an `EmptyState`. Copy as CSV on each table.
 
@@ -224,9 +227,9 @@ The import records target `"budgets"` (`IMPORT_TARGETS`). The CLI gets
 
 Two pull requests, then the 2.11.0 release:
 
-- **PR A, core:** schema 5 and the migration, `schema/budgets.py`, the
-  power budget, the mass budget lines, the findings, the IDM-CIC import,
-  the CLI, the generators (ICD, field help, editor fields), the reference
+- **PR A, core:** schema 5 and the migration; `schema/budgets.py`; the
+  power budget; the mass budget lines; the findings; the IDM-CIC import;
+  the CLI; the generators (ICD, field help, editor fields); the reference
   tests, docs and the compliance records.
 - **PR B, window:** the Budgets area and its four pages, the moved tab,
   the GUI tests, `docs/ui/TEST_CHANGES.md`, the user manual pages.
