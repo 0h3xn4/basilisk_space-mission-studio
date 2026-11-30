@@ -10,6 +10,25 @@ fixes bugs.
 
 ## Unreleased
 
+## 2.18.0 (2026-11-30)
+
+SpaceMissionStudio 2.18.0 gives the operations planner a form and gives
+a gyroscope its angle error in the pointing budget. Scenario ›
+Operations edits the planner's activity types, targets, requests,
+scheduler, what-if events and verification tolerances on pages and in
+tables, so no feature of the app is hidden behind the JSON any more.
+Budgets › Pointing takes the time between attitude fixes, and Add
+Scenario Sensors then turns a gyroscope's rate noise into an angle
+error. Nothing that a run computes has changed.
+
+The User Manual, the reference pages, the Python API page and the
+developer documents are rewritten in Simplified Technical English, with
+their stale facts fixed. The compliance documents give the current
+counts again, and some texts of the window that sent you to the wrong
+place now name the right one. The scenario file stays at schema
+version 8. A spacecraft's budgets section moves to its own version 3,
+which 2.17.0 does not open.
+
 ### Added
 
 - **The operations section has a form: Scenario › Operations.** Until
@@ -30,8 +49,8 @@ fixes bugs.
   activity type, target, request or what-if event in one step. Targets ›
   Import... reads targets from a CSV or GeoJSON file, which only the
   library could do before. The JSON page's completion and help now know
-  the fields inside the operations lists too.
-
+  the fields inside the operations lists too. The feature-access page
+  has no hidden feature left.
 - **Budgets › Pointing gives a gyroscope its angle error.** Until now a
   gyroscope that Add Scenario Sensors added was "TBD": its rate noise
   gives an angle error only over a time. The pointing budget now has a
@@ -40,7 +59,7 @@ fixes bugs.
   that its rate noise builds up over that time: the rate noise (stated
   for a 1 s tick) times the square root of the time. The contributor's
   source gives the rule and its numbers. The budgets section is now at
-  its own version 3; older files open as before, and a file with version
+  its own version 3; older files open as before, and a section at version
   3 does not open in 2.17.0 or earlier. Template 38 is saved at version 3
   (one line); no result changes.
 
@@ -56,8 +75,16 @@ fixes bugs.
   data only when they need attention (**View › Status Bar: All
   Details** shows them always), the Scenario area has no validation line
   at its bottom (the **Problems** panel lists the problems), and Home
-  counts 47 templates.
-
+  counts 47 templates. The manual also names the buttons and lists as
+  the window shows them (**Work offline: no downloads**, **Enable
+  spherical-harmonics gravity (Earth, Mars)**, **Import IDM-CIC
+  model...**, the solar activity **Conservative: MSFC 95th percentile
+  (AD10 operations)**), says that a Mission Sequence report, a live 3D
+  run and a SIL run open their own view after the run, lists every file
+  of Reports › Exports and every import of the Reference data window,
+  and names the commands that feature access lists but the manual did
+  not (Apply the model, Size the heaters, Remove Operations Section, the
+  Time Cursor and Own Windows commands, and others).
 - **The reference pages and the Python API page are rewritten in the
   same Simplified Technical English.** Capabilities, the known
   limitations, data and standards, network use, feature access, template
@@ -69,16 +96,6 @@ fixes bugs.
   data, and download nothing), the bundled space weather is that of
   2026-11-19, and the known limits are those of this version, not of
   2.0.0. Every link and anchor into these pages still works.
-
-- **The compliance documents tell the current facts again.** In the
-  ECSS documents of `compliance/`, the counts that had aged are
-  corrected (329 package modules, 349 test designs, 47 templates, the
-  security items S-01 to S-18), with the coverage command CI runs, the
-  lint rules in use, the EUPL licence header and the code review guide's
-  file sizes. The text, the DRD sections and the generated parts are
-  unchanged.
-
-```markdown
 - **The developer documents are rewritten in the same Simplified
   Technical English.** `CONTRIBUTING.md`, the design system
   (`docs/DESIGN.md`), the developer guide and the other pages of
@@ -90,21 +107,15 @@ fixes bugs.
   SpaceMissionStudio's workflows and developer pages, and the design
   system says that the window has a menu bar and that the status bar
   shows the Basilisk version only when it needs attention.
-```
+- **The compliance documents tell the current facts again.** In the
+  ECSS documents of `compliance/`, the counts that had aged are
+  corrected (329 package modules, 349 test designs, 47 templates, the
+  security items S-01 to S-18), with the coverage command CI runs, the
+  lint rules in use, the EUPL licence header and the code review guide's
+  file sizes. The text, the DRD sections and the generated parts are
+  unchanged.
 
 ### Fixed
-
-- **A few more facts of the User Manual match the window.** The
-  manual now names the buttons and lists as the window shows them
-  (**Work offline: no downloads**, **Enable spherical-harmonics gravity
-  (Earth, Mars)**, **Import IDM-CIC model...**, the solar activity
-  **Conservative: MSFC 95th percentile (AD10 operations)**), says that
-  a Mission Sequence report, a live 3D run and a SIL run open their own
-  view after the run, lists every file of Reports › Exports and every
-  import of the Reference data window, and names the commands that
-  feature access lists but the manual did not (Apply the model, Size
-  the heaters, Remove Operations Section, the Time Cursor and Own
-  Windows commands, and others).
 
 - **Texts of the window that sent you to the wrong place.** Reports ›
   Exports said the starting orbits come from Tools › Export Orbits as
@@ -121,6 +132,60 @@ fixes bugs.
   dialog and the rule for an imported power budget) now name the Scenario
   area, and two filter boxes say "for example" instead of "e.g.". Only
   the words changed.
+
+### Who should update
+
+- **Anyone who plans operations:** the planner's inputs now have their
+  own pages under Scenario › Operations, with checks as you type, Undo
+  and renames that follow. Targets › Import... reads a CSV or GeoJSON
+  file of targets. You no longer need to edit the JSON.
+- **Anyone with a gyroscope in a pointing budget:** set the time between
+  attitude fixes on Budgets › Pointing, and Add Scenario Sensors gives
+  the gyroscope a number with its source, not "TBD".
+- **Anyone who reads the documents:** the User Manual, the reference
+  pages, the API page and the developer documents are shorter to read
+  and tell the facts of this version.
+- **Everyone else:** nothing that a run computes has changed. The 47
+  templates give their golden outputs unchanged, byte for byte.
+- **Compatibility:** the scenario format stays at version 8, and 2.18.0
+  opens every file that earlier versions saved. A spacecraft's budgets
+  section moves to its own version 3. 2.17.0 still opens a file that
+  2.18.0 saves without a budgets section, but it refuses one with a
+  budgets section (of the 47 templates, only template 38 has one). Keep
+  a copy for 2.17.0 if a colleague still uses it. The batch summary
+  keeps format 1.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.18.0_amd64.deb` replaces 2.17.0; on Windows, run
+  the 2.18.0 setup over 2.17.0. Check each against `SHA256SUMS-linux` or
+  `SHA256SUMS-windows`, or its signed provenance with `gh attestation
+  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`.
+
+### Known limits
+
+- **The first change to the dark theme with a scenario open** can still
+  add the error "JSON view: line 1, column 1: Expecting value" to the
+  Problems panel, as in 2.17.0. It was seen in a test run without a
+  screen, and it changes nothing in the scenario. A fix is in the
+  backlog.
+- **A few more texts of the window name a place differently from the
+  window,** for example a tooltip that speaks of the "Reference data
+  dialog" or the "Spacecraft editor". They are listed in the backlog.
+- **The pointing budget still adds up the numbers you give.** It does
+  not measure the errors of a run yet.
+- **One CI check of the Basilisk framework is still red on Windows,** as
+  in 2.17.0. The framework test
+  `LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling`
+  fails in the "Windows (MAX Python)" job with the MSVC 19.52 compiler.
+  It belongs to the framework, which SpaceMissionStudio never changes,
+  and the installers carry Basilisk 2.12.0 from PyPI.
+- **The bundled space weather is still 2.13.0's,** with observations to
+  2026-11-18: CelesTrak reset the connection when this release was
+  prepared. Fetch the current file in **Settings > Reference data**
+  before a drag study near today's date. Scenario › Environment shows
+  which file a run will read.
+- **pillow stays at 12.2.0,** the highest the qualified Basilisk allows;
+  its accepted advisories are listed, with the reason, in
+  `packaging/audit-exceptions.txt`.
 
 ## 2.17.0 (2026-11-30)
 
