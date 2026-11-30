@@ -16,6 +16,20 @@
   its cells are dense (about 40 hours); a page-by-page review of every
   PDF (about 6 hours). About 64 hours in all.
 
+- Thermal tables: a new row that validates (found by the strict field
+  test, decision FA-25). On a spacecraft's Thermal model, Add puts an
+  empty row in each table (nodes, faces, conductors, heat pipes,
+  radiative links, dissipation, heaters, cases, Monte Carlo
+  dispersions). The row has no name, no node and no value, so the
+  spacecraft does not validate until each needed cell is typed, and
+  Remove cannot be shown on its own. Give a new row a start that
+  validates, as Add does for a device: a free name, the first nodes for a
+  coupling, the first part with its node for a face, a value for each
+  number the kind needs. The design choice: what each kind of row starts
+  with. Then take the nine fields off `NOT_IN_A_FORM` in
+  `tests/gui/test_field_editability.py` and claim them on the page
+  `spacecraft_33`. About 3 hours with the tests.
+
 ## Later
 
 Not for an unattended run: these wait until phase A is done and the

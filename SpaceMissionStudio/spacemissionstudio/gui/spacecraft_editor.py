@@ -372,6 +372,9 @@ class SpacecraftEditorDialog(QDialog):
     # ImportRecord); the scenario keeps it (gui.scenario_editor). An embedded form sends it at once, a dialog
     # when accepted (pending_imports).
     import_recorded = Signal(object)
+    # An edit no field shows: the 3D model removed (Remove the model). A spacecraft's page applies it
+    # as any edit (FA-25: it applied only with the next other edit).
+    model_edited = Signal()
 
     def __init__(self, config: SpacecraftConfig | None = None, parent: QWidget | None = None,
                  other_spacecraft_names: list[str] | None = None, simulation_mode: str = "full_attitude",
@@ -2527,6 +2530,7 @@ class SpacecraftEditorDialog(QDialog):
     def _on_remove_model(self) -> None:
         self._model = None
         self._refresh_model_tab()
+        self.model_edited.emit()
 
     def _comms_pointing_to_dataclass(self) -> CommsPointingConfig | None:
         if not self.comms_pointing_group.isChecked():

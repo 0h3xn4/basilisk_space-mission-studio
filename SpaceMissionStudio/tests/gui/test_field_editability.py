@@ -1,0 +1,885 @@
+#
+#  SpaceMissionStudio
+#
+#  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+#
+#  Licensed under the EUPL
+#
+#  SPDX-License-Identifier: EUPL-1.2
+#
+#  The European Union Public Licence v. 1.2 is in the files LICENSE
+#  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+#  of every package. Third-party components, each under its own licence,
+#  are listed in THIRD_PARTY_NOTICES.
+#
+#
+#
+#
+
+"""Every field of the scenario file is editable in the app's forms (the
+owner, 2026-11-30; decision FA-25; ``docs/reference/feature-access.md``,
+"What the tests check").
+
+Each test opens a template in the form that edits it (the Scenario editor,
+the 3D model editor or the Budgets area), changes every field there as a
+user does (a spin box's value, a text, a choice, a tick, a table cell
+through the editor its delegate gives, Add and Remove), reads the scenario
+back as Save does and checks the field took the value, in the unit the
+form shows (``tests/field_probe.py``). A field passes when:
+
+- a value: a widget changed it to the value set (and a choice field
+  offers each of its allowed values);
+- a list of records: Add adds an entry and Remove takes one away;
+- an optional record: a widget adds or removes it.
+
+:data:`CLAIMS` says which page proves which fields. A field no page
+proves is in :data:`NOT_IN_A_FORM` with its reason: a record the app
+writes, a dedicated dialog that another test drives, or a backlog item.
+"""
+
+from __future__ import annotations
+
+import copy
+import dataclasses
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from test_feature_access import _scenario_fields  # noqa: E402
+
+_TEMPLATES = Path(__file__).resolve().parents[2] / "spacemissionstudio" / "scenarios" / "templates"
+
+
+def _template(prefix: str) -> str:
+    return next(path.name for path in _TEMPLATES.glob(f"{prefix}_*.json"))
+
+
+# -- the pages -----------------------------------------------------------------------------------
+
+def _answer_dialogs(monkeypatch) -> None:
+    """Every modal dialog answered as a user who accepts what it offers: Yes, OK, the first choice, a
+    colour; no file (a file chooser's fields are another test's, :data:`NOT_IN_A_FORM`)."""
+    from PySide6.QtGui import QColor
+    from PySide6.QtWidgets import QColorDialog, QDialog, QFileDialog, QInputDialog, QMenu, QMessageBox
+
+    yes = QMessageBox.StandardButton.Yes
+    for name in ("question", "information", "warning", "critical"):
+        monkeypatch.setattr(QMessageBox, name, staticmethod(lambda *a, **k: yes))
+    monkeypatch.setattr(QDialog, "exec", lambda self, *a: QDialog.DialogCode.Accepted)
+    monkeypatch.setattr(QMessageBox, "exec", lambda self, *a: yes)
+    monkeypatch.setattr(QMenu, "exec", lambda *a, **k: None)
+    monkeypatch.setattr(QInputDialog, "getText", staticmethod(lambda *a, **k: ("probe-name", True)))
+    monkeypatch.setattr(QInputDialog, "getMultiLineText", staticmethod(lambda *a, **k: ("a probe's reason", True)))
+    monkeypatch.setattr(QInputDialog, "getItem", staticmethod(
+        lambda parent, title, label, items, *a, **k: (items[0] if items else "", True)))
+    monkeypatch.setattr(QInputDialog, "getDouble", staticmethod(lambda *a, **k: (1.0, True)))
+    monkeypatch.setattr(QInputDialog, "getInt", staticmethod(lambda *a, **k: (1, True)))
+    for name in ("getOpenFileName", "getSaveFileName"):
+        monkeypatch.setattr(QFileDialog, name, staticmethod(lambda *a, **k: ("", "")))
+    monkeypatch.setattr(QFileDialog, "getOpenFileNames", staticmethod(lambda *a, **k: ([], "")))
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", staticmethod(lambda *a, **k: ""))
+    monkeypatch.setattr(QColorDialog, "getColor", staticmethod(lambda *a, **k: QColor(10, 120, 200)))
+
+
+def _scenario(template: str, mutate):
+    from spacemissionstudio.schema.scenario import load_scenario
+
+    scenario = load_scenario(_TEMPLATES / template)
+    if mutate is not None:
+        mutate(scenario)
+    return scenario
+
+
+class EditorPage:
+    """Pages of the Scenario editor: "general", "environment", "spacecraft" (the list), "spacecraft N"
+    (a spacecraft's form), "stations", "station N", "sequence", "monte_carlo", "operations"."""
+
+    def __init__(self, name: str, scenario, pages: tuple) -> None:
+        from spacemissionstudio.gui.scenario_editor import ScenarioEditorWidget
+
+        self.name, self.scenario, self.pages = name, scenario, pages
+        self.editor = ScenarioEditorWidget()
+        self.editor.resize(1400, 900)  # [px]
+        self.editor.show()
+
+    def load(self) -> None:
+        editor = self.editor
+        editor.spacecraft_list.close_model_editors()
+        editor.from_scenario(copy.deepcopy(self.scenario))
+        tree = editor.page_tree
+        for item, _page in list(tree.items()):  # a page is built when first shown
+            tree.tree.setCurrentItem(item)
+        for page in self.pages:
+            kind, _, number = page.partition(" ")
+            if kind == "spacecraft" and number:
+                editor.show_spacecraft(int(number))
+                editor._spacecraft_nodes[int(number)].form.build_sections()
+            elif kind == "station" and number:
+                editor.show_station(int(number))
+        steps = editor.mission_sequence_editor.tree
+        if steps.topLevelItemCount():
+            steps.setCurrentItem(steps.topLevelItem(0))
+        tree.tree.setCurrentItem(editor.scenario_item)
+
+    def root(self) -> list:
+        editor, found = self.editor, []
+        for page in self.pages:
+            kind, _, number = page.partition(" ")
+            if kind == "spacecraft" and number:
+                found.append(editor._spacecraft_nodes[int(number)].form)
+            elif kind == "station" and number:
+                found.append(editor._station_nodes[int(number)].form)
+            elif kind == "operations":
+                found += [p.widget for p in editor.operations_editor.pages]
+            else:
+                found.append({"general": editor.scenario_page, "environment": editor.environment_page,
+                              "spacecraft": editor.spacecraft_page, "stations": editor.ground_station_page,
+                              "sequence": editor.mission_sequence_page, "monte_carlo": editor.monte_carlo_page,
+                              "assumptions": editor.assumptions_page}[kind])
+        return found
+
+    def read(self):
+        editor = self.editor
+        editor.flush_forms()
+        if editor._form_errors:
+            raise ValueError(next(iter(editor._form_errors.values())))
+        return editor.draft_scenario()
+
+    def skip(self, widget) -> bool:
+        return widget is self.editor.json_view or widget is self.editor.page_tree.tree
+
+    def settle_root(self):
+        return self.editor
+
+    def extra_probes(self) -> list:
+        return []
+
+    def close(self) -> None:
+        self.editor.spacecraft_list.close_model_editors()
+        self.editor.close()
+        self.editor.deleteLater()
+
+
+class ModelPage(EditorPage):
+    """The 3D model editor of spacecraft ``row``, read as its OK applies it (the model and the
+    devices' mounts)."""
+
+    volatile = True  # the part form is built again on some edits: its widgets are found again after each
+
+    def __init__(self, name: str, scenario, where) -> None:
+        self.name, self.scenario, self.dialog = name, scenario, None
+        self.row, self.pick = (where, "") if isinstance(where, int) else where
+
+    def load(self) -> None:
+        from PySide6.QtWidgets import QWidget
+
+        from spacemissionstudio.gui import model_editor_dialog
+        from spacemissionstudio.gui.model_editor_dialog import ModelEditorDialog
+
+        class _NoView(QWidget):  # the 3D view draws, it edits nothing: a web page for each reload is spared
+            def show_model(self, *_args, **_kwargs) -> None:
+                pass
+
+        if self.dialog is not None:
+            self.dialog.discard()
+            self.dialog.deleteLater()
+        self._view = getattr(self, "_view", model_editor_dialog.ModelViewWidget)
+        model_editor_dialog.ModelViewWidget = _NoView
+        self.config = copy.deepcopy(self.scenario.spacecraft[self.row])
+        self.dialog = ModelEditorDialog(self.config.model, spacecraft_name=self.config.name, base_dir=lambda: None,
+                                        simulation_mode=self.scenario.simulation_mode, devices=self.config)
+        self.dialog.show()
+        if self.pick == "mesh":  # the first part from a mesh: its form has the scale
+            self.dialog.parts_list.setCurrentRow(next(i for i, part in enumerate(self.config.model.parts)
+                                                      if part.shape == "mesh"))
+        elif self.pick:  # the Equipment tab's first row of a device of this kind ("sensors", "rf_link")
+            tab = self.dialog.equipment_tab
+            tab.list.setCurrentRow(next(i for i, row in enumerate(tab._rows) if row[0] == self.pick))
+
+    def root(self):
+        return self.dialog
+
+    def read(self):
+        from spacemissionstudio.gui.model_editor_dialog import apply_device_mounts
+
+        config = copy.deepcopy(self.config)
+        config.model = self.dialog.model()
+        apply_device_mounts(config, self.dialog.devices())
+        return config
+
+    def skip(self, widget) -> bool:
+        return False
+
+    def settle_root(self):
+        return self.dialog
+
+    def close(self) -> None:
+        from spacemissionstudio.gui import model_editor_dialog
+
+        if self.dialog is not None:
+            self.dialog.discard()
+            self.dialog.deleteLater()
+        model_editor_dialog.ModelViewWidget = getattr(self, "_view", model_editor_dialog.ModelViewWidget)
+
+
+class BudgetsPage(EditorPage):
+    """A tab of the Budgets area ("where": 0 Equipment, 3 Pointing), wired to a Scenario editor as the
+    window wires it (``MainWindow._on_budgets_edited``)."""
+
+    def __init__(self, name: str, scenario, tab: int) -> None:
+        from spacemissionstudio.gui.budgets_area import BudgetsViews
+        from spacemissionstudio.gui.scenario_editor import ScenarioEditorWidget
+
+        self.name, self.scenario, self.tab = name, scenario, tab
+        self.editor = ScenarioEditorWidget()
+        self.views = BudgetsViews()
+        self.views.resize(1400, 900)  # [px]
+        self.views.show()
+        self.views.budgets_edited.connect(self.editor.set_budgets)
+        self.editor.changed.connect(lambda: self.views.set_scenario(None, self.editor.draft_scenario()))
+
+    def load(self) -> None:
+        self.editor.from_scenario(copy.deepcopy(self.scenario))
+        self.views.set_scenario(None, self.editor.draft_scenario())
+        self.views.setCurrentIndex(self.tab)
+
+    def root(self):
+        return self.views.widget(self.tab)
+
+    def read(self):
+        return self.editor.draft_scenario()
+
+    def skip(self, widget) -> bool:
+        return False
+
+    def settle_root(self):
+        return self.views
+
+    def close(self) -> None:
+        self.views.close()
+        self.views.deleteLater()
+        self.editor.deleteLater()
+
+
+def make_page(name: str):
+    kind, prefix, where, mutate, _claims = PAGES[name]
+    scenario = _scenario(_template(prefix), mutate)
+    if kind == "model":
+        return ModelPage(name, scenario, where)
+    if kind == "budgets":
+        return BudgetsPage(name, scenario, where)
+    return EditorPage(name, scenario, where)
+
+
+def probe_page(name: str, qapp) -> list:
+    """The probes' results on page ``name``."""
+    import field_probe as fp
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    def settle_events() -> None:
+        qapp.processEvents()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+    page = make_page(name)
+    try:
+        return fp.Prober(page, settle_events).run()
+    finally:
+        page.close()
+        settle_events()
+
+
+def claimed(claims) -> list:
+    """The (record, field) keys of ``claims``, without the fields of :data:`NOT_IN_A_FORM`."""
+    import field_probe as fp
+
+    keys = []
+    for claim in claims:
+        record, _, field = claim.partition(".")
+        fields = [field] if field else [f.name for f in dataclasses.fields(fp._record_class(record))
+                                        if fp.field_shape(record, f.name) != "record"]
+        keys += [(record, f) for f in fields if (record, f) not in NOT_IN_A_FORM]
+    return keys
+
+
+def failures(name: str, results: list) -> list:
+    """What does not pass of what page ``name`` claims: (record, field, why)."""
+    import field_probe as fp
+
+    keys = claimed(PAGES[name][4])
+    verdicts = fp.evaluate(results, keys, set())
+    gaps = fp.enum_gaps(verdicts, {})
+    found = []
+    for key in keys:
+        verdict = verdicts[key]
+        why = []
+        if verdict.shape == "list" and not (verdict.added and verdict.removed):
+            why.append(f"list: Add {'works' if verdict.added else 'missing'}, Remove "
+                       f"{'works' if verdict.removed else 'missing'}")
+        elif verdict.shape == "optional" and not (verdict.added or verdict.removed):
+            why.append("optional record: no widget adds or removes it")
+        elif verdict.shape == "value" and not verdict.edited:
+            why.append("no widget changes it")
+        if key in gaps:
+            why.append(f"choices not offered: {gaps[key]}")
+        why += [p for p in verdict.problems if p.startswith("unit:")]
+        if why:
+            found.append((*key, "; ".join(why)))
+    return found
+
+
+# -- what each page proves ------------------------------------------------------------------------
+
+# A template gives a page what it needs to show a field: these add what no template holds.
+
+def _third_spacecraft(scenario) -> None:
+    """A third spacecraft, so a chief can be picked among two."""
+    extra = copy.deepcopy(scenario.spacecraft[-1])
+    extra.name = "follower-2"
+    extra.phasing_keeping = extra.roe_formation = None
+    scenario.spacecraft.append(extra)
+
+
+def _third_spacecraft_and_a_second_target(scenario) -> None:
+    """A chief to pick among two, and an ROE target after the first (whose start is day 0)."""
+    _third_spacecraft(scenario)
+    roe = scenario.spacecraft[1].roe_formation
+    later = copy.deepcopy(roe.targets[0])
+    later.start_day = 2.0
+    roe.targets.append(later)
+
+
+def _second_spacecraft(scenario) -> None:
+    """A second spacecraft, so a requirement can name another."""
+    extra = copy.deepcopy(scenario.spacecraft[0])
+    extra.name = "sat-2"
+    scenario.spacecraft.append(extra)
+
+
+def _second_station_and_a_gain_table(scenario) -> None:
+    """A second ground station to point at, and an antenna given by its gain table."""
+    station = copy.deepcopy(scenario.ground_stations[0])
+    station.name = "second-gs"
+    scenario.ground_stations.append(station)
+    rf = scenario.spacecraft[0].rf_link
+    rf.antenna_pattern, rf.antenna_boresight_b = "table", [0.0, 0.0, 1.0]
+    rf.antenna_gain_table = [[0.0, 6.0], [30.0, 4.0], [60.0, 0.0], [90.0, -6.0]]
+
+
+def _sun_heading_bound(scenario) -> None:
+    """The Sun heading's navigation error with a bound, so its step can be set."""
+    nav = scenario.spacecraft[0].navigation_error
+    nav.sun_bound_deg = 1.0
+
+
+def _radiative_link(scenario) -> None:
+    from spacemissionstudio.schema.thermal import ThermalRadiativeLinkConfig
+
+    thermal = scenario.spacecraft[0].thermal
+    thermal.radiative_links.append(ThermalRadiativeLinkConfig("rad-1", thermal.nodes[0].name, thermal.nodes[1].name,
+                                                              0.05))
+
+
+def _thermal_tables(scenario) -> None:
+    """A confidence for the thermal Monte Carlo, a specific heat table and a conductor of a material with
+    its conductivity table: blank cells in the template."""
+    from spacemissionstudio.schema.thermal import ThermalConductorConfig
+
+    thermal = scenario.spacecraft[0].thermal
+    thermal.monte_carlo.confidence = 0.9
+    thermal.nodes[0].specific_heat_table = [[0.0, 900.0], [50.0, 950.0]]
+    thermal.conductors.append(ThermalConductorConfig(
+        name="probe rod", a="bus", b="battery", kind="material", material="aluminium_6061_t6",
+        conductivity_table=[[0.0, 150.0], [100.0, 160.0]], length_m=0.1, section_m2=0.0001))
+
+
+def _observer(scenario) -> None:
+    from spacemissionstudio.schema.scenario import ObserverSiteConfig
+
+    scenario.spacecraft[0].model_analyses.observers.append(ObserverSiteConfig("obs-1", 48.0, 11.0, 500.0, 15.0))
+
+
+def _model_extras(scenario) -> None:
+    """A material of the model's own, a face property, and typed mass properties."""
+    from spacemissionstudio.schema.scenario import FacePropertyConfig, MaterialConfig, ModelMassPropertiesConfig
+
+    model = scenario.spacecraft[0].model
+    model.materials.append(MaterialConfig("probe-alloy", density_kg_m3=2700.0, melting_temperature_k=850.0,
+                                          heat_of_fusion_j_kg=390000.0, specific_heat_j_kg_k=900.0, emissivity=0.1,
+                                          solar_absorptance=0.2, ao_erosion_yield_cm3_atom=1e-24, source="probe"))
+    model.face_properties.append(FacePropertyConfig(model.parts[0].name, "+x", "probe-alloy", 0.2, 0.1))
+    model.mass_properties_source = "typed"
+    model.mass_properties = ModelMassPropertiesConfig(50.0, [0.0, 0.0, 0.1], [2.0, 0, 0, 0, 2.0, 0, 0, 0, 2.0])
+
+
+def _locks_and_what_ifs(scenario) -> None:
+    """A locked activity, a what-if event and a detector, which the template does not hold."""
+    from spacemissionstudio.schema.operations import DetectorConfig, LockedActivityConfig, WhatIfConfig
+
+    ops = scenario.operations
+    ops.locked.append(LockedActivityConfig("lock-1", ops.spacecraft[0].spacecraft, ops.activity_types[0].name,
+                                           "2030-06-04T10:00:00Z", "2030-06-04T10:05:00Z",
+                                           target=ops.targets[0].name))
+    ops.what_if.append(WhatIfConfig("station_outage", at_utc="2030-06-05T00:00:00Z",
+                                    until_utc="2030-06-05T06:00:00Z", station=ops.stations[0].station))
+    ops.spacecraft[0].detector = DetectorConfig(5.5, 580.0, 2.0)
+    day = ("2030-06-04T00:00:00Z", "2030-06-05T00:00:00Z")
+    ops.targets[0].valid_utc = list(day)
+    ops.requests[0].window_utc = list(day)
+    for station in ops.stations:
+        station.unavailable_utc = [list(day)]
+    ops.spacecraft[0].exclusions_utc = [list(day)]
+    area = copy.deepcopy(ops.targets[1])
+    area.name, area.kind = "probe-area", "polygon"
+    area.latitude_deg = area.longitude_deg = None
+    area.cell_km, area.min_coverage, area.valid_utc = 10.0, 0.5, list(day)
+    area.vertices_deg = [[51.0, 4.0], [51.0, 5.0], [52.0, 5.0], [52.0, 4.0]]
+    ops.targets.insert(0, area)
+    other = copy.deepcopy(next(a for a in ops.activity_types if a.name == ops.requests[0].activity))
+    other.name = "star cal 2"  # a second activity the request can take
+    ops.activity_types.append(other)
+
+
+def _no_pointing_budget(scenario) -> None:
+    """The budgets section without its pointing budget, so Add Pointing Budget makes one."""
+    scenario.spacecraft[0].budgets.pointing = None
+
+
+# name: (kind, template, where, mutate, claims). The kind is "editor" (the Scenario editor: "where" lists
+# its pages), "model" (the 3D model editor of spacecraft "where") or "budgets" (the Budgets area's tab
+# "where": 0 Equipment, 3 Pointing). A claim is "Record" (each field of it) or "Record.field".
+PAGES: dict[str, tuple] = {
+    "general": ("editor", "23", ("general", "environment", "spacecraft", "stations", "station 0"), None,
+         ("Scenario.name", "Scenario.epoch_utc", "Scenario.simulation_mode", "Scenario.spacecraft",
+          "Scenario.ground_stations", "Scenario.description", "GravityConfig", "GroundStationConfig",
+          "SpaceWeatherConfig", "SimSettings")),
+    "sequence": ("editor", "46", ("sequence",), None,
+         ("Scenario.mission_sequence", "Command")),
+    "monte_carlo": ("editor", "37", ("monte_carlo",), _second_spacecraft,
+         ("MonteCarloConfig", "DispersionConfig", "MonteCarloRequirementConfig")),
+    "operations": ("editor", "35", ("operations",), _locks_and_what_ifs,
+         ("Scenario.operations", "HorizonConfig", "GeometryConfig", "OperationsConfig.targets",
+          "OperationsConfig.activity_types", "OperationsConfig.requests", "OperationsConfig.stations",
+          "OperationsConfig.what_if", "TargetConfig", "ActivityTypeConfig", "RequestConfig.name",
+          "RequestConfig.activity", "RequestConfig.priority", "RequestConfig.count", "RequestConfig.per",
+          "RequestConfig.window_utc", "RequestConfig.at_utc", "RequestConfig.enabled", "StationPlanningConfig",
+          "SpacecraftPlanningConfig.default_pointing", "SpacecraftPlanningConfig.contact_activity",
+          "SpacecraftPlanningConfig.contact_priority", "SpacecraftPlanningConfig.min_soc",
+          "SpacecraftPlanningConfig.max_activities_per_orbit", "SpacecraftPlanningConfig.max_activities_per_day",
+          "SpacecraftPlanningConfig.max_contact_s_per_day", "SpacecraftPlanningConfig.exclusions_utc",
+          "SpacecraftPlanningConfig.star_tracker_exclusion", "AgilityConfig", "DetectorConfig",
+          "ContingencyConfig", "SchedulerConfig", "WhatIfConfig", "VerificationConfig")),
+    "operations_36": ("editor", "36", ("operations",), None,
+         ("RequestConfig.spacecraft", "OperationsConfig.spacecraft", "SpacecraftPlanningConfig.spacecraft",
+          "SpacecraftPlanningConfig.detector")),
+    "spacecraft_23": ("editor", "23", ("spacecraft 0",), None,
+         ("SpacecraftConfig.name", "SpacecraftConfig.dry_mass_kg", "SpacecraftConfig.inertia_kg_m2",
+          "SpacecraftConfig.center_of_mass_b_m", "SpacecraftConfig.sigma_bn_init",
+          "SpacecraftConfig.omega_bn_b_init_rad_s", "SpacecraftConfig.enable_drag",
+          "SpacecraftConfig.drag_coeff", "SpacecraftConfig.drag_area_m2", "SpacecraftConfig.enable_srp",
+          "SpacecraftConfig.srp_coeff", "SpacecraftConfig.srp_area_m2", "SpacecraftConfig.facets",
+          "SpacecraftConfig.enable_gravity_gradient", "SpacecraftConfig.sensors", "SpacecraftConfig.actuators",
+          "SpacecraftConfig.fsw_mode", "SpacecraftConfig.fsw_params", "SpacecraftConfig.control_params",
+          "SpacecraftConfig.power", "SpacecraftConfig.rf_link", "SpacecraftConfig.data_handling",
+          "SpacecraftConfig.station_keeping", "SpacecraftConfig.geo_station_keeping",
+          "SpacecraftConfig.optical_navigation", "SpacecraftConfig.landmark_navigation",
+          "SpacecraftConfig.constant_thrust", "SpacecraftConfig.navigation_error",
+          "SpacecraftConfig.propellant_budget", "SpacecraftConfig.model_analyses", "OrbitIC.type",
+          "OrbitIC.semi_major_axis_km", "OrbitIC.eccentricity", "OrbitIC.inclination_deg", "OrbitIC.raan_deg",
+          "OrbitIC.arg_periapsis_deg", "OrbitIC.anomaly_type", "OrbitIC.true_anomaly_deg",
+          "OrbitIC.mean_anomaly_deg", "OrbitIC.position_km", "OrbitIC.velocity_km_s", "FacetConfig",
+          "SensorConfig.kind", "SensorConfig.name", "SensorConfig.params", "ActuatorConfig.kind",
+          "ActuatorConfig.name", "ActuatorConfig.params", "PowerConfig", "RFLinkConfig.tx_power_w",
+          "RFLinkConfig.frequency_hz", "RFLinkConfig.data_rate_bps", "RFLinkConfig.tx_antenna_gain_dbi",
+          "RFLinkConfig.implementation_loss_db", "RFLinkConfig.required_ebno_db",
+          "RFLinkConfig.antenna_beamwidth_deg", "RFLinkConfig.antenna_front_to_back_db",
+          "RFLinkConfig.antenna_boresight_b", "DataHandlingConfig.storage_capacity_gbit",
+          "DataHandlingConfig.transmitter_power_w", "InstrumentConfig", "StationKeepingConfig",
+          "GeoStationKeepingConfig", "OpticalNavigationConfig", "LandmarkNavigationConfig",
+          "ConstantThrustConfig", "MagneticMomentumManagementConfig", "NavigationErrorConfig.attitude_bound_deg",
+          "NavigationErrorConfig.rate_bound_deg_s", "NavigationErrorConfig.sun_bound_deg",
+          "NavigationErrorConfig.position_bound_m", "NavigationErrorConfig.velocity_bound_m_s",
+          "NavigationErrorConfig.seed", "PropellantBudgetConfig", "ModelAnalysesConfig.sensor_blinding",
+          "ModelAnalysesConfig.disturbance_torques", "ModelAnalysesConfig.residual_dipole_a_m2",
+          "ModelAnalysesConfig.samples")),
+    "spacecraft_05": ("editor", "05", ("spacecraft 1",), _third_spacecraft,
+         ("SpacecraftConfig.phasing_keeping", "PhasingKeepingConfig")),
+    "spacecraft_29": ("editor", "29", ("spacecraft 1",), _third_spacecraft_and_a_second_target,
+         ("SpacecraftConfig.roe_formation", "RoeFormationConfig", "RoeTargetConfig")),
+    "spacecraft_12": ("editor", "12", ("spacecraft 0",), None,
+         ("MomentumDumpingConfig", "SpacecraftConfig.fuel_tank", "FuelTankConfig")),
+    "spacecraft_19": ("editor", "19", ("spacecraft 0",), _second_station_and_a_gain_table,
+         ("RFLinkConfig.antenna_pattern", "RFLinkConfig.antenna_gain_table", "SpacecraftConfig.comms_pointing",
+          "CommsPointingConfig")),
+    "spacecraft_26": ("editor", "26", ("spacecraft 0",), None,
+         ("DataHandlingConfig.instruments",)),
+    "spacecraft_27": ("editor", "27", ("spacecraft 0",), None,
+         ("SpacecraftConfig.solar_arrays", "SolarArrayConfig")),
+    "spacecraft_32": ("editor", "32", ("spacecraft 0",), _observer,
+         ("ModelAnalysesConfig.antenna_obstruction", "ModelAnalysesConfig.array_shading",
+          "ModelAnalysesConfig.surface_exposure", "ModelAnalysesConfig.brightness",
+          "ModelAnalysesConfig.observers", "ObserverSiteConfig")),
+    "spacecraft_33": ("editor", "33", ("spacecraft 0",), _radiative_link,
+         ("SpacecraftConfig.thermal", "ThermalNodeConfig.name", "ThermalNodeConfig.capacitance_j_k",
+          "ThermalNodeConfig.mass_kg", "ThermalNodeConfig.specific_heat_j_kg_k", "ThermalNodeConfig.material",
+          "ThermalNodeConfig.operating_c", "ThermalNodeConfig.survival_c", "ThermalNodeConfig.initial_c",
+          "ThermalFaceConfig", "ThermalConductorConfig.name", "ThermalConductorConfig.a",
+          "ThermalConductorConfig.b", "ThermalConductorConfig.conductance_w_k",
+          "ThermalConductorConfig.material", "ThermalConductorConfig.conductivity_w_m_k",
+          "ThermalConductorConfig.length_m", "ThermalConductorConfig.section_m2",
+          "ThermalConductorConfig.contact_area_m2", "ThermalConductorConfig.contact_coefficient_w_m2_k",
+          "ThermalHeatPipeConfig", "ThermalRadiativeLinkConfig", "ThermalDissipationConfig",
+          "ThermalHeaterConfig", "ThermalEnvironmentConfig", "ThermalSolverConfig", "ThermalCaseConfig")),
+    "spacecraft_34": ("editor", "34", ("spacecraft 0",), _thermal_tables,
+         ("ThermalNodeConfig.specific_heat_table", "ThermalConductorConfig.conductivity_table",
+          "ThermalMonteCarloConfig", "ThermalDispersionConfig")),
+    "spacecraft_38": ("editor", "38", ("spacecraft 0",), None,
+         ("SpacecraftConfig.model",)),
+    "spacecraft_39": ("editor", "39", ("spacecraft 0",), None,
+         ("OrbitIC.tle_line1", "OrbitIC.tle_line2")),
+    "spacecraft_41": ("editor", "41", ("spacecraft 0",), _sun_heading_bound,
+         ("NavigationErrorConfig.attitude_step_deg", "NavigationErrorConfig.rate_step_deg_s",
+          "NavigationErrorConfig.sun_step_deg", "NavigationErrorConfig.position_step_m",
+          "NavigationErrorConfig.velocity_step_m_s")),
+    "model_28": ("model", "28", 0, None,
+         ("SensorConfig.mount", "MountConfig", "ActuatorConfig.mount", "SpacecraftModelConfig.parts",
+          "SpacecraftModelConfig.mass_properties_source", "SpacecraftModelConfig.mass_properties",
+          "SpacecraftModelConfig.apply_mass_properties", "SpacecraftModelConfig.apply_facets",
+          "SpacecraftModelConfig.equipment", "SpacecraftModelConfig.stowed", "SpacecraftModelConfig.materials",
+          "SpacecraftModelConfig.mass_budget", "SpacecraftModelConfig.launcher", "ModelPartConfig.name",
+          "ModelPartConfig.dimensions_m", "ModelPartConfig.sides", "ModelPartConfig.position_b_m",
+          "ModelPartConfig.rotation_deg", "ModelPartConfig.visible", "ModelPartConfig.mass_kg",
+          "ModelPartConfig.distribution", "ModelPartConfig.counts_toward_mass",
+          "ModelPartConfig.in_surface_model", "ModelPartConfig.excluded_faces", "ModelPartConfig.drag_coeff",
+          "ModelPartConfig.specular_coeff", "ModelPartConfig.diffuse_coeff", "ModelPartConfig.material",
+          "ModelPartConfig.maturity", "ModelPartConfig.subsystem", "ModelMassPropertiesConfig",
+          "MountedEquipmentConfig", "PartPoseConfig", "MaterialConfig", "MassBudgetConfig.limit_source",
+          "LauncherConfig.shape", "LauncherConfig.diameter_m", "LauncherConfig.height_m",
+          "LauncherConfig.origin_b_m", "LauncherConfig.axis_b", "LauncherConfig.mass_limit_kg",
+          "LauncherConfig.com_height_limit_m", "LauncherConfig.com_lateral_limit_m", "LauncherConfig.source")),
+    "model_32": ("model", "32", 0, _model_extras,
+         ("SpacecraftModelConfig.face_properties", "FacePropertyConfig",
+          "MassBudgetConfig.system_margin_percent", "MassBudgetConfig.mass_limit_kg", "LauncherConfig.width_m",
+          "LauncherConfig.depth_m", "LauncherConfig.profile", "LauncherConfig.width_axis_b")),
+    "model_43": ("model", "43", 0, None,
+         ("ModelPartConfig.segments",)),
+    "model_mesh": ("model", "43", (0, "mesh"), None,
+         ("ModelPartConfig.scale",)),
+    "model_antenna": ("model", "23", (0, "rf_link"), None,
+         ("RFLinkConfig.antenna_mount",)),
+    "budgets_equipment": ("budgets", "38", 0, None,
+         ("BudgetBusConfig", "SourcedValue", "BudgetsConfig.equipment", "BudgetsConfig.modes",
+          "BudgetEquipmentConfig", "BudgetPowerModeConfig", "BudgetModeConfig",
+          "PointingRequirementConfig.modes", "PointingContributorConfig.equipment")),
+    "budgets_pointing": ("budgets", "38", 3, None,
+         ("PointingConfig", "PointingRequirementConfig.name", "PointingRequirementConfig.index",
+          "PointingRequirementConfig.kind", "PointingRequirementConfig.axis",
+          "PointingRequirementConfig.interpretation", "PointingContributorConfig.name",
+          "PointingContributorConfig.kind", "PointingContributorConfig.behaviour",
+          "PointingContributorConfig.distribution", "PointingContributorConfig.mean_arcsec",
+          "PointingContributorConfig.spread_arcsec", "PointingContributorConfig.group")),
+    "budgets_add": ("budgets", "23", 0, None,
+         ("SpacecraftConfig.budgets",)),
+    "budgets_add_pointing": ("budgets", "38", 3, _no_pointing_budget,
+         ("BudgetsConfig.pointing",)),
+}
+
+# Fields no page proves, each with its reason (the page's table "Scenario fields without a form" says the
+# same). A reason names the test that drives the field's own dialog or action, or the backlog item.
+_RECORD = "a record the app writes, not an input"
+_THERMAL_ROWS = ("Add on a thermal table makes an empty row that does not validate until every needed cell is "
+                 "typed: backlog item \"Thermal tables: a new row that validates\"")
+NOT_IN_A_FORM: dict[tuple, str] = {
+    ("Scenario", "schema_version"): "the file format's version, written on save",
+    ("Scenario", "configuration"): "not in the file: read from the configuration file config_file names",
+    ("Scenario", "config_file"): "Scenario › Assumptions picks the file in a file dialog "
+                                 "(tests/gui/test_assumptions_page.py::test_the_editor_takes_the_pages_file_and_its_values)",
+    **{("Scenario", f): f"{_RECORD}: Reports › Flight Software › Export... (tests/gui/test_fsw_workbench_widget.py::"
+                        "test_export_from_the_tab_records_it)" for f in ("fsw_exports",)},
+    **{("FswExportRecord", f): f"{_RECORD}: Export... writes it (tests/gui/test_fsw_workbench_widget.py::"
+                               "test_export_from_the_tab_records_it)"
+       for f in ("spacecraft", "path", "config_digest", "exported_utc", "basilisk_revision", "parts")},
+    **{(record, f): f"{_RECORD}: a computed value and its reason (tests/gui/test_value_mark_views.py::"
+                    "test_an_edited_value_can_be_given_a_reason)"
+       for record, f in [("Scenario", "value_marks")] + [("ValueMark", f) for f in (
+           "path", "state", "value", "source", "reason", "author", "time_utc")]},
+    **{(record, f): f"{_RECORD}: New from template... (tests/gui/test_value_mark_views.py::"
+                    "test_new_from_template_records_the_preset)"
+       for record, f in [("Scenario", "presets")] + [("PresetRecord", f) for f in (
+           "spacecraft", "preset", "values", "time_utc")]},
+    **{(record, f): f"{_RECORD}: an import from a CCSDS or IDM-CIC file (tests/gui/test_ccsds_gui.py::"
+                    "test_a_spacecraft_dialog_hands_on_the_orbit_import_record)"
+       for record, f in [("Scenario", "imports")] + [("ImportRecord", f) for f in (
+           "spacecraft", "target", "format", "source", "sha256", "values", "time_utc", "author", "details")]},
+    **{(record, "version"): "the section's format version: there is one" for record in (
+        "ThermalConfig", "BudgetsConfig", "OperationsConfig")},
+    **{(record, f): "Import .obj... sets it from the file and its options dialog (tests/gui/test_model_editor.py::"
+                    "test_importing_an_obj_adds_one_part_per_group); a mesh goes with its last part"
+       for record, f in [("SpacecraftModelConfig", "meshes"), ("ModelPartConfig", "mesh_index"),
+                         ("ModelPartConfig", "mesh_group")] + [("ModelMeshConfig", f) for f in (
+                             "path", "sha256", "units", "up_axis")]},
+    **{(record, "source_id"): f"{_RECORD}: the item's ID in an IDM-CIC model (tests/gui/test_idm_import_dialog.py::"
+                              "test_the_model_editor_imports_and_reimports_and_hands_the_record_on)"
+       for record in ("ModelPartConfig", "MountedEquipmentConfig", "BudgetEquipmentConfig")},
+    **{("ModelMassPropertiesConfig", f): "Import mass properties... reads the file (tests/gui/test_model_editor.py::"
+                                         "test_mass_properties_typed_and_imported)"
+       for f in ("source_file", "source_sha256", "source_path")},
+    ("ModelPartConfig", "shape"): "chosen in Add's menu, which offers every shape; a part keeps its shape "
+                                  "(tests/gui/test_model_editor.py::test_adding_shapes_builds_the_model_and_the_view)",
+    ("ModelPartConfig", "color"): "the colour button opens the colour dialog (tests/gui/test_field_editability.py::"
+                                  "test_a_parts_colour_is_chosen_in_the_colour_dialog)",
+    ("Command", "kind"): "chosen in Add step's menu, which offers every kind; a step keeps its kind "
+                         "(tests/gui/test_mission_sequence_editor.py::test_kind_combo_disabled_when_editing_existing_command)",
+    ("Command", "children"): "Add inside and Remove on the step picked (tests/gui/test_field_editability.py::"
+                             "test_a_step_inside_another_is_added_and_removed)",
+    ("PartPoseConfig", "part"): "the part picked: a pose is given to the part selected in the list",
+    ("FacePropertyConfig", "face"): "the face of the row: the table has a row per face of the part picked",
+    ("PowerMarginConfig", "maturity"): "the category of the row: the table has a row per maturity category",
+    ("BudgetsConfig", "power_margins"): "a category's row: a value adds its margin, and clearing the value and the "
+                                        "source takes it away (two cells; tests/gui/test_field_editability.py::"
+                                        "test_a_power_margin_is_added_and_removed_in_its_row)",
+    ("BudgetsConfig", "buses"): "Add Bus adds one; Remove Bus removes the bus row picked (tests/gui/"
+                                "test_budgets_area.py::test_add_and_remove_items_modes_and_buses)",
+    ("MassBudgetConfig", "policy"): "the library has one policy (aiaa_s120_2006): the choice offers it",
+    ("LauncherConfig", "envelope"): "no launcher's envelope is sourced yet (decision D-11 of the model analyses): "
+                                    "the choice offers Custom only",
+    ("SpaceWeatherConfig", "source"): "\"local_file\" needs a file chosen in a file dialog "
+                                      "(tests/gui/test_propagation_setup_dialog.py::"
+                                      "test_space_weather_local_file_field_enabled_only_for_local_file_source)",
+    ("PointingContributorConfig", "sensor"): "names a sensor of the spacecraft: Add Scenario Sensors sets it "
+                                             "(tests/gui/test_budgets_pointing.py::"
+                                             "test_add_scenario_sensors_adds_each_sensor_s_noise_with_its_source)",
+    ("SpacecraftConfig", "momentum_dumping"): "its tick works, but the validation ties it to the actuators (wheels and "
+                                              "thrusters): no template lets the tick alone validate",
+    ("SpacecraftConfig", "magnetic_momentum_management"): "its tick works, but the validation ties it to the "
+                                                          "actuators (wheels and torque rods)",
+    ("ThermalConductorConfig", "kind"): "the cell offers the three kinds (tests/gui/test_field_editability.py::"
+                                        "test_a_thermal_cell_offers_its_choices); each kind needs its own cells first",
+    ("ThermalDissipationConfig", "source"): "the cell offers the loads; a load replaces the power only after the "
+                                            "power cell is cleared (one or the other)",
+    ("ThermalNodeConfig", "parts"): "typed as names 'a, b'; a part belongs to one node, so moving one needs two edits",
+    ("OperationsConfig", "locked"): "a plan product: Run › Plan locks and unlocks (decision FA-19; "
+                                    "tests/gui/test_plan_page.py::test_lock_unlock_delete_and_move)",
+    **{("LockedActivityConfig", f): "Run › Plan's Lock writes it from the plan (decision FA-19; "
+                                    "tests/gui/test_plan_page.py::test_lock_unlock_delete_and_move)"
+       for f in ("id", "spacecraft", "activity", "start_utc", "end_utc", "target", "station", "request")},
+    **{("ThermalConfig", f): _THERMAL_ROWS for f in (
+        "nodes", "faces", "conductors", "heat_pipes", "radiative_links", "dissipations", "heaters", "cases",
+        "monte_carlo")},
+    ("ThermalMonteCarloConfig", "dispersions"): _THERMAL_ROWS,
+}
+
+
+# -- the tests -------------------------------------------------------------------------------------
+
+def _named_tests() -> list:
+    """The tests the reasons of :data:`NOT_IN_A_FORM` name (``file::function``)."""
+    import re
+
+    return sorted({name for reason in NOT_IN_A_FORM.values() for name in re.findall(r"tests/[\w/]+\.py::\w+", reason)})
+
+
+@pytest.mark.requires_gui
+@pytest.mark.parametrize("name", sorted(name for name, page in PAGES.items() if page[4]))
+def test_each_field_a_page_claims_is_changed_through_its_widget(name, qapp, monkeypatch):
+    """Every field page ``name`` claims takes a new value through its widget
+    as a user sets it (Add and Remove for a list, a tick for an optional
+    record), every choice field offers each allowed value, and a number is
+    in the unit the form shows (module docstring)."""
+    _answer_dialogs(monkeypatch)
+    assert failures(name, probe_page(name, qapp)) == []
+
+
+def test_every_field_has_a_page_or_a_reason():
+    """Each field of the scenario file is claimed by a page of
+    :data:`PAGES`, or is on :data:`NOT_IN_A_FORM` with its reason, never
+    both. A reason that names a backlog item names one that is in
+    ``BACKLOG.md``, and a test it names exists."""
+    import re
+
+    import field_probe as fp
+
+    # A field that always holds a record (Scenario.gravity) is shown by that record's own fields.
+    keys = {key for key in _scenario_fields() if fp.field_shape(*key) != "record"}
+    claims = {key for _kind, _template, _where, _mutate, page in PAGES.values() for key in claimed(page)}
+    assert sorted(keys - claims - set(NOT_IN_A_FORM)) == []
+    assert sorted(claims & set(NOT_IN_A_FORM)) == []
+    assert sorted(set(NOT_IN_A_FORM) - set(_scenario_fields())) == []
+    root = Path(__file__).resolve().parents[2]
+    backlog = (root / "BACKLOG.md").read_text(encoding="utf-8")
+    for key, reason in NOT_IN_A_FORM.items():
+        assert reason.strip(), key
+        for item in re.findall(r"backlog item \"([^\"]+)\"", reason):
+            assert item in backlog, (key, item)
+    for name in _named_tests():
+        file, _, function = name.partition("::")
+        text = (root / file).read_text(encoding="utf-8")
+        assert re.search(rf"^def {function}\(", text, re.MULTILINE), name
+
+
+# -- the fixes the strict test found ---------------------------------------------------------------
+
+@pytest.mark.requires_gui
+def test_an_optional_groups_tick_is_applied(qtbot):
+    """Unticking a spacecraft's Power budget removes it from the scenario:
+    a checkable group's tick was no edit to the page, so it applied only
+    with the next other edit."""
+    from spacemissionstudio.gui.scenario_editor import ScenarioEditorWidget
+
+    editor = ScenarioEditorWidget()
+    qtbot.addWidget(editor)
+    editor.from_scenario(_scenario(_template("23"), None))
+    editor.show_spacecraft(0)
+    form = editor._spacecraft_nodes[0].form
+    form.build_sections()
+    assert editor.to_scenario().spacecraft[0].power is not None
+    form.power_group.setChecked(False)
+    assert editor.to_scenario().spacecraft[0].power is None
+
+
+@pytest.mark.requires_gui
+def test_a_removed_table_row_and_a_thermal_cell_are_applied(qtbot):
+    """A facet row removed, and a thermal model's cell set, reach the
+    scenario: neither was an edit the spacecraft page saw."""
+    from spacemissionstudio.gui.scenario_editor import ScenarioEditorWidget
+
+    def page(template: str):
+        editor = ScenarioEditorWidget()
+        qtbot.addWidget(editor)
+        editor.from_scenario(_scenario(_template(template), None))
+        editor.show_spacecraft(0)
+        editor._spacecraft_nodes[0].form.build_sections()
+        return editor, editor._spacecraft_nodes[0].form
+
+    editor, form = page("23")
+    facets = len(editor.to_scenario().spacecraft[0].facets)
+    form.facet_table.table.removeRow(0)
+    assert len(editor.to_scenario().spacecraft[0].facets) == facets - 1
+    editor, form = page("33")
+    heater = form.thermal_group.tables["heaters"]
+    heater.set_cell(0, 2, "7.5")
+    assert editor.to_scenario().spacecraft[0].thermal.heaters[0].power_w == 7.5
+
+
+@pytest.mark.requires_gui
+def test_a_thermal_cell_offers_its_choices(qtbot):
+    """A conductor's kind and its nodes, a face's part and coating offer
+    the values there are, in an editable choice."""
+    from PySide6.QtWidgets import QComboBox, QStyleOptionViewItem
+
+    from spacemissionstudio.gui.thermal_editor import ThermalGroup
+    from spacemissionstudio.schema import thermal as thermal_schema
+
+    spacecraft = _scenario(_template("33"), None).spacecraft[0]
+    group = ThermalGroup(spacecraft.thermal, spacecraft_provider=lambda: spacecraft)
+    qtbot.addWidget(group)
+
+    def choices(table, column):
+        index = table.model().index(0, column)
+        editor = table.itemDelegateForIndex(index).createEditor(table.viewport(), QStyleOptionViewItem(), index)
+        assert isinstance(editor, QComboBox) and editor.isEditable()
+        return [editor.itemText(i) for i in range(editor.count())]
+
+    conductors = group.tables["conductors"]
+    assert choices(conductors, 3) == list(thermal_schema.CONDUCTOR_KINDS)
+    assert choices(conductors, 1) == [node.name for node in spacecraft.thermal.nodes]
+    faces = group.tables["faces"]
+    assert choices(faces, 0) == sorted(part.name for part in spacecraft.model.parts)
+    assert "silvered_teflon_5mil" in choices(faces, 3)
+    assert choices(faces, 7) == ["yes", "no"]
+
+
+@pytest.mark.requires_gui
+def test_unticking_shown_hides_the_part_and_keeps_the_editor(qtbot):
+    """Shown, unticked: the part is hidden and its row says so. The parts
+    list was built again inside the box's own click, which deleted the box
+    and crashed the app."""
+    from PySide6.QtCore import Qt
+
+    from spacemissionstudio.gui.model_editor_dialog import ModelEditorDialog
+
+    spacecraft = _scenario(_template("32"), None).spacecraft[0]
+    dialog = ModelEditorDialog(spacecraft.model, spacecraft_name=spacecraft.name, base_dir=lambda: None)
+    qtbot.addWidget(dialog)
+    dialog.show()
+    qtbot.mouseClick(dialog.part_widgets["visible"], Qt.MouseButton.LeftButton)
+    assert dialog.model().parts[0].visible is False
+    assert dialog.parts_list.currentItem().text().endswith("hidden")
+
+
+@pytest.mark.requires_gui
+def test_a_parts_colour_is_chosen_in_the_colour_dialog(qtbot, monkeypatch):
+    """The part form's colour button opens the colour dialog, and the
+    colour chosen is the part's (ModelPartConfig.color)."""
+    from PySide6.QtGui import QColor
+    from PySide6.QtWidgets import QColorDialog
+
+    from spacemissionstudio.gui.model_editor_dialog import ModelEditorDialog
+
+    monkeypatch.setattr(QColorDialog, "getColor", staticmethod(lambda *a, **k: QColor.fromRgbF(0.25, 0.5, 0.75)))
+    spacecraft = _scenario(_template("32"), None).spacecraft[0]
+    dialog = ModelEditorDialog(spacecraft.model, spacecraft_name=spacecraft.name, base_dir=lambda: None)
+    qtbot.addWidget(dialog)
+    dialog.part_widgets["color"].click()
+    assert dialog.model().parts[0].color == [0.25, 0.5, 0.75]
+
+
+@pytest.mark.requires_gui
+def test_a_reaction_wheel_added_with_add_validates(qtbot):
+    """Add on the actuators gives a reaction wheel the spacecraft accepts:
+    it had no u_max, Js or Omega_max, so the page could not be applied
+    until they were typed."""
+    from spacemissionstudio.gui.sensor_actuator_editor import SensorActuatorListWidget
+    from spacemissionstudio.schema.scenario import SUPPORTED_ACTUATOR_KINDS, ActuatorConfig
+
+    scenario = _scenario(_template("12"), None)
+    actuators = SensorActuatorListWidget(ActuatorConfig, SUPPORTED_ACTUATOR_KINDS)
+    qtbot.addWidget(actuators)
+    actuators.from_list(scenario.spacecraft[0].actuators)
+    actuators.add_button.click()
+    scenario.spacecraft[0].actuators = actuators.to_list()
+    assert scenario.spacecraft[0].actuators[-1].kind == "reaction_wheel"
+    scenario.validate()
+
+
+@pytest.mark.requires_gui
+def test_a_step_inside_another_is_added_and_removed(qtbot):
+    """Add inside puts a step in the while picked, and Remove on that step
+    takes it out again (Command.children)."""
+    from spacemissionstudio.gui.mission_sequence_editor import MissionSequenceEditorWidget
+
+    widget = MissionSequenceEditorWidget()
+    qtbot.addWidget(widget)
+    parent = widget.add_step("while")
+    widget.form.condition_edit.setText("t_s < 10")
+    child = widget.add_step("report", inside=True)
+    assert [c.kind for c in widget.to_command_list()[0].children] == ["report"]
+    widget.tree.setCurrentItem(child)
+    widget.remove_button.click()
+    assert parent.childCount() == 0 and widget.to_command_list()[0].children == []
+
+
+@pytest.mark.requires_gui
+def test_a_power_margin_is_added_and_removed_in_its_row(qapp, monkeypatch):
+    """Budgets › Equipment: a maturity category's row adds its power margin
+    with a value, and clearing its value and its source takes it away."""
+    _answer_dialogs(monkeypatch)
+    page = make_page("budgets_equipment")
+    try:
+        page.load()
+        table = page.views.equipment_page.settings_table
+        row = [table.cell(r, 0) for r in range(table.model.rowCount())].index("Power margin, estimated")
+
+        def margins():
+            return [m.maturity for m in page.read().spacecraft[0].budgets.power_margins]
+
+        assert "estimated" in margins()
+        table.edit_cell(row, 1, "")
+        table.edit_cell(row, 3, "")
+        assert "estimated" not in margins()
+        table.edit_cell(row, 1, "12")
+        assert "estimated" in margins()
+    finally:
+        page.close()
