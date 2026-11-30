@@ -23234,3 +23234,109 @@ pass; CI is in the pull request.
 reference data tooltip, the thermal albedo message, the start-up card,
 two "Spacecraft editor" tooltips, and the flight-software export's
 `TRACEABILITY.md`) are a new item in `BACKLOG.md`, "Later".
+
+## Release 2.18.0 prepared (2026-11-30)
+
+A minor release: it adds features and no scenario schema step. Contents
+since 2.17.0 (`git log spacemissionstudio-v2.17.0..develop`, `develop`
+at `f9ecc44`, the merge of #345):
+- #342: the operations form, Scenario › Operations (FA-17 to FA-24); no
+  feature is hidden any more (feature access: Backlog 0);
+- #344: the record of the 2.17.0 publication;
+- the scheduled backlog run of 2026-11-30, directly on `develop`: the
+  User Manual in Simplified Technical English (group 3, `7e311c0`), the
+  reference pages and the API page (group 4, the rest, `ef8323b`), the
+  compliance documents' stale facts (group 6, `e78df6f`), the developer
+  documents (group 5, `8632200`), a gyroscope's angle error in the
+  pointing budget (PE-21, `68c52c9`) and the backlog's moves
+  (`7ddd225`);
+- #346: the dialog guard's inner tests are window tests (K-44);
+- #345: the User Manual's extra facts, merged onto group 3, and the app
+  texts that named a wrong place (DOC-47, DOC-48).
+
+Prepared by `docs/developer/releasing.md` sections 1 to 4, on branch
+`release/2.18.0` from `develop` at `f9ecc44`. The version is 2.18.0 in
+`pyproject.toml`, `__init__.py` and the Inno Setup script. The
+CHANGELOG's Unreleased entries are under 2.18.0, with an introduction,
+Who should update and Known limits, and an empty Unreleased section
+stays above it. Three changes to the entries: the stray Markdown code
+fence (its opening and its closing line) around the developer
+documents' entry is removed, so that the entry is a list item of Changed; the two User
+Manual entries (group 3 under Changed and #345's extra facts under
+Fixed) are one entry under Changed, with every fact of both; and the
+blank lines between the items of a list are removed, so that each list
+is one list in the release notes. SRelD issue 61 records the release:
+2.18.0 is prepared, not yet published, and 2.17.0 moves down; K-13,
+K-44 and K-45 are extended. The SDP, SRS, ICD, CSD, SUM, `releasing.md`
+and both READMEs name 2.18.0. No code changed but the version strings.
+`USER_MANUAL.md`, `docs/reference/limitations.md` and
+`docs/changes.md` name no version that the release changes, so they are
+unchanged; `docs/changes.md` already has the budgets section's version 3
+(the hashes of template 38).
+
+The CHANGELOG heading is dated 2026-11-30, the UTC day of the
+preparation (it began at 07:22 UTC). The release check wants the
+heading's date to equal the tag's UTC day: if the tag is made on a
+later day, the heading must move to that day first.
+
+The space weather was not refreshed. `releasing.md` section 1 asks for
+a current file, so one download of CelesTrak's `SW-All.txt` was tried
+on 2026-11-30 at 07:23 UTC: CelesTrak reset the connection (`curl`
+error 35). It was not tried again. 2.18.0 so carries 2.13.0's file
+(observations to 2026-11-18, updated 2026-11-19).
+
+The file format was checked on the code with `git diff
+spacemissionstudio-v2.17.0` (the tag, on `d15f889`):
+- `schema/`: `budgets.py` steps the budgets section from its own
+  version 2 to 3 (PE-21, the optional
+  `pointing.attitude_fix_interval_s`; the migration only sets the
+  version). `field_help.json` and `fields.py` add the help of that field
+  and of the operations records (#342). `migrations.py` is unchanged:
+  the scenario file stays at schema version 8.
+- `tests/data/scenario_hashes.json`: only template 38's two hashes
+  changed (its budgets section's version); the 92 hashes of the 46 other
+  templates are unchanged.
+- Template 38 changed in one line (`"version": 3` of its budgets
+  section). The 46 other templates and all 47 golden files are
+  byte-identical to those at the tag.
+- `packaging/` changed in the Inno Setup script's version line and in
+  the text of `legal/README.md` and `legal/texts/qt/README.md` (group
+  5); `constraints.txt` is unchanged. No file outside
+  `SpaceMissionStudio/` changed but the root README's SpaceMissionStudio
+  part.
+
+Compatibility was checked with 2.17.0's code (`git archive
+spacemissionstudio-v2.17.0`): it opens 46 of the 47 templates as 2.18.0
+saves them, and it refuses template 38, the only one with a budgets
+section, by that section's version ("budgets: version 3 is not one this
+version reads (it reads 2)"). 2.18.0 saves each of the 47 byte for byte
+as the file it ships. The CHANGELOG's Who should update says it.
+
+CI's "Windows (MAX Python)" job still fails the Basilisk framework test
+`LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling`
+(K-45). By the owner's decision, the release pull request may be merged
+with that check red, for that framework test only. K-44 records the
+Windows warm-up child process's access violation seen again on #346
+(job 141630346439, the re-run passed) and the dialog guard's crash that
+#346 fixed.
+
+Tests on the release's code, Linux, Python 3.14, one run of `pytest
+tests -q -n 4 -p no:cacheprovider -o faulthandler_timeout=300`, its
+whole output kept: 6609 passed, 19 skipped and 1 failed of 6629 (6540
+passed at 2.17.0). The run ended in 29 min 8 s, and the faulthandler
+printed no stack. The tests imported the release's worktree
+(`spacemissionstudio.__file__` and the version 2.18.0 checked). The
+failure is
+`test_shell_chrome.py::test_a_reported_path_is_not_clipped_in_the_status_bar`
+(511 px against 509 px), which fails only in this container and on
+`develop` too. The text changes of the release came after the start of
+that run, so the 85 test files that read the changed documents (the
+release check, release notes, metainfo and writing style among them)
+were run again on the final files: 2773 passed, 2 skipped. The release
+changed no test, so `docs/ui/TEST_CHANGES.md` is unchanged. The release check
+(`packaging/release_check.py`, with the commit and `git ls-remote --tags
+origin`, on 2026-11-30) passed; pip-audit and CI's result for the commit
+are checked only by the tag workflow, because they need the network and
+CI. The five compliance generators and `build_matrix.py` changed
+nothing on two runs, and `check_drds.py` found 0 problems. ruff and
+pre-commit passed on the changed files.
