@@ -56,7 +56,7 @@ from the table (`tokens.tokens(mode)`).
   headers, panels and splitters. Group boxes have no frame: their title
   is a heading.
 - **Themes:** light and dark, following the system by default, switched
-  live (Settings > Appearance).
+  live (**Settings › Appearance**).
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
@@ -135,10 +135,10 @@ is also told apart by its fill and its hover and focus states.
 ### Status colours
 
 The Astro UXDS taxonomy: critical, serious, caution, normal, standby, off.
-A status colour means one thing everywhere, is the only coloured thing on
-a neutral screen, and never stands alone: a status is always written out
-as well (a badge's text, a problem's "Error:" or "Warning:", a toast's
-words).
+A status colour means one thing everywhere. It is the only coloured
+thing on a neutral screen. It never stands alone: a status is always
+written out as well (a badge's text, a problem's "Error:" or "Warning:",
+a toast's words).
 
 | Status | Means | Icon / indicator | Words | Tint |
 |---|---|---|---|---|
@@ -164,13 +164,15 @@ error; a tooltip counts each kind.
 (`theme/palettes.py`), stepped for each theme's surface:
 
 - **Order:** fixed, assigned in order and never cycled.
-- **Every pair of the first six slots differs** (`palettes.SHOWN_TOGETHER`,
-  the most series a standard plot shows: x, y, z, a quaternion, the
-  timeline's six event kinds; UI audit B10): CIEDE2000 Delta E 18 or more
-  with normal vision, 10 with simulated protanopia or deuteranopia and 7.5
-  with tritanopia (Machado 2009, severity 1); x, y and z 30, and 20 with
-  each deficiency
-  (`tests/gui/test_theme.py::test_the_series_a_plot_shows_together_differ_in_every_pair`).
+- **Every pair of the first six slots differs** (`palettes.SHOWN_TOGETHER`;
+  UI audit B10). Six is the most series that a standard plot shows: x,
+  y, z, a quaternion, the timeline's six event kinds. The floors
+  (`tests/gui/test_theme.py::test_the_series_a_plot_shows_together_differ_in_every_pair`):
+  - CIEDE2000 Delta E 18 or more with normal vision;
+  - 10 with simulated protanopia or deuteranopia, and 7.5 with
+    tritanopia (Machado 2009, severity 1);
+  - x, y and z: 30, and 20 with each deficiency.
+
   A new palette meets the same floors.
 - **Validated** with the data-visualisation palette validator in both
   themes, for adjacent pairs of all eight and for all pairs of the first
@@ -182,9 +184,9 @@ error; a tooltip counts each kind.
   magenta, violet, plum, orchid.
 - **A legend always:** slots 7 and 8 are checked against their neighbours
   only, so colour is never the only cue.
-- **On space or the Earth's image** (3D View, live map) the spacecraft take
-  the dark steps in both themes (`palettes.depicted()`): the light steps are
-  made for a white surface.
+- **On space or the Earth's image** (3D View, live map), the spacecraft
+  take the dark steps in both themes (`palettes.depicted()`). The light
+  steps are made for a white surface.
 - **Data, not the accent:** a chart line takes a categorical colour, never
   the accent (End of Life's altitudes, UI audit B10).
 
@@ -195,27 +197,32 @@ status.
 **Results › 3D View** takes its whole look as data from
 `theme/mission_view_style.py` (its page under `gui/assets/mission_view/`
 holds no colour, font or size). What it depicts keeps the same colour in
-both themes (`palettes.py`: black space, the Sun, the atmosphere's rim,
-the nadir and velocity arrows, stations and their line of sight; each
-spacecraft takes the categorical palette in order); fields of view are
+both themes (`palettes.py`). That is black space, the Sun, the
+atmosphere's rim, the nadir and velocity arrows, and stations and their
+line of sight. Each
+spacecraft takes the categorical palette in order.
+
+Fields of view are
 the accent and plumes `status.caution`, as in the 3D model view. Its
 overlays (the time panel and the labels) are floating panels on
-`bg.raised` with `text.primary`, 8 px radius, JetBrains Mono for the
-time, and restyle with the theme.
+`bg.raised` with `text.primary`. They have an 8 px radius and JetBrains
+Mono for the time, and restyle with the theme.
 
-**Temperatures on a 3D model** (Run › Thermal's 3D model tab, Results ›
-3D View's Colours list) take `palettes.TEMPERATURE_STOPS`: ColorBrewer's
-diverging RdBu, reversed, cold blue to hot red, the same in both themes;
-a part in no thermal node is `palettes.NO_TEMPERATURE_COLOUR` grey. Each
+**Temperatures on a 3D model** take `palettes.TEMPERATURE_STOPS`. That
+is ColorBrewer's diverging RdBu, reversed, cold blue to hot red, the same
+in both themes. They show on the 3D model tab of **Run › Thermal** and in
+the Colours list of **Results › 3D View**. A part in no thermal node is
+`palettes.NO_TEMPERATURE_COLOUR` grey. Each
 view shows a colour bar with the values and the unit (thermal decision
 T-42).
 
 **The thermal plots** are SVG made by the app (thermal decisions T-31,
 T-40). On screen, `svg_plot.SvgPlotView` draws them at their own aspect
-ratio, never stretched, and a worker makes them at the view's size in
-`theme/svg_plot_style.py`'s look: `bg.surface`, the text tokens, Inter
-with JetBrains Mono for the numbers, the categorical palette, the bands
-in `status.normal` and `status.caution`, each named in the legend. The
+ratio, never stretched. A worker makes them at the view's size in the
+look of `theme/svg_plot_style.py`. The look is `bg.surface`, the text
+tokens, Inter with JetBrains Mono for the numbers, and the categorical
+palette. The bands are in `status.normal` and `status.caution`, each
+named in the legend. The
 exported files keep their fixed 900 x 420 look.
 
 **Plots** take the Plotly template from the tokens
@@ -224,24 +231,31 @@ exported files keep their fixed 900 x 420 look.
 `text.secondary`, hover labels on `bg.raised`. Axis titles carry their
 units, written as the window writes them (`units.axis_title`: "Inclination
 [°]", "Torque [N·m]"; "[-]" for a dimensionless axis without a name). The
-values and units follow Settings > Appearance > Plot units
-(`plot_categories.shown`): the display units (altitudes and semi-major
-axes in km, °, h; body rates in °/s, wheel speeds in RPM; position in m,
-velocity and delta-V in m/s, the owner's rule) or as recorded (SI); the
-Thermal plots' time axis follows it too, and no exported file changes. The
-time cursor is drawn in the accent: it is a selection. The event bands
-behind a plot's lines and the mode-change lines are `chart.band`, a
-grey, so none shares a hue with a line; the buttons above the plots name
-each kind. A y axis spans at least a millionth of its largest value
-(`results_widget._MIN_Y_SPAN_SHARE`), so a series that hardly moves gets
-ticks such as "97.03001", not "97.03000000000399"; the values are not
-changed. A line of a device's column carries the device's name from the
-scenario (a reaction wheel's "rw-1", not `wheel_0`); the series and the
+values and units follow **Settings › Appearance** › **Plot units**
+(`plot_categories.shown`). The choice is one of these:
+
+- the display units: altitudes and semi-major axes in km, °, h; body
+  rates in °/s, wheel speeds in RPM; position in m, velocity and delta-V
+  in m/s (the owner's rule);
+- as recorded (SI).
+
+The Thermal plots' time axis follows it too, and no exported file
+changes. The time cursor is drawn in the accent: it is a selection. The
+event bands behind a plot's lines and the mode-change lines are
+`chart.band`, a grey, so none shares a hue with a line. The buttons
+above the plots name each kind.
+
+A y axis spans at least a millionth of its largest value
+(`results_widget._MIN_Y_SPAN_SHARE`). Thus a series that hardly moves
+gets ticks such as "97.03001", not "97.03000000000399"; the values are
+not changed. A line of a device's column has the device's name from the
+scenario (a reaction wheel's "rw-1", not `wheel_0`). The series and the
 exported files keep their columns (SRelD K-46).
 
 **The Timeline** draws the run's six event kinds in the first six
-categorical colours (one per kind) and the model analyses', thermal
-limits' and plan's events in `chart.event`, each on its own named row.
+categorical colours (one for each kind). It draws the events of the
+model analyses, the thermal limits and the plan in `chart.event`. Each
+is on its own named row.
 
 ### Type
 
@@ -269,8 +283,8 @@ limits' and plan's events in `chart.event`, each on its own named row.
 
 ### Layout
 
-The app shell (`gui/shell.py`, `gui/app_shell.py`; M2a), with no menu
-bar and no toolbar:
+The app shell (`gui/shell.py`, `gui/app_shell.py`; M2a) has a menu bar
+(`gui/menu_bar.py`, since 2.8.0) and no other bar of buttons:
 
 - **Navigation rail:** Home, Scenario, Run, Results, Budgets, Timeline
   and Reports (Ctrl+1 to Ctrl+7), Settings and Help at the bottom; icon
@@ -281,55 +295,68 @@ bar and no toolbar:
 - **Area header:** the area's title and its commands as buttons (Run's
   run controls, Scenario's 3D Model...). A command there is a secondary
   button with an edge and a surface (`variant="secondary"`, the push
-  button's look at the compact height), never a frameless word (UI audit
-  UI-11); none is the accent. Every area shows it, Home,
-  Reports and Settings too, and it has one height in every area
+  button's look at the compact height). It is never a frameless word
+  (UI audit UI-11), and none is the accent.
+
+  Every area shows the header, Home, Reports and Settings too. It has
+  one height in every area
   (`theme.AREA_HEADER_HEIGHT`, 48 px), so the tab rows under it start at
-  one height. The commands are one row; with no room for their names
-  they show their icons only, the names in their tooltips and
-  accessible names, until there is room again. With no scenario open
-  the title stays and the commands step aside for the empty state.
+  one height. The commands are one row. With no room for their names,
+  they show their icons only until there is room again. The names stay
+  in their tooltips and accessible names.
+
+  With no scenario open, the title stays and the commands step aside
+  for the empty state.
 - **Top bar:** across the window, under the menu bar and above the
-  panels (UI audit UI-06): the window's menu widget (`windowHeader`)
-  holds the menu bar and the top bar, so the Inspector and the rail start
-  under it and never take its width. `MainWindow.menuBar()` returns the
+  panels (UI audit UI-06). The window's menu widget (`windowHeader`)
+  holds the menu bar and the top bar. Thus the Inspector and the rail
+  start under it and never take its width. `MainWindow.menuBar()` returns the
   menu bar inside the header.
-  - the scenario name, then its save state (an icon and the words
-    "Unsaved changes", "Unchanged", "Saved" or "Not saved yet"), where it
-    came from and the last run, with the breadcrumbs (area › page, in
-    every area with pages) under them. The subtitle elides; its tooltip
+  - the scenario name, then its save state: an icon and the words
+    "Unsaved changes", "Unchanged", "Saved" or "Not saved yet". Then
+    where it came from and the last run. The breadcrumbs (area › page,
+    in every area with pages) are under them. The subtitle elides; its tooltip
     has all of it;
   - while there are any, the problem count, then Undo, Redo, Save (it
     always reads Save; the three are secondary buttons with an edge, as
     the area headers' commands, UI audit B8), Run (the one primary, accent, button; disabled,
     with the reason in its tooltip, while no run can start) with its
-    mode, and the command search (Ctrl+K). The count comes first and the
-    mode button is as wide as its longest mode, so no button moves when
+    mode, and the command search (Ctrl+K). The count comes first. The
+    mode button is as wide as its longest mode. Thus no button moves when
     the count shows or the mode changes. A top bar narrower than
     `theme.TOP_BAR_COMPACT_BELOW` (1040 px: the top bar is as wide as the
     window) shows the search's icon and key only. At 1280 px with the
     Inspector shown the subtitle is whole.
 - **Home (M3, `gui/load_scenario_widget.py`):** while it asks, the
-  reference-data card across the top (it replaced the start-up dialog);
-  then three columns: Start (New blank scenario, the recent scenarios
-  with their empty state, Open a scenario file...), the template cards in as many columns
-  as fit (at least 264 px each), in groups under the headings of their
-  categories in the order of `scenarios/catalog.py` (decision TC-1),
-  with a category list and a text filter that combine, and the selected card's
-  whole description with Open template (the page's one accent button
-  while no scenario is open; with one open, the top bar's Run is the
-  accent and Open template is secondary) and Customize and open... (the
-  wizard first, then the result opens unsaved: its name says what it does
-  differently, UI audit UI-38). A card is a `card` surface as tall as its
-  title and kind, with no buttons of its own: hover `bg.hover`, selected
-  `bg.selected` with a 2 px accent edge (the focus ring's width), focus
-  the 2 px ring; its lines (attitude mode, orbit, the description's
-  first sentence) are read from the template file, the card shows the
-  first. The cards are one Tab stop; the arrow keys, Home and End move
-  between them, Enter or a double-click opens. The recent list holds the
-  files opened or saved, and follows an open or a save at once; a
-  template opens unsaved, so it is listed once saved, and the empty
-  state says so (UI audit UI-32).
+  reference-data card is across the top (it replaced the start-up
+  dialog). Then come three columns:
+  - Start: **New blank scenario**, the recent scenarios with their empty
+    state, **Open a scenario file...**;
+  - the template cards, in as many columns as fit (at least 264 px
+    each). They are in groups under the headings of their categories, in
+    the order of `scenarios/catalog.py` (decision TC-1). A category list
+    and a text filter combine;
+  - the selected card's whole description with **Open template** and
+    **Customize and open...**. **Open template** is the page's one
+    accent button while no scenario is open. With one open, the top
+    bar's Run is the accent and **Open template** is secondary.
+    **Customize and open...** shows the wizard first. Then the result
+    opens unsaved, and its name says what it does differently (UI audit
+    UI-38).
+
+  A card is a `card` surface as tall as its title and kind, with no
+  buttons of its own. Hover is `bg.hover`. Selected is `bg.selected`
+  with a 2 px accent edge (the focus ring's width). Focus is the 2 px
+  ring. Its lines (attitude mode, orbit, the description's first
+  sentence) are read from the template file; the card shows the first.
+
+  The cards are one Tab stop. The arrow keys, Home and End move between
+  them; Enter or a double-click opens.
+
+  The recent list holds the files
+  opened or saved, and follows an open or a save at once. A template
+  opens unsaved, so it is listed after it is saved, and the empty state
+  says so (UI audit UI-32).
 - **Scenario area:** the scenario tree on the left. Each spacecraft has a
   node per part of its editor. The first form is **General** (name,
   mode, epoch, description): the area and the breadcrumb already say
@@ -338,139 +365,171 @@ bar and no toolbar:
   minimum width follows its nodes, so a restored narrower splitter
   position cannot cut a name; a longer one is elided, whole on hover.
 - **Page inset (UI audit UI-16):** every page of every area starts its
-  content `theme.PAGE_INSET` (16 px) from its left and top edges, as the
-  area header's title is inset: each tab of a tabbed area, the area
-  itself when it has no tabs, each page of the Scenario tree and the
-  JSON page. The area applies it (`shell.inset_page`, from `AreaPage`),
-  so a page draws no margin of its own around its content. A page that
-  scrolls itself (the Run page, Overview, Home, the embedded spacecraft,
-  station and Environment forms) is marked `shell.INSET_INSIDE` and puts
-  the inset inside its scroll area, so its scroll bar stays at the
-  page's edge. The tab rows and the Scenario tree stay flush with the
-  edges: they are navigation. `tests/gui/test_form_grid.py` measures
-  every page. A section title starts at the inset too, where the line
-  under it starts: the style sheet sets `qproperty-indent: 0` on
-  `QLabel[role="section-title"]`, since its padding gave it a frame and
-  Qt then indented its text by half an "x" (4 px; UI audit B8).
+  content `theme.PAGE_INSET` (16 px) from its left and top edges. The
+  area header's title has the same inset. The inset applies to each tab
+  of a tabbed area, and to the area itself when it has no tabs. It also
+  applies to each page of the Scenario tree and the JSON page. The area applies it (`shell.inset_page`, from
+  `AreaPage`), so a page draws no margin of its own around its content.
+
+  Some pages scroll themselves: the Run page, Overview, Home, the
+  embedded spacecraft, station and Environment forms. Such a page is
+  marked `shell.INSET_INSIDE` and puts the inset inside its scroll area.
+  Thus its scroll bar stays at the page's edge. The tab rows and the
+  Scenario tree stay flush with the edges: they are navigation.
+  `tests/gui/test_form_grid.py` measures every page.
+
+  A section title starts at the inset too, where the line under it
+  starts. The style sheet sets `qproperty-indent: 0` on
+  `QLabel[role="section-title"]`. The reason: its padding gave it a
+  frame, and Qt then indented its text by half an "x" (4 px; UI audit
+  B8).
 - **Forms (M4a, `gui/widgets.py`, `gui/units.py`):** a number field
-  (`NumberField`, or any spin box `finish_form` styles) carries its unit as
-  a suffix, typeset ("550.0 km", "97.59°", "1.000 m²", "300.00 Wh"),
-  right-aligned in tabular figures, at most 224 px wide (128 px each in a
-  row of several, shrinking to 72 px on a narrow page). The label is the
-  name alone; messages still name the field "Name [unit]", the label's
-  full text kept on it. A row too wide for its form puts its field under
-  its label. An optional (checkable) group shows only its title while
-  off. Rows of buttons or boxes wrap (`flow_row`) instead of widening the
-  page. No framed panel and no scroll area inside a page.
+  shows its unit as a suffix, typeset: "550.0 km", "97.59°", "1.000 m²",
+  "300.00 Wh". A number field is a `NumberField`, or any spin box that
+  `finish_form` styles. It is right-aligned in tabular figures, at most
+  224 px wide. In a row of several, each is 128 px, and it shrinks to
+  72 px on a narrow page.
+
+  The label is the name alone. Messages still name the field
+  "Name [unit]", and the label keeps its full text. A row too wide for
+  its form puts its field under its label. An optional (checkable) group
+  shows only its title while off.
+
+  Rows of buttons or boxes wrap (`flow_row`) and do not widen the page.
+  No framed panel and no scroll area inside a page.
 - **One form grid (UI audit UI-26, `widgets.finish_form`):** all the
-  forms of a page share one label column (`widgets.FormGrid`): the fields
-  start at one x, whatever group or section holds them, as wide as the
-  page's longest label needs, at most 224 px
+  forms of a page share one label column (`widgets.FormGrid`). The
+  fields start at one x, whatever group or section holds them. The
+  column is as wide as the page's longest label needs, at most 224 px
   (`theme.LABEL_COLUMN_MAX_PX`); a longer label wraps onto a second line.
-  A drop-down list is at most 320 px (`theme.FIELD_WIDTH["choice"]`; an
-  entry longer than the field ends in "…", whole in the open list; a
-  field sized to its entries shows them whole, UI audit B7), a
-  number field at most 224 px (`FIELD_WIDTH["number"]`), and a button
-  alone in a row keeps its own width at the left. The grid lines up again
+  - A drop-down list is at most 320 px (`theme.FIELD_WIDTH["choice"]`).
+    An entry longer than the field ends in "…", whole in the open list.
+    A field sized to its entries shows them whole (UI audit B7).
+  - A number field is at most 224 px (`FIELD_WIDTH["number"]`).
+  - A button alone in a row keeps its own width at the left.
+
+  The grid lines up again
   when a section is built, a group opens or a row shows. A form inside
   another form's field keeps its own column. Every Scenario page and
   Run › End of Life (its numbers are `NumberField`s) is checked at
   1280 x 720.
 - **A disabled input says why (UI audit UI-42):** a field or button that
-  is off has a tooltip that starts "Off:", says why and names what turns
-  it on ("Off: the central body is a point mass. Tick Enable
-  spherical-harmonics gravity to set it."): `widgets.set_off_reason`
-  keeps the input's own tooltip after the reason and shows it alone
-  while the input is on. Every disabled input on the Scenario pages and
+  is off has a tooltip that starts "Off:". It says why and names what
+  turns it on, for example "Off: the central body is a point mass. Tick
+  Enable spherical-harmonics gravity to set it." `widgets.set_off_reason`
+  keeps the input's own tooltip after the reason. It shows the input's
+  tooltip alone while the input is on. Every disabled input on the Scenario pages and
   the Run and Reports tabs has one (a test walks them).
-- **A command looks like its control (UI audit UI-11):** a choice of a
-  few is a segmented control (`widgets.SegmentedControl`), an on/off
-  command a check box (`widgets.ActionCheckBox`), any other command a
-  framed push button (`widgets.ActionButton`), each bound to its
-  registry action, so it follows the action's state and shows its
-  tooltip with the shortcut. A page shows no frameless tool button that
+- **A command looks like its control (UI audit UI-11):**
+  - a choice of a few is a segmented control
+    (`widgets.SegmentedControl`);
+  - an on/off command is a check box (`widgets.ActionCheckBox`);
+  - any other command is a framed push button (`widgets.ActionButton`).
+
+  Each is bound to its registry action. Thus it follows the action's
+  state and shows its tooltip with the shortcut. A page shows no frameless tool button that
   reads as text.
 - **Settings (UI audit B7, `gui/settings_page.py`):** one section under
-  the other, each a form on the page's one label column: Appearance
-  (Theme, a segmented control System · Light · Dark; UI scale; Motion;
-  Plot units), Reference data, Network (Network use, its note, the hosts,
-  Open the network log), Change history (Author), Layout (Panels, Status
-  bar and Navigation rail as check boxes; Reset Layout), Keyboard (a
-  `DataTable`: the last column takes the width left, the keys in the
-  monospace font, rows at `ROW_HEIGHT`, as tall as its rows) and About. A
-  note under a field is a row of its own, hidden while empty.
-- **Check boxes in a form (UI audit UI-53):** a list of choices to tick
-  (the third bodies) is a `QListWidget` with the role `checklist`: no
-  frame, the form's background, a row per choice at the table-row height
-  (`RowHeightDelegate`), as tall as its rows, no scroll bar.
+  the other, each a form on the page's one label column:
+  - **Appearance**: Theme (a segmented control System · Light · Dark),
+    UI scale, Motion, Plot units;
+  - **Reference data**;
+  - **Network**: Network use, its note, the hosts, Open the network log;
+  - **Change history**: Author;
+  - **Layout**: Panels, Status bar and Navigation rail as check boxes;
+    Reset Layout;
+  - **Keyboard**: a `DataTable`. The last column takes the width left,
+    the keys are in the monospace font, and the rows are at
+    `ROW_HEIGHT`, as tall as its rows;
+  - **About**.
+
+  A note under a field is a row of its own, hidden while empty.
+- **Boxes to tick in a form (UI audit UI-53):** a list of choices to
+  tick is a `QListWidget` with the role `checklist` (the third bodies). It
+  has no frame and the form's background. Each choice is a row at the
+  table-row height (`RowHeightDelegate`). The list is as tall as its
+  rows, with no scroll bar.
 - **Inspector, on the right:** one dock, the focused field (Ctrl+I). No
   tabs. It opens `theme.INSPECTOR_WIDTH` (320 px) wide (UI audit UI-56;
   it was 380 px for one line of placeholder text). A new window narrower
   than `theme.INSPECTOR_MIN_WINDOW_PX` (1440 px), or on a narrower
   screen, starts without it, so it never squeezes a 1280 px window
-  (UI-06); Ctrl+I shows it. An embedded Scenario form that scrolls
-  itself keeps its scroll area as wide as the page and caps the form
-  inside it (`scenario_editor._cap_form`), so its scroll bar sits beside
-  the Inspector, with no strip between them that belongs to nothing. Explain is the Scenario tree's first node, Overview (M4b): asked
-  for 250 ms after an edit and computed in a `QThread`, an overtaken
-  answer dropped.
+  (UI-06); Ctrl+I shows it.
+
+  An embedded Scenario form that scrolls itself keeps its scroll area as
+  wide as the page. It caps the form inside it
+  (`scenario_editor._cap_form`). Thus its scroll bar sits beside the
+  Inspector, with no strip between them that belongs to nothing.
+
+  Explain is the Scenario tree's first node, Overview (M4b). It is asked
+  for 250 ms after an edit and computed in a `QThread`; an overtaken
+  answer is dropped.
 - **Form · JSON:** a segmented control in the Scenario area's header;
   JSON mode shows the text in place of the tree. Back to Form applies a
   waiting edit and is refused while the text does not apply (Discard).
 - **Lists edit inline:** a device's or dispersion's form is under its list
-  (`gui.inline_form.InlineForm`), applied 300 ms after the last edit once
-  it validates, the reason above the form when it does not. Add creates
+  (`gui.inline_form.InlineForm`). It is applied 300 ms after the last
+  edit when it validates. When it does not, the reason is above the
+  form. Add creates
   the item and opens it; no modal dialog.
 - **Scenario › Operations (FA-18, FA-19):** a list of the operations
-  section is a `DataTable` (a "#" column first, sortable, as tall as its
-  rows up to eight) with Add, Duplicate and Remove above it, and the
-  form of the row picked under it, titled with its name; an empty list
-  shows the compact `EmptyState` with the page's one Add. The forms are
-  built from field lists (`gui/operations_specs.py`,
-  `gui/operations_inputs.py`): a value that can be missing has a tick box
-  before its number boxes, which are off with the reason while it is
-  clear.
-- **Run › History (M5a):** a `QTableView` over `HistoryModel`: status (an
-  icon and a word), run, scenario, mode, start (ISO 8601 UTC with Z) and
-  duration in JetBrains Mono, right-aligned duration, and whether it is
-  saved; sortable, newest first, Ctrl+C copies TSV; an empty state with
-  Run (secondary, and disabled with Run's reason while no run can
-  start); the provenance in a popover (a card).
+  section is a `DataTable`: a "#" column first, sortable, as tall as its
+  rows up to eight. Add, Duplicate and Remove are above it. The form of
+  the row picked is under it, titled with its name. An empty list shows
+  the compact `EmptyState` with the page's one Add.
+
+  The forms are built
+  from field lists (`gui/operations_specs.py`, `gui/operations_inputs.py`).
+  A value that can be missing has a tick box before its number boxes.
+  The boxes are off, with the reason, while it is clear.
+- **Run › History (M5a):** a `QTableView` over `HistoryModel`. Its
+  columns: status (an icon and a word), run, scenario, mode, start and
+  duration, and whether it is saved. Start (ISO 8601 UTC with Z) and
+  duration are in JetBrains Mono; duration is right-aligned.
+
+  The table is sortable, newest first, and Ctrl+C copies TSV. The empty state has Run (secondary, and disabled
+  with Run's reason while no run can start). The provenance is in a
+  popover (a card).
 - **The Log's record of a run (M5a):** the GUI logs each run's start,
-  end, warnings and where it is saved (`spacemissionstudio.run`), in
-  JetBrains Mono, with the level filter, the search and Copy. A run's
-  progress is the status bar's: the engine logs it at DEBUG, so the log
-  file keeps it and the Log (INFO and above) does not (UI audit UI-31).
+  end, warnings and where it is saved (`spacemissionstudio.run`). The
+  Log shows it in JetBrains Mono, with the level filter, the search and
+  Copy. A run's progress is the status bar's. The engine logs it at
+  DEBUG. Thus the log file keeps it, and the Log (INFO and above) does
+  not (UI audit UI-31).
 - **The end of a run (M5a):** saving and pruning in a worker; Compare
   refreshed when shown; the results drawn once.
-- **Results › Overview (M6a):** `gui.results_overview`: one metric card
-  (`role="card"`, 216 px wide, in a `FlowLayout`) per `run_summary`
-  figure: its label in the secondary tone, its value in the numeric font
-  (page size) and its unit; critical (an icon, the words, the critical
-  tone) only for a link margin below the run's `link.required_margin_db`
-  (0 dB by default) and a battery at or below the run's
-  `results.battery_critical_fraction` of its capacity (empty by default).
-  Worked out
-  in a `QThread`; the provenance in History's popover; an empty state with
-  Run.
+- **Results › Overview (M6a):** `gui.results_overview` shows one metric
+  card for each `run_summary` figure (`role="card"`, 216 px wide, in a
+  `FlowLayout`). The card has its label in the secondary tone, and its
+  value in the numeric font (page size) with its unit. A card is
+  critical (an icon, the words, the critical tone) only in two cases:
+  - a link margin below the run's `link.required_margin_db` (0 dB by
+    default);
+  - a battery at or below the run's `results.battery_critical_fraction`
+    of its capacity (empty by default).
+
+  The figures are worked out in a `QThread`. The provenance is in
+  History's popover. The empty state has Run.
 - **The plot page (M6a):** one persistent `QWebEngineView` page
   (`plot_page.shell_page`): plotly.js loaded once, each change sent with
   `Plotly.react` (`render_script`, only the cells whose figure changed);
   the page reports "drawn" through its title (`plot_drawn`). Figures are
   kept per plot until what they show changes.
 - **The Timeline (M7):** its table is a `DataTable` over lazy rows
-  (`data_table.LazyRows`, `direct=True`): a row is formatted when shown,
-  sorted with NumPy by a header click; columns sized from the first rows.
-  The Gantt keeps each lane's starts, ends and their running maximum in
-  NumPy arrays: what is in view is found by bisection and drawn merged by
-  pixel. The axis is UTC with `Z` when the run has an epoch. Zoom: the
+  (`data_table.LazyRows`, `direct=True`). A row is formatted when shown,
+  and sorted with NumPy by a header click. The columns are sized from the
+  first rows. The Gantt keeps each lane's starts, ends and their running
+  maximum in NumPy arrays. What is in view is found by bisection and
+  drawn merged by pixel.
+
+  The axis is UTC with `Z` when the run has an epoch. Zoom: the
   wheel, `+`/`-`; pan: Shift+wheel, a right or middle drag, the arrow keys;
   fit: `0` or Home.
 - **Reports › Exports (M8):** `gui.exports_page`, the first page of
-  Reports: every export (`EXPORTS`) in a `DataTable` with its format,
-  view, destination, provenance and the last time written, which each
-  export records with `gui.export_log.record(key, path)` once its files
-  are written. A new export adds a row to `EXPORTS` and records itself.
+  Reports. It shows every export (`EXPORTS`) in a `DataTable` with its
+  format, view, destination, provenance and the last time written. Each
+  export records that time with `gui.export_log.record(key, path)` when
+  its files are written. A new export adds a row to `EXPORTS` and records itself.
   The table fits the page (`set_fit_width`, UI audit UI-27): no sideways
   scroll at 1280 px with the Inspector open or closed. Its text columns
   wrap (`set_fit_width(wrap=...)`, UI audit B12), so every entry reads
@@ -482,94 +541,118 @@ bar and no toolbar:
   by `app.main` before the application exists, so it takes effect at the
   next start.
 - **DataTable (M6b):** `gui.data_table`, the table of a view: a
-  `QTableView` over `DataModel` through a filter proxy; numeric columns
-  right-aligned in the numeric font (units in the headers, typeset by
-  `units.label`: "[deg]" shows "[°]"), a cell of text in one (`Row.plain`,
-  a model's name) left-aligned; headings left-aligned, a numeric column's
-  right; code columns (`code=`: keys, checksums) in the monospace font
-  and the secondary colour; a muted second line under a cell
-  (`Row.notes`: a key under a name), the rows then two lines high; a
-  status as a word with its status icon and ink (`Row.marks`); no grid
-  lines; group rows across the table as section headings, in the heading
-  weight on `bg.canvas`, never selectable (UI audit B4, UI-19); bold and
-  muted cells by role; Ctrl+C copies TSV with the header; the header's
-  context menu shows and hides columns; columns sized once when filled;
-  rows at `ROW_HEIGHT` (26 px; UI audit B9); an empty state with its
-  action. Output, Monte Carlo, Budget, Compare, Scenario › Assumptions,
-  Settings › Keyboard and the Reference data window use it.
+  `QTableView` over `DataModel` through a filter proxy. It has:
+  - numeric columns right-aligned in the numeric font, with the units in
+    the headers, typeset by `units.label` ("[deg]" shows "[°]");
+  - a cell of text in a numeric column (`Row.plain`, a model's name)
+    left-aligned;
+  - headings left-aligned, a numeric column's right;
+  - code columns (`code=`: keys, checksums) in the monospace font and the
+    secondary colour;
+  - a muted second line under a cell (`Row.notes`: a key under a name);
+    the rows are then two lines high;
+  - a status as a word with its status icon and ink (`Row.marks`);
+  - no grid lines;
+  - group rows across the table as section headings, in the heading
+    weight on `bg.canvas`, never selectable (UI audit B4, UI-19);
+  - bold and muted cells by role;
+  - Ctrl+C copies TSV with the header; the header's context menu shows
+    and hides columns;
+  - columns sized once when filled; rows at `ROW_HEIGHT` (26 px; UI
+    audit B9);
+  - an empty state with its action.
+
+  Output, Monte Carlo, Budget, Compare, **Scenario › Assumptions**,
+  **Settings › Keyboard** and the **Reference data** window use it.
 - **A table that fits its width (UI audit B9):** a `DataTable` with
-  `set_fit_width()` (Reports › Exports, the Reference data window) shares
-  the view's width among its columns (`data_table.fit_widths`): each
-  column its content's width when they all fit, the stretch column (or
-  the last) taking the rest; else the longest texts are cut to one width,
-  never below their heading's. A heading is never cut. A cell whose text
+  `set_fit_width()` shares the view's width among its columns
+  (`data_table.fit_widths`). Examples: **Reports › Exports**, the
+  **Reference data** window. When they all fit, each column gets its
+  content's width, and the stretch column (or the last) takes the rest.
+  Else the longest texts are cut to one width, never below their
+  heading's. A heading is never cut.
+
+  A cell whose text
   is elided shows it whole on hover (its own tooltip first). Only a table
   whose headings alone are too wide scrolls sideways, every value whole.
+
+
   A table that shows no sort indicator gives up the indicator's room
-  (12 px a column) before it scrolls, never the room the style draws the
-  heading in (`sectionSizeHint`, 2.13.1).
-  A short table of text names its `wrap` columns instead (UI audit B12):
-  their text wraps at word boundaries, never narrower than its longest
-  word, the other columns keep their whole text, and each row is as tall
-  as its tallest cell (at least `ROW_HEIGHT`).
-  A table of numbers to compare (Output, Monte Carlo) keeps its columns
-  and scrolls instead.
+  (12 px a column) before it scrolls. It never gives up the room that
+  the style draws the heading in (`sectionSizeHint`, 2.13.1).
+
+  A short table of text names its `wrap` columns instead (UI audit B12).
+  Their text wraps at word boundaries, never narrower than its longest
+  word. The other columns keep their whole text. Each row is as tall as
+  its tallest cell (at least `ROW_HEIGHT`). A table of numbers to
+  compare (Output, Monte Carlo) keeps its columns and scrolls instead.
 - **No heading cut (UI audit B9):** a column is at least as wide as its
-  heading as the style draws it (`QHeaderView.sectionSizeHint`: the
-  style sheet's font and padding). A heading is short, with its unit
+  heading as the style draws it. This is `QHeaderView.sectionSizeHint`,
+  with the style sheet's font and padding. A heading is short, with its unit
   ("C [J/K]", "G [W/K]"), and names the field in full on hover.
 - **One look for every table (UI audit B9):** a table built another way
-  (a `QTableWidget`, a view over its own model) takes the DataTable look
-  with `widgets.set_table_look(view, numeric=, rows=, docked=)`: no grid
-  lines, headings on the left (a numeric column's on the right), rows at
-  `ROW_HEIGHT` (not for cells that hold controls), and no frame of its
-  own when it fills a dock (`role="docked"`, the Problems panel).
+  (a `QTableWidget`, a view over its own model) takes the DataTable look.
+  It uses `widgets.set_table_look(view, numeric=, rows=, docked=)`:
+  - no grid lines;
+  - headings on the left (a numeric column's on the right);
+  - rows at `ROW_HEIGHT` (not for cells that hold controls);
+  - no frame of its own when it fills a dock (`role="docked"`, the
+    Problems panel).
 - **Editable tables:** a table edited in place is a model/view grid too
-  (a `QAbstractTableModel` with `ItemIsEditable`): Budgets' grids
-  (`budgets_area.GridModel`) and the 3D model's thermal records
-  (`thermal_editor.RecordTable`, UI audit UI-13): no grid lines, numbers
-  right-aligned in tabular figures, as tall as their rows, their columns
-  fitted to the page (a heading or a value too long is elided, whole on
-  hover), so a page never scrolls sideways; a column is never narrower
-  than its heading, so a table whose headings do not fit (the conductors
-  and the nodes with the Inspector open at 1280 px) scrolls sideways
-  itself (UI audit B9); a list without a row shows its compact empty
-  state with Add. The Budgets grids fit their width the same way
-  (`EditableTable.fit_columns`, UI audit B12): a long heading is two
-  lines, the name above the unit ("Average" over "[W]"), and the three
-  grids under the equipment list share their row by what each needs
+  (a `QAbstractTableModel` with `ItemIsEditable`). Examples: Budgets'
+  grids (`budgets_area.GridModel`) and the 3D model's thermal records
+  (`thermal_editor.RecordTable`, UI audit UI-13). They have:
+  - no grid lines; numbers right-aligned in tabular figures;
+  - as tall as their rows;
+  - their columns fitted to the page, so a page never scrolls sideways
+    (a heading or a value too long is elided, whole on hover);
+  - a column never narrower than its heading. Thus a table whose
+    headings do not fit scrolls sideways itself (UI audit B9). Examples:
+    the conductors and the nodes with the Inspector open at 1280 px;
+  - for a list without a row, its compact empty state with Add.
+
+  The Budgets grids fit their width the same way
+  (`EditableTable.fit_columns`, UI audit B12). A long heading is two
+  lines, the name above the unit ("Average" over "[W]"). The three grids
+  under the equipment list share their row by what each needs
   (`EquipmentPage.fit_lower`) until the user drags a divider. At 1280 px
-  no grid scrolls sideways; a system mode grid with many items (a column
-  each) is the one that can. The thermal model's ten kinds of
-  record are six tabs that fit 1280 x 720: Nodes, Faces, Couplings, Heat
-  loads, Cases and Solver.
-- **Run › Run (M5b):** the run mode as a segmented control in the Run
-  area's header (`gui.run_page.RunModeControl`, the same `segmentedControl`
-  look as Form · JSON); the Run page (`RunPage`) shows what the next run
-  uses for the mode chosen: Live plot for a single
-  run, the archive folder (a field and Browse..., remembered per
-  scenario) for a Monte Carlo batch, the spacecraft and the program for
-  a SIL run. The SIL page's "Spacecraft" label shows only with its list:
+  no grid scrolls sideways. Only a system mode grid with many items (a
+  column each) can. The thermal model's ten kinds of record are six tabs
+  that fit 1280 x 720: Nodes, Faces, Couplings, Heat loads, Cases and
+  Solver.
+- **Run › Run (M5b):** the run mode is a segmented control in the Run
+  area's header (`gui.run_page.RunModeControl`). It has the same
+  `segmentedControl` look as Form · JSON. The Run page (`RunPage`) shows
+  what the next run uses for the mode chosen:
+  - for a single run, Live plot;
+  - for a Monte Carlo batch, the archive folder (a field and Browse...,
+    remembered for each scenario);
+  - for a SIL run, the spacecraft and the program.
+
+  The SIL page's "Spacecraft" label shows only with its list:
   with no spacecraft to choose, only the note that says why (UI audit
   UI-23). Forms that were dialogs are embedded (`embed_dialog`) and
   applied as edited; no OK.
-- **Run › Thermal (UI audit B11):** the top row is the spacecraft (a
-  drop-down list at its 320 px width), Size the heaters, Solve and one
-  **Save...** button whose menu holds every export of the page
-  (everything to a folder, the temperature plot as SVG or PNG): a page
-  has one save entry point, never a button per format. The second row
-  is the case and node lists, a one-line status ("Solved 4 cases."), the
-  findings as a `badges.StatusBadge` (an icon and words) and **Show in
-  Problems**, a framed button. Values are tables: Summary has a Status
-  column (an icon and words), the Notes tab each case's solution
-  checks in a `ValueTable`, each column with three significant figures
-  ("4.90e+03", not "4.9e+03"; 2.13.1). Heat flows' table asks for its
-  rows' height and the plot takes the rest (at least 160 px). A study's
-  parameter is chosen by its label and unit, its path on hover, with
-  "Other parameter, by its path" for any other. A sweep's headings are
-  the node's name over its extreme and unit ("radiator" over "min
-  [°C]"), so template 33's sweep fits at 1280 px with the Inspector open
-  (2.13.1).
+- **Run › Thermal (UI audit B11):**
+  - The top row: the spacecraft (a drop-down list at its 320 px width),
+    Size the heaters, Solve and one **Save...** button. Its menu holds
+    every export of the page: everything to a folder, the temperature
+    plot as SVG or PNG. A page has one save entry point, never a button
+    for each format.
+  - The second row: the case and node lists, a one-line status ("Solved
+    4 cases."), the findings as a `badges.StatusBadge` (an icon and
+    words) and **Show in Problems**, a framed button.
+  - Values are tables. Summary has a Status column (an icon and words).
+    The Notes tab has each case's solution checks in a `ValueTable`, each
+    column with three significant figures ("4.90e+03", not "4.9e+03";
+    2.13.1).
+  - Heat flows' table asks for its rows' height, and the plot takes the
+    rest (at least 160 px).
+  - A study's parameter is chosen by its label and unit, with its path on
+    hover. "Other parameter, by its path" chooses any other.
+  - A sweep's headings are the node's name over its extreme and unit
+    ("radiator" over "min [°C]"). Thus template 33's sweep fits at
+    1280 px with the Inspector open (2.13.1).
 - **A heading in two lines:** a table heading may put its unit on a
   second line ("Conduction\n[W]"), so a table of many numbers fits;
   `units.label` keeps it there. Budgets › Power's table of the items
@@ -579,74 +662,86 @@ bar and no toolbar:
   scrolls sideways and keeps its stretching column whole.
 - **Problems panel, at the bottom (Ctrl+J):** a `QTableView` over
   `ProblemsModel`: Severity (icon and word), ID (the field path), Object,
-  Message; errors first, then the warnings, which stay listed while an
-  error is there (UI audit UI-50), any column sorts, Ctrl+C copies TSV,
-  Enter or a double-click goes to the field. It has the DataTable look and no frame
+  Message. Errors come first, then the warnings, which stay listed while
+  an error is there (UI audit UI-50). Any column sorts, Ctrl+C copies
+  TSV, and Enter or a double-click goes to the field. It has the DataTable look and no frame
   of its own in the dock (UI audit B9). Its counts are on its title, in the
   status bar and the top bar.
 - **One place for a warning (UI audit B5, UI-37):** a problem or a
-  warning is written out in the Problems panel only: the scenario's
-  errors and plausibility warnings, Run › Plan's and Run › Thermal's,
-  and the shown run's warnings (`ResultsWidget.run_warning_rows`, the
-  run as their Object, their rule on hover). The top bar and the status
+  warning is written out in the Problems panel only:
+  - the scenario's errors and plausibility warnings;
+  - those of **Run › Plan** and **Run › Thermal**;
+  - the shown run's warnings (`ResultsWidget.run_warning_rows`, the run
+    as their Object, their rule on hover).
+
+  The top bar and the status
   bar show its count, which opens the panel (`MainWindow.show_problems`);
   a field with an error is marked under the field. There is no footer
   under the editor and no warning line on Results › Plots, whose
   provenance line names what produced the run only.
 - **Status bar:** the run job (phase, progress, time so far and left,
-  Cancel) while a run goes, the run state chip otherwise; then the problem count
-  (it opens Problems), Basilisk version, reference data, Earth
-  orientation data, frames. The run state chip and the problem count show
-  only while a scenario is open: "No run yet" and "No problems" say
-  nothing about no scenario (UI audit B8). A message about a file names the file
+  Cancel) while a run goes, the run state chip otherwise. Then the
+  problem count (it opens Problems). The entries for the Basilisk
+  version, the reference data, the Earth orientation data and the frames
+  show only when they need attention. **View › Status Bar: All Details**
+  shows them always (`app_shell`, kept with the layout). The run state
+  chip and the problem
+  count show only while a scenario is open. "No run yet" and "No
+  problems" say nothing about no scenario (UI audit B8).
+
+  A message about a file names the file
   ("Opened 01_two_body_circular_orbit.json"), with the whole path as the
   bar's tooltip while it shows. Every message (`feedback.show_status`,
   which `report` uses too) is elided in the middle to the room left of
-  the permanent entries, so its end, a file name, stays in view and
-  nothing is clipped at the first entry (UI-09); the whole text is then
+  the permanent entries. Thus its end, a file name, stays in view, and
+  nothing is clipped at the first entry (UI-09). The whole text is then
   the tooltip.
 - **Panels' title bars (UI audit UI-39):** each dock (Inspector,
   Problems, Calculation) has its own title bar (`app_shell.DockTitleBar`,
-  `theme.DOCK_TITLE_HEIGHT`): its title (it follows the dock's, "Problems
-  (3)"), then **Float** (**Dock** while it floats) and **Close** as
-  compact icon buttons with 16 px icons, each with a tooltip and an
-  accessible name that name the panel ("Float Inspector", "Close
-  Inspector (Ctrl+I)"), reachable with Tab and pressed with Space. Qt's
-  own buttons were about 10 px, with no tooltip. A drag or a double-click
+  `theme.DOCK_TITLE_HEIGHT`). It shows its title (it follows the dock's,
+  "Problems (3)"). Then **Float** (**Dock** while it floats) and
+  **Close** are compact icon buttons with 16 px icons. Each has a
+  tooltip and an accessible name that name the panel ("Float
+  Inspector", "Close Inspector (Ctrl+I)"). Tab reaches them, and Space
+  presses them.
+
+  Qt's own buttons were about 10 px, with no tooltip. A drag or a double-click
   on the title still moves or floats the panel. The layout version is 6:
   a layout saved with Qt's title bars (version 5) opens the default
   layout.
-- **Layout memory:** Settings > Layout > Reset Layout restores the panels
-  and the rail. The layout (docks, rail, the main splitters) is kept per
+- **Layout memory:** **Settings › Layout** › **Reset Layout** restores
+  the panels and the rail. The layout (docks, rail, the main splitters) is kept per
   scenario file, and for the window between sessions (`layout.ini`).
-- **Commands:** every command is in one registry (`gui/actions.py`):
-  the command palette, the menu bar, the area headers, the top bar, the
-  shortcut list and every tooltip ("Save (Ctrl+S)", then what it does)
-  come from it.
+- **Commands:** every command is in one registry (`gui/actions.py`).
+  These come from it: the command palette, the menu bar, the area
+  headers, the top bar and the shortcut list. Every tooltip ("Save
+  (Ctrl+S)", then what it does) comes from it too.
 - **Menu bar:** File, Edit, View, Go, Run, Tools and Help
-  (`gui/menu_bar.py`, `MENUS`), each item a registry command, so a menu
-  item, its shortcut and its buttons share one text and one enabled
+  (`gui/menu_bar.py`, `MENUS`). Each item is a registry command. Thus a
+  menu item, its shortcut and its buttons share one text and one enabled
   state. Every command is in exactly one menu
-  (`tests/gui/test_menu_bar.py`). File > Open Recent reads the same list
-  as Home. View > Menu Bar hides it (kept with the layout); the
+  (`tests/gui/test_menu_bar.py`). **File › Open Recent** reads the same
+  list as Home. **View › Menu Bar** hides it (kept with the layout); the
   shortcuts and the palette work without it.
 - **Dialogs fit their text:** every dialog is at least as tall as its
   layout needs at its width (`gui/theme/dialogs.py`, applied by the
-  application style), so a wrapped line or a button is never cut off,
+  application style). Thus a wrapped line or a button is never cut off,
   whatever size the window manager gives it.
 - **Dialogs fit the screen:** a dialog is never taller than the screen's
-  free area less 64 px for the title bar, and one opened taller shrinks
-  to it (`gui/theme/dialogs.py`). Tall content goes in a scroll area
+  free area less 64 px for the title bar. One opened taller shrinks to
+  it (`gui/theme/dialogs.py`). Tall content goes in a scroll area
   (`widgets.ScrollBody` for a dialog's body), so OK and Cancel stay in
   view. `tests/gui/test_dialogs_fit_the_screen.py` opens every dialog on
   a 1280 x 720 screen; a new dialog class gets an entry there.
-- **Drop-down lists:** every combo box's list opens below the field,
-  12 rows high with a scroll bar, at least as wide as its longest entry,
-  with control-height rows, a hover mark and the current entry selected.
-  A list of 12 entries or more has a "Type to filter" field: typing
-  narrows the list, the arrows move in it, Enter picks
-  (`gui/theme/combo.py`, applied by the application style to every combo
-  box). Menus have 32 px rows.
+- **Drop-down lists:** every combo box's list opens below the field. It
+  is 12 rows high with a scroll bar, and at least as wide as its longest
+  entry. It has control-height rows, a hover mark and the current entry
+  selected. A list of 12 entries or more has a "Type to filter" field.
+  Typing narrows the list, the arrows move in it, and Enter picks
+  (`gui/theme/combo.py`).
+
+  The application style applies it to every combo box. Menus have 32 px
+  rows.
 
 | Measure | Value | Where |
 |---|---|---|
@@ -685,23 +780,23 @@ popovers, tooltips) are `bg.raised` with a 1 px border instead.
 - **One set:** Lucide (ISC licence), only the icons the GUI uses, in
   `gui/assets/icons/lucide/` with its licence.
 - **Tinted from the tokens when drawn:** `theme.icon(name, ink)` returns
-  a `QIcon` whose engine looks the colour up each time it paints, so an
-  icon follows a live theme change; a disabled icon takes
+  a `QIcon` whose engine finds the colour each time it paints. Thus an
+  icon follows a live theme change. A disabled icon takes
   `text.disabled`. The style sheet's arrows and ticks are tinted copies
   (`theme/icons.py`, `icon_file`).
 - **Sizes:** 16 px in the interface, 20 px in the navigation rail.
 - **Command buttons:** every button of the top bar and the area headers
-  has an icon, the run-mode drop-downs aside
-  (`tests/gui/test_theme.py::test_every_command_button_has_an_icon`): Run
-  in the accent, Cancel in critical, the rest in `text.secondary`. The
+  has an icon, except the run-mode drop-downs
+  (`tests/gui/test_theme.py::test_every_command_button_has_an_icon`). Run
+  is in the accent, Cancel in critical, the rest in `text.secondary`. The
   top bar's Run draws its icon in `text.on_accent` on the accent fill.
   The top bar's Undo, Redo and Save are secondary buttons
   (`variant="secondary"`), as the area headers' commands.
-- **App icon:** drawn in code (`gui/icons.py`) in `palettes.APP_ICON`: the
-  Earth (the 3D view's Blue Marble texture), an orbit, a satellite with a
-  link beam to a ground station, and the Sun, on a dark rounded-square
-  plate with a light rim, so it has 3 : 1 or more on dark and light
-  desktop panels (`tests/gui/test_icons.py`). The installers use the same
+- **App icon:** drawn in code (`gui/icons.py`) in `palettes.APP_ICON`.
+  It shows the Earth (the 3D view's Blue Marble texture), an orbit, a
+  satellite with a link beam to a ground station, and the Sun. They are
+  on a dark rounded-square plate with a light rim. Thus it has 3 : 1 or
+  more on dark and light desktop panels (`tests/gui/test_icons.py`). The installers use the same
   drawing: the hicolor PNGs and SVG of the `.deb`, the `.ico` of the
   Windows setup (`packaging/make_ico.py --from-app`).
   `scripts/build_app_icon_files.py` writes the documentation copies
@@ -742,7 +837,7 @@ popovers, tooltips) are `bg.raised` with a 1 px border instead.
 | Elided label | `app_shell.ElidedLabel` | One line that ends in "..." rather than widening the window; the whole text is its tooltip |
 | SVG plot | `svg_plot.SvgPlotView`: `set_image(svg, image)`, `load(svg)`, `target_rect()`, `size_settled`; `svg_plot.render_image` in a worker | A plot made as SVG (the thermal plots): drawn at its own aspect ratio, made again at the view's size once a resize ends |
 | Event table | `EventTimelineWidget.table`, a `DataTable` over `event_timeline_widget._EventRows` | Events, sortable; Ctrl+C copies the selection as TSV |
-| Own window | `breakout.Breakouts`: `register(id, widget, title)`, `button(id)` for the view's toolbar, `detach`, `attach`, `toggle`, `attach_all`; `breakout.BreakoutPlaceholder` | A bigger view in a window of its own and back (3D View, Thermal, Budgets, the 3D View's map): the same widget, so nothing is built twice; its place shows the placeholder with Bring Back; Ctrl+Shift+D, View > Own Windows and the palette |
+| Own window | `breakout.Breakouts`: `register(id, widget, title)`, `button(id)` for the view's row of buttons, `detach`, `attach`, `toggle`, `attach_all`; `breakout.BreakoutPlaceholder` | A bigger view in a window of its own and back (3D View, Thermal, Budgets, the 3D View's map): the same widget, so nothing is built twice; its place shows the placeholder with Bring Back; Ctrl+Shift+D, **View › Own Windows** and the palette |
 | Ground map | `ground_map_widget.GroundMapWidget`: `set_scene`, `extend`, `set_frame`, `set_live`; `ground_map_widget.MapRenderer` and `render_map` in a worker; the look in `theme/ground_map_style.py` | Ground tracks, stations and visibility circles on a flat Earth (Results › 3D View's Map), painted by a worker into a `QImage`; the GUI thread draws only that image and the markers; an `EmptyState` without a run |
 
 ## Patterns
@@ -752,8 +847,8 @@ popovers, tooltips) are `bg.raised` with a 1 px border instead.
 A message says what is wrong and what to do, in the user's terms.
 
 **Field names.** In the GUI a message names a field by its form label,
-after its section: "my-sat: Station keeping: Reboost thrust [N] must be
-> 0".
+after its section:
+`my-sat: Station keeping: Reboost thrust [N] must be > 0`.
 
 - **How:** `gui/field_text.py` replaces the codes when the message is
   shown.
@@ -768,18 +863,23 @@ dimensionless value has "[-]". The window shows every unit through
 `gui/units.py`: a field's suffix ("97.59°"), a table heading
 (`units.label`: "Off-nadir [°]"), a value beside its unit
 (`units.shown`: "W*h" as "Wh"). Text written in the GUI uses the
-display form ("0° = equatorial", "kg·m²"), never the code's ASCII
-spelling ("deg", "kg*m^2", "W/m^2"), which field names, JSON keys, the
-command line, messages and files keep (UI audit B4, UI-35).
+display form ("0° = equatorial", "kg·m²"). It never uses the code's
+ASCII spelling ("deg", "kg*m^2", "W/m^2"). Field names, JSON keys, the
+command line, messages and files keep that spelling (UI audit B4,
+UI-35).
 
 **Labels, not identifiers.** A form names a code by its professional
-term (`gui/field_text.py`): a device kind ("Star tracker" for
-`star_tracker`), a guidance mode ("Sun pointing" for `sunSafePoint`, as
-the Overview names it), a body ("Mars barycentre" for
-`mars barycenter`), a configuration parameter ("Residual propellant
-fraction" for `propellant_budget.residual_fraction`). The code stays the
-item's data, so the file is written as before, and an engineer finds it
-on hover or as a muted second line. The user's own names (st-1) stay as
+term (`gui/field_text.py`):
+
+- a device kind: "Star tracker" for `star_tracker`;
+- a guidance mode: "Sun pointing" for `sunSafePoint`, as the Overview
+  names it;
+- a body: "Mars barycentre" for `mars barycenter`;
+- a configuration parameter: "Residual propellant fraction" for
+  `propellant_budget.residual_fraction`.
+
+The code stays the item's data, so the file is written as before. An
+engineer finds it on hover or as a muted second line. The user's own names (st-1) stay as
 they are (UI audit B4, UI-08, UI-19).
 
 **Dashes.** A dash in the window's text and in the manual is an en dash
@@ -804,12 +904,13 @@ confirmation shows the theme's caution sign (the Lucide triangle in
 (`theme/style.py`, `MESSAGE_ICONS`) gives every message box the theme's
 status icons at `MESSAGE_ICON_PX` (UI audit UI-48).
 
-**About (UI audit UI-48):** Help › About is a small window of the app
-(`gui.about_dialog.AboutDialog`, `theme.DIALOG_WIDTH["small"]`), not a
-modal message box: the name, the version, the Basilisk version and the
-licence (a row each, the value in the monospace font), the licence
-lines, and the Third-Party Licences and User Manual commands as
-buttons; Close is its default button. One window, kept when
+**About (UI audit UI-48):** **Help › About SpaceMissionStudio** is a
+small window of the app (`gui.about_dialog.AboutDialog`,
+`theme.DIALOG_WIDTH["small"]`), not a modal message box. It shows the
+name, the version, the Basilisk version and the licence (a row each,
+the value in the monospace font). Then the licence lines, and the
+Third-Party Licences and User Manual commands as buttons. Close is its
+default button. One window, kept when
 closed.
 
 ### Feedback: which one
@@ -837,21 +938,25 @@ closed.
 **Status bar:** `report` also writes the message there.
 
 **Where a toast sits (UI audit UI-54):** at the bottom right of the
-work area (`feedback.toast_area`: a main window's central widget), so
-never over the top bar, a panel (it sits beside the Inspector and above
-Problems) or the status bar. It covers no control: the stack moves up,
-4 px at a time, until no button, field, drop-down list, tab bar or link
-is under it (with 4 px to spare); with no such place it stays at the
-bottom. It looks again when the window or the work area changes size and,
-while it shows, every 150 ms (a page laid out or scrolled after its
-toast), about a millisecond each time. A click on a toast reaches what is
-under it (`WA_TransparentForMouseEvents`): it has nothing to click.
+work area (`feedback.toast_area`: a main window's central widget). Thus
+it is never over the top bar, a panel or the status bar. It sits beside
+the Inspector and above Problems.
+
+It covers no control. The stack moves up, 4 px at a time. It stops when
+no button, field, drop-down list, tab bar or link is under it (with 4 px
+to spare). With no such place, it stays at the bottom. It looks again when
+the window or the work area changes size. While it shows, it also looks
+every 150 ms (for a page laid out or scrolled after its toast), about a
+millisecond each time.
+
+A mouse click goes through a toast to what is
+under it (`WA_TransparentForMouseEvents`): a toast has nothing to click.
 
 ### Keyboard
 
 Every command is in the action registry, and every command with a
-shortcut shows it in its tooltip. Keyboard Shortcuts (Ctrl+/, Settings >
-Keyboard) lists them all. The command palette (Ctrl+K, the top bar's
+shortcut shows it in its tooltip. Keyboard Shortcuts (Ctrl+/,
+**Settings › Keyboard**) lists them all. The command palette (Ctrl+K, the top bar's
 search) finds, by name or an older name ("events" finds the Timeline):
 
 - the registry's commands;
@@ -863,20 +968,30 @@ search) finds, by name or an older name ("events" finds the Timeline):
 
 A command that cannot run now is disabled in every place at once: the
 menu, the palette, the header or top-bar button and its shortcut. Its
-tooltip and its palette entry say why (`ActionRegistry.set_available`):
-Run with no scenario, with an error in the scenario or while a run goes;
-Clear Time Cursor while no cursor is set (UI audit B2); the scenario's
-commands with no scenario open, Undo and Redo with nothing to change
-back, Cancel Run with no run going, Open in Own Window on a view without
-a window of its own (UI audit B12). A palette row (UI audit UI-40) shows
-the command's name, its path written with "›"; its shortcut in a column
-of its own at the right, in the monospace font; and under a disabled
-command the reason, also its tooltip (the registry's reason, else the
-"Off:" line of `widgets.set_off_reason`'s form).
+tooltip and its palette entry say why (`ActionRegistry.set_available`).
+Examples:
+
+- Run with no scenario, with an error in the scenario or while a run
+  goes;
+- Clear Time Cursor while no cursor is set (UI audit B2);
+- the scenario's commands with no scenario open;
+- Undo and Redo with nothing to change back;
+- Cancel Run with no run going;
+- Open in Own Window on a view without a window of its own (UI audit
+  B12).
+
+A palette row (UI audit UI-40) shows:
+
+- the command's name, and its path written with "›";
+- its shortcut in a column of its own at the right, in the monospace
+  font;
+- under a disabled command, the reason, which is also its tooltip (the
+  registry's reason, else the "Off:" line of `widgets.set_off_reason`'s
+  form).
 
 **One path separator (UI audit UI-23, UI-40):** the window writes a
 path ("Settings › Keyboard", "Run › Run") with "›" only, never ">". A
-palette entry keeps "Category > Command" as its key (the shortcut table
+palette entry keeps `Category > Command` as its key (the shortcut table
 below, the tests); the palette shows it with "›". An engine message
 keeps ">" (the command line, the Log, the files); the Problems panel
 shows it with "›" (`workspace_panels.window_path`). A test walks every
@@ -887,8 +1002,14 @@ Commands with a **standard key** take the platform's own key for it
 The table gives them as Qt binds them without a desktop theme (the CI's
 offscreen platform). Qt's documentation gives Ctrl+Shift+Z for Redo on
 GNOME and KDE. A command is named by its palette category and its
-label, which is also its menu's name and item in the menu bar (the
-Time Cursor commands are under Go > Time Cursor).
+label. They are also its menu's name and item in the menu bar (the Time
+Cursor commands are under **Go › Time Cursor**).
+
+The table keeps the palette's key, `Category > Command`, with ">":
+`tests/gui/test_design_rules.py` reads each row in that form. Thus the
+writing check does not read the table.
+
+<!-- check-writing: off -->
 
 | Command | Keys | Standard key |
 |---|---|---|
@@ -931,9 +1052,11 @@ Time Cursor commands are under Go > Time Cursor).
 | Budgets > Add Pointing Requirement | Ctrl+Shift+E | - |
 | Budgets > Add Pointing Contributor | Ctrl+Shift+T | - |
 
-Open in Own Window (in View > Own Windows) moves the view shown (Results ›
-3D View, Run › Thermal, Budgets) into a window of its own; in that window, or on its
-placeholder, it reads Bring Back. A view's window carries the global
+<!-- check-writing: on -->
+
+The view shown moves into a window of its own with **Open in Own
+Window** (in **View › Own Windows**). The views: **Results › 3D View**,
+**Run › Thermal**, **Budgets**. In that window, or on its placeholder, it reads Bring Back. A view's window carries the global
 commands and those of its area, so their shortcuts work there too.
 
 Run This Case acts on the run picked in Results › Monte Carlo › Runs;
@@ -965,9 +1088,9 @@ standard key is checked against the running platform's binding.
 | Scenario JSON page | Ctrl+. | Quick fixes for the key or value at the cursor |
 | Scenario JSON page | Shift+Alt+F | Format the text |
 
-**Tab order.** A Tab walk of Templates, the Scenario page, a spacecraft's
-page, Results, Events, Log, End of Life and Budget at 1280 x 720
-(iteration 7b) found:
+**Tab order.** Iteration 7b walked with Tab at 1280 x 720 through
+Templates, the Scenario page, a spacecraft's page, Results, Events, Log,
+End of Life and Budget. It found:
 
 - every visible field, button and list is in the chain, in reading order;
 - since M2a the toolbars are gone; the rail, the area headers and the top
@@ -976,7 +1099,7 @@ page, Results, Events, Log, End of Life and Budget at 1280 x 720
 
 ### Themes
 
-Settings > Appearance offers System, Light and Dark:
+**Settings › Appearance** offers System, Light and Dark:
 
 - **System** follows the desktop (`QStyleHints.colorScheme`).
 - **Storage:** `~/.spacemissionstudio/settings.ini`, key
@@ -1010,31 +1133,35 @@ A widget that owns a worker has `wait_for_worker()`:
   running `QThread` aborts the process.
 
 Garbage is collected on the GUI thread only (`gui/background_threads.py`,
-SRelD K-44): a collection that a worker started destroyed widgets in the
+SRelD K-44). A collection that a worker started destroyed widgets in the
 worker, and the process crashed. A QObject that Qt calls back and that
-only its parent refers to keeps no Python attribute (B11). A signal that
-a child sends as it is deleted (an item widget's model reset, a tab or
-stacked widget's `currentChanged`) reaches its owner through
-`widgets.connect_while_alive`, never a direct `connect`
-(`tests/gui/test_teardown_signals.py` checks it).
+only its parent refers to keeps no Python attribute (B11).
+
+Some signals come from a child while Qt deletes it: the model reset of
+an item widget, and `currentChanged` of a tab or stacked widget. Such a
+signal reaches its owner through `widgets.connect_while_alive`, never a
+direct `connect` (`tests/gui/test_teardown_signals.py` checks it).
 
 ### Empty states
 
 An empty view, list or panel shows `widgets.EmptyState`, the GUI's one
-empty state (UI audit B3): a title, a line of text and the action that
-fills it (Add, Run, Check, Browse...). A list shows it in the list's
-place (`widgets.EmptyStack`), never a blank box, and a short list is as
-tall as its rows. Its Edit and Remove stay off until a row is selected.
+empty state (UI audit B3). It has a title, a line of text and the action
+that fills it (Add, Run, Check, Browse...). A list shows it in the
+list's place (`widgets.EmptyStack`), never a blank box. A short list is
+as tall as its rows. Its Edit and Remove stay off until a row is
+selected.
+
 A panel, a short list or the room beside a table takes the compact form
-(Run › Thermal › Heat flows before a node is picked), so the table keeps
-the height. Reasons go in a short list under the text
+(**Run › Thermal** › Heat flows before a node is picked). Thus the table
+keeps the height. Reasons go in a short list under the text
 (`EmptyState.add_detail`, the Timeline's run without events). No view
 draws its own centred line of text any more, and the style sheet has no
-"empty" label role. An empty view says why it is empty and what fills
-it, for example:
+"empty" label role.
 
-- **Results Dashboard:** "No live telemetry yet. Run a scenario with
-  Comms pointing (e.g. template 19) to see it here."
+An empty view says why it is empty and what fills it, for example:
+
+- **Results Dashboard:** "No live telemetry yet", and a line that asks
+  for a run of a scenario with Comms pointing (template 19).
 - **Output:** why it is empty after a run without Report steps.
 - **Log:** "Nothing logged yet in this session."
 - **Run › Plan:** what a plan is; with no operations section, Open
@@ -1061,7 +1188,8 @@ decision "Breakout windows" in `docs/DECISIONS.md`):
 
 - **The same widget moves.** Its tab or slot shows a
   `BreakoutPlaceholder`: "<view> is in its own window", **Bring Back**
-  (secondary: the top bar's Run is the accent) and **Show Window**. The tab keeps its index and its text.
+  and **Show Window**. **Bring Back** is secondary: the top bar's Run is
+  the accent. The tab keeps its index and its text.
 - **Every view opens docked** at start ("Calm by default"); no window
   opens by itself. Closing the window brings the view back; so do Bring
   Back, the view's own button and Ctrl+Shift+D.
@@ -1122,20 +1250,25 @@ audit uses.
 Where the app does not meet `docs/ui/UI_OVERHAUL.md` after the overhaul
 (measured in `docs/ui/BEFORE_AFTER.md`, the reasons in `docs/DECISIONS.md`):
 
-- **Live theme switch time:** about 0.4 s, not the brief's 100 ms: the
+- **Live theme switch time:** about 0.4 s, not 100 ms (the brief). The
   application style sheet is applied to every widget (6.1 s before the
   overhaul; SRelD K-19).
-- **Stalls over 50 ms** remain when a template is opened (72-134 ms), on
-  the first visit to a spacecraft page (157-168 ms) and in the spacecraft
-  editor dialog (381 ms), and at the end of a run that ends in the first
-  seconds after start-up (up to 0.3 s; 27-52 ms otherwise). SRelD K-23.
+- **Stalls over 50 ms** remain (SRelD K-23):
+  - when a template is opened (72-134 ms);
+  - on the first visit to a spacecraft page (157-168 ms);
+  - in the spacecraft editor dialog (381 ms);
+  - at the end of a run that ends in the first seconds after start-up
+    (up to 0.3 s; 27-52 ms otherwise).
 - **Tables:** Output, Monte Carlo, Budget, Compare, the Timeline,
   Reports › Exports, Settings › Keyboard and the Reference data window
-  are `DataTable`s. The readouts, the scenario overview's table, the SIL
-  comparison, the facet and data-handling editors, the model analyses'
-  observers, the 3D model's face properties and envelope, the IDM-CIC
-  import and the input differences dialog are still `QTableWidget`s; they
-  have the DataTable look (`set_table_look`, UI audit B9), but not its
-  copy, column menu or fitting.
+  are `DataTable`s. These are still `QTableWidget`s:
+  - the readouts, the scenario overview's table, the SIL comparison;
+  - the facet and data-handling editors;
+  - the model analyses' observers;
+  - the 3D model's face properties and envelope;
+  - the IDM-CIC import and the input differences dialog.
+
+  They have the DataTable look (`set_table_look`, UI
+  audit B9), but not its copy, column menu or fitting.
 - **Spacing:** the 4 px grid is in the style sheet and the theme's
   `SPACE`; some layouts built in code still set their own margins.

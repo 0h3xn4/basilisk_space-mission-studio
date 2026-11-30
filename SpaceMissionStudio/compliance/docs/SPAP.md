@@ -166,7 +166,7 @@ All plans are updated at each release (SDP 5.5.2).
 ### 6.4 Security (B.2.1<6.4>)
 
 - **Security assurance:** `security_analysis.md`:
-  - S-01 to S-12;
+  - S-01 to S-18;
   - the treatment and its tests;
   - the ruff S rules in CI.
 - **Level:** low (D8).

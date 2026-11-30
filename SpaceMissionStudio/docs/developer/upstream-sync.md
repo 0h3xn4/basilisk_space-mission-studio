@@ -1,9 +1,11 @@
 # Syncing with upstream Basilisk
 
 This repository is a fork of [AVSLab/basilisk](https://github.com/AVSLab/basilisk).
-This page covers how to take new upstream commits, how to move the tool
-to a new Basilisk release, and how to refresh the upstream part of the
-root `README.md`.
+This page tells how to do three things:
+
+- take new upstream commits;
+- move the tool to a new Basilisk release;
+- refresh the upstream part of the root `README.md`.
 
 ## Two different things
 
@@ -27,9 +29,9 @@ git switch -c sync-upstream
 git merge upstream/develop
 ```
 
-Conflicts can only appear in the few files the fork changed outside
-`SpaceMissionStudio/`: `README.md`, `.gitignore` and
-`.github/workflows/`. Resolve them, then open a pull request.
+Conflicts can only occur in the few files that the fork changed outside
+`SpaceMissionStudio/`: `README.md`, `.gitignore`,
+`.github/pull_request_template.md` and `.github/workflows/`. Resolve them, then open a pull request.
 
 ## Refresh the upstream README
 
@@ -93,50 +95,36 @@ This is a requalification, described in
 1. Install the new release in a fresh environment:
    `pip install "bsk[all]==X.Y.Z"`.
 2. Run the full suite and the validation cases against it.
-3. Only then change `QUALIFIED_BASILISK_VERSION`, the installers'
-   `bsk[all]==` pin (`BASILISK_REQUIREMENT` in
-   `packaging/bundle_python.py`), `bsk==` in `packaging/constraints.txt`
-   (then `python packaging/hash_constraints.py` to rewrite
-   `constraints-hashes.txt`, which also names any new dependency left
-   unpinned), and the `bsk[all]==` commands
-   in the documentation (`grep -rn "bsk\[all\]==" --include=*.md .`).
-4. Re-vendor the flight-software sources the export uses
-   (`spacemissionstudio/fsw_export/basilisk_fsw_sources.*`, from the new
-   release's sources): set `BASILISK_VERSION` and `BASILISK_REVISION` (the
-   release tag's commit) in `spacemissionstudio/fsw_export/catalog.py`,
-   run `python scripts/vendor_basilisk_fsw.py --repo <a Basilisk clone
-   with that tag>` from `SpaceMissionStudio/`, and run
-   `tests/test_fsw_vendored_sources.py`.
+3. Only after these checks, change the version in these places:
+
+   | Place | What to change |
+   |---|---|
+   | `spacemissionstudio/dependencies.py` | `QUALIFIED_BASILISK_VERSION` |
+   | `packaging/bundle_python.py` | The `bsk[all]==` pin of the installers (`BASILISK_REQUIREMENT`) |
+   | `packaging/constraints.txt` | `bsk==` and `bsk-opnav==`; then run `python packaging/hash_constraints.py` to rewrite `constraints-hashes.txt` (it also names a new dependency that has no pin) |
+   | `.github/workflows/spacemissionstudio.yml`, `spacemissionstudio-sil-stress.yml` | The `bsk==` of the install steps |
+   | The documentation | The `bsk[all]==` commands (`grep -rn "bsk\[all\]==" --include=*.md .`) |
+
+4. Vendor again the flight-software sources that the export uses
+   (`spacemissionstudio/fsw_export/basilisk_fsw_sources.*`, from the
+   sources of the new release):
+   1. Set `BASILISK_VERSION` and `BASILISK_REVISION` (the commit of the
+      release tag) in `spacemissionstudio/fsw_export/catalog.py`.
+   2. From `SpaceMissionStudio/`, run
+      `python scripts/vendor_basilisk_fsw.py --repo <a Basilisk clone with that tag>`.
+   3. Run `tests/test_fsw_vendored_sources.py`.
 5. Check the points of Basilisk's Monte Carlo framework that the batch
-   relies on (risk R1 of `docs/developer/monte-carlo-plan.md`):
-   `RetentionPolicy.addRetentionFunction` and the `custom` data it puts
-   in each `run<N>.data` (the outcomes), the data writer's file per
-   custom key (`spacemissionstudio_outcome*.data`, in
-   `monte_carlo_results.BATCH_FILE_PATTERNS`), the order of the entries
-   in `run<N>.json`, and `SimulationExecutor.applyModification`, which
-   applies them when a case runs again (`engine.monte_carlo.prepare_case`;
-   the RNG seeds are entries too). `tests/test_monte_carlo.py` fails if
-   one of them changes; `test_a_case_run_again_is_the_batchs_case`
-   compares a case run again with the batch to 1e-6 m. The batch seed
-   (decision MC-20) relies on the order of `SimulationExecutor.__call__`:
-   `np.random.seed(index * 10)` and `random.seed(index * 10)`, then the
-   creation function, then the RNG seeds (`random`) and the dispersions
-   (NumPy); `engine.monte_carlo.basilisk_run_index` reads the index back
-   from NumPy's freshly seeded state.
-   `test_without_a_seed_the_creation_function_leaves_basilisks_seeding_alone`
-   and `test_a_batch_seed_gives_other_draws_and_the_same_draws_again` fail
-   if that changes. The density scale (decision MC-37) relies on three
-   more points: the atmosphere models write `AtmoPropsMsg`
-   (`neutralDensity`, `localTemp`) and the sphere and facet drag read it
-   through `atmoDensInMsg`, so `engine.density_scale` can sit between
-   them; no model has its own density scale (if a new Basilisk adds one
-   to `AtmosphereBase`, use it and drop the module); and
-   `UniformDispersion.generate` draws `random.uniform(lo, hi)` once and
-   divides by the half-width (`engine.monte_carlo._UniformDensityScale`
-   repeats that draw for equal bounds).
-   `test_the_density_that_drag_reads_is_the_models_times_the_scale` and
-   `test_a_uniform_density_scale_with_equal_bounds_gives_that_scale` fail
-   if they change.
+   uses (risk R1 of `docs/developer/monte-carlo-plan.md`). The table
+   below gives each point and the tests that fail if it changes.
+
+   | Point | What the batch uses | Tests |
+   |---|---|---|
+   | The outcomes | `RetentionPolicy.addRetentionFunction` and the `custom` data that it puts in each `run<N>.data`; the file of the data writer for each custom key (`spacemissionstudio_outcome*.data`, in `monte_carlo_results.BATCH_FILE_PATTERNS`) | `tests/test_monte_carlo.py` |
+   | A case run again | The order of the entries in `run<N>.json`, and `SimulationExecutor.applyModification`, which applies them when a case runs again (`engine.monte_carlo.prepare_case`; the RNG seeds are entries too) | `test_a_case_run_again_is_the_batchs_case` (a case run again against the batch, to 1e-6 m) |
+   | The batch seed (decision MC-20) | The order of `SimulationExecutor.__call__`: `np.random.seed(index * 10)` and `random.seed(index * 10)`, then the creation function, then the RNG seeds (`random`) and the dispersions (NumPy). `engine.monte_carlo.basilisk_run_index` reads the index back from the new seeded state of NumPy | `test_without_a_seed_the_creation_function_leaves_basilisks_seeding_alone`, `test_a_batch_seed_gives_other_draws_and_the_same_draws_again` |
+   | The density scale (decision MC-37), message | The atmosphere models write `AtmoPropsMsg` (`neutralDensity`, `localTemp`), and the sphere and facet drag read it through `atmoDensInMsg`. Thus `engine.density_scale` can sit between them | `test_the_density_that_drag_reads_is_the_models_times_the_scale` |
+   | The density scale, no model scale | No model has its own density scale. If a new Basilisk adds one to `AtmosphereBase`, use it and remove the module | `test_the_density_that_drag_reads_is_the_models_times_the_scale` |
+   | The density scale, the draw | `UniformDispersion.generate` draws `random.uniform(lo, hi)` once and divides by the half-width (`engine.monte_carlo._UniformDensityScale` repeats that draw for equal bounds) | `test_a_uniform_density_scale_with_equal_bounds_gives_that_scale` |
 
 ---
 

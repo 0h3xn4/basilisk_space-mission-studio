@@ -29,7 +29,7 @@ All NTRS URLs have the form `https://ntrs.nasa.gov/citations/<ID>`. The PDF is a
 | ANSI/AIAA S-120A-2015 MGA table | - | **NOT VERIFIED**: standard is paywalled. NTRS 20250005278 (AIAA S-120B update slides) gives no percentages. It says only that the 2015 revision made Margin and MGA percentages "based on 'Basic Mass'". |
 | **AIAA S-120-2006 MGA and depletion schedule** (the predecessor of S-120A, reproduced by NASA) | see below | **VERIFIED** |
 
-Source: NASA GRC COMPASS Team, *COMPASS Final Report: Advanced Long-Life Lander Investigating the Venus Environment (ALIVE)*, CD-2012-72, March 2012, Table 2.3 "MGA and Depletion Schedule (AIAA S-120-2006)", p. 10. NTRS 20160011272.
+Source: NASA GRC COMPASS Team; *COMPASS Final Report: Advanced Long-Life Lander Investigating the Venus Environment (ALIVE)*; CD-2012-72, March 2012; Table 2.3 "MGA and Depletion Schedule (AIAA S-120-2006)", p. 10. NTRS 20160011272.
 https://ntrs.nasa.gov/citations/20160011272 . The same table appears as Table 3 in NASA/TP-2020-220152 (NTRS 20200013062).
 
 MGA [%] by maturity code (rows) and subsystem (columns):
@@ -54,7 +54,7 @@ Confidence: high for the S-120-**2006** values. S-120A-2015 may differ, so do no
 | Standard ESPA | 6 ports, 15 in diameter, 180 kg/port, envelope "24"x24"x38"" | Burt & Steinfeld (NASA GSFC), *CapSat: A Low-Cost, Reliable, Rapid-Response Spacecraft Platform*, 2017 IEEE Aerospace Conf., GSFC-E-DAA-TN45679, slide "Historical Rideshare Data". NTRS 20180002117 | **VERIFIED (secondary)**. Note that the envelope here is 24x**24**x38 in, while most other sources give 24x**28**x38 in. Treat it as unconfirmed until the Moog guide is read. |
 | ESPA Grande | 4 ports, 24 in diameter, 318 kg/port, envelope "42"x46"x56"" | same slide | **VERIFIED (secondary)** |
 | USAF RUG form factor | "180kg, 15" diameter ESPA attached payload" | Burt & Steinfeld, *CapSat: an ESPA Class CubeSat Model*, NTRS 20180004071 | VERIFIED (secondary) |
-| Moog ESPA User's Guide: envelope, mass, CG limits (e.g. 181 kg at CG <= 20 in / 50.8 cm; 24x28x38 in) | - | moog.com blocked | **NOT VERIFIED** (search snippet only) |
+| Moog ESPA User's Guide: envelope, mass, CG limits (for example 181 kg at CG <= 20 in / 50.8 cm; 24x28x38 in) | - | moog.com blocked | **NOT VERIFIED** (search snippet only) |
 | SpaceX Rideshare Payload User's Guide: 15 in / 24 in plate envelopes, mass, CoM limits | - | spacex.com blocked | **NOT VERIFIED** |
 
 Recommendation: do not ship ESPA defaults until the Moog ESPA User's Guide (current rev.) is read directly.
@@ -62,16 +62,26 @@ Recommendation: do not ship ESPA defaults until the Moog ESPA User's Guide (curr
 ## 3. Re-entry casualty risk
 
 **(a) Breakup altitude 78 km: VERIFIED.**
-Liou et al., *Debris Assessment Software User's Guide, Version 3.0*, NASA/TP-2019-220300, July 2019. Sec. 3.8 (p. 33) and Sec. 4.1.3 (p. 47) say: "the outermost structure (i.e., the 'parent' object) is assumed to break apart at an altitude of 78 km."
+Liou et al., *Debris Assessment Software User's Guide, Version 3.0*, NASA/TP-2019-220300, July 2019. Sec. 3.8 (p. 33) and Sec. 4.1.3 (p. 47) say:
+
+> the outermost structure (i.e., the 'parent' object) is assumed to break apart at an altitude of 78 km.
+
 NTRS 20190027721, https://ntrs.nasa.gov/citations/20190027721 .
 The same assumption ("breakup occurring at 78 km") is used by Rochelle et al., *Spacecraft Orbital Debris Reentry: Aerothermal Analysis*, NTRS 19970040121. Confidence: high.
 
 **(b) Casualty cross-section 0.36 m^2: VERIFIED (as 0.6 m = sqrt).**
-R.L. Kelley, *Using the Design for Demise Philosophy to Reduce Casualty Risk due to Reentering Spacecraft*, IAC-12-A6.2.18, 2012, Sec. II.I, Eq. 1. It states: "The term 0.6 represents the square root of the average cross-sectional area of a standing person, as viewed from above." It attributes the method to NASA-STD-8719.14A. NTRS 20120002794.
+R.L. Kelley, *Using the Design for Demise Philosophy to Reduce Casualty Risk due to Reentering Spacecraft*, IAC-12-A6.2.18, 2012, Sec. II.I, Eq. 1. It states:
+
+> The term 0.6 represents the square root of the average cross-sectional area of a standing person, as viewed from above.
+
+It attributes the method to NASA-STD-8719.14A. NTRS 20120002794.
 0.6^2 = **0.36 m^2**, which I derived from that statement. I did not read NASA-STD-8719.14 itself (standards.nasa.gov blocked).
 
 **(c) 15 J threshold: VERIFIED.**
-DAS 3.0 User's Guide, Appendix B (reproducing NASA-STD-8719.14B Req. 4.7-1), p. B-6: "The potential for human casualty is assumed for any object with an impacting kinetic energy in excess of 15 joules."
+DAS 3.0 User's Guide, Appendix B (reproducing NASA-STD-8719.14B Req. 4.7-1), p. B-6:
+
+> The potential for human casualty is assumed for any object with an impacting kinetic energy in excess of 15 joules.
+
 Also in Sec. 3.8 p. 33 and the Glossary p. A-1 ("kinetic energy of 15 joules or greater").
 
 **(d) Risk thresholds**
@@ -86,7 +96,9 @@ Also in Sec. 3.8 p. 33 and the Glossary p. A-1 ("kinetic energy of 15 joules or 
 | French Space Operations Act technical regulation (2e-4?) | - | **NOT VERIFIED**: no source found |
 
 **(e) Sutton-Graves stagnation-point heating**
-- Original form, **VERIFIED**: Sutton & Graves, *A General Stagnation-Point Convective-Heating Equation for Arbitrary Gas Mixtures*, NASA TR R-376, Nov. 1971, Eq. (33), p. 13: `K = q_w * sqrt(R / p_s) / (h_s - h_w)`. Table II (p. 38) gives K for air (0.2320 O2 - 0.7680 N2 by mass) = **0.1113 kg/(s m^1.5 atm^0.5)**. Average correlation error 3.3 %, maximum 9.8 %. NTRS 19720003329.
+- Original form, **VERIFIED**: Sutton & Graves, *A General Stagnation-Point Convective-Heating Equation for Arbitrary Gas Mixtures*, NASA TR R-376, Nov. 1971, Eq. (33), p. 13: `K = q_w * sqrt(R / p_s) / (h_s - h_w)`. Table II (p. 38) gives K for air (0.2320 O2 - 0.7680 N2 by mass) = **0.1113 kg/(s m^1.5 atm^0.5)**.
+
+  The average correlation error is 3.3 %, the maximum 9.8 % (NTRS 19720003329).
 - Simplified form `q = K1 sqrt(rho/R_n) V^3`, **VERIFIED as a form**: Carroll et al., *Stagnation Point Convective Heating Correlations for Entry into H2/He Atmospheres*, AIAA Aviation 2022, Eq. (1). It also states that the form follows from Eq. (2) when h_e ~ V^2/2, h_w << h_inf and p_stag ~ rho V^2. NTRS 20220018610.
 - **k = 1.7415e-4 kg^0.5/m for Earth: NOT VERIFIED** in any document I read. For reference, my own calculation from K_air = 0.1113 with p_s = rho V^2 and h_s - h_w = V^2/2 is K_air / (2 sqrt(101325 Pa/atm)) = **1.748e-4 kg^0.5/m**. Label it "derived from Sutton & Graves 1971 Table II" if you use it.
 
@@ -112,7 +124,9 @@ Source: **DAS 3.0 User's Guide, NASA/TP-2019-220300, Appendix C.6, Table C-4 "Pr
 | Zerodur (glass-ceramic) | 2530.00 | 1424.0 | 250000.0 | 800.0 < Cp < 1600.0 |
 | Gallium Arsenide | 5316.00 | 1510.0 | 0.0 | 325 |
 
-- **Emissivity: NOT in DAS Table C-4.** Section C.6 lists only specific heat, heat of fusion, melt temperature and density. I found no per-material re-entry emissivity in any read source (ORSAT, DRAMA and SESAM databases were not accessible). For context, Rochelle et al. 1997 (NTRS 19970040121) used "surface emittances of 1.0 and 0.3" in parametric runs and 0.3 for beryllium. These are analysis assumptions, not material data. For room-temperature emittance of metals, see item 6.
+- **Emissivity: NOT in DAS Table C-4.** Section C.6 lists only specific heat, heat of fusion, melt temperature and density. I found no per-material re-entry emissivity in any read source (ORSAT, DRAMA and SESAM databases were not accessible).
+
+  For context, Rochelle et al. 1997 (NTRS 19970040121) used "surface emittances of 1.0 and 0.3" in parametric runs and 0.3 for beryllium. These are analysis assumptions, not material data. For room-temperature emittance of metals, see item 6.
 - Generic glass (fused silica / borosilicate): **NOT VERIFIED**. DAS lists only Zerodur and Macor.
 
 ## 5. Atomic oxygen erosion yields
@@ -161,16 +175,18 @@ The report says these are average values with a typical tolerance of +/-0.02. ep
 | Inconel X foil (1 mil) | 0.52 | 0.10 | p. 11 |
 | Vapour-deposited titanium | 0.52 | 0.12 | p. 12 |
 | Opal glass | 0.28 | 0.87 | White Coatings |
-| Solar cells (Si-era flight values, e.g. IUE / OAO) | 0.77 to 0.91 | 0.79 to 0.86 | Solar Cells, p. 13 (not GaAs) |
+| Solar cells (Si-era flight values, for example IUE / OAO) | 0.77 to 0.91 | 0.79 to 0.86 | Solar Cells, p. 13 (not GaAs) |
 
-- **Triple-junction GaAs cell with coverglass, VERIFIED (modelled):** Russell & Jones (Thales), *Development of a High Efficiency UVR/IRR Coverglass for Triple Junction Solar Cells*, Proc. 19th Space Photovoltaic Research and Technology Conf. (SPRAT XIX), 2007, Table 1. NTRS 20090022294. With an AR-coated coverglass (baseline): alpha_s = **0.895**, eps(5-50 um) = **0.89**. With UVR/IRR coverglass: alpha_s = 0.797, eps = 0.88. Confidence: medium (a vendor model, not a measurement compilation).
+- **Triple-junction GaAs cell with coverglass, VERIFIED (modelled):** Russell & Jones (Thales), *Development of a High Efficiency UVR/IRR Coverglass for Triple Junction Solar Cells*, Proc. 19th Space Photovoltaic Research and Technology Conf. (SPRAT XIX), 2007, Table 1. NTRS 20090022294.
+
+  With an AR-coated coverglass (baseline): alpha_s = **0.895**, eps(5-50 um) = **0.89**. With UVR/IRR coverglass: alpha_s = 0.797, eps = 0.88. Confidence: medium (a vendor model, not a measurement compilation).
 - **AZ-93, S13G-LO, and the Gilmore Handbook tables: NOT VERIFIED** (not accessible).
 
 ## 7. Brightness
 
-- **Sun V magnitude -26.74, VERIFIED (secondary):** Hostetler & Cowardin, *Experimentally-Derived Phase Function Approximations in Support of the Orbital Debris Program Office*, 1st International Orbital Debris Conference (IOC), Dec. 2019, paper IOC 6148 / JSC-E-DAA-TN73676, Eqs. (7) to (9): "M_abs(v) = -26.74 + Delta mag". NTRS 20190033905.
+- **Sun V magnitude -26.74, VERIFIED (secondary):** Hostetler & Cowardin; *Experimentally-Derived Phase Function Approximations in Support of the Orbital Debris Program Office*; 1st International Orbital Debris Conference (IOC), Dec. 2019; paper IOC 6148 / JSC-E-DAA-TN73676, Eqs. (7) to (9): "M_abs(v) = -26.74 + Delta mag". NTRS 20190033905.
 - **Willmer 2018, ApJS 236:47: NOT VERIFIED** (iopscience/arXiv blocked).
-- **Lambertian sphere phase function, VERIFIED:** same paper, Eq. (10): `f(phi) = (2/(3 pi^2)) [sin(phi) + (pi - phi) cos(phi)]`, with Eq. (11) f(0) = 0.212207 (= 2/(3 pi)). It attributes the function to Barker et al., *Analysis of Working Assumptions in the Determination of Populations and Size Distributions of Orbital Debris from Optical Measurements*, 2004 AMOS Technical Conference. The paper also assumes a geometric albedo of 0.175 for debris size estimation.
+- **Lambertian sphere phase function, VERIFIED:** same paper, Eq. (10): `f(phi) = (2/(3 pi^2)) [sin(phi) + (pi - phi) cos(phi)]`, with Eq. (11) f(0) = 0.212207 (= 2/(3 pi)). It attributes the function to Barker et al.; *Analysis of Working Assumptions in the Determination of Populations and Size Distributions of Orbital Debris from Optical Measurements*; 2004 AMOS Technical Conference. The paper also assumes a geometric albedo of 0.175 for debris size estimation.
 - Hejduk 2011 and McCue 1971: **NOT VERIFIED** (not read). Hostetler cites Hejduk et al. 2012 AMOS for the illuminance-ratio formulation.
 
 ## 8. Star tracker exclusion angles
@@ -194,5 +210,5 @@ The report says these are average values with a typical tolerance of +/-0.02. ep
 ## 11. Definitions
 
 - **Equivalent sun hours, VERIFIED:** Bourassa & Gillis, *Solar Exposure of LDEF Experiment Trays*, NASA CR-189554, Feb. 1992, abstract: "cumulative equivalent sun hours (CESH) or the hours of direct, zero-incidence solar radiation that would cause the same irradiance of a surface". Fig. 3 gives the calculation as "Solar Form Factor x Hours + Earth Form Factor x Albedo x Hours". NTRS 19920013256. Henninger RP-1121 also gives "ESH = equivalent Sun hours of ultraviolet radiation". An ASTM ESH definition: **NOT VERIFIED**.
-- **AO flux, VERIFIED:** Bourassa & Gillis, *Atomic Oxygen Exposure of LDEF Experiment Trays*, NASA CR-189627, May 1992, Sec. 4.3, Eq. (10): in the zero-temperature limit, `F = N v cos(alpha)`, where N is number density, v is spacecraft velocity relative to the atmosphere, and alpha is the angle from the surface normal to ram. The full thermal form is Eq. (8): `F = (1/4) N <c> {exp(-U^2) + U sqrt(pi) [1 + erf(U)]}`, with `U = (2/sqrt(pi)) (v/<c>) cos(alpha)` and `<c> = sqrt(8RT/(pi M))`. The text says the two "are nearly equal" for incidence angles below ~87.5°. NTRS 19920016713. Fluence = time integral of F.
+- **AO flux, VERIFIED:** Bourassa & Gillis, *Atomic Oxygen Exposure of LDEF Experiment Trays*, NASA CR-189627, May 1992, Sec. 4.3, Eq. (10): in the zero-temperature limit, `F = N v cos(alpha)`. In it, N is number density; v is spacecraft velocity relative to the atmosphere; alpha is the angle from the surface normal to ram. The full thermal form is Eq. (8): `F = (1/4) N <c> {exp(-U^2) + U sqrt(pi) [1 + erf(U)]}`, with `U = (2/sqrt(pi)) (v/<c>) cos(alpha)` and `<c> = sqrt(8RT/(pi M))`. The text says the two "are nearly equal" for incidence angles below ~87.5°. NTRS 19920016713. Fluence = time integral of F.
 - Related value, VERIFIED: TM-2006-214482 p. 1 gives the ISS ram AO flux as ~5.23e13 atoms/(cm^2 s) at 400 km, averaged over the solar cycle, with mean impact energy 4.5 eV.

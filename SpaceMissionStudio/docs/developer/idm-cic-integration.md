@@ -7,8 +7,8 @@ model...**; requirement SRS-F-28; user page
 to 13 are the design as proposed; **section 14 records what was decided
 when it was built**, and wins where they differ. This page describes how
 SpaceMissionStudio builds or updates a scenario's spacecraft from a model
-made in IDM-CIC, the concurrent-engineering tool of CNES (IDM-CIC and IDM
-View are © CNES). SpaceMissionStudio is not affiliated with, endorsed or
+made in IDM-CIC. IDM-CIC is the concurrent-engineering tool of CNES
+(IDM-CIC and IDM View are © CNES). SpaceMissionStudio is not affiliated with, endorsed or
 supported by CNES.
 
 Scope, as agreed: the **import** only. The CIC ephemeris and attitude
@@ -32,9 +32,9 @@ available (section 11).
 - **The licence has not been read.** The IDM-CIC licence text was not
   available for this design. Implementation should not start until it has
   been read and found compatible with this plan (section 12, question 1).
-- **No guessing.** Where the specification is silent and the example
-  models do not settle a question, the design says so and asks
-  (section 12) rather than inventing a convention.
+- **No guessing.** The specification can be silent, and the example
+  models can leave a question open. Then the design says so and asks
+  (section 12). It does not invent a convention.
 - **Offline and deterministic.** The same file gives the same scenario,
   byte for byte. Nothing is downloaded.
 
@@ -51,7 +51,7 @@ the specification and the examples agree.
 | Encoding | The specification says UTF-8 without a byte-order mark and no XML declaration; every example has a byte-order mark and Windows line endings. Read as UTF-8 and skip a BOM if present. |
 | Versions | The examples carry model versions 3.4.1.1 and 3.5.0.32; the specification describes 3.4.0.19. A 3.5 example uses a shape type (`FilledBox`) the 3.4 specification does not describe. The importer targets 3.4.x and warns on other versions. |
 | Identity | Every object written in full carries a `fullId`, a path of `alias.id` segments joined by `_`; the system's own `fullId` is empty. Elsewhere the object appears as an empty element of its type with a `ref` attribute holding that `fullId`. In every example all references resolve and no `fullId` repeats. The XML element name, not the alias, gives the type (some aliases are shared). References are resolved in a second pass. `fullId` is the key for re-import, never names. |
-| Structure | The system holds elements (e.g. a platform, an instrument). Each element relates to subsystems, which hold unit definitions (`Equipment`, `Assembly`) and their placed copies. A placed copy made by the user is an *instance* (`EquipmentInstance`, `AssemblyInstance`) with its own position; the copies an assembly instance generates of its contents are *occurrences* (`EquipmentOccurrence`, `AssemblyOccurrence`) without a position of their own, placed through the chain back to the instance they copy. Assemblies nest. Tanks and thrusters are **not** unit types: a tank is an equipment with a `Tank` shape, and the model itself has no thruster data (row "Thrusters"). |
+| Structure | The system holds elements (for example a platform, an instrument). Each element relates to subsystems, which hold unit definitions (`Equipment`, `Assembly`) and their placed copies. A placed copy made by the user is an *instance* (`EquipmentInstance`, `AssemblyInstance`) with its own position; the copies an assembly instance generates of its contents are *occurrences* (`EquipmentOccurrence`, `AssemblyOccurrence`) without a position of their own, placed through the chain back to the instance they copy. Assemblies nest. Tanks and thrusters are **not** unit types: a tank is an equipment with a `Tank` shape, and the model itself has no thruster data (row "Thrusters"). |
 | Mounting | An element is mounted on another when the root coordinate system of the first has a parent coordinate system in the second; chains of three elements occur. Instances can also hang from a coordinate system of another element. |
 | Positions | A position is a translation (m), three rotation angles (deg), the order of the rotation axes (12 orders, including repeated-axis orders) and whether the translation or the rotation comes first. All examples use translation first; they use five of the rotation orders. **Whether the rotations are about fixed or moving axes, and in which sense, is not stated anywhere** (section 12, question 2). |
 | Articulations | A coordinate system can carry a rotation or translation articulation about one of its axes, with a default value, limits and a value per configuration. (Trajectory articulations exist in the specification but in no example.) Where the articulation applies relative to the coordinate system's own position is not stated (question 2). |
@@ -72,8 +72,9 @@ the specification and the examples agree.
 ## 3. Where the data lands in SpaceMissionStudio
 
 SpaceMissionStudio's spacecraft already has a 3D model
-(`SpacecraftModelConfig`): parts in the body frame with a mass each,
-mounted equipment, a stowed configuration, materials and a mass budget.
+(`SpacecraftModelConfig`). It has parts in the body frame with a mass
+each, mounted equipment, a stowed configuration, materials and a mass
+budget.
 The model is *applied* to the spacecraft's own fields (`dry_mass_kg`,
 `center_of_mass_b_m`, `inertia_kg_m2`, `facets`), which drive Basilisk.
 The importer therefore builds a **3D model** and lets the existing apply
@@ -87,7 +88,7 @@ step write the spacecraft fields; it does not write those fields itself.
 | `Tank` shape and its filling | tank wall as a part; propellant into `fuel_tank` (`propellant_mass_kg`, `max_propellant_mass_kg`, `tank_position_b_m`) | `fuelTank.FuelTank` | Propellant = filling × capacity. The scenario's tank is a point mass today (no geometry), so the propellant's own inertia is lost: gap, see section 7 |
 | Thruster equipment | `actuators[]` of kind `thruster`: `r_B`, `tHat_B`, `MaxThrust`, `steadyIsp` | `thrusterDynamicEffector` | Position from the instance; direction and performance open (section 7, question 5) |
 | Configuration chosen at import | the deployed poses (`parts[].position_b_m`, `rotation_deg`) | as above | Articulation values of that configuration applied |
-| A second configuration (e.g. launch) | `model.stowed[]` poses for the parts whose pose differs | launcher envelope check, stowed mass properties | Optional |
+| A second configuration (for example launch) | `model.stowed[]` poses for the parts whose pose differs | launcher envelope check, stowed mass properties | Optional |
 | Equipment maturity margin | reported in the import summary | none | The scenario's margin policy (AIAA S-120-2006) uses other categories: not mapped silently (question 6) |
 | Element and equipment names, subsystem | part and equipment names, `subsystem` | none | Names are labels; `fullId` is the key |
 | Visual material colour | `parts[].color` | the 3D views | Visual only |
@@ -102,49 +103,51 @@ or performance in the model, no stored mass totals to check against.
 ## 4. Frames and mass properties
 
 **Composition.** For every equipment instance or occurrence, its pose in
-the body frame is the product of the poses along its chain: shape in
-equipment, equipment in its parent coordinate system, each coordinate
-system in its parent (with its articulation value for the configuration),
-up through assemblies and mounted elements to the body frame. Occurrences
+the body frame is the product of the poses along its chain. The chain
+is: shape in equipment; equipment in its parent coordinate system; each
+coordinate system in its parent (with its articulation value for the
+configuration); up through assemblies and mounted elements to the body
+frame. Occurrences
 take the position of the instance they copy, re-hung in the assembly
 instance's copied coordinate systems. The composition is done once, in
 the mapping layer, as 4 × 4 homogeneous transforms in double precision.
 
 **Body frame.** The body frame is the root coordinate system of one
 element, chosen at import (`--body-element`); by default the element the
-others are mounted on. An element that is not part of the spacecraft (a
-fairing, an "orbit" element holding the Earth and Sun used for
-visualisation in one example) is left out, with a note. Elements disabled
+others are mounted on. An element that is not part of the spacecraft is left out, with a note.
+Examples: a fairing, or an "orbit" element that holds the Earth and Sun
+for visualisation in one example. Elements disabled
 in the chosen configuration are left out.
 
 **Who computes the mass properties.** IDM-CIC does not store its computed
-values, so the importer computes them from the shapes, and the existing
+values. Thus the importer computes them from the shapes. The existing
 3D-model code combines them (parallel-axis theorem about the combined
 centre of mass, `model3d.mass_properties.combine`):
 
 - **Supported directly** (the scenario's own shapes, exact mass
-  properties): box, full filled cylinder, full filled cone with a point
-  (top radius zero), filled sphere, rectangle and thin plate (as a panel
+  properties): box; full filled cylinder; full filled cone with a point
+  (top radius zero); filled sphere; rectangle and thin plate (as a panel
   shell).
-- **Supported by a generated mesh** (closed triangle mesh written by our
-  code from the shape's parameters, mass properties by the existing exact
-  mesh integrals): hollow cylinders, truncated and hollow cones, hollow
-  spheres, partial revolutions, extruded triangles and quadrangles, tanks
-  (wall and propellant separately), tori, paraboloids. Meshes are written
+- **Supported by a generated mesh**: our code writes a closed triangle
+  mesh from the shape's parameters. The existing exact mesh integrals
+  give its mass properties. The shapes: hollow cylinders, truncated and
+  hollow cones, hollow spheres, partial revolutions, extruded triangles
+  and quadrangles, tanks (wall and propellant separately), tori,
+  paraboloids. Meshes are written
   as `.obj` files beside the scenario, like an imported `.obj` today, with
   their SHA-256.
 - **Not supported**: Boolean operations, section planes, STEP and Collada
   models, labels, wires (zero mass in the examples), pipes along paths.
-  Their mass (from the mass definition, which is known regardless of the
-  geometry) is placed as a point mass at the shape's origin, and the part
-  is listed in the import summary as an approximation with the reason. No
+  Their mass comes from the mass definition, which is known regardless of
+  the geometry. It is placed as a point mass at the shape's origin. The
+  import summary lists the part as an approximation, with the reason. No
   shape is dropped without a word.
 
 A shape with an area density gets its mass from its area; one with a
 volume density from its volume; both computed by our code. The stored
 "manual mass" cache of a geometry-based equipment is compared with the sum
-of its shape masses and a difference is reported, since IDM-CIC itself
-may hold a stale value.
+of its shape masses. A difference is reported, because IDM-CIC itself
+can hold a stale value.
 
 **Margins.** The scenario receives nominal masses (no margins). The
 margins found are listed in the summary and kept with the import record,
@@ -172,16 +175,17 @@ default. So the importer:
 - sets `model.apply_facets` **off** on first import, so drag and solar
   pressure keep the spacecraft's existing (cannonball or facet) model;
 - lists in the summary that surface coefficients are needed, and where to
-  give them: per part or per face in the 3D model editor (part form,
-  Per face), or per material (`model.materials` with a source, mapped by
-  IDM-CIC visual material name if the user wishes, question 7);
+  give them. That is for each part or face in the 3D model editor (part
+  form, Per face), or for each material. A material is in
+  `model.materials` with a source, mapped by IDM-CIC visual material
+  name if the user wishes (question 7);
 - refuses to turn facets on (`--apply-facets`) while a surface part still
   has no coefficients of the user's.
 
 The scenario caps a model at 200 facets; a detailed model can exceed it.
 The summary then says so and suggests which parts to leave out of the
-surface model (the largest areas are kept by default only if the user
-asks, question 7).
+surface model. The largest areas are kept by default only if the user
+asks (question 7).
 
 ## 7. Propulsion
 
@@ -210,16 +214,18 @@ lists the modes, their equipment powers and dissipations, and the total
 per mode, so the user can choose a bus load. A modes feature is a
 separate design (question 9).
 
-*Since then (section 16):* still no modes in the scenario, but the user
+*Since then (section 16):* still no modes in the scenario. But the user
 can set the constant bus load from one system mode's total or the
-duty-cycle average, and the panel area and normal from the solar arrays.
+duty-cycle average. The user can also set the panel area and normal from
+the solar arrays.
 
 ## 9. Provenance and re-import
 
-**Provenance.** Each import writes an `ImportRecord` (existing machinery):
-`target` `"model"`, `format` `"idm_cic"`, the file's absolute path and
-SHA-256, the model version and last-modification date it declares, the
-configuration(s) used, and the values written (`{field path: value}`).
+**Provenance.** Each import writes an `ImportRecord` (existing
+machinery). It holds `target` `"model"`, `format` `"idm_cic"`, the
+file's absolute path and SHA-256, and the model version and
+last-modification date that it declares. It also holds the
+configuration(s) used and the values written (`{field path: value}`).
 Each imported part and equipment item carries the `fullId` of its source
 (instance or occurrence plus shape) in a new optional field (section 10).
 The import is saved through the change history with its source
@@ -233,8 +239,8 @@ the source file has changed or gone.
    equals the imported one, update it; if the user edited it, keep the
    edit and report it.
 3. New source objects are added. Objects gone from the source are
-   **flagged, not deleted**: kept, listed in the summary, and a pre-run
-   warning names them until the user removes them.
+   **flagged, not deleted**. They are kept and listed in the summary. A
+   pre-run warning names them until the user removes them.
 4. A summary lists added, updated, kept-as-edited, gone and unmapped
    objects, and exits non-zero only on a parse error.
 
@@ -291,16 +297,20 @@ hand-written synthetic fixtures.
 
 ## 12. Risks and open questions
 
-1. **Licence.** The IDM-CIC licence has not been read. Please provide it
-   before implementation starts; if it restricts reading or converting
+1. **Licence.** The IDM-CIC licence has not been read. Give it before
+   implementation starts. If it restricts the reading or conversion of
    models, the plan changes.
-2. **Rotation convention.** Whether the three rotations are about fixed or
-   moving axes, their sense, and where an articulation applies are not
-   stated, and the examples cannot settle it without IDM-CIC's own
-   numbers. Proposed check: you build one small model in IDM-CIC (a box
-   offset and turned by two different angles, a hinged panel) and send its
-   mass, centre of gravity and inertia report; the importer's convention
-   is fixed by matching it, and the synthetic fixtures encode the result.
+2. **Rotation convention.** The specification does not state these:
+   - whether the three rotations are about fixed or moving axes;
+   - their sense;
+   - where an articulation applies.
+
+   The examples cannot settle it without IDM-CIC's own numbers.
+
+   Proposed check: build one small model in IDM-CIC (a box offset and
+   turned by two different angles, a hinged panel). Send its mass, centre
+   of gravity and inertia report. The importer's convention is then fixed
+   to match it, and the synthetic fixtures encode the result.
 3. **Manual inertia.** About which point, in which frame, and with which
    sign for the products? Every example has zero manual inertia, so this
    is untested; until answered, a non-zero manual inertia is reported and
@@ -332,11 +342,12 @@ approximate; and the facet cap.
 
 ## 13. Phases after approval
 
-1. Parser and typed model, with the synthetic fixtures (comma decimals and
-   exponents, nested assemblies, an element on an element, every rotation
-   and transformation order, manual and geometric mass properties, tanks
-   filled differently per configuration, an articulated part, a thruster
-   with and without propulsion data, a missing `model.xml`).
+1. Parser and typed model, with the synthetic fixtures. They have comma
+   decimals and exponents; nested assemblies; an element on an element;
+   every rotation and transformation order; manual and geometric mass
+   properties; tanks filled differently for each configuration; an
+   articulated part; a thruster with and without propulsion data; a
+   missing `model.xml`.
 2. Mapping: mass properties, then propulsion, then geometry and facets,
    each with hand-calculated checks.
 3. Re-import and the summary.
@@ -373,7 +384,7 @@ decision of this project, reversible when better information comes.
 | IDM-19 | **Devices are found by name** (`idm_devices`, section 15): an equipment's name, in English or French with accents ignored, names a device kind; a part of a device (electronics, support, mechanism, a thermal cone) and the structure, thermal and harness subsystems name none. | The file has no device type: only the names say what an equipment is. The rules were checked against the names of the sample models (not committed). |
 | IDM-20 | **A device's axis** is an axis of its equipment frame, +z unless the user chooses another. Since IDM-30, +z only when its shapes show no axis. | IDM-03 builds revolution shapes along +z; in the samples, the wheels' +z axes form a pyramid. The file has no boresight field. |
 | IDM-21 | **Values come from a catalog product or from Basilisk's defaults, never from an estimate.** A sensor without a product runs with the defaults, and `import.device_defaults` says so until its values are set; wheels and magnetorquers are added only with a product (Basilisk builds neither without values the file does not give); thrusters, solar arrays and batteries are listed, not added (thrusters: superseded by IDM-32 in 2.5.0, which adds a thruster with a plume cone to the 3D model's equipment). | The file states no performance; the user asked for nothing to be invented. |
-| IDM-22 | **A device the spacecraft cannot take as it is** (its own validation fails with it, e.g. a magnetorquer without magnetic momentum management) is left out, with the validator's reason. | Adding it would make the scenario invalid, and the import is refused whole. |
+| IDM-22 | **A device the spacecraft cannot take as it is** (its own validation fails with it, for example a magnetorquer without magnetic momentum management) is left out, with the validator's reason. | Adding it would make the scenario invalid, and the import is refused whole. |
 | IDM-24 | **The bus load from the power modes** (section 16): a system mode's total is the power of the imported units in it, through the element mode of the unit's element the system mode links, else the unit's own system-mode mapping; a mapping's power mode's power, or its custom power. A unit with power modes that no mapping covers counts 0 W and is counted in the record. The duty-cycle average only when the duty cycles add up to one (within 1e-6). Watts. The user chooses the mode; nothing is set by default. | The format describes both mappings and says an element linked through an element mode has no direct ones; the description gives no unit, and the samples' values (a wheel about 10, a magnetometer about 1) are watts. The scenario has one constant load, so which mode matters is the user's call. |
 | IDM-25 | **The panel from the solar arrays** (section 16): for each solar array unit, its largest flat shape (a box whose thinnest side is at most a tenth of the next, or a plane surface), the others taken as its layers; the panels grouped by normal line (within 1 deg, either sense), the largest group's area and line; the side carrying the cells chosen by the user. | The power model takes one panel area and one normal; the file does not say which side carries the cells. In the samples a panel is a thin box with cover layers of the same outline. |
 | IDM-26 | **A power budget made by the import** (the spacecraft had none, the panels chosen) takes the spacecraft editor's panel efficiency and battery, recorded, and `import.power_defaults` warns until they are set. A bus load alone does not make one. | A new budget needs an efficiency and a battery the file does not give; the editor's values are the ones a user would start from, and the warning keeps them from passing for the spacecraft's. |
@@ -385,29 +396,31 @@ decision of this project, reversible when better information comes.
 | IDM-32 | **Thrusters to the 3D model's equipment** (section 20): a thruster found by name becomes a `MountedEquipmentConfig` of kind "thruster", named "EQUIPMENT nozzle", massless, with no `source_id`: at the tip of its largest cone (its plume), pushing from the cone's wide end toward its tip, with half the cone's angle as `plume_half_angle_deg` and `thrust_n` from the product's or a mapped property's `MaxThrust` (target `thruster.MaxThrust`, N or mN). Added by default only when a cone shows its direction; else, when ticked, along the axis chosen, at the unit's centre of mass, with no half-angle. Recorded in the devices record as `model.equipment[NAME]`. | A team may draw a thruster's plume as a cone; the file has no thrust field and no direction field. The actuators' thrusters are the attitude control's, which refuses them next to wheels; the design checks (plume impingement, the authority matrix) read the model's equipment and need only a position, a direction, a half-angle and a thrust. Massless and without a source so that the model import's point mass of the same unit is neither counted twice nor overwritten. Without a cone the direction would be a guess, so it waits for the user's axis. |
 | IDM-23 | **Re-import of devices** adds only the units no earlier import added a device for (the record names each device's unit); devices already added are left as they are. | A device's values are the user's once added; the record keeps what was imported for comparison. |
 
-Validation (question 10) remains open: no example stores IDM-CIC's own
-totals, so the importer's mass properties are checked against hand
+Validation (question 10) remains open. No example stores IDM-CIC's own
+totals. Thus the importer's mass properties are checked against hand
 calculations on the synthetic fixture, not against IDM-CIC. A model's
 mass, centre-of-gravity and inertia report from IDM-CIC would close it.
 
 ## 15. Devices found by name
 
-Added after the user asked whether the import could find the sensors,
-actuators and power equipment of a model, so that they need not be
-typed in again. `spacemissionstudio/idm_devices.py`:
+Added after a question of the user: can the import find the sensors,
+actuators and power equipment of a model? Then they need not be typed
+again. `spacemissionstudio/idm_devices.py`:
 
-- `classify(name, subsystem)`: the device kind a name names (decision
-  IDM-19), first rule first: star tracker, magnetorquer, magnetometer,
-  sun sensor, gyro or IMU, reaction wheel, thruster, solar array, battery.
-- `detect(model, placement, body)`: each placed unit of the elements
-  carried by the body element whose name names a device, with its mass,
-  its position (the unit's origin, or its manual centre of gravity) and
-  its axes in the body frame, and the catalog product its name names
-  (`catalog_product`: the product name as whole words, with one word
-  that is not generic).
-- `default_choices`, `build_devices`: the sensors and actuators to add,
-  each axis parameter (`nHat_B`, `gsHat_B`, `gtHat_B`) and mount from the
-  chosen axis (IDM-20, IDM-30), the product's values or none (IDM-21).
+- `classify(name, subsystem)`: the device kind that a name names
+  (decision IDM-19). The first rule is first: star tracker, magnetorquer,
+  magnetometer, sun sensor, gyro or IMU, reaction wheel, thruster, solar
+  array, battery.
+- `detect(model, placement, body)`: each placed unit whose name names a
+  device, in the elements that the body element carries. For each it
+  gives the mass, the position (the unit's origin, or its manual centre
+  of gravity) and the axes in the body frame. It also gives the catalog
+  product that its name names (`catalog_product`: the product name as
+  whole words, with one word that is not generic).
+- `default_choices`, `build_devices`: the sensors and actuators to add.
+  Each axis parameter (`nHat_B`, `gsHat_B`, `gtHat_B`) and mount comes
+  from the chosen axis (IDM-20, IDM-30). The values are the product's,
+  or none (IDM-21).
 - `keep_fitting`: each device tried against the spacecraft's own
   validation (IDM-22).
 - `unset_devices`: the devices still on Basilisk's defaults, for the
@@ -416,9 +429,9 @@ typed in again. `spacemissionstudio/idm_devices.py`:
 `idm_import.plan` lists the devices found (`Plan.devices`, the summary),
 and `idm_import.add_devices` adds those chosen and records them as an
 import of target `devices` (re-import: IDM-23). In the GUI the import
-dialog's **Devices found** tab makes the choices; the 3D model editor
-keeps them, and the spacecraft list or the spacecraft dialog adds the
-devices on the editor's OK, since only they hold the whole spacecraft.
+dialog's **Devices found** tab makes the choices. The 3D model editor
+keeps them. The spacecraft list or the spacecraft dialog adds the
+devices on the editor's OK, because only they hold the whole spacecraft.
 On the command line, `idm-import --devices` takes the default choices.
 
 The values a team keeps in the model's own properties are read through a
@@ -432,11 +445,12 @@ reads, without changing the model:
 - `system_modes(model)`: each `SystemMode` definition, its name and
   duty cycle (a fraction, as the format describes it).
 - `mode_powers(model, units)`: for each system mode, the power of each
-  placed unit (decision IDM-24): its `ElementToEquipmentPowerMode`
-  whose `elementMode` the system mode links (from the system mode's
-  `elementModes` or the element mode's `systemModes`), else its
-  `SystemToEquipmentPowerMode` for that system mode; the mapping's
-  `powerMode` power, or its `customPower`. A unit whose equipment has
+  placed unit (decision IDM-24). It uses the unit's
+  `ElementToEquipmentPowerMode` whose `elementMode` the system mode
+  links. The link comes from the system mode's `elementModes` or the
+  element mode's `systemModes`. Else it uses the unit's
+  `SystemToEquipmentPowerMode` for that system mode. The power is the
+  mapping's `powerMode` power, or its `customPower`. A unit whose equipment has
   power modes and that no mapping covers is listed as not stated.
 - `duty_cycle_average(powers)`: the weighted mean, or None when the duty
   cycles do not add up to one.
@@ -446,39 +460,47 @@ reads, without changing the model:
 
 `idm_import.plan` puts these in `Plan.power` (a `PowerPlan`) and the
 summary. `idm_import.apply_power(scenario, spacecraft, plan, choice)`
-sets what a `PowerChoice` names (the bus load's mode or "average", the
-panels, the normal's sign) in the spacecraft's `PowerConfig`, making one
-when needed (IDM-26), and records it as an import of target `power`
-(`schema.scenario.power_import_values`: each `power.<field>`, a list by
-index). `unset_power` finds the budgets still on the editor's values,
-for `import.power_defaults`. In the GUI the import dialog's **Power**
-section makes the choice; the 3D model editor keeps it
-(`power_import()`), and the spacecraft list or the spacecraft dialog
-applies it on the editor's OK, as for the devices. On the command line,
-`idm-import --bus-load MODE|average --solar-panels +|-`. The choice is
-checked against the plan (`power_values`) before the model is merged, so
-a mode the file does not have stops the import before anything is
-written.
+sets what a `PowerChoice` names in the spacecraft's `PowerConfig`: the
+bus load's mode or "average", the panels, the normal's sign. It makes a
+`PowerConfig` when needed (IDM-26). It records it as an import of target
+`power` (`schema.scenario.power_import_values`: each `power.<field>`, a
+list by index). `unset_power` finds the budgets still on the editor's
+values, for `import.power_defaults`.
+
+In the GUI the import dialog's **Power** section makes the choice. The
+3D model editor keeps it (`power_import()`). The spacecraft list or the
+spacecraft dialog applies it on the editor's OK, as for the devices. On
+the command line: `idm-import --bus-load MODE|average --solar-panels +|-`.
+The choice is checked against the plan (`power_values`) before the model
+is merged. Thus a mode that the file does not have stops the import
+before anything is written.
 
 ## 17. Values from a team's properties
 
 The sample models keep performance values on equipment definitions as
-properties: their own (`Property`, which also holds the copies of the
-categories the equipment implements, e.g. a wheel template's "Torque")
-and additional property values (`AdditionalPropertyValue`, named and
-typed by an `AdditionalPropertyDefinition` on the system). Most are
+properties of two kinds:
+
+- their own (`Property`). It also holds the copies of the categories
+  that the equipment implements, for example a wheel template's
+  "Torque";
+- additional property values (`AdditionalPropertyValue`), named and
+  typed by an `AdditionalPropertyDefinition` on the system.
+
+ Most are
 `DecimalWithoutUnit`; one wheel's speed range is typed `Distance`.
 
 - `spacemissionstudio/idm/properties.py`: `equipment_properties(model,
   equipment)` gives each property's name, value type, text and number
   (None when empty or not a number).
-- `spacemissionstudio/idm_properties.py`: the values a property can be
-  mapped to (`TARGETS`, each with its unit and the units it accepts),
-  `Mapping` (property name, target, unit), `check_mappings`,
-  `suggested_unit` (IDM-27), the command line's and the record's text
-  form, and `mapped_values`, the values a mapping reads from one
-  equipment's properties, converted, with why a mapped property gave
-  none.
+- `spacemissionstudio/idm_properties.py`:
+  - the values that a property can be mapped to (`TARGETS`, each with its
+    unit and the units it accepts);
+  - `Mapping` (property name, target, unit), `check_mappings`,
+    `suggested_unit` (IDM-27);
+  - the text form of the command line and of the record;
+  - `mapped_values`: the values that a mapping reads from one
+    equipment's properties, converted, with the reason when a mapped
+    property gave none.
 - `idm_devices`: `DeviceFinding.properties`; `default_choices`,
   `why_not` and `build_devices` take the mapping (IDM-28).
 - `idm_import`: `set_mappings(plan, mappings)` (kept in
@@ -497,22 +519,24 @@ mapping.
 
 ## 18. Device axes from the shapes
 
-Added after the user asked why the import could not read how the
-equipment is oriented, the wheels of a pyramid or a tetrahedron, the
-sun sensors and the star trackers. The orientation was already read: a
-device takes the axes of its placed unit's frame, so a wheel tilted by
-its instance is tilted in the scenario. What the file does not name is
-which axis of that frame is the boresight or the spin axis; until then
-it was +z (IDM-20), which is wrong when a team turns the shape inside the
+Added after a question of the user: why can the import not read how the
+equipment is oriented? Examples are the wheels of a pyramid or a
+tetrahedron, the sun sensors and the star trackers.
+
+The orientation was already read. A device takes the axes of its placed
+unit's frame, so a wheel tilted by its instance is tilted in the
+scenario. The file does not name
+which axis of that frame is the boresight or the spin axis. Until then
+it was +z (IDM-20). That is wrong when a team turns the shape inside the
 equipment (the samples' magnetorquers). `idm_devices.model_axis` reads it
 from the equipment's shapes (decision IDM-30):
 
-- a cone (`Cone`, `FilledCone`, `HollowCone`; the largest by area when
-  there are several, so a baffle does not win over the field of view):
-  the axis from its narrow end toward its wide end, and its full angle,
-  `2 atan(|r1 - r0| / h)` from the radii and height the model gives
-  (`ShapeGeometry.cone` keeps them, since a revolved mesh scales its
-  radii to keep each circle's area, IDM-14);
+- a cone (`Cone`, `FilledCone`, `HollowCone`): the axis from its narrow
+  end toward its wide end, and its full angle. When there are several,
+  the largest by area is used, so a baffle does not win over the field
+  of view. The angle is `2 atan(|r1 - r0| / h)` from the radii and height
+  that the model gives. `ShapeGeometry.cone` keeps them, because a
+  revolved mesh scales its radii to keep each circle's area (IDM-14);
 - for a reaction wheel or a magnetorquer without a cone, a cylinder
   (`Cylinder`, `FilledCylinder`, `HollowCylinder`; the largest by
   volume): its +z, which is the wheel's spin axis or the rod's axis
@@ -520,10 +544,10 @@ from the equipment's shapes (decision IDM-30):
 - else nothing, and +z of the frame is used.
 
 Each axis is the shape's in the body frame (the unit's pose times the
-shape's position), so a shape turned inside its equipment and a unit
+shape's position). Thus a shape turned inside its equipment and a unit
 turned by its instance both count. A cylinder gives nothing to the
-other kinds (a magnetometer's can says nothing of its axes), and a
-thruster's cone is its plume, not a field of view (section 20).
+other kinds: a magnetometer's can says nothing of its axes. A thruster's
+cone is its plume, not a field of view (section 20).
 
 `DeviceFinding` carries `model_axis`, `axis_source` (the shape that gave
 it) and `fov_deg`; `default_choices` chooses `MODEL_AXIS` when there is
@@ -538,71 +562,92 @@ expected axis worked out by hand in `tests/test_idm_device_axes.py`.
 ## 19. The origin of the body frame
 
 Added after the user asked whether the imported spacecraft's centre of
-gravity is the origin of the satellite frame. It was not: the origin is
-the body element's own (IDM-05), and the centre of gravity, computed
-from the parts and point masses, became the spacecraft's
-`center_of_mass_b_m` (Basilisk's `r_BcB_B`), 0.35 m and 0.39 m from the
-origin in the two example satellites. The results do not depend on it,
-but a team may want the frame at the centre of gravity. Decision IDM-31:
+gravity is the origin of the satellite frame. It was not. The origin is
+the body element's own (IDM-05). The centre of gravity, computed from
+the parts and point masses, became the spacecraft's
+`center_of_mass_b_m` (Basilisk's `r_BcB_B`). It is 0.35 m and 0.39 m from
+the origin in the two example satellites.
+
+The results do not depend on it, but a team can want the frame at the
+centre of gravity. Decision IDM-31:
 
 - `idm_import.merge(..., origin=None|"element"|"cog")`: the plan is
   first measured from where the last import put the origin (the model
-  record's `origin_offset_m`, `shift_plan`), so the re-import's
-  comparisons hold; after the merge, `d` is the centre of gravity of the
-  derived model ("cog", to the micrometre) or the way back to the element
-  frame ("element"), and `model3d.origin.move_origin(sc, d)` moves the
-  spacecraft, `shift_record_values` the new model record and the other
-  records of the spacecraft (devices), and `shift_plan` the plan's
-  devices, which `add_devices` places next. With no mass there is no
-  centre of gravity: the origin stays and a note says so.
+  record's `origin_offset_m`, `shift_plan`). Thus the re-import's
+  comparisons hold. After the merge, `d` is one of these:
+  - the centre of gravity of the derived model ("cog", to the
+    micrometre);
+  - the way back to the element frame ("element").
+
+  Then:
+  - `model3d.origin.move_origin(sc, d)` moves the spacecraft;
+  - `shift_record_values` moves the new model record and the other
+    records of the spacecraft (devices);
+  - `shift_plan` moves the plan's devices, which `add_devices` places
+    next.
+
+  With no mass there is no centre of gravity: the origin stays and a
+  note says so.
 - `ImportSummary.origin`, `origin_m`, `origin_moved_m`, `origin_moved`
   and `center_of_mass_m` give the summary's lines.
 - In the GUI the import dialog's **Origin of the body frame** starts from
-  the recorded choice; the 3D model editor moves its model and the
-  devices' mounts it holds, and keeps the total move (`origin_shift`);
-  the spacecraft list (`move_spacecraft_origin` on the new config) and
-  the spacecraft dialog (`_move_origin`: its form's lists, tank and
-  pending devices record) move the rest on OK, before the
-  editor's mounts are copied back.
+  the recorded choice. The 3D model editor moves its model and the
+  devices' mounts that it holds, and keeps the total move
+  (`origin_shift`). The spacecraft list and the spacecraft dialog move the
+  rest on OK. The list uses `move_spacecraft_origin` on the new config.
+  The dialog uses `_move_origin` (its form's lists, tank and pending
+  devices record). They do
+  this before the editor's mounts are copied back.
 - On the command line, `idm-import --origin element|cog`.
 
-`tests/test_idm_origin.py` checks every moved field, the record values,
-the origin at the centre of gravity of demosat (against the hand
-calculation of `tests/test_idm_import.py`, to 2 micrometres: the plate's
-hole is a polygon) with its re-import and its way back, the devices of
-devicesat through the command line, and a massless model;
-`tests/gui/test_idm_origin_gui.py` the dialog, the editor and both ways
-the spacecraft's other positions are moved.
+`tests/test_idm_origin.py` checks these:
+
+- every moved field, and the record values;
+- the origin at the centre of gravity of demosat, with its re-import and
+  its way back. The reference is the hand calculation of
+  `tests/test_idm_import.py`, to 2 micrometres (the plate's hole is a
+  polygon);
+- the devices of devicesat through the command line;
+- a massless model.
+
+`tests/gui/test_idm_origin_gui.py` checks the dialog, the editor and
+both ways in which the spacecraft's other positions are moved.
 
 ## 20. Thrusters from their plume cones
 
-Added after the device axes and the origin (2.4.0), released in 2.5.0. A
-thruster was listed, not added: the file has no thrust and no direction
-field, and the actuators' thrusters are the attitude control's (they
-are refused next to reaction wheels unless they dump momentum). But a
-team may draw a thruster's plume as a cone, on the field-of-view
-layer for example, and the design checks need only what that cone and a product
-give. Decision IDM-32:
+Added after the device axes and the origin (2.4.0), released in 2.5.0.
 
-- `model_axis` reads a thruster's largest cone as its plume: the thrust
-  is from the cone's wide end toward its narrow end (the negative of a
-  sensor's boresight), the source is "the plume cone 'NAME'", and
-  `_cone_axis` also returns where the cone starts, the centre of its
-  narrow end (a primitive cone's apex at `+h/2` of its centred frame, a
-  mesh cone's `z = 0` or `z = h`), kept as `DeviceFinding.axis_origin_m`
-  and moved with the origin (`shift_plan`).
-- `build_devices` makes a `MountedEquipmentConfig` per thruster chosen
-  (`DeviceResult.equipment`, `EQUIPMENT_KINDS`): at `axis_origin_m` when
-  the model's axis is chosen (else the unit's centre of mass), boresight
-  the thrust direction, `plume_half_angle_deg` half the cone's angle,
-  `thrust_n` the `MaxThrust` of the product or of a mapped property,
-  mass 0 (the model import's point mass of the unit carries it), no
-  `source_id` (it is not the model import's). Its name is the
+Until then, a thruster was listed, not added. The file has no thrust and no direction
+field. The actuators' thrusters are the attitude control's (they are
+refused next to reaction wheels unless they dump momentum). But a team
+can draw a thruster's plume as a cone, on the field-of-view layer for
+example. The design checks need only what that cone and a product give. Decision IDM-32:
+
+- `model_axis` reads a thruster's largest cone as its plume:
+  - the thrust is from the cone's wide end toward its narrow end (the
+    negative of a sensor's boresight);
+  - the source is "the plume cone 'NAME'";
+  - `_cone_axis` also returns where the cone starts: the centre of its
+    narrow end. That is a primitive cone's apex at `+h/2` of its centred
+    frame, or a mesh cone's `z = 0` or `z = h`. It is kept as
+    `DeviceFinding.axis_origin_m` and moved with the origin
+    (`shift_plan`).
+- `build_devices` makes a `MountedEquipmentConfig` for each thruster
+  chosen (`DeviceResult.equipment`, `EQUIPMENT_KINDS`):
+  - at `axis_origin_m` when the model's axis is chosen, else at the
+    unit's centre of mass;
+  - boresight: the thrust direction; `plume_half_angle_deg`: half the
+    cone's angle;
+  - `thrust_n`: the `MaxThrust` of the product or of a mapped property;
+  - mass 0 (the model import's point mass of the unit carries it);
+  - no `source_id` (it is not the model import's).
+
+  Its name is the
   equipment's plus " nozzle", unique among the model's equipment.
 - The devices record keeps it as `model.equipment[NAME]` (kind, mount
-  position and boresight, plume half-angle, thrust: `equipment_values`),
-  with a detail ending in its unit, so `recorded_units` keeps a re-import
-  from adding it twice and `device_import_values` compares it. Its detail
+  position and boresight, plume half-angle, thrust: `equipment_values`).
+  Its detail ends in its unit. Thus `recorded_units` keeps a re-import
+  from adding it twice, and `device_import_values` compares it. Its detail
   never starts with "no product": nothing simulates it, so
   `import.device_defaults` does not apply.
 - `keep_fitting` tries each against the spacecraft's validation with
@@ -615,11 +660,16 @@ give. Decision IDM-32:
   spacecraft list and dialog take it with the devices on the 3D model
   editor's OK.
 
-The synthetic fixture's "Thruster 2" (axessat) is checked by hand in
-`tests/test_idm_thrusters.py`: its thrust direction, half-angle and
-start (with the plume moved inside its equipment, so the start and the
-centre of mass differ), the product's and a mapped property's thrust,
-the model-less refusal, the import through the command line with both
-design checks and a re-import, and the origin at the centre of gravity;
-`tests/gui/test_idm_thrusters_gui.py` the dialog's rows and a spacecraft
-dialog putting it on its model.
+`tests/test_idm_thrusters.py` checks the synthetic fixture's "Thruster
+2" (axessat) by hand:
+
+- its thrust direction, half-angle and start. The plume is moved inside
+  its equipment, so the start and the centre of mass differ;
+- the thrust of the product and of a mapped property;
+- the refusal without a model;
+- the import through the command line with both design checks, and a
+  re-import;
+- the origin at the centre of gravity.
+
+`tests/gui/test_idm_thrusters_gui.py` checks the dialog's rows and a
+spacecraft dialog that puts it on its model.
