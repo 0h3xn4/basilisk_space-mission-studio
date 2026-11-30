@@ -5,6 +5,7 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+# The PDF editions (scripts/build_pdf_docs.py) go to build/pdf/, ignored with build/.
 
 # Space-weather cache (fetched/generated at runtime, not checked in)
 .cache/

@@ -15,9 +15,49 @@ fixes bugs.
 - **A page lists every file the app reads and writes.** The new page
   [Input and output formats](docs/reference/io-formats.md) gives each
   file's format and standard (CCSDS OPM, OMM, OEM and AEM, IDM-CIC, OBJ,
-  GeoJSON, CSV, JSON), the conventions every file follows (SI units, UTC
-  with `Z`, the J2000 frame), the formats to use with other tools, and
-  the points still to agree with them.
+  GeoJSON, CSV, JSON), the conventions every file follows (SI units, UTC,
+  the J2000 frame), the formats to use with other tools, and the points
+  still to agree with them.
+- **The Interface Control Document as a PDF.** `python
+  scripts/build_pdf_docs.py --doc icd` writes `build/pdf/SMS-ICD.pdf`: a
+  cover, a document control page with the change record and the commit
+  it was built from, a table of contents with page numbers, a running
+  header and footer ("Page X of Y"), bookmarks and clickable links. The
+  generated scenario field list (RD1) and command list (RD5) are its
+  annexes A and B. The build uses pandoc and Chromium (through
+  Playwright) with the app's own fonts, and fetches nothing. The other
+  documents follow in a later step. The app itself is unchanged.
+
+### Changed
+
+- **The ICD is easier to read.** The long version history in its status
+  line is now a change record table, one row per release. The dense
+  table cells (the run's `provenance.json`, the Monte Carlo files, the
+  reproduction bundle, the versioning rules, the flight-software export,
+  the SIL link, the 3D-model and IDM-CIC files) are now sub-sections
+  with their own tables of keys, types, units and meanings, lists, and
+  short examples taken from real files. Section 5.3 starts with an
+  interface summary, 5.3.2 lists all 38 commands and has a table of the
+  exit statuses, and section 3 lists the abbreviations. No interface
+  changed. ICD-04 now says what the code writes: an OMM with `SGP4` only
+  (an `SGP4-XP` OMM is checked, not imported), and an OPM with the
+  osculating elements for an Earth orbit only. The ICD now passes the
+  writing check.
+
+### Fixed
+
+- **The input and output formats page now says what the code does.**
+  The series CSV columns keep the unit text as recorded (`x_m/s`, `e_-`,
+  orbit angles in `i_rad`), not `v_m_s`; the events CSV writes `m_s` and
+  `percent`. The UTC text has five forms, not one with `Z`: microseconds
+  without `Z` in the CCSDS files, milliseconds with `Z` in the operations
+  products, a space and no `Z` in the events CSV, `+00:00` in provenance.
+  There is no TLE file reader: give the two lines or a TLE-based OMM. The
+  app also writes an OMM for a TLE spacecraft, with `SGP4` only, and
+  imports `SGP4`, `SGP` and `SGP/SGP4`. An OEM has no `INTERPOLATION`
+  below 4 states, and a Lagrange OEM of degree 7 needs 8 states.
+  `pointing.csv` also has `range_rate_m_s`, some derived series are in deg
+  or deg/s, and only the planned attitude goes out as an AEM.
 
 ## 2.18.0 (2026-11-30)
 
