@@ -2,6 +2,20 @@
 
 ## Next release
 
+- PDF editions, phase 2 (decisions PDF-1 to PDF-7): the other documents
+  as PDF files with `scripts/build_pdf_docs.py`. Ask the owner first:
+  which documents, one PDF each or bundles (for example one User Guide of
+  the User Manual and the how-to guides), and whether the release
+  attaches them. Then: the build for images, figure captions and
+  documents without `Document:` lines, and a bundle of several sources
+  (about 6 hours); the User Manual and the how-to guides (about 8 hours);
+  the model and reference pages, with `docs/reference/io-formats.md`
+  beside the ICD, as its summary of the formats (about 4 hours); the
+  other 15 ECSS
+  documents of `compliance/docs`, each restructured like the ICD where
+  its cells are dense (about 40 hours); a page-by-page review of every
+  PDF (about 6 hours). About 64 hours in all.
+
 ## Later
 
 Not for an unattended run: these wait until phase A is done and the

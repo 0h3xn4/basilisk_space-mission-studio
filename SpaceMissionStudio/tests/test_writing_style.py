@@ -153,7 +153,13 @@ GROUP_5 = (
     "packaging/legal/texts/qt/README.md",
     "tests/data/ccsds/README.md",
 )
-CHECKED = GROUP_1 + GROUP_2 + GROUP_3 + GROUP_4 + GROUP_4B + GROUP_5
+# Group 6, the compliance documents rewritten for their PDF edition
+# (decision PDF-7). Their tables keep their own form; the prose follows
+# the standard.
+GROUP_6 = (
+    "compliance/docs/ICD.md",
+)
+CHECKED = GROUP_1 + GROUP_2 + GROUP_3 + GROUP_4 + GROUP_4B + GROUP_5 + GROUP_6
 
 
 def _checker():
