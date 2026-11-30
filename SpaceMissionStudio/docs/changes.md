@@ -17,6 +17,53 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-11-30: sensor faults reach the flight software (decisions SF-1 to SF-4)
+
+**Results change only for a scenario with a fault in the loop. No
+template has one, so no golden file changes. The scenario hashes of
+template 47 change.** A sun sensor's or a magnetometer's `fault_mode`
+changed its reading only (TPL-B5). The owner decided on 2026-11-30 that
+faults shall reach the flight software. Now the copies of the sensors
+that the flight software reads take the sensor's fault and its seed:
+the sun sensors of the Sun-heading estimate
+(`fsw_params.use_css_estimation`) and the magnetometer of the torque
+rods' momentum management (`magnetic_momentum_management`).
+
+Affected outputs, for a scenario with a fault in the loop:
+`<spacecraft>.sun_heading_body_estimated` and the attitude it steers;
+`<spacecraft>.mtb_dipole_commanded`, the wheel speeds and the attitude.
+The sensors' own readings do not change.
+
+| Case (`tests/test_sensor_faults_in_fsw.py`) | Output | Before | After |
+|---|---|---|---|
+| Template 14 for 0.005 day, css-1 `stuck_max` | largest angle between the estimated Sun heading with and without the fault | 0 deg | 32.40674173173475 deg |
+| same | final `attitude_sigma_BN` | [0.4242072273839339, 0.37342580799309444, -0.18848806451076416] | [0.29765064964728577, 0.421032239600114, -0.11547656925695235] |
+| Template 13 for 0.01 day, a magnetometer mag-1 with x `stuck_value` 0 T | final `mtb_dipole_commanded` [A*m^2] | [6.106079113684583, 2.405497300278305, 9.32803129376229, 6.018593390801245] | [7.929103469111448, 0.09017497104674019, 1.169385247841622, 5.670486155743679] |
+| same | final `rw_speeds` [rad/s] | [79.1546547215868, 25.964814318257712, 61.784472111203414, 34.814084075218545] | [78.71232064008441, 25.268533841766356, 57.96332959674745, 39.929147427775675] |
+
+"Before" is the run without the fault, which is what the flight
+software read before this change.
+
+Template 47 has three faults, but its flight software reads the true
+state and it has no torque rods. Its golden file does not change. Its
+description's note said that the copies have no faults; the new note
+is part of the saved text and of the scenario's canonical JSON, so both
+of its hashes in `tests/data/scenario_hashes.json` change (2 values).
+
+| Template | Hash | Before | After |
+|---|---|---|---|
+| 47 sensor faults | saved text SHA-256 | `ad504c31e373...` | `db2bde87128c...` |
+| 47 sensor faults | scenario SHA-256 | `9791f5210932...` | `f9bb33406ca6...` |
+
+How it was checked: the full test suite with the golden comparison of
+every template; each template's sensors were searched for a
+`fault_mode` other than "none" (only template 47 has one, without
+`use_css_estimation` or torque rods). `tests/test_sensor_faults_in_fsw.py`
+fails without the change: the estimate and the dipoles stayed as
+without the fault, and the copies kept their own seeds. With the
+change, the copy of a sun sensor with a `random` fault reads the same
+values as the sensor, sample by sample.
+
 ## 2026-11-30: Budgets section version 3 (decisions PE-22 to PE-26)
 
 **No computed number changes. The scenario hashes of template 38

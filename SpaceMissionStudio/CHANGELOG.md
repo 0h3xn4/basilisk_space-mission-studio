@@ -19,6 +19,19 @@ fixes bugs.
   with `Z`, the J2000 frame), the formats to use with other tools, and
   the points still to agree with them.
 
+### Changed
+
+- **Sensor faults now reach the flight software.** Until now a faulty
+  sun sensor or magnetometer only changed the reading you saw: the Sun
+  heading estimated from the sun sensors and the torque rods' momentum
+  management worked from their own fault-free copies. Now those copies
+  carry the same fault, and they draw from the sensor's own seed, so a
+  stuck sun sensor pulls the estimated Sun heading and a stuck or
+  spiking magnetometer changes the torque rods' commands. Scenarios
+  without faults give exactly the same results as before, and no
+  template's results change. Template 47's note now says so (decisions
+  SF-1 to SF-4, the owner's choice of 2026-11-30).
+
 ## 2.18.0 (2026-11-30)
 
 SpaceMissionStudio 2.18.0 gives the operations planner a form and gives

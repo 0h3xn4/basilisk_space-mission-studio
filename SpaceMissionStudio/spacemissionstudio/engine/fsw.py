@@ -323,14 +323,110 @@ def build_albedo(scSim, task_name: str, tag: str, sc_object, css_sensor_configs:
     return out_msgs
 
 
+def has_fault(sensor) -> bool:
+    """True when a sun sensor or magnetometer
+    (:class:`~spacemissionstudio.schema.scenario.SensorConfig`) has a
+    ``fault_mode`` other than "none"."""
+    return sensor.params.get("fault_mode", "none") != "none"
+
+
+def _set_css_fault(mod, params: dict, tag: str, name: str) -> None:
+    """A sun sensor's fault (``fault_mode``, ``fault_noise_std``) on the
+    ``CoarseSunSensor`` module ``mod``. Used for the sensor itself
+    (:func:`attach_sensors`, which explains the modes) and for the flight
+    software's copy of it (:func:`build_css_sun_estimation`), so both have
+    the same fault."""
+    fault_mode = params.get("fault_mode", "none")
+    css_fault_states = {
+        "none": coarseSunSensor.NOMINAL,
+        "stuck_current": coarseSunSensor.CSSFAULT_STUCK_CURRENT,
+        "stuck_max": coarseSunSensor.CSSFAULT_STUCK_MAX,
+        "stuck_rand": coarseSunSensor.CSSFAULT_STUCK_RAND,
+        "random": coarseSunSensor.CSSFAULT_RAND,
+    }
+    if fault_mode not in css_fault_states:
+        raise FswError(
+            f"{tag}: coarse_sun_sensor {name!r} has an unrecognized fault_mode {fault_mode!r} -- "
+            f"must be one of {sorted(css_fault_states)}"
+        )
+    mod.faultState = css_fault_states[fault_mode]
+    if "fault_noise_std" in params:
+        mod.faultNoiseStd = float(params["fault_noise_std"])
+
+
+def _set_magnetometer_fault(mod, params: dict, tag: str, name: str) -> None:
+    """A magnetometer's fault (``fault_mode`` on ``fault_axis``, with
+    ``stuck_value_tesla``, ``spike_probability`` and ``spike_amount``) on
+    the ``Magnetometer`` module ``mod``. "none" changes nothing. Used for
+    the sensor itself (:func:`attach_sensors`) and for the flight
+    software's copy of it (:func:`build_mtb_desaturation`), so both have
+    the same fault."""
+    fault_mode = params.get("fault_mode", "none")
+    fault_axis = int(params.get("fault_axis", 0))
+    mag_fault_states = {
+        "stuck_current": magnetometer.MAG_FAULT_STUCK_CURRENT,
+        "stuck_value": magnetometer.MAG_FAULT_STUCK_VALUE,
+        "spiking": magnetometer.MAG_FAULT_SPIKING,
+    }
+    if fault_mode != "none":
+        if fault_mode not in mag_fault_states:
+            raise FswError(
+                f"{tag}: magnetometer {name!r} has an unrecognized fault_mode {fault_mode!r} -- "
+                f"must be 'none' or one of {sorted(mag_fault_states)}"
+            )
+        # Real audit finding: fault_axis indexes a plain 3-element
+        # Python list (stuckValue/spikeProbability/spikeAmount)
+        # below, then is passed to Magnetometer.setFaultState(axis,
+        # state) directly. An out-of-range axis (>=3) would raise a
+        # bare, unhelpful IndexError on the list indexing below --
+        # unlike every other bad-input path in this function, which
+        # raises a specific FswError. A NEGATIVE axis is worse: it
+        # would silently index the WRONG axis via Python's negative
+        # -indexing (e.g. -1 writes axis 2, not axis -1), while
+        # Magnetometer::setFaultState() itself just silently no-ops
+        # for axis < 0 (confirmed directly against magnetometer.cpp:
+        # `if (axis >= 0 && axis < 3) {...}`, no else/error) -- so
+        # the fault would look "configured" but never actually be
+        # enabled on any axis. Caught here, explicitly, before any
+        # indexing happens.
+        if fault_axis not in (0, 1, 2):
+            raise FswError(
+                f"{tag}: magnetometer {name!r} has fault_axis {fault_axis!r} -- must be 0, 1, or 2"
+            )
+        if "stuck_value_tesla" in params:
+            stuck = mod.stuckValue
+            stuck[fault_axis] = [float(params["stuck_value_tesla"])]
+            mod.stuckValue = stuck
+        if "spike_probability" in params:
+            spike_p = mod.spikeProbability
+            spike_p[fault_axis] = [float(params["spike_probability"])]
+            mod.spikeProbability = spike_p
+        if "spike_amount" in params:
+            spike_a = mod.spikeAmount
+            spike_a[fault_axis] = [float(params["spike_amount"])]
+            mod.spikeAmount = spike_a
+        mod.setFaultState(fault_axis, mag_fault_states[fault_mode])
+
+
 def build_css_sun_estimation(scSim, task_name: str, tag: str, sc_object, css_sensor_configs: list,
-                              sun_state_out_msg, sun_eclipse_in_msg=None, albedo_msgs=None):
+                              sun_state_out_msg, sun_eclipse_in_msg=None, albedo_msgs=None,
+                              sensor_models: dict | None = None, seed_links: list | None = None):
     """Real sun-heading ESTIMATION (not truth) from a spacecraft's own
     ``coarse_sun_sensor`` hardware: a dedicated ``CSSConstellation`` (one
     ``CoarseSunSensor`` device per entry in ``css_sensor_configs``, same
     ``nHat_B``/``fov_deg``/``noise_std`` params as :func:`attach_sensors`
     builds for the user-visible sensor of the same name) feeds
     ``cssWlsEst``'s weighted-least-squares sun-direction estimator.
+
+    Sensor faults reach the estimate (decision SF-1, the owner's choice
+    of 2026-11-30 on TPL-B5): a sensor with a ``fault_mode`` other than
+    "none" gives its copy the same fault (:func:`_set_css_fault`). When
+    ``sensor_models`` (``{sensor.name: module}`` from
+    :func:`attach_sensors`) and ``seed_links`` are given, the pair
+    ``(copy, sensor module)`` is appended to ``seed_links``:
+    ``engine.seeds.link_seeds`` then gives the copy the sensor's own seed,
+    so it draws the same noise and the same random fault values. A copy of
+    a sensor without a fault is built as before.
     Returns ``cssWlsEst.navStateOutMsg`` (``NavAttMsg``-typed, directly
     compatible with ``sunSafePoint.sunDirectionInMsg`` -- see
     :func:`build_guidance`'s ``sun_direction_override_msg`` parameter).
@@ -385,6 +481,10 @@ def build_css_sun_estimation(scSim, task_name: str, tag: str, sc_object, css_sen
             css.sunEclipseInMsg.subscribeTo(sun_eclipse_in_msg)
         if albedo_msgs:  # same geometry as the telemetry sensor of the same name: the same albedo
             css.albedoInMsg.subscribeTo(albedo_msgs[sensor.name])
+        if has_fault(sensor):  # the fault reaches the estimate (decision SF-1)
+            _set_css_fault(css, sensor.params, tag, sensor.name)
+            if sensor_models and seed_links is not None and sensor.name in sensor_models:
+                seed_links.append((css, sensor_models[sensor.name]))
         css_devices.append(css)
 
     constellation = coarseSunSensor.CSSConstellation()
@@ -1030,7 +1130,9 @@ def build_momentum_dumping(scSim, task_name: str, tag: str, rw_config_msg, rw_sp
 
 
 def build_mtb_desaturation(scSim, task_name: str, tag: str, sc_object, actuator_configs: list,
-                            rw_motor_torque_module, rw_config_msg, rw_state_effector, mag_field_model, config):
+                            rw_motor_torque_module, rw_config_msg, rw_state_effector, mag_field_model, config,
+                            sensor_configs: list = (), sensor_models: dict | None = None,
+                            seed_links: list | None = None):
     """Continuous reaction-wheel momentum management via magnetic torque
     bars: a dedicated magnetometer ("TAM") + ``tamComm`` (raw sensor-frame
     -> body-frame conversion) feed Basilisk's ``mtbMomentumManagement``,
@@ -1054,6 +1156,16 @@ def build_mtb_desaturation(scSim, task_name: str, tag: str, sc_object, actuator_
     instrument for navigation/results. Keeping them separate means a
     user's sensor noise setting can never silently degrade (or a removed
     sensor silently break) the desaturation control loop.
+
+    A magnetometer fault reaches the loop (decision SF-1, the owner's
+    choice of 2026-11-30 on TPL-B5): the first magnetometer in
+    ``sensor_configs`` with a ``fault_mode`` other than "none" gives the
+    TAM the same fault (:func:`_set_magnetometer_fault`), but not its
+    noise or bias. When ``sensor_models`` and ``seed_links`` are given,
+    ``(TAM, that magnetometer's module)`` is appended to ``seed_links``,
+    so ``engine.seeds.link_seeds`` gives the TAM the sensor's seed and its
+    spikes come at the same steps. Without a faulted magnetometer the TAM
+    is built as before.
 
     No equivalent of :func:`build_momentum_dumping`'s "prime one tick,
     then re-Reset()" dance is needed here -- confirmed by running this
@@ -1088,6 +1200,11 @@ def build_mtb_desaturation(scSim, task_name: str, tag: str, sc_object, actuator_
     tam = magnetometer.Magnetometer()
     tam.ModelTag = f"{tag}_desatTAM"
     tam.senNoiseStd = [0.0, 0.0, 0.0]
+    faulted = next((s for s in sensor_configs if s.kind == "magnetometer" and has_fault(s)), None)
+    if faulted is not None:  # the fault reaches momentum management (decision SF-1)
+        _set_magnetometer_fault(tam, faulted.params, tag, faulted.name)
+        if sensor_models and seed_links is not None and faulted.name in sensor_models:
+            seed_links.append((tam, sensor_models[faulted.name]))
     tam.stateInMsg.subscribeTo(sc_object.scStateOutMsg)
     tam.magInMsg.subscribeTo(mag_field_model.envOutMsgs[env_index])
     scSim.AddModelToTask(task_name, tam)
@@ -1229,7 +1346,8 @@ def set_sensor_thermal_flux(thermal_models: list, solar_flux_w_m2: float) -> Non
 def attach_sensors(scSim, task_name: str, tag: str, sc_object, sensor_configs: list,
                     sun_state_out_msg=None, mag_field_model=None, sun_eclipse_in_msg=None,
                     solar_flux_w_m2: float = environment_models.TOTAL_SOLAR_IRRADIANCE_W_M2,
-                    thermal_models: list | None = None, albedo_msgs: dict | None = None) -> dict[str, object]:
+                    thermal_models: list | None = None, albedo_msgs: dict | None = None,
+                    sensor_models: dict | None = None) -> dict[str, object]:
     """Builds every :class:`schema.scenario.SensorConfig` entry for one
     spacecraft and returns ``{sensor.name: output_message}`` for
     :class:`~spacemissionstudio.engine.results.ResultSet` recording.
@@ -1245,6 +1363,10 @@ def attach_sensors(scSim, task_name: str, tag: str, sc_object, sensor_configs: l
     adds the planet's reflected light to each ``coarse_sun_sensor``. Each ``"thermal"`` sensor is appended to
     ``thermal_models`` (when given) as ``(module, raw inputs)``, so
     :func:`set_sensor_thermal_flux` can apply another solar flux later.
+    Each ``coarse_sun_sensor`` and ``magnetometer`` module is put in
+    ``sensor_models`` (when given) by the sensor's name, so the flight
+    software's copies of a faulted sensor can take its seed
+    (:func:`build_css_sun_estimation`, :func:`build_mtb_desaturation`).
     """
     out_msgs: dict[str, object] = {}
     for sensor in sensor_configs:
@@ -1352,22 +1474,7 @@ def attach_sensors(scSim, task_name: str, tag: str, sc_object, sensor_configs: l
                 mod.maxOutput = float(params["saturation_max"])
             if "saturation_min" in params:
                 mod.minOutput = float(params["saturation_min"])
-            fault_mode = params.get("fault_mode", "none")
-            css_fault_states = {
-                "none": coarseSunSensor.NOMINAL,
-                "stuck_current": coarseSunSensor.CSSFAULT_STUCK_CURRENT,
-                "stuck_max": coarseSunSensor.CSSFAULT_STUCK_MAX,
-                "stuck_rand": coarseSunSensor.CSSFAULT_STUCK_RAND,
-                "random": coarseSunSensor.CSSFAULT_RAND,
-            }
-            if fault_mode not in css_fault_states:
-                raise FswError(
-                    f"{tag}: coarse_sun_sensor {sensor.name!r} has an unrecognized fault_mode {fault_mode!r} -- "
-                    f"must be one of {sorted(css_fault_states)}"
-                )
-            mod.faultState = css_fault_states[fault_mode]
-            if "fault_noise_std" in params:
-                mod.faultNoiseStd = float(params["fault_noise_std"])
+            _set_css_fault(mod, params, tag, sensor.name)
             mod.sunInMsg.subscribeTo(sun_state_out_msg)
             mod.stateInMsg.subscribeTo(sc_object.scStateOutMsg)
             # Optional in coarseSunSensor.cpp, but unlinked its
@@ -1379,6 +1486,8 @@ def attach_sensors(scSim, task_name: str, tag: str, sc_object, sensor_configs: l
                 mod.albedoInMsg.subscribeTo(albedo_msgs[sensor.name])
             scSim.AddModelToTask(task_name, mod)
             out_msgs[sensor.name] = mod.cssDataOutMsg
+            if sensor_models is not None:
+                sensor_models[sensor.name] = mod
 
         elif sensor.kind == "magnetometer":
             if mag_field_model is None:
@@ -1405,57 +1514,15 @@ def attach_sensors(scSim, task_name: str, tag: str, sc_object, sensor_configs: l
                 sat = float(params["saturation_tesla"])
                 mod.maxOutput = sat
                 mod.minOutput = -sat
-            fault_mode = params.get("fault_mode", "none")
-            fault_axis = int(params.get("fault_axis", 0))
-            mag_fault_states = {
-                "stuck_current": magnetometer.MAG_FAULT_STUCK_CURRENT,
-                "stuck_value": magnetometer.MAG_FAULT_STUCK_VALUE,
-                "spiking": magnetometer.MAG_FAULT_SPIKING,
-            }
-            if fault_mode != "none":
-                if fault_mode not in mag_fault_states:
-                    raise FswError(
-                        f"{tag}: magnetometer {sensor.name!r} has an unrecognized fault_mode {fault_mode!r} -- "
-                        f"must be 'none' or one of {sorted(mag_fault_states)}"
-                    )
-                # Real audit finding: fault_axis indexes a plain 3-element
-                # Python list (stuckValue/spikeProbability/spikeAmount)
-                # below, then is passed to Magnetometer.setFaultState(axis,
-                # state) directly. An out-of-range axis (>=3) would raise a
-                # bare, unhelpful IndexError on the list indexing below --
-                # unlike every other bad-input path in this function, which
-                # raises a specific FswError. A NEGATIVE axis is worse: it
-                # would silently index the WRONG axis via Python's negative
-                # -indexing (e.g. -1 writes axis 2, not axis -1), while
-                # Magnetometer::setFaultState() itself just silently no-ops
-                # for axis < 0 (confirmed directly against magnetometer.cpp:
-                # `if (axis >= 0 && axis < 3) {...}`, no else/error) -- so
-                # the fault would look "configured" but never actually be
-                # enabled on any axis. Caught here, explicitly, before any
-                # indexing happens.
-                if fault_axis not in (0, 1, 2):
-                    raise FswError(
-                        f"{tag}: magnetometer {sensor.name!r} has fault_axis {fault_axis!r} -- must be 0, 1, or 2"
-                    )
-                if "stuck_value_tesla" in params:
-                    stuck = mod.stuckValue
-                    stuck[fault_axis] = [float(params["stuck_value_tesla"])]
-                    mod.stuckValue = stuck
-                if "spike_probability" in params:
-                    spike_p = mod.spikeProbability
-                    spike_p[fault_axis] = [float(params["spike_probability"])]
-                    mod.spikeProbability = spike_p
-                if "spike_amount" in params:
-                    spike_a = mod.spikeAmount
-                    spike_a[fault_axis] = [float(params["spike_amount"])]
-                    mod.spikeAmount = spike_a
-                mod.setFaultState(fault_axis, mag_fault_states[fault_mode])
+            _set_magnetometer_fault(mod, params, tag, sensor.name)
             mod.stateInMsg.subscribeTo(sc_object.scStateOutMsg)
             env_index = len(mag_field_model.scStateInMsgs)
             mag_field_model.addSpacecraftToModel(sc_object.scStateOutMsg)
             mod.magInMsg.subscribeTo(mag_field_model.envOutMsgs[env_index])
             scSim.AddModelToTask(task_name, mod)
             out_msgs[sensor.name] = mod.tamDataOutMsg
+            if sensor_models is not None:
+                sensor_models[sensor.name] = mod
 
         elif sensor.kind == "thermal":
             if sun_state_out_msg is None:
