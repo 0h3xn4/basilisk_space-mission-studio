@@ -23341,6 +23341,46 @@ CI. The five compliance generators and `build_matrix.py` changed
 nothing on two runs, and `check_drds.py` found 0 problems. ruff and
 pre-commit passed on the changed files.
 
+### Release 2.18.0 published (2026-11-30)
+
+The release pull request #347 was opened with `gh api`, because the
+GitHub MCP tools were retired that morning: pull requests, merges and
+workflow starts now use `gh api`. #347 was merged at 10:15 UTC on
+2026-11-30 as `5c0c86e`. On its head `2d59d8e`, only CI's "Windows (MAX
+Python)" job was red. It failed only the Basilisk framework test
+`LambertInputValidation` (K-45), 1 test of 842.
+
+CI ("SpaceMissionStudio") on `develop`'s head `5c0c86e` (run
+46398300160, 10:15:34 to 10:58:34 UTC) passed at the first attempt.
+
+The tag workflow (run 46405023773, 10:59:05 to 11:00:13 UTC on
+2026-11-30) ran the release check on `5c0c86e`. The check passed, and
+the workflow tagged `spacemissionstudio-v2.18.0` at 11:00:05 UTC, on the
+day of the CHANGELOG heading. The tag is annotated and not signed (tag
+object `f6ac427`). The release workflow (run 46405185516, 11:00:09 to
+11:57:46 UTC) passed at the first attempt. Every job passed, the
+Windows tests too. It built, installed and checked every file. It
+attached the eleven files and published "SpaceMissionStudio 2.18.0" at
+11:57:42 UTC. The release is not a draft and not a pre-release. It was
+never public without its files.
+
+The release and its files were checked after the publication:
+- The release notes are the CHANGELOG's 2.18.0 section. They do not
+  name the 3D vendor.
+- All eleven files were downloaded from the release. `sha256sum -c`
+  passed for `SHA256SUMS-linux`, `SHA256SUMS-windows` and
+  `SHA256SUMS-sources` (eight files OK).
+- The LGPL sources are the same files as 2.17.0's.
+
+Nothing was merged into `develop` between the tag and this record;
+`develop` is still at `5c0c86e`. Work after the tag is in open pull
+requests only (#348, the input and output formats page). It is not in
+2.18.0.
+
+SRelD issue 62, the SDP, H05 and `releasing.md` record the tag, the runs
+and the files' digests. H05 keeps the entries of the earlier releases.
+The CHANGELOG is unchanged.
+
 ## PDF editions, phase 1: the build and the ICD (2026-11-30)
 
 The owner asked for the ICD, and then every document where it makes

@@ -67,7 +67,7 @@ error from the time between attitude fixes in the pointing budget (the
 budgets section at its own version 3, which 2.17.0 and earlier do not
 open), and the User Manual, the reference pages, the API page and the
 developer documents in Simplified Technical English, with the scenario
-file still at schema version 8 (prepared 2026-11-30); before it 2.17.0:
+file still at schema version 8 (published 2026-11-30); before it 2.17.0:
 every feature in
 reach of the window (Reports › Reproduce a Bundle, the comparison's JSON
 export, the link budget at a geometry, the space-weather file of a run,
