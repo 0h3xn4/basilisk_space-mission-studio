@@ -57,14 +57,15 @@ owner has answered the plan's open questions.
   any recorded series; convergence and adding cases to a batch;
   percentile bands over time; other sampling designs.
 
-- Sensor faults in the flight software's loop (found by template 47,
-  decision TPL-B5). A sun sensor's or a magnetometer's `fault_mode`
-  changes its reading only: the Sun heading estimated from sun sensors
-  (`fsw.build_css_sun_estimation`) and the torque rods' momentum
-  management use their own copies of the sensors, without the faults.
-  The owner decides whether a fault should reach the flight software.
-  If so: a change of computation with its records (a golden file
-  changes only for a template with a fault in the loop; none has one).
+- The sun-sensor copies of the Sun-heading estimate draw one seed
+  (found while building decision SF-2). The copies in
+  `fsw.build_css_sun_estimation` are not models of a task, so
+  `seeds.assign_rng_seeds` does not reach them: a copy of a sensor
+  without a fault keeps Basilisk's default seed, and noisy copies draw
+  the same noise (audit E5 for these copies). A fix gives each copy its
+  sensor's seed, as SF-2 does for a faulted sensor. A change of
+  computation for a scenario with noisy sun sensors in the estimate
+  (template 14 has none). About 1 hour with its records.
 
 - Save As keeps a scenario's own files (found by template 43, decisions
   TPL-B1 and TPL-B6). A 3D model's mesh and a project configuration are
@@ -75,6 +76,14 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- Sensor faults in the flight software's loop (template 47, TPL-B5; the
+  owner's choice of 2026-11-30), on branch `feat/sensor-faults-in-fsw`
+  at `fce961b` (2026-11-30). A copy of a faulted sun sensor in the
+  Sun-heading estimate, and the momentum management's magnetometer, take
+  the sensor's fault (the first faulted magnetometer's) and its seed
+  (`seeds.link_seeds`). Not the bias, saturation or (for the
+  magnetometer) noise. No golden file changes; template 47's note and
+  its two hashes change. Decisions SF-1 to SF-4.
 - Pointing budget: a gyroscope's angle error from the time between
   attitude fixes (PE-21), on `develop` at `68c52c9` (2026-11-30).
   `budgets.pointing.attitude_fix_interval_s`, a sourced time ("TBD"
