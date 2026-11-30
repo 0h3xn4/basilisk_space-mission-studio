@@ -7650,3 +7650,53 @@ group 2 DOC-16 to DOC-22.
   `bsk==` pins.
 - **Found, not changed (no code change in this work):** none new.
 ```
+
+## Pointing budget: a gyroscope's angle error from the time between attitude fixes (2026-11-30)
+
+PE-21 (the owner, 2026-11-24) asked for a sourced "time between attitude
+fixes [s]", "TBD" until set. With it, Add Scenario Sensors gives a
+gyroscope the angle error that its rate noise builds up over that time.
+This work builds it. No run, no template result and no golden file
+changes.
+
+- **Decision PE-22: the field and the section version 3.** The new field
+  is `budgets.pointing.attitude_fix_interval_s`, a sourced value
+  (`{"value": ..., "source": ...}`), above 0 s. It is optional. When it is
+  absent or a placeholder, a gyroscope stays "TBD", as before. The
+  budgets section's own version steps from 2 to 3. The migration only
+  sets the version, as the step from 1 to 2 did (PE-17). The scenario's
+  schema version does not change. **Why:** a field that 2.17.0 cannot
+  read needs a version that 2.17.0 refuses by name; a sourced value is
+  the form of every other number of the section.
+- **Decision PE-23: the rule.** The device catalog states
+  `gyro_noise_rad_s` for a 1 s tick, from the published angle random walk
+  (`engine/device_catalog.py`). Over the time T between two fixes, the
+  angle error is a random walk of T / 1 s independent ticks:
+  sigma = `gyro_noise_rad_s` x sqrt(T x 1 s)
+  (`engine.pointing_budget.gyro_angle_error_rad`). It is the same value
+  about each body axis, a 1-sigma Gaussian, behaviour "random", as the
+  other sensors (PE-15). The contributor's source names the noise's
+  source, the rule with its numbers, the tick and the source of T.
+  Hand case: 1e-5 rad/s over 100 s gives 1e-4 rad, 20.626480624709636
+  arcsec. **Why:** this is the rule that the catalog's conversion
+  implies. It is the error just before the next fix, the worst point of
+  the interval. The mean over the interval is smaller (by sqrt(1/2) for
+  the root-mean-square); a user who wants it can enter it by hand.
+- **Decision PE-24: Add Scenario Sensors reads T only when it adds a
+  gyroscope.** A contributor already in the list keeps its value when T
+  changes later. **Why:** a contributor's numbers belong to the user
+  once it is in the list (PE-15); the user can remove it and add it
+  again.
+- **Decision PE-25: the place in the window.** Budgets › Pointing has a
+  second line under the title: **Time between attitude fixes [s]** (empty
+  shows "TBD") and its **Source**. A number without a source gets the
+  source "TBD", so it stays a placeholder until the user names a source.
+  **Why:** one number of the whole budget, beside the line of sight,
+  which is the other number of the whole budget.
+- **Decision PE-26: tests and records that follow the version.** Six
+  version pins of `tests/test_pointing_budget_schema.py` and
+  `tests/test_budgets_schema.py` and the fixture `SECTION` move from 2
+  to 3 (`docs/ui/TEST_CHANGES.md`). Template 38 has a version 2 budgets
+  section, so it is saved at version 3: its file changes on one line,
+  and its two hashes in `tests/data/scenario_hashes.json` are recorded
+  again (`docs/changes.md`). Its golden file is byte-identical.

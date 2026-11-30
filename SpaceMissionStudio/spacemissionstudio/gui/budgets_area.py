@@ -1525,6 +1525,27 @@ class PointingPage(QWidget):
         self.line_of_sight_combo.currentIndexChanged.connect(self._on_line_of_sight)
         self.top_row.addWidget(self.line_of_sight_combo)
         layout.addLayout(self.top_row)
+        # The time between attitude fixes (PE-21): a sourced number; empty is TBD.
+        self.fix_row = QHBoxLayout()
+        self.fix_row.setSpacing(SPACE["sm"])
+        self.fix_row.addWidget(set_role(QLabel("Time between attitude fixes [s]"), tone="secondary"))
+        self.fix_interval_edit = QLineEdit()
+        self.fix_interval_edit.setAccessibleName("Time between attitude fixes [s]")
+        self.fix_interval_edit.setPlaceholderText("TBD")
+        self.fix_interval_edit.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.fix_interval_edit.setToolTip("The time between two attitude fixes (star tracker updates) [s]. Add "
+                                          "Scenario Sensors gives a gyroscope the angle error its rate noise builds "
+                                          "up over this time. Empty: TBD")
+        self.fix_interval_edit.editingFinished.connect(self._on_fix_interval)
+        self.fix_row.addWidget(self.fix_interval_edit)
+        self.fix_row.addWidget(set_role(QLabel("Source"), tone="secondary"))
+        self.fix_source_edit = QLineEdit()
+        self.fix_source_edit.setAccessibleName("Source of the time between attitude fixes")
+        self.fix_source_edit.setPlaceholderText(_NEW_SOURCE)
+        self.fix_source_edit.setToolTip("Where the time between attitude fixes comes from; TBD marks a placeholder")
+        self.fix_source_edit.editingFinished.connect(self._on_fix_interval)
+        self.fix_row.addWidget(self.fix_source_edit, 1)
+        layout.addLayout(self.fix_row)
 
         self.requirements_table = EditableTable(
             "Requirements", "No pointing requirement yet",
@@ -1646,6 +1667,10 @@ class PointingPage(QWidget):
         self.line_of_sight_combo.blockSignals(True)
         self.line_of_sight_combo.setCurrentIndex(max(self.line_of_sight_combo.findData(pointing.line_of_sight), 0))
         self.line_of_sight_combo.blockSignals(False)
+        interval = pointing.attitude_fix_interval_s
+        self.fix_interval_edit.setText(
+            exact_number_text(interval.value) if interval is not None and interval.value is not None else "")
+        self.fix_source_edit.setText(interval.source if interval is not None else "")
         if pointing.requirements and self.requirements_table.current_row() is None:
             self.requirements_table.select_row(0)
 
@@ -1906,6 +1931,28 @@ class PointingPage(QWidget):
         if self.pointing is None:
             return
         self.pointing.line_of_sight = self.line_of_sight_combo.currentData() or ""
+        self._commit()
+
+    def _on_fix_interval(self) -> None:
+        """The time between attitude fixes from its two fields: a number
+        (empty: none) and a source (empty with a number: TBD); both empty
+        leave the field out of the file."""
+        if self.pointing is None:
+            return
+        text = self.fix_interval_edit.text().strip()
+        source = self.fix_source_edit.text().strip()
+        try:
+            number = float(text) if text else None
+        except ValueError:
+            number = None
+            self.fix_interval_edit.setText("")
+        if number is not None and not source:
+            source = _NEW_SOURCE
+            self.fix_source_edit.setText(source)
+        value = SourcedValue(number, source) if number is not None or source else None
+        if value == self.pointing.attitude_fix_interval_s:
+            return
+        self.pointing.attitude_fix_interval_s = value
         self._commit()
 
     def add_pointing(self) -> None:

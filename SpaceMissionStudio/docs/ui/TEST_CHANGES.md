@@ -3077,3 +3077,30 @@ New tests:
 - `tests/test_feature_access.py::test_every_command_line_command_has_a_path_in_the_app_or_a_reason`:
   a command without a path in the app fails unless it is in the backlog
   or on the owner's CLI-only list, with its reason (FA-15).
+
+## A gyroscope's angle error from the time between attitude fixes (2026-11-30)
+
+The budgets section's own version steps from 2 to 3 (PE-22). The tests
+and the fixture that pin the version follow; no assertion is weakened
+and no GUI test reaches a widget another way:
+
+| Test or fixture | Before | After | Why |
+|---|---|---|---|
+| `tests/test_pointing_budget_schema.py::test_the_version_is_2`, now `test_the_version_is_3` | `BUDGETS_VERSION == 2`, one step | `BUDGETS_VERSION == 3`, the steps 1 to 2 and 2 to 3 | the current version; the steps are listed whole, as before |
+| `tests/test_pointing_budget_schema.py::test_a_version_1_section_opens_as_version_2_with_nothing_else_changed`, now `..._opens_at_the_current_version_...` | opens and saves as version 2 | opens and saves as version 3 | a version 1 section now takes both steps; the rest of the section is compared whole, as before |
+| `tests/test_pointing_budget_schema.py::test_the_subsection_round_trips_and_saves_only_what_it_sets`, `test_the_older_sbs_example_still_opens` | version 2 | version 3 | the current version |
+| `tests/test_pointing_budget_schema.py::test_migrate_section_steps_only_known_versions` | 1 and 2 give 2; 3 is left | 1, 2 and 3 give 3; 4 is left | the current version; an unknown version is still left for validation |
+| `tests/test_pointing_budget_schema.py::test_a_newer_section_is_refused_by_name` | version 3 refused, "it reads 2" | version 4 refused, "it reads 3" | the next version is refused by name, as before |
+| `tests/test_budgets_schema.py::test_a_minimal_section_is_only_its_version` | `{"version": 2}` | `{"version": 3}` | the current version |
+| `tests/test_budgets_schema.py::test_each_rule_refuses_bad_input_and_names_it` (the version case) | version 3 refused | version 4 refused | the next version |
+| `tests/budgets_fixtures.py` (`SECTION`) | `"version": 2` | `"version": 3` | the fixture is a current section, so its round trip stays byte for byte |
+
+`tests/test_scenario_hashes.py` reads the two hashes of template 38
+recorded again (`docs/changes.md`, 2026-11-30).
+
+New tests: the rule with a hand case, a time that is TBD or not given,
+and a gyroscope without a rate noise (`tests/test_pointing_budget.py`);
+the field's round trip, its refusals and the migration from 2
+(`tests/test_pointing_budget_schema.py`); the two fields of Budgets ›
+Pointing into the scenario and Add Scenario Sensors with them
+(`tests/gui/test_budgets_pointing.py`).

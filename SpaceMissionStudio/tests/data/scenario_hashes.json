@@ -148,8 +148,8 @@
   "scenario_sha256": "48200bb3345a5a9e069cd02e67dd3976f58166d15a0c4c125c51518952dd122c"
  },
  "38_budgets_equipment_power_mass_propellant": {
-  "saved_text_sha256": "ad33a05e6ab88554a0ec32d17c184d48b3a3d53d3054e352bb7d2965dda0165b",
-  "scenario_sha256": "a77b619e29d3762bce7df1e05dfe2217159a6af712688428ae886cd70f4a5950"
+  "saved_text_sha256": "a4ba12edc05b05243378d08abd723fcb61c855b07b9d1b3cf3160aee46d36dae",
+  "scenario_sha256": "8872ad77f7fb2a0cd81514f178f3559d33796e50b360f58d84cb649fd6621bfb"
  },
  "39_orbit_inputs_tle_and_state_vector": {
   "saved_text_sha256": "fd574ab1eb2a1fff9363d3eb7ab7d72c7ee519266802ee90e7d1dad1c546ac48",

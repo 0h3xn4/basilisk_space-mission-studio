@@ -32,6 +32,18 @@ fixes bugs.
   library could do before. The JSON page's completion and help now know
   the fields inside the operations lists too.
 
+- **Budgets › Pointing gives a gyroscope its angle error.** Until now a
+  gyroscope that Add Scenario Sensors added was "TBD": its rate noise
+  gives an angle error only over a time. The pointing budget now has a
+  **Time between attitude fixes [s]** with its source ("TBD" until you
+  set it). With it, Add Scenario Sensors gives each gyroscope the angle
+  that its rate noise builds up over that time: the rate noise (stated
+  for a 1 s tick) times the square root of the time. The contributor's
+  source gives the rule and its numbers. The budgets section is now at
+  its own version 3; older files open as before, and a file with version
+  3 does not open in 2.17.0 or earlier. Template 38 is saved at version 3
+  (one line); no result changes.
+
 ### Changed
 
 - **The User Manual is rewritten in the same Simplified Technical

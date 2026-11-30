@@ -173,9 +173,10 @@ The names in each list are unique. The section has its own `version`.
 
 **Older versions:** a scenario file with a `budgets` section is at
 schema version 5. SpaceMissionStudio 2.10.0 and earlier cannot open it.
-The section's own version is 2 since the pointing error budget. A
-version 1 section opens as before, and the app saves it as version 2.
-Version 2.15.0 and earlier cannot read version 2.
+The section's own version is 2 since the pointing error budget, and 3
+since the time between attitude fixes. A version 1 or 2 section opens as
+before, and the app saves it as version 3. Version 2.15.0 and earlier
+cannot read version 2. Version 2.17.0 and earlier cannot read version 3.
 
 ## How the budget is computed
 
@@ -236,8 +237,8 @@ From Python: `api.power_budget(scenario)` ([The Python API](../api.md)).
 
 ## The pointing error budget
 
-The `pointing` part of the section (version 2) holds the pointing error
-budget that **Budgets › Pointing** edits:
+The `pointing` part of the section (version 2 and later) holds the
+pointing error budget that **Budgets › Pointing** edits:
 
 ```json
 "pointing": {
@@ -257,6 +258,18 @@ budget that **Budgets › Pointing** edits:
   ]
 }
 ```
+
+The `pointing` part can also hold `attitude_fix_interval_s`, the time
+between two attitude fixes in seconds, with its source. **Budgets ›
+Pointing** shows it as **Time between attitude fixes [s]** and its
+**Source**. When it is empty, it is TBD.
+
+**Add Scenario Sensors** uses this time for each gyroscope that it adds.
+The angle error about each axis is the rate noise `gyro_noise_rad_s`
+times sqrt(time × 1 s). The device catalog gives the rate noise for a
+1 s tick. For example, 1e-5 rad/s over 100 s gives 1e-4 rad, about
+20.6 arcsec. When the time is TBD or not given, the gyroscope is TBD. A
+contributor in the list keeps its value when you change the time later.
 
 A requirement has these fields:
 

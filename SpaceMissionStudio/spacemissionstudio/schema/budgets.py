@@ -39,6 +39,11 @@ budget's requirements and contributors
 (``docs/developer/pointing-error-budget-design.md``, decisions PE-1 to
 PE-20). A version 1 section has none; :func:`migrate_section` reads it as
 version 2 and changes nothing else.
+
+Version 3 adds the optional ``pointing.attitude_fix_interval_s``: the time
+between attitude fixes, from which Add Scenario Sensors gives a gyroscope
+an angle error (decision PE-21). A version 2 section has none; it opens as
+version 3 with nothing else changed.
 """
 
 from __future__ import annotations
@@ -48,7 +53,7 @@ from dataclasses import MISSING, dataclass, field, fields
 
 from ..config.materials import S120_SUBSYSTEMS
 
-BUDGETS_VERSION = 2
+BUDGETS_VERSION = 3
 #: The S-120 columns an item's mass can take its growth allowance from
 #: ("" takes the largest of the row, as for a part without a column).
 MASS_COLUMNS = ("",) + S120_SUBSYSTEMS
@@ -250,7 +255,7 @@ class BudgetModeConfig:
                      f"{here}: units: {item!r} has no power mode {mode!r} ({', '.join(names) or 'it has none'})")
 
 
-# -- the pointing error budget (version 2; decisions PE-1 to PE-20) -------------------------------------------
+# -- the pointing error budget (version 2, PE-1 to PE-20; version 3, PE-21) -------------------------------------------
 
 #: The error indices of a pointing requirement (design note, section 2).
 POINTING_INDICES = ("absolute", "mean", "relative", "drift", "reproducibility")
@@ -367,11 +372,14 @@ class PointingContributorConfig:
 class PointingConfig:
     """The pointing error budget of a spacecraft (design note section 3.1):
     its requirements, its contributors and the body axis along the line of
-    sight, which a half-cone requirement needs."""
+    sight, which a half-cone requirement needs, and the time between
+    attitude fixes, which a gyroscope's angle error needs (version 3,
+    PE-21)."""
 
     line_of_sight: str = ""  # "x", "y" or "z": the body axis along the line of sight; "" not stated
     requirements: list = field(default_factory=list)  # list[PointingRequirementConfig]
     contributors: list = field(default_factory=list)  # list[PointingContributorConfig]
+    attitude_fix_interval_s: SourcedValue | None = None  # [s] above 0, time between attitude fixes; absent: not given
 
     def requirement(self, name: str) -> PointingRequirementConfig | None:
         return next((r for r in self.requirements if r.name == name), None)
@@ -393,6 +401,8 @@ class PointingConfig:
         for contributor in self.contributors:
             contributor.validate(where, items)
         _unique([c.name for c in self.contributors], where, "pointing contributor")
+        if self.attitude_fix_interval_s is not None:
+            _sourced(self.attitude_fix_interval_s, f"{where}: attitude_fix_interval_s", low=0.0, low_open=True)
 
 
 @dataclass
@@ -407,7 +417,7 @@ class BudgetsConfig:
     system_power_margin_percent: SourcedValue | None = None  # [%] 0 to 1000, on the sum of the margined loads
     equipment: list = field(default_factory=list)  # list[BudgetEquipmentConfig]
     modes: list = field(default_factory=list)  # list[BudgetModeConfig]
-    pointing: PointingConfig | None = None  # the pointing error budget (version 2); absent: none
+    pointing: PointingConfig | None = None  # the pointing error budget (version 2 on); absent: none
 
     def item(self, name: str) -> BudgetEquipmentConfig | None:
         return next((item for item in self.equipment if item.name == name), None)
@@ -484,8 +494,18 @@ def _migrate_1_to_2(data: dict) -> dict:
     return data
 
 
+def _migrate_2_to_3(data: dict) -> dict:
+    """Section version 2 -> 3: a pointing budget can hold
+    ``attitude_fix_interval_s`` (the time between attitude fixes, PE-21).
+    The field is new and optional, so a version 2 section has none, and
+    nothing else changes: the step only sets the version. Version 3 marks
+    the sections that 2.17.0 and earlier cannot read."""
+    data["version"] = 3
+    return data
+
+
 #: The steps of the section's own version, {old version: step}, as ``schema.migrations.MIGRATIONS``.
-SECTION_MIGRATIONS = {1: _migrate_1_to_2}
+SECTION_MIGRATIONS = {1: _migrate_1_to_2, 2: _migrate_2_to_3}
 
 
 def migrate_section(data: dict) -> dict:
@@ -524,6 +544,8 @@ def _pointing_from(data, where: str, record, fields_of) -> PointingConfig:
             item[key] = _sourced_axes(item.get(key, {}), f"{here}.{key}", record, fields_of)
         item["period_s"] = _sourced_from(item.get("period_s"), f"{here}.period_s", record)
         contributors.append(record(PointingContributorConfig, item, here))
+    data["attitude_fix_interval_s"] = _sourced_from(data.get("attitude_fix_interval_s"),
+                                                    f"{where}.attitude_fix_interval_s", record)
     data.update(requirements=requirements, contributors=contributors)
     return record(PointingConfig, data, where)
 
@@ -633,6 +655,8 @@ def _compact_pointing(pointing: dict) -> dict:
     if pointing.get("contributors"):
         out["contributors"] = [_compact_record(_without_none(item), PointingContributorConfig)
                                for item in pointing["contributors"]]
+    if pointing.get("attitude_fix_interval_s") is not None:
+        out["attitude_fix_interval_s"] = dict(pointing["attitude_fix_interval_s"])
     return out
 
 

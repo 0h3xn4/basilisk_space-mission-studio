@@ -23091,3 +23091,32 @@ tests). ruff and the pre-commit whitespace and end-of-file hooks pass.
 two sentences over 25 words. It is listed with its SHA-256 in the
 folder's `SHA256SUMS`, so it stays as it is (decision DOC-44).
 ```
+
+## Pointing budget: a gyroscope's angle error from the time between attitude fixes (2026-11-30)
+
+The backlog item of decision PE-21. A gyroscope's rate noise gives an
+angle error only over a time, so Add Scenario Sensors gave it "TBD".
+
+- `schema/budgets.py`: `PointingConfig.attitude_fix_interval_s`, a
+  sourced value above 0 s, optional. `BUDGETS_VERSION` is 3, with the
+  step `_migrate_2_to_3` (it only sets the version).
+- `engine/pointing_budget.py`: `gyro_angle_error_rad` and
+  `GYRO_NOISE_TICK_S` (1 s, the tick of the device catalog's
+  `gyro_noise_rad_s`). `sensor_contributor` takes the time; a gyroscope
+  gets `gyro_noise_rad_s` x sqrt(T x 1 s) about each axis, with the rule
+  and its numbers in the source. Without the time, or with a TBD time,
+  it stays "TBD" with the same text as before.
+- `gui/budgets_area.py`: Budgets › Pointing has **Time between attitude
+  fixes [s]** and its **Source** under the title.
+- Template 38 is saved at section version 3 (one line); its two hashes
+  are recorded again. Its golden file is byte-identical.
+- Records: decisions PE-22 to PE-26, `docs/changes.md`,
+  `docs/ui/TEST_CHANGES.md`, the ICD, SRS-F-32, the design note and the
+  User Manual.
+
+**How it was checked.** The hand case 1e-5 rad/s over 100 s gives
+20.626480624709636 arcsec about each axis; a time that is TBD or not
+given, and a gyroscope without a rate noise, stay TBD; the field's round
+trip and refusals; a version 2 section opens as version 3 with nothing
+else changed; the GUI fields into the scenario and Add Scenario Sensors
+with them.

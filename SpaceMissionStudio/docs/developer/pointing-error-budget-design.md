@@ -214,20 +214,21 @@ PE-1 to PE-9 are no longer provisional (`docs/DECISIONS.md`).
 
 | Part | Where | State |
 |---|---|---|
-| 3.1 Data: `budgets.pointing`, section version 2 with a migration from 1 | `schema/budgets.py` | done |
+| 3.1 Data: `budgets.pointing`, section version 2 with a migration from 1; version 3 adds `attitude_fix_interval_s` (PE-22) | `schema/budgets.py` | done |
 | 3.2 Computation: selection table, window shares, sum, value at the probability, margin, line of sight, "TBD" | `engine/pointing_budget.py` | done |
 | 3.3 GUI: Budgets › Pointing (requirements, contributors, result with status, Add Scenario Sensors, Copy as CSV) | `gui/budgets_area.py` (`PointingPage`) | done |
 | 3.4 Records: decisions, ICD (generated), SRS-F-32, user manual, golden files unchanged | `docs/`, `compliance/docs/` | done |
 | Report and CLI: `budgets --pointing` (`--csv`), `api.pointing_budget` | `cli.py`, `api.py` | done |
-| Option B: the scenario's star trackers, gyroscopes and sun sensors as knowledge contributors | `engine/pointing_budget.py` (`sensor_contributors`) | done; a gyroscope's angle is "TBD" (PE-15) |
+| Option B: the scenario's star trackers, gyroscopes and sun sensors as knowledge contributors | `engine/pointing_budget.py` (`sensor_contributors`) | done; a gyroscope's angle comes from the time between attitude fixes, "TBD" without it (PE-21, PE-23) |
 
 **Next (not in this step):** option C is its own item. It measures the
 indices from a run's attitude error series over the windows of the
 requirement. Option D waits for phase B of the Monte Carlo plan. A use of the statistical
-interpretation in the sum (PE-14) and an angle for a gyroscope's noise
-(PE-15) need a rule from the owner.
+interpretation in the sum (PE-14) needs a rule from the owner. The angle
+for a gyroscope's noise is built (PE-21 to PE-26).
 
 **The owner's answers on the choices of scope B (2026-11-24):** PE-12,
 PE-13 and PE-15 are confirmed; PE-14 stays (the interpretation is
 recorded, not used) until scope C; a gyroscope's angle error comes from a
-sourced time between attitude fixes (PE-21, a backlog item).
+sourced time between attitude fixes (PE-21, built on 2026-11-30 as
+PE-22 to PE-26).

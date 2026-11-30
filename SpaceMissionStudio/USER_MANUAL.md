@@ -1493,7 +1493,13 @@ number has a source or reads **TBD**. The app guesses no number.
   sensors of the spacecraft as knowledge contributors. It adds their
   noise, and where it comes from: the catalog product that the name of
   the sensor names, or else the scenario. The noise of a gyroscope is a
-  rate, so its angle reads **TBD** until you give it.
+  rate. Its angle is the angle that the rate noise builds up over the
+  **Time between attitude fixes [s]**: the rate noise times
+  sqrt(time × 1 s). The source of the contributor shows the rule. While
+  the time is empty or TBD, the angle of a gyroscope reads **TBD**.
+- **Time between attitude fixes [s]** and its **Source** are under the
+  title. Empty is TBD. **Add Scenario Sensors** reads the time when it
+  adds a gyroscope. A contributor in the list keeps its value.
 - **Line of sight along** is the body axis of the line of sight. A
   half-cone requirement adds the errors about the two axes across it.
 
