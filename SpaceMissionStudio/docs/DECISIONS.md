@@ -7822,11 +7822,17 @@ are a backlog item.
   key names (`size_bytes`, `installed_sha256`) and examples come from the
   code and the test data, and `tests/test_pdf_docs.py` checks that the
   scenario, configuration and mass-property examples load. Three
-  corrections: 5.3.2 listed 18 of the 38 commands under "The commands
-  are", now all 38 in groups; the SIL frames add `HELLO_ACK` and
+  corrections from the first restructure: 5.3.2 listed 18 of the 38
+  commands under "The commands are", now all 38 in groups; the SIL frames add `HELLO_ACK` and
   `RESET_ACK` and the header offsets from the normative
   `SIL_CONTRACT.md`; the 2.6.0 row says "the external viewer", the name
-  that 2.7.0's row already uses. The DRD headings, the ICD-nn
+  that 2.7.0's row already uses. Two more corrections in ICD-04, checked
+  in the code: the OMM is written with `MEAN_ELEMENT_THEORY` `SGP4` only,
+  not "SGP4/SGP4-XP" (`engine/ccsds_odm.py`, `omm_from_tle`), and an
+  `SGP4-XP` OMM is checked but not imported (`tle_from_omm` takes `SGP4`,
+  `SGP` and `SGP/SGP4`); the OPM has the osculating Keplerian elements
+  and GM for an Earth orbit only (`ccsds_files.py` gives `write_opm` no
+  GM for another central body). The DRD headings, the ICD-nn
   identifiers and sections 6 and 7 are unchanged (`check_drds.py`: 0
   problems). The issue stays "1 (draft), 2026-10-08": a new issue number
   is the owner's decision (H01). **Why:** the owner asked for a readable,

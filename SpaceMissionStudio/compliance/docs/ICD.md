@@ -619,10 +619,10 @@ The `sil --report` JSON (`sil.report.SilReport`) carries `provenance`:
 | Item | Definition |
 |---|---|
 | Read and validate | OPM, OMM and OEM in KVN. Every item of the Annex A ICS is read (RD3). Errors (shall/must) and warnings (should) cite the clause. A message declaring a version other than 3.0 is checked against 3.0 rules, with a warning. |
-| Write: OPM | Initial state and osculating elements (GM = 398600.436 km³/s², the simulation's) in EME2000, UTC. |
-| Write: OMM | From a TLE: TEME, UTC, SGP4/SGP4-XP. |
+| Write: OPM | Initial state in EME2000, UTC. For an Earth orbit only, also the osculating Keplerian elements and GM = 398600.436 km³/s² (the simulation's). |
+| Write: OMM | From a TLE: TEME, UTC, `MEAN_ELEMENT_THEORY` `SGP4` only. |
 | Write: OEM | From a run: EME2000; UTC epochs converted from TDB; position in km to 1 mm; velocity in km/s to 1 µm/s; Hermite (default) or Lagrange interpolation of degree 7. |
-| Conversion | TLE ↔ OMM; an OPM or a TLE-based OMM becomes a scenario orbit. |
+| Conversion | TLE ↔ OMM; an OPM or a TLE-based OMM (`SGP4`, `SGP` or `SGP/SGP4`) becomes a scenario orbit. An OMM of another theory, for example `SGP4-XP`, is checked but not imported. |
 | Interoperability | GMAT R2026a reads only version 1.0 OEMs with Lagrange interpolation. See finding F-08 in `compliance/phase3_log.md` and the SUM. |
 | File naming (default, AD2 3.1.6, 4.1.6, 5.1.4) | One message per spacecraft, named `<spacecraft name>.opm`, `.omm` or `.oem`, in the output directory that the user chooses. `ccsds-export` and `run --oem` write these files. The message's `CREATION_DATE` and `ORIGINATOR` identify its version and source. To be adjusted with each exchange partner (decision 9). |
 | Exchange method (default, AD2 3.1.7, 4.1.7, 5.1.5) | Plain KVN text files, exchanged by the file transfer that the partners use. The tool has no network interface for them. To be agreed with each exchange partner. |

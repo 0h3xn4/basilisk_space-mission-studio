@@ -39,7 +39,10 @@ fixes bugs.
   short examples taken from real files. Section 5.3 starts with an
   interface summary, 5.3.2 lists all 38 commands and has a table of the
   exit statuses, and section 3 lists the abbreviations. No interface
-  fact changed. The ICD now passes the writing check.
+  changed. ICD-04 now says what the code writes: an OMM with `SGP4` only
+  (an `SGP4-XP` OMM is checked, not imported), and an OPM with the
+  osculating elements for an Earth orbit only. The ICD now passes the
+  writing check.
 
 ## 2.18.0 (2026-11-30)
 

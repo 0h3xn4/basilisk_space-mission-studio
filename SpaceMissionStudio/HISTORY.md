@@ -23417,7 +23417,11 @@ a short example from real data: a scenario that validates, the first
 lines of a fixture's `sat-1.position_N.csv`, a `bundle.json` of the
 test bundle, and the mass-property examples of `model3d/mass_import.py`.
 Every fact of the old text is kept; three were wrong or incomplete and
-are corrected (decision PDF-6). The PDF has 71 pages: 24 for the front pages and the ICD, and
+are corrected (decision PDF-6). A check of ICD-04 against the code found
+two more. The OMM is written with `MEAN_ELEMENT_THEORY` `SGP4` only, not
+"SGP4/SGP4-XP"; an `SGP4-XP` OMM is checked but not imported. The OPM has
+the osculating elements and GM for an Earth orbit only. ICD-04 now says
+so (decision PDF-6). The PDF has 71 pages: 24 for the front pages and the ICD, and
 47 of its two generated annexes.
 
 Checks: `check_drds.py` 0 problems; the generators leave
