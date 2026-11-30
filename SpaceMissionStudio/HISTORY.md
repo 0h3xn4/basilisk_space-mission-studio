@@ -22583,6 +22583,100 @@ block runs only after Yes. A bundle reproduced in one piece and in
 chunks gave the same lines (largest difference 0 of scale). Screenshots
 of each new part at 1280 x 720, light and dark.
 
+## Release 2.17.0 prepared (2026-11-30)
+
+A minor release: it adds features and no scenario schema step. Contents
+since 2.16.0 (`git log --merges spacemissionstudio-v2.16.0..develop`,
+`develop` at `64c9d8b`, the merge of #341):
+- #331: templates 43 to 47 (batch B of "templates for every feature"),
+  with the 3D View's resize test that waits for the new size
+  (`6ca9d50`);
+- #334: the record of the 2.16.0 publication;
+- #335: feature access, no feature hidden (Tools › Pointing Budget,
+  Tools › Scenario, the File exports, every export in the palette, the
+  empty views' actions), with the pointing page's timing test that takes
+  the best of five (`cb97de9`);
+- #336: the documents in Simplified Technical English, group 1 (both
+  READMEs and the first-contact pages), with the writing standard and
+  `scripts/check_writing.py`;
+- #338: the project file's backlog item;
+- #339: group 4, the model pages;
+- #340: group 2, the how-to guides;
+- #341: the command line's features in the app (Reports › Reproduce a
+  Bundle, the comparison's JSON export, the link budget at a geometry,
+  the space-weather file under Scenario › Environment).
+
+Prepared by `docs/developer/releasing.md` sections 1 to 4, on branch
+`release/2.17.0` from `develop` at `64c9d8b`. The version is 2.17.0 in
+`pyproject.toml`, `__init__.py` and the Inno Setup script. The
+CHANGELOG's Unreleased entries are under 2.17.0, with an introduction,
+Who should update and Known limits, and an empty Unreleased section
+stays above it. SRelD issue 59 records the release: 2.17.0 is prepared,
+not yet published, and 2.16.0 moves down; K-13 and K-45 are extended,
+and K-52 (the theme switch's JSON error, a backlog item) is new. The
+SDP, SRS, ICD, CSD, SUM, limitations, `releasing.md` and both READMEs
+name 2.17.0. No code changed but the version strings.
+`USER_MANUAL.md` names no version that the release changes, so it and
+its copy in the package are unchanged. No computed number changed, so
+`docs/changes.md` is unchanged.
+
+The CHANGELOG heading is dated 2026-11-30. The preparation began at
+23:32 UTC on 2026-11-29, after 22:00 UTC, so the heading takes the next
+UTC day, when the tag is expected. The release check wants the
+heading's date to equal the tag's UTC day: if the tag is made on a
+later day, the heading must move to that day first.
+
+The space weather was not refreshed. `releasing.md` section 1 asks for
+a current file, so one download of CelesTrak's `SW-All.txt` was tried
+on 2026-11-29 at 23:33 UTC: CelesTrak reset the connection (`curl`
+error 35). It was not tried again. 2.17.0 so carries 2.13.0's file
+(observations to 2026-11-18, updated 2026-11-19).
+
+The file format was checked on the code with `git diff
+spacemissionstudio-v2.16.0` (the tag, on `67ccf4d`):
+- `schema/` is unchanged: no schema step, the file stays at version 8.
+- `tests/data/scenario_hashes.json` has the 10 hashes of templates 43 to
+  47 added; the 84 hashes of the 42 earlier templates are unchanged.
+- Templates 43 to 47, template 43's mesh and their golden files are
+  new.
+- The 42 earlier templates and their golden files are byte-identical to
+  those at the tag.
+- `packaging/` changed in the Inno Setup script's version line and in
+  the text of `README.md` and `VERIFICATION_HISTORY.md` (#336);
+  `constraints.txt` is unchanged. No file outside `SpaceMissionStudio/`
+  changed but the root README's SpaceMissionStudio part.
+
+Compatibility was checked with 2.16.0's code (`git archive
+spacemissionstudio-v2.16.0`): it opens all 47 templates as 2.17.0 saves
+them, and 2.17.0 saves each of the 47 byte for byte as the file it
+ships.
+
+CI's "Windows (MAX Python)" job still fails the Basilisk framework test
+`LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling`
+(K-45). By the owner's decision, the release pull request may be merged
+with that check red, for that framework test only.
+
+Tests on the release's code, Linux, Python 3.14, one run of `pytest
+tests -q -n 4 -p no:cacheprovider -o faulthandler_timeout=300`, its
+whole output kept: 6540 passed, 19 skipped and 1 failed of 6560 (6294
+passed at 2.16.0). The run ended in 32 min 12 s, and the faulthandler
+printed no stack. The tests imported the release's worktree
+(`spacemissionstudio.__file__` and the version 2.17.0 checked). The
+failure is
+`test_shell_chrome.py::test_a_reported_path_is_not_clipped_in_the_status_bar`
+(511 px against 509 px), which fails only in this container and on
+`develop` too. The text changes of the release came after the start of
+that run, so the 48 test files that read the changed documents (the
+release check, release notes, metainfo and writing style among them)
+were run again on the final files: 1608 passed. The release changed no
+test, so `docs/ui/TEST_CHANGES.md` is unchanged. The release check
+(`packaging/release_check.py`, with the commit and `git ls-remote --tags
+origin`, on 2026-11-30) passed; pip-audit and CI's result for the commit
+are checked only by the tag workflow, because they need the network and
+CI. The five compliance generators changed nothing on two runs, and
+`check_drds.py` found 0 problems. ruff and pre-commit passed on the
+changed files.
+
 ## The operations form: Scenario › Operations (2026-11-29)
 
 The feature-access audit left one large gap: the scenario's operations

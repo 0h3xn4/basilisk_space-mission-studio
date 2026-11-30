@@ -753,6 +753,28 @@ first attempt, the Windows tests too. It built, installed and checked
 every file, attached the eleven and published the release 51 minutes
 after the tag. It was never a public release without files.
 
+2.17.0 was prepared on 2026-11-30 by this checklist, on
+`release/2.17.0` from `develop` at `64c9d8b`: the pull requests since
+the 2.16.0 tag, #331 and #334 to #341 (templates 43 to 47, the 2.16.0
+publication record, the feature-access audit, the documents in
+Simplified Technical English, groups 1, 2 and 4, the project file's
+backlog item and the command line's features in the app), with two test
+fixes on `develop` (the 3D View's resize test and the pointing page's
+timing test); a minor release because it adds features. No scenario
+schema step: `schema/` is unchanged since the tag on `67ccf4d`, and
+2.16.0's code opens all 47 templates as 2.17.0 saves them. `git diff
+spacemissionstudio-v2.16.0` shows templates 43 to 47, their golden files
+and their 10 scenario hashes new; the 42 earlier templates, their 84
+hashes and their golden files are byte-identical. The space weather
+was not refreshed: CelesTrak reset the one connection tried, so 2.17.0
+carries 2.13.0's file (observations to 2026-11-18). The CHANGELOG
+heading carries 2026-11-30, the UTC day after preparation began (it
+began at 23:32 UTC on 2026-11-29), because the release check wants the
+tag's day; if the tag is made on a later day, the heading moves to that
+day first. By the owner's decision (SRelD K-45), the release pull
+request may be merged with CI's "Windows (MAX Python)" job red, for the
+Basilisk framework test `LambertInputValidation` only.
+
 ---
 
 **Next:** [Syncing with upstream Basilisk](upstream-sync.md) ·

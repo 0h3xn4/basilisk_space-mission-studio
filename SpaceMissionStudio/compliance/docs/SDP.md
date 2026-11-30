@@ -61,7 +61,13 @@ The objectives, in order:
 
 No project master schedule exists. Development is continuous and driven by
 the user's requests. Releases are made when the user decides, tagged, not
-signed (decision 11). The current release is 2.16.0: the pointing error
+signed (decision 11). The current release is 2.17.0: every feature in
+reach of the window (Reports › Reproduce a Bundle, the comparison's JSON
+export, the link budget at a geometry, the space-weather file of a run,
+the Tools › Pointing Budget and Tools › Scenario menus), templates 43 to
+47 and documents in Simplified Technical English, with the scenario
+file still at schema version 8 (prepared 2026-11-30); before it 2.16.0:
+the pointing error
 budget, the Monte Carlo atmospheric density dispersion, templates 38 to
 42 and Home's templates in nine categories, with the scenario file at
 schema version 8, which 2.15.0 and earlier do not open (published
@@ -201,7 +207,7 @@ Incremental development on the `develop` line.
 - **Versioning:** semantic version (`MAJOR.MINOR.PATCH`) in
   `spacemissionstudio/__init__.py`, `pyproject.toml` and the Inno Setup
   script, set at release (`docs/developer/releasing.md`); the current
-  release is 2.16.0, and the code is at 2.16.0.
+  release is 2.17.0, and the code is at 2.17.0.
 - **Processes covered:**
   - requirements: SRS;
   - design: SDD;
