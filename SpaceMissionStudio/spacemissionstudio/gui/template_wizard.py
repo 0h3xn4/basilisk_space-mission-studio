@@ -2786,7 +2786,7 @@ class TemplateCustomizeWizard(QDialog):
         self._scroll.verticalScrollBar().valueChanged.connect(self._on_scrolled)
 
         self._filter = QLineEdit()
-        self._filter.setPlaceholderText("Filter settings, e.g. 'correction'")
+        self._filter.setPlaceholderText("Filter settings, for example 'correction'")
         self._filter.setClearButtonEnabled(True)
         self._filter.textChanged.connect(self._on_filter_changed)
         self._sections.itemClicked.connect(self._on_section_clicked)

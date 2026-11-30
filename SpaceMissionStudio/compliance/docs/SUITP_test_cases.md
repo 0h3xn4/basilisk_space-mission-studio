@@ -547,7 +547,7 @@ Levels: *unit* runs without Basilisk or Qt; *integration* runs a Basilisk simula
 | `test_an_omm_sets_a_tle_and_a_bad_file_changes_nothing` | A TLE-based OMM sets the TLE; a file that is not a conforming message is refused, saying why, and the orbit stays. | - | integration |
 | `test_a_spacecraft_dialog_hands_on_the_orbit_import_record` | The Add or Edit spacecraft dialog keeps the import record (the file's path and SHA-256, the values read) for OK, under the spacecraft's name then. | - | integration |
 | `test_an_import_on_a_spacecraft_page_reaches_the_scenario` | On a spacecraft's page an OPM at another time moves the scenario epoch (as agreed), sets the orbit and records the import: the scenario validates with it. | - | integration |
-| `test_export_orbits_writes_a_conforming_opm_per_spacecraft` | Tools › Export Orbits as CCSDS... | - | integration |
+| `test_export_orbits_writes_a_conforming_opm_per_spacecraft` | File › Export Orbits as CCSDS... | - | integration |
 | `test_the_check_dialog_lists_each_issue` | Tools › Check a CCSDS File...: a conforming OPM says so with no issue; a broken one lists its errors with their clauses. | - | integration |
 | `test_the_oem_options_keep_enough_states_for_the_interpolation` | The stride is capped so that an OEM holds the 8 states a degree-7 interpolation needs, and the dialog says how many it writes. | - | integration |
 | `test_the_shown_run_exports_its_ephemeris_as_oem` | Results › Plots › Export all... | - | integration |

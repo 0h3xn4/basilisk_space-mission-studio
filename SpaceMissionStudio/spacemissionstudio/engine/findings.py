@@ -147,7 +147,7 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
     Rule("import.power_defaults", "A power budget made by an IDM-CIC import has its panel efficiency and "
          "battery: set by the user.",
          "The model gives the panels' area and the equipment's power, not the cells' efficiency or the battery: "
-         "the import made the power budget with the spacecraft editor's values for a new one, which are not the "
+         "the import made the power budget with the values the Scenario area gives a new one, which are not the "
          "spacecraft's.",
          "Open the spacecraft's Power page and set the panel efficiency, the battery capacity and its initial "
          "state of charge.",

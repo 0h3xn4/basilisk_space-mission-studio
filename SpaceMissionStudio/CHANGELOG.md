@@ -32,6 +32,24 @@ fixes bugs.
   library could do before. The JSON page's completion and help now know
   the fields inside the operations lists too.
 
+### Fixed
+
+- **Texts of the window that sent you to the wrong place.** Reports ›
+  Exports said the starting orbits come from Tools › Export Orbits as
+  CCSDS...; the item is in the File menu. It and two notes (End of Life's
+  re-entry group and Run › Design Checks) named a "Scenario › 3D Model..."
+  that does not exist: the 3D model editor is Tools › 3D Model..., or the
+  3D Model button of the Scenario area. The re-entry export now names its
+  group as the window does, Re-entry casualty (preliminary). The message
+  for a missing support-data file, and the tooltip of Check Reference
+  Data, spoke of a "Reference data dialog" and a "Download... menu"; they
+  now name the Reference data window (Tools › Reference Data...) and its
+  Download... button. Three texts that spoke of "the spacecraft editor"
+  (the Propellant page's note, two tooltips of the phasing formation
+  dialog and the rule for an imported power budget) now name the Scenario
+  area, and two filter boxes say "for example" instead of "e.g.". Only
+  the words changed.
+
 ## 2.17.0 (2026-11-30)
 
 SpaceMissionStudio 2.17.0 puts every feature within reach of the window

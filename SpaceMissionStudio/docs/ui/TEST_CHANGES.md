@@ -3077,3 +3077,16 @@ New tests:
 - `tests/test_feature_access.py::test_every_command_line_command_has_a_path_in_the_app_or_a_reason`:
   a command without a path in the app fails unless it is in the backlog
   or on the owner's CLI-only list, with its reason (FA-15).
+
+## App texts that name the right place (2026-11-30)
+
+Two existing tests changed their expected string only, as the hard rules
+allow: the text they check changed, and each checks the same thing as
+before (decision DOC-28).
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `tests/gui/test_ccsds_gui.py::test_reports_exports_lists_the_ccsds_files` | `made_in == "Tools › Export Orbits as CCSDS..."` | `made_in == "File › Export Orbits as CCSDS..."` | The Exports row now names the menu that has the item. The docstring of `test_export_orbits_writes_a_conforming_opm_per_spacecraft` names the same path |
+| `tests/test_offline.py::test_a_run_with_a_support_file_missing_stops_instead_of_downloading` | `match="Reference data dialog"` | `match="Reference data window"` | The message names the window as the term list does |
+
+No test changed how it reaches a widget.

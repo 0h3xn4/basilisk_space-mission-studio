@@ -766,7 +766,7 @@ class MainWindow(QMainWindow):
             qicon=toolbar_icon("check-kernels"),
             tip="Shows every reference data file (SPICE kernels, gravity field, magnetic model, space weather, "
                 "Earth orientation) with its source, dates and checksum. No network: downloads start only from "
-                "the Reference data dialog's Download... menu, after asking.")
+                "the Download... button of the Reference data window, after asking.")
         self.open_monte_carlo_results_action = add(
             "run.open_monte_carlo", "Open Monte Carlo &Results...", self.on_open_monte_carlo_results,
             category="Run", area="run", qicon=toolbar_icon("open-monte-carlo"),

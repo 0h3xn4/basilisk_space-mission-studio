@@ -98,19 +98,19 @@ EXPORTS = (
            "the plan's SHA-256 in each"),
     Export("operations_robustness", "Plan robustness batch", "Monte Carlo archive", "Run › Plan › Save batch...",
            "Folder chosen", "archive.provenance.json", "archive.provenance.json: the seed and the draw settings"),
-    Export("reentry_json", "Re-entry estimate", "JSON", "Run › End of Life › Re-entry casualty › Save...",
+    Export("reentry_json", "Re-entry estimate", "JSON", "Run › End of Life › Re-entry casualty (preliminary) › Save...",
            "reentry.json", "In the file", "In the file: the rules in effect, each part's fate and the scenario's "
            "SHA-256"),
     Export("fsw_project", "Flight software", "C project (CMake)", "Reports › Flight Software › Export...",
            "Folder chosen", "manifest.json", "manifest.json in the folder"),
     Export("sil_report", "SIL report", "JSON, residuals CSV", "Reports › Flight Software › Save report...",
            "File chosen", "In the report", "In the report: the binary's and the configurations' SHA-256"),
-    Export("ccsds_orbits", "Starting orbits", "CCSDS OPM, or OMM for a TLE", "Tools › Export Orbits as CCSDS...",
+    Export("ccsds_orbits", "Starting orbits", "CCSDS OPM, or OMM for a TLE", "File › Export Orbits as CCSDS...",
            "Folder chosen", "In the file", "COMMENT lines: the scenario's name and hash"),
     Export("ccsds_oem", "Ephemeris", "CCSDS OEM, a file a spacecraft",
            "Results › Plots › Export all... › CCSDS ephemeris (OEM)...", "Folder chosen", "In the file",
            "COMMENT lines: the run's provenance"),
-    Export("model_obj", "3D model", "OBJ and MTL", "Scenario › 3D Model... › Export .obj...", "<spacecraft>.obj",
+    Export("model_obj", "3D model", "OBJ and MTL", "Tools › 3D Model... › Export .obj...", "<spacecraft>.obj",
            "None"),
 )
 _HEADERS = ("Export", "Last written\n[UTC]", "Format", "Made in", "Default destination", "Provenance")

@@ -57,7 +57,7 @@ class ChangeHistoryDialog(QDialog):
         self.spacecraft_filter.currentIndexChanged.connect(self._show)
         filters.addWidget(self.spacecraft_filter)
         self.field_filter = QLineEdit()
-        self.field_filter.setPlaceholderText("Field contains, e.g. dry_mass_kg")
+        self.field_filter.setPlaceholderText("Field contains, for example dry_mass_kg")
         self.field_filter.setAccessibleName("Field")
         self.field_filter.setClearButtonEnabled(True)
         self.field_filter.textChanged.connect(self._show)

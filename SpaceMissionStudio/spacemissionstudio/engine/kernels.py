@@ -201,7 +201,7 @@ def cached_path(kernel) -> Path:
     if not path.is_file():
         raise KernelError(
             f"support-data file {kernel.value} is not installed ({path}). SpaceMissionStudio does not download "
-            "during a run: download it from the Reference data dialog (Settings > Reference data, Download... > Support data) "
+            "during a run: download it in the Reference data window (Tools › Reference Data..., Download... › Support data) "
             "or with `spacemissionstudio kernels-status`.")
     expected = dataFetcher.POOCH.registry.get(rel)
     if expected:
@@ -214,7 +214,7 @@ def cached_path(kernel) -> Path:
             algorithm, _, digest = expected.rpartition(":")
             if pooch.file_hash(str(path), alg=algorithm or "sha256") != digest:
                 raise KernelError(f"support-data file {path} does not match its checksum ({expected}); "
-                                  "download it again from the Reference data dialog")
+                                  "download it again in the Reference data window (Tools › Reference Data...)")
             _VERIFIED.add(key)
     return path
 
