@@ -22744,3 +22744,89 @@ rename that follows; the palette commands; Import... of a CSV file; and
 template 35 planned over six hours (analytic geometry) with one
 calibration, then three after the request was changed in the form.
 Screenshots of each page in both themes at 1280 x 800.
+
+## Documentation in Simplified Technical English, group 3: the User Manual (2026-11-30)
+
+**What was asked.** The owner's request of group 1 continues: all
+documentation updated, nothing stale, and in ASD-STE100 Simplified
+Technical English. Group 3 is `USER_MANUAL.md` (2485 lines and about
+24 400 words before), which the app also shows as its help. Decisions
+DOC-23 to DOC-29.
+
+**How the facts were checked.** The manual was read against the code,
+not against the other documents:
+
+- the menu bar, dumped from the running window (offscreen) with its
+  items, submenus and shortcuts;
+- the area headers, the top bar and the run mode controls of the window
+  with template 22 open;
+- each bold name of the manual, searched in the strings of
+  `spacemissionstudio/` (a script); the few that were not found are the
+  stale facts below;
+- the code of the Settings page (sections, the **Layout** check boxes,
+  **UI scale**, **Plot units**), the status bar (`app_shell.py`,
+  `set_details`), Home (`load_scenario_widget.py`), the Environment page
+  (`propagation_setup_dialog.py`), the lifetime and budget pages, the
+  SIL dialog and the reference data downloads (`engine/reference_data.py`).
+
+**What was stale.**
+
+- Status bar: "It always shows the Basilisk version, the reference data,
+  ... and the frames". These entries show only when they need attention;
+  **View › Status Bar: All Details** shows them always.
+- Section 6 and section 11: "a validation message at the very bottom of
+  the Scenario area". The area has no footer (UI audit B5). The
+  **Problems** panel lists the problems, the field shows its message,
+  and the top bar and the status bar count them.
+- Home: "while a filter hides some, it says 6 of 37": there are 47
+  templates ("6 of 47").
+- The orbit form question: "Use the ... page's values" is **Use the
+  page's values**.
+- The area headers: "3D Model..." at the top of the Scenario area is
+  **3D Model**; the Run area's "Open Monte Carlo Results..." is **Open
+  Monte Carlo Results**; the Reports header's "Reproduce a Bundle..." is
+  **Reproduce a Bundle**. The menu items keep "...". The Scenario header
+  also has **Change History**, which the manual did not name there.
+- Building a scenario: the third bodies are **Sun** and **Moon** in the
+  list, not "sun" and "moon".
+- Section 11: the duration is set on the **Environment** page (**Duration
+  [days]**), not "in Propagation setup"; "Record every" is **Record
+  every [s]**; the support data is about 116 MB with the albedo maps
+  (it said "around 117 MB" without them).
+- Section 7: "the free-text Description box at the top of the Scenario
+  Editor" is the **Description** field of the **General** page.
+- The **View** menu list lacked **Status Bar: All Details**; the
+  **Tools › Budgets** items now give their keys (`Ctrl+Shift+N`,
+  `Ctrl+Del`, `Ctrl+Shift+C`); the **X-axis** choices are named as the
+  list names them (**Elapsed time**, **Epoch (UTC)**, **Orbit number**);
+  the reference data window also opens from **Tools › Reference
+  Data...** and **Check Reference Data** is also in **Tools**.
+- History: "This holds from 1.1.1; the 1.1.0 installers ...", "3.11 to
+  3.13 are no longer supported" and "until 2.10.0 this was Run >
+  Budget" (DOC-27).
+- Paths with ">" (**Settings > Reference data**, **Run > End of Life**,
+  **View > Own Windows > Open Map in Own Window**, **Download... >
+  Support data** and others) are written with "›".
+
+**What stayed exactly.** The 13 section numbers and every heading, so
+every anchor (section 6 with the off and on markers, DOC-24). The
+"Which template next?" table that `tests/test_template_catalog.py`
+reads. The code blocks, the images and the tables of fixed data.
+
+**How it was checked.** The writing check finds no problem in the
+manual (368 before). The 202 relative links into the manual, and the
+links and anchors of the manual itself, resolve (a script with GitHub's
+heading slugs). `scripts/sync_help.py` copied the manual to the help.
+The tests that read the manual or the help pass
+(`tests/test_writing_style.py`, `tests/test_template_catalog.py`,
+`tests/gui/test_help.py`, `tests/test_gui_strings.py`,
+`tests/test_feature_access.py` and the other files that name the help),
+and ruff passes on `tests`. The manual is 3078 lines and about 27 700
+words (2485 lines and 24 371 words before): the steps are one action a
+line, and the lists of options are tables.
+
+**Found, not changed.** The stale-results banner says "Scenario
+Editor", the **Problems** panel names the Environment page's object
+"Propagation setup", and the term list gives two header buttons with
+"..." that the window shows without it (DOC-29, "Found, not
+changed").

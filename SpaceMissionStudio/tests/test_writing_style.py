@@ -81,6 +81,10 @@ GROUP_2 = (
     "docs/user-manual/small-body-navigation.md",
     "docs/user-manual/thermal.md",
 )
+# Group 3, the User Manual (decision DOC-23).
+GROUP_3 = (
+    "USER_MANUAL.md",
+)
 # Group 4, the model pages (decision DOC-10): docs/models/. The equations,
 # symbols, units, numbers and sources stay exact; the prose follows the standard.
 GROUP_4 = (
@@ -106,7 +110,7 @@ GROUP_4 = (
     "docs/models/thermal.md",
     "docs/models/value-marks.md",
 )
-CHECKED = GROUP_1 + GROUP_2 + GROUP_4
+CHECKED = GROUP_1 + GROUP_2 + GROUP_3 + GROUP_4
 
 
 def _checker():

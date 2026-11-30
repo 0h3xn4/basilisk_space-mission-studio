@@ -7325,3 +7325,101 @@ line's features in the app (merged first).
   scenario cannot be saved or run) and the section keeps its value. A
   value that reads but breaks a rule (a duration of 0 s) is applied, and
   the scenario's validation says why, at the field.
+
+## Documentation in Simplified Technical English, group 3: the User Manual (2026-11-30)
+
+`USER_MANUAL.md` is rewritten by the writing standard (decision DOC-1)
+and added to `CHECKED` as `GROUP_3` in `tests/test_writing_style.py`.
+`scripts/sync_help.py` copied it to `spacemissionstudio/help/`. Group 1
+is decisions DOC-1 to DOC-9, group 4 DOC-10 to DOC-15, group 2 DOC-16
+to DOC-22.
+
+- **Decision DOC-23: the manual keeps its form of a tutorial and a
+  reference.** The 13 numbered sections stay, in their order, with their
+  numbers. The SUM (`compliance/docs/SUM.md`), the ICD, the audit tables
+  and 15 how-to pages cite "User Manual section N". The how-to form of
+  DOC-16 is not used for the full manual. The parts that are tasks are
+  numbered steps: the first simulation, the Customize dialog, a scenario
+  from an empty one, a Monte Carlo batch, a requirement, one case again,
+  a SIL run, a bundle again, the lifetime, the propellant budget. The
+  parts that are lists of options, columns, tabs, keys or terms are
+  tables: the menus and the **Tools** submenus, the **Settings**
+  sections, **Plot units**, the **Problems** columns, the sources of the
+  **Calculation** panel, the **X-axis** choices, the **Compare** tabs,
+  the **Timeline** actions, the time cursor keys, the camera views, the
+  pointing budget columns, the glossary and "Where to go next". **Why:**
+  the owner asked for less prose; a table row can be checked against the
+  window, one row at a time.
+- **Decision DOC-24: the heading of section 6 keeps its words.**
+  "6. A tour of the Scenario Editor" uses "scenario editor", a word of
+  the list of words not to use. Its anchor `#6-a-tour-of-the-scenario-editor`
+  is cited 12 times (`docs/reference/feature-access.md` and three how-to
+  pages), by the manual's own contents and by the in-app help, which
+  finds a section only by the slug of its heading text
+  (`gui/help_dialog.py`). A changed heading breaks these links, and an
+  HTML anchor does not work in the help. So the heading line is between
+  `<!-- check-writing: off -->` and `<!-- check-writing: on -->`, with a
+  comment that tells why. The contents link and the text under the
+  heading say "the Scenario area". The comment has no "<...>" text: the
+  Qt Markdown reader of the help reads a "<" in a comment as the start
+  of HTML and drops the heading after it (found with
+  `tests/gui/test_help.py`).
+- **Decision DOC-25: every other heading and anchor stays.** Each
+  heading has the same text, so each anchor stays (for example
+  `#3-starting-the-app`, `#7-reading-the-results`,
+  `#open-a-view-in-its-own-window`, `#the-pointing-error-budget`,
+  `#which-template-next`, `#reproduce-a-bundle`, `#while-it-runs`). A
+  script with GitHub's heading slugs found that all 202 relative links
+  into the manual from the Markdown files of SpaceMissionStudio resolve,
+  and so do the links and anchors of the manual itself. The manual now
+  links "section N" and the named parts to their anchors; the help test
+  (`test_every_contents_link_of_the_manual_finds_its_section`) opens each
+  of them.
+- **Decision DOC-26: the blocks that tests read stay exact.** The
+  "Which template next?" table (`tests/test_template_catalog.py`) is
+  byte for byte as before. The code blocks (the scenario diagram, the
+  `cmake` commands, the `sil` command) and the tables of the flight
+  software export, the SIL comparison, the badges, the antenna patterns,
+  the flexible arrays, the navigation error and the Monte Carlo
+  quantities are as before. The images and their alt texts are as before.
+  No " -- " is outside code (`tests/test_gui_strings.py`).
+- **Decision DOC-27: no release history in the manual** (as
+  DOC-22). "This holds from 1.1.1; the 1.1.0 installers ...", "3.11 to
+  3.13 are no longer supported" and "until 2.10.0 this was Run > Budget"
+  are gone; the CHANGELOG has them. What a user must know stays: the
+  licence before and after 2.6.0, a Monte Carlo batch of 2.14.2 or earlier
+  without its processes and dispersions, and a batch of 2.13.1 or earlier
+  without its data file record.
+- **Decision DOC-28: quoted messages stay as the app writes them.**
+  A message with ">" ("Reboost thrust [N] must be > 0") is a code span;
+  the long note of an overridden value is a block quote. Each value,
+  unit, shortcut, file name, parameter and command of the manual is as
+  before, except the corrections of DOC-29. A script compared the
+  numbers, code spans and links before and after: the only numbers that
+  went are those of the history (1.1.0, 1.1.1, 2.10.0, 3.11, 3.13) and
+  "117 MB".
+- **Decision DOC-29: stale facts corrected** (each against the code
+  or the menu bar of the running window). Each is in the HISTORY entry
+  of this work. The main ones: the status bar shows the Basilisk
+  version, the reference data, the Earth orientation and the frames only
+  when they need attention (**View › Status Bar: All Details** shows
+  them always); the Scenario area has no validation message at its
+  bottom (the **Problems** panel, the field marks and the counts); Home
+  says "6 of 47", not "6 of 37"; the orbit question has **Use the page's
+  values**; the header buttons are **3D Model**, **Change History**,
+  **Open Monte Carlo Results** and **Reproduce a Bundle** (the menu items
+  keep "..."); the third bodies are **Sun** and **Moon**; the duration is
+  on the **Environment** page, not "Propagation setup".
+- **Found, not changed (no code change in this work):** these texts of
+  the app name a place differently from the window:
+  - the banner of stale results (`gui/feedback.py`, `show_stale`) says
+    "fix it in the Scenario Editor" (the term list calls it the
+    **Scenario** area);
+  - the **Object** column of the **Problems** panel
+    (`gui/workspace_panels.py`, `_AREA_OBJECT`) says "Propagation setup"
+    for the problems of the **Environment** page;
+  - the term list of `docs/developer/writing-style.md` gives the
+    **Reports** button as **Reproduce a Bundle...**; the area header
+    shows **Reproduce a Bundle** (a `QToolButton` shows the action's
+    icon text, which drops "..."), and the **Run** header shows **Open
+    Monte Carlo Results** in the same way.

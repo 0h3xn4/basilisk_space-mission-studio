@@ -32,6 +32,20 @@ fixes bugs.
   library could do before. The JSON page's completion and help now know
   the fields inside the operations lists too.
 
+### Changed
+
+- **The User Manual is rewritten in the same Simplified Technical
+  English.** `USER_MANUAL.md`, which the app also shows as its help
+  (`F1`), keeps its 13 numbered sections and every heading, so every
+  link into it still works. The tasks are now numbered steps, and the
+  menus, settings, columns, keys and the glossary are tables. Its facts
+  were checked against the app, and the stale ones are fixed: for
+  example the status bar shows the Basilisk version and the reference
+  data only when they need attention (**View › Status Bar: All
+  Details** shows them always), the Scenario area has no validation line
+  at its bottom (the **Problems** panel lists the problems), and Home
+  counts 47 templates.
+
 ## 2.17.0 (2026-11-30)
 
 SpaceMissionStudio 2.17.0 puts every feature within reach of the window
