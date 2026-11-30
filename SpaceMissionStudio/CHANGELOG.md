@@ -10,6 +10,31 @@ fixes bugs.
 
 ## Unreleased
 
+### Added
+
+- **The Interface Control Document as a PDF.** `python
+  scripts/build_pdf_docs.py --doc icd` writes `build/pdf/SMS-ICD.pdf`: a
+  cover, a document control page with the change record and the commit
+  it was built from, a table of contents with page numbers, a running
+  header and footer ("Page X of Y"), bookmarks and clickable links. The
+  generated scenario field list (RD1) and command list (RD5) are its
+  annexes A and B. The build uses pandoc and Chromium (through
+  Playwright) with the app's own fonts, and fetches nothing. The other
+  documents follow in a later step. The app itself is unchanged.
+
+### Changed
+
+- **The ICD is easier to read.** The long version history in its status
+  line is now a change record table, one row per release. The dense
+  table cells (the run's `provenance.json`, the Monte Carlo files, the
+  reproduction bundle, the versioning rules, the flight-software export,
+  the SIL link, the 3D-model and IDM-CIC files) are now sub-sections
+  with their own tables of keys, types, units and meanings, lists, and
+  short examples taken from real files. Section 5.3 starts with an
+  interface summary, 5.3.2 lists all 38 commands and has a table of the
+  exit statuses, and section 3 lists the abbreviations. No interface
+  fact changed. The ICD now passes the writing check.
+
 ## 2.18.0 (2026-11-30)
 
 SpaceMissionStudio 2.18.0 gives the operations planner a form and gives

@@ -23340,3 +23340,50 @@ are checked only by the tag workflow, because they need the network and
 CI. The five compliance generators and `build_matrix.py` changed
 nothing on two runs, and `check_drds.py` found 0 problems. ruff and
 pre-commit passed on the changed files.
+
+## PDF editions, phase 1: the build and the ICD (2026-11-30)
+
+The owner asked for the ICD, and then every document where it makes
+sense, as a "fully fledged, clean, clear, understandable, actionable and
+professional PDF". Phase 1, on branch `docs/pdf-icd`, makes the build
+and the ICD; decisions PDF-1 to PDF-7 record the choices.
+
+**The build.** `scripts/build_pdf_docs.py` converts the Markdown with
+pandoc, adds a cover, a document control page and a table of contents,
+and prints the page with Chromium through Playwright
+(`scripts/pdf/render_pdf.js`). The header, the footer and "Page X of Y"
+are CSS margin boxes. The contents' page numbers need a second pass:
+every contents line links to its heading, Chromium writes a named
+destination for each, and `pdfinfo -dests` gives their pages. The first
+try at the layout showed three problems: Inter's tabular figures put
+spaces around every hyphen ("ICD - 01"), so they are off; a table whose
+code may break anywhere squeezed its first column to two letters, so
+only long code spans may break anywhere, after break points at their
+separators; and pandoc's equal column widths for pipe tables were
+removed, so the browser sizes the columns by their content. Then a
+look at every page at 70 dpi fixed an empty table (`gui` has no
+arguments), an orphan "The folder:" line, a contents page that spilled
+three lines onto a second page, a code span with a `|` that cut a
+change record row in two, and bookmarks that read "1Introduction".
+
+**The ICD.** The status line, nearly 1,000 words of release history in one
+sentence, is a change record table. Each dense cell is a sub-section: the
+scenario file (key items, versioning, project configuration), the
+results (series CSV, `provenance.json`, `scenario_as_run.json`, the
+reproduction bundle, the analysis records, the Monte Carlo files, the
+SIL report), the flight-software export, the SIL link, the 3D-model and
+IDM-CIC files. Each has a table of keys, types, units and meanings, and
+a short example from real data: a scenario that validates, the first
+lines of a fixture's `sat-1.position_N.csv`, a `bundle.json` of the
+test bundle, and the mass-property examples of `model3d/mass_import.py`.
+Every fact of the old text is kept; three were wrong or incomplete and
+are corrected (decision PDF-6). The PDF has 71 pages: 24 for the front pages and the ICD, and
+47 of its two generated annexes.
+
+Checks: `check_drds.py` 0 problems; the generators leave
+`compliance/docs` unchanged; the writing check passes on the ICD, now in
+its list; `tests/test_pdf_docs.py` builds the PDF and checks the cover,
+the document control page, "Page X of Y" on every page, that each
+contents line's page holds its heading, the bookmarks, every heading of
+the ICD and of its annexes, and that no word is within 10 mm of the
+page edge.
