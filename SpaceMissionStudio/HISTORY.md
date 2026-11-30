@@ -22676,3 +22676,71 @@ are checked only by the tag workflow, because they need the network and
 CI. The five compliance generators changed nothing on two runs, and
 `check_drds.py` found 0 problems. ruff and pre-commit passed on the
 changed files.
+
+## The operations form: Scenario › Operations (2026-11-29)
+
+The feature-access audit left one large gap: the scenario's operations
+section (the input of Run › Plan) had no form. Its activity types,
+requests, scheduler, what-if events and verification tolerances were
+edited only in Scenario › JSON; Run › Plan edited the locks. The owner
+wants every feature usable from the GUI. Decisions FA-17 to FA-24.
+
+**What changed.**
+
+- A scenario with an operations section has an **Operations** node in
+  the Scenario tree. Its page holds the horizon and the geometry; under
+  it are Activity types, Targets, Requests, Station planning, Spacecraft
+  planning, Scheduler, What-if events and Verification. Every field of
+  the section has a form field. The node is there only while the
+  scenario has the section (FA-18).
+- A list page is a `DataTable` with Add, Duplicate and Remove and the
+  form of the row picked under it. The forms are built from a field
+  list (`gui/operations_specs.py`) by `gui/operations_inputs.py`: number
+  fields with their unit as the suffix, drop-down lists of the names the
+  scenario has, check lists, tick boxes for values that can be missing,
+  windows and lists of pairs as text. A field shows only for the kinds
+  that use it (FA-20).
+- An edit applies 300 ms after typing stops and goes into the scenario:
+  the JSON page, Undo, the change history, Problems and Run › Plan see
+  it. A value is written only when it changed, so templates 35 and 36
+  save byte for byte after every page and every row was shown. A new
+  name of an activity type, target or request follows into what names it
+  (FA-21).
+- Problems: `problem_location.locate` knows the operations messages
+  (area `operations`, a field path such as
+  `operations.activity_types[image].duration_s`). The field is marked
+  under its row, the node and the Operations node count the problem,
+  a double-click opens the field, and the JSON page marks the place in
+  the text. A message shows the form's label ("Duration [s]").
+- Add Operations Section (Tools › Scenario, the palette, Run › Plan's
+  empty state) adds a section of one day from the epoch with every
+  spacecraft planned; Remove Operations Section on the Operations page
+  removes it (Undo). Add Activity Type, Add Target, Add Request and Add
+  What-if Event show their page and click its Add (FA-22).
+- Targets › Import... reads a CSV or GeoJSON file in a worker:
+  `operations.targets.read` existed, but nothing in the app or the
+  command line used it (FA-23).
+- The schema's help (`field_help.json`) now has the operations records'
+  comments, and `schema/fields.py` their lists, choices and references
+  (FA-17). The form's tooltips show that help, and the JSON page now
+  completes inside the operations lists. `tests/test_feature_access.py`
+  walks every operations record now; the eleven operations entries left
+  its list of fields without a form.
+- `docs/reference/feature-access.md`: OK 186, Fixed 19, Backlog 0, CLI
+  only 0, 205 rows (before: 181, 18, 2, 0, 201). The User Manual
+  (sections 1, 3 and 6), the operations how-to page ("Edit the
+  operations section") and the term list of the writing standard name
+  the new pages and commands.
+
+**How it was checked.** `tests/gui/test_operations_form.py`: templates
+35 and 36 through every page and every row, saved byte for byte, each
+page at 1280 x 720 with one field column, no field too wide, no sideways
+scroll, the page inset and a reason on every input that is off; each
+table's Add, Duplicate and Remove; the empty state of What-if events and
+its Add; each kind of field (number, whole number, time, list of pairs,
+vector, a missing value) validated as it is typed; a check list and a
+tick box written; an edit on the JSON page and back; Undo and Redo; a
+rename that follows; the palette commands; Import... of a CSV file; and
+template 35 planned over six hours (analytic geometry) with one
+calibration, then three after the request was changed in the form.
+Screenshots of each page in both themes at 1280 x 800.

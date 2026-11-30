@@ -59,11 +59,11 @@ them):
 
 | Status | Rows |
 |---|---|
-| OK | 181 |
-| Fixed | 18 |
-| Backlog | 2 |
+| OK | 186 |
+| Fixed | 19 |
+| Backlog | 0 |
 | CLI only | 0 |
-| All | 201 |
+| All | 205 |
 
 The audit fixed these items:
 
@@ -82,6 +82,10 @@ FA-11 to FA-14), and "CLI only" is empty:
 - `spaceweather-resolve`: Scenario › Environment, the file the run reads;
 - `link-budget`: Tools › Link Budget at a Geometry...;
 - `reproduce`: Reports › Reproduce a Bundle....
+
+The operations section got its form, **Scenario › Operations**
+(decisions FA-17 to FA-24), and "Backlog" is empty. Its targets can be
+imported from a CSV or GeoJSON file: before, only the library read them.
 
 ## Scenario
 
@@ -110,7 +114,10 @@ FA-11 to FA-14), and "CLI only" is empty:
 | Problems of the scenario | View › Problems (`view.problems`, `Ctrl+J`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_panels.py` | OK |
 | The field in focus: value, range, help | View › Inspector (`view.inspector`, `Ctrl+I`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_workspace.py` | OK |
 | How a number was computed | View › Calculation (`view.calculation`) | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_calculation_panel.py` | OK |
-| Operations section: activities, requests, scheduler, what-if, verification | **Scenario › JSON** only | [Operations planning](../../USER_MANUAL.md#operations-planning) | `tests/gui/test_plan_page.py::test_the_editor_keeps_the_operations_section_and_its_names_follow` | Backlog: a form for the section is about 24 hours |
+| Operations section: horizon, geometry, activity types, targets, requests, station and spacecraft planning, scheduler, what-if events, verification | **Scenario › Operations** and its pages, while the scenario has the section; the table pages have Add, Duplicate and Remove | [Operations](../user-manual/operations.md#edit-the-operations-section) | `tests/gui/test_operations_form.py::test_every_page_of_an_operations_template_saves_it_byte_for_byte` | OK |
+| Add or remove the operations section | Tools › Scenario › Add Operations Section (`scenario.add_operations`); **Run › Plan**: the empty state's Add Operations Section; **Scenario › Operations** › Remove Operations Section | [Operations](../user-manual/operations.md#edit-the-operations-section) | `tests/gui/test_operations_form.py::test_a_scenario_without_the_section_has_no_node_and_run_plan_adds_one` | OK |
+| Add an activity type, a target, a request or a what-if event | Tools › Scenario › Add Activity Type (`scenario.add_activity_type`), Add Target (`scenario.add_target`), Add Request (`scenario.add_request`), Add What-if Event (`scenario.add_what_if`); each page's Add | [Operations](../user-manual/operations.md#edit-the-operations-section) | `tests/gui/test_operations_form.py::test_the_operations_commands_run_from_the_palette` | OK |
+| Import targets from a CSV or GeoJSON file | **Scenario › Operations › Targets** › Import... | [Operations](../user-manual/operations.md#edit-the-operations-section) | `tests/gui/test_operations_form.py::test_import_reads_the_targets_of_a_csv_file` | Fixed (FA-23) |
 
 ## Spacecraft
 
@@ -187,8 +194,9 @@ FA-11 to FA-14), and "CLI only" is empty:
 | Lose a pass, replan, compare plans | **Run › Plan** › Lose this pass, Replan, Compare with... | [Operations](../user-manual/operations.md) | `tests/gui/test_plan_page.py::test_lose_a_pass_replans_and_compares` | OK |
 | Fly and verify | **Run › Plan** › Fly and verify | [Operations](../user-manual/operations.md) | `tests/gui/test_plan_page.py::test_fly_and_verify_from_the_page` | OK |
 | Robustness batch, export, save and open a plan | **Run › Plan** › Run robustness, Export..., Save plan..., Open plan... | [Operations](../user-manual/operations.md) | `tests/gui/test_plan_page.py::test_robustness_export_save_and_open` | OK |
-| A scenario without an operations section | **Run › Plan**: the empty state's Open Template 35 | [§6](../../USER_MANUAL.md#operations-planning) | `tests/gui/test_empty_states.py::test_the_plan_page_says_what_a_plan_is_and_offers_the_template` | OK |
-| Edit the activities, requests, scheduler and what-if events | **Scenario › JSON** only | [§6](../../USER_MANUAL.md#operations-planning) | `tests/gui/test_json_editor.py` | Backlog: the same form as under Scenario (about 24 hours) |
+| A scenario without an operations section | **Run › Plan**: the empty state's Open Template 35 and Add Operations Section | [§6](../../USER_MANUAL.md#operations-planning) | `tests/gui/test_empty_states.py::test_the_plan_page_says_what_a_plan_is_and_offers_the_template` | OK |
+| Edit the activities, requests, scheduler and what-if events | **Scenario › Operations** › Activity types, Requests, Scheduler, What-if events (the **JSON** page shows the same text) | [Operations](../user-manual/operations.md#edit-the-operations-section) | `tests/gui/test_operations_form.py::test_a_form_edit_reaches_the_json_page_and_back` | OK |
+| Plan with the section as edited in the form | **Scenario › Operations**, then **Run › Plan** › Plan | [Operations](../user-manual/operations.md#edit-the-operations-section) | `tests/gui/test_operations_form.py::test_a_request_edited_in_the_form_changes_the_plan` | OK |
 
 ## Run
 
@@ -330,7 +338,7 @@ command is CLI only now (FA-15).
 | `model-analyses` | `--spacecraft` `--out` `--tables` | **Results › Model Analyses** › Save... | `tests/test_run_analyses.py` | OK |
 | `thermal` | `--spacecraft` `--case` `--no-sizing` `--out` `--tables` `--generate` `--replace` `--sweep` `--sensitivity` `--relative` `--monte-carlo` | **Run › Thermal**: the case, Size the heaters, Save..., Studies; Thermal model › Generate from the 3D model | `tests/test_thermal_studies.py` | OK |
 | `plan opportunities` | `--geometry` `--from-run` `--csv` | **Run › Plan** › Plan (Geometry from the last run); the windows on the Timeline and in Export... | `tests/test_operations_opportunities.py` | OK |
-| `plan schedule` | `--geometry` `--from-run` `--seed` `--iterations` `--plan-out` `--out` | **Run › Plan** › Plan, Save plan..., Export...; the seed and iterations are in the section (Scenario › JSON) | `tests/test_operations_scheduler.py` | OK |
+| `plan schedule` | `--geometry` `--from-run` `--seed` `--iterations` `--plan-out` `--out` | **Run › Plan** › Plan, Save plan..., Export...; the seed and iterations are on **Scenario › Operations › Scheduler** | `tests/test_operations_scheduler.py` | OK |
 | `plan verify` | `--geometry` `--from-run` `--strict` `--out` | **Run › Plan** › Fly and verify; the flags in Problems | `tests/test_operations_flight.py` | OK |
 | `plan export` | `--geometry` `--from-run` `--out` | **Run › Plan** › Export... | `tests/test_operations_exports.py` | OK |
 | `plan replan` | `--from` `--plan-out` `--geometry` `--from-run` `--out` | **Run › Plan** › Replan, Lose this pass | `tests/test_operations_phase3.py` | OK |
@@ -381,7 +389,6 @@ code in step.
 
 | Field | Why it has no form field | Status |
 |---|---|---|
-| `operations.activity_types`, `operations.requests`, `operations.scheduler` (`objective`, `weights`, `priority_weights`, `improvement_iterations`), `operations.what_if`, `operations.verification` (`soc_points`, `memory_fraction`, `sun_elevation_deg`) | No form yet: edited in **Scenario › JSON**, with completion and help; Run › Plan edits the locks | Backlog: about 24 hours |
 | `fsw_exports[].config_digest`, `exported_utc`, `basilisk_revision` | Written by Reports › Flight Software › Export...; a record, not an input | OK |
 | `navigation_error.*_step_*`, `*_bound_*` | The Navigation error group makes its fields from the channel list, so the names are not in the code | OK |
 

@@ -40,7 +40,8 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from .problem_location import GROUND_STATION, MISSION_SEQUENCE, PROPAGATION, SCENARIO, SPACECRAFT, ProblemLocation
+from .problem_location import (GROUND_STATION, MISSION_SEQUENCE, OPERATIONS, PROPAGATION, SCENARIO, SPACECRAFT,
+                               ProblemLocation)
 
 #: A JSON token: a string (closed, or open to the end of the line), a number, a literal, a punctuation mark.
 _TOKEN = re.compile(r'"(?:[^"\\\n]|\\.)*"?|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null|[{}\[\]:,]')
@@ -219,8 +220,17 @@ def field_parts(path: str) -> list:
     return parts
 
 
+def _item_name(item: dict):
+    """What names a list item: its ``name``; an operations station's or
+    spacecraft's settings name their ``station`` or ``spacecraft``, a lock its ``id``."""
+    for key in ("name", "station", "spacecraft", "id"):
+        if isinstance(item.get(key), str):
+            return item[key]
+    return None
+
+
 def _base(location: ProblemLocation, data) -> tuple | None:
-    if location.area in (SCENARIO, PROPAGATION, MISSION_SEQUENCE):
+    if location.area in (SCENARIO, PROPAGATION, MISSION_SEQUENCE, OPERATIONS):  # their paths start at the top
         return ()
     key = {SPACECRAFT: "spacecraft", GROUND_STATION: "ground_stations"}.get(location.area)
     if key is None or not isinstance(data, dict) or not isinstance(data.get(key), list):
@@ -247,7 +257,7 @@ def json_path(location: ProblemLocation | None, data) -> tuple | None:
         if isinstance(part, Named):
             if not isinstance(node, list):
                 break
-            found = next((i for i, item in enumerate(node) if isinstance(item, dict) and item.get("name") == part.name),
+            found = next((i for i, item in enumerate(node) if isinstance(item, dict) and _item_name(item) == part.name),
                          None)
             if found is None:
                 break

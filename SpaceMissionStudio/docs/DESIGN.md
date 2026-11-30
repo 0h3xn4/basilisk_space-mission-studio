@@ -421,6 +421,15 @@ bar and no toolbar:
   (`gui.inline_form.InlineForm`), applied 300 ms after the last edit once
   it validates, the reason above the form when it does not. Add creates
   the item and opens it; no modal dialog.
+- **Scenario › Operations (FA-18, FA-19):** a list of the operations
+  section is a `DataTable` (a "#" column first, sortable, as tall as its
+  rows up to eight) with Add, Duplicate and Remove above it, and the
+  form of the row picked under it, titled with its name; an empty list
+  shows the compact `EmptyState` with the page's one Add. The forms are
+  built from field lists (`gui/operations_specs.py`,
+  `gui/operations_inputs.py`): a value that can be missing has a tick box
+  before its number boxes, which are off with the reason while it is
+  clear.
 - **Run › History (M5a):** a `QTableView` over `HistoryModel`: status (an
   icon and a word), run, scenario, mode, start (ISO 8601 UTC with Z) and
   duration in JetBrains Mono, right-aligned duration, and whether it is

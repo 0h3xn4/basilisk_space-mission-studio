@@ -17,7 +17,8 @@
 #
 
 """Write ``spacemissionstudio/schema/field_help.json``: for each scenario
-record (the dataclasses of ``spacemissionstudio/schema/scenario.py``), the
+record (the dataclasses of ``spacemissionstudio/schema/scenario.py``,
+``thermal.py``, ``budgets.py`` and ``operations.py``), the
 comment its source gives each field (unit, range, meaning): the comment
 at the end of the field's line, with the comment lines under it that go
 on in lower case, else the comment lines just above it; for a mission
@@ -44,7 +45,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from spacemissionstudio.schema import budgets, command, scenario, thermal  # noqa: E402
+from spacemissionstudio.schema import budgets, command, operations, scenario, thermal  # noqa: E402
 
 OUTPUT = ROOT / "spacemissionstudio" / "schema" / "field_help.json"
 _FIELD = re.compile(r"^    ([a-z_][a-z0-9_]*)\s*:\s*[^=#]+(?:=[^#]*)?(?:#\s*(.*))?$")
@@ -101,7 +102,7 @@ def _docstring_args(cls) -> dict[str, str]:
 
 def build() -> dict:
     """``{record class name: {field: comment}}``, sorted."""
-    records = {name: cls for module in (scenario, thermal, budgets) for name, cls in vars(module).items()
+    records = {name: cls for module in (scenario, thermal, budgets, operations) for name, cls in vars(module).items()
                if inspect.isclass(cls) and dataclasses.is_dataclass(cls) and cls.__module__ == module.__name__}
     found = {name: dict(sorted(_help(cls).items())) for name, cls in sorted(records.items())}
     found["Command"] = dict(sorted(_docstring_args(command.Command).items()))

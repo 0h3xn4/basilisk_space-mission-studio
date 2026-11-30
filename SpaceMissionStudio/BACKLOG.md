@@ -38,15 +38,6 @@
   section numbers and the generated parts (`check_drds.py` and the
   generators stay clean). No rewrite of the text. About 5 hours.
 
-- An operations form (feature access, `docs/reference/feature-access.md`).
-  The operations section's activity types, requests, scheduler (objective,
-  weights, iterations), what-if events and verification settings are
-  edited only in Scenario › JSON. A Scenario › Operations page with
-  tables for the activity types and requests, the scheduler's fields and
-  the what-if events, round-tripping the section exactly (templates 35
-  and 36 unchanged). About 24 hours.
-
-
 - A project file that holds everything, with Import and Export. The
   owner asked for it on 2026-11-29: "some kind of project file that
   contains everything and could be imported and exported". One file, for
@@ -158,6 +149,16 @@ owner has answered the plan's open questions.
   a template could also carry a project configuration.
 
 ## Done
+
+- An operations form (feature access), on branch
+  `feature/operations-form` (2026-11-29): Scenario › Operations with a
+  page for each part of the section (horizon and geometry, activity
+  types, targets, requests, station and spacecraft planning, scheduler,
+  what-if events, verification); tables with Add, Duplicate and Remove;
+  Targets › Import... for CSV and GeoJSON; Add Operations Section and
+  four Add commands in Tools › Scenario and the palette; templates 35
+  and 36 saved byte for byte through every page. Decisions FA-17 to
+  FA-24.
 
 - Reproduce a bundle in the app (feature access), on branch
   `feature/cli-features-in-gui` (2026-11-29): Reports › Reproduce a

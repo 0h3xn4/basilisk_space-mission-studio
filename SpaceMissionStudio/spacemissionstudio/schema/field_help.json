@@ -1,6 +1,28 @@
 {
+ "ActivityTypeConfig": {
+  "boresight_b": "[-] body axis pointed at the target or station, if no equipment",
+  "delta_v_m_s": "[m/s] maneuvers: the impulse",
+  "duration_s": "[s] contacts take the pass (min_duration_s)",
+  "equipment": "mounted equipment (camera, antenna) whose boresight is pointed (and field of view)",
+  "frame": "maneuvers: one of MANEUVER_FRAMES",
+  "instruments": "data_handling instruments switched on",
+  "kind": "one of ACTIVITY_KINDS",
+  "min_duration_s": "[s] contacts only",
+  "pointing": "one of POINTING_MODES",
+  "power_w": "[W] load on top of the instruments' and transmitter's",
+  "setup_s": "[s] before the activity (pointing held, devices warming up)",
+  "sigma_rn": "[-] 'inertial' pointing: the reference attitude (MRP)",
+  "sun_axis_b": "[-] 'sun' pointing: the axis on the Sun (default: the panel normal)",
+  "teardown_s": "[s] after it",
+  "transmitter": "contacts: the transmitter downlinks"
+ },
  "ActuatorConfig": {
   "mount": "where it sits on the 3D model; written only when set"
+ },
+ "AgilityConfig": {
+  "max_acceleration_deg_s2": "[deg/s^2] 'limits'",
+  "max_rate_deg_s": "[deg/s] 'limits'",
+  "source": "one of AGILITY_SOURCES"
  },
  "BudgetBusConfig": {
   "converter_efficiency": "[-] ratio in (0, 1]"
@@ -52,10 +74,20 @@
   "propellant_kg": "[kg] initial propellant mass available",
   "thrust_n": "[N]"
  },
+ "ContingencyConfig": {
+  "memory_fraction": "[-] above it: acquisitions of priority drop_priority or lower are dropped",
+  "recover_soc": "[-] back to the plan above it",
+  "safe_mode_soc": "[-] below it: Sun pointing, instruments off"
+ },
  "DataHandlingConfig": {
   "instruments": "InstrumentConfig",
   "storage_capacity_gbit": "[Gbit] 8 Gbit = 1 GB",
   "transmitter_power_w": "[W] DC draw while transmitting; needs SpacecraftConfig.power when > 0"
+ },
+ "DetectorConfig": {
+  "field_of_view_deg": "[deg] full cone, for polygon coverage",
+  "focal_length_mm": "[mm]",
+  "pixel_pitch_um": "[um]"
  },
  "DispersionConfig": {
   "angle_std_deg": "[deg] \"inertia_kg_m2\": 1-sigma rotation that mixes in off-diagonal terms",
@@ -97,6 +129,10 @@
   "target_longitude_deg": "[deg] east longitude of the slot",
   "thrust_n": "[N]"
  },
+ "GeometryConfig": {
+  "source": "one of GEOMETRY_SOURCES",
+  "step_s": "[s]"
+ },
  "GravityConfig": {
   "albedo": "Sunlight the central body reflects onto the coarse sun sensors (Basilisk's albedo module with the body's measured albedo map).",
   "central_body_degree": "0 == point-mass only",
@@ -110,6 +146,7 @@
   "rx_antenna_gain_dbi": "[dBi] ground station receive antenna gain",
   "system_noise_temp_k": "[K] ground receiver system noise temperature"
  },
+ "HorizonConfig": {},
  "ImportRecord": {
   "details": "{name: text}",
   "format": "one of IMPORT_FORMATS",
@@ -148,6 +185,7 @@
   "width_axis_b": "[-] box only",
   "width_m": "[m]"
  },
+ "LockedActivityConfig": {},
  "MagneticMomentumManagementConfig": {
   "c_gain": "[-] control gain mapping wheel speed error to desired magnetic torque",
   "wheel_speed_biases_rad_s": "[rad/s] one entry per reaction_wheel actuator, in listed order"
@@ -267,6 +305,15 @@
   "latitude_deg": "[deg] geodetic",
   "longitude_deg": "[deg] east",
   "min_elevation_deg": "[deg] above the horizon"
+ },
+ "OperationsConfig": {
+  "activity_types": "list[ActivityTypeConfig]",
+  "locked": "list[LockedActivityConfig]",
+  "requests": "list[RequestConfig]",
+  "spacecraft": "list[SpacecraftPlanningConfig]",
+  "stations": "list[StationPlanningConfig]",
+  "targets": "list[TargetConfig]",
+  "what_if": "list[WhatIfConfig]"
  },
  "OpticalNavigationConfig": {
   "camera_mrp_cb": "[-] MRP of the camera frame (boresight +z) relative to the body frame",
@@ -391,6 +438,11 @@
   "tx_antenna_gain_dbi": "[dBi] spacecraft downlink antenna gain",
   "tx_power_w": "[W] downlink transmitter RF output power"
  },
+ "RequestConfig": {
+  "at_utc": "a fixed time (maneuvers)",
+  "per": "one of REQUEST_PERIODS",
+  "window_utc": "[start, end]"
+ },
  "RoeFormationConfig": {
   "continuous_gain": "[m^2/s^3] \"continuous\": diagonal of K per kg (as phasing_keeping.mean_oe_gain); ten times phasing's default, which leaves metre-scale ROE errors growing",
   "control_law": "one of ROE_CONTROL_LAWS",
@@ -420,6 +472,10 @@
   "simulation_mode": "Chosen up front (the GUI's scenario editor puts it at the top of the form, \"before starting with anything else\" per the feature request this responds to): \"full_attitude\" (the default, and everything this schema always supported) simulates attitude/sensors/actuators/FSW/ power normally. \"orbit_only\" is a beginner-friendly, deliberately STRICTER mode for pure orbit-propagation questions (delta-V budgets, orbit lifetime, station-keeping cadence, ...) where attitude doesn't matter and modeling it is only friction: no spacecraft may set fsw_mode/sensors/actuators/power in this mode (Scenario.validate() rejects it with a specific error naming the offending spacecraft and field, same \"don't let something look configured that isn't\" honesty as everywhere else in this schema) -- the spacecraft is simulated as a cannonball with SpacecraftConfig.drag_area_m2/srp_area_m2 as its average cross-section. station_keeping/phasing_keeping/ constant_thrust remain available in EITHER mode: none of them need attitude knowledge (their thrust directions are prograde or orbit-frame-relative, not a commanded body axis).",
   "spacecraft": "list[SpacecraftConfig], >= 1 required",
   "value_marks": "list[ValueMark]"
+ },
+ "SchedulerConfig": {
+  "objective": "one of OBJECTIVES",
+  "priority_weights": "'weighted': {\"1\": 100.0, \"2\": 10.0, ...}"
  },
  "SensorConfig": {
   "mount": "where it sits on the 3D model; written only when set"
@@ -485,6 +541,15 @@
   "parts": "list[ModelPartConfig]",
   "stowed": "list[PartPoseConfig]: the stowed configuration"
  },
+ "SpacecraftPlanningConfig": {
+  "contact_activity": "the contact type used on its passes; \"\" for none",
+  "contact_priority": "stations shared: the lower number wins a contested pass",
+  "default_pointing": "outside activities; 'sun' or 'nadir' (tool convention: Sun pointing)",
+  "exclusions_utc": "[[start, end], ...] nothing may be planned",
+  "max_contact_s_per_day": "[s]",
+  "min_soc": "[-] the battery's lowest planned state of charge",
+  "star_tracker_exclusion": "keep one star tracker clear of the Sun, Earth and Moon"
+ },
  "StationKeepingConfig": {
   "deadband_km": "[km] how far below target_altitude_km before a reboost burn starts",
   "eccentricity_neutral_burns": "Gate firings so a multi-orbit, eclipse-interrupted burn doesn't accumulate an eccentricity change (it waits for the balancing side of the orbit instead).",
@@ -494,6 +559,31 @@
   "propellant_kg": "[kg] initial propellant mass available for station-keeping",
   "target_altitude_km": "[km] altitude above the central body's equatorial radius to maintain",
   "thrust_n": "[N] reboost thruster thrust"
+ },
+ "StationPlanningConfig": {
+  "azimuth_mask": "[[azimuth deg, minimum elevation deg], ...]",
+  "capacity": "spacecraft served at once",
+  "handover_s": "[s] between two contacts",
+  "setup_s": "[s] before each contact",
+  "unavailable_utc": "[[start, end], ...]"
+ },
+ "TargetConfig": {
+  "acquisitions": "how many acquisitions are wanted",
+  "activity": "the acquisition activity type",
+  "altitude_m": "[m] above the ellipsoid",
+  "cell_km": "[km] polygon sampling",
+  "enabled": "False: only a what-if 'extra_request' brings it in",
+  "kind": "one of TARGET_KINDS",
+  "latitude_deg": "[deg] geodetic (WGS-84)",
+  "longitude_deg": "[deg] east",
+  "max_off_nadir_deg": "[deg]",
+  "min_coverage": "[-] polygon: the fraction an acquisition must cover",
+  "min_elevation_deg": "[deg] at the target",
+  "priority": "1 is the highest",
+  "spacecraft": "who may acquire it; empty: every planned spacecraft",
+  "sun_elevation_deg": "[deg] [lowest, highest] at the target",
+  "valid_utc": "[start, end]",
+  "vertices_deg": "[[deg, deg], ...] polygon, (latitude, longitude)"
  },
  "ThermalCaseConfig": {},
  "ThermalConductorConfig": {
@@ -571,5 +661,15 @@
   "source": "what computed or suggested it",
   "time_utc": "ISO 8601 UTC",
   "value": "the value computed or suggested, in the field's own unit"
+ },
+ "VerificationConfig": {
+  "memory_fraction": "[-] of the capacity",
+  "off_nadir_deg": "[deg]",
+  "soc_points": "[percentage points]",
+  "sun_elevation_deg": "[deg]"
+ },
+ "WhatIfConfig": {
+  "delay_s": "[s]",
+  "kind": "one of WHAT_IF_KINDS"
  }
 }

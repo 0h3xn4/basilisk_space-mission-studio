@@ -116,6 +116,7 @@ class PlanWidget(QWidget):
     problems_changed = Signal()  # problem_rows() changed
     monte_carlo_saved = Signal(str)  # the folder a robustness batch was saved in
     template_requested = Signal(str)  # the empty state's Open Template 35: the template's file name
+    add_section_requested = Signal()  # the empty state's Add Operations Section (Scenario › Operations)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -167,6 +168,11 @@ class PlanWidget(QWidget):
         # No plan yet: what a plan is, and how to start one (UI audit UI-22).
         self.empty_state = EmptyState("No plan yet", "")
         self.empty_state.button.clicked.connect(self._on_empty_action)
+        self.add_section_button = self.empty_state.add_action("Add Operations Section")
+        self.add_section_button.setToolTip("Add an operations section to this scenario and edit it in Scenario › "
+                                           "Operations.")
+        self.add_section_button.clicked.connect(self.add_section_requested)
+        self.add_section_button.hide()
         layout.addWidget(self.empty_state)
 
         self.chart_group = QGroupBox("Plan")
@@ -363,13 +369,14 @@ class PlanWidget(QWidget):
         what = ("A plan schedules the activities of the scenario's operations section (images, passes, "
                 "calibrations) against the battery and the memory.")
         if self._has_operations is False:
-            self.empty_state.set_text("No operations section", f"{what} This scenario has none. Template 35 has "
-                                      "one: a week of an Earth observation microsatellite. Open plan... shows a "
-                                      "saved plan.", "Open Template 35")
+            self.empty_state.set_text("No operations section", f"{what} This scenario has none: Add Operations "
+                                      "Section starts one. Template 35 has one: a week of an Earth observation "
+                                      "microsatellite. Open plan... shows a saved plan.", "Open Template 35")
         else:
             self.empty_state.set_text("No plan yet", f"{what} Plan makes one from the scenario's section; Open "
                                       "plan... shows a saved plan.", "Plan")
         self.empty_state.button.setEnabled(self._worker is None)
+        self.add_section_button.setVisible(self._has_operations is False)
 
     def _note_missing_section(self) -> None:
         """Plan found no operations section: the empty state then offers
@@ -414,8 +421,8 @@ class PlanWidget(QWidget):
     def _planned_scenario(self):
         scenario = self.scenario()
         if getattr(scenario, "operations", None) is None:
-            raise ValueError("the scenario has no 'operations' section: add one in Scenario › JSON (see the "
-                             "how-to 'Plan a week of operations')")
+            raise ValueError("the scenario has no 'operations' section: Add Operations Section adds one, and "
+                             "Scenario › Operations edits it")
         return scenario
 
     def wait_for_worker(self, timeout_ms: int = 600000) -> None:
