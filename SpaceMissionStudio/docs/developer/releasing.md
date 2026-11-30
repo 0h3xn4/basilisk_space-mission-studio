@@ -813,6 +813,17 @@ tag's day; if the tag is made on a later day, the heading moves to that
 day first. By the owner's decision (SRelD K-45), the release pull
 request may be merged with CI's "Windows (MAX Python)" job red, for the
 Basilisk framework test `LambertInputValidation` only.
+It was published on 2026-11-30 at 02:52 UTC (SRelD issue 60). #343 was
+merged at 01:13 UTC as `d15f889`. On its head only "Windows (MAX
+Python)" was red, for that framework test (1 of 842). CI on `d15f889`
+([run 46333544833](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/46333544833)) passed at the first attempt, at
+01:52. The tag workflow
+([run 46337481832](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/46337481832)) passed the release check and
+tagged `d15f889` at 01:53:58, the CHANGELOG's day. The release workflow
+([run 46337580836](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/46337580836)) passed at the first attempt, the
+Windows tests too. It built, installed and checked every file, attached
+the eleven and published the release 58 minutes after the tag. It was
+never a public release without files.
 
 <!-- check-writing: on -->
 

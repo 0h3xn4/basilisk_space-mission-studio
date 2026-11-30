@@ -3105,6 +3105,19 @@ the field's round trip, its refusals and the migration from 2
 Pointing into the scenario and Add Scenario Sensors with them
 (`tests/gui/test_budgets_pointing.py`).
 
+## The dialog guard's inner tests are window tests (2026-11-30)
+
+On CI (#344, job 141605485512) the inner pytest run of the dialog-guard
+test crashed: Python's garbage collector ran in the 3D View's space
+weather warm-up thread while the figure warm-up thread worked
+("Garbage-collecting", a segmentation fault; SRelD K-44). The copied
+`tests/gui/conftest.py` collects garbage on the GUI thread only for a
+test marked `requires_gui`, and the inner tests had no mark.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `tests/gui/test_dialog_guard.py::test_dialogs_fail_the_test_instead_of_hanging_the_suite` | the three inner tests without a mark | the inner tests marked `requires_gui`, as the suite's window tests are | The copied conftest then installs the same guard as for every window test. A check run with the copied conftest showed the automatic collector off in a marked test and on in an unmarked one. The test checks the same three outcomes |
+
 ## App texts that name the right place (2026-11-30)
 
 Two existing tests changed their expected string only, as the hard rules
