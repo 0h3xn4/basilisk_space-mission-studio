@@ -100,6 +100,10 @@ first while an editor holds changes.
 You can move, turn, scale, hide or delete imported parts, and add shapes
 next to them. The triangles stay as imported.
 
+A mesh path relative to the scenario's folder goes with the scenario:
+**File › Save As...** into another folder copies the file there
+([Saving your work](../../USER_MANUAL.md#8-saving-your-work)).
+
 A **Solid** mass needs a closed surface. An open surface, such as a
 single sheet, works only as a **Shell**, and the editor tells you so.
 

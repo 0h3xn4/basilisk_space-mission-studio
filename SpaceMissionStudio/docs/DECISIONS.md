@@ -6663,7 +6663,7 @@ ran without questions; each choice is below.
   masses are illustrative and add up to 150 kg. **Known limit:** Save
   As does not copy a model's mesh files, so the description says to give
   the file's full path, or import it again, after Save As in another
-  folder (`BACKLOG.md`, Later). The Customize
+  folder (`BACKLOG.md`, Later; since SAF-3, Save As copies it). The Customize
   wizard reads the template's meshes from the templates' folder
   (`_set_model_part`); templates 28 and 32 to 34 have no mesh, so
   nothing changes for them.
@@ -7840,6 +7840,77 @@ are a backlog item.
 - **Decision PDF-7: the ICD is in the writing check.** It is group 6 of
   `tests/test_writing_style.py`. **Why:** the rewrite follows the
   standard; the check keeps it so.
+
+## Save As takes a scenario's own files with it (2026-11-30)
+
+The owner decided on 2026-11-30 that Save As copies the files a scenario
+names. This answers the known limit of TPL-B1 (template 43's mesh) and
+the reason in TPL-B6 (a project configuration stays behind). The
+"Later" item "Save As keeps a scenario's own files" (`BACKLOG.md`) is
+done.
+
+- **Decision SAF-1: which files, and from where.** The list is the one the
+  reproduction bundle uses. It moves from `reproduction.py` to the new
+  module `scenario_files.py` (`references`, `resolve`, `sha256`), and
+  `reproduction.py` uses it from there. The project-file feature can use
+  it too. Only the files that the schema reads relative to the
+  scenario's folder are copied: each `model.meshes[].path` and
+  `config_file`. The space-weather and MSFC files
+  (`space_weather.local_file_path`, `msfc_file_path`) are read relative
+  to the working folder (`engine.spaceweather`), so they stay as they
+  are. An IDM-CIC import record and an imported mass-properties file
+  name an absolute path. An IDM-CIC import writes its meshes as
+  `model.meshes` entries, so these are copied. A flight-software export
+  folder (`fsw_exports[].path`) is an output with an absolute path: it
+  is not copied. **Why:** the schema says which paths are relative to
+  the scenario's folder; the others do not break when the scenario
+  moves.
+- **Decision SAF-2: the rules of the copy.** Each file goes to the same
+  relative path in the new folder, with the folders it needs. An
+  absolute path stays as it is. A file with the same SHA-256 there is
+  not copied again. A file that is not found, or a path that goes out of
+  the scenario's folder (`..`), is not copied: the scenario is saved,
+  and a warning names each file and the reason. **Why:** a save that a
+  missing mesh blocks would stop work that saves today; a `..` path
+  would write outside the folder that the user chose.
+- **Decision SAF-3: a template's own files.** Template 43 names its mesh
+  `../meshes/43_synthetic_camera.obj` (TPL-B1), outside the templates'
+  folder. For a scenario from the templates' folder (Save As of a
+  template, or a Customize result), a `..` path that stays in the app's
+  `scenarios` folder is copied to its path under that folder
+  (`meshes/43_synthetic_camera.obj` in the new folder). The saved
+  scenario names the copy there, and the editor reloads it (a new undo
+  history). **Why:** the copy stays in the folder that the user chose,
+  and the template, its hashes and its golden file do not change.
+- **Decision SAF-4: a different file in the way.** The app asks once for
+  all such files: **Replace**, **Keep the files there** or **Cancel**
+  (the default). **Cancel** copies and saves nothing. The command line
+  cannot ask: `--out` refuses with an error that names the files (exit
+  status 1), and copies and saves nothing. **Why:** the owner's rule is
+  to never overwrite a different file without a question.
+- **Decision SAF-5: where it applies.** The Save As of the app (also Save
+  of a scenario with no file, or of a template), and the command line's
+  `--out` of `ccsds-import`, `generate-constellation`,
+  `generate-phasing-formation` and `generate-roe-formation`. For
+  `idm-import --out` the copy occurs before the import writes its own
+  meshes, so a mesh of the import is not a conflict. The Python API has
+  no save function. A Customize result has no file: the app keeps the
+  templates' folder as the place of its own files until the first save.
+  The status bar says how many files were copied, and its tooltip lists
+  them. The copy runs on the GUI thread, as the save does: the files are
+  meshes and a configuration of some kilobytes to some megabytes.
+  **Why:** these are all the places that write a scenario to a path
+  that the user gives.
+- **Decision SAF-6: not done now.** A template can now carry a project
+  configuration (TPL-B6), but this change adds none. A customized
+  template with a relative `config_file` also needs the editor to read
+  the configuration from the templates' folder before the first save
+  (`MainWindow._scenario_dir`): today such a scenario does not validate
+  until it is saved. Template 43's description still says to give the
+  mesh's full path after Save As. That text is in the template file: its
+  hashes (`tests/data/scenario_hashes.json`) and the scenario hash that
+  its runs record would change, so the owner decides (`BACKLOG.md`,
+  Later).
 
 ## Sensor faults reach the flight software (2026-11-30)
 

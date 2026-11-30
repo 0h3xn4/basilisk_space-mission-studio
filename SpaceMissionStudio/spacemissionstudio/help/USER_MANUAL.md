@@ -2455,6 +2455,34 @@ with the file name of the template. The app never writes to the
 templates: it refuses a save into their folder. So you can always start
 again from a clean copy.
 
+A scenario can name files relative to its folder: a 3D model's mesh
+(`.obj`) and the project configuration file. When **Save As...** writes
+the scenario into another folder, the app copies these files with it.
+Each copy goes to the same relative path in the new folder. The same
+occurs for a template, and for a **Customize** result. So the saved
+scenario finds its files.
+
+- The status bar tells how many files the app copied. Its tooltip lists
+  them.
+- A file that is already in the new folder with the same contents is
+  not copied again.
+- If the new folder holds a different file of the same name, the app
+  asks first. Click **Replace**, **Keep the files there** or **Cancel**.
+  **Cancel** saves nothing.
+- The app does not copy a file that it cannot find, or a path that goes
+  out of the scenario's folder (`..`). It saves the scenario and shows a
+  warning that names each such file.
+- An absolute path stays as it is.
+- A template's mesh is in the app's `meshes` folder. Its copy goes to
+  `meshes/` in your folder, and the saved scenario names it there.
+- The space-weather and MSFC files are relative to the working folder,
+  not to the scenario. The app does not copy them.
+
+The command line does the same when `--out` writes the scenario into
+another folder (`ccsds-import`, `idm-import` and the `generate-...`
+commands). It does not ask: a different file of the same name stops the
+command, and it saves nothing.
+
 **Undo** (`Ctrl+Z`) and **Redo** (`Ctrl+Shift+Z`, or `Ctrl+Y` on
 Windows) go through your scenario edits. There is one step for each edit,
 after you pause in your typing.
