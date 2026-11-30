@@ -91,7 +91,7 @@ scenario as the text of its file, and you can edit it.
 
 The page underlines each problem where it is, and describes the key
 under the cursor. Click **Form** to go back to the forms
-([the JSON page](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor)).
+([the JSON page](../../USER_MANUAL.md#the-json-page)).
 
 ## Build it in Python
 

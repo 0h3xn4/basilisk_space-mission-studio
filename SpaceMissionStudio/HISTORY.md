@@ -22744,3 +22744,115 @@ rename that follows; the palette commands; Import... of a CSV file; and
 template 35 planned over six hours (analytic geometry) with one
 calibration, then three after the request was changed in the form.
 Screenshots of each page in both themes at 1280 x 800.
+
+## Documentation in Simplified Technical English, group 3: the User Manual (2026-11-30)
+
+**What was asked.** The owner's request continues: all documentation
+updated, nothing stale, and in ASD-STE100 Simplified Technical English.
+Group 3 is the User Manual, `USER_MANUAL.md` (2485 lines and 24 371
+words before), which the Help window shows from its copy in
+`spacemissionstudio/help/`. With it, a small code change: the texts of
+the app that named a place of the window wrongly, two "Later" items of
+the backlog. Decisions DOC-23 to DOC-28.
+
+**How the facts were checked.** Against the code, not against the other
+documents:
+
+- the menu bar, dumped from the running window (offscreen) with its
+  items and shortcuts, and the navigation rail's areas;
+- the buttons and tabs of each area with template 22 open;
+- each bold name of the manual, searched in the GUI code (a script); the
+  ones not found were each read in the code;
+- the labels of the forms that the manual names (`addRow`, `QCheckBox`,
+  `QPushButton`): the Environment page, the spacecraft pages, the Monte
+  Carlo page, End of Life, Budgets › Propellant, the Reference data
+  window, the orbit-form dialog;
+- the numbers: 30 s autosave, 10 recent files, 1440 px for the
+  Inspector, 12 rows and 12 entries for the lists, 400 events, 20 runs
+  and 2 GB, 100 000 Monte Carlo runs, UI scales 90 to 125 %, the
+  support data of about 116 MB (the Download dialog's size; the files
+  are 116 MiB);
+- `docs/reference/feature-access.md`: each GUI path, searched in the
+  manual (a script).
+
+**What was stale.**
+
+- Section 6 and section 11 described "a validation message at the very
+  bottom of the Scenario area". The Scenario area has no footer since
+  the UI audit (UI-09): the field is marked, the Problems panel lists the
+  problem and the top bar and the status bar count it.
+- Section 11 set the duration "in Propagation setup": it is
+  **Scenario › Environment**, **Duration [days]**, with **Record every
+  [s]**.
+- Home's filter count read "6 of 37"; there are 47 templates.
+- The orbit-form dialog's button is **Use the page's values**, not "Use
+  the ... page's values".
+- "3D Model..." and "Change History..." at the top of the Scenario area
+  are the buttons **3D Model** and **Change History** (the menu items
+  have "...").
+- The 3D model editor's import is **Import IDM-CIC model...** (also in
+  `docs/reference/feature-access.md`, with its banner button "Run
+  again", which is **Re-run**).
+- **Settings › Network** has **Work offline: no downloads**.
+- The solar activity for an AD10 budget is **Conservative: MSFC 95th
+  percentile (AD10 operations)**, not "Conservative (95th)".
+- The Reference data window has **Refresh**, and **Import file...** also
+  installs the 433 Eros ephemeris; **Roll back...** is for the space
+  weather and the Earth orientation only.
+- After a run, Results opens on Plots, but a Mission Sequence with a
+  report opens **Output**, a run shown live stays in the **3D View**, and
+  a SIL run opens **Reports › Flight Software**. The manual only said
+  Plots.
+- The Exports table lists the design checks, the model analyses, the
+  thermal analysis, the operations plan, products and robustness batch
+  and the re-entry estimate too; the manual's list did not have them.
+- The third bodies are **Sun** and **Moon** in **Third-body
+  perturbers**; the gravity box is **Enable spherical-harmonics gravity
+  (Earth, Mars)**.
+- The support data is about 116 MB (the manual said 117 MB).
+- History in a user text: the 1.1.0 and 1.1.1 installers, "3.11 to 3.13
+  are no longer supported", "until 2.10.0 this was Run > Budget". The
+  CHANGELOG has them. **Run › Budget** still opens **Budgets ›
+  Propellant**, and the manual says so.
+- Paths written with ">" ("Settings > Reference data", "Download... >
+  Support data", "Run > End of Life") are written with "›".
+
+**What stayed exactly.** The thirteen section numbers and the titles
+that the code and the SUM cite; the "Which template next?" table that
+`tests/test_template_catalog.py` reads (only its last column is
+rewritten); the six screenshots; every measured result (formation
+laws, ROE, optical and landmark navigation, SIL, the flexible array's
+0.26 Hz). Two headings are renamed ("5. Customize a template", "6. The
+Scenario area"), and their 14 links are updated.
+
+**The app texts.** The Exports page named Tools for **Export Orbits as
+CCSDS...** (it is in **File**), "Scenario › 3D Model..." for the 3D
+model (there is no such item: the button is **3D Model**, the menu item
+**Tools › 3D Model...**) and "Re-entry casualty" for the group
+**Re-entry casualty (preliminary)**. The re-entry group and the design
+checks also said "Scenario › 3D Model...". The support-data message
+said "the Reference data dialog (Settings > Reference data, Download...
+> Support data)"; it now says "the Reference data window (Tools ›
+Reference Data..., Download... › Support data)". The tooltip of Check
+Reference Data spoke of "the Reference data dialog's Download... menu".
+"The spacecraft editor" in the Propellant page's note, two tooltips of
+the phasing formation dialog and the rule `import.power_defaults` is
+now the Scenario area. Two placeholders said "e.g.". No golden file or
+saved output holds these texts. `tests/gui/test_ccsds_gui.py` and
+`tests/test_offline.py` change their expected string only.
+
+**How it was checked.** The writing check finds no problem in the
+manual, and the manual is in `CHECKED` (`GROUP_3`). The Help window's
+test finds each link inside the manual, `tests/test_feature_access.py`
+each manual link of the feature-access page, and a script each
+`USER_MANUAL.md#...` link of the repository. The full suite, ruff, the
+compliance generators (twice, no change on the second run),
+`check_drds.py` and pre-commit pass; the results are in the pull
+request. The manual is 3249 lines and about 28 600 words: tables have a
+row a line, and the steps one action a line.
+
+**Found, not changed.** More texts of the same kind as the app texts
+above (the status bar's reference data tooltip, the thermal albedo
+message, the start-up card, two "Spacecraft editor" tooltips, and the
+flight-software export's `TRACEABILITY.md`) are a new item in
+`BACKLOG.md`, "Later".

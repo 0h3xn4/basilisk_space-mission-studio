@@ -7325,3 +7325,111 @@ line's features in the app (merged first).
   scenario cannot be saved or run) and the section keeps its value. A
   value that reads but breaks a rule (a duration of 0 s) is applied, and
   the scenario's validation says why, at the field.
+
+## Documentation in Simplified Technical English, group 3: the User Manual (2026-11-30)
+
+`USER_MANUAL.md` (and its copy in `spacemissionstudio/help/`, made by
+`scripts/sync_help.py`) is rewritten by the writing standard (decision
+DOC-1) and added to `CHECKED` as `GROUP_3` in
+`tests/test_writing_style.py`. Groups 1, 4 and 2 are decisions DOC-1 to
+DOC-22.
+
+- **Decision DOC-23: the manual keeps its thirteen sections and their
+  numbers.** The code, the how-to pages, the SUM and the field help cite
+  "section 2", "section 6", "section 10", "Sec. 11 and 12" and the
+  subsection titles ("Formation control laws", "Thermal analysis",
+  "Navigation error", "Exporting the flight software" and others), so
+  each section keeps its number and each such subsection its title. A
+  section now starts with a table where the content is a set of items
+  (the parts of the window, the areas, the menus, the settings, the
+  views of Results, the glossary), then numbered steps for a task, then
+  short paragraphs. **Why:** the owner asked for less prose; a table can
+  be checked against the window row by row, and the citations stay true
+  without a change in the code.
+- **Decision DOC-24: new subsections for what was one long list.**
+  Section 3 has "The parts of the window", "The areas", "The Run area",
+  "The Budgets area", "The Reports area", "Settings", "The menu bar",
+  "The command palette", "Fields and lists", "The panels", "The top bar
+  and the status bar", "Notes and messages" and "Home"; section 6 has a
+  subsection for each node of the scenario tree and "The JSON page";
+  section 7 has one for each view and for the Timeline, the time cursor,
+  the Reference data window and Explain; section 10 has "Prepare and
+  run a batch", "The Monte Carlo view", "Requirements", "Run one case
+  again", "Open a batch and the command line" and "What can vary"; section
+  11 has "When does the spacecraft come down?" and "A delta-V and
+  propellant budget". No two headings have the same text, so each
+  anchor is unique for GitHub and for the Help window. **Why:** a link
+  can now point at the part it means; the how-to README's "The JSON
+  page" points at `#the-json-page`, not at all of section 6.
+- **Decision DOC-25: two headings renamed, with every link.** "5.
+  Tweaking a template without the full editor" is "5. Customize a
+  template", and "6. A tour of the Scenario Editor" is "6. The Scenario
+  area" ("scenario editor" is on the list of words not to use). The 14
+  links to them (`docs/reference/feature-access.md`, four how-to pages)
+  now point at the new anchors, most at the subsection they mean
+  (`#general`, `#environment`, `#spacecraft`, `#ground-stations`,
+  `#the-json-page`, `#mission-sequence`, `#8-saving-your-work` for undo
+  and redo). Every other heading that a link, a test or the code cites
+  keeps its text: the other eleven section headings,
+  `#which-template-next`, `#open-a-view-in-its-own-window`,
+  `#how-the-pieces-fit-together` (the SUM), `#reproduce-a-bundle`,
+  `#the-2d-map`, `#while-it-runs` and the fifteen subsections of
+  section 6. A script with GitHub's heading slugs finds every
+  `USER_MANUAL.md#...` link of the repository; the Help window's test
+  finds every link inside the manual.
+- **Decision DOC-26: the manual links to the how-to and model pages,
+  and stays complete.** Each task that a how-to page has in steps links
+  to it, and each method links to its model page. The manual keeps the
+  details that those pages cite as "More detail: User Manual section
+  ...": the control laws and their measured results, the flight-software
+  export files, the SIL comparison, the pointing budget's columns, the
+  Monte Carlo statistics. Each area, tab, menu and submenu of the term
+  list, and each GUI path of `docs/reference/feature-access.md`, is in
+  the manual. A script listed the names of the "GUI path" column that
+  the manual did not have; the manual now names each of them that is a
+  name of the window (for example **Apply the model**, **Size the
+  heaters**, **Remove Operations Section**, **Save batch...**, the
+  commands of **Go › Time Cursor** and **View › Own Windows**). The manual is longer: 3249 lines and about
+  28 600 words (2485 lines and 24 371 words before), for the same reason
+  as the how-to pages (DOC-16).
+- **Decision DOC-27: stale facts corrected.** Each is in the HISTORY
+  entry of this work. The main ones: the "validation message at the very
+  bottom of the Scenario area" (there is no footer since the UI audit);
+  "Propagation setup" for the duration (**Scenario › Environment**,
+  **Duration [days]**, **Record every [s]**); "6 of 37" templates (47);
+  **Use the page's values** (not "Use the ... page's values"); the
+  **3D Model** and **Change History** buttons (no "..."); **Import
+  IDM-CIC model...**; **Work offline: no downloads**; the solar activity
+  **Conservative: MSFC 95th percentile (AD10 operations)**; the Reference
+  data window's **Refresh** and the 433 Eros ephemeris in **Import
+  file...**; the view that opens after a run (also **Output**, the
+  **3D View** and **Reports › Flight Software**); the installers'
+  history (1.1.0 and 1.1.1) and "until 2.10.0 this was Run › Budget"
+  (the CHANGELOG has them). What a user must know stays: a Monte Carlo
+  batch of 2.14.2 or earlier has no processes and dispersions in its
+  report, one of 2.13.1 or earlier no data file record, and releases up
+  to 2.6.0 had the ISC licence. `docs/reference/feature-access.md` also
+  had "Import IDM-CIC..." and "with Run again" (the banner button is
+  **Re-run**); only those facts changed there.
+- **Decision DOC-28: the app texts that named a wrong place are
+  corrected, text only.** The two "Later" items of DOC-9 and DOC-15
+  (BACKLOG) are done: the Exports page's paths (**File › Export Orbits as
+  CCSDS...**, **Tools › 3D Model... › Export .obj...**, **Run › End of
+  Life › Re-entry casualty (preliminary) › Save...**), "Scenario › 3D
+  Model..." in the re-entry group and the design checks
+  (**Tools › 3D Model...**), the support-data message of
+  `engine/kernels.py` (the **Reference data** window, **Tools ›
+  Reference Data...**, **Download... › Support data**), the tooltip of
+  **Check Reference Data** (the **Download...** button of the Reference
+  data window), "the spacecraft editor" in the Propellant page's note,
+  two tooltips of the phasing formation dialog and the rule
+  `import.power_defaults` (the **Scenario** area), and "e.g." in two
+  placeholders ("for example"). No golden file or saved output holds
+  these texts (searched). Two tests change their expected string only
+  (`docs/ui/TEST_CHANGES.md`). **Why:** the owner asked for the window
+  and the documents to use the same names. Texts of the same kind that
+  the item did not list (the status bar's reference data tooltip, the
+  thermal albedo message, the start-up card, two "Spacecraft editor"
+  tooltips, and "Spacecraft editor" in the flight-software export's
+  `TRACEABILITY.md`, a generated output) are a new "Later" item, for the
+  owner to decide the generated one.

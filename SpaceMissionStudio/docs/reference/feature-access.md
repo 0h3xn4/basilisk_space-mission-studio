@@ -97,19 +97,19 @@ imported from a CSV or GeoJSON file: before, only the library read them.
 | Save | File › Save (`file.save`, `Ctrl+S`) | [§8](../../USER_MANUAL.md#8-saving-your-work) | `tests/gui/test_main_window.py` | OK |
 | Save as | File › Save As... (`file.save_as`, `Ctrl+Shift+S`) | [§8](../../USER_MANUAL.md#8-saving-your-work) | `tests/gui/test_main_window.py` | OK |
 | Change history | File › Change History... (`file.change_history`) | [Change history](../user-manual/change-history.md) | `tests/gui/test_feature_access_gui.py::test_every_command_is_in_the_palette_and_runs_from_it` | OK |
-| Undo | Edit › Undo (`edit.undo`, `Ctrl+Z`) | [§6](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor) | `tests/gui/test_undo_history.py` | OK |
-| Redo | Edit › Redo (`edit.redo`, `Ctrl+Y`) | [§6](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor) | `tests/gui/test_undo_history.py` | OK |
+| Undo | Edit › Undo (`edit.undo`, `Ctrl+Z`) | [§8](../../USER_MANUAL.md#8-saving-your-work) | `tests/gui/test_undo_history.py` | OK |
+| Redo | Edit › Redo (`edit.redo`, `Ctrl+Y`) | [§8](../../USER_MANUAL.md#8-saving-your-work) | `tests/gui/test_undo_history.py` | OK |
 | Templates by category, with a filter | **Home** (category list and text filter); palette "Open template" | [§4](../../USER_MANUAL.md#which-template-next) | `tests/gui/test_home_categories.py` | OK |
-| Customize a template | **Home** › a template › Customize and open... | [§5](../../USER_MANUAL.md#5-tweaking-a-template-without-the-full-editor) | `tests/gui/test_template_wizard.py` | OK |
-| General settings (name, epoch, duration, mode) | **Scenario › General** | [§6](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor) | `tests/gui/test_scenario_editor.py` | OK |
-| Environment (gravity, space weather, atmosphere) | **Scenario › Environment** | [§6](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor) | `tests/gui/test_propagation_setup_dialog.py` | OK |
-| The space-weather file the run reads, before the run | Tools › Space-Weather File of the Run (`tools.space_weather_file`); **Scenario › Environment** (under the space-weather fields) | [§6](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
+| Customize a template | **Home** › a template › Customize and open... | [§5](../../USER_MANUAL.md#5-customize-a-template) | `tests/gui/test_template_wizard.py` | OK |
+| General settings (name, epoch, duration, mode) | **Scenario › General** | [§6](../../USER_MANUAL.md#general) | `tests/gui/test_scenario_editor.py` | OK |
+| Environment (gravity, space weather, atmosphere) | **Scenario › Environment** | [§6](../../USER_MANUAL.md#environment) | `tests/gui/test_propagation_setup_dialog.py` | OK |
+| The space-weather file the run reads, before the run | Tools › Space-Weather File of the Run (`tools.space_weather_file`); **Scenario › Environment** (under the space-weather fields) | [§6](../../USER_MANUAL.md#environment) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
 | Mission sequence | **Scenario › Mission sequence** | [Mission sequence](../user-manual/mission-sequence.md) | `tests/gui/test_mission_sequence_editor.py` | OK |
-| Ground stations | **Scenario › Ground stations** | [§6](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor) | `tests/gui/test_ground_station_editor.py` | OK |
+| Ground stations | **Scenario › Ground stations** | [§6](../../USER_MANUAL.md#ground-stations) | `tests/gui/test_ground_station_editor.py` | OK |
 | Add a ground station | Tools › Scenario › Add Ground Station (`scenario.add_ground_station`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_feature_access_gui.py::test_the_scenario_commands_click_the_pages_buttons` | Fixed (FA-3) |
 | Project configuration and parameters | **Scenario › Assumptions** | [Project configuration](../user-manual/project-configuration.md) | `tests/gui/test_assumptions_page.py` | OK |
 | Plugins loaded | **Scenario › Assumptions** (the plugins line) | [Plugins](../user-manual/plugins.md) | `tests/gui/test_assumptions_page.py` | OK |
-| The scenario as text (code editor) | **Scenario** › Form · JSON; palette "Go to › Scenario › JSON" | [§6](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor) | `tests/gui/test_json_editor.py` | OK |
+| The scenario as text (code editor) | **Scenario** › Form · JSON; palette "Go to › Scenario › JSON" | [§6](../../USER_MANUAL.md#the-json-page) | `tests/gui/test_json_editor.py` | OK |
 | What the scenario does | View › Explain (`view.explain`); **Scenario › Overview** | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_scenario_explainer_widget.py` | OK |
 | Problems of the scenario | View › Problems (`view.problems`, `Ctrl+J`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_panels.py` | OK |
 | The field in focus: value, range, help | View › Inspector (`view.inspector`, `Ctrl+I`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_workspace.py` | OK |
@@ -128,7 +128,7 @@ imported from a CSV or GeoJSON file: before, only the library read them.
 | Walker constellation | Tools › Scenario › Generate Walker Constellation... (`scenario.generate_constellation`) | [Orbit keeping and formations](../user-manual/orbit-keeping-and-formations.md) | `tests/gui/test_constellation_dialog.py` | Fixed (FA-3) |
 | Phasing formation | Tools › Scenario › Generate Phasing Formation... (`scenario.generate_phasing_formation`) | [§6](../../USER_MANUAL.md#formation-control-laws) | `tests/gui/test_phasing_formation_dialog.py` | Fixed (FA-3) |
 | ROE formation | Tools › Scenario › Generate ROE Formation... (`scenario.generate_roe_formation`) | [§6](../../USER_MANUAL.md#formations-in-relative-orbital-elements) | `tests/gui/test_roe_formation_dialog.py` | Fixed (FA-3) |
-| Orbit (Keplerian, Cartesian, TLE, mean elements) | **Scenario › Spacecraft › (name) › Orbit / mass** | [§6](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor) | `tests/gui/test_orbit_ic_widget.py` | OK |
+| Orbit (Keplerian, Cartesian, TLE, mean elements) | **Scenario › Spacecraft › (name) › Orbit / mass** | [§6](../../USER_MANUAL.md#spacecraft) | `tests/gui/test_orbit_ic_widget.py` | OK |
 | Orbit from a CCSDS OPM or OMM | **Orbit / mass** › Import CCSDS OPM/OMM... | [Orbit files](../user-manual/orbit-files.md) | `tests/gui/test_ccsds_gui.py::test_an_import_on_a_spacecraft_page_reaches_the_scenario` | OK |
 | Sensors and actuators, faults | **Sensors / actuators** | [Attitude and hardware](../user-manual/attitude-and-hardware.md) | `tests/gui/test_sensor_actuator_editor.py` | OK |
 | Attitude control and the flight software mode | **Attitude control** | [Attitude and hardware](../user-manual/attitude-and-hardware.md) | `tests/gui/test_spacecraft_editor.py` | OK |
@@ -150,7 +150,7 @@ imported from a CSV or GeoJSON file: before, only the library read them.
 | Mounted equipment | 3D Model... › Equipment | [Model analyses](../user-manual/model-analyses.md) | `tests/gui/test_model_analyses_pages.py` | OK |
 | Apply the model's mass properties | **3D model** › Apply the model | [§6](../../USER_MANUAL.md#a-3d-model-of-the-spacecraft) | `tests/gui/test_model_editor.py` | OK |
 | Export the model as .obj | 3D Model... › Export .obj...; palette "Export › 3D model" | [3D model](../user-manual/3d-model.md) | `tests/gui/test_export_files.py` | OK |
-| IDM-CIC import | 3D Model... › Import IDM-CIC... | [IDM-CIC](../user-manual/idm-cic.md) | `tests/gui/test_idm_import_dialog.py` | OK |
+| IDM-CIC import | 3D Model... › Import IDM-CIC model... | [IDM-CIC](../user-manual/idm-cic.md) | `tests/gui/test_idm_import_dialog.py` | OK |
 | Design checks | Run › Design Checks (`analyses.design_checks`) | [§6](../../USER_MANUAL.md#analyses-built-on-the-3d-model) | `tests/gui/test_design_checks_page.py` | OK |
 | Model analyses (shading, exposure, brightness, ...) | **3D model** › Model analyses; **Results › Model Analyses** after a run | [Model analyses](../user-manual/model-analyses.md) | `tests/gui/test_model_analyses_pages.py` | OK |
 
@@ -234,7 +234,7 @@ imported from a CSV or GeoJSON file: before, only the library read them.
 | Mission output (Report steps) | **Results › Output**; empty: Go to Mission Sequence | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_feature_access_gui.py::test_the_run_views_empty_states_lead_to_their_action` | Fixed (FA-6) |
 | Compare runs | **Results › Compare** | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_compare_tab.py` | OK |
 | Events: passes, eclipses, burns | Go › Go to Timeline (`go.timeline`, `Ctrl+6`) | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_event_timeline_widget.py` | OK |
-| Results shown are from an older scenario | the banner over the run views, with Run again | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_stale_results_and_window_size.py` | OK |
+| Results shown are from an older scenario | the banner over the run views, with Re-run | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_stale_results_and_window_size.py` | OK |
 | Next sample | Go › Time Cursor › Next Sample (`cursor.next_sample`, `Alt+Right`) | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_keyboard_cursor.py` | OK |
 | Previous sample | Go › Time Cursor › Previous Sample (`cursor.previous_sample`, `Alt+Left`) | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_keyboard_cursor.py` | OK |
 | Ten samples on | Go › Time Cursor › Ten Samples On (`cursor.ten_samples_on`, `Alt+Shift+Right`) | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_keyboard_cursor.py` | OK |
@@ -297,7 +297,7 @@ imported from a CSV or GeoJSON file: before, only the library read them.
 | The command palette | View › Command Palette... (`help.palette`, `Ctrl+K`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_command_palette.py` | OK |
 | About | Help › About SpaceMissionStudio (`help.about`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_feature_access_gui.py::test_every_command_is_in_the_palette_and_runs_from_it` | OK |
 | Third-party licences | Help › Third-Party Licences... (`help.licences`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_licences_dialog.py` | OK |
-| A field's help | the Inspector; hover in **Scenario › JSON** | [§6](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor) | `tests/gui/test_json_editor.py` | OK |
+| A field's help | the Inspector; hover in **Scenario › JSON** | [§6](../../USER_MANUAL.md#the-json-page) | `tests/gui/test_json_editor.py` | OK |
 
 ## Window and keyboard
 
@@ -357,8 +357,8 @@ command is CLI only now (FA-15).
 | `ccsds-validate` | none | Tools › Check a CCSDS File... | `tests/test_ccsds_files.py` | OK |
 | `ccsds-export` | `--out` | File › Export Orbits as CCSDS... | `tests/test_ccsds_files.py` | OK |
 | `ccsds-import` | `--spacecraft` `--set-epoch` `--out` | **Orbit / mass** › Import CCSDS OPM/OMM... (asks before it moves the scenario epoch) | `tests/gui/test_ccsds_gui.py` | OK |
-| `idm-info` | `--configuration` `--body-element` | 3D Model... › Import IDM-CIC... (the dialog lists the elements and configurations) | `tests/test_idm_import.py` | OK |
-| `idm-import` | `--spacecraft` `--configuration` `--stowed-configuration` `--body-element` `--apply-facets` `--origin` `--devices` `--bus-load` `--solar-panels` `--property-map` `--battery` `--budgets` `--out` | 3D Model... › Import IDM-CIC...: each option in the dialog | `tests/gui/test_idm_import_dialog.py` | OK |
+| `idm-info` | `--configuration` `--body-element` | 3D Model... › Import IDM-CIC model... (the dialog lists the elements and configurations) | `tests/test_idm_import.py` | OK |
+| `idm-import` | `--spacecraft` `--configuration` `--stowed-configuration` `--body-element` `--apply-facets` `--origin` `--devices` `--bus-load` `--solar-panels` `--property-map` `--battery` `--budgets` `--out` | 3D Model... › Import IDM-CIC model...: each option in the dialog | `tests/gui/test_idm_import_dialog.py` | OK |
 | `export-fsw` | `--spacecraft` `--out` `--steps` `--overwrite` `--record` | **Reports › Flight Software** › Export... (recorded in the scenario) | `tests/gui/test_fsw_workbench_widget.py` | OK |
 | `fsw-status` | none | **Reports › Flight Software**: each card's status (up to date, stale) | `tests/gui/test_fsw_workbench_widget.py` | OK |
 | `sil` | `--spacecraft` `--binary` `--transport` `--deadline-ms` `--step-timeout` `--handshake-timeout` `--report` `--residuals-csv` `--max-error` | Run Mode › SIL; **Run › Run** (spacecraft, program, options); Reports › Flight Software › Save report... | `tests/gui/test_sil_widgets.py` | OK |

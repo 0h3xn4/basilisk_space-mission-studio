@@ -32,6 +32,24 @@ fixes bugs.
   library could do before. The JSON page's completion and help now know
   the fields inside the operations lists too.
 
+### Changed
+
+- **The User Manual is rewritten in Simplified Technical English.** The
+  manual that Help and F1 open now starts each part with a table where
+  it lists things (the parts of the window, the areas, the menus, the
+  settings, the views of Results, the glossary), gives each task as
+  numbered steps, and links to the how-to guides and the model pages
+  instead of telling the same thing twice. It keeps its thirteen
+  sections and their numbers, so the references in the app still point
+  to the right place, and it names every area, menu and feature of the
+  feature-access page. Its facts were checked against the app, and the
+  stale ones are corrected: the Scenario area has no message line at
+  the bottom (the field and the Problems panel show the problem), the
+  duration is on Scenario › Environment, Home counts 47 templates, the
+  buttons carry the names the window shows, and the old install notes
+  are gone. Two headings have new names, "5. Customize a template" and
+  "6. The Scenario area", and every link to them was updated.
+
 ### Fixed
 
 - **Texts of the window that sent you to the wrong place.** Reports ›

@@ -12,13 +12,6 @@
   A `BUDGETS_VERSION` step with a migration; tests with a hand case.
   About 3 hours.
 
-- Documentation in Simplified Technical English, group 3: the User
-  Manual (`USER_MANUAL.md`). The same rules; keep its section numbers
-  and anchors (the SUM, the how-to pages and the app's help cite them)
-  and the "Which template next?" table that
-  `tests/test_template_catalog.py` reads; run `scripts/sync_help.py`.
-  Add it to `CHECKED`. About 5 hours.
-
 - Documentation in Simplified Technical English, group 4, the rest: the
   reference pages (`docs/reference/*.md`) and `docs/api.md`. The model
   pages are done (decision DOC-10). The same rules; keep each rule's
@@ -137,6 +130,13 @@ owner has answered the plan's open questions.
   a template could also carry a project configuration.
 
 ## Done
+
+- Documentation in Simplified Technical English, group 3: the User
+  Manual, on branch `docs/ste-user-manual` (2026-11-30). The thirteen
+  sections and their numbers kept, tables first, steps numbered, links
+  to the how-to and model pages; the stale facts corrected; two headings
+  renamed with their links; `USER_MANUAL.md` in `CHECKED` (`GROUP_3`);
+  `scripts/sync_help.py` run. Decisions DOC-23 to DOC-27.
 
 - App texts that name the wrong place (decision DOC-28), on branch
   `docs/ste-user-manual` (2026-11-30): the Exports page's paths of the
