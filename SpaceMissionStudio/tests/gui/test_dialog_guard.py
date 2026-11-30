@@ -40,6 +40,12 @@ _PROJECT = _HERE.parents[1]
 _INNER = '''
 import pytest
 
+# Marked as the suite's window tests are, so that the copied conftest
+# collects garbage on the GUI thread only (SRelD K-44). Without the mark
+# the collector ran in a warm-up thread of the window and crashed the
+# inner run on CI (2026-11-30).
+pytestmark = pytest.mark.requires_gui
+
 
 def test_a_failing_test_leaves_unsaved_changes(qtbot):
     from spacemissionstudio.gui.main_window import MainWindow
