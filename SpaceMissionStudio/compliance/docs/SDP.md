@@ -66,7 +66,7 @@ reach of the window (Reports › Reproduce a Bundle, the comparison's JSON
 export, the link budget at a geometry, the space-weather file of a run,
 the Tools › Pointing Budget and Tools › Scenario menus), templates 43 to
 47 and documents in Simplified Technical English, with the scenario
-file still at schema version 8 (prepared 2026-11-30); before it 2.16.0:
+file still at schema version 8 (published 2026-11-30); before it 2.16.0:
 the pointing error
 budget, the Monte Carlo atmospheric density dispersion, templates 38 to
 42 and Home's templates in nine categories, with the scenario file at

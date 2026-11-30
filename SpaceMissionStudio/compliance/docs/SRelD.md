@@ -1,11 +1,10 @@
 # SpaceMissionStudio: Software Release Document (SRelD)
 
 DRD: ECSS-E-ST-40C Annex G
-Document: SMS-SRelD, issue 59, 2026-11-30. Remediation R14.
+Document: SMS-SRelD, issue 60, 2026-11-30. Remediation R14.
 
-**Status:** release **2.17.0**, prepared 2026-11-30, not yet
-published. It is to be tagged with the tag workflow after its release
-pull request is merged. 2.17.0 is a minor release: it adds features,
+**Status:** release **2.17.0**, published 2026-11-30 (02:52 UTC),
+tagged 2026-11-30 (01:53 UTC). 2.17.0 is a minor release: it adds features,
 with no scenario schema step (the file stays at version 8). It holds the
 pull requests merged into `develop` since the 2.16.0 tag (#331 and #334
 to #341):
@@ -67,6 +66,55 @@ for the Basilisk framework test `LambertInputValidation` (K-45).
 Basilisk is unchanged. Outside `SpaceMissionStudio/` only the front-page
 `README.md`'s SpaceMissionStudio part changed: #336 rewrote it, and the
 release sets its version badge and Version line (section 4).
+
+How 2.17.0 was tagged and published:
+- The release pull request #343 was merged at 01:13 UTC on 2026-11-30
+  as `d15f889`. On its head (`fd9cfc4`), only CI's "Windows (MAX
+  Python)" job was red. It failed only the framework test of K-45, 1
+  test of 842.
+- CI ("SpaceMissionStudio") on `develop`'s head `d15f889`, the merge of
+  #343 ([run 46333544833](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/46333544833)), ran from 01:13:09 to
+  01:52:11 UTC and passed at the first attempt.
+- The tag workflow ([run 46337481832](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/46337481832)) ran from
+  01:52:59 to 01:54:06 UTC on 2026-11-30. It ran the release check on
+  `d15f889` and passed.
+- The tag workflow (github-actions) tagged `spacemissionstudio-v2.17.0`
+  (annotated, not signed, D-13; tag object `503f3d5`) on commit
+  `d15f889` (`d15f88907f29b51d2f3743cba88c15c5d329f99c`) at 01:53:58
+  UTC on 2026-11-30, the day of the CHANGELOG heading.
+- The release workflow ([run 46337580836](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/46337580836)) ran from
+  01:54:02 to 02:52:17 UTC on 2026-11-30 and passed at the first
+  attempt. Every job passed, the Windows tests too. It built,
+  installed, checked and attached the eleven files. It counted the
+  eleven files and then published the GitHub release
+  "SpaceMissionStudio 2.17.0" at 02:52:12 UTC, not as a draft and not
+  as a pre-release
+  (<https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.17.0>).
+  The release was never public without its files. Its notes are the
+  CHANGELOG's 2.17.0 section.
+- GitHub's SHA-256 digests: `.deb` (`spacemissionstudio_2.17.0_amd64.deb`,
+  441 024 188 bytes) `46df16dd...9045`, setup program
+  (`spacemissionstudio-2.17.0-setup.exe`, 387 320 119 bytes)
+  `6def8faf...e05e`, wheel (9 165 689 bytes) `d60aaa6a...c5ca`, sdist
+  (9 499 877 bytes) `2853a9c0...41da`, the `.deb`'s bill of materials
+  (`spacemissionstudio_2.17.0_amd64.cdx.json`, 35 359 bytes)
+  `1faacdaa...607e`, the setup program's
+  (`spacemissionstudio-2.17.0-setup.cdx.json`, 36 459 bytes)
+  `d7e20881...2ba0`, `SHA256SUMS-linux` `a3f24004...4956`,
+  `SHA256SUMS-windows` `71c72943...714d`, and the LGPL sources, the same
+  as 2.16.0's: `qt-everywhere-src-6.11.2.tar.xz` (1 019 661 552 bytes)
+  `6dcfbca2...6f33`, `pyside-setup-everywhere-src-6.11.2.tar.xz`
+  (18 053 248 bytes) `cba47efb...fdf8`, `SHA256SUMS-sources`
+  `1301daba...e6f6`.
+- All eleven files were downloaded from the release, and `sha256sum -c`
+  passed for `SHA256SUMS-linux`, `SHA256SUMS-windows` and
+  `SHA256SUMS-sources` (eight files OK). The `.deb`'s first download
+  was cut off by a connection reset; the second (441 024 188 bytes)
+  matched. The release notes do not name the 3D vendor.
+- Nothing was merged into `develop` between the tag and the
+  publication. After the publication, #342 (the operations form) was
+  merged at 03:02 UTC as `740acd1`. It is not in 2.17.0, and its
+  CHANGELOG entry is under "Unreleased".
 
 **Previous release:** 2.16.0, published 2026-11-25 (00:15 UTC), tagged
 2026-11-24 (23:23 UTC), tag `spacemissionstudio-v2.16.0` on `67ccf4d`;
@@ -1486,7 +1534,7 @@ This SRelD describes release 2.17.0 of SpaceMissionStudio in
 | Item | Value |
 |---|---|
 | Configuration item | SpaceMissionStudio (`SpaceMissionStudio/` in the repository) |
-| Baseline | `develop` after the 2.17.0 release pull request (the changes since the 2.16.0 tag: #331 and #334 to #341, from `develop` at `64c9d8b`, the merge of #341, and the release's records), to be tagged `spacemissionstudio-v2.17.0` with the tag workflow. Previous release: 2.16.0, commit `67ccf4d` (`67ccf4dd0dabb882f7b1eff1a63bff09e2647613`), tagged `spacemissionstudio-v2.16.0`. |
+| Baseline | `develop` after the 2.17.0 release pull request (the changes since the 2.16.0 tag: #331 and #334 to #341, from `develop` at `64c9d8b`, the merge of #341, and the release's records), tagged `spacemissionstudio-v2.17.0` on `d15f889` (`d15f88907f29b51d2f3743cba88c15c5d329f99c`), the merge of #343, by the tag workflow on 2026-11-30. Previous release: 2.16.0, commit `67ccf4d` (`67ccf4dd0dabb882f7b1eff1a63bff09e2647613`), tagged `spacemissionstudio-v2.16.0`. |
 | Reused software baseline | Basilisk 2.12.0 (PyPI), numpy, sgp4, pyerfa, PySide6, plotly (RD3); the tested versions are pinned in `packaging/constraints.txt`. Bundled with the GUI as files, not packages: Inter 4.1 and JetBrains Mono 2.304 (SIL OFL 1.1), 47 Lucide icons from lucide-static 1.52.0 (ISC), and for the 3D View three.js 0.187.0 (MIT, one bundle built from the pinned npm packages) and resized copies of NASA's Blue Marble (also under the 2D map and in the app icon) and Deep Star Maps 2020 (public domain), with versions, sources and checksums in `docs/THIRD_PARTY_ASSETS.md`. The installers also carry CPython 3.14.8 (python-build-standalone 20261013, SHA-256 pinned) with every installed package and the reference data; each build lists them in its `SPACEMISSIONSTUDIO_RUNTIME.json`, and `docs/THIRD_PARTY_ASSETS.md` ("In the installers") gives their licences |
 | Platform | The installers: Linux x86_64 with glibc 2.34 or newer (`.deb`), Windows 10/11 x64; no Python needed. From source: Python 3.14 (3.11 to 3.13 are no longer supported; Basilisk 2.12.0 and PySide6 6.11 do not install on 3.15 yet) |
 | Delivery | Attached to the GitHub release by the release workflow (`.github/workflows/spacemissionstudio-release.yml`): the wheel and sdist, the Debian package `spacemissionstudio_2.17.0_amd64.deb`, the Windows setup program `spacemissionstudio-2.17.0-setup.exe` (not signed, D-13), each installer's bill of materials (`spacemissionstudio_2.17.0_amd64.cdx.json`, `spacemissionstudio-2.17.0-setup.cdx.json`, CycloneDX 1.6), `SHA256SUMS-linux` and `SHA256SUMS-windows`; since 2.7.0, the complete source of the LGPL-3.0 Qt libraries the installers carry (`qt-everywhere-src-6.11.2.tar.xz`, `pyside-setup-everywhere-src-6.11.2.tar.xz`, checked against the size and SHA-256 Qt publishes, `packaging/legal/qt-sources.json`) with `SHA256SUMS-sources`, and a Sigstore-signed build provenance of every built file (`gh attestation verify`) |
@@ -1572,7 +1620,10 @@ The new test files are `tests/test_feature_access.py`,
 and `tests/gui/test_cli_features_gui.py`;
 more new tests are in `tests/test_template_claims.py` and
 `tests/gui/`. The changed test lines are in `docs/ui/TEST_CHANGES.md`.
-The release itself changed no test.
+The release itself changed no test. CI on the tagged commit `d15f889`
+(run 46333544833) passed at the first attempt. The release workflow's
+tests (run 46337580836) passed at the first attempt, on the Windows
+runner too.
 
 **Still open:** K-19 (about 0.4 s), K-22, K-23 (smaller), K-24 (fixed
 when a seed is set), K-25, K-26, K-27, K-28, K-30, K-31, K-34, K-35,

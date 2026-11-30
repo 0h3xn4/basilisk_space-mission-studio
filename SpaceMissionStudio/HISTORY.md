@@ -23120,3 +23120,43 @@ given, and a gyroscope without a rate noise, stay TBD; the field's round
 trip and refusals; a version 2 section opens as version 3 with nothing
 else changed; the GUI fields into the scenario and Add Scenario Sensors
 with them.
+
+### Release 2.17.0 published (2026-11-30)
+
+The release pull request #343 was merged at 01:13 UTC on 2026-11-30 as
+`d15f889`. On its head `fd9cfc4`, only CI's "Windows (MAX Python)" job
+was red. It failed only the Basilisk framework test
+`LambertInputValidation` (K-45), 1 test of 842.
+
+CI ("SpaceMissionStudio") on `develop`'s head `d15f889` (run
+46333544833, 01:13:09 to 01:52:11 UTC) passed at the first attempt.
+
+The tag workflow (run 46337481832, 01:52:59 to 01:54:06 UTC on
+2026-11-30) ran the release check on `d15f889`. The check passed, and
+the workflow tagged `spacemissionstudio-v2.17.0` at 01:53:58 UTC, on the
+day of the CHANGELOG heading. The tag is annotated and not signed (tag
+object `503f3d5`). The release workflow (run 46337580836, 01:54:02 to
+02:52:17 UTC) passed at the first attempt. Every job passed, the
+Windows tests too. It built, installed and checked every file. It
+attached the eleven files and published "SpaceMissionStudio 2.17.0" at
+02:52:12 UTC. The release is not a draft and not a pre-release. It was
+never public without its files.
+
+The release and its files were checked after the publication:
+- The release notes are the CHANGELOG's 2.17.0 section. They do not
+  name the 3D vendor.
+- All eleven files were downloaded from the release. `sha256sum -c`
+  passed for `SHA256SUMS-linux`, `SHA256SUMS-windows` and
+  `SHA256SUMS-sources` (eight files OK). The `.deb`'s first download
+  was cut off by a connection reset; the second, 441 024 188 bytes,
+  matched.
+- The LGPL sources are the same files as 2.16.0's.
+
+Nothing was merged into `develop` between the tag and the publication.
+After it, #342 (the operations form) was merged at 03:02 UTC as
+`740acd1`; it is not in 2.17.0, and its CHANGELOG entry is under
+"Unreleased".
+
+SRelD issue 60, the SDP, H05 and `releasing.md` record the tag, the runs
+and the files' digests. H05 also has the 2.15.0 entry again, which the
+2.16.0 record dropped by mistake. The CHANGELOG is unchanged.
