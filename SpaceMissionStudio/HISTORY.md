@@ -22892,3 +22892,102 @@ workflow.
 `template` out of the functions that need no Basilisk and names only
 four kinds of record; `api.validate` is annotated `-> list[str]` but
 returns findings. No code changed in this work.
+
+## Documentation in Simplified Technical English, group 6: the compliance documents, stale facts (2026-11-30)
+
+**What was asked.** The owner's request of group 1: all documentation
+updated, nothing stale. Group 6 is the compliance documents
+(`compliance/`), stale facts only: versions, counts, paths and names that
+are no longer true. The DRD structure, the section numbers and the
+generated parts stay (decisions DOC-35 to DOC-39).
+
+**What was checked.** Each hand-written Markdown file of `compliance/`
+(the 19 documents of `docs/` that are not generated, the README, the
+logs and records, `validation/`, `reviews/`):
+- every path in a code span, against the repository (a script; a
+  bare module name such as `engine/service` was read as `.py`);
+- every `tests/...::name` node (176), against the test sources: all
+  exist;
+- every `spacemissionstudio <command>` and its options, against the CLI
+  (`ICD_cli.md`): all exist;
+- the versions: the tool 2.17.0 (`pyproject.toml`,
+  `spacemissionstudio/__init__.py`, `CHANGELOG.md`), Basilisk 2.12.0
+  (`QUALIFIED_BASILISK_VERSION`), scenario schema version 8
+  (`CURRENT_SCHEMA_VERSION`), the tested package versions
+  (`packaging/constraints.txt`): all agree;
+- the counts: templates (47), package modules (329 in
+  `SDD_components.md`), test designs (349 in `SUITP_test_cases.md`), the
+  requirements per standard (783, 347, 92, 152, 715), the deviations
+  (D-13), the human actions (H13), the security items (S-18), the failure
+  modes (FM-12), the vendored FSW sources (15 modules, 71 files and the
+  licence);
+- the CI workflow, job and artefact names
+  (`.github/workflows/spacemissionstudio*.yml`), the lint rule set
+  (`pyproject.toml`) and the menu names of the SUM, against the code.
+
+**What was wrong, and what changed** (file: old → new):
+- `compliance/docs/SDD.md` 5.3: "the 80 modules of the package" → "the
+  329 modules of the package" (the rows of RD1, `SDD_components.md`).
+- `compliance/docs/SUITP.md` 7.2: "the 80 components of RD2" → "the 329
+  components of RD2".
+- `compliance/docs/SUITP.md` 7.4: "The 33 templates" → "The 47
+  templates".
+- `compliance/docs/SUITP.md` 8.1: "RD1 lists the 100 test designs" →
+  "RD1 lists the 349 test designs".
+- `compliance/docs/SUITP.md` 10.2.3, step 4: `metrics.py ... --fail-under
+  90` → `metrics.py ... --fail-under 90 --fail-under-branch 80`, the
+  command CI runs (the branch gate of decision 15).
+- `compliance/docs/SPAP.md` 6.4: the security analysis holds "S-01 to
+  S-12" → "S-01 to S-18".
+- `compliance/docs/coding_standard.md` C-5: "the ISC copyright header" →
+  "the EUPL licence header" (the tool is EUPL-1.2; 1.0.0 to 2.6.0 were
+  ISC).
+- `compliance/docs/coding_standard.md` C-8: "bugbear B; B007 and B023
+  ignored" → "bugbear B, flake8-bandit S; B007, B023 and B905 ignored"
+  (`[tool.ruff.lint]` in `pyproject.toml`).
+- `compliance/reviews/code_review_guide.md`: `RING_POINTS` →
+  `lifetime.ring_points` (the module constant is now a named parameter);
+  the "Lines" column, now → was: `propellant_budget.py` 1099 ← 772,
+  `lifetime.py` 902 ← 591, `planet_rotation.py` 126 ← 104,
+  `geodetic_atmosphere.py` + `geodesy.py` 85 + 164 ← 85 + 171,
+  `time_system.py` + `frames.py` 197 + 102 ← 184 + 103,
+  `earth_orientation.py` 398 ← 277, `spaceweather.py` 864 ← 668,
+  `tle.py` 136 ← 156, `ccsds_odm.py` 943 ← 911, `schema/command.py` +
+  `mission_engine.py` 537 + 905 ← 449 + 855; the scope "about 5,300 of
+  the package's 29,000 lines" → "about 6,500 of the package's 108,000
+  lines".
+
+**How it was checked.** `compliance/tools/check_drds.py`: 16 documents, 0
+problems. `build_icd_schema.py`, `build_sdd_components.py` and
+`build_test_specs.py` were run on a copy of the HEAD commit with these
+edits: `compliance/docs` is the same before and after. (In the shared
+working tree, other work in progress on the pointing budget changes
+three generated files; those changes were not kept here.) The tests that
+read `compliance/` pass: `test_standards_text.py`, `test_metrics_gate.py`,
+`test_legal.py`, `test_ccsds_odm.py` (88 passed).
+
+**Found, not changed.**
+- `SDD.md`, status: "It describes the design as implemented (version
+  2.0.0; ...)". The SDD was extended after 2.0.0, but a new version in
+  the status would claim a design review of the later releases. It needs
+  the owner's decision.
+- `SRelD.md`, status: 2.17.0 "prepared 2026-11-30, not yet published".
+  The release record belongs to the release steps (tag and publish
+  workflows), not to this item.
+- `SRF.md` (the software items table) and `SDD.md` 4.7 (reused components): PyYAML (6.0.3 in
+  `packaging/constraints.txt`) is a dependency but has no row. It needs
+  new content, not a corrected value.
+- `coding_standard.md` C-11 rule 3: network access "only through" two
+  fetch functions; the tool now has more downloads (small bodies, ITU-R
+  P.676-13, kernels) behind the network gateway (S-18). It needs a
+  rewrite of the rule, not a value.
+- `SDP.md` 3 (the term "CI"): lists three of the tool's workflows; the licences,
+  release-check, tag-release, signoff and SIL-stress workflows are not
+  named. The list is short, not wrong.
+- `SValP.md` 6: "SRS-S-01 to S-03"; the SRS now has SRS-S-01 to S-05.
+  It is not clear if the plan means a subset.
+- `security_analysis.md` 4: the "Before treatment" table names
+  `gui/vizard_launcher.py` and `engine/vizard.py`, which no longer exist.
+  It is a record of the findings at that time.
+- `SUM.md`: "The SUM and the UM are each under 40 pages", and the sizes
+  117 MB and 42 MB: not measured here.

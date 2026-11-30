@@ -137,7 +137,7 @@ The integration is bottom-up, following the layers of SDD 4.1:
 
 ### 7.2 Tasks and items under test (K.2.1<7.2>)
 
-- **Items:** the 80 components of RD2.
+- **Items:** the 329 components of RD2.
 - **Tasks:** one test design per component or feature, as listed in
   RD1.
 - **Criteria:** 7.5.
@@ -154,7 +154,7 @@ the test designs for each requirement.
 |---|---|
 | The installers (Debian package, Windows installer) | Not part of the test suite. The Debian package was installed and launched by hand during development. |
 | Network downloads against the real servers | Network access is not available in tests; the downloads are tested with local stand-ins |
-| Every combination of scenario options | Not feasible. The 33 templates cover the supported features together, and each option is tested on its own. |
+| Every combination of scenario options | Not feasible. The 47 templates cover the supported features together, and each option is tested on its own. |
 
 ### 7.5 Test pass and fail criteria (K.2.1<7.5>)
 
@@ -171,7 +171,7 @@ All code under test is written by hand (SVerP 6.1).
 
 ### 8.1 General (K.2.1<8.1>)
 
-A test design is a test file. RD1 lists the 100 test designs, with their
+A test design is a test file. RD1 lists the 349 test designs, with their
 description, their number of cases, their level and what they need.
 
 ### 8.2 Organization of each software unit test and integration test design
@@ -294,7 +294,7 @@ and measures coverage.
    `python -m pytest tests -q -n auto -p no:cacheprovider --cov=spacemissionstudio --cov-branch --cov-report=json:coverage.json --junitxml=test-report.xml`.
 3. **Log:** the JUnit report (`test-report.xml`) and the coverage report
    (`coverage.json`).
-4. **Measure:** `python compliance/tools/metrics.py --coverage coverage.json --junit test-report.xml --fail-under 90`.
+4. **Measure:** `python compliance/tools/metrics.py --coverage coverage.json --junit test-report.xml --fail-under 90 --fail-under-branch 80`.
 5. **Shut down:** none.
 6. **Restart:** re-run step 2, or only the failed cases (`--lf` without
    `-p no:cacheprovider`).

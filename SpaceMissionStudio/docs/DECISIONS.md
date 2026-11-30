@@ -7528,3 +7528,45 @@ and `docs/api.md`, rewritten by `docs/developer/writing-style.md`
     the Dashboard is for a spacecraft with `comms_pointing`;
     `capabilities.md` keeps that, from the code, without a run of the
     window.
+
+## Documentation in Simplified Technical English, group 6: the compliance documents, stale facts (2026-11-30)
+
+The owner's request (group 1): all documentation updated, nothing stale,
+and improved with ASD-STE100 Simplified Technical English. Group 6 is the
+compliance documents (`compliance/`). The backlog item asks for the stale
+facts only: versions, counts, paths and names.
+
+- **Decision DOC-35: facts only, no rewrite.** The compliance
+  documents follow their DRDs, and `compliance/tools/check_drds.py`
+  checks each DRD section. The text, the DRD structure and the section
+  numbers stay as they are. Only a value that is no longer true changes.
+  `tests/test_writing_style.py` does not check `compliance/`, and this
+  group does not add it.
+- **Decision DOC-36: the generated parts are not edited by hand.**
+  `ICD_scenario_fields.md`, `ICD_cli.md`, `SDD_components.md`,
+  `SUITP_test_cases.md` and `SVS_test_cases.md` come from
+  `build_icd_schema.py`, `build_sdd_components.py` and
+  `build_test_specs.py`. `compliance_matrix.csv`,
+  `traceability_matrix.csv`, `ics_ccsds_502.csv`, `metrics.md`,
+  `metrics.json` and `unreached_code.md` also come from tools. None of
+  them changed. A hand-written count that the generated part also gives
+  (the components, the test designs) now agrees with the generated part.
+- **Decision DOC-37: a record of the past is not stale.** A text
+  that says what was true at a date or a release stays as it is: the
+  SRelD release entries and its status, `PROGRESS.md`, the phase logs,
+  `gap_analysis.md`, `review_log.md`, `summary_report.md`,
+  `human_actions.md`, the V&V records in `validation/`, the SPAMR (issue
+  1, 2026-10-08: 2239 tests, 99 tagged tests, K-01 to K-09), the SVR runs,
+  and every count with "on 2026-10-19" or "the figures are from the date
+  of this issue". Only a text that tells the current state changes.
+- **Decision DOC-38: the review guide's sizes are current sizes.**
+  `reviews/code_review_guide.md` is for a review that is still open (H06).
+  Its "Lines" column is `wc -l` of each file (the 85 lines of
+  `geodetic_atmosphere.py` still agree), and its package total is the
+  SLOC of `compliance/tools/metrics.py` (29,119 in the SPAMR). Both are
+  measured again on the same basis: 6,458 lines in scope, 107,793 SLOC in
+  the package. The guide's date ("Prepared 2026-10-08") stays.
+- **Decision DOC-39: when a fact is not sure, it stays.** A
+  statement that cannot be checked against the code, or that needs new
+  content and not a corrected value, is listed under "Found, not changed"
+  in `HISTORY.md`.

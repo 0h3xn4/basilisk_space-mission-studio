@@ -58,6 +58,14 @@ fixes bugs.
   2026-11-19, and the known limits are those of this version, not of
   2.0.0. Every link and anchor into these pages still works.
 
+- **The compliance documents tell the current facts again.** In the
+  ECSS documents of `compliance/`, the counts that had aged are
+  corrected (329 package modules, 349 test designs, 47 templates, the
+  security items S-01 to S-18), with the coverage command CI runs, the
+  lint rules in use, the EUPL licence header and the code review guide's
+  file sizes. The text, the DRD sections and the generated parts are
+  unchanged.
+
 ## 2.17.0 (2026-11-30)
 
 SpaceMissionStudio 2.17.0 puts every feature within reach of the window
