@@ -7758,6 +7758,89 @@ this branch found and `develop`'s manual still had wrong.
   them is in a generated output (the flight-software export's
   `TRACEABILITY.md`), for the owner to decide.
 
+## PDF editions, phase 1: the build and the ICD (2026-11-30)
+
+The owner asked for every document, where it makes sense, as a clean,
+professional PDF. Phase 1 is the build and the ICD; the other documents
+are a backlog item.
+
+- **Decision PDF-1: Markdown to HTML with pandoc, HTML to PDF with
+  Chromium through Playwright, laid out with CSS paged media.**
+  `scripts/build_pdf_docs.py` (with `scripts/pdf/render_pdf.js`,
+  `document.css` and `template.html`) runs pandoc (GitHub-flavoured
+  Markdown, tables, footnotes) and prints the page with Chromium. The
+  running header, the footer and "Page X of Y" are `@page` margin boxes,
+  which Chromium supports since version 131; the cover is a named page
+  without them. Bookmarks come from the headings (Playwright's `outline`
+  and `tagged` options). No package is added: pandoc, Node.js with
+  Playwright and its Chromium, and poppler-utils are tools of the
+  developer's machine, like CMake for the flight-software tests, and
+  `tests/test_pdf_docs.py` skips the PDF checks without them. Paged.js
+  was not needed. **Why:** the simplest path that gives every required
+  feature with no new dependency.
+- **Decision PDF-2: the contents' page numbers come from a second
+  pass.** Each contents line links to its heading, so Chromium writes a
+  named destination for every heading. The build reads their pages with
+  `pdfinfo -dests` (poppler) and prints the page again with the numbers.
+  The number boxes have a fixed width, so the layout does not move; the
+  build renders until two passes agree (two in practice, at most four)
+  and stops with an error when a heading has no page. **Why:** Chromium
+  has no `target-counter()`; this is exact and needs no extra library.
+- **Decision PDF-3: the layout.** A4; Inter for the text and JetBrains
+  Mono for code, from the app's bundled TTF files (SIL OFL 1.1, which
+  allows embedding them in a document); the light theme's neutral colours
+  and its accent for links only; the app icon and the name on the cover,
+  not the dark banner (print-friendly). A document keeps its own section
+  numbers; the build does not number again. The ECSS DRD marker of a
+  heading (for example `E.2.1<5.3>`) is a small tag at the right, hidden
+  from the bookmarks. Short tables (9 rows or fewer) and code blocks (30
+  lines or fewer) stay on one page; a sentence that introduces a table,
+  list or code block stays with it; a table repeats its header on each
+  page and does not split a row. A long code span in a table breaks after
+  its separators; identifiers such as ICD-01 never break. A table of 8
+  columns or more would go on a landscape page; the ICD has none.
+  **Why:** the owner's list (clean, clear, professional), the app's own
+  design tokens and fonts.
+- **Decision PDF-4: links.** A link to a file that is part of the PDF
+  goes to its place in the PDF; a link to another file of the repository
+  goes to that file on GitHub, branch `develop`; an image must be a
+  local file. **Why:** no broken file links in a PDF, and an offline
+  build.
+- **Decision PDF-5: the document control page and the annexes come from
+  the source.** The `DRD:` and `Document:` lines give the cover's ID,
+  issue, date and DRD; the `**Status:**` paragraph and a section
+  `## Change record` go to the document control page, with the software
+  version and the commit the PDF was built from. The ICD's generated
+  RD1 and RD5 are its annexes A and B, printed as generated (fixed column
+  widths; a table without rows prints "None."). The PDFs go to
+  `build/pdf/`, already ignored by git, and are not committed. **Why:**
+  one source for each fact; generated files are never edited.
+- **Decision PDF-6: the ICD is restructured, its facts kept.** The
+  status line's history of 17 releases is a change record table. Long
+  table cells are sub-sections (5.3.1.1 to 5.3.12.2) with tables of
+  key, type, unit and meaning, lists and short examples. The types,
+  key names (`size_bytes`, `installed_sha256`) and examples come from the
+  code and the test data, and `tests/test_pdf_docs.py` checks that the
+  scenario, configuration and mass-property examples load. Three
+  corrections from the first restructure: 5.3.2 listed 18 of the 38
+  commands under "The commands are", now all 38 in groups; the SIL frames add `HELLO_ACK` and
+  `RESET_ACK` and the header offsets from the normative
+  `SIL_CONTRACT.md`; the 2.6.0 row says "the external viewer", the name
+  that 2.7.0's row already uses. Two more corrections in ICD-04, checked
+  in the code: the OMM is written with `MEAN_ELEMENT_THEORY` `SGP4` only,
+  not "SGP4/SGP4-XP" (`engine/ccsds_odm.py`, `omm_from_tle`), and an
+  `SGP4-XP` OMM is checked but not imported (`tle_from_omm` takes `SGP4`,
+  `SGP` and `SGP/SGP4`); the OPM has the osculating Keplerian elements
+  and GM for an Earth orbit only (`ccsds_files.py` gives `write_opm` no
+  GM for another central body). The DRD headings, the ICD-nn
+  identifiers and sections 6 and 7 are unchanged (`check_drds.py`: 0
+  problems). The issue stays "1 (draft), 2026-10-08": a new issue number
+  is the owner's decision (H01). **Why:** the owner asked for a readable,
+  actionable ICD without a changed fact.
+- **Decision PDF-7: the ICD is in the writing check.** It is group 6 of
+  `tests/test_writing_style.py`. **Why:** the rewrite follows the
+  standard; the check keeps it so.
+
 ## Sensor faults reach the flight software (2026-11-30)
 
 Template 47 found that a sun sensor's or a magnetometer's `fault_mode`

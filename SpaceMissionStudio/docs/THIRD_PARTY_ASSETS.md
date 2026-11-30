@@ -124,6 +124,13 @@ software is bundled. Nor with the JSON page's code editor (2.5.0): it is
 Qt's own text editor (`QPlainTextEdit`), not a bundled web editor. Nor with the 3D View's renderer: three.js is a bundled file built by a script, not a run-time package, and nothing is fetched from npm or NASA at run time. `plotly.min.js` is not copied into the
 package (it already ships with plotly; a copy would add 4.8 MB).
 
+The PDF editions of the documents (`scripts/build_pdf_docs.py`,
+decision PDF-1) add no package either. They use tools of the developer's
+machine that are not shipped and not pinned by the project: pandoc,
+Node.js with Playwright and its Chromium, and poppler-utils (`pdfinfo`,
+`pdftotext`). The PDFs embed the bundled Inter and JetBrains Mono files
+above; the SIL Open Font License 1.1 allows fonts embedded in documents.
+
 ## In the installers (the bundled Python)
 
 The `.deb` and the Windows setup program carry a whole Python
