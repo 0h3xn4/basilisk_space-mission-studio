@@ -15,9 +15,24 @@ fixes bugs.
 - **A page lists every file the app reads and writes.** The new page
   [Input and output formats](docs/reference/io-formats.md) gives each
   file's format and standard (CCSDS OPM, OMM, OEM and AEM, IDM-CIC, OBJ,
-  GeoJSON, CSV, JSON), the conventions every file follows (SI units, UTC
-  with `Z`, the J2000 frame), the formats to use with other tools, and
-  the points still to agree with them.
+  GeoJSON, CSV, JSON), the conventions every file follows (SI units, UTC,
+  the J2000 frame), the formats to use with other tools, and the points
+  still to agree with them.
+
+### Fixed
+
+- **The input and output formats page now says what the code does.**
+  The series CSV columns keep the unit text as recorded (`x_m/s`, `e_-`,
+  orbit angles in `i_rad`), not `v_m_s`; the events CSV writes `m_s` and
+  `percent`. The UTC text has five forms, not one with `Z`: microseconds
+  without `Z` in the CCSDS files, milliseconds with `Z` in the operations
+  products, a space and no `Z` in the events CSV, `+00:00` in provenance.
+  There is no TLE file reader: give the two lines or a TLE-based OMM. The
+  app also writes an OMM for a TLE spacecraft, with `SGP4` only, and
+  imports `SGP4`, `SGP` and `SGP/SGP4`. An OEM has no `INTERPOLATION`
+  below 4 states, and a Lagrange OEM of degree 7 needs 8 states.
+  `pointing.csv` also has `range_rate_m_s`, some derived series are in deg
+  or deg/s, and only the planned attitude goes out as an AEM.
 
 ## 2.18.0 (2026-11-30)
 
