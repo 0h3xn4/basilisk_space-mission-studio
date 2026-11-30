@@ -10,6 +10,29 @@ fixes bugs.
 
 ## Unreleased
 
+## 2.17.0 (2026-11-30)
+
+SpaceMissionStudio 2.17.0 puts every feature within reach of the window
+and adds five templates. The last tasks that only the command line could
+do are now in the app: Reports › Reproduce a Bundle runs a reproduction
+bundle again and compares the two runs, Results › Compare exports the
+comparison as JSON, Tools › Link Budget at a Geometry gives the
+downlink's budget at a range, elevation and pointing error that you
+choose, and Scenario › Environment names the space-weather file that a
+run will read. Nothing that a run computes has changed.
+
+The pointing budget's actions have their own Tools submenu, a new Tools
+› Scenario menu adds spacecraft, constellations, formations and ground
+stations, the File menu exports the ephemeris and a reproduction bundle,
+and the command palette finds every export by name. Templates 43 to 47
+show a 3D model made of shapes and an imported mesh, a Monte Carlo batch
+that draws attitude, inertia, body rate, SRP and density, solar activity
+over 110 days, a Mission Sequence with if, while and a script block, and
+sensor faults. The README, the first pages a new user reads, the model
+pages and the how-to guides are rewritten in Simplified Technical
+English. The scenario file stays at schema version 8, so 2.16.0 and
+2.17.0 open each other's files.
+
 ### Added
 
 - **Five new templates cover the features that still had none.**
@@ -99,7 +122,6 @@ fixes bugs.
   budget lives in Budgets › Propellant, and the index lists every place
   where Show calculation opens a trace. The history of old values moved
   to `docs/changes.md`, where it already was.
-
 - **The how-to guides are rewritten in the same Simplified Technical
   English.** All 28 pages of `docs/user-manual/` now open with what the
   page is for, give each task as numbered steps with what you should see
@@ -112,6 +134,63 @@ fixes bugs.
   pointing modes and bodies carry the names the lists show, and
   `validate` prints schema version 8. Every link and anchor into these
   pages still works.
+
+### Who should update
+
+- **Anyone who uses the command line for a task the window lacked:**
+  reproduce a bundle, export a comparison, compute a link budget at one
+  geometry, or find the space-weather file of a run. Each is now in the
+  app and gives the same result as its command: the same bytes for the
+  comparison file, the same figures and traces for the link budget, and
+  the same report for a reproduced bundle.
+- **Anyone who looked for a feature and did not find it:** the new page
+  [Feature access](docs/reference/feature-access.md) says where each
+  feature is, in the menus, the palette and the keys.
+- **Anyone who learns by example:** templates 43 to 47 show the 3D model
+  editor's shapes and mesh import, more Monte Carlo dispersions, a long
+  chained run, the Mission Sequence's control flow and sensor faults.
+  Each has a Customize wizard.
+- **Everyone else:** nothing that a run computes has changed. The 42
+  templates of 2.16.0 are unchanged, and their golden outputs pass
+  unchanged, byte for byte.
+- **Compatibility:** the scenario format stays at version 8. 2.17.0
+  opens every file that earlier versions saved, and 2.16.0 opens every
+  file that 2.17.0 saves, the five new templates too. 2.15.0 and earlier
+  still refuse a version 8 file. The batch summary keeps format 1.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.17.0_amd64.deb` replaces 2.16.0; on Windows, run
+  the 2.17.0 setup over 2.16.0. Check each against `SHA256SUMS-linux` or
+  `SHA256SUMS-windows`, or its signed provenance with `gh attestation
+  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`.
+
+### Known limits
+
+- **The operations section still has no form.** You edit its
+  activities, requests, scheduler and what-if events in **Scenario ›
+  JSON**, with completion and help. A form is in the backlog.
+- **The first change to the dark theme with a scenario open** can add
+  the error "JSON view: line 1, column 1: Expecting value" to the
+  Problems panel. It was seen in a test run without a screen, and it
+  changes nothing in the scenario. A fix is in the backlog.
+- **The pointing budget still adds up the numbers you give,** as in
+  2.16.0, and a gyroscope from Add Scenario Sensors still reads "TBD".
+- **Not all documents are in Simplified Technical English yet.** The
+  User Manual, the reference pages and the developer documents follow
+  in later releases.
+- **One CI check of the Basilisk framework is still red on Windows,** as
+  in 2.16.0. The framework test
+  `LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling`
+  fails in the "Windows (MAX Python)" job with the MSVC 19.52 compiler.
+  It belongs to the framework, which SpaceMissionStudio never changes,
+  and the installers carry Basilisk 2.12.0 from PyPI.
+- **The bundled space weather is still 2.13.0's,** with observations to
+  2026-11-18: CelesTrak reset the connection when this release was
+  prepared. Fetch the current file in **Settings > Reference data**
+  before a drag study near today's date. Scenario › Environment now
+  shows which file a run will read.
+- **pillow stays at 12.2.0,** the highest the qualified Basilisk allows;
+  its accepted advisories are listed, with the reason, in
+  `packaging/audit-exceptions.txt`.
 
 ## 2.16.0 (2026-11-24)
 
