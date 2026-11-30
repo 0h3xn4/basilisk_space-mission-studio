@@ -134,10 +134,12 @@ relative to `SpaceMissionStudio/` unless they start with `.github/`.
   in each of these cases. Check them before any other work:
   - `## Next release` has no items (an empty backlog is a finished run,
     not a failure);
-  - the GitHub tools (`mcp__github__*`) are missing, so the release
-    cannot be published. They are deferred: load them with ToolSearch
-    (`select:mcp__github__actions_run_trigger,mcp__github__actions_list`)
-    before you decide that they are missing;
+  - GitHub cannot be reached, so the release cannot be published: the
+    `gh` command is not found, or
+    `gh api repos/0h3xn4/basilisk_space-mission-studio --jq .full_name`
+    fails. The built-in GitHub MCP tools are retired; use `gh api` (REST)
+    only. `gh` porcelain commands (`gh pr`, `gh release`, ...) and
+    GraphQL do not work in the cloud sessions;
   - the tests cannot run in this container: Basilisk is missing and
     `pip install -c packaging/constraints.txt bsk==2.12.0` fails, or the
     Qt libraries for the GUI tests are missing.
@@ -180,6 +182,9 @@ relative to `SpaceMissionStudio/` unless they start with `.github/`.
 - **Waiting for CI** uses a background command or the Monitor tool, never
   a foreground `sleep`. Wait at most two hours; then stop and report.
   CI is red when a check of the "SpaceMissionStudio" workflow failed.
+  Read the checks with
+  `gh api "repos/0h3xn4/basilisk_space-mission-studio/commits/<full sha>/check-runs?per_page=100"`
+  (give the full 40-character commit hash).
   If CI turns red after one of your pushes and the cause is in your
   change, fix it once; otherwise stop, publish nothing and report it.
 - **Semver:** a breaking change is a major step, a new feature a minor
@@ -214,21 +219,22 @@ relative to `SpaceMissionStudio/` unless they start with `.github/`.
      It must pass. Commit (`-s`), pull with rebase, push.
   6. Wait until CI is green on that commit (see "Waiting for CI").
   7. **Tag and publish in one step:** start the workflow
-     `spacemissionstudio-tag-release.yml` with the GitHub tool
-     `mcp__github__actions_run_trigger` (`run_workflow`, ref the default
-     branch, inputs `version: X.Y.Z`, `ref: <default branch>`,
-     `publish: true`). It checks the head commit again (CI passed,
+     `spacemissionstudio-tag-release.yml` with
+     `gh api -X POST repos/0h3xn4/basilisk_space-mission-studio/actions/workflows/spacemissionstudio-tag-release.yml/dispatches -f ref=<default branch> -f 'inputs[version]=X.Y.Z' -f 'inputs[ref]=<default branch>' -F 'inputs[publish]=true'`.
+     It checks the head commit again (CI passed,
      pip-audit with today's advisories, the CHANGELOG), tags exactly that
      commit `spacemissionstudio-vX.Y.Z` and starts the release workflow,
      which builds, installs, checks, attaches the eleven files and
-     publishes. Do not tag by hand and do not use the `gh` CLI. If
+     publishes. Do not tag by hand. Use `gh api` only for GitHub. If
      another commit landed on the branch after yours, the check runs on
      that head; wait for its CI first.
   8. Wait for both workflows (at most two hours). If one fails, stop and
      report it: a failed check tags nothing, a failed build leaves at
      most a draft.
   9. Check that `git ls-remote --tags origin` shows the tag and that the
-     published release has its eleven files. Download them and run
+     published release has its eleven files. Read the release with
+     `gh api repos/0h3xn4/basilisk_space-mission-studio/releases/tags/spacemissionstudio-vX.Y.Z`.
+     Download the files and run
      `sha256sum -c SHA256SUMS-linux` and `sha256sum -c SHA256SUMS-windows`.
   10. Record the publication as `releasing.md` section 6 says (SRelD
       status and baseline, `compliance/human_actions.md` H05, then
