@@ -4,12 +4,12 @@ This page lists each feature of SpaceMissionStudio. For each feature it
 gives the place in the app, the User Manual section, the test of that
 path, and the status.
 
-On 2026-11-24 the owner asked for an audit:
+The page is the result of an audit that the owner asked for on
+2026-11-24:
 
 > Make sure that no feature is hidden and that the users can actually use them.
 
-This page is the result of that audit. The tests keep it true (decision
-FA-1).
+The tests keep the page true (decision FA-1).
 
 **Contents**
 
@@ -34,28 +34,29 @@ FA-1).
 
 ## How to read this page
 
-- **GUI path**: the menu, then the item (`View › Problems`), the command's
-  id in the action registry (`view.problems`) and its keys (`Ctrl+J`). A
-  command is also in the command palette (`Ctrl+K`) under its menu
-  category and name. A path without a menu is an area of the navigation
-  rail and its page (**Run › Thermal**).
+- **GUI path**: the menu, then the item (`View › Problems`), the
+  command's id in the action registry (`view.problems`) and its keys
+  (`Ctrl+J`). The command palette (`Ctrl+K`) also has each command,
+  under its menu category and name. A path without a menu is an area of
+  the navigation rail and its page (**Run › Thermal**).
 - **Manual**: the section of the [User Manual](../../USER_MANUAL.md) (in
   the app: **Help**, `F1`) or the how-to page.
 - **Test**: the test that follows the path in the app (offscreen, with
-  pytest-qt) or, for the command line, runs the command.
+  pytest-qt). For the command line, the test runs the command.
 - **Status**:
-  - **OK**: reachable and usable; nothing changed.
-  - **Fixed**: hidden or incomplete before; this change made it reachable
-    (the decision in brackets, [`docs/DECISIONS.md`](../DECISIONS.md)).
-  - **Backlog**: still hidden; it is in [`BACKLOG.md`](../../BACKLOG.md)
-    under "Next release" with its hours and the reason.
-  - **CLI only**: a command-line feature without a counterpart in the app,
-    on purpose; the reason is given.
+  - **OK**: you can find and use the feature; the audit changed nothing.
+  - **Fixed**: the feature was hidden or incomplete, and the audit made
+    it available. The brackets give the decision
+    ([`docs/DECISIONS.md`](../DECISIONS.md)).
+  - **Backlog**: the feature is still hidden. [`BACKLOG.md`](../../BACKLOG.md)
+    has it under "Next release", with its hours and the reason.
+  - **CLI only**: a command-line feature without a counterpart in the
+    app, on purpose. The row gives the reason.
 
 ## Summary
 
-The counts of the tables below (`tests/test_feature_access.py` checks
-them):
+The counts of the rows of the tables below
+(`tests/test_feature_access.py` checks them):
 
 | Status | Rows |
 |---|---|
@@ -74,18 +75,19 @@ The audit fixed these items:
 - the empty states of eight run views;
 - the menu and area lists of the User Manual.
 
-On 2026-11-29 the owner asked that every feature be usable from the
-GUI. Four command-line features got their path in the app (decisions
-FA-11 to FA-14), and "CLI only" is empty:
+On 2026-11-29 the owner asked that you can use every feature from the
+GUI. Thus "CLI only" has no rows. These four command-line features have
+their path in the app (decisions FA-11 to FA-14):
 
-- `compare --out`: Results › Compare › Export JSON...;
-- `spaceweather-resolve`: Scenario › Environment, the file the run reads;
-- `link-budget`: Tools › Link Budget at a Geometry...;
-- `reproduce`: Reports › Reproduce a Bundle....
+- `compare --out`: **Results › Compare › Export JSON...**;
+- `spaceweather-resolve`: **Scenario › Environment**, the file that the
+  run reads;
+- `link-budget`: **Tools › Link Budget at a Geometry...**;
+- `reproduce`: **Reports › Reproduce a Bundle...**.
 
-The operations section got its form, **Scenario › Operations**
-(decisions FA-17 to FA-24), and "Backlog" is empty. Its targets can be
-imported from a CSV or GeoJSON file: before, only the library read them.
+"Backlog" has no rows. The operations section has its form,
+**Scenario › Operations** (decisions FA-17 to FA-24). The form imports
+targets from a CSV or GeoJSON file.
 
 ## Scenario
 
@@ -97,19 +99,19 @@ imported from a CSV or GeoJSON file: before, only the library read them.
 | Save | File › Save (`file.save`, `Ctrl+S`) | [§8](../../USER_MANUAL.md#8-saving-your-work) | `tests/gui/test_main_window.py` | OK |
 | Save as | File › Save As... (`file.save_as`, `Ctrl+Shift+S`) | [§8](../../USER_MANUAL.md#8-saving-your-work) | `tests/gui/test_main_window.py` | OK |
 | Change history | File › Change History... (`file.change_history`) | [Change history](../user-manual/change-history.md) | `tests/gui/test_feature_access_gui.py::test_every_command_is_in_the_palette_and_runs_from_it` | OK |
-| Undo | Edit › Undo (`edit.undo`, `Ctrl+Z`) | [§8](../../USER_MANUAL.md#8-saving-your-work) | `tests/gui/test_undo_history.py` | OK |
-| Redo | Edit › Redo (`edit.redo`, `Ctrl+Y`) | [§8](../../USER_MANUAL.md#8-saving-your-work) | `tests/gui/test_undo_history.py` | OK |
+| Undo | Edit › Undo (`edit.undo`, `Ctrl+Z`) | [§6](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor) | `tests/gui/test_undo_history.py` | OK |
+| Redo | Edit › Redo (`edit.redo`, `Ctrl+Y`) | [§6](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor) | `tests/gui/test_undo_history.py` | OK |
 | Templates by category, with a filter | **Home** (category list and text filter); palette "Open template" | [§4](../../USER_MANUAL.md#which-template-next) | `tests/gui/test_home_categories.py` | OK |
-| Customize a template | **Home** › a template › Customize and open... | [§5](../../USER_MANUAL.md#5-customize-a-template) | `tests/gui/test_template_wizard.py` | OK |
-| General settings (name, epoch, duration, mode) | **Scenario › General** | [§6](../../USER_MANUAL.md#general) | `tests/gui/test_scenario_editor.py` | OK |
-| Environment (gravity, space weather, atmosphere) | **Scenario › Environment** | [§6](../../USER_MANUAL.md#environment) | `tests/gui/test_propagation_setup_dialog.py` | OK |
-| The space-weather file the run reads, before the run | Tools › Space-Weather File of the Run (`tools.space_weather_file`); **Scenario › Environment** (under the space-weather fields) | [§6](../../USER_MANUAL.md#environment) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
+| Customize a template | **Home** › a template › Customize and open... | [§5](../../USER_MANUAL.md#5-tweaking-a-template-without-the-full-editor) | `tests/gui/test_template_wizard.py` | OK |
+| General settings (name, epoch, duration, mode) | **Scenario › General** | [§6](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor) | `tests/gui/test_scenario_editor.py` | OK |
+| Environment (gravity, space weather, atmosphere) | **Scenario › Environment** | [§6](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor) | `tests/gui/test_propagation_setup_dialog.py` | OK |
+| The space-weather file the run reads, before the run | Tools › Space-Weather File of the Run (`tools.space_weather_file`); **Scenario › Environment** (under the space-weather fields) | [§6](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
 | Mission sequence | **Scenario › Mission sequence** | [Mission sequence](../user-manual/mission-sequence.md) | `tests/gui/test_mission_sequence_editor.py` | OK |
-| Ground stations | **Scenario › Ground stations** | [§6](../../USER_MANUAL.md#ground-stations) | `tests/gui/test_ground_station_editor.py` | OK |
+| Ground stations | **Scenario › Ground stations** | [§6](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor) | `tests/gui/test_ground_station_editor.py` | OK |
 | Add a ground station | Tools › Scenario › Add Ground Station (`scenario.add_ground_station`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_feature_access_gui.py::test_the_scenario_commands_click_the_pages_buttons` | Fixed (FA-3) |
 | Project configuration and parameters | **Scenario › Assumptions** | [Project configuration](../user-manual/project-configuration.md) | `tests/gui/test_assumptions_page.py` | OK |
 | Plugins loaded | **Scenario › Assumptions** (the plugins line) | [Plugins](../user-manual/plugins.md) | `tests/gui/test_assumptions_page.py` | OK |
-| The scenario as text (code editor) | **Scenario** › Form · JSON; palette "Go to › Scenario › JSON" | [§6](../../USER_MANUAL.md#the-json-page) | `tests/gui/test_json_editor.py` | OK |
+| The scenario as text (code editor) | **Scenario** › Form · JSON; palette "Go to › Scenario › JSON" | [§6](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor) | `tests/gui/test_json_editor.py` | OK |
 | What the scenario does | View › Explain (`view.explain`); **Scenario › Overview** | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_scenario_explainer_widget.py` | OK |
 | Problems of the scenario | View › Problems (`view.problems`, `Ctrl+J`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_panels.py` | OK |
 | The field in focus: value, range, help | View › Inspector (`view.inspector`, `Ctrl+I`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_workspace.py` | OK |
@@ -128,7 +130,7 @@ imported from a CSV or GeoJSON file: before, only the library read them.
 | Walker constellation | Tools › Scenario › Generate Walker Constellation... (`scenario.generate_constellation`) | [Orbit keeping and formations](../user-manual/orbit-keeping-and-formations.md) | `tests/gui/test_constellation_dialog.py` | Fixed (FA-3) |
 | Phasing formation | Tools › Scenario › Generate Phasing Formation... (`scenario.generate_phasing_formation`) | [§6](../../USER_MANUAL.md#formation-control-laws) | `tests/gui/test_phasing_formation_dialog.py` | Fixed (FA-3) |
 | ROE formation | Tools › Scenario › Generate ROE Formation... (`scenario.generate_roe_formation`) | [§6](../../USER_MANUAL.md#formations-in-relative-orbital-elements) | `tests/gui/test_roe_formation_dialog.py` | Fixed (FA-3) |
-| Orbit (Keplerian, Cartesian, TLE, mean elements) | **Scenario › Spacecraft › (name) › Orbit / mass** | [§6](../../USER_MANUAL.md#spacecraft) | `tests/gui/test_orbit_ic_widget.py` | OK |
+| Orbit (Keplerian, Cartesian, TLE, mean elements) | **Scenario › Spacecraft › (name) › Orbit / mass** | [§6](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor) | `tests/gui/test_orbit_ic_widget.py` | OK |
 | Orbit from a CCSDS OPM or OMM | **Orbit / mass** › Import CCSDS OPM/OMM... | [Orbit files](../user-manual/orbit-files.md) | `tests/gui/test_ccsds_gui.py::test_an_import_on_a_spacecraft_page_reaches_the_scenario` | OK |
 | Sensors and actuators, faults | **Sensors / actuators** | [Attitude and hardware](../user-manual/attitude-and-hardware.md) | `tests/gui/test_sensor_actuator_editor.py` | OK |
 | Attitude control and the flight software mode | **Attitude control** | [Attitude and hardware](../user-manual/attitude-and-hardware.md) | `tests/gui/test_spacecraft_editor.py` | OK |
@@ -297,7 +299,7 @@ imported from a CSV or GeoJSON file: before, only the library read them.
 | The command palette | View › Command Palette... (`help.palette`, `Ctrl+K`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_command_palette.py` | OK |
 | About | Help › About SpaceMissionStudio (`help.about`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_feature_access_gui.py::test_every_command_is_in_the_palette_and_runs_from_it` | OK |
 | Third-party licences | Help › Third-Party Licences... (`help.licences`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_licences_dialog.py` | OK |
-| A field's help | the Inspector; hover in **Scenario › JSON** | [§6](../../USER_MANUAL.md#the-json-page) | `tests/gui/test_json_editor.py` | OK |
+| A field's help | the Inspector; hover in **Scenario › JSON** | [§6](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor) | `tests/gui/test_json_editor.py` | OK |
 
 ## Window and keyboard
 
@@ -315,12 +317,13 @@ imported from a CSV or GeoJSON file: before, only the library read them.
 
 ## CLI
 
-Each `spacemissionstudio` command, every one of its flags, and where a
-user of the app does the same
-([Use the command line](../user-manual/command-line.md)). A command is
-"CLI only" only when the owner agrees to it: it serves scripts, batch
-jobs or an administrator, and the app has the result another way. No
-command is CLI only now (FA-15).
+Each `spacemissionstudio` command, each of its flags, and the place
+where a user of the app does the same
+([Use the command line](../user-manual/command-line.md)).
+
+A command is "CLI only" only when the owner agrees. Such a command
+serves scripts, batch jobs or an administrator, and the app gives the
+result in another way. No command is CLI only (FA-15).
 
 | Command | Flags | GUI counterpart | Test | Status |
 |---|---|---|---|---|
@@ -375,17 +378,17 @@ Some flags are for scripts only. The rows above name them:
   is not the app's;
 - `budget --out` and `link-budget --out`: the budget as JSON;
 - `reproduce --out-dir` and `--rtol`: the new run's folder (the app keeps
-  the run in Run › History) and another tolerance;
+  the run in **Run › History**) and another tolerance;
 - `spaceweather-download --dataset SW-Last5Years`: the smaller file.
 
-In the app, the file dialogs do what the other `--out` and `--out-dir`
-flags do.
+In the app, the file dialogs do the work of the other `--out` and
+`--out-dir` flags.
 
 ## Scenario fields without a form
 
-Each field of the scenario file has a form field, or it is on this list
-with its reason. `tests/test_feature_access.py` keeps the list and the
-code in step.
+Each field of the scenario file has a form field, or this list gives
+it with its reason. `tests/test_feature_access.py` keeps the list and
+the code in step.
 
 | Field | Why it has no form field | Status |
 |---|---|---|
@@ -394,17 +397,19 @@ code in step.
 
 ## What the tests check
 
-- `tests/gui/test_feature_access_gui.py`: every command of the window has its
-  palette entry and runs from it (dialogs answered at once); the palette's
-  pages, settings and exports open; this page names every command with
-  the keys it has; the new paths work end to end.
+- `tests/gui/test_feature_access_gui.py`: every command of the window has
+  its palette entry and runs from it (the test answers the dialogs at
+  once). The palette's pages, settings and exports open. This page names
+  every command with the keys it has. The paths that the audit added
+  work end to end.
 - `tests/test_feature_access.py`: every command-line command and flag has
   its row in [CLI](#cli), with a path in the app. A "CLI only" row needs
-  its reason and its command on the test's short list, which is empty
-  now. Each manual link and each test this page names
-  exists; the status counts of [Summary](#summary) are right; every
-  scenario field is named in the GUI code or listed in
-  [Scenario fields without a form](#scenario-fields-without-a-form).
+  its reason, and its command on the short list of the test (the list is
+  empty). Each manual link and each test that this page names exists.
+  The status counts of [Summary](#summary) are correct. The GUI code
+  names every scenario field, or
+  [Scenario fields without a form](#scenario-fields-without-a-form)
+  lists it.
 - `tests/gui/test_cli_features_gui.py`: the paths of `compare --out`,
   `spaceweather-resolve`, `link-budget` and `reproduce` work end to end,
   with the command line's numbers.

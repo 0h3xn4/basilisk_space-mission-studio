@@ -2,76 +2,6 @@
 
 ## Next release
 
-- Pointing budget: a gyroscope's angle error from a time between
-  attitude fixes (decision PE-21, the owner 2026-11-24). A sourced
-  `pointing` value "time between attitude fixes [s]", "TBD" until set;
-  Add Scenario Sensors then gives a gyroscope the random-walk angle its
-  rate noise builds up over that time (the device catalog states
-  `gyro_noise_rad_s` for a 1 s tick from the published angle random
-  walk), with the rule and its source in the contributor's source text.
-  A `BUDGETS_VERSION` step with a migration; tests with a hand case.
-  About 3 hours.
-
-- Documentation in Simplified Technical English, group 4, the rest: the
-  reference pages (`docs/reference/*.md`) and `docs/api.md`. The model
-  pages are done (decision DOC-10). The same rules; keep each rule's
-  value, unit and source exactly, and the examples that
-  `tests/test_api.py` reads. Add them to `CHECKED` as `GROUP_4B`. About 3
-  hours.
-
-- Documentation in Simplified Technical English, group 5: the developer
-  documents (`CONTRIBUTING.md`, `docs/developer/*.md`, `docs/DESIGN.md`,
-  the folder READMEs not in group 1). The same rules; correct stale
-  facts (commands, CI jobs, file names). Add them to `CHECKED`. About 5
-  hours.
-
-- Documentation in Simplified Technical English, group 6: the compliance
-  documents (`compliance/`), stale facts only. Correct versions, counts,
-  paths and names that are no longer true; keep the DRD structure, the
-  section numbers and the generated parts (`check_drds.py` and the
-  generators stay clean). No rewrite of the text. About 5 hours.
-
-- A project file that holds everything, with Import and Export. The
-  owner asked for it on 2026-11-29: "some kind of project file that
-  contains everything and could be imported and exported". One file, for
-  example `name.smsproj` (a ZIP archive), that a colleague opens on
-  another computer and gets the same work:
-  - its scenarios (the scenario files, at their schema version);
-  - every file a scenario names: meshes, IDM-CIC models, the project
-    configuration (named parameters), a local space-weather or MSFC
-    file;
-  - each scenario's change history, and the settings that the work
-    needs (not the user's window layout);
-  - a list of the plugins it uses, with their versions (not their code:
-    a plugin is an installed package);
-  - a manifest with each file's path in the project, its SHA-256 and
-    the app and schema versions;
-  - as an option, the results of the last run of each scenario.
-  The installed reference data (SPICE kernels, gravity fields, Earth
-  orientation) stays out, as in a reproduction bundle. Its SHA-256 goes
-  in the manifest. The import says when this computer's copy differs.
-  - **In the app:** File › Export Project... and File › Import
-    Project...; also in the command palette. The import opens the
-    project in a folder the user chooses. It checks every SHA-256 before
-    it opens anything, and it migrates older scenarios as Open does. It
-    lists what it found: missing plugins, other reference data. It never runs
-    a `script_block` without the user's consent.
-  - **On the command line:** `project export` and `project import`.
-  - **Reuse:** the reproduction bundle's copying and manifest
-    (`spacemissionstudio/reproduction.py`) and the safe archive
-    reading of the import code (size and path limits).
-  - The same work also answers "Save As keeps a scenario's own files"
-    (under "Later"). Save As and Customize can then copy those files with
-    the same code.
-  - Records: a file-format entry in the ICD, a schema version for the
-    manifest, decisions, the User Manual, a how-to page, and the
-    feature-access page.
-  - Choices for the owner before the work starts, with a default: the
-    file extension (`.smsproj`); results in the file (default: off,
-    a checkbox at export); one scenario or several per project
-    (default: several, the scenarios of one folder).
-  About 20 hours.
-
 ## Later
 
 Not for an unattended run: these wait until phase A is done and the
@@ -84,7 +14,7 @@ owner has answered the plan's open questions.
   1 hour.
 
 - More texts of the window that name a place differently from the
-  window (found in the User Manual rewrite, decision DOC-28; not in the
+  window (found in the User Manual rewrite, decision DOC-48; not in the
   items done there): the status bar's reference data tooltip
   (`gui/app_shell.py`, "open the Reference data dialog", which
   `tests/gui/test_data_panel_widget.py` quotes), the thermal environment's
@@ -131,14 +61,32 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- Pointing budget: a gyroscope's angle error from the time between
+  attitude fixes (PE-21), on `develop` at `68c52c9` (2026-11-30).
+  `budgets.pointing.attitude_fix_interval_s`, a sourced time ("TBD"
+  until set), in Budgets › Pointing; Add Scenario Sensors gives a
+  gyroscope `gyro_noise_rad_s` x sqrt(T x 1 s), with the rule in the
+  source. Budgets section version 3 with a migration; template 38 saved
+  at version 3, its hashes recorded again, its golden file unchanged.
+  Hand case 1e-5 rad/s over 100 s: 20.626480624709636 arcsec. Decisions
+  PE-22 to PE-26.
 - Documentation in Simplified Technical English, group 3: the User
-  Manual, on branch `docs/ste-user-manual` (2026-11-30). The thirteen
-  sections and their numbers kept, tables first, steps numbered, links
-  to the how-to and model pages; the stale facts corrected; two headings
-  renamed with their links; `USER_MANUAL.md` in `CHECKED` (`GROUP_3`);
-  `scripts/sync_help.py` run. Decisions DOC-23 to DOC-27.
-
-- App texts that name the wrong place (decision DOC-28), on branch
+  Manual, on `develop` at `7e311c0` (2026-11-30). Section numbers,
+  headings, anchors and the "Which template next?" table kept; stale
+  facts fixed; `GROUP_3`; the help synced. Decisions DOC-23 to DOC-29.
+- Documentation in Simplified Technical English, group 4, the rest: the
+  reference pages and `docs/api.md`, on `develop` at `ef8323b`
+  (2026-11-30). Values, units, sources and the blocks tests read kept;
+  `GROUP_4B`. Decisions DOC-30 to DOC-34.
+- Documentation in Simplified Technical English, group 5: the developer
+  documents, on `develop` at `8632200` (2026-11-30). 27 documents in
+  `GROUP_5`; stale commands, workflows and file names fixed. Decisions
+  DOC-40 to DOC-46.
+- Documentation in Simplified Technical English, group 6: the
+  compliance documents, stale facts only, on `develop` at `e78df6f`
+  (2026-11-30). Nine facts in five files; the generators and
+  `check_drds.py` clean. Decisions DOC-35 to DOC-39.
+- App texts that name the wrong place (decision DOC-48), on branch
   `docs/ste-user-manual` (2026-11-30): the Exports page's paths of the
   starting orbits (**File › Export Orbits as CCSDS...**), the 3D model
   (**Tools › 3D Model...**) and the re-entry estimate (**Re-entry casualty
@@ -335,6 +283,55 @@ owner has answered the plan's open questions.
   template 25: HISTORY.md, "Monte Carlo phase A, part 1".
 
 ## Needs human
+
+- A project file that holds everything, with Import and Export. The
+  owner asked for it on 2026-11-29: "some kind of project file that
+  contains everything and could be imported and exported". One file, for
+  example `name.smsproj` (a ZIP archive), that a colleague opens on
+  another computer and gets the same work:
+  - its scenarios (the scenario files, at their schema version);
+  - every file a scenario names: meshes, IDM-CIC models, the project
+    configuration (named parameters), a local space-weather or MSFC
+    file;
+  - each scenario's change history, and the settings that the work
+    needs (not the user's window layout);
+  - a list of the plugins it uses, with their versions (not their code:
+    a plugin is an installed package);
+  - a manifest with each file's path in the project, its SHA-256 and
+    the app and schema versions;
+  - as an option, the results of the last run of each scenario.
+  The installed reference data (SPICE kernels, gravity fields, Earth
+  orientation) stays out, as in a reproduction bundle. Its SHA-256 goes
+  in the manifest. The import says when this computer's copy differs.
+  - **In the app:** File › Export Project... and File › Import
+    Project...; also in the command palette. The import opens the
+    project in a folder the user chooses. It checks every SHA-256 before
+    it opens anything, and it migrates older scenarios as Open does. It
+    lists what it found: missing plugins, other reference data. It never runs
+    a `script_block` without the user's consent.
+  - **On the command line:** `project export` and `project import`.
+  - **Reuse:** the reproduction bundle's copying and manifest
+    (`spacemissionstudio/reproduction.py`) and the safe archive
+    reading of the import code (size and path limits).
+  - The same work also answers "Save As keeps a scenario's own files"
+    (under "Later"). Save As and Customize can then copy those files with
+    the same code.
+  - Records: a file-format entry in the ICD, a schema version for the
+    manifest, decisions, the User Manual, a how-to page, and the
+    feature-access page.
+  - Choices for the owner before the work starts, with a default: the
+    file extension (`.smsproj`); results in the file (default: off,
+    a checkbox at export); one scenario or several per project
+    (default: several, the scenarios of one folder).
+  About 20 hours.
+  **Why it waits (backlog run 2026-11-30):** the item lists "choices
+  for the owner before the work starts" (the file extension, results in
+  the file, one scenario or several per project). It also changes Save
+  As and Customize, which "Later" leaves to the owner ("Save As keeps a
+  scenario's own files": a change to a workflow users rely on). The
+  procedure moves an item with such a choice to "Needs human". Nothing
+  was built. To start it: confirm or change the three defaults and say
+  whether Save As may copy a scenario's own files.
 
 - The rest of SRelD K-44 (fix/k44-thread-crashes, 2026-11-20). The
   access violation in `_SpaceWeatherWarmUp` and the export test's

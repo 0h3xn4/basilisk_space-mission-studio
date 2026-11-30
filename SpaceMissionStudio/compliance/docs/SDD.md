@@ -278,7 +278,7 @@ own task and message model inside a run.
 
 ### 5.3 Software components design – general (F.2.1<5.3>)
 
-The components are the 80 modules of the package. RD1 lists each with:
+The components are the 329 modules of the package. RD1 lists each with:
 - its identifier;
 - its purpose;
 - the SRS requirements it implements;

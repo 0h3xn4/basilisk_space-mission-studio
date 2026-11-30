@@ -1,9 +1,9 @@
 # Spacecraft thermal analysis: design
 
 A lumped-parameter (nodal) thermal model of a spacecraft, built on its 3D
-model and solved after a run on the run's recorded states. The question it
-answers: does each unit stay within its limits through the orbit, in the
-hot and the cold case, how much heater power does it take, and how much
+model and solved after a run on the run's recorded states. It answers three
+questions. Does each unit stay within its limits through the orbit, in
+the hot and the cold case? How much heater power does it take? How much
 do the coatings matter?
 
 Decisions are numbered T-01... in
@@ -12,9 +12,10 @@ Decisions are numbered T-01... in
 100 kg and more (the app's ESPA-class, 150, 300 and 500 kg buses), not
 CubeSats.
 
-**Absolute rule.** Nothing of upstream Basilisk changes: no file outside
-`SpaceMissionStudio/` (but the SpaceMissionStudio part of the root
-README), no monkeypatching, no change to the installed `bsk` 2.12.0. Every
+**Absolute rule.** Nothing of upstream Basilisk changes. No file outside
+`SpaceMissionStudio/` changes (except the SpaceMissionStudio part of the
+root README). There is no monkeypatching and no change to the installed
+`bsk` 2.12.0. Every
 Basilisk module below is used through its public API (section 3).
 
 ## 1. What exists (Step 0 findings)
@@ -34,9 +35,10 @@ The `"thermal"` sensor is Basilisk's `sensorThermal.SensorThermal`
 
 It has **no albedo, no planetary infrared and no conduction**; it is one
 isolated plate seen from one side. SpaceMissionStudio already corrects
-Basilisk's two constants by rescaling alpha, eps, P and m with one factor
-so the module integrates `m c dT/dt = alpha F A_proj + P - eps sigma A T^4`
-with the flux at the spacecraft's Sun distance and CODATA's sigma
+Basilisk's two constants. It rescales alpha, eps, P and m with one
+factor, so the module integrates
+`m c dT/dt = alpha F A_proj + P - eps sigma A T^4`. It uses the flux at
+the spacecraft's Sun distance and CODATA's sigma
 (`engine/environment_models.sensor_thermal_inputs`). Template 20 uses it.
 
 `motorThermal.MotorThermal` (reaction-wheel motors) heats a wheel motor
@@ -47,12 +49,15 @@ other parts and stays as it is.
 ### 1.2 Albedo
 
 Basilisk's `albedo.Albedo` is used for coarse sun sensors only
-(`engine/fsw.build_albedo`), with the CERES 2018 map for Earth
-(`Earth_ALB_2018_CERES_All_5x5`) and TES for Mars, one instrument per
-sensor. Its public API takes any number of instruments
-(`addInstrumentConfig(fov, nHat_B, r_IB_B)`), each giving
-`AfluxAtInstrument` [W/m^2]: the reflected flux on a plate of that normal,
-summed over the planet's lit patches with the cosine at the plate. It also
+(`engine/fsw.build_albedo`). It uses the CERES 2018 map for Earth
+(`Earth_ALB_2018_CERES_All_5x5`) and TES for Mars, one instrument for
+each sensor. Its public API takes any number of instruments
+(`addInstrumentConfig(fov, nHat_B, r_IB_B)`). Each gives
+`AfluxAtInstrument` [W/m^2]: the reflected flux on a plate of that
+normal, summed over the planet's lit patches with the cosine at the
+plate.
+
+It also
 has a constant-albedo model (`addPlanetandAlbedoAverageModel`). A probe
 showed it runs **outside a simulation**: stand-alone messages for the
 spacecraft, the Sun and the planet, `Reset`, then `UpdateState` per time;
@@ -67,9 +72,15 @@ holds parts (box, prism, cylinder, cone, sphere, panel, mesh), each with a
 unique `name`, a `mass_kg`, an optional `material`, `in_surface_model` and
 `excluded_faces`. **Identifiers:** a part is its name; a face is
 (part name, face name), as the model analyses decided (their D-02).
-Face names come from the shape (`model3d/shapes.faces`): a box has
-`+x ... -z`, a panel `+z` and `-z` (its two sides), prisms and cylinders
-`+z`, `-z` and `side k`, a cone `-z` and `side k`, a sphere `face k`.
+Face names come from the shape (`model3d/shapes.faces`):
+
+- a box: `+x ... -z`;
+- a panel: `+z` and `-z` (its two sides);
+- prisms and cylinders: `+z`, `-z` and `side k`;
+- a cone: `-z` and `side k`;
+- a sphere: `face k`.
+
+
 These are fixed by the shape and its facet count, so they survive edits
 and saves; a renamed part is renamed everywhere by
 `schema/references.rename_part`. Only an imported mesh's faces
@@ -105,13 +116,13 @@ conductivity, and no contact or view-factor function.
   series: a dissipation "from the power budget" can name these loads
   (T-11).
 - A run records `<sc>.position_N`, `<sc>.attitude_sigma_BN` (with an FSW
-  mode or full attitude), `<sc>.eclipse.illumination_factor` and, only when
-  a model analysis asks, `ephemeris.<body>.position_N` for the central
-  body, the Sun and the Moon. `analyses/run_geometry.RunGeometry` turns
+  mode or full attitude) and `<sc>.eclipse.illumination_factor`. Only
+  when a model analysis asks, it records `ephemeris.<body>.position_N`
+  for the central body, the Sun and the Moon. `analyses/run_geometry.RunGeometry` turns
   them into body-frame directions; the thermal model reuses it.
-- Post-run analyses follow one pattern: an engine function, `api.<name>`,
-  a CLI command with `--out`, a record with provenance
-  (`engine/analysis_records.py`), and a page with a worker thread
+- Post-run analyses follow one pattern: an engine function; `api.<name>`;
+  a CLI command with `--out`; a record with provenance
+  (`engine/analysis_records.py`); a page with a worker thread
   (`gui/lifetime_widget.py`, `gui/model_analyses_widget.py`).
 - Monte Carlo (`engine/monte_carlo.py`) wraps Basilisk's controller and
   keeps positions only; a batch that reruns a post-processing step has no
@@ -139,9 +150,9 @@ conductivity, and no contact or view-factor function.
   development environment (arxiv.org is outside its network); the TU Delft
   repository has no licence file. Validation rests on analytical cases and
   on Basilisk itself (T-18, T-19).
-- The bus presets have no 3D model, so "generate the thermal model from
-  the parts" needs a model first: the new template builds one for the
-  150 kg bus (T-23).
+- The bus presets have no 3D model. Thus "generate the thermal model
+  from the parts" needs a model first. The new template builds one for
+  the 150 kg bus (T-23).
 - Ephemeris and attitude are not always recorded. A spacecraft with a
   `thermal` section makes the run record what the thermal solve needs
   (T-16); a run without attitude is refused with a message.
@@ -171,15 +182,19 @@ albedo evaluator, which imports Basilisk lazily):
 | `plots.py` | The SVG plots of temperatures and heat flows |
 
 Phase 2's temperature-dependent tables live in `network.py` (the
-capacitance tables, enthalpy) and `conductors.py` (conductivity tables),
-not in a `properties.py` of their own: they are a few functions each.
+capacitance tables, enthalpy) and `conductors.py` (conductivity tables).
+They are not in a `properties.py` of their own: they are a few functions
+each.
 
-Around it: `schema/scenario.py` (the `thermal` section, validation),
-`schema/references.py` (part and face references), `engine/service.py`
-(what the run records), `engine/findings.py` (rules), `engine/events.py`
-(the limit event), `api.thermal`, the CLI command `thermal`, and the GUI
-page Run › Thermal (`gui/thermal_widget.py`) with the thermal editor in
-the spacecraft editor.
+Around it:
+
+- `schema/scenario.py` (the `thermal` section, validation);
+- `schema/references.py` (part and face references);
+- `engine/service.py` (what the run records);
+- `engine/findings.py` (rules), `engine/events.py` (the limit event);
+- `api.thermal` and the CLI command `thermal`;
+- the GUI page **Run › Thermal** (`gui/thermal_widget.py`), with the
+  thermal editor in the spacecraft editor.
 
 ### 2.2 Scenario schema
 
@@ -251,8 +266,8 @@ migrations (T-02).
 ### 2.3 Optical properties
 
 Stored in the thermal section, referencing the model (the brief's
-preference): the geometry stays free of thermal concepts, and a thermal
-case can override a face's optics without touching the model. The
+preference). The geometry stays free of thermal concepts. A thermal case
+can override a face's optics without touching the model. The
 model's existing material assignments are reused as the fallback, so a
 model that already names materials gets optics with no extra input. The
 library and the scenario's materials keep one set of optical values that
@@ -291,10 +306,10 @@ interpolated as `RunGeometry` does):
   solar flux by distance (1361 W/m^2 at 1 AU); the thermal model rescales
   `q_a` to the case's `S_1AU`.
 - **Planetary infrared**: `q_ir = OLR * F(n)`, with `F` the view factor
-  from a flat plate to a sphere (Gilmore, *Spacecraft Thermal Control
-  Handbook*, vol. 1, ch. 2; the closed forms of Nusselt's unit-sphere
-  method; the same as the catalogue form for a differential plane element
-  and a sphere): with `h = r / R_ir` and `lam` the angle between the
+  from a flat plate to a sphere. Source: Gilmore, *Spacecraft Thermal
+  Control Handbook*, vol. 1, ch. 2; the closed forms of Nusselt's
+  unit-sphere method. It is the same as the catalogue form for a
+  differential plane element and a sphere. with `h = r / R_ir` and `lam` the angle between the
   plate's normal and the nadir,
   - `lam <= acos(1/h)` (the whole disk in view): `F = cos(lam) / h^2`;
   - `lam >= pi/2 + asin(1/h)` (the planet behind the plate): `F = 0`;
@@ -321,8 +336,8 @@ For node i with capacitance `C_i`:
 `+ Q_diss,i + Q_heater,i`
 
 - **MLI** on a face: a massless outer layer of optics (alpha_o, eps_o)
-  in radiative balance between the environment and the node through the
-  effective emittance e*. Eliminating the layer gives the face the
+  in radiative balance between the environment and the node. The balance
+  is through the effective emittance e*. Eliminating the layer gives the face the
   optics `k alpha_o` and `k eps_o`, with `k = e* / (eps_o + e*)`; exact for a
   massless layer (T-09).
 - **Heat pipes**: conductance `G_on` while the hotter end is within the
@@ -331,20 +346,21 @@ For node i with capacitance `C_i`:
 - **Radiators**: faces flagged `radiator`; reported with their area and
   orbit-average emitted, absorbed and net rejected heat.
 - **Dissipation**: a constant power, or `source` naming a power-budget
-  load (`bus`, `comms`, `transmitter`, an instrument's name): its power,
-  through the duty the run recorded when it has one (T-11).
+  load (`bus`, `comms`, `transmitter`, an instrument's name). The power
+  of that load is used, through the duty that the run recorded when it
+  has one (T-11).
 - **Heaters**: thermostatic, on below `on_c` and off above `off_c`
   (hysteresis), state from the start of the step; duty cycle and energy
   reported. Sizing finds the least constant power that holds the node at
-  or above `on_c` over the periodic orbit (bisection on periodic solves),
-  reported as the figure to carry into the power budget (T-12).
+  or above `on_c` over the periodic orbit (bisection on periodic solves).
+  It is reported as the figure to carry into the power budget (T-12).
 
 ### 2.7 Solver
 
 BDF2 (second-order backward differentiation, variable step, its first
-step backward Euler) with Newton's method on the full network (dense
-`n x n` Jacobian, tens of nodes): A-stable for the stiff `T^4` and
-heat-pipe terms. The step `time_step_s` is independent of the recording
+step backward Euler) with Newton's method on the full network. The
+Jacobian is dense, `n x n`, with tens of nodes. It is A-stable for the
+stiff `T^4` and heat-pipe terms. The step `time_step_s` is independent of the recording
 interval; fluxes are interpolated linearly between recorded samples. The
 solver runs the step and half the step and reports the largest
 temperature difference as the step check (T-07).
@@ -352,9 +368,9 @@ temperature difference as the step check (T-07).
 Initial conditions (`solver.start`):
 
 - `periodic` (default): from the steady state on orbit-averaged loads,
-  repeat the first full orbit of the run until the largest change of any
-  node over one orbit is below `tolerance_k` (default 0.01 K, at most
-  `max_orbits`); the number of orbits and the residual are reported. Then
+  repeat the first full orbit of the run. Stop when the largest change of
+  any node over one orbit is below `tolerance_k` (default 0.01 K, at most
+  `max_orbits`). The number of orbits and the residual are reported. Then
   the whole run window is solved from that state.
 - `steady`: the steady state on orbit-averaged loads.
 - `fixed`: every node from its `initial_c` (or one value).
@@ -413,14 +429,14 @@ is at the top of the Thermal page and in every result.
 - Thermal Monte Carlo draws overrides from one generator seeded with the
   section's `monte_carlo.seed` (as built: T-36), the same call again.
 - Temperature-dependent properties: as built, a specific-heat table makes
-  the node's state its enthalpy (exact energy, T-35), and a conductivity
-  table is evaluated at the start of each step; flat tables reduce to
+  the node's state its enthalpy (exact energy, T-35). A conductivity
+  table is evaluated at the start of each step. Flat tables reduce to
   Phase 1.
 - The material library gains fields, nothing else changes.
 - Coloring the 3D model reads the node temperature of each face's node.
 - Flexible solar-array panels become nodes through their recorded
-  attitude: their facet normals rotate with the array angle series
-  (as built: T-37, albedo at the initial normal).
+  attitude. Their facet normals rotate with the array angle series (as
+  built: T-37, albedo at the initial normal).
 
 ## 3. Basilisk modules used
 
@@ -428,9 +444,10 @@ is at the top of the Thermal page and in every result.
   `addPlanetandAlbedoAverageModel`, `addInstrumentConfig`, `Reset`,
   `UpdateState`, and stand-alone `messaging.SCStatesMsg`,
   `messaging.SpicePlanetStateMsg` (writing payloads), reading `albOutMsgs`.
-- The run's existing modules and recorders: `spiceInterface` planet state
-  messages (recording the planet's position and `J20002Pfix` for a
-  thermal spacecraft), the spacecraft's state and eclipse messages.
+- The run's existing modules and recorders: the `spiceInterface` planet
+  state messages, and the spacecraft's state and eclipse messages. For a
+  thermal spacecraft, the run records the planet's position and
+  `J20002Pfix`.
 - `sensorThermal.SensorThermal` in a test, as the regression reference.
 
 Nothing in this design changes Basilisk or its behaviour. Missing
@@ -440,9 +457,9 @@ functions are written in SpaceMissionStudio's own code.
 
 - Solar constant, hot, median and cold: 1414, 1367 and 1322 W/m^2;
   albedo and OLR engineering-extreme pairs by inclination band and
-  averaging time; orbit-average albedo correction by beta angle:
-  B. J. Anderson, C. G. Justus, G. W. Batts, *Guidelines for the Selection
-  of Near-Earth Thermal Environment Parameters for Spacecraft Design*,
+  averaging time; orbit-average albedo correction by beta angle.
+  Source: B. J. Anderson, C. G. Justus, G. W. Batts; *Guidelines for the Selection
+  of Near-Earth Thermal Environment Parameters for Spacecraft Design*;
   NASA/TM-2001-211221, October 2001 (section 4.1, Tables 4.2.1-1 and
   4.2.3-1 to -3). The presets use the "combined" columns at 90-minute
   averaging, the time constant typical of the 100 kg class's units.
@@ -469,16 +486,16 @@ Phase 1:
 3. Environment: solar, albedo (Basilisk stand-alone), planetary IR; orbit
    period and beta.
 4. Network and solver: optics, MLI, conductors, heat pipes, radiative
-   links, dissipation, heaters, backward Euler, periodic start, steady
-   state, energy balance, step check, heater sizing.
+   links, dissipation, heaters; backward Euler, periodic start, steady
+   state; energy balance, step check, heater sizing.
 5. Cases and presets; overrides.
 6. Checks (findings) and the shadowing warning.
 7. Results, series, events, record, CSV.
 8. API `api.thermal`, CLI `thermal`.
-9. GUI: the thermal editor in the spacecraft editor (generate from the
-   model, nodes, faces, conductors with the calculator, heat pipes,
-   links, dissipations, heaters, cases), Run › Thermal (cases, plots,
-   heat flows, summary, exports), the Timeline events, the Problems.
+9. GUI: the thermal editor in the spacecraft editor. It has generate
+   from the model, nodes, faces, conductors with the calculator, heat
+   pipes, links, dissipations, heaters, cases. **Run › Thermal** (cases, plots,
+   heat flows, summary, exports). The Timeline events; the Problems.
 10. Verification records: SensorThermal regression, analytical cases,
     geometry convergence, the bus template's nodes and conductances.
 11. Template 33 on the 150 kg bus, its claims and golden file.

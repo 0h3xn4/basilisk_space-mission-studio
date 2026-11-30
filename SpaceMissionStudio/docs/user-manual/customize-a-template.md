@@ -23,7 +23,7 @@ The app never changes the template file, so you can always start again
 from the original.
 
 **More detail:** User Manual section 5,
-[Customize a template](../../USER_MANUAL.md#5-customize-a-template).
+[Tweaking a template](../../USER_MANUAL.md#5-tweaking-a-template-without-the-full-editor).
 
 ---
 

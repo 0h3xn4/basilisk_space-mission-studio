@@ -107,7 +107,7 @@ script blocks. Add `--allow-scripts` to run it.
 | [`examples/hohmann_transfer.py`](../../examples/hohmann_transfer.py) | A two-burn Hohmann transfer in Python. It prints, for example, `Final orbit: altitude 699.69 to 700.31 km (target 700 km)` |
 
 **More detail:** User Manual sections 6 and 7,
-[Mission sequence](../../USER_MANUAL.md#mission-sequence).
+[the tour of the Scenario area](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor).
 
 ---
 

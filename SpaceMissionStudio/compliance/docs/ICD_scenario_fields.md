@@ -91,14 +91,14 @@ A spacecraft's equipment list, system modes and power budget numbers (module doc
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `version` | int | `2` |  |
+| `version` | int | `3` |  |
 | `buses` | list | `[]` | list[BudgetBusConfig] |
 | `distribution_loss` | SourcedValue / None | `None` | [-] ratio in [0, 1), lost between source and loads |
 | `power_margins` | list | `[]` | list[PowerMarginConfig] |
 | `system_power_margin_percent` | SourcedValue / None | `None` | [%] 0 to 1000, on the sum of the margined loads |
 | `equipment` | list | `[]` | list[BudgetEquipmentConfig] |
 | `modes` | list | `[]` | list[BudgetModeConfig] |
-| `pointing` | PointingConfig / None | `None` | the pointing error budget (version 2); absent: none |
+| `pointing` | PointingConfig / None | `None` | the pointing error budget (version 2 on); absent: none |
 
 ## Command
 
@@ -591,13 +591,14 @@ Constellation-wide phasing maintenance: holds this (follower) spacecraft's along
 
 ## PointingConfig
 
-The pointing error budget of a spacecraft (design note section 3.1): its requirements, its contributors and the body axis along the line of sight, which a half-cone requirement needs.
+The pointing error budget of a spacecraft (design note section 3.1): its requirements, its contributors and the body axis along the line of sight, which a half-cone requirement needs, and the time between attitude fixes, which a gyroscope's angle error needs (version 3, PE-21).
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
 | `line_of_sight` | str | `''` | "x", "y" or "z": the body axis along the line of sight; "" not stated |
 | `requirements` | list | `[]` | list[PointingRequirementConfig] |
 | `contributors` | list | `[]` | list[PointingContributorConfig] |
+| `attitude_fix_interval_s` | SourcedValue / None | `None` | [s] above 0, time between attitude fixes; absent: not given |
 
 ## PointingContributorConfig
 

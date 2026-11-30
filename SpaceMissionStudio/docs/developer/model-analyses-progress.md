@@ -56,12 +56,13 @@ Re-read this file first after an interruption. Design:
 - Full suite 2 (a copy, after step 6 and the GUI): 4496 passed, 3 failed:
   the Ray samples field had no unit (fixed); two dependency tests read
   `../.github`, which the copy lacked (they pass in the worktree).
-- Full suite 3 (the worktree): 4517 passed, 13 failed, all from template
-  32 meeting the template machinery: no wizard spec, a description
-  without "Try changing", Home's count, the ephemeris series missing from
-  the series prediction, raw mount names in the wizard, and a real defect:
-  the sensor and actuator editor dropped a `mount` when it rebuilt the
-  item. All fixed.
+- Full suite 3 (the worktree): 4517 passed, 13 failed. All failures came
+  from template 32 and the template machinery. They were: no wizard spec;
+  a description without "Try changing"; Home's count; the ephemeris
+  series missing from the series prediction; raw mount names in the
+  wizard.
+  One was a real defect: the sensor and actuator editor dropped a `mount`
+  when it rebuilt the item. All are fixed.
 - Full suite 4 (final state, 2026-11-03): **4530 passed, 0 failed**, in
   34 min 51 s; coverage 94.21 % of statements, 85.55 % of branches (CI
   thresholds 90 % and 80 %). Ruff, pre-commit and the compliance tools'

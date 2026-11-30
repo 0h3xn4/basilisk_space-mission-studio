@@ -1,9 +1,10 @@
 # Licence texts for Qt and PySide6
 
-The PySide6, PySide6_Essentials, PySide6_Addons and shiboken6 packages carry
-**no licence text** in their `.dist-info` folders or elsewhere (checked in the
-unpacked 6.11.2 wheels, 2026-11-09), although they contain Qt, which is
-LGPL-3.0. The installers redistribute them, so the bundle adds:
+The PySide6, PySide6_Essentials, PySide6_Addons and shiboken6 packages
+have **no licence text** in their `.dist-info` folders or elsewhere. We
+checked this in the unpacked 6.11.2 wheels on 2026-11-09. But they contain
+Qt, which is LGPL-3.0. The installers redistribute them, so the bundle
+adds:
 
 * `LGPL-3.0-only.txt`: the SPDX list's text,
   <https://raw.githubusercontent.com/spdx/license-list-data/main/text/LGPL-3.0-only.txt>

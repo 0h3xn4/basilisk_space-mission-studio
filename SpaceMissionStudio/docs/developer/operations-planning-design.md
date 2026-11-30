@@ -10,14 +10,19 @@ Decisions are numbered O-01... in
 [operations-planning-decisions.md](operations-planning-decisions.md);
 progress is in
 [operations-planning-progress.md](operations-planning-progress.md). The
-target is spacecraft of 100 kg and more (ESPA class and small satellites)
-on Earth-observation and communications missions in low Earth orbit, with
-one or more ground stations and possibly a constellation. Not CubeSats.
+target is spacecraft of 100 kg and more (ESPA class and small satellites).
+They fly Earth-observation and communications missions in low Earth
+orbit, with one or more ground stations and possibly a constellation.
+Not CubeSats.
 
-**Absolute rule.** Nothing of upstream Basilisk changes: no file outside
-`SpaceMissionStudio/` (but the SpaceMissionStudio part of the root
-README), no monkeypatching or wrapping of Basilisk classes, no change to
-the installed `bsk` 2.12.0. Every Basilisk module below is used through
+**Absolute rule.** Nothing of upstream Basilisk changes:
+
+- no file outside `SpaceMissionStudio/` (except the SpaceMissionStudio
+  part of the root README);
+- no monkeypatching or wrapping of Basilisk classes;
+- no change to the installed `bsk` 2.12.0.
+
+Every Basilisk module below is used through
 its public API (section 4). Checked before every commit with
 `git diff --name-only develop...HEAD`.
 
@@ -31,10 +36,11 @@ its public API (section 4). Checked before every commit with
 - `fsw.build_ground_location` builds Basilisk's `groundLocation` per
   station (`specifyLocationPCPF`, `minimumElevation`, no range limit);
   `fsw.add_access_analysis` adds every spacecraft once all exist.
-- Recorded per station and spacecraft: `<gs>.access_to_<sc>.has_access`,
-  `.slant_range` [m], `.elevation` [rad] and `.azimuth` [rad] (geodetic
-  horizon, `geodesy.geodetic_elevation_azimuth`), with `.link_margin_db`
-  and, with a link gate, `.antenna_off_boresight` and `.link_closed`.
+- Recorded for each station and spacecraft:
+  `<gs>.access_to_<sc>.has_access`, `.slant_range` [m], `.elevation`
+  [rad] and `.azimuth` [rad] (geodetic horizon,
+  `geodesy.geodetic_elevation_azimuth`). Also `.link_margin_db` and,
+  with a link gate, `.antenna_off_boresight` and `.link_closed`.
 - `events._passes` turns `has_access` runs into Timeline "pass" events
   with the peak elevation. AOS and LOS are the first and last samples
   with access: no interpolation, so they are good to one record interval.
@@ -63,13 +69,16 @@ degradation choice (`power.degradation`) modify the generation.
 ### 1.4 Data handling
 
 `DataHandlingConfig` (storage capacity, instruments with a constant data
-rate and power, transmitter power) on Basilisk's `simpleInstrument`,
-`partitionedStorageUnit` and `spaceToGroundTransmitter`, as
-`examples/scenarioGroundDownlink.py` wires them; the app's
-`_DownlinkGate` clears access unless the link closes (Eb/N0 margin from
-`engine.link_budget`, antenna gain toward the station from the
-simulated attitude) and `_DataLedger` counts generated, lost and
-downlinked data and switches the transmitter's power. Instruments run
+rate and power, transmitter power) is built on Basilisk's
+`simpleInstrument`, `partitionedStorageUnit` and
+`spaceToGroundTransmitter`, as `examples/scenarioGroundDownlink.py`
+wires them. The app's `_DownlinkGate` clears access unless the link
+closes. It uses the Eb/N0 margin from `engine.link_budget` and the
+antenna gain toward the station from the simulated attitude.
+`_DataLedger` counts generated, lost and downlinked data and switches
+the transmitter's power.
+
+Instruments run
 all the time: there is no switching by time today. Basilisk's data and
 power nodes all have a `nodeStatusInMsg` (`DeviceStatusMsg`) that turns
 them on and off: the plan executor uses it (section 2.7).
@@ -89,8 +98,8 @@ The planner reuses `link_budget_breakdown` for a pass's predicted margin.
   `locationPointing` (to a station's `groundLocation` or a body's
   ephemeris). The reference-only modes go through `attTrackingError`.
 - `_CommsPointingArbitrator` (`fsw.py`), the app's own Python `SysModel`:
-  two guidance chains (Sun, station) run every step and it forwards the
-  active one's `AttGuidMsg` to `mrpFeedback`, chosen by the live
+  two guidance chains (Sun, station) run every step. It forwards the
+  `AttGuidMsg` of the active one to `mrpFeedback`, chosen by the live
   `AccessMsg.hasAccess`. It never sets the attitude: the controller
   slews. It switches a comms power sink and logs its mode and the active
   chain's pointing error. It is limited to idealized actuation and is
@@ -148,13 +157,15 @@ thermal pattern (section 2.11).
 
 ### 1.12 Mounted equipment, field of view, exclusion angles
 
-`MountConfig` on sensors, actuators and the antenna (part, boresight,
-full-cone field of view, Sun/Earth/Moon exclusion half-angles, Earth
-atmosphere height) and `MountedEquipmentConfig` (cameras, antennas, star
-trackers...) in the 3D model; `analyses.blinding` checks exclusions on a
-run. The planner reuses the mounts: a camera's boresight and field of
-view for acquisitions, the star trackers' exclusion angles as a
-constraint, the antenna's boresight for contacts.
+The 3D model has `MountConfig` on sensors, actuators and the antenna
+(part, boresight, full-cone field of view, Sun/Earth/Moon exclusion
+half-angles, Earth atmosphere height). It also has
+`MountedEquipmentConfig` (cameras, antennas, star trackers...).
+`analyses.blinding` checks exclusions on a run. The planner reuses the mounts:
+
+- a camera's boresight and field of view for acquisitions;
+- the star trackers' exclusion angles as a constraint;
+- the antenna's boresight for contacts.
 
 ### 1.13 Adding a section, a CLI command and a GUI tab
 
@@ -168,8 +179,9 @@ for breaking changes); `cli.build_parser` subcommand with `set_defaults`;
 ### 1.14 Speed of the existing propagation
 
 Measured on this machine: an orbit-only Basilisk run of three LEO
-spacecraft over seven days (degree-10 gravity, Sun and Moon, drag) takes
-22 s at a 30 s step and 84 s at 10 s. The J2-secular propagator of
+spacecraft over seven days takes 22 s at a 30 s step. At 10 s it takes
+84 s.
+The run has degree-10 gravity, the Sun and the Moon, and drag. The J2-secular propagator of
 `predict_passes` takes milliseconds.
 
 ### 1.15 What contradicts or is missing for the brief
@@ -289,16 +301,16 @@ propagated trajectory where possible:
 
 1. `run`: a finished run's recorded `position_N`, `velocity_N`,
    `eclipse.illumination_factor`, the stations' access series, and the
-   Earth's orientation and the Sun (recorded for a scenario with an
-   `operations` section, as for thermal, decision T-16);
-2. `propagation` (default): a planning propagation, the scenario made
-   orbit-only (attitude, devices and analyses off; the force model, drag,
-   station keeping and the Mission Sequence's maneuvers kept) and run by
-   the existing service over the horizon; about 7 s per spacecraft-week
-   at 30 s;
+   Earth's orientation and the Sun. The last two are recorded for a
+   scenario with an `operations` section, as for thermal (decision T-16);
+2. `propagation` (default): a planning propagation. The scenario is made
+   orbit-only and run by the existing service over the horizon. Attitude,
+   devices and analyses are off. The force model, drag, station keeping
+   and the Mission Sequence's maneuvers are kept. It takes about 7 s for
+   each spacecraft-week at 30 s;
 3. `analytic`: the Kepler + J2-secular propagator of `predict_passes`
-   (refactored to be shared), for quick what-ifs, flagged as
-   approximate in the plan's provenance.
+   (refactored to be shared), for quick what-ifs. The plan's provenance
+   flags it as approximate.
 
 The Earth's orientation is the recorded `J20002Pfix` (ITRF93 with EOP
 kernels, IAU_EARTH otherwise); analytic geometry uses the full IAU_EARTH
@@ -307,29 +319,36 @@ one, else ERFA's `epv00` (geocentric Sun from the Earth's heliocentric
 position); sunlight is the recorded eclipse factor, else a cylindrical
 shadow.
 
-**Target windows.** For each spacecraft and target, on the geometry grid:
-off-nadir angle eta (at the spacecraft, between nadir and the line of
-sight), elevation at the target, Sun elevation at the target, slant
-range, and, with a detector, the ground sample distance
-`GSD = R p / f` (slant range R, pixel pitch p, focal length f; SMAD).
-A window is a run of samples where all of the target's limits hold and
-the target is valid; its edges are refined by linear interpolation of
-the limiting margin. Polygons are sampled on a grid of points
-(cell size set by the user, default none: required for polygons); a
-window covers a polygon point when the point is inside the instrument's
-footprint (its field of view projected on the ellipsoid along the
-boresight pointed at the polygon's centroid), and the window's coverage
-fraction is the share of points covered; repeated windows accumulate
-coverage.
+**Target windows.** For each spacecraft and target, these values are
+computed on the geometry grid:
 
-**Station passes.** From the run's access series when the source is
-`run` or `propagation` (the existing access analysis, at the station's
-own minimum elevation), else from the analytic geometry. The station's
+- the off-nadir angle eta (at the spacecraft, between nadir and the line
+  of sight);
+- the elevation at the target, and the Sun elevation at the target;
+- the slant range;
+- with a detector, the ground sample distance `GSD = R p / f` (slant
+  range R, pixel pitch p, focal length f; SMAD).
+
+A window is a run of samples where all of the target's limits hold and
+the target is valid. Its edges are refined by linear interpolation of
+the limiting margin.
+
+Polygons are sampled on a grid of points. The user sets the cell size
+(default none: required for polygons). A window covers a polygon point
+when the point is inside the instrument's footprint. The footprint is
+the field of view projected on the ellipsoid along the boresight pointed
+at the polygon's centroid. The window's coverage fraction is the share
+of points covered, and repeated windows accumulate coverage.
+
+**Station passes.** When the source is `run` or `propagation`, they come
+from the run's access series (the existing access analysis, at the
+station's own minimum elevation). Else they come from the analytic
+geometry. The station's
 azimuth mask (piecewise linear in azimuth) raises the minimum elevation
 where it is higher. AOS and LOS are interpolated linearly where
-`elevation - mask(azimuth)` crosses zero; max elevation, duration and
-the predicted link margin at the pass's best and worst elevation
-(`link_budget_breakdown`) are kept.
+`elevation - mask(azimuth)` crosses zero. The max elevation, the
+duration and the predicted link margin at the pass's best and worst
+elevation (`link_budget_breakdown`) are kept.
 
 **Planning events.** Eclipses (from the sunlight), maneuvers (the
 Mission Sequence's maneuvers at their times in the propagation, and
@@ -340,47 +359,59 @@ windows.
 
 Activity kinds: `acquisition`, `contact` (downlink and uplink),
 `maneuver`, `calibration`, `momentum_management`, `user`. Each activity
-type has a duration (or a minimum duration for a contact, which takes
-the pass), setup and teardown, a pointing mode (`sun`, `nadir`,
-`target`, `station`, `inertial` with a fixed attitude), extra power,
-instruments switched on (their data rate and power come from
-`data_handling`), and for a contact the transmitter.
+type has:
+
+- a duration (or a minimum duration for a contact, which takes the pass);
+- setup and teardown;
+- a pointing mode (`sun`, `nadir`, `target`, `station`, `inertial` with
+  a fixed attitude);
+- extra power;
+- instruments switched on (their data rate and power come from
+  `data_handling`);
+- for a contact, the transmitter.
 
 `operations.attitude` gives the body-to-inertial attitude of each mode
-as Basilisk's guidance computes it: `sunSafePoint` (the Sun axis on the
-Sun, the rotation about it left free: the minimum rotation from the
-previous attitude), `hillPoint` (body = Hill frame), `locationPointing`
-(boresight on the target, the minimum rotation from the previous
-attitude, as the module's eigen-axis error does), `inertial3D`.
+as Basilisk's guidance computes it:
+
+- `sunSafePoint`: the Sun axis on the Sun; the rotation about it is free
+  (the minimum rotation from the previous attitude);
+- `hillPoint`: body = Hill frame;
+- `locationPointing`: the boresight on the target, with the minimum
+  rotation from the previous attitude, as the module's eigen-axis error
+  does;
+- `inertial3D`.
 
 **Slew time (O-08).** The angle between the attitude at the end of one
 activity and at the start of the next. Two agility sources:
 
-- `controller` (default when `fsw_mode` is set): the time the simulated
-  controller takes, from the same MRP feedback law
+- `controller` (default when `fsw_mode` is set): the time that the
+  simulated controller takes until the error is below
+  `results.pointing_converged_deg`. It uses the same MRP feedback law
   (`L = -K sigma - P omega`, Schaub & Junkins) on the largest principal
-  inertia, with the wheels' torque and momentum limits when the
-  spacecraft has wheels, until the error is below
-  `results.pointing_converged_deg`; integrated once per angle on a grid
-  and interpolated;
+  inertia. When the spacecraft has wheels, it uses their torque and
+  momentum limits. It is integrated once for each angle on a grid and
+  interpolated;
 - `limits`: user-set maximum rate and acceleration, the rest-to-rest
   bang-coast-bang time `2 sqrt(theta/a)` when `theta <= w^2/a`, else
   `theta/w + w/a` (Wie).
 
 ### 2.6 Resources
 
-- **Energy:** the panels' generation `S A eta cos(theta) f_sun` (the same
-  equation as `simpleSolarPanel`, the same `PowerConfig`, degradation
-  and flexible arrays' power as fixed panels) with theta from the
-  planned attitude of each interval; loads: the bus idle load, the
-  activity's power, the instruments' and transmitter's power while on;
-  the battery integrated with the same clipping at 0 and capacity. That
-  is the power budget's model, so the planner's state of charge is the
-  power budget's for the same attitude history.
+- **Energy:**
+  - generation: the panels' `S A eta cos(theta) f_sun`, with theta from
+    the planned attitude of each interval. It is the same equation as
+    `simpleSolarPanel`, with the same `PowerConfig`, degradation, and
+    flexible arrays' power as fixed panels;
+  - loads: the bus idle load, the activity's power, the instruments' and
+    transmitter's power while on;
+  - the battery, integrated with the same clipping at 0 and capacity.
+
+  That is the power budget's model, so the planner's state of charge is
+  the power budget's for the same attitude history.
 - **Memory:** the instruments' data rate while on (always-on instruments,
-  such as housekeeping, all the time), minus the downlink rate
+  such as housekeeping, all the time). Minus the downlink rate
   (`rf_link.data_rate_bps`) during a contact while the predicted margin
-  is at least `link.required_margin_db`; clipped at 0 and at capacity
+  is at least `link.required_margin_db`. Clipped at 0 and at capacity
   (data lost above it, as the storage unit does).
 - **Pointing:** one pointing at a time; a slew between activities.
 
@@ -390,31 +421,37 @@ activity and at the start of the next. Two agility sources:
 Sorensen 2000; Lemaitre et al. 2002):
 
 1. place locked activities, fixed maneuvers and exclusion windows;
-2. contacts: passes sorted by start, for each pass the spacecraft that
-   want it (contention) in priority order, then fairness (least contact
-   time so far, then name); a contact takes the pass less the setup and
-   handover times, if the station has capacity and the spacecraft is
+2. contacts: passes sorted by start. For each pass, the spacecraft that
+   want it (contention) are sorted by priority. Then they are sorted by
+   fairness (least contact time so far, then name). A contact takes the pass less the
+   setup and handover times, if the station has capacity and the spacecraft is
    free;
 3. requests (acquisitions, calibrations, momentum management, user
    activities) in order of priority, then fewest opportunities, then
    earliest deadline, then name; for each, its opportunities in order of
    quality (the score's per-activity term); the first that passes every
    hard constraint is taken;
-4. resources are checked by simulating each spacecraft's energy and
-   memory over the horizon after every insertion (incremental from the
-   insertion time); an insertion that breaks a limit is undone.
+4. resources: after every insertion, a simulation checks them. It
+   simulates each spacecraft's energy and memory over the horizon
+   (incremental from the insertion time). An insertion that breaks a limit is undone.
 
-**Hard constraints.** Minimum state of charge; memory capacity (no data
-lost); no overlapping pointing, with the slew time between consecutive
-activities; station capacity with setup and handover; maximum
-activities per orbit and per day, maximum contact time per day;
-exclusion windows; star tracker exclusion angles (when the spacecraft
-has star trackers with exclusions and the option is on: the Sun, the
-lit Earth limb and the Moon outside each tracker's exclusion cone for
-at least one tracker, at the activity's attitude).
+**Hard constraints.**
 
-**Reasons.** Every unscheduled request gets one reason per opportunity
-tried, summarised as the most frequent: `no opportunity` (geometry),
+- minimum state of charge;
+- memory capacity (no data lost);
+- no overlapping pointing, with the slew time between consecutive
+  activities;
+- station capacity with setup and handover;
+- maximum activities for each orbit and each day, maximum contact time
+  for each day;
+- exclusion windows;
+- star tracker exclusion angles. This applies when the spacecraft has
+  star trackers with exclusions and the option is on. At the activity's
+  attitude, the Sun, the lit Earth limb and the Moon are outside the
+  exclusion cone of at least one tracker.
+
+**Reasons.** Every unscheduled request gets one reason for each
+opportunity tried. The summary is the most frequent one: `no opportunity` (geometry),
 `outside validity`, `conflict` (with which activity), `slew too long`,
 `station busy`, `battery`, `memory`, `per-orbit limit`, `per-day limit`,
 `exclusion window`, `star tracker`.
@@ -435,19 +472,23 @@ neighbourhood search). The seed is recorded in the plan.
 **Multi-spacecraft.** One timeline per spacecraft; stations shared;
 contention as above.
 
-**Performance.** Measured and documented in the User Manual: the target
+**Performance.** Measured and documented in the User Manual. The target
 is a week for three spacecraft, fifty targets and three stations in a
-few seconds of scheduling (the geometry is computed once and cached).
+few seconds of scheduling. The geometry is computed once and cached.
 
 ### 2.8 The plan file
 
-JSON, documented (`docs/models/operations.md`): `format`
-("spacemissionstudio-plan"), `version` 1, provenance (scenario name and
-hash, tool version, geometry source, seed, created UTC), the horizon,
-activities (id, spacecraft, type, kind, start/end UTC and sim seconds,
-setup/teardown, pointing mode and target, station, instruments,
-predicted geometry and resources, locked), unscheduled requests with
-reasons, the score, and the resource profiles summarised.
+JSON, documented (`docs/models/operations.md`), with these keys:
+
+- `format` ("spacemissionstudio-plan"), `version` 1;
+- provenance: scenario name and hash, tool version, geometry source,
+  seed, created UTC;
+- the horizon;
+- activities: id, spacecraft, type, kind, start/end UTC and sim
+  seconds, setup/teardown, pointing mode and target, station,
+  instruments, predicted geometry and resources, locked;
+- unscheduled requests with reasons;
+- the score, and the resource profiles summarised.
 
 ### 2.9 How a plan drives the simulation
 
@@ -457,14 +498,14 @@ Python `SysModel`, generalises `_CommsPointingArbitrator`:
 - Guidance chains built with `fsw.build_guidance` for every mode the
   spacecraft's plan uses: `sunSafePoint`, `hillPoint`, one
   `locationPointing` for targets and one for stations, `inertial3D`. The
-  two `locationPointing` chains read a `GroundStateMsg` the executor
-  writes: the current target's or station's position, from its geodetic
-  coordinates and the Earth's live `J20002Pfix` (the same
-  computation as `groundLocation`). `inertial3D`'s reference is set from
+  two `locationPointing` chains read a `GroundStateMsg` that the executor
+  writes. It holds the current target's or station's position, from its
+  geodetic coordinates and the Earth's live `J20002Pfix`. This is the
+  same computation as `groundLocation`. `inertial3D`'s reference is set from
   the activity.
-- At each step it finds the activity in force at the step's time
-  (binary search on start times, including the setup before it and the
-  teardown after it) and forwards that mode's `AttGuidMsg`; outside
+- At each step it finds the activity in force at the step's time. It
+  uses a binary search on start times, with the setup before it and the
+  teardown after it. It forwards that mode's `AttGuidMsg`. Outside
   activities it forwards the spacecraft's default mode. It never sets
   the attitude: `mrpFeedback` and the actuators slew.
 - It writes `DeviceStatusMsg` to each planned instrument's and the
@@ -481,25 +522,32 @@ Python `SysModel`, generalises `_CommsPointingArbitrator`:
   it skips acquisitions below the given priority. Every firing is
   logged.
 
-Maneuvers fly through the existing mechanisms: the Mission Sequence's
-maneuvers as they are, and planned maneuver activities turned into a
-Mission Sequence (propagate to the epoch, maneuver) when the scenario
-has none; station keeping as configured.
+Maneuvers fly through the existing mechanisms:
+
+- the Mission Sequence's maneuvers, as they are;
+- planned maneuver activities, turned into a Mission Sequence (propagate
+  to the epoch, maneuver) when the scenario has none;
+- station keeping, as configured.
 
 "Fly the plan" is a run of the scenario with the plan file attached
 (`spacemissionstudio plan verify scenario plan.json` or Run › Plan ›
-Fly), with the executor built in place of the spacecraft's single
-`fsw_mode` guidance; the data ledger reads the devices' status so its
+Fly). The executor is built in place of the spacecraft's single
+`fsw_mode` guidance. The data ledger reads the devices' status, so its
 count follows the switching.
 
 ### 2.10 Verification (plan versus simulation)
 
-For each activity: achieved pointing error during the activity (mean and
-maximum of the executor's log), whether the slew finished before the
-activity's start (pointing error under the convergence threshold at the
-start), the off-nadir angle and the Sun elevation from the simulated
-trajectory and attitude, the link margin and the data downlinked for a
-contact; for each resource: the simulated battery and memory against the
+For each activity:
+
+- the achieved pointing error during the activity (mean and maximum of
+  the executor's log);
+- whether the slew finished before the activity's start (pointing error
+  under the convergence threshold at the start);
+- the off-nadir angle and the Sun elevation from the simulated
+  trajectory and attitude;
+- for a contact, the link margin and the data downlinked.
+
+For each resource: the simulated battery and memory against the
 predicted profile (maximum difference). Flags beyond tolerances
 (user-set; defaults are tool conventions recorded in the decision log).
 Shown as a table and a timeline overlay; written as CSV.
@@ -509,8 +557,8 @@ Shown as a table and a timeline overlay; written as CSV.
 - What-if events (lost pass, station outage, instrument outage, extra
   request, delayed maneuver) edit a copy of the inputs.
 - Replanning from a time T: activities before T are kept as flown
-  (locked), the state at T (battery, memory) is taken from the plan's
-  profile or a run, and the scheduler runs on (T, horizon end).
+  (locked). The state at T (battery, memory) comes from the plan's
+  profile or a run. The scheduler runs on (T, horizon end).
 - Robustness batch (seeded `default_rng`, recorded): per draw, lost
   passes (probability per pass), degraded link (margin offset), pointing
   time variation (slew time scale), initial battery; the plan is
@@ -522,12 +570,17 @@ Shown as a table and a timeline overlay; written as CSV.
 
 ### 2.12 Surfaces
 
-- **GUI:** Run › Plan: the request and target lists, the Gantt (rows per
-  spacecraft and per station: activities, passes, eclipses, slews; the
-  state of charge and memory as strips below each spacecraft), edits
-  (lock, unlock, delete, move within the window, re-run around locked
-  activities), conflicts in place and in the Problems panel; Fly and
-  Verify; exports. Plan activities in the Timeline (kind "activity").
+- **GUI:** **Run › Plan**:
+  - the request and target lists;
+  - the Gantt: rows for each spacecraft and each station (activities,
+    passes, eclipses, slews), and the state of charge and memory as
+    strips below each spacecraft;
+  - edits: lock, unlock, delete, move within the window, re-run around
+    locked activities;
+  - conflicts in place and in the Problems panel;
+  - Fly and Verify; exports.
+
+  Plan activities in the Timeline (kind "activity").
   The Dashboard shows the current and next activity, the pointing mode
   and the plan's progress when a run flew a plan.
 - **CLI:** `spacemissionstudio plan opportunities|schedule|verify|export|
@@ -542,17 +595,19 @@ Shown as a table and a timeline overlay; written as CSV.
 
 The plan is a layer of its own, not compiled into Mission Sequence
 commands (O-02). The Mission Sequence is an imperative program over one
-run: propagate, burn, branch, loop; it has no notion of pointing,
-instruments, stations' capacity or resources, and its event stops make
-its timing known only when it runs. A plan is declarative, in absolute
-UTC, per spacecraft, editable item by item, checked against resources
-before any run, and flown by a module inside the run that switches
-pointing and devices at step resolution, which a sequence of
-propagate/assignment commands could only do at the cost of thousands of
-commands and a slower run. The two meet at maneuvers: the Mission
-Sequence's maneuvers are planning events the scheduler works around;
-planned maneuvers become a generated Mission Sequence when the scenario
-has none. A scenario keeps its sequence while a plan is flown.
+run: propagate, burn, branch, loop. It has no notion of pointing,
+instruments, stations' capacity or resources. Its event stops make its
+timing known only when it runs.
+
+A plan is declarative, in absolute UTC, for each spacecraft, and
+editable item by item. It is checked against resources before any run.
+A module inside the run flies it and switches pointing and devices at
+step resolution. A sequence of propagate/assignment commands could do
+this only with thousands of commands and a slower run.
+
+The two meet at maneuvers. The Mission Sequence's maneuvers are planning
+events that the scheduler works around. Planned maneuvers become a
+generated Mission Sequence when the scenario has none. A scenario keeps its sequence while a plan is flown.
 
 ## 4. Basilisk modules used
 

@@ -19,10 +19,10 @@ plan uses Basilisk's Monte Carlo framework through its public API only:
 `SimulationExecutor.applyModification`.
 
 **Constants and models.** Every new number and every new statistical
-method goes through the project's registry: parameters in
+method goes through the project's registry. Parameters are in
 `spacemissionstudio/config/parameters.py`, model choices in
-`spacemissionstudio/config/models.py` (the brief calls them
-`settings.py` and `model_choices.py`; those files do not exist here).
+`spacemissionstudio/config/models.py`. The brief calls them
+`settings.py` and `model_choices.py`; those files do not exist here.
 Each method names its source. A value without a source is "TBD".
 
 ## 1. What exists
@@ -71,8 +71,9 @@ Each method names its source. A value without a source is "TBD".
 ## 2. An engineer's walk-through, on paper
 
 The task: a 3-day LEO case like template 25. The engineer wants to know
-if the spacecraft stays above an altitude and meets a link and a battery
-requirement, with what confidence, and why some runs do not.
+three things. Does the spacecraft stay above an altitude and meet a link
+and a battery requirement? With what confidence? Why do some runs not
+meet them?
 
 | Step | What the engineer can do today | Evidence | Gap |
 |---|---|---|---|
@@ -118,16 +119,19 @@ specifications).
 | G16 | No other sampling than simple random sampling (no Latin hypercube). | `Controller.py:790` | L | 10 (with a spike) | C5 |
 
 Not a gap: speed. A case costs about 6 s for 3 days of template 25
-(126 s for 20 cases, `docs/DOCS_AUDIT.md:196`), and the batch runs one
-process per CPU when the user asks. The default of one process is a
+(126 s for 20 cases, `docs/DOCS_AUDIT.md:196`). The batch runs one
+process for each CPU when the user asks. The default of one process is a
 usability point (G15, B8), not a speed problem of the engine.
 
 ## 4. Phase A: outcomes, requirements, reproduce a case
 
-**Goal:** after phase A the engineer can state a requirement, see how
-many runs meet it, read the probability of not meeting it with an exact
-upper bound at a confidence the engineer chose, see what a failed or
-crashed run drew, and open any case as a normal run.
+**Goal:** after phase A the engineer can do these things:
+
+- state a requirement and see how many runs meet it;
+- read the probability of not meeting it, with an exact upper bound at
+  a confidence that the engineer chose;
+- see what a failed or crashed run drew;
+- open any case as a normal run.
 
 **Size:** about 11.5 hours, in two pull requests:
 
@@ -141,18 +145,22 @@ Commits name `SRS-F-13` (Monte Carlo dispersions,
 
 ### A1. Per-run outcomes (3 h)
 
-**What.** Each run computes its headline figures, the same as Results ›
-Overview for a single run (`engine/run_summary.overview_figures`): run
-length, delta-V, propellant used, mean semi-major axis change, lowest
-link margin, lowest battery charge, passes, contact time, eclipses,
-eclipse time, data downlinked, lowest and highest altitude, orbital
-period. A figure appears only when the run recorded its source, as for a
-single run.
+**What.** Each run computes its headline figures, the same as
+**Results › Overview** for a single run
+(`engine/run_summary.overview_figures`):
+
+- run length, delta-V, propellant used, mean semi-major axis change;
+- lowest link margin, lowest battery charge;
+- passes, contact time, eclipses, eclipse time, data downlinked;
+- lowest and highest altitude, orbital period.
+
+A figure appears only when the run recorded its source, as for a single
+run.
 
 **How.**
 - `_execute_sim` keeps the `ResultSet` that `service.run()` or
   `MissionEngine.run()` returns (today it is dropped,
-  `engine/monte_carlo.py:437-439`) and stores the figures' keys, values
+  `engine/monte_carlo.py:437-439`). It stores the figures' keys, values
   and units on the sim object.
 - A module-level retention function, added with
   `RetentionPolicy.addRetentionFunction` (Basilisk 2.12.0
@@ -161,10 +169,10 @@ single run.
   `run<N>.data` file the app already reads back (S-04 unchanged).
 - `collect_batch` reads them. `MonteCarloBatch` gets `outcomes` (one
   dict per successful run) and `outcome_units`.
-- When the altitude does not vary (the figure is then "altitude", not
-  "lowest altitude" and "highest altitude",
-  `engine/run_summary.py:376-383`), the outcome keeps its value as both
-  lowest and highest. So every run has the same keys.
+- The altitude can be constant. The figure is then "altitude", not
+  "lowest altitude" and "highest altitude"
+  (`engine/run_summary.py:376-383`). The outcome then keeps its value as
+  both lowest and highest. So every run has the same keys.
 - The summary JSON gains the optional keys `outcomes` and
   `outcome_units` (MC-3: format stays 1).
 - GUI: the Runs table gets one column per outcome, after the drawn
@@ -177,8 +185,8 @@ single run.
 **File format.** Summary JSON: two optional keys. No scenario change.
 
 **Acceptance.**
-- A 2-run batch of template 25 (0.05 days) has, for each run, the same
-  figures as `run_summary.overview_figures` of a plain run of that
+- Take a 2-run batch of template 25 (0.05 days). Each run has the same
+  figures as `run_summary.overview_figures` of a plain run with that
   case's draws (A3 makes that run).
 - An older summary without `outcomes` still opens; the Runs table has no
   outcome columns then.
@@ -195,18 +203,22 @@ columns and CSV.
 ### A2. Requirements and the probability of not meeting them (4.5 h)
 
 **What.** The scenario can state requirements on the outcomes. For each
-requirement the batch shows: the runs evaluated, the runs that do not
-meet it, the estimated probability of not meeting it (k/N), and an
-exact one-sided upper bound on that probability at the confidence the
-user gave. When the user also gives an allowed probability, a verdict:
-"met" when the upper bound is at or below it, else "not shown".
+requirement the batch shows:
+
+- the runs evaluated, and the runs that do not meet it;
+- the estimated probability of not meeting it (k/N);
+- an exact one-sided upper bound on that probability, at the confidence
+  that the user gave.
+
+The user can also give an allowed probability. Then the batch shows a
+verdict: "met" when the upper bound is at or below it, else "not shown".
 
 **Schema** (`MonteCarloRequirementConfig`, in
 `monte_carlo.requirements`, a list):
 
 | Field | Type | Meaning |
 |---|---|---|
-| `name` | text | The requirement's label, unique in the list (e.g. "R-ALT-01"). |
+| `name` | text | The requirement's label, unique in the list (for example "R-ALT-01"). |
 | `spacecraft` | text | A spacecraft of the scenario. |
 | `outcome` | text | An outcome key of A1 (`lowest_altitude`, `lowest_battery_charge`, ...). The schema keeps the list and each unit (`MONTE_CARLO_OUTCOMES`), in step with `engine/run_summary.py` (a test checks it). |
 | `at_least` or `at_most` | number | The limit, in the outcome's unit. Exactly one of the two. |
@@ -216,11 +228,13 @@ user gave. When the user also gives an allowed probability, a verdict:
 **Statistics** (MC-5). With N evaluated runs and k runs that do not
 meet the requirement:
 - the estimate is k/N;
-- the bound is the one-sided Clopper-Pearson upper limit: the
-  probability p at which the binomial probability of k or fewer
-  failures in N runs equals 1 - C. Source: C. J. Clopper and E. S.
-  Pearson, "The use of confidence or fiducial limits illustrated in the
-  case of the binomial", Biometrika 26(4), 1934, pp. 404-413. It is
+- the bound is the one-sided Clopper-Pearson upper limit. It is the
+  probability p at which the binomial probability of k or fewer failures
+  in N runs equals 1 - C.
+
+  Source: C. J. Clopper and E. S.
+  Pearson; "The use of confidence or fiducial limits illustrated in the
+  case of the binomial"; Biometrika 26(4), 1934, pp. 404-413. It is
   computed by bisection on the binomial sum (`math.lgamma`, no table, no
   SciPy). For k = 0 it equals 1 - (1 - C)^(1/N), which a test checks.
 - The method is registered as a model choice,
@@ -241,10 +255,10 @@ column; it is not in N.
   dispersions, with the same list-and-form pattern
   (`gui/monte_carlo_editor.py`). The outcome is a combo box of the
   outcome labels with units.
-- Results › Monte Carlo: a "Requirements" tab, a `DataTable`:
-  requirement, limit with unit, evaluated, not met (of which crashed),
-  estimate, upper bound at C, allowed, verdict (icon and text, never
-  colour alone). A tile "Requirements met: m of r" when any has an
+- **Results › Monte Carlo**: a "Requirements" tab, a `DataTable`. Its
+  columns: requirement, limit with unit, evaluated, not met (of which
+  crashed), estimate, upper bound at C, allowed, verdict (icon and text,
+  never colour alone). A tile "Requirements met: m of r" when any has an
   allowed probability.
 - Runs table: a column "Meets all requirements" (yes, no, not
   evaluated).
@@ -257,9 +271,9 @@ first (MC-10).
 **File format.**
 - Scenario schema 5 to 6: the optional `monte_carlo.requirements` list.
   The migration only sets the version, as B-01 did for 5 (commit
-  `9bc3937`): the templates' `schema_version` line changes,
-  `tests/data/scenario_hashes.json` is recorded again,
-  `docs/changes.md` says why, the golden outputs do not change.
+  `9bc3937`). The templates' `schema_version` line changes;
+  `tests/data/scenario_hashes.json` is recorded again;
+  `docs/changes.md` says why; the golden outputs do not change.
 - Summary JSON: the optional key `requirements` (the definitions the
   batch was run with), so an opened batch reads the same later, as
   `spread_statistic` does. The verdicts are computed when the batch is
@@ -267,9 +281,9 @@ first (MC-10).
 
 **Acceptance.**
 - A version 5 file opens unchanged and records no migrated value.
-- A requirement on an unknown spacecraft or outcome, with both or
-  neither of `at_least` and `at_most`, or with a confidence outside
-  (0, 1), is refused with a message that names the field.
+- A message that names the field refuses a requirement with one of
+  these: an unknown spacecraft or outcome; both or neither of
+  `at_least` and `at_most`; a confidence outside (0, 1).
 - The bound for (k, N, C) matches the closed form for k = 0, is
   monotonic in k and C, and equals 1 for k = N.
 - A batch with a crashed run counts it in k and shows it apart.
@@ -288,8 +302,8 @@ Requirements tab, an empty state with its action).
 ### A3. Reproduce one case (3 h)
 
 **What.** Any case of a batch, successful or crashed, runs again as a
-normal run and opens in Results with every series, the events and the
-Overview. A crashed case shows its error in full.
+normal run. It opens in **Results** with every series, the events and
+the **Overview**. A crashed case shows its error in full.
 
 **How** (MC-7).
 - `engine.monte_carlo.replay_case(scenario, archive_dir, case,
@@ -316,9 +330,9 @@ Overview. A crashed case shows its error in full.
 `monte_carlo_case` key. No scenario change.
 
 **Acceptance.**
-- For a 2-run batch of template 25 (0.05 days), the replayed case's
-  position agrees with the batch summary at every kept sample to
-  1e-6 m, for both cases (`thread_count` 1 and 2).
+- Take a 2-run batch of template 25 (0.05 days). The position of the
+  replayed case agrees with the batch summary at every kept sample to
+  1e-6 m. This is true for both cases (`thread_count` 1 and 2).
 - A changed scenario is refused with both hashes in the message.
 - A crashed case (forced in a test) raises its own error.
 
@@ -344,12 +358,15 @@ output is unchanged.
 
 ### Phase A records
 
-`docs/DECISIONS.md` (the MC section, updated with what was built),
-CHANGELOG "Unreleased", User Manual section 10 and the how-to (then
-`scripts/sync_help.py`), `docs/models/monte-carlo-statistics.md` (the
-bound), `scripts/build_field_help.py` and
-`scripts/build_config_defaults.py` outputs, the ICD (scenario fields,
-CLI, ICD-02), `compliance/tools/build_test_specs.py`, HISTORY.
+- `docs/DECISIONS.md` (the MC section, updated with what was built);
+- CHANGELOG "Unreleased";
+- User Manual section 10 and the how-to (then `scripts/sync_help.py`);
+- `docs/models/monte-carlo-statistics.md` (the bound);
+- the outputs of `scripts/build_field_help.py` and
+  `scripts/build_config_defaults.py`;
+- the ICD (scenario fields, CLI, ICD-02);
+- `compliance/tools/build_test_specs.py`;
+- HISTORY.
 
 ## 5. Phase B: insight and trust (about 18 hours)
 
@@ -366,8 +383,10 @@ CLI, ICD-02), `compliance/tools/build_test_specs.py`, HISTORY.
 | B9 A template | A requirement on template 25, or a new template 37 that shows the phase A and B features (Q7). | Golden files: as the owner decides. | 1 |
 
 **File format in phase B.** Scenario: `monte_carlo.seed` (optional) and
-the thermal Monte Carlo's `confidence` (optional): one schema step, 6 to
-7, version only, unless the owner folds B1 into phase A's step (Q2).
+the thermal Monte Carlo's `confidence` (optional). They need one schema
+step, 6 to 7, version only. The owner can also fold B1 into phase A's
+step (Q2).
+
 Summary JSON: optional `seed`. A new report file (`kind:
 monte_carlo_report`). CLI: `--summarize`, `--report`, `--runs`,
 `--processes`. Parameters and models: `monte_carlo.sensitivity_measure`,
@@ -406,10 +425,12 @@ comes from `space_weather.atmosphere_model`:
 | `tabular` | `tabularAtmosphere.TabularAtmosphere` | `altList`, `rhoList`, `tempList` from one of Basilisk's published tables (`engine/atmosphere_tables.py`) |
 
 Each spacecraft with drag gets a geodetic proxy state
-(`engine/geodetic_atmosphere.py`, a Python `SysModel` at priority 395),
-then the model (390) writes `envOutMsgs[i]` (`AtmoPropsMsg`:
-`neutralDensity`, `localTemp`), which the drag effector reads through
-`atmoDensInMsg` (priority 100). The sphere drag
+(`engine/geodetic_atmosphere.py`, a Python `SysModel` at priority 395).
+Then the model (390) writes `envOutMsgs[i]` (`AtmoPropsMsg`:
+`neutralDensity`, `localTemp`). The drag effector reads it through
+`atmoDensInMsg` (priority 100).
+
+The sphere drag
 (`dragDynamicEffector`) and the facet drag (`facetDragDynamicEffector`)
 both read it. With `model_analyses.surface_exposure`, a recorder keeps
 the same message for the atomic-oxygen fluence. Drag is Earth only.
@@ -456,14 +477,14 @@ Controller's path is `get_density_scale().scale`. No change to Basilisk.
 
 **Measured here** (template 25, Linux container).
 - Over 0.05 day at 400 km (NRLMSISE-00), the run at scale 2 is
-  18.36 m from the run without drag (scale 0), the run at scale 1 is
+  18.36 m from the run without drag (scale 0). The run at scale 1 is
   9.18 m from it: a ratio of 2.00001.
 - For each model, the density that drag reads is the model's times the
   scale, to the last bit, at every step; at scale 1 the run is
   identical to a run built without the module.
 - A 0.5-day run took 0.80 and 0.81 s with the module and 0.73 and
-  0.75 s without it (the second and third of three runs each; the first
-  includes the start-up): about 0.06 s, or 8 %, more. A batch without
+  0.75 s without it: about 0.06 s, or 8 %, more. These are the second
+  and third of three runs each; the first includes the start-up. A batch without
   the quantity does not build the module.
 
 ## 7. File format changes, per phase
@@ -477,8 +498,8 @@ Controller's path is `get_density_scale().scale`. No change to Basilisk.
 **Why each change.** A requirement belongs to the scenario, so it is
 shared and kept with the dispersions it is judged against. A version
 step marks files that older versions would refuse by an unknown key, as
-5 did. The summary keeps format 1 because each new key is optional: an
-older version opens a new batch and ignores what it does not know, and a
+5 did. The summary keeps format 1 because each new key is optional. An
+older version opens a new batch and ignores what it does not know. A
 new version opens an old batch without them.
 
 ## 8. Risks
@@ -517,19 +538,24 @@ new version opens an old batch without them.
   by doing B1 in phase A (+2 h), or two steps (proposed)?
 - **Q3** Replaying a case when the scenario changed since the batch:
   refuse (proposed, MC-7), or run it with a warning?
-- **Q4** The confidence of a bound: given by the user per requirement,
-  with no default (proposed, MC-5), or a project parameter with a
-  default the owner names?
+- **Q4** The confidence of a bound: does the user give it for each
+  requirement, with no default (proposed, MC-5)? Or is it a project
+  parameter with a default that the owner names?
 - **Q5** Exit code 5 from `monte-carlo` when a requirement is not shown
   met (proposed, MC-10): acceptable for scripts that call it today?
 - **Q6** Phase C: which dispersions first (maneuver errors, thrusters,
   wheels, density)? *Answer (the owner, 2026-11-24; MC-36): in this
-  order: 1. atmospheric density (a scale on the density, or on F10.7 and
-  Ap); 2. maneuver execution errors of the Mission Sequence's impulsive
-  and Lambert burns, magnitude and direction (the Mission Sequence draws
-  them); 3. thruster force and misalignment; 4. reaction-wheel friction
-  and bias; 5. propellant load and centre-of-mass offset. Each item
-  starts with a short spike.*
+  order:*
+
+  1. *atmospheric density (a scale on the density, or on F10.7 and Ap);*
+  2. *maneuver execution errors of the Mission Sequence's impulsive and
+     Lambert burns, magnitude and direction (the Mission Sequence draws
+     them);*
+  3. *thruster force and misalignment;*
+  4. *reaction-wheel friction and bias;*
+  5. *propellant load and centre-of-mass offset.*
+
+  *Each item starts with a short spike.*
 - **Q7** A template for the new features: change template 25 (its
   golden file changes) or add template 37? *Provisional answer (MC-34):
   template 37 is added; template 25 and every golden file stay as they

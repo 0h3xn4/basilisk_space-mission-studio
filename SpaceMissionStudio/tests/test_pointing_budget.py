@@ -548,3 +548,47 @@ def test_the_user_manual_s_pointing_example_is_valid(tmp_path, capsys):
     assert out.startswith("my-sat: pointing error budget, 1 requirement(s), 2 contributor(s)")
     assert "    st-1 noise about x: share 1, mean 0 arcsec, std 5 arcsec" not in out  # a knowledge contributor
     assert "    thermal distortion about x: share 1, mean 0 arcsec, std 2.828 arcsec" in out  # 4 / sqrt(2)
+
+
+# -- a gyroscope's angle error over the time between attitude fixes (PE-21) ---------------------------------------
+
+def test_a_gyroscope_gets_the_random_walk_angle_of_its_rate_noise_over_the_time_between_fixes():
+    """Hand case: imu-1's rate noise 1e-5 rad/s is for a 1 s tick. Over 100 s
+    between attitude fixes it builds up 1e-5 * sqrt(100 * 1) = 1e-4 rad =
+    20.626480624709636 arcsec (1 rad = 206264.80624709636 arcsec), about
+    each axis. The source names the rule, the tick and the time's source."""
+    sc = _sensor_spacecraft()
+    pointing = sc.budgets.pointing
+    pointing.attitude_fix_interval_s = SourcedValue(100.0, "star tracker update plan rev A")
+    gyro = next(c for c in pb.sensor_contributors(sc, pointing) if c.sensor == "imu-1")
+    assert set(gyro.spread_arcsec) == {"x", "y", "z"}
+    for value in gyro.spread_arcsec.values():
+        assert not value.placeholder
+        assert value.value == pytest.approx(20.626480624709636, rel=1e-12)
+        assert value.source.startswith(f"scenario: {sc.name}.sensors[imu-1].params.gyro_noise_rad_s; as an angle: ")
+        assert "1e-05 rad/s x sqrt(100 s x 1 s)" in value.source and "1 s tick" in value.source
+        assert value.source.endswith("time between attitude fixes: star tracker update plan rev A")
+    assert pb.gyro_angle_error_rad(1e-5, 100.0) == pytest.approx(1e-4, rel=1e-15)
+    assert pb.gyro_angle_error_rad(4.4e-5, 0.25) == pytest.approx(2.2e-5, rel=1e-15)  # sqrt(0.25) = 0.5
+    pointing.contributors.append(gyro)
+    sc.budgets.validate(sc.name, sc)
+
+
+def test_a_gyroscope_stays_tbd_while_the_time_between_fixes_is_not_given_or_is_tbd():
+    """No time, or a time that is a placeholder: the gyroscope's angle error
+    is "TBD", never a guess, with its rate noise in the source."""
+    for interval in (None, SourcedValue(None, "TBD"), SourcedValue(60.0, "TBD")):
+        sc = _sensor_spacecraft()
+        sc.budgets.pointing.attitude_fix_interval_s = interval
+        gyro = next(c for c in pb.sensor_contributors(sc, sc.budgets.pointing) if c.sensor == "imu-1")
+        value = gyro.spread_arcsec["x"]
+        assert value.placeholder and value.value is None
+        assert value.source.startswith("TBD: rate noise 1e-05 rad/s (scenario: ")
+
+
+def test_a_gyroscope_without_a_rate_noise_stays_tbd_with_a_time_between_fixes():
+    sc = _sensor_spacecraft()
+    sc.sensors[1].params.pop("gyro_noise_rad_s")
+    sc.budgets.pointing.attitude_fix_interval_s = SourcedValue(100.0, "plan")
+    gyro = next(c for c in pb.sensor_contributors(sc, sc.budgets.pointing) if c.sensor == "imu-1")
+    assert gyro.spread_arcsec["x"].placeholder and "gyro_noise_rad_s is not given" in gyro.spread_arcsec["x"].source

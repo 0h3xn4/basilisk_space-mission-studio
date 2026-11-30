@@ -564,6 +564,20 @@ SENSOR_NOISE = {"star_tracker": "noise_arcsec", "imu": "gyro_noise_rad_s", "coar
 #: [deg] The sun angle at which a sun sensor's output noise is turned into an angle: the angle the device
 #: catalog derives its sun sensors' output noise at (engine.device_catalog, the SS200 and nanoSSOC entries).
 SUN_SENSOR_REFERENCE_ANGLE_DEG = 45.0
+#: [s] The tick the device catalog states a gyroscope's rate noise ``gyro_noise_rad_s`` for: it converts the
+#: published angle random walk for a 1 s tick (engine.device_catalog, the gyroscope entries).
+GYRO_NOISE_TICK_S = 1.0
+
+
+def gyro_angle_error_rad(noise_rad_s: float, interval_s: float) -> float:
+    """[rad] The 1-sigma angle error that a gyroscope's rate noise builds
+    up between two attitude fixes (decision PE-21): a random walk of
+    ``interval_s / GYRO_NOISE_TICK_S`` independent ticks, each with an
+    angle error of ``noise_rad_s * GYRO_NOISE_TICK_S``, so
+    ``noise_rad_s * sqrt(interval_s * GYRO_NOISE_TICK_S)``. With the
+    catalog's 1 s tick this is the angle random walk [rad/sqrt(s)] times
+    the square root of the interval [s]."""
+    return noise_rad_s * math.sqrt(interval_s * GYRO_NOISE_TICK_S)
 
 
 def _noise_source(sc, sensor, key: str) -> tuple:
@@ -582,18 +596,20 @@ def _noise_source(sc, sensor, key: str) -> tuple:
     return float(value), f"scenario: {where}"
 
 
-def sensor_contributor(sc, sensor):
+def sensor_contributor(sc, sensor, fix_interval=None):
     """The knowledge contributor of a star tracker, gyroscope or sun sensor
     of ``sc`` (a ``schema.budgets.PointingContributorConfig``, arcsec), or
-    None for another kind (PE-15):
+    None for another kind (PE-15, PE-21):
 
     * a star tracker: its 1-sigma ``noise_arcsec`` about each axis;
     * a sun sensor: its output noise as an angle, ``noise_std /
       sin(45 deg)`` [rad] (:data:`SUN_SENSOR_REFERENCE_ANGLE_DEG`), about
       each axis;
-    * a gyroscope: "TBD" about each axis, its rate noise in the source: the
-      angle error it gives depends on the time between attitude fixes,
-      which the scenario does not state.
+    * a gyroscope: the angle error its rate noise builds up over the time
+      between attitude fixes ``fix_interval`` (a ``SourcedValue`` [s], the
+      pointing budget's ``attitude_fix_interval_s``), by
+      :func:`gyro_angle_error_rad`, about each axis; "TBD", with its rate
+      noise in the source, while that time is not given or is TBD.
     """
     from ..schema.budgets import POINTING_AXES, PointingContributorConfig, SourcedValue
 
@@ -602,10 +618,17 @@ def sensor_contributor(sc, sensor):
         return None
     value, source = _noise_source(sc, sensor, key)
     if sensor.kind == "imu":
-        if value is not None:
-            source = (f"TBD: rate noise {value:g} rad/s ({source}); the angle error it gives depends on the time "
-                      "between attitude fixes")
-        value = None
+        interval = fix_interval.known if fix_interval is not None else None
+        if value is not None and interval is not None:
+            source = (f"{source}; as an angle: random walk of the rate noise over the time between attitude fixes, "
+                      f"{value:g} rad/s x sqrt({interval:g} s x {GYRO_NOISE_TICK_S:g} s) (the rate noise is for a "
+                      f"{GYRO_NOISE_TICK_S:g} s tick); time between attitude fixes: {fix_interval.source}")
+            value = rad_to_arcsec(gyro_angle_error_rad(value, interval))
+        else:
+            if value is not None:
+                source = (f"TBD: rate noise {value:g} rad/s ({source}); the angle error it gives depends on the "
+                          "time between attitude fixes")
+            value = None
     elif sensor.kind == "coarse_sun_sensor" and value is not None:
         angle = math.sin(math.radians(SUN_SENSOR_REFERENCE_ANGLE_DEG))
         source = (f"{source}; as an angle: {value:g} / sin({SUN_SENSOR_REFERENCE_ANGLE_DEG:g} deg), the catalog's "
@@ -626,7 +649,7 @@ def sensor_contributors(sc, pointing) -> list:
     for sensor in sc.sensors:
         if sensor.name in have:
             continue
-        contributor = sensor_contributor(sc, sensor)
+        contributor = sensor_contributor(sc, sensor, pointing.attitude_fix_interval_s)
         if contributor is None:
             continue
         stem, number_ = contributor.name, 2

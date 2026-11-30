@@ -61,11 +61,13 @@ def _section(pointing=None, version=BUDGETS_VERSION) -> dict:
     return data
 
 
-def test_the_version_is_2():
-    """The section's own version steps by one for ``pointing`` (PE-2): the
-    scenario's schema version does not change, so no template changes."""
-    assert BUDGETS_VERSION == 2
-    assert budgets_schema.SECTION_MIGRATIONS == {1: budgets_schema._migrate_1_to_2}
+def test_the_version_is_3():
+    """The section's own version steps by one for ``pointing`` (PE-2) and
+    by one for the time between attitude fixes (PE-21): the scenario's
+    schema version does not change."""
+    assert BUDGETS_VERSION == 3
+    assert budgets_schema.SECTION_MIGRATIONS == {1: budgets_schema._migrate_1_to_2,
+                                                 2: budgets_schema._migrate_2_to_3}
 
 
 def test_the_subsection_round_trips_and_saves_only_what_it_sets(tmp_path):
@@ -76,7 +78,7 @@ def test_the_subsection_round_trips_and_saves_only_what_it_sets(tmp_path):
     assert again.spacecraft[0].budgets == scenario.spacecraft[0].budgets
     assert scenario_text(again) == path.read_text(encoding="utf-8")
     saved = json.loads(path.read_text(encoding="utf-8"))["spacecraft"][0]["budgets"]
-    assert saved["version"] == 2 and saved["pointing"] == POINTING  # defaults are left out
+    assert saved["version"] == 3 and saved["pointing"] == POINTING  # defaults are left out
     second = saved["pointing"]["requirements"][1]
     assert set(second) == {"name", "limit_arcsec", "probability", "kind"}  # no window, no modes, defaults left out
 
@@ -100,7 +102,7 @@ def test_a_new_requirement_has_no_probability():
 
 # -- the migration ------------------------------------------------------------------------------------------------
 
-def test_a_version_1_section_opens_as_version_2_with_nothing_else_changed(tmp_path):
+def test_a_version_1_section_opens_at_the_current_version_with_nothing_else_changed(tmp_path):
     """A file of 2.15.0 (section version 1, no pointing) opens, through the
     file loader and through ``Scenario.from_dict``; saved again, only the
     version changes."""
@@ -111,9 +113,9 @@ def test_a_version_1_section_opens_as_version_2_with_nothing_else_changed(tmp_pa
     direct = Scenario.from_dict(fx.scenario_data(old))
     current = fx.scenario(fx.section())
     assert loaded.spacecraft[0].budgets == direct.spacecraft[0].budgets == current.spacecraft[0].budgets
-    assert loaded.spacecraft[0].budgets.version == 2 and loaded.spacecraft[0].budgets.pointing is None
+    assert loaded.spacecraft[0].budgets.version == 3 and loaded.spacecraft[0].budgets.pointing is None
     saved = loaded.to_dict()["spacecraft"][0]["budgets"]
-    assert saved == {**old, "version": 2}
+    assert saved == {**old, "version": 3}
 
 
 def test_the_older_sbs_example_still_opens():
@@ -121,11 +123,11 @@ def test_the_older_sbs_example_still_opens():
     section, as 2.15.0 wrote it."""
     data = fx.sbs_clean_section()
     assert data["version"] == 1
-    assert fx.scenario(data).spacecraft[0].budgets.version == 2
+    assert fx.scenario(data).spacecraft[0].budgets.version == 3
 
 
-@pytest.mark.parametrize(("given", "result"), [({"version": 1}, {"version": 2}), ({"version": 2}, {"version": 2}),
-                                                ({"version": 3}, {"version": 3}), ({"version": "1"}, {"version": "1"}),
+@pytest.mark.parametrize(("given", "result"), [({"version": 1}, {"version": 3}), ({"version": 2}, {"version": 3}),
+                                                ({"version": 3}, {"version": 3}), ({"version": 4}, {"version": 4}), ({"version": "1"}, {"version": "1"}),
                                                 ({"version": True}, {"version": True}), ({}, {})])
 def test_migrate_section_steps_only_known_versions(given, result):
     """An unknown version is left for the validation to name."""
@@ -133,8 +135,8 @@ def test_migrate_section_steps_only_known_versions(given, result):
 
 
 def test_a_newer_section_is_refused_by_name():
-    with pytest.raises(ScenarioValidationError, match=r"budgets: version 3 is not one this version reads \(it reads 2\)"):
-        fx.scenario(fx.section(version=3))
+    with pytest.raises(ScenarioValidationError, match=r"budgets: version 4 is not one this version reads \(it reads 3\)"):
+        fx.scenario(fx.section(version=4))
 
 
 def test_a_scenario_without_pointing_saves_as_before():
@@ -218,3 +220,44 @@ def test_a_section_with_only_a_pointing_budget_has_no_power_finding():
     warnings = [w for w in scenario_checks.plausibility_warnings(scenario)
                 if (getattr(w, "rule_id", "") or "").startswith("budget.")]
     assert warnings == []
+
+
+# -- the time between attitude fixes (version 3, PE-21) ------------------------------------------------------------
+
+def test_the_time_between_attitude_fixes_round_trips_and_is_left_out_when_not_given(tmp_path):
+    pointing = {**POINTING, "attitude_fix_interval_s": fx.sourced(120.0, "star tracker update plan rev A")}
+    scenario = fx.scenario(_section(pointing))
+    assert scenario.spacecraft[0].budgets.pointing.attitude_fix_interval_s == budgets_schema.SourcedValue(
+        120.0, "star tracker update plan rev A")
+    path = tmp_path / "fixes.json"
+    scenario.save(path)
+    saved = json.loads(path.read_text(encoding="utf-8"))["spacecraft"][0]["budgets"]["pointing"]
+    assert saved == pointing
+    assert load_scenario(path).spacecraft[0].budgets == scenario.spacecraft[0].budgets
+    placeholder = fx.scenario(_section({**POINTING, "attitude_fix_interval_s": fx.sourced(None, "TBD")}))
+    assert placeholder.spacecraft[0].budgets.pointing.attitude_fix_interval_s.placeholder
+    assert "attitude_fix_interval_s" not in fx.scenario(_section()).to_dict()["spacecraft"][0]["budgets"]["pointing"]
+
+
+@pytest.mark.parametrize(("value", "match"), [
+    (fx.sourced(0.0, "plan"), r"pointing: attitude_fix_interval_s: value must be above 0"),
+    (fx.sourced(-5.0, "plan"), r"pointing: attitude_fix_interval_s: value must be above 0"),
+    (fx.sourced(30.0, " "), r"pointing: attitude_fix_interval_s: a number needs a source"),
+])
+def test_a_time_between_attitude_fixes_of_0_or_without_a_source_is_refused(value, match):
+    with pytest.raises(ScenarioValidationError, match=match):
+        fx.scenario(_section({**POINTING, "attitude_fix_interval_s": value}))
+
+
+def test_a_version_2_section_opens_as_version_3_with_nothing_else_changed(tmp_path):
+    """A file of 2.17.0 (section version 2, a pointing budget without the
+    time between attitude fixes) opens; saved again, only the version
+    changes."""
+    old = _section(version=2)
+    path = tmp_path / "v2.json"
+    path.write_text(json.dumps(fx.scenario_data(old)), encoding="utf-8")
+    loaded = load_scenario(path)
+    assert loaded.spacecraft[0].budgets.version == 3
+    assert loaded.spacecraft[0].budgets.pointing.attitude_fix_interval_s is None
+    assert loaded.to_dict()["spacecraft"][0]["budgets"] == {**old, "version": 3}
+    assert budgets_schema._migrate_2_to_3({"version": 2, "pointing": {}}) == {"version": 3, "pointing": {}}

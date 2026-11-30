@@ -1,25 +1,28 @@
 # The Python API
 
-`spacemissionstudio.api` is the stable way to script SpaceMissionStudio:
-load and check a scenario, run it, and compute what the app computes from
-it. It uses the same engine as the app and the command line, so a number
-from a script is the number the app shows.
+`spacemissionstudio.api` is the stable interface for scripts. A script
+can load and check a scenario, run it, and compute what the app computes
+from it. The API uses the same engine as the app and the command line.
+Thus a number from a script is the number that the app shows.
 
-The examples below are run by the tests (`tests/test_api.py`) exactly as
-written, so they work with this version.
+The tests (`tests/test_api.py`) run the examples on this page exactly as
+they are written. Thus the examples work with this version.
 
 ## Stability
 
-`API_VERSION` is 1. Every name in `api.__all__` keeps its name, arguments
-and meaning within an API version; a change that breaks a script raises
-the version and is listed in the changelog. The objects the functions
-return are the engine's own (`Scenario`, `ResultSet`, `EndOfLife`,
-`Budget`, ...): their documented fields are part of the API, the ones
-whose names start with `_` are not.
+`API_VERSION` is 1.
 
-Without Basilisk, `template`, `load`, `validate`, `assumptions`,
-`compare`, `design_checks`, `power_budget` and `pointing_budget` work;
-the others need it.
+- Every name in `api.__all__` keeps its name, its arguments and its
+  meaning in one API version.
+- A change that breaks a script increases the version. The changelog
+  lists the change.
+- The functions return the engine's own objects (`Scenario`,
+  `ResultSet`, `EndOfLife`, `Budget`, ...). Their documented fields are
+  part of the API. The fields whose names start with `_` are not.
+
+Without Basilisk, these functions work: `template`, `load`, `validate`,
+`assumptions`, `compare`, `design_checks`, `power_budget` and
+`pointing_budget`. The other functions need Basilisk.
 
 ## The functions
 
@@ -30,14 +33,14 @@ the others need it.
 | `validate(scenario)` | warnings | The pre-run checks (each a `Finding` with its `rule_id`); raises `ScenarioValidationError` when the scenario cannot run |
 | `assumptions(scenario=None)` | `{name: value}` | Every named parameter with the value in effect |
 | `run(scenario, out_dir=None, allow_scripts=False)` | `ResultSet` | Runs it (its Mission Sequence when it has one); with `out_dir`, writes the CSVs and `provenance.json`; `allow_scripts=True` runs its `script_block` commands (unrestricted Python: only for files you trust) |
-| `summary(result)` | `[Figure]` | The headline figures (Results > Overview), each with its `trace` |
+| `summary(result)` | `[Figure]` | The headline figures (**Results › Overview**), each with its `trace` |
 | `lifetime(scenario, spacecraft=None, result=None, **options)` | `EndOfLife` | The orbital lifetime (End of Life); from the end of `result` when given. Options: `deorbit_perigee_km`, `max_years`, `forecast_percentile`, `drag_coeff`, `propellant_kg` |
 | `budget(scenario, spacecraft=None, result=None)` | `Budget` | The delta-V and propellant budget (ESA AD10) |
 | `launch_delays(scenario, spacecraft=None, result=None)` | `LaunchDelaySweep` | The budget for launches up to five years late |
 | `altitude_trade(scenario, spacecraft=None, altitudes_km=None, result=None)` | `AltitudeTrade` | The sweep at each altitude, against the tank |
 | `monte_carlo(scenario, archive_dir, allow_scripts=False, overwrite=False)` | `MonteCarloBatch` | The scenario's Monte Carlo batch, archived with its provenance; raises `MonteCarloError` when it has none; `overwrite=True` replaces an earlier batch in `archive_dir` |
 | `monte_carlo_case(scenario, archive_dir, case, out_dir=None, allow_scripts=False)` | `ResultSet` | Case `case` of the batch in `archive_dir` run again as a plain run, with the same draws and seeds, so the same outcomes; its provenance names the batch (`monte_carlo_case`); raises `MonteCarloCaseRefused` when the scenario changed since the batch (both SHA-256 hashes named) or the batch has no such case |
-| `compare(a_scenario, a_result, b_scenario, b_result)` | `Comparison` | Two runs side by side (Results > Compare) |
+| `compare(a_scenario, a_result, b_scenario, b_result)` | `Comparison` | Two runs side by side (**Results › Compare**) |
 | `design_checks(scenario, spacecraft=None, samples=None, base_dir=None)` | `DesignReport` | The 3D model's design checks: field-of-view obstruction, thruster authority and plumes, mass budget, launcher envelope, and their `findings()` |
 | `power_budget(scenario, spacecraft=None)` | `PowerBudget` | The static power budget of the spacecraft's `budgets` section per system mode: each mode's items, subsystems, buses and totals (load, with margins, at the source; `None` for unknown), the numbers used with their sources, the findings and `duty_cycle_average()` |
 | `pointing_budget(scenario, spacecraft=None)` | `PointingBudget` | The pointing error budget of the spacecraft's `budgets.pointing` section: per requirement the value at its probability, the limit and the margin (radians in `results`, arcsec in `rows()`; `None` for "TBD"), its status, and the contributors that enter it with their share (`term_rows()`) |
@@ -76,14 +79,14 @@ for figure in api.summary(result):
 print(result.provenance.scenario_sha256)
 ```
 
-`out_dir` holds one CSV per series (SI units, elapsed TDB seconds since
-the epoch) and `provenance.json`, as `spacemissionstudio run --out-dir`
-writes them.
+`out_dir` holds one CSV file for each series and `provenance.json`. The
+CSV files use SI units and elapsed TDB seconds from the epoch.
+`spacemissionstudio run --out-dir` writes the same files.
 
 ## Change an assumption
 
 A project configuration file sets the parameters
-([Change a parameter](user-manual/project-configuration.md)); a script can
+([Change a parameter](user-manual/project-configuration.md)). A script can
 read the values in effect:
 
 ```python
@@ -107,30 +110,27 @@ print(trace.equation, [(q.name, q.value, q.unit, q.source) for q in trace.inputs
 api.write("lifetime.json", api.record(scenario, end))
 ```
 
-The record holds the inputs, the model and its rules, the results with
-how each was computed, the decay curve, the warnings and the provenance:
-the same file `spacemissionstudio lifetime --out` writes.
+The record is the same file that `spacemissionstudio lifetime --out`
+writes. It holds these items:
 
-`api.design_checks(scenario)` needs no run and no Basilisk: it checks the
-first spacecraft's 3D model and returns a `DesignReport`. Its `fov`,
-`authority`, `plumes`, `mass` and `launcher` hold each check's results,
-`findings()` what the Problems panel lists, and `api.record(scenario,
-report)` the record `spacemissionstudio check-design --out` writes.
-Pass `base_dir` (the scenario file's folder) when the model reads mesh
-files by relative path.
+- the inputs;
+- the model and its rules;
+- the results, each with how it was computed;
+- the decay curve;
+- the warnings;
+- the provenance.
 
-`api.power_budget(scenario)` needs no run and no Basilisk either. It
-returns the static power budget of the first spacecraft's `budgets`
-section (the equipment list and the system modes): for each mode, the
-load, the load with the margins and the power at the source, with `None`
-where a number is unknown. `findings` says what is unknown and why; the
-same numbers as `spacemissionstudio budgets` prints.
+The other analyses:
 
-`api.model_analyses(scenario, result)` reads a run's model analyses (set
-in the spacecraft's `model_analyses`) from the run `api.run` returned, and
-`api.reentry(scenario, population_density_per_km2=...)` gives the
-preliminary re-entry estimate; `api.record` turns either into the record
-`spacemissionstudio model-analyses --out` or `reentry --out` writes.
+| Call | Needs | Gives |
+|---|---|---|
+| `api.design_checks(scenario)` | No run, no Basilisk | A `DesignReport` for the 3D model of the first spacecraft. Its `fov`, `authority`, `plumes`, `mass` and `launcher` hold the results of each check. `findings()` gives what the **Problems** panel lists. `api.record(scenario, report)` gives the record that `spacemissionstudio check-design --out` writes |
+| `api.power_budget(scenario)` | No run, no Basilisk | The static power budget of the `budgets` section of the first spacecraft (the equipment list and the system modes). For each mode: the load, the load with the margins and the power at the source, with `None` where a number is unknown. `findings` tells what is unknown and why. The numbers are the same as `spacemissionstudio budgets` prints |
+| `api.model_analyses(scenario, result)` | The run that `api.run` returned | The model analyses of the run (set in the `model_analyses` of the spacecraft). `api.record` gives the record that `spacemissionstudio model-analyses --out` writes |
+| `api.reentry(scenario, population_density_per_km2=...)` | No run | The preliminary re-entry estimate. `api.record` gives the record that `spacemissionstudio reentry --out` writes |
+
+Give `base_dir` (the folder of the scenario file) to `api.design_checks`
+when the 3D model reads mesh files by a relative path.
 
 ## Compare two runs
 
@@ -150,9 +150,11 @@ for path, a, b in comparison.scenario:
 api.write("comparison.json", comparison.to_dict())
 ```
 
-The command line does the same for runs kept in the run store:
-`spacemissionstudio run scenario.json --save`, `spacemissionstudio runs`,
-`spacemissionstudio compare 1 2 --out comparison.json`.
+The command line does the same for the runs in the run store:
+
+1. `spacemissionstudio run scenario.json --save`
+2. `spacemissionstudio runs`
+3. `spacemissionstudio compare 1 2 --out comparison.json`
 
 ---
 
