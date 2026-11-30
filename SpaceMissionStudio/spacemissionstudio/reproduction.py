@@ -53,6 +53,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, UTC
 from pathlib import Path
 
+from . import scenario_files
+
 MANIFEST = "bundle.json"
 SCENARIO_AS_RUN = "scenario_as_run.json"
 INPUTS = "inputs"
@@ -75,36 +77,11 @@ class BundleError(Exception):
     """A folder that is not a bundle, or one whose files do not match it."""
 
 
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with Path(path).open("rb") as stream:
-        for block in iter(lambda: stream.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
-
-def _references(scenario):
-    """(role, owner, attribute, path given, relative to the scenario's
-    folder) of each file ``scenario`` refers to; ``owner.attribute`` holds
-    the path. A model's meshes are read relative to the
-    scenario file's folder; the space-weather files relative to the
-    working folder, as ``engine.spaceweather`` opens them."""
-    for sc in scenario.spacecraft:
-        if sc.model is not None:
-            for index, mesh in enumerate(sc.model.meshes):
-                yield f"spacecraft[{sc.name}].model.meshes[{index}]", mesh, "path", mesh.path, True
-    if scenario.config_file:
-        yield "config_file", scenario, "config_file", scenario.config_file, True
-    weather = scenario.space_weather
-    if weather.source == "local_file" and weather.local_file_path:
-        yield "space_weather.local_file_path", weather, "local_file_path", weather.local_file_path, False
-    if weather.msfc_file_path:
-        yield "space_weather.msfc_file_path", weather, "msfc_file_path", weather.msfc_file_path, False
-
-
-def _resolve(given: str, base_dir: Path | None) -> Path:
-    path = Path(given).expanduser()
-    return path if path.is_absolute() or base_dir is None else base_dir / path
+# The files a scenario names, and how they are read, are shared with Save As
+# and the project file (decision SAF-1).
+_sha256 = scenario_files.sha256
+_references = scenario_files.references
+_resolve = scenario_files.resolve
 
 
 def write_bundle(out_dir, scenario, result, base_dir=None) -> Path:

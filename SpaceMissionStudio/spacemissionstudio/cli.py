@@ -867,17 +867,46 @@ def _print_node_limits(batch) -> None:
                  left=2)
 
 
-def _save(scenario, path, command: str) -> None:
+def _copy_own_files(scenario, source, path) -> bool:
+    """When ``path`` is in another folder than ``source`` (the scenario file
+    read), copy the files the scenario names relative to its folder into
+    the new folder (decision SAF-1). A different file in the way stops it:
+    an error, and False. A file not found, or outside the folder, is a
+    warning."""
+    from . import scenario_files
+
+    try:
+        plan, copied = scenario_files.copy_for_save(scenario, Path(source).expanduser().parent,
+                                                    Path(path).expanduser().parent)
+    except scenario_files.FileCopyError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return False
+    except OSError as exc:
+        print(f"ERROR: could not copy the scenario's files: {exc}; the scenario was not saved", file=sys.stderr)
+        return False
+    for item in copied:
+        print(f"copied {item.source} -> {item.target}")
+    for problem in plan.problems():
+        print(f"WARNING: {problem}", file=sys.stderr)
+    return True
+
+
+def _save(scenario, path, command: str, source=None) -> bool:
     """Save ``scenario`` to ``path`` and record what changed in its change
     history (transparency plan, Phase 7: ``spacemissionstudio.history``);
     a history that cannot be written is a warning, the scenario saved all
-    the same."""
+    the same. With ``source``, the scenario file read, the scenario's own
+    files go with it into another folder first (:func:`_copy_own_files`);
+    False, and nothing saved, when they cannot."""
     from . import history
 
+    if source is not None and not _copy_own_files(scenario, source, path):
+        return False
     _entries, problem = history.save(scenario, path, author=history.current_author(),
                                      source=f"spacemissionstudio {command}")
     if problem:
         print(f"WARNING: {problem}", file=sys.stderr)
+    return True
 
 
 def cmd_model(args: argparse.Namespace) -> int:
@@ -2218,7 +2247,8 @@ def cmd_ccsds_import(args: argparse.Namespace) -> int:
     matches[0].orbit = orbit
     _record_import(scenario, matches[0], Path(args.message), ccsds_files.orbit_format(message))
     scenario.validate()
-    _save(scenario, args.out or args.scenario, "ccsds-import")
+    if not _save(scenario, args.out or args.scenario, "ccsds-import", source=args.scenario):
+        return 1
     for note in notes:
         print(f"  {note}")
     print(f"{args.spacecraft}: orbit set from {args.message} -> {args.out or args.scenario}")
@@ -2296,6 +2326,9 @@ def cmd_idm_import(args: argparse.Namespace) -> int:
         power_choice = idm_import.PowerChoice(args.bus_load or "", args.solar_panels is not None,
                                               -1 if args.solar_panels == "-" else 1, args.battery, args.budgets)
         idm_import.power_values(the_plan, power_choice)  # what the file does not give stops here, before the merge
+        # Into another folder: the scenario's own files go first; the meshes the import writes there are new.
+        if not _copy_own_files(scenario, args.scenario, out):
+            return 1
         summary = idm_import.merge(scenario, args.spacecraft, the_plan, out, author=history.current_author(),
                                    origin=args.origin)
         if args.devices and scenario.simulation_mode == "orbit_only":
@@ -2487,7 +2520,8 @@ def cmd_generate_constellation(args: argparse.Namespace) -> int:
 
     scenario.spacecraft = (scenario.spacecraft + generated) if args.append else generated
     try:
-        _save(scenario, args.out, "generate-constellation")
+        if not _save(scenario, args.out, "generate-constellation", source=args.scenario):
+            return 1
     except ScenarioValidationError as exc:
         print(f"INVALID: {exc}", file=sys.stderr)
         return 1
@@ -2562,7 +2596,8 @@ def cmd_generate_phasing_formation(args: argparse.Namespace) -> int:
         return 1
     scenario.spacecraft = scenario.spacecraft + [follower]
     try:
-        _save(scenario, args.out, "generate-phasing-formation")
+        if not _save(scenario, args.out, "generate-phasing-formation", source=args.scenario):
+            return 1
     except ScenarioValidationError as exc:
         print(f"INVALID: {exc}", file=sys.stderr)
         return 1
@@ -2625,7 +2660,8 @@ def cmd_generate_roe_formation(args: argparse.Namespace) -> int:
     try:
         follower = generate_roe_follower(chief, template, args.follower_name, roe_m, args.control_law)
         scenario.spacecraft = scenario.spacecraft + [follower]
-        _save(scenario, args.out, "generate-roe-formation")
+        if not _save(scenario, args.out, "generate-roe-formation", source=args.scenario):
+            return 1
     except ScenarioValidationError as exc:
         print(f"INVALID: {exc}", file=sys.stderr)
         return 1

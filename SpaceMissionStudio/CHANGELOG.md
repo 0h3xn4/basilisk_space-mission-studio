@@ -19,6 +19,21 @@ fixes bugs.
   with `Z`, the J2000 frame), the formats to use with other tools, and
   the points still to agree with them.
 
+### Changed
+
+- **Save As takes a scenario's own files with it.** When you save a
+  scenario into another folder, the app now copies the files it names
+  relative to its folder (a 3D model's mesh, the project configuration)
+  to the same place in the new folder, so the saved scenario finds them.
+  This works for a template and for a Customize result too: template
+  43's camera mesh lands in `meshes/` next to your copy. A file with the
+  same contents is left alone; a different file of the same name makes
+  the app ask whether to replace it, keep it or cancel. A missing file,
+  or a path that leaves the folder, is named in a warning, and the
+  status bar tells you what was copied. The command line's `--out`
+  (`ccsds-import`, `idm-import`, `generate-...`) copies the same files
+  and stops, saving nothing, when a different file is in the way.
+
 ## 2.18.0 (2026-11-30)
 
 SpaceMissionStudio 2.18.0 gives the operations planner a form and gives

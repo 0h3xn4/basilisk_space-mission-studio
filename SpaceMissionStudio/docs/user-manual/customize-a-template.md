@@ -17,6 +17,8 @@ short dialog, without the full **Scenario** area.
    new scenario, not saved yet.
 7. Click **File › Save As...** (`Ctrl+Shift+S`) and give it a name of
    your own.
+   The app copies the template's own files, for example a 3D model's
+   mesh, into the new folder. The status bar tells how many.
 
 To open a template without changes, click **Open template** in step 2.
 The app never changes the template file, so you can always start again

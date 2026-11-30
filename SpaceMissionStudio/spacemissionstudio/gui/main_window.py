@@ -61,7 +61,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import history, output_provenance
+from .. import history, output_provenance, scenario_files
 from ..engine import monte_carlo_results, run_store
 from ..engine.series_names import device_column_labels, featured_series
 from ..logging_setup import get_log_file_path
@@ -239,6 +239,8 @@ class MainWindow(QMainWindow):
         self.resize(1400, 850)
 
         self._current_path: Path | None = None
+        # A customized template has no file yet: its own files are in the templates' folder (decision SAF-1).
+        self._customized_from: Path | None = None
         self._dirty = False
         # The views that can open in a window of their own (gui.breakout), registered below.
         self.breakouts = Breakouts(self, actions=self._breakout_actions)
@@ -2386,6 +2388,7 @@ class MainWindow(QMainWindow):
         self._reset_history()
         self._refresh_scenario_explainer()
         self._current_path = info.original_path
+        self._customized_from = None
         if hasattr(self, "run_page"):
             self._recall_archive_dir()  # this scenario's Monte Carlo archive folder (M5b)
         self._begin_scenario(info.scenario.name)  # restoring opens it, with its runs
@@ -2678,6 +2681,7 @@ class MainWindow(QMainWindow):
         self._reset_history()
         self._refresh_scenario_explainer()
         self._current_path = None
+        self._customized_from = None
         if hasattr(self, "run_page"):
             self._recall_archive_dir()  # this scenario's Monte Carlo archive folder (M5b)
         self._begin_scenario(None)  # a new scenario has no earlier runs
@@ -2734,7 +2738,7 @@ class MainWindow(QMainWindow):
         except ScenarioValidationError as exc:
             report(self, f"Could not open the customized scenario: {exc}")
             return
-        self._open_scenario(scenario, current_path=None, verb="Customized")
+        self._open_scenario(scenario, current_path=None, verb="Customized", files_from=TEMPLATES_DIR)
 
     def open_path(self, path: Path) -> bool:
         try:
@@ -2758,14 +2762,16 @@ class MainWindow(QMainWindow):
             return
         self.load_scenario_widget.refresh_recent()
 
-    def _open_scenario(self, scenario: Scenario, current_path: Path | None, verb: str) -> None:
+    def _open_scenario(self, scenario: Scenario, current_path: Path | None, verb: str,
+                       files_from: Path | None = None) -> None:
         """Shared tail end of open_path()/_on_load_scenario_customized():
         loads ``scenario`` into the editor and resets every piece of
         per-scenario state (results, mission output, dirty flag, current
         -path) the same way regardless of where the Scenario came from.
         ``current_path=None`` (the wizard path) leaves on_save() routing
         through on_save_as() -- see that method -- rather than silently
-        picking a path to write to.
+        picking a path to write to. ``files_from`` is the folder its own
+        files are in when it has no file (a customized template's).
         """
         self.scenario_editor.spacecraft_list.close_model_editors()  # they edit the scenario being replaced
         self._save_project_layout()
@@ -2776,6 +2782,7 @@ class MainWindow(QMainWindow):
         self._reset_history()
         self._refresh_scenario_explainer()
         self._current_path = current_path
+        self._customized_from = files_from
         if hasattr(self, "run_page"):
             self._recall_archive_dir()  # this scenario's Monte Carlo archive folder (M5b)
         self._restore_project_layout()
@@ -2822,6 +2829,27 @@ class MainWindow(QMainWindow):
         except ScenarioValidationError as exc:
             self._open_problem(f"Cannot save: {self.scenario_editor.problem_display(str(exc))}", str(exc))
             return
+        # Into another folder, the scenario's own files go with it (decision SAF-1).
+        files_from = self._current_path.parent if self._current_path is not None else self._customized_from
+        plan = scenario_files.plan_copy(scenario, files_from, path.parent) if files_from is not None else None
+        overwrite = False
+        if plan is not None and plan.conflicts:
+            answer = self.ask_file_conflicts(plan)
+            if answer == "cancel":
+                show_status(self, f"Not saved: {path.name}")
+                return
+            overwrite = answer == "overwrite"
+        copied = []
+        if plan is not None:
+            try:
+                copied = scenario_files.copy_files(plan, overwrite=overwrite)
+            except OSError as exc:
+                report(self, f"Could not copy the scenario's files to {path.parent}: {exc}\n"
+                             "The scenario was not saved.")
+                return
+            if plan.moved:  # a template's files are under their new place: the saved file names them there
+                scenario = Scenario.from_dict(scenario.to_dict())
+                scenario_files.retarget(scenario, plan)
         try:  # and record what changed in its change history (Phase 7, spacemissionstudio.history)
             _entries, history_problem = history.save(scenario, path, author=history.current_author(), source="app")
         except OSError as exc:  # unwritable folder, a file in the path, a full disk (audit M9)
@@ -2831,13 +2859,42 @@ class MainWindow(QMainWindow):
         if history_problem:
             report(self, f"Saved {path.name}, but {history_problem}.", kind="warning")
         self._current_path = path
+        self._customized_from = None
+        if plan is not None and plan.moved:
+            self.scenario_editor.spacecraft_list.close_model_editors()  # they hold the paths before the save
+            self.scenario_editor.from_scenario(scenario)
+            self._reset_history()
+            self._refresh_scenario_explainer()
         if hasattr(self, "run_page"):
             self._recall_archive_dir()  # this scenario's Monte Carlo archive folder (M5b)
         self._save_project_layout()
         self._mark_clean()
         self._remember_recent(path)
         self._show_file_message("Saved", path)
+        if copied:
+            names = "\n".join(str(item.target) for item in copied)
+            show_status(self, f"Saved {path.name}; copied {len(copied)} of its files with it",
+                        tooltip=f"Copied into {path.parent}:\n{names}")
+        if plan is not None and plan.refused:
+            report(self, f"Saved {path.name}, but {len(plan.refused)} of its files could not go with it.\n"
+                   + "\n".join(plan.problems()), kind="warning")
         show_toast(self, f"Saved {path.name}")
+
+    def ask_file_conflicts(self, plan: scenario_files.CopyPlan) -> str:
+        """Save As into a folder that holds other files under the names of
+        the scenario's own files: "overwrite", "keep" (the files there) or
+        "cancel" (tests replace this)."""
+        names = "\n".join(str(item.target) for item in plan.conflicts)
+        box = QMessageBox(QMessageBox.Icon.Warning, "Replace the files in the folder?",
+                          f"The scenario names files that {plan.new_dir} already holds, with other contents:\n"
+                          f"{names}\nReplace them with the scenario's files, or keep the files there?", parent=self)
+        replace = box.addButton("Replace", QMessageBox.ButtonRole.DestructiveRole)
+        keep = box.addButton("Keep the files there", QMessageBox.ButtonRole.AcceptRole)
+        cancel = box.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(cancel)
+        box.exec()
+        clicked = box.clickedButton()
+        return "overwrite" if clicked is replace else "keep" if clicked is keep else "cancel"
 
     def _show_file_message(self, verb: str, path: Path) -> None:
         """"Opened <file name>" in the status bar, elided in the middle to
