@@ -1,8 +1,9 @@
 # Template coverage
 
 Each feature of the tool and the templates that show it. The owner asks
-for at least one template for every feature. This page shows where that
-is done and where it is not done yet.
+for at least one template for every feature. This page shows the
+templates of each feature, and the three features that no template can
+carry.
 
 The feature list comes from [Capabilities and verification](capabilities.md)
 and from the spacecraft and scenario sections of the scenario schema
@@ -12,10 +13,9 @@ template's "Try changing" uses is marked so. The
 [template catalog](../../spacemissionstudio/scenarios/templates/README.md)
 says what each template teaches.
 
-**No template** marks a feature that a scenario template cannot carry,
-with the reason and where the feature is shown instead. Batch A
-(templates 39 to 42) and batch B (templates 43 to 47) added the templates
-for the other gaps.
+**No template** marks a feature that a scenario template cannot carry.
+The row gives the reason and the place that shows the feature instead.
+Every other feature has a template.
 
 ## Scenario and environment
 
@@ -158,6 +158,9 @@ carry them (decision TPL-B6):
   folder, which a template saved elsewhere or customized would lose.
   Template 44's "Try changing" sets a parameter in one after Save As.
 
-These are shown only in a "Try changing": the exponential atmosphere
-(42), the albedo on the sun sensors (14), the 5th percentile and a local
-space-weather file (45), and a project configuration (44).
+Only a "Try changing" shows these features:
+
+- the exponential atmosphere (42);
+- the albedo on the sun sensors (14);
+- the 5th percentile and a local space-weather file (45);
+- a project configuration (44).

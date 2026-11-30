@@ -46,6 +46,18 @@ fixes bugs.
   at its bottom (the **Problems** panel lists the problems), and Home
   counts 47 templates.
 
+- **The reference pages and the Python API page are rewritten in the
+  same Simplified Technical English.** Capabilities, the known
+  limitations, data and standards, network use, feature access, template
+  coverage and `docs/api.md` now use short sentences, lists and tables,
+  and the app's own names and "›" paths; every value, unit, measurement
+  and source is as it was, and the API examples still run as written.
+  Stale facts are fixed: the install scripts install only the Basilisk
+  you name (the installers contain Basilisk 2.12.0 and all the reference
+  data, and download nothing), the bundled space weather is that of
+  2026-11-19, and the known limits are those of this version, not of
+  2.0.0. Every link and anchor into these pages still works.
+
 ## 2.17.0 (2026-11-30)
 
 SpaceMissionStudio 2.17.0 puts every feature within reach of the window

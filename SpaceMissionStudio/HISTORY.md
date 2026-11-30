@@ -22830,3 +22830,65 @@ Editor", the **Problems** panel names the Environment page's object
 "Propagation setup", and the term list gives two header buttons with
 "..." that the window shows without it (DOC-29, "Found, not
 changed").
+
+## Documentation in Simplified Technical English, group 4, the rest: the reference pages and the API page (2026-11-30)
+
+**What was asked.** The rest of group 4 (decision DOC-10): the six
+reference pages of `docs/reference/` and `docs/api.md` (2223 lines
+before), by the same writing standard. Every value, unit and source had
+to stay exact, and the examples that `tests/test_api.py` runs, too
+(decisions DOC-30 to DOC-34).
+
+**What was wrong.** The writing check found 161 problems in the seven
+pages: `capabilities.md` 68, `limitations.md` 60, `network.md` 16,
+`data-and-standards.md` 11, `api.md` 4, `feature-access.md` 1,
+`template-coverage.md` 1. Sentences had up to 122 words; the paths used
+">"; "Reference data dialog" and "scenario editor" are on the list of
+words not to use. Some facts were stale:
+- `data-and-standards.md` said that the install scripts install
+  `bsk[all]==2.12.0` and that the installers download the support data;
+  the installers contain both, and the scripts install only the
+  Basilisk that `--basilisk-wheel` names;
+- the bundled space weather was "updated 2026-11-15" (2026-11-19);
+- "Known limits of 2.0.0" gave the space weather of five releases and a
+  pause that 2.14.1 removed;
+- "Planned, not yet built" named spherical-harmonics gravity away from
+  Earth, which Mars has;
+- names of the window: "scenario editor", "Run in SIL mode", "Record
+  every", the Mission Sequence's "GUI editor", the "Reference data
+  dialog".
+
+**What changed.**
+- Each page rewritten: short sentences, lists and tables before prose,
+  one name for one thing, the term list's names and paths with "›".
+- The numbers, units, measurements, sources and references kept; a
+  script compared them before and after on each page. The only
+  differences are the release numbers of the removed history.
+- The tables that tests parse (`feature-access.md`) and the four Python
+  examples of `api.md` are byte for byte as before. The API table
+  changed in two cells only (the paths with "›").
+- History out of the pages: the release history of the space weather,
+  the MRP gains' "no longer a trap", "until 2.10.0", "2.0.0 fixed", the
+  story of the Basilisk wheel.
+- `tests/test_writing_style.py`: `GROUP_4B`, the seven pages.
+
+**Lines per page (before, after).** capabilities 603, 785;
+data-and-standards 165, 216; feature-access 417, 422; limitations 530,
+583; network 185, 213; template-coverage 163, 166; api 160, 162. In all,
+2223 and 2547 lines.
+
+**How it was checked.** The writing check finds no problem in the seven
+pages. Every relative link and anchor of the seven pages resolves, and
+the three anchors that other pages link to stay. The tests that read the
+pages pass: `tests/test_api.py`, `tests/test_feature_access.py`,
+`tests/gui/test_feature_access_gui.py`,
+`tests/gui/test_cli_features_gui.py` and `tests/test_release_notes.py`
+(45 tests). Each label of the window that the pages name was found in
+`spacemissionstudio/gui/`; each count (commands, templates, scripts,
+hosts, flags, coverage limits) was read from the code or the CI
+workflow.
+
+**Found, not changed.** The module docstring of `api.py` leaves
+`template` out of the functions that need no Basilisk and names only
+four kinds of record; `api.validate` is annotated `-> list[str]` but
+returns findings. No code changed in this work.

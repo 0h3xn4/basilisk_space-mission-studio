@@ -110,7 +110,17 @@ GROUP_4 = (
     "docs/models/thermal.md",
     "docs/models/value-marks.md",
 )
-CHECKED = GROUP_1 + GROUP_2 + GROUP_3 + GROUP_4
+# Group 4, the rest: the reference pages and the API page (decision DOC-30).
+GROUP_4B = (
+    "docs/api.md",
+    "docs/reference/capabilities.md",
+    "docs/reference/data-and-standards.md",
+    "docs/reference/feature-access.md",
+    "docs/reference/limitations.md",
+    "docs/reference/network.md",
+    "docs/reference/template-coverage.md",
+)
+CHECKED = GROUP_1 + GROUP_2 + GROUP_3 + GROUP_4 + GROUP_4B
 
 
 def _checker():

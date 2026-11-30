@@ -7423,3 +7423,108 @@ to DOC-22.
     shows **Reproduce a Bundle** (a `QToolButton` shows the action's
     icon text, which drops "..."), and the **Run** header shows **Open
     Monte Carlo Results** in the same way.
+
+## Documentation in Simplified Technical English, group 4, the rest: the reference pages and the API page (2026-11-30)
+
+The rest of group 4 (decision DOC-10): the six pages of `docs/reference/`
+and `docs/api.md`, rewritten by `docs/developer/writing-style.md`
+(decision DOC-1). They are `GROUP_4B` in `tests/test_writing_style.py`.
+
+- **Decision DOC-30: the same rules as the model pages.** Every
+  value, unit, measurement, version, source and SRelD, deviation or
+  decision reference stays exact (as DOC-11). The rules of the standard
+  apply to the prose. A long sentence with a list in it becomes a list;
+  a paragraph that compares items becomes a table (the CCSDS tasks, the
+  Earth orientation, the solar activity levels, the Mission Sequence
+  commands, the probe's measured cost). A script compared the numbers
+  of each page before and after: the only ones missing are the release
+  numbers of the history of DOC-32.
+- **Decision DOC-31: the text that tests read stays byte for byte.**
+  The four Python examples of `docs/api.md` (`tests/test_api.py` runs
+  them), its function table and the line "`API_VERSION` is 1"; every
+  table of `feature-access.md` (`tests/test_feature_access.py` and
+  `tests/gui/test_feature_access_gui.py` parse them). Only two cells of
+  the API table changed: "Results > Overview" and "Results > Compare"
+  are **Results › Overview** and **Results › Compare**. In
+  `feature-access.md`, the four command-line features of 2026-11-29 stay
+  a list: a table under "## Summary" would be read as status counts.
+- **Decision DOC-32: history leaves the reference pages.** As
+  DOC-12 and DOC-22, the pages tell what is true now:
+  - `limitations.md`, "Known limits of 2.0.0", is "Known limits of this
+    version". The space weather of 1.3.0, 2.7.0, 2.8.0 to 2.12.0 and
+    2.13.0 to 2.17.0 becomes the file of this version (observations to
+    2026-11-18, forecast to 2027-01-02). The Monte Carlo pause that
+    2.14.1 removed (SRelD K-48) is gone: it is not a limit now;
+  - `limitations.md`, the MRP gains: "No longer a trap", "previously
+    applied only by hand" and "Since 2.0.0" are gone; the scaling, its
+    test and the templates with their own gains stay;
+  - `capabilities.md`: "where 2.0.0 fixed a re-entry reported at once",
+    "Run > Budget until 2.10.0" and "(2.0.0; definition of done)";
+  - `data-and-standards.md`, "Installing Basilisk": the story of the
+    plan ("turned out to be simpler to satisfy than expected") is a
+    table of the three installations; `HISTORY.md` keeps the story;
+  - `feature-access.md`: "before, only the library read them";
+  - `template-coverage.md`: which batch added templates 39 to 47.
+
+  What a user must know stays: a batch of 2.13.1 or earlier, a thermal
+  batch or a report of 2.14.2 or earlier, and the packaging runs of
+  1.0.0, 1.1.0 and 1.1.1 (the verification evidence).
+- **Decision DOC-33: every anchor stays.** No heading changed
+  except "Known limits of 2.0.0", which no link uses. The anchors that
+  other pages link to stay: `limitations.md#operations-planning`,
+  `limitations.md#thermal-analysis` (the CHANGELOG, `thermal.md`,
+  `operations.md`, `models/thermal.md`) and
+  `capabilities.md#orbital-dynamics--propagation`. Every relative link
+  and anchor of the seven pages resolves (a script with GitHub's heading
+  slugs).
+- **Decision DOC-34: stale facts corrected** (each against the
+  code):
+  - **The install scripts and Basilisk:** `data-and-standards.md` said
+    that the install scripts install `bsk[all]==2.12.0`. The installers
+    contain it; `install.sh` and `install.ps1` install only the Basilisk
+    that `--basilisk-wheel` (`-BasiliskWheel`) names, and without it
+    they install the app alone (`packaging/install.sh`,
+    `packaging/README.md`).
+  - **The offline table, "Installation":** "You run the installer" and
+    a download from PyPI. The installers download nothing: they contain
+    the support data (117 MB) and the Earth orientation files (36 MB).
+    The row is now "A source installation". The Earth orientation files
+    are "included in the installers", not "fetched by the installers".
+  - **The space weather file:** "updated 2026-11-15" is 2026-11-19
+    (`spacemissionstudio/data/spaceweather/README.md`).
+  - **"Planned, not yet built":** it named spherical-harmonics gravity
+    away from Earth; Mars has it (GGM2B). It now names bodies other than
+    Earth and Mars, magnetometers away from Earth, more integrators and
+    more Monte Carlo data for each run.
+  - **Names of the window:** the "Reference data dialog" is the
+    **Reference data** window; "scenario editor" is the **Scenario**
+    area with its JSON page; "Run in SIL mode" is the run mode **SIL
+    (flight software in the loop)**; "Record every" is **Record every
+    [s]**; "Cancel" is **Cancel Run**; the Mission Sequence's "dedicated
+    GUI editor and output console" is the **Mission sequence** page; the
+    Monte Carlo view of Results is **Results › Monte Carlo**; the
+    Dashboard view is **Results › Dashboard**; the CCSDS export and check
+    are **File › Export Orbits as CCSDS...** and **Tools › Check a CCSDS
+    File...** (not only the command palette).
+  - **Paths with ">":** **Settings › Network › Work offline**, **Settings
+    › Network › Open the network log**, **Settings › Reference data**,
+    **Reports › Flight Software**, **Run › End of Life**, **Budgets ›
+    Propellant**, and the two cells of the API table.
+  - Checked and true: 38 commands, 47 templates, five example scripts,
+    the templates that `tests/test_template_claims.py` runs, the CI
+    coverage limits (90 % and 80 %), the hosts of each download, the
+    Chromium flags, four screenshots in the AppStream metadata, `K=3.5`
+    and `P=30.0` for 900 kg*m^2, at most 200 facets, the 34 network calls
+    of the first audit, the solar activity levels (**Nominal**,
+    **Conservative**, **Low**), pillow 12.2.0 and PySide6 6.11.
+- **Found, not changed (no code change in this work):**
+  - The module docstring of `spacemissionstudio/api.py` lists the
+    functions that work without Basilisk without `template`, and says
+    that `record` takes "a lifetime, a budget, a sweep or a trade"; the
+    function's own docstring also names the design report, the model
+    analyses and the re-entry estimate. `api.validate` is annotated
+    `-> list[str]`, but returns findings with their rule ids.
+  - The module docstring of `gui/mission_dashboard_widget.py` says that
+    the Dashboard is for a spacecraft with `comms_pointing`;
+    `capabilities.md` keeps that, from the code, without a run of the
+    window.
