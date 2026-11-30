@@ -10,6 +10,15 @@ fixes bugs.
 
 ## Unreleased
 
+### Added
+
+- **A page lists every file the app reads and writes.** The new page
+  [Input and output formats](docs/reference/io-formats.md) gives each
+  file's format and standard (CCSDS OPM, OMM, OEM and AEM, IDM-CIC, OBJ,
+  GeoJSON, CSV, JSON), the conventions every file follows (SI units, UTC
+  with `Z`, the J2000 frame), the formats to use with other tools, and
+  the points still to agree with them.
+
 ## 2.18.0 (2026-11-30)
 
 SpaceMissionStudio 2.18.0 gives the operations planner a form and gives
