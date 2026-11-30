@@ -106,7 +106,7 @@ class DesignChecksWidget(QWidget):
         self.save_button.clicked.connect(self._save_clicked)
         top.addWidget(self.save_button)
         layout.addLayout(top)
-        self.status_label = set_role(QLabel("Inputs: the spacecraft's 3D model (Scenario › 3D Model...): its "
+        self.status_label = set_role(QLabel("Inputs: the spacecraft's 3D model (Tools › 3D Model...): its "
                                             "mounted equipment, stowed configuration, maturity categories and "
                                             "launcher."), tone="secondary")
         self.status_label.setWordWrap(True)

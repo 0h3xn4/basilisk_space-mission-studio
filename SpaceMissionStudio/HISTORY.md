@@ -23160,3 +23160,77 @@ After it, #342 (the operations form) was merged at 03:02 UTC as
 SRelD issue 60, the SDP, H05 and `releasing.md` record the tag, the runs
 and the files' digests. H05 also has the 2.15.0 entry again, which the
 2.16.0 record dropped by mistake. The CHANGELOG is unchanged.
+
+## The User Manual after group 3, and the app texts that named a wrong place (2026-11-30)
+
+**What was asked.** Group 3 of the documentation rewrite (the User
+Manual) and a small code change: the texts of the app that named a
+place of the window wrongly, two "Later" items of the backlog. The
+backlog run put its own group 3 on `develop` (`7e311c0`) while this
+branch was in review. The coordinator asked to keep `develop`'s manual
+and add only what it still had wrong. Decisions DOC-47 and DOC-48.
+
+**How the facts were checked.** Against the code: the menu bar and the
+navigation rail dumped from the running window (offscreen); the buttons
+and tabs of each area with template 22 open; each bold name of the
+manual searched in the GUI code (a script), the ones not found read in
+the code; the form labels (`addRow`, `QCheckBox`, `QPushButton`) of the
+pages the manual names; and each GUI path of
+`docs/reference/feature-access.md` searched in the manual (a script).
+
+**What `develop`'s manual still had wrong, now corrected.** The code
+block of section 1 named "Propagation setup"; **Work offline** is
+**Work offline: no downloads**; the gravity box is **Enable
+spherical-harmonics gravity (Earth, Mars)**, the third bodies are ticked
+in **Third-body perturbers**, the duration is **Duration [days]**; the
+IDM-CIC button is **Import IDM-CIC model...**; the AD10 solar activity
+is **Conservative: MSFC 95th percentile (AD10 operations)**; after a
+run, **Output**, the **3D View** or **Reports › Flight Software** opens
+instead of **Plots** in three cases; the Exports list missed six kinds
+of file; the Reference data window's imports, roll-backs and
+**Refresh**. Commands that feature access lists and the manual did not
+name are added: **Open 3D model editor...**, **Export .obj...**,
+**Apply the model**, **Remove the model**, **Population density**,
+**Generate from the 3D model**, **Size the heaters**, **Show on 3D
+View**, **Open Template 35**, **Remove Operations Section**, **Geometry
+from the last run**, **Run robustness**, **Replan each draw**, **Save
+batch...**, **Save plan...**, **Open plan...**, and the commands of
+**Go › Time Cursor** and **View › Own Windows**. Feature access itself
+had "Import IDM-CIC..." and "with Run again" (the banner's button is
+**Re-run**).
+
+**What this branch's own rewrite had and the merge dropped.** Its
+manual (3249 lines) renamed two headings ("5. Customize a template",
+"6. The Scenario area") and pointed 14 links at new subsections.
+`develop`'s manual keeps the old headings, so those link changes went
+too. The rest of its content was the same in substance as `develop`'s.
+
+**The app texts.** The Exports page named Tools for **Export Orbits as
+CCSDS...** (it is in **File**), "Scenario › 3D Model..." for the 3D
+model (the button is **3D Model**, the menu item **Tools › 3D
+Model...**) and "Re-entry casualty" for the group **Re-entry casualty
+(preliminary)**. The re-entry group and the design checks also said
+"Scenario › 3D Model...". The support-data message said "the Reference
+data dialog (Settings > Reference data, Download... > Support data)";
+it now says "the Reference data window (Tools › Reference Data...,
+Download... › Support data)". The tooltip of Check Reference Data spoke
+of "the Reference data dialog's Download... menu". "The spacecraft
+editor" in the Propellant page's note, two tooltips of the phasing
+formation dialog and the rule `import.power_defaults` is now the
+Scenario area. Two placeholders said "e.g.". No golden file or saved
+output holds these texts. `tests/gui/test_ccsds_gui.py` and
+`tests/test_offline.py` change their expected string only.
+
+**How it was checked.** The writing check finds no problem in the
+manual. The Help window's test finds each link inside the manual,
+`tests/test_feature_access.py` each manual link of the feature-access
+page, and a script each `USER_MANUAL.md#...` link of the repository.
+Ruff, the compliance generators (twice, no change on the second run),
+`check_drds.py`, pre-commit and the full suite (one known local-only
+failure, `test_shell_chrome.py::test_a_reported_path_is_not_clipped_in_the_status_bar`)
+pass; CI is in the pull request.
+
+**Found, not changed.** More texts of the same kind (the status bar's
+reference data tooltip, the thermal albedo message, the start-up card,
+two "Spacecraft editor" tooltips, and the flight-software export's
+`TRACEABILITY.md`) are a new item in `BACKLOG.md`, "Later".

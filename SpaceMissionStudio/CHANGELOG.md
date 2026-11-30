@@ -92,6 +92,36 @@ fixes bugs.
   shows the Basilisk version only when it needs attention.
 ```
 
+### Fixed
+
+- **A few more facts of the User Manual match the window.** The
+  manual now names the buttons and lists as the window shows them
+  (**Work offline: no downloads**, **Enable spherical-harmonics gravity
+  (Earth, Mars)**, **Import IDM-CIC model...**, the solar activity
+  **Conservative: MSFC 95th percentile (AD10 operations)**), says that
+  a Mission Sequence report, a live 3D run and a SIL run open their own
+  view after the run, lists every file of Reports › Exports and every
+  import of the Reference data window, and names the commands that
+  feature access lists but the manual did not (Apply the model, Size
+  the heaters, Remove Operations Section, the Time Cursor and Own
+  Windows commands, and others).
+
+- **Texts of the window that sent you to the wrong place.** Reports ›
+  Exports said the starting orbits come from Tools › Export Orbits as
+  CCSDS...; the item is in the File menu. It and two notes (End of Life's
+  re-entry group and Run › Design Checks) named a "Scenario › 3D Model..."
+  that does not exist: the 3D model editor is Tools › 3D Model..., or the
+  3D Model button of the Scenario area. The re-entry export now names its
+  group as the window does, Re-entry casualty (preliminary). The message
+  for a missing support-data file, and the tooltip of Check Reference
+  Data, spoke of a "Reference data dialog" and a "Download... menu"; they
+  now name the Reference data window (Tools › Reference Data...) and its
+  Download... button. Three texts that spoke of "the spacecraft editor"
+  (the Propellant page's note, two tooltips of the phasing formation
+  dialog and the rule for an imported power budget) now name the Scenario
+  area, and two filter boxes say "for example" instead of "e.g.". Only
+  the words changed.
+
 ## 2.17.0 (2026-11-30)
 
 SpaceMissionStudio 2.17.0 puts every feature within reach of the window

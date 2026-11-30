@@ -211,7 +211,7 @@ class PhasingFormationDialog(QDialog):
         self.min_on_time_s = _double_spin(0.0, 86400.0, 1, 10.0, 0.0)
         self.min_on_time_s.setToolTip(
             "Shortest firing the thruster can make [s] (minimum impulse bit = thrust x this); 0 = an "
-            "ideal thruster. See the spacecraft editor's station-keeping field of the same name."
+            "ideal thruster. See the field of the same name in the spacecraft's station keeping (Scenario area)."
         )
         propulsion_form.addRow("Minimum on-time [s]", self.min_on_time_s)
         self.eccentricity_neutral_check = QCheckBox("Eccentricity-neutral burns")
@@ -268,7 +268,7 @@ class PhasingFormationDialog(QDialog):
         self.control_law_combo.setToolTip(
             "Which flight-software law holds the separation. The tolerances below apply to the "
             "drift orbit only; the Basilisk laws' gains keep their defaults and can be changed "
-            "in the follower's Spacecraft editor. See User Manual, 'Formation control laws'."
+            "on the follower's page in the Scenario area. See User Manual, 'Formation control laws'."
         )
         phasing_form.addRow("Control law", self.control_law_combo)
         phasing_form.addRow("Reconfiguration interval [day]", self.reconfiguration_interval_days)

@@ -121,7 +121,7 @@ class ReentrySection(QGroupBox):
         if self._worker is not None:
             reason = "Off: an estimate is running."
         else:
-            reason = ("Off: no spacecraft has a 3D model. Build one with Scenario › 3D Model..., then come back."
+            reason = ("Off: no spacecraft has a 3D model. Build one with Tools › 3D Model..., then come back."
                       if not self.spacecraft_combo.count() else "")
         set_off_reason(self.compute_button, not reason, reason)
 

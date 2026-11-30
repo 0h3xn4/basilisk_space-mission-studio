@@ -13,32 +13,20 @@ owner has answered the plan's open questions.
   first switch). Find why the JSON view reads an empty text then. About
   1 hour.
 
-- Three texts of the window say "spacecraft editor", where the term list
-  says the **Scenario** area: the status line of **Budgets ›
-  Propellant** (`gui/budget_widget.py`, "Inputs: the spacecraft editor's
-  Budget (AD10) tab"), a tooltip of the phasing formation dialog
-  (`gui/phasing_formation_dialog.py`) and the rule
-  `import.power_defaults` (`engine/findings.py`). Found in the
-  documentation rewrite (decision DOC-15). About 30 minutes with the
-  tests that quote them.
-
-- Two texts name a place in the window differently from the window:
-  the Exports page (`gui/exports_page.py`) gives **Export Orbits as
-  CCSDS...** under "Tools ›", but the menu bar has it under **File**; the
-  support data message of `engine/kernels.py` says "Reference data
-  dialog (Settings > Reference data, Download... > Support data)", with
-  ">" (the window writes "›") and "dialog" (the window is the
-  **Reference data** window). Found in the documentation rewrite
-  (decision DOC-9). Group 2 (decisions DOC-16 to DOC-22) found more:
-  the Exports page's "Scenario › 3D Model... › Export .obj..." (the button is
-  **3D Model**, the menu item **Tools › 3D Model...**; also in
-  `gui/reentry_section.py` and `gui/design_checks_widget.py`) and "Run › End of
-  Life › Re-entry casualty › Save..." (the group is **Re-entry casualty
-  (preliminary)**); the tooltip of **Check Reference Data**, "the
-  Reference data dialog's Download... menu"; the placeholders "Filter
-  settings, e.g. 'correction'" and "Field contains, e.g. dry_mass_kg"
-  ("e.g." is on the standard's list). About 45 minutes with the tests
-  that quote them.
+- More texts of the window that name a place differently from the
+  window (found in the User Manual rewrite, decision DOC-48; not in the
+  items done there): the status bar's reference data tooltip
+  (`gui/app_shell.py`, "open the Reference data dialog", which
+  `tests/gui/test_data_panel_widget.py` quotes), the thermal environment's
+  albedo message (`thermal/environment.py`, "the Reference data
+  dialog"), the start-up fetch card's detail (`gui/startup_fetch_dialog.py`,
+  "Reference data dialog" and "The Propagation Setup"), and "Spacecraft
+  editor" in tooltips of `gui/roe_formation_dialog.py` and
+  `gui/ground_station_editor.py` ("Spacecraft editor's Power tab": the
+  group is on **Power / propulsion / link budget**). The flight-software
+  export writes "Spacecraft editor" into `TRACEABILITY.md`
+  (`fsw_export/traceability.py`): a generated output, so the owner
+  decides. About 45 minutes with the tests that quote them.
 
 - A pointing error budget, scope C: the absolute, relative and mean
   performance errors measured from a run's attitude error series over
@@ -98,6 +86,18 @@ owner has answered the plan's open questions.
   compliance documents, stale facts only, on `develop` at `e78df6f`
   (2026-11-30). Nine facts in five files; the generators and
   `check_drds.py` clean. Decisions DOC-35 to DOC-39.
+- App texts that name the wrong place (decision DOC-48), on branch
+  `docs/ste-user-manual` (2026-11-30): the Exports page's paths of the
+  starting orbits (**File › Export Orbits as CCSDS...**), the 3D model
+  (**Tools › 3D Model...**) and the re-entry estimate (**Re-entry casualty
+  (preliminary)**); "Scenario › 3D Model..." in `gui/reentry_section.py`
+  and `gui/design_checks_widget.py`; the support-data message of
+  `engine/kernels.py` and the tooltip of **Check Reference Data** (the
+  **Reference data** window, **Tools › Reference Data...**, its
+  **Download...** button); "spacecraft editor" in `gui/budget_widget.py`,
+  `gui/phasing_formation_dialog.py` and the rule `import.power_defaults`
+  (the **Scenario** area); "e.g." in the placeholders of the Customize
+  dialog and the change history window ("for example"). Text only.
 
 - An operations form (feature access), on branch
   `feature/operations-form` (2026-11-29): Scenario › Operations with a

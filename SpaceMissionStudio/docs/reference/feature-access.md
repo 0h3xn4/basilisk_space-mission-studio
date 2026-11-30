@@ -152,7 +152,7 @@ targets from a CSV or GeoJSON file.
 | Mounted equipment | 3D Model... › Equipment | [Model analyses](../user-manual/model-analyses.md) | `tests/gui/test_model_analyses_pages.py` | OK |
 | Apply the model's mass properties | **3D model** › Apply the model | [§6](../../USER_MANUAL.md#a-3d-model-of-the-spacecraft) | `tests/gui/test_model_editor.py` | OK |
 | Export the model as .obj | 3D Model... › Export .obj...; palette "Export › 3D model" | [3D model](../user-manual/3d-model.md) | `tests/gui/test_export_files.py` | OK |
-| IDM-CIC import | 3D Model... › Import IDM-CIC... | [IDM-CIC](../user-manual/idm-cic.md) | `tests/gui/test_idm_import_dialog.py` | OK |
+| IDM-CIC import | 3D Model... › Import IDM-CIC model... | [IDM-CIC](../user-manual/idm-cic.md) | `tests/gui/test_idm_import_dialog.py` | OK |
 | Design checks | Run › Design Checks (`analyses.design_checks`) | [§6](../../USER_MANUAL.md#analyses-built-on-the-3d-model) | `tests/gui/test_design_checks_page.py` | OK |
 | Model analyses (shading, exposure, brightness, ...) | **3D model** › Model analyses; **Results › Model Analyses** after a run | [Model analyses](../user-manual/model-analyses.md) | `tests/gui/test_model_analyses_pages.py` | OK |
 
@@ -236,7 +236,7 @@ targets from a CSV or GeoJSON file.
 | Mission output (Report steps) | **Results › Output**; empty: Go to Mission Sequence | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_feature_access_gui.py::test_the_run_views_empty_states_lead_to_their_action` | Fixed (FA-6) |
 | Compare runs | **Results › Compare** | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_compare_tab.py` | OK |
 | Events: passes, eclipses, burns | Go › Go to Timeline (`go.timeline`, `Ctrl+6`) | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_event_timeline_widget.py` | OK |
-| Results shown are from an older scenario | the banner over the run views, with Run again | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_stale_results_and_window_size.py` | OK |
+| Results shown are from an older scenario | the banner over the run views, with Re-run | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_stale_results_and_window_size.py` | OK |
 | Next sample | Go › Time Cursor › Next Sample (`cursor.next_sample`, `Alt+Right`) | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_keyboard_cursor.py` | OK |
 | Previous sample | Go › Time Cursor › Previous Sample (`cursor.previous_sample`, `Alt+Left`) | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_keyboard_cursor.py` | OK |
 | Ten samples on | Go › Time Cursor › Ten Samples On (`cursor.ten_samples_on`, `Alt+Shift+Right`) | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_keyboard_cursor.py` | OK |
@@ -360,8 +360,8 @@ result in another way. No command is CLI only (FA-15).
 | `ccsds-validate` | none | Tools › Check a CCSDS File... | `tests/test_ccsds_files.py` | OK |
 | `ccsds-export` | `--out` | File › Export Orbits as CCSDS... | `tests/test_ccsds_files.py` | OK |
 | `ccsds-import` | `--spacecraft` `--set-epoch` `--out` | **Orbit / mass** › Import CCSDS OPM/OMM... (asks before it moves the scenario epoch) | `tests/gui/test_ccsds_gui.py` | OK |
-| `idm-info` | `--configuration` `--body-element` | 3D Model... › Import IDM-CIC... (the dialog lists the elements and configurations) | `tests/test_idm_import.py` | OK |
-| `idm-import` | `--spacecraft` `--configuration` `--stowed-configuration` `--body-element` `--apply-facets` `--origin` `--devices` `--bus-load` `--solar-panels` `--property-map` `--battery` `--budgets` `--out` | 3D Model... › Import IDM-CIC...: each option in the dialog | `tests/gui/test_idm_import_dialog.py` | OK |
+| `idm-info` | `--configuration` `--body-element` | 3D Model... › Import IDM-CIC model... (the dialog lists the elements and configurations) | `tests/test_idm_import.py` | OK |
+| `idm-import` | `--spacecraft` `--configuration` `--stowed-configuration` `--body-element` `--apply-facets` `--origin` `--devices` `--bus-load` `--solar-panels` `--property-map` `--battery` `--budgets` `--out` | 3D Model... › Import IDM-CIC model...: each option in the dialog | `tests/gui/test_idm_import_dialog.py` | OK |
 | `export-fsw` | `--spacecraft` `--out` `--steps` `--overwrite` `--record` | **Reports › Flight Software** › Export... (recorded in the scenario) | `tests/gui/test_fsw_workbench_widget.py` | OK |
 | `fsw-status` | none | **Reports › Flight Software**: each card's status (up to date, stale) | `tests/gui/test_fsw_workbench_widget.py` | OK |
 | `sil` | `--spacecraft` `--binary` `--transport` `--deadline-ms` `--step-timeout` `--handshake-timeout` `--report` `--residuals-csv` `--max-error` | Run Mode › SIL; **Run › Run** (spacecraft, program, options); Reports › Flight Software › Save report... | `tests/gui/test_sil_widgets.py` | OK |

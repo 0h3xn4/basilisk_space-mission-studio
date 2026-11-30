@@ -78,7 +78,7 @@ results.
 ```
 Scenario (one .json file)
  |- Epoch and simulation mode ... when it starts; orbit only, or orbit + attitude
- |- Propagation setup ........... planet, gravity detail, Sun/Moon, atmosphere, duration
+ |- Environment ................. planet, gravity detail, Sun/Moon, atmosphere, duration
  |- Spacecraft (one or more)
  |   |- Orbit ................... where it starts: orbital elements, position/velocity or a TLE
  |   |- Mass and shape .......... mass, inertia, drag and sunlight areas (or flat plates)
@@ -285,9 +285,12 @@ The parts of the window:
     **Exports** lists each file that the app writes: plot data (CSV),
     plot images (PNG, SVG, **Export all**), the reproduction bundle
     (`spacemissionstudio reproduce` runs it again), events, mission
-    output, the Monte Carlo runs table, the lifetime estimate, the
-    budget, the flight-software project, the SIL report, the 3D model,
-    the CCSDS orbit files and the run comparison (JSON). Each row gives
+    output, the Monte Carlo runs table and report, the lifetime
+    estimate, the budget, the design checks, the model analyses, the
+    thermal analysis, the operations plan, products and robustness
+    batch, the re-entry estimate, the flight-software project, the SIL
+    report, the 3D model, the CCSDS orbit files and the run comparison
+    (JSON). Each row gives
     these columns:
     * the format;
     * the view and the button that make the file;
@@ -309,7 +312,7 @@ The parts of the window:
     |---|---|
     | **Appearance** | **Theme**: **System** (light or dark, as your desktop; the default), **Light** or **Dark**. A new theme applies at once to each open view. **View › Theme** is the same choice. **UI scale**: 90, 100, 110 or 125 %, from the next start, unless the `QT_SCALE_FACTOR` environment variable sets one. **Reduce motion**: notifications come and go without a fade. **Plot units**: see below |
     | **Reference data** | The reference data files |
-    | **Network** | **Work offline**: no download can start. It is locked, with the reason, when your administrator or the `SPACEMISSIONSTUDIO_OFFLINE` environment variable sets it. The hosts that each download can contact. **Open the network log**: each network use, allowed or refused ([Network use and offline mode](docs/reference/network.md)) |
+    | **Network** | **Work offline: no downloads**: no download can start. It is locked, with the reason, when your administrator or the `SPACEMISSIONSTUDIO_OFFLINE` environment variable sets it. The hosts that each download can contact. **Open the network log**: each network use, allowed or refused ([Network use and offline mode](docs/reference/network.md)) |
     | **Change history** | **Author**: the name that each save records in the change history of the scenario. The command line uses it too. Empty: your user name |
     | **Layout** | Check boxes: **Panels** (the menu bar, the **Inspector** and **Problems** panels), **Status bar** (all details), **Navigation rail** (icons only). Each does what its **View** menu item and shortcut do. Then **Reset Layout** |
     | **Keyboard** | Each shortcut, by category. `Ctrl+C` copies the rows that you select |
@@ -617,8 +620,15 @@ the main window or on a second screen. The 2D map of the 3D View can also open a
    button of the row above the view.
    For Budgets, the button is at the right of the tabs.
 
-**View › Own Windows** and the command palette (`Ctrl+K`, type "own
-window") have the same commands, one for each view.
+**View › Own Windows** has the same commands:
+
+- **Open in Own Window**: the view shown;
+- **Open 3D View in Own Window**;
+- **Open Thermal in Own Window**;
+- **Open Budgets in Own Window**;
+- **Open Map in Own Window**.
+
+The command palette (`Ctrl+K`, type "own window") has them too.
 
 * It is the same view, not a copy. It keeps its run, its camera, its
   playback, its tables and what you typed. A run shown live continues
@@ -1071,9 +1081,9 @@ The quickest way to a mission of your own is a starter template (22 or
 4. If the mission needs attitude, sensors, actuators or power, change to
    *Full attitude*. Or press **Switch to Full attitude** in the guide.
 5. On **Environment**, for a satellite around Earth, tick **Enable
-   spherical-harmonics gravity** with degree 10.
-6. Add **Sun** and **Moon** as third-body perturbers.
-7. Start with a **Duration** of 1 day. Keep the atmosphere on the
+   spherical-harmonics gravity (Earth, Mars)** with degree 10.
+6. Tick **Sun** and **Moon** in **Third-body perturbers**.
+7. Start with a **Duration [days]** of 1. Keep the atmosphere on the
    bundled, real space-weather data.
 8. On **Spacecraft**, click **Add**, or **New from template...** for a
    preset of 100 to 500 kg.
@@ -1409,7 +1419,7 @@ To open the 3D model editor, use one of these:
 
 - **3D Model** at the top of the **Scenario** area;
 - **Tools › 3D Model...**, or `Ctrl+K` and "3d model";
-- the **3D model** page of a spacecraft;
+- **Open 3D model editor...** on the **3D model** page of a spacecraft;
 - a model problem in **Problems**, or the "3D model" badge in
   **Explain**.
 
@@ -1419,8 +1429,13 @@ In the editor, you build the spacecraft from boxes, prisms (an
 octagonal bus), cylinders, cones, spheres and panels. Or you import an
 `.obj` from a CAD or modelling tool. Then you give each part its mass.
 
+**Export .obj...** writes the model as an `.obj` file. On the **3D
+model** page, **Apply the model** writes the mass properties and the
+facets of the model into the spacecraft. **Remove the model** keeps the
+values that it gave, and you can edit them again.
+
 You can also import the full spacecraft from an IDM-CIC model (IDM-CIC
-is © CNES) with its masses. Later versions of the model import without
+is © CNES) with its masses (**Import IDM-CIC model...**). Later versions of the model import without
 loss of your edits. The import can also do these tasks
 ([Import from IDM-CIC](docs/user-manual/idm-cic.md)):
 
@@ -1463,7 +1478,7 @@ With them, the app gives these analyses:
 |---|---|
 | **Run › Design Checks** | Checks without a run: the parts in each field of view, the torque arms and authority of the thrusters, plume impingement (geometry only), the mass budget with AIAA S-120-2006 growth allowances, and the stowed spacecraft against the launcher envelope. Its findings also show in the **Problems** panel |
 | The **3D model** page of the spacecraft, group **Model analyses** | Chooses what a run computes: the disturbance torques (drag and sunlight as Basilisk computes them, gravity gradient, residual dipole) with the momentum and the wheel and magnetorquer sizing; sensor blinding by the Sun, Earth and Moon; antenna obstruction during passes; array shading and its power; atomic oxygen and sun hours on each face; the brightness seen from the ground. After the run, they are in **Results › Model Analyses**, the plots and the **Timeline** |
-| **Run › End of Life › Re-entry casualty (preliminary)** | Estimates which parts survive re-entry, and the casualty risk. It is a preliminary estimate, not a replacement for DAS, DRAMA or SESAM |
+| **Run › End of Life › Re-entry casualty (preliminary)** | Estimates which parts survive re-entry, and the casualty risk, with the **Population density** that you give or the default. **Save...** writes the estimate. It is a preliminary estimate, not a replacement for DAS, DRAMA or SESAM |
 
 Each number comes with its method and source
 (`docs/models/model-analyses.md`, `docs/models/reentry.md`). Ray-cast
@@ -1553,7 +1568,7 @@ A spacecraft with a 3D model can have a thermal model. It is on the
 **3D model** page of the spacecraft, group **Thermal model**. It holds:
 
 - one node for each part, made from the model with its masses,
-  materials and contacts;
+  materials and contacts (**Generate from the 3D model**);
 - the optics of each face, MLI and radiators;
 - conductors and heat pipes;
 - the heat that each unit dissipates, and thermostatic heaters;
@@ -1597,8 +1612,11 @@ It shows each of these on its own tab:
 - the temperatures of each node, with their limits;
 - the heat flows;
 - the summary;
-- the duty and sized power of the heaters, and the heat that the
-  radiators reject.
+- the duty and sized power of the heaters (tick **Size the heaters**),
+  and the heat that the radiators reject.
+
+**Show on 3D View** colours the spacecraft in **Results › 3D View** by
+the temperatures of a case.
 
 The limit violations go to the **Timeline**. The findings and checks go
 to the **Problems** panel. These include the faces that other parts can
@@ -1670,11 +1688,15 @@ a page for each part.
 - **Import...** on the **Targets** page reads targets from a CSV or
   GeoJSON file.
 - A scenario without the section gets one from **Add Operations
-  Section**, on **Run › Plan** or in **Tools › Scenario**.
+  Section**, on **Run › Plan** or in **Tools › Scenario**. The empty
+  **Run › Plan** page also has **Open Template 35**.
+- **Remove Operations Section**, on the **Operations** page, removes the
+  section. **Undo** puts it back.
 - The **JSON** page shows the same section as text.
 
-**Run › Plan** finds the target windows, the passes and the eclipses,
-and makes the schedule of the horizon. It obeys these limits:
+**Plan**, on **Run › Plan**, finds the target windows, the passes and
+the eclipses, and makes the schedule of the horizon. With **Geometry
+from the last run**, it uses the geometry of the last run. It obeys these limits:
 
 - the slews, from a model of the attitude controller;
 - the battery and the memory;
@@ -1697,7 +1719,8 @@ You can lock, move (in its window) or delete an activity. The commands:
 | **Fly and verify** | Flies the plan in the simulation and compares the flight with the plan |
 | **Export...** | Writes the pass schedule (CSV, iCalendar), the activity timeline, a time-tagged command schedule, pointing predictions, CCSDS OEM and AEM, and a report |
 | **Lose this pass**, **Replan** | Plan again from a time |
-| **Robustness** | Runs a seeded batch of lost passes, link margins, slew times and initial charge |
+| **Run robustness** | Runs a seeded batch of lost passes, link margins, slew times and initial charge (**Replan each draw** as an option). **Save batch...** saves it |
+| **Save plan...**, **Open plan...** | Saves a plan, or opens a saved plan |
 | **Compare with...** | Puts two plans side by side |
 
 A plan is a planning product. It is never a command load.
@@ -1963,7 +1986,9 @@ The limits:
 
 ## 7. Reading the results
 
-After a run, the **Results** area opens on **Plots**. At the left is a
+After a run, the **Results** area opens on **Plots**. A Mission
+Sequence with a `report` step opens **Output**. A run shown live stays
+in the **3D View**, and a SIL run opens **Reports › Flight Software**. At the left is a
 catalog of the plots of the run, with a readout under it. The plots are
 in a grid beside the catalog.
 
@@ -2319,12 +2344,12 @@ A table row of the **Timeline** moves the cursor to the start of that
 event (click it, or go to it with the arrow keys). In **Results**, these
 keys move the cursor:
 
-| Keys | Move |
+| Keys | Command (**Go › Time Cursor**) |
 |---|---|
-| `Alt+Right`, `Alt+Left` | One sample |
-| `Alt+Shift+Right`, `Alt+Shift+Left` | Ten samples |
-| `Alt+PgDown`, `Alt+PgUp` | To the next or the previous event |
-| `Alt+Home`, `Alt+End` | To the start or the end of the run |
+| `Alt+Right`, `Alt+Left` | **Next Sample**, **Previous Sample** |
+| `Alt+Shift+Right`, `Alt+Shift+Left` | **Ten Samples On**, **Ten Samples Back** |
+| `Alt+PgDown`, `Alt+PgUp` | **Next Event**, **Previous Event** |
+| `Alt+Home`, `Alt+End` | **Start of the Run**, **End of the Run** |
 
 The status bar shows the time of the cursor. **Clear Time Cursor** at
 the top of **Results** and the **Timeline** clears it (`Alt+Backspace`,
@@ -2354,11 +2379,12 @@ This is the only place where the app downloads data:
 
 - **Download...** asks first, and names the source, the files and their
   size. After the download, it tells what changed.
-- **Import file...** installs a space-weather, Earth orientation or
-  ITU-R P.676-13 Part 1 file that you already have, for example from a
-  USB stick.
-- **Roll back...** puts back the version that the last download or
-  import replaced.
+- **Import file...** installs a file that you already have, for
+  example from a USB stick. It takes space weather, Earth orientation,
+  the 433 Eros ephemeris or ITU-R P.676-13 Part 1.
+- **Roll back...** puts back the space weather or the Earth orientation
+  that the last download or import replaced.
+- **Refresh** reads the files on this computer again. No network.
 
 If **Run** says that a file is missing, see
 [section 11](#11-common-questions-and-problems).
@@ -2971,8 +2997,8 @@ weather: the observed record, then the prediction of NASA MSFC. After
 
 1. Complete the **Budget (AD10)** page of the spacecraft.
 2. Run the mission, if possible for its full length.
-   For an ESA AD10 budget, set **Solar activity** to Conservative (95th)
-   and Cd to 3.0.
+   An ESA AD10 budget needs Cd 3.0 and the **Solar activity**
+   **Conservative: MSFC 95th percentile (AD10 operations)**.
 3. On the **Propellant** page (**Budgets › Propellant**), press **Compute
    budget**.
    It lists each contributor for each mission phase with its margin, the

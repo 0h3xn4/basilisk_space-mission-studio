@@ -7700,3 +7700,60 @@ changes.
   section, so it is saved at version 3: its file changes on one line,
   and its two hashes in `tests/data/scenario_hashes.json` are recorded
   again (`docs/changes.md`). Its golden file is byte-identical.
+
+## The User Manual after group 3, and the app texts that named a wrong place (2026-11-30)
+
+Branch `docs/ste-user-manual` rewrote the User Manual at the same time
+as the backlog run that put group 3 on `develop` (`7e311c0`, decisions
+DOC-23 to DOC-29). The merge keeps `develop`'s manual and adds only what
+this branch found and `develop`'s manual still had wrong.
+
+- **Decision DOC-47: `develop`'s manual is the base; nine facts and the
+  missing commands are added.** Each was checked against the code:
+  the code block of section 1 named "Propagation setup" (the
+  **Environment** node); **Work offline: no downloads**; **Enable
+  spherical-harmonics gravity (Earth, Mars)**, **Sun** and **Moon** in
+  **Third-body perturbers** and **Duration [days]** in the steps of
+  section 6; **Import IDM-CIC model...**; the solar activity
+  **Conservative: MSFC 95th percentile (AD10 operations)** (not
+  "Conservative (95th)"); after a run, a Mission Sequence report opens
+  **Output**, a live run stays in the **3D View** and a SIL run opens
+  **Reports › Flight Software**; the Exports list lacked the Monte Carlo
+  report, the design checks, the model analyses, the thermal analysis,
+  the operations files and the re-entry estimate; the Reference data
+  window's **Import file...** also takes the 433 Eros ephemeris,
+  **Roll back...** is for the space weather and the Earth orientation
+  only, and it has **Refresh**. The names of the "GUI path" column of
+  `docs/reference/feature-access.md` that the manual did not have are
+  added where they belong: **Open 3D model editor...**, **Export
+  .obj...**, **Apply the model**, **Remove the model**, **Population
+  density**, **Generate from the 3D model**, **Size the heaters**,
+  **Show on 3D View**, **Open Template 35**, **Remove Operations
+  Section**, **Plan** with **Geometry from the last run**, **Run
+  robustness** (not "Robustness") with **Replan each draw** and **Save
+  batch...**, **Save plan...** and **Open plan...**, the commands of
+  **Go › Time Cursor** and of **View › Own Windows**. The headings and
+  anchors are `develop`'s, so this branch's renamed headings and its
+  link changes in five pages are dropped. `docs/reference/feature-access.md`
+  keeps two facts: **Import IDM-CIC model...** and the banner's
+  **Re-run** (it said "Run again"). **Why:** the coordinator asked to
+  keep `develop`'s manual and add only the corrections it lacks.
+- **Decision DOC-48: the app texts that named a wrong place are
+  corrected, text only.** The two "Later" items of DOC-9 and DOC-15
+  (BACKLOG) are done: the Exports page's paths (**File › Export Orbits as
+  CCSDS...**, **Tools › 3D Model... › Export .obj...**, **Run › End of
+  Life › Re-entry casualty (preliminary) › Save...**), "Scenario › 3D
+  Model..." in the re-entry group and the design checks (**Tools › 3D
+  Model...**), the support-data message of `engine/kernels.py` (the
+  **Reference data** window, **Tools › Reference Data...**, **Download...
+  › Support data**), the tooltip of **Check Reference Data** (the
+  **Download...** button of the Reference data window), "the spacecraft
+  editor" in the Propellant page's note, two tooltips of the phasing
+  formation dialog and the rule `import.power_defaults` (the
+  **Scenario** area), and "e.g." in two placeholders ("for example"). No
+  golden file or saved output holds these texts (searched). Two tests
+  change their expected string only (`docs/ui/TEST_CHANGES.md`).
+  **Why:** the window and the documents use the same names. Texts of the
+  same kind that the items did not list are a new "Later" item; one of
+  them is in a generated output (the flight-software export's
+  `TRACEABILITY.md`), for the owner to decide.
