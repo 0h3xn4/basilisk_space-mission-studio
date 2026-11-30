@@ -116,6 +116,7 @@ GROUP_4B = (
     "docs/reference/capabilities.md",
     "docs/reference/data-and-standards.md",
     "docs/reference/feature-access.md",
+    "docs/reference/io-formats.md",
     "docs/reference/limitations.md",
     "docs/reference/network.md",
     "docs/reference/template-coverage.md",

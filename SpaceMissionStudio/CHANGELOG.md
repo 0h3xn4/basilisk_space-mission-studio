@@ -12,6 +12,12 @@ fixes bugs.
 
 ### Added
 
+- **A page lists every file the app reads and writes.** The new page
+  [Input and output formats](docs/reference/io-formats.md) gives each
+  file's format and standard (CCSDS OPM, OMM, OEM and AEM, IDM-CIC, OBJ,
+  GeoJSON, CSV, JSON), the conventions every file follows (SI units, UTC
+  with `Z`, the J2000 frame), the formats to use with other tools, and
+  the points still to agree with them.
 - **The Interface Control Document as a PDF.** `python
   scripts/build_pdf_docs.py --doc icd` writes `build/pdf/SMS-ICD.pdf`: a
   cover, a document control page with the change record and the commit

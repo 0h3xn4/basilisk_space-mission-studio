@@ -9,7 +9,9 @@
   attaches them. Then: the build for images, figure captions and
   documents without `Document:` lines, and a bundle of several sources
   (about 6 hours); the User Manual and the how-to guides (about 8 hours);
-  the model and reference pages (about 4 hours); the other 15 ECSS
+  the model and reference pages, with `docs/reference/io-formats.md`
+  beside the ICD, as its summary of the formats (about 4 hours); the
+  other 15 ECSS
   documents of `compliance/docs`, each restructured like the ICD where
   its cells are dense (about 40 hours); a page-by-page review of every
   PDF (about 6 hours). About 64 hours in all.
