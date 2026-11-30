@@ -1,0 +1,440 @@
+/* SpaceMissionStudio: the print style of the PDF documents (decision PDF-1).
+   SPDX-License-Identifier: EUPL-1.2
+
+   A4, Inter for the text, JetBrains Mono for code, the light theme's
+   neutral colours (gui/theme/tokens.py) and its accent for links only.
+   scripts/build_pdf_docs.py adds the @font-face rules and the running
+   header and footer (@page margin boxes) of each document. */
+
+:root {
+  --text: #16181D;
+  --text-secondary: #50565F;
+  --border: #D0D3D9;
+  --border-subtle: #E4E5E9;
+  --fill: #F3F4F6;
+  --fill-code: #F6F7F9;
+  --accent: #1D4ED8;
+}
+
+@page {
+  size: A4;
+  margin: 22mm 18mm 20mm 18mm;
+}
+
+@page wide {
+  size: A4 landscape;
+}
+
+html {
+  font-family: "Inter", sans-serif;
+  font-size: 9.5pt;
+  line-height: 1.45;
+  color: var(--text);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+body {
+  margin: 0;
+  background: #FFFFFF;
+}
+
+/* ---- Cover ------------------------------------------------------------ */
+
+.cover {
+  page: cover;
+  break-after: page;
+  height: 253mm;
+  display: flex;
+  flex-direction: column;
+}
+
+.cover .brand {
+  display: flex;
+  align-items: center;
+  gap: 5mm;
+  padding-bottom: 6mm;
+  border-bottom: 1.5pt solid var(--accent);
+}
+
+.cover .brand img {
+  width: 20mm;
+  height: 20mm;
+}
+
+.cover .wordmark {
+  font-size: 22pt;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.cover .tagline {
+  font-size: 10pt;
+  color: var(--text-secondary);
+}
+
+.cover .title-block {
+  margin-top: 55mm;
+}
+
+.cover .kind {
+  font-size: 10pt;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.cover .title {
+  font-size: 28pt;
+  font-weight: 600;
+  line-height: 1.15;
+  margin: 3mm 0 2mm 0;
+}
+
+.cover .subtitle {
+  font-size: 13pt;
+  color: var(--text-secondary);
+}
+
+.cover .facts {
+  margin-top: auto;
+  width: 110mm;
+  font-size: 9.5pt;
+}
+
+.cover .facts th,
+.cover .facts td {
+  background: none;
+  border: none;
+  border-bottom: 0.5pt solid var(--border-subtle);
+  padding: 1.6mm 0;
+}
+
+.cover .facts th {
+  width: 38mm;
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.cover .notice {
+  margin-top: 8mm;
+  font-size: 8pt;
+  color: var(--text-secondary);
+}
+
+/* ---- Front matter ------------------------------------------------------ */
+
+.front {
+  break-after: page;
+}
+
+.front h1,
+.toc h1 {
+  font-size: 15pt;
+  margin: 0 0 5mm 0;
+}
+
+.front h2 {
+  font-size: 11.5pt;
+  margin: 7mm 0 2mm 0;
+}
+
+table.kv th {
+  width: 42mm;
+  background: var(--fill);
+}
+
+/* ---- Contents ---------------------------------------------------------- */
+
+.toc {
+  break-after: page;
+}
+
+.toc ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.toc li {
+  margin: 0;
+  break-inside: avoid;
+}
+
+.toc a {
+  display: flex;
+  align-items: baseline;
+  color: var(--text);
+  text-decoration: none;
+  padding: 0.35mm 0;
+}
+
+.toc .n {
+  flex: 0 0 auto;
+  min-width: 11mm;
+  padding-right: 2mm;
+  box-sizing: border-box;
+  color: var(--text-secondary);
+}
+
+.toc .t {
+  flex: 0 1 auto;
+}
+
+.toc .leader {
+  flex: 1 1 auto;
+  min-width: 6mm;
+  margin: 0 1.5mm;
+  border-bottom: 0.6pt dotted var(--border);
+  transform: translateY(-0.8mm);
+}
+
+.toc .p {
+  flex: 0 0 9mm;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.toc .l1 {
+  margin-top: 1.4mm;
+  font-weight: 600;
+}
+
+.toc .l1 .n {
+  color: var(--text);
+}
+
+.toc .l2 { padding-left: 11mm; }
+.toc .l3 { padding-left: 22mm; }
+.toc .l3 .n { min-width: 13mm; }
+.toc .l4 { padding-left: 35mm; font-size: 8.8pt; }
+.toc .l4 .n { min-width: 15mm; }
+
+/* ---- Body -------------------------------------------------------------- */
+
+.part {
+  break-before: page;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-weight: 600;
+  line-height: 1.25;
+  break-after: avoid;
+  break-inside: avoid;
+}
+
+h1 {
+  font-size: 15pt;
+  margin: 8mm 0 3mm 0;
+  padding-bottom: 1.5mm;
+  border-bottom: 0.75pt solid var(--border);
+}
+
+.part > h1:first-child,
+.part > section:first-child > h1:first-child {
+  margin-top: 0;
+}
+
+h2 { font-size: 12.5pt; margin: 6.5mm 0 2.5mm 0; }
+h3 { font-size: 11pt; margin: 5.5mm 0 2mm 0; }
+h4 { font-size: 10pt; margin: 4.5mm 0 1.5mm 0; }
+h5, h6 { font-size: 9.5pt; margin: 4mm 0 1.5mm 0; }
+
+h1 .num, h2 .num, h3 .num, h4 .num, h5 .num {
+  display: inline-block;
+  min-width: 11mm;
+  padding-right: 2mm;
+}
+
+h3 .num { min-width: 13mm; }
+h4 .num, h5 .num { min-width: 15mm; }
+
+/* The DRD section a heading answers, as a quiet tag at the right. */
+.drd {
+  float: right;
+  margin-left: 4mm;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 7.5pt;
+  font-weight: 400;
+  color: var(--text-secondary);
+  padding-top: 0.8mm;
+}
+
+p {
+  margin: 0 0 2.2mm 0;
+  orphans: 3;
+  widows: 3;
+}
+
+/* A sentence that introduces a table, a list or a code block stays with it. */
+p:has(+ table), p:has(+ pre), p:has(+ ul), p:has(+ ol), p:has(+ div.wide-page) {
+  break-after: avoid;
+}
+
+/* An identifier such as ICD-01 does not break at its hyphen. */
+.id {
+  white-space: nowrap;
+}
+
+.empty-table {
+  color: var(--text-secondary);
+}
+
+ul, ol {
+  margin: 0 0 2.5mm 0;
+  padding-left: 6mm;
+}
+
+li {
+  margin: 0 0 0.8mm 0;
+}
+
+li > p {
+  margin-bottom: 0.8mm;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+strong {
+  font-weight: 600;
+}
+
+code {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.86em;
+  background: var(--fill-code);
+  border-radius: 2px;
+  padding: 0 0.6mm;
+  overflow-wrap: anywhere;
+}
+
+pre {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 7.8pt;
+  line-height: 1.4;
+  background: var(--fill-code);
+  border: 0.5pt solid var(--border-subtle);
+  border-radius: 1.5mm;
+  padding: 2.5mm 3.5mm;
+  margin: 0 0 3mm 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+pre code {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+}
+
+pre.short {
+  break-inside: avoid;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+figure {
+  margin: 0 0 3mm 0;
+  break-inside: avoid;
+}
+
+blockquote {
+  margin: 0 0 3mm 0;
+  padding: 0 0 0 4mm;
+  border-left: 1pt solid var(--border);
+  color: var(--text-secondary);
+}
+
+hr {
+  border: none;
+  border-top: 0.5pt solid var(--border);
+  margin: 4mm 0;
+}
+
+/* ---- Tables ------------------------------------------------------------ */
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 3.5mm 0;
+  font-size: 8.4pt;
+  line-height: 1.38;
+}
+
+table.fixed {
+  table-layout: fixed;
+}
+
+table.fixed code {
+  overflow-wrap: anywhere;
+}
+
+thead {
+  display: table-header-group;
+}
+
+tr {
+  break-inside: avoid;
+}
+
+table.short {
+  break-inside: avoid;
+}
+
+th, td {
+  text-align: left;
+  vertical-align: top;
+  padding: 1.2mm 1.8mm;
+  border-bottom: 0.5pt solid var(--border-subtle);
+  overflow-wrap: break-word;
+  hyphens: manual;
+}
+
+th {
+  font-weight: 600;
+  background: var(--fill);
+  border-bottom: 0.75pt solid var(--border);
+}
+
+td code, th code {
+  font-size: 0.9em;
+  overflow-wrap: break-word;
+}
+
+td code.nowrap {
+  white-space: nowrap;
+}
+
+/* A long code span (build_pdf_docs.py marks it) may break anywhere, so it
+   does not widen its column past the page. */
+td code.long, th code.long {
+  overflow-wrap: anywhere;
+}
+
+td > ul, td > ol {
+  margin: 0;
+  padding-left: 4mm;
+}
+
+.wide-page {
+  page: wide;
+}
+
+/* ---- Footnotes and annexes ------------------------------------------- */
+
+.footnotes {
+  font-size: 8pt;
+  color: var(--text-secondary);
+}
+
+.annex-note {
+  color: var(--text-secondary);
+  font-size: 8.8pt;
+}
