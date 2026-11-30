@@ -3,14 +3,51 @@
 DRD: ECSS-E-ST-40C Annex E
 Document: SMS-ICD, issue 1 (draft), 2026-10-08. Remediation R14.
 
-**Status:** draft, derived from the implemented interfaces (version 2.18.0; `CHANGELOG.md` lists what changed in each release, for 2.1.0 the model analyses' and the IDM-CIC import's commands and scenario fields, ICD-12; 2.1.1 changes no interface; 2.2.0 reads and writes the same CCSDS messages as before, now from the GUI too; 2.3.0 reads more of an IDM-CIC model, writes devices and the power budget from it with import records of targets `devices` and `power`, adds `idm-import` options and `generate-constellation --phasing-keeping`, ICD-02 and ICD-12; 2.4.0 reads a device's axis and field of view from its equipment's shapes, writing the same fields, can put the body frame's origin at the centre of gravity, recorded in the model record's `origin` and `origin_offset_m`, and adds `idm-import --origin`, ICD-02 and ICD-12; 2.5.0 adds thrusters to a 3D model's equipment from an IDM-CIC model's plume cones, writing the existing equipment fields and a devices record's `model.equipment[NAME]` values, and the property target `thruster.MaxThrust`, ICD-12; its JSON editor writes the scenario file as before; 2.6.0 adds the `network` command (`--offline on|off`), reads an administrator's `policy.json` and `SPACEMISSIONSTUDIO_OFFLINE`, refuses network use outside a download's hosts and logs it in `~/.spacemissionstudio/logs/network.log`, no longer downloads Vizard, and puts a CycloneDX 1.6 bill of materials (`SPACEMISSIONSTUDIO_SBOM.cdx.json`) in each installer; the scenario file is as before; 2.7.0 retires ICD-08 and the external viewer's `run` options, and the scenario file loses five fields of the external viewer, which older files still have: they are dropped on load; 2.8.0 changes no interface; 2.9.0 adds the `thermal` command (`ICD_cli.md`) and the spacecraft's optional `thermal` section (`ICD_scenario_fields.md`), writes the thermal record (`kind: thermal_analysis`, with CSV, SVG and PNG beside it) and a Monte Carlo summary of kind `thermal`; a file without the section is as before, and 2.8.0 refuses one with it by name; 2.10.0 adds the `plan` command and its subcommands (`ICD_cli.md`), the scenario's optional `operations` section (`ICD_scenario_fields.md`), the plan file (`spacemissionstudio-plan` JSON) and the operations products (passes as CSV and iCalendar, activities as CSV and JSON, the command schedule, pointing predictions, OEM, AEM 2.0, the report), each with its provenance, the API's `plan_*` functions, and a Monte Carlo summary of kind `operations`; a file without the section is as before, and 2.9.0 refuses one with it by name; 2.11.0 moves the scenario file to `schema_version` 5 with a spacecraft's optional `budgets` section (`ICD_scenario_fields.md`), adds the `budgets` command and `idm-import --budgets` (`ICD_cli.md`), the import record target `budgets`, the API's `power_budget` and five `budget.*` findings; it opens every older file, and 2.10.0 and earlier refuse every file it saves by its version; 2.12.0 changes no interface: the scenario file (still version 5), the commands, the API and the files they write are as before, the thermal plot files byte for byte, and the `.deb` adds the AppStream metadata and the icon at more sizes, which the app does not read; 2.13.0 changes no interface either: the scenario file, the commands, the API and the files they write are as in 2.12.0, and Run › Log in the window no longer lists the run's progress lines, which the log file keeps; 2.13.1 changes no interface: the window names the reaction wheels in its plots, and the series, the CSV columns and the exported files keep `wheel_N`; 2.14.0 moves the scenario file to `schema_version` 6 with the optional `monte_carlo.requirements` (`ICD_scenario_fields.md`), adds `monte-carlo --case N` and `--out-dir` (`ICD_cli.md`), exit status 5 from `monte-carlo` when a requirement with an allowed probability is not shown met (ICD-02), the API's `monte_carlo_case`, the run record's optional `monte_carlo_case`, and the batch summary's optional `outcomes`, `outcome_units`, `failed_drawn`, `requirements`, `probability_bound` and `data_files` (still format 1); it opens every older file, 2.13.1 and earlier refuse every scenario file it saves by its version, and 2.13.1 opens its batch summaries without the new keys; 2.14.1 changes no interface: the scenario file (still version 6), the commands, the API and the files they write are as in 2.14.0; 2.14.2 changes no interface either, only how quickly the window shows an area; 2.15.0 moves the scenario file to `schema_version` 7 with the optional `monte_carlo.seed` and a thermal Monte Carlo's optional `confidence` (`ICD_scenario_fields.md`), adds `monte-carlo --summarize DIR`, `--csv`, `--report`, `--runs` and `--processes` (`ICD_cli.md`), the node limits table of `thermal --monte-carlo`, the Monte Carlo report (JSON or Markdown) and the Runs table CSV, `archive.provenance.json`'s `monte_carlo_seed` and `monte_carlo_settings`, the batch summary's optional `seed`, `node_limits`, `sensitivity_measure`, `percentile_method` and `percentiles` (still format 1), and the finding `monte_carlo.nominal_outside`; it opens every older file, 2.14.2 and earlier refuse every scenario file it saves by its version, and 2.14.2 opens its batch summaries and ignores the new keys; 2.16.0 moves the scenario file to `schema_version` 8 with the Monte Carlo dispersion quantity `density_scale` (`ICD_scenario_fields.md`), moves a spacecraft's `budgets` section to its own version 2 with the optional `pointing` budget, and adds `budgets --pointing` (with `--csv`; `ICD_cli.md`) and the API's `pointing_budget`; it opens every older file, and 2.15.0 and earlier refuse every scenario file it saves by its version; the batch summary is still format 1; 2.17.0 changes no interface: the scenario file (still version 8), the commands, their options, exit statuses and printed output, the API and the files they write are as in 2.16.0, and the window's new paths write the files the commands write, Results › Compare's Export JSON... the bytes of `compare --out`; 2.18.0 moves a spacecraft's `budgets` section to its own version 3 with the pointing budget's optional `attitude_fix_interval_s`, the time between attitude fixes (`ICD_scenario_fields.md`), with which Add Scenario Sensors gives a gyroscope its angle error; the scenario file stays at `schema_version` 8, and the commands, their options, exit statuses and printed output and the API are as in 2.17.0; the operations form writes the `operations` section's existing fields; it opens every older file, and 2.17.0 and earlier refuse a file with a `budgets` section that it saves by the section's version; the batch summary is still format 1).
-It has not been reviewed (H01), and no IRD exists (waived, D-11).
+**Status:** draft, derived from the implemented interfaces of version
+2.18.0. It has not been reviewed (H01), and no IRD exists (waived, D-11).
+The change record below lists the interface changes of each release.
+`CHANGELOG.md` lists every change of each release.
+
+## Change record
+
+The interface changes of each release. RD1 is the scenario file's field
+list, RD5 the command list (section 2).
+
+| Version | Interface changes |
+|---|---|
+| 2.1.0 | Adds the commands and the scenario fields of the model analyses and of the IDM-CIC import (ICD-12). |
+| 2.1.1 | No interface change. |
+| 2.2.0 | Reads and writes the same CCSDS messages as before, now also from the GUI. |
+| 2.3.0 | Reads more of an IDM-CIC model. Writes devices and the power budget from it, with import records of the targets `devices` and `power`. Adds `idm-import` options and `generate-constellation --phasing-keeping` (ICD-02, ICD-12). |
+| 2.4.0 | Reads a device's axis and field of view from its equipment's shapes, and writes the same fields. Can put the body frame's origin at the centre of gravity, recorded in the model record's `origin` and `origin_offset_m`. Adds `idm-import --origin` (ICD-02, ICD-12). |
+| 2.5.0 | Adds thrusters to a 3D model's equipment from an IDM-CIC model's plume cones. It writes the existing equipment fields, a devices record's `model.equipment[NAME]` values, and the property target `thruster.MaxThrust` (ICD-12). Its JSON editor writes the scenario file as before. |
+| 2.6.0 | Adds the `network` command (`--offline on\|off`). Reads an administrator's `policy.json` and `SPACEMISSIONSTUDIO_OFFLINE`. Refuses network use outside a download's hosts and logs it in `~/.spacemissionstudio/logs/network.log`. No longer downloads the external viewer. Puts a CycloneDX 1.6 bill of materials (`SPACEMISSIONSTUDIO_SBOM.cdx.json`) in each installer. The scenario file is as before. |
+| 2.7.0 | Retires ICD-08 and the external viewer's `run` options. The scenario file loses five fields of the external viewer. Older files still have them: they are dropped on load. |
+| 2.8.0 | No interface change. |
+| 2.9.0 | Adds the `thermal` command (RD5) and the spacecraft's optional `thermal` section (RD1). Writes the thermal record (`kind: thermal_analysis`, with CSV, SVG and PNG beside it) and a Monte Carlo summary of kind `thermal`. A file without the section is as before. 2.8.0 refuses a file with the section, by name. |
+| 2.10.0 | Adds the `plan` command and its subcommands (RD5), the scenario's optional `operations` section (RD1), the plan file (`spacemissionstudio-plan` JSON) and the operations products, each with its provenance. The products are: passes as CSV and iCalendar, activities as CSV and JSON, the command schedule, pointing predictions, OEM, AEM 2.0 and the report. Adds the API's `plan_*` functions and a Monte Carlo summary of kind `operations`. A file without the section is as before. 2.9.0 refuses a file with the section, by name. |
+| 2.11.0 | Moves the scenario file to `schema_version` 5, with a spacecraft's optional `budgets` section (RD1). Adds the `budgets` command and `idm-import --budgets` (RD5), the import record target `budgets`, the API's `power_budget` and five `budget.*` findings. Opens every older file. 2.10.0 and earlier refuse every file that it saves, by its version. |
+| 2.12.0 | No interface change. The scenario file (still version 5), the commands, the API and the files that they write are as before, the thermal plot files byte for byte. The `.deb` adds the AppStream metadata and the icon at more sizes, which the app does not read. |
+| 2.13.0 | No interface change. The scenario file, the commands, the API and the files that they write are as in 2.12.0. **Run › Log** in the window no longer lists the run's progress lines; the log file keeps them. |
+| 2.13.1 | No interface change. The window names the reaction wheels in its plots. The series, the CSV columns and the exported files keep `wheel_N`. |
+| 2.14.0 | Moves the scenario file to `schema_version` 6, with the optional `monte_carlo.requirements` (RD1). Adds `monte-carlo --case N` and `--out-dir` (RD5), and exit status 5 from `monte-carlo` when a requirement with an allowed probability is not shown met (ICD-02). Adds the API's `monte_carlo_case` and the run record's optional `monte_carlo_case`. Adds the batch summary's optional `outcomes`, `outcome_units`, `failed_drawn`, `requirements`, `probability_bound` and `data_files` (still format 1). Opens every older file. 2.13.1 and earlier refuse every scenario file that it saves, by its version. 2.13.1 opens its batch summaries without the new keys. |
+| 2.14.1 | No interface change. The scenario file (still version 6), the commands, the API and the files that they write are as in 2.14.0. |
+| 2.14.2 | No interface change, only how quickly the window shows an area. |
+| 2.15.0 | Moves the scenario file to `schema_version` 7, with the optional `monte_carlo.seed` and a thermal Monte Carlo's optional `confidence` (RD1). Adds `monte-carlo --summarize DIR`, `--csv`, `--report`, `--runs` and `--processes` (RD5). Adds the node limits table of `thermal --monte-carlo`, the Monte Carlo report (JSON or Markdown) and the Runs table CSV. Adds `archive.provenance.json`'s `monte_carlo_seed` and `monte_carlo_settings`. Adds the batch summary's optional `seed`, `node_limits`, `sensitivity_measure`, `percentile_method` and `percentiles` (still format 1), and the finding `monte_carlo.nominal_outside`. Opens every older file. 2.14.2 and earlier refuse every scenario file that it saves, by its version. 2.14.2 opens its batch summaries and ignores the new keys. |
+| 2.16.0 | Moves the scenario file to `schema_version` 8, with the Monte Carlo dispersion quantity `density_scale` (RD1). Moves a spacecraft's `budgets` section to its own version 2, with the optional `pointing` budget. Adds `budgets --pointing` (with `--csv`; RD5) and the API's `pointing_budget`. Opens every older file. 2.15.0 and earlier refuse every scenario file that it saves, by its version. The batch summary is still format 1. |
+| 2.17.0 | No interface change. The scenario file (still version 8), the commands, their options, exit statuses and printed output, the API and the files that they write are as in 2.16.0. The window's new paths write the files that the commands write: **Results › Compare**'s **Export JSON...** writes the bytes of `compare --out`. |
+| 2.18.0 | Moves a spacecraft's `budgets` section to its own version 3, with the pointing budget's optional `attitude_fix_interval_s`, the time between attitude fixes (RD1). With it, **Add Scenario Sensors** gives a gyroscope its angle error. The scenario file stays at `schema_version` 8. The commands, their options, exit statuses and printed output and the API are as in 2.17.0. The operations form writes the `operations` section's existing fields. Opens every older file. 2.17.0 and earlier refuse a file with a `budgets` section that it saves, by the section's version. The batch summary is still format 1. |
 
 ## 1 Introduction (E.2.1<1>)
 
 This ICD defines the external interfaces of SpaceMissionStudio: how users
-and other software give it data and receive data from it. It details
-interface requirements SRS-I-01 to SRS-I-08 of the SRS.
+and other software give data to it and receive data from it. It details
+the interface requirements SRS-I-01 to SRS-I-08 of the SRS.
+
+The ICD is for the developers of tools that exchange files with
+SpaceMissionStudio, and for its own developers. Section 5.2 gives the
+requirements. Section 5.3 gives the design of each interface: its
+service, data items, format, ranges, units and frequency.
 
 ## 2 Applicable and reference documents (E.2.1<2>)
 
@@ -19,15 +56,34 @@ interface requirements SRS-I-01 to SRS-I-08 of the SRS.
 | AD1 | SRS (`SRS.md`) |
 | AD2 | CCSDS 502.0-B-3, Orbit Data Messages |
 | AD3 | ECSS-E-ST-10-09C (frames and time) |
-| RD1 | `ICD_scenario_fields.md`, generated field dictionary of the scenario file |
+| RD1 | `ICD_scenario_fields.md`, generated field dictionary of the scenario file. Annex A of the PDF edition. |
 | RD2 | `CSD.md`, coordinate systems and time scales |
 | RD3 | `compliance/ics_ccsds_502.csv`, CCSDS Annex A conformance statement |
 | RD4 | CelesTrak space-weather format, `https://celestrak.org/SpaceData/SpaceWx-format.php` |
-| RD5 | `ICD_cli.md`, generated command and argument list of the CLI |
+| RD5 | `ICD_cli.md`, generated command and argument list of the CLI. Annex B of the PDF edition. |
 
 ## 3 Terms, definitions and abbreviated terms (E.2.1<3>)
 
-As in the SRS. KVN means keyword = value notation (CCSDS).
+The terms are as in the SRS. This document also uses these abbreviated
+terms:
+
+| Term | Meaning |
+|---|---|
+| AEM | Attitude Ephemeris Message (CCSDS) |
+| CRC | Cyclic redundancy check |
+| CSV | Comma-separated values |
+| FSW | Flight software |
+| ICS | Implementation conformance statement |
+| IRD | Interface requirements document |
+| KVN | Keyword = value notation (CCSDS) |
+| NPZ | The NumPy archive of arrays (`.npz`) |
+| OEM, OMM, OPM | Orbit Ephemeris Message, Orbit Mean-Elements Message, Orbit Parameter Message (CCSDS, AD2) |
+| PCK | Planetary constants kernel (SPICE) |
+| SIL | Software in the loop |
+| TDB | Barycentric Dynamical Time |
+| TEME | True equator, mean equinox (the frame of a TLE) |
+| TLE | Two-line element set |
+| UTC | Coordinated Universal Time |
 
 ## 4 Software overview (E.2.1<4>)
 
@@ -37,20 +93,20 @@ See SRS section 4 for the software overview.
 
 ### 5.1 General provisions (E.2.1<5.1>)
 
-- **Identifiers:** each interface requirement has an identifier `ICD-nn`,
-  traced to the SRS interface requirement it details.
-- **Units:** SI unless the format prescribes otherwise. CCSDS messages use
-  km and km/s, as AD2 requires.
+- **Identifiers:** each interface requirement has an identifier `ICD-nn`.
+  It is traced to the SRS interface requirement that it details.
+- **Units:** SI, unless the format prescribes other units. CCSDS messages
+  use km and km/s, as AD2 requires.
 - **Naming conventions:** RD2 and coding standard rule C-3. Units and
-  frames appear as suffixes, e.g. `r_BN_N`, `semi_major_axis_km`,
-  `inclination_deg`.
+  frames appear as suffixes, for example `r_BN_N`, `semi_major_axis_km`
+  and `inclination_deg`.
 
 ### 5.2 Interface requirements (E.2.1<5.2>)
 
 | ID | Requirement | SRS |
 |---|---|---|
 | ICD-01 | Scenario files are UTF-8 JSON with the fields of RD1. Files of an older `schema_version` are migrated on load. An unknown field is refused with an error naming it. | SRS-I-01 |
-| ICD-02 | The command-line interface is `spacemissionstudio <command> [arguments]`. Commands and arguments are those of RD5. The exit code is 0 on success; 1 on an input or validation error; 2 when a required component is missing (Basilisk, or PySide6 and plotly for `gui`) or on a usage error (argparse); 3 when a run or analysis fails (a Monte Carlo batch with a failed run included); 4 on an internal error (a fault in SpaceMissionStudio itself, whose traceback is written to the log file); 5 when the command ran and its check did not pass (`fsw-status`: an export is not current; `sil --max-error`: a residual over the limit; `reproduce`: a series differs by more than `--rtol`; `monte-carlo`: a requirement with an allowed probability is not shown met, when no run failed; also with `--summarize`, which runs nothing). | SRS-I-02 |
+| ICD-02 | The command-line interface is `spacemissionstudio <command> [arguments]`. Commands and arguments are those of RD5. The exit status is 0 on success, 1 on an input or validation error, 2 when a required component is missing or on a usage error, 3 when a run or analysis fails, 4 on an internal error, and 5 when the command ran and its check did not pass. Section 5.3.2 defines each exit status. | SRS-I-02 |
 | ICD-03 | Each result series is one CSV file. The first column is `time_s`. Columns are named `<column>_<unit>`. A run writes a `provenance.json` alongside its results, and `run` also writes the scenario as run (`scenario_as_run.json`). | SRS-I-03 |
 | ICD-04 | CCSDS OPM, OMM and OEM are read and written in KVN per AD2. The items supported are those in RD3. | SRS-I-04 |
 | ICD-05 | Space weather is read from CelesTrak SW-All files (CSV or legacy text, RD4) and from NASA MSFC prediction tables. Files are validated for coverage before use. | SRS-I-05 |
@@ -66,14 +122,32 @@ The interfaces are of three kinds:
 
 - **Software to software:** ICD-04 to ICD-12.
 - **Software to hardware:** none. The tool uses only the host computer.
-- **Man-machine:** the GUI and the CLI (ICD-02). The GUI is described in
-  the SUM.
+- **Man-machine:** the GUI and the CLI (ICD-02). The SUM describes the
+  GUI.
 
 ### 5.3 Interface design (E.2.1<5.3>)
 
 Each interface of 5.2 is defined below: its service, data items, format,
-ranges, units and frequency. The scenario file's complete field list is
-RD1, generated from the code so that it cannot drift from it.
+ranges, units and frequency. RD1 is the scenario file's complete field
+list. It is generated from the code, so it cannot drift from the code.
+
+**Interface summary.** "In" is data that SpaceMissionStudio reads; "out"
+is data that it writes.
+
+| ID | Interface | Direction | Format | Standard | Owner module |
+|---|---|---|---|---|---|
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML | The app's own, `schema_version` 8 | `spacemissionstudio.schema` |
+| ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
+| ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
+| ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
+| ICD-05 | Space-weather files | In | CelesTrak SW-All (CSV or text); NASA MSFC tables | CelesTrak format (RD4) | `spacemissionstudio.engine.spaceweather` |
+| ICD-06 | SPICE and Earth orientation kernels | In | SPICE kernels | NAIF SPICE | `spacemissionstudio.engine.kernels`, `spacemissionstudio.engine.earth_orientation` |
+| ICD-07 | Basilisk | Calls in the same process | Python API | Basilisk 2.12.0 | `spacemissionstudio.engine` |
+| ICD-08 | Retired | - | - | - | - |
+| ICD-09 | Flight-software export | Out; `fsw-status` reads it | A folder: C project, JSON, binary traces | The app's own | `spacemissionstudio.fsw_export` |
+| ICD-10 | Software-in-the-loop link | In and out | Binary frames over a byte stream | SIL transport contract, version 1 | `spacemissionstudio.sil` |
+| ICD-11 | 3D-model files | In; `.obj` and `.mtl` also out | Wavefront OBJ and MTL; JSON or CSV | Wavefront OBJ; the app's own | `spacemissionstudio.model3d` |
+| ICD-12 | IDM-CIC model files | In | ZIP archive with `model.xml` | IDM-CIC 3.4 and 3.5 (© CNES) | `spacemissionstudio.idm`, `spacemissionstudio.idm_import` |
 
 #### 5.3.1 Scenario file (ICD-01)
 
@@ -81,60 +155,477 @@ RD1, generated from the code so that it cannot drift from it.
 |---|---|
 | Service | Complete description of one simulation. Read by the GUI, the CLI and the engine; written by the GUI and by `ccsds-import`. |
 | Format | JSON object; root `Scenario`. Every field, its type, default and unit are in RD1, generated from `spacemissionstudio/schema/scenario.py` and `command.py`. |
-| Key items | `epoch_utc` (ISO 8601 UTC, required); `spacecraft` (one or more items); `gravity.central_body`; `gravity.central_body_degree` (0–180); `sim_settings.duration_days` (> 0; runs over 100 days are segmented); `sim_settings.dynamics_task_rate_s` (> 0 s, default 10); `space_weather.source` (`bundled` or `local_file`). |
 | Range and initial values | As in RD1 and each class's `validate()`. An invalid value is refused with a message naming the field. |
-| Versioning | `schema_version` is currently 8 (5 added the optional `budgets` section of a spacecraft; 6 the optional `monte_carlo.requirements`; 7 the optional `monte_carlo.seed` and a thermal Monte Carlo's optional `confidence`; 8 the Monte Carlo dispersion quantity `density_scale`, a scale with no unit on the atmospheric density that drag reads, whose `spacecraft` is empty). `schema/migrations.py` upgrades older files. A file at version 5 does not open in SpaceMissionStudio 2.10.0 or earlier, one at version 6 not in 2.13.1 or earlier, one at version 7 not in 2.14.2 or earlier, and one at version 8 not in 2.15.0 or earlier. A spacecraft's `budgets` section has its own `version`, currently 3 (2 added the optional `pointing` error budget; 3 its optional `attitude_fix_interval_s`, the time between attitude fixes); `schema/budgets.py` (`migrate_section`) upgrades a version 1 or 2 section, a version 2 section does not open in 2.15.0 or earlier, and a version 3 section not in 2.17.0 or earlier. |
-| Project configuration | `config_file` (optional) names a YAML file, absolute or relative to the scenario file's folder, read when the scenario is loaded (`spacemissionstudio.config.files`): `format` (1) and `parameters`, a mapping of parameter names (`<area>.<parameter>`, as `spacemissionstudio assumptions` lists them) to values, each checked against the parameter's kind and limits. An unknown name, key or value makes the scenario invalid. The shipped `spacemissionstudio/config/defaults.yaml` lists every parameter with its unit, source and limits, commented out. The file read is never written into the scenario; the run's provenance records it (ICD-03). |
 | Frequency | On load and save. |
+
+##### 5.3.1.1 Key items
+
+| Field | Type | Unit | Range and rule |
+|---|---|---|---|
+| `epoch_utc` | string | ISO 8601, UTC | Required. |
+| `spacecraft` | list | - | One or more items. |
+| `gravity.central_body` | string | - | The central body. |
+| `gravity.central_body_degree` | integer | - | 0 to 180. |
+| `sim_settings.duration_days` | number | day | Greater than 0. Runs over 100 days are segmented. |
+| `sim_settings.dynamics_task_rate_s` | number | s | Greater than 0 s; default 10. |
+| `space_weather.source` | string | - | `bundled` or `local_file`. |
+
+A minimal scenario file. Every other field takes its default (RD1):
+
+```json
+{
+  "name": "LEO example",
+  "schema_version": 8,
+  "epoch_utc": "2030-01-01T00:00:00",
+  "spacecraft": [
+    {
+      "name": "sat-1",
+      "orbit": {
+        "type": "classical_elements",
+        "semi_major_axis_km": 6928.0,
+        "eccentricity": 0.001,
+        "inclination_deg": 97.6,
+        "raan_deg": 0.0,
+        "arg_periapsis_deg": 0.0,
+        "true_anomaly_deg": 0.0
+      }
+    }
+  ],
+  "sim_settings": {"duration_days": 1.0, "dynamics_task_rate_s": 10.0}
+}
+```
+
+##### 5.3.1.2 Versioning
+
+The scenario file's `schema_version` is currently 8.
+`schema/migrations.py` upgrades older files on load.
+
+| `schema_version` | Adds | Does not open in |
+|---|---|---|
+| 5 | The optional `budgets` section of a spacecraft | SpaceMissionStudio 2.10.0 or earlier |
+| 6 | The optional `monte_carlo.requirements` | 2.13.1 or earlier |
+| 7 | The optional `monte_carlo.seed` and a thermal Monte Carlo's optional `confidence` | 2.14.2 or earlier |
+| 8 | The Monte Carlo dispersion quantity `density_scale`: a scale with no unit on the atmospheric density that drag reads, whose `spacecraft` is empty | 2.15.0 or earlier |
+
+A spacecraft's `budgets` section has its own `version`, currently 3.
+`schema/budgets.py` (`migrate_section`) upgrades a version 1 or 2
+section.
+
+| `budgets` `version` | Adds | Does not open in |
+|---|---|---|
+| 2 | The optional `pointing` error budget | 2.15.0 or earlier |
+| 3 | The pointing budget's optional `attitude_fix_interval_s`, the time between attitude fixes | 2.17.0 or earlier |
+
+##### 5.3.1.3 Project configuration
+
+`config_file` (optional) names a YAML file, absolute or relative to the
+scenario file's folder. The app reads it when it loads the scenario
+(`spacemissionstudio.config.files`).
+
+| Key | Type | Meaning |
+|---|---|---|
+| `format` | integer | 1 |
+| `parameters` | mapping | Parameter names (`<area>.<parameter>`, as `spacemissionstudio assumptions` lists them) to values. Each value is checked against the parameter's kind and limits. |
+
+- An unknown name, key or value makes the scenario invalid.
+- The shipped `spacemissionstudio/config/defaults.yaml` lists every
+  parameter with its unit, source and limits, commented out.
+- The file read is never written into the scenario. The run's provenance
+  records it (ICD-03, `configuration`).
+
+An example that changes one parameter:
+
+```yaml
+format: 1
+parameters:
+  propellant_budget.cam_count_factor: 5.0  # [-]
+```
 
 #### 5.3.2 Command-line interface (ICD-02)
 
-Every command, argument and help text is in RD5, generated from the CLI's
-parser. The commands are:
+RD5 lists every command, argument and help text. It is generated from the
+CLI's parser. The commands are:
 
-- **Scenario:** `validate`, `run`, `monte-carlo`.
-- **Analyses:** `lifetime`, `budget`, `link-budget`, `spaceweather-resolve`.
-- **Design:** `generate-constellation`, `generate-phasing-formation`,
-  `generate-roe-formation`.
-- **Data:** `kernels-status`, `earth-orientation` (status, `--fetch`,
-  `--import`, `--rollback`).
-- **Exchange:** `ccsds-validate`, `ccsds-export`, `ccsds-import`,
-  `idm-info`, `idm-import`.
-- **GUI:** `gui`.
+| Group | Commands |
+|---|---|
+| Scenario and runs | `validate`, `run`, `runs`, `compare`, `assumptions`, `reproduce`, `monte-carlo`, `history` |
+| Analyses | `lifetime`, `budget`, `link-budget`, `budgets`, `model-analyses`, `thermal`, `reentry`, `plan`, `spaceweather-resolve` |
+| 3D model | `model`, `check-design` |
+| Design | `generate-constellation`, `generate-phasing-formation`, `generate-roe-formation` |
+| Reference data | `kernels-status`, `earth-orientation` (status, `--fetch`, `--import`, `--rollback`), `small-bodies`, `gaseous-attenuation`, `spaceweather-download` |
+| Exchange | `ccsds-validate`, `ccsds-export`, `ccsds-import`, `idm-info`, `idm-import` |
+| Flight software | `export-fsw`, `fsw-status`, `sil` |
+| Network and plugins | `network`, `plugins` |
+| GUI | `gui` |
 
-Results and errors go to standard output and standard error; the exit
-codes are those of ICD-02.
+Results and errors go to standard output and standard error. The exit
+status is one of these:
+
+| Exit status | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | An input or validation error. |
+| 2 | A required component is missing (Basilisk, or PySide6 and plotly for `gui`), or a usage error (argparse). |
+| 3 | A run or analysis fails. A Monte Carlo batch with a failed run is included. |
+| 4 | An internal error: a fault in SpaceMissionStudio itself. Its traceback is written to the log file. |
+| 5 | The command ran and its check did not pass. `fsw-status`: an export is not current. `sil --max-error`: a residual over the limit. `reproduce`: a series differs by more than `--rtol`. `monte-carlo`: a requirement with an allowed probability is not shown met, when no run failed; also with `--summarize`, which runs nothing. |
 
 #### 5.3.3 Results (ICD-03)
 
+A run, an analysis and a Monte Carlo batch write the files below.
+
+| File | Written by | Section |
+|---|---|---|
+| `<series name>.csv` | A run (`run --out-dir`) | 5.3.3.1 |
+| `provenance.json` | A run, with its series | 5.3.3.2 |
+| `scenario_as_run.json` | `run` | 5.3.3.3 |
+| Reproduction bundle (`bundle.json`, `inputs/`) | `run --bundle`; the GUI's **Export all...** › **Reproduction bundle...** | 5.3.3.4 |
+| Analysis record (JSON) | `lifetime --out`, `budget --out`, `link-budget --out` | 5.3.3.5 |
+| `archive.provenance.json` | A Monte Carlo batch | 5.3.3.6 |
+| `batch_results.json`, `batch_results.npz` | A Monte Carlo batch | 5.3.3.7 |
+| Monte Carlo report (JSON or Markdown) | `monte-carlo --report FILE`; **Export report...** | 5.3.3.8 |
+| Monte Carlo Runs table CSV | `monte-carlo --csv FILE`; **Export table CSV...** | 5.3.3.9 |
+| SIL report (JSON) | `sil --report` | 5.3.3.10 |
+
+##### 5.3.3.1 Series CSV files
+
 | Item | Definition |
 |---|---|
-| Series CSV | `<series name>.csv` (for example `sat-1.position_N.csv`). Header: `time_s`, then `<column>_<unit>`. One row per recorded sample. Values have 9 significant digits. |
+| File name | `<series name>.csv`, for example `sat-1.position_N.csv`. |
+| Header | `time_s`, then `<column>_<unit>`. |
+| Rows | One row per recorded sample. |
+| Values | 9 significant digits. |
 | `time_s` | TDB seconds since the scenario epoch. Convert to UTC with `engine.time_system.elapsed_to_utc` (RD2). |
-| `provenance.json` | `spacemissionstudio_version`; `basilisk_version`; `qualified_basilisk_version`; `basilisk_qualified`; `run_started_utc`; `integrator`; `dynamics_task_rate_s`; `dependency_versions`; `data_files` (path, size, SHA-256 per file used, `sha256_cached` for a file over 32 MB whose hash was kept from an earlier run, and for an installed kernel the SHA-256 it was installed with and `matches_install`); `time_system`; `frames`; `transformations`; `series_frames`; `central_body` and `central_body_mu_m3_s2`; the SHA-256 of the scenario as run (`scenario_sha256`); the file it was loaded from and the SHA-256 of its bytes (`scenario_file`, `scenario_file_sha256`, empty for a scenario edited since it was saved); the run's warnings (`run_warnings`); the effective configuration (`engine.effective_config`): `effective_defaults` (for each open `params` dictionary, by its place in the scenario such as `spacecraft[sat-1].sensors[css-1].params`, each key the engine read that the file does not give, with the value used; `null` where the engine set nothing and the Basilisk module keeps its own value), `device_parameters` (for each reaction wheel and thruster, the values Basilisk's factory gave it, in SI units), `effective_config_note`, and `scenario_file_migrations` (each value loading an older file changed: `step`, `path`, `before`, `after`); the project configuration (`configuration`: `file`, with `path` and `sha256`, or null; `overrides`, each parameter the file changes with its `value`, `default`, `unit` and `source`); for a Monte Carlo case run again (`monte-carlo --case`, the GUI's Run This Case), `monte_carlo_case`: `archive_dir` (the batch folder, absolute), `case`, `scenario_sha256` (the batch's, equal to the run's), `rng_seeds` (the case's, from its `run<N>.json`) and, when the batch had one, `batch_seed`, with `rng_seed_note` saying so; absent for every other run. |
-| `scenario_as_run.json` | The scenario as run, after migration, as the app saves it; its canonical JSON hashes to `scenario_sha256`. Written by `run`. |
-| Reproduction bundle | A run folder (written by `run --bundle`, or the GUI's **Export all...** › **Reproduction bundle...**) with, in addition, `inputs/` (copies of the files the scenario refers to: `config_file`, model meshes, `space_weather.local_file_path`, `space_weather.msfc_file_path`, and the space-weather files the run read) and `bundle.json`: `format` (1), `scenario` (`scenario_as_run.json`), `scenario_sha256`, `inputs` (`role`, the scenario field or `data_files.<key>`; `reference`, the path given; `file`, the copy's path in the bundle; `sha256`; `missing` when the file was not found), `spacemissionstudio_version`, `created_utc`. Read by `reproduce` (`spacemissionstudio.reproduction`). |
-| `lifetime --out`, `budget --out`, `link-budget --out` | One JSON object (`engine.analysis_records`): `kind` (`lifetime`, `propellant_budget` or `link_budget`; a link budget also names its `ground_station`, and its `results` are each figure, keyed as its trace, with `traces`), `spacecraft`, `inputs` (the options given), `model` (the values used that are not in the scenario file, named as in the code: for a lifetime the area, drag coefficient, mass, ballistic coefficient and re-entry perigee; for a budget its rules and margins under their parameter names, with the values in effect, and Earth's constants under `constants`), `results` (the figures printed, units in the names; a lifetime adds `decay`: `time_s`, `perigee_altitude_km`, `apogee_altitude_km`, and `traces`: `orbit`, `mass`, `ballistic_coefficient`, `lifetime`, `deorbit` after a burn, and one per disposal rule under its key; a budget's rows each carry `delta_v_trace` and `propellant_trace`, and `traces` holds the budget-wide ones, `efficiency`, `exhaust_speed`, `dry_mass` and `total_propellant`: each trace is `quantity`, `symbol`, `value`, `unit`, `equation`, `reference` (the AD10 section), `inputs` and `intermediates` (each `name`, `symbol`, `value`, `unit`, `source`: `scenario:`, `parameter:`, `constant:`, `last run:`, `computed:`, `trace:` or `option:` (the analysis's own option) and what it names) and `notes`), `warnings` or `notes`, and `provenance`: the versions, `scenario_name`, `scenario_sha256`, `scenario_file`, `scenario_file_sha256`, `created_utc`, `data_files` (the space-weather files read, as in `provenance.json`) and `configuration` (as in `provenance.json`); after `budget --run` also `run`, that run's `provenance.json` record. |
-| `archive.provenance.json` | In a Monte Carlo folder: the versions, `scenario_name`, `scenario_sha256` (dispersions included), `scenario_file`, `scenario_file_sha256` (empty for a scenario edited since it was saved), `created_utc`; `nominal_run`, the keys of `provenance.json` every run shares (integrator and tolerances, time step, central body, time system, frames, transformations, series frames, `data_files`); `rng_seeds`, a note that each run's seeds are in its `run<N>.json` (and, with a batch seed, that it reseeded each run first); `monte_carlo_seed`, the batch seed (`monte_carlo.seed`; null for Basilisk's own seeding); `monte_carlo_settings`, what the batch ran with: `num_runs` and `thread_count` as used, `processes_used` (one per CPU at most), `seed`, `dispersions` (as the scenario file writes them) and `overrides` (each value `monte-carlo --runs` or `--processes` changed, as `{"scenario": ..., "batch": ...}`; empty without one), absent in a batch made by 2.14.1 or earlier. `monte-carlo --case N` reads `scenario_sha256` and `run<N>.json` (JSON only, never the pickled run files) and refuses the case when the scenario's hash differs. |
-| `batch_results.json`, `batch_results.npz` | In a Monte Carlo folder: the batch's summary (`engine.monte_carlo_results`, `format` 1), read without unpickling. The JSON: `scenario_name`, `central_body`, `epoch_utc`, `spacecraft`, `runs`, `failed`, `drawn` (per run, the values drawn by readable label, with the unit in the label; a density scale is `atmospheric density scale [-]`, with no spacecraft), `spread_statistic`; optional, each only when there is one: `outcomes` (per successful run, its Overview figures by `<spacecraft>.<outcome>` or `run_length`) and `outcome_units`, `failed_drawn` (per crashed run, its drawn values), `requirements` (the scenario's `monte_carlo.requirements`) and `probability_bound` (its model), `data_files` (per successful run, its reference data files by kind, with path and SHA-256), `seed` (the batch seed). Also `sensitivity_measure`, `percentile_method` and `percentiles`: the choices the batch's outcome statistics and sensitivity are read with (`engine.monte_carlo_statistics`); a summary without them reads with the defaults. A thermal batch (`kind` `thermal`, `nodes`, `case`) also keeps, when it has them, `failed_drawn` (per failed run, its drawn values) and `node_limits` (per node and range: `node`, `range` (`operating` or `survival`), `low_c`, `high_c`, `evaluated`, `outside`, `failed`, `outside_runs`, `estimate`, `confidence`, `upper_bound`) with `probability_bound`. A summary without the optional keys is read as before; an older version ignores them. The NPZ: the time axis and each spacecraft's positions and velocities per run (a thermal batch: each node's temperatures). |
-| Monte Carlo report | Written by `monte-carlo --report FILE` (after a batch or with `--summarize`) and the GUI's Results › Monte Carlo › **Export report...** (`engine.monte_carlo_report`). The suffix chooses the format: `.json` or `.md`. The JSON: `kind` (`monte_carlo_report`), `format` (1), `spacemissionstudio_version`, `created_utc` (ISO 8601 with `Z`); `batch` (`scenario_name`, `kind`, `folder`, `epoch_utc`, `duration_days`, `items`, `case`); `settings` (`runs_requested`, `runs_succeeded`, `runs_failed`, `processes`, `processes_used`, `seed`, `overrides`, `note`; from `monte_carlo_settings`, null where a batch did not record them); `dispersions` and `dispersions_note`; `spread` (the statistic's model record and, per spacecraft, the 1-sigma offsets and the altitude range at the end [m], or per node or profile its extremes); `requirements` (`probability_bound`, the model record, and `results`, each requirement's fields, `evaluated`, `not_met`, `crashed`, `not_evaluated`, `estimate`, `upper_bound`, `verdict` (`met`, `not shown` or null), `not_met_runs`); `node_limits` (a thermal batch's, else null); `outcome_statistics` (`percentile_method`, `percentiles` [%], and per outcome `label`, `name`, `unit`, `n`, `minimum`, `percentiles` as `{percentile, value}`, `maximum`); `sensitivity` (`measure`, `minimum_runs`, and every pair's `drawn_value`, `outcome`, `correlation`, `n`); `crashed_runs` (`run`, `drawn` or null); `provenance` (from `archive.provenance.json`: the scenario's SHA-256, file and file SHA-256, `versions`, `batch_made_utc`, `rng_seeds`, `models`, and `data_files`, each kind, SHA-256, path and runs that read it). A value that is not a number is null. The Markdown has the same sections as tables, with the view's cell text. |
-| Monte Carlo Runs table CSV | Written by `monte-carlo --csv FILE` (after a batch, or with `--summarize`, by default `monte_carlo_runs.csv`) and the GUI's **Export table CSV...** (`engine.monte_carlo_report.write_runs_csv`): the Runs table of one spacecraft, node or profile (the command line's: the first): `Run`, each drawn value, where the run ended or its temperatures, its outcomes, `Status` and `Meets all requirements` when the batch has them; 9 significant digits, `nan` for no value; `<file>.provenance.json` beside it with the batch's own `archive.provenance.json`. |
-| SIL report | The `sil --report` JSON (`sil.report.SilReport`) carries `provenance`: the versions, `scenario_name`, `scenario_sha256`, `created_utc`, and once the run ended `run`, that run's `provenance.json` record (the SIL copy of the scenario, without its Mission Sequence or Monte Carlo). Empty in a report written by 1.3.1 or earlier. |
-| Frames | `series_frames` gives each series' frame mnemonic (N, B, L, ...) per RD2. |
+| Frames | `series_frames` in `provenance.json` gives each series' frame mnemonic (N, B, L, ...) per RD2. |
 | Frequency | Once per run. A series' sample interval is the dynamics step, or `sim_settings.record_interval_s` if set. |
+
+The first lines of `sat-1.position_N.csv` (position in frame N, metres):
+
+```csv
+time_s,x_m,y_m,z_m
+0,6778000,0,0
+10,6777566.19,76698.3637,-1.69200333e-14
+```
+
+##### 5.3.3.2 provenance.json
+
+One JSON object per run. Its keys:
+
+| Key | Type | Unit | Meaning |
+|---|---|---|---|
+| `spacemissionstudio_version` | string | - | The app's version. |
+| `basilisk_version` | string | - | The Basilisk version of the run. |
+| `qualified_basilisk_version` | string | - | The Basilisk version that the app is qualified with. |
+| `basilisk_qualified` | boolean | - | Whether the run used the qualified version. |
+| `run_started_utc` | string | ISO 8601, UTC | When the run started. |
+| `integrator` | string | - | The integrator. |
+| `dynamics_task_rate_s` | number | s | The dynamics step. |
+| `dependency_versions` | object | - | The version of each runtime dependency. |
+| `data_files` | object | - | Each reference data file that the run used (table below). |
+| `time_system` | object | - | The time scales (RD2). |
+| `frames` | object | - | The frames (RD2). |
+| `transformations` | object | - | The frame transformations (RD2). |
+| `series_frames` | object | - | Each series' frame mnemonic. |
+| `central_body` | string | - | The central body. |
+| `central_body_mu_m3_s2` | number | m³/s² | The central body's gravitational parameter. |
+| `scenario_sha256` | string | - | The SHA-256 of the scenario as run. |
+| `scenario_file` | string | - | The file that the scenario was loaded from. Empty for a scenario edited since it was saved. |
+| `scenario_file_sha256` | string | - | The SHA-256 of that file's bytes. Empty for a scenario edited since it was saved. |
+| `run_warnings` | list | - | The run's warnings. |
+| `effective_defaults` | object | - | For each open `params` dictionary, by its place in the scenario (for example `spacecraft[sat-1].sensors[css-1].params`): each key that the engine read and the file does not give, with the value used. `null` where the engine set nothing and the Basilisk module keeps its own value. |
+| `device_parameters` | object | SI | For each reaction wheel and thruster, the values that Basilisk's factory gave it. |
+| `effective_config_note` | string | - | A note on the effective configuration. |
+| `scenario_file_migrations` | list | - | Each value that loading an older file changed (table below). |
+| `configuration` | object | - | The project configuration (table below). |
+| `monte_carlo_case` | object | - | Only for a Monte Carlo case run again (table below). Absent for every other run. |
+
+`effective_defaults`, `device_parameters`, `effective_config_note` and
+`scenario_file_migrations` are the effective configuration
+(`engine.effective_config`).
+
+An entry of `data_files`, keyed by the file's kind:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `path` | string | The file's path. |
+| `size_bytes` | integer | Its size in bytes. |
+| `sha256` | string | Its SHA-256. |
+| `sha256_cached` | boolean | For a file over 32 MB: true when the hash was kept from an earlier run. |
+| `installed_sha256` | string | For an installed kernel: the SHA-256 that it was installed with. |
+| `matches_install` | boolean | For an installed kernel: whether its SHA-256 is still the installed one. |
+
+For example:
+
+```json
+"data_files": {
+  "spice:naif0012.tls": {
+    "path": ".../EphemerisData/naif0012.tls",
+    "size_bytes": 5257,
+    "sha256": "678e32bdb5a744117a467cd9601cd6b373f0e9bc9bbde1371d5eee39600a039b"
+  }
+}
+```
+
+An entry of `scenario_file_migrations`: `step`, `path`, `before`,
+`after`.
+
+`configuration`:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `file` | object or null | The project configuration file: `path` and `sha256`. Null without a file. |
+| `overrides` | object | Each parameter that the file changes, with its `value`, `default`, `unit` and `source`. |
+
+`monte_carlo_case`, for a case run again with `monte-carlo --case` or the
+GUI's **Run This Case**:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `archive_dir` | string | The batch folder, absolute. |
+| `case` | integer | The case number. |
+| `scenario_sha256` | string | The batch's scenario SHA-256, equal to the run's. |
+| `rng_seeds` | object | The case's seeds, from its `run<N>.json`. |
+| `batch_seed` | integer | Only when the batch had a batch seed. `rng_seed_note` says so. |
+
+##### 5.3.3.3 scenario_as_run.json
+
+The scenario as run, after migration, as the app saves it. Its canonical
+JSON hashes to `scenario_sha256`. `run` writes it.
+
+##### 5.3.3.4 Reproduction bundle
+
+A run folder with two more items: the folder `inputs/` and the file
+`bundle.json`. `run --bundle` and the GUI's **Export all...** ›
+**Reproduction bundle...** write it. `reproduce` reads it
+(`spacemissionstudio.reproduction`).
+
+`inputs/` holds copies of the files that the scenario refers to:
+`config_file`, model meshes, `space_weather.local_file_path`,
+`space_weather.msfc_file_path`, and the space-weather files that the run
+read.
+
+`bundle.json`:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `format` | integer | 1 |
+| `scenario` | string | `scenario_as_run.json` |
+| `scenario_sha256` | string | The SHA-256 of the scenario as run. |
+| `inputs` | list | One entry per input file (table below). |
+| `spacemissionstudio_version` | string | The app's version. |
+| `created_utc` | string | When the bundle was made. |
+
+An entry of `inputs`:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `role` | string | The scenario field, or `data_files.<key>`. |
+| `reference` | string | The path given. |
+| `file` | string | The copy's path in the bundle. |
+| `sha256` | string | The copy's SHA-256. |
+| `missing` | boolean | Present when the file was not found. |
+
+For example (a bundle without input files):
+
+```json
+{
+  "format": 1,
+  "scenario": "scenario_as_run.json",
+  "scenario_sha256": "2f111d5070e9685ba0c0ac33be92c4c7d8bb8ee3d262b84ef023176295c92fdc",
+  "inputs": [],
+  "spacemissionstudio_version": "1.3.1",
+  "created_utc": "2026-11-03T06:55:49+00:00"
+}
+```
+
+##### 5.3.3.5 Analysis records
+
+`lifetime --out`, `budget --out` and `link-budget --out` each write one
+JSON object (`engine.analysis_records`):
+
+| Key | Type | Meaning |
+|---|---|---|
+| `kind` | string | `lifetime`, `propellant_budget` or `link_budget`. |
+| `ground_station` | string | A link budget only: its ground station. |
+| `spacecraft` | string | The spacecraft. |
+| `inputs` | object | The options given. |
+| `model` | object | The values used that are not in the scenario file, named as in the code (list below). |
+| `results` | object | The figures printed, units in the names (list below). |
+| `traces` | object | How each figure was computed (list below; trace object in the next table). |
+| `warnings` or `notes` | list | The analysis's warnings or notes. |
+| `provenance` | object | Where the record comes from (list below). |
+| `run` | object | After `budget --run` only: that run's `provenance.json` record. |
+
+The content of `model`, `results` and `traces` for each kind:
+
+- **Lifetime.** `model`: the area, drag coefficient, mass, ballistic
+  coefficient and re-entry perigee. `results` adds `decay`: `time_s`,
+  `perigee_altitude_km`, `apogee_altitude_km`. `traces`: `orbit`,
+  `mass`, `ballistic_coefficient`, `lifetime`, `deorbit` after a burn,
+  and one per disposal rule under its key.
+- **Propellant budget.** `model`: its rules and margins under their
+  parameter names, with the values in effect, and Earth's constants under
+  `constants`. Each row of `results` carries `delta_v_trace` and
+  `propellant_trace`. `traces` holds the budget-wide traces:
+  `efficiency`, `exhaust_speed`, `dry_mass` and `total_propellant`.
+- **Link budget.** Its `results` are each figure, keyed as its trace,
+  with `traces`.
+
+A trace:
+
+| Key | Meaning |
+|---|---|
+| `quantity` | What the figure is. |
+| `symbol` | Its symbol. |
+| `value` | Its value. |
+| `unit` | Its unit. |
+| `equation` | The equation. |
+| `reference` | The AD10 section. |
+| `inputs`, `intermediates` | Each with `name`, `symbol`, `value`, `unit` and `source`. |
+| `notes` | Notes on the figure. |
+
+The `source` of an input or intermediate is a prefix and what it names.
+The prefixes are `scenario:`, `parameter:`, `constant:`, `last run:`,
+`computed:`, `trace:` and `option:` (the analysis's own option).
+
+`provenance` holds the versions, `scenario_name`, `scenario_sha256`,
+`scenario_file`, `scenario_file_sha256` and `created_utc`. It also holds
+`data_files` (the space-weather files read, as in `provenance.json`) and
+`configuration` (as in `provenance.json`).
+
+##### 5.3.3.6 archive.provenance.json
+
+A Monte Carlo folder holds `archive.provenance.json`:
+
+| Key | Meaning |
+|---|---|
+| The versions | The software versions. |
+| `scenario_name` | The scenario's name. |
+| `scenario_sha256` | The scenario's SHA-256, dispersions included. |
+| `scenario_file`, `scenario_file_sha256` | The file and the SHA-256 of its bytes. Empty for a scenario edited since it was saved. |
+| `created_utc` | When the batch was made. |
+| `nominal_run` | The keys of `provenance.json` that every run shares: integrator and tolerances, time step, central body, time system, frames, transformations, series frames, `data_files`. |
+| `rng_seeds` | A note that each run's seeds are in its `run<N>.json`. With a batch seed, the note also says that the batch reseeded each run first. |
+| `monte_carlo_seed` | The batch seed (`monte_carlo.seed`). Null for Basilisk's own seeding. |
+| `monte_carlo_settings` | What the batch ran with (table below). Absent in a batch made by 2.14.1 or earlier. |
+
+`monte_carlo_settings`:
+
+| Key | Meaning |
+|---|---|
+| `num_runs`, `thread_count` | As used. |
+| `processes_used` | One per CPU at most. |
+| `seed` | The batch seed. |
+| `dispersions` | As the scenario file writes them. |
+| `overrides` | Each value that `monte-carlo --runs` or `--processes` changed, as `{"scenario": ..., "batch": ...}`. Empty without one. |
+
+`monte-carlo --case N` reads `scenario_sha256` and `run<N>.json` (JSON
+only, never the pickled run files). It refuses the case when the
+scenario's hash differs.
+
+##### 5.3.3.7 batch_results.json and batch_results.npz
+
+A Monte Carlo folder holds the batch's summary
+(`engine.monte_carlo_results`, `format` 1). The app reads it without
+unpickling.
+
+The keys of `batch_results.json`:
+
+| Key | Presence | Meaning |
+|---|---|---|
+| `scenario_name`, `central_body`, `epoch_utc`, `spacecraft`, `runs`, `failed` | Always | The batch. |
+| `drawn` | Always | Per run, the values drawn by readable label, with the unit in the label. A density scale is `atmospheric density scale [-]`, with no spacecraft. |
+| `spread_statistic` | Always | The spread statistic. |
+| `outcomes`, `outcome_units` | Optional | Per successful run, its Overview figures by `<spacecraft>.<outcome>` or `run_length`, and their units. |
+| `failed_drawn` | Optional | Per crashed run, its drawn values. |
+| `requirements`, `probability_bound` | Optional | `requirements`: the scenario's `monte_carlo.requirements`. `probability_bound`: its model. |
+| `data_files` | Optional | Per successful run, its reference data files by kind, with path and SHA-256. |
+| `seed` | Optional | The batch seed. |
+| `sensitivity_measure`, `percentile_method`, `percentiles` | Optional | The choices that the batch's outcome statistics and sensitivity are read with (`engine.monte_carlo_statistics`). A summary without them reads with the defaults. |
+
+Each optional key is present only when there is one.
+
+A thermal batch (`kind` `thermal`, `nodes`, `case`) also keeps these
+keys, when it has them:
+
+- `failed_drawn`: per failed run, its drawn values.
+- `node_limits`: per node and range, `node`, `range` (`operating` or
+  `survival`), `low_c`, `high_c`, `evaluated`, `outside`, `failed`,
+  `outside_runs`, `estimate`, `confidence` and `upper_bound`; with
+  `probability_bound`.
+
+A summary without the optional keys is read as before. An older version
+ignores them.
+
+`batch_results.npz` holds the time axis and each spacecraft's positions
+and velocities per run. For a thermal batch, it holds each node's
+temperatures.
+
+##### 5.3.3.8 Monte Carlo report
+
+`monte-carlo --report FILE` writes it, after a batch or with
+`--summarize`. The GUI's **Results › Monte Carlo** › **Export report...**
+writes the same report (`engine.monte_carlo_report`). The suffix of the
+file name chooses the format: `.json` or `.md`.
+
+The keys of the JSON report:
+
+| Key | Content |
+|---|---|
+| `kind` | `monte_carlo_report` |
+| `format` | 1 |
+| `spacemissionstudio_version` | The app's version. |
+| `created_utc` | ISO 8601 with `Z`. |
+| `batch` | `scenario_name`, `kind`, `folder`, `epoch_utc`, `duration_days`, `items`, `case`. |
+| `settings` | `runs_requested`, `runs_succeeded`, `runs_failed`, `processes`, `processes_used`, `seed`, `overrides`, `note`. From `monte_carlo_settings`; null where a batch did not record them. |
+| `dispersions`, `dispersions_note` | The dispersions and a note on them. |
+| `spread` | The statistic's model record. Per spacecraft, the 1-sigma offsets and the altitude range at the end [m]; or, per node or profile, its extremes. |
+| `requirements` | `probability_bound`, the model record, and `results`. Each result has the requirement's fields, `evaluated`, `not_met`, `crashed`, `not_evaluated`, `estimate`, `upper_bound`, `verdict` (`met`, `not shown` or null) and `not_met_runs`. |
+| `node_limits` | A thermal batch's node limits, else null. |
+| `outcome_statistics` | `percentile_method`, `percentiles` [%], and per outcome `label`, `name`, `unit`, `n`, `minimum`, `percentiles` as `{percentile, value}`, `maximum`. |
+| `sensitivity` | `measure`, `minimum_runs`, and every pair's `drawn_value`, `outcome`, `correlation`, `n`. |
+| `crashed_runs` | `run`, and `drawn` or null. |
+| `provenance` | From `archive.provenance.json`: the scenario's SHA-256, file and file SHA-256, `versions`, `batch_made_utc`, `rng_seeds`, `models`, and `data_files` (each kind, SHA-256, path and the runs that read it). |
+
+A value that is not a number is null. The Markdown report has the same
+sections as tables, with the view's cell text.
+
+##### 5.3.3.9 Monte Carlo Runs table CSV
+
+`monte-carlo --csv FILE` writes it, after a batch or with `--summarize`.
+The default file name is `monte_carlo_runs.csv`. The GUI's **Export table
+CSV...** writes the same table (`engine.monte_carlo_report.write_runs_csv`).
+
+| Item | Definition |
+|---|---|
+| Content | The Runs table of one spacecraft, node or profile. The command line writes the first one. |
+| Columns | `Run`; each drawn value; where the run ended, or its temperatures; its outcomes; `Status`; and `Meets all requirements` when the batch has requirements. |
+| Values | 9 significant digits; `nan` for no value. |
+| Provenance | `<file>.provenance.json` beside it, with the batch's own `archive.provenance.json`. |
+
+##### 5.3.3.10 SIL report
+
+The `sil --report` JSON (`sil.report.SilReport`) carries `provenance`:
+
+- the versions, `scenario_name`, `scenario_sha256` and `created_utc`;
+- once the run ended, `run`: that run's `provenance.json` record. This
+  record is of the SIL copy of the scenario, without its Mission Sequence
+  or Monte Carlo.
+
+`provenance` is empty in a report written by 1.3.1 or earlier.
 
 #### 5.3.4 CCSDS orbit data messages (ICD-04)
 
 | Item | Definition |
 |---|---|
 | Read and validate | OPM, OMM and OEM in KVN. Every item of the Annex A ICS is read (RD3). Errors (shall/must) and warnings (should) cite the clause. A message declaring a version other than 3.0 is checked against 3.0 rules, with a warning. |
-| Write: OPM | Initial state and osculating elements (GM = 398600.436 km^3/s^2, the simulation's) in EME2000, UTC. |
-| Write: OMM | From a TLE: TEME, UTC, SGP4/SGP4-XP. |
-| Write: OEM | From a run: EME2000; UTC epochs converted from TDB; position in km to 1 mm; velocity in km/s to 1 um/s; Hermite (default) or Lagrange interpolation of degree 7. |
-| Conversion | TLE ↔ OMM; an OPM or a TLE-based OMM becomes a scenario orbit. |
+| Write: OPM | Initial state in EME2000, UTC. For an Earth orbit only, also the osculating Keplerian elements and GM = 398600.436 km³/s² (the simulation's). |
+| Write: OMM | From a TLE: TEME, UTC, `MEAN_ELEMENT_THEORY` `SGP4` only. |
+| Write: OEM | From a run: EME2000; UTC epochs converted from TDB; position in km to 1 mm; velocity in km/s to 1 µm/s; Hermite (default) or Lagrange interpolation of degree 7. |
+| Conversion | TLE ↔ OMM; an OPM or a TLE-based OMM (`SGP4`, `SGP` or `SGP/SGP4`) becomes a scenario orbit. An OMM of another theory, for example `SGP4-XP`, is checked but not imported. |
 | Interoperability | GMAT R2026a reads only version 1.0 OEMs with Lagrange interpolation. See finding F-08 in `compliance/phase3_log.md` and the SUM. |
-| File naming (default, AD2 3.1.6, 4.1.6, 5.1.4) | One message per spacecraft, named `<spacecraft name>.opm`, `.omm` or `.oem`, in the output directory the user chooses; this is what `ccsds-export` and `run --oem` write. The message's `CREATION_DATE` and `ORIGINATOR` identify its version and source. To be adjusted with each exchange partner (decision 9). |
-| Exchange method (default, AD2 3.1.7, 4.1.7, 5.1.5) | Plain KVN text files, exchanged by whatever file transfer the partners use; the tool has no network interface for them. To be agreed with each exchange partner. |
+| File naming (default, AD2 3.1.6, 4.1.6, 5.1.4) | One message per spacecraft, named `<spacecraft name>.opm`, `.omm` or `.oem`, in the output directory that the user chooses. `ccsds-export` and `run --oem` write these files. The message's `CREATION_DATE` and `ORIGINATOR` identify its version and source. To be adjusted with each exchange partner (decision 9). |
+| Exchange method (default, AD2 3.1.7, 4.1.7, 5.1.5) | Plain KVN text files, exchanged by the file transfer that the partners use. The tool has no network interface for them. To be agreed with each exchange partner. |
 
 #### 5.3.5 Space-weather files (ICD-05)
 
@@ -143,20 +634,22 @@ codes are those of ICD-02.
 | Bundled | CelesTrak SW-All (observed daily Kp/Ap and F10.7, then CelesTrak's forecast), shipped in `spacemissionstudio/data/spaceweather/`, together with NASA MSFC's prediction (13-month smoothed F10.7 and Ap at the 5th, 50th and 95th percentiles). |
 | Local file | The user's CelesTrak `.txt` or `.csv` (RD4). |
 | Use | `engine.spaceweather.resolve()` assembles the records for the run's span. It refuses a span outside the data, naming the range. It never accesses the network. |
-| Download | `engine.spaceweather.fetch()`, only on explicit user action (GUI: the reference-data card on Home at start-up, or the Reference data dialog). |
+| Download | `engine.spaceweather.fetch()`, only on explicit user action: in the GUI, the reference-data card on **Home** at start-up, or the **Reference data** window. |
 
 #### 5.3.6 SPICE and Earth orientation kernels (ICD-06)
 
 | Item | Definition |
 |---|---|
 | SPICE | `naif0012.tls`, `de430.bsp`, `de-403-masses.tpc`, `pck00010.tpc`, through Basilisk's data fetcher. |
-| Earth PCKs | `earth_1962_*_combined.bpc` and `earth_latest_high_prec.bpc` from NAIF. Location: `~/.cache/SpaceMissionStudio/earth_orientation/` (user) or `<prefix>/share/spacemissionstudio/earth_orientation/` (installation). A manifest records the source, the SHA-256 and the last datum. |
+| Earth PCKs | `earth_1962_*_combined.bpc` and `earth_latest_high_prec.bpc` from NAIF. |
+| Location | `~/.cache/SpaceMissionStudio/earth_orientation/` (user) or `<prefix>/share/spacemissionstudio/earth_orientation/` (installation). |
+| Manifest | Records the source, the SHA-256 and the last datum. |
 
 #### 5.3.7 Basilisk (ICD-07)
 
-The engine creates Basilisk objects through their public Python classes and
-messages (`SimulationBaseClass`, `spacecraft`, `gravityEffector`,
-`spiceInterface`, `msisAtmosphere`, FSW modules, ...).
+The engine creates Basilisk objects through their public Python classes
+and messages: `SimulationBaseClass`, `spacecraft`, `gravityEffector`,
+`spiceInterface`, `msisAtmosphere`, FSW modules and others.
 
 - Its own SysModels (controllers, the mid-step orientation and the
   geodetic proxy) subscribe to Basilisk messages by Basilisk's messaging
@@ -172,43 +665,211 @@ Retired on 2026-11-10 with SRS-I-08.
 
 | Item | Definition |
 |---|---|
-| Service | `export-fsw` (CLI) or the Flight Software page (Reports > Flight Software) writes one spacecraft's attitude flight software as a C project; `fsw-status` and the page check a recorded export against the scenario. |
-| Format | A folder: `CMakeLists.txt`; `basilisk/` (the Basilisk 2.12.0 C sources the modules need, unchanged, with Basilisk's licence); `generated/` (C message interface, `fsw_config.[ch]`, scheduler, port tables, layout checks); `host/fsw_host.c`; `tests/` (one C unit test per module, replay traces); `ICD.md`; `TRACEABILITY.md`; `README.md`; `capture.json`; `manifest.json`. |
-| Key items | `manifest.json`: `format` (1), `config_digest` (64 hex digits), `basilisk_revision`, `rate_ns`, `ports` (name, message type, size in bytes, 16-hex-digit layout hash), `files` (path to SHA-256). Trace files: magic `SMSFTRC1`, little-endian, one record per step of time in ns, written flags and raw payloads (`generated/fsw_trace.h`). |
+| Service | `export-fsw` (CLI) or the Flight Software page (**Reports › Flight Software**) writes one spacecraft's attitude flight software as a C project. `fsw-status` and the page check a recorded export against the scenario. |
 | Record in the scenario | `Scenario.fsw_exports[]`: spacecraft, folder, `config_digest`, per-group hashes (`parts`), export time, Basilisk revision (RD1). |
 | Frequency | On the user's request. |
+
+The folder:
+
+```text
+CMakeLists.txt
+basilisk/          the Basilisk 2.12.0 C sources that the modules need,
+                   unchanged, with Basilisk's licence
+generated/         C message interface, fsw_config.[ch], scheduler,
+                   port tables, layout checks
+host/fsw_host.c
+tests/             one C unit test per module, replay traces
+ICD.md
+TRACEABILITY.md
+README.md
+capture.json
+manifest.json
+```
+
+`manifest.json`:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `format` | integer | 1 |
+| `config_digest` | string | 64 hexadecimal digits. |
+| `basilisk_revision` | string | The Basilisk revision. |
+| `rate_ns` | integer | The flight software's rate [ns]. |
+| `ports` | list | Each port: name, message type, size in bytes, 16-hex-digit layout hash. |
+| `files` | object | Each file's path to its SHA-256. |
+
+Trace files: magic `SMSFTRC1`, little-endian. They hold one record per
+step: the time in ns, the written flags and the raw payloads
+(`generated/fsw_trace.h`).
 
 #### 5.3.10 Software-in-the-loop link (ICD-10)
 
 | Item | Definition |
 |---|---|
-| Service | `sil` (CLI) or Run in SIL mode (the run mode beside Run) runs the scenario with one spacecraft's flight software in an external program, one step at a time. |
-| Parties | The tool listens; the program, started as `<program> sil <address>` with the session token in `SMS_SIL_TOKEN`, connects. |
-| Transport | A Unix-domain stream socket in a folder only the user can open (Linux), or TCP on 127.0.0.1 (Windows, or on request). The protocol needs only a reliable ordered byte stream (`generated/fsw_transport.h`, `spacemissionstudio.sil.transport.Transport`). |
-| Format | Frames of a 28-byte little-endian header (magic `SMSL`, contract version 1, type, sequence number, payload length, simulation time in ns, CRC-32) and a payload. HELLO carries the token, name, configuration digest, step and every port (name, message type, size, 16-hex-digit layout hash); RESET and STEP carry a written flag and the raw payload per input port; OUTPUT the program's execution time and the same per output and telemetry port. Normative: `spacemissionstudio/fsw_export/templates/SIL_CONTRACT.md`. |
-| Errors | A wrong magic, version, type, length, CRC, token, step or port list; a frame out of order; no answer within the step timeout (10 s by default); a closed link; an exited program: ERROR with the reason, and the run stops. |
+| Service | `sil` (CLI) or Run in SIL mode (the run mode beside **Run**) runs the scenario with one spacecraft's flight software in an external program, one step at a time. |
+| Parties | The tool listens. The program, started as `<program> sil <address>` with the session token in `SMS_SIL_TOKEN`, connects. |
+| Transport | A Unix-domain stream socket in a folder that only the user can open (Linux), or TCP on 127.0.0.1 (Windows, or on request). The protocol needs only a reliable ordered byte stream (`generated/fsw_transport.h`, `spacemissionstudio.sil.transport.Transport`). |
+| Normative definition | `spacemissionstudio/fsw_export/templates/SIL_CONTRACT.md` (`SIL_CONTRACT.md` in every export). |
 | Frequency | Every flight-software step of the run. |
+
+Each frame is a 28-byte little-endian header and a payload. The header
+(from the contract):
+
+| Offset [byte] | Size [byte] | Field |
+|---|---|---|
+| 0 | 4 | Magic, the ASCII bytes `SMSL` |
+| 4 | 2 | Contract version: 1 |
+| 6 | 2 | Frame type |
+| 8 | 4 | Sequence number |
+| 12 | 4 | Payload length in bytes |
+| 16 | 8 | Simulation time [ns] |
+| 24 | 4 | CRC-32 of the payload |
+
+The frames and their payloads:
+
+| Frame | From | Payload |
+|---|---|---|
+| `HELLO` | Flight software | The token, name, configuration digest, step and every port (name, message type, size, 16-hex-digit layout hash). |
+| `HELLO_ACK` | Simulation | Empty. |
+| `RESET` | Simulation | A written flag and the raw payload per input port. |
+| `RESET_ACK` | Flight software | Empty. |
+| `STEP` | Simulation | A written flag and the raw payload per input port. |
+| `OUTPUT` | Flight software | The program's execution time, and a written flag and the raw payload per output and telemetry port. |
+| `ERROR` | Either | The reason. |
+| `BYE` | Simulation, then flight software | Empty. |
+
+Errors: on any of these, `ERROR` carries the reason, and the run stops:
+
+- a wrong magic, version, type, length, CRC, token, step or port list;
+- a frame out of order;
+- no answer within the step timeout (10 s by default);
+- a closed link;
+- an exited program.
 
 #### 5.3.11 3D-model files (ICD-11)
 
 | Item | Definition |
 |---|---|
-| Service | The 3D model editor and `spacemissionstudio model` read mesh and mass-property files; `model --export-obj` and the editor's export write `.obj`. Module `spacemissionstudio.model3d`. |
-| `.obj` read | `v x y z`; `f` with three or more corners written `i`, `i/t`, `i//n` or `i/t/n`, indices from 1 or negative, polygons split into a fan; `o`/`g` names start a group (one part each; faces before any name go to `default`); `usemtl`, and `mtllib` from the model's own folder only, give a group the `Kd` colour of its first material. Everything else is ignored. No unit and no up direction are in the file: the import states the unit (m, mm, cm, in) and whether the file is Z-up or Y-up. Limits: 50 MB and 1,000,000 triangles. |
-| `.obj` written | One `o` group and one material per part, triangles, metres. Export: body frame, +z up. |
-| Mass-property file | JSON: `mass_kg`, `center_of_mass_m` [x, y, z], `inertia_kg_m2` (3x3 or nine numbers), optional `inertia_about` (`center_of_mass` or `origin`) and `products_of_inertia` (`tensor`, Ixy = -integral(xy dm), or `integral`). CSV: `quantity,value` rows `mass_kg`, `com_x_m`, `com_y_m`, `com_z_m`, `Ixx`, `Iyy`, `Izz`, `Ixy`, `Ixz`, `Iyz`, and the same two options. SI units, body axes, from point B. At most 1 MB. The inertia must be symmetric with positive principal moments that satisfy the triangle inequality. |
+| Service | The 3D model editor and `spacemissionstudio model` read mesh and mass-property files. `model --export-obj` and the editor's export write `.obj`. Module `spacemissionstudio.model3d`. |
 | Record in the scenario | `SpacecraftConfig.model` (parts, meshes with path, SHA-256, unit and up axis; mass-property source and values; the import's file name and SHA-256) and the applied `dry_mass_kg`, `center_of_mass_b_m`, `inertia_kg_m2`, `facets` (RD1). |
 | Frequency | On the user's request. |
+
+##### 5.3.11.1 Reading `.obj`
+
+- `v x y z`.
+- `f` with three or more corners, written `i`, `i/t`, `i//n` or `i/t/n`.
+  Indices start at 1 or are negative. Polygons are split into a fan.
+- `o` and `g` names start a group, one part each. Faces before any name
+  go to `default`.
+- `usemtl`, and `mtllib` from the model's own folder only, give a group
+  the `Kd` colour of its first material.
+- Everything else is ignored.
+- No unit and no up direction are in the file. The import states the
+  unit (m, mm, cm, in) and whether the file is Z-up or Y-up.
+- Limits: 50 MB and 1,000,000 triangles.
+
+##### 5.3.11.2 Writing `.obj`
+
+One `o` group and one material per part, triangles, metres. Export: body
+frame, +z up.
+
+##### 5.3.11.3 Mass-property files
+
+SI units, body axes, from point B. At most 1 MB. The inertia must be
+symmetric, with positive principal moments that satisfy the triangle
+inequality.
+
+JSON keys:
+
+| Key | Type | Unit | Meaning |
+|---|---|---|---|
+| `mass_kg` | number | kg | The mass. |
+| `center_of_mass_m` | list of 3 numbers | m | The centre of mass [x, y, z]. |
+| `inertia_kg_m2` | 3x3 list, or nine numbers | kg·m² | The inertia. |
+| `inertia_about` | string, optional | - | `center_of_mass` (default) or `origin`. |
+| `products_of_inertia` | string, optional | - | `tensor` (default; Ixy = -integral(xy dm)) or `integral`. |
+
+```json
+{"mass_kg": 152.4,
+ "center_of_mass_m": [0.012, -0.004, 0.31],
+ "inertia_kg_m2": [[18.2, -0.3, 0.1], [-0.3, 21.5, 0.2], [0.1, 0.2, 14.9]],
+ "inertia_about": "center_of_mass",
+ "products_of_inertia": "tensor"}
+```
+
+CSV: `quantity,value` rows `mass_kg`, `com_x_m`, `com_y_m`, `com_z_m`,
+`Ixx`, `Iyy`, `Izz`, `Ixy`, `Ixz`, `Iyz`, and the same two options.
+
+```csv
+mass_kg,152.4
+com_x_m,0.012
+com_y_m,-0.004
+com_z_m,0.31
+Ixx,18.2
+Iyy,21.5
+Izz,14.9
+Ixy,-0.3
+Ixz,0.1
+Iyz,0.2
+inertia_about,center_of_mass
+products_of_inertia,tensor
+```
 
 #### 5.3.12 IDM-CIC model files (ICD-12)
 
 | Item | Definition |
 |---|---|
-| Service | `idm-info` and `idm-import` and the 3D model editor's **Import IDM-CIC model...** read an IDM-CIC model; nothing writes one. Modules `spacemissionstudio.idm` (reader) and `spacemissionstudio.idm_import` (mapping). IDM-CIC is © CNES; the reader is SpaceMissionStudio's own and uses no CNES software. |
-| File | A ZIP archive with `model.xml` at its root (any case, `/` or `\` separators), UTF-8 with or without a byte-order mark. Other entries are listed, never read. Limits: 512 MiB file, 1 GiB `model.xml`; a document type or entity declaration is refused. |
-| Data read | Model version, configurations (enabled elements, articulation values, optional units, tank fillings), elements and their coordinate systems, equipment (name, subsystem, colour, mass origin, manual mass and centre of gravity, margin, maturity, power modes, own properties and additional property values) and shapes (position, mass definition, the object's parameters), unit instances and occurrences (with their element-to-equipment and system-to-equipment power mode mappings), element modes, system modes (duty cycle), additional property definitions, layers' default visibility. Decimal commas, `True`/`False`, `RGB(r,g,b)`, `dd/MM/yyyy HH:mm:ss`. Versions 3.4 and 3.5; others with a note. Conventions: design note section 14 (`docs/developer/idm-cic-integration.md`). |
-| Written | Into the scenario: model parts, point masses (`equipment` of kind `unit`) and stowed poses with `source_id` (the source object's `fullId`); the meshes to `models/<spacecraft>_idm.obj` beside the scenario; an `ImportRecord` (target `model`, format `idm_cic`, path, SHA-256, `details` with the property mapping as `property_map` and the body frame's origin as `origin` (`element` or `cog`) and `origin_offset_m` (its place in the body element's frame, m), values keyed by `source_id`); the applied mass properties (RD1). When chosen: sensors and actuators found by name (`mount`, the axis parameter, a product's or mapped properties' values) with an `ImportRecord` of target `devices`; the power budget's bus load, panel area and normal and battery capacity (`PowerConfig`, made when needed) with an `ImportRecord` of target `power`. |
+| Service | `idm-info`, `idm-import` and the 3D model editor's **Import IDM-CIC model...** read an IDM-CIC model; nothing writes one. Modules `spacemissionstudio.idm` (reader) and `spacemissionstudio.idm_import` (mapping). IDM-CIC is © CNES. The reader is SpaceMissionStudio's own and uses no CNES software. |
+| File | A ZIP archive with `model.xml` at its root (any case, `/` or `\` separators), UTF-8 with or without a byte-order mark. Other entries are listed, never read. |
+| Limits | 512 MiB file, 1 GiB `model.xml`. A document type or entity declaration is refused. |
+| Versions | 3.4 and 3.5; others with a note. |
+| Value formats | Decimal commas, `True`/`False`, `RGB(r,g,b)`, `dd/MM/yyyy HH:mm:ss`. |
+| Conventions | Design note section 14 (`docs/developer/idm-cic-integration.md`). |
 | Frequency | On the user's request. |
+
+##### 5.3.12.1 Data read
+
+- The model version.
+- Configurations: enabled elements, articulation values, optional units,
+  tank fillings.
+- Elements and their coordinate systems.
+- Equipment: name, subsystem, colour, mass origin, manual mass and centre
+  of gravity, margin, maturity, power modes, own properties and
+  additional property values.
+- Shapes: position, mass definition, the object's parameters.
+- Unit instances and occurrences, with their element-to-equipment and
+  system-to-equipment power mode mappings.
+- Element modes, and system modes (duty cycle).
+- Additional property definitions.
+- The layers' default visibility.
+
+##### 5.3.12.2 Data written
+
+Always, into the scenario:
+
+- model parts, point masses (`equipment` of kind `unit`) and stowed
+  poses, each with `source_id` (the source object's `fullId`);
+- the applied mass properties (RD1);
+- an `ImportRecord` (table below).
+
+The meshes go to `models/<spacecraft>_idm.obj` beside the scenario.
+
+The `ImportRecord` of the model:
+
+| Key | Value |
+|---|---|
+| target | `model` |
+| format | `idm_cic` |
+| path, SHA-256 | Of the IDM-CIC file. |
+| `details` | The property mapping as `property_map`. The body frame's origin as `origin` (`element` or `cog`) and `origin_offset_m` (its place in the body element's frame, m). Values keyed by `source_id`. |
+
+When the user chooses them:
+
+- sensors and actuators found by name (`mount`, the axis parameter, a
+  product's or mapped properties' values), with an `ImportRecord` of
+  target `devices`;
+- the power budget's bus load, panel area, and normal and battery
+  capacity (`PowerConfig`, made when needed), with an `ImportRecord` of
+  target `power`.
 
 ## 6 Validation requirements (E.2.1<6>)
 
@@ -227,12 +888,20 @@ Retired on 2026-11-10 with SRS-I-08.
 | ICD-11 | T | `tests/test_model3d.py` (reading, writing, limits, malformed files), `tests/test_model3d_model.py` (mass-property files) |
 | ICD-12 | T | `tests/test_idm_reader.py` (archive refusals, values, graph), `tests/test_idm_import.py` (what is written, the record, re-import) |
 
+T: test. I: inspection.
+
 ## 7 Traceability (E.2.1<7>)
 
 - **Backward (ICD → SRS):** column "SRS" of 5.2.
 - **Forward (SRS-I-01 to SRS-I-08 → ICD):** one-to-one. ICD-nn details
-  SRS-I-nn (SRS-I-08 and ICD-08 retired). ICD-09 details the export format of SRS-F-18, ICD-10 the
-  SIL link of SRS-F-19, ICD-11 the 3D-model files of SRS-F-20, ICD-12
-  the IDM-CIC model files of SRS-F-28.
+  SRS-I-nn (SRS-I-08 and ICD-08 retired).
+- **Functional requirements:**
+
+  | ICD | Details | SRS |
+  |---|---|---|
+  | ICD-09 | The export format | SRS-F-18 |
+  | ICD-10 | The SIL link | SRS-F-19 |
+  | ICD-11 | The 3D-model files | SRS-F-20 |
+  | ICD-12 | The IDM-CIC model files | SRS-F-28 |
 - **Further:** the CCSDS items are traced in
   `compliance/traceability_matrix.csv`.
