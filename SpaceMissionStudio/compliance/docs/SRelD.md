@@ -1,11 +1,10 @@
 # SpaceMissionStudio: Software Release Document (SRelD)
 
 DRD: ECSS-E-ST-40C Annex G
-Document: SMS-SRelD, issue 61, 2026-11-30. Remediation R14.
+Document: SMS-SRelD, issue 62, 2026-11-30. Remediation R14.
 
-**Status:** release **2.18.0**, prepared 2026-11-30, not yet
-published. It is to be tagged with the tag workflow after its release
-pull request is merged. 2.18.0 is a minor release: it adds features.
+**Status:** release **2.18.0**, published 2026-11-30 (11:57 UTC),
+tagged 2026-11-30 (11:00 UTC). 2.18.0 is a minor release: it adds features.
 The scenario file stays at schema version 8, and a spacecraft's budgets
 section steps to its own version 3. It holds the work merged into
 `develop` since the 2.17.0 tag: the pull requests #342 and #344 to
@@ -78,6 +77,56 @@ unchanged, and the dependency versions do not change:
 `packaging/constraints.txt` is unchanged. Outside `SpaceMissionStudio/`
 only the front-page `README.md`'s SpaceMissionStudio part changed: the
 release sets its version badge and Version line (section 4).
+
+How 2.18.0 was tagged and published:
+- The release pull request #347 was opened with `gh api`, because the
+  GitHub MCP tools were retired that morning: pull requests, merges and
+  workflow starts now use `gh api`. #347 was merged at 10:15 UTC on
+  2026-11-30 as `5c0c86e`. On its head (`2d59d8e`), only CI's "Windows
+  (MAX Python)" job was red. It failed only the framework test of K-45,
+  1 test of 842.
+- CI ("SpaceMissionStudio") on `develop`'s head `5c0c86e`, the merge of
+  #347 ([run 46398300160](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/46398300160)), ran from 10:15:34 to
+  10:58:34 UTC and passed at the first attempt.
+- The tag workflow ([run 46405023773](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/46405023773)) ran from
+  10:59:05 to 11:00:13 UTC on 2026-11-30. It ran the release check on
+  `5c0c86e` and passed.
+- The tag workflow (github-actions) tagged `spacemissionstudio-v2.18.0`
+  (annotated, not signed, D-13; tag object `f6ac427`) on commit
+  `5c0c86e` (`5c0c86e28a748504c7b9b5fa42c9d48df75d1d36`) at 11:00:05
+  UTC on 2026-11-30, the day of the CHANGELOG heading.
+- The release workflow ([run 46405185516](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/46405185516)) ran from
+  11:00:09 to 11:57:46 UTC on 2026-11-30 and passed at the first
+  attempt. Every job passed, the Windows tests too. It built,
+  installed, checked and attached the eleven files. It counted the
+  eleven files and then published the GitHub release
+  "SpaceMissionStudio 2.18.0" at 11:57:42 UTC, not as a draft and not
+  as a pre-release
+  (<https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.18.0>).
+  The release was never public without its files. Its notes are the
+  CHANGELOG's 2.18.0 section.
+- GitHub's SHA-256 digests: `.deb` (`spacemissionstudio_2.18.0_amd64.deb`,
+  441 127 664 bytes) `88ef432e...93e6`, setup program
+  (`spacemissionstudio-2.18.0-setup.exe`, 387 332 548 bytes)
+  `e98a1c18...78c5`, wheel (9 200 155 bytes) `de343d8b...56f2`, sdist
+  (9 533 494 bytes) `262fda99...d55d`, the `.deb`'s bill of materials
+  (`spacemissionstudio_2.18.0_amd64.cdx.json`, 35 359 bytes)
+  `3e0c81eb...628b`, the setup program's
+  (`spacemissionstudio-2.18.0-setup.cdx.json`, 36 459 bytes)
+  `1f3b425f...5653`, `SHA256SUMS-linux` `4ebb5fe0...c201`,
+  `SHA256SUMS-windows` `93686266...a26f`, and the LGPL sources, the same
+  as 2.17.0's: `qt-everywhere-src-6.11.2.tar.xz` (1 019 661 552 bytes)
+  `6dcfbca2...6f33`, `pyside-setup-everywhere-src-6.11.2.tar.xz`
+  (18 053 248 bytes) `cba47efb...fdf8`, `SHA256SUMS-sources`
+  `1301daba...e6f6`.
+- All eleven files were downloaded from the release, and `sha256sum -c`
+  passed for `SHA256SUMS-linux`, `SHA256SUMS-windows` and
+  `SHA256SUMS-sources` (eight files OK). The release notes do not name
+  the 3D vendor.
+- Nothing was merged into `develop` between the tag and this record:
+  `develop` is still at `5c0c86e`. Work after the tag is in open pull
+  requests only (#348, the input and output formats page). It is not
+  in 2.18.0.
 
 **Previous release:** 2.17.0, published 2026-11-30 (02:52 UTC), tagged
 2026-11-30 (01:53 UTC), tag `spacemissionstudio-v2.17.0` on `d15f889`;
@@ -1612,7 +1661,7 @@ This SRelD describes release 2.18.0 of SpaceMissionStudio in
 | Item | Value |
 |---|---|
 | Configuration item | SpaceMissionStudio (`SpaceMissionStudio/` in the repository) |
-| Baseline | `develop` after the 2.18.0 release pull request (the changes since the 2.17.0 tag: #342 and #344 to #346 and the scheduled backlog run's commits `7e311c0`, `ef8323b`, `e78df6f`, `8632200`, `68c52c9` and `7ddd225`, from `develop` at `f9ecc44`, the merge of #345, and the release's records), to be tagged `spacemissionstudio-v2.18.0` with the tag workflow. Previous release: 2.17.0, commit `d15f889` (`d15f88907f29b51d2f3743cba88c15c5d329f99c`), tagged `spacemissionstudio-v2.17.0`. |
+| Baseline | `develop` after the 2.18.0 release pull request (the changes since the 2.17.0 tag: #342 and #344 to #346 and the scheduled backlog run's commits `7e311c0`, `ef8323b`, `e78df6f`, `8632200`, `68c52c9` and `7ddd225`, from `develop` at `f9ecc44`, the merge of #345, and the release's records), tagged `spacemissionstudio-v2.18.0` on `5c0c86e` (`5c0c86e28a748504c7b9b5fa42c9d48df75d1d36`), the merge of #347, by the tag workflow on 2026-11-30. Previous release: 2.17.0, commit `d15f889` (`d15f88907f29b51d2f3743cba88c15c5d329f99c`), tagged `spacemissionstudio-v2.17.0`. |
 | Reused software baseline | Basilisk 2.12.0 (PyPI), numpy, sgp4, pyerfa, PySide6, plotly (RD3); the tested versions are pinned in `packaging/constraints.txt`. Bundled with the GUI as files, not packages: Inter 4.1 and JetBrains Mono 2.304 (SIL OFL 1.1), 47 Lucide icons from lucide-static 1.52.0 (ISC), and for the 3D View three.js 0.187.0 (MIT, one bundle built from the pinned npm packages) and resized copies of NASA's Blue Marble (also under the 2D map and in the app icon) and Deep Star Maps 2020 (public domain), with versions, sources and checksums in `docs/THIRD_PARTY_ASSETS.md`. The installers also carry CPython 3.14.8 (python-build-standalone 20261013, SHA-256 pinned) with every installed package and the reference data; each build lists them in its `SPACEMISSIONSTUDIO_RUNTIME.json`, and `docs/THIRD_PARTY_ASSETS.md` ("In the installers") gives their licences |
 | Platform | The installers: Linux x86_64 with glibc 2.34 or newer (`.deb`), Windows 10/11 x64; no Python needed. From source: Python 3.14 (3.11 to 3.13 are no longer supported; Basilisk 2.12.0 and PySide6 6.11 do not install on 3.15 yet) |
 | Delivery | Attached to the GitHub release by the release workflow (`.github/workflows/spacemissionstudio-release.yml`): the wheel and sdist, the Debian package `spacemissionstudio_2.18.0_amd64.deb`, the Windows setup program `spacemissionstudio-2.18.0-setup.exe` (not signed, D-13), each installer's bill of materials (`spacemissionstudio_2.18.0_amd64.cdx.json`, `spacemissionstudio-2.18.0-setup.cdx.json`, CycloneDX 1.6), `SHA256SUMS-linux` and `SHA256SUMS-windows`; since 2.7.0, the complete source of the LGPL-3.0 Qt libraries the installers carry (`qt-everywhere-src-6.11.2.tar.xz`, `pyside-setup-everywhere-src-6.11.2.tar.xz`, checked against the size and SHA-256 Qt publishes, `packaging/legal/qt-sources.json`) with `SHA256SUMS-sources`, and a Sigstore-signed build provenance of every built file (`gh attestation verify`) |
@@ -1704,7 +1753,10 @@ The new test file is `tests/gui/test_operations_form.py`; more new
 tests are in `tests/test_pointing_budget.py`,
 `tests/test_budgets_schema.py`, `tests/gui/test_budgets_pointing.py`
 and `tests/test_feature_access.py`. The changed test lines are in
-`docs/ui/TEST_CHANGES.md`. The release itself changed no test.
+`docs/ui/TEST_CHANGES.md`. The release itself changed no test. CI on
+the tagged commit `5c0c86e` (run 46398300160) passed at the first
+attempt. The release workflow's tests (run 46405185516) passed at the
+first attempt, on the Windows runner too.
 
 **Still open:** K-19 (about 0.4 s), K-22, K-23 (smaller), K-24 (fixed
 when a seed is set), K-25, K-26, K-27, K-28, K-30, K-31, K-34, K-35,
