@@ -71,24 +71,83 @@ owner has answered the plan's open questions.
   any recorded series; convergence and adding cases to a batch;
   percentile bands over time; other sampling designs.
 
-- Sensor faults in the flight software's loop (found by template 47,
-  decision TPL-B5). A sun sensor's or a magnetometer's `fault_mode`
-  changes its reading only: the Sun heading estimated from sun sensors
-  (`fsw.build_css_sun_estimation`) and the torque rods' momentum
-  management use their own copies of the sensors, without the faults.
-  The owner decides whether a fault should reach the flight software.
-  If so: a change of computation with its records (a golden file
-  changes only for a template with a fault in the loop; none has one).
+- The sun-sensor copies of the Sun-heading estimate draw one seed
+  (found while building decision SF-2). The copies in
+  `fsw.build_css_sun_estimation` are not models of a task, so
+  `seeds.assign_rng_seeds` does not reach them: a copy of a sensor
+  without a fault keeps Basilisk's default seed, and noisy copies draw
+  the same noise (audit E5 for these copies). A fix gives each copy its
+  sensor's seed, as SF-2 does for a faulted sensor. A change of
+  computation for a scenario with noisy sun sensors in the estimate
+  (template 14 has none). About 1 hour with its records.
 
-- Save As keeps a scenario's own files (found by template 43, decisions
-  TPL-B1 and TPL-B6). A 3D model's mesh and a project configuration are
-  named relative to the scenario's folder; after Save As in another
-  folder, or Customize, they are not found. The owner decides whether
-  Save As should copy them (a change to a workflow users rely on). Then
-  a template could also carry a project configuration.
+- A project file that holds everything, with Import and Export. The
+  owner asked for it on 2026-11-29: "some kind of project file that
+  contains everything and could be imported and exported". One file, for
+  example `name.smsproj` (a ZIP archive), that a colleague opens on
+  another computer and gets the same work:
+  - its scenarios (the scenario files, at their schema version);
+  - every file a scenario names: meshes, IDM-CIC models, the project
+    configuration (named parameters), a local space-weather or MSFC
+    file;
+  - each scenario's change history, and the settings that the work
+    needs (not the user's window layout);
+  - a list of the plugins it uses, with their versions (not their code:
+    a plugin is an installed package);
+  - a manifest with each file's path in the project, its SHA-256 and
+    the app and schema versions;
+  - as an option, the results of the last run of each scenario.
+  The installed reference data (SPICE kernels, gravity fields, Earth
+  orientation) stays out, as in a reproduction bundle. Its SHA-256 goes
+  in the manifest. The import says when this computer's copy differs.
+  - **In the app:** File › Export Project... and File › Import
+    Project...; also in the command palette. The import opens the
+    project in a folder the user chooses. It checks every SHA-256 before
+    it opens anything, and it migrates older scenarios as Open does. It
+    lists what it found: missing plugins, other reference data. It never runs
+    a `script_block` without the user's consent.
+  - **On the command line:** `project export` and `project import`.
+  - **Reuse:** the reproduction bundle's copying and manifest
+    (`spacemissionstudio/reproduction.py`) and the safe archive
+    reading of the import code (size and path limits).
+  - Save As and Customize copy a scenario's own files already
+    (`scenario_files.py`, SAF-1): use its list of files.
+  - Records: a file-format entry in the ICD, a schema version for the
+    manifest, decisions, the User Manual, a how-to page, and the
+    feature-access page.
+  - The owner's choices: the file extension (`.smsproj`); results in
+    the file (off by default, a checkbox at export); several scenarios
+    per project (the scenarios of one folder).
+  About 20 hours.
+  **Ready to start (the owner, 2026-11-30):** the owner confirmed the
+  three defaults above and allowed Save As to copy a scenario's own
+  files. That part is done (`scenario_files.py`, decisions SAF-1 to
+  SAF-6): the export can use its list of files and its copy rules.
+
+- Template 43's note on Save As (decision SAF-6). Its description says
+  to give the mesh's full path, or import it again, after Save As in
+  another folder. Save As now copies the mesh. The text is in the
+  template file, so its two hashes (`tests/data/scenario_hashes.json`)
+  and the scenario hash its runs record change. The owner decides.
 
 ## Done
 
+- Save As keeps a scenario's own files (template 43, decisions TPL-B1
+  and TPL-B6; the owner's choice of 2026-11-30), on
+  `feat/save-as-copies-files` at `c72b216` (2026-11-30). Save As,
+  Customize and the command line's `--out` copy the meshes and the
+  project configuration that a scenario names relative to its folder;
+  same SHA-256 skipped, a different file asked about (refused on the
+  command line), a missing file or a `..` path named in a warning.
+  Template 43's mesh goes to `meshes/`. Decisions SAF-1 to SAF-6.
+- Sensor faults in the flight software's loop (template 47, TPL-B5; the
+  owner's choice of 2026-11-30), on branch `feat/sensor-faults-in-fsw`
+  at `fce961b` (2026-11-30). A copy of a faulted sun sensor in the
+  Sun-heading estimate, and the momentum management's magnetometer, take
+  the sensor's fault (the first faulted magnetometer's) and its seed
+  (`seeds.link_seeds`). Not the bias, saturation or (for the
+  magnetometer) noise. No golden file changes; template 47's note and
+  its two hashes change. Decisions SF-1 to SF-4.
 - Pointing budget: a gyroscope's angle error from the time between
   attitude fixes (PE-21), on `develop` at `68c52c9` (2026-11-30).
   `budgets.pointing.attitude_fix_interval_s`, a sourced time ("TBD"
@@ -311,55 +370,6 @@ owner has answered the plan's open questions.
   template 25: HISTORY.md, "Monte Carlo phase A, part 1".
 
 ## Needs human
-
-- A project file that holds everything, with Import and Export. The
-  owner asked for it on 2026-11-29: "some kind of project file that
-  contains everything and could be imported and exported". One file, for
-  example `name.smsproj` (a ZIP archive), that a colleague opens on
-  another computer and gets the same work:
-  - its scenarios (the scenario files, at their schema version);
-  - every file a scenario names: meshes, IDM-CIC models, the project
-    configuration (named parameters), a local space-weather or MSFC
-    file;
-  - each scenario's change history, and the settings that the work
-    needs (not the user's window layout);
-  - a list of the plugins it uses, with their versions (not their code:
-    a plugin is an installed package);
-  - a manifest with each file's path in the project, its SHA-256 and
-    the app and schema versions;
-  - as an option, the results of the last run of each scenario.
-  The installed reference data (SPICE kernels, gravity fields, Earth
-  orientation) stays out, as in a reproduction bundle. Its SHA-256 goes
-  in the manifest. The import says when this computer's copy differs.
-  - **In the app:** File › Export Project... and File › Import
-    Project...; also in the command palette. The import opens the
-    project in a folder the user chooses. It checks every SHA-256 before
-    it opens anything, and it migrates older scenarios as Open does. It
-    lists what it found: missing plugins, other reference data. It never runs
-    a `script_block` without the user's consent.
-  - **On the command line:** `project export` and `project import`.
-  - **Reuse:** the reproduction bundle's copying and manifest
-    (`spacemissionstudio/reproduction.py`) and the safe archive
-    reading of the import code (size and path limits).
-  - The same work also answers "Save As keeps a scenario's own files"
-    (under "Later"). Save As and Customize can then copy those files with
-    the same code.
-  - Records: a file-format entry in the ICD, a schema version for the
-    manifest, decisions, the User Manual, a how-to page, and the
-    feature-access page.
-  - Choices for the owner before the work starts, with a default: the
-    file extension (`.smsproj`); results in the file (default: off,
-    a checkbox at export); one scenario or several per project
-    (default: several, the scenarios of one folder).
-  About 20 hours.
-  **Why it waits (backlog run 2026-11-30):** the item lists "choices
-  for the owner before the work starts" (the file extension, results in
-  the file, one scenario or several per project). It also changes Save
-  As and Customize, which "Later" leaves to the owner ("Save As keeps a
-  scenario's own files": a change to a workflow users rely on). The
-  procedure moves an item with such a choice to "Needs human". Nothing
-  was built. To start it: confirm or change the three defaults and say
-  whether Save As may copy a scenario's own files.
 
 - The rest of SRelD K-44 (fix/k44-thread-crashes, 2026-11-20). The
   access violation in `_SpaceWeatherWarmUp` and the export test's

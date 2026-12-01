@@ -843,6 +843,7 @@ Try changing:
 - The thermal sensor's measurement fault mode: spiking.
 
 Note:
-- A fault changes the reading you see. The Sun heading estimated from sun sensors, and the magnetometer \
-of the torque rods' momentum management, use copies of the sensors without faults.""",
+- A fault also reaches the flight software where it reads these sensors: the Sun heading estimated from \
+sun sensors, and the magnetometer of the torque rods' momentum management.
+- Here the flight software reads the true state, so the faults change the readings only.""",
 }

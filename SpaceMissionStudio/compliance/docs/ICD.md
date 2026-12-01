@@ -222,6 +222,14 @@ section.
 scenario file's folder. The app reads it when it loads the scenario
 (`spacemissionstudio.config.files`).
 
+A save into another folder copies this file and the model meshes, when
+their paths are relative, to the same relative path there
+(`spacemissionstudio.scenario_files`). This applies
+to the GUI's Save As and to `--out` of `ccsds-import`, `idm-import`
+and the `generate-...` commands. A command prints `copied <from> ->
+<to>` for each file. A different file at a target path stops it with
+exit status 1, and it saves nothing.
+
 | Key | Type | Meaning |
 |---|---|---|
 | `format` | integer | 1 |
