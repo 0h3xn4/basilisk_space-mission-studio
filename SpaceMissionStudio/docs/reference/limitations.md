@@ -3,6 +3,8 @@
 What SpaceMissionStudio does not do, or does only in part, and why. Each
 item was checked against Basilisk's own source.
 
+## Dynamics, central bodies and navigation
+
 * **Four integrators.** The app offers Basilisk's `svIntegratorEuler`,
   `svIntegratorRK2`, `svIntegratorRKF45` and `svIntegratorRKF78`
   (`schema.scenario.SimSettings`, `engine.service._INTEGRATORS`).
@@ -52,6 +54,9 @@ item was checked against Basilisk's own source.
   * The Galilean moons move the Jupiter barycentre by up to about 230 km
     (the sum of their mass ratios times their orbit radii). This is
     important for close Jupiter orbits.
+
+## Sensors, actuators and attitude control
+
 * **Magnetometer sensors are for Earth only** (`magneticFieldWMM`, for
   the same reason as spherical-harmonics gravity). For a magnetometer on
   a different central body, `engine.fsw` gives a clear error. It does not
@@ -112,6 +117,9 @@ item was checked against Basilisk's own source.
     not necessary now, but they do no harm.
   * The attitude form shows the gains that the run applies, not the
     reference values.
+
+## Monte Carlo
+
 * **Monte Carlo dispersions** (User Manual section 10) cover the dry
   mass, starting attitude, orbital elements, inertia and body rate. They
   also cover the drag and SRP coefficients and a scale on the
@@ -200,6 +208,9 @@ item was checked against Basilisk's own source.
   not meeting it. It assumes independent runs, each with one probability
   of failure. There is no requirement on a combination of outcomes. A
   crashed run counts as not meeting every requirement.
+
+## Environment models
+
 * **No Jacchia-Roberts atmosphere model, no Earth-albedo or IR radiation
   pressure, no user-supplied density table.** Users asked for all three.
   Each answer was checked against Basilisk's own source:
@@ -225,6 +236,8 @@ item was checked against Basilisk's own source.
     has no latitude, local time or solar activity, and a density of 0
     beyond the ends of the table
     ([Environment data](../models/environment-and-data.md#the-atmosphere)).
+
+## 3D models and the IDM-CIC import
 
 * **3D models (`spacemissionstudio.model3d`).**
   * The facet effectors of Basilisk treat every facet as exposed when it
@@ -309,6 +322,8 @@ item was checked against Basilisk's own source.
     The IDM-CIC licence was not available to review. The reader uses only
     the published description of the format.
 
+## ROE formations
+
 * **ROE formations (`engine.roe`, `engine.roe_formation`).**
   * The chief must be near-circular (eccentricity up to 0.01) and
     inclined. The guidance is the near-circular one (D'Amico), and the
@@ -329,6 +344,8 @@ item was checked against Basilisk's own source.
   * The impulsive law fires only in sunlight. A burn whose location is in
     eclipse waits for a different burn. The formation can move in that
     time (template 29's along-track offset slips 2 km this way).
+
+## Analyses built on the 3D model
 
 * **Analyses built on the 3D model (`analyses/`, `model3d/raycast.py`).**
   Out of scope, by design:
@@ -370,6 +387,8 @@ item was checked against Basilisk's own source.
     [the method](../models/reentry.md).
   * Star-tracker Sun, Earth and Moon exclusion angles have no default,
     because no datasheet could be read (D-12).
+
+## The JSON page and the 3D View
 
 * **The JSON page (`gui/code_editor.py`, `gui/json_assist.py`,
   `gui/json_refactor.py`).**
@@ -470,7 +489,7 @@ item was checked against Basilisk's own source.
 
 ## Planned, not yet built
 
-The list above is the map. Examples: magnetometers away from Earth,
+The lists above are the map. Examples: magnetometers away from Earth,
 spherical-harmonics gravity for bodies other than Earth and Mars, more
 integrators, and more Monte Carlo data for each run.
 

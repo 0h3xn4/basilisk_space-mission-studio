@@ -16,13 +16,16 @@
 #
 #
 """The PDF editions of the documents (``scripts/build_pdf_docs.py``,
-decision PDF-1) and the ICD's examples.
+decisions PDF-1 and PDF-8) and the ICD's examples.
 
-The PDF tests build the ICD and read it back with poppler (``pdfinfo``,
-``pdftotext``). They are skipped when pandoc, Node.js with Playwright or
-poppler is missing. The tests of the ICD's text need none of them.
+The PDF tests build the ICD and the user, reference and developer
+documents and read them back with poppler (``pdfinfo``, ``pdftotext``,
+``pdfimages``). They are skipped when pandoc, Node.js with Playwright or
+poppler is missing. The tests of the ICD's text and of the builder's
+parts need none of them.
 """
 
+import html
 import importlib.util
 import json
 import re
@@ -133,7 +136,8 @@ def test_links_to_other_documents_go_to_github_and_links_inside_stay_internal():
     """A link to a file of the PDF becomes an anchor; a link to another
     document becomes its page on GitHub; an image becomes a local file."""
     source = _TOOL / "compliance" / "docs" / "ICD.md"
-    internal = {source.resolve(): "part-body", (_TOOL / "compliance/docs/ICD_cli.md").resolve(): "annex-b"}
+    internal = {source.resolve(): ("part-body", ""),
+                (_TOOL / "compliance/docs/ICD_cli.md").resolve(): ("annex-b", "annex-b-")}
     page = ('<a href="ICD_cli.md">B</a> <a href="SRS.md#x">S</a> <a href="#y">Y</a> '
             '<a href="https://example.org/">E</a> <img src="../../docs/images/app_icon.png">')
     out = build_pdf_docs.rewrite_links(page, source, internal)
@@ -153,6 +157,79 @@ def test_headings_keep_their_own_number_and_lose_the_drd_marker():
     assert headings[0].number == "5.3" and headings[0].text == "Interface design"
     assert '<span class="drd" aria-hidden="true">E.2.1&lt;5.3&gt;</span>' in out
     assert '<span class="num">5.3</span> Interface design' in out
+
+
+def test_a_bundle_chapter_numbers_its_sections_and_keeps_the_files_own_numbers():
+    """In a bundle, the chapter number goes before the file's own section
+    numbers; a file without numbers gets them for its "##" sections only,
+    and an overview without a number numbers nothing."""
+    plain = '<h1 id="t">Run a template</h1><h2 id="a">Open it</h2><h3 id="b">Detail</h3><h2 id="c">Run it</h2>'
+    _out, headings = build_pdf_docs.mark_headings(plain, "3", auto=1)
+    assert [h.number for h in headings] == ["3", "3.1", "", "3.2"]
+    own = '<h1 id="t">Guide</h1><h2 id="a">1. Prepare</h2><h2 id="b">2. Test</h2><h3 id="c">2.1 Fast</h3>'
+    _out, headings = build_pdf_docs.mark_headings(own, "1", auto=1)
+    assert [(h.number, h.text) for h in headings] == [("1", "Guide"), ("1.1", "Prepare"), ("1.2", "Test"),
+                                                     ("1.2.1", "Fast")]
+    _out, headings = build_pdf_docs.mark_headings(plain, "", auto=1)
+    assert [h.number for h in headings] == ["", "", "", ""]
+
+
+def test_the_web_page_only_parts_are_left_out_of_the_print():
+    """The file's own contents and its closing "Next:" links are not
+    printed; a "Next:" in the text stays."""
+    text = ("# T\n\nIntro.\n\n## Contents\n\n- [A](#a)\n- [B](#b)\n\n## A\n\nSee **Next:** below.\n\n"
+            "**Contents**\n\n1. [x](#x)\n2. [y](#y)\n\n## B\n\nText.\n\n---\n\n**Next:** [B](b.md) ·\n[C](c.md)\n")
+    out = build_pdf_docs.printable(text)
+    assert "## Contents" not in out and "**Contents**" not in out and "[x](#x)" not in out
+    assert "See **Next:** below." in out and "## B\n\nText." in out
+    assert out.endswith("Text.\n")
+
+
+def test_an_image_alone_in_its_paragraph_is_a_numbered_figure():
+    """The alternative text is the caption; an image inside a sentence is
+    not a figure."""
+    page = ('<p><img src="a.png" alt="the Home page" /></p><p>Text <img src="b.png" alt="icon" /> here.</p>'
+            '<p><img src="c.png" alt="The plot." /></p>')
+    out, count = build_pdf_docs.make_figures(page)
+    assert count == 2
+    assert '<span class="label">Figure 1.</span> The Home page.</figcaption>' in out
+    assert '<span class="label">Figure 2.</span> The plot.</figcaption>' in out
+    assert "<p>Text <img" in out
+
+
+def test_a_link_inside_a_chapter_goes_to_that_chapter():
+    """A link to a heading of the same file gets the file's prefix; a link
+    to another file of the bundle goes to that chapter; an internal link
+    without a target stops the build."""
+    source = _TOOL / "docs" / "user-manual" / "run-a-template.md"
+    internal = {source.resolve(): ("chapter-2", "c2-"),
+                (_TOOL / "docs/user-manual/read-the-results.md").resolve(): ("chapter-5", "c5-")}
+    page = '<a href="#steps">S</a> <a href="read-the-results.md">R</a> <a href="read-the-results.md#plots">P</a>'
+    out = build_pdf_docs.rewrite_links(page, source, internal, "c2-")
+    assert '<a href="#c2-steps">S</a> <a href="#chapter-5">R</a> <a href="#c5-plots">P</a>' == out
+    assert build_pdf_docs.missing_targets('<h2 id="c2-steps">S</h2>' + out) == ["c5-plots", "chapter-5"]
+
+
+def test_each_document_names_files_that_exist_once():
+    """Every source of every PDF exists, and no file is in two PDFs (the
+    io-formats page is its own PDF, not in the Reference Guide)."""
+    seen = {}
+    for key, document in build_pdf_docs.DOCUMENTS.items():
+        for source in document.sources:
+            assert (_TOOL / source).is_file(), source
+            assert source not in seen, f"{source} is in {seen.get(source)} and {key}"
+            seen[source] = key
+    assert seen["docs/reference/io-formats.md"] == "io-formats"
+
+
+def test_each_page_of_the_document_folders_is_in_a_pdf_or_left_out_with_a_reason():
+    """A new page of the user, model, reference or developer folders goes
+    into a PDF or into ``LEFT_OUT``, so that none is forgotten."""
+    printed = {s for document in build_pdf_docs.DOCUMENTS.values() for s in document.sources}
+    for folder in ("docs/user-manual", "docs/models", "docs/reference", "docs/developer"):
+        for page in sorted((_TOOL / folder).glob("*.md")):
+            name = page.relative_to(_TOOL).as_posix()
+            assert (name in printed) != (name in build_pdf_docs.LEFT_OUT), name
 
 
 # ---- The PDF ---------------------------------------------------------------------------------------
@@ -305,3 +382,138 @@ def test_no_text_is_outside_the_page(icd_pdf):
             if float(x0) < margin or float(y0) < margin or float(x1) > width - margin or float(y1) > height - margin:
                 outside.append((number, word))
     assert outside == []
+
+
+# ---- The other documents (decision PDF-8) ----------------------------------------------------------
+
+_NEW = [key for key in build_pdf_docs.DOCUMENTS if key != "icd"]
+
+
+def _squeezed(text: str) -> str:
+    """The text without white space: a heading or a contents line can wrap
+    differently in the PDF."""
+    return re.sub(r"\s+", "", text)
+
+
+def _squeezed_html(text: str) -> str:
+    """The same, for a heading's text as HTML."""
+    return _squeezed(html.unescape(re.sub(r"<[^>]*>", "", text)))
+
+
+def _source_headings(document) -> list[str]:
+    """Every heading of the document's Markdown files, as the PDF prints it
+    (without its own number), outside code blocks."""
+    titles = {chapter.source: chapter.title for chapter in document.chapters}
+    titles.update({annex.source: annex.title for annex in document.annexes})
+    headings = []
+    for source in document.sources:
+        text = build_pdf_docs.printable((_TOOL / source).read_text(encoding="utf-8"))
+        text = re.sub(r"^(```|~~~).*?^\1", "", text, flags=re.MULTILINE | re.DOTALL)
+        for level, heading in re.findall(r"^(#{1,6}) (.+?)\s*$", text, re.MULTILINE):
+            if len(level) == 1:
+                if source == document.source:
+                    continue  # the cover's title
+                heading = titles.get(source) or heading
+            heading = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading)
+            heading = re.sub(r"^\d+(?:\.\d+)*\.?\s+", "", heading.replace("`", "").replace("**", ""))
+            headings.append(heading)
+    return headings
+
+
+def _outline_titles(pdf: Path) -> set[str]:
+    raw = pdf.read_bytes()
+    titles = set()
+    for literal in re.findall(rb"/Title \(((?:[^()\\]|\\.)*)\)", raw):
+        value = re.sub(rb"\\([0-7]{1,3})", lambda m: bytes([int(m[1], 8)]), literal)
+        value = re.sub(rb"\\(.)", rb"\1", value)
+        titles.add(value[2:].decode("utf-16-be") if value.startswith(b"\xfe\xff") else value.decode("latin-1"))
+    for hexa in re.findall(rb"/Title <([0-9A-Fa-f]+)>", raw):
+        value = bytes.fromhex(hexa.decode())
+        titles.add(value[2:].decode("utf-16-be") if value.startswith(b"\xfe\xff") else value.decode("latin-1"))
+    return titles
+
+
+def _words_outside(pdf: Path, margin_mm: float = 10) -> list[tuple[int, str]]:
+    bbox = subprocess.run(["pdftotext", "-bbox", str(pdf), "-"], capture_output=True, text=True,
+                          check=True).stdout
+    margin = margin_mm / 25.4 * 72  # [pt]
+    outside = []
+    for number, page in enumerate(re.findall(r"<page (.*?)</page>", bbox, re.DOTALL), start=1):
+        width, height = (float(v) for v in re.match(r'width="([\d.]+)" height="([\d.]+)"', page).groups())
+        for x0, y0, x1, y1, word in re.findall(
+                r'<word xMin="([\d.-]+)" yMin="([\d.-]+)" xMax="([\d.-]+)" yMax="([\d.-]+)">(.*?)</word>', page):
+            if float(x0) < margin or float(y0) < margin or float(x1) > width - margin or float(y1) > height - margin:
+                outside.append((number, word))
+    return outside
+
+
+@needs_tools
+@pytest.mark.parametrize("key", _NEW)
+def test_the_pdf_edition(key, tmp_path):
+    """Each PDF (one test, so that it is built once): the cover, the
+    document control page, "Page X of Y", the contents with the right
+    pages, the bookmarks, every section and every image of the sources,
+    and no text within 10 mm of the page edge."""
+    document = build_pdf_docs.DOCUMENTS[key]
+    built = build_pdf_docs.build_document(document, tmp_path)
+    pdf = built.path
+    pages = _text(pdf, layout=True).split("\f")[:-1]
+    total = _pages(pdf)
+    assert len(pages) == total and total > 5
+    info = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True, check=True).stdout
+    assert "A4" in info and document.title in info
+
+    # The cover: the title, the ID, the version and the audience; no page number.
+    cover = _plain(pages[0])
+    for item in ("SpaceMissionStudio", document.title, document.doc_id, build_pdf_docs.software_version(),
+                 "Audience"):
+        assert item in cover, item
+    assert "Page 1 of" not in cover
+
+    # The document control page: every source and the commit.
+    contents_page = next(i for i, text in enumerate(pages) if re.search(r"^\s*Contents\s*$", text, re.MULTILINE))
+    control = _squeezed(" ".join(pages[1:contents_page]))
+    assert "Documentcontrol" in control and "Builtfromcommit" in control and "CHANGELOG.md" in control
+    for source in document.sources:
+        assert _squeezed(f"SpaceMissionStudio/{source}") in control, source
+
+    # The running header and the footer on every page but the cover.
+    for number, text in enumerate(pages[1:], start=2):
+        plain = _plain(text)
+        assert f"Page {number} of {total}" in plain, number
+        assert document.doc_id in plain and document.title in plain, number
+
+    # The contents: each line with its page, which holds that heading.
+    first_body = min(page for _level, _number, _text, page in built.contents)
+    toc = _squeezed(" ".join(pages[contents_page:first_body - 1]))
+    position = 0
+    for _level, number, text, page in built.contents:
+        line = _squeezed_html(f"{number} {text} {page}")
+        found = toc.find(line, position)
+        assert found >= 0, f"contents line {number} {text} ({page}) not found in order"
+        position = found + len(line)
+        assert _squeezed_html(f"{number} {text}") in _squeezed(pages[page - 1]), f"{text!r} is not on page {page}"
+    pages_in_order = [page for *_rest, page in built.contents]
+    assert pages_in_order == sorted(pages_in_order)
+
+    # The bookmarks: one for each heading, with its number.
+    titles = {_squeezed(title) for title in _outline_titles(pdf)}
+    for number, text in built.headings:
+        assert _squeezed_html(f"{number} {text}") in titles, f"no bookmark for {number} {text}"
+
+    # Every heading of the sources is in the body.
+    body = _squeezed(" ".join(pages[first_body - 1:]))
+    for heading in _source_headings(document):
+        assert _squeezed(heading) in body, f"heading {heading!r} is not in the PDF"
+
+    # Every image of the sources is a figure with its caption, and is in the PDF.
+    images = sum(len(re.findall(r"!\[[^\]]*\]\(", build_pdf_docs.printable(
+        (_TOOL / source).read_text(encoding="utf-8")))) for source in document.sources)
+    assert built.figures == images
+    for figure in range(1, images + 1):
+        assert f"Figure{figure}." in body
+    listed = subprocess.run(["pdfimages", "-list", str(pdf)], capture_output=True, text=True, check=True).stdout
+    placed = [line for line in listed.splitlines()[2:] if line.split()[2] == "image"]
+    assert len(placed) == images + 1  # and the icon on the cover
+
+    assert _words_outside(pdf) == []

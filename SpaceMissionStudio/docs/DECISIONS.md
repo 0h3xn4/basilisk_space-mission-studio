@@ -7969,3 +7969,105 @@ the loop. No template has one, so no golden file changes
   (`docs/changes.md`). Its golden file does not change: the template
   flies Sun-safe pointing from the true Sun direction and has no torque
   rods.
+
+## PDF editions, phase 2a: the user, reference and developer documents (2026-12-01)
+
+The owner confirmed three defaults for phase 2: one PDF for each
+document, `docs/reference/io-formats.md` as a companion PDF of the ICD,
+and the ICD stays "Issue 1 (draft)". Phase 2a is the documents for users
+and developers; phase 2b (the other ECSS documents) is a backlog item.
+
+- **Decision PDF-8: a bundle of Markdown files, one chapter each.** A
+  document is one Markdown file (its `##` sections are its chapters, as
+  for the ICD) or a list of files in a set order (`Chapter` in
+  `scripts/build_pdf_docs.py`). Each file of a bundle starts on a new
+  page as a numbered chapter. Its own section numbers follow the chapter
+  number ("2.1" in chapter 3 is 3.2.1); a file without numbers gets
+  numbers for its `##` sections only. An index page that opens a bundle
+  (the how-to and the model README) is an overview without a number. A
+  file's own contents (`## Contents` or a `**Contents**` list) and its
+  closing "**Next:**" links are not printed: the PDF has its contents and
+  its links. Each file's element IDs get their own prefix, so a link to
+  a heading of another file of the PDF goes to that heading, and the
+  build stops on an internal link without a target. A chapter of a
+  one-file manual can start on a new page (`chapter_pages`, the User
+  Manual). **Why:** the owner's "one PDF per document" for documents
+  that are folders of pages; GitHub's own heading IDs keep every link.
+- **Decision PDF-9: the cover of a document without `Document:` lines.**
+  `DOCUMENTS` gives its title, subtitle, document ID and audience. These
+  documents have no issue: the cover and the control page show the
+  document ID, the software version, the date of the last commit that
+  changed a source, and the audience. The footer says "Version X.Y.Z"
+  in place of the issue. The control page lists every source file and
+  says that the changes of each release are in `CHANGELOG.md`. The IDs
+  are SMS-UM, SMS-HOWTO, SMS-MMR, SMS-REF, SMS-IOF and SMS-DEV. A file's
+  text before its first section (the User Manual's "Other documents"
+  table) is an unnumbered first section, "About this manual". **Why:**
+  an issue number is an owner's decision (H01); the software version and
+  the commit say exactly what the PDF shows.
+- **Decision PDF-10: figures.** An image alone in its paragraph is a
+  numbered figure ("Figure 3."). Its alternative text, which the
+  documents already write as a full description, is the caption. A
+  figure is at most 125 mm high, has a thin border, does not break over
+  a page, and the sentence before it stays with it. An image inside a
+  sentence stays as it is. **Why:** the screenshots are the only images;
+  their alternative texts are good captions, so the source does not
+  change.
+- **Decision PDF-11: what goes in which PDF.**
+  - SMS-UM: `USER_MANUAL.md`, with Getting started, Troubleshooting,
+    the FAQ, the tips and the glossary as annexes A to E (the user pages
+    of the documentation index that have no other PDF).
+  - SMS-HOWTO: the 27 how-to pages of `docs/user-manual/`, in the order
+    of their index, which is the overview. These pages are not also in
+    the User Manual: `docs/user-manual/` holds the how-to guides (its
+    README says so), and one page in two PDFs would only make the
+    manual longer.
+  - SMS-MMR: the README of `docs/models/` as the overview, the 19 model
+    pages in the order of its table, then the constants page that it
+    links.
+  - SMS-REF: the Python API (`docs/api.md`, which the index lists under
+    "Reference") and the six pages of `docs/reference/` except
+    io-formats.
+  - SMS-IOF: `docs/reference/io-formats.md`, the ICD's companion.
+  - SMS-DEV: the developer guide and 15 pages of `docs/developer/`, in
+    the order of its section 7. The decision logs
+    (`model-analyses-decisions.md`, `operations-planning-decisions.md`,
+    `system-budget-decisions.md`, `thermal-decisions.md`) and the
+    progress logs (`model-analyses-progress.md`,
+    `operations-planning-progress.md`, `thermal-progress.md`) stay out:
+    they are records of how a feature was built, not guides. Links to
+    them go to GitHub.
+
+  No PDF for the other records and working documents of `docs/`
+  (`DECISIONS.md`, `changes.md`, the transparency audit, the UX and UI
+  overhaul documents, `DOCS_AUDIT.md`, `docs/legal/`) and for
+  `DESIGN.md`, which is for GUI code. **Why:** the owner asked for the
+  documentation "where it makes sense"; a log that grows with each change
+  is read on GitHub.
+- **Decision PDF-12: three pages restructured, no fact changed.** Section
+  3 of the User Manual ("Starting the app"), nine pages of one nested
+  list, has five sub-sections: the parts of the window; fields, menus and
+  the command palette; the panels; the top bar, the notes and the status
+  bar; Home. The Known limitations page, a list of about 470 lines
+  without a heading, has eight group headings before its existing four
+  sections. The table of decisions in the IDM-CIC design note had a
+  blank line after IDM-18, so IDM-19 to IDM-32 showed as one paragraph
+  of cells, on GitHub too; the blank line is gone. No heading or anchor
+  that other pages link to changed. `scripts/sync_help.py` copied the
+  manual to the app's help. **Why:** each was a wall of text in the PDF;
+  sub-headings put them in the contents and the bookmarks.
+- **Decision PDF-13: one test for each PDF.** `tests/test_pdf_docs.py`
+  builds each new PDF once and checks these items:
+  - the cover, and the control page with every source and the commit;
+  - "Page X of Y" and the running header on every page after the cover;
+  - each contents line, in order, with the page that holds its heading;
+  - a bookmark for each heading;
+  - every heading of the sources in the body;
+  - every image as a numbered figure, and in the PDF file;
+  - no word within 10 mm of the page edge.
+
+  Unit tests check the chapter numbers, the parts left out of the print,
+  the figures and the links between chapters. Another test fails when a
+  page of the four folders is in no PDF and not in `LEFT_OUT`. **Why:**
+  one test per PDF builds it once, also with pytest-xdist; the checks
+  are those of the ICD.
