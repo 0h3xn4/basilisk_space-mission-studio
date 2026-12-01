@@ -45,12 +45,24 @@ not.
 
 ## 3 Terms, definitions and abbreviated terms (H.2.1<3>)
 
-UM section 12 (glossary) and the SRS terms.
+UM section 12 (glossary) and the SRS terms. This manual also uses these
+abbreviated terms:
+
+| Term | Meaning |
+|---|---|
+| EX | `examples/`, the Python scripts that use the tool as a library |
+| GS | `docs/getting-started.md` |
+| HT | `docs/user-manual/`, the how-to pages |
+| PCK | SPICE planetary constants kernel |
+| RM | `README.md` and `docs/reference/` |
+| SIL | Software in the loop |
+| TS | `docs/troubleshooting.md` |
+| UM | `USER_MANUAL.md` |
 
 ## 4 Conventions (H.2.1<4>)
 
 - **Areas, pages and buttons:** in bold (**Cancel Run**). A path such as
-  **Budgets > Propellant** is an area of the navigation rail and its page.
+  **Budgets › Propellant** is an area of the navigation rail and its page.
 - **Typed text and commands:** in `code`.
 - **CLI syntax:** `spacemissionstudio <command> [arguments]`. Optional
   arguments are in brackets; AD1 lists every argument.
@@ -65,10 +77,10 @@ The tool lets a mission analyst do the following without writing code:
 - simulate them with Basilisk, at validated accuracy (SVR);
 - analyse the results: lifetime, delta-V and propellant budgets, passes,
   link budget, Monte Carlo;
-- check and analyse the spacecraft's design on its 3D model: fields of
-  view, thrusters, mass budget, launcher envelope, disturbance torques,
-  blinding, shading, exposure, brightness and a preliminary re-entry
-  casualty estimate;
+- check and analyse the spacecraft's design on its 3D model. The checks
+  and analyses are: fields of view, thrusters, mass budget, launcher
+  envelope, disturbance torques, blinding, shading, exposure, brightness
+  and a preliminary re-entry casualty estimate;
 - exchange orbits with other tools through CCSDS OPM, OMM and OEM, and
   build a spacecraft from an IDM-CIC model.
 
@@ -79,7 +91,7 @@ The tool lets a mission analyst do the following without writing code:
 | File | Location | Notes |
 |---|---|---|
 | Basilisk 2.12.0 and its data (SPICE kernels) | Python environment; Basilisk's data cache | Installed by the installer; runs never download. The **Reference data** dialog lists every file (source, dates, SHA-256) and downloads only after asking |
-| Space weather (CelesTrak SW-All, NASA MSFC prediction) | Bundled in the package; optional newer copy in `~/.cache/SpaceMissionStudio/` | Downloaded only when you agree (the **Fetch or update reference data?** card on Home at start-up, or **Settings > Reference data**) |
+| Space weather (CelesTrak SW-All, NASA MSFC prediction) | Bundled in the package; optional newer copy in `~/.cache/SpaceMissionStudio/` | Downloaded only when you agree (the **Fetch or update reference data?** card on Home at start-up, or **Settings › Reference data**) |
 | IERS-based Earth orientation files (NAIF PCKs) | `~/.cache/SpaceMissionStudio/earth_orientation/` or the installation's `share/` | Optional. Without them the Earth frame is less accurate and runs say so. `spacemissionstudio earth-orientation --fetch` |
 | 433 Eros ephemeris (NAIF) and shape model | `~/.cache/SpaceMissionStudio/small_bodies/`; the shape in Basilisk's data cache | Optional; only a run around Eros needs them, and it says so without them. `spacemissionstudio small-bodies --fetch` |
 | ITU-R P.676-13 Part 1 data file | `~/.cache/SpaceMissionStudio/itu_p676/` or the installation's `share/` | Optional; only the link budget's gaseous attenuation (`link.atmospheric_loss: itu_r_p676`) needs it. `spacemissionstudio gaseous-attenuation --fetch` |
@@ -88,9 +100,9 @@ The tool lets a mission analyst do the following without writing code:
 | Project configuration files (`.yaml`) | Where the scenario's `config_file` names them | Optional; they change the named parameters (HT `project-configuration.md`) |
 | 3D model files (`.obj` meshes, IDM-CIC `.idm` models) | Where you keep them; an IDM-CIC import writes its meshes beside the scenario | Your data |
 | Results (`.csv`, `provenance.json`, `.oem`) | The output folder you choose | Your data |
-| Saved runs | `~/.spacemissionstudio/runs/` | **Run > History** and **Results > Compare** list the open scenario's |
+| Saved runs | `~/.spacemissionstudio/runs/` | **Run › History** and **Results › Compare** list the open scenario's |
 | Log file | `~/.spacemissionstudio/logs/` | For problem reports |
-| Network log, offline choice | `~/.spacemissionstudio/logs/network.log`, `~/.spacemissionstudio/network.json`; an administrator's `/etc/spacemissionstudio/policy.json` or `%ProgramData%\SpaceMissionStudio\policy.json` | Every network use allowed or refused; **Settings > Network** (`docs/reference/network.md`) |
+| Network log, offline choice | `~/.spacemissionstudio/logs/network.log`, `~/.spacemissionstudio/network.json`; an administrator's `/etc/spacemissionstudio/policy.json` or `%ProgramData%\SpaceMissionStudio\policy.json` | Every network use allowed or refused; **Settings › Network** (`docs/reference/network.md`) |
 
 **Security and privacy:**
 - The tool sends nothing about you or your work anywhere.
@@ -130,21 +142,23 @@ The tool lets a mission analyst do the following without writing code:
 
 - **Window layout:** UM section 3 (since 1.3.0, the UI overhaul,
   `docs/ui/BEFORE_AFTER.md`):
-  - a navigation rail with the areas **Home** (templates, recent
-    scenarios), **Scenario** (the scenario tree, with **Overview**, the
-    former Explain), **Run** (**Run**, **End of Life**,
-    **Design Checks**, **History**, **Log**), **Results** (**Overview**,
-    **Plots**, **Dashboard**, **Output**, **Compare**, **Model Analyses**
-    when the run asked for some, **Monte Carlo** when there is a batch),
-    **Budgets** (**Equipment**, **Power**, **Mass**, **Propellant**, the
-    former Run > Budget; since 2.11.0),
-    **Timeline** (the former Events), **Reports** (**Exports**,
-    **Flight Software**), **Settings** and **Help**;
+  - a navigation rail with the areas of the table below;
   - a top bar with Run and the command palette (`Ctrl+K`), which holds
     every command (there is no menu bar); the **Inspector** panel on the
     right and the **Problems** panel at the bottom;
-  - the **Reference data** dialog, from the status bar or **Settings >
+  - the **Reference data** dialog, from the status bar or **Settings ›
     Reference data**.
+
+  | Area | Its pages and contents |
+  |---|---|
+  | **Home** | Templates, recent scenarios |
+  | **Scenario** | The scenario tree, with **Overview**, the former Explain |
+  | **Run** | **Run**, **End of Life**, **Design Checks**, **History**, **Log** |
+  | **Results** | **Overview**, **Plots**, **Dashboard**, **Output**, **Compare**; **Model Analyses** when the run asked for some; **Monte Carlo** when there is a batch |
+  | **Budgets** | **Equipment**, **Power**, **Mass**, **Propellant** (the former Run › Budget); since 2.11.0 |
+  | **Timeline** | The former Events |
+  | **Reports** | **Exports**, **Flight Software** |
+  | **Settings**, **Help** | – |
 - **States:**
   - **Editing:** everything available.
   - **Running:** the run controls are disabled and **Cancel Run**
@@ -185,7 +199,7 @@ site. It has no schedule, operational profile or site personnel.
   - Data files are fetched on request (section 6).
 - **Removal:**
   - Linux: `sudo apt remove spacemissionstudio`.
-  - Windows: **Settings > Apps**.
+  - Windows: **Settings › Apps**.
   - Your scenario files, results and the `~/.cache/SpaceMissionStudio/`
     directory are not removed. Delete them by hand if you want.
 - **Checking a download:** compare it with the release's published
@@ -200,7 +214,7 @@ and 7 (checking the installation, a first run in the GUI, the CLI and
 Python).
 
 **Check-list when something does not start:**
-- Is Basilisk installed? **Settings > About** (**About SpaceMissionStudio**),
+- Is Basilisk installed? **Settings › About** (**About SpaceMissionStudio**),
   the status bar or `spacemissionstudio --version` shows it.
 - Is a display available (GUI)?
 - Read the log file (section 6).
@@ -238,9 +252,11 @@ operating-system rights. See 9.9.
 
 ### 9.7 Error conditions (H.2.1<9.7>)
 
-The common error conditions are in 10.5. An error is reported at the field,
-or in a note (toast) with the full text in the Log, in the GUI, and on standard error with a non-zero exit code
-in the CLI. An error never closes the application.
+The common error conditions are in 10.5. An error never closes the
+application. It is reported as follows:
+- in the GUI, at the field, or in a note (toast) with the full text in
+  the Log;
+- in the CLI, on standard error with a non-zero exit code.
 
 ### 9.8 Recover runs (H.2.1<9.8>)
 
@@ -264,7 +280,7 @@ in the CLI. An error never closes the application.
   - Conditions (`if`/`while`) cannot run code (AD3, S-02).
 - **Monte Carlo archives:** Basilisk writes them as pickle files. Do not
   load archives you did not create with Basilisk's own tools (AD3, S-04).
-  **Results > Monte Carlo** and **Open Monte Carlo Results...** read only the
+  **Results › Monte Carlo** and **Open Monte Carlo Results...** read only the
   pickle-free summary next to them (`batch_results.npz`, `.json`).
 - **Downloads:**
   - These happen only when you agree, and only from the sources in
@@ -279,23 +295,24 @@ in the CLI. An error never closes the application.
 | Validate | automatic while editing | `spacemissionstudio validate FILE` |
 | Run | **Run** (`Ctrl+R`; the top bar or the Run area's header), in the run mode beside it | `spacemissionstudio run FILE --out-dir DIR [--oem] [--allow-scripts]` |
 | Cancel | **Cancel Run** (`Esc`) | Ctrl+C |
-| Lifetime | **Run > End of Life** | `spacemissionstudio lifetime FILE` |
-| Budget | **Budgets > Propellant** | `spacemissionstudio budget FILE` |
-| Equipment list, power budget | **Budgets > Equipment**, **Budgets > Power** | `spacemissionstudio budgets FILE` |
-| Earth orientation files | the reference-data card on Home; **Settings > Reference data** | `spacemissionstudio earth-orientation [--fetch \| --import FILES \| --rollback]` |
-| CCSDS | **Import CCSDS OPM/OMM...** (a spacecraft's Orbit / mass page); **Export Orbits as CCSDS...** and **Check a CCSDS File...** (`Ctrl+K`); **Results > Plots > Export all... > CCSDS ephemeris (OEM)...** | `ccsds-validate`, `ccsds-export`, `ccsds-import`, `run --oem` |
-| IDM-CIC model | **3D Model... > Import IDM-CIC model...** | `idm-info FILE.idm`, `idm-import FILE.idm SCENARIO --spacecraft NAME` |
+| Lifetime | **Run › End of Life** | `spacemissionstudio lifetime FILE` |
+| Budget | **Budgets › Propellant** | `spacemissionstudio budget FILE` |
+| Equipment list, power budget | **Budgets › Equipment**, **Budgets › Power** | `spacemissionstudio budgets FILE` |
+| Earth orientation files | the reference-data card on Home; **Settings › Reference data** | `spacemissionstudio earth-orientation [--fetch \| --import FILES \| --rollback]` |
+| CCSDS | **Import CCSDS OPM/OMM...** (a spacecraft's Orbit / mass page); **Export Orbits as CCSDS...** and **Check a CCSDS File...** (`Ctrl+K`); **Results › Plots › Export all... › CCSDS ephemeris (OEM)...** | `ccsds-validate`, `ccsds-export`, `ccsds-import`, `run --oem` |
+| IDM-CIC model | **3D Model... › Import IDM-CIC model...** | `idm-info FILE.idm`, `idm-import FILE.idm SCENARIO --spacecraft NAME` |
 | Edit the scenario as text | **Form · JSON** (Scenario area): `Ctrl+Space` completion, `Ctrl+Shift+Space` a key's help, `F8` the next problem, `F2` rename, `F12` definition, `Ctrl+.` quick fixes, `Shift+Alt+F` format | any text editor; `spacemissionstudio validate FILE` |
-| Offline mode | **Settings > Network > Work offline** | `spacemissionstudio network --offline on` |
-| Design checks | **Run > Design Checks** | `spacemissionstudio check-design FILE` |
-| Model analyses | **Results > Model Analyses** | `spacemissionstudio model-analyses FILE` |
-| Re-entry casualty estimate | **Run > End of Life** | `spacemissionstudio reentry FILE` |
+| Offline mode | **Settings › Network › Work offline** | `spacemissionstudio network --offline on` |
+| Design checks | **Run › Design Checks** | `spacemissionstudio check-design FILE` |
+| Model analyses | **Results › Model Analyses** | `spacemissionstudio model-analyses FILE` |
+| Re-entry casualty estimate | **Run › End of Life** | `spacemissionstudio reentry FILE` |
 
 ### 10.2 Help method (H.2.1<10.2>)
 
-- Every field has a tooltip: meaning, unit, range. On the JSON page, the
-  key at the cursor is described under the text (type, default, unit,
-  meaning), and `Ctrl+Space` lists what can be typed there.
+- Every field has a tooltip: meaning, unit, range.
+- On the JSON page, the key at the cursor is described under the text:
+  type, default, unit, meaning. `Ctrl+Space` lists what can be typed
+  there.
 - Validation messages name the field.
 - Explain (**Scenario › Overview**) summarises what the scenario models.
 - `spacemissionstudio <command> --help` lists the arguments.
@@ -323,7 +340,7 @@ itself). The mission-sequence commands are in UM section 6 and HT
 |---|---|---|
 | `INVALID: ... <field> ...` / a red field | A value is out of range or inconsistent | Correct the named field |
 | `malformed scenario structure (<where>: unexpected field 'x', ...)` | The file has a field this version does not know | Remove the field, or use the version that wrote it |
-| `malformed scenario structure (<where> must be a list ([...]) / an object ({...}), not ...)` or `(<where>: missing field 'x')` | A part of the file has the wrong shape, or lacks a field it needs; `<where>` is its place, e.g. `spacecraft[0].sensors` | Correct that part, comparing with a template or a file the app saved |
+| `malformed scenario structure (<where> must be a list ([...]) / an object ({...}), not ...)` or `(<where>: missing field 'x')` | A part of the file has the wrong shape, or lacks a field it needs; `<where>` is its place, for example `spacecraft[0].sensors` | Correct that part, comparing with a template or a file the app saved |
 | `Basilisk is not installed/built` | No simulation engine (exit code 2) | Install Basilisk 2.12.0 (UM section 2) |
 | `Basilisk <v> ... results are not covered by its verification` | A Basilisk version other than 2.12.0 | Install 2.12.0, or accept unverified results |
 | `Earth orientation: IAU rotation model, no IERS data installed` / `~160 m/day position error` | No IERS-based Earth files | `spacemissionstudio earth-orientation --fetch` |

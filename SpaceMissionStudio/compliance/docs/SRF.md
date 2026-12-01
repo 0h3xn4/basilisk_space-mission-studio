@@ -17,7 +17,7 @@ Document: SMS-SRF, issue 1 (draft), 2026-10-08. Remediation R14.
 SpaceMissionStudio is built on existing software, Basilisk above all.
 ECSS-E-ST-40C 5.4.3.7a and ECSS-Q-ST-80C 6.2.7 require reused software to
 be analysed and documented. This SRF does that for every software item the
-tool reuses, and for the reused data, so that the customer can decide
+tool reuses, and for the reused data. With it, the customer can decide
 whether the reuse is acceptable for a category C tool.
 
 ## 2 Applicable and reference documents (N.2.1<2>)
@@ -39,26 +39,46 @@ whether the reuse is acceptable for a category C tool.
 | Reused software | Software not developed for this tool and used unmodified: Basilisk, the Python packages of section 4 |
 | Workaround | Code in the tool that corrects a reused item's behaviour from outside, without modifying it |
 | PyPI | The Python Package Index, from which the reused packages are installed |
+| ERFA | Essential Routines for Fundamental Astronomy, the open copy of SOFA |
+| FSW | Flight software |
+| GMAT | NASA's General Mission Analysis Tool |
+| PCK | SPICE planetary constants kernel |
+| SOFA | IAU Standards of Fundamental Astronomy |
+| SWIG | The Simplified Wrapper and Interface Generator, which makes Basilisk's Python bindings |
 
 ## 4 Presentation of the software intended for reuse (N.2.1<4>)
 
-This section gives, for each reused item, the information of
-N.2.1<4>b: the software items, the Basilisk modules used, the reused data
-and the conditions of use.
+This section gives the information of N.2.1<4>b for each reused item:
+- the software items (4.1);
+- the Basilisk modules used (4.2);
+- the reused data (4.3);
+- the conditions of use (4.4).
 
-### Software items
+### 4.1 Software items
 
-| Item | Main features used | Developer | Version | Licence | Language | Execution environment |
-|---|---|---|---|---|---|---|
-| **Basilisk** (PyPI `bsk`) | Simulation framework: process, task and message architecture; the dynamics, environment, sensor, actuator and FSW modules listed below | AVS Lab, University of Colorado Boulder | 2.12.0 (pinned; checked at start-up) | ISC | C, C++ with SWIG Python bindings; Python utilities | Linux, Windows, macOS; Python ≥ 3.9 (abi3 wheels) |
-| numpy | Arrays and linear algebra | NumPy developers | ≥ 1.24.4 (2.4.6 tested) | BSD-3-Clause (with 0BSD, MIT, Zlib, CC0 parts) | Python, C | Python |
-| sgp4 | SGP4/SDP4 propagation of TLEs | Brandon Rhodes, after Vallado et al. | ≥ 2.20 (2.25 tested) | MIT | Python, C++ | Python |
-| pyerfa | ERFA (SOFA-derived) time scales and precession and nutation | Astropy project | ≥ 2.0.1 (2.0.1.5 tested) | BSD-3-Clause | Python, C | Python |
-| PySide6 | Qt 6 GUI, including Qt WebEngine for the plots | The Qt Company | ≥ 6.6 (6.11.2 tested) | LGPL-3.0-only, GPL-2.0-only or GPL-3.0 | C++, Python bindings | Python; a display |
-| plotly | Interactive plots | Plotly, Inc. | ≥ 5.0 (7.1.0 tested) | MIT | Python, JavaScript | Python; Qt WebEngine |
-| Basilisk's own dependencies | Installed with `bsk`: bokeh, colorama, matplotlib, pandas, pillow, pooch, protobuf, requests, tqdm. The tool does not import them directly. | various | as resolved by pip | open-source licences, not reviewed one by one | – | – |
+| Item | Version | Licence | Developer |
+|---|---|---|---|
+| **Basilisk** (PyPI `bsk`) | 2.12.0 (pinned; checked at start-up) | ISC | AVS Lab, University of Colorado Boulder |
+| numpy | ≥ 1.24.4 (2.4.6 tested) | BSD-3-Clause (with 0BSD, MIT, Zlib, CC0 parts) | NumPy developers |
+| sgp4 | ≥ 2.20 (2.25 tested) | MIT | Brandon Rhodes, after Vallado et al. |
+| pyerfa | ≥ 2.0.1 (2.0.1.5 tested) | BSD-3-Clause | Astropy project |
+| PySide6 | ≥ 6.6 (6.11.2 tested) | LGPL-3.0-only, GPL-2.0-only or GPL-3.0 | The Qt Company |
+| plotly | ≥ 5.0 (7.1.0 tested) | MIT | Plotly, Inc. |
+| Basilisk's own dependencies | as resolved by pip | open-source licences, not reviewed one by one | various |
 
-### Basilisk modules used
+What the tool uses of each item, and where it runs:
+
+| Item | Main features used | Language | Execution environment |
+|---|---|---|---|
+| **Basilisk** (PyPI `bsk`) | Simulation framework: process, task and message architecture; the dynamics, environment, sensor, actuator and FSW modules listed below | C, C++ with SWIG Python bindings; Python utilities | Linux, Windows, macOS; Python ≥ 3.9 (abi3 wheels) |
+| numpy | Arrays and linear algebra | Python, C | Python |
+| sgp4 | SGP4/SDP4 propagation of TLEs | Python, C++ | Python |
+| pyerfa | ERFA (SOFA-derived) time scales and precession and nutation | Python, C | Python |
+| PySide6 | Qt 6 GUI, including Qt WebEngine for the plots | C++, Python bindings | Python; a display |
+| plotly | Interactive plots | Python, JavaScript | Python; Qt WebEngine |
+| Basilisk's own dependencies | Installed with `bsk`: bokeh, colorama, matplotlib, pandas, pillow, pooch, protobuf, requests, tqdm. The tool does not import them directly. | – | – |
+
+### 4.2 Basilisk modules used
 
 The tool uses these Basilisk modules (from its imports):
 
@@ -70,17 +90,21 @@ The tool uses these Basilisk modules (from its imports):
 | `utilities` | `SimulationBaseClass`, `macros`, `orbitalMotion`, `RigidBodyKinematics`, `simIncludeGravBody` (gravity bodies and the SPICE interface), `simIncludeRW`, `simIncludeThruster`, `simSetPlanetEnvironment`, `simHelpers`, the Monte Carlo `Controller` and dispersions, `DataFile`, `get_path` |
 
 The flight-software export (SRS-F-18) also redistributes Basilisk C
-sources: the include closure of the fifteen `fswAlgorithms` C modules
-above that can be exported, with the architecture utilities, payload
-headers and C message templates they need (71 files and Basilisk's
-`LICENSE`), copied unchanged from the 2.12.0 revision
-(`611665f742999951453d4e128c8540c761de8a4f`) into
-`spacemissionstudio/fsw_export/basilisk_fsw_sources.zip`. The git blob
-hash of every file is listed in `basilisk_fsw_sources.json` and checked on
-every read (`tests/test_fsw_vendored_sources.py`); each export carries the
-files it needs, still unchanged, with the ISC licence.
+sources:
+- **What:** the include closure of the fifteen `fswAlgorithms` C modules
+  above that can be exported. It includes the architecture utilities,
+  payload headers and C message templates that they need: 71 files and
+  Basilisk's `LICENSE`.
+- **From where:** copied unchanged from the 2.12.0 revision
+  (`611665f742999951453d4e128c8540c761de8a4f`) into
+  `spacemissionstudio/fsw_export/basilisk_fsw_sources.zip`.
+- **Check:** the git blob hash of every file is listed in
+  `basilisk_fsw_sources.json` and checked on every read
+  (`tests/test_fsw_vendored_sources.py`).
+- **Export:** each export carries the files it needs, still unchanged,
+  with the ISC licence.
 
-### Reused data
+### 4.3 Reused data
 
 These data files are reused through Basilisk or by the tool:
 
@@ -93,7 +117,7 @@ These data files are reused through Basilisk or by the tool:
 | IERS-based Earth PCKs | NAIF, downloaded only on the user's consent | ITRF93 Earth orientation |
 | Space weather | CelesTrak SW-All (bundled); NASA MSFC solar-activity predictions (bundled) | Real solar and geomagnetic activity (D-01) |
 
-### Further information
+### 4.4 Further information
 
 - **Industrial property and exportability:** every item is open source and
   published. No item has been classified for export control by the
@@ -149,16 +173,18 @@ These data files are reused through Basilisk or by the tool:
     is corrected in the tool, `engine/gravity_field.py`).
   - **F-05:** the time argument is TDB.
   - **F-06:** IAU_EARTH is used without EOP files.
-- Gaps in the reused models are deviations D-02 to D-06 (RD3): no
-  thermospheric wind, no tides, WMM instead of IGRF, no external magnetic
-  field, a 0 K thermal sink.
-- **Not covered:** without ECSS documentation, traceability or coverage
-  figures, Basilisk does not on its own meet the ECSS-Q-ST-80C 6.2.7
-  expectations for reused software of category C. The tool's validation
-  compensates for this only for the functions validated. The modules not
-  exercised by V-01 to V-08 (for example the thermal and power models,
-  the FSW algorithms) rest on Basilisk's own testing. The user accepted
-  this (decision 13, section 6).
+- Gaps in the reused models are deviations D-02 to D-06 (RD3). They are:
+  no thermospheric wind, no tides, WMM instead of IGRF, no external
+  magnetic field, a 0 K thermal sink.
+- **Not covered:** Basilisk has no ECSS documentation, traceability or
+  coverage figures. Thus, on its own, it does not meet what ECSS-Q-ST-80C
+  6.2.7 expects of reused software of category C.
+  - The tool's validation compensates for this only for the functions
+    validated.
+  - The modules not exercised by V-01 to V-08 rest on Basilisk's own
+    testing: for example the thermal and power models, the FSW
+    algorithms.
+  - The user accepted this (decision 13, section 6).
 - **The other packages:** they are mature, widely used open-source
   libraries. For sgp4 and pyerfa the tool checks them against published
   test values (`tests/test_tle.py`: Vallado's TEME example;

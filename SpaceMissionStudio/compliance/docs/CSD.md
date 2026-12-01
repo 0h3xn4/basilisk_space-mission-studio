@@ -12,62 +12,46 @@ and adds the time scales, the parameterisations and the transformation
 chains. If the two ever differ, the code is what ran, and this document is
 wrong.
 
+## Change record
+
+What each version after 1.1.0 changed in the frames and the time scales.
+
+| Version | Frame and time changes |
+|---|---|
+| 1.1.1 | Changes only the packaging. |
+| 1.2.0, 1.3.0, 1.3.1 | Change only the GUI. |
+| 2.0.0 | Computes the Earth's rotation angle of the pass predictions and the GEO elements with the leap seconds of the date, as the simulation already did. Takes the physical constants from one set, Basilisk's (`docs/changes.md`, 2026-10-30). |
+| 2.1.0 | Adds analyses in the body frame. No frame or time conversion. |
+| 2.1.1 | Fixes only the GUI and the IDM-CIC import. |
+| 2.2.0 | Makes the CCSDS files that the command line already wrote and read available in the GUI. |
+| 2.3.0 | Adds IDM-CIC values in the body frame and the Walker phasing generator. No frame or time conversion. |
+| 2.4.0 | Adds device axes in the body frame from the model's shapes. On request, it moves the body frame's origin to the centre of gravity: a translation of every position from B, with its axes and every direction unchanged. No conversion either. |
+| 2.5.0 | Adds thrusters in the body frame from the model's plume cones, and a JSON editor. No conversion either. |
+| 2.6.0 | Adds a 3D view of the run in its inertial frame. The Earth is turned by the IERS Earth rotation angle for display only. No conversion of any result. |
+| 2.7.0 | Shows the same view as a renderer: the Moon by a low-precision formula, the stars in J2000, and the ground track and the stations' lines of sight by the same angle, for display only. No conversion either. |
+| 2.8.0 | Changes only the GUI. |
+| 2.9.0 | Adds a thermal analysis. It turns the run's Sun and planet directions into the body frame by the attitude that the run recorded, as the model analyses do. No new frame or time conversion. |
+| 2.10.0 | Adds an operations planner. Its geometry comes from the run's recorded frames. Without a run, it turns the Earth by ERFA's IAU 2006/2000A matrix `c2t06a`, with the IERS polar motion and UT1 - UTC when the files cover the horizon (about 13 m from the run's ITRF93 on the ground). It keeps UTC in its files and simulation time inside (`docs/developer/operations-planning-decisions.md` O-04, O-05). It writes OEM and AEM 2.0 in EME2000 with UTC epochs, the AEM's quaternions from EME2000 to the body frame, scalar last (O-20). |
+| 2.11.0 | Adds an equipment list and a static power budget, with no frame or time at all. |
+| 2.12.0 | Adds a 2D map of the ground tracks in geocentric latitude and longitude, from the run's positions and the Earth rotation that the 3D View already used. No new frame or time conversion. |
+| 2.13.0, 2.13.1 | Change only the GUI. |
+| 2.14.0 | Adds each Monte Carlo run's outcomes, requirements on them and one case run again, with the frames and times of a plain run. No new conversion. |
+| 2.14.1, 2.14.2 | Change only the GUI. |
+| 2.15.0 | Adds the Monte Carlo batch seed, node limits, statistics, sensitivity and report, with the frames and times of a plain run. No new conversion. |
+| 2.16.0 | Adds the pointing error budget, which sums the values given, and the Monte Carlo density scale. No new frame or time conversion. |
+| 2.17.0 | Adds the GUI's paths to the command line's comparison, reproduction, link budget and space-weather file, and templates 43 to 47, with the frames and times of a plain run. No new conversion. |
+| 2.18.0 | Adds the operations form, and a gyroscope's angle error in the pointing budget, from the values given and the time between attitude fixes. No new frame or time conversion. |
+
 ## 1 Introduction (A.2.1<1>)
 
 This document defines the coordinate systems, transformations, units and
-time scales that SpaceMissionStudio uses, as required by ECSS-E-ST-10-09C
+time scales that SpaceMissionStudio uses. ECSS-E-ST-10-09C requires them
 for the tool's inputs, results and exchanged data.
 
-It was prepared during the ECSS/CCSDS audit (remediation R02 implemented
-the frame and time layer; R14 wrote this document). It applies to versions
-1.1.0 to 2.18.0 of the tool (1.1.1 changes only the packaging, 1.2.0,
-1.3.0 and 1.3.1 only the GUI, 2.1.0 adds analyses in the body frame and
-no frame or time conversion, 2.1.1 only fixes the GUI and the IDM-CIC
-import, 2.2.0 makes the CCSDS files the command line already wrote and
-read available in the GUI, 2.3.0 adds IDM-CIC values in the body
-frame and the Walker phasing generator, with no frame or time
-conversion, 2.4.0 device axes in the body frame from the model's
-shapes and, on request, the body frame's origin moved to the centre of
-gravity (a translation of every position from B: its axes, and every
-direction, unchanged), with no conversion either, 2.5.0 thrusters in
-the body frame from the model's plume cones and a JSON editor, with
-none either, 2.6.0 a 3D view of the run in its inertial frame, the
-Earth turned by the IERS Earth rotation angle for display only, with no
-conversion of any result, 2.7.0 the same view as a renderer, with the
-Moon by a low-precision formula, the stars in J2000 and the ground
-track and the stations' lines of sight by the same angle, for display
-only, with none either, 2.8.0 only the GUI, 2.9.0 a thermal analysis
-that turns the run's Sun and planet directions into the body frame by
-the attitude the run recorded, as the model analyses do, with no new
-frame or time conversion, 2.10.0 an operations planner whose geometry
-comes from the run's recorded frames, or, without a run, turns the
-Earth by ERFA's IAU 2006/2000A matrix `c2t06a` (with the IERS polar
-motion and UT1 - UTC when the files cover the horizon; about 13 m from
-the run's ITRF93 on the ground), keeps UTC in its files and simulation
-time inside (`docs/developer/operations-planning-decisions.md` O-04,
-O-05), and writes OEM and AEM 2.0 in EME2000 with UTC epochs, the
-AEM's quaternions from EME2000 to the body frame, scalar last (O-20),
-2.11.0 an equipment list and a static power budget, with no frame or
-time at all, 2.12.0 a 2D map of the ground tracks in geocentric latitude
-and longitude, from the run's positions and the Earth rotation the 3D
-View already used, with no new frame or time conversion, 2.13.0 and
-2.13.1 only the GUI, 2.14.0 each Monte Carlo run's outcomes,
-requirements on them and one case run again, with the frames and times
-of a plain run and no new conversion, 2.14.1 and 2.14.2 only the GUI,
-2.15.0 the Monte Carlo batch seed, node limits, statistics, sensitivity
-and report, with the frames and times of a plain run and no new
-conversion, 2.16.0 the pointing error budget, which sums the values
-given, and the Monte Carlo density scale, with no new frame or time
-conversion, 2.17.0 the GUI's paths to the command line's comparison,
-reproduction, link budget and space-weather file, and templates 43 to
-47, with the frames and times of a plain run and no new conversion,
-2.18.0 the operations form and a gyroscope's angle error in the
-pointing budget, from the values given and the time between attitude
-fixes, with no new frame or time conversion;
-2.0.0 computes the Earth's rotation angle
-of the pass predictions and GEO elements with the leap seconds of the
-date, as the simulation already did, and takes the physical constants
-from one set, Basilisk's: `docs/changes.md`, 2026-10-30).
+It was prepared during the ECSS/CCSDS audit. Remediation R02 implemented
+the frame and time layer, and R14 wrote this document. It applies to
+versions 1.1.0 to 2.18.0 of the tool. The change record gives what each
+later version changed in the frames and the time scales.
 
 ## 2 Applicable and reference documents (A.2.1<2>)
 
@@ -167,9 +151,9 @@ every scenario field is in `ICD_scenario_fields.md`.
 | Processing or product | yes | TEME: SGP4 output, for TLE input only. Converted to N at the scenario epoch. |
 
 **Theory between the systems:**
-- **N → P (Earth), with EOP files:** the NAIF ITRF93 model: IAU 1976
-  precession, IAU 1980 nutation with IERS corrections, true sidereal time
-  from UT1, and polar motion.
+- **N → P (Earth), with EOP files:** the NAIF ITRF93 model. It has IAU
+  1976 precession, IAU 1980 nutation with IERS corrections, true sidereal
+  time from UT1, and polar motion.
 - **N → P (Earth), without EOP files:** the IAU_EARTH rotation model of
   `pck00010.tpc`, which has no polar motion, no UT1 and no nutation. This
   gives about 160 m per day of position error at degree 20 in LEO (F-06),
@@ -200,7 +184,7 @@ every scenario field is in `ICD_scenario_fields.md`.
 | Parameterisation | Used for |
 |---|---|
 | Direction cosine matrix `dcm_XY` | N → P (from SPICE `pxform`), P → L, TEME → N |
-| MRP `sigma_XY`, shadow set where \|σ\| > 1 | N → B (the attitude Basilisk integrates); guidance attitudes |
+| MRP `sigma_XY`, shadow set where \|σ\| is above 1 | N → B (the attitude Basilisk integrates); guidance attitudes |
 | Angular rate `omega_XY_X` (rad/s) | B relative to N, in B |
 | 3-2-1 Euler angles (z, y, x; deg) | Only the orientation of a 3D model's part relative to B (`ModelPartConfig.rotation_deg`: yaw about z, then pitch, then roll); the dynamics use the mass properties and facets derived from the model |
 
@@ -265,14 +249,80 @@ every scenario field is in `ICD_scenario_fields.md`.
 
 ## 9 Detailed description of the coordinate systems (A.2.1<9>)
 
-| Mnemonic | Name | Origin | Axes | Epoch and time scale | Realisation | Parent and transformation | Source |
-|---|---|---|---|---|---|---|---|
-| N | Inertial (EME2000 / SPICE J2000) | Central body's centre of mass | Earth mean equator and equinox of J2000 | J2000.0 = 2000-01-01T12:00:00 TT; ephemerides and propagation in TDB | SPICE with DE430 | Root of the chain | RD3 |
-| P | Central body–fixed | Central body's centre of mass | Earth: ITRF93 (with EOP files) or IAU_EARTH; z along the rotation pole, x towards the prime meridian. Other bodies: IAU body-fixed. | Time dependent; TDB | SPICE PCK (`engine/earth_orientation.py` for Earth) | N; `dcm_PN` from SPICE `pxform(J2000, P, ET)` each step | RD3 |
-| B | Spacecraft body | Spacecraft body point B (Basilisk hub frame origin) | Fixed to the structure, as given by `inertia_kg_m2` and the device axes | – | Basilisk spacecraft state | N; MRP `sigma_BN`, integrated by Basilisk | RD6 |
-| H | Hill (orbit) | Spacecraft | x radial out, z along the orbit normal, y completing the triad (along-track) | Instantaneous | Basilisk `hillFrame` convention | N; `dcm_HN` from r_BN_N and v_BN_N | RD6 |
-| L | Topocentric (ground station) | Ground-station site, WGS-84 geodetic | South-East-Zenith; geodetic horizon | Fixed in P | `engine/geodesy.py` | P; `dcm_LP` from the site's geodetic latitude and longitude | RD2 |
-| TEME | True equator, mean equinox of date | Earth's centre of mass | SGP4 output frame | Of the TLE's propagated epoch; UTC | `engine/tle.py` | Converted to N: Pᵀ Nᵀ R3(−Eq) at the scenario epoch | RD5 |
+| Mnemonic | Name | Parent | Section |
+|---|---|---|---|
+| N | Inertial (EME2000 / SPICE J2000) | Root of the chain | 9.1 |
+| P | Central body–fixed | N | 9.2 |
+| B | Spacecraft body | N | 9.3 |
+| H | Hill (orbit) | N | 9.4 |
+| L | Topocentric (ground station) | P | 9.5 |
+| TEME | True equator, mean equinox of date | N (converted at the scenario epoch) | 9.6 |
 
 The parameterisations of each system and each transformation are those of
 section 7.
+
+### 9.1 N: Inertial (EME2000 / SPICE J2000)
+
+| Item | Definition |
+|---|---|
+| Origin | Central body's centre of mass |
+| Axes | Earth mean equator and equinox of J2000 |
+| Epoch and time scale | J2000.0 = 2000-01-01T12:00:00 TT; ephemerides and propagation in TDB |
+| Realisation | SPICE with DE430 |
+| Parent and transformation | Root of the chain |
+| Source | RD3 |
+
+### 9.2 P: Central body–fixed
+
+| Item | Definition |
+|---|---|
+| Origin | Central body's centre of mass |
+| Axes | Earth: ITRF93 (with EOP files) or IAU_EARTH; z along the rotation pole, x towards the prime meridian. Other bodies: IAU body-fixed. |
+| Epoch and time scale | Time dependent; TDB |
+| Realisation | SPICE PCK (`engine/earth_orientation.py` for Earth) |
+| Parent and transformation | N; `dcm_PN` from SPICE `pxform(J2000, P, ET)` each step |
+| Source | RD3 |
+
+### 9.3 B: Spacecraft body
+
+| Item | Definition |
+|---|---|
+| Origin | Spacecraft body point B (Basilisk hub frame origin) |
+| Axes | Fixed to the structure, as given by `inertia_kg_m2` and the device axes |
+| Epoch and time scale | – |
+| Realisation | Basilisk spacecraft state |
+| Parent and transformation | N; MRP `sigma_BN`, integrated by Basilisk |
+| Source | RD6 |
+
+### 9.4 H: Hill (orbit)
+
+| Item | Definition |
+|---|---|
+| Origin | Spacecraft |
+| Axes | x radial out, z along the orbit normal, y completing the triad (along-track) |
+| Epoch and time scale | Instantaneous |
+| Realisation | Basilisk `hillFrame` convention |
+| Parent and transformation | N; `dcm_HN` from r_BN_N and v_BN_N |
+| Source | RD6 |
+
+### 9.5 L: Topocentric (ground station)
+
+| Item | Definition |
+|---|---|
+| Origin | Ground-station site, WGS-84 geodetic |
+| Axes | South-East-Zenith; geodetic horizon |
+| Epoch and time scale | Fixed in P |
+| Realisation | `engine/geodesy.py` |
+| Parent and transformation | P; `dcm_LP` from the site's geodetic latitude and longitude |
+| Source | RD2 |
+
+### 9.6 TEME: True equator, mean equinox of date
+
+| Item | Definition |
+|---|---|
+| Origin | Earth's centre of mass |
+| Axes | SGP4 output frame |
+| Epoch and time scale | Of the TLE's propagated epoch; UTC |
+| Realisation | `engine/tle.py` |
+| Parent and transformation | Converted to N: Pᵀ Nᵀ R3(−Eq) at the scenario epoch |
+| Source | RD5 |

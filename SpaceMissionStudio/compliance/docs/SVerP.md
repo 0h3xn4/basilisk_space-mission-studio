@@ -3,16 +3,16 @@
 DRD: ECSS-E-ST-40C Annex I
 Document: SMS-SVerP, issue 1 (draft), 2026-10-08; Python 3.14 only from 2026-10-27. Remediation R14.
 
-**Status:** draft. This plan describes the verification set up during the
-audit, and what it still needs from people.
+**Status:** draft. This plan describes the verification that the audit
+put in place, and what it still needs from people.
 - The organisation, roles, independence and schedule are human decisions
   (H01, H02, H06). They are stated here as gaps, not filled in.
 
 ## 1 Introduction (I.2.1<1>)
 
-This plan defines how SpaceMissionStudio is verified: how each product of
-the life cycle is checked against its inputs, by which methods and tools,
-and with which outputs. Verification here means E-ST-40C 5.8. The
+This plan defines how SpaceMissionStudio is verified. It says how each
+product of the life cycle is checked against its inputs, by which methods
+and tools, and with which outputs. Verification here means E-ST-40C 5.8. The
 validation against the SRS is planned separately in the SValP.
 
 ## 2 Applicable and reference documents (I.2.1<2>)
@@ -34,6 +34,13 @@ validation against the SRS is planned separately in the SValP.
 |---|---|
 | CI | The GitHub Actions workflow RD4, run on every push and pull request that touches the tool (a Markdown-only change runs its document checks only) |
 | Generated document | A document written by a tool in `compliance/tools/` from the code, which cannot drift from it |
+| CM | Configuration management |
+| DRD | Document requirements definition (an annex of an ECSS standard) |
+| GMAT | NASA's General Mission Analysis Tool |
+| ICS | Implementation conformance statement |
+| PA | Product assurance |
+| SPA | Software product assurance |
+| SWIG | The Simplified Wrapper and Interface Generator, which makes Basilisk's Python bindings |
 
 ## 4 Software verification process overview
 

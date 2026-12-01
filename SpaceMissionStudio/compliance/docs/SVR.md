@@ -14,7 +14,8 @@ Document: SMS-SVR, issue 1 (draft), 2026-10-08. Remediation R14.
 ## 1 Introduction (M.2.1<1>)
 
 This report gathers the results of the verification planned in the SVerP
-and of the validation planned in the SValP, and states what was not done.
+and of the validation planned in the SValP. It also states what was not
+done.
 
 ## 2 Applicable and reference documents (M.2.1<2>)
 
@@ -28,7 +29,17 @@ and of the validation planned in the SValP, and states what was not done.
 
 ## 3 Terms, definitions and abbreviated terms (M.2.1<3>)
 
-As in the SVerP and the SValP.
+As in the SVerP and the SValP. This report also uses these abbreviated
+terms:
+
+| Term | Meaning |
+|---|---|
+| CDR | Critical design review |
+| HMI | Human-machine interface |
+| QR | Qualification review |
+| SSO | Sun-synchronous orbit |
+| TP-1 | The test procedure of the SUITP |
+| VP-1, VP-2 | The validation test procedures of the SVS |
 
 ## 4 Verification activities reporting
 
@@ -90,9 +101,19 @@ separately; it is implemented and tested.
 
 ### 4.6 Verification of software unit testing, integration and validation (M.2.1<4.6>)
 
-**Unit and integration tests:** the full suite, procedure TP-1 of the
-SUITP, run on 2026-10-08 on the audit's container (Python 3.11, Basilisk
-2.12.0, IERS Earth files installed):
+This section gives these results:
+- the unit and integration tests (4.6.1);
+- the validation (4.6.2);
+- the measurements on the reference PC (4.6.3);
+- the other platforms (4.6.4);
+- the offline check (4.6.5);
+- the traceability of the validation (4.6.6).
+
+#### 4.6.1 Unit and integration tests
+
+The full suite ran on 2026-10-08 on the audit's container. It used
+procedure TP-1 of the SUITP, Python 3.11, Basilisk 2.12.0 and the IERS
+Earth files:
 
 | Run | Passed | Skipped | Failed |
 |---|---|---|---|
@@ -111,7 +132,9 @@ SUITP, run on 2026-10-08 on the audit's container (Python 3.11, Basilisk
     script tests now pass consent, and the condition hint text changed.
     Every change is recorded with its reason in the commits.
 
-**Validation (SVS, VP-1 and VP-2):**
+#### 4.6.2 Validation
+
+The validation cases of the SVS, procedures VP-1 and VP-2:
 
 | Case | Result | Tolerance | Requirement | Status |
 |---|---|---|---|---|
@@ -132,8 +155,10 @@ SUITP, run on 2026-10-08 on the audit's container (Python 3.11, Basilisk
 | V-08 sgp4 tests | 49 passed | – | SRF | Met |
 | V-L lifetime vs a decay run | +0.9 % | 3 % | SRS-P-08 | Met |
 
-**Reference PC measurements** (decision 19; `compliance/performance.md`,
-made with `compliance/tools/measure_performance.py` on 2026-10-08):
+#### 4.6.3 Measurements on the reference PC
+
+The measurements of decision 19 (`compliance/performance.md`, made with
+`compliance/tools/measure_performance.py` on 2026-10-08):
 
 | Requirement | Case | Result | Limit | Verdict |
 |---|---|---|---|---|
@@ -143,7 +168,9 @@ made with `compliance/tools/measure_performance.py` on 2026-10-08):
 The reference PC is the audit's cloud container: 4 x86-64 cores, 15.7 GiB
 memory, Linux, Python 3.11, Basilisk 2.12.0.
 
-**Other platforms** (SRS-PO-01). First run: CI run 20, commit
+#### 4.6.4 Other platforms
+
+The results for SRS-PO-01. The first run was CI run 20, commit
 `ddd15ab61`, the `platforms` job:
 
 | Platform | Passed | Failed | Skipped | Verdict |
@@ -152,16 +179,20 @@ memory, Linux, Python 3.11, Basilisk 2.12.0.
 | Windows (windows-latest, Python 3.11) | 2209 | 34 | 11 | Not met |
 | macOS (macos-latest, arm64, Python 3.11) | 2234 | 10 | 11 | Not met |
 
-The failures (SRelD K-10, now closed): the Vizard download tests, which
-assumed the Linux layout (both); the template wizard and dialog width
-tests (Windows); a path-separator assertion (Windows); a cancel-timing
-test (Windows); the PNG export tests (macOS); a test-isolation error in
-`test_ccsds_odm` (macOS). Most were test portability or layout
-differences. Four were tool defects, F-09 to F-12 (`review_log.md`), all
-fixed. One of them changed results: in the
-altitude trade the 400 km case gave 1.45 kg of propellant on Windows,
-against 7.26 kg on Linux, because parallel processes raced writing the
-space-weather file (F-09).
+The failures (SRelD K-10, now closed):
+- the external viewer's download tests, which assumed the Linux layout
+  (both);
+- the template wizard and dialog width tests (Windows);
+- a path-separator assertion (Windows);
+- a cancel-timing test (Windows);
+- the PNG export tests (macOS);
+- a test-isolation error in `test_ccsds_odm` (macOS).
+
+Most were test portability or layout differences. Four were tool
+defects, F-09 to F-12 (`review_log.md`), all fixed. One of them changed
+results. In the altitude trade the 400 km case gave 1.45 kg of
+propellant on Windows, against 7.26 kg on Linux. The cause: parallel
+processes raced writing the space-weather file (F-09).
 
 After the fixes: commit `41b73b1c3`, GitHub Actions run 37854361784 (the
 same commit's pull-request run, 37854357729, gave the same counts):
@@ -194,16 +225,25 @@ SRS-PO-01 is not claimed for Windows and macOS in this release.
 **Not done:** the Windows installer has not been run (SRS-DEL-01, manual
 test, H13; SRelD K-06).
 
-**Offline (SRS-S-01):** `tests/test_offline.py` blocks and records every
-name lookup and connection while validating, exporting, running a
-template with real space weather and its CSV, OEM and provenance exports,
-and starting the GUI with the download prompt declined: no attempt to
-reach another computer. CI repeats it in a network namespace with no
-interfaces. Two defects were found and treated on the way (review_log
-F-16: Basilisk's import-time request to github.com, contained; F-17: runs
-downloaded missing support data, fixed). Met by test on Linux.
+#### 4.6.5 Offline (SRS-S-01)
 
-**Traceability:**
+`tests/test_offline.py` blocks and records every name lookup and
+connection during these steps:
+- validating and exporting;
+- running a template with real space weather, and its CSV, OEM and
+  provenance exports;
+- starting the GUI with the download prompt declined.
+
+It found no attempt to reach another computer. CI repeats it in a
+network namespace with no interfaces. Two defects were found and treated
+on the way:
+- review_log F-16: Basilisk's import-time request to github.com,
+  contained;
+- review_log F-17: runs downloaded missing support data, fixed.
+
+Met by test on Linux.
+
+#### 4.6.6 Traceability
 - Validation specification → technical specification: SVS section 11.
 - Validation specification → requirements baseline: none (waived, D-11).
 
@@ -211,11 +251,20 @@ downloaded missing support data, fixed). Met by test on Linux.
 
 | Requirement | Result |
 |---|---|
-| SRS-Q-01 statement coverage ≥ 90 %, branch coverage ≥ 80 % | Met, with a thin margin: 91.5 % and 81.7 % (2026-10-08); 90.1 % and 81.4 % in a local single-process run on 2026-10-09 after the 6.2.3.6a removals (cause of the 1.4-point drop not found; CI's gate passed on the same code). Both figures err low: coverage does not see code Basilisk runs on its own thread (review_log F-15); measured with `sys.monitoring` on Python 3.12, statement coverage is 93.3 % |
+| SRS-Q-01 statement coverage ≥ 90 %, branch coverage ≥ 80 % | Met, with a thin margin: 91.5 % and 81.7 % (2026-10-08). See below. |
 | SRS-Q-02 zero static-analysis findings | 0, met |
 | SRS-Q-03 complexity ≤ 15 for new code | Met: no new function above 15 |
 | Q-ST-80C 6.2.6.1 verification of the quality requirements | As above; thresholds agreed with the customer (decision 15) |
 | Automatically generated code | None |
+
+**SRS-Q-01 in detail:**
+- 91.5 % of the statements and 81.7 % of the branches on 2026-10-08.
+- 90.1 % and 81.4 % in a local single-process run on 2026-10-09, after
+  the 6.2.3.6a removals. The cause of the 1.4-point drop was not found.
+  CI's gate passed on the same code.
+- Both figures err low: coverage does not see code that Basilisk runs on
+  its own thread (review_log F-15). Measured with `sys.monitoring` on
+  Python 3.12, statement coverage is 93.3 %.
 
 ## 5 Margins and technical budgets
 

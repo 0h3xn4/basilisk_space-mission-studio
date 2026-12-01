@@ -38,6 +38,22 @@ Validation testing against the SRS is in the SValP and the SVS.
 | Test case | A test function: `<file>::<function>` |
 | Test procedure | A `pytest` invocation (section 10) |
 
+This plan also uses these abbreviated terms:
+
+| Term | Meaning |
+|---|---|
+| CI | Continuous integration (GitHub Actions) |
+| JUnit | The XML format of the test report that pytest writes |
+| PA | Product assurance |
+| SDD | Software design document |
+| SDP | Software development plan |
+| SPAMR | Software product assurance milestone report |
+| SValP | Software validation plan |
+| SVerP | Software verification plan |
+| SVR | Software verification report |
+| SVS | Software validation specification |
+| TP-1 | The test procedure of this plan (section 10) |
+
 ## 4 Software overview (K.2.1<4>)
 
 The software under test is the `spacemissionstudio` package (SDD 4.1):
@@ -286,7 +302,7 @@ and measures coverage.
 
 #### 10.2.3 Procedure steps (K.2.1<10.2.3>)
 
-1. **Set up:**
+1. **Prepare:**
    - `pip install "bsk==2.12.0"`;
    - `pip install -e ".[dev,gui]"`;
    - `export QT_QPA_PLATFORM=offscreen`.

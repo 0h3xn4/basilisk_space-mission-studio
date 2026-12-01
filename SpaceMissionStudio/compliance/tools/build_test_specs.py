@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import ast
 import collections
+import re
 import sys
 from pathlib import Path
 
@@ -65,9 +66,17 @@ def _module_marks(tree: ast.Module) -> list:
 
 
 def _first_sentence(doc: str) -> str:
+    """The docstring's first sentence, at most 220 characters, as one
+    table cell: a "|" becomes "/", and a "<" outside a code span becomes
+    "&lt;", so that "<template name>" is not read as an HTML element
+    (an unknown element hid the rest of the file in the PDF, decision
+    PDF-15)."""
     text = " ".join((doc or "").split())
     end = text.find(". ")
-    return (text if end < 0 else text[:end + 1])[:220].replace("|", "/")
+    text = (text if end < 0 else text[:end + 1])[:220].replace("|", "/")
+    pieces = re.split(r"((`+).*?\2)", text)  # code spans of one or more backticks, each with its backticks
+    return "".join(piece if index % 3 == 1 else "" if index % 3 == 2 else piece.replace("<", "&lt;")
+                   for index, piece in enumerate(pieces))
 
 
 def collect() -> list:
