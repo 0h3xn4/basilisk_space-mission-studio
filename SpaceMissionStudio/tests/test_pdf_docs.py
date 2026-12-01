@@ -16,13 +16,13 @@
 #
 #
 """The PDF editions of the documents (``scripts/build_pdf_docs.py``,
-decisions PDF-1 and PDF-8) and the ICD's examples.
+decisions PDF-1, PDF-8 and PDF-14) and the ICD's examples.
 
-The PDF tests build the ICD and the user, reference and developer
-documents and read them back with poppler (``pdfinfo``, ``pdftotext``,
-``pdfimages``). They are skipped when pandoc, Node.js with Playwright or
-poppler is missing. The tests of the ICD's text and of the builder's
-parts need none of them.
+The PDF tests build the ICD, the user, reference and developer
+documents and the other ECSS documents, and read them back with poppler
+(``pdfinfo``, ``pdftotext``, ``pdfimages``). They are skipped when
+pandoc, Node.js with Playwright or poppler is missing. The tests of the
+documents' text and of the builder's parts need none of them.
 """
 
 import html
@@ -32,6 +32,7 @@ import re
 import shutil
 import subprocess
 import sys
+import zlib
 from pathlib import Path
 
 import pytest
@@ -386,7 +387,8 @@ def test_no_text_is_outside_the_page(icd_pdf):
 
 # ---- The other documents (decision PDF-8) ----------------------------------------------------------
 
-_NEW = [key for key in build_pdf_docs.DOCUMENTS if key != "icd"]
+_NEW = [key for key, document in build_pdf_docs.DOCUMENTS.items()
+        if not document.source.startswith("compliance/docs/")]
 
 
 def _squeezed(text: str) -> str:
@@ -414,14 +416,30 @@ def _source_headings(document) -> list[str]:
                 if source == document.source:
                     continue  # the cover's title
                 heading = titles.get(source) or heading
+            if len(level) == 2 and source == document.source and heading.strip().lower() == "change record":
+                continue  # on the document control page
             heading = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading)
+            heading = re.sub(r"\s*\([A-Z]\.2\.1<[0-9.]+>\)$", "", heading)  # the DRD tag, a separate box
             heading = re.sub(r"^\d+(?:\.\d+)*\.?\s+", "", heading.replace("`", "").replace("**", ""))
             headings.append(heading)
     return headings
 
 
-def _outline_titles(pdf: Path) -> set[str]:
+def _pdf_objects(pdf: Path) -> bytes:
+    """The PDF's bytes with its compressed streams added, decompressed: a
+    large PDF keeps some outline entries in object streams."""
     raw = pdf.read_bytes()
+    parts = [raw]
+    for stream in re.findall(rb"stream\r?\n(.*?)\r?\nendstream", raw, re.DOTALL):
+        try:
+            parts.append(zlib.decompress(stream))
+        except zlib.error:
+            continue
+    return b"\n".join(parts)
+
+
+def _outline_titles(pdf: Path) -> set[str]:
+    raw = _pdf_objects(pdf)
     titles = set()
     for literal in re.findall(rb"/Title \(((?:[^()\\]|\\.)*)\)", raw):
         value = re.sub(rb"\\([0-7]{1,3})", lambda m: bytes([int(m[1], 8)]), literal)
@@ -447,41 +465,22 @@ def _words_outside(pdf: Path, margin_mm: float = 10) -> list[tuple[int, str]]:
     return outside
 
 
-@needs_tools
-@pytest.mark.parametrize("key", _NEW)
-def test_the_pdf_edition(key, tmp_path):
-    """Each PDF (one test, so that it is built once): the cover, the
-    document control page, "Page X of Y", the contents with the right
-    pages, the bookmarks, every section and every image of the sources,
-    and no text within 10 mm of the page edge."""
-    document = build_pdf_docs.DOCUMENTS[key]
-    built = build_pdf_docs.build_document(document, tmp_path)
+def _check_the_pages(document, built, pages: list[str], header: str) -> None:
+    """The checks that every PDF passes after its cover and control page:
+    the running header and footer, the contents with the right pages, the
+    bookmarks, every heading and image of the sources, the margins. A
+    heading's DRD tag (for example "B.2.1<8>") is taken out of the page
+    text first: in the layout text it can fall between the words of a
+    heading on two lines."""
     pdf = built.path
-    pages = _text(pdf, layout=True).split("\f")[:-1]
-    total = _pages(pdf)
-    assert len(pages) == total and total > 5
-    info = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True, check=True).stdout
-    assert "A4" in info and document.title in info
-
-    # The cover: the title, the ID, the version and the audience; no page number.
-    cover = _plain(pages[0])
-    for item in ("SpaceMissionStudio", document.title, document.doc_id, build_pdf_docs.software_version(),
-                 "Audience"):
-        assert item in cover, item
-    assert "Page 1 of" not in cover
-
-    # The document control page: every source and the commit.
+    pages = [re.sub(r"[A-Z]\.2\.1<[0-9.]+>", "", page) for page in pages]
+    total = len(pages)
     contents_page = next(i for i, text in enumerate(pages) if re.search(r"^\s*Contents\s*$", text, re.MULTILINE))
-    control = _squeezed(" ".join(pages[1:contents_page]))
-    assert "Documentcontrol" in control and "Builtfromcommit" in control and "CHANGELOG.md" in control
-    for source in document.sources:
-        assert _squeezed(f"SpaceMissionStudio/{source}") in control, source
-
     # The running header and the footer on every page but the cover.
     for number, text in enumerate(pages[1:], start=2):
         plain = _plain(text)
         assert f"Page {number} of {total}" in plain, number
-        assert document.doc_id in plain and document.title in plain, number
+        assert document.doc_id in plain and _squeezed(header) in _squeezed(plain), number
 
     # The contents: each line with its page, which holds that heading.
     first_body = min(page for _level, _number, _text, page in built.contents)
@@ -517,3 +516,197 @@ def test_the_pdf_edition(key, tmp_path):
     assert len(placed) == images + 1  # and the icon on the cover
 
     assert _words_outside(pdf) == []
+
+
+@needs_tools
+@pytest.mark.parametrize("key", _NEW)
+def test_the_pdf_edition(key, tmp_path):
+    """Each PDF (one test, so that it is built once): the cover, the
+    document control page, "Page X of Y", the contents with the right
+    pages, the bookmarks, every section and every image of the sources,
+    and no text within 10 mm of the page edge."""
+    document = build_pdf_docs.DOCUMENTS[key]
+    built = build_pdf_docs.build_document(document, tmp_path)
+    pdf = built.path
+    pages = _text(pdf, layout=True).split("\f")[:-1]
+    total = _pages(pdf)
+    assert len(pages) == total and total > 5
+    info = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True, check=True).stdout
+    assert "A4" in info and document.title in info
+
+    # The cover: the title, the ID, the version and the audience; no page number.
+    cover = _plain(pages[0])
+    for item in ("SpaceMissionStudio", document.title, document.doc_id, build_pdf_docs.software_version(),
+                 "Audience"):
+        assert item in cover, item
+    assert "Page 1 of" not in cover
+
+    # The document control page: every source and the commit.
+    contents_page = next(i for i, text in enumerate(pages) if re.search(r"^\s*Contents\s*$", text, re.MULTILINE))
+    control = _squeezed(" ".join(pages[1:contents_page]))
+    assert "Documentcontrol" in control and "Builtfromcommit" in control and "CHANGELOG.md" in control
+    for source in document.sources:
+        assert _squeezed(f"SpaceMissionStudio/{source}") in control, source
+
+    _check_the_pages(document, built, pages, document.title)
+
+
+# ---- The other ECSS documents (decisions PDF-14 to PDF-16) -----------------------------------------
+
+_DOCS = _TOOL / "compliance" / "docs"
+_ECSS = [key for key, document in build_pdf_docs.DOCUMENTS.items()
+         if document.source.startswith("compliance/docs/") and key != "icd"]
+
+
+def _has_drd(path: Path) -> bool:
+    return bool(re.search(r"^DRD: ", path.read_text(encoding="utf-8")[:2000], re.MULTILINE))
+
+
+def test_every_document_of_the_compliance_folder_is_in_a_pdf_or_left_out_with_a_reason():
+    """Each of the 16 documents with a DRD is a PDF of its own, its
+    generated parts are annexes, and the three analyses without a DRD
+    are in ``LEFT_OUT``."""
+    printed = {s for document in build_pdf_docs.DOCUMENTS.values() for s in document.sources}
+    mains = {document.source for document in build_pdf_docs.DOCUMENTS.values()}
+    drd = [page for page in sorted(_DOCS.glob("*.md")) if _has_drd(page)]
+    assert len(drd) == 16 and len(_ECSS) == 15
+    for page in sorted(_DOCS.glob("*.md")):
+        name = page.relative_to(_TOOL).as_posix()
+        assert (name in printed) != (name in build_pdf_docs.LEFT_OUT), name
+        assert (name in mains) == _has_drd(page), name
+    for key in _ECSS:
+        document = build_pdf_docs.DOCUMENTS[key]
+        assert document.doc_id == build_pdf_docs.read_source(_TOOL / document.source).doc_id
+    annexes = {annex.source for key in ("sdd", "suitp", "svs") for annex in build_pdf_docs.DOCUMENTS[key].annexes}
+    assert annexes == {f"compliance/docs/{name}.md" for name in ("SDD_components", "SUITP_test_cases",
+                                                                  "SVS_test_cases")}
+
+
+def test_the_status_is_split_from_the_text_after_it():
+    """The status paragraph and its lists go to the document control
+    page; the text after them is the "About this document" section."""
+    front = "**Status:** draft.\n- one;\n  two.\n\n- three.\n\nThe frames are those of the code.\n\n**SCMP:** a note."
+    status, rest = build_pdf_docs.split_status(front)
+    assert status == "**Status:** draft.\n- one;\n  two.\n\n- three."
+    assert rest == "The frames are those of the code.\n\n**SCMP:** a note."
+    assert build_pdf_docs.split_status("Some text.") == ("", "Some text.")
+    csd = build_pdf_docs.read_source(_DOCS / "CSD.md")
+    assert build_pdf_docs.split_status(csd.front)[1].startswith("The frame definitions are those of")
+
+
+def test_the_note_of_the_document_line_reads_as_a_sentence():
+    """The text after the date ("; release lines updated ...") is the
+    control page's note, without its leading semicolon."""
+    source = build_pdf_docs.read_source(_DOCS / "SDP.md")
+    assert (source.doc_id, source.issue, source.status, source.date) == ("SMS-SDP", "1", "draft", "2026-10-08")
+    assert source.note.startswith("Release lines updated 2026-10-14; Python 3.14 only")
+    assert build_pdf_docs.read_source(_DOCS / "SRS.md").front.startswith("**Status:** draft")
+
+
+def test_a_row_with_an_empty_first_cell_continues_the_row_above():
+    """The two rows read as one entry: no rule between them."""
+    table = ('<table><tr><th>ID</th><th>Text</th></tr><tr class="odd"><td>SRS-F-01</td><td>One.</td></tr>'
+             '<tr class="even"><td></td><td>Two.</td></tr><tr><td>SRS-F-02</td><td>Three.</td></tr></table>')
+    out = build_pdf_docs.continued_rows(table)
+    assert '<tr class="odd has-cont"><td>SRS-F-01</td>' in out
+    assert '<tr class="even cont"><td></td><td>Two.</td>' in out
+    assert "<tr><td>SRS-F-02</td>" in out
+
+
+def test_dates_and_identifiers_never_break():
+    """A date and an identifier stay on one line: the PDF does not break
+    them at their hyphens."""
+    out = build_pdf_docs.keep_identifiers_whole("<p>Published 2026-11-30, SRS-F-01 and K-45.</p>")
+    for item in ("2026-11-30", "SRS-F-01", "K-45"):
+        assert f'<span class="id">{item}</span>' in out
+
+
+@pytest.mark.skipif(shutil.which("pandoc") is None, reason="pandoc is missing")
+@pytest.mark.parametrize("key", _ECSS)
+def test_no_table_of_the_document_falls_apart(key):
+    """A blank line inside a table turns its rows into a paragraph of
+    cells, on GitHub too (three such lines were in the SRelD's known
+    problems)."""
+    for source in build_pdf_docs.DOCUMENTS[key].sources:
+        page = build_pdf_docs.pandoc((_TOOL / source).read_text(encoding="utf-8"))
+        assert "<p>|" not in page, source
+
+
+def test_the_srs_keeps_each_requirement_with_its_source():
+    """Each requirement row of section 5 starts with its identifier and
+    ends with its source; the rows below it with an empty first cell hold
+    the rest of its text, one sentence each."""
+    text = (_DOCS / "SRS.md").read_text(encoding="utf-8")
+    section = text[text.index("## 5 Requirements"):text.index("## 6 Validation")]
+    rows = [line for line in section.splitlines() if re.match(r"^\| SRS-[A-Z]+-\d+ \|", line)]
+    assert len(rows) >= 70
+    for row in rows:
+        cells = [cell.strip() for cell in re.split(r"(?<!\\)\|", row)[1:-1]]
+        assert cells[1] and (len(cells) < 3 or cells[-1]), row
+    assert "|  | The exported project shall include a host harness" in section
+
+
+def test_the_sreld_change_record_lists_the_record_of_each_release():
+    """The change record and section 8 name the same releases, newest
+    first, and the status names the newest."""
+    source = build_pdf_docs.read_source(_DOCS / "SRelD.md")
+    listed = re.findall(r"^\| (\d+\.\d+\.\d+) \|", source.change_record, re.MULTILINE)
+    records = source.body[source.body.index("## 8 Release records"):]
+    recorded = []
+    for heading in re.findall(r"^### Releases? (.+)$", records, re.MULTILINE):
+        recorded += re.findall(r"\d+\.\d+\.\d+", heading)
+    assert listed == recorded and len(listed) >= 28
+    assert f"**{listed[0]}**" in source.front
+    key = [tuple(int(n) for n in v.split(".")) for v in listed]
+    assert key == sorted(key, reverse=True)
+
+
+def test_the_csd_describes_each_coordinate_system_of_its_summary():
+    """Section 9 has a sub-section for each frame of its summary table,
+    with the same six items."""
+    text = (_DOCS / "CSD.md").read_text(encoding="utf-8")
+    section = text[text.index("## 9 Detailed description"):]
+    frames = re.findall(r"^\| (N|P|B|H|L|TEME) \|", section, re.MULTILINE)
+    assert frames == ["N", "P", "B", "H", "L", "TEME"]
+    for number, frame in enumerate(frames, start=1):
+        sub = section[section.index(f"### 9.{number} {frame}: "):]
+        sub = sub[:sub.index("\n### ")] if "\n### " in sub else sub
+        items = re.findall(r"^\| (Origin|Axes|Epoch and time scale|Realisation|Parent and transformation|Source) \|",
+                           sub, re.MULTILINE)
+        assert len(items) == 6, frame
+
+
+@needs_tools
+@pytest.mark.parametrize("key", _ECSS)
+def test_the_ecss_pdf_edition(key, tmp_path):
+    """Each ECSS document's PDF (one test, so that it is built once): the
+    cover with its ID, issue, date and DRD; the control page with the
+    status, the change record and the commit; then the checks of every
+    PDF."""
+    document = build_pdf_docs.DOCUMENTS[key]
+    source = build_pdf_docs.read_source(_TOOL / document.source)
+    built = build_pdf_docs.build_document(document, tmp_path)
+    pdf = built.path
+    pages = _text(pdf, layout=True).split("\f")[:-1]
+    assert len(pages) == _pages(pdf) and len(pages) > 5
+    title = build_pdf_docs.display_title(source.title)
+    info = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True, check=True).stdout
+    assert "A4" in info and _squeezed(title) in _squeezed(info)
+
+    cover = _squeezed(pages[0])
+    for item in ("SpaceMissionStudio", re.sub(r"\s*\([A-Za-z]+\)$", "", title), source.doc_id,
+                 f"{source.issue} ({source.status})" if source.status else source.issue, source.date,
+                 build_pdf_docs.software_version(), source.drd):
+        assert _squeezed(item) in cover, item
+    assert "Page1of" not in cover
+
+    contents_page = next(i for i, text in enumerate(pages) if re.search(r"^\s*Contents\s*$", text, re.MULTILINE))
+    control = _squeezed(" ".join(pages[1:contents_page]))
+    assert "Documentcontrol" in control and "Builtfromcommit" in control and "Status" in control
+    for path in document.sources:
+        assert _squeezed(f"SpaceMissionStudio/{path}") in control, path
+    if source.change_record:
+        first_row = re.findall(r"^\| ([^|-][^|]*?) \|", source.change_record, re.MULTILINE)[1]
+        assert "Changerecord" in control and _squeezed(first_row) in control
+
+    _check_the_pages(document, built, pages, title)

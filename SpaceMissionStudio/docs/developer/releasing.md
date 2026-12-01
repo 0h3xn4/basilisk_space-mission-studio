@@ -59,7 +59,11 @@ The `.deb` reads `spacemissionstudio.__version__`, so it needs no change.
   "Platforms" lines of its status section (they name the release).
 - The Software Release Document,
   [`compliance/docs/SRelD.md`](../../compliance/docs/SRelD.md): the
-  release's contents, known problems and dependency versions.
+  release's contents, known problems and dependency versions. Its status
+  names the release in one paragraph. Add the release as the first row
+  of its change record. Add its record at the top of section 8, as
+  `### Release X.Y.Z`, with `#### How X.Y.Z was tagged and published`
+  when it is published.
 - Regenerate the generated documents (see the
   [developer guide](README.md#4-generated-files-regenerate-never-edit)).
 

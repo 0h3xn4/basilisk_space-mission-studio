@@ -32,17 +32,37 @@ the end of the audit:
 
 ## 3 Terms, definitions and abbreviated terms (C.2.1<3>)
 
-As in the SPAP.
+As in the SPAP. This report also uses these abbreviated terms:
+
+| Term | Meaning |
+|---|---|
+| CI | Continuous integration (GitHub Actions) |
+| GMAT | NASA's General Mission Analysis Tool, the reference of the validation |
+| PA | Product assurance |
+| SLOC | Source lines of code |
+| SPAP | Software product assurance plan |
+| SRelD | Software release document |
+| SUITP | Software unit and integration test plan |
+| SVR | Software verification report |
+| SVS | Software validation specification |
 
 ## 4 Verification activities performed (C.2.1<4>)
 
 | Activity | Done | Result |
 |---|---|---|
 | Reviews | None held (H01) | – |
-| Inspections | The supplier inspected the code and documents during the audit: Phases 1 to 4 | Findings F-01 to F-08 (`phase3_log.md`); S-01 to S-12 (security analysis); corrections recorded in the commits. The Phase 4 inspection of documents against code found and corrected: the ICD's CLI table and exit codes, the SRF's citation of 5.4.3.1, an unused V-03 identifier claimed as done, the SDD's description of logging and plotting, and the manual's package name. |
+| Inspections | The supplier inspected the code and documents during the audit: Phases 1 to 4 | Findings F-01 to F-08 (`phase3_log.md`); S-01 to S-12 (security analysis); corrections recorded in the commits. The Phase 4 inspection: see below. |
 | Walk-throughs | None | – |
 | Audits | This ECSS/CCSDS audit (by the supplier, not independent) | `compliance/` |
 | Testing | Full suite and validation | RD1 4.6 |
+
+**The Phase 4 inspection** of the documents against the code found and
+corrected these items:
+- the ICD's CLI table and exit codes;
+- the SRF's citation of 5.4.3.1;
+- an unused V-03 identifier claimed as done;
+- the SDD's description of logging and plotting;
+- the manual's package name.
 
 **Critical software:** the whole tool, being category C (Q-ST-80C 3.2.8;
 decision 10). The measures and their verification status are in

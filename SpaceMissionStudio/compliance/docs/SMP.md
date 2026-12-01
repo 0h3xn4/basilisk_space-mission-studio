@@ -9,7 +9,7 @@ Document: SMS-SMP, issue 1 (draft), 2026-10-08. Remediation R14.
 - Problem reports are GitHub issues (decision 11). The procedure is
   defined in 10.1 but not yet in use: no labels have been created.
 - A formal change board, risk management and operation support are waived
-  (decision 11, deviation D-12): the user approves changes, CI gates them,
+  (decision 11, deviation D-12). The user approves changes, CI gates them,
   and support is best effort.
 
 ## 1 Introduction (T.2.1<1>)
@@ -34,6 +34,11 @@ delivery of the changed version.
 | SPR | Software problem report |
 | SMR | Software modification request |
 | Maintainer | The supplier (SDP 4.7) |
+| CI | Continuous integration (GitHub Actions) |
+| NCR | Nonconformance report |
+| RFW | Request for waiver |
+| SRelD | Software release document |
+| VP-0, VP-1 | The validation procedures of the SVS: VP-0 makes the GMAT references, VP-1 is the automated validation |
 
 ## 4 Software maintenance overview (T.2.1<4>)
 
@@ -134,9 +139,22 @@ No maintainer's process manual exists. This plan is the process.
 |---|---|---|
 | Update the bundled space weather | Each release; the forecast part ages within months | Download the current CelesTrak SW-All and NASA MSFC tables (with consent); test; commit |
 | Leap seconds | When IERS announces one | ERFA (pyerfa) and `naif0012.tls` must both carry it; until then, epochs after the new leap second are 1 s off (`engine/time_system.py`) |
-| Requalify a new Basilisk release | Before changing `QUALIFIED_BASILISK_VERSION` | Run the full suite and the validation (SValP) against the new release; re-run VP-0 if models changed; check F-01, F-07 and F-16 (the offline tests must still pass; F-16's hook is needed only while Basilisk makes its import-time request): when the release fixes one, remove its workaround in this requalification and show that V-04 (F-01) or its drag case (F-07) stays within tolerance without it (decision 16); update the SRF |
+| Requalify a new Basilisk release | Before changing `QUALIFIED_BASILISK_VERSION` | The steps of 8.1 |
 | Review dependency versions | Each release | Record them in the SRF; check for security advisories |
 | Review the security analysis | Each release | `security_analysis.md` section 7 |
+
+### 8.1 Requalification of a new Basilisk release
+
+Do these steps before you change `QUALIFIED_BASILISK_VERSION`:
+1. Run the full suite and the validation (SValP) against the new
+   release.
+2. Run VP-0 again if models changed.
+3. Check F-01, F-07 and F-16. The offline tests must still pass. F-16's
+   hook is necessary only while Basilisk makes its import-time request.
+4. When the release fixes one of them, remove its workaround in this
+   requalification (decision 16). Show that V-04 (F-01) or its drag case
+   (F-07) stays within tolerance without it.
+5. Update the SRF.
 
 ## 9 Maintenance environment
 

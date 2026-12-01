@@ -3,9 +3,16 @@
 DRD: ECSS-E-ST-40C Annex F
 Document: SMS-SDD, issue 1 (draft), 2026-10-08. Remediation R14.
 
-**Status:** draft. It describes the design as implemented (version 2.0.0; the design is that of 1.1.0 with 1.1.1's self-contained packaging, the GUI of 1.3.0's UI overhaul, `docs/DESIGN.md` and `docs/ui/UI_OVERHAUL_PLAN.md`, and 2.0.0's named parameters, plugins, change history, reproduction bundles and Python API, described below)
-after the fact; the design was not produced in this form before the code
-was written. It has not been reviewed (H01: PDR/CDR).
+**Status:** draft. It describes the design as implemented, after the
+fact: the design was not produced in this form before the code was
+written. It has not been reviewed (H01: PDR/CDR).
+- The design described is that of version 2.0.0. It is the design of
+  1.1.0, with these additions:
+  - 1.1.1's self-contained packaging;
+  - the GUI of 1.3.0's UI overhaul, `docs/DESIGN.md` and
+    `docs/ui/UI_OVERHAUL_PLAN.md`;
+  - 2.0.0's named parameters, plugins, change history, reproduction
+    bundles and Python API, described below.
 
 ## 1 Introduction (F.2.1<1>)
 
@@ -44,6 +51,11 @@ As in the SRS, and:
 | Message | A Basilisk typed data payload connecting SysModels |
 | Task | A Basilisk list of SysModels updated at a fixed rate |
 | Worker | A Qt `QThread` running a long operation outside the GUI thread |
+| CDR | Critical design review |
+| FSW | Flight software |
+| KVN | Keyword = value notation (CCSDS) |
+| PCK | SPICE planetary constants kernel |
+| PDR | Preliminary design review |
 
 ## 4 Software design overview
 
@@ -82,26 +94,31 @@ Each layer uses only the layers below it:
 - **api:** `spacemissionstudio.api`, the stable Python interface to the
   same engine, for scripts (`docs/api.md`). It is a third way in beside
   the GUI and the CLI, and adds no computation of its own.
-- **config:** the registry of named parameters and selectable models
-  (every rule and margin an analysis uses, with its unit, source and
-  limits) and the project configuration files that change them. The
-  engine reads every such value through it. No dependency on Basilisk or
-  Qt.
-- **Cross-cutting modules** at the package root: `plugins` (models, rules
-  and parameters added from an installed distribution through an entry
-  point), `history` (a scenario's change history, a JSON Lines sidecar
-  file beside it), `reproduction` (reproduction bundles and the check that
-  runs one again) and `output_provenance` (the provenance record carried
-  in each output file).
-- **analyses** and **model3d:** the 3D spacecraft model (shapes, mass
-  properties, facets, mounted equipment, ray casting) and the analyses
-  built on it: design checks, a run's model analyses and the
-  preliminary re-entry estimate (SRS-F-25 to F-27).
+- **config:** the registry of named parameters and selectable models,
+  and the project configuration files that change them. The registry
+  holds every rule and margin that an analysis uses, with its unit,
+  source and limits. The engine reads every such value through it. No
+  dependency on Basilisk or Qt.
+- **Cross-cutting modules** at the package root:
+  - `plugins`: models, rules and parameters added from an installed
+    distribution through an entry point;
+  - `history`: a scenario's change history, a JSON Lines sidecar file
+    beside it;
+  - `reproduction`: reproduction bundles and the check that runs one
+    again;
+  - `output_provenance`: the provenance record carried in each output
+    file.
+- **analyses** and **model3d:** the 3D spacecraft model and the analyses
+  built on it.
+  - The model: shapes, mass properties, facets, mounted equipment, ray
+    casting.
+  - The analyses: design checks, a run's model analyses and the
+    preliminary re-entry estimate (SRS-F-25 to F-27).
 
 **States and modes:**
-- The GUI is either idle (editing) or running one long operation (a run, a
-  Monte Carlo batch, a lifetime or budget analysis, a download) in a
-  worker.
+- The GUI is either idle (editing) or running one long operation in a
+  worker. A long operation is a run, a Monte Carlo batch, a lifetime or
+  budget analysis, or a download.
 - While an operation runs, the controls that would start another are
   disabled. Closing the window is refused until the worker has finished or
   been cancelled.
@@ -154,13 +171,17 @@ allows; nothing is synchronised with a clock.
   - Monte Carlo with `thread_count` > 1 uses a `multiprocessing.Pool`.
 - **Long runs:** runs past 100 days are split into segments
   (`engine/long_run.py`). Each segment is a fresh Basilisk simulation that
-  starts from the previous segment's final state, because Basilisk's
+  starts from the previous segment's final state. The reason: Basilisk's
   64-bit nanosecond clock limits one simulation to about 104 days.
 
 **Behaviour:**
-1. A GUI run: the user presses Run → the scenario is validated → a worker
-   builds the simulation → chunks execute, with live plots updated → the
-   run ends (complete, cancelled or failed) → the results are shown.
+1. A GUI run:
+   1. The user presses Run.
+   2. The scenario is validated.
+   3. A worker builds the simulation.
+   4. The chunks execute, with live plots updated.
+   5. The run ends: complete, cancelled or failed.
+   6. The results are shown.
 2. A CLI run follows the same path without live plots.
 3. A mission sequence (`engine/mission_engine.py`) runs its commands in
    order on one simulation. Propagate commands stop on a duration, an
@@ -220,8 +241,8 @@ The external interfaces are defined in the ICD (AD2). In context:
   code except the paths of the data directories, which follow each
   platform's convention.
 - **Version pinning:** the reused software is pinned (Basilisk 2.12.0,
-  checked at start-up) and recorded in each run's provenance, so a result
-  can be reproduced with the same versions.
+  checked at start-up) and recorded in each run's provenance. Thus a
+  result can be reproduced with the same versions.
 - **Workarounds:** those for Basilisk defects are isolated in their own
   modules (`engine/planet_rotation.py`, `engine/geodetic_atmosphere.py`).
   They are attached at one point each in `engine/service.py`, so they can
@@ -255,7 +276,16 @@ What is known from use:
 | Naming conventions | PEP 8; units and frames as suffixes (AD3 rule C-3; RD3) |
 | Programming standard | AD3, rules C-1 to C-15; enforced by `ruff` in CI |
 | Reused components | Basilisk 2.12.0, numpy, sgp4, pyerfa, PySide6, plotly (RD4) |
-| Main design trade-offs | 1. Use Basilisk unmodified and correct its two accuracy defects in the tool (F-01, F-07), so that the reused software stays qualified as it is. 2. Hand-written schema validation instead of a schema library (SRS-D-04): field-precise messages, one fewer dependency. 3. Offline by design: no download without the user's consent (SRS-S-01). |
+| Main design trade-offs | The three below the table |
+
+**The main design trade-offs:**
+- **Basilisk unmodified:** the tool uses Basilisk unmodified and corrects
+  its two accuracy defects itself (F-01, F-07). Thus the reused software
+  stays qualified as it is.
+- **Hand-written schema validation** instead of a schema library
+  (SRS-D-04): field-precise messages, one fewer dependency.
+- **Offline by design:** no download without the user's consent
+  (SRS-S-01).
 
 ## 5 Software design
 

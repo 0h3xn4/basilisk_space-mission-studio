@@ -45,6 +45,13 @@ It applies from the ECSS/CCSDS audit (2026-10-08) onwards.
 |---|---|
 | CI | The GitHub Actions workflows `.github/workflows/spacemissionstudio.yml` (tests and checks on every change), `spacemissionstudio-windows-installer.yml` (the Windows setup program) and `spacemissionstudio-release.yml` (a tag's release files, built, installed and attached) |
 | Supplier | The developer: the user, assisted by an AI coding assistant that writes most of the code and documents |
+| AR | Acceptance review |
+| CDR | Critical design review |
+| PDR | Preliminary design review |
+| QR | Qualification review |
+| SCMP | Software configuration management plan |
+| SPA | Software product assurance |
+| SRR | System requirements review |
 
 ## 4 Software project management approach
 
@@ -61,86 +68,41 @@ The objectives, in order:
 
 No project master schedule exists. Development is continuous and driven by
 the user's requests. Releases are made when the user decides, tagged, not
-signed (decision 11). The current release is 2.19.0: sensor faults
-that reach the flight software, Save As that copies a scenario's own
-files, the strict field test with its fixes, and the documents as PDF
-editions, with the scenario file still at schema version 8 (prepared
-2026-12-01); before it 2.18.0: the operations
-form (Scenario › Operations, no feature hidden), a gyroscope's angle
-error from the time between attitude fixes in the pointing budget (the
-budgets section at its own version 3, which 2.17.0 and earlier do not
-open), and the User Manual, the reference pages, the API page and the
-developer documents in Simplified Technical English, with the scenario
-file still at schema version 8 (published 2026-11-30); before it 2.17.0:
-every feature in
-reach of the window (Reports › Reproduce a Bundle, the comparison's JSON
-export, the link budget at a geometry, the space-weather file of a run,
-the Tools › Pointing Budget and Tools › Scenario menus), templates 43 to
-47 and documents in Simplified Technical English, with the scenario
-file still at schema version 8 (published 2026-11-30); before it 2.16.0:
-the pointing error
-budget, the Monte Carlo atmospheric density dispersion, templates 38 to
-42 and Home's templates in nine categories, with the scenario file at
-schema version 8, which 2.15.0 and earlier do not open (published
-2026-11-25); before it 2.15.0, Monte Carlo phase
-B: the batch seed, the thermal node limits, outcome statistics,
-sensitivity, trust checks, the batch report, the `monte-carlo` options
-`--summarize`, `--report`, `--csv`, `--runs` and `--processes`, and
-template 37, with the scenario file at schema version 7, which 2.14.2
-and earlier do not open (published 2026-11-24); before it 2.14.2, a
-patch release:
-the Budgets area shows quickly (SRelD K-40), with the scenario format
-unchanged (published 2026-11-23); before it 2.14.1, a patch release:
-pandas imported off the GUI thread at the first Monte Carlo start, the
-cause of "Slot '...::' not found" fixed with weak-reference connections,
-and CI downloads tried again, with the scenario format unchanged
-(published 2026-11-23); before it 2.14.0, Monte Carlo phase A:
-each run's outcomes, requirements with the Clopper-Pearson bound, the
-draws of crashed runs and one case run again, with the scenario file at
-schema version 6, which 2.13.1 and earlier do not open (published
-2026-11-22); before it 2.13.1, a patch release: garbage collected on
-the GUI thread only (one cause of the background-thread crashes), grey
-event bands and Timeline events, short
-tick labels, wheel names in the plots, and tables that fit at 1280 px,
-with the scenario format unchanged (published 2026-11-20); before it
-2.13.0, the UI audit's batches B2 to B12: one primary action per view, empty states, labels
-instead of codes, value sheets, one form grid and page inset, the
-Settings page, the top bar, docks, status bar and toasts, one table
-style, plot colours and display units, the thermal page, and Home, the
-command palette, the run pages, the log and the dialogs, with the space
-weather refreshed and the scenario format unchanged (published
-2026-11-20); before it 2.12.0, windows and
-views: Results › 3D View, Run › Thermal and the Budgets area in windows
-of their own, ground tracks, ground stations and a live 2D map, the
-thermal results as tabs and on the 3D View, dialogs that fit a
-1280 x 720 screen and a new app icon, with the scenario format
-unchanged (published 2026-11-18); before it 2.11.0, the System
-Budget Studio merge's phase 1: the equipment list, the static power
-budget and the Budgets area, at scenario schema version 5 (published
-2026-11-17), 2.10.0, mission operations planning (published
-2026-11-17), 2.9.0, spacecraft thermal analysis on the 3D model with
-NASA's November 2026 solar-cycle prediction (published 2026-11-16), 2.8.0, a calmer window
-that is easier to read (a menu bar, a quieter Home and status bar,
-values as tables and notes as lists), with what the tool computes
-unchanged (published 2026-11-16), 2.7.0, the 3D View as a
-renderer that can show a run live, a start on Home with nothing open,
-the external viewer support removed and the EUPL-1.2 (published
-2026-11-11), 2.6.0, the run in 3D inside the app, network use
-enforced and audited, and hash-checked installers with a bill of
-materials (published 2026-11-10), 2.5.0, the JSON page as a code editor
-and IDM-CIC thrusters on the 3D model (published 2026-11-08), 2.4.0, device axes from the IDM-CIC model's
-shapes and the body frame's origin at the centre of gravity (published
-2026-11-05), 2.3.0, the
-satellite's components from IDM-CIC and a Walker constellation that
-holds its spacing (published 2026-11-05), 2.2.0, CCSDS orbit files in the
-app (published 2026-11-05), 2.1.1, fixes to the 3D model
-editor and the IDM-CIC import (2026-11-04),
-2.1.0, the analyses built
-on the 3D model and the IDM-CIC import (published 2026-11-04), 2.0.0, the transparency work and Python 3.14 (2026-11-03), 1.3.1, a faster
-window (2026-10-27), 1.3.0, the UI overhaul (2026-10-26),
-1.2.0, starting a mission from scratch (2026-10-21), and before 1.2.0 came 1.1.1, the self-contained
-installers (2026-10-21), 1.1.0 (2026-10-20) and 1.0.0 (2026-10-14), which
-followed the renewal that restarted the numbering (SRelD).
+signed (decision 11). The current release is 2.19.0, prepared on 2026-12-01.
+The table gives each release with its date, newest first.
+
+| Release | Date | Contents |
+|---|---|---|
+| 2.19.0 | 2026-12-01 | Sensor faults that reach the flight software. Save As that copies a scenario's own files. The strict field test with its fixes. The documents as PDF editions. The scenario file is still at schema version 8. |
+| 2.18.0 | 2026-11-30 | The operations form (Scenario › Operations, no feature hidden). A gyroscope's angle error from the time between attitude fixes in the pointing budget: the budgets section at its own version 3, which 2.17.0 and earlier do not open. The User Manual, the reference pages, the API page and the developer documents in Simplified Technical English. The scenario file is still at schema version 8. |
+| 2.17.0 | 2026-11-30 | Every feature in reach of the window: Reports › Reproduce a Bundle, the comparison's JSON export, the link budget at a geometry, the space-weather file of a run, the Tools › Pointing Budget and Tools › Scenario menus. Templates 43 to 47 and documents in Simplified Technical English. The scenario file is still at schema version 8. |
+| 2.16.0 | 2026-11-25 | The pointing error budget, the Monte Carlo atmospheric density dispersion, templates 38 to 42 and Home's templates in nine categories. The scenario file is at schema version 8, which 2.15.0 and earlier do not open. |
+| 2.15.0 | 2026-11-24 | Monte Carlo phase B: the batch seed, the thermal node limits, outcome statistics, sensitivity, trust checks, the batch report, the `monte-carlo` options `--summarize`, `--report`, `--csv`, `--runs` and `--processes`, and template 37. The scenario file is at schema version 7, which 2.14.2 and earlier do not open. |
+| 2.14.2 | 2026-11-23 | A patch release: the Budgets area shows quickly (SRelD K-40). The scenario format is unchanged. |
+| 2.14.1 | 2026-11-23 | A patch release: pandas imported off the GUI thread at the first Monte Carlo start, the cause of "Slot '...::' not found" fixed with weak-reference connections, and CI downloads tried again. The scenario format is unchanged. |
+| 2.14.0 | 2026-11-22 | Monte Carlo phase A: each run's outcomes, requirements with the Clopper-Pearson bound, the draws of crashed runs and one case run again. The scenario file is at schema version 6, which 2.13.1 and earlier do not open. |
+| 2.13.1 | 2026-11-20 | A patch release: garbage collected on the GUI thread only (one cause of the background-thread crashes), grey event bands and Timeline events, short tick labels, wheel names in the plots, and tables that fit at 1280 px. The scenario format is unchanged. |
+| 2.13.0 | 2026-11-20 | The UI audit's batches B2 to B12: one primary action per view, empty states, labels instead of codes, value sheets, one form grid and page inset, the Settings page, the top bar, docks, status bar and toasts, one table style, plot colours and display units, the thermal page, and Home, the command palette, the run pages, the log and the dialogs. The space weather is refreshed. The scenario format is unchanged. |
+| 2.12.0 | 2026-11-18 | Windows and views: Results › 3D View, Run › Thermal and the Budgets area in windows of their own, ground tracks, ground stations and a live 2D map, the thermal results as tabs and on the 3D View, dialogs that fit a 1280 x 720 screen and a new app icon. The scenario format is unchanged. |
+| 2.11.0 | 2026-11-17 | The System Budget Studio merge's phase 1: the equipment list, the static power budget and the Budgets area, at scenario schema version 5. |
+| 2.10.0 | 2026-11-17 | Mission operations planning. |
+| 2.9.0 | 2026-11-16 | Spacecraft thermal analysis on the 3D model, with NASA's November 2026 solar-cycle prediction. |
+| 2.8.0 | 2026-11-16 | A calmer window that is easier to read: a menu bar, a quieter Home and status bar, values as tables and notes as lists. What the tool computes is unchanged. |
+| 2.7.0 | 2026-11-11 | The 3D View as a renderer that can show a run live, a start on Home with nothing open, the external viewer support removed, and the EUPL-1.2. |
+| 2.6.0 | 2026-11-10 | The run in 3D inside the app, network use enforced and audited, and hash-checked installers with a bill of materials. |
+| 2.5.0 | 2026-11-08 | The JSON page as a code editor, and IDM-CIC thrusters on the 3D model. |
+| 2.4.0 | 2026-11-05 | Device axes from the IDM-CIC model's shapes, and the body frame's origin at the centre of gravity. |
+| 2.3.0 | 2026-11-05 | The satellite's components from IDM-CIC, and a Walker constellation that holds its spacing. |
+| 2.2.0 | 2026-11-05 | CCSDS orbit files in the app. |
+| 2.1.1 | 2026-11-04 | Fixes to the 3D model editor and the IDM-CIC import. |
+| 2.1.0 | 2026-11-04 | The analyses built on the 3D model, and the IDM-CIC import. |
+| 2.0.0 | 2026-11-03 | The transparency work and Python 3.14. |
+| 1.3.1 | 2026-10-27 | A faster window. |
+| 1.3.0 | 2026-10-26 | The UI overhaul. |
+| 1.2.0 | 2026-10-21 | Starting a mission from scratch. |
+| 1.1.1 | 2026-10-21 | The self-contained installers. |
+| 1.1.0 | 2026-10-20 | – |
+| 1.0.0 | 2026-10-14 | The first release after the renewal that restarted the numbering (SRelD). |
 
 ### 4.3 Assumptions, dependencies and constraints (O.2.1<4.3>)
 
@@ -239,9 +201,10 @@ analysis, so there is no system life cycle to phase with.
 D-08, decision 7).
 - The documents stay drafts; no review accepts them.
 - A reviewer may be named later. If reviews are reinstated, the reduced set
-  proposed for category C was: SRR/PDR combined (SRS, ICD, SDD, SVerP,
-  SValP, SDP); CDR/QR combined (the code, SUITP, SVS, SVR); AR (SRelD, SUM,
-  the open items).
+  proposed for category C was:
+  - SRR/PDR combined: SRS, ICD, SDD, SVerP, SValP, SDP;
+  - CDR/QR combined: the code, SUITP, SVS, SVR;
+  - AR: SRelD, SUM, the open items.
 - The independent code review (H06) is a separate item.
 
 ### 5.3 Software engineering standards and techniques (O.2.1<5.3>)

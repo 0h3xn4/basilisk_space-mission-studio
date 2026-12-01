@@ -141,7 +141,7 @@ git diff --exit-code -- compliance/docs
 ```
 
 **The PDF editions.** `scripts/build_pdf_docs.py` prints a document as a
-PDF (decisions PDF-1 and PDF-8). It needs pandoc, Node.js with the
+PDF (decisions PDF-1, PDF-8 and PDF-14). It needs pandoc, Node.js with the
 `playwright` package and its Chromium, and poppler's `pdfinfo`. Nothing
 is fetched during the build. The PDFs go to `build/pdf/`, which git
 ignores:
@@ -149,6 +149,7 @@ ignores:
 ```bash
 python scripts/build_pdf_docs.py --doc icd            # build/pdf/SMS-ICD.pdf
 python scripts/build_pdf_docs.py --doc user-manual    # build/pdf/SMS-UM.pdf
+python scripts/build_pdf_docs.py --doc sreld          # build/pdf/SMS-SRelD.pdf
 python scripts/build_pdf_docs.py --all                # every registered document
 python scripts/build_pdf_docs.py --list               # the registered documents and their sources
 ```
@@ -162,11 +163,15 @@ python scripts/build_pdf_docs.py --list               # the registered documents
 | `reference` | SMS-REF, Reference Guide | `docs/api.md` and `docs/reference/` except `io-formats.md` |
 | `io-formats` | SMS-IOF, Input and Output Formats | `docs/reference/io-formats.md` |
 | `developer` | SMS-DEV, Developer Guide | `docs/developer/` except the decision and progress logs |
+| `srs`, `csd`, `sdd`, `sum`, `sdp`, `spap`, `smp`, `sverp`, `svalp`, `suitp`, `svs`, `svr`, `srf`, `spamr`, `sreld` | SMS-SRS to SMS-SRelD, the other ECSS documents | `compliance/docs/<name>.md`; annex RD1 of the SDD, the SUITP and the SVS: `SDD_components.md`, `SUITP_test_cases.md`, `SVS_test_cases.md` |
 
-Add a new page of one of these folders to `DOCUMENTS` in the script,
-or to `LEFT_OUT` with the reason. `tests/test_pdf_docs.py` fails until
-it is in one of them. Each Markdown file of a bundle is a chapter. An
-image alone in its paragraph becomes a numbered figure, with its
+Put a new page of these folders or of `compliance/docs` in `DOCUMENTS`,
+or in `LEFT_OUT` with the reason. `tests/test_pdf_docs.py` fails until
+it is in one of them.
+
+An ECSS document takes its cover from its own `DRD:` and `Document:`
+lines. A table row whose first cell is empty continues the row above.
+Each Markdown file of a bundle is a chapter. An image alone in its paragraph becomes a numbered figure, with its
 alternative text as the caption. `tests/test_pdf_docs.py` builds each
 PDF and checks it. It skips the PDF checks when one of the tools is
 missing.

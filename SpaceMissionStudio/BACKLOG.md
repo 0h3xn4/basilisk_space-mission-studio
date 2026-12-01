@@ -2,15 +2,6 @@
 
 ## Next release
 
-- **In progress** (branch docs/pdf-phase2b, 2026-12-01) — the weekly run
-  skips it. PDF editions, phase 2b (decisions PDF-1 to PDF-13): the other 15 ECSS
-  documents of `compliance/docs` as PDF files with
-  `scripts/build_pdf_docs.py`, one PDF each, each restructured like the
-  ICD where its cells are dense, its facts kept (about 36 hours); then a
-  page-by-page review of each of them (about 3 hours). Ask the owner
-  first: does the release attach the PDFs, and does a new issue number
-  go with a restructured document (H01)? About 39 hours in all.
-
 - Thermal tables: a new row that validates (found by the strict field
   test, decision FA-25). On a spacecraft's Thermal model, Add puts an
   empty row in each table (nodes, faces, conductors, heat pipes,
@@ -1445,8 +1436,29 @@ owner has answered the plan's open questions.
   (`docs/developer/pointing-error-budget-design.md` section 4). After
   scope C (slices PEB-C1 to PEB-C3 in "Next release").
 
+- PDF editions: the owner's questions (decision PDF-14). Does the
+  release attach the PDFs (today they are built on request into
+  `build/pdf/`)? Does a restructured document get a new issue number
+  (H01; each keeps its issue today)? Do the three analyses without a
+  DRD (the coding standard, the dependability and safety analysis, the
+  security analysis) get PDFs too (in `LEFT_OUT` today)? About 2 hours
+  for each yes. The owner answered the first question on 2026-12-01:
+  the release attaches the PDFs (REL-PDF-01 and REL-PDF-02 in "Next
+  release").
+
 ## Done
 
+- Three stale facts in the ECSS documents (decision PDF-16), corrected
+  with the merge of `develop` into `docs/pdf-phase2b` (2026-12-01): SUM
+  7.4 names the menu bar, CSD section 3 names the AEM's quaternions, and
+  the SRelD's record of 2.14.1 holds its contents.
+- PDF editions, phase 2b (decisions PDF-14 to PDF-18), on
+  `docs/pdf-phase2b` (2026-12-01): the other 15 ECSS documents of
+  `compliance/docs` as PDFs, one each, with their generated parts as
+  annexes; each restructured where it was dense (change records, rows
+  and sub-sections), its facts, identifiers and DRD headings kept; all
+  15 in the writing check; each checked page by page and by
+  `tests/test_pdf_docs.py`.
 - PDF editions, phase 2a (decisions PDF-8 to PDF-13), on
   `docs/pdf-phase2a` (2026-12-01): the build takes images with numbered
   captions, bundles of several Markdown files and documents without

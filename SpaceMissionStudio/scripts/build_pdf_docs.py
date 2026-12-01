@@ -15,7 +15,7 @@
 #
 #
 #
-"""Build the PDF editions of the documents (decisions PDF-1 and PDF-8).
+"""Build the PDF editions of the documents (decisions PDF-1, PDF-8 and PDF-14).
 
 The pipeline:
 
@@ -26,9 +26,9 @@ The pipeline:
    ``Document:``, ``**Status:**``) and its ``## Change record`` section go
    to the document control page; a document without them takes its cover
    from :data:`DOCUMENTS` (title, subtitle, ID, audience). Annexes follow
-   the body: generated files (for the ICD: RD1 and RD5), printed as they
-   are, or other documents (for the User Manual: Getting started and the
-   others).
+   the body: generated files (for the ICD: RD1 and RD5; for the SDD, the
+   SUITP and the SVS: RD1), printed as they are, or other documents (for
+   the User Manual: Getting started and the others).
 2. The page: a cover, a document control page, the contents with page
    numbers, the body and the annexes, styled by ``scripts/pdf/document.css``
    (A4, Inter and JetBrains Mono from the app's bundled fonts, a running
@@ -52,6 +52,7 @@ Needs pandoc, Node.js with the ``playwright`` package and its Chromium,
 and poppler's ``pdfinfo``. Usage::
 
     python scripts/build_pdf_docs.py --doc icd
+    python scripts/build_pdf_docs.py --doc srs --doc sreld
     python scripts/build_pdf_docs.py --all [--out DIR] [--keep-html]
     python scripts/build_pdf_docs.py --list
 
@@ -90,6 +91,9 @@ LONG_CODE = 24  # [characters] a code span in a table with a longer part may bre
 COLUMN_WIDTHS = {
     ("Field", "Type", "Default", "Unit / note"): (27, 19, 20, 34),
     ("Argument", "Help"): (34, 66),
+    ("Test design (file)", "Description", "Cases", "Level", "Needs"): (24, 42, 8, 12, 14),
+    ("Test case", "Purpose", "Requirements", "Level"): (33, 40, 15, 12),
+    ("#", "Problem", "Effect", "Ref."): (7, 55, 21, 17),  # the SRelD's known problems
 }
 
 
@@ -258,12 +262,45 @@ DOCUMENTS = {
     ),
 }
 
+
+def _ecss(key: str, name: str, kind: str, annex: Annex | None = None, **options) -> Document:
+    """An ECSS document of ``compliance/docs`` (decision PDF-14): its cover
+    comes from its own ``DRD:`` and ``Document:`` lines."""
+    return Document(key=key, source=f"compliance/docs/{name}.md", doc_id=f"SMS-{name}", kind=kind,
+                    annexes=(annex,) if annex else (), **options)
+
+
+# The other ECSS documents (phase 2b), in the order of the life cycle: the
+# specifications, the design, the plans, the reports and the release.
+DOCUMENTS.update({document.key: document for document in (
+    _ecss("srs", "SRS", "Technical specification"),
+    _ecss("csd", "CSD", "Technical specification"),
+    _ecss("sdd", "SDD", "Design document",
+          Annex("A", "compliance/docs/SDD_components.md", "Component descriptions", "RD1")),
+    _ecss("sum", "SUM", "User documentation"),
+    _ecss("sdp", "SDP", "Plan"),
+    _ecss("spap", "SPAP", "Plan"),
+    _ecss("smp", "SMP", "Plan"),
+    _ecss("sverp", "SVerP", "Plan"),
+    _ecss("svalp", "SValP", "Plan"),
+    _ecss("suitp", "SUITP", "Plan",
+          Annex("A", "compliance/docs/SUITP_test_cases.md", "Unit and integration test cases", "RD1")),
+    _ecss("svs", "SVS", "Technical specification",
+          Annex("A", "compliance/docs/SVS_test_cases.md", "Validation test cases", "RD1")),
+    _ecss("svr", "SVR", "Report"),
+    _ecss("srf", "SRF", "Report"),
+    _ecss("spamr", "SPAMR", "Report"),
+    _ecss("sreld", "SRelD", "Release document", toc_depth=2),
+)})
+
 # The pages of the folders above that are in no PDF, with the reason (decision PDF-11).
 LEFT_OUT = {
     **{f"docs/developer/{name}-decisions.md": "a decision log: a record, not a guide"
        for name in ("model-analyses", "operations-planning", "system-budget", "thermal")},
     **{f"docs/developer/{name}-progress.md": "a progress log: a record, not a guide"
        for name in ("model-analyses", "operations-planning", "thermal")},
+    **{f"compliance/docs/{name}.md": "an analysis without a DRD, not one of the ECSS documents (decision PDF-14)"
+       for name in ("coding_standard", "dependability_safety_analysis", "security_analysis")},
 }
 
 
@@ -321,7 +358,9 @@ def read_source(path: Path) -> Source:
             source.drd = line[4:].strip()
         elif match := _DOCUMENT_LINE.match(line):
             source.doc_id, source.issue = match["id"], match["issue"]
-            source.status, source.date, source.note = match["status"] or "", match["date"], match["note"].strip()
+            source.status, source.date = match["status"] or "", match["date"]
+            source.note = re.sub(r"^[;,]\s*", "", match["note"].strip())
+            source.note = source.note[:1].upper() + source.note[1:]
         else:
             front.append(line)
     source.front = re.sub(r"\n-{3,}\s*\Z", "", "\n".join(front).strip()).strip()
@@ -334,6 +373,18 @@ def read_source(path: Path) -> Source:
             break
     source.body = "\n".join(body).strip() + "\n"
     return source
+
+
+def split_status(front: str) -> tuple[str, str]:
+    """The ``**Status:**`` paragraph with the list right after it, and the
+    text that follows it (for the "About this document" section)."""
+    if not front.startswith("**Status:**"):
+        return "", front
+    blocks = re.split(r"\n\s*\n", front)
+    end = 1
+    while end < len(blocks) and re.match(r"^(?:\s|[-*+] |\d+[.)] )", blocks[end]):
+        end += 1
+    return "\n\n".join(blocks[:end]).strip(), "\n\n".join(blocks[end:]).strip()
 
 
 def software_version() -> str:
@@ -555,6 +606,7 @@ def shape_blocks(part_html: str, wide_columns: int) -> str:
             columns += "</colgroup>"
         opening = "<table" + (f' class="{" ".join(classes)}"' if classes else "") + ">" + columns
         text = re.sub(r"<table\b[^>]*>", opening, text, count=1)
+        text = continued_rows(text)
         return f'<div class="wide-page">{text}</div>' if len(cells) >= wide_columns else text
 
     def pre(match: re.Match) -> str:
@@ -566,12 +618,27 @@ def shape_blocks(part_html: str, wide_columns: int) -> str:
     return keep_identifiers_whole(part_html)
 
 
-_IDENTIFIER = re.compile(r"(?<![\w-])([A-Z]{1,6}(?:-[A-Z]{1,3})*-\d{1,3})(?![\w-])")
+def continued_rows(table_html: str) -> str:
+    """A body row whose first cell is empty continues the row above it (a
+    long requirement or list of evidence, one sentence or item per row):
+    no rule between them, so that they read as one entry."""
+    rows = re.split(r"(?=<tr\b)", table_html)
+    empty = [bool(re.match(r"<tr\b[^>]*>\s*<td\b[^>]*>\s*</td>", row)) for row in rows]
+    for index, row in enumerate(rows):
+        classes = (["cont"] if empty[index] else []) + (["has-cont"] if index + 1 < len(rows) and empty[index + 1]
+                                                         else [])
+        if classes and row.startswith("<tr"):
+            rows[index] = re.sub(r"^<tr\b(?: class=\"([^\"]*)\")?",
+                                 lambda m: f'<tr class="{" ".join(filter(None, [m[1], *classes]))}"', row, count=1)
+    return "".join(rows)
+
+
+_IDENTIFIER = re.compile(r"(?<![\w-])([A-Z]{1,6}(?:-[A-Z]{1,3})*-\d{1,3}|\d{4}-\d{2}-\d{2})(?![\w-])")
 
 
 def keep_identifiers_whole(part_html: str) -> str:
-    """Identifiers such as ICD-01, SRS-I-01 and SHA-256 never break at
-    their hyphens (text outside tags only)."""
+    """Identifiers such as ICD-01, SRS-I-01 and SHA-256, and dates such as
+    2026-11-30, never break at their hyphens (text outside tags only)."""
     pieces = re.split(r"(<[^>]+>)", part_html)
     in_pre = False
     for index, piece in enumerate(pieces):
@@ -769,9 +836,10 @@ def _body_parts(document: Document, internal: dict[Path, tuple[str, str]]) -> tu
         source = read_source(path)
         internal[path.resolve()] = ("part-body", "")
         intro_html, intro = "", []
-        if source.front and not source.front.startswith("**Status:**"):  # the file's text before section 1
+        _status, front = split_status(source.front)
+        if front:  # the file's text before section 1, after its status
             intro_html, intro = mark_headings(
-                f'<h1 id="intro">{html.escape(document.intro_title)}</h1>\n' + pandoc(source.front), chapter="")
+                f'<h1 id="intro">{html.escape(document.intro_title)}</h1>\n' + pandoc(front), chapter="")
         body_html, headings = mark_headings(pandoc(source.body, shift=-1), auto=2 if document.title else 0)
         classes = "part chapter-pages" if document.chapter_pages else "part"
         return [Part("part-body", intro_html + body_html, intro + headings, document.toc_depth, path,
@@ -830,8 +898,9 @@ def build_document(document: Document, out_dir: Path = DEFAULT_OUT, keep_html: b
                   subtitle=document.subtitle if configured else "", audience=document.audience)
     main_path = all_paths[0]
     status_html = change_html = ""
-    if source.front.startswith("**Status:**"):
-        status = re.sub(r"^\*\*Status:\*\*\s*", "", source.front)
+    status, _front = split_status(source.front)
+    if status:
+        status = re.sub(r"^\*\*Status:\*\*\s*", "", status)
         status = status[:1].upper() + status[1:]
         status_html = rewrite_links(pandoc(status, prefix="front-"), main_path, internal)
     if source.change_record:

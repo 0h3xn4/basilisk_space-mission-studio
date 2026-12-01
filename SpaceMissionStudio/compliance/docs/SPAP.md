@@ -37,8 +37,21 @@ This plan describes how the quality of SpaceMissionStudio is assured:
 
 | Term | Meaning |
 |---|---|
+| CI | Continuous integration (GitHub Actions) |
+| CM | Configuration management |
+| kSLOC | Thousand source lines of code |
+| MC/DC | Modified condition/decision coverage |
 | PA | Product assurance |
+| SCMP | Software configuration management plan |
+| SDP | Software development plan |
+| SMP | Software maintenance plan |
 | SPA | Software product assurance |
+| SPAMR | Software product assurance milestone report |
+| SRF | Software reuse file |
+| SUITP | Software unit and integration test plan |
+| SValP | Software validation plan |
+| SVerP | Software verification plan |
+| SVS | Software validation specification |
 
 ## 4 System overview (B.2.1<4>)
 

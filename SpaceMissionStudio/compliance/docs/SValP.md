@@ -39,6 +39,20 @@ Validation is done by comparing the tool with independent references:
 | Implementation difference | The difference between the tool and GMAT for the same models and the same elapsed integration time |
 | Validation case | V-nn, a comparison with a reference, specified in the SVS |
 
+This plan also uses these abbreviated terms:
+
+| Term | Meaning |
+|---|---|
+| CI | Continuous integration (GitHub Actions) |
+| ERFA | Essential Routines for Fundamental Astronomy, the open copy of SOFA |
+| GMAT | NASA's General Mission Analysis Tool |
+| IERS | International Earth Rotation and Reference Systems Service |
+| OEM | CCSDS Orbit Ephemeris Message |
+| PCK | SPICE planetary constants kernel |
+| SOFA | IAU Standards of Fundamental Astronomy |
+| SVR | Software verification report |
+| SVS | Software validation specification |
+
 ## 4 Software validation process planning
 
 ### 4.1 General (J.2.1<4.1>)
@@ -123,7 +137,7 @@ Validation is done by comparing the tool with independent references:
 
 | Risk | Contingency |
 |---|---|
-| A reference is itself wrong or set up wrongly (two such errors were found: GMAT's GM from its default gravity file; a non-circular initial state) | Check each reference against a second source where one exists (Vallado's example for V-02; SOFA's test value for V-01); record set-up errors in RD3 |
+| A reference is itself wrong or prepared wrongly (two such errors were found: GMAT's GM from its default gravity file; a non-circular initial state) | Check each reference against a second source where one exists (Vallado's example for V-02; SOFA's test value for V-01); record such errors in RD3 |
 | Tolerances chosen without analysis | Fix tolerances before the comparison; if one is revised, record it as a revision with the reason (two were: TDB 20 → 50 µs, drag 500 m → 5 %) |
 | References unavailable later | All references are committed, with the scripts that produce them |
 | Unexplained residual (the drag case's 1.6 %) | Recorded as open in RD3; within tolerance |

@@ -38,6 +38,23 @@ the SValP.
 As in the SValP. "Same-UTC difference" is the difference at the same UTC
 instant, which includes the TDB/TAI time-argument effect (F-05).
 
+This specification also uses these abbreviated terms:
+
+| Term | Meaning |
+|---|---|
+| ERFA | Essential Routines for Fundamental Astronomy, the open copy of SOFA |
+| GEO | Geostationary orbit |
+| GMAT | NASA's General Mission Analysis Tool, the reference of most cases |
+| IERS | International Earth Rotation and Reference Systems Service |
+| LEO | Low Earth orbit |
+| MSFC | NASA Marshall Space Flight Center's solar-activity prediction |
+| OEM | CCSDS Orbit Ephemeris Message |
+| PCK | SPICE planetary constants kernel |
+| SOFA | IAU Standards of Fundamental Astronomy |
+| SRP | Solar radiation pressure |
+| VD-nn | A validation test design (6.1) |
+| VP-n | A validation test procedure (8.1) |
+
 ## 4 Software overview (L.2.1<4>)
 
 As in SUITP section 4. The configuration under validation:
@@ -261,7 +278,7 @@ The regeneration of the references, `VP-0`, is a preparatory procedure.
    expected results.
 
 **VP-1:**
-1. **Set up:** as SUITP TP-1, then
+1. **Prepare:** as SUITP TP-1, then
    `spacemissionstudio earth-orientation --fetch`.
 2. **Start:**
    `QT_QPA_PLATFORM=offscreen python -m pytest tests/validation tests/test_lifetime.py -v -p no:cacheprovider`.
