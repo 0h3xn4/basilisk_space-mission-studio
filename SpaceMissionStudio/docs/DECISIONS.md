@@ -8287,3 +8287,82 @@ Design `docs/developer/transparency-design.md` sections 5.2 and 5.3.
   the density from the model that the scenario chooses), the rule names
   the usual one and its note names the other. **Why:** the simplest table
   that is right for the templates; the note keeps the exceptions visible.
+
+## Trace every number, slices TR-R1a-08 to TR-R1a-10: a trace for any plot point (2026-12-01)
+
+Design `docs/developer/transparency-design.md` section 5.3 item 4.
+
+- **Decision TR-18: an element is computed again with the run's own
+  function.** `engine/point_trace.py` computes an osculating element at a
+  sample with `engine.service._osculating_elements` (Basilisk's
+  `rv2elem`) on the recorded position and velocity at that index and the
+  run's `central_body_mu_m3_s2`; a mean element goes on through
+  `_mean_elements` with the Earth's radius and J2 that the build gives
+  the map. The trace adds the distance, speed, energy, angular momentum
+  and eccentricity as intermediates, for reading only. Tested at 11
+  samples of both spacecraft of template 05: equal to the series within
+  1e-12, relative (in practice the same bits). **Why:** the same code
+  gives the same number; a copy of the formula could drift.
+- **Decision TR-19: any other sample is its recorded value with its
+  lineage.** A Basilisk-recorded, logged or other computed series gives
+  the sample's value, time, index, a ref to the series at that column and
+  index, and the lineage's module, tag, message and field (or function)
+  in the notes. The design's list for kind D also named the altitude and
+  the elevation: the altitude is a figure of the run summary, not a
+  series (its trace exists), and the elevation of an access is recorded
+  from Basilisk's `groundLocation`, so it is a sample. The navigation
+  errors and the small body's relative state get a sample trace with
+  their lineage (`derived_from`), not a computation again. **Why:** what
+  the user needs at a point is where the value came from; computing
+  again is kept for the values that the app itself derives.
+- **Decision TR-20: between two samples, the readout's interpolation.**
+  `point_trace.at(result, name, column, time_s=t)` gives the sample at
+  that time (within 1e-9 s), else the linear interpolation of the two
+  samples around it, with both samples' traces as inputs (refs of kind
+  `trace` by id). Nothing is stored: a point trace takes microseconds.
+  **Why:** the readout and the plot show the interpolated value; the
+  trace must explain that value, not the nearest sample.
+
+## Trace every number, slices TR-R1a-11 to TR-R1a-16 (part): "How was this computed?" and the panel (2026-12-01)
+
+Design `docs/developer/transparency-design.md` sections 5.4 and 7.
+
+- **Decision TR-21: one command and one context-menu item; the key on
+  the window only.** `gui/trace_affordance.py: install(widget, provider,
+  show)` gives a widget that shows a number the context-menu item **How
+  was this computed?** (or **Why this value?**) and a provider of its
+  explanation. **View › How Was This Computed?** (`view.how_computed`,
+  `Ctrl+Shift+I`, free before; in the palette with "why", "trace", "how
+  computed", "equation", "source", "provenance") asks the focused widget,
+  or its nearest parent with a provider; without one it shows the panel
+  and says what to focus. The item of a widget has no shortcut of its
+  own: two actions with one key in one window are ambiguous in Qt, and
+  neither fires. The Overview cards keep their tooltip ("Show how this
+  was computed"), which a test quotes. The 16 px icon on hover is not
+  built yet: the slice stays open for it. **Why:** one name and one key,
+  and nothing new is drawn until the user asks ("calm by default").
+- **Decision TR-22: the panel keeps its name until the discoverability
+  slice.** View › Calculation stays as it is (four GUI tests reach the
+  panel by that name); TR-R1a-26 renames it to Trace with the logged
+  test changes. The panel now shows, under the reference, the equation's
+  catalogue entry and model page, the kind, the model in effect and the
+  code; for a value of a series, a value sheet "How the series was made"
+  from the lineage; and **Copy JSON** (the trace record with the
+  lineage). The inputs keep their two lines (value, then source), which
+  a narrow dock needs. **Go to** beside a source that names a parameter
+  opens its row on Scenario › Assumptions; one that names a series shows
+  its plot and puts the time cursor on the sample; one that names a
+  field shows the Scenario area's Overview and names the field in the
+  status bar, until the field paths (TR-R1a-18, TR-R1a-19) let the
+  window focus the widget. **Why:** each source that the app can open
+  today opens; the others say where to look.
+- **Decision TR-23: "Why this value?" reads the readout as the readout
+  reads the series.** A row of the readout of Results › Plots has **Why
+  this value?**: the trace of that series and column at the readout's
+  time (`engine.point_trace`). A stepped or wrapping series holds its
+  last sample, as the readout shows it; another series gives the linear
+  interpolation, with the traces of both samples in the explanation, so
+  **Open** reaches them. The explanation carries the series' lineage.
+  The value is in the series' own unit; the readout may show a display
+  unit (degrees for radians). **Why:** the trace explains the number on
+  the screen.

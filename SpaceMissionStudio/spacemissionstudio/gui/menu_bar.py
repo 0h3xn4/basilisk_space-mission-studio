@@ -52,7 +52,7 @@ MENUS: tuple[tuple[str, tuple[Entry, ...]], ...] = (
                "file.export_comparison", "-", "file.reproduce_bundle", "-",
                "file.quit")),
     ("&Edit", ("edit.undo", "edit.redo", "-", "edit.settings")),
-    ("&View", ("view.inspector", "view.calculation", "view.problems", "view.explain", "-",
+    ("&View", ("view.inspector", "view.calculation", "view.how_computed", "view.problems", "view.explain", "-",
                ("Own &Windows", ("view.breakout", "-", "view.window.3d_view", "view.window.thermal",
                                  "view.window.budgets", "view.window.map")),
                ("&3D View", ("view.3d_view.globe", "view.3d_view.map", "view.3d_view.both")), "-",

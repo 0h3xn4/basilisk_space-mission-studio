@@ -44,6 +44,7 @@ _DATA = "docs/models/link-data-and-power.md#data-handling"
 _POWER = "docs/models/link-data-and-power.md#power"
 _FIGURES = "docs/models/reading-results.md#how-each-figure-was-computed"
 _EVENTS = "docs/models/reading-results.md#how-each-event-was-found"
+_POINT = "docs/models/reading-results.md#a-plot-point-and-its-series"
 _AD10 = "ESA AD10 (ESSB-HB-E-009)"
 _OWN = "SpaceMissionStudio's own"
 
@@ -208,6 +209,16 @@ _ENTRIES = (
              _FIGURES),
     Equation("run_summary.altitude_extreme", "Lowest or highest altitude", "h = min or max of |r| over the run - R",
              "h", "[km]", _OWN, _FIGURES),
+    # One value of a series (engine.point_trace).
+    Equation("point.osculating_elements", "Osculating elements of a recorded state",
+             "(a, e, i, RAAN, omega, f) = rv2elem(mu, r, v)", "x", "[-]",
+             "Basilisk orbitalMotion.rv2elem (Schaub & Junkins)", _POINT),
+    Equation("point.mean_elements", "Mean elements of a recorded state",
+             "mean = clMeanOscMap(R_eq, J2, rv2elem(mu, r, v), -1)", "x", "[-]",
+             "Basilisk orbitalMotion.clMeanOscMap, first order in J2", _POINT),
+    Equation("point.recorded_sample", "A sample of a series", "y = y_k", "y", "[-]", "the run", _POINT),
+    Equation("point.interpolated", "A value between two samples", "y = y_0 + (t - t_0) / (t_1 - t_0) * (y_1 - y_0)",
+             "y", "[-]", "the readout's linear interpolation", _POINT),
     Equation("mean_elements.first_order_j2", "Mean orbital elements",
              "mean = osculating with J2's short-period terms removed (clMeanOscMap)", "mean", "[-]",
              "Brouwer, first order in J2 (Basilisk orbitalMotion)", _FIGURES),

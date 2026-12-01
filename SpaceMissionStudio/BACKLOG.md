@@ -266,47 +266,7 @@ of the owner. A slice runs only when each slice in its "After:" is in
 
 Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 to TR-8). About 208 hours.
 
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-08: Point traces: osculating elements.**
-  About 8 hours. After: TR-R1a-03. Goal: `engine/point_trace.py`:
-  `osculating_element_at(result, series, index)` computes one sample of
-  each osculating element again from the recorded position and velocity
-  with the same code path as the series (a shared helper, not a copy)
-  and gives a `Trace` (kind `sample`) with r, v, h, e vector and mu
-  (from the provenance) as intermediates. Files:
-  `engine/point_trace.py`, `engine/service.py` (the shared helper).
-  Tests: `tests/test_point_trace.py`: at 11 samples of templates 01 and
-  05, the trace's value equals the series' value within 1e-12, relative.
-  Done when: the tests above pass; the checks of `CLAUDE.md` pass;
-  golden files unchanged; CHANGELOG and decisions updated; decisions
-  entry.
-
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-09: Point traces: mean elements,
-  altitude, elevation.** About 8 hours. After: TR-R1a-08. Goal: The same
-  for the mean elements (first-order J2), the altitude above the sphere
-  and the geodetic elevation, and the station elevation of an access.
-  Files: `engine/point_trace.py`, `engine/mean_elements.py`,
-  `engine/geodesy.py`. Tests: `tests/test_point_trace.py`: 1e-12 at 11
-  samples of each template that records the series. Done when: the tests
-  above pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated; each derivation has a point trace.
-
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-10: Point traces: other series and any
-  sample.** About 8 hours. After: TR-R1a-09, TR-R1a-05. Goal: Small-body
-  relative state and navigation errors get point traces. Any other
-  series gets a sample trace: the value, its time and index, its
-  lineage, and the readout's interpolation when the time is between
-  samples. `point_trace.at(result, name, column, t)` dispatches. Files:
-  `engine/point_trace.py`. Tests: `tests/test_point_trace.py`: every
-  series of templates 01, 05, 14 gives a trace at three times. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated; a trace exists for
-  any plot point.
-
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-11: Trace panel: header, equation,
+- **TR-R1a-11: Trace panel: header, equation,
   inputs.** About 8 hours. After: TR-R1a-02. Goal: The Calculation panel
   becomes the Trace panel (same dock): header (value, unit, quantity,
   kind, model and choice), the catalogue's title and equation with
@@ -320,9 +280,12 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   above pass; the checks of `CLAUDE.md` pass; golden files unchanged;
   CHANGELOG and decisions updated; screenshot noted; User Manual names
   the panel.
+  Built on `feat/trace-panel` (2026-12-01, decision TR-22): the
+  catalogue entry and model page as text, the kind, the model, the code.
+  Left: the inputs as a `ValueSheet` with a source column, **Open model
+  page** in Help, the rename to View › Trace (moved to TR-R1a-26).
 
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-12: Trace panel: sources that open what
+- **TR-R1a-12: Trace panel: sources that open what
   they name.** About 8 hours. After: TR-R1a-11. Goal: Each input's ref
   is a link: a field opens the Scenario area and focuses its widget
   (`gui/field_paths.py` when present, else the page); a parameter opens
@@ -334,9 +297,12 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   lands on the right widget. Done when: the tests above pass; the checks
   of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
   updated; every ref kind of R1a navigates.
+  Built on `feat/trace-panel` (2026-12-01, decision TR-22): Go to for a
+  parameter (its Assumptions row), a series (its plot, the cursor on the
+  sample) and a trace of the explanation (Open). Left: a field focuses
+  its widget (needs TR-R1a-19), a data file opens Reference data.
 
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-13: Trace panel: lineage, Copy JSON,
+- **TR-R1a-13: Trace panel: lineage, Copy JSON,
   Export.** About 6 hours. After: TR-R1a-12, TR-R1a-05. Goal: For a
   series or a sample: a lineage section (producer, module class and tag,
   message, field, task, rate, priority, configured by, derived from).
@@ -346,9 +312,10 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   gives `to_dict`. Done when: the tests above pass; the checks of
   `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
   updated.
+  Built on `feat/trace-panel` (2026-12-01): the lineage value sheet and
+  Copy JSON. Left: Export... (a `.json` file in a worker).
 
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-14: "How was this computed?" action.**
+- **TR-R1a-14: "How was this computed?" action.**
   About 8 hours. After: TR-R1a-11. Goal: `gui/trace_affordance.py:
   install(widget, provider)`: the context-menu item **How was this
   computed?**, the shortcut `Ctrl+Shift+I` (free in `docs/DESIGN.md`), a
@@ -361,9 +328,13 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   `test_shell_reachability.py` covers the command. Done when: the tests
   above pass; the checks of `CLAUDE.md` pass; golden files unchanged;
   CHANGELOG and decisions updated.
+  Built on `feat/trace-panel` (2026-12-01, decision TR-21):
+  `gui/trace_affordance.py`, the context-menu item, View › How Was This
+  Computed? with `Ctrl+Shift+I` and its palette keywords, the Overview
+  cards. Left: the 16 px icon on hover or focus, and showing the
+  Inspector on the first use.
 
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-15: The action on the budget, lifetime,
+- **TR-R1a-15: The action on the budget, lifetime,
   dashboard and timeline.** About 8 hours. After: TR-R1a-14. Goal: Every
   number of the propellant budget, End of Life, the Dashboard and the
   Timeline uses `install`. **Show calculation** buttons stay as a second
@@ -374,8 +345,7 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
   updated.
 
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-16: Plots and readout: "Why this
+- **TR-R1a-16: Plots and readout: "Why this
   value?".** About 8 hours. After: TR-R1a-14, TR-R1a-10. Goal: The
   readout row of a series and the plot's context menu get **Why this
   value?**, which opens `point_trace.at` for the cursor's time. A plot
@@ -385,9 +355,11 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   action, shows the sample's trace with its time. Done when: the tests
   above pass; the checks of `CLAUDE.md` pass; golden files unchanged;
   CHANGELOG and decisions updated.
+  Built on `feat/trace-panel` (2026-12-01, decision TR-23): Why this
+  value? on a readout row. Left: the plot's own context menu and the
+  icon on the plot title for the lineage.
 
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-17: Coverage test of the action.** About
+- **TR-R1a-17: Coverage test of the action.** About
   6 hours. After: TR-R1a-15, TR-R1a-16. Goal: A `CLAIMS` table of each
   page of R1a's scope that shows computed numbers (built like
   `tests/gui/test_field_editability.py`): each number widget has the
@@ -397,8 +369,7 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   files unchanged; CHANGELOG and decisions updated; no number of R1a's
   scope without the action or a reason.
 
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-18: Field paths: the generic forms.**
+- **TR-R1a-18: Field paths: the generic forms.**
   About 8 hours. After: none. Goal: `gui/field_paths.py: tag(widget,
   path)` and `path_of(widget)`. The form builders `inline_form.py` and
   `param_form.py` tag each widget with its scenario path. Files:
@@ -408,8 +379,7 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   tests above pass; the checks of `CLAUDE.md` pass; golden files
   unchanged; CHANGELOG and decisions updated.
 
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-19: Field paths: the other forms.**
+- **TR-R1a-19: Field paths: the other forms.**
   About 8 hours. After: TR-R1a-18. Goal: Tag the widgets of
   `spacecraft_editor.py`, `orbit_ic_widget.py`,
   `propagation_setup_dialog.py` and the other hand-made forms. Files:
@@ -419,8 +389,7 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   decisions updated; every field that `test_field_editability.py`
   reaches has a tag.
 
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-20: Inspector: unit, default, allowed
+- **TR-R1a-20: Inspector: unit, default, allowed
   values, help.** About 8 hours. After: TR-R1a-18. Goal: For a tagged
   field the Inspector shows a `ValueSheet`: value, unit, default,
   allowed values or range, the help of `field_help.json`, the docs page.
@@ -430,8 +399,7 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   when: the tests above pass; the checks of `CLAUDE.md` pass; golden
   files unchanged; CHANGELOG and decisions updated.
 
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-21: Inspector: source chain.** About 8
+- **TR-R1a-21: Inspector: source chain.** About 8
   hours. After: TR-R1a-20. Goal: The source of the value: template,
   preset, import, edit (the change-history entry), computed or
   overridden (value mark), project parameter; the parameter or model it
@@ -442,8 +410,7 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   tests above pass; the checks of `CLAUDE.md` pass; golden files
   unchanged; CHANGELOG and decisions updated.
 
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-22: Inspector follows the selection.**
+- **TR-R1a-22: Inspector follows the selection.**
   About 6 hours. After: TR-R1a-21, TR-R1a-14. Goal: A number with a
   trace in Results shows a short trace in the Inspector (value,
   equation, inputs); the Trace panel stays the full view. Files:
@@ -452,8 +419,7 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   when: the tests above pass; the checks of `CLAUDE.md` pass; golden
   files unchanged; CHANGELOG and decisions updated.
 
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-23: trace.json in the run folder.**
+- **TR-R1a-23: trace.json in the run folder.**
   About 8 hours. After: TR-R1a-05, TR-R1a-02. Goal:
   `engine/trace_export.py`: `trace.json` (format 1) with the run
   summary's traces, every series' lineage and the catalogue entries
@@ -467,8 +433,7 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   unchanged; CHANGELOG and decisions updated; ICD-03 describes the file;
   golden files unchanged.
 
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-24: trace.json from the app.** About 4
+- **TR-R1a-24: trace.json from the app.** About 4
   hours. After: TR-R1a-23. Goal: The app's run save and **Export all**
   write `trace.json`; a run opened from disk shows its lineage. Files:
   `gui/exports_page.py`, `gui/run_worker.py`. Tests:
@@ -476,8 +441,7 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   tests above pass; the checks of `CLAUDE.md` pass; golden files
   unchanged; CHANGELOG and decisions updated.
 
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-25: Calculation report.** About 8 hours.
+- **TR-R1a-25: Calculation report.** About 8 hours.
   After: TR-R1a-23. Goal: `engine/trace_report.py`: a Markdown and an
   HTML file (offline, no script) with each figure of the run, its trace
   and the lineage table of the series. Reports › Exports › **Calculation
@@ -488,8 +452,7 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
   decisions updated; User Manual names the export.
 
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-26: Discoverability: names, keys, help
+- **TR-R1a-26: Discoverability: names, keys, help
   page.** About 8 hours. After: TR-R1a-14. Goal: Ctrl+K finds the action
   with "why", "trace", "how computed", "equation", "source",
   "provenance"; Help › **How SpaceMissionStudio computes** (a help page:
@@ -499,9 +462,12 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   `tests/gui/test_help.py`. Done when: the tests above pass; the checks
   of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
   updated.
+  Built on `feat/trace-panel` (2026-12-01): the palette keywords of View
+  › How Was This Computed?. Added here (decision TR-22): rename View ›
+  Calculation and the dock to Trace, with the four GUI tests that reach
+  it by name logged in `docs/ui/TEST_CHANGES.md`.
 
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-27: Discoverability: first use.** About
+- **TR-R1a-27: Discoverability: first use.** About
   6 hours. After: TR-R1a-26. Goal: The Mission guide lists Trace and
   names one number of the open template to trace; after the first run,
   one toast "Click any number or plot point to see how it was computed
@@ -512,8 +478,7 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   Done when: the tests above pass; the checks of `CLAUDE.md` pass;
   golden files unchanged; CHANGELOG and decisions updated.
 
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-28: Documents of R1a.** About 8 hours.
+- **TR-R1a-28: Documents of R1a.** About 8 hours.
   After: TR-R1a-22, TR-R1a-25, TR-R1a-27. Goal:
   `docs/user-manual/trace-a-number.md` (a how-to), the User Manual
   section, the feature-access page, `docs/models` anchors for the
@@ -1499,6 +1464,13 @@ owner has answered the plan's open questions.
   rules on the series' names; short runs of four templates check the
   modules and messages against Basilisk's connection graph. Decisions
   TR-14 to TR-17.
+- Transparency slices TR-R1a-08, TR-R1a-09 and TR-R1a-10 (a trace for
+  any plot point), on `feat/trace-points` at `d285cdc` (2026-12-01).
+  Osculating and mean elements computed again from the recorded state
+  (equal within 1e-12); any other sample with its lineage; the readout's
+  interpolation between samples. The altitude is a summary figure and an
+  access's elevation a recorded sample, so neither needs a computation
+  again. Decisions TR-18 to TR-20.
 - Save As keeps a scenario's own files (template 43, decisions TPL-B1
   and TPL-B6; the owner's choice of 2026-11-30), on
   `feat/save-as-copies-files` at `c72b216` (2026-11-30). Save As,

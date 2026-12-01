@@ -90,13 +90,14 @@ def test_every_release_is_in_the_backlog_as_slices_of_at_most_8_hours():
 
 def test_the_transparency_slices_come_after_every_other_item():
     """The owner's order (TR-8): every other item of "Next release" comes
-    before the first transparency slice, and R1a's slices are marked as
-    in progress, so that the weekly run skips them."""
+    before the first transparency slice; a slice marked as in progress
+    names its branch and date, so that the weekly run skips it."""
     text = _next_release()
     first = re.search(r"\*\*TR-R1a-\d\d", text).start()
     assert "come after every item above" in text[:first]
     for sid, item in _slices(text).items():
-        assert sid.startswith("TR-R1a-") == ("**In progress**" in item), sid
+        if "**In progress**" in item:  # a slice in work names its branch, so the weekly run skips it
+            assert re.search(r"\*\*In progress\*\* \(branch [\w./-]+, \d{4}-\d\d-\d\d\)", item), sid
     rest = text[text.rindex("\n- ", 0, first):]
     assert all(m.startswith("**") for m in re.findall(r"^- (\S+)", rest, re.M))
     assert not re.search(r"^- (?!\*\*)", rest, re.M), "only slices after the first transparency slice"

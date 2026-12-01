@@ -96,6 +96,28 @@ schema version 8, so 2.18.0 opens every file that 2.19.0 saves.
   run. A result read back from disk gets the same lineage from the
   series' names. The Python API gives it as `result.lineage`; the app
   shows it in a later step. Runs take no longer.
+- **Any value of any series can now explain itself.** For an orbital
+  element, the app computes the value again from the position and
+  velocity recorded at that moment, with the same Basilisk function the
+  run used, and shows the distance, speed, energy and eccentricity on the
+  way; the result matches the plotted value exactly. Any other value
+  shows the sample it comes from, its time, and the module and message
+  (or the app's own function) that made it. A time between two samples
+  shows the interpolation the readout uses. Available from Python as
+  `point_trace.at(result, name, column, time_s=...)`; the app's "Why this
+  value?" uses it in a later step. The model page
+  [Reading a run's results](docs/models/reading-results.md) explains it.
+- **"How was this computed?" on the focused number, and "Why this
+  value?" on the plots' readout.** Press `Ctrl+Shift+I` (View › How Was
+  This Computed?) on a card of the run's Overview, or use its context
+  menu, and the Calculation panel shows its trace. Right-click a row of
+  the readout beside the plots and choose "Why this value?" to see how
+  that value at the time cursor came about: the sample it comes from, or
+  the interpolation between two samples, and how the series was made. The
+  panel now also names the equation's catalogue entry and model page,
+  the model in effect and the code that computed the number, offers
+  "Copy JSON", and has a "Go to" button that opens a parameter on the
+  Assumptions page or a series' plot at the sample.
 
 ### Changed
 
