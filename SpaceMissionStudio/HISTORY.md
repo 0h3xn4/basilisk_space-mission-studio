@@ -23611,3 +23611,51 @@ keep both sides, `develop` first.
 The three stale facts of decision PDF-16 are corrected (PDF-19): SUM
 7.4 names the menu bar, CSD section 3 names the AEM's quaternions and
 their convention, and the SRelD's record of 2.14.1 holds its contents.
+
+## PDF editions in the repository (2026-12-01)
+
+The owner asked for the PDF editions in the repository: "I want them in
+the repo as well, make sure of that." The 22 PDFs of
+`scripts/build_pdf_docs.py` are now in `docs/pdf/`, as `SMS-<ID>.pdf`,
+with a README that lists each one with its pages and contents.
+Decisions PDF-20 to PDF-23 record the choices.
+
+The first obstacle was the size. Chromium writes the tagged structure
+tree as plain objects: the 22 PDFs were 61.7 MB in total, and the SUITP
+alone was 19.1 MB, with some 88 000 structure elements. The repository's
+pre-commit hook refuses a file over 10 000 KiB. qpdf puts these objects
+in compressed object streams and keeps the tags: `pdfinfo` says
+"Tagged: yes" for each PDF and `qpdf --check` finds no problem. The
+build now runs qpdf after Chromium and refuses a PDF of 10 000 KiB or
+more. The 22 PDFs are 32.1 MB in total; the largest is the SUITP, at
+7,466 KiB for 345 pages. The others: DEV 4,727 KiB, HOWTO 3,792, UM
+2,928, MMR 2,790, ICD 1,773, SDD 1,730, REF 1,686 and SRelD 1,424; the
+13 others are each under 500 KiB.
+
+qpdf writes `endstream` right after the data, without a line break. The
+test helper that reads the compressed streams expected a line break and
+found no bookmarks in the ICD; it now accepts both forms. The ICD's own
+bookmark test reads the compressed streams too.
+
+The PDFs must stay current release by release. A release rebuilds them
+after the version step and the records (`releasing.md` section 3, and
+the release procedure of `CLAUDE.md`), with `python
+scripts/build_pdf_docs.py --all --out docs/pdf`; that build also writes
+the page counts into the README. A new test reads the cover of each
+committed PDF and fails when it shows another version than
+`pyproject.toml`. It reads the cover with Qt's PDF module, which is part
+of PySide6, because CI has no poppler. Between releases the PDFs are not
+rebuilt: the Markdown is the current text, and the README says so.
+
+The backlog items for the release workflow (REL-PDF-01 and REL-PDF-02)
+now attach the committed files and build nothing on the runner; each
+falls from 4 hours to 1.5 hours. The workflows are not changed here.
+
+The PDFs were built from commit `aa5ab5cfa868` and show version 2.19.0.
+That commit holds `SUITP_test_cases.md` regenerated for the six new
+tests, so the SUITP lists them.
+
+Checks: ruff; `tests/test_pdf_docs.py` with a real build of each PDF;
+the writing and release tests; pre-commit on the changed files,
+`check-added-large-files` on the PDFs included; the compliance
+generators and `check_drds.py`.
