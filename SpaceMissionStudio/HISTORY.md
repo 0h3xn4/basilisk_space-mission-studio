@@ -23431,3 +23431,106 @@ the document control page, "Page X of Y" on every page, that each
 contents line's page holds its heading, the bookmarks, every heading of
 the ICD and of its annexes, and that no word is within 10 mm of the
 page edge.
+
+## Release 2.19.0 prepared (2026-12-01)
+
+A minor release: it adds features and no scenario schema step. Contents
+since 2.18.0 (`git log spacemissionstudio-v2.18.0..develop`, `develop`
+at `f5b5718`, the merge of #356):
+- #349: the record of the 2.18.0 publication;
+- #348: the input and output formats page, `docs/reference/io-formats.md`;
+- #350: PDF editions, phase 1: the PDF build and the ICD, restructured
+  (PDF-1 to PDF-7);
+- #351: the input and output formats page corrected to what the code
+  does;
+- #352: the backlog run uses `gh api` for GitHub (`CLAUDE.md`);
+- #353: Save As copies a scenario's own files (SAF-1 to SAF-6);
+- #354: sensor faults reach the flight software (SF-1 to SF-4);
+- #355: the strict field test, and the fixes that it found (FA-25 to
+  FA-27);
+- #356: PDF editions, phase 2a: the user, reference and developer
+  documents (PDF-8 to PDF-13).
+
+Prepared by `docs/developer/releasing.md` sections 1 to 4, on branch
+`release/2.19.0` from `develop` at `f5b5718`. The version is 2.19.0 in
+`pyproject.toml`, `__init__.py` and the Inno Setup script. The
+CHANGELOG's Unreleased entries are under 2.19.0, with an introduction,
+Who should update and Known limits, and an empty Unreleased section
+stays above it. One change to the entries: the blank line between the
+sensor-fault entry and the Save As entry under Changed is removed, so
+that Changed is one list in the release notes. SRelD issue 63 records
+the release: 2.19.0 is prepared, not yet published, and 2.18.0 moves
+down; K-13 and K-45 are extended, and K-53 (the sun-sensor copies'
+seed, found by #354) and K-54 (a new thermal-table row that does not
+validate, found by #355) are new. The SDP, SRS, ICD (a change record
+row), CSD, SUM, `releasing.md` and `SpaceMissionStudio/README.md` name
+2.19.0. No code changed but the version strings.
+
+By the owner's instruction for this release, no file outside
+`SpaceMissionStudio/` changed. So the front-page `README.md` still
+names 2.18.0 in its version badge and its Version line. Earlier
+releases changed these two lines.
+
+The CHANGELOG heading is dated 2026-12-01, the UTC day of the
+preparation (it began at 09:35 UTC). The release check wants the
+heading's date to equal the tag's UTC day: if the tag is made on a
+later day, the heading must move to that day first.
+
+The space weather was not refreshed. `releasing.md` section 1 asks for
+a current file, so one download of CelesTrak's `SW-All.txt` was tried
+on 2026-12-01 at 09:36 UTC: CelesTrak reset the connection (`curl`
+error 35). It was not tried again. 2.19.0 so carries 2.13.0's file
+(observations to 2026-11-18, updated 2026-11-19).
+
+The file format was checked on the code with `git diff
+spacemissionstudio-v2.18.0` (the tag, on `5c0c86e`):
+- `schema/` is unchanged: the scenario file stays at schema version 8,
+  and the budgets section at its own version 3.
+- `tests/data/scenario_hashes.json`: only template 47's two hashes
+  changed (its description, SF-4); the 92 hashes of the 46 other
+  templates are unchanged.
+- Template 47 changed in one line (its description). The 46 other
+  templates and all 47 golden files are byte-identical to those at the
+  tag.
+- `packaging/` changed only in the Inno Setup script's version line;
+  `constraints.txt` is unchanged.
+
+Compatibility was checked with 2.18.0's code (`git archive
+spacemissionstudio-v2.18.0`): it opens all 47 templates as 2.19.0 saves
+them. The scenario hash test checks that 2.19.0 saves each of the 47
+byte for byte as the file it ships.
+
+CI's "Windows (MAX Python)" job still fails the Basilisk framework test
+`LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling`
+(K-45). By the owner's decision, the release pull request may be merged
+with that check red, for that framework test only.
+
+Tests on the release's code, Linux, Python 3.14, one run of `pytest
+tests -q -n 3 -p no:cacheprovider -o faulthandler_timeout=300` (the
+machine is shared, so 3 workers), its whole output kept: 6695 passed,
+19 skipped and 2 failed of 6716 (6609 passed at 2.18.0). The run ended
+in 1 h 27 min 44 s. The faulthandler printed the stacks of five tests
+that ran for more than 5 minutes on the shared machine (the golden
+outputs twice, a real LEO run's eclipses, a re-entry date and the
+spacecraft dialog's test); each of them ended, and no test hung. The tests
+imported the release's worktree (`spacemissionstudio.__file__` and the
+version 2.19.0 checked). The two failures:
+- `test_shell_chrome.py::test_a_reported_path_is_not_clipped_in_the_status_bar`,
+  which fails only in this container and on `develop` too;
+- `test_thermal_views.py::test_the_screen_plot_is_made_at_the_view_s_size_in_the_theme_by_a_worker`:
+  the flow plot's SVG was 240 px high and the view 239 px, under the
+  load of the full run. Its file ran again alone three times and passed
+  each time (18 passed). The release changed no code but the version
+  strings, so this is not a change of the release.
+
+The text changes of the release came after the start of that run, so
+the test files that read the changed documents were run again on the
+final files: 12 test files (the release check, the release notes,
+the metainfo, the writing style, the PDF documents, the scenario hashes
+and the templates among them), 589 passed. The release changed no test, so
+`docs/ui/TEST_CHANGES.md` is unchanged. The release check
+(`packaging/release_check.py`, with the commit and `git ls-remote --tags
+origin`, on 2026-12-01) passed; pip-audit and CI's result for the
+commit are checked only by the tag workflow, because they need the
+network and CI. The five compliance generators and `build_matrix.py`
+changed nothing, and `check_drds.py` found 0 problems. ruff passed.
