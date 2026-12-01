@@ -641,6 +641,8 @@ class ScenarioEditorWidget(QWidget):
             connect_while_alive(form.tabs.currentChanged, self._on_spacecraft_tab_changed, sender=form.tabs)  # K-44
         node.debounce = _Debounce(form, kind, node)
         node.debounce.settled.connect(self._on_form_settled)
+        if kind == "spacecraft":
+            form.model_edited.connect(node.debounce.poke)  # Remove the model: an edit no field shows
         if kind == "spacecraft":  # its sections are built in turn: watch each one's fields as it comes
             form.section_built.connect(self._on_section_built)
             form.value_computed.connect(lambda path, value, source, node=node:

@@ -7326,6 +7326,50 @@ line's features in the app (merged first).
   value that reads but breaks a rule (a duration of 0 s) is applied, and
   the scenario's validation says why, at the field.
 
+## A strict test of every scenario field (2026-11-30)
+
+The owner asked whether every feature that was hidden is now usable and
+editable in the scenario creator. The test of FA-7 only found each
+field's name in the GUI code. `tests/gui/test_field_editability.py`
+now changes each field through its widget and reads the scenario back.
+
+- **Decision FA-25: a field passes when a user can change it.** A page
+  of the test opens a template in the form that edits it, sets a new
+  value through each widget as a user does (a spin box, a text, each
+  item of a choice, a tick, a table cell through its delegate's editor,
+  Add and Remove), reads the scenario as Save does, and keeps what
+  changed (`tests/field_probe.py`). A value must take the value set, in
+  the unit the form shows; a choice must offer each allowed value; a list
+  of records must take Add and Remove; an optional record must be added
+  or removed by its tick. A field that always holds a record passes
+  through that record's fields. The JSON page does not count. A template
+  that lacks what a field needs gets it from a small change in the test
+  (a third spacecraft for a chief to pick, a gain table, a lock), not
+  from a new template. Each field is claimed by one page, or is on
+  `NOT_IN_A_FORM` with its reason; the page
+  `docs/reference/feature-access.md` gives the same list. Before the
+  fixes below, 480 of the 653 fields that are no record passed; now 567
+  do, and 86 have their reason.
+- **Decision FA-26: an edit no field shows is still an edit.** A
+  spacecraft's page applies its edits when one of its fields changes. A
+  tick of an optional group, a table row removed, a cell of the thermal
+  model's tables and Remove the model changed nothing the page watched,
+  so the edit was applied only with the next other one, or lost.
+  `page_tree.watch_edits` now also follows a checkable group's tick, a
+  table widget's removed rows and the cells and rows of a table of its
+  own model; Remove the model sends `model_edited`.
+- **Decision FA-27: small fixes the test found, the rest to the
+  backlog.** Unticking a part's Shown in the 3D model editor crashed the
+  app: the list was built again inside the box's own click. Now only the
+  row's text changes. A reaction wheel added with Add had no u_max, Js
+  or Omega_max and did not validate; it now starts with the examples of
+  the three. A thermal table's cell that names a kind, a node, a part, a
+  face, a material or a power load now offers the values there are, in
+  an editable choice, and a yes-or-no cell offers yes and no. A new
+  thermal row that validates needs a design choice (what each kind of
+  row starts with): it is the backlog item "Thermal tables: a new row
+  that validates".
+
 ## Documentation in Simplified Technical English, group 3: the User Manual (2026-11-30)
 
 `USER_MANUAL.md` is rewritten by the writing standard (decision DOC-1)

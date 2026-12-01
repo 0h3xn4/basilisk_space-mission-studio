@@ -59,6 +59,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QMessageBox,
     QPushButton,
+    QStyledItemDelegate,
     QTableView,
     QVBoxLayout,
     QWidget,
@@ -67,7 +68,7 @@ from PySide6.QtWidgets import (
 from ..schema import thermal as thermal_schema
 from .data_table import fit_widths
 from .theme import ROW_HEIGHT, SPACE, numeric_font, set_role
-from .widgets import EmptyStack, EmptyState, TabWidget
+from .widgets import ComboBox, EmptyStack, EmptyState, TabWidget
 
 # Column kinds: "s" text, "f" number, "f?" number or blank, "i" whole number, "b" yes/no, "L" names "a, b",
 # "R?" a range "low, high" or blank, "R" a range, "J" JSON or blank.
@@ -289,6 +290,32 @@ class RecordModel(QAbstractTableModel):
         self.endRemoveRows()
 
 
+class _ChoiceDelegate(QStyledItemDelegate):
+    """A cell with known values (a kind, a node, a material, yes or no): its editor offers them, and
+    still takes a name typed (FA-25: a choice field offers its values; the cells were free text)."""
+
+    def __init__(self, choices: Callable[[int], list], parent=None) -> None:
+        super().__init__(parent)
+        self._choices = choices  # row -> the values offered
+
+    def createEditor(self, parent, option, index):  # noqa: N802 -- Qt API name
+        combo = ComboBox(parent)
+        combo.setEditable(True)
+        combo.addItems([str(value) for value in self._choices(index.row())])
+        return combo
+
+    def setEditorData(self, editor, index) -> None:  # noqa: N802 -- Qt API name
+        text = str(index.data(Qt.ItemDataRole.EditRole) or "")
+        found = editor.findText(text)
+        if found >= 0:
+            editor.setCurrentIndex(found)
+        else:
+            editor.setEditText(text)
+
+    def setModelData(self, editor, model, index) -> None:  # noqa: N802 -- Qt API name
+        model.setData(index, editor.currentText())
+
+
 class RecordTable(QTableView):
     """A list of records of one dataclass, a row each, edited in place.
     Its columns share the page's width (a long value elided, whole on
@@ -324,7 +351,23 @@ class RecordTable(QTableView):
         for signal in (self.model_.modelReset, self.model_.rowsInserted, self.model_.rowsRemoved,
                        self.model_.dataChanged):
             signal.connect(self._fit)
+        self._delegates: list = []  # kept: a view does not own its delegates
+        for column, (name, _label, kind) in enumerate(columns):
+            if kind == "b":
+                self.set_choices(name, lambda _row: ["yes", "no"])
         self.set_records(records)
+
+    def set_choices(self, name: str, choices: Callable[[int], list]) -> None:
+        """The cells of column ``name`` offer ``choices(row)``."""
+        column = next(i for i, (field, _label, _kind) in enumerate(self.columns) if field == name)
+        delegate = _ChoiceDelegate(choices, self)
+        self._delegates.append(delegate)
+        self.setItemDelegateForColumn(column, delegate)
+
+    def column_texts(self, name: str) -> list[str]:
+        """The texts of column ``name``, row by row."""
+        column = next(i for i, (field, _label, _kind) in enumerate(self.columns) if field == name)
+        return [row[column] for row in self.model_.rows]
 
     # -- the records ------------------------------------------------------------------------------
     def set_records(self, records) -> None:
@@ -512,9 +555,69 @@ class ThermalGroup(QGroupBox):
         for page in self.pages.values():
             page.layout().addStretch(1)
         layout.addWidget(self.tabs)
+        self._offer_choices()
         self.status_label = set_role(QLabel(""), tone="secondary")
         self.status_label.setWordWrap(True)
         layout.addWidget(self.status_label)
+
+    def _offer_choices(self) -> None:
+        """The cells that name a kind, a node, a part, a face, a material or a power load offer the names
+        there are: the schema's kinds, this model's nodes, and the 3D model's parts and faces and the
+        materials of the library and the model (``thermal.context_for``)."""
+        def nodes(blank: bool = False):
+            return lambda _row: ([""] if blank else []) + self.tables["nodes"].column_texts("name")
+
+        def context():
+            spacecraft = self._spacecraft_provider() if self._spacecraft_provider else None
+            if spacecraft is None:
+                return None
+            try:
+                return thermal_schema.context_for(spacecraft)
+            except AttributeError:  # the form's own view of the spacecraft: its model and arrays, no power
+                from types import SimpleNamespace
+
+                full = SimpleNamespace(**{"power": None, "comms_pointing": None, "data_handling": None,
+                                          "solar_arrays": [], **vars(spacecraft)})
+                return thermal_schema.context_for(full)
+
+        def parts(_row):
+            found = context()
+            return sorted(found.parts) if found is not None else []
+
+        def faces(row):
+            found = context()
+            part = self.tables["faces"].column_texts("part")[row]
+            return [""] + list((found.parts.get(part) or ()) if found is not None else ())
+
+        def materials(_row):
+            found = context()
+            return [""] + (sorted(found.materials) if found is not None else [])
+
+        def loads(_row):
+            found = context()
+            return [""] + list(found.power_loads if found is not None else ())
+
+        tables = self.tables
+        for key in ("conductors", "heat_pipes", "radiative_links"):
+            tables[key].set_choices("a", nodes())
+            tables[key].set_choices("b", nodes())
+        for key in ("dissipations", "heaters"):
+            tables[key].set_choices("node", nodes())
+        tables["faces"].set_choices("node", nodes(blank=True))
+        tables["faces"].set_choices("part", parts)
+        tables["faces"].set_choices("face", faces)
+        tables["faces"].set_choices("coating", materials)
+        tables["nodes"].set_choices("material", materials)
+        tables["conductors"].set_choices("material", materials)
+        tables["conductors"].set_choices("kind", lambda _row: list(thermal_schema.CONDUCTOR_KINDS))
+        tables["dissipations"].set_choices("source", loads)
+        tables["cases"].set_choices("preset", lambda _row: list(thermal_schema.CASE_PRESETS))
+        self.environment_table.set_choices("albedo_model", lambda _row: list(thermal_schema.ALBEDO_MODELS))
+        self.solver_table.set_choices("start", lambda _row: list(thermal_schema.START_MODES))
+        self.dispersion_table.set_choices("distribution", lambda _row: list(thermal_schema.DISTRIBUTIONS))
+        self.monte_carlo_table.set_choices("case", lambda _row: (
+            [name for name in tables["cases"].column_texts("name") if name]
+            or [preset for preset in thermal_schema.CASE_PRESETS if preset]))
 
     def _listed(self, key: str, table: RecordTable, title: str, add: QPushButton, remove: QPushButton) -> EmptyStack:
         """``table``, or its empty state with Add while it has no row."""

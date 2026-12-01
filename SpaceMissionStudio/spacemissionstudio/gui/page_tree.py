@@ -36,12 +36,13 @@ change signals, and the ``changed`` signal of custom widgets.
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Callable, Iterator
 
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
-                               QHBoxLayout, QLineEdit, QListWidget, QPlainTextEdit, QSplitter, QStackedWidget,
-                               QTableWidget, QTreeWidget, QTreeWidgetItem, QWidget)
+                               QGroupBox, QHBoxLayout, QLineEdit, QListWidget, QPlainTextEdit, QSplitter, QStackedWidget,
+                               QTableView, QTableWidget, QTreeWidget, QTreeWidgetItem, QWidget)
 
 from .theme import PAGE_TREE_WIDTH, SPACE, on_change
 from .theme.items import retint, tint
@@ -354,6 +355,8 @@ _EDIT_SIGNALS = (
     (QLineEdit, "textChanged"), (QPlainTextEdit, "textChanged"), (QAbstractSpinBox, "valueChanged"),
     (QComboBox, "currentIndexChanged"), (QAbstractButton, "toggled"), (QListWidget, "itemChanged"),
     (QTableWidget, "itemChanged"),
+    # An optional group's tick adds or removes its record (a spacecraft's Power budget): an edit too.
+    (QGroupBox, "toggled"),
 )
 
 
@@ -392,8 +395,32 @@ def watch_edits(root: QWidget, callback: Callable[[], None], mark: str = "") -> 
                     connected += 1
                     if mark:
                         widget.setProperty(mark, True)
+                    if isinstance(widget, QTableWidget):  # a row removed is an edit too (a facet, an array)
+                        _follow_rows(callback, widget.model(), removed=True)
                 break
+        else:
+            if isinstance(widget, QTableView) and widget.model() is not None:
+                # A table of its own model (the thermal model's): a cell set, a row added or removed.
+                _follow_rows(callback, widget.model(), removed=True, inserted=True, data=True)
+                connected += 1
+                if mark:
+                    widget.setProperty(mark, True)
     return connected
+
+
+def _follow_rows(callback: Callable, model, removed: bool = False, inserted: bool = False,
+                 data: bool = False) -> None:
+    """``callback`` on ``model``'s row and cell signals, held weakly
+    (``widgets.connect_while_alive``: the model sends them while it is
+    deleted). Only a bound method of a QObject can be held so: the forms'
+    own callbacks are."""
+    from .widgets import connect_while_alive
+
+    if not inspect.ismethod(callback) or not isinstance(callback.__self__, QObject):
+        return
+    for wanted, signal in ((removed, model.rowsRemoved), (inserted, model.rowsInserted), (data, model.dataChanged)):
+        if wanted:
+            connect_while_alive(signal, callback)
 
 
 class _EscapeFilter(QObject):

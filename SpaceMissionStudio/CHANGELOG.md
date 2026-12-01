@@ -12,6 +12,12 @@ fixes bugs.
 
 ### Added
 
+- **A test now changes every field of the scenario in the app's forms.**
+  It opens the templates in the Scenario editor, the 3D model editor and
+  the Budgets area, sets each field through its widget as you would, and
+  checks the scenario takes the value, in the unit shown. 567 of the 653
+  fields that are not a record pass; the 86 others are listed with their
+  reason on the [feature access](docs/reference/feature-access.md) page.
 - **A page lists every file the app reads and writes.** The new page
   [Input and output formats](docs/reference/io-formats.md) gives each
   file's format and standard (CCSDS OPM, OMM, OEM and AEM, IDM-CIC, OBJ,
@@ -81,6 +87,17 @@ fixes bugs.
   below 4 states, and a Lagrange OEM of degree 7 needs 8 states.
   `pointing.csv` also has `range_rate_m_s`, some derived series are in deg
   or deg/s, and only the planned attitude goes out as an AEM.
+- **An optional group's tick, a removed table row, a thermal cell and
+  Remove the model now count as edits.** On a spacecraft's page they
+  were applied only with your next other edit, so a save right after
+  them lost them.
+- **Unticking a part's Shown in the 3D model editor no longer crashes
+  the app.**
+- **A reaction wheel added with Add is valid at once.** It starts with a
+  maximum torque, a rotor inertia and a maximum speed.
+- **The thermal model's tables offer their choices.** A conductor's
+  kind, a node, a part, a face, a coating or material and a power load
+  are picked from a list, and yes-or-no cells offer yes and no.
 
 ## 2.18.0 (2026-11-30)
 
