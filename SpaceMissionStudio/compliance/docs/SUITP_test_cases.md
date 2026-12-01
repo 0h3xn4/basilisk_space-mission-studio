@@ -6142,7 +6142,7 @@ Levels: *unit* runs without Basilisk or Qt; *integration* runs a Basilisk simula
 | `test_the_audit_header_does_not_say_that_nothing_was_done` | The Phase 0 audit's status line says that 2.0.0 implemented most of its plan and points to the CHANGELOG and the design (TR-7). | - | unit |
 | `test_each_owner_decision_is_recorded_and_named_in_the_design` | TR-1 to TR-5 (the owner's answers of 2026-12-01) each have a decisions entry and a row in the design's first section. | - | unit |
 | `test_every_release_is_in_the_backlog_as_slices_of_at_most_8_hours` | R1a to R6 are under "Next release" as slices (TR-8), in the releases' order, each of at most about 8 hours, with a goal, files, tests, done criteria, and "After:" ids that exist (a done slice is named in "Done"). | - | unit |
-| `test_the_transparency_slices_come_after_every_other_item` | The owner's order (TR-8): every other item of "Next release" comes before the first transparency slice, and R1a's slices are marked as in progress, so that the weekly run skips them. | - | unit |
+| `test_the_transparency_slices_come_after_every_other_item` | The owner's order (TR-8): every other item of "Next release" comes before the first transparency slice; a slice marked as in progress names its branch and date, so that the weekly run skips it. | - | unit |
 | `test_the_design_holds_no_local_paths` | The design is a repository document: no path of a developer's machine or session. | - | unit |
 
 ### `tests/test_two_body_validation.py`
