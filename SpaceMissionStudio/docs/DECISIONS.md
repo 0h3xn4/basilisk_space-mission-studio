@@ -8013,3 +8013,72 @@ the loop. No template has one, so no golden file changes
   (`docs/changes.md`). Its golden file does not change: the template
   flies Sun-safe pointing from the true Sun direction and has no torque
   rods.
+
+## Transparency, part 2: the owner's answers (2026-12-01)
+
+Testers say the app is a black box: they did not find the tools of
+2.0.0, found them too shallow, and saw that the tools stop at the edge
+of the simulation. The plan, `docs/developer/transparency-design.md`,
+had five open questions. The owner answered them on 2026-12-01.
+
+- **Decision TR-1: "Trace every number" comes first.** Release R1a (the
+  trace core) is built first, then R1b (coverage and the deep trace),
+  then R2 to R6 in the design's order. **Why:** each other release
+  explains or changes numbers; a user must first see where a number
+  comes from.
+- **Decision TR-2: the exported script shows the real Basilisk calls.**
+  The script is the Basilisk-level script (R3b), not only the API call
+  with marked values (R3a). So the R2 pipeline, with its build journal,
+  comes before the R3 script; R3a is a step inside R3. **Why:** a script
+  that hides the Basilisk calls is one more black box.
+- **Decision TR-3: reproduction within 1e-6, relative.** An exported
+  script and a deep trace must reproduce a run within 1e-6 of each
+  series' scale, as `spacemissionstudio reproduce` compares. Bitwise
+  equality is not required. **Why:** bitwise equality forces the script
+  to follow the build's exact call order and holds only on one machine;
+  1e-6 is the tolerance users already rely on.
+- **Decision TR-4: step and inspect is a separate debug-run mode.** A
+  normal run carries no watch probe and no decision log. The decision
+  logs of the controllers (the plan's kind E traces) therefore move from
+  R1a to the debug run of R5. R1a gives a logged series its lineage
+  (which module logged it and what configured it), which costs nothing
+  per step. **Why:** normal runs, Monte Carlo batches included, keep
+  their speed and their memory.
+- **Decision TR-5: Python overrides live in installed plugins only.**
+  The scenario file holds no override code. Edits to the scenario values
+  in a script's marked section come back into the app; other custom code
+  stays in a plugin or in a script block of the mission sequence, and an
+  edit outside the marked sections is refused with that reason. **Why:**
+  a scenario file stays data that can be shared without running code;
+  plugins already have the consent and the version records.
+- **Decision TR-6: the plan is a developer document.** The design is
+  `docs/developer/transparency-design.md`, checked by the writing test.
+  R1a is cut into pull requests, one slice each (design section 8).
+  **Why:** each slice can be reviewed and passes the checks on its own.
+- **Decision TR-7: the audit's header says what happened.** The header
+  of `docs/transparency_audit.md` said that nothing was implemented. It
+  now says that 2.0.0 implemented most of its section 9, points to the
+  CHANGELOG and the design, and says that the line references describe
+  the code of 2026-10-29. The body is unchanged. **Why:** a tester read
+  the old header and got a wrong picture; the body is a dated record.
+- **Decision TR-8: the releases are weekly backlog slices (the owner,
+  2026-12-01).** R1a to R6 go into `BACKLOG.md` "Next release" as
+  ordered slices of at most about 8 hours, each with its goal, files,
+  tests, done criteria and "After:" ids (`TR-R1a-01` to `TR-R6-21`), so
+  that the scheduled weekly run works on them continuously. The owner set
+  the order of "Next release": PDF phase 2b (in progress on another
+  branch) and the thermal tables' new row; the four small items moved
+  from "Later" (the theme switch's JSON error, the texts that name a
+  place differently with the flight-software export's `TRACEABILITY.md`,
+  the sun-sensor copies' seed, template 43's note with its hashes); a new
+  item to attach the PDF editions to each release; the project file, the
+  pointing budget's scope C and Monte Carlo phase C, moved from "Later"
+  and cut into slices; then the transparency slices. Scope D of the
+  pointing budget stays in "Later". The slices of R1a that this work
+  builds are marked **In progress**; `CLAUDE.md` now says that the run
+  skips such an item, skips an item whose "After:" slice is not done,
+  works in order, and may stop near the end of its budget. The choices a
+  slice would otherwise ask for are in the design's section 9.1 (for
+  example: the templates' descriptions do not change for TR-R1a-27).
+  **Why:** the owner's request; a weekly run cannot finish a 20-hour
+  item, and a slice that needs no choice can be done unattended.

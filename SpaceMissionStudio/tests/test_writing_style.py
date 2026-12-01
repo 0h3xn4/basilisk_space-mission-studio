@@ -147,6 +147,7 @@ GROUP_5 = (
     "docs/developer/thermal-decisions.md",
     "docs/developer/thermal-design.md",
     "docs/developer/thermal-progress.md",
+    "docs/developer/transparency-design.md",
     "docs/developer/upstream-sync.md",
     "docs/developer/windows-views-design.md",
     "packaging/legal/README.md",

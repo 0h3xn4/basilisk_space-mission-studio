@@ -12,6 +12,15 @@ fixes bugs.
 
 ### Added
 
+- **A plan to make every number traceable.** Testers told us the app
+  still feels like a black box: the explain tools are hard to find, too
+  shallow, and stop where Basilisk starts. The new developer page
+  [Transparency, part 2](docs/developer/transparency-design.md) sets out
+  what exists, what is missing and six releases to close the gap, with
+  the owner's answers to its open questions (decisions TR-1 to TR-5).
+  The first release, "Trace every number", is under way. The old
+  transparency audit no longer claims that nothing of it was built: its
+  header now points to what 2.0.0 delivered.
 - **A test now changes every field of the scenario in the app's forms.**
   It opens the templates in the Scenario editor, the 3D model editor and
   the Budgets area, sets each field through its widget as you would, and
