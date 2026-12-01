@@ -1,7 +1,11 @@
 # Transparency audit (Phase 0)
 
-**Status:** for review. No code has been changed. Nothing in this document has been implemented
-yet. The implementation plan (Section 9) waits for your review.
+**Status:** historical record. Release 2.0.0 ("A glass box", 2026-11-03) implemented most of
+Section 9; [`CHANGELOG.md`](../CHANGELOG.md) lists what it did, release by release. The rest of the
+work, and what testers found after 2.0.0, is in the
+[transparency design](developer/transparency-design.md) (part 2, 2026-12-01). The findings below
+describe the code of 2026-10-29: file and line references can be out of date. This is a code audit
+for developers, not a user guide; the user's page is the [User Manual](../USER_MANUAL.md).
 
 **Scope:** SpaceMissionStudio 1.3.1+ (develop at 20d80d67a, 2026-10-29), the whole package
 `spacemissionstudio/`: engine, schema, CLI, GUI, flight-software export, SIL and 3D models. About

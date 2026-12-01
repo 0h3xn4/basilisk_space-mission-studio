@@ -66,6 +66,15 @@ schema version 8, so 2.18.0 opens every file that 2.19.0 saves.
   link between two pages of the same PDF jumps inside the PDF. The
   decision and progress logs of the developer pages stay out: they are
   records, not guides.
+- **A plan to make every number traceable.** Testers told us the app
+  still feels like a black box: the explain tools are hard to find, too
+  shallow, and stop where Basilisk starts. The new developer page
+  [Transparency, part 2](docs/developer/transparency-design.md) sets out
+  what exists, what is missing and six releases to close the gap, with
+  the owner's answers to its open questions (decisions TR-1 to TR-5).
+  The first release, "Trace every number", is under way. The old
+  transparency audit no longer claims that nothing of it was built: its
+  header now points to what 2.0.0 delivered.
 
 ### Changed
 
