@@ -198,7 +198,7 @@ download later in **Settings › Reference data**. Home looks like this:
 
 ![Home: the navigation rail on the left; Start from scratch, Open and the recent scenarios; the template cards in groups by category, with the category list and the filter above them; template 22 selected and its description on the right](docs/images/load_scenario_tab.png)
 
-The parts of the window:
+### The parts of the window
 
 * The **navigation rail** at the left holds the areas of the app, from
   top to bottom (`Ctrl+1` to `Ctrl+7`):
@@ -334,6 +334,9 @@ The parts of the window:
   the rail and its page. When the window is too short for the area
   names, the rail shows only the icons. Hold the pointer on an icon to
   see its name.
+
+### Fields, menus and the command palette
+
 * **Fields show their unit after the number**: "550.0 km", "97.59°",
   "1.000 m²". A field without a unit is a plain number (a coefficient,
   a fraction). This manual and the messages of the app name a field with
@@ -385,6 +388,9 @@ The parts of the window:
   filter** field at its top. Type while the list is open: only the
   entries that contain your text stay. The first entry is selected. The
   arrow keys move, `Enter` selects, and `Esc` closes.
+
+### The panels
+
 * The **Inspector** panel at the right (`Ctrl+I`) shows the field that
   you are in: its value, the range that it accepts and its help. A
   button or a tab shows nothing there. A new window narrower than 1440
@@ -476,6 +482,9 @@ The parts of the window:
   The app remembers the layout (the panels, the rail, the positions of the dividers) for each
   scenario file. When you open the file again, its layout comes back. A
   file without a layout keeps the layout on the screen.
+
+### The top bar, the notes and the status bar
+
 * The **top bar** goes across the window, under the menu bar and above
   the panels. At its left, it shows these items:
   * the name of the scenario;
@@ -540,6 +549,8 @@ The parts of the window:
   * up to when the Earth orientation data has high accuracy;
   * the frames that runs use (EME2000 for orbits and results, ITRF93 or
     IAU_EARTH for ground stations, UTC for dates).
+
+### Home: recent scenarios and templates
 
 The app opens on **Home** because the first step for all users is to
 choose a start point. You can use a template as it is, or edit it into
