@@ -50,6 +50,11 @@ def _next_release() -> str:
     return backlog.split("## Next release", 1)[1].split("\n## ", 1)[0]
 
 
+def _done() -> str:
+    backlog = (_TOOL / "BACKLOG.md").read_text(encoding="utf-8")
+    return backlog.split("## Done", 1)[1].split("\n## ", 1)[0]
+
+
 def _slices(text: str) -> dict[str, str]:
     """{slice id: its item text} of the transparency slices."""
     found = {}
@@ -63,11 +68,13 @@ def _slices(text: str) -> dict[str, str]:
 def test_every_release_is_in_the_backlog_as_slices_of_at_most_8_hours():
     """R1a to R6 are under "Next release" as slices (TR-8), in the
     releases' order, each of at most about 8 hours, with a goal, files,
-    tests, done criteria, and "After:" ids that exist."""
+    tests, done criteria, and "After:" ids that exist (a done slice is
+    named in "Done")."""
     slices = _slices(_next_release())
+    done = set(re.findall(r"TR-R\d[ab]?-\d\d", _done()))
     releases = [re.match(r"TR-(R\d[ab]?)-", sid).group(1) for sid in slices]
     order = ["R1a", "R1b", "R2", "R3", "R4", "R5", "R6"]
-    assert sorted(set(releases), key=order.index) == order
+    assert sorted(set(releases), key=order.index)[1:] == order[1:]
     assert releases == sorted(releases, key=order.index), "the releases are in order"
     for sid, item in slices.items():
         hours = int(re.search(r"About\s+(\d+)\s+hours", item).group(1))
@@ -76,8 +83,8 @@ def test_every_release_is_in_the_backlog_as_slices_of_at_most_8_hours():
             assert re.search(part, item), (sid, part)
         after = re.search(r"After:\s+(.*?)\.\s", item, re.S).group(1)
         for name in re.split(r",\s+", after):
-            assert name == "none" or name in slices or re.fullmatch(r"[A-Z]+-[A-Z0-9-]+", name), (sid, name)
-            if name.startswith("TR-"):
+            assert name == "none" or name in slices or name in done, (sid, name)
+            if name.startswith("TR-") and name not in done:
                 assert name in slices and list(slices).index(name) < list(slices).index(sid), (sid, name)
 
 
@@ -86,11 +93,11 @@ def test_the_transparency_slices_come_after_every_other_item():
     before the first transparency slice, and R1a's slices are marked as
     in progress, so that the weekly run skips them."""
     text = _next_release()
-    first = text.index("**TR-R1a-01")
+    first = re.search(r"\*\*TR-R1a-\d\d", text).start()
     assert "come after every item above" in text[:first]
     for sid, item in _slices(text).items():
         assert sid.startswith("TR-R1a-") == ("**In progress**" in item), sid
-    rest = text[first:]
+    rest = text[text.rindex("\n- ", 0, first):]
     assert all(m.startswith("**") for m in re.findall(r"^- (\S+)", rest, re.M))
     assert not re.search(r"^- (?!\*\*)", rest, re.M), "only slices after the first transparency slice"
 

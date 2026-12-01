@@ -63,7 +63,7 @@ from ..config import models
 from ..schema.scenario import GroundStationConfig, RFLinkConfig
 from . import gaseous_attenuation as gases
 from .results import ResultSet, ResultsError, TimeSeries
-from .trace import Quantity, Trace
+from .trace import ModelChoice, Quantity, Trace
 
 _C_LIGHT_M_S = constants.SPEED_OF_LIGHT_M_S  # [m/s]
 _K_BOLTZMANN_DBW_HZ = -228.6  # [dBW/K/Hz] 10*log10(1.380649e-23)
@@ -347,12 +347,13 @@ def link_budget_traces(range_m: float, rf_link: RFLinkConfig, ground_station: Gr
         inputs=(Quantity("transmitter power", "P_tx", rf_link.tx_power_w, "[W]", f"{rf}.tx_power_w"),
                 Quantity("antenna peak gain", "G_tx", peak_gain_dbi(rf_link), "[dBi]", peak_source),
                 Quantity("implementation loss", "L_impl", rf_link.implementation_loss_db, "[dB]",
-                         f"{rf}.implementation_loss_db")))}
+                         f"{rf}.implementation_loss_db")), equation_id="link.eirp")}
     traces["fspl"] = Trace(
         "Free-space path loss", "FSPL", b.fspl_db, "[dB]", "FSPL = 20 log10(4 pi r f / c)", _LINK_EQUATION,
         inputs=(Quantity("slant range", "r", range_m, "[m]", range_source),
                 Quantity("frequency", "f", rf_link.frequency_hz, "[Hz]", f"{rf}.frequency_hz"),
-                Quantity("speed of light", "c", _C_LIGHT_M_S, "[m/s]", "constant: SPEED_OF_LIGHT_M_S")))
+                Quantity("speed of light", "c", _C_LIGHT_M_S, "[m/s]", "constant: SPEED_OF_LIGHT_M_S")),
+                equation_id="link.free_space_loss")
     angle = Quantity("angle between the boresight and the station", "theta", pointing_error_deg, "[deg]",
                      pointing_source)
     if rf_link.antenna_pattern == "fixed" and rf_link.antenna_beamwidth_deg is not None:
@@ -364,10 +365,12 @@ def link_budget_traces(range_m: float, rf_link: RFLinkConfig, ground_station: Gr
                                  Quantity("coefficient", "k", rule("pointing_loss_coeff_db", scenario), "[dB]",
                                           "parameter: link.pointing_loss_coeff_db"),
                                  Quantity("largest loss", "L_max", rule("max_pointing_loss_db", scenario), "[dB]",
-                                          "parameter: link.max_pointing_loss_db")))
+                                          "parameter: link.max_pointing_loss_db")),
+                                          equation_id="link.pointing_loss_main_lobe")
     elif rf_link.antenna_pattern == "fixed":
         pointing = Trace("Pointing loss", "L_point", b.pointing_loss_db, "[dB]", "L_point = 0",
-                         "no beamwidth given: the gain is the peak in every direction", inputs=(angle,))
+                         "no beamwidth given: the gain is the peak in every direction", inputs=(angle,),
+                         equation_id="link.pointing_loss_none")
     else:
         pointing = Trace("Pointing loss", "L_point", b.pointing_loss_db, "[dB]", "L_point = G_tx - G(theta)",
                          "the antenna pattern: cos^n(theta), n from the peak gain (Balanis, Antenna Theory, ch. 2)"
@@ -376,7 +379,8 @@ def link_budget_traces(range_m: float, rf_link: RFLinkConfig, ground_station: Gr
                                                  peak_source)),
                          intermediates=(Quantity("gain toward the station", "G(theta)",
                                                  float(antenna_gain_dbi(rf_link, pointing_error_deg)), "[dBi]",
-                                                 f"computed: the {rf_link.antenna_pattern} pattern"),))
+                                                 f"computed: the {rf_link.antenna_pattern} pattern"),),
+                                                 equation_id="link.pointing_loss_pattern")
     traces["pointing_loss"] = pointing
     zenith_terms = atmospheric_zenith(rf_link, scenario)
     losses = (Quantity("EIRP", "EIRP", b.eirp_dbw, "[dBW]", "trace: EIRP"),
@@ -395,40 +399,44 @@ def link_budget_traces(range_m: float, rf_link: RFLinkConfig, ground_station: Gr
             f"{found.title} (plugin {found.plugin}): " + "; ".join(found.references),
             inputs=(Quantity("elevation", "theta", elevation_deg, "[deg]", elevation_source),
                     Quantity("frequency", "f", rf_link.frequency_hz, "[Hz]", "scenario: rf_link.frequency_hz")),
-            notes=(found.method,))
+            notes=(found.method,), equation_id="link.atmospheric_loss_plugin",
+            model=ModelChoice(gases.CHOICE, found.name, found.plugin))
         losses += (Quantity("atmospheric gases", "A_gas", b.atmospheric_loss_db, "[dB]", "trace: Atmospheric gases"),)
         received_equation = "C = EIRP - FSPL - L_point - A_gas + G_rx"
     traces["received"] = Trace(
         "Received power", "C", b.received_dbw, "[dBW]", received_equation, _LINK_EQUATION,
         inputs=losses + (Quantity("station receive gain", "G_rx", ground_station.rx_antenna_gain_dbi, "[dBi]",
-                                  f"{gs}.rx_antenna_gain_dbi"),))
+                                  f"{gs}.rx_antenna_gain_dbi"),), equation_id="link.received_power")
     traces["n0"] = Trace(
         "Noise density", "N0", b.n0_dbw_hz, "[dBW/Hz]", "N0 = 10 log10(k_B) + 10 log10(T_sys)", _LINK_EQUATION,
         inputs=(Quantity("Boltzmann's constant", "10 log10(k_B)", _K_BOLTZMANN_DBW_HZ, "[dBW/K/Hz]",
                          "constant: 10 log10(1.380649e-23 J/K), rounded to -228.6 as link budgets write it"),
                 Quantity("system noise temperature", "T_sys", ground_station.system_noise_temp_k, "[K]",
-                         f"{gs}.system_noise_temp_k")))
+                         f"{gs}.system_noise_temp_k")), equation_id="link.noise_density")
     traces["cn0"] = Trace(
         "Carrier to noise density", "C/N0", b.cn0_db_hz, "[dB-Hz]", "C/N0 = C - N0", _LINK_EQUATION,
         inputs=(Quantity("received power", "C", b.received_dbw, "[dBW]", "trace: Received power"),
-                Quantity("noise density", "N0", b.n0_dbw_hz, "[dBW/Hz]", "trace: Noise density")))
+                Quantity("noise density", "N0", b.n0_dbw_hz, "[dBW/Hz]", "trace: Noise density")),
+                equation_id="link.carrier_to_noise")
     traces["ebno"] = Trace(
         "Energy per bit to noise density", "Eb/N0", b.ebno_db, "[dB]", "Eb/N0 = C/N0 - 10 log10(R_b)", _LINK_EQUATION,
         inputs=(Quantity("carrier to noise density", "C/N0", b.cn0_db_hz, "[dB-Hz]",
                          "trace: Carrier to noise density"),
-                Quantity("data rate", "R_b", rf_link.data_rate_bps, "[bit/s]", f"{rf}.data_rate_bps")))
+                Quantity("data rate", "R_b", rf_link.data_rate_bps, "[bit/s]", f"{rf}.data_rate_bps")),
+                equation_id="link.energy_per_bit")
     traces["margin"] = Trace(
         "Link margin", "M", b.margin_db, "[dB]", "M = Eb/N0 - (Eb/N0)_req", _LINK_EQUATION,
         inputs=(Quantity("energy per bit to noise density", "Eb/N0", b.ebno_db, "[dB]",
                          "trace: Energy per bit to noise density"),
                 Quantity("required Eb/N0", "(Eb/N0)_req", rf_link.required_ebno_db, "[dB]",
-                         f"{rf}.required_ebno_db")))
+                         f"{rf}.required_ebno_db")), equation_id="link.margin")
     required = rule("required_margin_db", scenario)  # [dB]
     traces["closes"] = Trace(
         "The link closes", "closes", "yes" if link_closes(b.margin_db, scenario) else "no", "[-]",
         "closes: M >= M_req", "SpaceMissionStudio's rule (docs/models/link-data-and-power.md)",
         inputs=(Quantity("link margin", "M", b.margin_db, "[dB]", "trace: Link margin"),
-                Quantity("required margin", "M_req", required, "[dB]", "parameter: link.required_margin_db")))
+                Quantity("required margin", "M_req", required, "[dB]", "parameter: link.required_margin_db")),
+                equation_id="link.closes")
     return traces
 
 
@@ -469,7 +477,7 @@ def _atmospheric_trace(value_db: float, rf_link: RFLinkConfig, zenith_terms: gas
                      "computed: Annex 2 eq. (37), Table 4"),
             Quantity("elevation used", "theta_used", used_deg, "[deg]",
                      f"computed: max(theta, {gases.MIN_ELEVATION_DEG:g} deg)")),
-        notes=notes)
+        notes=notes, equation_id="link.atmospheric_loss_itu", model=ModelChoice(gases.CHOICE, "itu_r_p676"))
 
 
 def link_margin_series(result: ResultSet, ground_station_name: str, spacecraft_name: str,

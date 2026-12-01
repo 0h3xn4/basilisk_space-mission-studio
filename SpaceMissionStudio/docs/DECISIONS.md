@@ -8186,3 +8186,52 @@ had five open questions. The owner answered them on 2026-12-01.
   example: the templates' descriptions do not change for TR-R1a-27).
   **Why:** the owner's request; a weekly run cannot finish a 20-hour
   item, and a slice that needs no choice can be done unattended.
+
+## Trace every number, slices TR-R1a-01 and TR-R1a-02: the trace record version 2 and the equation catalogue (2026-12-01)
+
+Design `docs/developer/transparency-design.md` section 5.2.
+
+- **Decision TR-9: the catalogue holds the general form; the trace keeps
+  its own text.** `engine/equations.py` has one entry per equation: id,
+  title, the general form, the result's symbol and unit, the reference
+  and the anchor of its section in `docs/models/`. A trace names its
+  entry by `equation_id` but keeps its own `equation` text, which can
+  hold the case at hand (a plugin's model name, the disposal kind, the
+  sweep that gave a value). The catalogue does not repeat the inputs'
+  symbols: the trace has each input's symbol and unit. **Why:** the
+  `--explain` text and the records stay as they were, the general form
+  is written once, and the app can open the model page from the id.
+- **Decision TR-10: the code of a trace is found, not written.** A new
+  `Trace` without `code` takes the module and function of its caller,
+  past functions marked `@trace.helper` (`_sum_trace`, the budget's
+  `add`, `_entered_trace`, `_flown_trace`, the summary's `add`) and
+  lambdas. The code objects are compared by `id` (a code object hashes
+  its whole body); each (module, function) shares one `Code`. Measured:
+  a budget with every contributor takes about 0.1 ms longer (about 1.0
+  against 0.9 ms; 14 000 traces in 200 budgets); the link budget and the
+  run summary differ by less than the noise. No simulation step changes.
+  **Why:** 56 sites name their code without an edit each, and a new
+  producer cannot forget it.
+- **Decision TR-11: a ref is read from the source text.** `Quantity.ref`
+  is optional; `Quantity.link` gives it, or the ref that the source text
+  names: `scenario:` a field of the scenario or of a spacecraft (checked
+  against the schema), `parameter:` a registered parameter, `constant:`
+  a name of `constants.py`, `last run:` the series' name (and `column N`),
+  `trace:` the quantity of another trace. A description ("the orbit
+  thruster's isp_s") or an unknown name gives none. Of the 223 such
+  sources in a budget, a link budget and a run summary, all but the
+  rounded Boltzmann constant give a ref. **Why:** the existing producers
+  give navigable sources without a change, and a producer can still set
+  an explicit ref (a series sample with its index).
+- **Decision TR-12: version 2 adds keys, never removes one.** `to_dict`
+  writes `trace_version` 2 and keeps every key of version 1; `from_dict`
+  reads both. `id` stays empty until a container names the trace (the
+  `trace.json` slice); `kind` is `analysis` for all producers today.
+  The golden fingerprints leave traces out (`tests/golden_capture.py`),
+  so no golden file changes. **Why:** older readers of the records keep
+  working.
+- **Decision TR-13: two selectable models fill `model`.** The solar
+  degradation and the atmospheric gases name the parameter, the model
+  and its plugin. The margin policy changes only parameters, which the
+  inputs already name with "(set by ...)". **Why:** these are the two
+  traces whose equation depends on a model choice.

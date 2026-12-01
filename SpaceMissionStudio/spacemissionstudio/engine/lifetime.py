@@ -777,7 +777,7 @@ def end_of_life(scenario, spacecraft_name: str, result=None, deorbit_perigee_km:
     added = " + ".join(q.symbol for q in mass_inputs if q.symbol != "m_burn")
     traces["mass"] = Trace("Mass during the decay", "m", mass_kg, "[kg]",
                            f"m = {added}" + (" - m_burn" if plan is not None else ""), "the scenario",
-                           inputs=tuple(mass_inputs))
+                           inputs=tuple(mass_inputs), equation_id="lifetime.mass")
     drag_coeff_asked = drag_coeff
     area_m2, own_cd = drag_properties(spacecraft)
     cd_source = ("option: the drag coefficient asked for (lifetime --drag-coeff, the End of Life page; default "
@@ -792,7 +792,8 @@ def end_of_life(scenario, spacecraft_name: str, result=None, deorbit_perigee_km:
                 Quantity("drag area", "A", area_m2, "[m^2]",
                          "scenario: the facets' total area / 4 (tumbling average)" if spacecraft.facets
                          else "scenario: drag_area_m2"),
-                Quantity("mass", "m", mass_kg, "[kg]", "trace: Mass during the decay")))
+                Quantity("mass", "m", mass_kg, "[kg]", "trace: Mass during the decay")),
+                equation_id="lifetime.ballistic_coefficient")
     start_utc = _parse_utc(scenario.epoch_utc) + timedelta(seconds=elapsed_s)
     density, horizon_years, warnings = density_for_scenario(scenario, start_utc, max_years,
                                                             forecast_percentile=forecast_percentile)
@@ -811,7 +812,7 @@ def end_of_life(scenario, spacecraft_name: str, result=None, deorbit_perigee_km:
                                     Quantity("lifetime", "L", lifetime.lifetime_years, "[year]",
                                              "trace: Orbital lifetime"),
                                     Quantity("re-entered within the look-ahead", "reentered", lifetime.reentered, "[-]",
-                                             "trace: Orbital lifetime")))
+                                             "trace: Orbital lifetime")), equation_id="lifetime.disposal_rule")
     return EndOfLife(lifetime, result is not None, mass_kg, plan, area_m2, drag_coeff,
                      getattr(density, "data_files", {}), traces,
                      {"max_years": max_years, "forecast_percentile": forecast_percentile,
@@ -829,7 +830,7 @@ def _orbit_trace(quantity: str, orbit: MeanOrbit, source: str, how: str) -> Trac
                  intermediates=(Quantity("apogee height", "h_a", orbit.apogee_altitude_km, "[km]",
                                          "computed: a (1 + e) - R"),
                                 Quantity("inclination", "i", math.degrees(orbit.inclination_rad), "[deg]",
-                                         "computed: as a")))
+                                         "computed: as a")), equation_id="lifetime.perigee_height")
 
 
 def _deorbit_trace(orbit: MeanOrbit, plan: DeorbitPlan, mass_kg: float, isp_s: float) -> Trace:
@@ -854,7 +855,8 @@ def _deorbit_trace(orbit: MeanOrbit, plan: DeorbitPlan, mass_kg: float, isp_s: f
                  intermediates=(Quantity("perigee height reached", "h_p", plan.perigee_km, "[km]", "computed"),
                                 Quantity("propellant burned", "m_burn", plan.propellant_kg, "[kg]",
                                          "computed: m (1 - exp(-dV / (Isp g0)))")),
-                 notes=() if plan.sufficient else ("not enough propellant: the perigee stays higher than asked",))
+                 notes=() if plan.sufficient else ("not enough propellant: the perigee stays higher than asked",),
+                 equation_id="lifetime.deorbit_burn")
 
 
 def _lifetime_trace(lifetime: LifetimeResult, scenario, orbit_trace: Trace, ballistic_m2_kg: float, max_years: float,
@@ -887,7 +889,7 @@ def _lifetime_trace(lifetime: LifetimeResult, scenario, orbit_trace: Trace, ball
                        Quantity("re-entered", "reentered", lifetime.reentered, "[-]", "computed: h_p <= h_re"),
                        Quantity("last perigee", "h_p_end", float(lifetime.perigee_altitude_km[-1]), "[km]",
                                 "computed")),
-        notes=tuple(lifetime.warnings))
+        notes=tuple(lifetime.warnings), equation_id="lifetime.orbital_lifetime")
 
 
 def _orbit_after_retro_burn(orbit: MeanOrbit, delta_v_m_s: float) -> MeanOrbit:

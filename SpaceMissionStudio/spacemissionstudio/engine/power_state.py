@@ -76,14 +76,14 @@ def battery_traces(result: ResultSet, spacecraft: str, capacity_wh: float | None
             "Battery charge", "E", charge[0], "[W*h]", "E = the battery's stored energy, as recorded", _REFERENCE,
             inputs=(Quantity("stored energy", "E", charge[0], "[W*h]", charge[1]),),
             notes=("The run records Basilisk's storageLevel [W*s] divided by 3600.",
-                   "Basilisk holds it between 0 and the capacity."))
+                   "Basilisk holds it between 0 and the capacity."), equation_id="power.battery_charge")
     if net is not None:
         traces["net_power"] = Trace(
             "Net power", "P_net", net[0], "[W]", "P_net = the power into the battery less the power drawn, as "
             "recorded", _REFERENCE,
             inputs=(Quantity("net power", "P_net", net[0], "[W]", net[1]),),
             notes=("Basilisk's simpleBattery sums the solar panels' power and the loads' power draw (negative).",
-                   "Negative: the battery is discharging."))
+                   "Negative: the battery is discharging."), equation_id="power.net_power")
     if charge is not None and capacity_wh is not None and capacity_wh > 0:
         soc = state_of_charge_pct(charge[0], capacity_wh)  # [%]
         traces["state_of_charge"] = Trace(
@@ -91,5 +91,5 @@ def battery_traces(result: ResultSet, spacecraft: str, capacity_wh: float | None
             "SpaceMissionStudio's dashboard (docs/models/reading-results.md)",
             inputs=(Quantity("battery charge", "E", charge[0], "[W*h]", "trace: Battery charge"),
                     Quantity("battery capacity", "E_cap", capacity_wh, "[W*h]",
-                             "scenario: spacecraft.power.battery_capacity_wh")))
+                             "scenario: spacecraft.power.battery_capacity_wh")), equation_id="power.state_of_charge")
     return traces
