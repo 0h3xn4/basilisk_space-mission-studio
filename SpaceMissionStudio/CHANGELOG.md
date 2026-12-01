@@ -86,6 +86,17 @@ fixes bugs.
   `point_trace.at(result, name, column, time_s=...)`; the app's "Why this
   value?" uses it in a later step. The model page
   [Reading a run's results](docs/models/reading-results.md) explains it.
+- **"How was this computed?" on the focused number, and "Why this
+  value?" on the plots' readout.** Press `Ctrl+Shift+I` (View › How Was
+  This Computed?) on a card of the run's Overview, or use its context
+  menu, and the Calculation panel shows its trace. Right-click a row of
+  the readout beside the plots and choose "Why this value?" to see how
+  that value at the time cursor came about: the sample it comes from, or
+  the interpolation between two samples, and how the series was made. The
+  panel now also names the equation's catalogue entry and model page,
+  the model in effect and the code that computed the number, offers
+  "Copy JSON", and has a "Go to" button that opens a parameter on the
+  Assumptions page or a series' plot at the sample.
 
 ### Changed
 

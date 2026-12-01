@@ -194,7 +194,9 @@ from . import plot_page, units
 from .background_threads import wait_for_pandas
 from .flow_layout import FlowLayout
 from .plot_catalog import ACCESS_TIMELINE, PlotCatalog
-from .readout_panel import ReadoutPanel, value_at
+from . import trace_affordance
+from .calculation_panel import Explanation
+from .readout_panel import ReadoutPanel, _is_stepped, value_at
 from .feedback import report
 from .theme import SERIES_COLORS, SIZE, SPACE, TOKENS, WEB_FONT_STACK, on_change, set_role
 from .theme import plotly_template as pt
@@ -576,6 +578,9 @@ class ResultsWidget(QWidget):
     # window's File › Export Reproduction Bundle... and Export Ephemeris as CCSDS OEM... follow it (FA-4).
     run_exports_changed = Signal(bool)
     run_requested = Signal()  # the empty state's Run, before the first run (FA-6)
+    # "Why this value?" on a readout row (gui.trace_affordance, slice TR-R1a-16): a
+    # gui.calculation_panel.Explanation with the point's trace (engine.point_trace).
+    calculation_requested = Signal(object)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -821,6 +826,9 @@ class ResultsWidget(QWidget):
         self._page_dir = temp_folders.temporary_directory(temp_folders.PLOT_PAGE)
         self._load_shell()
         self.readout = ReadoutPanel()
+        self._readout_points: list = []  # per readout row: (series name, column, stepped) or None for a title
+        trace_affordance.install(self.readout.table, self.readout_explanation, self.calculation_requested.emit,
+                                 text="Why this value?")
         # The catalog over the readout, beside the grid: the plots keep the
         # width (at 1280 px with the side panel open the pane is ~880 px).
         self.side_splitter = QSplitter(Qt.Orientation.Vertical)
@@ -1931,6 +1939,42 @@ class ResultsWidget(QWidget):
         literals = [self.cursor_x_literal(i) for i in range(len(self.figures))]
         self.web_view.page().runJavaScript(plot_page.cursor_script(literals, TOKENS['accent']))
 
+    @property
+    def result(self):
+        """The run shown (an ``engine.results.ResultSet``), or None."""
+        return self._result
+
+    def readout_explanation(self):
+        """Why this value? The trace of the readout's current row at the
+        readout's time (``engine.point_trace``): the sample there, or the
+        interpolation between two samples, as the readout reads it; a
+        stepped or wrapping series holds its last sample. None without a
+        row, a time or a trace."""
+        from ..engine import lineage, point_trace
+
+        row, time_s = self.readout.table.currentRow(), self.readout_time_s()
+        point = self._readout_points[row] if 0 <= row < len(self._readout_points) else None
+        if point is None or time_s is None or self._result is None:
+            return None
+        name, column, stepped = point
+        series = self._result.series.get(name)
+        if series is None:
+            return None
+        try:
+            if stepped:
+                index = max(int(np.searchsorted(np.asarray(series.time_s, dtype=float), time_s, side="right")) - 1, 0)
+                traces = [point_trace.at(self._result, name, column, index=index)]
+            else:
+                traces = [point_trace.at(self._result, name, column, time_s=time_s)]
+                traces += [point_trace.at(self._result, name, column, index=quantity.link.index)
+                           for quantity in traces[0].inputs
+                           if quantity.link is not None and quantity.link.kind == "series" and quantity.link.name == name
+                           and traces[0].equation_id == "point.interpolated"]
+        except (point_trace.PointTraceError, ValueError, ImportError):
+            return None
+        made = self._result.lineage.get(name) or lineage.lineage_of(name, units=getattr(series, "units", ""))
+        return Explanation(f"{self._chip_label(name)} at t = {time_s / 3600.0:.4f} h", traces, made)
+
     def readout_time_s(self) -> float | None:
         """The time the readout shows: under the pointer, else the cursor's."""
         if self._hover_time_s is not None:
@@ -1941,6 +1985,7 @@ class ResultsWidget(QWidget):
         """Every shown series' value at :meth:`readout_time_s` (U-25)."""
         time_s = self.readout_time_s()
         if time_s is None or self._result is None:
+            self._readout_points = []
             self.readout.show_rows("Readout: click a plot or press Alt+Right to set the cursor, "
                                    "or point at a plot", [])
             return
@@ -1955,7 +2000,7 @@ class ResultsWidget(QWidget):
         spacecraft, reference = self._orbit_reference()
         if reference is not None:
             heading += f" · orbit {float(np.interp(time_s, reference[0], reference[1])):.3f} of {spacecraft}"
-        blocks = []
+        blocks, points = [], []
         for name in self._shown:
             series = self._result.series.get(name)
             if series is None:
@@ -1969,6 +2014,11 @@ class ResultsWidget(QWidget):
                       units.plot_unit(display.unit))
                      for i, column in enumerate(series.columns)]
             blocks.append((self._chip_label(name), lines))
+            data = np.asarray(series.data, dtype=float).reshape(len(series.time_s), -1)
+            points.append(None)
+            points += [(name, i, display.wrap_period is not None or _is_stepped(data[:, i]))
+                       for i in range(len(series.columns))]
+        self._readout_points = points
         self.readout.show_rows(f"{heading} ({source})", blocks)
 
     def _redraw(self) -> None:

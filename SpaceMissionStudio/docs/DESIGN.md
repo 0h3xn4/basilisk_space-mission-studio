@@ -1027,6 +1027,7 @@ writing check does not read the table.
 | Run > Clear Time Cursor | Alt+Backspace | - |
 | View > Inspector | Ctrl+I | - |
 | View > Problems | Ctrl+J | - |
+| View > How Was This Computed? | Ctrl+Shift+I | - |
 | Own Windows > Open in Own Window | Ctrl+Shift+D | - |
 | Time Cursor > Next Sample | Alt+Right | - |
 | Time Cursor > Previous Sample | Alt+Left | - |

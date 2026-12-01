@@ -8322,3 +8322,47 @@ Design `docs/developer/transparency-design.md` section 5.3 item 4.
   `trace` by id). Nothing is stored: a point trace takes microseconds.
   **Why:** the readout and the plot show the interpolated value; the
   trace must explain that value, not the nearest sample.
+
+## Trace every number, slices TR-R1a-11 to TR-R1a-16 (part): "How was this computed?" and the panel (2026-12-01)
+
+Design `docs/developer/transparency-design.md` sections 5.4 and 7.
+
+- **Decision TR-21: one command and one context-menu item; the key on
+  the window only.** `gui/trace_affordance.py: install(widget, provider,
+  show)` gives a widget that shows a number the context-menu item **How
+  was this computed?** (or **Why this value?**) and a provider of its
+  explanation. **View › How Was This Computed?** (`view.how_computed`,
+  `Ctrl+Shift+I`, free before; in the palette with "why", "trace", "how
+  computed", "equation", "source", "provenance") asks the focused widget,
+  or its nearest parent with a provider; without one it shows the panel
+  and says what to focus. The item of a widget has no shortcut of its
+  own: two actions with one key in one window are ambiguous in Qt, and
+  neither fires. The Overview cards keep their tooltip ("Show how this
+  was computed"), which a test quotes. The 16 px icon on hover is not
+  built yet: the slice stays open for it. **Why:** one name and one key,
+  and nothing new is drawn until the user asks ("calm by default").
+- **Decision TR-22: the panel keeps its name until the discoverability
+  slice.** View › Calculation stays as it is (four GUI tests reach the
+  panel by that name); TR-R1a-26 renames it to Trace with the logged
+  test changes. The panel now shows, under the reference, the equation's
+  catalogue entry and model page, the kind, the model in effect and the
+  code; for a value of a series, a value sheet "How the series was made"
+  from the lineage; and **Copy JSON** (the trace record with the
+  lineage). The inputs keep their two lines (value, then source), which
+  a narrow dock needs. **Go to** beside a source that names a parameter
+  opens its row on Scenario › Assumptions; one that names a series shows
+  its plot and puts the time cursor on the sample; one that names a
+  field shows the Scenario area's Overview and names the field in the
+  status bar, until the field paths (TR-R1a-18, TR-R1a-19) let the
+  window focus the widget. **Why:** each source that the app can open
+  today opens; the others say where to look.
+- **Decision TR-23: "Why this value?" reads the readout as the readout
+  reads the series.** A row of the readout of Results › Plots has **Why
+  this value?**: the trace of that series and column at the readout's
+  time (`engine.point_trace`). A stepped or wrapping series holds its
+  last sample, as the readout shows it; another series gives the linear
+  interpolation, with the traces of both samples in the explanation, so
+  **Open** reaches them. The explanation carries the series' lineage.
+  The value is in the series' own unit; the readout may show a display
+  unit (degrees for radians). **Why:** the trace explains the number on
+  the screen.

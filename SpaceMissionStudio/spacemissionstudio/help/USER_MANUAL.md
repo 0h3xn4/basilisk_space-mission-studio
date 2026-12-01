@@ -449,7 +449,13 @@ download later in **Settings › Reference data**. Home looks like this:
     pages;
   * **Show calculation** beside the link budget on the **Dashboard**;
   * a card of the **Overview** of the run;
-  * the **Link Budget at a Geometry** window.
+  * the **Link Budget at a Geometry** window;
+  * **View › How Was This Computed?** (`Ctrl+Shift+I`) on the number
+    that has the focus, or **How was this computed?** in its context
+    menu (the cards of the **Overview**);
+  * **Why this value?** in the context menu of a row of the readout of
+    **Results › Plots**. It explains the value of that series at the
+    time of the readout.
 
   It gives the result, the equation and the standard that the equation
   comes from. Then it gives each input and intermediate value with its
@@ -467,6 +473,20 @@ download later in **Settings › Reference data**. Home looks like this:
   its own calculation. **Back** goes back. **Copy** puts the calculation
   on the clipboard as text, as the `--explain` option of the command
   line prints it. A new window starts without the panel.
+
+  Under the standard, the panel names the equation's entry in the app's
+  catalogue and its model page. It also names the model in effect and
+  the function of the app that computed the number. For a value of a
+  series, it shows how the series was made:
+
+  * the Basilisk module and message, or the function of the app;
+  * the task and the recording interval;
+  * the scenario fields that configure the module.
+
+  The **Go to** button beside a source opens what the source names. For
+  a parameter, that is its row on **Scenario › Assumptions**. For a
+  series, that is its plot, with the time cursor on the sample. **Copy
+  JSON** puts the trace record on the clipboard.
 * `Ctrl+I` and `Ctrl+J` show and hide their panel. A panel that they
   show gets the keyboard focus. The title bar of each panel has two
   buttons:

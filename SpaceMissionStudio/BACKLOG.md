@@ -281,6 +281,10 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   above pass; the checks of `CLAUDE.md` pass; golden files unchanged;
   CHANGELOG and decisions updated; screenshot noted; User Manual names
   the panel.
+  Built on `feat/trace-panel` (2026-12-01, decision TR-22): the
+  catalogue entry and model page as text, the kind, the model, the code.
+  Left: the inputs as a `ValueSheet` with a source column, **Open model
+  page** in Help, the rename to View › Trace (moved to TR-R1a-26).
 
 - **In progress** (branch feat/trace-every-number, 2026-12-01) — the
   weekly run skips it. **TR-R1a-12: Trace panel: sources that open what
@@ -295,6 +299,10 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   lands on the right widget. Done when: the tests above pass; the checks
   of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
   updated; every ref kind of R1a navigates.
+  Built on `feat/trace-panel` (2026-12-01, decision TR-22): Go to for a
+  parameter (its Assumptions row), a series (its plot, the cursor on the
+  sample) and a trace of the explanation (Open). Left: a field focuses
+  its widget (needs TR-R1a-19), a data file opens Reference data.
 
 - **In progress** (branch feat/trace-every-number, 2026-12-01) — the
   weekly run skips it. **TR-R1a-13: Trace panel: lineage, Copy JSON,
@@ -307,6 +315,8 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   gives `to_dict`. Done when: the tests above pass; the checks of
   `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
   updated.
+  Built on `feat/trace-panel` (2026-12-01): the lineage value sheet and
+  Copy JSON. Left: Export... (a `.json` file in a worker).
 
 - **In progress** (branch feat/trace-every-number, 2026-12-01) — the
   weekly run skips it. **TR-R1a-14: "How was this computed?" action.**
@@ -322,6 +332,11 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   `test_shell_reachability.py` covers the command. Done when: the tests
   above pass; the checks of `CLAUDE.md` pass; golden files unchanged;
   CHANGELOG and decisions updated.
+  Built on `feat/trace-panel` (2026-12-01, decision TR-21):
+  `gui/trace_affordance.py`, the context-menu item, View › How Was This
+  Computed? with `Ctrl+Shift+I` and its palette keywords, the Overview
+  cards. Left: the 16 px icon on hover or focus, and showing the
+  Inspector on the first use.
 
 - **In progress** (branch feat/trace-every-number, 2026-12-01) — the
   weekly run skips it. **TR-R1a-15: The action on the budget, lifetime,
@@ -346,6 +361,9 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   action, shows the sample's trace with its time. Done when: the tests
   above pass; the checks of `CLAUDE.md` pass; golden files unchanged;
   CHANGELOG and decisions updated.
+  Built on `feat/trace-panel` (2026-12-01, decision TR-23): Why this
+  value? on a readout row. Left: the plot's own context menu and the
+  icon on the plot title for the lineage.
 
 - **In progress** (branch feat/trace-every-number, 2026-12-01) — the
   weekly run skips it. **TR-R1a-17: Coverage test of the action.** About
@@ -460,6 +478,10 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   `tests/gui/test_help.py`. Done when: the tests above pass; the checks
   of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
   updated.
+  Built on `feat/trace-panel` (2026-12-01): the palette keywords of View
+  › How Was This Computed?. Added here (decision TR-22): rename View ›
+  Calculation and the dock to Trace, with the four GUI tests that reach
+  it by name logged in `docs/ui/TEST_CHANGES.md`.
 
 - **In progress** (branch feat/trace-every-number, 2026-12-01) — the
   weekly run skips it. **TR-R1a-27: Discoverability: first use.** About

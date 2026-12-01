@@ -81,6 +81,7 @@ from .event_timeline_widget import EventTimelineWidget
 from .exports_page import ExportsPage
 from . import recent_files
 from .load_scenario_widget import TEMPLATES_DIR, LoadScenarioWidget
+from . import trace_affordance
 from .calculation_panel import CalculationPanel
 from .mission_dashboard_widget import MissionDashboardWidget
 from .mission_output_widget import MissionOutputWidget
@@ -485,8 +486,9 @@ class MainWindow(QMainWindow):
         self.calculation_dock = self._make_dock("Calculation", "calculationDock", self.calculation_panel)
         self.tabifyDockWidget(self.side_dock, self.calculation_dock)
         for page in (self.budget_widget, self.lifetime_widget, self.mission_dashboard_widget, self.results_overview,
-                     self.event_timeline_widget):
+                     self.event_timeline_widget, self.results_widget):
             page.calculation_requested.connect(self.show_calculation)
+        self.calculation_panel.source_requested.connect(self.open_source)
         self.scenario_explainer_widget.setMaximumWidth(CONTENT_MAX_WIDTH_PX)
         self.overview_item = self.scenario_editor.page_tree.add_page("Overview", self.scenario_explainer_widget,
                                                                      index=0)
@@ -934,6 +936,10 @@ class MainWindow(QMainWindow):
             action=self.calculation_dock.toggleViewAction(), keywords=("how computed", "trace"),
             tip="Show or hide the Calculation panel: how a computed number was reached.").triggered.connect(
                 self._on_dock_toggled)
+        add("view.how_computed", "How Was This &Computed?", self.explain_focused, category="View", area="global",
+            shortcut=trace_affordance.SHORTCUT,
+            keywords=("why", "trace", "how computed", "equation", "source", "provenance", "calculation"),
+            tip="How the focused number was computed: its trace in the Calculation panel.")
         add("view.problems", "&Problems", None, category="View", area="global",
             action=self.problems_dock.toggleViewAction(), shortcut="Ctrl+J",
             tip="Show or hide the Problems panel: what does not validate.").triggered.connect(
@@ -1307,6 +1313,32 @@ class MainWindow(QMainWindow):
 
     def _docks(self) -> tuple:
         return (self.side_dock, self.problems_dock, self.calculation_dock)
+
+    def explain_focused(self) -> None:
+        """How Was This Computed? (Ctrl+Shift+I): the trace of the focused
+        number (gui.trace_affordance), else the Calculation panel as it is."""
+        if not trace_affordance.request(QApplication.focusWidget()):
+            self.show_panel(self.calculation_dock)
+            self.statusBar().showMessage("Focus a number with a trace first: a card of Results › Overview or a "
+                                         "row of the readout. Then press Ctrl+Shift+I.")
+
+    def open_source(self, ref) -> None:
+        """Go to what a trace's input names (gui.calculation_panel's Go to):
+        a parameter's row on Scenario › Assumptions, a series' plot with the
+        time cursor on the sample, or the Scenario area for a field."""
+        if ref.kind == "parameter":
+            page = self.scenario_editor.assumptions_page
+            self.show_view(page)
+            page.select(ref.name)
+        elif ref.kind == "series":
+            self.show_view(self.results_widget)
+            self.results_widget.show_series(ref.name)
+            series = self.results_widget.result.series.get(ref.name) if self.results_widget.result else None
+            if series is not None and ref.index is not None and 0 <= ref.index < len(series.time_s):
+                self.time_cursor.set_time(float(series.time_s[ref.index]))
+        elif ref.kind == "field":
+            self.show_view(self.scenario_explainer_widget)
+            self.statusBar().showMessage(f"Scenario field: {ref.name}")
 
     def show_calculation(self, explanation) -> None:
         """A page's Show calculation: the Calculation panel, shown, with
