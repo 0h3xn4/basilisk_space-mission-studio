@@ -41,6 +41,7 @@ What each version after 1.1.0 changed in the frames and the time scales.
 | 2.16.0 | Adds the pointing error budget, which sums the values given, and the Monte Carlo density scale. No new frame or time conversion. |
 | 2.17.0 | Adds the GUI's paths to the command line's comparison, reproduction, link budget and space-weather file, and templates 43 to 47, with the frames and times of a plain run. No new conversion. |
 | 2.18.0 | Adds the operations form, and a gyroscope's angle error in the pointing budget, from the values given and the time between attitude fixes. No new frame or time conversion. |
+| 2.19.0 | Adds sensor faults to the flight software's copies of the sensors, and Save As that copies a scenario's own files. No new frame or time conversion. |
 
 ## 1 Introduction (A.2.1<1>)
 
@@ -50,7 +51,7 @@ for the tool's inputs, results and exchanged data.
 
 It was prepared during the ECSS/CCSDS audit. Remediation R02 implemented
 the frame and time layer, and R14 wrote this document. It applies to
-versions 1.1.0 to 2.18.0 of the tool. The change record gives what each
+versions 1.1.0 to 2.19.0 of the tool. The change record gives what each
 later version changed in the frames and the time scales.
 
 ## 2 Applicable and reference documents (A.2.1<2>)
@@ -89,9 +90,13 @@ later version changed in the frames and the time scales.
   rotation from Y to X.
 - All frames and rotations are right-handed. No left-handed rotation
   convention is used (AD1 5.4.8e).
-- Attitudes are MRPs. The tool's inputs, results and exchanged data
-  contain no quaternions, so a quaternion convention (AD1 5.4.8g) is not
-  needed.
+- Attitudes are MRPs in the tool's inputs and results.
+- Since 2.10.0 one exchanged file has quaternions: the CCSDS AEM 2.0
+  that the operations planner writes and reads (`engine/ccsds_adm.py`,
+  O-20). Its convention (AD1 5.4.8g) is the quaternion of the rotation
+  from `REF_FRAME_A` (EME2000) to `REF_FRAME_B` (the body, `SC_BODY_1`),
+  [BN], with the components `Q1 Q2 Q3 QC`, scalar last. The file says
+  so in a comment line.
 
 **Transfer of coordinate data:**
 - In results, every series carries its frame mnemonic in

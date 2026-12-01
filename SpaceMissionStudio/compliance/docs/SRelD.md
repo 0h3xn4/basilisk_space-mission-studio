@@ -1,12 +1,13 @@
 # SpaceMissionStudio: Software Release Document (SRelD)
 
 DRD: ECSS-E-ST-40C Annex G
-Document: SMS-SRelD, issue 62, 2026-11-30. Remediation R14.
+Document: SMS-SRelD, issue 63, 2026-12-01. Remediation R14.
 
-**Status:** release **2.18.0**, published 2026-11-30 (11:57 UTC),
-tagged 2026-11-30 (11:00 UTC). 2.18.0 is a minor release: it adds features.
+**Status:** release **2.19.0**, prepared 2026-12-01, not yet
+published. It is to be tagged with the tag workflow after its release
+pull request is merged. 2.19.0 is a minor release: it adds features.
 The scenario file stays at schema version 8, and a spacecraft's budgets
-section steps to its own version 3. The record of this release is in
+section stays at its own version 3. The record of this release is in
 section 8, with those of the earlier releases. The change record lists
 every release.
 
@@ -17,6 +18,7 @@ has the record of each.
 
 | Release | Published |
 |---|---|
+| 2.19.0 | Not yet (prepared 2026-12-01) |
 | 2.18.0 | 2026-11-30 (11:57 UTC) |
 | 2.17.0 | 2026-11-30 (02:52 UTC) |
 | 2.16.0 | 2026-11-25 (00:15 UTC) |
@@ -48,9 +50,9 @@ has the record of each.
 
 ## 1 Introduction (G.2.1<1>)
 
-This SRelD describes release 2.18.0 of SpaceMissionStudio in
+This SRelD describes release 2.19.0 of SpaceMissionStudio in
 `0h3xn4/basilisk_space-mission-studio`. It says what the release
-contains, what changed since 2.17.0 (commit `d15f889`), what is known to
+contains, what changed since 2.18.0 (commit `5c0c86e`), what is known to
 be wrong, and how to use it.
 
 ## 2 Applicable and reference documents (G.2.1<2>)
@@ -75,17 +77,20 @@ be wrong, and how to use it.
 | Item | Value |
 |---|---|
 | Configuration item | SpaceMissionStudio (`SpaceMissionStudio/` in the repository) |
-| Baseline | `develop` after the 2.18.0 release pull request (the changes since the 2.17.0 tag: #342 and #344 to #346 and the scheduled backlog run's commits `7e311c0`, `ef8323b`, `e78df6f`, `8632200`, `68c52c9` and `7ddd225`, from `develop` at `f9ecc44`, the merge of #345, and the release's records), tagged `spacemissionstudio-v2.18.0` on `5c0c86e` (`5c0c86e28a748504c7b9b5fa42c9d48df75d1d36`), the merge of #347, by the tag workflow on 2026-11-30. |
-|  | Previous release: 2.17.0, commit `d15f889` (`d15f88907f29b51d2f3743cba88c15c5d329f99c`), tagged `spacemissionstudio-v2.17.0`. |
+| Baseline | `develop` after the 2.19.0 release pull request (the changes since the 2.18.0 tag: #348 and #349 to #356, from `develop` at `f5b5718`, the merge of #356, and the release's records), to be tagged `spacemissionstudio-v2.19.0` with the tag workflow. |
+|  | Previous release: 2.18.0, commit `5c0c86e` (`5c0c86e28a748504c7b9b5fa42c9d48df75d1d36`), tagged `spacemissionstudio-v2.18.0`. |
 | Reused software baseline | Basilisk 2.12.0 (PyPI), numpy, sgp4, pyerfa, PySide6, plotly (RD3); the tested versions are pinned in `packaging/constraints.txt`. |
 |  | Bundled with the GUI as files, not packages: Inter 4.1 and JetBrains Mono 2.304 (SIL OFL 1.1), 47 Lucide icons from lucide-static 1.52.0 (ISC), and for the 3D View three.js 0.187.0 (MIT, one bundle built from the pinned npm packages) and resized copies of NASA's Blue Marble (also under the 2D map and in the app icon) and Deep Star Maps 2020 (public domain), with versions, sources and checksums in `docs/THIRD_PARTY_ASSETS.md`. |
 |  | The installers also carry CPython 3.14.8 (python-build-standalone 20261013, SHA-256 pinned) with every installed package and the reference data; each build lists them in its `SPACEMISSIONSTUDIO_RUNTIME.json`, and `docs/THIRD_PARTY_ASSETS.md` ("In the installers") gives their licences |
 | Platform | The installers: Linux x86_64 with glibc 2.34 or newer (`.deb`), Windows 10/11 x64; no Python needed. From source: Python 3.14 (3.11 to 3.13 are no longer supported; Basilisk 2.12.0 and PySide6 6.11 do not install on 3.15 yet) |
-| Delivery | Attached to the GitHub release by the release workflow (`.github/workflows/spacemissionstudio-release.yml`): the wheel and sdist, the Debian package `spacemissionstudio_2.18.0_amd64.deb`, the Windows setup program `spacemissionstudio-2.18.0-setup.exe` (not signed, D-13), each installer's bill of materials (`spacemissionstudio_2.18.0_amd64.cdx.json`, `spacemissionstudio-2.18.0-setup.cdx.json`, CycloneDX 1.6), `SHA256SUMS-linux` and `SHA256SUMS-windows`; since 2.7.0, the complete source of the LGPL-3.0 Qt libraries the installers carry (`qt-everywhere-src-6.11.2.tar.xz`, `pyside-setup-everywhere-src-6.11.2.tar.xz`, checked against the size and SHA-256 Qt publishes, `packaging/legal/qt-sources.json`) with `SHA256SUMS-sources`, and a Sigstore-signed build provenance of every built file (`gh attestation verify`) |
+| Delivery | Attached to the GitHub release by the release workflow (`.github/workflows/spacemissionstudio-release.yml`): the wheel and sdist, the Debian package `spacemissionstudio_2.19.0_amd64.deb`, the Windows setup program `spacemissionstudio-2.19.0-setup.exe` (not signed, D-13), each installer's bill of materials (`spacemissionstudio_2.19.0_amd64.cdx.json`, `spacemissionstudio-2.19.0-setup.cdx.json`, CycloneDX 1.6), `SHA256SUMS-linux` and `SHA256SUMS-windows`; since 2.7.0, the complete source of the LGPL-3.0 Qt libraries the installers carry (`qt-everywhere-src-6.11.2.tar.xz`, `pyside-setup-everywhere-src-6.11.2.tar.xz`, checked against the size and SHA-256 Qt publishes, `packaging/legal/qt-sources.json`) with `SHA256SUMS-sources`, and a Sigstore-signed build provenance of every built file (`gh attestation verify`) |
 | Documentation | SUM and `USER_MANUAL.md`; the documents in `compliance/docs/` |
 | Basilisk framework | No Basilisk source, module or test changed. |
-|  | Since 2.17.0 one file outside `SpaceMissionStudio/` changed (`git diff --name-only d15f889`): the front-page `README.md`'s SpaceMissionStudio part (the release sets its version badge and Version line). |
-|  | 2.18.0 adds no Basilisk interface: the operations form edits the app's own scenario section, and the gyroscope's angle error is the app's own calculation in `engine/pointing_budget.py`. |
+|  | Since 2.18.0 no file outside `SpaceMissionStudio/` changed (`git diff --name-only 5c0c86e`). |
+|  | The 2.19.0 release changes no file outside `SpaceMissionStudio/`, by the owner's instruction for this release: the front-page `README.md`'s version badge and Version line still name 2.18.0. |
+|  | 2.19.0 adds no Basilisk interface: the flight software's copies of a faulted sensor take the fault through the same Basilisk 2.12.0 attributes that the sensor uses (`faultState` and the fault values, in `fsw._set_css_fault` and `fsw._set_magnetometer_fault`). |
+|  | `seeds.link_seeds` sets the copy's `RNGSeed` before `Reset`. |
+|  | 2.18.0 added none either: the operations form edits the app's own scenario section, and the gyroscope's angle error is the app's own calculation in `engine/pointing_budget.py`. |
 |  | 2.17.0 added none either: its window paths call the app's own functions that the commands call. |
 |  | Monte Carlo phase A uses Basilisk 2.12.0's own interfaces as in 2.14.0: `RetentionPolicy.addRetentionFunction` for the outcomes and data files, and `SimulationExecutor.applyModification` to apply a case's `run<N>.json`. |
 |  | Phase B adds no Basilisk interface: the batch seed reseeds in the app's creation function, which Basilisk 2.12.0's `Controller.SimulationExecutor.__call__` calls after its own seeding and before the draws (read in the installed wheel, not changed; K-49). |
@@ -98,116 +103,133 @@ be wrong, and how to use it.
 
 ### 5.1 Evolution since previous version (G.2.1<5.1>)
 
-`CHANGELOG.md` 2.18.0 lists the changes since 2.17.0 (commit `d15f889`).
-RD1 has the full story. It runs from "The operations form: Scenario ›
-Operations" to "The User Manual after group 3, and the app texts that
-named a wrong place". In summary:
+`CHANGELOG.md` 2.19.0 lists the changes since 2.18.0 (commit `5c0c86e`).
+RD1 has the full story. It runs from "PDF editions, phase 1: the build
+and the ICD" to "Release 2.19.0 prepared". The pull requests #348 and
+#351 to #356 have no entry of their own; their descriptions and
+`docs/DECISIONS.md` hold their story. In summary:
 
-- **The operations form** (#342; FA-17 to FA-24 in `docs/DECISIONS.md`;
-  `gui/operations_editor.py`, `gui/operations_inputs.py`,
-  `gui/operations_specs.py`, `gui/scenario_editor.py`,
-  `gui/problem_location.py`, `gui/menu_bar.py`): the Operations node and
-  its pages, built from a field list; a value is written only when it
-  changed; Problems locate the operations messages by field path; Add
-  and Remove Operations Section and the Add commands in Tools ›
-  Scenario and the palette; Targets › Import... in a worker.
-  `schema/field_help.json` has the operations records' help and
-  `schema/fields.py` their lists, choices and references, so the JSON
-  page completes inside the operations lists.
-  `tests/test_feature_access.py` walks every operations record.
-- **A gyroscope's angle error** (`68c52c9`; PE-21 to PE-26, SRS-F-32;
-  `engine/pointing_budget.py` `gyro_angle_error_rad`,
-  `schema/budgets.py`, `gui/budgets_area.py`): the budgets section's
-  version 3 with `pointing.attitude_fix_interval_s`; a version 1 or 2
-  section opens as version 3 with nothing else changed. Add Scenario
-  Sensors reads the time only when it adds a gyroscope; a contributor in
-  the list keeps its value. The error is the one at the end of the
-  interval, the worst point.
-- **Documents in Simplified Technical English** (`7e311c0`, `ef8323b`,
-  `8632200`, `e78df6f`, with #345):
-  - `tests/test_writing_style.py` checks these (GROUP_3, GROUP_4B,
-    GROUP_5): `USER_MANUAL.md` and its copy in
-    `spacemissionstudio/help/`, `docs/reference/`, `docs/api.md`,
-    `CONTRIBUTING.md`, `docs/DESIGN.md`, `docs/developer/` and three
-    folder READMEs;
-  - the compliance documents' counts are corrected, and their text, DRD
-    sections and generated parts are unchanged.
-- **App texts** (#345; `gui/exports_page.py`, `gui/reentry_section.py`,
-  `gui/design_checks_widget.py`, `engine/kernels.py`, `engine/findings.py`
-  and others): only the words changed. No golden file or saved output
-  holds these texts.
-- **Test fix** (#346): `tests/gui/test_dialog_guard.py`'s inner tests
-  are marked `requires_gui`; `docs/ui/TEST_CHANGES.md` has it.
-- **Records:** the 2.17.0 publication (#344); the backlog run's moves
-  (`7ddd225`).
+- **Sensor faults in the flight software** (#354; SF-1 to SF-4 in
+  `docs/DECISIONS.md`; `engine/fsw.py`, `engine/seeds.py`,
+  `engine/service.py`):
+  - `fsw._set_css_fault` and `fsw._set_magnetometer_fault` hold the
+    fault code of `attach_sensors`, unchanged. They also give the fault
+    to the flight software's copies.
+  - `seeds.link_seeds` gives each copy the sensor's seed. It is called
+    in `SimulationService.initialize()` after the seeds are assigned or
+    dispersed and before `Reset`.
+  - A sun-sensor copy takes the fault, not the bias or the saturation.
+    The momentum management takes the fault of the first magnetometer
+    that has one.
+  - A sensor without a fault builds as before.
+- **Save As copies a scenario's own files** (#353; SAF-1 to SAF-6;
+  `scenario_files.py`, `cli.py`, `gui/main_window.py`,
+  `reproduction.py`):
+  - The list of the files that a scenario names moved from
+    `reproduction.py` to `scenario_files.py`. The copy plan is there
+    too (`plan_copy`, `copy_files`, `retarget`, `copy_for_save`).
+  - The space weather and MSFC files are read relative to the working
+    folder, so they are not copied. Absolute paths stay as they are.
+  - The copy runs on the GUI thread, as the save does.
+- **The strict field test** (#355; FA-25 to FA-27;
+  `gui/spacecraft_editor.py`, `gui/model_editor_dialog.py`,
+  `gui/sensor_actuator_editor.py`, `gui/thermal_editor.py`,
+  `gui/page_tree.py`, `gui/scenario_editor.py`):
+  - `watch_edits` follows a group's tick, a removed row and a thermal
+    cell (row signals held weakly, as K-44 asks). Remove the model
+    sends `model_edited`.
+  - The Shown box of the 3D model editor changes only the row text. A
+    new reaction wheel has `u_max`, `Js` and `Omega_max`. The thermal
+    tables have editable choices.
+  - `docs/reference/feature-access.md` lists the fields that are not in
+    a form, each with its reason.
+- **PDF editions** (#350, #356; PDF-1 to PDF-13;
+  `scripts/build_pdf_docs.py`, `scripts/pdf/`):
+  - The build is a developer tool, not a part of the app or the
+    installers. pandoc, Node.js with Playwright and poppler are not
+    added to the dependencies.
+  - The ICD is restructured: a change record table, the dense cells as
+    sub-sections, the interface summary of 5.3 and all 38 commands in
+    5.3.2. No interface fact changed but ICD-04, which now says what the
+    code writes.
+- **Documents** (#348, #351, #356):
+  - `docs/reference/io-formats.md` is new, and #351 corrects it;
+  - `USER_MANUAL.md` section 3 has five sub-sections
+    (`scripts/sync_help.py` copied it to the help);
+  - `docs/reference/limitations.md` has eight group headings;
+  - the IDM-CIC decision table is whole again.
+- **Records and procedure:** the 2.18.0 publication (#349); the backlog
+  run's GitHub steps with `gh api` (#352).
 
-**Unchanged:** every scenario field but the new one, every command,
-option, exit status, printed output and API function, and what runs
-compute. The golden outputs of the 47 templates pass unchanged. The
-batch summary is still format 1.
+**Unchanged:** every scenario field, command, option and API function.
+What runs compute is unchanged for a scenario without a sensor fault in
+the flight software's loop. The golden outputs of the 47 templates pass
+unchanged. The batch summary is still format 1.
 
-**Changed in the interface** (ICD): a spacecraft's `budgets` section is
-at its own version 3, with the optional
-`pointing.attitude_fix_interval_s` (`ICD_scenario_fields.md`). The
-scenario file's `schema_version` stays 8.
+**Changed in the interface** (ICD):
+- The `--out` of `ccsds-import`, `idm-import` and the three
+  `generate-...` commands copies the scenario's own files into another
+  folder. It prints `copied <from> -> <to>` for each.
+- When a different file is in the way, the command exits with status 1
+  and saves nothing (ICD 5.3.1.3).
+- The scenario file's `schema_version` stays 8, and the budgets section
+  stays at its own version 3.
 
 **File format,** checked on the code with `git diff
-spacemissionstudio-v2.17.0` (the tag, on `d15f889`):
-- In `schema/`, `budgets.py` steps the budgets section to version 3 with
-  the new field. `field_help.json` and `fields.py` add the help of that
-  field and of the operations records.
-- `migrations.py` is unchanged, so the scenario file stays at schema
-  version 8.
-- `tests/data/scenario_hashes.json` has template 38's two hashes
+spacemissionstudio-v2.18.0` (the tag, on `5c0c86e`):
+- `schema/` is unchanged, so the scenario file stays at schema version
+  8.
+- `tests/data/scenario_hashes.json` has template 47's two hashes
   recorded again; the 92 of the 46 other templates are unchanged.
-- Template 38 changed in one line (its budgets section's
-  `"version": 3`). The 46 other templates and the 47 golden files are
-  byte-identical to those at the tag.
-- `packaging/` changed in the Inno Setup script's version line and in
-  the text of `legal/README.md` and `legal/texts/qt/README.md`
-  (`8632200`). `packaging/constraints.txt` is unchanged.
+- Template 47 changed in one line (its description). The 46 other
+  templates and the 47 golden files are byte-identical to those at the
+  tag.
+- `packaging/` changed only in the Inno Setup script's version line.
+  `packaging/constraints.txt` is unchanged.
 
-**Compatibility,** checked with 2.17.0's code (the tag, `d15f889`):
-- 2.17.0 opens 46 of the 47 templates as 2.18.0 saves them.
-- It refuses template 38, the only one with a budgets section. The
-  message names that section's version: "budgets: version 3 is not one
-  this version reads (it reads 2)".
-- 2.18.0 saves each of the 47 templates byte for byte as the file it
+**Compatibility,** checked with 2.18.0's code (the tag, `5c0c86e`):
+- 2.18.0 opens all 47 templates as 2.19.0 saves them.
+- 2.19.0 saves each of the 47 templates byte for byte as the file it
   ships.
 
-**Tests:** 6609 passed and 19 skipped on Linux, Python 3.14, on the
-release's code, in one run of `pytest tests -q -n 4 -p no:cacheprovider
--o faulthandler_timeout=300` (6629 tests; 6540 passed at 2.17.0).
+**Tests:** 6695 passed and 19 skipped on Linux, Python 3.14, on the
+release's code, in one run of `pytest tests -q -n 3 -p no:cacheprovider
+-o faulthandler_timeout=300` (6716 tests; 6609 passed at 2.18.0).
 Coverage was not measured again for this release.
 
-One test failed:
-`tests/gui/test_shell_chrome.py::test_a_reported_path_is_not_clipped_in_the_status_bar`
-(511 px against 509 px). It fails only in this container, on `develop`
-too; CI is the reference. The run ended in 29 min 8 s; no test hung.
-The new test file is `tests/gui/test_operations_form.py`; more new
-tests are in `tests/test_pointing_budget.py`,
-`tests/test_budgets_schema.py`, `tests/gui/test_budgets_pointing.py`
-and `tests/test_feature_access.py`. The changed test lines are in
-`docs/ui/TEST_CHANGES.md`. The release itself changed no test.
+Two tests failed. CI is the reference:
+- `tests/gui/test_shell_chrome.py::test_a_reported_path_is_not_clipped_in_the_status_bar`
+  fails only in this container, on `develop` too.
+- `tests/gui/test_thermal_views.py::test_the_screen_plot_is_made_at_the_view_s_size_in_the_theme_by_a_worker`
+  failed with 240 px against 239 px under the load of the full run. Its
+  file passed three times when run again alone.
 
-CI on the tagged commit `5c0c86e` (run 46398300160) passed at the first
-attempt. The release workflow's tests (run 46405185516) passed at the
-first attempt, on the Windows runner too.
+The run ended in 1 h 27 min 44 s; no test hung. The new test files are
+`tests/test_scenario_files.py`, `tests/gui/test_save_as_own_files.py`,
+`tests/test_sensor_faults_in_fsw.py`,
+`tests/gui/test_field_editability.py` (with `tests/field_probe.py`) and
+`tests/test_pdf_docs.py`. The changed test lines are in
+`docs/ui/TEST_CHANGES.md`. The release itself changed no test.
 
 **Still open:** K-19 (about 0.4 s), K-22, K-23 (smaller), K-24 (fixed
 when a seed is set). Also K-25 to K-28, K-30, K-31 and K-34 to K-39.
-Also K-41 to K-45 (K-44 partly fixed) and K-47 to K-52. None closed in 2.18.0, and none is
-new.
+Also K-41 to K-45 (K-44 partly fixed) and K-47 to K-52. K-53 and K-54
+are new. None closed in 2.19.0.
 
-**Changes users notice:** Scenario › Operations with its pages, tables
-and forms; Add Operations Section and Remove Operations Section; Add
-Activity Type, Add Target, Add Request and Add What-if Event in Tools ›
-Scenario; Targets › Import...; completion inside the operations lists
-on the JSON page; **Time between attitude fixes [s]** on Budgets ›
-Pointing and a gyroscope's angle error from Add Scenario Sensors; the
-User Manual, the reference pages, the API page and the developer
-documents in Simplified Technical English; the app texts that now name
-the right place.
+**Changes users notice:**
+- a sun sensor's or a magnetometer's fault now acts on the Sun-heading
+  estimate and on the torque rods' commands;
+- Save As into another folder copies the scenario's own files, and asks
+  before it replaces a different file; the status bar says what it
+  copied;
+- `--out` of the import and generate commands does the same;
+- a group's tick, a removed row, a thermal cell and Remove the model
+  count as edits at once;
+- the 3D model editor's Shown box no longer crashes the app;
+- a new reaction wheel is valid, and the thermal tables offer their
+  choices;
+- the User Manual's section 3 has sub-sections, and the help has them
+  too.
 
 ### 5.2 Known problems and limitations (G.2.1<5.2>)
 
@@ -255,6 +277,7 @@ the right place.
 |  | Not refreshed for 2.16.0: on 2026-11-24 at 20:58 UTC CelesTrak reset the one connection tried from this environment (`curl` error 35; not tried again), so 2.16.0 carries 2.13.0's file. |  |  |
 |  | Not refreshed for 2.17.0: on 2026-11-29 at 23:33 UTC CelesTrak reset the one connection tried from this environment (`curl` error 35; not tried again), so 2.17.0 carries 2.13.0's file; Scenario › Environment now names the file a run will read. |  |  |
 |  | Not refreshed for 2.18.0: on 2026-11-30 at 07:23 UTC CelesTrak reset the one connection tried from this environment (`curl` error 35; not tried again), so 2.18.0 carries 2.13.0's file. |  |  |
+|  | Not refreshed for 2.19.0: on 2026-12-01 at 09:36 UTC CelesTrak reset the one connection tried from this environment (`curl` error 35; not tried again), so 2.19.0 carries 2.13.0's file. |  |  |
 |  | Users fetch the current one in the app (Home's reference-data card, **Settings › Reference data**) or with `spacemissionstudio spaceweather-download` |  |  |
 | K-14 | Addressed, under watch: platform test failures. | Windows: an altitude trade with several workers may have failed with an unexplained error; a recurrence now names the error. macOS: the wide-screen layout was not checked in CI until PR #73 | PR #64 and #65 comments |
 |  | On Windows, two tests fail intermittently in CI (PR #64, 2026-10-14; each passed on the same commit in another run). |  |  |
@@ -416,10 +439,10 @@ the right place.
 |  | **Fixed for 2.16.0** (#323), of the same kind: on the Windows runner a Monte Carlo insight worker emitted a signal of its view while the view was in its destructor ("TypeError: only accepts 0 argument(s), 3 given!", CI of #322). |  |  |
 |  | The workers now report through a relay object of their own, and a deleted view gets no late result (`gui/monte_carlo_insight.py`; HISTORY.md, "Monte Carlo workers report through a relay"). |  |  |
 |  | Earlier causes fixed: the toast follower's Python state (B11 follow-up) and stale layout item wrappers (2.13.0) |  |  |
-| K-45 | Owner decision (2026-11-19): CI's "Windows (MAX Python)" job, in Basilisk's own "Pull Request" workflow, fails the Basilisk framework test `LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling` on GitHub's runner image 20261111 (MSVC 19.52.37029); it passed on image 20261103 (MSVC 19.51). | None on SpaceMissionStudio's results: the installers carry Basilisk 2.12.0 from PyPI, not a build of this repository's framework | HISTORY.md, "Release 2.13.0 prepared", "Release 2.14.0 prepared", "Release 2.14.1 prepared", "Release 2.15.0 prepared", "Release 2.16.0 prepared", "Release 2.17.0 prepared" and "Release 2.18.0 prepared"; the audit report's owner decision |
+| K-45 | Owner decision (2026-11-19): CI's "Windows (MAX Python)" job, in Basilisk's own "Pull Request" workflow, fails the Basilisk framework test `LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling` on GitHub's runner image 20261111 (MSVC 19.52.37029); it passed on image 20261103 (MSVC 19.51). | None on SpaceMissionStudio's results: the installers carry Basilisk 2.12.0 from PyPI, not a build of this repository's framework | HISTORY.md, "Release 2.13.0 prepared", "Release 2.14.0 prepared", "Release 2.14.1 prepared", "Release 2.15.0 prepared", "Release 2.16.0 prepared", "Release 2.17.0 prepared", "Release 2.18.0 prepared" and "Release 2.19.0 prepared"; the audit report's owner decision |
 |  | It fails on every branch, also without a change of SpaceMissionStudio. |  |  |
 |  | The owner chose to merge SpaceMissionStudio's pull requests (B10 to B12 and the 2.13.0 release) with this one check red, and never to change the framework. |  |  |
-|  | The decision also covers the 2.13.1, 2.14.0, 2.14.1, 2.15.0, 2.16.0, 2.17.0 and 2.18.0 release pull requests, for this framework test only. |  |  |
+|  | The decision also covers the 2.13.1, 2.14.0, 2.14.1, 2.15.0, 2.16.0, 2.17.0, 2.18.0 and 2.19.0 release pull requests, for this framework test only. |  |  |
 |  | The "SpaceMissionStudio" workflow, which the release check and the release workflow need, is a separate check |  |  |
 | K-46 | Closed: fixed for 2.13.1 (2026-11-20, #300 and #301). | – (was small: how the window shows values, not the values) | `CHANGELOG.md` 2.13.1, Fixed; `CHANGELOG.md` 2.13.0, Known limits |
 |  | Limitation (2026-11-19): what the UI audit left for later, as users see it. |  |  |
@@ -462,6 +485,13 @@ the right place.
 |  | No scenario field changed: schema version 7 |  |  |
 | K-52 | Limitation (2026-11-29, found while #341 was made, on `develop` too): with a scenario open (template 19), the first View › Theme: Dark adds the error "JSON view: line 1, column 1: Expecting value" to the Problems panel; seen offscreen. | Small; a wrong entry in the Problems panel, and the scenario does not change | `BACKLOG.md`, "Later"; HISTORY.md, "The command line's features in the app" |
 |  | The cause is not found yet |  |  |
+| K-53 | Limitation (2026-12-01, found while #354 was made): the flight software's copies of the sun sensors in the Sun-heading estimate (`fsw.build_css_sun_estimation`) are not models of a task, so `seeds.assign_rng_seeds` does not reach them. | Small for the templates: template 14, which uses the estimate, has no noisy sun sensors. A scenario with noisy sun sensors in the estimate has correlated noise in the estimate | `BACKLOG.md`, "Later"; `docs/DECISIONS.md` SF-1 to SF-4 |
+|  | A copy of a sun sensor with a fault gets the sensor's seed (SF-2). |  |  |
+|  | A copy of a sun sensor without a fault keeps Basilisk's default seed, so noisy copies draw the same noise (audit E5 for these copies). |  |  |
+|  | A Monte Carlo `run<N>.json` lists the seed that the Controller drew for the desatTAM, which the run does not use (SF-2) |  |  |
+| K-54 | Limitation (2026-12-01, found by the strict field test of #355): on a spacecraft's Thermal model, Add puts an empty row in a table (nodes, faces, conductors, heat pipes and the others). | Small; the scenario is not valid until the user fills in the new row | `BACKLOG.md`, "Next release"; `docs/DECISIONS.md` FA-25 |
+|  | The row does not validate until the user fills in its values. |  |  |
+|  | What each kind of row starts with is a design choice, not made yet |  |  |
 
 **Waivers and deviations:** D-01 to D-13 (RD4). D-08 to D-13 are signed; D-01 to D-07
 are not (decision 14, H08).
@@ -513,6 +543,85 @@ once a qualified Basilisk release fixes F-01 and F-07 (H10).
 ## 8 Release records
 
 The record of each release, newest first: what it holds, and how it was tagged and published.
+
+### Release 2.19.0
+
+Prepared 2026-12-01, not yet published. It is to be tagged with the tag
+workflow after its release pull request is merged. 2.19.0 is a minor
+release: it adds features. It holds the pull requests merged into
+`develop` since the 2.18.0 tag, #348 and #349 to #356:
+- **Sensor faults reach the flight software** (#354, SF-1 to SF-4, the
+  owner's choice of 2026-11-30).
+  - The flight software's copies of a faulted sensor take the fault and
+    the seed of the sensor (`fsw._set_css_fault`,
+    `fsw._set_magnetometer_fault`, `seeds.link_seeds`).
+  - These copies are the sun sensors of the Sun-heading estimate
+    (`fsw_params.use_css_estimation`) and the magnetometer of the torque
+    rods' momentum management.
+  - Results change only for a scenario with a fault in the loop. No
+    template has one, so no golden file changes.
+  - Template 47's description changed, and its two scenario hashes are
+    recorded again (`docs/changes.md`).
+- **Save As copies a scenario's own files** (#353, SAF-1 to SAF-6).
+  - The new module `scenario_files.py` holds the list of the files that
+    a scenario names relative to its folder, and the copy plan.
+  - Save As into another folder copies these files to the same relative
+    path. This also applies to a template and a Customize result.
+  - A file with the same SHA-256 is skipped. A different file makes the
+    app ask (Replace, Keep the files there, Cancel). A missing file or a
+    `..` path gives a warning.
+  - The `--out` of `ccsds-import`, `idm-import`,
+    `generate-constellation`, `generate-phasing-formation` and
+    `generate-roe-formation` copies the same files and prints `copied
+    <from> -> <to>`. When a different file is in the way, the command
+    stops with exit status 1 and saves nothing.
+- **The strict field test and its fixes** (#355, FA-25 to FA-27).
+  - `tests/gui/test_field_editability.py`, with `tests/field_probe.py`,
+    changes each scenario field through its widget. 567 of 653 fields
+    pass, 77 have a reason and 9 are in the backlog.
+  - A spacecraft page sees a group's tick, a removed table row, a
+    thermal cell and Remove the model as edits.
+  - Unticking a part's Shown in the 3D model editor does not crash.
+  - A reaction wheel added with Add starts with `u_max`, `Js` and
+    `Omega_max`. The thermal tables offer their choices.
+- **PDF editions, phases 1 and 2a** (#350, #356, PDF-1 to PDF-13).
+  - `scripts/build_pdf_docs.py` builds the ICD (SMS-ICD) and six more
+    PDFs with pandoc, and Chromium through Playwright.
+  - The six are the User Manual, the How-to Guide, the Models and
+    Methods Reference, the Reference Guide, Input and Output Formats and
+    the Developer Guide.
+  - The ICD's status line is now a change record table, and its dense
+    cells are sub-sections. ICD-04 now says what the code writes.
+  - The User Manual's section 3 and the known limitations have
+    sub-headings. The app and the installers do not contain the PDFs.
+- **The input and output formats page** (#348, #351).
+  `docs/reference/io-formats.md` lists each file that the app reads and
+  writes. It gives the format, the standard and the ICD section. #351
+  corrects it to what the code does.
+- **Records and procedure:** the 2.18.0 publication (#349, issue 62 of
+  this document); the backlog run uses `gh api` for GitHub (#352,
+  `CLAUDE.md`).
+
+No scenario schema step:
+- `git diff spacemissionstudio-v2.18.0` (the tag, on `5c0c86e`) shows
+  `schema/` unchanged.
+- In `tests/data/scenario_hashes.json` only template 47's two hashes
+  changed, and the 92 others are unchanged.
+- Template 47 changed in one line (its description). The 46 other
+  templates and all 47 golden files are byte-identical.
+- 2.18.0's code opens all 47 templates as 2.19.0 saves them.
+
+The bundled CelesTrak space weather is 2.13.0's (observations to
+2026-11-18; K-13, not refreshed: CelesTrak reset the connection). By
+the owner's decision of 2026-11-19, the release pull request may be
+merged with CI's "Windows (MAX Python)" job red. This applies only to
+the Basilisk framework test `LambertInputValidation` (K-45). Basilisk is
+unchanged, and the dependency versions do not change: `packaging/`
+changed only in the Inno Setup script's version line.
+
+No file outside `SpaceMissionStudio/` changed. By the owner's
+instruction for this release, the release changes no file there. Thus
+the front-page `README.md` still names 2.18.0 (section 4).
 
 ### Release 2.18.0
 
@@ -1151,6 +1260,32 @@ SpaceMissionStudio part changed (section 4).
 Published 2026-11-23 (02:20 UTC), tag
 `spacemissionstudio-v2.14.1` on `caabf11`; its publication is recorded
 in issue 52 of this document (#312).
+2.14.1 is a patch release: it fixes bugs and changes no file format. It
+holds the 2.14.0 publication record (#309) and the small fixes of #310:
+- **pandas in the worker** (K-48). The first Monte Carlo batch or case
+  of a session imported pandas on the GUI thread (about 280 ms). The
+  batch's or the case's worker now imports it with `FIRST_IMPORTS`
+  held. The GUI thread's part of the first start is under 1 ms.
+- **"Slot '...::' not found"** (K-44). The garbage collector could free
+  a list or a tab page before the widget that held it. The last signal
+  of the list or the tab then went to a widget that was half gone.
+  These signals now use weak-reference connections and reach a widget
+  only while it is alive.
+- **CI downloads tried again.** Each download of reference data in CI
+  makes up to four attempts, a minute apart. The SIL stress workflow
+  uses CI's software graphics set-up. The app is unchanged.
+
+No file format changed. `git diff 1b4060c` (the 2.14.0 tag) shows no
+change in `schema/`, the templates, the golden files, `tests/data/` or
+`packaging/`; in the package only `gui/` changed. The scenario file is
+still at schema version 6, so 2.14.0 and 2.14.1 save and open the same
+files. The bundled CelesTrak space weather is 2.13.0's (K-13, not
+refreshed: CelesTrak reset the connection).
+
+Release pull request #311
+was merged as `caabf11`. The tag workflow tagged it at 01:29:52 UTC.
+The release workflow published the release with its eleven files 51
+minutes after the tag (HISTORY.md, "Release 2.14.1 published").
 
 ### Release 2.14.0
 

@@ -468,7 +468,7 @@ def trace_of(result: ResultSet, event: Event) -> list[Trace]:
                                   _sample(name, time_s, first)),
                          Quantity("last sample with the rule true", "t_end", float(time_s[last]), "[s]",
                                   _sample(name, time_s, last))),
-                 intermediates=tuple(intermediates), notes=tuple(notes))
+                 intermediates=tuple(intermediates), notes=tuple(notes), equation_id="events.span")
     return [span] + values
 
 
@@ -482,7 +482,8 @@ def _value_traces(result: ResultSet, event: Event, name: str, first: int, last: 
         return [Trace("Max elevation", "el_max", math.degrees(float(_column(elevation)[at])), "[deg]",
                       "el_max = the highest el over the pass's samples, in degrees", _REFERENCE,
                       inputs=(Quantity("elevation at its highest", "el", float(_column(elevation)[at]), "[rad]",
-                                       _sample(elevation_name, elevation.time_s, at)),))]
+                                       _sample(elevation_name, elevation.time_s, at)),),
+                                       equation_id="events.max_elevation")]
     if event.kind == ECLIPSE:
         factor = _column(result.series[name])
         at = first + int(np.argmin(factor[first:last + 1]))
@@ -496,7 +497,7 @@ def _value_traces(result: ResultSet, event: Event, name: str, first: int, last: 
                               Quantity("sunlight below which it is umbra", "u", umbra, "[-]",
                                        "parameter: results.umbra_sunlight_fraction")),
                       intermediates=(Quantity("umbra or penumbra", "kind", "umbra" if deepest < umbra else "penumbra",
-                                              "[-]", "computed: f < u"),))]
+                                              "[-]", "computed: f < u"),), equation_id="events.lowest_sunlight")]
     if event.kind == BURN and event.quantity("delta_v") is not None:
         delta_v_name = sc + _BURN_SOURCES[event.label][2]
         series = result.series[delta_v_name]
@@ -508,7 +509,8 @@ def _value_traces(result: ResultSet, event: Event, name: str, first: int, last: 
                       inputs=(Quantity("cumulative delta-V before the burn", "dV_before", float(values[before]),
                                        "[m/s]", _sample(delta_v_name, series.time_s, before)),
                               Quantity("cumulative delta-V after the burn", "dV_after", float(values[after]),
-                                       "[m/s]", _sample(delta_v_name, series.time_s, after))))]
+                                       "[m/s]", _sample(delta_v_name, series.time_s, after))),
+                                       equation_id="events.burn_delta_v")]
     if event.kind == DOWNLINK:
         data_name = f"{sc}.data_handling.data_downlinked"
         series = result.series[data_name]
@@ -520,7 +522,7 @@ def _value_traces(result: ResultSet, event: Event, name: str, first: int, last: 
                       inputs=(Quantity("data downlinked before the window", "D_before", float(values[before]), "[bit]",
                                        _sample(data_name, series.time_s, before)),
                               Quantity("data downlinked by its end", "D_end", float(values[last]), "[bit]",
-                                       _sample(data_name, series.time_s, last))))]
+                                       _sample(data_name, series.time_s, last))), equation_id="events.window_data")]
     return []
 
 

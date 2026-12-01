@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 186 |
+| OK | 187 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 205 |
+| All | 206 |
 
 The audit fixed these items:
 
@@ -116,6 +116,7 @@ targets from a CSV or GeoJSON file.
 | Problems of the scenario | View › Problems (`view.problems`, `Ctrl+J`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_panels.py` | OK |
 | The field in focus: value, range, help | View › Inspector (`view.inspector`, `Ctrl+I`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_workspace.py` | OK |
 | How a number was computed | View › Calculation (`view.calculation`) | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_calculation_panel.py` | OK |
+| How the focused number was computed; why a plotted value is what it is | View › How Was This Computed? (`view.how_computed`, `Ctrl+Shift+I`); the context menu's How was this computed? (Overview cards) and Why this value? (the readout of **Results › Plots**) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_trace_affordance.py` | OK |
 | Operations section: horizon, geometry, activity types, targets, requests, station and spacecraft planning, scheduler, what-if events, verification | **Scenario › Operations** and its pages, while the scenario has the section; the table pages have Add, Duplicate and Remove | [Operations](../user-manual/operations.md#edit-the-operations-section) | `tests/gui/test_operations_form.py::test_every_page_of_an_operations_template_saves_it_byte_for_byte` | OK |
 | Add or remove the operations section | Tools › Scenario › Add Operations Section (`scenario.add_operations`); **Run › Plan**: the empty state's Add Operations Section; **Scenario › Operations** › Remove Operations Section | [Operations](../user-manual/operations.md#edit-the-operations-section) | `tests/gui/test_operations_form.py::test_a_scenario_without_the_section_has_no_node_and_run_plan_adds_one` | OK |
 | Add an activity type, a target, a request or a what-if event | Tools › Scenario › Add Activity Type (`scenario.add_activity_type`), Add Target (`scenario.add_target`), Add Request (`scenario.add_request`), Add What-if Event (`scenario.add_what_if`); each page's Add | [Operations](../user-manual/operations.md#edit-the-operations-section) | `tests/gui/test_operations_form.py::test_the_operations_commands_run_from_the_palette` | OK |

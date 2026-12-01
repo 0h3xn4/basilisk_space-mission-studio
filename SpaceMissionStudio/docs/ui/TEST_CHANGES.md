@@ -3130,3 +3130,13 @@ before (decision DOC-48).
 | `tests/test_offline.py::test_a_run_with_a_support_file_missing_stops_instead_of_downloading` | `match="Reference data dialog"` | `match="Reference data window"` | The message names the window as the term list does |
 
 No test changed how it reaches a widget.
+
+## How was this computed? (2026-12-01)
+
+One existing test changed its expected list only (decisions TR-21, TR-22).
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `tests/gui/test_workspace.py::test_the_view_analyses_and_tools_commands` | the View commands' labels, in order | the same, with "How Was This Computed?" after "Calculation" | A new View command, View > How Was This Computed? (`Ctrl+Shift+I`) |
+
+No test changed how it reaches a widget.

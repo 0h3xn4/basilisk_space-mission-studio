@@ -24,7 +24,7 @@ Document: SMS-SUM, issue 1 (draft), 2026-10-08; menu and window names updated 20
 ## 1 Introduction (H.2.1<1>)
 
 This SUM is the entry point to the user documentation of SpaceMissionStudio
-2.18.0. Users should read the UM; this document points to it section by
+2.19.0. Users should read the UM; this document points to it section by
 section and holds the information ECSS-E-ST-40C asks for that the UM does
 not.
 
@@ -143,9 +143,11 @@ The tool lets a mission analyst do the following without writing code:
 - **Window layout:** UM section 3 (since 1.3.0, the UI overhaul,
   `docs/ui/BEFORE_AFTER.md`):
   - a navigation rail with the areas of the table below;
-  - a top bar with Run and the command palette (`Ctrl+K`), which holds
-    every command (there is no menu bar); the **Inspector** panel on the
-    right and the **Problems** panel at the bottom;
+  - since 2.8.0, a menu bar (File, Edit, View, Go, Run, Tools, Help)
+    with every command and its shortcut; **View › Menu Bar** hides it;
+  - a top bar with Run and the command palette (`Ctrl+K`), which also
+    holds every command; the **Inspector** panel on the right and the
+    **Problems** panel at the bottom;
   - the **Reference data** dialog, from the status bar or **Settings ›
     Reference data**.
 

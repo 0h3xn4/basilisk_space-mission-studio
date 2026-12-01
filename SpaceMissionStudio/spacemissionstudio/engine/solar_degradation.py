@@ -131,7 +131,7 @@ def _plugin_factor(model: str, scenario):
 
 def trace(found: Degradation, years: float, efficiency_bol: float, years_source: str, efficiency_source: str):
     """How the efficiency at ``years`` in orbit was computed (``engine.trace``)."""
-    from .trace import Quantity, Trace
+    from .trace import ModelChoice, Quantity, Trace
 
     parameter = "parameter: power."
     inputs = [Quantity("beginning-of-life efficiency", "eta_BOL", efficiency_bol, "[-]", efficiency_source),
@@ -139,18 +139,23 @@ def trace(found: Degradation, years: float, efficiency_bol: float, years_source:
               Quantity("ultraviolet darkening", "F_UV", found.uv_factor, "[-]", parameter + "uv_darkening_factor"),
               Quantity("thermal cycling", "F_thermal", found.thermal_factor, "[-]",
                        parameter + "thermal_cycling_factor")]
+    plugin = ""
     if found.plugin_factor is not None:
         from ..config import models
 
         model = models.model(CHOICE, found.model)
         equation = f"eta = eta_BOL F_UV F_thermal F(t), F from {model.name}"
+        equation_id = "power.degradation_plugin"
         reference = f"{model.title} (plugin {model.plugin}): " + "; ".join(model.references)
+        plugin = model.plugin
     elif found.model == "yearly_rate":
         equation = "eta = eta_BOL F_UV F_thermal (1 - D)^t"
+        equation_id = "power.degradation_yearly_rate"
         reference = "yearly rate: NASA/TM-2003-212513 (ISS P6 arrays, expected 2.7 %/yr); factors: NASA TM-86194"
         inputs.append(Quantity("yearly loss", "D", found.per_year, "[-]", parameter + "degradation_per_year"))
     else:
         equation = "eta = eta_BOL F_UV F_thermal (1 - C log10(1 + D_d t / D_x))"
+        equation_id = "power.degradation_dose"
         reference = ("displacement damage dose: Walters et al., NASA/CP-2007-214494, eq. 2; factors: NASA "
                      "TM-86194")
         inputs += [Quantity("yearly displacement damage dose", "D_d", found.dose_per_year_mev_g, "[MeV/g]",
@@ -160,7 +165,8 @@ def trace(found: Degradation, years: float, efficiency_bol: float, years_source:
     return Trace("Solar panel efficiency", "eta", efficiency_bol * found.remaining(years), "[-]", equation,
                  reference, inputs=tuple(inputs),
                  intermediates=(Quantity("the model's factor", "F(t)", found.time_factor(years), "[-]",
-                                         f"computed: {found.model}"),))
+                                         f"computed: {found.model}"),),
+                 equation_id=equation_id, model=ModelChoice(CHOICE, found.model, plugin))
 
 
 def _make_module():

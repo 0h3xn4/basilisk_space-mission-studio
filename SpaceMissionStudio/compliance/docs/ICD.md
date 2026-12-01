@@ -4,7 +4,7 @@ DRD: ECSS-E-ST-40C Annex E
 Document: SMS-ICD, issue 1 (draft), 2026-10-08. Remediation R14.
 
 **Status:** draft, derived from the implemented interfaces of version
-2.18.0. It has not been reviewed (H01), and no IRD exists (waived, D-11).
+2.19.0. It has not been reviewed (H01), and no IRD exists (waived, D-11).
 The change record below lists the interface changes of each release.
 `CHANGELOG.md` lists every change of each release.
 
@@ -37,6 +37,7 @@ list, RD5 the command list (section 2).
 | 2.16.0 | Moves the scenario file to `schema_version` 8, with the Monte Carlo dispersion quantity `density_scale` (RD1). Moves a spacecraft's `budgets` section to its own version 2, with the optional `pointing` budget. Adds `budgets --pointing` (with `--csv`; RD5) and the API's `pointing_budget`. Opens every older file. 2.15.0 and earlier refuse every scenario file that it saves, by its version. The batch summary is still format 1. |
 | 2.17.0 | No interface change. The scenario file (still version 8), the commands, their options, exit statuses and printed output, the API and the files that they write are as in 2.16.0. The window's new paths write the files that the commands write: **Results › Compare**'s **Export JSON...** writes the bytes of `compare --out`. |
 | 2.18.0 | Moves a spacecraft's `budgets` section to its own version 3, with the pointing budget's optional `attitude_fix_interval_s`, the time between attitude fixes (RD1). With it, **Add Scenario Sensors** gives a gyroscope its angle error. The scenario file stays at `schema_version` 8. The commands, their options, exit statuses and printed output and the API are as in 2.17.0. The operations form writes the `operations` section's existing fields. Opens every older file. 2.17.0 and earlier refuse a file with a `budgets` section that it saves, by the section's version. The batch summary is still format 1. |
+| 2.19.0 | The `--out` of `ccsds-import`, `idm-import`, `generate-constellation`, `generate-phasing-formation` and `generate-roe-formation` copies the files that the scenario names relative to its folder into the new folder, and prints `copied <from> -> <to>` for each. When a different file of the same name is in the way, the command stops with exit status 1 and saves nothing (5.3.1.3). The scenario file stays at `schema_version` 8, and the `budgets` section at its own version 3. The other commands, their options and the API are as in 2.18.0. Opens every older file, and 2.18.0 opens every file that it saves. The batch summary is still format 1. |
 
 ## 1 Introduction (E.2.1<1>)
 
@@ -479,22 +480,42 @@ The content of `model`, `results` and `traces` for each kind:
 - **Link budget.** Its `results` are each figure, keyed as its trace,
   with `traces`.
 
-A trace:
+A trace (record version 2; a version 1 trace has only the keys without
+"(v2)"):
 
 | Key | Meaning |
 |---|---|
+| `trace_version` (v2) | 2. |
+| `id` (v2) | Where the trace sits, for example `budget/total_propellant`; empty when no container names it. |
+| `kind` (v2) | `analysis` (a figure of an analysis), `input`, `series` or `sample` (one sample of a series). |
 | `quantity` | What the figure is. |
 | `symbol` | Its symbol. |
 | `value` | Its value. |
 | `unit` | Its unit. |
-| `equation` | The equation. |
-| `reference` | The AD10 section. |
-| `inputs`, `intermediates` | Each with `name`, `symbol`, `value`, `unit` and `source`. |
+| `equation_id` (v2) | The entry of the equation catalogue (`engine/equations.py`): its general form, reference and model page. |
+| `equation` | The equation, as applied to this case. |
+| `reference` | The standard and clause (for example the AD10 section). |
+| `model` (v2) | The selectable model in effect: `name` (the parameter that selects it), `choice` (the model) and `plugin` (null for a built-in one); null when none applies. |
+| `inputs`, `intermediates` | Each with `name`, `symbol`, `value`, `unit`, `source` and (v2) `ref`. |
+| `data_files` (v2) | Keys of the run's `provenance.data_files` that the figure used. |
+| `code` (v2) | `module`, `function` and `version` of the code that made it; null when not known. |
 | `notes` | Notes on the figure. |
 
 The `source` of an input or intermediate is a prefix and what it names.
 The prefixes are `scenario:`, `parameter:`, `constant:`, `last run:`,
 `computed:`, `trace:` and `option:` (the analysis's own option).
+
+A `ref` (v2) is what a source names, so that a reader can open it. It
+has these keys:
+
+- `kind`: `field`, `parameter`, `constant`, `series`, `trace`,
+  `data_file` or `run_input`;
+- `name`: the field path, the parameter, the constant, the series, the
+  trace's quantity, the data-file key or the run;
+- `column` and `index`: for a series, when known.
+
+It is null for `computed:` and `option:`, and for a source that names
+nothing that can be opened.
 
 `provenance` holds the versions, `scenario_name`, `scenario_sha256`,
 `scenario_file`, `scenario_file_sha256` and `created_utc`. It also holds

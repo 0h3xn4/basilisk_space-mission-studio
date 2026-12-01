@@ -83,6 +83,21 @@ print(result.provenance.scenario_sha256)
 CSV files use SI units and elapsed TDB seconds from the epoch.
 `spacemissionstudio run --out-dir` writes the same files.
 
+`result.lineage` tells what made each series: `{series name:
+SeriesLineage}` (`engine/lineage.py`). A lineage names its producer:
+`basilisk_message`, `python_post` or `sms_module`. It also names the
+module class and its ModelTag, the message and field, the task and
+priority, and the recorder's interval. It gives the frame, the unit, the
+scenario fields and parameters that configure it, and its model page.
+`lineage.for_result(result, scenario)` gives the same for a result that
+you read from disk.
+
+`point_trace.at(result, name, column, index=k)` gives the trace of one
+value of a series (`engine/point_trace.py`). Use `time_s=t` for a time
+between two samples. An osculating or mean element is computed again
+from the recorded state. Any other value is its sample, with its
+lineage.
+
 ## Change an assumption
 
 A project configuration file sets the parameters

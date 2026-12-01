@@ -52,7 +52,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QPushButton, QScroll
 
 from ..config import registry
 from ..engine import run_summary
-from . import units
+from . import trace_affordance, units
 from .calculation_panel import Explanation
 from .flow_layout import FlowLayout
 from .run_history_view import ProvenancePopover, provenance_text
@@ -297,15 +297,24 @@ class ResultsOverview(QWidget):
         for card in self.cards:
             card.setFixedHeight(height)
             card.chosen.connect(self.show_calculation)
+            if card.figure.trace is not None:
+                trace_affordance.install(card, lambda figure=card.figure: self.explanation(figure),
+                                         self.calculation_requested.emit, tip=False)
             self.cards_layout.addWidget(card)
             card.show()
         self.cards_layout.invalidate()
 
+    def explanation(self, figure: run_summary.Figure) -> Explanation | None:
+        """``figure``'s trace and the traces it opens, or None without one."""
+        if figure.trace is None:
+            return None
+        return Explanation(f"{self._title or 'This run'}: {figure.label}", [figure.trace, *figure.related])
+
     def show_calculation(self, figure: run_summary.Figure) -> None:
         """``figure``'s trace, in the Calculation panel."""
-        if figure.trace is not None:
-            self.calculation_requested.emit(Explanation(f"{self._title or 'This run'}: {figure.label}",
-                                                        [figure.trace, *figure.related]))
+        explanation = self.explanation(figure)
+        if explanation is not None:
+            self.calculation_requested.emit(explanation)
 
     def wait_for_worker(self) -> None:
         """Wait for a run's figures still being worked out (closing)."""

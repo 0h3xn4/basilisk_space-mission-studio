@@ -279,6 +279,7 @@ Their macOS jobs were removed (`docs/DECISIONS.md`, macOS removed).
 | [System Budget Studio merge, phase 1](system-budget-phase1-design.md) | The equipment list and the static budgets, with the [merge plan](system-budget-merge-design.md) and the [decision log](system-budget-decisions.md) |
 | [Pointing error budget: design](pointing-error-budget-design.md) | The pointing budget |
 | [Windows and views (design)](windows-views-design.md) | Own windows, the ground map and the other views of 2.12.0 |
+| [Transparency, part 2: design and phased plan](transparency-design.md) | How each number gets a trace, the series lineage, the Trace panel, and the releases R1a to R6, with the owner's decisions TR-1 to TR-5 |
 | [Syncing with upstream Basilisk](upstream-sync.md) | How to take a new Basilisk, and refresh the upstream part of the root README |
 | [`compliance/`](../../compliance/README.md) | The ECSS and CCSDS compliance work: requirements, design and verification documents |
 

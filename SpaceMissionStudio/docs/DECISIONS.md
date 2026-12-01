@@ -8116,6 +8116,257 @@ and developers; phase 2b (the other ECSS documents) is a backlog item.
   one test per PDF builds it once, also with pytest-xdist; the checks
   are those of the ICD.
 
+## Transparency, part 2: the owner's answers (2026-12-01)
+
+Testers say the app is a black box: they did not find the tools of
+2.0.0, found them too shallow, and saw that the tools stop at the edge
+of the simulation. The plan, `docs/developer/transparency-design.md`,
+had five open questions. The owner answered them on 2026-12-01.
+
+- **Decision TR-1: "Trace every number" comes first.** Release R1a (the
+  trace core) is built first, then R1b (coverage and the deep trace),
+  then R2 to R6 in the design's order. **Why:** each other release
+  explains or changes numbers; a user must first see where a number
+  comes from.
+- **Decision TR-2: the exported script shows the real Basilisk calls.**
+  The script is the Basilisk-level script (R3b), not only the API call
+  with marked values (R3a). So the R2 pipeline, with its build journal,
+  comes before the R3 script; R3a is a step inside R3. **Why:** a script
+  that hides the Basilisk calls is one more black box.
+- **Decision TR-3: reproduction within 1e-6, relative.** An exported
+  script and a deep trace must reproduce a run within 1e-6 of each
+  series' scale, as `spacemissionstudio reproduce` compares. Bitwise
+  equality is not required. **Why:** bitwise equality forces the script
+  to follow the build's exact call order and holds only on one machine;
+  1e-6 is the tolerance users already rely on.
+- **Decision TR-4: step and inspect is a separate debug-run mode.** A
+  normal run carries no watch probe and no decision log. The decision
+  logs of the controllers (the plan's kind E traces) therefore move from
+  R1a to the debug run of R5. R1a gives a logged series its lineage
+  (which module logged it and what configured it), which costs nothing
+  per step. **Why:** normal runs, Monte Carlo batches included, keep
+  their speed and their memory.
+- **Decision TR-5: Python overrides live in installed plugins only.**
+  The scenario file holds no override code. Edits to the scenario values
+  in a script's marked section come back into the app; other custom code
+  stays in a plugin or in a script block of the mission sequence, and an
+  edit outside the marked sections is refused with that reason. **Why:**
+  a scenario file stays data that can be shared without running code;
+  plugins already have the consent and the version records.
+- **Decision TR-6: the plan is a developer document.** The design is
+  `docs/developer/transparency-design.md`, checked by the writing test,
+  and a chapter of the Developer Guide PDF (`scripts/build_pdf_docs.py`,
+  decision PDF-11). R1a is cut into pull requests, one slice each
+  (design section 8).
+  **Why:** each slice can be reviewed and passes the checks on its own.
+- **Decision TR-7: the audit's header says what happened.** The header
+  of `docs/transparency_audit.md` said that nothing was implemented. It
+  now says that 2.0.0 implemented most of its section 9, points to the
+  CHANGELOG and the design, and says that the line references describe
+  the code of 2026-10-29. The body is unchanged. **Why:** a tester read
+  the old header and got a wrong picture; the body is a dated record.
+- **Decision TR-8: the releases are weekly backlog slices (the owner,
+  2026-12-01).** R1a to R6 go into `BACKLOG.md` "Next release" as
+  ordered slices of at most about 8 hours, each with its goal, files,
+  tests, done criteria and "After:" ids (`TR-R1a-01` to `TR-R6-21`), so
+  that the scheduled weekly run works on them continuously. The owner set
+  the order of "Next release": PDF phase 2b (in progress on another
+  branch) and the thermal tables' new row; the four small items moved
+  from "Later" (the theme switch's JSON error, the texts that name a
+  place differently with the flight-software export's `TRACEABILITY.md`,
+  the sun-sensor copies' seed, template 43's note with its hashes); a new
+  item to attach the PDF editions to each release; the project file, the
+  pointing budget's scope C and Monte Carlo phase C, moved from "Later"
+  and cut into slices; then the transparency slices. Scope D of the
+  pointing budget stays in "Later". The slices of R1a that this work
+  builds are marked **In progress**; `CLAUDE.md` now says that the run
+  skips such an item, skips an item whose "After:" slice is not done,
+  works in order, and may stop near the end of its budget. The choices a
+  slice would otherwise ask for are in the design's section 9.1 (for
+  example: the templates' descriptions do not change for TR-R1a-27).
+  **Why:** the owner's request; a weekly run cannot finish a 20-hour
+  item, and a slice that needs no choice can be done unattended.
+
+## Trace every number, slices TR-R1a-01 and TR-R1a-02: the trace record version 2 and the equation catalogue (2026-12-01)
+
+Design `docs/developer/transparency-design.md` section 5.2.
+
+- **Decision TR-9: the catalogue holds the general form; the trace keeps
+  its own text.** `engine/equations.py` has one entry per equation: id,
+  title, the general form, the result's symbol and unit, the reference
+  and the anchor of its section in `docs/models/`. A trace names its
+  entry by `equation_id` but keeps its own `equation` text, which can
+  hold the case at hand (a plugin's model name, the disposal kind, the
+  sweep that gave a value). The catalogue does not repeat the inputs'
+  symbols: the trace has each input's symbol and unit. **Why:** the
+  `--explain` text and the records stay as they were, the general form
+  is written once, and the app can open the model page from the id.
+- **Decision TR-10: the code of a trace is found, not written.** A new
+  `Trace` without `code` takes the module and function of its caller,
+  past functions marked `@trace.helper` (`_sum_trace`, the budget's
+  `add`, `_entered_trace`, `_flown_trace`, the summary's `add`) and
+  lambdas. The code objects are compared by `id` (a code object hashes
+  its whole body); each (module, function) shares one `Code`. Measured:
+  a budget with every contributor takes about 0.1 ms longer (about 1.0
+  against 0.9 ms; 14 000 traces in 200 budgets); the link budget and the
+  run summary differ by less than the noise. No simulation step changes.
+  **Why:** 56 sites name their code without an edit each, and a new
+  producer cannot forget it.
+- **Decision TR-11: a ref is read from the source text.** `Quantity.ref`
+  is optional; `Quantity.link` gives it, or the ref that the source text
+  names: `scenario:` a field of the scenario or of a spacecraft (checked
+  against the schema), `parameter:` a registered parameter, `constant:`
+  a name of `constants.py`, `last run:` the series' name (and `column N`),
+  `trace:` the quantity of another trace. A description ("the orbit
+  thruster's isp_s") or an unknown name gives none. Of the 223 such
+  sources in a budget, a link budget and a run summary, all but the
+  rounded Boltzmann constant give a ref. **Why:** the existing producers
+  give navigable sources without a change, and a producer can still set
+  an explicit ref (a series sample with its index).
+- **Decision TR-12: version 2 adds keys, never removes one.** `to_dict`
+  writes `trace_version` 2 and keeps every key of version 1; `from_dict`
+  reads both. `id` stays empty until a container names the trace (the
+  `trace.json` slice); `kind` is `analysis` for all producers today.
+  The golden fingerprints leave traces out (`tests/golden_capture.py`),
+  so no golden file changes. **Why:** older readers of the records keep
+  working.
+- **Decision TR-13: two selectable models fill `model`.** The solar
+  degradation and the atmospheric gases name the parameter, the model
+  and its plugin. The margin policy changes only parameters, which the
+  inputs already name with "(set by ...)". **Why:** these are the two
+  traces whose equation depends on a model choice.
+
+## Trace every number, slices TR-R1a-03 to TR-R1a-07: series lineage and the graph snapshot (2026-12-01)
+
+Design `docs/developer/transparency-design.md` sections 5.2 and 5.3.
+
+- **Decision TR-14: the lineage comes from rules on the series' names,
+  not from a call at each `result.add`.** `engine/lineage.py` holds one
+  rule per series family (44 rules): a pattern on the name with the
+  spacecraft, the ground station and the device as groups, and the
+  producer, module class, ModelTag, message, field, the scenario fields
+  and parameters that configure it, the series it is derived from, the
+  function and the model page. `SimulationService._extract_results`
+  applies them once per read; `lineage.for_result` gives the same for a
+  result read from disk (the run store has no lineage today) or made by
+  hand. **Why:** `_extract_results` (about 100 sites) stays as it is;
+  one table serves new and older runs (the design's item for older
+  runs); the names are already tested against real runs
+  (`engine/series_names.py`), so a test can check every series of every
+  template without running it.
+- **Decision TR-15: the rules are checked against the real graph.**
+  `tests/test_lineage.py` checks, for each template without a run, that
+  each predicted series has a lineage with references that resolve
+  (fields of the schema and spacecraft or stations of the scenario,
+  registered parameters) and a model page that exists. With Basilisk,
+  short runs of templates 05, 07, 21 and 26 check that each Basilisk
+  module named writes the message named, and that each of the app's own
+  modules is in the graph. Short runs of 14 templates and a reading of
+  the code fixed the tags of the disturbance recorder, the panel
+  degradation, optical and landmark navigation. A solar array's deflection comes from a state
+  effector of the hub, which is not a module of the task: its lineage
+  says so. **Why:** a rule that drifts from the code fails a test.
+- **Decision TR-16: the graph is read once per run, when the results are
+  first read.** `engine/pipeline.py: snapshot` keeps, from Basilisk's
+  `GetMessageConnectionGraph` (public API, recorders left out), each
+  module's tag, process, task, period, priority, index and output
+  messages, and the connections. Measured: 3 to 16 ms for the templates
+  (38 modules for template 26). A one-day run of template 26 took 69.3 s
+  against 69.7 s before, and 76.6 s against 76.4 s (noise of the shared
+  machine); reading the results took 33 to 35 ms in both. A simulation
+  class without the graph (a test double), or an error, gives an empty
+  snapshot and a lineage without task and priority: the lineage never
+  stops a run. **Why:** the cost is below the noise, and the 2 % limit of
+  the design is far away.
+- **Decision TR-17: `configured_by` is a hand table until R2.** Each rule
+  lists the scenario fields and parameters that configure its module
+  (for example the orbit, the gravity and the integrator for the hub's
+  state). R2's build journal replaces the table with what the build read
+  (slice TR-R2-21). Where one series has two possible producers (the
+  attitude from the navigation module or, without one, from the hub;
+  the density from the model that the scenario chooses), the rule names
+  the usual one and its note names the other. **Why:** the simplest table
+  that is right for the templates; the note keeps the exceptions visible.
+
+## Trace every number, slices TR-R1a-08 to TR-R1a-10: a trace for any plot point (2026-12-01)
+
+Design `docs/developer/transparency-design.md` section 5.3 item 4.
+
+- **Decision TR-18: an element is computed again with the run's own
+  function.** `engine/point_trace.py` computes an osculating element at a
+  sample with `engine.service._osculating_elements` (Basilisk's
+  `rv2elem`) on the recorded position and velocity at that index and the
+  run's `central_body_mu_m3_s2`; a mean element goes on through
+  `_mean_elements` with the Earth's radius and J2 that the build gives
+  the map. The trace adds the distance, speed, energy, angular momentum
+  and eccentricity as intermediates, for reading only. Tested at 11
+  samples of both spacecraft of template 05: equal to the series within
+  1e-12, relative (in practice the same bits). **Why:** the same code
+  gives the same number; a copy of the formula could drift.
+- **Decision TR-19: any other sample is its recorded value with its
+  lineage.** A Basilisk-recorded, logged or other computed series gives
+  the sample's value, time, index, a ref to the series at that column and
+  index, and the lineage's module, tag, message and field (or function)
+  in the notes. The design's list for kind D also named the altitude and
+  the elevation: the altitude is a figure of the run summary, not a
+  series (its trace exists), and the elevation of an access is recorded
+  from Basilisk's `groundLocation`, so it is a sample. The navigation
+  errors and the small body's relative state get a sample trace with
+  their lineage (`derived_from`), not a computation again. **Why:** what
+  the user needs at a point is where the value came from; computing
+  again is kept for the values that the app itself derives.
+- **Decision TR-20: between two samples, the readout's interpolation.**
+  `point_trace.at(result, name, column, time_s=t)` gives the sample at
+  that time (within 1e-9 s), else the linear interpolation of the two
+  samples around it, with both samples' traces as inputs (refs of kind
+  `trace` by id). Nothing is stored: a point trace takes microseconds.
+  **Why:** the readout and the plot show the interpolated value; the
+  trace must explain that value, not the nearest sample.
+
+## Trace every number, slices TR-R1a-11 to TR-R1a-16 (part): "How was this computed?" and the panel (2026-12-01)
+
+Design `docs/developer/transparency-design.md` sections 5.4 and 7.
+
+- **Decision TR-21: one command and one context-menu item; the key on
+  the window only.** `gui/trace_affordance.py: install(widget, provider,
+  show)` gives a widget that shows a number the context-menu item **How
+  was this computed?** (or **Why this value?**) and a provider of its
+  explanation. **View › How Was This Computed?** (`view.how_computed`,
+  `Ctrl+Shift+I`, free before; in the palette with "why", "trace", "how
+  computed", "equation", "source", "provenance") asks the focused widget,
+  or its nearest parent with a provider; without one it shows the panel
+  and says what to focus. The item of a widget has no shortcut of its
+  own: two actions with one key in one window are ambiguous in Qt, and
+  neither fires. The Overview cards keep their tooltip ("Show how this
+  was computed"), which a test quotes. The 16 px icon on hover is not
+  built yet: the slice stays open for it. **Why:** one name and one key,
+  and nothing new is drawn until the user asks ("calm by default").
+- **Decision TR-22: the panel keeps its name until the discoverability
+  slice.** View › Calculation stays as it is (four GUI tests reach the
+  panel by that name); TR-R1a-26 renames it to Trace with the logged
+  test changes. The panel now shows, under the reference, the equation's
+  catalogue entry and model page, the kind, the model in effect and the
+  code; for a value of a series, a value sheet "How the series was made"
+  from the lineage; and **Copy JSON** (the trace record with the
+  lineage). The inputs keep their two lines (value, then source), which
+  a narrow dock needs. **Go to** beside a source that names a parameter
+  opens its row on Scenario › Assumptions; one that names a series shows
+  its plot and puts the time cursor on the sample; one that names a
+  field shows the Scenario area's Overview and names the field in the
+  status bar, until the field paths (TR-R1a-18, TR-R1a-19) let the
+  window focus the widget. **Why:** each source that the app can open
+  today opens; the others say where to look.
+- **Decision TR-23: "Why this value?" reads the readout as the readout
+  reads the series.** A row of the readout of Results › Plots has **Why
+  this value?**: the trace of that series and column at the readout's
+  time (`engine.point_trace`). A stepped or wrapping series holds its
+  last sample, as the readout shows it; another series gives the linear
+  interpolation, with the traces of both samples in the explanation, so
+  **Open** reaches them. The explanation carries the series' lineage.
+  The value is in the series' own unit; the readout may show a display
+  unit (degrees for radians). **Why:** the trace explains the number on
+  the screen.
+
 ## PDF editions, phase 2b: the other ECSS documents (2026-12-01)
 
 Phase 2b is the backlog item that phase 2a left: the other 15 ECSS
@@ -8231,3 +8482,15 @@ number. A new issue is the review's decision (H01).
   record against its records, the CSD's frames, and that every file of
   `compliance/docs` is in a PDF or in `LEFT_OUT`. **Why:** as decision
   PDF-13.
+- **Decision PDF-19: the three stale facts corrected.** The owner asked
+  for them to be fixed with the merge of `develop` into this branch
+  (2026-12-01). Each was checked first. SUM 7.4 now names the menu bar
+  (File, Edit, View, Go, Run, Tools, Help; `gui/menu_bar.py`, CHANGELOG
+  2.8.0) and View › Menu Bar, which hides it. CSD section 3 now says
+  that attitudes are MRPs in the inputs and results, and that the AEM
+  2.0 of the operations planner has quaternions since 2.10.0: the
+  rotation from EME2000 to the body, [BN], `Q1 Q2 Q3 QC`, scalar last
+  (`engine/ccsds_adm.py`, O-20). The SRelD's record of 2.14.1 now holds
+  its contents, from CHANGELOG 2.14.1 and HISTORY's "Release 2.14.1
+  prepared" and "published". **Why:** they were wrong, and the code and
+  the records say what is right.

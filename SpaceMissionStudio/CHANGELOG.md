@@ -12,6 +12,120 @@ fixes bugs.
 
 ### Added
 
+- **A plan to make every number traceable.** Testers told us the app
+  still feels like a black box: the explain tools are hard to find, too
+  shallow, and stop where Basilisk starts. The new developer page
+  [Transparency, part 2](docs/developer/transparency-design.md) sets out
+  what exists, what is missing and six releases to close the gap, with
+  the owner's answers to its open questions (decisions TR-1 to TR-5).
+  The first release, "Trace every number", is under way. The old
+  transparency audit no longer claims that nothing of it was built: its
+  header now points to what 2.0.0 delivered.
+- **Every calculation trace now says which equation it used, and which
+  code.** The traces behind the budgets, the lifetime, the link budget,
+  the events and the run's headline figures each name an entry of a new
+  equation catalogue (its general form, its reference and the section of
+  the model pages that explains it), the selectable model in effect, and
+  the function and version of the app that computed it. Each input that
+  names a scenario field, a parameter, a constant, a series or another
+  trace now carries a link to it, ready for the app to open. The JSON
+  records (`--out`) gain these keys (trace record version 2, in the
+  ICD); every key they had stays, and `--explain` prints the same text
+  as before. This is the first step of "Trace every number".
+- **Every series of a run now knows what made it.** Each series carries
+  its lineage: whether Basilisk recorded it from a module's message, the
+  app computed it after the run, or one of the app's own controllers
+  logged it; the module and its tag, the message and field, the task,
+  priority and recording interval, the frame and unit, the scenario
+  fields and parameters that configure it, and its model page. The task
+  and priority come from Basilisk's own connection graph, read once per
+  run. A result read back from disk gets the same lineage from the
+  series' names. The Python API gives it as `result.lineage`; the app
+  shows it in a later step. Runs take no longer.
+- **Any value of any series can now explain itself.** For an orbital
+  element, the app computes the value again from the position and
+  velocity recorded at that moment, with the same Basilisk function the
+  run used, and shows the distance, speed, energy and eccentricity on the
+  way; the result matches the plotted value exactly. Any other value
+  shows the sample it comes from, its time, and the module and message
+  (or the app's own function) that made it. A time between two samples
+  shows the interpolation the readout uses. Available from Python as
+  `point_trace.at(result, name, column, time_s=...)`; the app's "Why this
+  value?" uses it in a later step. The model page
+  [Reading a run's results](docs/models/reading-results.md) explains it.
+- **"How was this computed?" on the focused number, and "Why this
+  value?" on the plots' readout.** Press `Ctrl+Shift+I` (View › How Was
+  This Computed?) on a card of the run's Overview, or use its context
+  menu, and the Calculation panel shows its trace. Right-click a row of
+  the readout beside the plots and choose "Why this value?" to see how
+  that value at the time cursor came about: the sample it comes from, or
+  the interpolation between two samples, and how the series was made. The
+  panel now also names the equation's catalogue entry and model page,
+  the model in effect and the code that computed the number, offers
+  "Copy JSON", and has a "Go to" button that opens a parameter on the
+  Assumptions page or a series' plot at the sample.
+- **The other ECSS documents as PDFs.** `python scripts/build_pdf_docs.py
+  --all` now also writes the fifteen other documents of
+  `compliance/docs`, one PDF each: the SRS, CSD, SDD, SUM, SDP, SPAP,
+  SMP, SVerP, SValP, SUITP, SVS, SVR, SRF, SPAMR and SRelD. Each has the
+  same cover, document control page, contents, page numbers and
+  bookmarks as the ICD. The cover shows the document's own ID, issue,
+  date and DRD; the issue numbers are unchanged. The status and the
+  change record are on the control page, and the generated component
+  list and test-case lists are annexes of the SDD, the SUITP and the SVS.
+
+### Changed
+
+- **The ECSS documents are easier to read.** The long histories are
+  tables now: the CSD's notes on what each version changed in frames
+  and time, the SDP's release lines, and the SRelD's status of some
+  1,600 lines, which is now one paragraph, a list of releases and a
+  record per release in a new section 8, with each release's file
+  digests in a table. Long table cells are split: each SRS requirement
+  reads one sentence per row, and so do the SRelD's known problems; the
+  CSD has a sub-section per coordinate system, and the SVR, SDD, SRF,
+  SUM, SMP and SPAMR have lists and sub-sections in place of long
+  paragraphs. Each document lists its abbreviations and now passes the
+  writing check. No requirement, identifier, section number or fact
+  changed. Three blank lines that broke the SRelD's table of known
+  problems in four (on GitHub too) are gone.
+- **The generated test-case list no longer loses text.** A test whose
+  docstring quoted `<template name>` hid the rest of
+  `SUITP_test_cases.md` in the PDF, and the quoted words on GitHub. The
+  generator now writes such a `<` so that it shows as typed.
+
+### Fixed
+
+- **Three facts of the ECSS documents are right again.** The Software
+  User Manual no longer says that the window has no menu bar (it has
+  one since 2.8.0). The Coordinate Systems Document now says that the
+  attitude file (CCSDS AEM) that the operations planner writes has
+  quaternions, and gives their convention. The Software Release
+  Document's record of 2.14.1 now says what that release held.
+
+## 2.19.0 (2026-12-01)
+
+SpaceMissionStudio 2.19.0 lets sensor faults reach the flight software
+and makes Save As take a scenario's own files along. A stuck sun sensor
+now pulls the estimated Sun heading, and a stuck or spiking magnetometer
+changes the torque rods' commands, as it would on a real spacecraft.
+When you save a scenario into another folder, the files it names next
+to it (a 3D model's mesh, the project configuration) are copied too, so
+the copy still finds them. A new test changes every scenario field
+through the app's forms, and the problems it found are fixed: a few
+edits that were lost at Save, a crash in the 3D model editor, and a
+reaction wheel that was not valid when you added it.
+
+The documents can now be built as PDF books: the Interface Control
+Document, the User Manual, the How-to Guide, the Models and Methods
+Reference, the Reference Guide, the input and output formats and the
+Developer Guide. A new page lists every file the app reads and writes,
+and the ICD is easier to read. Scenarios without sensor faults give
+exactly the same results as before, and the scenario file stays at
+schema version 8, so 2.18.0 opens every file that 2.19.0 saves.
+
+### Added
+
 - **A test now changes every field of the scenario in the app's forms.**
   It opens the templates in the Scenario editor, the 3D model editor and
   the Budgets area, sets each field through its widget as you would, and
@@ -45,35 +159,9 @@ fixes bugs.
   link between two pages of the same PDF jumps inside the PDF. The
   decision and progress logs of the developer pages stay out: they are
   records, not guides.
-- **The other ECSS documents as PDFs.** `python scripts/build_pdf_docs.py
-  --all` now also writes the fifteen other documents of
-  `compliance/docs`, one PDF each: the SRS, CSD, SDD, SUM, SDP, SPAP,
-  SMP, SVerP, SValP, SUITP, SVS, SVR, SRF, SPAMR and SRelD. Each has the
-  same cover, document control page, contents, page numbers and
-  bookmarks as the ICD. The cover shows the document's own ID, issue,
-  date and DRD; the issue numbers are unchanged. The status and the
-  change record are on the control page, and the generated component
-  list and test-case lists are annexes of the SDD, the SUITP and the SVS.
 
 ### Changed
 
-- **The ECSS documents are easier to read.** The long histories are
-  tables now: the CSD's notes on what each version changed in frames
-  and time, the SDP's release lines, and the SRelD's status of some
-  1,600 lines, which is now one paragraph, a list of releases and a
-  record per release in a new section 8, with each release's file
-  digests in a table. Long table cells are split: each SRS requirement
-  reads one sentence per row, and so do the SRelD's known problems; the
-  CSD has a sub-section per coordinate system, and the SVR, SDD, SRF,
-  SUM, SMP and SPAMR have lists and sub-sections in place of long
-  paragraphs. Each document lists its abbreviations and now passes the
-  writing check. No requirement, identifier, section number or fact
-  changed. Three blank lines that broke the SRelD's table of known
-  problems in four (on GitHub too) are gone.
-- **The generated test-case list no longer loses text.** A test whose
-  docstring quoted `<template name>` hid the rest of
-  `SUITP_test_cases.md` in the PDF, and the quoted words on GitHub. The
-  generator now writes such a `<` so that it shows as typed.
 - **Easier to find your way in three long pages.** Section 3 of the
   User Manual ("Starting the app") has five sub-sections now: the parts
   of the window; fields, menus and the command palette; the panels; the
@@ -105,7 +193,6 @@ fixes bugs.
   without faults give exactly the same results as before, and no
   template's results change. Template 47's note now says so (decisions
   SF-1 to SF-4, the owner's choice of 2026-11-30).
-
 - **Save As takes a scenario's own files with it.** When you save a
   scenario into another folder, the app now copies the files it names
   relative to its folder (a 3D model's mesh, the project configuration)
@@ -144,6 +231,71 @@ fixes bugs.
 - **The thermal model's tables offer their choices.** A conductor's
   kind, a node, a part, a face, a coating or material and a power load
   are picked from a list, and yes-or-no cells offer yes and no.
+
+### Who should update
+
+- **Anyone who studies sensor faults:** a fault on a sun sensor or a
+  magnetometer now reaches the flight software that reads it, so the
+  Sun-heading estimate and the torque rods' momentum management see the
+  same stuck or spiking values as you do. Run such a scenario again to
+  see what the fault does to the attitude.
+- **Anyone who saves scenarios into new folders:** Save As (and `--out`
+  of `ccsds-import`, `idm-import` and the `generate-...` commands) now
+  copies a scenario's own files with it. If a different file of the
+  same name is already there, the app asks before it replaces it, and
+  the command line stops without saving.
+- **Anyone who edits a spacecraft in its forms:** an optional group's
+  tick, a removed table row, a thermal cell and Remove the model now
+  count as edits at once, so a save right after them keeps them.
+- **Anyone who wants the documents on paper or offline:** `python
+  scripts/build_pdf_docs.py --all` builds the PDF books from a source
+  checkout (it needs pandoc, Node.js with Playwright and poppler).
+- **Everyone else:** scenarios without sensor faults compute exactly
+  what 2.18.0 computed. The 47 templates give their golden outputs
+  unchanged, byte for byte.
+- **Compatibility:** the scenario file stays at schema version 8 and a
+  spacecraft's budgets section at its own version 3, so 2.18.0 and
+  2.19.0 open each other's files. Only template 47's description
+  changed. The batch summary keeps format 1.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.19.0_amd64.deb` replaces 2.18.0; on Windows, run
+  the 2.19.0 setup over 2.18.0. Check each against `SHA256SUMS-linux` or
+  `SHA256SUMS-windows`, or its signed provenance with `gh attestation
+  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`.
+
+### Known limits
+
+- **Sun sensors without a fault still share one noise seed in the
+  Sun-heading estimate.** The flight software's copies of sun sensors
+  that have no fault keep Basilisk's default seed, so noisy copies draw
+  the same noise. A fix is in the backlog. Template 14, which uses the
+  estimate, has no noisy sun sensors.
+- **A new row in a thermal table is not valid yet.** Add puts an empty
+  row in the table, and you fill in its values before the scenario
+  validates. A fix is in the backlog.
+- **The first change to the dark theme with a scenario open** can still
+  add the error "JSON view: line 1, column 1: Expecting value" to the
+  Problems panel, as in 2.18.0. It changes nothing in the scenario. A
+  fix is in the backlog.
+- **A few more texts of the window name a place differently from the
+  window,** for example a tooltip that speaks of the "Reference data
+  dialog". They are listed in the backlog.
+- **The pointing budget still adds up the numbers you give.** It does
+  not measure the errors of a run yet.
+- **One CI check of the Basilisk framework is still red on Windows,** as
+  in 2.18.0. The framework test
+  `LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling`
+  fails in the "Windows (MAX Python)" job with the MSVC 19.52 compiler.
+  It belongs to the framework, which SpaceMissionStudio never changes,
+  and the installers carry Basilisk 2.12.0 from PyPI.
+- **The bundled space weather is still 2.13.0's,** with observations to
+  2026-11-18: CelesTrak reset the connection when this release was
+  prepared. Fetch the current file in **Settings > Reference data**
+  before a drag study near today's date. Scenario › Environment shows
+  which file a run will read.
+- **pillow stays at 12.2.0,** the highest the qualified Basilisk allows;
+  its accepted advisories are listed, with the reason, in
+  `packaging/audit-exceptions.txt`.
 
 ## 2.18.0 (2026-11-30)
 

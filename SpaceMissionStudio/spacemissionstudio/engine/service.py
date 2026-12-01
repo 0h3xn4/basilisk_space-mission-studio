@@ -86,8 +86,8 @@ from .. import constants, dependencies, output_provenance, plugins
 from ..config import models as model_registry, registry
 from ..schema.scenario import ALBEDO_MAPS, OrbitIC, Scenario, import_records, preset_records, value_mark_records
 from . import (atmosphere_tables, data_handling, disturbance_recorder, earth_orientation, effective_config, environment_models, formation_control, frames, fsw,
-               gaseous_attenuation, geodesy, geodetic_atmosphere, gravity_field, kernels, landmark_navigation, link_budget, long_run,
-               optical_navigation, orbit_maintenance, planet_rotation, polyhedron, roe_formation, shadows,
+               gaseous_attenuation, geodesy, geodetic_atmosphere, gravity_field, kernels, landmark_navigation, lineage, link_budget, long_run,
+               optical_navigation, orbit_maintenance, pipeline, planet_rotation, polyhedron, roe_formation, shadows,
                small_bodies, solar_arrays, solar_degradation, time_system, tle)
 from .findings import Finding
 from .mean_elements import cl_mean_osc_map
@@ -2837,7 +2837,24 @@ class SimulationService:
         if result.provenance is not None:
             result.provenance = dataclasses.replace(result.provenance,
                                                     series_frames=frames.series_frames(result.series))
+        result.lineage = lineage.for_result(result, self.scenario, self.pipeline_snapshot())
         return result
+
+    def pipeline_snapshot(self) -> dict:
+        """The simulation's modules and connections (``engine.pipeline``),
+        read once after the build; ``{}`` before the build, or when the
+        simulation class cannot give its graph (a test double)."""
+        found = getattr(self, "_pipeline_snapshot", None)
+        if found is None:
+            sim = getattr(self, "scSim", None)
+            found = {}
+            if sim is not None and hasattr(sim, "GetMessageConnectionGraph"):
+                try:
+                    found = pipeline.snapshot(sim)
+                except Exception as error:  # noqa: BLE001 - the lineage is a record, it never stops a run
+                    _logger.debug("no connection graph: %s", error)
+            self._pipeline_snapshot = found
+        return found
 
     def _model_base_dir(self):
         """The folder a model's relative mesh paths are read from: the one

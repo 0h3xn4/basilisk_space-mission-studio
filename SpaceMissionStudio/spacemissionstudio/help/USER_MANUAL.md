@@ -351,7 +351,7 @@ download later in **Settings › Reference data**. Home looks like this:
   |---|---|
   | **File** | **New Scenario**, **Open...**, **Open Recent** (the recent scenarios of Home), **Save**, **Save As...**, **Change History...**, **Export Orbits as CCSDS...**, **Export Ephemeris as CCSDS OEM...** and **Export Reproduction Bundle...** (of the run shown, as **Results › Plots › Export all...** does), **Export Run Comparison...** (the **Export JSON...** of **Results › Compare**), **Reproduce a Bundle...** ([Reproduce a bundle](#reproduce-a-bundle)) and **Quit** |
   | **Edit** | **Undo**, **Redo** and **Settings...** (`Ctrl+,`) |
-  | **View** | The **Inspector**, **Calculation** and **Problems** panels, **Explain**, **Own Windows** (a view in a window of its own, below), **3D View** (**Show Globe**, **Show Map**, **Show Globe and Map**), **Menu Bar**, **Status Bar: All Details**, **Navigation: Icons Only**, the three themes, **Reset Layout** and **Command Palette...** |
+  | **View** | The **Inspector**, **Calculation** and **Problems** panels, **How Was This Computed?**, **Explain**, **Own Windows** (a view in a window of its own, below), **3D View** (**Show Globe**, **Show Map**, **Show Globe and Map**), **Menu Bar**, **Status Bar: All Details**, **Navigation: Icons Only**, the three themes, **Reset Layout** and **Command Palette...** |
   | **Go** | The seven areas (`Ctrl+1` to `Ctrl+7`) and the **Time Cursor** commands of the **Results** area |
   | **Run** | **Run**, **Cancel Run**, **Run Mode**, **Live plot**, **End of Life**, **Budget**, **Design Checks**, **Thermal**, **Plan**, **Open Monte Carlo Results...** and **Run This Case** (`Ctrl+Shift+R`, [section 10](#10-monte-carlo-running-many-variations-at-once)) |
   | **Tools** | **3D Model...**, **Flight Software**, three submenus (below), **Link Budget at a Geometry...** ([Data handling and the downlink](#data-handling-and-the-downlink)), **Check a CCSDS File...**, **Reference Data...**, **Check Reference Data** and **Space-Weather File of the Run** ([section 6](#6-a-tour-of-the-scenario-editor), Environment) |
@@ -449,7 +449,13 @@ download later in **Settings › Reference data**. Home looks like this:
     pages;
   * **Show calculation** beside the link budget on the **Dashboard**;
   * a card of the **Overview** of the run;
-  * the **Link Budget at a Geometry** window.
+  * the **Link Budget at a Geometry** window;
+  * **View › How Was This Computed?** (`Ctrl+Shift+I`) on the number
+    that has the focus, or **How was this computed?** in its context
+    menu (the cards of the **Overview**);
+  * **Why this value?** in the context menu of a row of the readout of
+    **Results › Plots**. It explains the value of that series at the
+    time of the readout.
 
   It gives the result, the equation and the standard that the equation
   comes from. Then it gives each input and intermediate value with its
@@ -467,6 +473,20 @@ download later in **Settings › Reference data**. Home looks like this:
   its own calculation. **Back** goes back. **Copy** puts the calculation
   on the clipboard as text, as the `--explain` option of the command
   line prints it. A new window starts without the panel.
+
+  Under the standard, the panel names the equation's entry in the app's
+  catalogue and its model page. It also names the model in effect and
+  the function of the app that computed the number. For a value of a
+  series, it shows how the series was made:
+
+  * the Basilisk module and message, or the function of the app;
+  * the task and the recording interval;
+  * the scenario fields that configure the module.
+
+  The **Go to** button beside a source opens what the source names. For
+  a parameter, that is its row on **Scenario › Assumptions**. For a
+  series, that is its plot, with the time cursor on the sample. **Copy
+  JSON** puts the trace record on the clipboard.
 * `Ctrl+I` and `Ctrl+J` show and hide their panel. A panel that they
   show gets the keyboard focus. The title bar of each panel has two
   buttons:

@@ -130,10 +130,17 @@ An unattended run (a scheduled task) follows this procedure. Paths are
 relative to `SpaceMissionStudio/` unless they start with `.github/`.
 
 - **The backlog** is the items under `## Next release` in `BACKLOG.md`.
+- **Items to skip.** Skip these items. Leave them where they are:
+  - an item marked **In progress**: another branch works on it;
+  - an item whose "After:" names a slice that is not in `## Done`.
+- **Order and budget.** Work the other items in their order. When the
+  turn budget is near its end, stop. Leave the remaining items where
+  they are. They are not failures.
 - **Stop at once**, change nothing and report it in one short message,
   in each of these cases. Check them before any other work:
-  - `## Next release` has no items (an empty backlog is a finished run,
-    not a failure);
+  - `## Next release` has no item to work: each item is skipped (see
+    "Items to skip") or there is none. This is a finished run, not a
+    failure;
   - GitHub cannot be reached, so the release cannot be published: the
     `gh` command is not found, or
     `gh api repos/0h3xn4/basilisk_space-mission-studio --jq .full_name`

@@ -258,7 +258,7 @@ DOCUMENTS = {
             "architecture", "releasing", "writing-style", "idm-cic-integration", "json-editor",
             "model-analyses-design", "model-analyses-sources", "monte-carlo-plan", "operations-planning-design",
             "thermal-design", "system-budget-phase1-design", "system-budget-merge-design",
-            "pointing-error-budget-design", "windows-views-design", "upstream-sync")),
+            "pointing-error-budget-design", "windows-views-design", "transparency-design", "upstream-sync")),
     ),
 }
 

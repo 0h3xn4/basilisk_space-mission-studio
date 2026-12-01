@@ -70,7 +70,7 @@ from . import events as event_model
 from . import mean_elements
 from . import orbit_number
 from .results import ResultSet, TimeSeries
-from .trace import Quantity, Trace
+from .trace import Quantity, Trace, helper
 
 _DELTA_V_CONTROLLERS = ("station_keeping", "geo_station_keeping", "phasing_keeping", "constant_thrust",
                         "roe_formation")  # the ROE controller left out in 1.3.1 and earlier (audit 3.5)
@@ -144,9 +144,11 @@ def _q(name: str, symbol: str, value, unit: str, source: str) -> Quantity:
     return Quantity(name, symbol, value, unit, source)
 
 
+@helper
 def _sum_trace(quantity: str, symbol: str, value: float, unit: str, equation: str,
-               inputs: list[Quantity], notes: tuple[str, ...] = ()) -> Trace:
-    return Trace(quantity, symbol, value, unit, equation, _REFERENCE, inputs=tuple(inputs), notes=notes)
+               inputs: list[Quantity], notes: tuple[str, ...] = (), equation_id: str = "") -> Trace:
+    return Trace(quantity, symbol, value, unit, equation, _REFERENCE, inputs=tuple(inputs), notes=notes,
+                 equation_id=equation_id)
 
 
 def _at_time(series: TimeSeries, index: int) -> float:
@@ -164,6 +166,7 @@ def summarize(result: ResultSet | None, events: list[event_model.Event] | None =
     several = len(spacecraft) > 1
     figures: list[Figure] = []
 
+    @helper
     def add(sc: str, key: str, label: str, unit: str, value: float | None, decimals: int,
             trace=None, related=()) -> None:
         """``trace``: a function of the value giving its trace."""
@@ -178,7 +181,8 @@ def summarize(result: ResultSet | None, events: list[event_model.Event] | None =
     add("", "run_length", "Run length", "h", None if end_s is None else end_s / _S_PER_H, 2,
         lambda v: _sum_trace("Run length", "T", v, "[h]", "T = t_end / 3600", [
             _q("time of the run's last recorded sample", "t_end", end_s, "[s]",
-               f"last run: {end_name}, its last sample (the latest of every series)")]))
+               f"last run: {end_name}, its last sample (the latest of every series)")],
+               equation_id="run_summary.run_length"))
     for sc in spacecraft:
         _summarize_spacecraft(result, events, sc, window_orbits, add)
     return figures
@@ -195,7 +199,8 @@ def _summarize_spacecraft(result: ResultSet, events, sc: str, window_orbits: flo
     add(sc, "delta_v", "Delta-V", "m/s", sum(v for _c, _n, v in delta_v) if delta_v else None, 3,
         lambda v: _sum_trace("Delta-V", "dV", v, "[m/s]", "dV = sum of each controller's cumulative delta-V at the end", [
             _q(f"{c.replace('_', ' ')}'s cumulative delta-V", f"dV_{c}", value, "[m/s]",
-               f"last run: {name}, its last finite sample") for c, name, value in delta_v]))
+               f"last run: {name}, its last finite sample") for c, name, value in delta_v],
+               equation_id="run_summary.delta_v"))
 
     tanks = []  # (series name, first, last)
     for suffix in _PROPELLANT_SUFFIXES:
@@ -208,7 +213,8 @@ def _summarize_spacecraft(result: ResultSet, events, sc: str, window_orbits: flo
         lambda v: _sum_trace("Propellant used", "m", v, "[kg]", "m = sum over the tanks of (m0 - m1)", [
             quantity for k, (name, first, last) in enumerate(tanks, 1) for quantity in (
                 _q(f"{name}: at the start", f"m0_{k}", first, "[kg]", f"last run: {name}, its first finite sample"),
-                _q(f"{name}: at the end", f"m1_{k}", last, "[kg]", f"last run: {name}, its last finite sample"))]))
+                _q(f"{name}: at the end", f"m1_{k}", last, "[kg]", f"last run: {name}, its last finite sample"))],
+                equation_id="run_summary.propellant_used"))
 
     sma_name = f"{sc}.orbit_elements_mean.semi_major_axis"
     sma = result.series.get(sma_name)
@@ -235,7 +241,7 @@ def _summarize_spacecraft(result: ResultSet, events, sc: str, window_orbits: flo
                         + (() if made is None else (_q("how the mean elements were made", "mean", made.value, "[-]",
                                                        f"trace: {made.quantity}"),)),
                         notes=("First-order mean elements still wobble at the orbital period; averaging a whole "
-                               "orbit at each end takes it out.",)),
+                               "orbit at each end takes it out.",), equation_id="run_summary.mean_sma_change"),
         related=() if made is None else (made,))
 
     lowest = None  # (value, series name, time)
@@ -252,7 +258,7 @@ def _summarize_spacecraft(result: ResultSet, events, sc: str, window_orbits: flo
             _q("link margin at its lowest", "M", lowest[0], "[dB]",
                f"last run: {lowest[1]}, at t = {lowest[2]:.10g} s")],
             ("The run records the margin only while the station is in view (and, with comms pointing, while the "
-             "spacecraft points at it); elsewhere it is not a number.",)))
+             "spacecraft points at it); elsewhere it is not a number.",), equation_id="run_summary.lowest_link_margin"))
 
     battery_name = f"{sc}.battery_charge"
     battery = result.series.get(battery_name)
@@ -264,7 +270,8 @@ def _summarize_spacecraft(result: ResultSet, events, sc: str, window_orbits: flo
             None if at is None else float(values[at]), 2,
             lambda v: _sum_trace("Lowest battery charge", "E_min", v, "[W*h]", "E_min = min of E over the run", [
                 _q("battery's stored energy at its lowest", "E", float(values[at]), "[W*h]",
-                   f"last run: {battery_name}, at t = {_at_time(battery, at):.10g} s")]))
+                   f"last run: {battery_name}, at t = {_at_time(battery, at):.10g} s")],
+                   equation_id="run_summary.lowest_battery_charge"))
 
     mine = [e for e in events if e.spacecraft == sc]
     passes = [e for e in mine if e.kind == event_model.ACCESS]
@@ -279,12 +286,12 @@ def _summarize_spacecraft(result: ResultSet, events, sc: str, window_orbits: flo
             lambda v: _sum_trace("Passes", "N", v, "[-]", "N = number of passes over every station", [
                 _q(f"passes over {name.split('.access_to_')[0]}", f"N_{k}", len(found), "[-]",
                    f"last run: {name}, each run of samples in view") for k, (name, found) in enumerate(per_station, 1)],
-                sampled))
+                sampled, equation_id="run_summary.passes"))
         add(sc, "contact_time", "Contact time", "min", sum(e.duration_s for e in passes) / _S_PER_MIN, 1,
             lambda v: _sum_trace("Contact time", "T_c", v, "[min]", "T_c = sum of the passes' durations / 60", [
                 _q(f"time over {name.split('.access_to_')[0]} ({len(found)} passes)", f"T_{k}",
                    sum(e.duration_s for e in found), "[s]", f"last run: {name}, each run of samples in view")
-                for k, (name, found) in enumerate(per_station, 1)], sampled))
+                for k, (name, found) in enumerate(per_station, 1)], sampled, equation_id="run_summary.contact_time"))
     eclipse_name = f"{sc}.eclipse.illumination_factor"
     if eclipse_name in result.series:
         umbra = sum(1 for e in eclipses if e.label == "eclipse (umbra)")
@@ -295,18 +302,20 @@ def _summarize_spacecraft(result: ResultSet, events, sc: str, window_orbits: flo
                 _q("umbra eclipses (lowest sunlight below results.umbra_sunlight_fraction)", "N_umbra", umbra,
                    "[-]", f"last run: {eclipse_name}, each run of samples below 1"),
                 _q("penumbra eclipses", "N_penumbra", len(eclipses) - umbra, "[-]",
-                   f"last run: {eclipse_name}, each run of samples below 1")], shaded))
+                   f"last run: {eclipse_name}, each run of samples below 1")], shaded,
+                   equation_id="run_summary.eclipses"))
         add(sc, "eclipse_time", "Eclipse time", "min", sum(e.duration_s for e in eclipses) / _S_PER_MIN, 1,
             lambda v: _sum_trace("Eclipse time", "T_e", v, "[min]", "T_e = sum of the eclipses' durations / 60", [
                 _q(f"time in the {len(eclipses)} eclipses", "T", sum(e.duration_s for e in eclipses), "[s]",
-                   f"last run: {eclipse_name}, each run of samples below 1")], shaded))
+                   f"last run: {eclipse_name}, each run of samples below 1")], shaded,
+                   equation_id="run_summary.eclipse_time"))
     downlinked_name = f"{sc}.data_handling.data_downlinked"
     downlinked = result.series.get(downlinked_name)
     if downlinked is not None and _last(downlinked) is not None:
         add(sc, "data_downlinked", "Data downlinked", "Gbit", _last(downlinked) / _BIT_PER_GBIT, 3,
             lambda v: _sum_trace("Data downlinked", "D", v, "[Gbit]", "D = D_end / 1e9", [
                 _q("data downlinked by the end", "D_end", _last(downlinked), "[bit]",
-                   f"last run: {downlinked_name}, its last finite sample")]))
+                   f"last run: {downlinked_name}, its last finite sample")], equation_id="run_summary.data_downlinked"))
 
 
 def overview_figures(result: ResultSet | None, events: list[event_model.Event] | None = None) -> list[Figure]:
@@ -358,7 +367,8 @@ def orbit_figures(result: ResultSet) -> list[Figure]:
                     "Orbital period", "T", period, "[min]", "T = 2 pi sqrt(a^3 / mu) / 60", [
                         _q("semi-major axis", "a", a_m, "[m]",
                            f"last run: {name}, the median of its finite positive samples"),
-                        _q("central body's gravitational parameter", "mu", mu, "[m^3/s^2]", mu_source)]))
+                        _q("central body's gravitational parameter", "mu", mu, "[m^3/s^2]", mu_source)],
+                        equation_id="run_summary.orbital_period"))
                 break
         position = result.series[f"{sc}.position_N"]
         if radius_km is None or not position.data.shape[0]:
@@ -378,14 +388,14 @@ def orbit_figures(result: ResultSet) -> list[Figure]:
             add(sc, "altitude", "Altitude", "km", mean, 1, _sum_trace(
                 "Altitude", "h", mean, "[km]", "h = mean of |r| over the run - R", [
                     _q("mean distance from the centre", "|r|", float(distance_km.mean()), "[km]", source), radius],
-                sphere))
+                sphere, equation_id="run_summary.mean_altitude"))
             continue
         for key, label, value, word in (("lowest_altitude", "Lowest altitude", low, "min"),
                                         ("highest_altitude", "Highest altitude", high, "max")):
             add(sc, key, label, "km", value, 1, _sum_trace(
                 label, "h", value, "[km]", f"h = {word} of |r| over the run - R", [
                     _q(f"distance from the centre at its {word}imum", "|r|", value + radius_km, "[km]", source),
-                    radius], sphere))
+                    radius], sphere, equation_id="run_summary.altitude_extreme"))
     return figures
 
 

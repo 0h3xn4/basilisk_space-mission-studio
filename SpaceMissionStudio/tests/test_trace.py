@@ -831,3 +831,61 @@ def test_the_semi_major_axis_change_opens_how_the_mean_elements_were_made():
     assert figure.trace.intermediates[-1].source == "trace: Mean orbital elements (sat)"
     lines = run_summary.explain_lines([figure])
     assert any(line.startswith("  Mean orbital elements (sat): mean = first-order J2 mean") for line in lines)
+
+
+# -- the record version 2 (decisions TR-9, slice TR-R1a-01) ------------------------------------
+
+@pytest.mark.parametrize("source, kind, name, column", [
+    ("scenario: dry_mass_kg", "field", "dry_mass_kg", None),
+    ("scenario: propellant_budget.tank_capacity_kg (0: none entered)", "field", "propellant_budget.tank_capacity_kg",
+     None),
+    ("scenario: ground_stations[gs].system_noise_temp_k", "field", "ground_stations[gs].system_noise_temp_k", None),
+    ("parameter: propellant_budget.cam_count_factor (set by margin_policy: x)", "parameter",
+     "propellant_budget.cam_count_factor", None),
+    ("constant: EARTH_GM_M3_S2", "constant", "EARTH_GM_M3_S2", None),
+    ("last run: sat.position_N, its finite samples", "series", "sat.position_N", None),
+    ("last run: sat.data_handling.stored, column 2", "series", "sat.data_handling.stored", 2),
+    ("trace: Link margin", "trace", "Link margin", None),
+])
+def test_a_source_names_what_the_app_can_open(source, kind, name, column):
+    """A source that names a field, a parameter, a constant, a series or a
+    trace gives a ref of that kind; the field must exist in the schema."""
+    from spacemissionstudio.engine.trace import Quantity, Ref
+
+    assert Quantity("q", "q", 1.0, "[-]", source).link == Ref(kind, name, column)
+
+
+@pytest.mark.parametrize("source", ["computed: as a", "option: lifetime --max-years", "scenario: the orbit thruster's isp_s",
+                                    "scenario: no_such_field", "parameter: no.such_parameter", "constant: NO_SUCH",
+                                    "last run, scaled", ""])
+def test_a_source_that_names_nothing_to_open_has_no_ref(source):
+    """A computed value, an option, a description and an unknown name give no ref."""
+    from spacemissionstudio.engine.trace import Quantity
+
+    quantity = Quantity("q", "q", 1.0, "[-]", source)
+    assert quantity.link is None and quantity.to_dict()["ref"] is None
+
+
+def test_a_trace_of_version_1_reads_and_a_version_2_trace_round_trips():
+    """``from_dict`` reads a version 1 record (no new keys) and a version 2
+    record; ``to_dict`` keeps every version 1 key and adds the new ones; the
+    text of ``--explain`` does not change; an explicit ref wins over the
+    source text."""
+    from spacemissionstudio.engine.trace import NO_CODE, Code, ModelChoice, Quantity, Ref
+
+    old = {"quantity": "Thing", "symbol": "x", "value": 2.0, "unit": "[m]", "equation": "x = a",
+           "reference": "r", "inputs": [{"name": "a", "symbol": "a", "value": 2.0, "unit": "[m]", "source": "computed"}],
+           "intermediates": [], "notes": []}
+    trace = Trace.from_dict(old)
+    assert trace.code == NO_CODE and trace.equation_id == "" and trace.kind == "analysis"
+    data = trace.to_dict()
+    assert {key: data[key] for key in old if key != "inputs"} == {key: old[key] for key in old if key != "inputs"}
+    assert data["trace_version"] == 2 and data["code"] is None and data["inputs"][0]["ref"] is None
+    made = Trace("Thing", "x", 2.0, "[m]", "x = a", "r", equation_id="link.margin", id="link/margin", kind="sample",
+                 model=ModelChoice("link.atmospheric_loss", "itu_r_p676"), data_files=("space_weather",),
+                 inputs=(Quantity("a", "a", 2.0, "[m]", "computed", Ref("series", "sat.x", 0, 7)),))
+    assert made.code == Code("test_trace", "test_a_trace_of_version_1_reads_and_a_version_2_trace_round_trips",
+                             made.code.version)
+    again = Trace.from_dict(made.to_dict())
+    assert again.to_dict() == made.to_dict() and again.text() == made.text() == trace.text()
+    assert again.inputs[0].link == Ref("series", "sat.x", 0, 7)
