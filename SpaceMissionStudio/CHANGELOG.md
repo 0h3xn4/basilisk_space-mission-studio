@@ -33,9 +33,29 @@ fixes bugs.
   annexes A and B. The build uses pandoc and Chromium (through
   Playwright) with the app's own fonts, and fetches nothing. The other
   documents follow in a later step. The app itself is unchanged.
+- **The user, reference and developer documents as PDFs.** `python
+  scripts/build_pdf_docs.py --all` now also writes six more PDFs, each
+  with the same cover, document control page, contents, page numbers and
+  bookmarks as the ICD: the User Manual (with Getting started,
+  Troubleshooting, the FAQ, the tips and the glossary as annexes), the
+  How-to Guide (all 27 how-to pages in one book), the Models and Methods
+  Reference, the Reference Guide (the Python API and the reference
+  pages), Input and Output Formats (the ICD's companion) and the
+  Developer Guide. Screenshots are numbered figures with captions, and a
+  link between two pages of the same PDF jumps inside the PDF. The
+  decision and progress logs of the developer pages stay out: they are
+  records, not guides.
 
 ### Changed
 
+- **Easier to find your way in three long pages.** Section 3 of the
+  User Manual ("Starting the app") has five sub-sections now: the parts
+  of the window; fields, menus and the command palette; the panels; the
+  top bar and the status bar; Home. The Known limitations page groups
+  its long list under eight headings (dynamics and navigation, sensors
+  and attitude, Monte Carlo, and so on). A table in the IDM-CIC design
+  note that fell apart halfway (decisions IDM-19 to IDM-32 showed as one
+  long paragraph, on GitHub too) is whole again. No fact changed.
 - **The ICD is easier to read.** The long version history in its status
   line is now a change record table, one row per release. The dense
   table cells (the run's `provenance.json`, the Monte Carlo files, the

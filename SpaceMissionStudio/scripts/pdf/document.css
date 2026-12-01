@@ -231,6 +231,12 @@ h1 {
   border-bottom: 0.75pt solid var(--border);
 }
 
+/* Each chapter of a manual starts on a new page. */
+.chapter-pages > h1 {
+  margin-top: 0;
+  break-before: page;
+}
+
 .part > h1:first-child,
 .part > section:first-child > h1:first-child {
   margin-top: 0;
@@ -340,9 +346,35 @@ img {
   height: auto;
 }
 
+/* A figure: an image alone in its paragraph, with its alternative text
+   as the numbered caption (decision PDF-8). */
 figure {
-  margin: 0 0 3mm 0;
+  margin: 1mm 0 4mm 0;
   break-inside: avoid;
+}
+
+figure img {
+  display: block;
+  margin: 0 auto;
+  max-height: 125mm;
+  width: auto;
+  border: 0.5pt solid var(--border);
+}
+
+figcaption {
+  margin-top: 1.8mm;
+  font-size: 8.4pt;
+  line-height: 1.38;
+  color: var(--text-secondary);
+}
+
+figcaption .label {
+  font-weight: 600;
+  color: var(--text);
+}
+
+p:has(+ figure) {
+  break-after: avoid;
 }
 
 blockquote {

@@ -15,19 +15,26 @@
 #
 #
 #
-"""Build the PDF editions of the documents (decision PDF-1).
+"""Build the PDF editions of the documents (decisions PDF-1 and PDF-8).
 
 The pipeline:
 
 1. Markdown to HTML with pandoc (GitHub-flavoured Markdown, tables,
-   footnotes). The document's front lines (``DRD:``, ``Document:``,
-   ``**Status:**``) and its ``## Change record`` section go to the
-   document control page; the rest is the body. Generated annexes (for
-   the ICD: RD1 and RD5) follow the body.
+   footnotes). A document is one Markdown file, whose ``##`` sections are
+   its chapters, or a bundle of several files in a set order, one chapter
+   each (decision PDF-8). The front lines of a file (``DRD:``,
+   ``Document:``, ``**Status:**``) and its ``## Change record`` section go
+   to the document control page; a document without them takes its cover
+   from :data:`DOCUMENTS` (title, subtitle, ID, audience). Annexes follow
+   the body: generated files (for the ICD: RD1 and RD5), printed as they
+   are, or other documents (for the User Manual: Getting started and the
+   others).
 2. The page: a cover, a document control page, the contents with page
    numbers, the body and the annexes, styled by ``scripts/pdf/document.css``
    (A4, Inter and JetBrains Mono from the app's bundled fonts, a running
-   header and footer with "Page X of Y" from CSS paged media).
+   header and footer with "Page X of Y" from CSS paged media). An image
+   alone in its paragraph is a numbered figure with its alternative text
+   as the caption.
 3. HTML to PDF with Chromium through Playwright
    (``scripts/pdf/render_pdf.js``), with bookmarks from the headings and
    clickable internal links. The build renders twice: the first PDF gives
@@ -37,9 +44,9 @@ The pipeline:
    not move; the build checks that the pages are the same.
 
 Links to other documents of the repository become links to their page on
-GitHub (branch ``develop``); links inside the PDF stay internal. Nothing is
-fetched from the network: Chromium may load only ``file:`` and ``data:``
-URLs.
+GitHub (branch ``develop``); links inside the PDF stay internal, and the
+build stops on an internal link without a target. Nothing is fetched from
+the network: Chromium may load only ``file:`` and ``data:`` URLs.
 
 Needs pandoc, Node.js with the ``playwright`` package and its Chromium,
 and poppler's ``pdfinfo``. Usage::
@@ -88,30 +95,65 @@ COLUMN_WIDTHS = {
 
 @dataclass(frozen=True)
 class Annex:
-    """A generated document printed as an annex of another."""
+    """A document printed as an annex of another."""
 
     letter: str
     source: str  # relative to the SpaceMissionStudio folder
     title: str
     reference: str = ""  # the document's own name for it, for example "RD1"
+    generated: bool = True  # a generated file, printed as it is (with a note that says so)
+    toc_depth: int = 1  # heading levels in the contents (1 = the annex title only)
+    auto_number: bool = False  # number its "##" sections (A.1, A.2, ...) when it has no numbers of its own
+
+
+@dataclass(frozen=True)
+class Chapter:
+    """One Markdown file of a bundle (decision PDF-8)."""
+
+    source: str  # relative to the SpaceMissionStudio folder
+    title: str = ""  # replaces the file's own title ("# ...") in the PDF
+    numbered: bool = True  # False: an overview before chapter 1, without a number
 
 
 @dataclass(frozen=True)
 class Document:
-    """One PDF: its Markdown source and how to print it."""
+    """One PDF: its Markdown sources and how to print it.
+
+    ``source`` is one Markdown file, whose ``##`` sections are the
+    chapters; ``chapters`` is a bundle of files, one chapter each, in this
+    order. A document without ``Document:`` lines takes its cover from
+    ``title``, ``subtitle`` and ``audience``."""
 
     key: str
-    source: str  # relative to the SpaceMissionStudio folder
     doc_id: str
     kind: str  # the line above the title on the cover
+    source: str = ""  # relative to the SpaceMissionStudio folder
+    chapters: tuple[Chapter, ...] = ()
+    title: str = ""
+    subtitle: str = ""
+    audience: str = ""
+    intro_title: str = "About this document"  # the heading of a file's text before its first section
     annexes: tuple[Annex, ...] = ()
-    toc_depth: int = 3  # heading levels of the body in the contents (1 = the source's "##")
+    toc_depth: int = 3  # heading levels of the body in the contents (1 = a chapter)
     wide_table_columns: int = 8  # a table with this many columns or more goes on a landscape page
+    chapter_pages: bool = False  # each chapter starts on a new page (a bundle's always do)
 
     @property
     def output_name(self) -> str:
         return f"{self.doc_id}.pdf"
 
+    @property
+    def body_sources(self) -> list[str]:
+        return [self.source] if self.source else [chapter.source for chapter in self.chapters]
+
+    @property
+    def sources(self) -> list[str]:
+        """Every Markdown file of the PDF, in order."""
+        return self.body_sources + [annex.source for annex in self.annexes]
+
+
+_USER = "Users of the app: mission analysts, engineers and students"
+_DEVELOPER = "Developers and maintainers of SpaceMissionStudio"
 
 DOCUMENTS = {
     "icd": Document(
@@ -123,6 +165,105 @@ DOCUMENTS = {
                  Annex("B", "compliance/docs/ICD_cli.md", "Command-line interface", "RD5")),
         toc_depth=4,
     ),
+    "user-manual": Document(
+        key="user-manual",
+        source="USER_MANUAL.md",
+        doc_id="SMS-UM",
+        kind="User documentation",
+        title="User Manual",
+        subtitle="How to use the app, from the first run to each feature",
+        audience=_USER,
+        intro_title="About this manual",
+        toc_depth=2,
+        chapter_pages=True,
+        annexes=(Annex("A", "docs/getting-started.md", "Getting started", generated=False, toc_depth=2),
+                 Annex("B", "docs/troubleshooting.md", "Troubleshooting", generated=False, toc_depth=2,
+                       auto_number=True),
+                 Annex("C", "docs/faq.md", "Frequently asked questions", generated=False, toc_depth=2,
+                       auto_number=True),
+                 Annex("D", "docs/tips.md", "Tips", generated=False, toc_depth=2, auto_number=True),
+                 Annex("E", "docs/glossary.md", "Glossary", generated=False)),
+    ),
+    "how-to": Document(
+        key="how-to",
+        doc_id="SMS-HOWTO",
+        kind="User documentation",
+        title="How-to Guide",
+        subtitle="One task at a time, with the clicks and the commands",
+        audience=_USER,
+        toc_depth=2,
+        chapters=(Chapter("docs/user-manual/README.md", "Find your task", numbered=False),)
+        + tuple(Chapter(f"docs/user-manual/{name}.md") for name in (
+            "run-a-template", "customize-a-template", "build-your-own-scenario", "read-the-results",
+            "command-line", "project-configuration", "change-history", "plugins", "mission-sequence",
+            "orbit-keeping-and-formations", "roe-formation", "optical-navigation", "small-body-navigation",
+            "attitude-and-hardware", "3d-model", "idm-cic", "model-analyses", "power-link-and-data", "budgets",
+            "thermal", "operations", "monte-carlo", "lifetime-and-budget", "3d-view", "flight-software-and-sil",
+            "orbit-files", "reference-data")),
+    ),
+    "models": Document(
+        key="models",
+        doc_id="SMS-MMR",
+        kind="Reference",
+        title="Models and Methods Reference",
+        subtitle="How each model calculates: its rules with value, unit and source, and its assumptions",
+        audience="Users who check a result, reviewers and developers",
+        toc_depth=2,
+        chapters=(Chapter("docs/models/README.md", "Overview", numbered=False),)
+        + tuple(Chapter(f"docs/models/{name}.md") for name in (
+            "propellant-budget", "lifetime", "link-data-and-power", "reading-results", "dynamics-run-control",
+            "environment-and-data", "orbit-control", "roe-formation", "flight-software-and-navigation",
+            "pre-run-checks", "explain", "monte-carlo-statistics", "model-analyses", "reentry", "thermal",
+            "operations", "materials", "scenario-limits", "value-marks", "constants")),
+    ),
+    "reference": Document(
+        key="reference",
+        doc_id="SMS-REF",
+        kind="Reference",
+        title="Reference Guide",
+        subtitle="The Python API, where each feature is, what the app can do and does not do, "
+                 "its network use, data and standards",
+        audience="Users, integrators and reviewers",
+        toc_depth=2,
+        chapters=tuple(Chapter(source) for source in (
+            "docs/api.md", "docs/reference/feature-access.md", "docs/reference/capabilities.md",
+            "docs/reference/template-coverage.md", "docs/reference/limitations.md", "docs/reference/network.md",
+            "docs/reference/data-and-standards.md")),
+    ),
+    "io-formats": Document(
+        key="io-formats",
+        source="docs/reference/io-formats.md",
+        doc_id="SMS-IOF",
+        kind="Reference",
+        title="Input and Output Formats",
+        subtitle="The files the app reads and writes: a summary for exchange with other tools, "
+                 "the companion of the ICD (SMS-ICD)",
+        audience="Engineers who exchange files between SpaceMissionStudio and other tools",
+        toc_depth=2,
+    ),
+    "developer": Document(
+        key="developer",
+        doc_id="SMS-DEV",
+        kind="Developer documentation",
+        title="Developer Guide",
+        subtitle="Set-up, tests, releases, the architecture and the design of the features",
+        audience=_DEVELOPER,
+        toc_depth=2,
+        chapters=(Chapter("docs/developer/README.md", "Set up, test and check"),)
+        + tuple(Chapter(f"docs/developer/{name}.md") for name in (
+            "architecture", "releasing", "writing-style", "idm-cic-integration", "json-editor",
+            "model-analyses-design", "model-analyses-sources", "monte-carlo-plan", "operations-planning-design",
+            "thermal-design", "system-budget-phase1-design", "system-budget-merge-design",
+            "pointing-error-budget-design", "windows-views-design", "upstream-sync")),
+    ),
+}
+
+# The pages of the folders above that are in no PDF, with the reason (decision PDF-11).
+LEFT_OUT = {
+    **{f"docs/developer/{name}-decisions.md": "a decision log: a record, not a guide"
+       for name in ("model-analyses", "operations-planning", "system-budget", "thermal")},
+    **{f"docs/developer/{name}-progress.md": "a progress log: a record, not a guide"
+       for name in ("model-analyses", "operations-planning", "thermal")},
 }
 
 
@@ -152,9 +293,19 @@ _DOCUMENT_LINE = re.compile(r"^Document:\s*(?P<id>[A-Z][A-Za-z0-9-]*),\s*issue\s
                             r"(?:\s*\((?P<status>[^)]*)\))?,\s*(?P<date>\d{4}-\d{2}-\d{2})\.?\s*(?P<note>.*)$")
 
 
+def printable(markdown: str) -> str:
+    """The Markdown without what only the web page needs: the file's own
+    contents (a ``## Contents`` section or a ``**Contents**`` list; the
+    PDF has its own) and the closing "**Next:**" links."""
+    markdown = re.sub(r"^## Contents[ \t]*\n.*?(?=^#{1,2} |\Z)", "", markdown, flags=re.MULTILINE | re.DOTALL)
+    markdown = re.sub(r"^\*\*Contents\*\*[ \t]*\n\n(?:(?:\d+\.|[-*]) .*\n)+", "", markdown, flags=re.MULTILINE)
+    markdown = re.sub(r"(?:^-{3,}[ \t]*\n\s*)?^\*\*Next:\*\*[^\n]*(?:\n[^\n]+)*\s*\Z", "", markdown, flags=re.MULTILINE)
+    return markdown.rstrip() + "\n"
+
+
 def read_source(path: Path) -> Source:
     """Split ``path`` into its title, front lines, change record and body."""
-    lines = path.read_text(encoding="utf-8").splitlines()
+    lines = printable(path.read_text(encoding="utf-8")).splitlines()
     try:
         first = next(i for i, line in enumerate(lines) if line.startswith("# "))
     except StopIteration:
@@ -173,7 +324,7 @@ def read_source(path: Path) -> Source:
             source.status, source.date, source.note = match["status"] or "", match["date"], match["note"].strip()
         else:
             front.append(line)
-    source.front = "\n".join(front).strip()
+    source.front = re.sub(r"\n-{3,}\s*\Z", "", "\n".join(front).strip()).strip()
     body = lines[start:]
     for i, line in enumerate(body):
         if line.strip().lower() == "## change record":
@@ -191,19 +342,29 @@ def software_version() -> str:
     return match.group(1) if match else "unknown"
 
 
+def _git(*args: str) -> str:
+    return subprocess.run(["git", "-C", str(TOOL), *args], capture_output=True, text=True,
+                          check=True).stdout.strip()
+
+
 def git_state(paths: list[Path]) -> str:
     """The commit the sources are from: short hash, commit date, and a note
     when the sources have changes that are not committed."""
-    def git(*args: str) -> str:
-        return subprocess.run(["git", "-C", str(TOOL), *args], capture_output=True, text=True,
-                              check=True).stdout.strip()
     try:
-        commit = git("rev-parse", "--short=12", "HEAD")
-        date = git("log", "-1", "--format=%cs")
-        changed = git("status", "--porcelain", "--", *(str(p) for p in paths))
+        commit = _git("rev-parse", "--short=12", "HEAD")
+        date = _git("log", "-1", "--format=%cs")
+        changed = _git("status", "--porcelain", "--", *(str(p) for p in paths))
     except (OSError, subprocess.CalledProcessError):
         return "not a git checkout"
     return f"{commit} ({date})" + (", with changes that are not committed" if changed else "")
+
+
+def sources_date(paths: list[Path]) -> str:
+    """The date of the last commit that changed one of the sources."""
+    try:
+        return _git("log", "-1", "--format=%cs", "--", *(str(p) for p in paths)) or "-"
+    except (OSError, subprocess.CalledProcessError):
+        return "-"
 
 
 # ---- Markdown to HTML ---------------------------------------------------------------------------------
@@ -230,23 +391,37 @@ class Heading:
 
 @dataclass
 class Part:
-    """The body or an annex: its HTML and its headings."""
+    """The body, a chapter or an annex: its HTML and its headings."""
 
     anchor: str
     html: str
     headings: list[Heading] = field(default_factory=list)
     toc_depth: int = 1
+    path: Path | None = None  # the Markdown file
+    prefix: str = ""  # the prefix of its element IDs
+    classes: str = "part"
 
 
 _HEADING = re.compile(r"<h([1-6])((?:\s+[a-z-]+=\"[^\"]*\")*)>(.*?)</h\1>", re.DOTALL)
 _DRD_TAG = re.compile(r"\s*\(([A-Z]\.2\.1&lt;[0-9.]+&gt;)\)\s*$")
-_SECTION_NUMBER = re.compile(r"^(\d+(?:\.\d+)*)\s+")
+_SECTION_NUMBER = re.compile(r"^(\d+(?:\.\d+)*)\.?\s+")
 
 
-def mark_headings(part_html: str) -> tuple[str, list[Heading]]:
-    """Put each heading's own section number and DRD tag in their own
-    elements; return the headings."""
+def mark_headings(part_html: str, chapter: str | None = None, auto: int = 0) -> tuple[str, list[Heading]]:
+    """Put each heading's section number and DRD tag in their own elements;
+    return the headings.
+
+    ``chapter`` is None for the body of one Markdown file, whose ``<h1>``
+    are its sections; else the number of a chapter or an annex ("" for one
+    without a number), whose ``<h1>`` is its title, and which goes before
+    the file's own section numbers ("3" and "2.1" give "3.2.1"). ``auto``
+    numbers this many levels below the title (``<h1>`` of one file,
+    ``<h2>`` of a chapter) when the file has no section numbers of its
+    own, and the chapter has a number."""
     headings = []
+    own = any(_SECTION_NUMBER.match(match[3].strip()) for match in _HEADING.finditer(part_html))
+    first = 1 if chapter is None else 2
+    counters: list[int] = []
 
     def replace(match: re.Match) -> str:
         level, attributes, inner = int(match[1]), match[2], match[3].strip()
@@ -257,8 +432,16 @@ def mark_headings(part_html: str) -> tuple[str, list[Heading]]:
             inner = inner[:tag.start()].rstrip()
         number = ""
         if found := _SECTION_NUMBER.match(inner):
-            number = found[1]
+            number = f"{chapter}.{found[1]}" if chapter else found[1]
             inner = inner[found.end():]
+        elif chapter is not None and level == 1:
+            number = chapter
+        elif not own and auto and chapter != "" and first <= level < first + auto:
+            depth = level - first
+            del counters[depth + 1:]
+            counters.extend([0] * (depth + 1 - len(counters)))
+            counters[depth] += 1
+            number = ".".join(([chapter] if chapter else []) + [str(c) for c in counters])
         if anchor:
             headings.append(Heading(level, anchor[1], number, inner))
         label = f'<span class="num">{number}</span> ' if number else ""  # the space: "1 Introduction" in the bookmarks
@@ -267,19 +450,25 @@ def mark_headings(part_html: str) -> tuple[str, list[Heading]]:
     return _HEADING.sub(replace, part_html), headings
 
 
-def rewrite_links(part_html: str, source: Path, internal: dict[Path, str]) -> str:
-    """Links to files: to their place in this PDF when they are part of it,
-    else to their page on GitHub. Images: to local files only."""
+def rewrite_links(part_html: str, source: Path, internal: dict[Path, tuple[str, str]], prefix: str = "") -> str:
+    """Links to files: to their place in this PDF when they are part of it
+    (``internal`` gives the anchor of each file's part and the prefix of its
+    element IDs), else to their page on GitHub. A link inside the file gets
+    the file's ``prefix``. Images: to local files only."""
     def target(match: re.Match) -> str:
         url = html.unescape(match[2])
         parts = urlsplit(url)
-        if parts.scheme or url.startswith("#") or not parts.path:
+        if url.startswith("#"):
+            if not prefix or url[1:].startswith(prefix):  # pandoc gives footnotes the prefix itself
+                return match[0]
+            return f"{match[1]}#{html.escape(prefix + url[1:])}{match[3]}"
+        if parts.scheme or not parts.path:
             return match[0]
         path = (source.parent / parts.path).resolve()
         if path in internal:
-            anchor = internal[path]
+            anchor, id_prefix = internal[path]
             if parts.fragment:
-                anchor += parts.fragment
+                anchor = id_prefix + parts.fragment
             return f'{match[1]}#{html.escape(anchor)}{match[3]}'
         try:
             relative = path.relative_to(REPO).as_posix()
@@ -303,6 +492,28 @@ def rewrite_links(part_html: str, source: Path, internal: dict[Path, str]) -> st
     return re.sub(r'(<img\b[^>]*?\bsrc=")([^"]*)(")', image, part_html)
 
 
+_FIGURE = re.compile(r'<p>\s*(<img\b[^>]*?\balt="([^"]*)"[^>]*>)\s*</p>')
+
+
+def make_figures(page_html: str) -> tuple[str, int]:
+    """Each image alone in its paragraph becomes a numbered figure, with its
+    alternative text as the caption; return the HTML and the number of
+    figures."""
+    count = 0
+
+    def figure(match: re.Match) -> str:
+        nonlocal count
+        count += 1
+        caption = match[2].strip()
+        caption = caption[:1].upper() + caption[1:]
+        if caption and caption[-1] not in ".!?":
+            caption += "."
+        return (f'<figure id="figure-{count}">{match[1]}<figcaption><span class="label">Figure {count}.</span> '
+                f"{caption}</figcaption></figure>")
+
+    return _FIGURE.sub(figure, page_html), count
+
+
 def shape_blocks(part_html: str, wide_columns: int) -> str:
     """Tables without pandoc's fixed column widths (the browser sizes the
     columns by their content), very wide tables on a landscape page, a
@@ -312,8 +523,10 @@ def shape_blocks(part_html: str, wide_columns: int) -> str:
     points after its separators,
     and may break anywhere when a part is still long, so that it does not
     widen its column past the page. The tables of :data:`COLUMN_WIDTHS`
-    get their fixed widths."""
+    get their fixed widths. A rule just before a heading goes: the
+    heading starts a new section anyway."""
     part_html = re.sub(r"<colgroup>.*?</colgroup>\s*", "", part_html, flags=re.DOTALL)
+    part_html = re.sub(r"<hr\s*/?>\s*(?=<h[1-6]\b|\Z)", "", part_html)
 
     def code(match: re.Match) -> str:
         text = html.unescape(match[1])
@@ -369,6 +582,13 @@ def keep_identifiers_whole(part_html: str) -> str:
     return "".join(pieces)
 
 
+def missing_targets(page_html: str) -> list[str]:
+    """The internal links of the page whose target is not an element ID."""
+    ids = set(re.findall(r'\bid="([^"]*)"', page_html))
+    targets = (html.unescape(t) for t in re.findall(r'\bhref="#([^"]*)"', page_html))
+    return sorted({t for t in targets if t not in ids})
+
+
 # ---- The pages ----------------------------------------------------------------------------------------
 
 def _css_string(text: str) -> str:
@@ -417,30 +637,45 @@ class Facts:
     title: str
     kind: str
     doc_id: str
-    issue: str
+    issue: str  # "" for a document without an issue (decision PDF-9)
     status: str
-    date: str
+    date: str  # the date of issue, or the date of the sources' last change
     drd: str
     version: str
     built_from: str
     sources: list[str]
     note: str = ""
+    subtitle: str = ""
+    audience: str = ""
+
+    @property
+    def issue_text(self) -> str:
+        return self.issue + (f" ({self.status})" if self.status else "")
+
+    @property
+    def footer(self) -> str:
+        return f"{self.doc_id} · " + (f"Issue {self.issue_text}" if self.issue else f"Version {self.version}")
+
+    def rows(self) -> list[tuple[str, str]]:
+        """The facts that the cover and the control page both show."""
+        if self.issue:
+            rows = [("Document ID", self.doc_id), ("Issue", self.issue_text), ("Date of issue", self.date),
+                    ("Software version", self.version)]
+            return rows + ([("Follows the DRD", self.drd)] if self.drd else [])
+        rows = [("Document ID", self.doc_id), ("Software version", self.version),
+                ("Sources last changed", self.date)]
+        return rows + ([("Audience", self.audience)] if self.audience else [])
 
 
 def display_title(title: str) -> str:
     """The title without the leading product name (the cover shows it)."""
-    return re.sub(r"^SpaceMissionStudio\s*[:\-–]\s*", "", title)
+    return re.sub(r"^SpaceMissionStudio\s*[:\-–]?\s*", "", title)
 
 
 def cover_html(facts: Facts) -> str:
-    issue = facts.issue + (f" ({facts.status})" if facts.status else "")
-    rows = [("Document ID", facts.doc_id), ("Issue", issue), ("Date of issue", facts.date),
-            ("Software version", facts.version)]
-    if facts.drd:
-        rows.append(("Follows the DRD", facts.drd))
     title = display_title(facts.title)
-    subtitle = ""
-    if match := re.match(r"^(.*?)\s*\(([A-Z]{2,})\)$", title):
+    subtitle = facts.subtitle
+    if not subtitle and (match := re.match(r"^(.*?)\s*\(([A-Z]{2,})\)$", title)):
         title, subtitle = match[1], match[2]
     return f"""<section class="cover">
 <div class="brand"><img src="{ICON.as_uri()}" alt="">
@@ -448,24 +683,25 @@ def cover_html(facts: Facts) -> str:
 <div class="title-block"><div class="kind">{html.escape(facts.kind)}</div>
 <div class="title">{html.escape(title)}</div>
 {f'<div class="subtitle">{html.escape(subtitle)}</div>' if subtitle else ''}</div>
-<table class="facts"><tbody>{''.join(_row(name, html.escape(value)) for name, value in rows)}</tbody></table>
-<div class="notice">Printed from the Markdown source at commit {html.escape(facts.built_from)}.
-The source in the repository is the reference.</div>
+<table class="facts"><tbody>{''.join(_row(name, html.escape(value)) for name, value in facts.rows())}</tbody></table>
+<div class="notice">Printed from the Markdown source{'s' if len(facts.sources) > 1 else ''} at commit
+{html.escape(facts.built_from)}. The source in the repository is the reference.</div>
 </section>"""
 
 
 def control_html(facts: Facts, status: str, change_record: str) -> str:
-    issue = facts.issue + (f" ({facts.status})" if facts.status else "")
     sources = "<br>".join(f'<a href="{html.escape(GITHUB_BLOB + s)}"><code>{html.escape(s)}</code></a>'
                           for s in facts.sources)
-    rows = [_row("Title", html.escape(display_title(facts.title))), _row("Document ID", html.escape(facts.doc_id)),
-            _row("Issue", html.escape(issue)), _row("Date of issue", html.escape(facts.date))]
-    if facts.drd:
-        rows.append(_row("Follows the DRD", html.escape(facts.drd)))
-    rows += [_row("Software version", html.escape(facts.version)), _row("Source", sources),
+    rows = [_row("Title", html.escape(display_title(facts.title)))]
+    rows += [_row(name, html.escape(value)) for name, value in facts.rows()]
+    rows += [_row("Sources" if len(facts.sources) > 1 else "Source", sources),
              _row("Built from commit", html.escape(facts.built_from))]
     if facts.note:
         rows.append(_row("Note", html.escape(facts.note)))
+    if not facts.issue:
+        changelog = GITHUB_BLOB + "SpaceMissionStudio/CHANGELOG.md"
+        rows.append(_row("Changes", "This document changes with the app. The changes of each release are in "
+                                    f'<a href="{html.escape(changelog)}">CHANGELOG.md</a>.'))
     text = ['<section class="front"><h1 id="document-control">Document control</h1>',
             f'<table class="kv"><tbody>{"".join(rows)}</tbody></table>']
     if status:
@@ -515,59 +751,109 @@ def destinations(pdf: Path) -> dict[str, int]:
     return found
 
 
-def build(document: Document, out_dir: Path = DEFAULT_OUT, keep_html: bool = False) -> Path:
-    """Build one document's PDF; return its path."""
+@dataclass
+class Built:
+    """A built PDF and what its pages hold, for the checks."""
+
+    path: Path
+    contents: list[tuple[int, str, str, int]]  # (level, number, text as HTML, page) of each contents line
+    headings: list[tuple[str, str]]  # (number, text as HTML) of every heading of the body and the annexes
+    figures: int
+
+
+def _body_parts(document: Document, internal: dict[Path, tuple[str, str]]) -> tuple[list[Part], Source]:
+    """The parts of the body: the intro and the sections of one file, or
+    the chapters of a bundle; and the first file's front lines."""
+    if document.source:
+        path = TOOL / document.source
+        source = read_source(path)
+        internal[path.resolve()] = ("part-body", "")
+        intro_html, intro = "", []
+        if source.front and not source.front.startswith("**Status:**"):  # the file's text before section 1
+            intro_html, intro = mark_headings(
+                f'<h1 id="intro">{html.escape(document.intro_title)}</h1>\n' + pandoc(source.front), chapter="")
+        body_html, headings = mark_headings(pandoc(source.body, shift=-1), auto=2 if document.title else 0)
+        classes = "part chapter-pages" if document.chapter_pages else "part"
+        return [Part("part-body", intro_html + body_html, intro + headings, document.toc_depth, path,
+                     classes=classes)], source
+    parts, number = [], 0
+    for index, chapter in enumerate(document.chapters, start=1):
+        path = TOOL / chapter.source
+        text = printable(path.read_text(encoding="utf-8"))
+        if chapter.title:
+            text = re.sub(r"\A\s*# [^\n]*", lambda _m: f"# {chapter.title}", text, count=1)
+        number += chapter.numbered
+        anchor, prefix = f"chapter-{index}", f"c{index}-"
+        internal[path.resolve()] = (anchor, prefix)
+        chapter_html, headings = mark_headings(pandoc(text, prefix=prefix), str(number) if chapter.numbered else "",
+                                               auto=1)
+        parts.append(Part(anchor, chapter_html, headings, document.toc_depth, path, prefix))
+    first = read_source(TOOL / document.chapters[0].source)
+    return parts, Source(title=document.title or first.title)
+
+
+def _annex_part(annex: Annex, path: Path) -> Part:
+    text = printable(path.read_text(encoding="utf-8"))
+    text = re.sub(r"\A\s*# [^\n]*\n", "", text)  # its own title: the annex title replaces it
+    prefix = f"annex-{annex.letter.lower()}-"
+    annex_html, headings = mark_headings(pandoc(text, prefix=prefix), annex.letter, auto=int(annex.auto_number))
+    anchor = f"annex-{annex.letter.lower()}"
+    title = annex.title + (f" ({annex.reference})" if annex.reference else "")
+    heading = Heading(1, anchor, f"Annex {annex.letter}", html.escape(title))
+    note = (f'<p class="annex-note">Generated file <code>{html.escape(annex.source)}</code>, printed as it is.</p>'
+            if annex.generated else "")
+    annex_html = (f'<h1 id="{anchor}"><span class="num">Annex {annex.letter}</span> {html.escape(title)}</h1>'
+                  f"\n{note}\n{annex_html}")
+    return Part(anchor, annex_html, [heading] + headings, annex.toc_depth, path, prefix, "part annex")
+
+
+def build_document(document: Document, out_dir: Path = DEFAULT_OUT, keep_html: bool = False) -> Built:
+    """Build one document's PDF; return it with its contents."""
     check_tools()
-    main_path = TOOL / document.source
-    source = read_source(main_path)
+    internal: dict[Path, tuple[str, str]] = {}
+    parts, source = _body_parts(document, internal)
     annex_paths = [TOOL / annex.source for annex in document.annexes]
-    internal = {main_path.resolve(): "part-body"}
-    internal.update({p.resolve(): f"annex-{a.letter.lower()}" for p, a in zip(annex_paths, document.annexes)})
-
-    body_html, body_headings = mark_headings(pandoc(source.body, shift=-1))
-    parts = [Part("part-body", body_html, body_headings, document.toc_depth)]
     for annex, path in zip(document.annexes, annex_paths):
-        text = path.read_text(encoding="utf-8")
-        text = re.sub(r"\A\s*# [^\n]*\n", "", text)  # its own title: the annex title replaces it
-        prefix = f"annex-{annex.letter.lower()}-"
-        annex_html, headings = mark_headings(pandoc(text, prefix=prefix))
-        anchor = f"annex-{annex.letter.lower()}"
-        title = annex.title + (f" ({annex.reference})" if annex.reference else "")
-        heading = Heading(1, anchor, f"Annex {annex.letter}", html.escape(title))
-        source_line = (f'<p class="annex-note">Generated file <code>{html.escape(annex.source)}</code>, '
-                       "printed as it is.</p>")
-        annex_html = (f'<h1 id="{anchor}"><span class="num">Annex {annex.letter}</span> {html.escape(title)}</h1>'
-                      f"\n{source_line}\n{annex_html}")
-        parts.append(Part(anchor, annex_html, [heading] + headings, 1))
-    for part, path in zip(parts, [main_path] + annex_paths):
-        part.html = shape_blocks(rewrite_links(part.html, path, internal), document.wide_table_columns)
+        internal[path.resolve()] = (f"annex-{annex.letter.lower()}", f"annex-{annex.letter.lower()}-")
+    parts += [_annex_part(annex, path) for annex, path in zip(document.annexes, annex_paths)]
+    for part in parts:
+        part.html = shape_blocks(rewrite_links(part.html, part.path, internal, part.prefix),
+                                 document.wide_table_columns)
 
-    facts = Facts(title=source.title, kind=document.kind, doc_id=source.doc_id or document.doc_id,
-                  issue=source.issue or "-", status=source.status, date=source.date or "-", drd=source.drd,
-                  version=software_version(), built_from=git_state([main_path] + annex_paths),
-                  sources=[(TOOL / s).relative_to(REPO).as_posix()
-                           for s in [document.source] + [a.source for a in document.annexes]],
-                  note=source.note)
-    status = re.sub(r"^\*\*Status:\*\*\s*", "", source.front)
-    status = status[:1].upper() + status[1:]
-    status_html = rewrite_links(pandoc(status, prefix="front-"), main_path, internal) if status else ""
-    change_html = (shape_blocks(rewrite_links(pandoc(source.change_record, prefix="change-"), main_path,
-                                              internal), 99) if source.change_record else "")
+    all_paths = [TOOL / s for s in document.sources]
+    configured = not source.doc_id
+    facts = Facts(title=document.title or source.title, kind=document.kind, doc_id=source.doc_id or document.doc_id,
+                  issue=source.issue, status=source.status,
+                  date=source.date if source.date else sources_date(all_paths), drd=source.drd,
+                  version=software_version(), built_from=git_state(all_paths),
+                  sources=[p.relative_to(REPO).as_posix() for p in all_paths], note=source.note,
+                  subtitle=document.subtitle if configured else "", audience=document.audience)
+    main_path = all_paths[0]
+    status_html = change_html = ""
+    if source.front.startswith("**Status:**"):
+        status = re.sub(r"^\*\*Status:\*\*\s*", "", source.front)
+        status = status[:1].upper() + status[1:]
+        status_html = rewrite_links(pandoc(status, prefix="front-"), main_path, internal)
+    if source.change_record:
+        change_html = shape_blocks(rewrite_links(pandoc(source.change_record, prefix="change-"), main_path,
+                                                 internal), 99)
 
     entries = [(h.level, h.anchor, h.number, h.text) for part in parts for h in part.headings
                if h.level <= part.toc_depth]
-    issue = facts.issue + (f" ({facts.status})" if facts.status else "")
     template = (PDF_DIR / "template.html").read_text(encoding="utf-8")
-    body = "\n".join(f'<section class="part" id="{p.anchor}">\n{p.html}\n</section>' for p in parts)
+    body, figures = make_figures("\n".join(f'<section class="{p.classes}" id="{p.anchor}">\n{p.html}\n</section>'
+                                           for p in parts))
 
     def page_html(pages: dict[str, int]) -> str:
         values = {"title": html.escape(f"{display_title(facts.title)} ({facts.doc_id})"),
                   "fonts": font_faces(), "stylesheet": (PDF_DIR / "document.css").as_uri(),
-                  "page_style": page_style(display_title(facts.title), f"{facts.doc_id} · Issue {issue}"),
+                  "page_style": page_style(display_title(facts.title), facts.footer),
                   "cover": cover_html(facts), "control": control_html(facts, status_html, change_html),
                   "contents": contents_html(entries, pages), "body": body}
         return re.sub(r"\$([a-z_]+)\$", lambda m: values[m[1]], template)
 
+    if missing := missing_targets(page_html({})):
+        raise BuildError(f"internal links without a target: {', '.join(missing[:8])}")
     out_dir.mkdir(parents=True, exist_ok=True)
     target = out_dir / document.output_name
     with tempfile.TemporaryDirectory(prefix=f"{document.key}-", dir=out_dir) as work:
@@ -589,13 +875,19 @@ def build(document: Document, out_dir: Path = DEFAULT_OUT, keep_html: bool = Fal
         shutil.move(str(pdf), target)
         if keep_html:
             shutil.copyfile(page, out_dir / page.name)
-    return target
+    return Built(target, [(level, number, text, pages[anchor]) for level, anchor, number, text in entries],
+                 [(h.number, h.text) for part in parts for h in part.headings], figures)
+
+
+def build(document: Document, out_dir: Path = DEFAULT_OUT, keep_html: bool = False) -> Path:
+    """Build one document's PDF; return its path."""
+    return build_document(document, out_dir, keep_html).path
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     which = parser.add_mutually_exclusive_group(required=True)
-    which.add_argument("--doc", choices=sorted(DOCUMENTS), action="append", help="a document to build")
+    which.add_argument("--doc", choices=list(DOCUMENTS), action="append", help="a document to build")
     which.add_argument("--all", action="store_true", help="build every document")
     which.add_argument("--list", action="store_true", help="list the documents")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="the output folder (default: build/pdf)")
@@ -603,9 +895,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.list:
         for key, document in DOCUMENTS.items():
-            print(f"{key}: {document.source} -> {document.output_name}")
+            sources = document.sources
+            more = f" and {len(sources) - 1} more" if len(sources) > 1 else ""
+            print(f"{key}: {sources[0]}{more} -> {document.output_name}")
         return 0
-    keys = sorted(DOCUMENTS) if args.all else args.doc
+    keys = list(DOCUMENTS) if args.all else args.doc
     try:
         for key in keys:
             path = build(DOCUMENTS[key], args.out, args.keep_html)
