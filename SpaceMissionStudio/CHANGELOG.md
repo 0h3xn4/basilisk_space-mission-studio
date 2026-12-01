@@ -45,9 +45,35 @@ fixes bugs.
   link between two pages of the same PDF jumps inside the PDF. The
   decision and progress logs of the developer pages stay out: they are
   records, not guides.
+- **The other ECSS documents as PDFs.** `python scripts/build_pdf_docs.py
+  --all` now also writes the fifteen other documents of
+  `compliance/docs`, one PDF each: the SRS, CSD, SDD, SUM, SDP, SPAP,
+  SMP, SVerP, SValP, SUITP, SVS, SVR, SRF, SPAMR and SRelD. Each has the
+  same cover, document control page, contents, page numbers and
+  bookmarks as the ICD. The cover shows the document's own ID, issue,
+  date and DRD; the issue numbers are unchanged. The status and the
+  change record are on the control page, and the generated component
+  list and test-case lists are annexes of the SDD, the SUITP and the SVS.
 
 ### Changed
 
+- **The ECSS documents are easier to read.** The long histories are
+  tables now: the CSD's notes on what each version changed in frames
+  and time, the SDP's release lines, and the SRelD's status of some
+  1,600 lines, which is now one paragraph, a list of releases and a
+  record per release in a new section 8, with each release's file
+  digests in a table. Long table cells are split: each SRS requirement
+  reads one sentence per row, and so do the SRelD's known problems; the
+  CSD has a sub-section per coordinate system, and the SVR, SDD, SRF,
+  SUM, SMP and SPAMR have lists and sub-sections in place of long
+  paragraphs. Each document lists its abbreviations and now passes the
+  writing check. No requirement, identifier, section number or fact
+  changed. Three blank lines that broke the SRelD's table of known
+  problems in four (on GitHub too) are gone.
+- **The generated test-case list no longer loses text.** A test whose
+  docstring quoted `<template name>` hid the rest of
+  `SUITP_test_cases.md` in the PDF, and the quoted words on GitHub. The
+  generator now writes such a `<` so that it shows as typed.
 - **Easier to find your way in three long pages.** Section 3 of the
   User Manual ("Starting the app") has five sub-sections now: the parts
   of the window; fields, menus and the command palette; the panels; the

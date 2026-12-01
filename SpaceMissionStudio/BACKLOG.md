@@ -2,14 +2,6 @@
 
 ## Next release
 
-- PDF editions, phase 2b (decisions PDF-1 to PDF-13): the other 15 ECSS
-  documents of `compliance/docs` as PDF files with
-  `scripts/build_pdf_docs.py`, one PDF each, each restructured like the
-  ICD where its cells are dense, its facts kept (about 36 hours); then a
-  page-by-page review of each of them (about 3 hours). Ask the owner
-  first: does the release attach the PDFs, and does a new issue number
-  go with a restructured document (H01)? About 39 hours in all.
-
 - Thermal tables: a new row that validates (found by the strict field
   test, decision FA-25). On a spacecraft's Thermal model, Add puts an
   empty row in each table (nodes, faces, conductors, heat pipes,
@@ -28,6 +20,22 @@
 
 Not for an unattended run: these wait until phase A is done and the
 owner has answered the plan's open questions.
+
+- PDF editions: the owner's questions (decision PDF-14). Does the
+  release attach the PDFs (today they are built on request into
+  `build/pdf/`)? Does a restructured document get a new issue number
+  (H01; each keeps its issue today)? Do the three analyses without a
+  DRD (the coding standard, the dependability and safety analysis, the
+  security analysis) get PDFs too (in `LEFT_OUT` today)? About 2 hours
+  for each yes.
+
+- Three stale facts in the ECSS documents, found in phase 2b of the PDF
+  editions and left as they are (decision PDF-16). SUM 7.4 says the
+  window has no menu bar; 2.8.0 added one. CSD section 3 says the tool's
+  exchanged data has no quaternions; the AEM 2.0 of 2.10.0 has them
+  (CSD's change record, 2.10.0). The SRelD's record of 2.14.1 has its
+  publication only, not its contents. Correct each from the code and
+  the records. About 1 hour.
 
 - A theme switch adds a JSON error to the Problems panel (found on
   2026-11-29, on develop too). With template 19 open, View › Theme: Dark
@@ -126,6 +134,13 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- PDF editions, phase 2b (decisions PDF-14 to PDF-18), on
+  `docs/pdf-phase2b` (2026-12-01): the other 15 ECSS documents of
+  `compliance/docs` as PDFs, one each, with their generated parts as
+  annexes; each restructured where it was dense (change records, rows
+  and sub-sections), its facts, identifiers and DRD headings kept; all
+  15 in the writing check; each checked page by page and by
+  `tests/test_pdf_docs.py`.
 - PDF editions, phase 2a (decisions PDF-8 to PDF-13), on
   `docs/pdf-phase2a` (2026-12-01): the build takes images with numbered
   captions, bundles of several Markdown files and documents without

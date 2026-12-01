@@ -8115,3 +8115,119 @@ and developers; phase 2b (the other ECSS documents) is a backlog item.
   page of the four folders is in no PDF and not in `LEFT_OUT`. **Why:**
   one test per PDF builds it once, also with pytest-xdist; the checks
   are those of the ICD.
+
+## PDF editions, phase 2b: the other ECSS documents (2026-12-01)
+
+Phase 2b is the backlog item that phase 2a left: the other 15 ECSS
+documents of `compliance/docs` as PDF files. The owner confirmed the
+defaults: one PDF for each document, and each document keeps its issue
+number. A new issue is the review's decision (H01).
+
+- **Decision PDF-14: which documents, and how each is printed.** The 15
+  documents with a `DRD:` line other than the ICD each get one PDF:
+  SMS-SRS, SMS-CSD, SMS-SDD, SMS-SUM, SMS-SDP, SMS-SPAP, SMS-SMP,
+  SMS-SVerP, SMS-SValP, SMS-SUITP, SMS-SVS, SMS-SVR, SMS-SRF, SMS-SPAMR
+  and SMS-SRelD (`DOCUMENTS` in `scripts/build_pdf_docs.py`, in the order
+  of the life cycle). Their generated parts are annexes, printed as they
+  are: `SDD_components.md` (annex A of the SDD), `SUITP_test_cases.md`
+  (annex A of the SUITP) and `SVS_test_cases.md` (annex A of the SVS),
+  each the document's RD1. The cover takes the ID, issue, status, date
+  and DRD from the document's own lines, as for the ICD; the text after
+  the date of the `Document:` line ("release lines updated 2026-10-14;
+  ...") is the control page's note. The `**Status:**` paragraph with the
+  lists right after it goes to the control page; the text after it (the
+  CSD's note on `engine/frames.py`, the SDP's note on the SCMP) is the
+  first section, "About this document". The SRS's status was written
+  "**Status: draft ...**"; it is now "**Status:** draft ...", the form
+  of the others. The coding standard, the dependability and safety
+  analysis and the security analysis have no DRD; they are not among
+  the 15 and are in `LEFT_OUT` with that reason. **Why:** the owner's
+  defaults; one source for each fact; the backlog item named 15
+  documents.
+- **Decision PDF-15: what the layout adds.** A table row whose first
+  cell is empty continues the row above: no rule between them, so that
+  a requirement written one sentence per row reads as one entry, and the
+  rows can break over a page. A date such as 2026-11-30 never breaks at
+  its hyphens, like an identifier. The generated test-case tables get
+  fixed column widths, so that "Requirements", "integration" and
+  "Qt (offscreen)" fit. The SDD's component table stays on portrait
+  pages with the browser's column widths: on landscape pages, or with
+  fixed widths, its long "Uses" lists made rows taller and the PDF grew
+  from 44 to more than 70 pages. The SRelD's table of known problems
+  gets fixed widths, so that the problem has the widest column. The
+  SRelD's contents list its sections and the release records, not each
+  record's sub-section. The first build
+  of the SUITP stopped on page 86 of about 90: a docstring that quotes
+  "Customize: <template name>" became an HTML `<template>` element, which
+  hides all that follows it (on GitHub the words disappear). The
+  generator `compliance/tools/build_test_specs.py` now writes a "<"
+  outside a code span as `&lt;`, and the regenerated list reads the
+  same on GitHub and in the PDF. **Why:** each fault was seen on the
+  pages; the generator, not the generated file, is the place to fix it.
+- **Decision PDF-16: the documents restructured, their facts kept.** No
+  requirement, identifier, DRD heading, section number or traceability
+  changed: the audit's assessments cite "SMP.md 10.1", "SVR.md 4.6",
+  "CSD.md section 9" and others, `build_sdd_components.py` reads the
+  SRS's requirement rows, and `check_drds.py` finds every DRD section.
+  New sub-sections take numbers below the existing ones. Per document:
+  - SRS: each requirement of section 5 and each evidence cell of the
+    validation matrix is one sentence (or one test file) per row, below
+    the row with the identifier and the source; the words are the same
+    (checked word by word). An abbreviations table.
+  - CSD: the sentence of almost 600 words that said what each version
+    changed in frames and time is a change record table; section 9's
+    table of eight columns is a summary and a sub-section per frame
+    (9.1 to 9.6) with the same six items.
+  - SDD: the status's version history and the trade-offs cell are
+    lists; the module groups of 4.1 and the GUI run of 4.2 are lists.
+  - SDP: the release lines of 4.2, one paragraph of 29 releases, are a
+    table of release, date and contents; the review set is a list.
+  - SUM: the navigation rail's areas are a table; the paths use "›".
+  - SRelD: the status, 1,630 lines of release history, is now one
+    paragraph about the current release. A change record lists each
+    release with its time of publication. The new section 8 "Release
+    records" holds the record of each release, newest first, with "How
+    X was tagged and published" under it. The 25 sentences of digests
+    are tables of file, size and SHA-256 (every digest and size
+    checked). The known problems and the release overview are one
+    sentence per row. Section 5.1's lines are lists.
+    `docs/developer/releasing.md` section 3 says where the next release
+    goes: a row of the change record and a record at the top of section
+    8.
+  - SVR: 4.6 has sub-sections 4.6.1 to 4.6.6; the SRS-Q-01 cell is a
+    list. SRF: the table of seven columns is two tables; the sub-sections
+    of section 4 are numbered 4.1 to 4.4. SMP: the requalification cell
+    is the procedure 8.1. SPAMR: the inspection cell is a list.
+  - Every document has an abbreviations table in its section 3.
+
+  Three corrections, none of a fact: three blank lines inside the
+  SRelD's table of known problems cut it in four (K-31 to K-52 showed as
+  paragraphs of cells, on GitHub too); they are gone. The record of
+  2.14.1 in the SRelD holds only its publication: the text after it was
+  2.14.0's, and is now under its own heading. The documents name the 3D
+  viewer that 2.7.0 removed "the external viewer", as the ICD does since
+  phase 1; a module path and a repository that carried its name are
+  described in words. Three stale facts are left for the owner (BACKLOG,
+  Later): SUM 7.4 says the window has no menu bar (2.8.0 added one), CSD
+  section 3 says no exchanged data has quaternions (the AEM of 2.10.0
+  has them), and the 2.14.1 record has no contents. **Why:** the owner
+  asked for each document restructured like the ICD, with no fact
+  changed.
+- **Decision PDF-17: the 15 documents are in the writing check.** They
+  join the ICD in group 6 of `tests/test_writing_style.py`. The check
+  found 250 sentences, paragraphs and words to change, 182 of them in the
+  SRelD's release history; each is rewritten into shorter sentences or
+  lists, with the same facts. Tables are not checked for length, so the
+  requirement statements of the SRS keep their words. **Why:** decision
+  PDF-7, for the same reason.
+- **Decision PDF-18: the tests.** `tests/test_pdf_docs.py` builds each
+  of the 15 PDFs once and checks the cover (ID, issue, date, DRD,
+  version), the control page (status, change record, sources, commit)
+  and then the checks of every PDF (decision PDF-13), which are now one
+  function. The bookmarks are read also from the PDF's compressed object
+  streams, where a large PDF keeps some of them. Unit tests check the
+  status split, the note, the continued rows, the dates, that no table
+  of the 15 documents falls apart, the SRS's rows, the SRelD's change
+  record against its records, the CSD's frames, and that every file of
+  `compliance/docs` is in a PDF or in `LEFT_OUT`. **Why:** as decision
+  PDF-13.

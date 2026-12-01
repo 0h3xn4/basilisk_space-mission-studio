@@ -23431,3 +23431,62 @@ the document control page, "Page X of Y" on every page, that each
 contents line's page holds its heading, the bookmarks, every heading of
 the ICD and of its annexes, and that no word is within 10 mm of the
 page edge.
+
+## PDF editions, phase 2b: the other ECSS documents (2026-12-01)
+
+Phase 2b, on branch `docs/pdf-phase2b`, prints the other 15 ECSS
+documents of `compliance/docs` with the phase 1 build, one PDF each.
+Decisions PDF-14 to PDF-18 record the choices. The owner confirmed the
+defaults: one PDF per document, and each keeps its issue number.
+
+**The build.** The documents take their covers from their own `DRD:`
+and `Document:` lines, as the ICD does. Two things were new: the text
+after a status paragraph (the CSD's note on the frames module, the
+SDP's note on the SCMP) becomes "About this document", and the note
+after the date of a `Document:` line ("release lines updated ...")
+lost its leading semicolon. A table row whose first cell is empty now
+continues the row above, without a rule between them, and dates no
+longer break at their hyphens. The SDD, the SUITP and the SVS get their
+generated lists as annex A.
+
+**What the pages showed.** A first look at every page, at 40 to 70 dpi,
+found these faults:
+- The SUITP stopped on page 86 of what became 342: a docstring quoted
+  `Customize: <template name>`, pandoc passed `<template name>` on as an
+  HTML element, and a `<template>` element hides everything after it.
+  The generator now writes such a `<` as `&lt;`; the fix is in
+  `build_test_specs.py`, and the list is regenerated.
+- The SRelD's known problems from K-31 on printed as a paragraph full
+  of `|`: three blank lines inside the table had cut it, on GitHub too.
+- The generated test tables wrapped "Cases", "Requirements" and
+  "Qt (offscreen)" in the middle of a word; they have fixed widths now.
+- The SDD's component table was tried on landscape pages and with fixed
+  widths; both made the PDF longer (more than 70 pages against 44), so
+  it stays as the browser lays it out.
+- The SRelD's contents ran onto a second page for one line; the
+  contents now stop at the release records.
+
+**The documents.** The status lines that had grown into histories are
+tables: the CSD's sentence of almost 600 words about each version is a
+change record, the SDP's release lines a table of 29 releases, and the
+SRelD's status of 1,630 lines one paragraph, a change record and a new
+section 8 with a record per release. The 25 digest sentences of those
+records are tables of file, size and SHA-256, checked against the old
+text digest by digest. The SRS's requirements and its validation
+matrix, and the SRelD's known problems, have one sentence per row
+below the identifier; a word-by-word comparison shows the same words.
+The CSD's frames have a sub-section each, the SVR's section 4.6 has six,
+and the SDD, SRF, SUM, SMP, SPAMR and the plans have lists where they
+had long paragraphs. Every document has an abbreviations table. All 15
+are in the writing check now, which found 250 problems; 182 of them were
+in the SRelD's release history. Three stale facts are in BACKLOG for the
+owner, not changed.
+
+The PDFs have these page counts: SRS 21, CSD 11, SDD 44, SUM 12, SDP 11,
+SPAP 9, SMP 9, SVerP 8, SValP 9, SUITP 342 (most of it the generated
+test-case list), SVS 13, SVR 10, SRF 10, SPAMR 7 and SRelD 60.
+
+Checks: `check_drds.py` 0 problems; the generators leave
+`compliance/docs` unchanged after the regenerated test list; the writing
+check passes on the 16 documents of group 6; `tests/test_pdf_docs.py`
+builds each PDF and checks it.

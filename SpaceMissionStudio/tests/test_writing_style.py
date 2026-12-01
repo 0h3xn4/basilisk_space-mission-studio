@@ -154,11 +154,11 @@ GROUP_5 = (
     "tests/data/ccsds/README.md",
 )
 # Group 6, the compliance documents rewritten for their PDF edition
-# (decision PDF-7). Their tables keep their own form; the prose follows
-# the standard.
-GROUP_6 = (
-    "compliance/docs/ICD.md",
-)
+# (decisions PDF-7 and PDF-17). Their tables keep their own form; the
+# prose follows the standard.
+GROUP_6 = tuple(f"compliance/docs/{name}.md" for name in (
+    "ICD", "SRS", "CSD", "SDD", "SUM", "SDP", "SPAP", "SMP", "SVerP", "SValP", "SUITP", "SVS", "SVR", "SRF",
+    "SPAMR", "SRelD"))
 CHECKED = GROUP_1 + GROUP_2 + GROUP_3 + GROUP_4 + GROUP_4B + GROUP_5 + GROUP_6
 
 
