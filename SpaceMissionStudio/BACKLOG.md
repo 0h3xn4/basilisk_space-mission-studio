@@ -267,45 +267,6 @@ of the owner. A slice runs only when each slice in its "After:" is in
 Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 to TR-8). About 208 hours.
 
 - **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-08: Point traces: osculating elements.**
-  About 8 hours. After: TR-R1a-03. Goal: `engine/point_trace.py`:
-  `osculating_element_at(result, series, index)` computes one sample of
-  each osculating element again from the recorded position and velocity
-  with the same code path as the series (a shared helper, not a copy)
-  and gives a `Trace` (kind `sample`) with r, v, h, e vector and mu
-  (from the provenance) as intermediates. Files:
-  `engine/point_trace.py`, `engine/service.py` (the shared helper).
-  Tests: `tests/test_point_trace.py`: at 11 samples of templates 01 and
-  05, the trace's value equals the series' value within 1e-12, relative.
-  Done when: the tests above pass; the checks of `CLAUDE.md` pass;
-  golden files unchanged; CHANGELOG and decisions updated; decisions
-  entry.
-
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-09: Point traces: mean elements,
-  altitude, elevation.** About 8 hours. After: TR-R1a-08. Goal: The same
-  for the mean elements (first-order J2), the altitude above the sphere
-  and the geodetic elevation, and the station elevation of an access.
-  Files: `engine/point_trace.py`, `engine/mean_elements.py`,
-  `engine/geodesy.py`. Tests: `tests/test_point_trace.py`: 1e-12 at 11
-  samples of each template that records the series. Done when: the tests
-  above pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated; each derivation has a point trace.
-
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-10: Point traces: other series and any
-  sample.** About 8 hours. After: TR-R1a-09, TR-R1a-05. Goal: Small-body
-  relative state and navigation errors get point traces. Any other
-  series gets a sample trace: the value, its time and index, its
-  lineage, and the readout's interpolation when the time is between
-  samples. `point_trace.at(result, name, column, t)` dispatches. Files:
-  `engine/point_trace.py`. Tests: `tests/test_point_trace.py`: every
-  series of templates 01, 05, 14 gives a trace at three times. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated; a trace exists for
-  any plot point.
-
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
   weekly run skips it. **TR-R1a-11: Trace panel: header, equation,
   inputs.** About 8 hours. After: TR-R1a-02. Goal: The Calculation panel
   becomes the Trace panel (same dock): header (value, unit, quantity,
@@ -1499,6 +1460,13 @@ owner has answered the plan's open questions.
   rules on the series' names; short runs of four templates check the
   modules and messages against Basilisk's connection graph. Decisions
   TR-14 to TR-17.
+- Transparency slices TR-R1a-08, TR-R1a-09 and TR-R1a-10 (a trace for
+  any plot point), on `feat/trace-points` at `d285cdc` (2026-12-01).
+  Osculating and mean elements computed again from the recorded state
+  (equal within 1e-12); any other sample with its lineage; the readout's
+  interpolation between samples. The altitude is a summary figure and an
+  access's elevation a recorded sample, so neither needs a computation
+  again. Decisions TR-18 to TR-20.
 - Save As keeps a scenario's own files (template 43, decisions TPL-B1
   and TPL-B6; the owner's choice of 2026-11-30), on
   `feat/save-as-copies-files` at `c72b216` (2026-11-30). Save As,
