@@ -44,6 +44,7 @@ GROUP_1 = (
     "docs/troubleshooting.md",
     "docs/glossary.md",
     "docs/README.md",
+    "docs/pdf/README.md",
     "docs/developer/writing-style.md",
     "examples/README.md",
     "spacemissionstudio/scenarios/templates/README.md",

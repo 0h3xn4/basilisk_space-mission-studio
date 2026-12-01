@@ -73,6 +73,15 @@ fixes bugs.
   date and DRD; the issue numbers are unchanged. The status and the
   change record are on the control page, and the generated component
   list and test-case lists are annexes of the SDD, the SUITP and the SVS.
+- **The PDF editions are now in the repository.** All 22 PDFs, from the
+  User Manual to the Software Release Document, are in
+  [`docs/pdf/`](docs/pdf/README.md), so you can read or print them
+  without building anything. They match the last release; the Markdown
+  stays the current text between releases. Each release rebuilds them,
+  and a test fails if a PDF still shows an older version. The build now
+  compresses each PDF with qpdf, which halves their size and keeps the
+  tags that screen readers use, and it refuses a PDF that is too large
+  for the repository (10 000 KiB).
 
 ### Changed
 

@@ -16,13 +16,15 @@
 #
 #
 """The PDF editions of the documents (``scripts/build_pdf_docs.py``,
-decisions PDF-1, PDF-8 and PDF-14) and the ICD's examples.
+decisions PDF-1, PDF-8, PDF-14 and PDF-20 to PDF-22), the committed
+editions in ``docs/pdf``, and the ICD's examples.
 
 The PDF tests build the ICD, the user, reference and developer
 documents and the other ECSS documents, and read them back with poppler
 (``pdfinfo``, ``pdftotext``, ``pdfimages``). They are skipped when
-pandoc, Node.js with Playwright or poppler is missing. The tests of the
-documents' text and of the builder's parts need none of them.
+pandoc, Node.js with Playwright, poppler or qpdf is missing. The tests of
+the documents' text, of the builder's parts and of the committed PDFs
+need none of them.
 """
 
 import html
@@ -236,7 +238,7 @@ def test_each_page_of_the_document_folders_is_in_a_pdf_or_left_out_with_a_reason
 # ---- The PDF ---------------------------------------------------------------------------------------
 
 def _tools_missing() -> str:
-    for tool in ("pandoc", "node", "pdfinfo", "pdftotext"):
+    for tool in ("pandoc", "node", "pdfinfo", "pdftotext", "qpdf"):
         if shutil.which(tool) is None:
             return f"{tool} is missing"
     probe = subprocess.run(["node", "-e", "require('playwright')"], capture_output=True)
@@ -342,10 +344,10 @@ def test_the_contents_page_numbers_are_the_pages_of_the_headings(icd_pdf):
 @needs_tools
 def test_the_pdf_has_bookmarks_and_internal_links(icd_pdf):
     """The outline holds the main headings and the annexes; every contents
-    line has its named destination."""
-    raw = icd_pdf.read_bytes()
-    assert b"/Outlines" in raw
-    titles = {re.sub(rb"\\(.)", rb"\1", t).decode("latin-1") for t in re.findall(rb"/Title \(((?:[^()\\]|\\.)*)\)", raw)}
+    line has its named destination. The objects are read from the
+    compressed object streams too, where qpdf puts them (decision PDF-20)."""
+    assert b"/Outlines" in _pdf_objects(icd_pdf)
+    titles = _outline_titles(icd_pdf)
     for title in ("Document control", "Contents", "1 Introduction", "5.3.1 Scenario file (ICD-01)",
                   "Annex A Scenario file fields (RD1)", "Annex B Command-line interface (RD5)"):
         assert title in titles
@@ -427,10 +429,12 @@ def _source_headings(document) -> list[str]:
 
 def _pdf_objects(pdf: Path) -> bytes:
     """The PDF's bytes with its compressed streams added, decompressed: a
-    large PDF keeps some outline entries in object streams."""
+    large PDF keeps some outline entries in object streams, and qpdf puts
+    them all there (decision PDF-20). qpdf writes ``endstream`` right
+    after the data, without a line break."""
     raw = pdf.read_bytes()
     parts = [raw]
-    for stream in re.findall(rb"stream\r?\n(.*?)\r?\nendstream", raw, re.DOTALL):
+    for stream in re.findall(rb"stream\r?\n(.*?)(?:\r?\n)?endstream", raw, re.DOTALL):
         try:
             parts.append(zlib.decompress(stream))
         except zlib.error:
@@ -710,3 +714,94 @@ def test_the_ecss_pdf_edition(key, tmp_path):
         assert "Changerecord" in control and _squeezed(first_row) in control
 
     _check_the_pages(document, built, pages, title)
+
+
+# ---- Compression and the committed editions (decisions PDF-20 to PDF-23) ---------------------------
+
+def _released_version() -> str:
+    import tomllib
+
+    return tomllib.loads((_TOOL / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+
+
+def _qt_pdf(pdf: Path):
+    """The PDF opened with Qt's own PDF module (part of PySide6): it needs
+    no poppler, so the checks of the committed PDFs run in CI too."""
+    qtpdf = pytest.importorskip("PySide6.QtPdf")
+    document = qtpdf.QPdfDocument()
+    assert document.load(str(pdf)) == qtpdf.QPdfDocument.Error.None_, pdf.name
+    return document
+
+
+def test_without_qpdf_the_build_stops_with_a_message_that_names_it(monkeypatch):
+    """qpdf is a tool of the developer's machine, like pandoc: the build
+    says that it is missing and what it is for."""
+    monkeypatch.setattr(build_pdf_docs.shutil, "which", lambda name: None if name == "qpdf" else f"/usr/bin/{name}")
+    with pytest.raises(build_pdf_docs.BuildError, match=r"missing: qpdf .*qpdf, which compresses the PDF"):
+        build_pdf_docs.check_tools()
+
+
+@pytest.mark.skipif(shutil.which("qpdf") is None, reason="qpdf is missing")
+def test_the_build_refuses_a_pdf_at_the_size_limit(icd_pdf, tmp_path, monkeypatch):
+    """A compressed PDF of ``MAX_PDF_KB`` or more stops the build: the
+    repository refuses files over 10 000 KiB (decision PDF-20)."""
+    assert build_pdf_docs.MAX_PDF_KB == 10_000
+    monkeypatch.setattr(build_pdf_docs, "MAX_PDF_KB", icd_pdf.stat().st_size // 1024)
+    with pytest.raises(build_pdf_docs.BuildError, match="KiB after compression; the limit is"):
+        build_pdf_docs.compress(icd_pdf, tmp_path / "again.pdf")
+
+
+@needs_tools
+def test_the_compressed_pdf_keeps_its_tags_and_passes_qpdf_check(icd_pdf):
+    """qpdf's object streams keep the tagged structure (for screen
+    readers), and ``qpdf --check`` finds no problem."""
+    info = subprocess.run(["pdfinfo", str(icd_pdf)], capture_output=True, text=True, check=True).stdout
+    assert re.search(r"^Tagged:\s+yes", info, re.MULTILINE)
+    assert b"/Type /ObjStm" in icd_pdf.read_bytes()
+    subprocess.run(["qpdf", "--check", str(icd_pdf)], capture_output=True, check=True)
+
+
+def test_every_pdf_edition_is_committed_and_under_the_size_limit():
+    """``docs/pdf`` holds one PDF for each document of the builder, no
+    other, each a PDF under the repository's limit of 10 000 KiB
+    (decision PDF-21)."""
+    expected = {document.output_name for document in build_pdf_docs.DOCUMENTS.values()}
+    committed = {path.name for path in build_pdf_docs.COMMITTED.glob("*.pdf")}
+    assert committed == expected and len(expected) == 22
+    for name in sorted(expected):
+        path = build_pdf_docs.COMMITTED / name
+        assert path.read_bytes()[:5] == b"%PDF-", name
+        assert path.stat().st_size < build_pdf_docs.MAX_PDF_KB * 1024, name
+
+
+def test_the_committed_pdfs_show_the_version_of_the_release():
+    """The cover of each committed PDF shows the version in
+    ``pyproject.toml``: a release that steps the version and does not
+    rebuild the PDFs fails here (decision PDF-22). The README's table
+    lists each PDF with its page count."""
+    version = _released_version()
+    readme = (build_pdf_docs.COMMITTED / "README.md").read_text(encoding="utf-8")
+    rows = {match[1]: int(match[2]) for match in re.finditer(r"^\| \[[^\]]+\]\(([^)]+\.pdf)\) \|[^|]*\| (\d+) \|",
+                                                             readme, re.MULTILINE)}
+    for document in build_pdf_docs.DOCUMENTS.values():
+        pdf = _qt_pdf(build_pdf_docs.COMMITTED / document.output_name)
+        cover = _plain(pdf.getAllText(0).text())
+        assert f"Software version {version}" in cover, (
+            f"{document.output_name} shows another version; rebuild: python scripts/build_pdf_docs.py --all "
+            "--out docs/pdf")
+        assert document.doc_id in cover, document.output_name
+        assert rows.get(document.output_name) == pdf.pageCount(), f"docs/pdf/README.md: {document.output_name}"
+
+
+def test_a_build_into_docs_pdf_writes_the_page_counts_into_its_readme(tmp_path):
+    """Only the Pages column of the rows of the PDFs just built changes; a
+    PDF without a row stops the build."""
+    index = tmp_path / "README.md"
+    index.write_text("| Document | ID | Pages | Contents |\n|---|---|---|---|\n"
+                     "| [ICD](SMS-ICD.pdf) | SMS-ICD | 70 | The interfaces. |\n"
+                     "| [SRS](SMS-SRS.pdf) | SMS-SRS | 21 | The requirements, 12 of them. |\n", encoding="utf-8")
+    build_pdf_docs.record_pages(index, {"SMS-ICD.pdf": 72})
+    text = index.read_text(encoding="utf-8")
+    assert "| SMS-ICD | 72 | The interfaces. |" in text and "| SMS-SRS | 21 | The requirements, 12" in text
+    with pytest.raises(build_pdf_docs.BuildError, match="no row for SMS-UM.pdf"):
+        build_pdf_docs.record_pages(index, {"SMS-UM.pdf": 90})

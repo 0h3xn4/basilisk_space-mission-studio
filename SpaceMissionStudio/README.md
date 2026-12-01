@@ -103,6 +103,7 @@ installers and the install scripts are in [`packaging/`](packaging/README.md).
 | Solve a problem | [Troubleshooting](docs/troubleshooting.md), [FAQ](docs/faq.md) |
 | Find a term | [Glossary](docs/glossary.md) |
 | See all documents | [Documentation index](docs/README.md) |
+| Read or print a document as a PDF | [PDF editions](docs/pdf/README.md): 22 PDFs, from the User Manual to the ECSS documents |
 | Contribute | [Contributing](CONTRIBUTING.md), [Developer guide](docs/developer/README.md) |
 
 ## Status and licence

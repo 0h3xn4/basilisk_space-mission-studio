@@ -127,9 +127,12 @@ package (it already ships with plotly; a copy would add 4.8 MB).
 The PDF editions of the documents (`scripts/build_pdf_docs.py`,
 decision PDF-1) add no package either. They use tools of the developer's
 machine that are not shipped and not pinned by the project: pandoc,
-Node.js with Playwright and its Chromium, and poppler-utils (`pdfinfo`,
-`pdftotext`). The PDFs embed the bundled Inter and JetBrains Mono files
-above; the SIL Open Font License 1.1 allows fonts embedded in documents.
+Node.js with Playwright and its Chromium, poppler-utils (`pdfinfo`,
+`pdftotext`) and qpdf (Apache License 2.0), which compresses each PDF
+(decision PDF-20). The PDFs embed the bundled Inter and JetBrains Mono
+files above; the SIL Open Font License 1.1 allows fonts embedded in
+documents. The PDFs committed in `docs/pdf/` (decision PDF-21) hold
+only this project's text and images and these fonts.
 
 ## In the installers (the bundled Python)
 

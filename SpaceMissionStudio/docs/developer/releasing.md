@@ -66,6 +66,21 @@ The `.deb` reads `spacemissionstudio.__version__`, so it needs no change.
   when it is published.
 - Regenerate the generated documents (see the
   [developer guide](README.md#4-generated-files-regenerate-never-edit)).
+- The PDF editions in [`docs/pdf/`](../pdf/README.md) (decision PDF-22).
+  Do this last, in the release pull request, after the version step and
+  the other records. Commit the records first: the cover of each PDF
+  shows the commit that it was built from. Then rebuild the 22 PDFs and
+  commit them:
+
+  ```bash
+  python scripts/build_pdf_docs.py --all --out docs/pdf
+  git add docs/pdf && git commit -s -m "Rebuild the PDF editions for X.Y.Z"
+  ```
+
+  The build needs pandoc, Node.js with Playwright, poppler-utils and
+  qpdf (see the developer guide). It also writes the page counts into
+  `docs/pdf/README.md`. `tests/test_pdf_docs.py` fails when a cover
+  shows another version than `pyproject.toml`.
 
 ## 4. Check
 

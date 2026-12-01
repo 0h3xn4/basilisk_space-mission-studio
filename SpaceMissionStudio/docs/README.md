@@ -40,7 +40,7 @@ All SpaceMissionStudio documents, in groups. If you are new, start with
 | [Transparency audit](transparency_audit.md) | See each hard-coded value and hidden assumption, with file and line ([all numeric literals](transparency_audit_constants.csv)) |
 | [Packaging](../packaging/README.md) | See how the installers are built and checked |
 | [Compliance records](../compliance/README.md) | See the ECSS and CCSDS requirements, design, verification and compliance matrix |
-| [PDF editions](developer/README.md#4-generated-files-regenerate-never-edit) | Build the documents as PDF files: `python scripts/build_pdf_docs.py --all` writes the User Manual, the How-to Guide, the Models and Methods Reference, the Reference Guide, Input and Output Formats, the Developer Guide and the 16 ECSS documents of `compliance/docs` (the ICD, the SRS and the others) to `build/pdf/` |
+| [PDF editions](pdf/README.md) | Read or print the documents as PDF files: the User Manual, the How-to Guide, the Models and Methods Reference, the Reference Guide, Input and Output Formats, the Developer Guide and the 16 ECSS documents of `compliance/docs` (the ICD, the SRS and the others). They match the last release. To build them from the current text, see the [developer guide](developer/README.md#4-generated-files-regenerate-never-edit). |
 | [Changelog](../CHANGELOG.md) | See what changed in each release |
 | [Changes to results](changes.md) | See each fix that changed a calculated value, with the values before and after |
 

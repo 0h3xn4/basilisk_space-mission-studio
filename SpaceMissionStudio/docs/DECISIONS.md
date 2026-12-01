@@ -8494,3 +8494,61 @@ number. A new issue is the review's decision (H01).
   its contents, from CHANGELOG 2.14.1 and HISTORY's "Release 2.14.1
   prepared" and "published". **Why:** they were wrong, and the code and
   the records say what is right.
+
+## PDF editions in the repository (2026-12-01)
+
+The owner asked for the PDF editions in the repository (2026-12-01):
+"I want them in the repo as well, make sure of that." The 22 PDFs of
+`scripts/build_pdf_docs.py` are now committed, and each release
+rebuilds them.
+
+- **Decision PDF-20: qpdf compresses each PDF, and the build refuses one
+  of 10 000 KiB or more.** Chromium writes the tagged structure tree
+  (some 88 000 structure elements in the SUITP) as plain, uncompressed
+  objects. The 22 PDFs were 61.7 MB in total, and the SUITP alone 19.1
+  MB. `qpdf --object-streams=generate --compress-streams=y
+  --recompress-flate --compression-level=9` puts these objects in
+  compressed object streams. The PDFs are then about half the size (the
+  measured values are in HISTORY), and they stay tagged (`pdfinfo`
+  says "Tagged: yes"). After the compression, `qpdf --check` must pass.
+  The repository's pre-commit hook `check-added-large-files` refuses a
+  file over 10 000 KiB, so the build refuses a PDF of 10 000 KiB or more
+  with a message that says what to do (`MAX_PDF_KB`). qpdf is a tool of
+  the developer's machine, like pandoc: not shipped, not pinned, and
+  named in the error when it is missing (`docs/THIRD_PARTY_ASSETS.md`).
+  **Why:** the tags are for screen readers and must stay; qpdf is the
+  smallest tool that compresses without changing the content, and it is
+  in every Linux distribution. Removing the tags would make the files
+  smaller, but less accessible.
+- **Decision PDF-21: the PDFs are in `docs/pdf/`, with stable names.**
+  Each is `SMS-<ID>.pdf` (the `output_name` of its document), next to a
+  `README.md` with a table: the document, its ID, its page count and
+  what it contains. The documentation index, the README and the
+  developer guide link the folder. `.gitattributes` already treats
+  `*.pdf` as binary. **Why:** the owner asked for them in the
+  repository; a stable name keeps the links good from one release to
+  the next.
+- **Decision PDF-22: the PDFs match the last release, and each release
+  rebuilds them.** The release pull request rebuilds them after the
+  version step and the other records, from a commit that holds the
+  records: `python scripts/build_pdf_docs.py --all --out docs/pdf`. A
+  build into `docs/pdf` also writes the page counts into its README.
+  `tests/test_pdf_docs.py` checks that each PDF of the builder is in
+  `docs/pdf/` (and no other), is under 10 000 KiB, shows the version of
+  `pyproject.toml` on its cover, and has its page count in the README.
+  The test reads the cover with Qt's own PDF module (PySide6), not
+  poppler, so it runs in CI, where poppler is not installed. A release
+  that steps the version and does not rebuild fails it. The PDFs are not
+  rebuilt between releases: the Markdown is the current text, and
+  `docs/pdf/README.md` says so. `docs/developer/releasing.md` section 3
+  and the release procedure of `CLAUDE.md` have the step. **Why:** a
+  rebuild at each merge would add some 30 MB to the history each time;
+  one rebuild per release keeps the PDFs and the release together.
+- **Decision PDF-23: the release attaches the committed PDFs.** The
+  backlog items REL-PDF-01 and REL-PDF-02 now attach the 22 files of
+  `docs/pdf/` of the tagged commit; the runner installs no PDF tool and
+  builds nothing. Each estimate falls from 4 hours to 1.5 hours. The
+  workflows do not change in this pull request. **Why:** the PDFs are
+  already built and checked in the release pull request; a second build
+  on the runner would need pandoc, Chromium, poppler and qpdf there, and
+  could give a file that differs from the committed one.
