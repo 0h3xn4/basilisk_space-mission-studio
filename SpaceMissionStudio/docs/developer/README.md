@@ -141,18 +141,35 @@ git diff --exit-code -- compliance/docs
 ```
 
 **The PDF editions.** `scripts/build_pdf_docs.py` prints a document as a
-PDF (decision PDF-1). It needs pandoc, Node.js with the `playwright`
-package and its Chromium, and poppler's `pdfinfo`. Nothing is fetched
-during the build. The PDFs go to `build/pdf/`, which git ignores:
+PDF (decisions PDF-1 and PDF-8). It needs pandoc, Node.js with the
+`playwright` package and its Chromium, and poppler's `pdfinfo`. Nothing
+is fetched during the build. The PDFs go to `build/pdf/`, which git
+ignores:
 
 ```bash
-python scripts/build_pdf_docs.py --doc icd    # build/pdf/SMS-ICD.pdf
-python scripts/build_pdf_docs.py --all        # every registered document
-python scripts/build_pdf_docs.py --list       # the registered documents
+python scripts/build_pdf_docs.py --doc icd            # build/pdf/SMS-ICD.pdf
+python scripts/build_pdf_docs.py --doc user-manual    # build/pdf/SMS-UM.pdf
+python scripts/build_pdf_docs.py --all                # every registered document
+python scripts/build_pdf_docs.py --list               # the registered documents and their sources
 ```
 
-`tests/test_pdf_docs.py` builds the ICD and checks the PDF. It skips
-the PDF checks when one of the tools is missing.
+| Key | PDF | Sources |
+|---|---|---|
+| `icd` | SMS-ICD, Interface Control Document | `compliance/docs/ICD.md`; annexes RD1 and RD5 |
+| `user-manual` | SMS-UM, User Manual | `USER_MANUAL.md`; annexes Getting started, Troubleshooting, FAQ, Tips, Glossary |
+| `how-to` | SMS-HOWTO, How-to Guide | `docs/user-manual/`, in the order of its README |
+| `models` | SMS-MMR, Models and Methods Reference | `docs/models/` |
+| `reference` | SMS-REF, Reference Guide | `docs/api.md` and `docs/reference/` except `io-formats.md` |
+| `io-formats` | SMS-IOF, Input and Output Formats | `docs/reference/io-formats.md` |
+| `developer` | SMS-DEV, Developer Guide | `docs/developer/` except the decision and progress logs |
+
+Add a new page of one of these folders to `DOCUMENTS` in the script,
+or to `LEFT_OUT` with the reason. `tests/test_pdf_docs.py` fails until
+it is in one of them. Each Markdown file of a bundle is a chapter. An
+image alone in its paragraph becomes a numbered figure, with its
+alternative text as the caption. `tests/test_pdf_docs.py` builds each
+PDF and checks it. It skips the PDF checks when one of the tools is
+missing.
 
 **The bundled manual's links.** `spacemissionstudio/help/USER_MANUAL.md`
 is a copy that lives inside the package, so its relative links to other

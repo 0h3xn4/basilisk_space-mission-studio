@@ -3,19 +3,13 @@
 ## Next release
 
 - **In progress** (branch docs/pdf-phase2b, 2026-12-01) — the weekly run
-  skips it. PDF editions, phase 2 (decisions PDF-1 to PDF-7): the other documents
-  as PDF files with `scripts/build_pdf_docs.py`. Ask the owner first:
-  which documents, one PDF each or bundles (for example one User Guide of
-  the User Manual and the how-to guides), and whether the release
-  attaches them. Then: the build for images, figure captions and
-  documents without `Document:` lines, and a bundle of several sources
-  (about 6 hours); the User Manual and the how-to guides (about 8 hours);
-  the model and reference pages, with `docs/reference/io-formats.md`
-  beside the ICD, as its summary of the formats (about 4 hours); the
-  other 15 ECSS
-  documents of `compliance/docs`, each restructured like the ICD where
-  its cells are dense (about 40 hours); a page-by-page review of every
-  PDF (about 6 hours). About 64 hours in all.
+  skips it. PDF editions, phase 2b (decisions PDF-1 to PDF-13): the other 15 ECSS
+  documents of `compliance/docs` as PDF files with
+  `scripts/build_pdf_docs.py`, one PDF each, each restructured like the
+  ICD where its cells are dense, its facts kept (about 36 hours); then a
+  page-by-page review of each of them (about 3 hours). Ask the owner
+  first: does the release attach the PDFs, and does a new issue number
+  go with a restructured document (H01)? About 39 hours in all.
 
 - Thermal tables: a new row that validates (found by the strict field
   test, decision FA-25). On a spacecraft's Thermal model, Add puts an
@@ -1558,12 +1552,17 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- PDF editions, phase 2a (decisions PDF-8 to PDF-13), on
+  `docs/pdf-phase2a` (2026-12-01): the build takes images with numbered
+  captions, bundles of several Markdown files and documents without
+  `Document:` lines; six more PDFs (User Manual, How-to Guide, Models and
+  Methods Reference, Reference Guide, Input and Output Formats, Developer
+  Guide), each checked page by page and by `tests/test_pdf_docs.py`.
 - Transparency slices TR-R1a-01 (the trace record version 2) and
   TR-R1a-02 (the equation catalogue), on `feat/trace-record-v2` at
   `7138574` (2026-12-01). Every trace names its catalogue entry, its
   model and its code; each named source gives a ref. Decisions TR-9 to
   TR-13.
-
 - Save As keeps a scenario's own files (template 43, decisions TPL-B1
   and TPL-B6; the owner's choice of 2026-11-30), on
   `feat/save-as-copies-files` at `c72b216` (2026-11-30). Save As,
