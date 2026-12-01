@@ -80,17 +80,18 @@ def _traces(result: ResultSet, sc: str, budget: DataBudget) -> dict[str, Trace]:
         quantity, symbol, what = _LEDGER[part]
         name = f"{sc}.data_handling.{part}"
         traces[part] = Trace(quantity, symbol, value, "[bit]", f"{symbol} = the ledger's cumulative count at the end",
-                             _REFERENCE, inputs=(Quantity(what, symbol, value, "[bit]", _at_end(result, name)),))
+                             _REFERENCE, inputs=(Quantity(what, symbol, value, "[bit]", _at_end(result, name)),),
+                             equation_id="data.ledger_count")
     stored = f"{sc}.data_handling.stored"
     traces["stored_end"] = Trace(
         "Data on board at the end", "S", budget.stored_end, "[bit]", "S = the memory's total at the end", _REFERENCE,
         inputs=(Quantity("data in every partition", "S", budget.stored_end, "[bit]",
                          _at_end(result, stored) + ", column total"),),
-        notes=("Basilisk's partitionedStorageUnit storageLevel.",))
+        notes=("Basilisk's partitionedStorageUnit storageLevel.",), equation_id="data.stored_end")
     traces["capacity_full"] = Trace(
         "Memory full at some point", "full", "yes" if budget.capacity_full else "no", "[-]", "full when L > 0",
         _REFERENCE, inputs=(Quantity("data lost", "L", budget.lost, "[bit]", "trace: Data lost"),),
-        notes=("Data is lost only when a step's data does not fit in the memory.",))
+        notes=("Data is lost only when a step's data does not fit in the memory.",), equation_id="data.memory_full")
     return traces
 
 

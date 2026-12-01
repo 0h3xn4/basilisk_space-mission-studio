@@ -212,4 +212,4 @@ def series_trace(result, spacecraft: str):
         notes=("The run makes mean elements only for an Earth orbit with gravity of degree 2 or more, the J2 its "
                "motion holds.",
                "The critical inclination is 63.435 deg (and 116.565 deg), where 1 - 5 cos^2 i = 0 and the plain "
-               "map's long-period terms are infinite."))
+               "map's long-period terms are infinite."), equation_id="mean_elements.first_order_j2")

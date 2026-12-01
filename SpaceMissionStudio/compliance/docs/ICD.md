@@ -479,22 +479,42 @@ The content of `model`, `results` and `traces` for each kind:
 - **Link budget.** Its `results` are each figure, keyed as its trace,
   with `traces`.
 
-A trace:
+A trace (record version 2; a version 1 trace has only the keys without
+"(v2)"):
 
 | Key | Meaning |
 |---|---|
+| `trace_version` (v2) | 2. |
+| `id` (v2) | Where the trace sits, for example `budget/total_propellant`; empty when no container names it. |
+| `kind` (v2) | `analysis` (a figure of an analysis), `input`, `series` or `sample` (one sample of a series). |
 | `quantity` | What the figure is. |
 | `symbol` | Its symbol. |
 | `value` | Its value. |
 | `unit` | Its unit. |
-| `equation` | The equation. |
-| `reference` | The AD10 section. |
-| `inputs`, `intermediates` | Each with `name`, `symbol`, `value`, `unit` and `source`. |
+| `equation_id` (v2) | The entry of the equation catalogue (`engine/equations.py`): its general form, reference and model page. |
+| `equation` | The equation, as applied to this case. |
+| `reference` | The standard and clause (for example the AD10 section). |
+| `model` (v2) | The selectable model in effect: `name` (the parameter that selects it), `choice` (the model) and `plugin` (null for a built-in one); null when none applies. |
+| `inputs`, `intermediates` | Each with `name`, `symbol`, `value`, `unit`, `source` and (v2) `ref`. |
+| `data_files` (v2) | Keys of the run's `provenance.data_files` that the figure used. |
+| `code` (v2) | `module`, `function` and `version` of the code that made it; null when not known. |
 | `notes` | Notes on the figure. |
 
 The `source` of an input or intermediate is a prefix and what it names.
 The prefixes are `scenario:`, `parameter:`, `constant:`, `last run:`,
 `computed:`, `trace:` and `option:` (the analysis's own option).
+
+A `ref` (v2) is what a source names, so that a reader can open it. It
+has these keys:
+
+- `kind`: `field`, `parameter`, `constant`, `series`, `trace`,
+  `data_file` or `run_input`;
+- `name`: the field path, the parameter, the constant, the series, the
+  trace's quantity, the data-file key or the run;
+- `column` and `index`: for a series, when known.
+
+It is null for `computed:` and `option:`, and for a source that names
+nothing that can be opened.
 
 `provenance` holds the versions, `scenario_name`, `scenario_sha256`,
 `scenario_file`, `scenario_file_sha256` and `created_utc`. It also holds

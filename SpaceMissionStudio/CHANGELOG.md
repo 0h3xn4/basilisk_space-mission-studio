@@ -12,6 +12,17 @@ fixes bugs.
 
 ### Added
 
+- **Every calculation trace now says which equation it used, and which
+  code.** The traces behind the budgets, the lifetime, the link budget,
+  the events and the run's headline figures each name an entry of a new
+  equation catalogue (its general form, its reference and the section of
+  the model pages that explains it), the selectable model in effect, and
+  the function and version of the app that computed it. Each input that
+  names a scenario field, a parameter, a constant, a series or another
+  trace now carries a link to it, ready for the app to open. The JSON
+  records (`--out`) gain these keys (trace record version 2, in the
+  ICD); every key they had stays, and `--explain` prints the same text
+  as before. This is the first step of "Trace every number".
 - **A plan to make every number traceable.** Testers told us the app
   still feels like a black box: the explain tools are hard to find, too
   shallow, and stop where Basilisk starts. The new developer page

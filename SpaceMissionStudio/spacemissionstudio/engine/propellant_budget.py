@@ -83,7 +83,7 @@ from .. import constants
 from ..config import registry
 from ..schema.epochs import parse_epoch_utc
 from ..schema.scenario import PropellantBudgetConfig
-from .trace import Quantity, Trace
+from .trace import Quantity, Trace, helper
 
 G0_M_S2 = constants.STANDARD_GRAVITY_M_S2  # [m/s^2]
 MU_EARTH_M3_S2 = constants.EARTH_GM_M3_S2  # [m^3/s^2] the one set (spacemissionstudio.constants)
@@ -355,15 +355,18 @@ def _of(trace: Trace, symbol: str | None = None) -> Quantity:
     return Quantity(trace.quantity, symbol or trace.symbol, trace.value, trace.unit, f"trace: {trace.quantity}")
 
 
+@helper
 def _entered_trace(contributor: str, value: float, field_name: str | None, unit: str = _DELTA_V,
                    symbol: str = "dV") -> Trace:
     if field_name is None:
         return Trace(contributor, symbol, value, unit, f"{symbol} = 0", "no value",
-                     notes=("no value entered and none in the last run: counted as 0",))
+                     notes=("no value entered and none in the last run: counted as 0",),
+                     equation_id="propellant_budget.none")
     return Trace(contributor, symbol, value, unit, f"{symbol} = entered", "the scenario",
-                 inputs=(_entry("entered", symbol, value, unit, field_name),))
+                 inputs=(_entry("entered", symbol, value, unit, field_name),), equation_id="propellant_budget.entered")
 
 
+@helper
 def _flown_trace(contributor: str, value: float, kg: float | None, flown: RunContributors, key: str,
                  mission_years: float):
     """(delta-V trace, propellant trace or None) of a contributor taken from
@@ -374,15 +377,16 @@ def _flown_trace(contributor: str, value: float, kg: float | None, flown: RunCon
     if key not in flown.flown_from:  # contributors given without the run's series (a caller's own)
         given = Trace(contributor, "dV", value, _DELTA_V, "dV = dV_run * k", "ESA AD10 Sec. 6.2.7 (via simulation)",
                       inputs=(Quantity("delta-V the run flew", "dV_run", value / flown.scale, _DELTA_V,
-                                       "last run: as given, the series not named"), scale))
+                                       "last run: as given, the series not named"), scale),
+                                       equation_id="propellant_budget.run_delta_v")
         return given, None if kg is None else Trace(
             f"{contributor}, propellant", "m_p", kg, "[kg]", "m_p = entered", "ESA AD10 Sec. 6.2.7 (via simulation)",
             inputs=(Quantity("propellant the run used, scaled", "m_p", kg, "[kg]",
-                             "last run: as given, the series not named"),))
+                             "last run: as given, the series not named"),), equation_id="propellant_budget.entered")
     series, run_dv, tank, used_kg, share = flown.flown_from[key]
     dv_trace = Trace(contributor, "dV", value, _DELTA_V, "dV = dV_run * k", "ESA AD10 Sec. 6.2.7 (via simulation)",
                      inputs=(Quantity("delta-V the run flew", "dV_run", run_dv, _DELTA_V, f"last run: {series}"),
-                             scale))
+                             scale), equation_id="propellant_budget.run_delta_v")
     if kg is None:
         return dv_trace, None
     kg_trace = Trace(f"{contributor}, propellant", "m_p", kg, "[kg]", "m_p = dm_tank * s * k",
@@ -391,7 +395,7 @@ def _flown_trace(contributor: str, value: float, kg: float | None, flown: RunCon
                                       f"last run: {tank}, first minus last"),
                              Quantity("this contributor's share of the tank, by delta-V", "s", share, "[-]",
                                       "computed: from the run's delta-V of each controller firing the thruster"),
-                             scale))
+                             scale), equation_id="propellant_budget.run_propellant")
     return dv_trace, kg_trace
 
 
@@ -427,7 +431,7 @@ def compute_budget(scenario, spacecraft_name: str, result=None, run_scenario=Non
                                     _entry("plume efficiency", "eta_plume", config.plume_efficiency, "[-]",
                                            "plume_efficiency"),
                                     _entry("modulation efficiency", "eta_mod", config.modulation_efficiency, "[-]",
-                                           "modulation_efficiency"))),
+                                           "modulation_efficiency")), equation_id="propellant_budget.efficiency"),
         "dry_mass": Trace("Dry mass with the system margin", "m_dry", dry_kg, "[kg]",
                           "m_dry = m_sc" if config.dry_mass_includes_margin else "m_dry = m_sc * (1 + f_sys)",
                           "ESA AD10 Sec. 5.10",
@@ -436,7 +440,7 @@ def compute_budget(scenario, spacecraft_name: str, result=None, run_scenario=Non
                                   _entry("system margin", "f_sys", config.system_margin_fraction, "[-]",
                                          "system_margin_fraction")),
                           notes=("the dry mass entered already includes the margin",)
-                          if config.dry_mass_includes_margin else ()),
+                          if config.dry_mass_includes_margin else (), equation_id="propellant_budget.dry_mass"),
     }
     isp_source = ("scenario: propellant_budget.isp_s" if config.isp_s
                   else "scenario: the orbit thruster's isp_s (station_keeping, geo_station_keeping or constant_thrust)")
@@ -445,7 +449,8 @@ def compute_budget(scenario, spacecraft_name: str, result=None, run_scenario=Non
                                     inputs=(_of(traces["efficiency"]),
                                             Quantity("specific impulse", "Isp", isp_s, "[s]", isp_source),
                                             Quantity("standard gravity", "g0", G0_M_S2, "[m/s^2]",
-                                                     "constant: STANDARD_GRAVITY_M_S2")))
+                                                     "constant: STANDARD_GRAVITY_M_S2")),
+                                                     equation_id="propellant_budget.exhaust_speed")
     q_a = Quantity("operational semi-major axis", "a", a_m, "[m]",
                    "scenario: orbit.semi_major_axis_km" if spacecraft.orbit.type == "classical_elements"
                    else "computed: from the scenario's initial state")
@@ -498,7 +503,8 @@ def compute_budget(scenario, spacecraft_name: str, result=None, run_scenario=Non
             notes.append(ip_note)
         ip_trace = Trace("In-plane orbit control", "dV", ip_dv, _DELTA_V,
                          f"dV = the launch-delay sweep's or altitude trade's figure for this case ({ip_source})",
-                         "ESA AD10 Sec. 5.5", notes=(ip_note,) if ip_note else ())
+                         "ESA AD10 Sec. 5.5", notes=(ip_note,) if ip_note else (),
+                         equation_id="propellant_budget.in_plane_sweep")
         ip_kg_trace = None
     elif (config.in_plane_control_delta_v_m_s is None and (flown is None or flown.in_plane is None)
           and _estimates_in_plane(spacecraft) and scenario.gravity.central_body == "earth"):
@@ -517,7 +523,7 @@ def compute_budget(scenario, spacecraft_name: str, result=None, run_scenario=Non
                                  Quantity("drag coefficient", "Cd", lifetime_cd(spacecraft), "[-]",
                                           "scenario: drag_coeff (or the facets')")),
                          notes=("full station-keeping runs spent about 5 % more; run the mission for the simulated "
-                                "figure",))
+                                "figure",), equation_id="propellant_budget.in_plane_drag")
         data_files.update(getattr(estimate, "data_files", {}))
         notes.append(f"in-plane control estimated from the drag at {estimate.altitude_km:.0f} km (NRLMSISE-00, "
                      f"MSFC {operations_percentile:g}th percentile, Cd {lifetime_cd(spacecraft):g}); full runs "
@@ -552,11 +558,12 @@ def compute_budget(scenario, spacecraft_name: str, result=None, run_scenario=Non
                                                  "computed"),
                                         Quantity("eccentricity-vector correction, two burns", "dV_e",
                                                  v_m_s * config.injection_eccentricity_error / 2.0, _DELTA_V,
-                                                 "computed")))
+                                                 "computed")), equation_id="propellant_budget.injection_in_plane")
     lie_oop_trace = Trace("Launcher injection errors, out-of-plane", "dV", lie_oop, _DELTA_V,
                           "dV = 2 v sin(di / 2)", "ESA AD10 Sec. 6.1.1",
                           inputs=(_entry("injection error in inclination", "di", config.injection_inclination_error_deg,
-                                         "[deg]", "injection_inclination_error_deg"), q_a, q_v))
+                                         "[deg]", "injection_inclination_error_deg"), q_a, q_v),
+                                         equation_id="propellant_budget.injection_out_of_plane")
     cam_count = config.collision_avoidance_count * cam_factor
     cam_sma_m = rule("cam_sma_change_m", scenario)  # [m]
     cam_dv = cam_count * collision_avoidance_delta_v(a_m, cam_sma_m)
@@ -567,7 +574,7 @@ def compute_budget(scenario, spacecraft_name: str, result=None, run_scenario=Non
                               _rule_input("margin on the count", "f", "[-]", "cam_count_factor", scenario),
                               _rule_input("semi-major-axis change of one avoidance", "dA", "[m]", "cam_sma_change_m",
                                           scenario),
-                              q_a, q_v))
+                              q_a, q_v), equation_id="propellant_budget.collision_avoidance")
     if config.collision_avoidance_count == 0.0:
         notes.append("no collision avoidances entered -- AD10 Sec. 6.2.4 takes their number from ESA's DRAMA")
     setters = {registry.set_by(f"propellant_budget.{name}", scenario)
@@ -592,6 +599,7 @@ def compute_budget(scenario, spacecraft_name: str, result=None, run_scenario=Non
         load_kg = propellant_kg  # [kg] this iteration's propellant load
         mass = dry_kg + propellant_kg  # beginning of life
 
+        @helper
         def add(phase, contributor, delta_v, kg=None, margin="-", source="computed", trace=None, kg_trace=None):
             nonlocal mass  # each contributor burns from what the ones before it left
             if kg is None:
@@ -603,7 +611,8 @@ def compute_budget(scenario, spacecraft_name: str, result=None, run_scenario=Non
                                  intermediates=(Quantity("mass before the burn", "m", mass, "[kg]",
                                                          f"computed: m = m_dry + m_load - m_above, m_dry = {dry_kg:.10g} kg, "
                                                          f"m_load = {load_kg:.10g} kg (iteration {iteration}), "
-                                                         f"m_above = {above:.10g} kg (the rows above)"),))
+                                                         f"m_above = {above:.10g} kg (the rows above)"),),
+                                                         equation_id="propellant_budget.rocket_equation")
             rows.append(BudgetRow(phase, contributor, delta_v, kg, margin, source, trace, kg_trace))
             mass -= kg
 
@@ -636,7 +645,8 @@ def compute_budget(scenario, spacecraft_name: str, result=None, run_scenario=Non
                            inputs=(_entry("attitude-control propellant entered", "m_att",
                                           config.attitude_thruster_propellant_kg, "[kg]",
                                           "attitude_thruster_propellant_kg"),
-                                   _rule_input("margin", "f", "[-]", "attitude_propellant_factor", scenario))))
+                                   _rule_input("margin", "f", "[-]", "attitude_propellant_factor", scenario)),
+                                   equation_id="propellant_budget.attitude_propellant"))
         if config.hall_thruster_ignition_kg:
             add(phase, "Hall thruster ignitions", None, config.hall_thruster_ignition_kg, source="input",
                 kg_trace=_entered_trace("Hall thruster ignitions, propellant", config.hall_thruster_ignition_kg,
@@ -649,7 +659,8 @@ def compute_budget(scenario, spacecraft_name: str, result=None, run_scenario=Non
             add(phase, label, clearance,
                 trace=Trace(label, "dV", clearance, _DELTA_V, "dV = v * dA / (2 a)", "ESA AD10 Sec. 6.3.2",
                             inputs=(_entry("semi-major-axis drop", "dA", config.clearance_sma_drop_km * 1e3, "[m]",
-                                           "clearance_sma_drop_km"), q_a, q_v)))
+                                           "clearance_sma_drop_km"), q_a, q_v),
+                                           equation_id="propellant_budget.clearance"))
         if config.disposal == "uncontrolled_reentry":
             if reentry is None:
                 left_kg = dry_kg + (residual + uncertainty) * max(propellant_kg, 0.0)
@@ -679,7 +690,8 @@ def compute_budget(scenario, spacecraft_name: str, result=None, run_scenario=Non
                 intermediates=(Quantity("perigee at the end of the mission" if reentry[0] == 0.0
                                         else "perigee after the burn", "h_p", reentry[1], "[km]",
                                         "computed: the mean orbit" if reentry[0] == 0.0 else "computed: bisection"),
-                               Quantity("lifetime from there", "L", reentry[2], "[year]", "computed: engine.lifetime"))))
+                               Quantity("lifetime from there", "L", reentry[2], "[year]", "computed: engine.lifetime")),
+                               equation_id="propellant_budget.uncontrolled_reentry"))
         elif config.disposal == "controlled_reentry":
             last = config.controlled_reentry_last_burn_m_s * (1.0 + last_burn_margin)
             total = config.controlled_reentry_delta_v_m_s + last  # [m/s]
@@ -693,7 +705,7 @@ def compute_budget(scenario, spacecraft_name: str, result=None, run_scenario=Non
                                     _entry("last burn", "dV_last", config.controlled_reentry_last_burn_m_s, _DELTA_V,
                                            "controlled_reentry_last_burn_m_s"),
                                     _rule_input("margin on the last burn", "f", "[-]", "controlled_last_burn_margin",
-                                                scenario))))
+                                                scenario)), equation_id="propellant_budget.controlled_reentry"))
         elif config.disposal == "graveyard":
             dv, raise_m = graveyard_delta_v(a_m, spacecraft.srp_coeff, spacecraft.srp_area_m2, dry_kg, scenario)
             label = f"Graveyard orbit (+{raise_m / 1e3:.0f} km)"
@@ -712,7 +724,8 @@ def compute_budget(scenario, spacecraft_name: str, result=None, run_scenario=Non
                         _of(traces["dry_mass"]), q_a),
                 intermediates=(Quantity("raise", "dr", raise_m, "[m]", "computed"),
                                Quantity("circular speed at r1", "v1", _circular_speed(a_m), _DELTA_V, "computed"),
-                               Quantity("circular speed at r2", "v2", _circular_speed(r2), _DELTA_V, "computed"))))
+                               Quantity("circular speed at r2", "v2", _circular_speed(r2), _DELTA_V, "computed")),
+                               equation_id="propellant_budget.graveyard"))
 
         tank_kg = config.tank_capacity_kg or propellant_kg
         tank = (_entry("tank capacity", "m_tank", tank_kg, "[kg]", "tank_capacity_kg") if config.tank_capacity_kg
@@ -726,7 +739,7 @@ def compute_budget(scenario, spacecraft_name: str, result=None, run_scenario=Non
                                   Trace(f"{contributor}, propellant", "m_p", fraction * tank_kg, "[kg]",
                                         "m_p = f * m_tank", clause,
                                         inputs=(_rule_input("fraction of the tank", "f", "[-]", parameter, scenario),
-                                                tank))))
+                                                tank), equation_id="propellant_budget.tank_fraction")))
         new_kg = sum(r.propellant_kg for r in rows)
         converged = abs(new_kg - propellant_kg) < convergence_kg
         propellant_kg = new_kg
@@ -744,7 +757,8 @@ def compute_budget(scenario, spacecraft_name: str, result=None, run_scenario=Non
                          "scenario: propellant_budget.tank_capacity_kg (0: none entered)"),
                 _rule_input("convergence", "e", "[kg]", "convergence_kg", scenario),
                 _rule_input("most iterations", "n_max", "[-]", "max_iterations", scenario)),
-        intermediates=(Quantity("iterations", "n", iteration, "[-]", "computed"),))
+        intermediates=(Quantity("iterations", "n", iteration, "[-]", "computed"),),
+        equation_id="propellant_budget.total")
     return Budget(rows, dry_kg, isp_s, efficiency, iteration, notes, data_files, traces)
 
 
