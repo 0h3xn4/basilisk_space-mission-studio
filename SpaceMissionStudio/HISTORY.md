@@ -23612,6 +23612,49 @@ The three stale facts of decision PDF-16 are corrected (PDF-19): SUM
 7.4 names the menu bar, CSD section 3 names the AEM's quaternions and
 their convention, and the SRelD's record of 2.14.1 holds its contents.
 
+### Release 2.19.0 published (2026-12-01)
+
+The release pull request #363 was merged at 13:47:53 UTC on 2026-12-01
+as `15e3dc7`. On its head `22e0c1f`, only CI's "Windows (MAX Python)"
+job was red. Its log (job 142644628254) shows only the Basilisk
+framework test `LambertInputValidation` failed (K-45), 1 test of 842.
+
+CI ("SpaceMissionStudio") on `develop`'s head `15e3dc7` (run
+46660186805, 13:47:57 to 14:24:02 UTC) passed at the first attempt.
+
+`develop`'s head was still `15e3dc7` when the tag workflow was started
+at 18:20 UTC. The tag workflow (run 46713548126, 18:20:21 to 18:21:24
+UTC) ran the release check on `15e3dc7`. The check passed, and the
+workflow tagged `spacemissionstudio-v2.19.0` at 18:21:17 UTC, on the day
+of the CHANGELOG heading. The tag is annotated and not signed (tag
+object `e54d9c6`). The release workflow (run 46713745854, 18:21:21 to
+19:19:31 UTC) passed at the first attempt. Every job passed, the
+Windows tests too. It built, installed and checked every file. It
+attached the eleven files and published "SpaceMissionStudio 2.19.0" at
+19:18:37 UTC. The release is not a draft and not a pre-release. It was
+never public without its files.
+
+The release and its files were checked after the publication:
+- The release notes are the CHANGELOG's 2.19.0 section. They do not
+  name the 3D vendor.
+- All eleven files were downloaded from the release into an empty
+  folder. Each size equals GitHub's, and each SHA-256 equals GitHub's
+  digest. `sha256sum -c` passed for `SHA256SUMS-linux`,
+  `SHA256SUMS-windows` and `SHA256SUMS-sources` (eight files OK).
+- The LGPL sources are the same files as 2.18.0's.
+
+Nothing was merged into `develop` between the tag and the publication.
+After it, #357 to #362 were merged (the transparency design, the first
+slices of "Trace every number" and the PDF editions' phase 2b); they
+are not in 2.19.0.
+
+SRelD issue 64, the SDP, H05 and `releasing.md` record the tag, the runs
+and the files' digests. H05 keeps the entries of the earlier releases.
+The front-page `README.md`'s SpaceMissionStudio part names 2.19.0 now
+(its badge and Version line): the 2.19.0 release pull request had left
+it at 2.18.0, and the owner's rules allow this change outside
+`SpaceMissionStudio/`. The CHANGELOG is unchanged.
+
 ## PDF editions in the repository (2026-12-01)
 
 The owner asked for the PDF editions in the repository: "I want them in
