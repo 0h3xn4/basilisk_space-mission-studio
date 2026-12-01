@@ -86,6 +86,16 @@ schema version 8, so 2.18.0 opens every file that 2.19.0 saves.
   records (`--out`) gain these keys (trace record version 2, in the
   ICD); every key they had stays, and `--explain` prints the same text
   as before. This is the first step of "Trace every number".
+- **Every series of a run now knows what made it.** Each series carries
+  its lineage: whether Basilisk recorded it from a module's message, the
+  app computed it after the run, or one of the app's own controllers
+  logged it; the module and its tag, the message and field, the task,
+  priority and recording interval, the frame and unit, the scenario
+  fields and parameters that configure it, and its model page. The task
+  and priority come from Basilisk's own connection graph, read once per
+  run. A result read back from disk gets the same lineage from the
+  series' names. The Python API gives it as `result.lineage`; the app
+  shows it in a later step. Runs take no longer.
 
 ### Changed
 
