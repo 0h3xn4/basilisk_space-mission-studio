@@ -386,14 +386,39 @@ In the app, the file dialogs do the work of the other `--out` and
 
 ## Scenario fields without a form
 
-Each field of the scenario file has a form field, or this list gives
-it with its reason. `tests/test_feature_access.py` keeps the list and
-the code in step.
+`tests/gui/test_field_editability.py` (decision FA-25) changes each field
+of the scenario file through its widget, as a user does. Then it reads
+the scenario back as Save does.
 
-| Field | Why it has no form field | Status |
+The file has 680 fields. 567 pass the test. 27 always hold a record and
+pass through that record's fields. 86 are on this list, with their
+reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
+
+| Field | Why the strict test does not change it in a form | Status |
 |---|---|---|
-| `fsw_exports[].config_digest`, `exported_utc`, `basilisk_revision` | Written by Reports › Flight Software › Export...; a record, not an input | OK |
-| `navigation_error.*_step_*`, `*_bound_*` | The Navigation error group makes its fields from the channel list, so the names are not in the code | OK |
+| `schema_version`, and `version` of the thermal, budgets and operations sections | The format version: written on save, one value | OK |
+| `configuration` | Not in the file: read from the file that `config_file` names | OK |
+| `config_file` | Scenario › Assumptions picks the file in a file dialog | OK |
+| `fsw_exports[]` (`spacecraft`, `path`, `config_digest`, `exported_utc`, `basilisk_revision`, `parts`) | Written by Reports › Flight Software › Export...; a record, not an input | OK |
+| `value_marks[]` (7 fields) | Written by a form's compute buttons and Give a reason... | OK |
+| `presets[]` (4 fields) | Written by New from template... | OK |
+| `imports[]` (9 fields) | Written by an import from a CCSDS or IDM-CIC file | OK |
+| `meshes[]` of a 3D model (4 fields), a part's `mesh_index` and `mesh_group` | Set by Import .obj... and the units and axis it asks for; a mesh goes with its last part | OK |
+| `source_id` of a part, an equipment item and a budget item | The item's ID in an imported IDM-CIC model | OK |
+| `source_file`, `source_sha256`, `source_path` of a model's mass properties | Set by Import mass properties... | OK |
+| `parts[].shape`, `mission_sequence[].kind` | Chosen in Add's menu, which offers each value; an item keeps it | OK |
+| `parts[].color` | The colour button opens the colour dialog, which its own test drives | OK |
+| `mission_sequence[].children` | Add inside and Remove on the step picked; its own test drives them | OK |
+| `stowed[].part`, `face_properties[].face`, `power_margins[].maturity` | The row's key: the part picked, the face or the category of the row | OK |
+| `power_margins[]`, `buses[]` of a budgets section | A margin needs two cells to go (its value and its source), a bus the bus row picked; their own tests drive them | OK |
+| `policy` of a mass budget, `envelope` of a launcher | The library has one policy, and no sourced envelope yet (decision D-11 of the model analyses) | OK |
+| `source` of the space weather | "local_file" needs a file chosen in a file dialog | OK |
+| `sensor` of a pointing contributor | Names a sensor of the spacecraft; Add Scenario Sensors sets it | OK |
+| `momentum_dumping`, `magnetic_momentum_management` | The tick works, but the validation ties each to the actuators: no template lets the tick alone validate | OK |
+| `kind` of a thermal conductor, `source` of a dissipation, `parts` of a node | The cell offers the values, but each change needs a second cell first | OK |
+| `locked[]` of the operations section (8 fields) | A plan product: Run › Plan locks and unlocks (decision FA-19) | OK |
+| The thermal model's `nodes`, `faces`, `conductors`, `heat_pipes`, `radiative_links`, `dissipations`, `heaters`, `cases`, `monte_carlo` and its `dispersions` | Add makes an empty row that does not validate until each needed cell is typed | Backlog: "Thermal tables: a new row that validates" |
+| `navigation_error.*_step_*`, `*_bound_*` | Only for the names check of `tests/test_feature_access.py`: the Navigation error group makes its fields from the channel list, so the names are not in the code. The strict test changes each one | OK |
 
 ## What the tests check
 
@@ -410,6 +435,17 @@ the code in step.
   names every scenario field, or
   [Scenario fields without a form](#scenario-fields-without-a-form)
   lists it.
+- `tests/gui/test_field_editability.py`: each page of `PAGES` opens a
+  template in the Scenario area, the 3D model editor or the Budgets
+  area. It changes each field there through its widget, as a user does,
+  and reads the scenario back as Save does (`tests/field_probe.py`). A
+  value must take the value set, in the unit the form shows. A choice
+  must offer each allowed value.
+- The same test: a list of records must take Add and Remove, and an
+  optional record its tick. A page claims each field, or
+  [Scenario fields without a form](#scenario-fields-without-a-form)
+  gives its reason, never both. A reason names a backlog item or a test
+  that exists.
 - `tests/gui/test_cli_features_gui.py`: the paths of `compare --out`,
   `spaceweather-resolve`, `link-budget` and `reproduce` work end to end,
   with the command line's numbers.

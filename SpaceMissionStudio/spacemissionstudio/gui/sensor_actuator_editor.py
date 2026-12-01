@@ -102,6 +102,13 @@ from .theme.richtext import css, status_css
 from .widgets import ComboBox
 
 
+# Optional parameters a new device starts with all the same: without them a new device of the kind
+# does not validate (FA-25: a reaction wheel added with Add had no u_max, Js or Omega_max, and the
+# spacecraft could not be applied until they were typed). A custom wheel takes Js, or the
+# Omega_max + maxMomentum pair, never both: the starting point gives Js and Omega_max only.
+_STARTER_KEYS = {"reaction_wheel": ("Omega_max", "u_max", "Js")}
+
+
 class _ParamSpec(NamedTuple):
     key: str
     required: bool
@@ -625,8 +632,11 @@ class _ItemEditorDialog(QDialog):
     # -- form ----------------------------------------------------------
     @staticmethod
     def _default_params(kind: str) -> dict:
-        """A working starting point: every REQUIRED parameter at its example."""
-        return {spec.key: spec.example for spec in _KIND_PARAM_SPECS.get(kind, []) if spec.required}
+        """A working starting point: every REQUIRED parameter at its example, and the
+        optional ones a device of this kind cannot do without (:data:`_STARTER_KEYS`)."""
+        starter = _STARTER_KEYS.get(kind, ())
+        return {spec.key: spec.example for spec in _KIND_PARAM_SPECS.get(kind, [])
+                if spec.required or spec.key in starter}
 
     @property
     def params_edit(self) -> QPlainTextEdit:

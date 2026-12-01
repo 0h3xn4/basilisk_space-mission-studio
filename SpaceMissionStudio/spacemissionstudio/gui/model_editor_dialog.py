@@ -183,6 +183,11 @@ class _ImportOptionsDialog(QDialog):
         layout.addWidget(buttons)
 
 
+def _part_label(part) -> str:
+    """A part's row in the parts list: its name and shape, and "hidden" when it is not shown."""
+    return f"{part.name}  ({part.shape})" + ("" if part.visible else "  hidden")
+
+
 def apply_device_mounts(target, devices) -> bool:
     """Copy the mounts of ``devices`` (as :meth:`ModelEditorDialog.devices`
     returns them) onto spacecraft ``target``'s sensors, actuators and RF
@@ -407,10 +412,7 @@ class ModelEditorDialog(QDialog):
         self.parts_list.blockSignals(True)
         self.parts_list.clear()
         for part in self._model.parts:
-            label = f"{part.name}  ({part.shape})"
-            if not part.visible:
-                label += "  hidden"
-            self.parts_list.addItem(label)
+            self.parts_list.addItem(_part_label(part))
         self.parts_list.blockSignals(False)
         if self._model.parts:
             self.parts_list.setCurrentRow(min(max(row, 0), len(self._model.parts) - 1))
@@ -848,8 +850,12 @@ class ModelEditorDialog(QDialog):
         self._schedule()
 
     def _on_visible_toggled(self, visible: bool) -> None:
+        """Shown: the part's row says "hidden" or not. Only the row's text changes: building the list
+        again built the form again, which deleted this box inside its own click (the app crashed)."""
         self._set("visible", bool(visible))
-        self._refresh_parts_list()
+        part, item = self.selected_part(), self.parts_list.currentItem()
+        if part is not None and item is not None:
+            item.setText(_part_label(part))
 
     def _on_name_edited(self) -> None:
         part = self.selected_part()
