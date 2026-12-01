@@ -273,36 +273,6 @@ of the owner. A slice runs only when each slice in its "After:" is in
 Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 to TR-8). About 208 hours.
 
 - **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-01: Trace record version 2.** About 6
-  hours. After: none. Goal: `Trace` and `Quantity` get the version 2
-  fields of design 5.2 with defaults: `id`, `kind`, `equation_id`,
-  `model`, `data_files`, `code` (module, function, version; filled from
-  the caller), and a `ref` on each input that a source text names.
-  `to_dict` writes `trace_version` 2 and keeps every version 1 key;
-  `from_dict` reads both; `text()` (the `--explain` output) does not
-  change. Files: `engine/trace.py`. Tests: `tests/test_trace.py`: round
-  trip of `to_dict`/`from_dict`; a ref for each source kind; the code
-  names the producer's function; `--explain` text unchanged. Done when:
-  the tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated; ICD-03's trace table lists
-  the new keys.
-
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-02: Equation catalogue.** About 8 hours.
-  After: TR-R1a-01. Goal: `engine/equations.py`: one entry per equation
-  (id, title, general text, result symbol and unit, reference,
-  `docs/models` anchor). Each of the 56 `Trace(` sites names its
-  `equation_id`; the selectable models (solar degradation, atmospheric
-  gases) fill `model`. Files: `engine/equations.py`, every trace
-  producer in `engine/`. Tests: `tests/test_equations.py`: each `Trace(`
-  call in the package names an id of the catalogue (a syntax-tree
-  check); each docs anchor is a heading of its page; the traces of a
-  budget, a lifetime and a link budget name catalogue ids. Done when:
-  the tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated; every trace names a
-  catalogue entry; decisions entry.
-
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
   weekly run skips it. **TR-R1a-03: Series lineage record.** About 6
   hours. After: TR-R1a-01. Goal: `engine/lineage.py: SeriesLineage` with
   the fields of design 5.2 (`producer`, `module_class`, `model_tag`,
@@ -1587,6 +1557,12 @@ owner has answered the plan's open questions.
   scope C (slices PEB-C1 to PEB-C3 in "Next release").
 
 ## Done
+
+- Transparency slices TR-R1a-01 (the trace record version 2) and
+  TR-R1a-02 (the equation catalogue), on `feat/trace-record-v2` at
+  `7138574` (2026-12-01). Every trace names its catalogue entry, its
+  model and its code; each named source gives a ref. Decisions TR-9 to
+  TR-13.
 
 - Save As keeps a scenario's own files (template 43, decisions TPL-B1
   and TPL-B6; the owner's choice of 2026-11-30), on
