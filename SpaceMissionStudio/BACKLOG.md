@@ -267,76 +267,6 @@ of the owner. A slice runs only when each slice in its "After:" is in
 Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 to TR-8). About 208 hours.
 
 - **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-03: Series lineage record.** About 6
-  hours. After: TR-R1a-01. Goal: `engine/lineage.py: SeriesLineage` with
-  the fields of design 5.2 (`producer`, `module_class`, `model_tag`,
-  `message`, `field`, `task`, `priority`, `recorder_interval_s`,
-  `frame`, `units`, `configured_by`, `derived_from`, `function`,
-  `docs`), `to_dict`/`from_dict`. `ResultSet.lineage: dict[str,
-  SeriesLineage]`, empty by default. Files: `engine/lineage.py`,
-  `engine/results.py`. Tests: `tests/test_lineage.py`: round trip; a
-  `ResultSet` without lineage behaves as before. Done when: the tests
-  above pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated; no series data changes; golden files
-  unchanged.
-
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-04: Lineage of the Basilisk-recorded
-  series.** About 8 hours. After: TR-R1a-03. Goal: In
-  `engine/service.py: _extract_results`, each series read from a
-  Basilisk recorder gets its lineage: module class and ModelTag,
-  message, payload field, recorder interval, frame and unit (`producer`
-  `basilisk_message`). One helper next to each `result.add`. Files:
-  `engine/service.py`, `engine/lineage.py`. Tests:
-  `tests/test_lineage.py` (`requires_basilisk`): templates 01 and 05
-  give each recorded series a lineage that names a module of the
-  simulation's task. Done when: the tests above pass; the checks of
-  `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated; each recorded series of those templates has a lineage.
-
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-05: Lineage of computed and logged
-  series; configured-by table.** About 8 hours. After: TR-R1a-04. Goal:
-  Series computed in Python after the run (`python_post`: osculating and
-  mean elements, elevation, navigation errors) name their function and
-  `derived_from`; series logged by SpaceMissionStudio modules
-  (`sms_module`: orbit maintenance, GEO keeping, data handling, link
-  gate, degradation) name the module and its ModelTag. `CONFIGURED_BY`:
-  a table per series family of the scenario fields and parameters that
-  configure it (design 5.3 item 3). Files: `engine/service.py`,
-  `engine/lineage.py`. Tests: `tests/test_lineage.py`: every
-  `configured_by` ref resolves (`trace.field_known`, the registry). Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated; every series kind
-  has a lineage producer.
-
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-06: Graph snapshot of the simulation.**
-  About 6 hours. After: TR-R1a-04. Goal: `engine/pipeline.py:
-  snapshot(scSim)`: plain data from Basilisk's
-  `GetMessageConnectionGraph` (modules with task, priority, execution
-  order; connections). Measure its cost on the largest template; above 2
-  % of the run, make it only on request. A Basilisk lineage gets `task`
-  and `priority` from it. Files: `engine/pipeline.py`,
-  `engine/service.py`. Tests: `tests/test_pipeline_snapshot.py`
-  (`requires_basilisk`): the snapshot of template 01 holds the
-  spacecraft hub and its gravity; the measured cost is written in the
-  decisions entry. Done when: the tests above pass; the checks of
-  `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated; the Basilisk framework untouched; cost recorded.
-
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
-  weekly run skips it. **TR-R1a-07: Lineage for every template.** About
-  6 hours. After: TR-R1a-05, TR-R1a-06. Goal: A test runs each template
-  (short duration) and checks that every series has a lineage and that
-  each Basilisk lineage names a module of the snapshot. Fix the gaps it
-  finds. Files: `tests/test_lineage.py` (slow marker),
-  `engine/service.py`. Tests: the test itself; it fails when a new
-  series has no lineage. Done when: the tests above pass; the checks of
-  `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated; the test passes for all templates.
-
-- **In progress** (branch feat/trace-every-number, 2026-12-01) — the
   weekly run skips it. **TR-R1a-08: Point traces: osculating elements.**
   About 8 hours. After: TR-R1a-03. Goal: `engine/point_trace.py`:
   `osculating_element_at(result, series, index)` computes one sample of
@@ -1563,6 +1493,12 @@ owner has answered the plan's open questions.
   `7138574` (2026-12-01). Every trace names its catalogue entry, its
   model and its code; each named source gives a ref. Decisions TR-9 to
   TR-13.
+- Transparency slices TR-R1a-03, TR-R1a-04, TR-R1a-05, TR-R1a-06 and
+  TR-R1a-07 (the series lineage and the graph snapshot), on `feat/trace-lineage` at `47f1168`
+  (2026-12-01). Every series of every template has a lineage from 44
+  rules on the series' names; short runs of four templates check the
+  modules and messages against Basilisk's connection graph. Decisions
+  TR-14 to TR-17.
 - Save As keeps a scenario's own files (template 43, decisions TPL-B1
   and TPL-B6; the owner's choice of 2026-11-30), on
   `feat/save-as-copies-files` at `c72b216` (2026-11-30). Save As,
