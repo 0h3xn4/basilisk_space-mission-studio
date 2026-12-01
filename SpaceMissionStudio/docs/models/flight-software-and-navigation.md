@@ -5,7 +5,8 @@ navigation filters that a scenario does not set:
 
 - the Schmitt trigger of the attitude thrusters;
 - the filter of optical navigation (Basilisk's `relativeODuKF`);
-- the filter of landmark navigation (the tool's own filter).
+- the filter of landmark navigation (the tool's own filter);
+- the sensor faults that reach the flight software.
 
 The scenario sets these values (`fsw_mode`, `control_params`,
 `fsw_params`, `optical_navigation`, `landmark_navigation`):
@@ -92,6 +93,35 @@ to each image with the gravity of the shape and the spin of the body.
    no longer than `landmark_filter_max_step_s` (60 s).
 2. Then it updates with the landmarks seen.
 
+## Sensor faults in the flight software
+
+A sun sensor and a magnetometer can have a fault (`fault_mode`). The
+fault changes the sensor's reading. It also reaches the flight software
+where the flight software reads the sensor (decisions SF-1 to SF-4, the
+owner's choice of 2026-11-30):
+
+- **The Sun heading from the sun sensors**
+  (`fsw_params.use_css_estimation`). The estimate (`cssWlsEst`) reads
+  its own copy of each sun sensor. A copy has the sensor's direction,
+  field of view and noise. The copy of a sensor with a fault also has
+  the same fault: the fault mode and `fault_noise_std`. It does not have
+  the sensor's bias or saturation.
+- **The torque rods' momentum management**
+  (`magnetic_momentum_management`). It reads its own magnetometer,
+  without noise or bias. This magnetometer takes the fault of the
+  spacecraft's first magnetometer with a fault. It takes the fault mode,
+  the axis, the stuck value and the spikes.
+
+A copy with a fault draws from the sensor's own seed
+(`engine.seeds.link_seeds`). Thus it draws the same noise and the same
+random fault values as the sensor. The `random` values are the same
+sample by sample, `stuck_rand` holds the same value, and the spikes come
+at the same steps. The provenance gives the momentum management's
+magnetometer (`<spacecraft>_desatTAM`) the sensor's seed.
+
+A sensor without a fault does not change its copy. The other sensors
+(star tracker, IMU, thermal sensor) do not feed the flight software.
+
 ## Rules and parameters
 
 Each rule is a named parameter: `flight_software.<name>` or
@@ -139,8 +169,10 @@ From the [transparency audit](../transparency_audit.md), Section 2:
 
 - **The attitude loop is closed on `simpleNav`:** truth, or truth plus
   the scenario's navigation error. The star tracker, IMU, magnetometer
-  and CSS models are telemetry. The exception is the CSS estimate when
-  `fsw_params.use_css_estimation` is set.
+  and CSS models are telemetry. The exceptions are the CSS estimate when
+  `fsw_params.use_css_estimation` is set, and the momentum management's
+  magnetometer. Both read copies of the sensors, which take the
+  sensors' faults ([above](#sensor-faults-in-the-flight-software)).
 - **The inertia of the flight software is the truth's inertia:** there is
   no model uncertainty.
 - **The attitude knowledge of optical navigation is perfect**, and its
@@ -160,3 +192,7 @@ From the [transparency audit](../transparency_audit.md), Section 2:
   landmark pixels; the focal length sets no result.
 - `tests/test_optical_navigation_run.py`, `tests/test_landmark_navigation_run.py`:
   the chains in Basilisk runs.
+- `tests/test_sensor_faults_in_fsw.py`: a stuck sun sensor moves the
+  estimated Sun heading; a stuck magnetometer axis changes the torque
+  rods' dipoles; a copy reads the same random fault values as its
+  sensor; a sensor without a fault changes nothing.

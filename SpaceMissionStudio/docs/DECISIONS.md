@@ -7911,3 +7911,61 @@ done.
   hashes (`tests/data/scenario_hashes.json`) and the scenario hash that
   its runs record would change, so the owner decides (`BACKLOG.md`,
   Later).
+
+## Sensor faults reach the flight software (2026-11-30)
+
+Template 47 found that a sun sensor's or a magnetometer's `fault_mode`
+changed its reading only (decision TPL-B5). The Sun heading estimated
+from sun sensors and the torque rods' momentum management used their
+own copies of the sensors, without the faults. On 2026-11-30 the owner
+decided that sensor faults shall reach the flight software. This work
+builds it. It is a change of computation for a scenario with a fault in
+the loop. No template has one, so no golden file changes
+(`docs/changes.md`).
+
+- **Decision SF-1: the flight software's copies take the fault.** The
+  copies stay. A copy of a sensor whose `fault_mode` is not "none" gets
+  the same fault, set by the same code as the sensor
+  (`engine.fsw._set_css_fault`, `_set_magnetometer_fault`): the fault
+  mode, the sun sensor's `fault_noise_std`, the magnetometer's axis,
+  stuck value, spike probability and spike amount. A copy of a sensor
+  without a fault is built as before. **Why:** this is the least
+  change. `cssWlsEst` needs one message for the whole cluster, and only
+  a `CSSConstellation` of its own devices gives it; to read the
+  sensors' own messages, a new module would have to collect them. A
+  scenario without faults stays byte-identical, because nothing in its
+  build changes.
+- **Decision SF-2: a copy draws from the sensor's seed.** The service
+  keeps a list of (copy, sensor) pairs. `engine.seeds.link_seeds` gives
+  each copy the sensor's `RNGSeed`, after the seeds are assigned (or a
+  Monte Carlo run's are dispersed) and before `Reset`. The copy then
+  draws the same noise and the same random fault values as the sensor:
+  `random` sample by sample, one `stuck_rand` value, spikes at the same
+  steps. The provenance lists the sensor's seed for the momentum
+  management's magnetometer (`<spacecraft>_desatTAM`). A Monte Carlo
+  batch's `run<N>.json` still lists the seed that the Controller drew
+  for it, which the run does not use; a case run again sets the same
+  link, so it gives the same result. **Why:** the flight software reads
+  the sensor that the user sees, with the same random draws ("the same
+  seed behaviour"). Without the link, every sun-sensor copy keeps
+  Basilisk's default seed (the copies are not models of a task, so
+  `assign_rng_seeds` does not reach them).
+- **Decision SF-3: what a copy takes, and which magnetometer.** A
+  sun-sensor copy has the sensor's direction, field of view and noise
+  (as before) and now its fault. It does not take the sensor's bias or
+  saturation (as before). The momentum management has one magnetometer.
+  It takes the fault of the first magnetometer of the spacecraft that
+  has one, but not its noise or bias: it stays the near-truth sensor of
+  `build_mtb_desaturation`. **Why:** the owner's decision is about
+  faults; a change to noise, bias or saturation in the loop is another
+  decision. One stated difference remains: a stuck sun sensor with a
+  `saturation_max` below 1 reads that maximum, while its copy reads 1.
+- **Decision SF-4: template 47's note, and its hashes.** The note said
+  that the copies have no faults. It now says that a fault reaches the
+  flight software where the flight software reads the sensors, and that
+  this template's flight software reads the true state. The description
+  is part of the saved text and of the scenario hash, so both of its
+  hashes in `tests/data/scenario_hashes.json` change
+  (`docs/changes.md`). Its golden file does not change: the template
+  flies Sun-safe pointing from the true Sun direction and has no torque
+  rods.

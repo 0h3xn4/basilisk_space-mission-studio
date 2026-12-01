@@ -85,10 +85,12 @@ A sun sensor, a magnetometer and a thermal sensor can have a fault
 - spiking;
 - random.
 
-The fault changes the reading in the results. The Sun heading from the
-sun sensors and the magnetometer of the torque-rod momentum management
-use copies of the sensors without the faults. Template **47** flies two
-spacecraft side by side, one with three faulty sensors.
+The fault changes the reading in the results. It also reaches the
+flight software where the flight software reads the sensors. These are
+the Sun heading from the sun sensors, and the magnetometer of the
+torque-rod momentum management. Template **47** flies two spacecraft side by side,
+one with three faulty sensors. Its flight software reads the true
+state, so there the faults change the readings only.
 
 ## Unload the wheels
 

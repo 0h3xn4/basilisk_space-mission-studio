@@ -92,7 +92,7 @@ from . import (atmosphere_tables, data_handling, disturbance_recorder, earth_ori
 from .findings import Finding
 from .mean_elements import cl_mean_osc_map
 from .results import ResultSet, RunProvenance, TimeSeries, conservation_drift_warnings
-from .seeds import RNG_SEED_NOTE, assign_rng_seeds
+from .seeds import RNG_SEED_NOTE, assign_rng_seeds, link_seeds
 
 # Maps schema.SimSettings.integrator -> the svIntegrator* class it selects.
 # Every entry here is a class this Basilisk checkout actually ships (see
@@ -674,6 +674,10 @@ class SimulationService:
         # dangling reference (see engine.fsw.build_css_sun_estimation's own
         # docstring).
         self._css_estimation_devices: list = []
+        # (flight-software copy, sensor) of each faulted sun sensor or
+        # magnetometer: the copy takes the sensor's seed in initialize()
+        # (engine.seeds.link_seeds, decision SF-1)
+        self._seed_links: list = []
         self._sun_state_out_msg = None
         # (spacecraft, [(sensorThermal module, raw inputs)]): the sensors'
         # solar flux is set in initialize(), once the Sun's distance is known
@@ -1302,6 +1306,7 @@ class SimulationService:
             # truth spacecraft state / SPICE / the magnetic-field model
             # directly, not simpleNav -- see engine.fsw.attach_sensors), so
             # they're attached regardless of whether attitude control is on.
+            sensor_models: dict = {}  # {name: module} of the sun sensors and magnetometers (attach_sensors)
             if sc_config.sensors:
                 thermal_models: list = []
                 self._sensor_thermal_models.append((sc_object, thermal_models))
@@ -1322,6 +1327,7 @@ class SimulationService:
                         sun_eclipse_in_msg=sc_eclipse_out_msg,
                         solar_flux_w_m2=environment_models.solar_flux_w_m2(scenario.epoch_utc),
                         thermal_models=thermal_models, albedo_msgs=handle.albedo_msgs,
+                        sensor_models=sensor_models,
                     )
                 except fsw.FswError as exc:
                     raise SimulationServiceError(str(exc)) from exc
@@ -1612,6 +1618,7 @@ class SimulationService:
                     sun_direction_override_msg, css_devices = fsw.build_css_sun_estimation(
                         self.scSim, dyn_task_name, sc_config.name, sc_object, css_sensors, self._sun_state_out_msg,
                         sun_eclipse_in_msg=sc_eclipse_out_msg, albedo_msgs=handle.albedo_msgs,
+                        sensor_models=sensor_models, seed_links=self._seed_links,
                     )
                     # Must outlive build() -- see engine.fsw.build_css_sun_estimation's
                     # docstring and self._css_estimation_devices's own comment.
@@ -1729,7 +1736,8 @@ class SimulationService:
                         mtb_effector, mtb_management = fsw.build_mtb_desaturation(
                             self.scSim, dyn_task_name, sc_config.name, sc_object, mtb_actuators,
                             rw_motor_torque_mod, rw_config_msg, rw_state_effector, self._mag_field_model,
-                            sc_config.magnetic_momentum_management,
+                            sc_config.magnetic_momentum_management, sensor_configs=sc_config.sensors,
+                            sensor_models=sensor_models, seed_links=self._seed_links,
                         )
                         handle.num_mtb = len(mtb_actuators)
                         handle.mtb_dipole_recorder = self._record(mtb_management.mtbCmdOutMsg)
@@ -2058,6 +2066,7 @@ class SimulationService:
         its recorder this way)."""
         sim_settings = self.scenario.sim_settings
         self._rng_seeds = assign_rng_seeds(self.scSim, sim_settings.seed)
+        link_seeds(self._seed_links, self._rng_seeds)  # after a Monte Carlo run's dispersed seeds too
         if self.live_feed is not None:  # after the seeds: the probe has none, and is not in the provenance
             from . import live_view
 
@@ -2440,6 +2449,7 @@ class SimulationService:
             self.build(initialize=False)
         if not self._rng_seeds:  # initialize() assigns them; this build is never initialised or run
             self._rng_seeds = assign_rng_seeds(self.scSim, self.scenario.sim_settings.seed)
+            link_seeds(self._seed_links, self._rng_seeds)
         return self._run_provenance()
 
     def _extract_results(self) -> ResultSet:
