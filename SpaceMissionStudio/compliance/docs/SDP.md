@@ -61,7 +61,11 @@ The objectives, in order:
 
 No project master schedule exists. Development is continuous and driven by
 the user's requests. Releases are made when the user decides, tagged, not
-signed (decision 11). The current release is 2.18.0: the operations
+signed (decision 11). The current release is 2.19.0: sensor faults
+that reach the flight software, Save As that copies a scenario's own
+files, the strict field test with its fixes, and the documents as PDF
+editions, with the scenario file still at schema version 8 (prepared
+2026-12-01); before it 2.18.0: the operations
 form (Scenario › Operations, no feature hidden), a gyroscope's angle
 error from the time between attitude fixes in the pointing budget (the
 budgets section at its own version 3, which 2.17.0 and earlier do not
@@ -214,7 +218,7 @@ Incremental development on the `develop` line.
 - **Versioning:** semantic version (`MAJOR.MINOR.PATCH`) in
   `spacemissionstudio/__init__.py`, `pyproject.toml` and the Inno Setup
   script, set at release (`docs/developer/releasing.md`); the current
-  release is 2.18.0, and the code is at 2.18.0.
+  release is 2.19.0, and the code is at 2.19.0.
 - **Processes covered:**
   - requirements: SRS;
   - design: SDD;

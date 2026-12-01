@@ -865,6 +865,31 @@ Windows tests too. It built, installed and checked every file, attached
 the eleven and published the release 58 minutes after the tag. It was
 never a public release without files.
 
+2.19.0 was prepared on 2026-12-01 by this checklist, on
+`release/2.19.0` from `develop` at `f5b5718` (the merge of #356): the
+pull requests since the 2.18.0 tag, #348 to #356 (the input and output
+formats page and its fixes, the 2.18.0 publication record, the ICD
+restructured with its PDF build, the backlog run's `gh api` procedure,
+Save As that copies a scenario's own files, sensor faults in the flight
+software, the strict field test with its fixes, and the PDF editions of
+the user, reference and developer documents); a minor release because
+it adds features. No scenario schema step: `schema/` is unchanged since
+the tag on `5c0c86e`, and the file stays at version 8. `git diff
+spacemissionstudio-v2.18.0` shows template 47 changed in its
+description and its two scenario hashes recorded again; the 46 other
+templates, their 92 hashes and all 47 golden files are byte-identical.
+2.18.0's code opens all 47 templates as 2.19.0 saves them. The space
+weather was not refreshed: CelesTrak reset the one connection tried, so
+2.19.0 carries 2.13.0's file (observations to 2026-11-18). By the
+owner's instruction, the release changes no file outside
+`SpaceMissionStudio/`, so the front-page `README.md` still names
+2.18.0. The CHANGELOG heading carries 2026-12-01, the UTC day of the
+preparation (it began at 09:35 UTC), because the release check wants
+the tag's day; if the tag is made on a later day, the heading moves to
+that day first. By the owner's decision (SRelD K-45), the release pull
+request may be merged with CI's "Windows (MAX Python)" job red, for the
+Basilisk framework test `LambertInputValidation` only.
+
 <!-- check-writing: on -->
 
 ---

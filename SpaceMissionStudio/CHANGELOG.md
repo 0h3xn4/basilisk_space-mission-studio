@@ -10,6 +10,27 @@ fixes bugs.
 
 ## Unreleased
 
+## 2.19.0 (2026-12-01)
+
+SpaceMissionStudio 2.19.0 lets sensor faults reach the flight software
+and makes Save As take a scenario's own files along. A stuck sun sensor
+now pulls the estimated Sun heading, and a stuck or spiking magnetometer
+changes the torque rods' commands, as it would on a real spacecraft.
+When you save a scenario into another folder, the files it names next
+to it (a 3D model's mesh, the project configuration) are copied too, so
+the copy still finds them. A new test changes every scenario field
+through the app's forms, and the problems it found are fixed: a few
+edits that were lost at Save, a crash in the 3D model editor, and a
+reaction wheel that was not valid when you added it.
+
+The documents can now be built as PDF books: the Interface Control
+Document, the User Manual, the How-to Guide, the Models and Methods
+Reference, the Reference Guide, the input and output formats and the
+Developer Guide. A new page lists every file the app reads and writes,
+and the ICD is easier to read. Scenarios without sensor faults give
+exactly the same results as before, and the scenario file stays at
+schema version 8, so 2.18.0 opens every file that 2.19.0 saves.
+
 ### Added
 
 - **A test now changes every field of the scenario in the app's forms.**
@@ -79,7 +100,6 @@ fixes bugs.
   without faults give exactly the same results as before, and no
   template's results change. Template 47's note now says so (decisions
   SF-1 to SF-4, the owner's choice of 2026-11-30).
-
 - **Save As takes a scenario's own files with it.** When you save a
   scenario into another folder, the app now copies the files it names
   relative to its folder (a 3D model's mesh, the project configuration)
@@ -118,6 +138,71 @@ fixes bugs.
 - **The thermal model's tables offer their choices.** A conductor's
   kind, a node, a part, a face, a coating or material and a power load
   are picked from a list, and yes-or-no cells offer yes and no.
+
+### Who should update
+
+- **Anyone who studies sensor faults:** a fault on a sun sensor or a
+  magnetometer now reaches the flight software that reads it, so the
+  Sun-heading estimate and the torque rods' momentum management see the
+  same stuck or spiking values as you do. Run such a scenario again to
+  see what the fault does to the attitude.
+- **Anyone who saves scenarios into new folders:** Save As (and `--out`
+  of `ccsds-import`, `idm-import` and the `generate-...` commands) now
+  copies a scenario's own files with it. If a different file of the
+  same name is already there, the app asks before it replaces it, and
+  the command line stops without saving.
+- **Anyone who edits a spacecraft in its forms:** an optional group's
+  tick, a removed table row, a thermal cell and Remove the model now
+  count as edits at once, so a save right after them keeps them.
+- **Anyone who wants the documents on paper or offline:** `python
+  scripts/build_pdf_docs.py --all` builds the PDF books from a source
+  checkout (it needs pandoc, Node.js with Playwright and poppler).
+- **Everyone else:** scenarios without sensor faults compute exactly
+  what 2.18.0 computed. The 47 templates give their golden outputs
+  unchanged, byte for byte.
+- **Compatibility:** the scenario file stays at schema version 8 and a
+  spacecraft's budgets section at its own version 3, so 2.18.0 and
+  2.19.0 open each other's files. Only template 47's description
+  changed. The batch summary keeps format 1.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.19.0_amd64.deb` replaces 2.18.0; on Windows, run
+  the 2.19.0 setup over 2.18.0. Check each against `SHA256SUMS-linux` or
+  `SHA256SUMS-windows`, or its signed provenance with `gh attestation
+  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`.
+
+### Known limits
+
+- **Sun sensors without a fault still share one noise seed in the
+  Sun-heading estimate.** The flight software's copies of sun sensors
+  that have no fault keep Basilisk's default seed, so noisy copies draw
+  the same noise. A fix is in the backlog. Template 14, which uses the
+  estimate, has no noisy sun sensors.
+- **A new row in a thermal table is not valid yet.** Add puts an empty
+  row in the table, and you fill in its values before the scenario
+  validates. A fix is in the backlog.
+- **The first change to the dark theme with a scenario open** can still
+  add the error "JSON view: line 1, column 1: Expecting value" to the
+  Problems panel, as in 2.18.0. It changes nothing in the scenario. A
+  fix is in the backlog.
+- **A few more texts of the window name a place differently from the
+  window,** for example a tooltip that speaks of the "Reference data
+  dialog". They are listed in the backlog.
+- **The pointing budget still adds up the numbers you give.** It does
+  not measure the errors of a run yet.
+- **One CI check of the Basilisk framework is still red on Windows,** as
+  in 2.18.0. The framework test
+  `LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling`
+  fails in the "Windows (MAX Python)" job with the MSVC 19.52 compiler.
+  It belongs to the framework, which SpaceMissionStudio never changes,
+  and the installers carry Basilisk 2.12.0 from PyPI.
+- **The bundled space weather is still 2.13.0's,** with observations to
+  2026-11-18: CelesTrak reset the connection when this release was
+  prepared. Fetch the current file in **Settings > Reference data**
+  before a drag study near today's date. Scenario › Environment shows
+  which file a run will read.
+- **pillow stays at 12.2.0,** the highest the qualified Basilisk allows;
+  its accepted advisories are listed, with the reason, in
+  `packaging/audit-exceptions.txt`.
 
 ## 2.18.0 (2026-11-30)
 
