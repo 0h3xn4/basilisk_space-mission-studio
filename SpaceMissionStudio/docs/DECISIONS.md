@@ -8235,3 +8235,55 @@ Design `docs/developer/transparency-design.md` section 5.2.
   and its plugin. The margin policy changes only parameters, which the
   inputs already name with "(set by ...)". **Why:** these are the two
   traces whose equation depends on a model choice.
+
+## Trace every number, slices TR-R1a-03 to TR-R1a-07: series lineage and the graph snapshot (2026-12-01)
+
+Design `docs/developer/transparency-design.md` sections 5.2 and 5.3.
+
+- **Decision TR-14: the lineage comes from rules on the series' names,
+  not from a call at each `result.add`.** `engine/lineage.py` holds one
+  rule per series family (44 rules): a pattern on the name with the
+  spacecraft, the ground station and the device as groups, and the
+  producer, module class, ModelTag, message, field, the scenario fields
+  and parameters that configure it, the series it is derived from, the
+  function and the model page. `SimulationService._extract_results`
+  applies them once per read; `lineage.for_result` gives the same for a
+  result read from disk (the run store has no lineage today) or made by
+  hand. **Why:** `_extract_results` (about 100 sites) stays as it is;
+  one table serves new and older runs (the design's item for older
+  runs); the names are already tested against real runs
+  (`engine/series_names.py`), so a test can check every series of every
+  template without running it.
+- **Decision TR-15: the rules are checked against the real graph.**
+  `tests/test_lineage.py` checks, for each template without a run, that
+  each predicted series has a lineage with references that resolve
+  (fields of the schema and spacecraft or stations of the scenario,
+  registered parameters) and a model page that exists. With Basilisk,
+  short runs of templates 05, 07, 21 and 26 check that each Basilisk
+  module named writes the message named, and that each of the app's own
+  modules is in the graph. Short runs of 14 templates and a reading of
+  the code fixed the tags of the disturbance recorder, the panel
+  degradation, optical and landmark navigation. A solar array's deflection comes from a state
+  effector of the hub, which is not a module of the task: its lineage
+  says so. **Why:** a rule that drifts from the code fails a test.
+- **Decision TR-16: the graph is read once per run, when the results are
+  first read.** `engine/pipeline.py: snapshot` keeps, from Basilisk's
+  `GetMessageConnectionGraph` (public API, recorders left out), each
+  module's tag, process, task, period, priority, index and output
+  messages, and the connections. Measured: 3 to 16 ms for the templates
+  (38 modules for template 26). A one-day run of template 26 took 69.3 s
+  against 69.7 s before, and 76.6 s against 76.4 s (noise of the shared
+  machine); reading the results took 33 to 35 ms in both. A simulation
+  class without the graph (a test double), or an error, gives an empty
+  snapshot and a lineage without task and priority: the lineage never
+  stops a run. **Why:** the cost is below the noise, and the 2 % limit of
+  the design is far away.
+- **Decision TR-17: `configured_by` is a hand table until R2.** Each rule
+  lists the scenario fields and parameters that configure its module
+  (for example the orbit, the gravity and the integrator for the hub's
+  state). R2's build journal replaces the table with what the build read
+  (slice TR-R2-21). Where one series has two possible producers (the
+  attitude from the navigation module or, without one, from the hub;
+  the density from the model that the scenario chooses), the rule names
+  the usual one and its note names the other. **Why:** the simplest table
+  that is right for the templates; the note keeps the exceptions visible.

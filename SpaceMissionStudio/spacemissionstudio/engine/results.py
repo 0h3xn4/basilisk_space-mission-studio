@@ -339,6 +339,10 @@ class ResultSet:
     # other spacecraft/scenario shape, and always empty for a hand-built
     # ResultSet (e.g. in a test).
     warnings: list[str] = field(default_factory=list)
+    # What made each series (engine.lineage.SeriesLineage, slice TR-R1a-03):
+    # filled by SimulationService._extract_results; empty for a hand-built
+    # ResultSet, and engine.lineage.for_result gives it for any result.
+    lineage: dict = field(default_factory=dict)
 
     def add(self, series: TimeSeries) -> None:
         if series.name in self.series:
