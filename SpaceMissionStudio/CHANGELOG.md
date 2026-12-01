@@ -75,6 +75,17 @@ fixes bugs.
   run. A result read back from disk gets the same lineage from the
   series' names. The Python API gives it as `result.lineage`; the app
   shows it in a later step. Runs take no longer.
+- **Any value of any series can now explain itself.** For an orbital
+  element, the app computes the value again from the position and
+  velocity recorded at that moment, with the same Basilisk function the
+  run used, and shows the distance, speed, energy and eccentricity on the
+  way; the result matches the plotted value exactly. Any other value
+  shows the sample it comes from, its time, and the module and message
+  (or the app's own function) that made it. A time between two samples
+  shows the interpolation the readout uses. Available from Python as
+  `point_trace.at(result, name, column, time_s=...)`; the app's "Why this
+  value?" uses it in a later step. The model page
+  [Reading a run's results](docs/models/reading-results.md) explains it.
 
 ### Changed
 

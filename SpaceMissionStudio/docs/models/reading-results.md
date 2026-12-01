@@ -94,6 +94,24 @@ Where to see the traces:
 - `tests/test_trace.py` computes each figure again from the inputs of its
   trace alone.
 
+## A plot point and its series
+
+Each value of a series has a trace (`engine.point_trace`). The trace
+depends on how the series was made (`engine.lineage`):
+
+| Series | The trace of one sample |
+|---|---|
+| Osculating elements (`<spacecraft>.orbit_elements.*`) | The element computed again from the recorded position and velocity at that sample, with Basilisk's `rv2elem` and the gravitational parameter of the run. The trace shows the distance, the speed, the energy, the angular momentum and the eccentricity. |
+| Mean elements (`<spacecraft>.orbit_elements_mean.*`) | The same, then Basilisk's `clMeanOscMap` with the Earth's radius and J2. |
+| Any other series | The recorded sample, its time and index, and the module and message that wrote it, or the function that computed it. |
+| A time between two samples | The linear interpolation of the readout between the two samples. Each sample has its own trace. |
+
+The lineage of a series names its producer: a Basilisk message, a
+computation after the run, or a module of SpaceMissionStudio. It names
+the module class and its tag, the message and field, the task and
+priority, and the recording interval. It also names the scenario fields
+and parameters that configure the module.
+
 ## Events
 
 An event is a contiguous set of samples in which a recorded series says

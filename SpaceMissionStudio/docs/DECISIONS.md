@@ -8287,3 +8287,38 @@ Design `docs/developer/transparency-design.md` sections 5.2 and 5.3.
   the density from the model that the scenario chooses), the rule names
   the usual one and its note names the other. **Why:** the simplest table
   that is right for the templates; the note keeps the exceptions visible.
+
+## Trace every number, slices TR-R1a-08 to TR-R1a-10: a trace for any plot point (2026-12-01)
+
+Design `docs/developer/transparency-design.md` section 5.3 item 4.
+
+- **Decision TR-18: an element is computed again with the run's own
+  function.** `engine/point_trace.py` computes an osculating element at a
+  sample with `engine.service._osculating_elements` (Basilisk's
+  `rv2elem`) on the recorded position and velocity at that index and the
+  run's `central_body_mu_m3_s2`; a mean element goes on through
+  `_mean_elements` with the Earth's radius and J2 that the build gives
+  the map. The trace adds the distance, speed, energy, angular momentum
+  and eccentricity as intermediates, for reading only. Tested at 11
+  samples of both spacecraft of template 05: equal to the series within
+  1e-12, relative (in practice the same bits). **Why:** the same code
+  gives the same number; a copy of the formula could drift.
+- **Decision TR-19: any other sample is its recorded value with its
+  lineage.** A Basilisk-recorded, logged or other computed series gives
+  the sample's value, time, index, a ref to the series at that column and
+  index, and the lineage's module, tag, message and field (or function)
+  in the notes. The design's list for kind D also named the altitude and
+  the elevation: the altitude is a figure of the run summary, not a
+  series (its trace exists), and the elevation of an access is recorded
+  from Basilisk's `groundLocation`, so it is a sample. The navigation
+  errors and the small body's relative state get a sample trace with
+  their lineage (`derived_from`), not a computation again. **Why:** what
+  the user needs at a point is where the value came from; computing
+  again is kept for the values that the app itself derives.
+- **Decision TR-20: between two samples, the readout's interpolation.**
+  `point_trace.at(result, name, column, time_s=t)` gives the sample at
+  that time (within 1e-9 s), else the linear interpolation of the two
+  samples around it, with both samples' traces as inputs (refs of kind
+  `trace` by id). Nothing is stored: a point trace takes microseconds.
+  **Why:** the readout and the plot show the interpolated value; the
+  trace must explain that value, not the nearest sample.

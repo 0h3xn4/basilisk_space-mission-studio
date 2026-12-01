@@ -92,6 +92,12 @@ scenario fields and parameters that configure it, and its model page.
 `lineage.for_result(result, scenario)` gives the same for a result that
 you read from disk.
 
+`point_trace.at(result, name, column, index=k)` gives the trace of one
+value of a series (`engine/point_trace.py`). Use `time_s=t` for a time
+between two samples. An osculating or mean element is computed again
+from the recorded state. Any other value is its sample, with its
+lineage.
+
 ## Change an assumption
 
 A project configuration file sets the parameters
