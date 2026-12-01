@@ -5,7 +5,7 @@
 # SpaceMissionStudio
 
 [![CI](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/workflows/spacemissionstudio.yml/badge.svg?branch=develop)](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/workflows/spacemissionstudio.yml)
-[![Version 2.18.0](https://img.shields.io/badge/version-2.18.0-blue)](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.18.0)
+[![Version 2.19.0](https://img.shields.io/badge/version-2.19.0-blue)](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.19.0)
 ![Basilisk 2.12.0](https://img.shields.io/badge/Basilisk-2.12.0-informational)
 ![Licence EUPL-1.2](https://img.shields.io/badge/licence-EUPL--1.2-green)
 
@@ -86,7 +86,7 @@ Basilisk from PyPI. It does not build or use [`src/`](src/).
 
 ## Status and licence
 
-- **Version:** 2.18.0 ([release](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.18.0), [changelog](SpaceMissionStudio/CHANGELOG.md)).
+- **Version:** 2.19.0 ([release](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.19.0), [changelog](SpaceMissionStudio/CHANGELOG.md)).
 - **Platforms:** the Linux `.deb`, the Windows setup program and the wheel. The release workflow builds, installs and runs them ([packaging](SpaceMissionStudio/packaging/README.md)). CI runs the tests on Linux and Windows. macOS is not supported.
 - **Licence:** [EUPL-1.2](SpaceMissionStudio/LICENSE) ([German](SpaceMissionStudio/LICENSE.de)) from the release after 2.6.0. Releases 1.0.0 to 2.6.0 stay under the ISC licence.
 - **Basilisk** keeps its ISC licence and its copyright holders. The EUPL covers only the work in `SpaceMissionStudio/`. The root [`LICENSE`](LICENSE) is Basilisk's. [`THIRD_PARTY_NOTICES`](SpaceMissionStudio/THIRD_PARTY_NOTICES) lists each bundled component with its licence.
