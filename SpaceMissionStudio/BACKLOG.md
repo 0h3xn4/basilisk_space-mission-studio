@@ -2,45 +2,6 @@
 
 ## Next release
 
-- A theme switch adds a JSON error to the Problems panel (found on
-  2026-11-29, on develop too). With template 19 open, View › Theme: Dark
-  adds "JSON view: line 1, column 1: Expecting value" (offscreen, the
-  first switch). Find why the JSON view reads an empty text then. About
-  1 hour.
-
-- More texts of the window that name a place differently from the
-  window (found in the User Manual rewrite, decision DOC-48; not in the
-  items done there): the status bar's reference data tooltip
-  (`gui/app_shell.py`, "open the Reference data dialog", which
-  `tests/gui/test_data_panel_widget.py` quotes), the thermal environment's
-  albedo message (`thermal/environment.py`, "the Reference data
-  dialog"), the start-up fetch card's detail (`gui/startup_fetch_dialog.py`,
-  "Reference data dialog" and "The Propagation Setup"), and "Spacecraft
-  editor" in tooltips of `gui/roe_formation_dialog.py` and
-  `gui/ground_station_editor.py` ("Spacecraft editor's Power tab": the
-  group is on **Power / propulsion / link budget**). The flight-software
-  export writes "Spacecraft editor" into `TRACEABILITY.md`
-  (`fsw_export/traceability.py`): a generated output; the owner allowed
-  it to change too (2026-12-01). About 45 minutes with the tests that quote them.
-
-- The sun-sensor copies of the Sun-heading estimate draw one seed
-  (found while building decision SF-2). The copies in
-  `fsw.build_css_sun_estimation` are not models of a task, so
-  `seeds.assign_rng_seeds` does not reach them: a copy of a sensor
-  without a fault keeps Basilisk's default seed, and noisy copies draw
-  the same noise (audit E5 for these copies). A fix gives each copy its
-  sensor's seed, as SF-2 does for a faulted sensor. A change of
-  computation for a scenario with noisy sun sensors in the estimate
-  (template 14 has none). About 1 hour with its records.
-
-- Template 43's note on Save As (decision SAF-6). Its description says
-  to give the mesh's full path, or import it again, after Save As in
-  another folder. Save As now copies the mesh. The text is in the
-  template file, so its two hashes (`tests/data/scenario_hashes.json`)
-  and the scenario hash its runs record change. The owner allowed the
-  change of the description and its hashes on 2026-12-01; record it in
-  `docs/changes.md`.
-
 ### PDF editions with each release
 
 The owner's request of 2026-12-01: attach the PDF editions to each release.
@@ -1444,6 +1405,19 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- A theme switch adds a JSON error to the Problems panel (decision
+  JV-1), on `fix/four-small-items` at `10f3b5a` (2026-12-02). A change
+  of the text's format only is no edit of the JSON page.
+- More texts of the window that name a place differently (decision
+  DOC-49), on `fix/four-small-items` at `10f3b5a` (2026-12-02),
+  `TRACEABILITY.md` included (the owner's choice of 2026-12-01).
+- The sun-sensor copies of the Sun-heading estimate draw one seed
+  (decision SF-5), on `fix/four-small-items` at `10f3b5a`
+  (2026-12-02). Each copy has its sensor's seed; no golden file changes
+  (`docs/changes.md`).
+- Template 43's note on Save As (decision SAF-7), on
+  `fix/four-small-items` at `10f3b5a` (2026-12-02). Its two hashes
+  change (`docs/changes.md`).
 - Thermal tables: a new row that validates (decisions FA-28 and FA-29),
   on `fix/thermal-new-row-validates` at `b12bb25` (2026-12-02). Add on
   each thermal table puts a row that validates: a free name, the first

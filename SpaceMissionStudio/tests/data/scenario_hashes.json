@@ -168,8 +168,8 @@
   "scenario_sha256": "5e4300b058d6a8fc6fff0f9f8f5c1293457a443b9695c6c132137535dd8e42d4"
  },
  "43_3d_model_cylinders_spheres_and_mesh": {
-  "saved_text_sha256": "386d584c75311a8d7da3f2f62db1f6618837ae1a1162df64533d059a79b5fc77",
-  "scenario_sha256": "f98f0dc84d9189c5c12a19e538d8ec5b2167a56cce82189f8d42593103e1727b"
+  "saved_text_sha256": "64ec75e2a64843129302478fd8c53e05048355db82de263b41af9ed52c77af83",
+  "scenario_sha256": "c9dbaf6819747b8ffb04d8bb9a6fa79e396fc0682aed977868a5b82ca0db189c"
  },
  "44_monte_carlo_attitude_inertia_rate_srp_density": {
   "saved_text_sha256": "827106ec87dc1bd9cce965ab1a3fc29cc37e07359658915bb0e6df24fc8f0bd0",

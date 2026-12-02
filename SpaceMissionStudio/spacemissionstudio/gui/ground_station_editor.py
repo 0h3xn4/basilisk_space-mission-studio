@@ -118,7 +118,7 @@ class GroundStationEditorDialog(QDialog):
                                           value=config.rx_antenna_gain_dbi if config else _DEFAULTS["rx_antenna_gain_dbi"])
         self.rx_antenna_gain_dbi.setToolTip(
             "This ground station's receive antenna gain – only used if a spacecraft also has "
-            "an RF link budget configured (Spacecraft editor's Power tab). Higher gain "
+            "an RF link budget configured (Scenario › Spacecraft › (name) › Power / propulsion / link budget). Higher gain "
             "improves the reported link margin for any spacecraft downlinking to this station."
         )
         form.addRow("RX antenna gain [dBi] (for a link budget)", self.rx_antenna_gain_dbi)

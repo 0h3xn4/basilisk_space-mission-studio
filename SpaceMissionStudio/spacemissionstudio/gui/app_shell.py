@@ -31,7 +31,7 @@ visible" and "Target layout"; docs/ux-audit.md U-04, U-06, U-07):
   43 %, done, failed, cancelled).
 * :class:`StatusBarItems` -- permanent status-bar entries: the problem
   count (clicking it opens the Problems panel), the Basilisk version, the
-  reference data (clicking it opens the Reference data dialog), the Earth
+  reference data (clicking it opens the Reference data window), the Earth
   orientation data and the frames runs use. They read local files only,
   never the network.
 * :class:`NoScenarioState` -- what a work area shows while no scenario is
@@ -458,7 +458,7 @@ def source_of(path: Path | None, templates_dir: Path) -> str:
     return path.name
 
 
-_DATA_BUTTON_TIP = "Reference data: open the Reference data dialog"
+_DATA_BUTTON_TIP = "Reference data: open the Reference data window (Tools › Reference Data...)"
 
 
 class StatusBarItems:

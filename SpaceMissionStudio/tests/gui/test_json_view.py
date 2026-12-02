@@ -160,3 +160,28 @@ def test_opening_another_scenario_drops_an_edit_not_applied(window):
     assert editor.json_view.error == "" and not editor.json_view.dirty
     assert json.loads(editor.json_view.edit.toPlainText())["name"].startswith("23")
     editor.to_scenario()
+
+
+def test_a_theme_switch_is_no_edit_of_the_json(qtbot, restored_theme):
+    """A theme switch gives the JSON text new colours, and Qt reports that
+    as a change of the text. An empty page (the JSON not shown yet) was
+    then applied: "JSON view: line 1, column 1: Expecting value" in
+    Problems. A page not shown since the form changed would put the old
+    scenario back. Neither happens: only a change of the text is an edit."""
+    from spacemissionstudio.gui.scenario_editor import ScenarioEditorWidget
+    from spacemissionstudio.gui.theme import apply_theme
+    from spacemissionstudio.schema.scenario import load_scenario
+
+    editor = ScenarioEditorWidget()
+    qtbot.addWidget(editor)
+    editor.from_scenario(load_scenario(next(_TEMPLATES.glob("19_*.json"))))
+    assert editor.json_view.edit.toPlainText() == ""  # the page is filled when it is first shown
+    apply_theme(restored_theme, "dark")
+    editor.flush_forms()
+    assert editor._form_errors == {} and not editor.json_view.dirty
+    editor.show_json()  # filled now; then the form changes and the page is not shown again
+    editor.set_json_mode(False)
+    editor.name_edit.setText("renamed in the form")
+    apply_theme(restored_theme, "light")
+    editor.flush_forms()
+    assert editor._form_errors == {} and editor.to_scenario().name == "renamed in the form"

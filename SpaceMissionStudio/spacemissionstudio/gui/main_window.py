@@ -586,7 +586,7 @@ class MainWindow(QMainWindow):
         self._mc_poll.timeout.connect(self._poll_monte_carlo)
         # Always shown (gui.app_shell; docs/ux-audit.md U-06): the Basilisk
         # version, checked at start-up (ECSS-Q-ST-80C 6.2.7, decision D5), the
-        # reference data (a click opens the Reference data dialog), Earth orientation and
+        # reference data (a click opens the Reference data window), Earth orientation and
         # the frames. Local files only.
         self.status_items = StatusBarItems(self)
         self.basilisk_version_label = self.status_items.basilisk_label

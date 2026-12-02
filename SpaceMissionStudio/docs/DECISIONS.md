@@ -8600,3 +8600,62 @@ typed, and the strict field test (FA-25) could not show Add and Remove.
   the Monte Carlo record. 577 of the 680 fields now pass, and 76 have
   their reason. **Why:** "Remove" alone did not say which table it
   acts on, for a user or for the test.
+
+## Four small fixes: the JSON page, place names, sun-sensor seeds, template 43's note (2026-12-02)
+
+Four items of the backlog, done together.
+
+- **Decision JV-1: a change of format is no edit of the JSON page.**
+  `QPlainTextEdit.textChanged` also comes when only the format of the
+  text changes. A theme switch gives the highlighter new colours, so the
+  page took it as an edit and applied its text after 500 ms. The page
+  is filled when it is first shown, so its text was empty: "JSON view:
+  line 1, column 1: Expecting value". A page not shown since a form
+  edit would have applied its older text over the form. The page now
+  keeps the text it last showed or applied, and a change that leaves
+  the text equal to it is no edit (`ScenarioJsonView._on_text_changed`).
+  **Why:** the smallest fix at the cause; the highlighter and the theme
+  switch stay as they are.
+- **Decision DOC-49: the other texts that named a place differently.**
+  The status bar's reference data tooltip, the thermal analysis's
+  albedo-map warning and the start-up download's space weather tooltip
+  name "the Reference data window (Tools › Reference Data...)" and
+  "Scenario › Environment" (its **Local file** field). The tooltips of
+  the ROE formation dialog and of a station's receive gain name "Scenario
+  › Spacecraft › (name)" and the section **Power / propulsion / link
+  budget**. The flight-software export's `TRACEABILITY.md` (a generated
+  output; the owner allowed the change on 2026-12-01) names
+  "Scenario > Spacecraft > (name)" and the section where each group is:
+  the momentum dumping and the magnetic momentum management are on
+  **Power / propulsion / link budget** (it said "Power / propulsion" and
+  "Sensors / actuators"), and the inertia is in **Center of mass and
+  moments of inertia** (it said "Principal moments of inertia"). The
+  file keeps its ">" between the steps. `docs/troubleshooting.md` quotes
+  the support-data message as the app now writes it. A new test
+  (`tests/test_place_names.py`) checks that no string of the package
+  (docstrings aside) names the "Reference data dialog", the "Propagation
+  Setup dialog" or the "Spacecraft editor", and that each place of
+  `TRACEABILITY.md` is a section and a group of the spacecraft's page.
+  One test changes its expected string only (`docs/ui/TEST_CHANGES.md`).
+  **Why:** the window and the texts use the same names (DOC-48).
+- **Decision SF-5: each sun-sensor copy of the estimate has its
+  sensor's seed, with a fault or without.** The copies in
+  `fsw.build_css_sun_estimation` are no models of a task, so
+  `seeds.assign_rng_seeds` does not reach them. A copy of a sensor
+  without a fault kept Basilisk's default seed, so the noisy copies drew
+  the same noise (audit E5). Now each copy goes to `seed_links`, as SF-2
+  does for a faulted sensor, and draws the noise of its sensor's
+  reading. A change of computation for a scenario that uses
+  `use_css_estimation` with noisy sun sensors; template 14, the only
+  template with the estimate, has no noise, so no golden file changes
+  (`docs/changes.md`). The test that said "no copy takes a sensor's
+  seed" for template 14 now counts one link per sun sensor; its estimate
+  check is the same. **Why:** the flight software reads the sensor that
+  the user sees, as SF-2 says for a fault.
+- **Decision SAF-7: template 43's note says what Save As does.** The
+  note now reads "Save As in another folder copies the mesh to
+  meshes/43_synthetic_camera.obj there, and the saved scenario names the
+  copy" (SAF-3). The owner allowed the change of the description and of
+  its two hashes on 2026-12-01 (`docs/changes.md`). The generator's text
+  (`scripts/_template_descriptions.py`) is the same. **Why:** the old
+  note asked for work that Save As now does.

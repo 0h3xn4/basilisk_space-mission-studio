@@ -109,7 +109,7 @@ Do one of these:
 The message continues:
 
 ```text
-SpaceMissionStudio does not download during a run: download it from the Reference data dialog (Settings > Reference data, Download... > Support data) or with `spacemissionstudio kernels-status`.
+SpaceMissionStudio does not download during a run: download it in the Reference data window (Tools › Reference Data..., Download... › Support data) or with `spacemissionstudio kernels-status`.
 ```
 
 Do these steps:
