@@ -111,6 +111,17 @@ fixes bugs.
   attitude file (CCSDS AEM) that the operations planner writes has
   quaternions, and gives their convention. The Software Release
   Document's record of 2.14.1 now says what that release held.
+- **A new row of a thermal table is ready to use.** Add on the thermal
+  model's tables used to put an empty row there, and the spacecraft
+  stayed invalid until you had typed every cell it needed. Now each new
+  row starts valid: a free name, the first nodes for a conductor, heat
+  pipe or radiative link, the first face of the 3D model that has no
+  entry yet, a case or a dispersion that keeps the thermal Monte Carlo
+  valid, and a small value for each number (1000 J/K, 0.1 W/K, 0 W for
+  a heat load). If a row needs a node that is not there yet, the status
+  line says so and nothing is added. The buttons now name their row
+  ("Add heat pipe", "Remove heat pipe"), since one tab holds several
+  tables.
 
 ## 2.19.0 (2026-12-01)
 

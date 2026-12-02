@@ -8552,3 +8552,51 @@ rebuilds them.
   already built and checked in the release pull request; a second build
   on the runner would need pandoc, Chromium, poppler and qpdf there, and
   could give a file that differs from the committed one.
+
+## Thermal tables: a new row that validates (2026-12-02)
+
+The backlog item of decision FA-27. Add on a thermal table put an empty
+row there, so the spacecraft did not validate until each needed cell was
+typed, and the strict field test (FA-25) could not show Add and Remove.
+
+- **Decision FA-28: each kind of thermal row starts valid.** Add on a
+  thermal table puts a row that validates against the spacecraft
+  (`ThermalGroup.new_record`):
+  - a node: "node N" (the first free number from the row count on), no
+    part, a capacitance of 1000 J/K (about 1 kg of aluminium; a node
+    without parts has no other capacity);
+  - a face entry: the first part of the 3D model, in the model's order,
+    and its first face without an entry ("" first, for every face of the
+    part), on the node that holds the part, else on the first node;
+  - a conductor: kind "value", 0.1 W/K, between the first two nodes; a
+    heat pipe: 1 W/K, with the schema's operating range and off value; a
+    radiative link: 0.01 m²;
+  - a dissipation: 0 W on the first node; a heater: 0 W on the first
+    node, on below 0 °C, off above 5 °C. A new heat load adds no heat
+    until its power is typed;
+  - a case: the Monte Carlo's case when no case has its name (the first
+    case replaces the presets the Monte Carlo can name), else the first
+    preset no case has (nominal, hot, cold), with that preset, else
+    "case N", nominal;
+  - a dispersion: the first parameter no dispersion draws (the solar
+    flux, the planet's infrared, then what a sensitivity varies), 10 %
+    relative, normal (the old row's values). Before the first
+    dispersion, the Monte Carlo's case is set to one that exists.
+
+  A row that needs nodes or a 3D model that is not there is not added;
+  the status line says what to add first. **Why:** as Add does for a
+  device (FA-27), a new row is valid at once; the values are small and
+  plain, so the user sees what to replace, and a heat load of 0 W
+  changes no result until it is typed.
+- **Decision FA-29: the thermal buttons name their row, and Remove
+  takes the current row.** One tab holds several tables (Couplings,
+  Heat loads), so each Add and Remove names its row ("Add heat pipe",
+  "Remove heat pipe"), as "Add step" and "Add point" do. With no row
+  selected, Remove takes the row of the current cell: a header that
+  moves the current cell clears the selection. The nine fields of
+  `ThermalConfig` and `ThermalMonteCarloConfig.dispersions` leave
+  `NOT_IN_A_FORM`; the page `spacecraft_33` of the strict test claims
+  the nine, and `spacecraft_34` claims the dispersions with the rest of
+  the Monte Carlo record. 577 of the 680 fields now pass, and 76 have
+  their reason. **Why:** "Remove" alone did not say which table it
+  acts on, for a user or for the test.

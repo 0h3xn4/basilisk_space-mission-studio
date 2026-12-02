@@ -119,6 +119,55 @@ def test_generate_fills_the_tables_from_the_3d_model_and_keeps_the_rest(qtbot, m
     assert group.status_label.text().startswith(f"Generated {len(made.nodes)} nodes")
 
 
+def test_each_new_row_validates_and_says_why_when_it_cannot(qtbot):
+    """Add puts a row that validates in each table (decision FA-28): a free
+    name, the first nodes, a value for each number; a face on the first
+    part and face without an entry; a case and a dispersion that keep the
+    Monte Carlo valid. Without the nodes a row needs, the status line says
+    why and no row is added."""
+    from spacemissionstudio.schema.thermal import context_for
+
+    sc = load_scenario(_TEMPLATE).spacecraft[0]
+    group = ThermalGroup(_thermal(sc), lambda: sc)
+    qtbot.addWidget(group)
+    keys = ("nodes", "faces", "conductors", "heat_pipes", "radiative_links", "dissipations", "heaters", "cases",
+            "monte_carlo")
+    for key in keys + keys:  # twice: the second row of each kind takes a name and a key still free
+        group.add_row(key)
+        assert group.status_label.text() == ""
+        group.to_config().validate(sc.name, context_for(sc))
+    made = group.to_config()
+    first, second = made.nodes[0].name, made.nodes[1].name
+    assert [n.name for n in made.nodes[-2:]] == [f"node {len(made.nodes) - 1}", f"node {len(made.nodes)}"]
+    assert made.nodes[-1].capacitance_j_k == 1000.0 and made.nodes[-1].parts == []
+    assert (made.conductors[-1].a, made.conductors[-1].b, made.conductors[-1].kind) == (first, second, "value")
+    assert made.conductors[-1].conductance_w_k == 0.1
+    assert (made.heaters[-1].node, made.heaters[-1].power_w) == (first, 0.0)
+    assert made.dissipations[-1].power_w == 0.0
+    part = sc.model.parts[0].name
+    owner = next(n.name for n in made.nodes if part in n.parts)
+    assert [(f.part, f.face, f.node) for f in made.faces[-2:]] == [(part, face, owner) for face in ("+x", "-x")]
+    assert [c.name for c in made.cases[1:]] == ["nominal", "hot"] and made.cases[1].preset == "nominal"
+    assert [d.path for d in made.monte_carlo.dispersions] == ["environment.solar_flux_w_m2",
+                                                               "environment.planet_ir_w_m2"]
+    assert made.monte_carlo.case == "nominal" and made.monte_carlo.dispersions[0].relative
+
+    empty = ThermalGroup(None, lambda: sc)
+    qtbot.addWidget(empty)
+    empty.setChecked(True)
+    for key, why in (("conductors", "Add two nodes first"), ("heaters", "Add a node first"),
+                     ("faces", "Add a node first")):
+        empty.add_row(key)
+        assert empty.status_label.text().startswith(why) and empty.tables[key].row_count() == 0
+    no_model = ThermalGroup(None, lambda: None)
+    qtbot.addWidget(no_model)
+    no_model.add_row("faces")
+    assert "build the model first" in no_model.status_label.text()
+    for key in ("nodes", "monte_carlo", "cases"):  # the first dispersion takes the Monte Carlo case there is
+        empty.add_row(key)
+    assert empty.to_config().cases[0].name == empty.to_config().monte_carlo.case == "nominal"
+
+
 def test_the_conductance_button_shows_the_selected_conductors_value(qtbot):
     sc = load_scenario(_TEMPLATE).spacecraft[0]
     group = ThermalGroup(_thermal(sc), lambda: sc)
