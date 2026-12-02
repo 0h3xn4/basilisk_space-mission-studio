@@ -128,6 +128,33 @@ _HEADING_TIPS = {
     "Tolerance [K]": "Tolerance [K]: the periodic tolerance (the change over an orbit that ends the solve)",
 }
 
+# What Add puts in a new row (decision FA-28): a row that validates, with a free name, the first nodes, and a
+# value for each number its kind needs. The values are small and plain; the user types the real ones.
+_NEW_NAMES = {"nodes": "node", "conductors": "conductor", "heat_pipes": "heat pipe", "radiative_links": "link",
+              "dissipations": "dissipation", "heaters": "heater", "cases": "case"}
+_NEW_CAPACITANCE_J_K = 1000.0  # [J/K] about 1 kg of aluminium
+_NEW_CONDUCTANCE_W_K = 0.1  # [W/K] a bolted joint of a small unit
+_NEW_HEAT_PIPE_W_K = 1.0  # [W/K] while operating (the schema's off value and operating range)
+_NEW_LINK_M2 = 0.01  # [m^2] effective area
+_NEW_HEATER_C = (0.0, 5.0)  # [degC] on below, off above; 0 W until the power is typed
+_NEW_DISPERSION_SIGMA = 0.1  # [-] relative, normal
+_NEW_DISPERSION_PATHS = ("environment.solar_flux_w_m2", "environment.planet_ir_w_m2")
+# A row's noun on its Add and Remove buttons ("Add heat pipe"): a tab holds several tables.
+_ROW_NOUNS = {"nodes": "node", "faces": "face", "conductors": "conductor", "heat_pipes": "heat pipe",
+              "radiative_links": "radiative link", "dissipations": "dissipation", "heaters": "heater",
+              "cases": "case", "monte_carlo": "dispersion"}
+_ADD_TIPS = {
+    "nodes": "Add a node with a free name, no part and a capacitance of 1000 J/K.",
+    "faces": "Add a face entry: the first part and face of the 3D model that has none, on the part's node.",
+    "conductors": "Add a conductor of kind 'value', 0.1 W/K, between the first two nodes.",
+    "heat_pipes": "Add a heat pipe of 1 W/K between the first two nodes.",
+    "radiative_links": "Add a radiative link of 0.01 m² between the first two nodes.",
+    "dissipations": "Add a dissipation of 0 W on the first node.",
+    "heaters": "Add a heater of 0 W on the first node, on below 0 °C and off above 5 °C.",
+    "cases": "Add a case: a preset not yet used (nominal, hot, cold), else a nominal case with a free name.",
+    "monte_carlo": "Add a dispersion of 10 % (normal) of a parameter not yet drawn.",
+}
+
 TABLES = (("nodes", "Nodes", thermal_schema.ThermalNodeConfig, _NODE),
           ("faces", "Faces", thermal_schema.ThermalFaceConfig, _FACE),
           ("conductors", "Conductors", thermal_schema.ThermalConductorConfig, _CONDUCTOR),
@@ -406,9 +433,13 @@ class RecordTable(QTableView):
         self.model_.setData(self.model_.index(row, column), text)
 
     def current_row(self) -> int:
-        """The selected row, or -1."""
+        """The selected row, else the row of the current cell, or -1. A header that moves the current
+        cell clears the selection: Remove then takes the current row (FA-28)."""
         rows = self.selectionModel().selectedRows()
-        return rows[0].row() if rows else -1
+        if rows:
+            return rows[0].row()
+        current = self.currentIndex()
+        return current.row() if current.isValid() else -1
 
     def set_current_row(self, row: int) -> None:
         self.selectRow(row)
@@ -500,9 +531,10 @@ class ThermalGroup(QGroupBox):
             page_layout.addWidget(_note(_TIPS[key]))
             table = RecordTable(cls, columns, getattr(c, key))
             self.tables[key] = table
-            add = QPushButton("Add")
-            add.clicked.connect(lambda _checked=False, t=table: t.add_record())
-            remove = QPushButton("Remove")
+            add = QPushButton(f"Add {_ROW_NOUNS[key]}")
+            add.setToolTip(_ADD_TIPS[key])
+            add.clicked.connect(lambda _checked=False, k=key: self.add_row(k))
+            remove = QPushButton(f"Remove {_ROW_NOUNS[key]}")
             remove.setToolTip("Remove the selected row.")
             remove.clicked.connect(lambda _checked=False, t=table: t.remove_current())
             page_layout.addWidget(self._listed(key, table, title, add, remove))
@@ -529,10 +561,10 @@ class ThermalGroup(QGroupBox):
                                              fixed_rows=True)
         cases.addWidget(self.monte_carlo_table)
         self.dispersion_table = RecordTable(thermal_schema.ThermalDispersionConfig, _DISPERSION, mc.dispersions)
-        add = QPushButton("Add")
-        add.clicked.connect(lambda: self.dispersion_table.add_record(
-            thermal_schema.ThermalDispersionConfig("", 0.1, "normal", True)))
-        remove = QPushButton("Remove")
+        add = QPushButton(f"Add {_ROW_NOUNS['monte_carlo']}")
+        add.setToolTip(_ADD_TIPS["monte_carlo"])
+        add.clicked.connect(lambda: self.add_row("monte_carlo"))
+        remove = QPushButton(f"Remove {_ROW_NOUNS['monte_carlo']}")
         remove.setToolTip("Remove the selected row.")
         remove.clicked.connect(self.dispersion_table.remove_current)
         cases.addWidget(self._listed("monte_carlo", self.dispersion_table, "Dispersions", add, remove))
@@ -567,18 +599,7 @@ class ThermalGroup(QGroupBox):
         def nodes(blank: bool = False):
             return lambda _row: ([""] if blank else []) + self.tables["nodes"].column_texts("name")
 
-        def context():
-            spacecraft = self._spacecraft_provider() if self._spacecraft_provider else None
-            if spacecraft is None:
-                return None
-            try:
-                return thermal_schema.context_for(spacecraft)
-            except AttributeError:  # the form's own view of the spacecraft: its model and arrays, no power
-                from types import SimpleNamespace
-
-                full = SimpleNamespace(**{"power": None, "comms_pointing": None, "data_handling": None,
-                                          "solar_arrays": [], **vars(spacecraft)})
-                return thermal_schema.context_for(full)
+        context = self._context
 
         def parts(_row):
             found = context()
@@ -619,9 +640,147 @@ class ThermalGroup(QGroupBox):
             [name for name in tables["cases"].column_texts("name") if name]
             or [preset for preset in thermal_schema.CASE_PRESETS if preset]))
 
+    # -- a new row ------------------------------------------------------------------------------
+    def add_row(self, key: str) -> None:
+        """Add a row to table ``key`` ("nodes" ... "cases", or "monte_carlo" for a dispersion) that
+        validates (decision FA-28), or say in the status line why there is none."""
+        try:
+            record = self.new_record(key)
+        except ValueError as exc:
+            self.status_label.setText(str(exc))
+            return
+        if key == "monte_carlo":
+            self._keep_monte_carlo_case()
+            self.dispersion_table.add_record(record)
+        else:
+            self.tables[key].add_record(record)
+        self.status_label.setText("")
+
+    def new_record(self, key: str):
+        """The record Add puts in table ``key``. Raises ValueError when the model has nothing for it
+        (a coupling needs two nodes, a face a part of the 3D model)."""
+        nodes = [name for name in self.tables["nodes"].column_texts("name") if name]
+        if key == "monte_carlo":
+            return thermal_schema.ThermalDispersionConfig(self._free_dispersion_path(), _NEW_DISPERSION_SIGMA,
+                                                          "normal", True)
+        if key == "faces":
+            return self._new_face(nodes)
+        if key == "cases":
+            name = self._free_case_name()
+            preset = name if name in thermal_schema.CASE_PRESETS else "nominal"
+            return thermal_schema.ThermalCaseConfig(name, preset)
+        name = self._free_name(key)
+        if key == "nodes":
+            return thermal_schema.ThermalNodeConfig(name, capacitance_j_k=_NEW_CAPACITANCE_J_K)
+        if key in ("dissipations", "heaters"):
+            if not nodes:
+                raise ValueError("Add a node first: a heat load is on a node.")
+            if key == "dissipations":
+                return thermal_schema.ThermalDissipationConfig(name, nodes[0], power_w=0.0)
+            return thermal_schema.ThermalHeaterConfig(name, nodes[0], 0.0, *_NEW_HEATER_C)
+        if len(nodes) < 2:
+            raise ValueError("Add two nodes first: a coupling is between two nodes.")
+        a, b = nodes[0], nodes[1]
+        if key == "conductors":
+            return thermal_schema.ThermalConductorConfig(name, a, b, "value", conductance_w_k=_NEW_CONDUCTANCE_W_K)
+        if key == "heat_pipes":
+            return thermal_schema.ThermalHeatPipeConfig(name, a, b, _NEW_HEAT_PIPE_W_K)
+        return thermal_schema.ThermalRadiativeLinkConfig(name, a, b, _NEW_LINK_M2)
+
+    def _free_name(self, key: str) -> str:
+        """"node 7": the kind's word and the first number from the row count on that no row has."""
+        taken = set(self.tables[key].column_texts("name"))
+        number = self.tables[key].row_count() + 1
+        while f"{_NEW_NAMES[key]} {number}" in taken:
+            number += 1
+        return f"{_NEW_NAMES[key]} {number}"
+
+    def _monte_carlo_case(self) -> str | None:
+        """The Monte Carlo's case while it has a dispersion, else None."""
+        if not self.dispersion_table.row_count():
+            return None
+        return self.monte_carlo_table.column_texts("case")[0]
+
+    def _free_case_name(self) -> str:
+        """The Monte Carlo's case when no case has its name (the first case replaces the presets), else
+        the first preset no case has, else "case N"."""
+        taken = set(self.tables["cases"].column_texts("name"))
+        wanted = [self._monte_carlo_case()] + [preset for preset in thermal_schema.CASE_PRESETS if preset]
+        for name in wanted:
+            if name and name not in taken:
+                return name
+        return self._free_name("cases")
+
+    def _keep_monte_carlo_case(self) -> None:
+        """Before the first dispersion: the Monte Carlo's case set to one there is (its row was not read
+        while it had no dispersion)."""
+        if self.dispersion_table.row_count():
+            return
+        known = [name for name in self.tables["cases"].column_texts("name") if name] or \
+            [preset for preset in thermal_schema.CASE_PRESETS if preset]
+        column = next(i for i, (name, _label, _kind) in enumerate(_MONTE_CARLO) if name == "case")
+        if self.monte_carlo_table.cell(0, column) not in known:
+            self.monte_carlo_table.set_cell(0, column, known[0])
+
+    def _free_dispersion_path(self) -> str:
+        """The first parameter no dispersion draws: the solar flux, the planet's infrared, then what a
+        sensitivity varies (``thermal.sweeps.default_parameters``)."""
+        from ..thermal.sweeps import default_parameters
+
+        taken = set(self.dispersion_table.column_texts("path"))
+        paths = list(_NEW_DISPERSION_PATHS)
+        try:
+            paths += default_parameters(self.to_config() or thermal_schema.ThermalConfig())
+        except ValueError:  # a cell that does not read yet: the environment's two only
+            pass
+        found = next((path for path in paths if path not in taken), None)
+        if found is None:
+            raise ValueError("Each parameter a dispersion can draw is drawn: type a path in a row.")
+        return found
+
+    def _new_face(self, nodes: list):
+        """The first part and face of the 3D model that no entry has ("" first: every face of the part),
+        on the node that holds the part, else on the first node."""
+        parts = self._context_parts()
+        if not parts:
+            raise ValueError("A face entry is on a part of the 3D model: build the model first.")
+        if not nodes:
+            raise ValueError("Add a node first: a face is on a node.")
+        table = self.tables["faces"]
+        taken = set(zip(table.column_texts("part"), table.column_texts("face"), strict=True))
+        owner = {}
+        for name, text in zip(self.tables["nodes"].column_texts("name"), self.tables["nodes"].column_texts("parts"),
+                              strict=True):
+            for part in _read(text, "L", "nodes"):
+                owner.setdefault(part, name)
+        for part, faces in parts.items():
+            for face in ("", *(faces or ())):
+                if (part, face) not in taken:
+                    return thermal_schema.ThermalFaceConfig(part, face, node=owner.get(part) or nodes[0])
+        raise ValueError("Each face of the 3D model has an entry.")
+
+    def _context(self):
+        """The spacecraft's :class:`thermal.ThermalContext`, or None without a spacecraft."""
+        spacecraft = self._spacecraft_provider() if self._spacecraft_provider else None
+        if spacecraft is None:
+            return None
+        try:
+            return thermal_schema.context_for(spacecraft)
+        except AttributeError:  # the form's own view of the spacecraft: its model and arrays, no power
+            from types import SimpleNamespace
+
+            full = SimpleNamespace(**{"power": None, "comms_pointing": None, "data_handling": None,
+                                      "solar_arrays": [], **vars(spacecraft)})
+            return thermal_schema.context_for(full)
+
+    def _context_parts(self) -> dict:
+        """The 3D model's parts and their faces (``thermal.context_for``), or none."""
+        found = self._context()
+        return dict(found.parts) if found is not None else {}
+
     def _listed(self, key: str, table: RecordTable, title: str, add: QPushButton, remove: QPushButton) -> EmptyStack:
         """``table``, or its empty state with Add while it has no row."""
-        empty = EmptyState(f"No {title.lower()}", "", action="Add", compact=True)
+        empty = EmptyState(f"No {title.lower()}", "", action=f"Add {_ROW_NOUNS[key]}", compact=True)
         empty.button.clicked.connect(add.click)
         stack = EmptyStack(table, empty, fit_rows=True)
         if key not in ("conductors",):

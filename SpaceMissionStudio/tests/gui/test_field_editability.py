@@ -531,7 +531,10 @@ PAGES: dict[str, tuple] = {
           "ThermalConductorConfig.length_m", "ThermalConductorConfig.section_m2",
           "ThermalConductorConfig.contact_area_m2", "ThermalConductorConfig.contact_coefficient_w_m2_k",
           "ThermalHeatPipeConfig", "ThermalRadiativeLinkConfig", "ThermalDissipationConfig",
-          "ThermalHeaterConfig", "ThermalEnvironmentConfig", "ThermalSolverConfig", "ThermalCaseConfig")),
+          "ThermalHeaterConfig", "ThermalEnvironmentConfig", "ThermalSolverConfig", "ThermalCaseConfig",
+          "ThermalConfig.nodes", "ThermalConfig.faces", "ThermalConfig.conductors", "ThermalConfig.heat_pipes",
+          "ThermalConfig.radiative_links", "ThermalConfig.dissipations", "ThermalConfig.heaters",
+          "ThermalConfig.cases", "ThermalConfig.monte_carlo")),
     "spacecraft_34": ("editor", "34", ("spacecraft 0",), _thermal_tables,
          ("ThermalNodeConfig.specific_heat_table", "ThermalConductorConfig.conductivity_table",
           "ThermalMonteCarloConfig", "ThermalDispersionConfig")),
@@ -589,8 +592,6 @@ PAGES: dict[str, tuple] = {
 # Fields no page proves, each with its reason (the page's table "Scenario fields without a form" says the
 # same). A reason names the test that drives the field's own dialog or action, or the backlog item.
 _RECORD = "a record the app writes, not an input"
-_THERMAL_ROWS = ("Add on a thermal table makes an empty row that does not validate until every needed cell is "
-                 "typed: backlog item \"Thermal tables: a new row that validates\"")
 NOT_IN_A_FORM: dict[tuple, str] = {
     ("Scenario", "schema_version"): "the file format's version, written on save",
     ("Scenario", "configuration"): "not in the file: read from the configuration file config_file names",
@@ -665,10 +666,6 @@ NOT_IN_A_FORM: dict[tuple, str] = {
     **{("LockedActivityConfig", f): "Run › Plan's Lock writes it from the plan (decision FA-19; "
                                     "tests/gui/test_plan_page.py::test_lock_unlock_delete_and_move)"
        for f in ("id", "spacecraft", "activity", "start_utc", "end_utc", "target", "station", "request")},
-    **{("ThermalConfig", f): _THERMAL_ROWS for f in (
-        "nodes", "faces", "conductors", "heat_pipes", "radiative_links", "dissipations", "heaters", "cases",
-        "monte_carlo")},
-    ("ThermalMonteCarloConfig", "dispersions"): _THERMAL_ROWS,
 }
 
 
