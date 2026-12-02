@@ -25,7 +25,8 @@ The release workflow runs it before attaching the files::
         --run-url https://github.com/<owner>/<repo>/actions/runs/<id> > notes.md
 
 The notes have a fixed layout for someone deciding whether to download:
-the summary, who should update, the downloads with their sizes, how to
+the summary, who should update, the downloads with their sizes (the PDF
+editions of the documentation among them, when attached), how to
 install or upgrade, how to check a download (with the installers'
 SHA-256), what is new, what the installers contain, how the files were
 checked and the known limits.
@@ -203,6 +204,20 @@ def sbom_files(files: Path, version: str) -> list[str]:
     return [name for name in names if (files / name).is_file()]
 
 
+def pdf_files(files: Path) -> list[str]:
+    """The PDF editions the release carries (``SMS-*.pdf``, the committed
+    ``docs/pdf`` of the tagged commit; decision PDF-23), by name."""
+    return sorted(path.name for path in files.glob("SMS-*.pdf") if path.is_file())
+
+
+def pdf_titles(root: Path = ROOT) -> dict[str, str]:
+    """Each PDF's document title, from the table of ``docs/pdf/README.md``
+    (``| [User Manual](SMS-UM.pdf) | ...``)."""
+    path = root / "docs" / "pdf" / "README.md"
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    return {name: title for title, name in re.findall(r"^\| \[([^\]]+)\]\((SMS-[^)]+\.pdf)\) \|", text, re.MULTILINE)}
+
+
 def bundled_versions(root: Path = ROOT) -> dict[str, str]:
     """CPython, Basilisk and PySide6 as the installers ship them, read from
     ``packaging/bundle_python.py`` and ``packaging/constraints.txt``."""
@@ -245,6 +260,7 @@ def render(version: str, files: Path, run_url: str, changelog: str, root: Path =
     versions = bundled_versions(root)
     deb, setup = paths["deb"].name, paths["setup"].name
     sboms = sbom_files(files, version)
+    pdfs = pdf_files(files)
 
     out: list[str] = []
     add = out.append
@@ -268,8 +284,23 @@ def render(version: str, files: Path, run_url: str, changelog: str, root: Path =
         f"| {_size(sizes['wheel'])}, {_size(sizes['sdist'])} |")
     if sboms:
         add("| Software bill of materials (CycloneDX 1.6) | " + ", ".join(f"`{name}`" for name in sboms) + " | |")
+    if pdfs:
+        total = sum((files / name).stat().st_size for name in pdfs)
+        add(f"| Documentation: {len(pdfs)} PDF editions (below) | `SMS-*.pdf` | {_size(total)} in all |")
     add("| Checksums | `SHA256SUMS-linux`, `SHA256SUMS-windows` | |")
     add("")
+    if pdfs:
+        titles = pdf_titles(root)
+        add("### Documentation (PDF)")
+        add("")
+        add(f"The documents of this release as PDF files, to read offline, print or send. Each cover shows "
+            f"{version}. `SHA256SUMS-linux` has their checksums.")
+        add("")
+        add("| Document | File | Size |")
+        add("|---|---|---|")
+        for name in pdfs:
+            add(f"| {titles.get(name, name.removesuffix('.pdf'))} | `{name}` | {_size((files / name).stat().st_size)} |")
+        add("")
 
     add("## Install or upgrade")
     add("")
@@ -349,6 +380,9 @@ def render(version: str, files: Path, run_url: str, changelog: str, root: Path =
         "document checks and a check of every pinned package against the known-vulnerability databases "
         "(pip-audit).")
     add("- **Checksums:** every attached file was checked against `SHA256SUMS-linux` and `SHA256SUMS-windows`.")
+    if pdfs:
+        add(f"- **Documentation:** the {len(pdfs)} PDF editions are the committed files of the tagged commit, "
+            "rebuilt in the release pull request; none is missing.")
     add("")
 
     add("## Known limits")

@@ -238,7 +238,8 @@ relative to `SpaceMissionStudio/` unless they start with `.github/`.
      It checks the head commit again (CI passed,
      pip-audit with today's advisories, the CHANGELOG), tags exactly that
      commit `spacemissionstudio-vX.Y.Z` and starts the release workflow,
-     which builds, installs, checks, attaches the eleven files and
+     which builds, installs, checks, attaches the 33 files (eleven
+     built and source files, 22 PDF editions) and
      publishes. Do not tag by hand. Use `gh api` only for GitHub. If
      another commit landed on the branch after yours, the check runs on
      that head; wait for its CI first.
@@ -246,7 +247,7 @@ relative to `SpaceMissionStudio/` unless they start with `.github/`.
      report it: a failed check tags nothing, a failed build leaves at
      most a draft.
   9. Check that `git ls-remote --tags origin` shows the tag and that the
-     published release has its eleven files. Read the release with
+     published release has its 33 files. Read the release with
      `gh api repos/0h3xn4/basilisk_space-mission-studio/releases/tags/spacemissionstudio-vX.Y.Z`.
      Download the files and run
      `sha256sum -c SHA256SUMS-linux` and `sha256sum -c SHA256SUMS-windows`.

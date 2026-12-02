@@ -131,8 +131,12 @@ workflow `.github/workflows/spacemissionstudio-release.yml`
   them against the size and SHA-256 that Qt publishes, with
   `SHA256SUMS-sources`. It signs a build provenance of every built file
   (Sigstore; `gh attestation verify <file> --repo 0h3xn4/basilisk_space-mission-studio`).
-- It writes `SHA256SUMS-linux` and `SHA256SUMS-windows` (with the bills
-  of materials), and checks every file against them. It attaches all of
+- It takes the 22 PDF editions of `docs/pdf` of the tagged commit, as
+  committed. The release pull request rebuilt them (section 3). No PDF
+  tool runs on the runner (decision PDF-23). The names come from
+  `scripts/build_pdf_docs.py --list`; a missing PDF fails the release.
+- It writes `SHA256SUMS-linux` (with the PDFs) and `SHA256SUMS-windows`
+  (each with its bill of materials), and checks every file against them. It attaches all of
   them, and the source archives, to the release of the tag. A release
   that does not exist yet is created as a draft. An existing release
   keeps its notes unless they are empty, and its files are replaced.
@@ -140,7 +144,7 @@ workflow `.github/workflows/spacemissionstudio-release.yml`
   layout:
   1. summary;
   2. who should update;
-  3. downloads with their sizes;
+  3. downloads with their sizes, and a table of the PDF editions;
   4. install or upgrade;
   5. how to check a download (with the SHA-256 of the installers);
   6. what's new;
@@ -185,8 +189,10 @@ what has been verified where.
   - the newest section of the CHANGELOG is that version, dated today;
   - no Unreleased entries are left out;
   - the tag does not exist yet;
-  - the notes render (`packaging/release_check.py`, which also runs on
-    your computer).
+  - the notes render;
+  - `docs/pdf` has each PDF edition that `scripts/build_pdf_docs.py`
+    names (`packaging/release_check.py`, which also runs on your
+    computer).
 
   Its summary names the commit and gives the two commands below with it
   filled in. Tag that commit, once.
@@ -223,11 +229,13 @@ what has been verified where.
   and run the workflow again for the tag.
 - Read the draft on
   <https://github.com/0h3xn4/basilisk_space-mission-studio/releases>.
-  Check the eleven files:
+  Check the 33 files:
   - the wheel and the sdist;
   - each installer and its bill of materials;
   - `SHA256SUMS-linux` and `SHA256SUMS-windows`;
-  - from 2.7.0, the two Qt source archives and `SHA256SUMS-sources`.
+  - from 2.7.0, the two Qt source archives and `SHA256SUMS-sources`;
+  - from the first release after 2.19.0, the 22 PDF editions
+    (`SMS-*.pdf`), with their checksums in `SHA256SUMS-linux`.
 
   Check the notes. They say which platform has which file, and name the
   workflow run that installed them. Then publish the draft.

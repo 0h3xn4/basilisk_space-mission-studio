@@ -34,7 +34,10 @@ paragraph):
 * no ``## Unreleased`` entries are left above it, which would be left out
   of the release;
 * the tag ``spacemissionstudio-vX.Y.Z`` does not exist yet;
-* the release notes render from the CHANGELOG section.
+* the release notes render from the CHANGELOG section;
+* every PDF edition that ``scripts/build_pdf_docs.py`` names is in
+  ``docs/pdf/``: the release workflow attaches these files of the tagged
+  commit, and a missing one fails it (decisions PDF-23 and REL-1).
 
 When everything passes it prints the commit to tag and the commands.
 Exit status 0 when ready, 1 when not. Standard library only.
@@ -58,6 +61,26 @@ def _release_notes():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def pdf_names() -> list[str]:
+    """The file names of the PDF editions, as ``scripts/build_pdf_docs.py``
+    (of this checkout) names them: the files the release attaches."""
+    spec = importlib.util.spec_from_file_location("_release_check_pdf_docs", ROOT / "scripts" / "build_pdf_docs.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # its dataclasses look their module up there
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        del sys.modules[spec.name]
+    return [document.output_name for document in module.DOCUMENTS.values()]
+
+
+def missing_pdfs(root: Path = ROOT, names: list[str] | None = None) -> list[str]:
+    """The PDF editions that ``root/docs/pdf`` lacks (or holds empty)."""
+    folder = root / "docs" / "pdf"
+    return [name for name in (pdf_names() if names is None else names)
+            if not (folder / name).is_file() or (folder / name).stat().st_size == 0]
 
 
 def versions(root: Path = ROOT) -> dict[str, str | None]:
@@ -135,6 +158,13 @@ def check(root: Path = ROOT, tags: str = "", today: str | None = None) -> tuple[
                 passed.append("The release notes render from the CHANGELOG section.")
         except Exception as exc:  # the notes' own error, shown as is
             problems.append(f"The release notes do not render: {exc}")
+    names = pdf_names()
+    missing = missing_pdfs(root, names)
+    if missing:
+        problems.append(f"docs/pdf/ lacks {len(missing)} of the {len(names)} PDF editions the release attaches: "
+                        f"{', '.join(missing)}. Build them (python scripts/build_pdf_docs.py --all --out docs/pdf).")
+    else:
+        passed.append(f"docs/pdf/ has the {len(names)} PDF editions the release attaches.")
     return version, problems, passed
 
 

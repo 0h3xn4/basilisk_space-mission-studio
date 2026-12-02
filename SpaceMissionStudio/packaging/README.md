@@ -80,12 +80,13 @@ It attaches nothing before the full test suite passes on the tag.
 
 | Platform | Files | Installed and run in the workflow |
 |---|---|---|
-| Linux (x86_64, `ubuntu-24.04`) | The wheel, the sdist, the `.deb` and its bill of materials, `SHA256SUMS-linux` | The desktop entry, the icons and the AppStream metadata are validated. The `.deb` installs with the network cut off. Then, offline and with an empty support data cache: `--version`, `kernels-status`, each template validated, template 01 run, the Earth orientation files found, the main window opened. |
+| Linux (x86_64, `ubuntu-24.04`) | The wheel, the sdist, the `.deb` and its bill of materials, the 22 PDF editions of `docs/pdf` (as committed, not built), `SHA256SUMS-linux` | The desktop entry, the icons and the AppStream metadata are validated. The `.deb` installs with the network cut off. Then, offline and with an empty support data cache: `--version`, `kernels-status`, each template validated, template 01 run, the Earth orientation files found, the main window opened. |
 | Windows (x64, `windows-latest`) | The setup program and its bill of materials, `SHA256SUMS-windows` | A silent install (`/VERYSILENT /CURRENTUSER`). Then, with an empty support data cache, the same checks with one template. |
 | Sources (the `attach` job) | The two Qt and PySide6 source archives (LGPL-3.0, `legal/qt-sources.json`) and `SHA256SUMS-sources` | Downloaded from download.qt.io and checked against their recorded sizes and SHA-256 |
 
-A release has eleven files. Their checksums are in the `SHA256SUMS-*`
-files of the release. A local build of the same commit gives different
+A release has 33 files: the eleven built and source files and the 22 PDF
+editions. Their checksums are in the `SHA256SUMS-*` files of the
+release. A local build of the same commit gives different
 checksums. macOS is not supported.
 
 ## The `.deb` package

@@ -8600,3 +8600,42 @@ typed, and the strict field test (FA-25) could not show Add and Remove.
   the Monte Carlo record. 577 of the 680 fields now pass, and 76 have
   their reason. **Why:** "Remove" alone did not say which table it
   acts on, for a user or for the test.
+
+## PDF editions with each release: REL-PDF-01 and REL-PDF-02 (2026-12-02)
+
+The owner's request of 2026-12-01: attach the PDF editions to each
+release. Decision PDF-23 said that the release attaches the committed
+files. This work does it.
+
+- **Decision REL-1: the Linux job takes the committed PDFs and their
+  checksums.** The Linux job of `spacemissionstudio-release.yml` reads
+  the names from `scripts/build_pdf_docs.py --list` (22 today) and copies
+  each `docs/pdf/<name>` of the tagged commit into its files. A missing
+  or empty one fails the job, so no release gets a partial set. The PDFs
+  go into `SHA256SUMS-linux` (not a new `SHA256SUMS-docs`, as the item
+  says) and into the Linux artifact. The attach job checks their count
+  against the list and their checksums, signs a build provenance of
+  each, attaches them, and counts them before it publishes. No PDF tool
+  is installed on the runner. A release now has 33 files.
+  `docs/developer/releasing.md`, `packaging/README.md`,
+  `docs/pdf/README.md` and the release procedure of `CLAUDE.md` say so.
+  **Why:** the Linux job checks out the tagged commit and already writes
+  `SHA256SUMS-linux`, so one `sha256sum -c` covers the PDFs; the
+  Windows job only reads the wheel's line.
+- **Decision REL-2: the release check and the notes know the PDFs.**
+  `packaging/release_check.py` fails when `docs/pdf` lacks a PDF that
+  the builder names, or holds it empty, and names each one with the
+  command that builds them. It loads the builder of the checkout for the
+  names, as it loads the notes. Its test tree gets the 22 files, and a
+  ready commit now passes six checks, not five. `packaging/release_notes.py`
+  adds a download row for the PDFs (their count and total size) and a
+  table "Documentation (PDF)": each document's title, taken from
+  `docs/pdf/README.md`, its file and its size. Notes without PDFs (a
+  test folder, an older release run again) have neither. **Why:** a
+  missing PDF is found before the tag, not in the release job; a reader
+  of the release page finds each document by its title.
+- **Not done here:** the PDFs on a test release. The pull request runs
+  the Linux job, which lists the PDFs and their checksums in its log
+  (the dry run of the item). A run with `workflow_dispatch` needs a tag
+  and would replace the files of that tag's published release, so the
+  next release is the first with the PDFs.

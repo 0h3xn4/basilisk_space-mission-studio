@@ -27,6 +27,12 @@
 #   installer's software bill of materials (CycloneDX JSON, *.cdx.json)
 #   is attached beside it. macOS is not supported (removed on 2026-10-21
 #   by the user's decision).
+#   Documentation:   the PDF editions, SpaceMissionStudio/docs/pdf/SMS-*.pdf
+#                    of the tagged commit, as committed: the release pull
+#                    request rebuilt them, and nothing is built here
+#                    (decisions PDF-22 and PDF-23). Each PDF that
+#                    scripts/build_pdf_docs.py --list names must be there;
+#                    they go into SHA256SUMS-linux.
 name: "SpaceMissionStudio release"
 
 on:
@@ -172,6 +178,18 @@ jobs:
           # An empty support-data cache too: the kernels must come from the package.
           sudo unshare --net sudo -u "$USER" env HOME="$HOME" RUNNER_TEMP="$RUNNER_TEMP" VERSION="$VERSION" \
             BSK_SUPPORT_DATA_CACHE="$RUNNER_TEMP/empty-support-data-cache" QT_QPA_PLATFORM=offscreen bash installed_check.sh
+      # The committed PDF editions of the tagged commit (decision PDF-23): no
+      # PDF tool on the runner. A missing one fails the release: no partial set.
+      - name: The PDF editions of the tagged commit
+        run: |
+          mapfile -t pdfs < <(python3 scripts/build_pdf_docs.py --list | sed -n 's/^.* -> \(SMS-.*\.pdf\)$/\1/p')
+          test "${#pdfs[@]}" -gt 0 || { echo "::error::scripts/build_pdf_docs.py --list names no PDF"; exit 1; }
+          for name in "${pdfs[@]}"; do
+            test -s "docs/pdf/$name" || { echo "::error::docs/pdf/$name is missing: the release needs every PDF"; exit 1; }
+            cp "docs/pdf/$name" dist/
+          done
+          echo "${#pdfs[@]} PDF editions:"
+          ls -l dist/SMS-*.pdf
       # The bill of materials bundle_python.py wrote into the .deb's Python.
       - name: The .deb's bill of materials, and SHA256SUMS-linux
         run: |
@@ -188,7 +206,7 @@ jobs:
           assert all(c.get("hashes") for c in libraries), "a package without its SHA-256"
           EOF
           sha256sum "spacemissionstudio-$VERSION-py3-none-any.whl" "spacemissionstudio-$VERSION.tar.gz" \
-            "spacemissionstudio_${VERSION}_amd64.deb" "$sbom" > SHA256SUMS-linux
+            "spacemissionstudio_${VERSION}_amd64.deb" "$sbom" SMS-*.pdf > SHA256SUMS-linux
           cat SHA256SUMS-linux
       - uses: actions/upload-artifact@v6
         with:
@@ -199,6 +217,7 @@ jobs:
             SpaceMissionStudio/dist/*.tar.gz
             SpaceMissionStudio/dist/*.deb
             SpaceMissionStudio/dist/*.cdx.json
+            SpaceMissionStudio/dist/SMS-*.pdf
             SpaceMissionStudio/dist/SHA256SUMS-linux
 
   windows:
@@ -403,6 +422,9 @@ jobs:
           test "${#packages[@]}" = 4
           sboms=(./*.cdx.json)
           test "${#sboms[@]}" = 2
+          pdfs=(./SMS-*.pdf)
+          expected=$(python3 ../SpaceMissionStudio/scripts/build_pdf_docs.py --list | grep -c ' -> SMS-.*\.pdf$')
+          test "${#pdfs[@]}" = "$expected" || { echo "::error::${#pdfs[@]} PDF editions, $expected expected"; exit 1; }
       - name: Signed build provenance of every release file (Sigstore)
         # A SLSA build-provenance attestation for each file, signed with a
         # short-lived Sigstore certificate issued to this workflow run (free
@@ -417,6 +439,7 @@ jobs:
             ${{ github.workspace }}/release/*.deb
             ${{ github.workspace }}/release/*-setup.exe
             ${{ github.workspace }}/release/*.cdx.json
+            ${{ github.workspace }}/release/SMS-*.pdf
       - name: Release notes from the CHANGELOG and the built files
         # Summary, who should update, downloads with sizes, install, the
         # installers' SHA-256, what is new, contents, checks and known
@@ -429,7 +452,7 @@ jobs:
         run: |
           version="$VERSION"
           files=(../release/*.whl ../release/*.tar.gz ../release/*.deb ../release/*-setup.exe ../release/*.cdx.json \
-            ../release/SHA256SUMS-linux ../release/SHA256SUMS-windows \
+            ../release/SMS-*.pdf ../release/SHA256SUMS-linux ../release/SHA256SUMS-windows \
             ../sources/*.tar.xz ../sources/SHA256SUMS-sources)
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${files[@]}" --clobber
@@ -448,7 +471,7 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
         run: |
           expected=$(ls ../release/*.whl ../release/*.tar.gz ../release/*.deb ../release/*-setup.exe ../release/*.cdx.json \
-            ../release/SHA256SUMS-linux ../release/SHA256SUMS-windows ../sources/*.tar.xz ../sources/SHA256SUMS-sources | wc -l)
+            ../release/SMS-*.pdf ../release/SHA256SUMS-linux ../release/SHA256SUMS-windows ../sources/*.tar.xz ../sources/SHA256SUMS-sources | wc -l)
           attached=$(gh release view "$TAG" --json assets --jq '.assets | length')
           if [ "$attached" -lt "$expected" ]; then
             echo "::error::$attached files attached, $expected expected: the release stays a draft."

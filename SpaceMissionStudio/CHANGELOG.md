@@ -82,6 +82,12 @@ fixes bugs.
   compresses each PDF with qpdf, which halves their size and keeps the
   tags that screen readers use, and it refuses a PDF that is too large
   for the repository (10 000 KiB).
+- **Each release now carries the PDF editions.** The 22 PDFs of the
+  documentation, from the User Manual to the ECSS documents, are
+  attached to each release on GitHub as they are in `docs/pdf`, with
+  their checksums in `SHA256SUMS-linux`. The release notes list them
+  with their titles and sizes. A release with a PDF missing is not
+  built, and the check before the tag says which one is missing.
 
 ### Changed
 

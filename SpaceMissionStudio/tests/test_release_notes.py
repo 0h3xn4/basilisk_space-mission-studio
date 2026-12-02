@@ -192,3 +192,22 @@ def test_the_changelog_links_lead_to_the_release_tag(tmp_path):
     assert "[site](https://example.invalid/x)" in notes and "[below](#known-limits)" in notes
     assert f"[`CHANGELOG.md`]({tag}/SpaceMissionStudio/CHANGELOG.md)" in notes
     assert "/blob/develop/" not in notes
+
+
+def test_the_notes_list_the_pdf_editions_under_the_downloads(tmp_path):
+    """The PDF editions attached to the release (decision PDF-23) are a
+    download row and a table of their own, each with its title from
+    docs/pdf/README.md and its size; without them the notes have neither."""
+    _files(tmp_path)
+    plain = release_notes.render("2.0.0", tmp_path, "https://example.invalid/runs/7", _CHANGELOG)
+    assert "SMS-" not in plain and "### Documentation (PDF)" not in plain
+    for name in ("SMS-UM.pdf", "SMS-ICD.pdf"):
+        (tmp_path / name).write_bytes(b"%PDF" + bytes(2_000_000))
+    notes = release_notes.render("2.0.0", tmp_path, "https://example.invalid/runs/7", _CHANGELOG)
+    downloads = notes.split("## Downloads")[1].split("## Install or upgrade")[0]
+    assert "| Documentation: 2 PDF editions (below) | `SMS-*.pdf` | 4.0 MB in all |" in downloads
+    assert "### Documentation (PDF)" in downloads and "Each cover shows 2.0.0" in downloads
+    assert "| User Manual | `SMS-UM.pdf` | 2.0 MB |" in downloads
+    assert "| Interface Control Document | `SMS-ICD.pdf` | 2.0 MB |" in downloads
+    assert release_notes.pdf_titles()["SMS-SRelD.pdf"] == "Software Release Document"
+    assert len(release_notes.pdf_titles()) == 22

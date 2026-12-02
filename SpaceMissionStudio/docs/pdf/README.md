@@ -53,3 +53,7 @@ Each release rebuilds the 22 PDFs after its version step
 the page counts into this table. `tests/test_pdf_docs.py` fails when a
 PDF is missing, is 10 000 KiB or larger, or shows another version than
 the release on its cover.
+
+Each release attaches the 22 PDFs of its tagged commit, as they are in
+this folder, to its page on GitHub. Their checksums are in the release's
+`SHA256SUMS-linux` (decisions PDF-23 and REL-1).
