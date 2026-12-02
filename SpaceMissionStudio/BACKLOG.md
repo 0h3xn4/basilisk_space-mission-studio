@@ -2,20 +2,6 @@
 
 ## Next release
 
-- Thermal tables: a new row that validates (found by the strict field
-  test, decision FA-25). On a spacecraft's Thermal model, Add puts an
-  empty row in each table (nodes, faces, conductors, heat pipes,
-  radiative links, dissipation, heaters, cases, Monte Carlo
-  dispersions). The row has no name, no node and no value, so the
-  spacecraft does not validate until each needed cell is typed, and
-  Remove cannot be shown on its own. Give a new row a start that
-  validates, as Add does for a device: a free name, the first nodes for a
-  coupling, the first part with its node for a face, a value for each
-  number the kind needs. The design choice: what each kind of row starts
-  with. Then take the nine fields off `NOT_IN_A_FORM` in
-  `tests/gui/test_field_editability.py` and claim them on the page
-  `spacecraft_33`. About 3 hours with the tests.
-
 - A theme switch adds a JSON error to the Problems panel (found on
   2026-11-29, on develop too). With template 19 open, View › Theme: Dark
   adds "JSON view: line 1, column 1: Expecting value" (offscreen, the
@@ -1458,6 +1444,13 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- Thermal tables: a new row that validates (decisions FA-28 and FA-29),
+  on `fix/thermal-new-row-validates` at `b12bb25` (2026-12-02). Add on
+  each thermal table puts a row that validates: a free name, the first
+  nodes, a value for each number; the first face of the 3D model without
+  an entry; a case and a dispersion that keep the Monte Carlo valid.
+  The buttons name their row. The nine fields leave `NOT_IN_A_FORM`;
+  the page `spacecraft_33` claims them.
 - Three stale facts in the ECSS documents (decision PDF-16), corrected
   with the merge of `develop` into `docs/pdf-phase2b` (2026-12-01): SUM
   7.4 names the menu bar, CSD section 3 names the AEM's quaternions, and
