@@ -42,6 +42,11 @@ The pipeline:
    ``pdfinfo -dests``), the second prints those page numbers in the
    contents. The page-number boxes have a fixed width, so the layout does
    not move; the build checks that the pages are the same.
+4. qpdf compresses the PDF (decision PDF-20): Chromium writes the tagged
+   structure tree as plain objects, which qpdf puts in compressed object
+   streams. The tags stay. ``qpdf --check`` must pass, and the build
+   refuses a PDF of :data:`MAX_PDF_KB` or more: the PDFs are committed in
+   ``docs/pdf/``, and the repository refuses larger files.
 
 Links to other documents of the repository become links to their page on
 GitHub (branch ``develop``); links inside the PDF stay internal, and the
@@ -49,7 +54,7 @@ build stops on an internal link without a target. Nothing is fetched from
 the network: Chromium may load only ``file:`` and ``data:`` URLs.
 
 Needs pandoc, Node.js with the ``playwright`` package and its Chromium,
-and poppler's ``pdfinfo``. Usage::
+poppler's ``pdfinfo`` and qpdf. Usage::
 
     python scripts/build_pdf_docs.py --doc icd
     python scripts/build_pdf_docs.py --doc srs --doc sreld
@@ -57,7 +62,9 @@ and poppler's ``pdfinfo``. Usage::
     python scripts/build_pdf_docs.py --list
 
 The PDFs go to ``build/pdf/`` (ignored by git) unless ``--out`` says
-otherwise.
+otherwise. The committed editions are in ``docs/pdf/`` (decision PDF-21);
+each release rebuilds them with ``--all --out docs/pdf``, which also
+writes their page counts into ``docs/pdf/README.md`` (decision PDF-22).
 """
 
 from __future__ import annotations
@@ -79,6 +86,11 @@ PDF_DIR = Path(__file__).resolve().parent / "pdf"
 FONTS = TOOL / "spacemissionstudio" / "gui" / "assets" / "fonts"
 ICON = TOOL / "docs" / "images" / "app_icon.png"
 DEFAULT_OUT = TOOL / "build" / "pdf"
+COMMITTED = TOOL / "docs" / "pdf"  # the PDF editions in the repository (decision PDF-21)
+MAX_PDF_KB = 10_000  # [KiB] a PDF this large or larger is refused: the repository's
+# check-added-large-files hook refuses a file over 10 000 KiB
+QPDF_OPTIONS = ("--object-streams=generate", "--compress-streams=y", "--recompress-flate",
+                "--compression-level=9")
 GITHUB_BLOB = "https://github.com/0h3xn4/basilisk_space-mission-studio/blob/develop/"
 TAGLINE = "Satellite mission analysis, built on the Basilisk astrodynamics framework"
 MAX_PASSES = 4
@@ -793,10 +805,10 @@ def contents_html(entries: list[tuple[int, str, str, str]], pages: dict[str, int
 # ---- HTML to PDF --------------------------------------------------------------------------------------
 
 def check_tools() -> None:
-    missing = [name for name in ("pandoc", "node", "pdfinfo") if shutil.which(name) is None]
+    missing = [name for name in ("pandoc", "node", "pdfinfo", "qpdf") if shutil.which(name) is None]
     if missing:
         raise BuildError(f"missing: {', '.join(missing)} (pandoc; Node.js with the playwright package; "
-                         "poppler-utils for pdfinfo)")
+                         "poppler-utils for pdfinfo; qpdf, which compresses the PDF)")
 
 
 def render(page: Path, pdf: Path) -> None:
@@ -816,6 +828,23 @@ def destinations(pdf: Path) -> dict[str, int]:
         if match := re.match(r'^\s*(\d+)\s+\[.*\]\s+"(.*)"\s*$', line):
             found[match[2]] = int(match[1])
     return found
+
+
+def compress(raw: Path, pdf: Path) -> None:
+    """Write ``raw`` to ``pdf`` with its objects in compressed object
+    streams (decision PDF-20), check the result with ``qpdf --check`` and
+    refuse it when it is :data:`MAX_PDF_KB` or larger."""
+    result = subprocess.run(["qpdf", *QPDF_OPTIONS, str(raw), str(pdf)], capture_output=True, text=True)
+    if result.returncode:
+        raise BuildError(f"qpdf failed on {raw.name}: {(result.stderr or result.stdout).strip()}")
+    result = subprocess.run(["qpdf", "--check", str(pdf)], capture_output=True, text=True)
+    if result.returncode:
+        raise BuildError(f"qpdf --check found problems in {pdf.name}: {(result.stderr or result.stdout).strip()}")
+    size = pdf.stat().st_size
+    if size >= MAX_PDF_KB * 1024:
+        raise BuildError(f"{pdf.name} is {size / 1024:,.0f} KiB after compression; the limit is "
+                         f"{MAX_PDF_KB:,} KiB, as the repository's check-added-large-files hook refuses "
+                         "larger files. Make the document shorter or split it.")
 
 
 @dataclass
@@ -926,7 +955,7 @@ def build_document(document: Document, out_dir: Path = DEFAULT_OUT, keep_html: b
     out_dir.mkdir(parents=True, exist_ok=True)
     target = out_dir / document.output_name
     with tempfile.TemporaryDirectory(prefix=f"{document.key}-", dir=out_dir) as work:
-        page, pdf = Path(work) / f"{facts.doc_id}.html", Path(work) / document.output_name
+        page, pdf = Path(work) / f"{facts.doc_id}.html", Path(work) / f"raw-{document.output_name}"
         pages: dict[str, int] = {}
         for _ in range(MAX_PASSES):
             page.write_text(page_html(pages), encoding="utf-8")
@@ -941,11 +970,36 @@ def build_document(document: Document, out_dir: Path = DEFAULT_OUT, keep_html: b
             pages = new
         else:
             raise BuildError(f"the contents' page numbers did not settle after {MAX_PASSES} passes")
-        shutil.move(str(pdf), target)
+        compressed = Path(work) / document.output_name
+        compress(pdf, compressed)
+        shutil.move(str(compressed), target)
         if keep_html:
             shutil.copyfile(page, out_dir / page.name)
     return Built(target, [(level, number, text, pages[anchor]) for level, anchor, number, text in entries],
                  [(h.number, h.text) for part in parts for h in part.headings], figures)
+
+
+def page_count(pdf: Path) -> int:
+    result = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True)
+    match = re.search(r"^Pages:\s+(\d+)", result.stdout, re.MULTILINE)
+    if result.returncode or not match:
+        raise BuildError(f"pdfinfo failed: {result.stderr.strip()}")
+    return int(match[1])
+
+
+_INDEX_ROW = re.compile(r"^(\| \[[^\]]+\]\((?P<name>[^)]+\.pdf)\) \|[^|]*\| )(?P<pages>\d+)( \|)", re.MULTILINE)
+
+
+def record_pages(index: Path, pages: dict[str, int]) -> None:
+    """Write the page count of each PDF just built into the table of
+    ``docs/pdf/README.md`` (decision PDF-22)."""
+    text = index.read_text(encoding="utf-8")
+    missing = set(pages) - {match["name"] for match in _INDEX_ROW.finditer(text)}
+    if missing:
+        raise BuildError(f"{index}: no row for {', '.join(sorted(missing))}")
+    new = _INDEX_ROW.sub(lambda m: f"{m[1]}{pages.get(m['name'], m['pages'])}{m[4]}", text)
+    if new != text:
+        index.write_text(new, encoding="utf-8")
 
 
 def build(document: Document, out_dir: Path = DEFAULT_OUT, keep_html: bool = False) -> Path:
@@ -969,10 +1023,14 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{key}: {sources[0]}{more} -> {document.output_name}")
         return 0
     keys = list(DOCUMENTS) if args.all else args.doc
+    pages = {}
     try:
         for key in keys:
             path = build(DOCUMENTS[key], args.out, args.keep_html)
-            print(f"{key}: {path}")
+            pages[path.name] = page_count(path)
+            print(f"{key}: {path} ({pages[path.name]} pages, {path.stat().st_size / 1024:,.0f} KiB)")
+        if args.out.resolve() == COMMITTED.resolve():
+            record_pages(COMMITTED / "README.md", pages)
     except BuildError as exc:
         print(f"build_pdf_docs: {exc}", file=sys.stderr)
         return 1

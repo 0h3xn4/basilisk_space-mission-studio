@@ -220,7 +220,14 @@ relative to `SpaceMissionStudio/` unless they start with `.github/`.
      `## X.Y.Z (YYYY-MM-DD)`, dated today in UTC, with a one-paragraph
      summary first (the release notes use it). List every item.
   4. Update the release records: HISTORY, SRelD, and the others
-     `releasing.md` sections 3 and 4 name.
+     `releasing.md` sections 3 and 4 name. Commit them (`-s`).
+     Then rebuild the PDF editions from that commit and commit them
+     (decision PDF-22):
+     `python scripts/build_pdf_docs.py --all --out docs/pdf && git add docs/pdf && git commit -s -m "Rebuild the PDF editions for X.Y.Z"`.
+     It needs pandoc, Node.js with Playwright, poppler-utils and qpdf
+     (`apt-get install qpdf`); if one is missing and cannot be
+     installed, stop, publish nothing and report it.
+     `tests/test_pdf_docs.py` fails while a cover shows the old version.
   5. Run the checks and
      `python packaging/release_check.py --commit "$(git rev-parse HEAD)" --tags "$(git ls-remote --tags origin)"`.
      It must pass. Commit (`-s`), pull with rebase, push.

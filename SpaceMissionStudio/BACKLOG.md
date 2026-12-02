@@ -58,29 +58,38 @@
 ### PDF editions with each release
 
 The owner's request of 2026-12-01: attach the PDF editions to each release.
+The 22 PDFs are in the repository since decision PDF-21 (`docs/pdf/`),
+and the release pull request rebuilds them (decision PDF-22). Thus the
+release workflow attaches the committed files and builds nothing
+(decision PDF-23).
 
-- **REL-PDF-01: PDF editions in the release workflow.** About 4 hours.
-  After: none. Goal: The release workflow
-  (`.github/workflows/spacemissionstudio-release.yml`) installs pandoc,
-  Node.js with Playwright's Chromium and poppler-utils, runs `python
-  scripts/build_pdf_docs.py --all`, attaches each PDF to the release and
-  adds it to `SHA256SUMS-linux`. A failed PDF build fails the release
-  (no partial set). Files:
+- **REL-PDF-01: PDF editions in the release workflow.** About 1.5 hours.
+  After: none. Goal: the release workflow
+  (`.github/workflows/spacemissionstudio-release.yml`) attaches the 22
+  committed files `SpaceMissionStudio/docs/pdf/SMS-*.pdf` of the tagged
+  commit to the release and adds them to `SHA256SUMS-linux`. It installs
+  no PDF tool: the PDFs are not built on the runner. CI passed on the
+  tagged commit, so each cover shows the release's version (decision
+  PDF-22). The workflow checks that each PDF that
+  `scripts/build_pdf_docs.py --list` names is there; a missing one fails
+  the release (no partial set). Files:
   `.github/workflows/spacemissionstudio-release.yml`. Tests: a dry run
   of the workflow by hand (`workflow_dispatch` without publish) lists
-  the PDFs; `tests/test_pdf_docs.py` still passes. Done when: the tests
-  above pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated; the PDFs are on a test release with
-  their checksums.
+  the PDFs and their checksums; `tests/test_pdf_docs.py` still passes.
+  Done when: the tests above pass; the checks of `CLAUDE.md` pass;
+  golden files unchanged; CHANGELOG and decisions updated; the PDFs are
+  on a test release with their checksums.
 
-- **REL-PDF-02: PDF editions in the release records and check.** About 4
-  hours. After: REL-PDF-01. Goal: `packaging/release_check.py` expects
-  the PDFs; `docs/developer/releasing.md` lists them; `CLAUDE.md`'s
-  release procedure counts the new number of files (it says eleven
-  today). Files: `packaging/release_check.py`,
-  `docs/developer/releasing.md`, `CLAUDE.md`. Tests:
-  `tests/test_release_check.py`: a release without the PDFs fails the
-  check. Done when: the tests above pass; the checks of `CLAUDE.md`
+- **REL-PDF-02: PDF editions in the release records and check.** About
+  1.5 hours. After: REL-PDF-01. Goal: `packaging/release_check.py`
+  expects the 22 PDFs on the release; `packaging/release_notes.py` lists
+  them under the downloads; `docs/developer/releasing.md` section 6 and
+  `CLAUDE.md`'s release procedure count the new number of files (they
+  say eleven today). Files: `packaging/release_check.py`,
+  `packaging/release_notes.py`, `docs/developer/releasing.md`,
+  `CLAUDE.md`. Tests: `tests/test_release_check.py`: a release without
+  the PDFs fails the check; `tests/test_release_notes.py`: the notes
+  list them. Done when: the tests above pass; the checks of `CLAUDE.md`
   pass; golden files unchanged; CHANGELOG and decisions updated; the
   next release has the PDFs.
 
@@ -1444,7 +1453,8 @@ owner has answered the plan's open questions.
   security analysis) get PDFs too (in `LEFT_OUT` today)? About 2 hours
   for each yes. The owner answered the first question on 2026-12-01:
   the release attaches the PDFs (REL-PDF-01 and REL-PDF-02 in "Next
-  release").
+  release"), and the PDFs are in the repository, in `docs/pdf/`
+  (decisions PDF-20 to PDF-23).
 
 ## Done
 

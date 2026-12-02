@@ -142,9 +142,10 @@ git diff --exit-code -- compliance/docs
 
 **The PDF editions.** `scripts/build_pdf_docs.py` prints a document as a
 PDF (decisions PDF-1, PDF-8 and PDF-14). It needs pandoc, Node.js with the
-`playwright` package and its Chromium, and poppler's `pdfinfo`. Nothing
-is fetched during the build. The PDFs go to `build/pdf/`, which git
-ignores:
+`playwright` package and its Chromium, poppler's `pdfinfo` and qpdf
+(`apt-get install qpdf`). qpdf compresses each PDF; the build stops when
+one is 10 000 KiB or larger (decision PDF-20). Nothing is fetched during
+the build. The PDFs go to `build/pdf/`, which git ignores:
 
 ```bash
 python scripts/build_pdf_docs.py --doc icd            # build/pdf/SMS-ICD.pdf
@@ -164,6 +165,20 @@ python scripts/build_pdf_docs.py --list               # the registered documents
 | `io-formats` | SMS-IOF, Input and Output Formats | `docs/reference/io-formats.md` |
 | `developer` | SMS-DEV, Developer Guide | `docs/developer/` except the decision and progress logs |
 | `srs`, `csd`, `sdd`, `sum`, `sdp`, `spap`, `smp`, `sverp`, `svalp`, `suitp`, `svs`, `svr`, `srf`, `spamr`, `sreld` | SMS-SRS to SMS-SRelD, the other ECSS documents | `compliance/docs/<name>.md`; annex RD1 of the SDD, the SUITP and the SVS: `SDD_components.md`, `SUITP_test_cases.md`, `SVS_test_cases.md` |
+
+The PDFs of the last release are in the repository, in
+[`docs/pdf/`](../pdf/README.md) (decision PDF-21). Each release rebuilds
+them after the version step ([Releasing](releasing.md), section 3):
+
+```bash
+python scripts/build_pdf_docs.py --all --out docs/pdf   # also writes the page counts into docs/pdf/README.md
+```
+
+`tests/test_pdf_docs.py` checks them (decision PDF-22). It fails when a
+PDF of the builder is not in `docs/pdf/` or is 10 000 KiB or larger. It
+also fails when a cover shows another version than `pyproject.toml`. Do not rebuild them
+between releases. Then they match the release, and the Markdown is the
+current text.
 
 Put a new page of these folders or of `compliance/docs` in `DOCUMENTS`,
 or in `LEFT_OUT` with the reason. `tests/test_pdf_docs.py` fails until
