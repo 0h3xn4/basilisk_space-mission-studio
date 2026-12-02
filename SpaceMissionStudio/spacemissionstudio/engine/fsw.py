@@ -423,10 +423,13 @@ def build_css_sun_estimation(scSim, task_name: str, tag: str, sc_object, css_sen
     "none" gives its copy the same fault (:func:`_set_css_fault`). When
     ``sensor_models`` (``{sensor.name: module}`` from
     :func:`attach_sensors`) and ``seed_links`` are given, the pair
-    ``(copy, sensor module)`` is appended to ``seed_links``:
+    ``(copy, sensor module)`` of each sensor is appended to
+    ``seed_links``, with a fault or without (decision SF-5):
     ``engine.seeds.link_seeds`` then gives the copy the sensor's own seed,
-    so it draws the same noise and the same random fault values. A copy of
-    a sensor without a fault is built as before.
+    so it draws the same noise and the same random fault values. Before,
+    a copy of a sensor without a fault kept Basilisk's default seed (no
+    task holds it, so ``seeds.assign_rng_seeds`` does not reach it), and
+    the noisy copies drew the same noise.
     Returns ``cssWlsEst.navStateOutMsg`` (``NavAttMsg``-typed, directly
     compatible with ``sunSafePoint.sunDirectionInMsg`` -- see
     :func:`build_guidance`'s ``sun_direction_override_msg`` parameter).
@@ -483,8 +486,8 @@ def build_css_sun_estimation(scSim, task_name: str, tag: str, sc_object, css_sen
             css.albedoInMsg.subscribeTo(albedo_msgs[sensor.name])
         if has_fault(sensor):  # the fault reaches the estimate (decision SF-1)
             _set_css_fault(css, sensor.params, tag, sensor.name)
-            if sensor_models and seed_links is not None and sensor.name in sensor_models:
-                seed_links.append((css, sensor_models[sensor.name]))
+        if sensor_models and seed_links is not None and sensor.name in sensor_models:
+            seed_links.append((css, sensor_models[sensor.name]))  # the sensor's own seed, fault or not (SF-5)
         css_devices.append(css)
 
     constellation = coarseSunSensor.CSSConstellation()

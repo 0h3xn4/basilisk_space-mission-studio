@@ -3140,3 +3140,15 @@ One existing test changed its expected list only (decisions TR-21, TR-22).
 | `tests/gui/test_workspace.py::test_the_view_analyses_and_tools_commands` | the View commands' labels, in order | the same, with "How Was This Computed?" after "Calculation" | A new View command, View > How Was This Computed? (`Ctrl+Shift+I`) |
 
 No test changed how it reaches a widget.
+
+## Four small fixes (2026-12-02)
+
+One existing test changed its expected string only, as the hard rules
+allow: the text it checks changed, and it checks the same thing as
+before (decision DOC-49).
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `tests/gui/test_data_panel_widget.py::test_a_failed_read_is_shown_with_retry_and_retry_reads_again` | `"Reference data: open the Reference data dialog"` | `"Reference data: open the Reference data window (Tools › Reference Data...)"` | The tooltip names the window and its menu item, as the term list does |
+
+No test changed how it reaches a widget.

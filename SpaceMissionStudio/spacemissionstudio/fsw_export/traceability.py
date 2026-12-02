@@ -30,11 +30,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-_EDITOR = "Spacecraft editor"
+_EDITOR = "Scenario > Spacecraft > (name)"  # the spacecraft's page, as the window names it
 _POINTING = f"{_EDITOR} > Attitude control > Pointing parameters"
 _GAINS = f"{_EDITOR} > Attitude control > Control gains (MRP feedback)"
-_DUMPING = f"{_EDITOR} > Power / propulsion > Momentum dumping"
-_MTB = f"{_EDITOR} > Sensors / actuators > Magnetic momentum management"
+_DUMPING = f"{_EDITOR} > Power / propulsion / link budget > Momentum dumping"
+_MTB = f"{_EDITOR} > Power / propulsion / link budget > Magnetic momentum management"
 
 
 @dataclass(frozen=True)
@@ -79,7 +79,7 @@ MODULE_FIELDS: dict[tuple[str, str], Source] = {
 
 # The fixed configuration messages, by payload type.
 CONSTANT_MESSAGES: dict[str, Source] = {
-    "VehicleConfig": Source("inertia_kg_m2", f"{_EDITOR} > Orbit / mass > Principal moments of inertia",
+    "VehicleConfig": Source("inertia_kg_m2", f"{_EDITOR} > Orbit / mass > Center of mass and moments of inertia",
                             "plus each flexible solar array's undeflected inertia (engine.solar_arrays)"),
     "RWArrayConfig": Source("actuators[kind=reaction_wheel].params", f"{_EDITOR} > Sensors / actuators",
                             "through Basilisk's simIncludeRW.rwFactory"),

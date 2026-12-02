@@ -249,4 +249,4 @@ def test_a_failed_read_is_shown_with_retry_and_retry_reads_again(panel, monkeypa
     panel.show_files(list(_FILES), "2.12.0")
     assert not panel.retry_button.isVisible()
     items.refresh(list(_FILES), "2.12.0")
-    assert items.data_button.toolTip() == "Reference data: open the Reference data dialog"
+    assert items.data_button.toolTip() == "Reference data: open the Reference data window (Tools › Reference Data...)"

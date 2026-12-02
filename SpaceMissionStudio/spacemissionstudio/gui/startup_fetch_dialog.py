@@ -191,8 +191,9 @@ def choice_boxes() -> tuple[QCheckBox, QCheckBox, QCheckBox]:
     space_weather.setChecked(True)
     space_weather.setToolTip(
         f"From {weather.source}. The file is checked before it replaces the current one, which is kept "
-        "for rollback (Reference data dialog). Downloads a real F10.7/Ap CSV, refreshed every time you agree. The Propagation Setup "
-        "dialog's Local file field pre-fills with it automatically once fetched."
+        "for rollback (the Reference data window, Tools › Reference Data...). Downloads a real F10.7/Ap CSV, refreshed "
+        "every time you agree. The Local file field of Scenario › Environment pre-fills with it automatically once "
+        "fetched."
     )
 
     from ..engine import earth_orientation as eo

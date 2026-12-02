@@ -17,6 +17,49 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-02: the sun-sensor copies draw their sensors' noise; template 43's note (decisions SF-5 and SAF-7)
+
+**Results change only for a scenario that uses the Sun-heading estimate
+with noisy sun sensors. No template does, so no golden file changes.
+The scenario hashes of template 43 change.**
+
+The flight software's copies of the sun sensors
+(`fsw_params.use_css_estimation`) kept Basilisk's default seed unless
+the sensor had a fault (SF-1, SF-2): no task holds them, so
+`seeds.assign_rng_seeds` did not reach them. Every noisy copy drew the
+same noise, and none drew the noise of its sensor's reading (audit E5).
+Now each copy has its sensor's seed (decision SF-5).
+
+Affected outputs, for such a scenario:
+`<spacecraft>.sun_heading_body_estimated` and the attitude it steers.
+The sensors' own readings do not change.
+
+| Case | Output | Before | After |
+|---|---|---|---|
+| Template 14 for 0.005 day, css-1 and css-2 with `noise_std` 0.05 | final `sun_heading_body_estimated` | [0.028048330976108794, 0.029070690552563824, 0.9991837599161887] | [-0.05666012491591252, -0.020578231776128855, 0.9981814297117939] |
+| same | final `attitude_sigma_BN` | [0.4238782400217739, 0.37391032006023767, -0.18975457648298383] | [0.4224163863676042, 0.3757004723060983, -0.1882628087261542] |
+
+Template 43's description said to give the mesh's full path after
+Save As in another folder; Save As copies the mesh (SAF-3), and the
+note now says so (decision SAF-7, the owner's choice of 2026-12-01).
+The description is part of the saved text and of the scenario's
+canonical JSON, so both of its hashes in
+`tests/data/scenario_hashes.json` change (2 values). Its golden file
+holds neither hash and does not change.
+
+| Template | Hash | Before | After |
+|---|---|---|---|
+| 43 3D model | saved text SHA-256 | `386d584c7531...` | `64ec75e2a648...` |
+| 43 3D model | scenario SHA-256 | `f98f0dc84d91...` | `c9dbaf681974...` |
+
+How it was checked: the full test suite with the golden comparison of
+every template; the templates were searched for `use_css_estimation`
+(only template 14, whose sun sensors have no noise).
+`tests/test_sensor_faults_in_fsw.py::test_noisy_copies_without_a_fault_each_draw_their_sensors_noise`
+fails without the change: both copies had the seed 464374481, and
+neither read its sensor's values. With the change, each copy reads its
+sensor's values sample by sample.
+
 ## 2026-11-30: sensor faults reach the flight software (decisions SF-1 to SF-4)
 
 **Results change only for a scenario with a fault in the loop. No
