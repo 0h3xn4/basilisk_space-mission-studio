@@ -921,6 +921,34 @@ every file, attached the eleven and published the release 57 minutes
 after the tag. It was never a public release without files. The record
 of the publication sets the front-page `README.md` to 2.19.0.
 
+2.20.0 was prepared on 2026-12-06 by this checklist, on
+`release/2.20.0` from `develop` at `d1616d5` (the merge of #367): the
+pull requests since the 2.19.0 tag, #357 to #362 and #364 to #367 (the
+transparency design, trace record version 2 with the equation
+catalogue, the lineage of every series, the trace of a plot point, "How
+was this computed?" with the Calculation panel's new parts, the other
+ECSS documents as PDFs, the PDF editions in the repository, the 2.19.0
+publication record, a new thermal row that validates and four small
+fixes); a minor release because it adds features. No scenario schema
+step: `spacemissionstudio/schema/` is unchanged since the tag on
+`15e3dc7`, and the file stays at version 8. `git diff
+spacemissionstudio-v2.19.0` shows template 43 changed in its
+description and its two scenario hashes recorded again; the 46 other
+templates, their 92 hashes and all 47 golden files are byte-identical.
+2.19.0's code opens all 47 templates as 2.20.0 saves them. The space
+weather was refreshed: CelesTrak answered the first connection
+(observations to 2026-12-05, updated 2026-12-06), and the golden
+outputs pass unchanged. NASA MSFC's December 2026 prediction is not
+adopted (SRelD K-55). It is the first release that rebuilds the 22 PDF
+editions in `docs/pdf/` (decision PDF-22), after its records were
+committed. The CHANGELOG heading carries 2026-12-07, the UTC day the tag
+will be made: the preparation began at 20:00 UTC on 2026-12-06, and the
+CI of the release pull request and then of `develop` runs past midnight
+UTC, and the release check wants the tag's day. By the owner's decision
+(SRelD K-45), the release pull request may be merged with CI's "Windows
+(MAX Python)" job red, for the Basilisk framework test
+`LambertInputValidation` only.
+
 <!-- check-writing: on -->
 
 ---

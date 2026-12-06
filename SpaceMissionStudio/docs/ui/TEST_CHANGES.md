@@ -3152,3 +3152,23 @@ before (decision DOC-49).
 | `tests/gui/test_data_panel_widget.py::test_a_failed_read_is_shown_with_retry_and_retry_reads_again` | `"Reference data: open the Reference data dialog"` | `"Reference data: open the Reference data window (Tools › Reference Data...)"` | The tooltip names the window and its menu item, as the term list does |
 
 No test changed how it reaches a widget.
+
+## Release 2.20.0: the space weather refreshed (2026-12-06)
+
+The bundled CelesTrak file of 2026-12-06 has observations to 2026-12-05.
+One existing GUI test changed, as at the 2.13.0 refresh. Its inventory
+fixture names the bundled space-weather file with the date range of the
+real file, because the Reference data window shows the bundled file's
+own range in that row.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `test_labels.py::test_the_reference_data_window_has_no_sideways_scroll_at_1280_by_720` (via the `_INVENTORY` fixture) | the space-weather row covers "1957-10-01 to 2041-10-31 (observed to 2026-11-18)" | "... (observed to 2026-12-05)" | The last observed day of the refreshed file; the assertion is unchanged |
+
+Four tests in `tests/test_spaceweather.py` read the new lines of the
+shipped file. Three pin its raw lines, as at the 2.13.0 refresh. NOAA
+revised its monthly forecast, so the January 2030 value is 76.5 sfu (it
+was 76.6), and the mean observed Ap is 12.82 (it was 12.83). The fourth,
+`test_a_celestrak_csv_with_forecast_rows_reads_like_the_text_file`,
+takes its day of the daily forecast on 2026-12-20, because 2026-11-20 is
+now an observed day. No test changed how it reaches a widget.
