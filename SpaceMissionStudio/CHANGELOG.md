@@ -179,6 +179,12 @@ the same results as before.
   mesh's full path after Save As in another folder. Save As copies the
   mesh since 2.19.0, and the note now says so. The template's
   two scenario hashes change with the text; no result changes.
+- **The developer tools are clear of filelock's new advisories.** On
+  the day of the release, 30 security advisories were published against
+  filelock 4.2.4, a package that pip-audit and pre-commit use. It is
+  only a developer and CI dependency and was never in the installers.
+  Its pin in `packaging/constraints-dev.txt` moves to 4.3.0, which
+  fixes them all, so the dependency audit passes again.
 
 ### Who should update
 

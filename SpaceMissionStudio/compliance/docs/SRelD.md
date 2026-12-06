@@ -199,8 +199,20 @@ spacemissionstudio-v2.19.0` (the tag, on `15e3dc7`):
 - Template 43 changed in one line (its description). The 46 other
   templates and the 47 golden files are byte-identical to those at the
   tag.
-- `packaging/` changed only in the Inno Setup script's version line.
-  `packaging/constraints.txt` is unchanged.
+- `packaging/` changed in the Inno Setup script's version line and in
+  one line of `packaging/constraints-dev.txt`: the development tool
+  filelock moves from 4.2.4 to 4.3.0.
+- `packaging/constraints.txt` is unchanged, so the installers carry the
+  same packages as 2.19.0.
+
+**Development tools:** on the release pull request's CI (job
+146233250532), pip-audit found 30 advisories against filelock 4.2.4,
+published that day. All are fixed in 4.3.0. filelock comes in through
+pip-audit and pre-commit. It is only in `packaging/constraints-dev.txt`
+and is not in the installers. The pin is now 4.3.0, and no exception is
+added. The development install resolves with it, and pip-audit, run as
+CI runs it, finds no vulnerability that `packaging/audit-exceptions.txt`
+does not accept.
 
 **Compatibility,** checked with 2.19.0's code (the tag, `15e3dc7`):
 - 2.19.0 opens all 47 templates as 2.20.0 saves them.
@@ -612,9 +624,14 @@ The bundled CelesTrak space weather is refreshed: CelesTrak's file of
 2026 prediction is not bundled (K-55). By the owner's decision of
 2026-11-19, the release pull request may be merged with CI's "Windows
 (MAX Python)" job red. This applies only to the Basilisk framework test
-`LambertInputValidation` (K-45). Basilisk is unchanged, and the
-dependency versions do not change: `packaging/` changed only in the
-Inno Setup script's version line.
+`LambertInputValidation` (K-45). Basilisk is unchanged.
+
+The versions of the packages in the installers do not change:
+`packaging/constraints.txt` is unchanged. `packaging/` changed in the
+Inno Setup script's version line and in one development pin. The pin is
+filelock 4.3.0 in `packaging/constraints-dev.txt`. pip-audit found 30
+advisories against 4.2.4 on the release pull request's CI (section
+5.1).
 
 The release pull request changes no file outside `SpaceMissionStudio/`.
 The record of the publication sets the front-page `README.md` to 2.20.0

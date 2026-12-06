@@ -16,7 +16,7 @@ cyclonedx-python-lib==11.12.0
 defusedxml==0.7.1
 distlib==0.4.4
 execnet==2.1.2
-filelock==4.2.4
+filelock==4.3.0
 identify==2.6.20
 iniconfig==2.3.1
 license-expression==30.4.4

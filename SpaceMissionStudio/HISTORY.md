@@ -23778,8 +23778,9 @@ spacemissionstudio-v2.19.0` (the tag, on `15e3dc7`):
 - Template 43 changed in one line (its description). The 46 other
   templates and all 47 golden files are byte-identical to those at the
   tag.
-- `packaging/` changed only in the Inno Setup script's version line;
-  `constraints.txt` is unchanged.
+- `packaging/` changed in the Inno Setup script's version line and in
+  one development pin (filelock, below); `constraints.txt` is
+  unchanged.
 
 Compatibility was checked with 2.19.0's code (`git archive
 spacemissionstudio-v2.19.0`): it opens all 47 templates as 2.20.0 saves
@@ -23808,3 +23809,21 @@ nothing, and `check_drds.py` found 0 problems. ruff passed.
 The 22 PDF editions in `docs/pdf/` were rebuilt from the commit of these
 records (`python scripts/build_pdf_docs.py --all --out docs/pdf`), and
 each cover shows 2.20.0 (decision PDF-22).
+
+On the release pull request #368, CI's `test` job (run 47697278916, job
+146233250532) passed every test (6845) and then failed at pip-audit.
+pip-audit found 30 advisories against filelock 4.2.4, published that
+day (CVE-2026-1443xx); all are fixed in 4.3.0, and one also in 4.2.12.
+filelock is a development tool: pip-audit (through CacheControl) and
+pre-commit (through virtualenv) need it. It is pinned only in
+`packaging/constraints-dev.txt`, and the installers do not carry it.
+The pin is now `filelock==4.3.0`; no audit exception is added, and no
+other file pins filelock. `pip install --dry-run -c
+packaging/constraints.txt -c packaging/constraints-dev.txt -e
+".[dev,gui]" pip-audit pre-commit` in a new virtual environment
+resolves with filelock 4.3.0. pip-audit 2.10.1, run as CI runs it (`-r
+packaging/constraints.txt -r packaging/constraints-dev.txt --no-deps
+--disable-pip` with the ignores of `packaging/audit-exceptions.txt`),
+found no known vulnerability (67 ignored); with the old pin it found the
+30. The 2.20.0 CHANGELOG section says so under Fixed. The PDF editions
+were built again from the commit of this change.
