@@ -10,18 +10,19 @@ CelesTrak's space weather file (CSSI format, version 1.2).
 | | |
 |---|---|
 | Source | <https://celestrak.org/SpaceData/SW-All.txt> (format: <https://celestrak.org/SpaceData/SpaceWx-format.php>) |
-| Updated | 2026-11-19 17:33 UTC |
-| Downloaded | 2026-11-19 |
-| Observed values | Daily Kp, Ap and F10.7 from 1957-10-01 to 2026-11-18 |
-| Daily forecast | CelesTrak's 45-day forecast, to 2027-01-02 |
+| Updated | 2026-12-06 19:32 UTC |
+| Downloaded | 2026-12-06 |
+| Observed values | Daily Kp, Ap and F10.7 from 1957-10-01 to 2026-12-05 |
+| Daily forecast | CelesTrak's 45-day forecast, to 2027-01-19 |
 | Monthly forecast | NOAA's monthly F10.7 forecast, from 2027-02 to 2041-10 |
-| Gap | No rows from 2027-01-03 to 2027-01-31. The MSFC prediction below covers these days. |
+| Gap | No rows from 2027-01-20 to 2027-01-31. The MSFC prediction below covers these days. |
 | Terms | CelesTrak asks only that the URL above is given, so that others can find the data and its documentation. There are no other licensing requirements (Dr. T.S. Kelso, CelesTrak). |
 
 The earlier copies:
 
 | Downloaded | Updated |
 |---|---|
+| 2026-11-19 | 2026-11-19 |
 | 2026-11-15 | 2026-11-15 |
 | 2026-11-10 | 2026-11-10 |
 | 2026-10-26 | 2026-10-25 |

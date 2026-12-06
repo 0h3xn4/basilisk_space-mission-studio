@@ -68,11 +68,12 @@ The objectives, in order:
 
 No project master schedule exists. Development is continuous and driven by
 the user's requests. Releases are made when the user decides, tagged, not
-signed (decision 11). The current release is 2.19.0, published on 2026-12-01.
+signed (decision 11). The current release is 2.20.0, prepared on 2026-12-06.
 The table gives each release with its date, newest first.
 
 | Release | Date | Contents |
 |---|---|---|
+| 2.20.0 | 2026-12-07 | Trace every number, first part: trace record version 2 with the equation catalogue, the lineage of every series, the trace of a plot point, "How was this computed?" and "Why this value?" in the Calculation panel. The 22 PDF editions in `docs/pdf`, with the fifteen other ECSS documents. The bundled space weather refreshed. The scenario file is still at schema version 8. |
 | 2.19.0 | 2026-12-01 | Sensor faults that reach the flight software. Save As that copies a scenario's own files. The strict field test with its fixes. The documents as PDF editions. The scenario file is still at schema version 8. |
 | 2.18.0 | 2026-11-30 | The operations form (Scenario › Operations, no feature hidden). A gyroscope's angle error from the time between attitude fixes in the pointing budget: the budgets section at its own version 3, which 2.17.0 and earlier do not open. The User Manual, the reference pages, the API page and the developer documents in Simplified Technical English. The scenario file is still at schema version 8. |
 | 2.17.0 | 2026-11-30 | Every feature in reach of the window: Reports › Reproduce a Bundle, the comparison's JSON export, the link budget at a geometry, the space-weather file of a run, the Tools › Pointing Budget and Tools › Scenario menus. Templates 43 to 47 and documents in Simplified Technical English. The scenario file is still at schema version 8. |
@@ -180,7 +181,7 @@ Incremental development on the `develop` line.
 - **Versioning:** semantic version (`MAJOR.MINOR.PATCH`) in
   `spacemissionstudio/__init__.py`, `pyproject.toml` and the Inno Setup
   script, set at release (`docs/developer/releasing.md`); the current
-  release is 2.19.0, and the code is at 2.19.0.
+  release is 2.20.0, and the code is at 2.20.0.
 - **Processes covered:**
   - requirements: SRS;
   - design: SDD;

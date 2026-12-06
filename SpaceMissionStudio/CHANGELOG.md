@@ -10,6 +10,29 @@ fixes bugs.
 
 ## Unreleased
 
+## 2.20.0 (2026-12-07)
+
+SpaceMissionStudio 2.20.0 is the first step towards making every number
+in the app traceable. Put the focus on a figure of a run's Overview and
+press Ctrl+Shift+I (View › How Was This Computed?), or right-click a
+row of the plots' readout and choose "Why this value?": the Calculation
+panel now shows the equation the app used, where it is explained, the
+model in effect, the code that computed it, and how the series behind
+it was made, down to Basilisk's module and message. An orbital element
+at the time cursor is even computed again, step by step, from the
+recorded position and velocity.
+
+The documents also come as PDFs now. All 22 of them, from the User
+Manual to the fifteen ECSS documents, are in `docs/pdf/` for this
+version, so you can read or print them without building anything, and
+the ECSS documents themselves are easier to read. A handful of fixes
+round it off: a new row of a thermal table is ready to use, the theme
+switch no longer reports a JSON error, noisy sun sensors in the
+Sun-heading estimate draw their own noise, and the bundled space
+weather is current again. The scenario file stays at schema version 8,
+so 2.19.0 opens every file that 2.20.0 saves, and the 47 templates give
+the same results as before.
+
 ### Added
 
 - **A plan to make every number traceable.** Testers told us the app
@@ -109,6 +132,13 @@ fixes bugs.
   each copy has its sensor's seed. Results change only for a scenario
   that uses the estimate with noisy sun sensors; no template does, so
   no template result changes (`docs/changes.md`).
+- **The bundled space weather is current again.** CelesTrak's file,
+  downloaded on 2026-12-06: observations to 2026-12-05 and CelesTrak's
+  daily forecast to 2027-01-19 (they ended on 2026-11-18 and 2027-01-02
+  in 2.13.0 to 2.19.0). CelesTrak also revised its values from
+  2026-10-10, so drag on dates from 2026-10-10 to 2027-01-19 changes.
+  Later dates use NASA MSFC's November 2026 prediction, as before, so no
+  template's results change.
 
 ### Fixed
 
@@ -149,6 +179,72 @@ fixes bugs.
   mesh's full path after Save As in another folder. Save As copies the
   mesh since 2.19.0, and the note now says so. The template's
   two scenario hashes change with the text; no result changes.
+- **The developer tools are clear of filelock's new advisories.** On
+  the day of the release, 30 security advisories were published against
+  filelock 4.2.4, a package that pip-audit and pre-commit use. It is
+  only a developer and CI dependency and was never in the installers.
+  Its pin in `packaging/constraints-dev.txt` moves to 4.3.0, which
+  fixes them all, so the dependency audit passes again.
+
+### Who should update
+
+- **Anyone who has to explain a number:** a card of the run's Overview
+  and any value of a plotted series can now tell you how it came about,
+  with the equation, its reference and model page, the model in effect,
+  the code and version that computed it, and the module, message, task
+  and recording interval behind the series. "Copy JSON" gives you the
+  whole trace for a report, and "Go to" opens the parameter or the plot
+  it names.
+- **Anyone who reads the JSON records of `--out`:** the calculation
+  traces move to trace record version 2. Each trace now names its
+  equation, the model in effect and the code, and its inputs link to
+  what they name. Every key they had stays, and `--explain` prints the
+  same text as before.
+- **Anyone who wants the documents on paper or offline:** the 22 PDF
+  editions are in `docs/pdf/` and show 2.20.0 on their cover.
+- **Anyone who builds a thermal model in the forms:** Add now puts a
+  row that is valid at once in each thermal table.
+- **Anyone who studies noisy sun sensors in the Sun-heading estimate:**
+  each copy now draws its own sensor's noise, so run such a scenario
+  again. No template uses noisy sun sensors in the estimate.
+- **Anyone who runs drag studies near today's date:** the bundled space
+  weather now has observations to 2026-12-05.
+- **Everyone else:** the 47 templates give their golden outputs
+  unchanged, byte for byte. Only template 43's note changed.
+- **Compatibility:** the scenario file stays at schema version 8 and a
+  spacecraft's budgets section at its own version 3, so 2.19.0 and
+  2.20.0 open each other's files. The batch summary keeps format 1.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.20.0_amd64.deb` replaces 2.19.0; on Windows, run
+  the 2.20.0 setup over 2.19.0. Check each against `SHA256SUMS-linux` or
+  `SHA256SUMS-windows`, or its signed provenance with `gh attestation
+  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`.
+
+### Known limits
+
+- **"How was this computed?" reaches only part of the window so far.**
+  It works on the cards of the run's Overview and on the plots'
+  readout. The budgets, the lifetime, the dashboard, the timeline and
+  the other pages get it in the next steps of "Trace every number", and
+  so do a trace file in the run folder and a calculation report.
+- **The pointing budget still adds up the numbers you give.** It does
+  not measure the errors of a run yet.
+- **One CI check of the Basilisk framework is still red on Windows,** as
+  in 2.19.0. The framework test
+  `LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling`
+  fails in the "Windows (MAX Python)" job with the MSVC 19.52 compiler.
+  It belongs to the framework, which SpaceMissionStudio never changes,
+  and the installers carry Basilisk 2.12.0 from PyPI.
+- **NASA MSFC's December 2026 prediction is not bundled yet.** The app
+  still carries the November 2026 issue for dates after CelesTrak's
+  forecast. A newer issue moves the drag of long runs, so adopting it
+  is a decision of its own. You can set your own file with **MSFC
+  prediction** on Scenario › Environment.
+- **pillow stays at 12.2.0,** the highest the qualified Basilisk allows;
+  its accepted advisories are listed, with the reason, in
+  `packaging/audit-exceptions.txt`.
+- **The PDF editions match this release.** Between releases, the
+  Markdown files are the current text.
 
 ## 2.19.0 (2026-12-01)
 
