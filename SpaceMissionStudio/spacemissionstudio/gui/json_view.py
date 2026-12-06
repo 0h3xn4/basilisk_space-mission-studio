@@ -109,6 +109,7 @@ class ScenarioJsonView(QWidget):
         self.error = ""
         self._dirty = False
         self._setting = False
+        self._text = ""  # the text as last shown or applied: a change of format only (a theme) is no edit
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.setInterval(500)  # [ms] after the last keystroke
@@ -133,6 +134,7 @@ class ScenarioJsonView(QWidget):
         self._setting = True
         try:
             self.edit.setPlainText(text)
+            self._text = text
         finally:
             self._setting = False
         block = self.edit.document().findBlockByNumber(min(line, self.edit.document().blockCount() - 1))
@@ -221,9 +223,11 @@ class ScenarioJsonView(QWidget):
         set_role(self.cursor_problem, tone=tone)
 
     def reset(self) -> None:
-        """Forget an edit not applied (another scenario was opened)."""
+        """Forget an edit not applied (another scenario was opened). The text stays until the page is
+        shown again; it is no edit any more."""
         self._timer.stop()
         self._dirty = False
+        self._text = self.edit.toPlainText()
         self._set_error("", None)
 
     def _on_discard(self) -> None:
@@ -237,7 +241,10 @@ class ScenarioJsonView(QWidget):
             self._apply()
 
     def _on_text_changed(self) -> None:
-        if self._setting:
+        """An edit of the text. ``textChanged`` also comes when only the format changes (the highlighter's
+        new colours after a theme switch): a text equal to the one shown is no edit, so an empty page or a
+        page not shown since the form changed is not applied."""
+        if self._setting or (not self._dirty and self.edit.toPlainText() == self._text):
             return
         self._dirty = True
         self._timer.start()
@@ -254,6 +261,7 @@ class ScenarioJsonView(QWidget):
             self.edit.set_diagnostics(json_refactor.unknown_keys(self.edit.toPlainText()))  # where, when it is a key
             return
         self._dirty = False
+        self._text = self.edit.toPlainText()
         self._set_error("", None)
         self.applied.emit(scenario)
 

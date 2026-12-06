@@ -147,9 +147,40 @@ def test_momentum_managements_magnetometer_spikes_with_the_sensors_seed():
 @pytest.mark.requires_basilisk
 def test_a_sensor_without_a_fault_leaves_the_flight_software_as_before():
     """"none" spelled out changes nothing: the estimate is the same as with
-    no fault_mode at all, and no copy takes a sensor's seed."""
+    no fault_mode at all. Each copy takes its sensor's seed, fault or not
+    (decision SF-5)."""
     service, nominal = _css_run(None)
-    assert service._seed_links == []
+    sensors = service.scenario.spacecraft[0].sensors
+    assert len(service._seed_links) == sum(s.kind == "coarse_sun_sensor" for s in sensors)
     _, explicit = _css_run({"fault_mode": "none"})
     assert np.array_equal(nominal.series["sat-1.sun_heading_body_estimated"].data,
                           explicit.series["sat-1.sun_heading_body_estimated"].data)
+
+
+@pytest.mark.requires_basilisk
+def test_noisy_copies_without_a_fault_each_draw_their_sensors_noise():
+    """Two noisy sun sensors without a fault: each copy of the estimate has
+    its own sensor's seed, so it reads the noise the user sees, and the two
+    copies draw different noise. Before, each copy kept Basilisk's default
+    seed (no task holds it), and every copy drew the same noise (audit E5,
+    decision SF-5)."""
+    from spacemissionstudio.engine.service import SimulationService
+
+    scenario = load_scenario(next(_TEMPLATES.glob("14_*.json")))
+    scenario.sim_settings.duration_days = 0.005  # [day]
+    for sensor in scenario.spacecraft[0].sensors[:2]:
+        sensor.params["noise_std"] = 0.05  # [-] of the full output
+    service = SimulationService(scenario)
+    service.build(initialize=False)
+    copies = service._css_estimation_devices[0][:2]
+    recorders = [copy.cssDataOutMsg.recorder() for copy in copies]
+    for recorder in recorders:
+        service.scSim.AddModelToTask(service.dyn_task_name, recorder)
+    service.initialize()
+    result = service.run()
+
+    seeds = [copy.RNGSeed for copy in copies]
+    assert seeds == [service._rng_seeds["sat-1_css-1"], service._rng_seeds["sat-1_css-2"]]
+    assert seeds[0] != seeds[1]
+    for name, recorder in zip(("css-1", "css-2"), recorders, strict=True):
+        assert np.array_equal(np.array(recorder.OutputData), result.series[f"sat-1.sensor.{name}"].data[:, 0])

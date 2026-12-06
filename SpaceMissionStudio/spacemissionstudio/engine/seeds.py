@@ -85,10 +85,11 @@ def assign_rng_seeds(sim, base: int) -> dict[str, int]:
 
 
 def link_seeds(links, seeds: dict[str, int]) -> None:
-    """Give each flight-software copy of a faulted sensor the seed of the
-    sensor itself (decision SF-1). ``links`` holds ``(copy, sensor)``
-    pairs (``engine.fsw.build_css_sun_estimation``,
-    ``build_mtb_desaturation``). Call it after the seeds are assigned or
+    """Give each flight-software copy of a sensor the seed of the sensor
+    itself (decisions SF-1 and SF-5: every sun sensor of the Sun-heading
+    estimate, the faulted magnetometer of momentum management).
+    ``links`` holds ``(copy, sensor)`` pairs
+    (``engine.fsw.build_css_sun_estimation``, ``build_mtb_desaturation``). Call it after the seeds are assigned or
     dispersed and before the models' ``Reset``: the copy then draws the
     same noise and the same random fault values as the sensor. A copy that
     is a model of a task (the magnetometer of momentum management) gets

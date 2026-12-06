@@ -125,6 +125,18 @@ def test_a_template_s_own_mesh_goes_under_the_new_folder_and_the_scenario_names_
     assert not plan.refused
 
 
+def test_template_43_s_note_says_what_save_as_does(tmp_path):
+    """The template's note names the copy that Save As makes (the path of
+    the test above). It said to give the mesh's full path after Save As,
+    which is not needed since Save As copies the mesh (decisions SAF-3 and
+    SAF-7)."""
+    scenario = load_scenario(TEMPLATE_43)
+    note = scenario.description.split("Note:")[1]
+    assert "full path" not in note and "import it again" not in note
+    _plan, copied = sf.copy_for_save(scenario, TEMPLATES_DIR, tmp_path)
+    assert f"Save As in another folder copies the mesh to {copied[0].saved_reference} there" in note
+
+
 def test_copy_for_save_refuses_a_different_file_in_the_way_and_copies_nothing(tmp_path):
     scenario, path = _own_scenario(tmp_path / "old")
     new = tmp_path / "new"

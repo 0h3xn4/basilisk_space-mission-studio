@@ -139,7 +139,7 @@ class RoeFormationDialog(QDialog):
         self.control_law_combo.setToolTip(
             "Impulsive: the tool plans along-track and cross-track burns with a J2 model, in sunlight only. "
             "Continuous: Basilisk's meanOEFeedback thrusts whenever the error asks for it. Tolerances and gain "
-            "keep their defaults and can be changed in the follower's Spacecraft editor.")
+            "keep their defaults and can be changed on the follower's page, Scenario › Spacecraft › (name).")
         spacecraft_form.addRow("Control law", self.control_law_combo)
         layout.addWidget(spacecraft_group)
 

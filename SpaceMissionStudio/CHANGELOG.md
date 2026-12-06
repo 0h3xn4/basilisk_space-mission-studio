@@ -102,6 +102,13 @@ fixes bugs.
   docstring quoted `<template name>` hid the rest of
   `SUITP_test_cases.md` in the PDF, and the quoted words on GitHub. The
   generator now writes such a `<` so that it shows as typed.
+- **Noisy sun sensors in the Sun-heading estimate draw their own
+  noise.** The flight software's copies of the sun sensors kept one
+  shared seed unless the sensor had a fault, so all noisy copies drew
+  the same noise, and none drew the noise the sensor reading shows. Now
+  each copy has its sensor's seed. Results change only for a scenario
+  that uses the estimate with noisy sun sensors; no template does, so
+  no template result changes (`docs/changes.md`).
 
 ### Fixed
 
@@ -122,6 +129,26 @@ fixes bugs.
   line says so and nothing is added. The buttons now name their row
   ("Add heat pipe", "Remove heat pipe"), since one tab holds several
   tables.
+- **Switching the theme no longer reports a JSON error.** With a
+  scenario open, View › Theme added "JSON view: line 1, column 1:
+  Expecting value" to Problems. The new colours of the JSON text counted
+  as an edit, and the JSON page, still empty, was applied. Worse, a JSON
+  page that had not been shown since a form edit could put the older
+  text back. Now only a change of the text itself is an edit.
+- **More texts name the place as the window does.** The status bar's
+  reference data tooltip, the albedo-map warning of the thermal
+  analysis and the start-up download's space weather tooltip name the
+  Reference data window (Tools › Reference Data...) and Scenario ›
+  Environment. The tooltips of the ROE formation dialog and of a ground
+  station's receive gain name the spacecraft's page, Scenario ›
+  Spacecraft › (name), and its section Power / propulsion / link budget.
+  The flight-software export's `TRACEABILITY.md` names the same page,
+  and the right section for the momentum dumping, the magnetic momentum
+  management and the inertia.
+- **Template 43's note is right about Save As.** It said to give the
+  mesh's full path after Save As in another folder. Save As copies the
+  mesh since 2.19.0, and the note now says so. The template's
+  two scenario hashes change with the text; no result changes.
 
 ## 2.19.0 (2026-12-01)
 

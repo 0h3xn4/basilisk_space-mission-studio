@@ -269,7 +269,7 @@ def build(result, sc_name: str, central_body: str, facets, map_path=None, arrays
         map_path = albedo_map_path(central_body)
         if map_path is None:
             warnings.append(f"{central_body}'s albedo map is not installed: the mean albedo is used "
-                            "(download it from the Reference data dialog)")
+                            "(download it in the Reference data window, Tools › Reference Data...)")
     if dcm_pn is None:
         warnings.append(f"{central_body}'s orientation was not recorded: the albedo map is read as if the planet "
                         "did not turn; use a constant albedo coefficient")
