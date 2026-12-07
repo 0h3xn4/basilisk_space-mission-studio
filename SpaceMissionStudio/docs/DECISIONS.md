@@ -9079,6 +9079,21 @@ Design `docs/developer/transparency-design.md` sections 5.4 and 7.
   report is not a PDF: the app has no PDF writer, and the HTML prints.
   **Why:** one source (the record) for the file and the report keeps
   them equal; Markdown suits a repository, HTML a reviewer.
+- **Decision TR-40: discoverability, names and the help page.** The
+  dock's title and the View command's label are "Trace" (decision
+  TR-22); the command id `view.calculation` and the dock's object name
+  `calculationDock` stay, so a saved layout and the shortcuts keep
+  working. View › Trace takes the palette words "calculation", "why",
+  "equation", "source" and "provenance"; How Was This Computed? had
+  them (TR-21). The help page is a model page,
+  `docs/models/how-spacemissionstudio-computes.md`, so `sync_help.py`
+  bundles it with the others and the Help window opens it as it opens a
+  model page; **Help › How SpaceMissionStudio Computes**
+  (`help.how_computes`) opens it with its own title. The User Manual,
+  the model pages and the feature-access page say "Trace panel". Two
+  GUI tests reach the panel by its new name (`docs/ui/TEST_CHANGES.md`).
+  **Why:** one place for help pages; the panel's name says what it
+  shows.
 
 ## The project file, PROJ-03: the command line and the ICD (2026-12-07)
 

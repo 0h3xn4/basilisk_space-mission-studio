@@ -89,7 +89,7 @@ run is centred on, or the Earth's. The trace says which.
 Where to see the traces:
 
 - `run --explain` prints the figures and their traces after the run.
-- In the app, click a card of **Results › Overview**. The **Calculation**
+- In the app, click a card of **Results › Overview**. The **Trace**
   panel shows the trace of its figure.
 - `tests/test_trace.py` computes each figure again from the inputs of its
   trace alone.

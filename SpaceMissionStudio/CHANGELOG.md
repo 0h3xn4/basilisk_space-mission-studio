@@ -145,6 +145,13 @@ fixes bugs.
   `calculation_report.html` you can open in any browser or attach to a
   review. `spacemissionstudio run --out-dir DIR --explain` writes the
   same two files into `DIR`.
+- **The Calculation panel is now the Trace panel, and Help explains the
+  whole chain** (TR-R1a-26). View › Calculation is now **View ›
+  Trace**. Typing "why", "trace", "how computed", "equation", "source"
+  or "provenance" in `Ctrl+K` finds **How was this computed?**. The new
+  page **Help › How SpaceMissionStudio Computes** walks from the
+  scenario through the build and the run to the results, with a link to
+  the model page of each step.
 - **`spacemissionstudio project export` and `project import`**
   (PROJ-03). `project export FOLDER` writes the scenarios of a folder to
   `FOLDER/<name>.smsproj` (`--out` for another file, `--results` for

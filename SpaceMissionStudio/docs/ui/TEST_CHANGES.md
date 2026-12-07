@@ -3177,6 +3177,18 @@ thing as before.
 
 No test changed how it reaches a widget.
 
+## The Calculation panel is the Trace panel (2026-12-07)
+
+Two existing tests reach the panel by its name, and the name changed
+(slice TR-R1a-26, decisions TR-22 and TR-40): View › Calculation is
+View › Trace, and the dock's title is "Trace". Each checks the same
+thing as before.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `tests/gui/test_shell_chrome.py` (the dock title bars' buttons) | `(window.calculation_dock, "Calculation", "")` | `(window.calculation_dock, "Trace", "")` | The dock's new title, in its buttons' names |
+| `tests/gui/test_workspace.py::test_the_view_analyses_and_tools_commands` | the View commands list "Calculation"; `trigger("View", "Calculation")` | "Trace"; `trigger("View", "Trace")` | The command's new label |
+
 ## trace.json and the calculation report from the app (2026-12-07)
 
 Two existing tests list one more item (slices TR-R1a-24 and -25,

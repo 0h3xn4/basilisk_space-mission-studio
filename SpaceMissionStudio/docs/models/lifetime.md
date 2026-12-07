@@ -173,7 +173,7 @@ Where to see the traces:
 
 - `lifetime --explain` prints them.
 - In the app, click **Show calculation** on the **Run › End of Life** tab.
-  The **Calculation** panel opens with the lifetime first.
+  The **Trace** panel opens with the lifetime first.
 - `tests/test_trace.py` computes each figure again from its trace, and
   runs the decay again from its traced inputs.
 
