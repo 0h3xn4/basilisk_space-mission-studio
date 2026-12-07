@@ -155,6 +155,12 @@ def _owner(widget: QWidget | None) -> QWidget | None:
     return widget
 
 
+def owner_of(widget: QWidget | None) -> QWidget | None:
+    """``widget``, or its nearest parent, that has the action; None when
+    none has (the Inspector follows the number selected, TR-R1a-22)."""
+    return _owner(widget)
+
+
 def explanation_for(widget: QWidget | None):
     """The explanation of ``widget``'s number, or of its nearest parent's
     with a provider; None when there is none."""

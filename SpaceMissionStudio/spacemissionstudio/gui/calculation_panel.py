@@ -145,10 +145,11 @@ def quantity_row(quantity: Quantity) -> tuple[str, str, str]:
     if unit.startswith("[") and unit.endswith("]"):
         unit = unit[1:-1]
     name = f"{quantity.name} ({quantity.symbol})" if quantity.symbol else quantity.name
-    return name, _value_text(quantity.value), "" if unit == "-" else unit
+    return name, value_text(quantity.value), "" if unit == "-" else unit
 
 
-def _value_text(value) -> str:
+def value_text(value) -> str:
+    """A trace value as the panel and the Inspector show it."""
     if value is None:
         return "-"
     return f"{value:.10g}" if isinstance(value, float) else str(value)
@@ -397,7 +398,7 @@ class CalculationPanel(QWidget):
         self.empty_label.setVisible(False)
         self.body.setVisible(True)
         self.context_label.setText(self._explanation.title if self._explanation is not None else "")
-        self.result_label.setText(f"{trace.quantity}: {trace.symbol} = {_value_text(trace.value)} {trace.unit}")
+        self.result_label.setText(f"{trace.quantity}: {trace.symbol} = {value_text(trace.value)} {trace.unit}")
         self.header_sheet.set_rows(header_rows(trace))
         entry = equations.equation(trace.equation_id)
         self.equation_title_label.setText(f"Equation: {entry.title} ({entry.id})" if entry is not None

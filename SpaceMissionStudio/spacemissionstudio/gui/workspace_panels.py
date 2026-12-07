@@ -48,6 +48,8 @@ from ..engine.findings import explanation_lines
 from ..schema.fields import FieldAt, field_at
 from . import units
 from .feedback import row_label
+from . import trace_affordance
+from .calculation_panel import value_text, quantity_row
 from .field_paths import path_of
 from .problem_location import JSON_VIEW, MISSION_SEQUENCE, PROPAGATION, SCENARIO, SPACECRAFT, locate
 from .theme import SPACE, TOKENS, icon, mono_font
@@ -194,6 +196,12 @@ class InspectorWidget(QWidget):
         self.source_sheet.setVisible(False)
         layout.addWidget(self.source_sheet)
         self.source_provider = None  # () -> (scenario, history entries), or None
+        # A number with a trace, selected (TR-R1a-22): its value, equation and inputs; the Trace panel has the rest.
+        self.trace_sheet = ValueSheet(wrap=True, note=f"The full trace: {trace_affordance.SHORTCUT}")
+        self.trace_sheet.setVisible(False)
+        layout.addWidget(self.trace_sheet)
+        self._traced: QWidget | None = None
+        self.trace = None  # the trace shown, or None
         layout.addStretch(1)
         self.form.setVisible(False)
         self.path = ""  # the inspected widget's scenario path ("" for none)
@@ -203,9 +211,14 @@ class InspectorWidget(QWidget):
         """Show ``widget``'s details when it is a field, else the empty
         state (G8: a button or tab bar showed "Value -, Allowed -, Help -")."""
         self._widget = inspected_field(widget)
+        self._traced = trace_affordance.owner_of(widget) if self._widget is None else None
         self.refresh()
 
     def refresh(self) -> None:
+        self.trace_sheet.setVisible(False)
+        self.trace = None
+        if self._widget is None and self._show_trace():
+            return
         widget = self._widget
         try:
             alive = widget is not None and widget.isVisible() is not None
@@ -242,6 +255,28 @@ class InspectorWidget(QWidget):
         self.empty_label.setVisible(False)
         self.form.setVisible(True)
 
+
+    def _show_trace(self) -> bool:
+        """The selected number's short trace (value, equation, inputs);
+        False when it has none."""
+        traced = self._traced
+        try:
+            explanation = trace_affordance.explanation_for(traced) if traced is not None else None
+        except RuntimeError:  # its C++ object was deleted
+            explanation = None
+        if explanation is None or not explanation.traces:
+            return False
+        trace = explanation.traces[0]
+        self.trace = trace
+        self.trace_sheet.title_label.setText(trace.quantity)
+        self.trace_sheet.title_label.setVisible(True)
+        rows = [("Value", value_text(trace.value), trace.unit), ("Equation", trace.equation or "-", "")]
+        self.trace_sheet.set_rows(rows + [quantity_row(quantity) for quantity in trace.inputs])
+        self.path = ""
+        for hidden in (self.empty_label, self.form, self.field_sheet, self.source_sheet):
+            hidden.setVisible(False)
+        self.trace_sheet.setVisible(True)
+        return True
 
     def _show_source(self) -> None:
         """The Source sheet of the field inspected now (none when it left)."""

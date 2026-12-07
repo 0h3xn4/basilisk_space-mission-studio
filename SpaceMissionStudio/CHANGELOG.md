@@ -119,6 +119,11 @@ fixes bugs.
   the app computed it (the Sun-synchronous inclination, for one) or you
   overrode a computed value, and which spacecraft or station it belongs
   to.
+- **The Inspector follows the number you select** (TR-R1a-22). Select a
+  card on a run's Overview, or any other number that can tell how it
+  was computed, and the Inspector shows that calculation in short: the
+  value with its unit, the equation and the inputs. Press
+  `Ctrl+Shift+I` for the full trace in the Trace panel.
 - **`spacemissionstudio project export` and `project import`**
   (PROJ-03). `project export FOLDER` writes the scenarios of a folder to
   `FOLDER/<name>.smsproj` (`--out` for another file, `--results` for

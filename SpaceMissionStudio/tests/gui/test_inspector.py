@@ -158,3 +158,43 @@ def test_a_computed_sso_inclination_names_its_value_mark(qtbot):
     computed = inspector.source_sheet.value("Computed")
     assert "Sun-synchronous inclination" in computed
     assert "Edited" not in [name for name, _value, _unit in inspector.source_sheet.rows]
+
+
+def test_a_focused_card_shows_its_trace(qtbot):
+    """Select an Overview card: the Inspector shows its trace in short (the
+    quantity, value and unit, the equation and the inputs) and names the
+    key of the full trace; a field selected after it shows the field."""
+    import sys
+    from pathlib import Path
+
+    from PySide6.QtWidgets import QLineEdit
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from test_results_overview import _result
+
+    from spacemissionstudio.gui.calculation_panel import quantity_row
+    from spacemissionstudio.gui.results_overview import ResultsOverview
+    from spacemissionstudio.gui.workspace_panels import InspectorWidget
+
+    overview = ResultsOverview()
+    inspector = InspectorWidget()
+    qtbot.addWidget(overview)
+    qtbot.addWidget(inspector)
+    with qtbot.waitSignal(overview.summarized, timeout=10000):
+        overview.set_run(_result(), "Run 1")
+    card = next(c for c in overview.cards if c.figure.key == "sat-1.lowest_link_margin")
+    trace = card.figure.trace
+    inspector.inspect(card)
+    assert inspector.trace is trace and inspector.trace_sheet.isVisibleTo(inspector)
+    assert inspector.trace_sheet.title_label.text() == trace.quantity
+    assert inspector.trace_sheet.rows[0][0] == "Value" and inspector.trace_sheet.rows[0][2] == trace.unit
+    assert inspector.trace_sheet.value("Equation") == trace.equation
+    assert inspector.trace_sheet.rows[2:] == [quantity_row(q) for q in trace.inputs] and trace.inputs
+    assert "Ctrl+Shift+I" in inspector.trace_sheet.text()
+    assert not inspector.form.isVisibleTo(inspector) and not inspector.empty_label.isVisibleTo(inspector)
+    field = QLineEdit("a value")
+    qtbot.addWidget(field)
+    inspector.inspect(field)
+    assert inspector.trace is None and not inspector.trace_sheet.isVisibleTo(inspector)
+    assert inspector.form.isVisibleTo(inspector)
+    overview.wait_for_worker()

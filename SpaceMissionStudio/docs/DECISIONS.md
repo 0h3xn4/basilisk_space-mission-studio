@@ -9023,6 +9023,16 @@ Design `docs/developer/transparency-design.md` sections 5.4 and 7.
   record of the scenario or of its history; a strong reference to the
   window from its own panel kept a closed window alive and crashed
   `tests/gui/test_workspace.py`.
+- **Decision TR-36: the Inspector's short trace.** For a selected
+  widget that is not a form field, the Inspector asks the nearest widget
+  with the action (`trace_affordance.owner_of`) for its explanation. With
+  one, it shows a value sheet titled with the quantity: Value (with the
+  unit), Equation, then the inputs as the Trace panel's rows
+  (`calculation_panel.quantity_row`), and a note naming `Ctrl+Shift+I`
+  for the full trace. Without one, it keeps its empty state. **Why:** the
+  provider of the action is the one source of a number's trace; the
+  sources, lineage, intermediates and notes stay in the Trace panel, the
+  full view.
 
 ## The project file, PROJ-03: the command line and the ICD (2026-12-07)
 
