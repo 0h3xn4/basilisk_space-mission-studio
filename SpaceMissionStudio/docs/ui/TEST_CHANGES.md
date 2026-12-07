@@ -3334,3 +3334,10 @@ No existing test changed. New tests:
   `test_the_sampling_is_chosen_on_the_page_and_kept`.
 The field editability test covers the new field through the page's
 claim of `MonteCarloConfig`.
+
+## Custom outcomes form: the dialog screen check (2026-12-07)
+
+- `tests/gui/test_dialogs_fit_the_screen.py`: the registry of dialog
+  classes also builds `monte_carlo_editor._OutcomeEditorDialog`, the
+  form of the Custom outcomes list (commit `04e85b7`). An entry added;
+  the check is the same for it as for every other dialog.
