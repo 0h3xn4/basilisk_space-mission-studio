@@ -266,14 +266,6 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
 
 About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR-3).
 
-- **In progress** (branch tr-r1b/budget-traces, 2026-12-07) — the
-  weekly run skips it. **TR-R1b-06: Thermal page action.** About 6 hours. After: TR-R1b-05,
-  TR-R1a-14. Goal: Every number of the Thermal page has the action.
-  Files: `gui/thermal_widget.py`. Tests:
-  `tests/gui/test_trace_affordance.py` claims the page. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
-
 - **TR-R1b-07: Design check traces.** About 6 hours. After: TR-R1a-14.
   Goal: Each design check's figure gets a trace and the action. Files:
   `analyses/design_checks.py`, `gui/design_checks_widget.py`. Tests:
@@ -1193,6 +1185,11 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R1b-06: Thermal page action.** Done on `tr-r1b/budget-pages` at
+  `da601f6ed` (2026-12-07, decision TR-55). The Summary, Heat flows, Heaters
+  and Radiators tables have the action; the coverage test claims the
+  page. The Notes tab's solver checks, the beta angle's range and the
+  plots are named in TR-55 with their reason.
 - **TR-R1b-05: Thermal summary traces.** Done on `tr-r1b/budget-pages`
   at `75583be6d` (2026-12-07, decision TR-54). Each node's extremes, mean,
   margins and limit status, its orbit-average heat flows, and each
