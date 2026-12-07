@@ -12,6 +12,78 @@ fixes bugs.
 
 ### Added
 
+- **The mass budget explains its figures** (TR-R1b-01). Every figure
+  of a spacecraft's mass budget now carries its calculation trace: each
+  line's growth allowance, in percent and in kilograms, and each total,
+  from the basic dry mass to the launch mass and the headroom to the
+  limit. A line's trace names the field its mass comes from; a total
+  names the figures it adds up, and a line of unknown mass shows up in
+  a note instead of quietly counting as zero.
+- **The power budget explains its figures** (TR-R1b-02). In each system
+  mode, every known figure of the static power budget now has its
+  trace: an item's effective power and its power with the margin, each
+  subsystem's sums, each bus's load through to the power its source
+  must deliver, the mode's totals and the duty-cycle average. Each
+  input points at the field of the `budgets` section it came from or at
+  the figure it was built on. A figure that is unknown still says
+  "unknown" and has no trace; the findings tell you what is missing.
+- **The pointing error budget explains its figures** (TR-R1b-03). For
+  each requirement, the share each contributor enters with, each term's
+  mean and standard deviation, each axis's sums and the requirement's
+  factor, mean, deviation, value, margin and status now carry their
+  trace, in arcsec as the page shows them. A periodic contributor's
+  share shows the window rule with its period and window; a correlated
+  group shows its own sum before the root-sum-square.
+- **Ask the Budgets area how it got its numbers** (TR-R1b-04).
+  Right-click a figure on the Power, Mass or Pointing page, or select it
+  and press `Ctrl+Shift+I`, and choose **How was this computed?**: the
+  Calculation panel opens the trace of that very cell, whether it is a
+  bus's source power, a line's growth allowance or a requirement's
+  margin. The mass totals under the table answer too. The data totals
+  of a run now carry stable ids in their traces as well.
+- **The thermal summary explains itself** (TR-R1b-05). For every case
+  of a thermal analysis, each node's lowest, highest and mean
+  temperature, its cold and hot margins and whether it stayed within
+  its limits now carry a trace, as do its orbit-average heat flows,
+  each heater's duty, energy, orbit-average and sized power, and each
+  radiator's emitted, absorbed and rejected heat. An extreme points at
+  the very sample of the solve where it happened.
+- **Ask the Thermal page how it got its numbers** (TR-R1b-06).
+  Right-click a cell of the Summary, the Heat flows, or the Heaters and
+  radiators tables, or select it and press `Ctrl+Shift+I`, and choose
+  **How was this computed?**: the Calculation panel opens that value's
+  trace for its case. A cell with an input, such as an operating range
+  or a heater's power, opens the row's main figure, whose trace names
+  the input and its field.
+
+## 2.21.0 (2026-12-08)
+
+SpaceMissionStudio 2.21.0 lets you ask almost any number of a run how it
+was computed. Click the small calculator on a card of the Overview,
+right-click a figure on the Propellant budget, End of Life, the
+Dashboard or the Timeline and choose **How was this computed?**, or ask
+a point of a plot **Why this value?**. The Calculation panel now reads
+like a sheet: the number, the equation with its model page in Help, and
+each input with its value, unit and source. **Go to** takes you to the
+field, constant or data file that a number came from, and **Export...**
+saves the whole trace as a JSON file. A new test makes sure that no
+number added later skips the explanation.
+
+You can now hand a whole project to a colleague in one file: File ›
+Export Project... packs the scenarios of a folder, every file they need
+and their change history into a `.smsproj`, and File › Import
+Project... checks every byte before it writes anything (on the command
+line too, as `project export` and `project import`). The pointing
+budget now puts the absolute, mean and relative errors that a run really
+had beside the budget's values. Drag after CelesTrak's forecast follows
+NASA MSFC's December 2026 prediction, so lifetimes grow by up to a few
+days, and the bundled space weather is current again. The 22 PDF
+editions of the documents are attached to the release from now on. The
+scenario file stays at schema version 8, so 2.20.0 opens every file
+that 2.21.0 saves.
+
+### Added
+
 - **The pointing budget measures the absolute error of a run**
   (PEB-C1). `engine.pointing_budget.measured_indices` reads the attitude
   error angle that a run records (the Mission Plan's executor or comms
@@ -119,49 +191,6 @@ fixes bugs.
   it into a folder; it prints each note of the report. A refused folder
   or file ends with exit status 1 and writes nothing. The ICD describes
   the file and its manifest (5.3.1.4).
-- **The mass budget explains its figures** (TR-R1b-01). Every figure
-  of a spacecraft's mass budget now carries its calculation trace: each
-  line's growth allowance, in percent and in kilograms, and each total,
-  from the basic dry mass to the launch mass and the headroom to the
-  limit. A line's trace names the field its mass comes from; a total
-  names the figures it adds up, and a line of unknown mass shows up in
-  a note instead of quietly counting as zero.
-- **The power budget explains its figures** (TR-R1b-02). In each system
-  mode, every known figure of the static power budget now has its
-  trace: an item's effective power and its power with the margin, each
-  subsystem's sums, each bus's load through to the power its source
-  must deliver, the mode's totals and the duty-cycle average. Each
-  input points at the field of the `budgets` section it came from or at
-  the figure it was built on. A figure that is unknown still says
-  "unknown" and has no trace; the findings tell you what is missing.
-- **The pointing error budget explains its figures** (TR-R1b-03). For
-  each requirement, the share each contributor enters with, each term's
-  mean and standard deviation, each axis's sums and the requirement's
-  factor, mean, deviation, value, margin and status now carry their
-  trace, in arcsec as the page shows them. A periodic contributor's
-  share shows the window rule with its period and window; a correlated
-  group shows its own sum before the root-sum-square.
-- **Ask the Budgets area how it got its numbers** (TR-R1b-04).
-  Right-click a figure on the Power, Mass or Pointing page, or select it
-  and press `Ctrl+Shift+I`, and choose **How was this computed?**: the
-  Calculation panel opens the trace of that very cell, whether it is a
-  bus's source power, a line's growth allowance or a requirement's
-  margin. The mass totals under the table answer too. The data totals
-  of a run now carry stable ids in their traces as well.
-- **The thermal summary explains itself** (TR-R1b-05). For every case
-  of a thermal analysis, each node's lowest, highest and mean
-  temperature, its cold and hot margins and whether it stayed within
-  its limits now carry a trace, as do its orbit-average heat flows,
-  each heater's duty, energy, orbit-average and sized power, and each
-  radiator's emitted, absorbed and rejected heat. An extreme points at
-  the very sample of the solve where it happened.
-- **Ask the Thermal page how it got its numbers** (TR-R1b-06).
-  Right-click a cell of the Summary, the Heat flows, or the Heaters and
-  radiators tables, or select it and press `Ctrl+Shift+I`, and choose
-  **How was this computed?**: the Calculation panel opens that value's
-  trace for its case. A cell with an input, such as an operating range
-  or a heater's power, opens the row's main figure, whose trace names
-  the input and its field.
 - **Export Project... and Import Project... in the File menu** (PROJ-04).
   You no longer need the command line to send a project: File › Export
   Project... picks the folder and the file, with a check box for the
@@ -195,6 +224,72 @@ fixes bugs.
   [`docs/changes.md`](docs/changes.md). A study that set its own file
   under **MSFC prediction** is not affected. This closes known limit
   K-55.
+- **The bundled space weather is current again.** It is CelesTrak's
+  file of 2026-12-07, with observations to 2026-12-06 and the daily
+  forecast to 2027-01-20. CelesTrak revised its values from 2026-10-27,
+  so drag on dates from then to the end of April 2027 can change a
+  little. No template's results change.
+
+### Who should update
+
+- **Anyone who has to explain a number:** the figures of the Overview,
+  the Propellant budget, End of Life, the Dashboard and the Timeline,
+  and any point of a plot, now tell you how they came about. The
+  Calculation panel opens the model page and takes you to each source,
+  and **Export...** saves the trace for a report or a review.
+- **Anyone who sends studies to others or gets them:** File › Export
+  Project... and File › Import Project... move the scenarios of a folder
+  with every file they name, and the import checks each file before it
+  writes one. The how-to page "Send or receive a project" walks through
+  it.
+- **Anyone with a pointing requirement:** Budgets › Pointing shows the
+  errors that the last run really had, beside the budget's values, and
+  `budgets --pointing --run N` prints them for a saved run.
+- **Anyone who studies lifetime or long drag runs:** NASA MSFC's December
+  2026 prediction gives a slightly quieter Sun until late 2031, so
+  orbits decay a little more slowly. Template 18's satellite now
+  re-enters after 331.0 days instead of 327.6. `docs/changes.md` lists
+  every number that moved.
+- **Anyone who wants the documents on paper or offline:** the 22 PDF
+  editions are attached to the release and in `docs/pdf/`, and show
+  2.21.0 on their cover.
+- **Everyone else:** 20 of the 47 templates give their stored outputs
+  unchanged, byte for byte. The other 27 move only with the new
+  prediction, and the notes of templates 37 and 45 follow it.
+- **Compatibility:** the scenario file stays at schema version 8 and a
+  spacecraft's budgets section at its own version 3, so 2.20.0 and
+  2.21.0 open each other's files. The batch summary keeps format 1. A
+  project file has a manifest of its own, at version 1.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.21.0_amd64.deb` replaces 2.20.0; on Windows, run
+  the 2.21.0 setup over 2.20.0. Check each against `SHA256SUMS-linux` or
+  `SHA256SUMS-windows`, or its signed provenance with `gh attestation
+  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`.
+
+### Known limits
+
+- **"How was this computed?" does not reach every field yet.** The
+  forms and the Inspector do not trace a field's value, and a run
+  writes no trace file of its own. A calculation report is still to
+  come too. The next steps of "Trace every number" add them.
+- **The pointing budget measures one run at a time.** It does not yet
+  give the errors over a Monte Carlo batch. Only a spacecraft that
+  records its attitude error (the Mission Plan or comms pointing) gets
+  measured values; the others show "not measured".
+- **A project file does not carry the installed reference data or your
+  Settings.** It records the SHA-256 of the reference data, and the
+  import tells you when yours differ.
+- **One CI check of the Basilisk framework is still red on Windows,** as
+  in 2.20.0. The framework test
+  `LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling`
+  fails in the "Windows (MAX Python)" job with the MSVC 19.52 compiler.
+  It belongs to the framework, which SpaceMissionStudio never changes,
+  and the installers carry Basilisk 2.12.0 from PyPI.
+- **pillow stays at 12.2.0,** the highest the qualified Basilisk allows;
+  its accepted advisories are listed, with the reason, in
+  `packaging/audit-exceptions.txt`.
+- **The PDF editions match this release.** Between releases, the
+  Markdown files are the current text.
 
 ## 2.20.0 (2026-12-07)
 
