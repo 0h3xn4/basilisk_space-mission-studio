@@ -23963,6 +23963,67 @@ the series gives "not measured"; a finished run reaches the page.
 `tests/test_budgets_import_and_cli.py`: `--run 1` as text and CSV (APE
 95, MPE 85.5 arcsec by hand) and the refusals. No golden file changes.
 
+## NASA MSFC's December 2026 prediction (2026-12-07)
+
+The owner decided on 2026-12-07 to adopt NASA MSFC's December 2026
+solar-cycle prediction, which was not bundled with 2.20.0 because it
+moves the golden outputs (SRelD K-55). The work follows #264, which
+adopted the November issue and closed K-33.
+
+The file was downloaded from NASA's site
+(`https://www.nasa.gov/wp-content/uploads/2026/12/dec2026f10-prd.txt`,
+HTTP 200, 14 403 bytes, SHA-256 `bec57047...9b050`) into an empty
+folder and read as data only. It is plain ASCII with CRLF line endings
+and one trailing space, on the percentile header. The November issue,
+downloaded the same way, is byte for byte the bundled copy after the
+same two changes (LF line endings, no trailing space). The December
+file was changed the same way (SHA-256 `313b942c...3f911` as stored).
+It starts in June 2026 (November's started in May) and ends in October
+2041, as before. It differs from November's from June 2026 to November
+2031. The README of the data folder records the URL, the date and both
+SHA-256 values.
+
+`MSFC_BUNDLED_PATH`, the Reference data entry, the package data, the
+Propagation setup tooltip, the licence inventory and the notices name
+the new file. The notices were generated again from a built wheel with
+`packaging/legal/licences.py`; only the MSFC line changed.
+
+The regression baseline was compared first for every template. 27 of
+them differ. Template 31 was not run, because the Eros shape model is
+not installed in this container; it has drag off and no lifetime.
+`--write` then rewrote only those 27, and gave the same counts of
+differences. Each difference was read with a script that compares the
+old and new files leaf by leaf. Only the lifetimes, the runs that start
+in 2030, the batch spreads of the Monte Carlo templates, and the file
+name in the notes change. The largest changes: template 18's satellite
+with its own drag coefficient re-enters after 331.0 days (was 327.6),
+template 44's after 314.1 and 232.3 days (were 311.5 and 229.8), and
+the mean semi-major axis of a run moves by 0.33 m at most (template 18).
+More templates change than in #264 (16) because the templates added
+since then (33 to 45) fly in 2030 too.
+
+Some numbers outside the baseline also moved, and the texts that give
+them were updated with the new measured values: the `lifetime` output
+of template 22 (2047-04-09, 17.27 years), the altitude sweep of
+`examples/` (2.67 years at 400 km), the differential-drag example (30
+burns instead of 36) and template 45's description (December 2026,
+about 7.4 km at the 50th percentile). The full local test suite found
+one more: template 37's batch now has 1 run, not 2, that loses more
+than R-DECAY-01's 19 m (estimate 0.033, bound 0.12; with the November
+file the same script gave 2, 0.067 and 0.168). Its description and its
+claims test now give 1 of 30. The table in `USER_MANUAL.md`
+for the differential-drag example still gave October's values; it now
+gives December's. The changes of templates 37 and 45 move their scenario hashes.
+The generator also rewrote template 03 with other last digits of three
+angles; that file was put back, as it is not part of this change.
+
+`tests/test_spaceweather.py` checks the December values (January 2030:
+74.0 sfu and Ap 10.8 at the 50th percentile, 78.7 and 15.5 at the
+95th; June 2027: 103.9 sfu; 185 months from June 2026).
+`tests/test_template_claims.py` reads the 95th-percentile values of
+January 2030 from the new file. One GUI fixture names the new file
+(`docs/ui/TEST_CHANGES.md`). Decisions SW-1 to SW-4 record the choices.
+
 ## Trace every number, R1b: the budgets and the thermal summary (2026-12-07)
 
 Branch `tr-r1b/budget-traces`, slices TR-R1b-01 to TR-R1b-06 of the

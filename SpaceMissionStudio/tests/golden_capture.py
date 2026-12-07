@@ -83,7 +83,12 @@ computer that wrote the baseline disagreed on 22 templates, Windows on all
   amplifies last-bit differences: its wheel speeds moved by 1.04e-6 of
   their scale between two CI runs of the same commit on Linux (PR #266),
   where every other output stays within 1e-6. They are held to
-  :data:`AMPLIFIED_SERIES` (about ten times that), and no other series is.
+  :data:`AMPLIFIED_SERIES` (about ten times that).
+- Template 33's wheel speeds moved by 1.19e-6 of their scale between a
+  Linux CI run and a Linux development machine on the same commit (PR
+  #372, with NASA MSFC's December 2026 prediction); one sample near
+  0.54 mrad/s took the difference. They have the same tolerance as
+  template 27's, and no other series has a wider one.
 - On another standard library (another platform: the baseline is written
   on Linux), every number is held to :data:`CROSS_LIBRARY_RELATIVE_TOLERANCE`
   only. A spacecraft whose attitude loop closes through noisy sensors
@@ -131,7 +136,10 @@ SAMPLES = 11  # evenly spaced samples kept per column
 RELATIVE_TOLERANCE = 1e-6  # [-] of each quantity's own scale
 # Series that a lightly damped mode amplifies, by (template, series kind):
 # their own relative tolerance (module docstring), about ten times measured.
-AMPLIFIED_SERIES = {("27_flexible_solar_arrays.json", "rw_speeds"): 1e-5}  # [-] 1.04e-6 measured
+AMPLIFIED_SERIES = {
+    ("27_flexible_solar_arrays.json", "rw_speeds"): 1e-5,  # [-] 1.04e-6 measured
+    ("33_microsat_thermal.json", "rw_speeds"): 1e-5,  # [-] 1.19e-6 measured
+}
 # On another C++ standard library (platform) than the one that recorded the
 # baseline (module docstring): 7.6e-4 measured, in a switching controller.
 CROSS_LIBRARY_RELATIVE_TOLERANCE = 1e-2  # [-]

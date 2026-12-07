@@ -2,19 +2,6 @@
 
 ## Next release
 
-### The project file (.smsproj)
-
-The owner asked for it on 2026-11-29 and confirmed its defaults on 2026-11-30: the extension `.smsproj`; the results off by default (a checkbox at export); several scenarios per project (the scenarios of one folder). The installed reference data stays out; its SHA-256 goes in the manifest. Save As already copies a scenario's own files (`scenario_files.py`, SAF-1 to SAF-6): the export uses its list and its copy rules.
-
-- **PROJ-04: Project file: in the app.** About 8 hours. After: PROJ-03.
-  Goal: File › **Export Project...** (a checkbox for the results) and
-  File › **Import Project...** (a folder chosen), in workers, also in
-  the command palette; the import's report as a `NoteList`. Files:
-  `gui/main_window.py`. Tests: `tests/gui/test_project_file_gui.py`;
-  reachability. Done when: the tests above pass; the checks of
-  `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated; User Manual, a how-to page and the feature-access page.
-
 ### Monte Carlo phase C
 
 More dispersions and outcomes (`docs/developer/monte-carlo-plan.md` section 6; about 47 hours with the spikes), in the owner's order (MC-36). Each slice starts with its spike; the atmospheric density is done.
@@ -1191,6 +1178,14 @@ owner has answered the plan's open questions.
   (percent and kilograms) and each total have a trace in
   `MassBudget.traces`; the test computes each figure again from its
   trace.
+- **PROJ-04: Project file: in the app.** Done on
+  `feat/proj-04-in-app` at `76cebc5` (2026-12-07, decisions PROJ-14 to
+  PROJ-17). File › Export Project... (a check box for the last runs, off
+  by default) and File › Import Project..., in a worker with the
+  progress strip, also in the command palette; the import's report is a
+  `NoteList` in the window **Project imported**. The how-to page
+  `docs/user-manual/project-file.md`; the feature-access page has no
+  Backlog rows now.
 - **PEB-C3: Pointing budget scope C: in the app and the records.** Done
   on `feat/peb-scope-c` (2026-12-07, decision PE-37). Budgets ›
   Pointing has **Measured from Run N**; `budgets --pointing --run N`
