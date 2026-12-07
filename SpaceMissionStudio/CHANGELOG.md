@@ -87,6 +87,15 @@ fixes bugs.
   page of results that this work covers and checks that every number on
   it offers **How was this computed?**, or is on a short list with the
   reason why not. A number added later without the action fails it.
+- **Every form widget knows its field** (TR-R1a-18). The generic forms,
+  that is the parameter rows of a device, of the pointing mode and of
+  the control gains, and the form under a device list, now tag each
+  widget with the scenario field it edits, such as
+  `sensors[0].params.noise_std`. Nothing changes on screen yet: the
+  Inspector reads these tags in the next steps, to show a field's unit,
+  default, help and where its value came from. A test changes each
+  tagged widget as you would and checks that the field it names is the
+  one that changed.
 - **`spacemissionstudio project export` and `project import`**
   (PROJ-03). `project export FOLDER` writes the scenarios of a folder to
   `FOLDER/<name>.smsproj` (`--out` for another file, `--results` for

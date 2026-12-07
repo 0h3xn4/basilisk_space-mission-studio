@@ -426,7 +426,8 @@ class DispersionListWidget(QWidget):
         button_row.addWidget(self.remove_button)
         button_row.addStretch(1)  # buttons at their own width, not a third of a wide page each
         layout.addLayout(button_row)
-        self.inline = InlineForm(self.list_widget, self._form_for, lambda form, _row: form.to_dataclass())
+        self.inline = InlineForm(self.list_widget, self._form_for, lambda form, _row: form.to_dataclass(),
+                                 path="dispersions")
         self.inline.applied.connect(self._on_applied)
         layout.addWidget(self.inline)
 
@@ -676,7 +677,8 @@ class RequirementListWidget(QWidget):
         button_row.addWidget(self.remove_button)
         button_row.addStretch(1)
         layout.addLayout(button_row)
-        self.inline = InlineForm(self.list_widget, self._form_for, lambda form, _row: form.to_dataclass())
+        self.inline = InlineForm(self.list_widget, self._form_for, lambda form, _row: form.to_dataclass(),
+                                 path="requirements")
         self.inline.applied.connect(self._on_applied)
         layout.addWidget(self.inline)
         self.add_button.clicked.connect(self._on_add)

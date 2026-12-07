@@ -8940,6 +8940,26 @@ Design `docs/developer/transparency-design.md` sections 5.4 and 7.
   and the Timeline's count of events. **Why:** a number added to a page
   later fails the test until it has the action or a reason, as
   `test_field_editability.py` does for the fields.
+- **Decision TR-32: field paths are tags with scopes.**
+  `gui/field_paths.py` keeps a widget's path in a dynamic property.
+  `tag(widget, path)` marks a widget that edits a field;
+  `scope(widget, path)` marks a container that holds one record or dict
+  (`spacecraft[0]`, `sensors[1]`, `params`). `path_of(widget)` joins the
+  scopes of the ancestors and the widget's own tag; the line edit of a
+  spin box gives the spin box's path. A path is written as the JSON is
+  read: keys with dots, list indices in brackets, the keys of a
+  `params` dict as keys (`sensors[0].params.nHat_B[2]`). `ParamForm`
+  is a scope at the dict that it edits (`params`, `fsw_params`,
+  `control_params`), tags each row's value and its tick with the key,
+  the boxes of a vector with `[0]` to `[2]`, and the Advanced box with
+  the dict itself. `InlineForm` makes the form of row `n` a scope at
+  `<list>[n]`. **Why:** a form that is built again for another row or
+  another kind gets the right paths without a register to update, and
+  a form placed in a page later gets the page's scope for free. The
+  scope of a spacecraft and of the other hand-made forms comes with
+  TR-R1a-19; until then a generic form's path is relative to its list,
+  and `tests/gui/test_field_paths.py` matches it to the end of the
+  changed field.
 
 ## The project file, PROJ-03: the command line and the ICD (2026-12-07)
 

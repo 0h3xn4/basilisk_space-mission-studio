@@ -577,7 +577,7 @@ class _ItemEditorDialog(QDialog):
         legend.setWordWrap(True)
         set_role(legend, tone="secondary")
         params_column.addWidget(legend)
-        self.param_form = ParamForm()
+        self.param_form = ParamForm(path="params")
         form_holder = QWidget()
         holder_layout = QVBoxLayout(form_holder)
         holder_layout.setContentsMargins(4, 4, 4, 4)
@@ -798,7 +798,8 @@ class SensorActuatorListWidget(QWidget):
         button_row.addWidget(self.remove_button)
         button_row.addStretch(1)  # buttons at their own width, not a third of a wide page each
         layout.addLayout(button_row)
-        self.inline = InlineForm(self.list_widget, self._form_for, self._read_form)
+        self.inline = InlineForm(self.list_widget, self._form_for, self._read_form,
+                                 path="sensors" if item_cls.__name__ == "SensorConfig" else "actuators")
         self.inline.applied.connect(self._on_applied)
         layout.addWidget(self.inline)
 

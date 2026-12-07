@@ -763,7 +763,7 @@ class SpacecraftEditorDialog(QDialog):
         self.fsw_reset_template_button.clicked.connect(self._on_fsw_reset_template)
         fsw_params_header.addWidget(self.fsw_reset_template_button)
         fsw_params_layout.addLayout(fsw_params_header)
-        self.fsw_param_form = ParamForm()
+        self.fsw_param_form = ParamForm(path="fsw_params")
         fsw_params_layout.addWidget(self.fsw_param_form)
         fsw_layout.addWidget(self.fsw_params_group)
         self._current_fsw_mode = self.fsw_mode_combo.currentData()
@@ -781,7 +781,7 @@ class SpacecraftEditorDialog(QDialog):
             f"The reference gains (K {control_gains.DEFAULT_MRP_GAINS['K']:g}, P {control_gains.DEFAULT_MRP_GAINS['P']:g}"
             f", tuned for a {reference:g} kg·m² spacecraft) times this spacecraft's mean inertia / {reference:g} kg·m².")
         control_layout.addWidget(self.control_legend)
-        self.control_param_form = ParamForm()
+        self.control_param_form = ParamForm(path="control_params")
         self.control_param_form.set_specs(_CONTROL_PARAM_SPECS, dict(config.control_params) if config else {})
         control_layout.addWidget(self.control_param_form)
         for box in (self.ixx, self.iyy, self.izz):
