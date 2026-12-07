@@ -3264,5 +3264,6 @@ given; they now take the first release that still has slices.
 `MainWindow.HOW_COMPUTES` was the repository path
 `docs/models/how-spacemissionstudio-computes.md`, which
 `test_value_rows.py::test_the_window_names_the_manual_not_a_file_of_the_repository`
-(UI-43) refuses in window code. It is now the key of the bundled model
-page, `models/how-spacemissionstudio-computes.md`; the test is unchanged.
+(UI-43) refuses in window code. The path is now
+`engine.equations.HOW_COMPUTES_DOCS`, beside the catalogue's other model
+pages, and the window imports it; the test is unchanged.
