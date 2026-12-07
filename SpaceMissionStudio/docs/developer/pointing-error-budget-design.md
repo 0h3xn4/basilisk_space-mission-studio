@@ -227,6 +227,20 @@ requirement. Option D waits for phase B of the Monte Carlo plan. A use of the st
 interpretation in the sum (PE-14) needs a rule from the owner. The angle
 for a gyroscope's noise is built (PE-21 to PE-26).
 
+**2026-12-07: scope C built** on branch `feat/peb-scope-c` (backlog
+items PEB-C1 to PEB-C3; decisions PE-27 to PE-37):
+
+| Part | Where | State |
+|---|---|---|
+| Spike: the recorded series (`<sc>.plan.pointing_error_deg`, `<sc>.comms_pointing.pointing_error_deg`, the angle of the whole error) and the windows (lengths only; the modes are not times of a run) | `docs/DECISIONS.md` PE-27, PE-28 | done |
+| The absolute, mean and relative performance errors at the requirement's probability, beside the budget's value | `engine/pointing_budget.py` (`measured_indices`) | done |
+| Budgets › Pointing: **Measured from Run N**; `budgets --pointing --run N` (text and CSV) | `gui/budgets_area.py`, `cli.py` | done |
+| Records: SRS-F-32, the User Manual, the model page (`docs/models/reading-results.md`), the feature-access page | `docs/`, `compliance/docs/` | done |
+
+A per-axis attitude error series would make the measured values exact
+per axis; it changes the golden files, so it needs the owner (PE-27).
+Scope D (the indices over a Monte Carlo batch) stays in "Later".
+
 **The owner's answers on the choices of scope B (2026-11-24):** PE-12,
 PE-13 and PE-15 are confirmed; PE-14 stays (the interpretation is
 recorded, not used) until scope C; a gyroscope's angle error comes from a
