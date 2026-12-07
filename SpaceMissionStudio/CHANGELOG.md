@@ -32,6 +32,14 @@ fixes bugs.
   SHA-256 of the installed reference data. The last runs go in only on
   request. The command line, the import and the menu items follow
   (PROJ-02 to PROJ-04).
+- **The project file's import engine** (PROJ-02).
+  `project_file.import_project` reads a `.smsproj` into a folder. It
+  checks the whole archive first: its size, each entry's size, name and
+  compression, and each file's SHA-256 against the manifest. A changed
+  byte, a path with `..` or a file that is not listed stops it, and
+  nothing is written. Each scenario opens as Open opens it. The report
+  names missing plugins, reference data that differs, older scenarios
+  and scenarios with a script block, which runs only with your consent.
 
 ## 2.20.0 (2026-12-07)
 

@@ -48,6 +48,20 @@ The project configuration files are the settings a project's work needs
 (decision PROJ-3): the app's own preferences (theme, author, window) are
 the user's and stay out.
 
+Reading one back (:func:`import_project`, backlog PROJ-02; decisions
+PROJ-7 to PROJ-11) checks the whole archive before anything opens or
+lands in the target folder: the archive's size, the number of members,
+each member's size and compression ratio, each member's name (no
+absolute path, no ``..``, no link, no two names that differ only in
+case), and each member's size and SHA-256 against the manifest. Only
+then are the files moved into the folder, each scenario is opened as
+Open opens it (an older one is migrated in memory), and a file that came
+from outside the folder is pointed at by its scenario. The report names
+the plugins that are missing or of another version, reference data that
+differs, the references that were missing at the export, and the
+scenarios with a ``script_block``, which never runs without consent:
+the import runs nothing.
+
 Basilisk-free, GUI-free.
 """
 
@@ -70,6 +84,16 @@ FORMAT = "spacemissionstudio-project"
 SCHEMA_VERSION = 1
 EXTERNAL = "external"
 RESULTS = "results"
+# The import's limits (decision PROJ-7): far above a real project (the run
+# store keeps at most 2 GiB of runs), low enough that a damaged or hostile
+# archive cannot fill the disk or the memory.
+MAX_ARCHIVE_BYTES = 4 * 1024 ** 3  # [byte] the .smsproj file
+MAX_MEMBERS = 20_000  # entries in the archive
+MAX_MEMBER_BYTES = 2 * 1024 ** 3  # [byte] one entry, uncompressed
+MAX_TOTAL_BYTES = 8 * 1024 ** 3  # [byte] all entries, uncompressed
+MAX_RATIO = 1000  # [-] uncompressed over compressed size of one entry larger than 1 MiB
+MAX_MANIFEST_BYTES = 50 * 1024 ** 2  # [byte]
+_RATIO_FLOOR = 1024 ** 2  # [byte] smaller entries are not checked for their ratio
 
 
 class ProjectFileError(Exception):
@@ -327,3 +351,239 @@ def read_manifest(path) -> dict:
     if not isinstance(manifest, dict) or manifest.get("format") != FORMAT:
         raise ProjectFileError(f"{path}: not a project file (no {FORMAT} manifest)")
     return manifest
+
+
+@dataclass
+class ImportReport:
+    """What :func:`import_project` wrote, and what needs a look."""
+
+    folder: Path
+    scenarios: list[str] = field(default_factory=list)  # the scenario files written
+    files: int = 0  # every file written
+    migrated: list[str] = field(default_factory=list)  # "<file>: schema version N" older than this app's
+    plugins: list[str] = field(default_factory=list)  # a plugin missing here, or of another version
+    reference_data: str = ""  # how this computer's reference data differs, or ""
+    missing: list[str] = field(default_factory=list)  # references missing at the export
+    scripts: list[str] = field(default_factory=list)  # scenarios with a script_block: they run only with consent
+    retargeted: list[str] = field(default_factory=list)  # "<file>: <role> -> <new path>"
+
+    def notes(self) -> list[str]:
+        """Each finding as one line, for a report or a NoteList."""
+        lines = [f"{line}: opens migrated to this version" for line in self.migrated]
+        lines += self.plugins
+        lines += [self.reference_data] if self.reference_data else []
+        lines += [f"missing at the export: {line}" for line in self.missing]
+        lines += [f"{line}: has a script_block, which runs only after you allow it" for line in self.scripts]
+        return lines
+
+
+def _member_name(name: str) -> str | None:
+    """``name`` when it is a safe relative POSIX path in the archive, else
+    None: no absolute path, drive, ``\\``, ``.`` or ``..`` part, no empty part."""
+    if not name or "\\" in name or name.startswith("/") or ":" in name.split("/", 1)[0]:
+        return None
+    parts = name.split("/")
+    if any(part in ("", ".", "..") for part in parts):
+        return None
+    return name
+
+
+def _checked_members(zf: zipfile.ZipFile, path) -> dict[str, zipfile.ZipInfo]:
+    """The archive's file entries by name, each within the limits; raises
+    :class:`ProjectFileError` naming the first entry that is not."""
+    infos = zf.infolist()
+    if len(infos) > MAX_MEMBERS:
+        raise ProjectFileError(f"{path}: {len(infos)} entries, more than the {MAX_MEMBERS} read here")
+    members, folded, total = {}, set(), 0
+    for info in infos:
+        if info.is_dir():
+            continue
+        name = _member_name(info.filename)
+        if name is None:
+            raise ProjectFileError(f"{path}: the entry {info.filename!r} is not a plain relative path: refused")
+        if (info.external_attr >> 16) & 0o170000 == 0o120000:
+            raise ProjectFileError(f"{path}: the entry {name} is a link: refused")
+        if name.lower() in folded:
+            raise ProjectFileError(f"{path}: two entries are named {name} (case aside): refused")
+        folded.add(name.lower())
+        if info.file_size > MAX_MEMBER_BYTES:
+            raise ProjectFileError(f"{path}: {name} is {info.file_size} bytes uncompressed, more than the "
+                                   f"{MAX_MEMBER_BYTES} read here")
+        if info.file_size > _RATIO_FLOOR and info.file_size > MAX_RATIO * max(info.compress_size, 1):
+            raise ProjectFileError(f"{path}: {name} expands more than {MAX_RATIO} times: refused")
+        total += info.file_size
+        if total > MAX_TOTAL_BYTES:
+            raise ProjectFileError(f"{path}: the entries hold more than {MAX_TOTAL_BYTES} bytes uncompressed")
+        members[name] = info
+    return members
+
+
+def _manifest_of(zf: zipfile.ZipFile, members: dict, path) -> dict:
+    info = members.get(MANIFEST)
+    if info is None:
+        raise ProjectFileError(f"{path}: not a project file (no {MANIFEST})")
+    if info.file_size > MAX_MANIFEST_BYTES:
+        raise ProjectFileError(f"{path}: {MANIFEST} is larger than {MAX_MANIFEST_BYTES} bytes")
+    try:
+        manifest = json.loads(zf.read(info).decode("utf-8"))
+    except (ValueError, zipfile.BadZipFile, OSError, RuntimeError) as exc:
+        raise ProjectFileError(f"{path}: {MANIFEST} cannot be read ({exc})") from exc
+    if not isinstance(manifest, dict) or manifest.get("format") != FORMAT:
+        raise ProjectFileError(f"{path}: not a project file (no {FORMAT} manifest)")
+    version = manifest.get("schema_version")
+    if not isinstance(version, int) or version < 1:
+        raise ProjectFileError(f"{path}: the manifest has no valid schema version")
+    if version > SCHEMA_VERSION:
+        raise ProjectFileError(f"{path}: made by a newer app (project schema version {version}; this app reads "
+                               f"up to {SCHEMA_VERSION}). Update SpaceMissionStudio to open it")
+    files = manifest.get("files")
+    if not isinstance(files, list) or not all(isinstance(f, dict) and isinstance(f.get("path"), str) for f in files):
+        raise ProjectFileError(f"{path}: the manifest's file list is not valid")
+    return manifest
+
+
+def _extract_checked(zf: zipfile.ZipFile, members: dict, manifest: dict, staging: Path, path) -> list[dict]:
+    """Extract every listed file into ``staging`` and check its size and
+    SHA-256; :class:`ProjectFileError` when a file differs, is not listed,
+    or is listed but absent."""
+    listed = {entry["path"]: entry for entry in manifest["files"]}
+    if len(listed) != len(manifest["files"]):
+        raise ProjectFileError(f"{path}: the manifest lists a file twice")
+    unlisted = sorted(set(members) - set(listed) - {MANIFEST})
+    if unlisted:
+        raise ProjectFileError(f"{path}: {unlisted[0]} is in the archive but not in the manifest: refused")
+    for name, entry in listed.items():
+        if _member_name(name) is None or name == MANIFEST:
+            raise ProjectFileError(f"{path}: the manifest names {name!r}, not a plain relative path: refused")
+        info = members.get(name)
+        if info is None:
+            raise ProjectFileError(f"{path}: {name} is in the manifest but not in the archive")
+        target = staging / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        digest, size = hashlib.sha256(), 0
+        try:
+            with zf.open(info) as source, target.open("wb") as out:
+                for block in iter(lambda: source.read(1 << 20), b""):
+                    size += len(block)
+                    if size > MAX_MEMBER_BYTES:
+                        raise ProjectFileError(f"{path}: {name} is larger than it says")
+                    digest.update(block)
+                    out.write(block)
+        except (zipfile.BadZipFile, OSError, RuntimeError, NotImplementedError) as exc:
+            raise ProjectFileError(f"{path}: {name} cannot be read ({exc})") from exc
+        if size != entry.get("size_bytes") or digest.hexdigest() != entry.get("sha256"):
+            raise ProjectFileError(f"{path}: {name} does not match its SHA-256 in the manifest: the file was "
+                                   "changed or damaged; nothing was imported")
+    return list(listed.values())
+
+
+def _retarget_external(staging: Path, folder: Path, entries: list[dict], report: ImportReport) -> None:
+    """Point each scenario in ``staging`` at the files that came from
+    outside its folder (``external/...``): a mesh or configuration by its
+    path relative to the folder, a space-weather or MSFC file (read from
+    the working folder) by its absolute path in ``folder``. The scenario is
+    read without its configuration (that may be the file retargeted) and
+    written again (decision PROJ-9)."""
+    from .schema.scenario import parse_scenario_text, scenario_text
+
+    wanted: dict[str, dict[str, str]] = {}
+    for entry in entries:
+        if not entry["path"].startswith(f"{EXTERNAL}/"):
+            continue
+        for record in [entry, *entry.get("also", [])]:
+            if record.get("scenario") and record.get("role"):
+                wanted.setdefault(record["scenario"], {})[record["role"]] = entry["path"]
+    for name, roles in sorted(wanted.items()):
+        path = staging / name
+        scenario = parse_scenario_text(path.read_text(encoding="utf-8"), str(path))
+        for role, owner, attribute, _given, from_scenario in list(scenario_files.references(scenario)):
+            if role in roles:
+                new = roles[role] if from_scenario else str((folder / roles[role]).resolve())
+                setattr(owner, attribute, new)
+                report.retargeted.append(f"{name}: {role} -> {new}")
+        path.write_text(scenario_text(scenario), encoding="utf-8")
+
+
+def _environment_notes(manifest: dict, report: ImportReport, reference_data: dict | None, loaded: list[dict] | None):
+    here = {p["name"]: p.get("version", "") for p in (loaded if loaded is not None else _plugins())}
+    for plugin in manifest.get("plugins", []):
+        name, version = plugin.get("name", "?"), plugin.get("version", "")
+        if name not in here:
+            report.plugins.append(f"plugin {name} {version} is not installed here")
+        elif here[name] != version:
+            report.plugins.append(f"plugin {name} is {here[name]} here, {version} in the project")
+    recorded = manifest.get("reference_data") or {}
+    local = reference_data if reference_data is not None else reference_data_digest()
+    if recorded.get("sha256") and recorded.get("sha256") != local.get("sha256"):
+        report.reference_data = (f"the reference data differs from the project's ({local.get('files')} files here, "
+                                 f"{recorded.get('files')} at the export): results can differ")
+
+
+def import_project(path, folder, *, reference_data: dict | None = None,
+                   loaded_plugins: list[dict] | None = None) -> ImportReport:
+    """Read the project file ``path`` into ``folder`` (made when needed).
+    Every check (:func:`_checked_members`, the manifest, each file's
+    SHA-256) passes before anything lands in ``folder``; a file of the
+    archive that is in ``folder`` already is refused unless it is the same
+    file (same SHA-256). ``reference_data`` and ``loaded_plugins`` are
+    this computer's (computed when None). Raises :class:`ProjectFileError`;
+    nothing is written then."""
+    from .schema.scenario import CURRENT_SCHEMA_VERSION, ScenarioValidationError, load_scenario
+    from .schema.command import script_blocks
+
+    path, folder = Path(path), Path(folder)
+    try:
+        size = path.stat().st_size
+    except OSError as exc:
+        raise ProjectFileError(f"could not read {path}: {exc.strerror or exc}") from None
+    if size > MAX_ARCHIVE_BYTES:
+        raise ProjectFileError(f"{path} is {size} bytes, more than the {MAX_ARCHIVE_BYTES} read here")
+    if folder.exists() and not folder.is_dir():
+        raise ProjectFileError(f"{folder}: not a folder")
+    folder.mkdir(parents=True, exist_ok=True)
+    report = ImportReport(folder)
+    with tempfile.TemporaryDirectory(prefix=".smsproj-import-", dir=folder) as staging_name:
+        staging = Path(staging_name)
+        try:
+            zf = zipfile.ZipFile(path)
+        except (zipfile.BadZipFile, OSError) as exc:
+            raise ProjectFileError(f"{path}: not a project file (not a ZIP archive: {exc})") from None
+        with zf:
+            members = _checked_members(zf, path)
+            manifest = _manifest_of(zf, members, path)
+            entries = _extract_checked(zf, members, manifest, staging, path)
+        clashes = [e["path"] for e in entries if (folder / e["path"]).exists()
+                   and (not (folder / e["path"]).is_file()
+                        or scenario_files.sha256(folder / e["path"]) != e["sha256"])]
+        if clashes:
+            raise ProjectFileError(f"{folder}: a different {clashes[0]} is already there"
+                                   + (f" (and {len(clashes) - 1} more)" if len(clashes) > 1 else "")
+                                   + ". Import into an empty folder; nothing was imported")
+        listed = {e["path"] for e in entries}
+        records = manifest.get("scenarios")
+        if not isinstance(records, list) or not records or not all(
+                isinstance(r, dict) and r.get("file") in listed for r in records):
+            raise ProjectFileError(f"{path}: the manifest's scenario list does not match the archive")
+        try:
+            _retarget_external(staging, folder, entries, report)
+            opened = {r["file"]: load_scenario(staging / r["file"]) for r in records}  # as Open opens them
+        except ScenarioValidationError as exc:
+            raise ProjectFileError(f"{path}: a scenario does not open ({str(exc).splitlines()[0]}); "
+                                   "nothing was imported") from exc
+        for entry in entries:
+            target = folder / entry["path"]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(staging / entry["path"], target)
+    report.files = len(entries)
+    for record in records:
+        name = record["file"]
+        scenario = opened[name]
+        report.scenarios.append(name)
+        version = record.get("schema_version")
+        if isinstance(version, int) and version < CURRENT_SCHEMA_VERSION:
+            report.migrated.append(f"{name}: schema version {version}")
+        if script_blocks(scenario.mission_sequence):
+            report.scripts.append(name)
+    report.missing = [str(line) for line in manifest.get("missing", [])]
+    _environment_notes(manifest, report, reference_data, loaded_plugins)
+    return report

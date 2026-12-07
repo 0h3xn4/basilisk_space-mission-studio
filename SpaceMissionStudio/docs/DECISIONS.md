@@ -8774,3 +8774,48 @@ The backlog item PROJ-01. The owner asked for the project file on
   export uses the same shared functions of `scenario_files.py`
   (`references`, `plan_copy`, `sha256`) that the bundle uses. **Why:** a
   crash must not leave a file that looks like a project.
+
+## The project file, PROJ-02: the import engine (2026-12-07)
+
+The backlog item PROJ-02. `project_file.import_project` reads a
+`.smsproj` (PROJ-01) into a folder.
+
+- **Decision PROJ-7: the import's limits.** The archive at most 4 GiB;
+  at most 20 000 entries; one entry at most 2 GiB and all at most
+  8 GiB once uncompressed; an entry over 1 MiB may expand at most 1000
+  times; the manifest at most 50 MiB. An entry name must be a plain
+  relative path: no absolute path, drive, `\`, `.` or `..` part, no
+  link, no two names that differ only in case. Each limit names the
+  entry that breaks it. **Why:** the run store keeps at most 2 GiB of
+  runs, so a real project is far below them; the IDM import
+  (`idm/archive.py`) limits its archive the same way.
+- **Decision PROJ-8: every check passes before a file lands.** The
+  import extracts each listed entry to a hidden staging folder inside
+  the target folder, checks its size and SHA-256 against the manifest
+  while it reads it, refuses an entry that the manifest does not list
+  (and a listed one that is absent), refuses a project of a newer
+  schema version, refuses a target folder that already holds a
+  different file of the archive, and opens each scenario. Only then are
+  the files moved into the folder. Any refusal leaves the folder as it
+  was. **Why:** "every SHA-256 checked before anything opens".
+- **Decision PROJ-9: a file from outside the folder is found again.**
+  A scenario whose file went to `external/` (PROJ-2) is written again
+  with that path: relative to the folder for a mesh or a configuration,
+  absolute for a space-weather or MSFC file (they are read from the
+  working folder). The report lists each change. A scenario without
+  such a file is written byte for byte as exported. **Why:** the
+  scenario must open where the project lands; its other values do not
+  change.
+- **Decision PROJ-10: an older scenario is migrated as Open does.**
+  The import does not write a migrated file: it opens each scenario with
+  `load_scenario`, which migrates in memory, and the report names each
+  scenario of an older schema version. The next save writes the new
+  version, as after Open. **Why:** the file and its history stay as
+  exported until the user saves.
+- **Decision PROJ-11: the report, and no script runs.** The report
+  names each plugin of the project that is not installed here or has
+  another version, reference data whose SHA-256 differs, the references
+  that were missing at the export, and each scenario with a
+  `script_block`. The import runs nothing; a script block still needs
+  consent when the scenario runs. **Why:** the user sees what can make
+  a result differ before a run.

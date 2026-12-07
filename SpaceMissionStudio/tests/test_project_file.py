@@ -182,3 +182,190 @@ def test_the_reference_data_digest_is_a_sha256_of_the_inventory():
     first = project_file.reference_data_digest()
     assert len(first["sha256"]) == 64 and isinstance(first["files"], int)
     assert project_file.reference_data_digest() == first
+
+
+# The import (backlog PROJ-02).
+
+PLUGINS_HERE: list = []  # no plugin loaded in these tests
+
+
+def _rewrite(source: Path, target: Path, change) -> None:
+    """Copy the archive ``source`` to ``target``, passing each member
+    through ``change(name, data) -> [(name, data), ...]``."""
+    with zipfile.ZipFile(source) as zin, zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zout:
+        for info in zin.infolist():
+            for name, data in change(info.filename, zin.read(info)):
+                zout.writestr(name, data)
+
+
+def _project(tmp_path: Path) -> tuple[Path, Path, Path]:
+    """A folder with two templates, a history and a configuration outside
+    it, exported; returns (folder, archive, the outside file). Template
+    43's ``../meshes/`` file is outside this folder too."""
+    folder = _folder(tmp_path, "01_two_body_circular_orbit.json", TEMPLATE_43)
+    elsewhere = tmp_path / "shared" / "project.yaml"
+    elsewhere.parent.mkdir()
+    elsewhere.write_text("format: 1\nparameters: {}\n", encoding="utf-8")
+    first = folder / "01_two_body_circular_orbit.json"
+    data = json.loads(first.read_text(encoding="utf-8"))
+    data["config_file"] = str(elsewhere)
+    first.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    history.append(first, [{"format": 1, "time_utc": "2026-12-07T00:00:00Z", "author": "a", "source": "app",
+                            "kind": "created", "path": "", "old": None, "new": "x", "reason": ""}])
+    shutil.copytree(TEMPLATES.parent / "meshes", tmp_path / "meshes")  # template 43's ../meshes/ file
+    report = project_file.export_project(folder, tmp_path / "p.smsproj", reference_data=REFERENCE)
+    return folder, report.path, elsewhere
+
+
+def test_a_project_round_trips_into_a_new_folder(tmp_path):
+    """Every file lands at its place with its SHA-256; each scenario opens;
+    the outside configuration is found in external/ by its scenario, whose
+    other values are unchanged; the history comes back byte for byte."""
+    folder, archive, elsewhere = _project(tmp_path)
+    target = tmp_path / "imported"
+    report = project_file.import_project(archive, target, reference_data=REFERENCE, loaded_plugins=PLUGINS_HERE)
+    manifest = project_file.read_manifest(archive)
+    assert sorted(report.scenarios) == sorted(["01_two_body_circular_orbit.json", TEMPLATE_43])
+    assert report.files == len(manifest["files"]) and report.notes() == []
+    retargeted = {line.split(":")[0] for line in report.retargeted}
+    assert retargeted == {"01_two_body_circular_orbit.json", TEMPLATE_43}  # each names a file of external/
+    for entry in manifest["files"]:
+        if entry["path"] not in retargeted:
+            assert hashlib.sha256((target / entry["path"]).read_bytes()).hexdigest() == entry["sha256"]
+    assert (target / "01_two_body_circular_orbit.history.jsonl").read_bytes() == \
+        history.history_path(folder / "01_two_body_circular_orbit.json").read_bytes()
+    from spacemissionstudio.schema.scenario import load_scenario
+
+    scenario = load_scenario(target / "01_two_body_circular_orbit.json")
+    assert scenario.config_file.startswith("external/") and (target / scenario.config_file).is_file()
+    assert f"01_two_body_circular_orbit.json: config_file -> {scenario.config_file}" in report.retargeted
+    original = load_scenario(folder / "01_two_body_circular_orbit.json")
+    original.config_file = scenario.config_file
+    assert scenario.to_dict() == original.to_dict()
+    mesh = [m.path for sc in load_scenario(target / TEMPLATE_43).spacecraft if sc.model for m in sc.model.meshes]
+    assert any(path.startswith("external/") and (target / path).is_file() for path in mesh)
+    assert not [p for p in target.iterdir() if p.name.startswith(".smsproj-import-")]
+
+
+def test_a_changed_byte_is_refused_and_nothing_is_written(tmp_path):
+    """One byte of one member changed: its SHA-256 no longer matches the
+    manifest, the import stops and the target folder stays empty."""
+    _folder_path, archive, _ = _project(tmp_path)
+    changed = tmp_path / "changed.smsproj"
+
+    def flip(name, data):
+        if name == "01_two_body_circular_orbit.history.jsonl":
+            data = data[:-2] + bytes([data[-2] ^ 1]) + data[-1:]
+        return [(name, data)]
+
+    _rewrite(archive, changed, flip)
+    target = tmp_path / "imported"
+    with pytest.raises(project_file.ProjectFileError, match="does not match its SHA-256"):
+        project_file.import_project(changed, target, reference_data=REFERENCE, loaded_plugins=PLUGINS_HERE)
+    assert list(target.iterdir()) == []
+
+
+@pytest.mark.parametrize("bad", ["../evil.json", "/etc/evil.json", "sub/../../evil.json", "C:/evil.json",
+                                 "a\\..\\evil.json"])
+def test_a_path_that_leaves_the_folder_is_refused(tmp_path, bad):
+    """A member named with ``..``, an absolute path, a drive or ``\\`` is
+    refused before anything is written, also when the manifest lists it."""
+    _folder_path, archive, _ = _project(tmp_path)
+    evil = tmp_path / "evil.smsproj"
+    payload = b"{}"
+
+    def add(name, data):
+        if name == project_file.MANIFEST:
+            manifest = json.loads(data)
+            manifest["files"].append({"path": bad, "sha256": hashlib.sha256(payload).hexdigest(),
+                                      "size_bytes": len(payload)})
+            return [(name, json.dumps(manifest).encode()), (bad, payload)]
+        return [(name, data)]
+
+    _rewrite(archive, evil, add)
+    target = tmp_path / "imported"
+    with pytest.raises(project_file.ProjectFileError, match="refused"):
+        project_file.import_project(evil, target, reference_data=REFERENCE, loaded_plugins=PLUGINS_HERE)
+    assert list(target.iterdir()) == [] and not (tmp_path / "evil.json").exists()
+
+
+def test_unlisted_members_newer_projects_and_clashes_are_refused(tmp_path):
+    """A member the manifest does not list; a project of a newer schema
+    version; a different file already in the target folder."""
+    _folder_path, archive, _ = _project(tmp_path)
+    extra = tmp_path / "extra.smsproj"
+    _rewrite(archive, extra, lambda n, d: [(n, d)] + ([("extra.txt", b"x")] if n == project_file.MANIFEST else []))
+    with pytest.raises(project_file.ProjectFileError, match="not in the manifest"):
+        project_file.import_project(extra, tmp_path / "a", reference_data=REFERENCE, loaded_plugins=PLUGINS_HERE)
+    newer = tmp_path / "newer.smsproj"
+
+    def bump(name, data):
+        if name == project_file.MANIFEST:
+            manifest = json.loads(data)
+            manifest["schema_version"] = project_file.SCHEMA_VERSION + 1
+            data = json.dumps(manifest).encode()
+        return [(name, data)]
+
+    _rewrite(archive, newer, bump)
+    with pytest.raises(project_file.ProjectFileError, match="newer app"):
+        project_file.import_project(newer, tmp_path / "b", reference_data=REFERENCE, loaded_plugins=PLUGINS_HERE)
+    target = tmp_path / "c"
+    target.mkdir()
+    (target / TEMPLATE_43).write_text("{}", encoding="utf-8")
+    with pytest.raises(project_file.ProjectFileError, match="already there"):
+        project_file.import_project(archive, target, reference_data=REFERENCE, loaded_plugins=PLUGINS_HERE)
+    assert sorted(p.name for p in target.iterdir()) == [TEMPLATE_43]
+
+
+def test_a_member_that_expands_too_much_is_refused(tmp_path, monkeypatch):
+    """The archive limits: an entry that expands more than MAX_RATIO times,
+    and more entries than MAX_MEMBERS."""
+    folder = _folder(tmp_path, "01_two_body_circular_orbit.json")
+    report = project_file.export_project(folder, reference_data=REFERENCE)
+    bomb = tmp_path / "bomb.smsproj"
+    _rewrite(report.path, bomb, lambda n, d: [(n, d)] + ([("zeros.bin", b"\0" * (8 * 1024 ** 2))]
+                                                         if n == project_file.MANIFEST else []))
+    monkeypatch.setattr(project_file, "MAX_RATIO", 100)
+    with pytest.raises(project_file.ProjectFileError, match="expands more than 100 times"):
+        project_file.import_project(bomb, tmp_path / "a", reference_data=REFERENCE, loaded_plugins=PLUGINS_HERE)
+    monkeypatch.setattr(project_file, "MAX_MEMBERS", 1)
+    with pytest.raises(project_file.ProjectFileError, match="more than the 1 read here"):
+        project_file.import_project(report.path, tmp_path / "b", reference_data=REFERENCE,
+                                    loaded_plugins=PLUGINS_HERE)
+
+
+def test_the_report_names_plugins_reference_data_old_scenarios_and_scripts(tmp_path):
+    """A plugin missing or of another version, reference data that
+    differs, a scenario of an older schema version (migrated as Open
+    does) and one with a script_block (nothing runs) are each a note."""
+    folder = _folder(tmp_path, "01_two_body_circular_orbit.json")
+    first = folder / "01_two_body_circular_orbit.json"
+    from spacemissionstudio.schema.command import Command
+    from spacemissionstudio.schema.scenario import load_scenario, scenario_text
+
+    scenario = load_scenario(first)
+    scenario.mission_sequence = [
+        Command(kind="propagate", params={"stop_condition": "duration", "duration_days": 0.001}),
+        Command(kind="script_block", params={"code": "pass"})]
+    first.write_text(scenario_text(scenario), encoding="utf-8")
+    report = project_file.export_project(folder, reference_data=REFERENCE)
+
+    def older(name, data):
+        if name == project_file.MANIFEST:
+            manifest = json.loads(data)
+            manifest["plugins"] = [{"name": "drag_x", "distribution": "x", "version": "1.0"},
+                                   {"name": "srp_y", "distribution": "y", "version": "2.0"}]
+            manifest["scenarios"][0]["schema_version"] = 7
+            data = json.dumps(manifest).encode()
+        return [(name, data)]
+
+    changed = tmp_path / "older.smsproj"
+    _rewrite(report.path, changed, older)
+    here = [{"name": "srp_y", "distribution": "y", "version": "2.1"}]
+    result = project_file.import_project(changed, tmp_path / "in", reference_data={"sha256": "1" * 64, "files": 3},
+                                         loaded_plugins=here)
+    assert result.plugins == ["plugin drag_x 1.0 is not installed here", "plugin srp_y is 2.1 here, 2.0 in the project"]
+    assert result.reference_data.startswith("the reference data differs")
+    assert result.migrated == ["01_two_body_circular_orbit.json: schema version 7"]
+    assert result.scripts == ["01_two_body_circular_orbit.json"]
+    assert len(result.notes()) == 5
