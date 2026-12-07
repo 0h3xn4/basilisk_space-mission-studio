@@ -130,6 +130,13 @@ fixes bugs.
   each heater's duty, energy, orbit-average and sized power, and each
   radiator's emitted, absorbed and rejected heat. An extreme points at
   the very sample of the solve where it happened.
+- **Ask the Thermal page how it got its numbers** (TR-R1b-06).
+  Right-click a cell of the Summary, the Heat flows, or the Heaters and
+  radiators tables, or select it and press `Ctrl+Shift+I`, and choose
+  **How was this computed?**: the Calculation panel opens that value's
+  trace for its case. A cell with an input, such as an operating range
+  or a heater's power, opens the row's main figure, whose trace names
+  the input and its field.
 
 ## 2.20.0 (2026-12-07)
 

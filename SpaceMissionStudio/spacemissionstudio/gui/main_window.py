@@ -488,7 +488,7 @@ class MainWindow(QMainWindow):
         self.calculation_dock = self._make_dock("Calculation", "calculationDock", self.calculation_panel)
         self.tabifyDockWidget(self.side_dock, self.calculation_dock)
         for page in (self.budget_widget, self.lifetime_widget, self.mission_dashboard_widget, self.results_overview,
-                     self.event_timeline_widget, self.results_widget, self.budgets_views):
+                     self.event_timeline_widget, self.results_widget, self.budgets_views, self.thermal_widget):
             page.calculation_requested.connect(self.show_calculation)
         self.calculation_panel.source_requested.connect(self.open_source)
         self.calculation_panel.model_page_requested.connect(self.open_model_page)

@@ -9059,3 +9059,21 @@ numbers after them.
   equations are this project's own; no other tool's code or rules.
   **Why:** the slice's three kinds of value, and the other numbers of
   the same tables, which the next slice gives the action.
+- **Decision TR-55: the Thermal page's action is on its four tables; the
+  Notes tab's checks and the plots have none.** The Summary, Heat
+  flows, Heaters and Radiators tables have "How was this computed?"
+  without a hover icon; the current cell picks the value of the case
+  (the Summary's row names its case, the other tables show the case
+  picked). An input's column (an operating range, a heater's power, a
+  radiator's area, the node's name) gives the row's main figure: the
+  status, the orbit-average power, the rejected heat, the solar flow.
+  The window connects the page's `calculation_requested` to the
+  Calculation panel, as the other pages. The coverage test claims the
+  page with the four tables (it needs a run and a solve:
+  `requires_basilisk`). Not traced: the Notes tab's solver checks (the
+  start, the orbits, the energy residual and throughput, the half-step
+  change), which check the solution and are not results; the beta
+  angle's range, an input of the cases' loads; the plots, whose series
+  are the solve's own and have no lineage yet; the count of findings.
+  **Why:** the numbers that the page computes have their trace; the
+  others are named here with their reason.

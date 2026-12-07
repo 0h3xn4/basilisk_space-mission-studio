@@ -23952,3 +23952,13 @@ and the GUI calls it. The test runs on the module's solved fixture
 (template 32 for 0.15 days, three cases), plus one cold solve with a
 face marked as a radiator and the heater sized, so that every entry of
 the catalogue is reached. The thermal GUI tests pass unchanged.
+
+**TR-R1b-06, the Thermal page.** The page fills its heat-flow, heater
+and radiator tables from `thermal.records.tables`, whose rows are
+dicts; the page keeps the column keys as it fills them, so that a cell
+maps to its trace key (`energy_wh`, `rejected_w`, `emitted_w` for the
+flow `emitted`). The summary table lists every case, so its row names
+the case and the node. The coverage test builds the page on template
+33, which has heaters and a radiator, run for 0.07 days. Its first
+run found one number without the action: the findings chip, "2
+findings", a count, now in `NOT_TRACED` with its reason.
