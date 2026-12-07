@@ -55,11 +55,11 @@ def test_the_panel_shows_the_catalogue_entry_the_model_and_the_code(panel):
     from spacemissionstudio.gui.calculation_panel import Explanation
 
     panel.explain(Explanation("Power", [_v2_trace()]))
-    text = panel.catalogue_label.text()
-    assert "Solar panel efficiency, yearly rate (power.degradation_yearly_rate)" in text
-    assert "docs/models/link-data-and-power.md#solar-array-degradation-degradation" in text
-    assert "Model: power.degradation = yearly_rate" in text
-    assert "Computed by: test_trace_affordance._v2_trace" in text
+    assert "Solar panel efficiency, yearly rate (power.degradation_yearly_rate)" in panel.equation_title_label.text()
+    assert "link-data-and-power in Help, at its section solar-array-degradation-degradation" in \
+        panel.model_page_button.toolTip()
+    assert panel.header_sheet.value("Model") == "power.degradation = yearly_rate"
+    assert panel.header_sheet.value("Computed by").startswith("test_trace_affordance._v2_trace")
     assert not panel.lineage_sheet.isVisibleTo(panel)
 
 
@@ -112,6 +112,51 @@ def test_install_gives_a_widget_the_action_and_finds_it_from_a_child(qtbot):
     assert trace_affordance.explanation_for(child) == "the explanation"
     assert trace_affordance.request(child) and shown == ["the explanation"]
     assert not trace_affordance.request(QLabel("no number"))
+
+
+def test_a_card_has_the_menu_item_the_key_and_the_icon_on_hover_or_focus(qtbot):
+    """TR-R1a-14: an Overview card has the context-menu item, the tooltip
+    "Click: how this was computed", and a 16 px calculator icon that shows
+    on hover or focus only; a click on the icon shows the card's trace."""
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QEnterEvent
+    from PySide6.QtWidgets import QApplication, QWidget
+    from test_results_overview import _result
+
+    from spacemissionstudio.gui import trace_affordance
+    from spacemissionstudio.gui.results_overview import ResultsOverview
+
+    overview = ResultsOverview()
+    qtbot.addWidget(overview)
+    with qtbot.waitSignal(overview.summarized, timeout=10000):
+        overview.set_run(_result(), "Run 1")
+    overview.resize(1000, 600)
+    overview.show()
+    qtbot.waitExposed(overview)
+    card = next(c for c in overview.cards if c.figure.key == "sat-1.lowest_link_margin")
+    assert card.toolTip() == "Click: how this was computed"
+    assert card.contextMenuPolicy() == Qt.ContextMenuPolicy.ActionsContextMenu
+    assert [a.text() for a in card.actions()] == ["How was this computed?"]
+    icon = trace_affordance.icon_of(card)
+    assert icon is not None and icon.iconSize().width() == 16 and icon.focusPolicy() == Qt.FocusPolicy.NoFocus
+    assert icon.isHidden()  # calm by default
+    QApplication.sendEvent(card, QEnterEvent(QPointF(5, 5), QPointF(5, 5), QPointF(5, 5)))
+    assert not icon.isHidden() and icon.geometry().right() < card.width()
+    QApplication.sendEvent(card, QEvent(QEvent.Type.Leave))
+    assert icon.isHidden()
+    card.setFocus()
+    qtbot.waitUntil(card.hasFocus)
+    assert not icon.isHidden()
+    with qtbot.waitSignal(overview.calculation_requested) as sent:
+        icon.click()
+    assert sent.args[0].traces == [card.figure.trace]
+    QWidget(overview).setFocus()  # the focus leaves the card
+    other = next(c for c in overview.cards if c is not card and c.figure.trace is not None)
+    other.setFocus()
+    qtbot.waitUntil(other.hasFocus)
+    assert icon.isHidden() and not trace_affordance.icon_of(other).isHidden()
+    assert trace_affordance.icon_of(overview) is None
+    overview.wait_for_worker()
 
 
 def _readout_result():
@@ -197,3 +242,393 @@ def test_ctrl_shift_i_explains_the_focused_card_and_go_to_opens_a_parameter(wind
     window.open_source(Ref("parameter", "link.required_margin_db"))
     assert window.scenario_editor.assumptions_page._selected == "link.required_margin_db"
     overview.wait_for_worker()
+
+
+def test_the_first_use_shows_the_inspector_on_a_narrow_window(window, qtbot):
+    """TR-R1a-14: a window narrower than 1440 px starts without the
+    Inspector (UI-06); the first "How was this computed?" shows it, with
+    the Calculation panel raised beside it. Later uses leave the
+    Inspector as the user set it."""
+    from spacemissionstudio.engine.trace import Trace
+    from spacemissionstudio.gui.calculation_panel import Explanation
+
+    window.resize(1280, 720)  # [px]
+    window.show()
+    qtbot.waitExposed(window)
+    window.reset_layout()
+    assert window.side_dock.isHidden() and window.calculation_dock.isHidden()
+    trace = Trace("Figure", "x", 1.0, "[-]", "x = 1", "SpaceMissionStudio's own")
+    window.show_calculation(Explanation("Run 1: Figure", [trace]))
+    assert window.side_dock.isVisible() and window.calculation_dock.isVisible()
+    assert window.tabifiedDockWidgets(window.calculation_dock) == [window.side_dock]
+    window.side_dock.hide()
+    window.show_calculation(Explanation("Run 1: Figure", [trace]))
+    assert window.side_dock.isHidden() and window.calculation_dock.isVisible()
+
+
+# -- the action on the budget, End of Life, the Dashboard and the Timeline (TR-R1a-15) ----------
+
+def _asks(qtbot, widget, signal_owner):
+    """``widget``'s action: its explanation, sent by the page's signal."""
+    from spacemissionstudio.gui import trace_affordance
+
+    assert trace_affordance.has_action(widget)
+    assert [a.text() for a in widget.actions()][-1] == "How was this computed?"
+    with qtbot.waitSignal(signal_owner.calculation_requested) as sent:
+        assert trace_affordance.request(widget)
+    return sent.args[0]
+
+
+def test_the_budgets_numbers_open_their_traces(qtbot):
+    """A row of the propellant budget opens its delta-V's trace; the
+    propellant total and the dry mass under the table open theirs."""
+    from test_calculation_panel import _budget_scenario, _no_reentry
+
+    from spacemissionstudio.engine import propellant_budget as pb
+    from spacemissionstudio.gui.budget_widget import BudgetWidget
+
+    scenario = _budget_scenario()
+    budget = pb.compute_budget(scenario, scenario.spacecraft[0].name, reentry_solver=_no_reentry)
+    widget = BudgetWidget()
+    qtbot.addWidget(widget)
+    widget.set_scenario(scenario)
+    widget._show(budget)
+    at = next(i for i, row in enumerate(budget.rows) if row.delta_v_trace is not None)
+    widget.table.view.selectRow(widget.table.proxy.mapFromSource(widget.table.model.index(at, 0)).row())
+    assert _asks(qtbot, widget.table.view, widget).traces[0] is budget.rows[at].delta_v_trace
+    total = _asks(qtbot, widget.totals_sheet.value_label("Propellant"), widget)
+    assert total.traces[0] is budget.traces["total_propellant"] and total.title.startswith("Budget: ")
+    assert _asks(qtbot, widget.inputs_sheet.value_label("Dry mass"), widget).traces[0] is budget.traces["dry_mass"]
+    assert widget.calculation_button.isEnabled()  # Show calculation stays as a second way
+
+
+@pytest.mark.requires_basilisk
+def test_end_of_lifes_tiles_and_rules_open_their_traces(qtbot):
+    """The Lifetime tile opens the lifetime's trace, the Mass tile the
+    mass's, a rule's badge the rule's verdict; the tiles take the focus."""
+    from PySide6.QtCore import Qt
+    from test_calculation_panel import _TEMPLATE_18
+
+    from spacemissionstudio.engine import lifetime
+    from spacemissionstudio.gui.lifetime_widget import LifetimeWidget
+    from spacemissionstudio.schema import load_scenario
+
+    scenario = load_scenario(_TEMPLATE_18)
+    scenario.space_weather.atmosphere_model = "exponential"
+    end = lifetime.end_of_life(scenario, scenario.spacecraft[0].name, max_years=5.0)
+    widget = LifetimeWidget()
+    qtbot.addWidget(widget)
+    widget.set_scenario(scenario)
+    widget._computed_for = scenario
+    widget._show(end)
+    tiles = [widget.tiles_row.itemAt(i).widget() for i in range(widget.tiles_row.count())]
+    tiles = [tile for tile in tiles if tile is not None]
+    lifetime_tile = next(t for t in tiles if "Lifetime" in [c.text() for c in t.findChildren(type(widget.status_label))])
+    assert lifetime_tile.focusPolicy() == Qt.FocusPolicy.StrongFocus
+    assert _asks(qtbot, lifetime_tile, widget).traces[0] is end.traces["lifetime"]
+    mass_tile = next(t for t in tiles if "Mass" in [c.text() for c in t.findChildren(type(widget.status_label))])
+    assert _asks(qtbot, mass_tile, widget).traces[0] is end.traces["mass"]
+    badge = widget.badges_row.itemAt(0).widget()
+    rule = _asks(qtbot, badge, widget).traces[0]
+    assert rule.equation_id == "lifetime.disposal_rule" and rule.value in badge.text()
+
+
+def test_the_dashboards_numbers_open_their_traces(qtbot):
+    """The link margin and the EIRP open their link-budget traces, the
+    state of charge its power trace, and the pointing error the trace of
+    its recorded sample, with the series' lineage."""
+    from test_mission_dashboard_widget import _result_set, _scenario
+
+    from spacemissionstudio.gui.mission_dashboard_widget import MissionDashboardWidget
+
+    widget = MissionDashboardWidget()
+    qtbot.addWidget(widget)
+    widget.set_result(_result_set(active_mode=[1], pointing_error_deg=[5.0], has_access=[1], slant_range_m=[1.5e6],
+                                  battery_charge_wh=[33.0], net_power_w=[-10.0]), _scenario())
+    assert _asks(qtbot, widget.margin_label, widget).traces[0].quantity == "Link margin"
+    assert _asks(qtbot, widget.eirp_label, widget).traces[0].quantity == "EIRP"
+    assert _asks(qtbot, widget.battery_soc_label, widget).traces[0].quantity == "State of charge"
+    pointing = _asks(qtbot, widget.pointing_error_label, widget)
+    assert pointing.traces[0].value == 5.0 and pointing.lineage is not None
+    assert _asks(qtbot, widget.slant_range_label, widget).traces[0].value == 1.5e6
+    assert widget.calculation_button.isEnabled() and widget.power_calculation_button.isEnabled()
+
+
+def test_a_timeline_row_opens_how_its_event_was_found(qtbot):
+    """The Timeline's table: How was this computed? on the selected event
+    gives how it was found."""
+    import numpy as np
+
+    from spacemissionstudio.engine import events
+    from spacemissionstudio.engine.results import ResultSet, TimeSeries
+    from spacemissionstudio.gui.event_timeline_widget import EventTimelineWidget
+
+    t = np.arange(8, dtype=float) * 60.0  # [s]
+    result = ResultSet("burn")
+    result.add(TimeSeries("sat.station_keeping.burn_on", t, ("burn_on",),
+                          np.array([0, 0, 1, 1, 0, 0, 0, 0], dtype=float)[:, None]))
+    result.add(TimeSeries("sat.station_keeping.delta_v", t, ("cumulative_delta_v",),
+                          np.array([0, 0, 0, 0.3, 0.7, 0.7, 0.7, 0.7])[:, None], "m/s"))
+    widget = EventTimelineWidget()
+    qtbot.addWidget(widget)
+    widget.set_result(result)
+    widget.table.view.setCurrentIndex(widget.table.view.model().index(0, 0))
+    (burn,) = events.extract_events(result)
+    assert _asks(qtbot, widget.table.view, widget).traces == events.trace_of(result, burn)
+
+
+# -- plots: "Why this value?" and the series' lineage (TR-R1a-16) -------------------------------
+
+def test_a_click_on_a_point_then_why_this_value_traces_that_sample(qtbot):
+    """A click on a plot sets the time cursor; "Why this value?" in the
+    plot's context menu then gives the trace of the selected plot's series
+    at that time, with the series' lineage."""
+    from spacemissionstudio.gui import plot_page
+    from spacemissionstudio.gui.results_widget import ResultsWidget
+    from spacemissionstudio.gui.time_cursor import TimeCursor
+
+    widget = ResultsWidget()
+    qtbot.addWidget(widget)
+    cursor = TimeCursor(widget)
+    widget.set_time_cursor(cursor)
+    result = _readout_result()
+    widget.set_result(result)
+    widget.show_series("sat.battery_charge")
+    cursor.set_time(120.0)  # [s] a sample's time
+    x = widget.cursor_x_literal(0).strip('"')  # the plot's x of that time, as a click reports it
+    cursor.clear()
+    widget._on_page_title(f"{plot_page.CLICK_MESSAGE}0@{x}|1")
+    assert cursor.time_s == pytest.approx(120.0)
+    action = next(a for a in widget.web_view.actions() if a.text() == "Why this value?")
+    with qtbot.waitSignal(widget.calculation_requested) as sent:
+        action.trigger()
+    explanation = sent.args[0]
+    trace = explanation.traces[0]
+    assert trace.equation_id == "point.recorded_sample"
+    assert trace.value == pytest.approx(float(np.ravel(result.series["sat.battery_charge"].data)[2]))
+    assert "t = 0.0333 h" in explanation.title and explanation.lineage.model_tag == "satBattery"
+    cursor.clear()
+    assert widget.plot_explanation() is None  # no cursor, no point
+
+
+def test_the_plots_mode_bar_icon_opens_the_series_lineage(qtbot):
+    """Each plot's mode bar (shown on hover, at the title's right) has the
+    calculator button "How was this series made?"; its message opens a
+    trace of the whole series with its lineage."""
+    from spacemissionstudio.gui import plot_page
+    from spacemissionstudio.gui.results_widget import ResultsWidget
+
+    page = plot_page.shell_page("plotly.js", "")
+    assert plot_page.LINEAGE_TITLE in page and "modeBarButtonsToAdd" in page and "lucide-calculator" in page
+    assert plot_page.parse_message(f"{plot_page.LINEAGE_MESSAGE}2|7") == ("lineage", 2, None)
+    widget = ResultsWidget()
+    qtbot.addWidget(widget)
+    widget.set_result(_readout_result())
+    widget.show_series("sat.battery_charge")
+    with qtbot.waitSignal(widget.calculation_requested) as sent:
+        widget._on_page_title(f"{plot_page.LINEAGE_MESSAGE}0|3")
+    explanation = sent.args[0]
+    trace = explanation.traces[0]
+    assert trace.kind == "series" and trace.value == "11 samples"
+    assert [q.link.index for q in trace.inputs] == [0, 10]
+    assert explanation.lineage.model_tag == "satBattery" and "batPowerOutMsg" in trace.equation
+
+
+def test_the_mode_bar_button_is_on_the_drawn_plot_and_sends_the_lineage(qtbot):
+    """On the real page, the plot's mode bar holds the button, drawn as
+    the calculator icon; a click on it opens the series' lineage."""
+    from spacemissionstudio.gui import plot_page
+    from spacemissionstudio.gui.results_widget import ResultsWidget
+
+    widget = ResultsWidget()
+    qtbot.addWidget(widget)
+    with qtbot.waitExposed(widget):
+        widget.show()
+    widget.set_result(_readout_result())
+    widget.show_series("sat.battery_charge")
+    found = {}
+
+    def drawn() -> bool:
+        widget.web_view.page().runJavaScript(
+            f"(function(){{var b=document.querySelector('.modebar-btn[data-title=\"{plot_page.LINEAGE_TITLE}\"]');"
+            "return b ? b.innerHTML.indexOf('<svg') >= 0 : null;})()", 0, lambda value: found.update(button=value))
+        return found.get("button") is True
+
+    qtbot.waitUntil(drawn, timeout=60000)
+    with qtbot.waitSignal(widget.calculation_requested, timeout=10000) as sent:
+        widget.web_view.page().runJavaScript(
+            f"document.querySelector('.modebar-btn[data-title=\"{plot_page.LINEAGE_TITLE}\"]').click();")
+    assert sent.args[0].traces[0].kind == "series"
+
+
+# -- coverage: every number of R1a's pages has the action, or a reason (TR-R1a-17) -------------
+
+def _overview_page(qtbot):
+    from test_results_overview import _result
+
+    from spacemissionstudio.gui.results_overview import ResultsOverview
+
+    page = ResultsOverview()
+    qtbot.addWidget(page)
+    with qtbot.waitSignal(page.summarized, timeout=10000):
+        page.set_run(_result(), "Run 1")
+    page.wait_for_worker()
+    return page
+
+
+def _budget_page(qtbot):
+    from test_calculation_panel import _budget_scenario, _no_reentry
+
+    from spacemissionstudio.engine import propellant_budget as pb
+    from spacemissionstudio.gui.budget_widget import BudgetWidget
+
+    scenario = _budget_scenario()
+    page = BudgetWidget()
+    qtbot.addWidget(page)
+    page.set_scenario(scenario)
+    page._show(pb.compute_budget(scenario, scenario.spacecraft[0].name, reentry_solver=_no_reentry))
+    return page
+
+
+def _end_of_life_page(qtbot):
+    from test_calculation_panel import _TEMPLATE_18
+
+    from spacemissionstudio.engine import lifetime
+    from spacemissionstudio.gui.lifetime_widget import LifetimeWidget
+    from spacemissionstudio.schema import load_scenario
+
+    scenario = load_scenario(_TEMPLATE_18)
+    scenario.space_weather.atmosphere_model = "exponential"
+    page = LifetimeWidget()
+    qtbot.addWidget(page)
+    page.set_scenario(scenario)
+    page._computed_for = scenario
+    page._show(lifetime.end_of_life(scenario, scenario.spacecraft[0].name, max_years=5.0))
+    return page
+
+
+def _dashboard_page(qtbot):
+    from test_mission_dashboard_widget import _result_set, _scenario
+
+    from spacemissionstudio.gui.mission_dashboard_widget import MissionDashboardWidget
+
+    page = MissionDashboardWidget()
+    qtbot.addWidget(page)
+    page.set_result(_result_set(active_mode=[1], pointing_error_deg=[5.0], has_access=[1], slant_range_m=[1.5e6],
+                                battery_charge_wh=[33.0], net_power_w=[-10.0]), _scenario())
+    return page
+
+
+def _timeline_page(qtbot):
+    from spacemissionstudio.engine.results import ResultSet, TimeSeries
+    from spacemissionstudio.gui.event_timeline_widget import EventTimelineWidget
+
+    t = np.arange(8, dtype=float) * 60.0  # [s]
+    result = ResultSet("burn")
+    result.add(TimeSeries("sat.station_keeping.burn_on", t, ("burn_on",),
+                          np.array([0, 0, 1, 1, 0, 0, 0, 0], dtype=float)[:, None]))
+    result.add(TimeSeries("sat.station_keeping.delta_v", t, ("cumulative_delta_v",),
+                          np.array([0, 0, 0, 0.3, 0.7, 0.7, 0.7, 0.7])[:, None], "m/s"))
+    page = EventTimelineWidget()
+    qtbot.addWidget(page)
+    page.set_result(result)
+    return page
+
+
+def _plots_page(qtbot):
+    from spacemissionstudio.gui.results_widget import ResultsWidget
+    from spacemissionstudio.gui.time_cursor import TimeCursor
+
+    page = ResultsWidget()
+    qtbot.addWidget(page)
+    cursor = TimeCursor(page)
+    page.set_time_cursor(cursor)
+    page.set_result(_readout_result())
+    page.show_series("sat.battery_charge")
+    cursor.set_time(120.0)  # [s]
+    return page
+
+
+#: Each page of R1a's scope that shows computed numbers (design section 6, R1a's result): how to show it
+#: with numbers, and the widgets that must have the action besides its labels (the tables, the plots).
+CLAIMS = {
+    "Results › Overview": (_overview_page, ()),
+    "Propellant budget": (_budget_page, ("table.view",)),
+    "End of Life": (_end_of_life_page, ()),
+    "Dashboard": (_dashboard_page, ()),
+    "Timeline": (_timeline_page, ("table.view",)),
+    "Plots": (_plots_page, ("readout.table", "web_view")),
+}
+
+#: A number shown without the action, by page and name, with the reason.
+NOT_TRACED = {
+    ("Propellant budget", "Totals: Delta-V"): "the sum of the rows' delta-V, each row with its trace; the budget "
+                                               "makes no trace of the sum (its set of traces is fixed, "
+                                               "tests/test_trace.py)",
+    ("Propellant budget", "Computed with: Specific impulse"): "an input of the scenario, not computed: the exhaust "
+                                                              "speed's trace names it with its source",
+    ("Dashboard", "sim_time_label"): "the time of the samples shown, not a computed number",
+    ("Timeline", "summary_label"): "a count of the events in the table, each row with its trace, and why a kind "
+                                   "has none",
+}
+
+#: Labels that hold digits but no number of a result: a heading, an instruction or an empty state.
+_NOT_A_NUMBER = ("Run 1",)
+
+
+def _looks_like_a_number(text: str) -> bool:
+    import re
+
+    return bool(re.match(r"^\s*[-+−>]?\s*(\d|\.\d)", text)) and text.strip() not in _NOT_A_NUMBER
+
+
+def _name_of(page, label) -> str:
+    """The name of a number on ``page``: its attribute, or its value sheet and row, or its text."""
+    from spacemissionstudio.gui.value_sheet import ValueSheet
+
+    for attribute, value in vars(page).items():
+        if value is label:
+            return attribute
+    for sheet in page.findChildren(ValueSheet):
+        for (row, _value, _unit), shown in zip(sheet.rows, getattr(sheet, "value_labels", [])):
+            if shown is label:
+                return f"{sheet.title_label.text()}: {row}"
+    return label.text()
+
+
+@pytest.mark.parametrize("name", [pytest.param(name, marks=pytest.mark.requires_basilisk) if name == "End of Life"
+                                  else name for name in CLAIMS])
+def test_every_number_of_r1as_pages_has_the_action_or_a_reason(qtbot, name):
+    """TR-R1a-17: on each page of R1a's scope, each label that shows a
+    number, and each table and plot that :data:`CLAIMS` names, has "How
+    was this computed?" (itself or the widget that holds it) and gives an
+    explanation, or is in :data:`NOT_TRACED` with its reason. Each entry
+    of NOT_TRACED is still on its page and still without the action."""
+    from PySide6.QtWidgets import QLabel
+
+    from spacemissionstudio.gui import trace_affordance
+
+    build, widgets = CLAIMS[name]
+    page = build(qtbot)
+    for path in widgets:
+        widget = page
+        for part in path.split("."):
+            widget = getattr(widget, part)
+        assert trace_affordance.has_action(widget), f"{name}: {path}"
+    found, missing = set(), []
+    for label in page.findChildren(QLabel):
+        if not label.isVisibleTo(page) or not _looks_like_a_number(label.text()):
+            continue
+        number = _name_of(page, label)
+        found.add(number)
+        owner = trace_affordance._owner(label)
+        if owner is None:
+            if (name, number) not in NOT_TRACED:
+                missing.append(f"{number} ({label.text()})")
+            continue
+        assert (name, number) not in NOT_TRACED, f"{name}: {number} has the action; drop it from NOT_TRACED"
+        assert trace_affordance.explanation_for(label) is not None, f"{name}: {number} gives no explanation"
+    assert found or widgets, f"{name}: no number found"
+    assert not missing, f"{name}: numbers without the action or a reason: {missing}"
+    stale = [number for page_name, number in NOT_TRACED if page_name == name and number not in found]
+    assert not stale, f"{name}: NOT_TRACED names numbers the page does not show: {stale}"

@@ -267,6 +267,7 @@ class DataPanelWidget(QWidget):
     def __init__(self, parent: QWidget | None = None, load: bool = True):
         super().__init__(parent)
         self.files: list = []  # the last inventory shown
+        self._wanted = ""  # the provenance key of the file to select once the inventory is shown (select_file)
         self.basilisk_version: object = NOT_READ  # as the child read it with the files; NOT_READ: ask
         self._reader: _InventoryWorker | None = None
         layout = QVBoxLayout(self)
@@ -403,6 +404,8 @@ class DataPanelWidget(QWidget):
         self.table.set_table(_COLUMNS, rows, stretch=_COLUMNS.index("Source"),
                              code=(_COLUMNS.index("SHA-256"),))
         self.table.set_hidden_columns([covers] if not any(f.covers for f in files) else [])
+        if self._wanted and self._select(self._wanted):
+            self._wanted = ""
         problems = [f for f in files if reference_data.needs_attention(f)]
         optional = [f for f in files if f.status == reference_data.NOT_DOWNLOADED]
         self.status_label.setText(
@@ -413,6 +416,28 @@ class DataPanelWidget(QWidget):
             + (f"; {len(optional)} optional file(s) not downloaded (Download... gets them when needed)."
                if optional else "."))
         self.refreshed.emit()
+
+    def select_file(self, key: str) -> bool:
+        """Select the row of the file of the provenance key ``key`` (a
+        trace's data file, slice TR-R1a-12): now when the inventory has it,
+        else when the next read shows it. False when it is not shown now."""
+        self._wanted = key
+        if self._select(key):
+            self._wanted = ""
+            return True
+        return False
+
+    def _select(self, key: str) -> bool:
+        row = reference_data.file_of_key(self.files, key)
+        if row is None:
+            return False
+        index = self.table.proxy.mapFromSource(self.table.model.index(row, 0))
+        if not index.isValid():
+            return False
+        self.table.view.selectRow(index.row())
+        self.table.view.scrollTo(index)
+        self.table.view.setFocus()
+        return True
 
     # -- actions ----------------------------------------------------------
 

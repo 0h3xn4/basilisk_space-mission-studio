@@ -828,7 +828,10 @@ class ResultsWidget(QWidget):
         self.readout = ReadoutPanel()
         self._readout_points: list = []  # per readout row: (series name, column, stepped) or None for a title
         trace_affordance.install(self.readout.table, self.readout_explanation, self.calculation_requested.emit,
-                                 text="Why this value?")
+                                 text="Why this value?", icon_shown=False)
+        # And on the plots: the selected plot's series at the time cursor, which a click on a point sets.
+        trace_affordance.install(self.web_view, self.plot_explanation, self.calculation_requested.emit,
+                                 text="Why this value?", tip=False, icon_shown=False)
         # The catalog over the readout, beside the grid: the plots keep the
         # width (at 1280 px with the side panel open the pane is ~880 px).
         self.side_splitter = QSplitter(Qt.Orientation.Vertical)
@@ -1908,6 +1911,35 @@ class ResultsWidget(QWidget):
         elif kind == "hover":
             self._hover_time_s = self.plot_x_to_elapsed_s(x, index) if x is not None else None
             self._update_readout()
+        elif kind == "lineage":
+            explanation = self.series_explanation(index)
+            if explanation is not None:
+                self.calculation_requested.emit(explanation)
+
+    def series_explanation(self, index: int):
+        """How the series of plot ``index`` was made (the plot's mode-bar
+        icon, slice TR-R1a-16): a trace of the whole series (kind
+        "series": its samples, its span, where it was recorded) with its
+        lineage. None for a plot without one series (the access timeline)."""
+        from ..engine import lineage
+        from ..engine.trace import Quantity, Ref, Trace
+
+        name = self._shown[index] if 0 <= index < len(self._shown) else None
+        series = self._result.series.get(name) if self._result is not None and name else None
+        if series is None:
+            return None
+        made = self._result.lineage.get(name) or lineage.lineage_of(name, units=getattr(series, "units", ""))
+        time = np.asarray(series.time_s, dtype=float)
+        where = (f"{made.module_class} ({made.model_tag}), {made.message}.{made.field}" if made is not None
+                 and made.message else made.function if made is not None and made.function else "not recorded")
+        trace = Trace(self._chip_label(name), name, f"{time.size} samples", "[-]", f"{name} = {where}",
+                      "SpaceMissionStudio's own", kind="series", equation_id="point.series",
+                      inputs=(Quantity("first sample", "t_0", float(time[0]) if time.size else None, "[s]",
+                                       f"last run: {name}", Ref("series", name, 0, 0)),
+                              Quantity("last sample", "t_end", float(time[-1]) if time.size else None, "[s]",
+                                       f"last run: {name}", Ref("series", name, 0, max(time.size - 1, 0)))),
+                      notes=tuple(note for note in ((made.note if made is not None else ""),) if note))
+        return Explanation(f"Series: {self._chip_label(name)}", [trace], made)
 
     def _on_plot_clicked(self, x: str, index: int | None = None) -> None:
         time_s = self.plot_x_to_elapsed_s(x, index)
@@ -1950,14 +1982,39 @@ class ResultsWidget(QWidget):
         interpolation between two samples, as the readout reads it; a
         stepped or wrapping series holds its last sample. None without a
         row, a time or a trace."""
-        from ..engine import lineage, point_trace
-
         row, time_s = self.readout.table.currentRow(), self.readout_time_s()
         point = self._readout_points[row] if 0 <= row < len(self._readout_points) else None
         if point is None or time_s is None or self._result is None:
             return None
         name, column, stepped = point
+        return self.point_explanation(name, column, time_s, stepped)
+
+    def plot_explanation(self):
+        """Why this value? on a plot (its context menu, slice TR-R1a-16):
+        the trace of the selected plot's series at the time cursor, which
+        a click on a point sets. The column is the readout's row when it
+        belongs to that series, else the first. None without a cursor or
+        a series."""
+        if self._time_cursor is None or self._time_cursor.time_s is None or self._result is None \
+                or not 0 <= self._focused < len(self._shown):
+            return None
+        name = self._shown[self._focused]
         series = self._result.series.get(name)
+        if series is None:
+            return None
+        row = self.readout.table.currentRow()
+        point = self._readout_points[row] if 0 <= row < len(self._readout_points) else None
+        column = point[1] if point is not None and point[0] == name else 0
+        data = np.asarray(series.data, dtype=float).reshape(len(series.time_s), -1)
+        stepped = _shown(name, series).wrap_period is not None or _is_stepped(data[:, column])
+        return self.point_explanation(name, column, self._time_cursor.time_s, stepped)
+
+    def point_explanation(self, name: str, column: int, time_s: float, stepped: bool):
+        """The trace of series ``name``'s ``column`` at ``time_s``, as the
+        readout reads it, with the series' lineage; None without one."""
+        from ..engine import lineage, point_trace
+
+        series = self._result.series.get(name) if self._result is not None else None
         if series is None:
             return None
         try:
