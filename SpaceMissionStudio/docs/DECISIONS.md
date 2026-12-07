@@ -8963,3 +8963,53 @@ The backlog item PROJ-03.
   record gets its row with the release. **Why:** a project file holds
   scenario files and their configuration; a new interface would need a
   new SRS requirement that no one asked for.
+
+## Trace every number, slices TR-R1b-14 to TR-R1b-17: the deep trace (2026-12-07)
+
+Design `docs/developer/transparency-design.md` sections 5.3 item 6 and
+9.1. The numbers TR-60 to TR-69 are kept for these slices: the slices
+of R1a and R1b in other branches take the numbers after TR-31.
+
+- **Decision TR-60: what the deep trace runs again, and what it
+  refuses.** `engine/deep_trace.py: inputs_at(scenario_as_run,
+  provenance, series, t_s)` takes the recorded `TimeSeries` itself: it
+  holds the sample to compare. The time goes to the nearest sample.
+  The run is built with `build(initialize=False)`. Then a recorder (every
+  task step, in the module's task) goes on each output message that the
+  snapshot connects to the series' module, and each model gets the seed
+  of the provenance's `rng_seeds` under the key that
+  `seeds.assign_rng_seeds` gives it. A spacecraft hub's drag and SRP
+  effectors are modules of the task with their own inputs: they count
+  as part of the hub, so the atmosphere, the wind, the eclipse and the
+  Sun are inputs of the state. The run goes to the sample in 20 parts
+  through `_execute_until`, as the run did, with progress and cancel.
+  The sample agrees when each column is within 1e-6 of the series'
+  largest magnitude (TR-3, as `reproduction.compare_series`). The trace
+  is refused, with the reason, for a series that no Basilisk module
+  writes (a series computed after the run has its point trace; one that
+  a SpaceMissionStudio module logs has its decision log in R5), for a
+  Mission Sequence (its commands change the simulation while it runs)
+  and for a Monte Carlo case (its dispersed values are set on the built
+  simulation, not in the scenario as run). **Why:** the series and the
+  provenance are what the app holds for a run; the recorded seeds make
+  a noisy sensor's sample agree (a test changes one seed and the sample
+  no longer agrees). Templates 01, 07 and 22 agree to 0.0 on this
+  computer.
+- **Decision TR-61: payloads field by field, and the first segment of a
+  long run.** The fields of a payload are the attributes of the SWIG
+  object that `read()` gives, less `this`, `thisown` and methods, in
+  alphabetical order. A field's value comes from the recorder at the
+  sample (the recorder has an attribute per field). A field that the
+  recorder does not give is read from the message: the run stopped at
+  the sample, so it is the value at that time; a note says so. A value
+  that is not a number, a text or a nested list of numbers is its
+  `repr`, with a note naming its type. A payload field has no unit in
+  Basilisk's message definitions, so the deep trace gives none and does
+  not guess one. A long run (`engine.long_run`) is a chain of
+  simulations. A sample in its first segment is traced on that segment,
+  built as `run_segmented` builds it, with a note. A sample past the
+  first segment's end is refused with the reason: a later segment starts
+  from the state carried from the one before, not from a build of the
+  scenario as run (design 9.1). **Why:** the payload as Basilisk holds
+  it, with no conversion; the first segment is the only one that a build
+  of the scenario as run gives again.
