@@ -119,6 +119,17 @@ fixes bugs.
   it into a folder; it prints each note of the report. A refused folder
   or file ends with exit status 1 and writes nothing. The ICD describes
   the file and its manifest (5.3.1.4).
+- **Export Project... and Import Project... in the File menu** (PROJ-04).
+  You no longer need the command line to send a project: File › Export
+  Project... picks the folder and the file, with a check box for the
+  last runs (off by default), and writes the `.smsproj` in the
+  background. Esc cancels it and leaves no file behind. File › Import
+  Project... asks for the file and the folder, checks everything, then
+  opens a "Project imported" window that lists the scenarios and what
+  needs a look: older scenarios, missing plugins, different reference
+  data, missing files and script blocks. Both are in the command
+  palette, and a new how-to page, "Send or receive a project", walks
+  through them.
 
 ### Changed
 

@@ -2528,6 +2528,28 @@ Explain also checks the scenario before you run it:
 | **Save As...** (`Ctrl+Shift+S`) | Writes it to a new file or place |
 | **Open...** (`Ctrl+O`) | Opens a scenario file |
 | **New Scenario** (`Ctrl+N`) | Closes the scenario and starts a new, empty one |
+| **Export Project...** | Writes all the scenarios of a folder, with the files they name, to one `.smsproj` file |
+| **Import Project...** | Reads a `.smsproj` file into a folder, after it checks each file |
+
+### Send or receive a project
+
+**File › Export Project...** puts all the scenarios of a folder in one
+project file (`.smsproj`). The file also holds the change histories,
+each file that a scenario names, and a manifest with the SHA-256 of each
+file. Select **Include the last run of each scenario** to add the runs.
+It is off by default. The reference data is not in the file.
+
+**File › Import Project...** reads a project file into a folder that you
+choose. The app checks the whole file first and writes nothing if a
+check fails. Then the window **Project imported** lists the scenarios.
+Under **Needs a look** it lists the notes: older scenarios, plugins,
+different reference data, missing files and script blocks. The import
+runs nothing.
+
+Both run in the background with the progress strip; `Esc` cancels an
+export. The command line does the same with `spacemissionstudio project
+export` and `project import`
+([Send or receive a project](docs/user-manual/project-file.md)).
 
 Each save also records what it changed in a file beside the scenario,
 `mission.history.jsonl`. It records the old and the new value, when, who,
