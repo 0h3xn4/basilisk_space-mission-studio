@@ -105,6 +105,13 @@ fixes bugs.
   pointing, power, links, navigation, thermal model, propellant budget,
   model analyses), Monte Carlo and Operations. The 3D model editor, the
   Budgets area and the mission sequence follow in a later step.
+- **The Inspector explains the field you are on** (TR-R1a-20). Click
+  into a value of a scenario form, say a spacecraft's dry mass, and the
+  Inspector adds a sheet for that scenario field: its name as the file
+  writes it, its value and default with the unit, the allowed values or
+  range, the help text from the schema, and the page of the field
+  reference that lists the record. A field outside the scenario still
+  shows its label, value, range and tooltip as before.
 - **`spacemissionstudio project export` and `project import`**
   (PROJ-03). `project export FOLDER` writes the scenarios of a folder to
   `FOLDER/<name>.smsproj` (`--out` for another file, `--results` for

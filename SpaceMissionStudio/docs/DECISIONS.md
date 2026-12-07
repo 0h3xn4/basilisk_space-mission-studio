@@ -8987,6 +8987,24 @@ Design `docs/developer/transparency-design.md` sections 5.4 and 7.
   spacecraft's fields first, and the three areas are separate windows
   or pages with their own builders; one slice would have held them all
   for about twice its estimate.
+- **Decision TR-34: the Inspector's field sheet.** `schema/fields.py`
+  gets `parse_path` and `field_at(path, root)`: the record class that
+  holds the field, its `FieldInfo`, a `params` key, a vector's index and
+  the unit (`unit_of`: the "[unit]" of the help, else the field name's
+  ending, as `tests/field_probe.py` reads it). For a widget with a path,
+  the Inspector shows a `ValueSheet` "Scenario field" with Field, Value,
+  Default, Allowed, Help and Docs, units in their column; it hides its
+  own Value, Allowed and Help rows, and keeps the Field row. The value
+  is the box's text without its suffix. A `params` key has no default in
+  the schema; its help is the form's tooltip. The docs page is the
+  record's section of the generated field reference
+  (`compliance/docs/ICD_scenario_fields.md`), named as text. A path
+  that the scenario does not resolve is tried from a spacecraft: a
+  spacecraft dialog outside the Scenario editor gives paths from its
+  record. **Why:** `field_help.json` and the field reference already hold
+  the facts; the sheet follows design rule 4 (a value per row with its
+  unit), and the Help viewer bundles the User Manual and the model pages
+  but not the ICD, so a link would open nothing.
 
 ## The project file, PROJ-03: the command line and the ICD (2026-12-07)
 

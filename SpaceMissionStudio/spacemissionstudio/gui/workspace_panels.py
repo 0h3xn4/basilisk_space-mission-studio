@@ -44,9 +44,13 @@ from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication
                                QSpinBox, QTabBar, QTableView, QTextEdit, QVBoxLayout, QWidget)
 
 from ..engine.findings import explanation_lines
+from ..schema.fields import FieldAt, field_at
+from . import units
 from .feedback import row_label
+from .field_paths import path_of
 from .problem_location import JSON_VIEW, MISSION_SEQUENCE, PROPAGATION, SCENARIO, SPACECRAFT, locate
 from .theme import SPACE, TOKENS, icon, mono_font
+from .value_sheet import ValueSheet
 from .widgets import ComboBox, EmptyState, set_table_look
 
 
@@ -120,8 +124,44 @@ def field_range(widget: QWidget) -> str:
     return ""
 
 
+def _clean_value(widget: QWidget) -> str:
+    """The value a widget shows, without its unit (a spin box's suffix)."""
+    if isinstance(widget, QAbstractSpinBox) and widget.specialValueText() and widget.text() == \
+            widget.specialValueText():
+        return widget.text()
+    if isinstance(widget, QAbstractSpinBox):
+        return widget.cleanText().strip()
+    return field_value(widget)
+
+
+def scenario_field_rows(found: FieldAt, widget: QWidget) -> list[tuple[str, str, str]]:
+    """The Inspector's sheet of a tagged field (slice TR-R1a-20): the field,
+    its value, default and allowed values with the unit, the help of
+    ``field_help.json`` (else the widget's tooltip) and the page that
+    describes the record's fields."""
+    unit = units.display(found.unit) or found.unit if found.unit not in ("", "-") else ""
+    info = found.info
+    default = "-"
+    if info is not None and not found.key:
+        default = "required" if info.required else info.default or "-"
+    allowed = ", ".join(info.choices) if info is not None and info.choices and not found.key else ""
+    allowed = allowed or field_range(widget)
+    if allowed and widget is not None and isinstance(widget, (QSpinBox, QDoubleSpinBox)):
+        allowed = f"{widget.minimum():g} to {widget.maximum():g}"  # the unit is in its column
+    help_text = (info.help if info is not None and not found.key else "") or _plain(widget.toolTip())
+    component = f" [{found.index}]" if found.index is not None else ""
+    return [("Field", f"{found.record}.{found.name}{component}", ""),
+            ("Value", _clean_value(widget) or "-", unit),
+            ("Default", default, unit if default not in ("-", "required") else ""),
+            ("Allowed", allowed or "-", unit if allowed and not (info and info.choices) else ""),
+            ("Help", help_text or "-", ""),
+            ("Docs", found.docs, "")]
+
+
 class InspectorWidget(QWidget):
-    """The focused field's details: label, value, allowed range and help."""
+    """The focused field's details: label, value, allowed range and help;
+    for a widget tagged with its scenario field (gui.field_paths), a sheet
+    with the field's unit, default, allowed values, help and docs page."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -145,8 +185,12 @@ class InspectorWidget(QWidget):
         form.addRow("Allowed", self.range_label)
         form.addRow("Help", self.help_label)
         layout.addWidget(self.form)
+        self.field_sheet = ValueSheet("Scenario field", wrap=True)
+        self.field_sheet.setVisible(False)
+        layout.addWidget(self.field_sheet)
         layout.addStretch(1)
         self.form.setVisible(False)
+        self.path = ""  # the inspected widget's scenario path ("" for none)
         self._widget: QWidget | None = None
 
     def inspect(self, widget: QWidget | None) -> None:
@@ -163,8 +207,10 @@ class InspectorWidget(QWidget):
             alive = False
         if not alive:
             self._widget = None
+            self.path = ""
             self.empty_label.setVisible(True)
             self.form.setVisible(False)
+            self.field_sheet.setVisible(False)
             return
         name = field_label(widget) or _plain(widget.toolTip()).split("\n")[0] or _shown_name(widget)
         self.name_label.setText(name)
@@ -172,6 +218,15 @@ class InspectorWidget(QWidget):
         allowed = field_range(widget)
         self.range_label.setText(allowed or "-")
         self.help_label.setText(_plain(widget.toolTip()) or _plain(widget.whatsThis()) or "-")
+        self.path = path_of(widget)
+        # A path from the scenario, else from a spacecraft (its dialog outside the Scenario editor).
+        found = (field_at(self.path) or field_at(self.path, "SpacecraftConfig")) if self.path else None
+        if found is not None:
+            self.field_sheet.set_rows(scenario_field_rows(found, widget))
+        form = self.form.layout()
+        for label in (self.value_label, self.range_label, self.help_label):  # the sheet shows them, with units
+            form.setRowVisible(label, found is None)
+        self.field_sheet.setVisible(found is not None)
         self.empty_label.setVisible(False)
         self.form.setVisible(True)
 
