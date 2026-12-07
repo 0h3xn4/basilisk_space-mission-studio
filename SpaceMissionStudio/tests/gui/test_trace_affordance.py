@@ -56,7 +56,7 @@ def test_the_panel_shows_the_catalogue_entry_the_model_and_the_code(panel):
 
     panel.explain(Explanation("Power", [_v2_trace()]))
     assert "Solar panel efficiency, yearly rate (power.degradation_yearly_rate)" in panel.equation_title_label.text()
-    assert "docs/models/link-data-and-power.md#solar-array-degradation-degradation" in \
+    assert "link-data-and-power in Help, at its section solar-array-degradation-degradation" in \
         panel.model_page_button.toolTip()
     assert panel.header_sheet.value("Model") == "power.degradation = yearly_rate"
     assert panel.header_sheet.value("Computed by").startswith("test_trace_affordance._v2_trace")

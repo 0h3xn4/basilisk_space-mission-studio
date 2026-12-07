@@ -122,10 +122,6 @@ from .workspace_panels import InspectorWidget, LogViewWidget, ProblemsWidget, in
 _FILE_FILTER = "SpaceMissionStudio scenario (*.json)"
 
 
-#: Where a trace's constant (a name of ``constants.py``) is explained: the table of the constants page.
-CONSTANTS_PAGE = "docs/models/constants.md#the-set"
-
-
 def _in_budgets(path: str) -> bool:
     """Whether a spacecraft field's path is in its ``budgets`` section."""
     return path == "budgets" or path.startswith(("budgets.", "budgets["))
@@ -1349,7 +1345,9 @@ class MainWindow(QMainWindow):
         elif ref.kind == "field":
             self._open_field(ref.name)
         elif ref.kind == "constant":
-            if self.open_model_page(CONSTANTS_PAGE):
+            from ..engine.equations import CONSTANTS_DOCS
+
+            if self.open_model_page(CONSTANTS_DOCS):
                 self.statusBar().showMessage(f"Constant: {ref.name}, in the table of the constants page")
         elif ref.kind == "data_file":
             self._show_data_panel()
@@ -1396,7 +1394,8 @@ class MainWindow(QMainWindow):
 
         found = model_page(docs)
         if found is None:
-            self.statusBar().showMessage(f"The model page {docs} is not in this installation.")
+            self.statusBar().showMessage("This installation has no copy of that model page. Installing "
+                                         "SpaceMissionStudio again restores it.")
             return False
         path, anchor = found
         if self._model_dialog is None:

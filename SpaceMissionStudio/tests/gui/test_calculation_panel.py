@@ -148,7 +148,9 @@ def test_the_equation_shows_the_catalogue_entry_and_opens_its_model_page(panel, 
     assert panel.equation_label.text() == "eta = 0.3 * 0.9"
     assert panel.general_label.text() == f"General form: {entry.text}"
     assert panel.reference_label.text() == "From: NASA"
-    assert not panel.model_page_button.isHidden() and entry.docs in panel.model_page_button.toolTip()
+    assert not panel.model_page_button.isHidden()
+    assert panel.model_page_button.toolTip() == ("Open the model page link-data-and-power in Help, at its section "
+                                                 "solar-array-degradation-degradation")
     with qtbot.waitSignal(panel.model_page_requested) as sent:
         panel.model_page_button.click()
     assert sent.args == [entry.docs]
