@@ -54,15 +54,6 @@ The absolute, relative and mean performance errors measured from a run's attitud
 More dispersions and outcomes (`docs/developer/monte-carlo-plan.md` section 6; about 47 hours with the spikes), in the owner's order (MC-36). Each slice starts with its spike; the atmospheric density is done.
 
 - **In progress** (branch feat/mc-phase-c, 2026-12-07) — the
-  weekly run skips it. **MC-C1b: Monte Carlo phase C: thruster force and misalignment.**
-  About 6 hours. After: MC-C1a. Goal: Spike first (1 h): the Basilisk
-  2.12.0 path for each thruster's force and direction. Then the
-  dispersions. Files: `engine/monte_carlo.py`, `schema/scenario.py`.
-  Tests: `tests/test_monte_carlo.py`. Done when: the tests above pass;
-  the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **In progress** (branch feat/mc-phase-c, 2026-12-07) — the
   weekly run skips it. **MC-C1c: Monte Carlo phase C: reaction-wheel friction and bias.**
   About 6 hours. After: MC-C1b. Goal: Spike first (1 h): the wheel
   friction and bias paths. Then the dispersions. Files:
@@ -1328,6 +1319,10 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **MC-C1b: Monte Carlo phase C: thruster force and misalignment.** Done
+  on `feat/mc-phase-c` at `118c895` (2026-12-07, decision MC-45).
+  `thruster_force_error` scales each thruster's `MaxThrust`;
+  `thruster_misalignment` turns its direction. Golden files unchanged.
 - **MC-C1a: Monte Carlo phase C: maneuver execution errors.** Done on
   `feat/mc-phase-c` at `712de8b` (2026-12-07, decisions MC-42 to MC-44).
   `burn_magnitude_error` and `burn_direction_error` act on each executed
