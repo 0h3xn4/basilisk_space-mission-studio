@@ -375,7 +375,7 @@ def test_a_results_overview_card_shows_how_its_figure_was_computed(qtbot):
         overview.set_run(_result(), "Run 1")
     cards = {card.figure.key: card for card in overview.cards}
     card = cards["sat-1.lowest_link_margin"]
-    assert card.focusPolicy() == Qt.FocusPolicy.StrongFocus and card.toolTip() == "Show how this was computed"
+    assert card.focusPolicy() == Qt.FocusPolicy.StrongFocus and card.toolTip() == "Click: how this was computed"
     with qtbot.waitSignal(overview.calculation_requested) as sent:
         qtbot.mouseClick(card, Qt.MouseButton.LeftButton)
     assert sent.args[0].title == "Run 1: Lowest link margin"

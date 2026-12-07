@@ -448,14 +448,27 @@ download later in **Settings › Reference data**. Home looks like this:
   * **Show calculation** on the **Propellant** and **End of Life**
     pages;
   * **Show calculation** beside the link budget on the **Dashboard**;
+  * **How was this computed?** in the context menu of a number on the
+    **Propellant** and **End of Life** pages and the **Dashboard**, and
+    of a row of the **Timeline**. A figure of the link budget or of the
+    **Power** card opens its own calculation. The pointing error and the
+    slant range open the recorded sample that they show;
   * a card of the **Overview** of the run;
   * the **Link Budget at a Geometry** window;
   * **View › How Was This Computed?** (`Ctrl+Shift+I`) on the number
     that has the focus, or **How was this computed?** in its context
-    menu (the cards of the **Overview**);
+    menu (the cards of the **Overview**). When the pointer is on a card,
+    or the card has the focus, a small calculator icon shows in its
+    corner. Click the icon to open the panel;
   * **Why this value?** in the context menu of a row of the readout of
     **Results › Plots**. It explains the value of that series at the
-    time of the readout.
+    time of the readout;
+  * **Why this value?** in the context menu of a plot. First click a
+    point of the plot to set the time cursor. The panel explains the
+    value of the series of that plot at the time cursor;
+  * the calculator button, **How was this series made?**, in the row of
+    small buttons at the top right of a plot. These buttons show when
+    the pointer is on the plot. The panel shows how the series was made.
 
   The panel shows these parts, from the top:
 
@@ -489,7 +502,8 @@ download later in **Settings › Reference data**. Home looks like this:
   the end of its row, to its own calculation. **Back**, at the top of
   the panel, goes back. **Copy** puts the calculation on the clipboard
   as text, as the `--explain` option of the command line prints it. A
-  new window starts without the panel.
+  new window starts without the panel. In a window narrower than
+  1440 px, the first use also shows the **Inspector** beside it.
 
   The **Go to** button at the end of a row opens what its source
   names:

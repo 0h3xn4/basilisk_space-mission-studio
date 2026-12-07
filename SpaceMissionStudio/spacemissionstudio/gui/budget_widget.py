@@ -44,7 +44,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import export_log, units
+from . import export_log, trace_affordance, units
 from .. import output_provenance
 from ..schema.scenario import SUPPORTED_DISPOSALS, PropellantBudgetConfig
 from .calculation_panel import Explanation
@@ -89,6 +89,12 @@ class _OptionalValue(QWidget):
 
     def value(self) -> float | None:
         return None if self.from_run.isChecked() else self.spin.value()
+
+
+# The sheets' values with a trace of the budget (slice TR-R1a-15): (sheet, row, key of Budget.traces).
+# The iterations are an intermediate of the total's trace.
+_SHEET_TRACES = (("totals_sheet", "Propellant", "total_propellant"), ("inputs_sheet", "Dry mass", "dry_mass"),
+                 ("inputs_sheet", "Efficiency", "efficiency"), ("inputs_sheet", "Iterations", "total_propellant"))
 
 
 class BudgetInputsGroup(QGroupBox):
@@ -350,6 +356,8 @@ class BudgetWidget(QWidget):
         # DataTables (UI overhaul M6b): the budget, and the two tables a row of which picks it.
         self.table = DataTable("Compute budget shows the spacecraft's delta-V and propellant budget here.")
         self.table.setMinimumHeight(260)  # [px] a phase's rows stay readable when the result tables open below
+        # How was this computed? on a row: its delta-V's trace (slice TR-R1a-15); Show calculation stays.
+        trace_affordance.install(self.table.view, self.explanation, self.calculation_requested.emit, icon_shown=False)
         layout.addWidget(self.table, 1)
         totals_row = QHBoxLayout()
         totals_row.setSpacing(SPACE["xl"])
@@ -594,6 +602,11 @@ class BudgetWidget(QWidget):
                                     ("Iterations", f"{budget.iterations}", "")])
         for sheet in (self.totals_sheet, self.inputs_sheet):
             sheet.setVisible(True)
+        for sheet, name, key in _SHEET_TRACES:  # the total delta-V and the specific impulse have no trace
+            label, trace = getattr(self, sheet).value_label(name), budget.traces.get(key)
+            if label is not None and trace is not None:
+                trace_affordance.install(label, lambda trace=trace: self.explanation_of(trace),
+                                         self.calculation_requested.emit, icon_shown=False)
         self.notes_label.set_notes(budget.notes)
         self.copy_button.setEnabled(True)
         self.calculation_button.setEnabled(True)
@@ -617,6 +630,12 @@ class BudgetWidget(QWidget):
             return None
         title = f"Budget: {self.spacecraft_combo.currentText()}"
         return Explanation(title, [first] + [trace for trace in every if trace is not first])
+
+    def explanation_of(self, trace) -> Explanation | None:
+        """The budget's explanation with ``trace`` first (a total or an
+        input of the sheets under the table)."""
+        explanation = self.explanation()
+        return explanation.starting_with(trace) if explanation is not None else None
 
     def show_calculation(self) -> None:
         explanation = self.explanation()

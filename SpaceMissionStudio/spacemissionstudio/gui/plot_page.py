@@ -30,7 +30,10 @@ page script:
   (:func:`parse_message`; the app has no QWebChannel), hovers at most
   every 80 ms;
 - marks the selected plot (:func:`focus_script`) and draws the shared
-  time cursor on every plot (:func:`cursor_script`) without a reload.
+  time cursor on every plot (:func:`cursor_script`) without a reload;
+- adds to each plot's mode bar (shown on hover, at the title's right) a
+  16 px ``calculator`` button, **How was this series made?**, which
+  reports a "lineage" message (slice TR-R1a-16).
 """
 
 from __future__ import annotations
@@ -39,6 +42,7 @@ import json
 import math
 
 from .theme import TOKENS
+from .theme.icons import tinted_svg
 from .theme.plotly_template import grid_css
 
 # name: (rows, columns), in the order the Layout box offers them
@@ -51,6 +55,8 @@ CLICK_MESSAGE = "spacemissionstudio-cursor:"
 HOVER_MESSAGE = "spacemissionstudio-hover:"
 FOCUS_MESSAGE = "spacemissionstudio-focus:"
 DRAWN_MESSAGE = "spacemissionstudio-drawn:"
+LINEAGE_MESSAGE = "spacemissionstudio-lineage:"
+LINEAGE_TITLE = "How was this series made?"  # the mode-bar button's tooltip
 CURSOR_SHAPE = "spacemissionstudio-cursor"
 _HOVER_INTERVAL_MS = 80  # [ms] at most one hover report this often
 
@@ -122,9 +128,10 @@ def parse_message(title: str) -> tuple[str, int, str | None] | None:
     "click", "hover" or "focus" (``x`` None for a focus, and for a hover
     that left the plot), or "drawn" (the index is the render's number,
     :func:`render_script`, ``x`` "ok" or "error"), or None for any other
-    title."""
+    title. A "lineage" message (the mode bar's **How was this series
+    made?**) carries the plot's index and no ``x``."""
     for kind, prefix in (("click", CLICK_MESSAGE), ("hover", HOVER_MESSAGE), ("focus", FOCUS_MESSAGE),
-                         ("drawn", DRAWN_MESSAGE)):
+                         ("drawn", DRAWN_MESSAGE), ("lineage", LINEAGE_MESSAGE)):
         if title.startswith(prefix):
             body = title[len(prefix):].rsplit("|", 1)[0]
             index_text, _, x = body.partition("@")
@@ -205,16 +212,27 @@ IDS.forEach(function(id, i) {{
             f'</head><body><div class="{grid_class}">{cells}</div>{script}</body></html>')
 
 
+def lineage_icon() -> str:
+    """The mode-bar button's icon: Lucide ``calculator``, in the theme's
+    secondary text colour, as SVG text."""
+    svg = tinted_svg("calculator", TOKENS["text.secondary"]).decode("utf-8")
+    svg = svg[svg.index("<svg"):]  # without the licence comment: plotly.js takes the first node as the icon
+    return " ".join(svg.split())
+
+
 def shell_page(plotly_src: str, style: str) -> str:
     """The persistent plot page (UI overhaul M6a): plotly.js, loaded once,
     and ``SMS.render(state)``, which :func:`render_script` calls for each
     change. ``style`` is the page's base CSS (fonts, surface)."""
     script = f"""<script>
 var SMS = (function() {{
-    var CONFIG = {{displaylogo: false, responsive: true}};
-    var LINKED = [];
-    var sent = 0, lastHover = 0, pointClicked = false, syncing = false;
+    var sent = 0;
     function send(message) {{ sent += 1; document.title = message + '|' + sent; }}
+    var LINEAGE = {{name: 'smsLineage', title: {json.dumps(LINEAGE_TITLE)}, icon: {{svg: {json.dumps(lineage_icon())}}},
+                   click: function(gd) {{ send({LINEAGE_MESSAGE!r} + gd.getAttribute('data-index')); }}}};
+    var CONFIG = {{displaylogo: false, responsive: true, modeBarButtonsToAdd: [LINEAGE]}};
+    var LINKED = [];
+    var lastHover = 0, pointClicked = false, syncing = false;
     function cells() {{ return Array.prototype.slice.call(document.getElementById('grid').children); }}
     function indexOf(gd) {{ return Number(gd.getAttribute('data-index')); }}
     function others(gd) {{

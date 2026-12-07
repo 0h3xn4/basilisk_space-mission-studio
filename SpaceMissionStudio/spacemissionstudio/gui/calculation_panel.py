@@ -95,6 +95,13 @@ class Explanation:
         """The trace of ``quantity`` (or with that id)."""
         return next((trace for trace in self.traces if quantity in (trace.quantity, trace.id) and quantity), None)
 
+    def starting_with(self, trace: Trace | None) -> Explanation | None:
+        """The same explanation with ``trace`` first (a number of a page
+        asked about; the others are reached from it); None for no trace."""
+        if trace is None:
+            return None
+        return Explanation(self.title, [trace] + [other for other in self.traces if other is not trace], self.lineage)
+
 
 def lineage_rows(lineage) -> list[tuple[str, str, str]]:
     """The lineage as value-sheet rows (name, value, unit), the empty ones left out."""

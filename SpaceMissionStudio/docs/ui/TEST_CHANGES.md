@@ -3165,6 +3165,18 @@ each test reads them there. No assertion was dropped.
 | the same test | `panel.notes_label.text() == "Note: one burn"`; `panel.notes_label.isHidden()` | `panel.notes_list.text() == "- one burn"`; `panel.notes_list.isHidden()` | The notes are a `NoteList` |
 | `tests/gui/test_trace_affordance.py::test_the_panel_shows_the_catalogue_entry_the_model_and_the_code` | the entry's title, its model page, the model and the code in `panel.catalogue_label` | the title in `panel.equation_title_label`, the model page in the tooltip of `panel.model_page_button`, the model and the code in `panel.header_sheet` | The header and the equation are parts of their own |
 
+## How was this computed?: the icon (2026-12-07)
+
+One existing test changed its expected string only (slice TR-R1a-14,
+decision TR-28): the text it checks changed, and it checks the same
+thing as before.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `tests/gui/test_calculation_panel.py::test_a_results_overview_card_shows_how_its_figure_was_computed` | `card.toolTip() == "Show how this was computed"` | `card.toolTip() == "Click: how this was computed"` | The design's tooltip for the cards (section 7) |
+
+No test changed how it reaches a widget.
+
 ## Release 2.20.0: the space weather refreshed (2026-12-06)
 
 The bundled CelesTrak file of 2026-12-06 has observations to 2026-12-05.

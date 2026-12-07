@@ -142,64 +142,6 @@ of the owner. A slice runs only when each slice in its "After:" is in
 
 Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 to TR-8). About 208 hours.
 
-- **In progress** (branch tr-r1a/panel-and-action, 2026-12-07) — the
-  weekly run skips it. **TR-R1a-14: "How was this computed?" action.**
-  About 8 hours. After: TR-R1a-11. Goal: `gui/trace_affordance.py:
-  install(widget, provider)`: the context-menu item **How was this
-  computed?**, the shortcut `Ctrl+Shift+I` (free in `docs/DESIGN.md`), a
-  16 px Lucide `calculator` icon shown on hover or focus only. The first
-  use shows the Inspector dock on a narrow window. The Overview cards
-  use it, with the tooltip "Click: how this was computed". Files:
-  `gui/trace_affordance.py`, `gui/results_overview.py`, `docs/DESIGN.md`
-  (shortcut table). Tests: `tests/gui/test_trace_affordance.py`: the
-  menu item, the key and the icon on a card;
-  `test_shell_reachability.py` covers the command. Done when: the tests
-  above pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated.
-  Built on `feat/trace-panel` (2026-12-01, decision TR-21):
-  `gui/trace_affordance.py`, the context-menu item, View › How Was This
-  Computed? with `Ctrl+Shift+I` and its palette keywords, the Overview
-  cards. Left: the 16 px icon on hover or focus, and showing the
-  Inspector on the first use.
-
-- **In progress** (branch tr-r1a/panel-and-action, 2026-12-07) — the
-  weekly run skips it. **TR-R1a-15: The action on the budget, lifetime,
-  dashboard and timeline.** About 8 hours. After: TR-R1a-14. Goal: Every
-  number of the propellant budget, End of Life, the Dashboard and the
-  Timeline uses `install`. **Show calculation** buttons stay as a second
-  way. Files: `gui/budget_widget.py`, `gui/lifetime_widget.py`,
-  `gui/mission_dashboard_widget.py`, `gui/event_timeline_widget.py`.
-  Tests: `tests/gui/test_trace_affordance.py`: one number of each page
-  opens its trace. Done when: the tests above pass; the checks of
-  `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-
-- **In progress** (branch tr-r1a/panel-and-action, 2026-12-07) — the
-  weekly run skips it. **TR-R1a-16: Plots and readout: "Why this
-  value?".** About 8 hours. After: TR-R1a-14, TR-R1a-10. Goal: The
-  readout row of a series and the plot's context menu get **Why this
-  value?**, which opens `point_trace.at` for the cursor's time. A plot
-  title's icon opens the series' lineage. Files:
-  `gui/results_widget.py`, `gui/readout_panel.py`. Tests:
-  `tests/gui/test_trace_affordance.py`: a click on a point, then the
-  action, shows the sample's trace with its time. Done when: the tests
-  above pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated.
-  Built on `feat/trace-panel` (2026-12-01, decision TR-23): Why this
-  value? on a readout row. Left: the plot's own context menu and the
-  icon on the plot title for the lineage.
-
-- **In progress** (branch tr-r1a/panel-and-action, 2026-12-07) — the
-  weekly run skips it. **TR-R1a-17: Coverage test of the action.** About
-  6 hours. After: TR-R1a-15, TR-R1a-16. Goal: A `CLAIMS` table of each
-  page of R1a's scope that shows computed numbers (built like
-  `tests/gui/test_field_editability.py`): each number widget has the
-  action or is in `NOT_TRACED` with a reason. Files:
-  `tests/gui/test_trace_affordance.py`. Tests: the test itself. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated; no number of R1a's
-  scope without the action or a reason.
-
 - **TR-R1a-18: Field paths: the generic forms.**
   About 8 hours. After: none. Goal: `gui/field_paths.py: tag(widget,
   path)` and `path_of(widget)`. The form builders `inline_form.py` and
@@ -1289,6 +1231,28 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R1a-17: Coverage test of the action.** Done on
+  `tr-r1a/action-everywhere` at `2589407` (2026-12-07, decision TR-31).
+  `CLAIMS` holds the six pages of R1a's scope; the test finds each
+  number label itself. Four numbers are in `NOT_TRACED` with a reason.
+- **TR-R1a-14: "How was this computed?" action.** Done on
+  `tr-r1a/action-everywhere` at `68a4950` (2026-12-07, decision TR-28).
+  The 16 px `calculator` icon on hover or focus (a click on it is the
+  action), the cards' tooltip "Click: how this was computed", and the
+  Inspector shown on the first use. The menu item, the command on
+  `Ctrl+Shift+I` and its palette keywords were there (TR-21).
+- **TR-R1a-15: The action on the budget, lifetime, dashboard and
+  timeline.** Done on `tr-r1a/action-everywhere` at `d3ec937`
+  (2026-12-07, decision TR-29). Every number with a trace of the four
+  pages has `install`; the Dashboard's samples open their point traces;
+  Show calculation stays. The numbers without a trace (the budget's
+  total delta-V and specific impulse, the dashboard's sim time and
+  tracking word) are for the coverage test (TR-R1a-17).
+- **TR-R1a-16: Plots and readout: "Why this value?".** Done on
+  `tr-r1a/action-everywhere` at `05e8ec5` (2026-12-07, decision TR-30).
+  The plot's context menu traces the selected plot's series at the time
+  cursor; the plot's mode-bar calculator opens the series' lineage. The
+  readout row had it (TR-23).
 - **TR-R1a-11: Trace panel: header, equation, inputs.** Done on
   `tr-r1a/panel-and-action` at `442daf8` (2026-12-07, decisions TR-24
   and TR-25). The header (value, unit, quantity, kind, model and its

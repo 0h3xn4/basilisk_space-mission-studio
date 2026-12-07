@@ -62,6 +62,31 @@ fixes bugs.
   It holds the same record that **Copy JSON** copies, and for a value
   of a series, how the series was made. **Back** now sits at the top of
   the panel, next to where the number came from.
+- **A small calculator shows where you can ask** (TR-R1a-14). Hover
+  over a card of a run's Overview, or give it the focus, and a 16 px
+  calculator icon appears in its corner; click it to see how the figure
+  was computed. It stays hidden otherwise. The cards' tooltip now says
+  "Click: how this was computed". On a window narrower than 1440 px,
+  the first "How was this computed?" also brings back the Inspector,
+  with the Calculation panel on top.
+- **Ask any number how it was computed** (TR-R1a-15). Right-click a
+  figure on the Propellant budget, End of Life, the Dashboard or a row
+  of the Timeline and choose **How was this computed?**, or select it
+  and press `Ctrl+Shift+I`. The link figures, the power figures and the
+  budget's totals open their own trace. The pointing error and the
+  slant range on the Dashboard open the recorded sample they show, with
+  how its series was made. The **Show calculation** buttons stay.
+- **Why this value? on the plots** (TR-R1a-16). Click a point of a
+  plot, then right-click the plot and choose **Why this value?**: the
+  Calculation panel shows that sample of the series, at that time, and
+  how the series was made. Hover over a plot and its row of buttons now
+  has a small calculator, **How was this series made?**, which opens the
+  series' lineage: the Basilisk module and message it was recorded
+  from, the task and the rate, and what configures it.
+- **A test keeps every number explained** (TR-R1a-17). It opens each
+  page of results that this work covers and checks that every number on
+  it offers **How was this computed?**, or is on a short list with the
+  reason why not. A number added later without the action fails it.
 - **`spacemissionstudio project export` and `project import`**
   (PROJ-03). `project export FOLDER` writes the scenarios of a folder to
   `FOLDER/<name>.smsproj` (`--out` for another file, `--results` for
