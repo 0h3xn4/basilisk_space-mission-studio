@@ -462,7 +462,13 @@ download later in **Settings › Reference data**. Home looks like this:
     corner. Click the icon to open the panel;
   * **Why this value?** in the context menu of a row of the readout of
     **Results › Plots**. It explains the value of that series at the
-    time of the readout.
+    time of the readout;
+  * **Why this value?** in the context menu of a plot. First click a
+    point of the plot to set the time cursor. The panel explains the
+    value of the series of that plot at the time cursor;
+  * the calculator button, **How was this series made?**, in the row of
+    small buttons at the top right of a plot. These buttons show when
+    the pointer is on the plot. The panel shows how the series was made.
 
   The panel shows these parts, from the top:
 

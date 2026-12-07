@@ -8909,4 +8909,20 @@ Design `docs/developer/transparency-design.md` sections 5.4 and 7.
   Each **Show calculation** button stays as a second way. **Why:** one
   action on every number that has a trace; the coverage test
   (TR-R1a-17) lists the others with these reasons.
+- **Decision TR-30: on a plot, "Why this value?" in its context menu and
+  the lineage in its mode bar.** The plots' web view has **Why this
+  value?** as its context menu: the trace of the selected plot's series
+  at the time cursor, which a click on a point sets. The column is the
+  readout's row when it belongs to that series, else the first; a
+  stepped or wrapping series holds its last sample, as on the readout.
+  The menu replaces the web view's own (Back, Reload), which the plots
+  do not need. The plot title's icon is a button of Plotly's mode bar,
+  which shows on hover at the title's right: the Lucide `calculator`
+  icon in the theme's secondary text colour, tooltip "How was this
+  series made?". Its click sends a "lineage" message through the page
+  title, as the clicks do. It opens a trace of kind `series`: the number
+  of samples, the first and the last sample (refs to the series), where
+  the series was recorded, and the lineage. **Why:** the plots are one
+  web page; the mode bar is Plotly's own place for a plot's tools, and
+  it shows only on hover ("calm by default").
 

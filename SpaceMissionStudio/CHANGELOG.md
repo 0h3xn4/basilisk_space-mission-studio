@@ -76,6 +76,13 @@ fixes bugs.
   budget's totals open their own trace. The pointing error and the
   slant range on the Dashboard open the recorded sample they show, with
   how its series was made. The **Show calculation** buttons stay.
+- **Why this value? on the plots** (TR-R1a-16). Click a point of a
+  plot, then right-click the plot and choose **Why this value?**: the
+  Calculation panel shows that sample of the series, at that time, and
+  how the series was made. Hover over a plot and its row of buttons now
+  has a small calculator, **How was this series made?**, which opens the
+  series' lineage: the Basilisk module and message it was recorded
+  from, the task and the rate, and what configures it.
 
 ## 2.20.0 (2026-12-07)
 

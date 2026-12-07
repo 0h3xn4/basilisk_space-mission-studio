@@ -375,3 +375,87 @@ def test_a_timeline_row_opens_how_its_event_was_found(qtbot):
     widget.table.view.setCurrentIndex(widget.table.view.model().index(0, 0))
     (burn,) = events.extract_events(result)
     assert _asks(qtbot, widget.table.view, widget).traces == events.trace_of(result, burn)
+
+
+# -- plots: "Why this value?" and the series' lineage (TR-R1a-16) -------------------------------
+
+def test_a_click_on_a_point_then_why_this_value_traces_that_sample(qtbot):
+    """A click on a plot sets the time cursor; "Why this value?" in the
+    plot's context menu then gives the trace of the selected plot's series
+    at that time, with the series' lineage."""
+    from spacemissionstudio.gui import plot_page
+    from spacemissionstudio.gui.results_widget import ResultsWidget
+    from spacemissionstudio.gui.time_cursor import TimeCursor
+
+    widget = ResultsWidget()
+    qtbot.addWidget(widget)
+    cursor = TimeCursor(widget)
+    widget.set_time_cursor(cursor)
+    result = _readout_result()
+    widget.set_result(result)
+    widget.show_series("sat.battery_charge")
+    cursor.set_time(120.0)  # [s] a sample's time
+    x = widget.cursor_x_literal(0).strip('"')  # the plot's x of that time, as a click reports it
+    cursor.clear()
+    widget._on_page_title(f"{plot_page.CLICK_MESSAGE}0@{x}|1")
+    assert cursor.time_s == pytest.approx(120.0)
+    action = next(a for a in widget.web_view.actions() if a.text() == "Why this value?")
+    with qtbot.waitSignal(widget.calculation_requested) as sent:
+        action.trigger()
+    explanation = sent.args[0]
+    trace = explanation.traces[0]
+    assert trace.equation_id == "point.recorded_sample"
+    assert trace.value == pytest.approx(float(np.ravel(result.series["sat.battery_charge"].data)[2]))
+    assert "t = 0.0333 h" in explanation.title and explanation.lineage.model_tag == "satBattery"
+    cursor.clear()
+    assert widget.plot_explanation() is None  # no cursor, no point
+
+
+def test_the_plots_mode_bar_icon_opens_the_series_lineage(qtbot):
+    """Each plot's mode bar (shown on hover, at the title's right) has the
+    calculator button "How was this series made?"; its message opens a
+    trace of the whole series with its lineage."""
+    from spacemissionstudio.gui import plot_page
+    from spacemissionstudio.gui.results_widget import ResultsWidget
+
+    page = plot_page.shell_page("plotly.js", "")
+    assert plot_page.LINEAGE_TITLE in page and "modeBarButtonsToAdd" in page and "lucide-calculator" in page
+    assert plot_page.parse_message(f"{plot_page.LINEAGE_MESSAGE}2|7") == ("lineage", 2, None)
+    widget = ResultsWidget()
+    qtbot.addWidget(widget)
+    widget.set_result(_readout_result())
+    widget.show_series("sat.battery_charge")
+    with qtbot.waitSignal(widget.calculation_requested) as sent:
+        widget._on_page_title(f"{plot_page.LINEAGE_MESSAGE}0|3")
+    explanation = sent.args[0]
+    trace = explanation.traces[0]
+    assert trace.kind == "series" and trace.value == "11 samples"
+    assert [q.link.index for q in trace.inputs] == [0, 10]
+    assert explanation.lineage.model_tag == "satBattery" and "batPowerOutMsg" in trace.equation
+
+
+def test_the_mode_bar_button_is_on_the_drawn_plot_and_sends_the_lineage(qtbot):
+    """On the real page, the plot's mode bar holds the button, drawn as
+    the calculator icon; a click on it opens the series' lineage."""
+    from spacemissionstudio.gui import plot_page
+    from spacemissionstudio.gui.results_widget import ResultsWidget
+
+    widget = ResultsWidget()
+    qtbot.addWidget(widget)
+    with qtbot.waitExposed(widget):
+        widget.show()
+    widget.set_result(_readout_result())
+    widget.show_series("sat.battery_charge")
+    found = {}
+
+    def drawn() -> bool:
+        widget.web_view.page().runJavaScript(
+            f"(function(){{var b=document.querySelector('.modebar-btn[data-title=\"{plot_page.LINEAGE_TITLE}\"]');"
+            "return b ? b.innerHTML.indexOf('<svg') >= 0 : null;})()", 0, lambda value: found.update(button=value))
+        return found.get("button") is True
+
+    qtbot.waitUntil(drawn, timeout=60000)
+    with qtbot.waitSignal(widget.calculation_requested, timeout=10000) as sent:
+        widget.web_view.page().runJavaScript(
+            f"document.querySelector('.modebar-btn[data-title=\"{plot_page.LINEAGE_TITLE}\"]').click();")
+    assert sent.args[0].traces[0].kind == "series"
