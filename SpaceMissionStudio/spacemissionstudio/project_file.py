@@ -34,8 +34,8 @@ An archive holds:
   ``external/<n>/<name>`` and the manifest says which reference it stands
   for. A file that is not found is listed as missing;
 - on request only (off by default), the last saved run of each scenario
-  (:mod:`engine.run_store`: ``run.json`` and ``series.npz``) under
-  ``results/<scenario>/``;
+  (:mod:`engine.run_store`: ``run.json``, ``series.npz`` and, for a run
+  saved after 2.20.0, ``trace.json``) under ``results/<scenario>/``;
 - ``manifest.json`` (:data:`MANIFEST`, schema version
   :data:`SCHEMA_VERSION`): each file's path in the archive, size and
   SHA-256, with its role and reference; the app and scenario schema

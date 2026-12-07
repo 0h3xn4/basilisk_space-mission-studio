@@ -182,7 +182,7 @@ def _write_run_outputs(args, scenario, result, command_summary) -> None:
     and the scenario as run: after loading and migration, as the app saves
     it, so ``spacemissionstudio run`` on it runs the same scenario
     (its hash is the provenance's ``scenario_sha256``)."""
-    from .engine import data_budget, events, run_summary
+    from .engine import data_budget, events, run_summary, trace_export
     from .engine.results import output_path
     from .schema.scenario import scenario_text
 
@@ -211,6 +211,10 @@ def _write_run_outputs(args, scenario, result, command_summary) -> None:
         events_path = events.write_csv(found, args.out_dir / "events.csv", scenario.epoch_utc)
         written.add(Path(events_path).name)
         print(f"  events ({len(found)}): {events_path}")
+    # How each headline number was computed, and what made each series (TR-R1a-23, ICD 5.3.3.11).
+    trace_path = trace_export.write(args.out_dir, result, found, scenario)
+    written.add(trace_path.name)
+    print(f"  traces and lineage: {trace_path}")
 
     # Informational only -- never affects the exit code (see
     # ResultSet.warnings's own docstring: a non-empty list here is a

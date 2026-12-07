@@ -124,6 +124,15 @@ fixes bugs.
   was computed, and the Inspector shows that calculation in short: the
   value with its unit, the equation and the inputs. Press
   `Ctrl+Shift+I` for the full trace in the Trace panel.
+- **Every run folder says how its numbers were computed** (TR-R1a-23).
+  `spacemissionstudio run --out-dir` now writes `trace.json` next to
+  `provenance.json`: each headline figure with its full trace, what made
+  every series (the Basilisk module, message and field, the task and
+  the rate), and the equations used. Reproduction bundles and the app's
+  saved runs hold it too, and a saved run reads its series' lineage back
+  from it. Older run folders still open; where they lack the file, the
+  lineage is worked out again from the series' names. ICD section
+  5.3.3.11 describes the file and its JSON schema.
 - **`spacemissionstudio project export` and `project import`**
   (PROJ-03). `project export FOLDER` writes the scenarios of a folder to
   `FOLDER/<name>.smsproj` (`--out` for another file, `--results` for

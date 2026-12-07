@@ -148,7 +148,8 @@ def test_the_last_run_is_included_only_when_asked(tmp_path):
     results = manifest["scenarios"][0]["results"]
     assert results["number"] == 2 and manifest["results_included"] is True
     assert sorted(results["files"]) == ["results/01_two_body_circular_orbit/run.json",
-                                        "results/01_two_body_circular_orbit/series.npz"]
+                                        "results/01_two_body_circular_orbit/series.npz",
+                                        "results/01_two_body_circular_orbit/trace.json"]  # TR-37
     assert set(results["files"]) <= set(members)
 
 

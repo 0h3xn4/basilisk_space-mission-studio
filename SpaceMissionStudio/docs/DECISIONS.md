@@ -9033,6 +9033,26 @@ Design `docs/developer/transparency-design.md` sections 5.4 and 7.
   provider of the action is the one source of a number's trace; the
   sources, lineage, intermediates and notes stay in the Trace panel, the
   full view.
+- **Decision TR-37: trace.json, format 1.** `engine/trace_export.py`
+  writes one JSON object: `trace_format` 1, the run summary's `figures`
+  (key, label, unit, value, the trace record of version 2 and the
+  related traces), the `lineage` of every series by name, and the
+  catalogue entries that the traces name (`equations.used`). Its JSON
+  schema is the module's `SCHEMA`; `problems` checks a record against
+  the keywords the schema uses, so no validator package is added. A
+  non-finite number is written as null. `run --out-dir` writes it after
+  the events (it counts as a file of this run); `reproduction.export_bundle`
+  writes it as the app's bundle; `run_store.save` writes it in the run's
+  folder (a failure there is logged and the run is saved without it),
+  and `load_result` sets the result's lineage from it. A folder without
+  the file gives no lineage: the views make it again from the series'
+  names, as before, else say "not recorded". The golden files are not
+  changed: they hold the engine's outputs, not the run folder's file
+  list. A project file with results takes every file of the run's
+  folder, so it holds `trace.json` too; `tests/test_project_file.py`
+  lists it among the run's files (ICD 5.3.1.4 says so). **Why:** the
+  design's section 5.5; one record of the figures, the series and the
+  equations lets a reader check a run without the app.
 
 ## The project file, PROJ-03: the command line and the ICD (2026-12-07)
 
