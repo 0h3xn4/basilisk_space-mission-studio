@@ -1232,7 +1232,7 @@ owner has answered the plan's open questions.
   lineage) to a `.json` file in a worker; Back is at the top of the
   panel.
 - **MC-C3: Monte Carlo phase C: convergence and more cases.** Done on
-  `feat/mc-phase-c` at `COMMIT` (2026-12-07, decision MC-49).
+  `feat/mc-phase-c` at `b404b6d` (2026-12-07, decision MC-49).
   `monte-carlo --add-cases M` adds cases N to N + M - 1, each with its
   own draws; the command line prints each requirement's convergence and
   the runs to show it met. Golden files unchanged.
