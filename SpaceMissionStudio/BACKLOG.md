@@ -266,7 +266,8 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
 
 About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR-3).
 
-- **TR-R1b-01: Mass budget traces.** About 6 hours. After: TR-R1a-02.
+- **In progress** (branch tr-r1b/budget-traces, 2026-12-07) — the
+  weekly run skips it. **TR-R1b-01: Mass budget traces.** About 6 hours. After: TR-R1a-02.
   Goal: Each figure of the mass budget builds a `Trace` from the values
   it uses (the pattern of `propellant_budget.py`), with catalogue
   entries. Files: `analyses/mass_budget.py`, `engine/equations.py`.
@@ -275,14 +276,16 @@ About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR
   of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
   updated.
 
-- **TR-R1b-02: Power budget traces.** About 6 hours. After: TR-R1a-02.
+- **In progress** (branch tr-r1b/budget-traces, 2026-12-07) — the
+  weekly run skips it. **TR-R1b-02: Power budget traces.** About 6 hours. After: TR-R1a-02.
   Goal: The same for the power budget. Files:
   `analyses/power_budget.py`, `engine/equations.py`. Tests:
   `tests/test_power_budget_reference.py`: each figure recomputes from
   its trace. Done when: the tests above pass; the checks of `CLAUDE.md`
   pass; golden files unchanged; CHANGELOG and decisions updated.
 
-- **TR-R1b-03: Pointing budget traces.** About 6 hours. After:
+- **In progress** (branch tr-r1b/budget-traces, 2026-12-07) — the
+  weekly run skips it. **TR-R1b-03: Pointing budget traces.** About 6 hours. After:
   TR-R1a-02. Goal: The same for the pointing error budget (each
   contributor and each requirement's total). Files:
   `engine/pointing_budget.py`, `engine/equations.py`. Tests:
@@ -290,7 +293,8 @@ About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR
   checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
   decisions updated.
 
-- **TR-R1b-04: Data budget page and the Budgets area.** About 6 hours.
+- **In progress** (branch tr-r1b/budget-traces, 2026-12-07) — the
+  weekly run skips it. **TR-R1b-04: Data budget page and the Budgets area.** About 6 hours.
   After: TR-R1b-01, TR-R1b-02, TR-R1b-03, TR-R1a-14. Goal: The data
   budget page's figures get traces; every number of the Budgets area has
   the action. Files: `engine/data_budget.py`, `gui/budgets_area.py`.
@@ -298,14 +302,16 @@ About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR
   Done when: the tests above pass; the checks of `CLAUDE.md` pass;
   golden files unchanged; CHANGELOG and decisions updated.
 
-- **TR-R1b-05: Thermal summary traces.** About 6 hours. After:
+- **In progress** (branch tr-r1b/budget-traces, 2026-12-07) — the
+  weekly run skips it. **TR-R1b-05: Thermal summary traces.** About 6 hours. After:
   TR-R1a-02. Goal: The thermal summary values (node limits met, extreme
   temperatures, heater power) get traces. Files: `thermal/`. Tests:
   `tests/test_thermal_analysis.py`. Done when: the tests above pass; the
   checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
   decisions updated.
 
-- **TR-R1b-06: Thermal page action.** About 6 hours. After: TR-R1b-05,
+- **In progress** (branch tr-r1b/budget-traces, 2026-12-07) — the
+  weekly run skips it. **TR-R1b-06: Thermal page action.** About 6 hours. After: TR-R1b-05,
   TR-R1a-14. Goal: Every number of the Thermal page has the action.
   Files: `gui/thermal_widget.py`. Tests:
   `tests/gui/test_trace_affordance.py` claims the page. Done when: the
