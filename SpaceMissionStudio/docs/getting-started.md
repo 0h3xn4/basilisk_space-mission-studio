@@ -209,7 +209,7 @@ Wrote 20 result file(s) to out:
   ...
   provenance: out/provenance.json
   events (19): out/events.csv
-WARNING: space weather uses MSFC's prediction (nov2026f10-prd.txt), 50th percentile F10.7 and Ap
+WARNING: space weather uses MSFC's prediction (dec2026f10-prd.txt), 50th percentile F10.7 and Ap
 ```
 
 The `WARNING` is normal. The mission is in 2030, after the end of the
