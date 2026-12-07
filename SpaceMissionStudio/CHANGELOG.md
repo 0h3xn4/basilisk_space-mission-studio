@@ -12,6 +12,17 @@ fixes bugs.
 
 ### Added
 
+- **Your own Monte Carlo outcomes** (MC-C2). `monte_carlo.outcomes`
+  turns any recorded series of a spacecraft into a per-run number: its
+  minimum, maximum, mean, final value, or the largest length of the
+  vector. Name it, and it shows up in the Runs table and can carry a
+  requirement, for example "the peak wheel speed stays under 600 rad/s".
+- **The propellant load and the centre of mass can vary in a Monte Carlo
+  batch** (MC-C1d). `propellant_mass_kg` draws the fuel tank's starting
+  load between empty and full, and `center_of_mass_b_m` moves the hub's
+  centre of mass around its configured place. A new propellant
+  dispersion starts at the tank's own load, so it never empties the tank
+  by surprise.
 - **Reaction wheels get friction and a torque bias in a Monte Carlo
   batch** (MC-C1c). `wheel_coulomb_friction` sets each wheel's Coulomb
   friction and `wheel_torque_bias` adds a steady torque to each wheel's

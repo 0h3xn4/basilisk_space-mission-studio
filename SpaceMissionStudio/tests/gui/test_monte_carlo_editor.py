@@ -621,3 +621,37 @@ def test_a_wheel_error_starts_at_no_error_and_shows_its_unit(qtbot):
     dialog.quantity_combo.setCurrentText("wheel_torque_bias")
     dialog.mean_spin.setValue(-0.001)
     assert dialog.to_dataclass().mean == -0.001
+
+
+def test_a_propellant_load_starts_at_the_tanks_own_load(qtbot):
+    """A propellant load picked in the form starts at that spacecraft's
+    configured load with no spread (decision MC-47), not at 0 kg, which
+    would empty the tank in every run; the centre of mass starts at no
+    offset, in metres."""
+    from spacemissionstudio.gui.monte_carlo_editor import _DispersionEditorDialog
+
+    dialog = _DispersionEditorDialog(["sat-1", "sat-2"], nominals={"sat-2": {"propellant_mass_kg": 0.5}})
+    qtbot.addWidget(dialog)
+    dialog.show()
+    dialog.spacecraft_combo.setCurrentIndex(1)
+    dialog.quantity_combo.setCurrentText("propellant_mass_kg")
+    dialog.kind_combo.setCurrentText("uniform")
+    assert dialog.to_dataclass().bounds == [0.5, 0.5] and "kg" in dialog.bounds_lo_spin.suffix()
+    dialog.quantity_combo.setCurrentText("center_of_mass_b_m")
+    dialog.kind_combo.setCurrentText("normal")
+    assert not dialog.mean_spin.isVisible() and dialog.to_dataclass().std_deviation == 0.0
+    assert "m" in dialog.std_spin.suffix()
+
+
+def test_a_requirement_on_a_custom_outcome_keeps_it(qtbot):
+    """A requirement on a custom outcome (decision MC-48) opens with that
+    outcome shown as custom and saves it unchanged, not as the first
+    built-in outcome."""
+    from spacemissionstudio.gui.monte_carlo_editor import _RequirementEditorDialog
+    from spacemissionstudio.schema.scenario import MonteCarloRequirementConfig
+
+    saved = MonteCarloRequirementConfig("R-1", "sat-1", "peak_wheel_speed", at_most=50.0, confidence=0.9)
+    dialog = _RequirementEditorDialog(["sat-1"], saved)
+    qtbot.addWidget(dialog)
+    assert dialog.outcome_combo.currentText() == "peak_wheel_speed (custom outcome)"
+    assert dialog.to_dataclass() == saved

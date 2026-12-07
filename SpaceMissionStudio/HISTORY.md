@@ -23986,3 +23986,47 @@ command plus the bias.
 On template 07, a seeded batch of two cases with three wheels gives the
 same six drawn values twice, each case runs again to 1e-6 m, and the
 wheel speeds of a case differ from the nominal run's.
+
+## Monte Carlo phase C, MC-C1d: propellant load and centre of mass (2026-12-07)
+
+On branch `feat/mc-phase-c`. Decision MC-47; the spike is §6.5 of the
+Monte Carlo plan. This completes item C1: five kinds of dispersion in
+five slices.
+
+The centre of mass was a one-line path: the service already sets
+`hub.r_BcB_B` from the scenario, so the Controller sets the same
+attribute with an offset drawn around it. The propellant took a small
+detour. Basilisk's `FuelTank` keeps its tank model where Python cannot
+reach it, and a SWIG proxy refuses new attributes, so the model is now
+handed back through an optional argument of `build_fuel_tank` and kept
+on the spacecraft's handle. Existing callers, tests included, did not
+change.
+
+On template 17, a batch whose load can only be 0.8 kg starts its run
+with 0.8 kg in the tank (the configured load is 0.5 kg), and the tank
+drains from there. On template 11, the drawn offset is added to the
+configured centre of mass, a seeded batch draws it again, and the
+attitude of a case differs from the nominal run.
+
+## Monte Carlo phase C, MC-C2: custom outcomes (2026-12-07)
+
+On branch `feat/mc-phase-c`. Decision MC-48; the spike is §6.6 of the
+Monte Carlo plan.
+
+A batch used to judge its runs only on the figures of the Overview. Now
+`monte_carlo.outcomes` turns any recorded series of a spacecraft into an
+outcome: the largest wheel speed vector, the final body rate about x,
+the mean of a temperature. The reduction runs where the built-in
+outcomes are computed, so the new values travel through the summary,
+the Runs table, the statistics and the requirements without a change of
+format.
+
+One trap was in the GUI. The requirement form filled its outcome list
+with the built-in outcomes and selected the saved one by index, falling
+back to the first. A requirement on a custom outcome would have opened as
+"run length" and been saved so. The form now keeps an outcome it does
+not know, labelled "(custom outcome)", and a test checks the round trip.
+
+On template 07, a two-run batch with two custom outcomes keeps both per
+run; each equals the same reduction of the case run again, and a
+requirement on the wheel speed is judged in rad/s.

@@ -2850,6 +2850,14 @@ requirement or the **Node limits** tab.
 **Requirements** lists limits on one outcome of each run. An example is
 "the lowest altitude of sat-1 at least 400 km".
 
+**Custom outcomes.** The scenario file's `monte_carlo.outcomes` adds
+outcomes of your own: a recorded series of a spacecraft (for example
+`rw_speeds`) reduced to one number per run by `minimum`, `maximum`,
+`mean`, `final` (each of one `column`) or `maximum_magnitude` (the
+length of the vector). Each has a `name`, which the Runs table and a
+requirement use. The form lists a requirement's custom outcome as
+"(custom outcome)". See `docs/user-manual/monte-carlo.md`.
+
 1. Click **Add requirement**.
    The app adds a requirement and opens its form.
 2. Set the name, the spacecraft and the outcome.
@@ -2961,6 +2969,8 @@ full atmosphere):
 | `thruster_misalignment` | the direction of each thruster of the spacecraft: a turn about each of the two axes across it, 1-sigma [°]: each thruster draws its own, once per run | normal (1-sigma) |
 | `wheel_coulomb_friction` | the Coulomb friction torque of each reaction wheel of the spacecraft [N·m], in place of its configured `fCoulomb`: each wheel draws its own, once per run | normal, uniform |
 | `wheel_torque_bias` | a constant torque [N·m] added to each reaction wheel's commanded torque: each wheel draws its own, once per run | normal, uniform |
+| `propellant_mass_kg` | the propellant in the spacecraft's fuel tank at the start [kg], from 0 to the tank's capacity | uniform, normal |
+| `center_of_mass_b_m` | the hub's centre of mass, each axis [m], on top of the configured one | normal, uniform |
 
 The rules:
 
@@ -2994,6 +3004,12 @@ The rules:
   a bias can. The wheels still apply their own torque limit to the
   biased command. The Runs table shows "sat-1 wheel rw-1 Coulomb
   friction [N*m]" and "sat-1 wheel rw-1 torque bias [N*m]".
+- The propellant load needs a fuel tank whose thrusters fly. It stays
+  from 0 to the tank's capacity; a normal draw without bounds is held
+  there. The station-keeping and constant-thrust propellant does not
+  vary. A new one starts at the tank's own load.
+- The centre of mass needs full attitude simulation. The flight software
+  does not use it, so it does not change.
 - The Runs table shows the error of each executed burn. The burns have
   numbers in the order of the run: "sat-1 burn 1 magnitude error [%]",
   "sat-1 burn 1 direction error [deg]". A run that fails before a burn

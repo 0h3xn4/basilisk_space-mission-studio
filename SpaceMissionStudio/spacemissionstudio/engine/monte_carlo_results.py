@@ -562,6 +562,74 @@ def final_spread(batch: MonteCarloBatch, spacecraft: str) -> SpreadSummary:
                          float(altitude.min()), float(altitude.max()))
 
 
+def reduce_series(series: TimeSeries, reduction: str, column: str | None = None) -> float | None:
+    """One number from a recorded ``series`` (a custom outcome, decision
+    MC-48), over its finite samples:
+
+    * ``minimum``, ``maximum``, ``mean`` (the arithmetic mean of the
+      samples) or ``final`` (the last finite sample) of one ``column``; a
+      series with one column needs none;
+    * ``maximum_magnitude``: the largest length of the row vector, all
+      columns (for example the largest body rate or wheel speed vector).
+
+    None when the series has no finite sample. Raises
+    :class:`MonteCarloResultsError` for an unknown reduction or column, or a
+    series of several columns without a column."""
+    data = np.asarray(series.data, dtype=float)
+    if data.ndim == 1:
+        data = data[:, None]
+    if reduction == "maximum_magnitude":
+        rows = data[np.all(np.isfinite(data), axis=1)]
+        return float(np.linalg.norm(rows, axis=1).max()) if rows.size else None
+    columns = list(series.columns)
+    if column is None:
+        _require(data.shape[1] == 1, f"series {series.name!r} has the columns {columns}: name one (column)")
+        index = 0
+    else:
+        _require(column in columns, f"series {series.name!r} has no column {column!r}; its columns are {columns}")
+        index = columns.index(column)
+    values = data[:, index]
+    values = values[np.isfinite(values)]
+    if not values.size:
+        return None
+    if reduction == "minimum":
+        return float(values.min())
+    if reduction == "maximum":
+        return float(values.max())
+    if reduction == "mean":
+        return float(values.mean())
+    if reduction == "final":
+        return float(values[-1])
+    raise MonteCarloResultsError(f"unknown reduction {reduction!r}")
+
+
+def custom_outcomes(result: ResultSet, outcomes) -> tuple[dict[str, float], dict[str, str], list[str]]:
+    """(values, units, problems) of the scenario's custom outcomes
+    (``monte_carlo.outcomes``, decision MC-48) for one run's ``result``,
+    keyed ``"<spacecraft>.<name>"``. An outcome whose series the run did not
+    record, or that cannot be reduced, has no value; its problem says why
+    (a requirement on it counts the run "not evaluated")."""
+    values: dict[str, float] = {}
+    units: dict[str, str] = {}
+    problems: list[str] = []
+    for outcome in outcomes:
+        key = f"{outcome.spacecraft}.{outcome.name}"
+        series = result.series.get(f"{outcome.spacecraft}.{outcome.series}")
+        if series is None:
+            problems.append(f"monte_carlo.outcomes {outcome.name!r}: the run recorded no series "
+                            f"{outcome.spacecraft}.{outcome.series}")
+            continue
+        try:
+            value = reduce_series(series, outcome.reduction, outcome.column)
+        except MonteCarloResultsError as exc:
+            problems.append(f"monte_carlo.outcomes {outcome.name!r}: {exc}")
+            continue
+        if value is not None:
+            values[key] = value
+            units[key] = series.units or "-"
+    return values, units, problems
+
+
 def outcome_label(key: str, unit: str) -> str:
     """A run table's column for outcome ``key``: ``"sat-1 lowest altitude
     [km]"`` for ``"sat-1.lowest_altitude"``."""
@@ -582,12 +650,17 @@ FAILED = "failed"  # a thermal run whose draw the model refused (thermal.sweeps.
 
 def _outcome_keys(batch: MonteCarloBatch, spacecraft: str) -> list[str]:
     """The outcome keys of the run's and of ``spacecraft``, in the order
-    of schema.scenario.MONTE_CARLO_OUTCOMES."""
+    of schema.scenario.MONTE_CARLO_OUTCOMES, then the spacecraft's custom
+    outcomes (``monte_carlo.outcomes``, decision MC-48) as the runs first
+    give them."""
     from ..schema.scenario import MONTE_CARLO_OUTCOMES, monte_carlo_outcome_key
 
     found = {key for row in batch.outcomes for key in row}
-    return [key for key in (monte_carlo_outcome_key(spacecraft, outcome) for outcome in MONTE_CARLO_OUTCOMES)
+    keys = [key for key in (monte_carlo_outcome_key(spacecraft, outcome) for outcome in MONTE_CARLO_OUTCOMES)
             if key in found]
+    for row in batch.outcomes:
+        keys += [key for key in row if key.startswith(f"{spacecraft}.") and key not in keys]
+    return keys
 
 
 def run_table(batch: MonteCarloBatch, spacecraft: str | None = None, outcomes: bool = False):

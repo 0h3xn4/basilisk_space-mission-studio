@@ -48,6 +48,8 @@ runs stay in the folder, and **Results › Monte Carlo** opens on them.
 | `thruster_misalignment` | The direction of each thruster of the spacecraft: 1-sigma turn about each axis across it [deg] | normal |
 | `wheel_coulomb_friction` | The Coulomb friction of each reaction wheel of the spacecraft [N m] | normal, uniform |
 | `wheel_torque_bias` | A constant torque added to each reaction wheel's command [N m] | normal, uniform |
+| `propellant_mass_kg` | The propellant in the fuel tank at the start [kg] | uniform, normal |
+| `center_of_mass_b_m` | The centre of mass of the hub, each axis [m], added to the configured one | normal, uniform |
 
 The inertia and the body rate need **Full attitude**. The coefficients
 need drag or solar pressure on.
@@ -117,6 +119,19 @@ wheel of a spacecraft. Each wheel draws its own values, once per run.
 - The **Runs** table shows one value per wheel, for example "sat-1 wheel
   rw-2 torque bias [N*m]".
 
+**The propellant load** is the propellant in the spacecraft's fuel tank
+at the start of the run.
+
+- It needs a fuel tank whose thrusters fly.
+- It stays from 0 to the tank's capacity.
+- A new one starts at the tank's own load, with no spread.
+- The propellant of station keeping and constant thrust does not vary.
+
+**The centre of mass** varies on each axis around the hub's configured
+centre of mass. It needs **Full attitude**. The flight software does not
+use the centre of mass, so it does not change. The **Runs** table shows "sat-1 centre of mass
+x [m]" and the y and z axes.
+
 ## State a requirement
 
 Under the dispersions, **Requirements** holds limits on one outcome of
@@ -138,6 +153,32 @@ each run.
 
 The limit and the confidence start at **Not set**. Until you set both,
 the **Problems** panel names the missing field.
+
+## Add your own outcome
+
+A custom outcome reduces one recorded series of a spacecraft to one
+number per run. Write it in the scenario file, under `monte_carlo`
+(the **JSON** page of the scenario):
+
+```json
+"outcomes": [
+  {"name": "peak_wheel_speed", "spacecraft": "sat-1",
+   "series": "rw_speeds", "reduction": "maximum_magnitude"}
+]
+```
+
+- `series` is the name of the series after the spacecraft's name, as
+  **Results** shows it. Examples: `rw_speeds`, `attitude_sigma_BN`,
+  `body_rate_omega_BN_B`.
+- `reduction` is one of `minimum`, `maximum`, `mean`, `final` and
+  `maximum_magnitude`. The first four take one `column` (for example
+  `"column": "x"`) when the series has several. `maximum_magnitude`
+  takes the largest length of the vector of all columns.
+- The **Runs** table shows the outcome, with the unit of the series.
+- A requirement can limit it: its **Outcome** list shows it as "(custom
+  outcome)" when the scenario has it.
+- A run that does not record the series has no value. A requirement
+  counts that run as not evaluated, and the run log says why.
 
 ## Read the batch
 

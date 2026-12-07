@@ -123,6 +123,8 @@ _UNITS = {
                               "of the spacecraft draws its own, once per run",
     "wheel_torque_bias": "N·m added to each reaction wheel's commanded torque; each wheel of the spacecraft "
                          "draws its own, once per run",
+    "propellant_mass_kg": "kg of propellant in the spacecraft's fuel tank at the start, from 0 to the tank's capacity",
+    "center_of_mass_b_m": "m on each axis, added to the hub's configured centre of mass",
 }
 # The unit the mean, standard deviation and bounds fields carry for each
 # quantity (orbit_elements has a field per element, with its own unit).
@@ -130,7 +132,8 @@ _FIELD_UNITS = {
     "dry_mass_kg": "kg", "attitude_sigma_bn": "deg", "inertia_kg_m2": "kg*m^2", "angular_rate_bn_b": "deg/s",
     "drag_coeff": "-", "srp_coeff": "-", "density_scale": "-", "burn_magnitude_error": "%",
     "burn_direction_error": "deg", "thruster_force_error": "%", "thruster_misalignment": "deg",
-    "wheel_coulomb_friction": "N*m", "wheel_torque_bias": "N*m",
+    "wheel_coulomb_friction": "N*m", "wheel_torque_bias": "N*m", "propellant_mass_kg": "kg",
+    "center_of_mass_b_m": "m",
 }
 _ELEMENT_LABELS = {
     "semi_major_axis_km": "Semi-major axis [km]",
@@ -157,9 +160,19 @@ NOMINAL_DENSITY_SCALE = 1.0  # [-]
 START_VALUES = {"density_scale": NOMINAL_DENSITY_SCALE, "burn_magnitude_error": 0.0,  # [-], [%]
                 "burn_direction_error": 0.0, "thruster_force_error": 0.0,  # [deg], [%]
                 "thruster_misalignment": 0.0, "wheel_coulomb_friction": 0.0,  # [deg], [N*m]
-                "wheel_torque_bias": 0.0}  # [N*m]
+                "wheel_torque_bias": 0.0, "center_of_mass_b_m": 0.0}  # [N*m], [m]
 # What a dispersion of the atmosphere names in place of a spacecraft.
 ATMOSPHERE_OWNER = "atmosphere"
+
+
+def dispersion_nominals(sc) -> dict:
+    """{quantity: the spacecraft's own value} of the quantities a new
+    dispersion starts at: the scalar ones and, with a fuel tank, its load
+    (decision MC-47)."""
+    nominals = {quantity: getattr(sc, quantity) for quantity in SCALAR_DISPERSION_QUANTITIES}
+    if getattr(sc, "fuel_tank", None) is not None:
+        nominals["propellant_mass_kg"] = sc.fuel_tank.propellant_mass_kg  # [kg]
+    return nominals
 
 
 def dispersion_owner(item: DispersionConfig) -> str:
@@ -168,8 +181,11 @@ def dispersion_owner(item: DispersionConfig) -> str:
 
 
 class _DispersionEditorDialog(QDialog):
-    def __init__(self, spacecraft_names: list, item: DispersionConfig | None = None, parent: QWidget | None = None):
+    def __init__(self, spacecraft_names: list, item: DispersionConfig | None = None, parent: QWidget | None = None,
+                 nominals: dict | None = None):
         super().__init__(parent)
+        # {spacecraft: {quantity: its own value}}: what a quantity the user picks starts at (MC-47).
+        self._nominals = dict(nominals or {})
         self.setWindowTitle("Edit dispersion" if item is not None else "New dispersion")
         # (the value shown [deg], the value read [rad]) of each bound read in
         # radians, so a bound not edited is saved exactly as it was read.
@@ -330,7 +346,12 @@ class _DispersionEditorDialog(QDialog):
         density (1, no spread): the fields of another quantity (a dry mass
         of 150 kg) would scale the density by 150. A burn error starts at no
         error (:data:`START_VALUES`)."""
-        if not self._loading and quantity in START_VALUES:
+        if self._loading:
+            return
+        own = self._nominals.get(self.spacecraft_combo.currentData(), {}).get(quantity)
+        if quantity == "propellant_mass_kg" and own is not None:  # the tank's own load (decision MC-47)
+            self.start_at(own)
+        elif quantity in START_VALUES:
             self.start_at(START_VALUES[quantity])
 
     def _refresh_kind_choices(self, quantity: str) -> None:
@@ -486,7 +507,7 @@ class DispersionListWidget(QWidget):
         """Add a dispersion with the form's defaults and open its form (no
         dialog first, M4b): Remove or Undo take back one not wanted."""
         self.inline.flush()
-        dialog = _DispersionEditorDialog(self._spacecraft_names, parent=self)
+        dialog = _DispersionEditorDialog(self._spacecraft_names, parent=self, nominals=self._nominals)
         nominal = self._nominals.get(dialog.spacecraft_combo.currentData(), {}).get(dialog.quantity_combo.currentText())
         if nominal is not None:
             dialog.start_at(nominal)
@@ -506,7 +527,8 @@ class DispersionListWidget(QWidget):
         self._focus_form()
 
     def _form_for(self, row: int) -> _DispersionEditorDialog:
-        return _DispersionEditorDialog(self._spacecraft_names, item=self._items[row], parent=self)
+        return _DispersionEditorDialog(self._spacecraft_names, item=self._items[row], parent=self,
+                                       nominals=self._nominals)
 
     def _on_applied(self, row: int, item) -> None:
         if not 0 <= row < len(self._items) or item == self._items[row]:
@@ -574,6 +596,10 @@ class _RequirementEditorDialog(QDialog):
             self.outcome_combo.addItem(f"{MONTE_CARLO_OUTCOME_TITLES[key]} [{unit}]", userData=key)
         self.outcome_combo.setToolTip("The run's figure the requirement limits: the same as Results › Overview "
                                       "shows for one run. A run that does not record it is not evaluated.")
+        if self.outcome_combo.findData(item.outcome) < 0:
+            # A custom outcome (monte_carlo.outcomes, decision MC-48): kept and shown as such, never replaced by
+            # the first built-in outcome.
+            self.outcome_combo.addItem(f"{item.outcome} (custom outcome)", userData=item.outcome)
         self.outcome_combo.setCurrentIndex(max(0, self.outcome_combo.findData(item.outcome)))
         self.outcome_combo.currentIndexChanged.connect(lambda _index: self._show_unit())
         form.addRow("Outcome", self.outcome_combo)

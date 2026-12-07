@@ -9006,3 +9006,86 @@ The work ran without questions. The scenario file stays at version 9
     kind.
   - Labels: `<name> wheel <wheel> Coulomb friction [N*m]` and `<name>
     wheel <wheel> torque bias [N*m]`, from `run<N>.json`.
+
+## Monte Carlo phase C, item 5: propellant load and centre of mass, MC-C1d (2026-12-07)
+
+The last dispersion of C1 (MC-36), the backlog item MC-C1d. The spike is
+§6.5 of [`developer/monte-carlo-plan.md`](developer/monte-carlo-plan.md).
+The work ran without questions. The scenario file stays at version 9
+(MC-43). The golden files are byte-identical. Item C1 of phase C is
+complete.
+
+- **Decision MC-47: the fuel tank's starting load and an offset of the
+  hub's centre of mass.**
+  - `propellant_mass_kg` [kg] (`uniform`: bounds; `normal`: mean,
+    1-sigma, optional bounds) is the drawn starting load itself, on the
+    `propMassInit` of the spacecraft's `FuelTankModelUniformBurn`
+    (Basilisk's `UniformDispersion`/`NormalDispersion`). Bounds and a
+    mean outside 0 to the tank's capacity are refused; a normal draw
+    without bounds is held there. **Why:** the same meaning as
+    `dry_mass_kg` (the drawn value, not an offset); a load outside the
+    tank has no meaning.
+  - It needs a `fuel_tank` that the run builds (thrusters that fly). The
+    station-keeping and constant-thrust propellant is not dispersed.
+    **Why:** that propellant is a number in the app's own controllers,
+    shared with the dry mass dispersion's bookkeeping (`hub.mHub`); a
+    change there is a separate piece of work. The backlog item names the
+    tank's mass.
+  - `fsw.build_fuel_tank` takes an optional `models` list and adds the
+    tank model to it; the service keeps it on the spacecraft's handle
+    (`fuel_tank_models`). **Why:** `FuelTank` has no accessor for its
+    model and a SWIG proxy takes no new attribute; the optional argument
+    leaves every existing caller as it was.
+  - `center_of_mass_b_m` [m] (`normal`: 1-sigma per axis, spread only;
+    `uniform`: bounds per axis) is an offset added to the configured
+    centre of mass on `hub.r_BcB_B`, with the classes of the body rate
+    (`_AddedToNominal...`). It needs full attitude, as the inertia does.
+    **Why:** an uncertainty around the configured value, as for the
+    body rate.
+  - The form starts a new propellant load at the spacecraft's own load
+    with no spread (`dispersion_nominals`), and a centre of mass at no
+    offset. **Why:** a start at 0 kg would empty the tank in every run.
+  - Labels: `<name> propellant mass [kg]` and `<name> centre of mass x
+    [m]` (y, z).
+
+## Monte Carlo phase C, custom outcomes, MC-C2 (2026-12-07)
+
+Item C2 of phase C, the backlog item MC-C2. The spike is §6.6 of
+[`developer/monte-carlo-plan.md`](developer/monte-carlo-plan.md). The
+work ran without questions. The scenario file stays at version 9
+(MC-43). The golden files are byte-identical.
+
+- **Decision MC-48: a custom outcome is a recorded series reduced to one
+  number.**
+  - `monte_carlo.outcomes` (optional, saved only when set): each entry
+    has a `name` (a letter, then letters, digits and `_`; not a built-in
+    outcome; unique), a `spacecraft`, a `series` (its name after
+    `"<spacecraft>."`), a `reduction` and an optional `column`.
+    Reductions: `minimum`, `maximum`, `mean` (the arithmetic mean of
+    the samples), `final` (the last finite sample) of one column, and
+    `maximum_magnitude` (the largest length of the row vector, all
+    columns). **Why:** the owner's list in the plan (minimum, maximum,
+    maximum of the magnitude, final, mean). The arithmetic mean is the
+    mean of what the run recorded; the samples are at the record
+    interval.
+  - Non-finite samples are left out; a series with no finite sample
+    gives no value. A series of several columns needs a `column` for
+    the four one-column reductions. **Why:** a quaternion or MRP
+    component, or one wheel, is a choice the user makes, not one the app
+    guesses.
+  - Each run computes its custom outcomes beside the built-in ones
+    (`monte_carlo_results.custom_outcomes`), keyed
+    `"<spacecraft>.<name>"`, with the unit of the series. A series the
+    run did not record, or a column it does not have, gives no value; the
+    run's log says why. **Why:** the schema cannot know a run's series;
+    a run that succeeded must not fail for an outcome.
+  - A requirement may limit a custom outcome of its own spacecraft, by
+    name (`MonteCarloRequirementConfig.validate(custom)`); its unit is
+    the batch's unit of that outcome. A run without the value is "not
+    evaluated", as for a built-in outcome.
+  - GUI: the requirement form keeps a custom outcome, shown as "(custom
+    outcome)", and never replaces it by the first built-in outcome. A
+    custom outcome is written on the JSON page; a form to add one is in
+    "Later" of `BACKLOG.md`. **Why:** the slice names the engine and the
+    schema; the JSON page already edits every field with completion and
+    help.

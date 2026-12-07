@@ -1688,6 +1688,142 @@ def test_a_wheel_error_that_is_badly_formed_or_would_change_nothing_is_refused()
         sc.validate()
 
 
+# -- Propellant load and centre of mass (schema 9, Monte Carlo plan C1, decision MC-47) --------------
+
+
+def _template_with(name: str, dispersion: "DispersionConfig") -> Scenario:
+    from pathlib import Path
+
+    from spacemissionstudio.schema import load_scenario
+
+    sc = load_scenario(Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates" / name)
+    sc.monte_carlo = MonteCarloConfig(enabled=True, dispersions=[dispersion])
+    return sc
+
+
+@pytest.mark.parametrize("dispersion", [
+    DispersionConfig("sat-1", "propellant_mass_kg", "uniform", bounds=[0.3, 0.7]),
+    DispersionConfig("sat-1", "propellant_mass_kg", "normal", mean=0.5, std_deviation=0.05),
+    DispersionConfig("sat-1", "propellant_mass_kg", "normal", mean=0.5, std_deviation=0.05, bounds=[0.0, 1.0]),
+])
+def test_a_propellant_load_validates_and_round_trips(dispersion):
+    """A load from 0 to the tank's capacity (template 17: 1 kg) on a spacecraft
+    whose fuel tank the run builds validates and saves and loads as it was."""
+    from spacemissionstudio.schema.scenario import scenario_text
+
+    sc = _template_with("17_fuel_tank_depletion.json", dispersion)
+    sc.validate()
+    assert Scenario.from_dict(json.loads(scenario_text(sc))).monte_carlo.dispersions == [dispersion]
+
+
+@pytest.mark.parametrize("dispersion, message", [
+    (DispersionConfig("sat-1", "propellant_mass_kg", "uniform", bounds=[0.3, 1.2]),
+     "must be from 0 to the tank's capacity, 1 kg"),
+    (DispersionConfig("sat-1", "propellant_mass_kg", "normal", mean=-0.1, std_deviation=0.05),
+     "must be from 0 to the tank's capacity"),
+])
+def test_a_propellant_load_outside_the_tank_is_refused(dispersion, message):
+    """A load below 0 or above the tank's capacity is refused, never clipped."""
+    with pytest.raises(ScenarioValidationError, match=message):
+        _template_with("17_fuel_tank_depletion.json", dispersion).validate()
+
+
+def test_a_propellant_load_without_a_fuel_tank_that_flies_is_refused():
+    """No fuel tank (the station-keeping propellant is not dispersed), or a
+    tank whose thrusters do not fly: refused with the reason."""
+    from spacemissionstudio.schema.scenario import propellant_refusal
+
+    dispersion = DispersionConfig("sat-1", "propellant_mass_kg", "uniform", bounds=[0.3, 0.7])
+    sc = _template_with("17_fuel_tank_depletion.json", dispersion)
+    sc.spacecraft[0].fuel_tank = None
+    assert "has no fuel tank that the run builds" in propellant_refusal(sc, dispersion)
+    sc = _template_with("17_fuel_tank_depletion.json", dispersion)
+    sc.spacecraft[0].fsw_mode = None
+    assert "has no fuel tank that the run builds" in propellant_refusal(sc, dispersion)
+
+
+@pytest.mark.parametrize("dispersion", [
+    DispersionConfig("sat-1", "center_of_mass_b_m", "normal", std_deviation=0.01),
+    DispersionConfig("sat-1", "center_of_mass_b_m", "uniform", bounds=[-0.02, 0.02]),
+])
+def test_a_centre_of_mass_spread_validates_round_trips_and_needs_attitude(dispersion):
+    """A spread on the centre of mass validates with full attitude and saves
+    and loads as it was; without attitude it is refused."""
+    from spacemissionstudio.schema.scenario import scenario_text
+
+    sc = _template_with("11_thruster_attitude_control.json", dispersion)
+    sc.validate()
+    assert Scenario.from_dict(json.loads(scenario_text(sc))).monte_carlo.dispersions == [dispersion]
+    plain = _minimal_scenario()
+    plain.monte_carlo = MonteCarloConfig(enabled=True, dispersions=[dispersion])
+    plain.simulation_mode = "orbit_only"
+    with pytest.raises(ScenarioValidationError, match="attitude is not simulated"):
+        plain.validate()
+
+
+# -- Custom outcomes (schema 9, Monte Carlo plan C2, decision MC-48) ----------------------------------
+
+
+def _with_outcome(**fields):
+    from spacemissionstudio.schema.scenario import MonteCarloOutcomeConfig
+
+    sc = _minimal_scenario()
+    fields = {"name": "peak_rate", "spacecraft": "sat-1", "series": "body_rate_omega_BN_B",
+              "reduction": "maximum_magnitude", **fields}
+    sc.monte_carlo = MonteCarloConfig(enabled=True, outcomes=[MonteCarloOutcomeConfig(**fields)])
+    return sc
+
+
+def test_a_custom_outcome_validates_round_trips_and_a_requirement_may_limit_it():
+    """A custom outcome saves and loads as it was; a requirement of its
+    spacecraft may name it; a scenario without one saves no key."""
+    from spacemissionstudio.schema.scenario import MonteCarloRequirementConfig, scenario_text
+
+    assert "outcomes" not in json.loads(scenario_text(_minimal_scenario()))["monte_carlo"]
+    sc = _with_outcome()
+    sc.monte_carlo.outcomes.append(copy.deepcopy(sc.monte_carlo.outcomes[0]))
+    sc.monte_carlo.outcomes[1].name, sc.monte_carlo.outcomes[1].reduction = "last_x", "final"
+    sc.monte_carlo.outcomes[1].column = "x"
+    sc.monte_carlo.requirements = [MonteCarloRequirementConfig("R-1", "sat-1", "peak_rate", at_most=0.1,
+                                                               confidence=0.9)]
+    sc.validate()
+    saved = json.loads(scenario_text(sc))
+    loaded = Scenario.from_dict(saved)
+    assert loaded.monte_carlo.outcomes == sc.monte_carlo.outcomes
+    assert loaded.monte_carlo.requirements == sc.monte_carlo.requirements
+
+
+@pytest.mark.parametrize("fields, message", [
+    ({"name": "2fast"}, "name must start with a letter"),
+    ({"name": "delta_v"}, "name is a built-in outcome"),
+    ({"reduction": "median"}, "reduction 'median' must be one of"),
+    ({"column": "x"}, "maximum_magnitude takes every column"),
+    ({"series": " "}, "series must not be empty"),
+    ({"spacecraft": "sat-9"}, "spacecraft 'sat-9' is not one of this scenario's spacecraft"),
+])
+def test_a_badly_formed_custom_outcome_is_refused_naming_the_field(fields, message):
+    with pytest.raises(ScenarioValidationError, match=message):
+        _with_outcome(**fields).validate()
+
+
+def test_a_requirement_on_an_unknown_or_other_spacecrafts_outcome_is_refused():
+    """A requirement may limit a custom outcome of its own spacecraft only;
+    two custom outcomes of one name are refused."""
+    from spacemissionstudio.schema.scenario import MonteCarloRequirementConfig
+
+    sc = _with_outcome()
+    sc.spacecraft.append(copy.deepcopy(sc.spacecraft[0]))
+    sc.spacecraft[1].name = "sat-2"
+    sc.monte_carlo.requirements = [MonteCarloRequirementConfig("R-1", "sat-2", "peak_rate", at_most=0.1,
+                                                               confidence=0.9)]
+    with pytest.raises(ScenarioValidationError, match="outcome 'peak_rate' must be one of"):
+        sc.validate()
+    sc = _with_outcome()
+    sc.monte_carlo.outcomes.append(copy.deepcopy(sc.monte_carlo.outcomes[0]))
+    with pytest.raises(ScenarioValidationError, match="each name must be unique"):
+        sc.validate()
+
+
 def test_a_density_scale_that_would_change_nothing_is_refused_not_ignored(monkeypatch):
     """No spacecraft with drag, a central body without an atmosphere model,
     an atmosphere model the scale does not apply to, two scales: each is

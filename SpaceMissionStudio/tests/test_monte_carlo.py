@@ -1820,3 +1820,131 @@ def test_a_batch_without_a_wheel_bias_builds_no_bias_module():
     sim = monte_carlo._create_sim(scenario)
     assert sim._spacemissionstudio_service.spacecraft_handles["sat-1"].wheel_torque_bias is None
     assert not hasattr(sim, "get_wheel_bias_sat_1")
+
+
+# -- Propellant load and centre of mass (Monte Carlo plan C1, decision MC-47) ----------------------
+
+
+def _template(name, num_runs=1, duration_s=60.0, **monte_carlo):
+    """A template by file name, shortened, with the given batch settings."""
+    from pathlib import Path
+
+    from spacemissionstudio.schema import load_scenario
+
+    scenario = load_scenario(Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates"
+                             / name)
+    scenario.sim_settings.duration_days = duration_s / 86400.0  # [day]
+    scenario.monte_carlo = MonteCarloConfig(enabled=True, num_runs=num_runs, **monte_carlo)
+    return scenario
+
+
+def test_a_drawn_propellant_load_is_the_tanks_starting_mass(tmp_path):
+    """Template 17 (a fuel tank feeds the attitude thrusters): a batch whose
+    load can only be 0.8 kg starts each run with 0.8 kg in the tank, not the
+    configured 0.5 kg, and the tank drains from there. The summary keeps
+    the drawn load under its label."""
+    from spacemissionstudio.engine import monte_carlo
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+
+    scenario = _template("17_fuel_tank_depletion.json", seed=3)
+    scenario.monte_carlo.dispersions = [DispersionConfig("sat-1", "propellant_mass_kg", "uniform",
+                                                         bounds=[0.8, 0.8])]
+    scenario.validate()
+    assert monte_carlo.run_monte_carlo(scenario, scenario.monte_carlo, tmp_path) == []
+    batch = mcr.load(tmp_path)
+    assert batch.drawn == [{"sat-1 propellant mass [kg]": 0.8}]
+    replayed, _summary = monte_carlo.replay_case(scenario, tmp_path, 0)
+    fuel = replayed.series["sat-1.fuel_mass_remaining"].data
+    assert float(fuel[0][0]) == pytest.approx(0.8, abs=1e-6)  # [kg]
+    assert float(fuel[-1][0]) < 0.8  # [kg] the thrusters burned some
+    nominal, _summary = monte_carlo._fly(_initialized(_template("17_fuel_tank_depletion.json")))
+    assert float(nominal.series["sat-1.fuel_mass_remaining"].data[0][0]) == pytest.approx(0.5, abs=1e-6)
+
+
+def test_a_drawn_centre_of_mass_is_added_to_the_configured_one_and_changes_the_attitude(tmp_path):
+    """Template 11: the drawn offset on each axis is added to the configured
+    centre of mass (here [0, 0, 0]) and reaches the hub; a seeded batch draws
+    it again; its attitude is not the nominal one."""
+    import numpy as np
+    from Basilisk.utilities.MonteCarlo.Controller import SimulationExecutor
+
+    from spacemissionstudio.engine import monte_carlo
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+
+    def scenario_with(**fields):
+        scenario = _template("11_thruster_attitude_control.json", num_runs=2, seed=9)
+        scenario.spacecraft[0].center_of_mass_b_m = [0.01, 0.0, -0.02]  # [m]
+        scenario.monte_carlo.dispersions = [DispersionConfig("sat-1", "center_of_mass_b_m", **fields)]
+        scenario.validate()
+        return scenario
+
+    scenario = scenario_with(kind="uniform", bounds=[0.05, 0.05])
+    dispersion = monte_carlo._build_dispersions(scenario.monte_carlo.dispersions[0], scenario)[0]
+    sim = monte_carlo._create_sim(scenario)
+    SimulationExecutor.applyModification(sim, dispersion.getName(), dispersion.generateString(sim))
+    hub = sim._spacemissionstudio_service.spacecraft_handles["sat-1"].sc_object.hub
+    assert np.asarray(hub.r_BcB_B, dtype=float).ravel() == pytest.approx([0.06, 0.05, 0.03], abs=1e-12)  # [m]
+
+    scenario = scenario_with(kind="normal", std_deviation=0.02)
+    assert monte_carlo.run_monte_carlo(scenario, scenario.monte_carlo, tmp_path / "first") == []
+    assert monte_carlo.run_monte_carlo(scenario, scenario.monte_carlo, tmp_path / "again") == []
+    first, again = mcr.load(tmp_path / "first"), mcr.load(tmp_path / "again")
+    labels = [f"sat-1 centre of mass {axis} [m]" for axis in "xyz"]
+    assert all(sorted(drawn) == labels for drawn in first.drawn) and first.drawn == again.drawn
+    assert first.drawn[0] != first.drawn[1]
+    replayed, _summary = monte_carlo.replay_case(scenario, tmp_path / "first", 0)
+    nominal_scenario = _template("11_thruster_attitude_control.json")
+    nominal_scenario.spacecraft[0].center_of_mass_b_m = [0.01, 0.0, -0.02]  # [m]
+    nominal, _summary = monte_carlo._fly(_initialized(nominal_scenario))
+    sigma = np.asarray(replayed.series["sat-1.attitude_sigma_BN"].data)
+    assert np.max(np.abs(sigma - np.asarray(nominal.series["sat-1.attitude_sigma_BN"].data))) > 1e-9
+
+
+def test_a_propellant_draw_without_a_tank_is_refused_by_the_engine_too():
+    """The engine checks again what Scenario.validate refuses: a spacecraft
+    without a fuel tank that the run builds."""
+    from spacemissionstudio.engine import monte_carlo
+
+    scenario = _scenario()
+    dispersion = DispersionConfig("sat-1", "propellant_mass_kg", "uniform", bounds=[0.1, 0.2])
+    scenario.monte_carlo.dispersions = [dispersion]
+    with pytest.raises(monte_carlo.MonteCarloError, match="has no fuel tank that the run builds"):
+        monte_carlo._build_dispersions(dispersion, scenario)
+
+
+# -- Custom outcomes (Monte Carlo plan C2, decision MC-48) --------------------------------------------
+
+
+def test_a_batch_keeps_its_custom_outcomes_and_judges_a_requirement_on_them(tmp_path):
+    """Template 07 with two custom outcomes (the largest wheel speed vector
+    and the final x body rate) and a requirement on the first: each run keeps
+    both, equal to the same reductions of the case run again, with the
+    series' units; the requirement is judged on them."""
+    import math as _math
+
+    from spacemissionstudio.engine import monte_carlo
+    from spacemissionstudio.engine import monte_carlo_requirements as requirements
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+    from spacemissionstudio.schema.scenario import MonteCarloOutcomeConfig, MonteCarloRequirementConfig
+
+    scenario = _template_07_wheels(num_runs=2, seed=4)
+    scenario.monte_carlo.dispersions = [DispersionConfig("sat-1", "wheel_torque_bias", "normal", mean=0.0,
+                                                         std_deviation=0.002)]
+    scenario.monte_carlo.outcomes = [
+        MonteCarloOutcomeConfig("peak_wheel_speed", "sat-1", "rw_speeds", "maximum_magnitude"),
+        MonteCarloOutcomeConfig("final_rate_x", "sat-1", "body_rate_omega_BN_B", "final", "x")]
+    scenario.monte_carlo.requirements = [MonteCarloRequirementConfig("R-WHEEL", "sat-1", "peak_wheel_speed",
+                                                                     at_most=1.0e6, confidence=0.9)]
+    scenario.validate()
+    assert monte_carlo.run_monte_carlo(scenario, scenario.monte_carlo, tmp_path) == []
+    batch = mcr.load(tmp_path)
+    assert batch.outcome_units["sat-1.peak_wheel_speed"] == "rad/s"
+    for k, case in enumerate(batch.runs):
+        replayed, _summary = monte_carlo.replay_case(scenario, tmp_path, case)
+        values, _units = monte_carlo.run_outcomes(replayed, scenario.monte_carlo.outcomes)
+        for key in ("sat-1.peak_wheel_speed", "sat-1.final_rate_x"):
+            assert _math.isfinite(batch.outcomes[k][key])
+            assert values[key] == pytest.approx(batch.outcomes[k][key], rel=1e-9, abs=1e-15)
+    assert batch.outcomes[0]["sat-1.peak_wheel_speed"] != batch.outcomes[1]["sat-1.peak_wheel_speed"]
+    [judged] = requirements.evaluate(batch)
+    assert (judged.outcome, judged.unit, judged.evaluated, judged.not_met) == ("peak_wheel_speed", "rad/s", 2, 0)

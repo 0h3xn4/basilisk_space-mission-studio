@@ -444,6 +444,19 @@ Batch execution settings -- see ``engine/monte_carlo.py``. ``thread_count`` > 1 
 | `dispersions` | list | `[]` | list[DispersionConfig] |
 | `requirements` | list | `[]` | list[MonteCarloRequirementConfig] |
 | `seed` | int / None | `None` |  |
+| `outcomes` | list | `[]` | list[MonteCarloOutcomeConfig] |
+
+## MonteCarloOutcomeConfig
+
+A custom outcome of every Monte Carlo run (schema 9, decision MC-48): one recorded series of a spacecraft reduced to one number, kept beside the built-in outcomes and usable in requirements under ``name``.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` | unique in the list; letters, digits and "_", starting with a letter; not a built-in outcome |
+| `spacecraft` | str | `required` | must match a SpacecraftConfig.name in this scenario |
+| `series` | str | `required` | a recorded series of the spacecraft, e.g. "rw_speeds" |
+| `reduction` | str | `required` | one of MONTE_CARLO_REDUCTIONS |
+| `column` | str / None | `None` | one column of the series; not with "maximum_magnitude" |
 
 ## MonteCarloRequirementConfig
 
@@ -453,7 +466,7 @@ A requirement on one outcome of every Monte Carlo run (decision MC-4): the batch
 |---|---|---|---|
 | `name` | str | `required` | the requirement's label, unique in the list, e.g. "R-ALT-01" |
 | `spacecraft` | str | `required` | must match a SpacecraftConfig.name in this scenario |
-| `outcome` | str | `required` | one of MONTE_CARLO_OUTCOMES |
+| `outcome` | str | `required` | one of MONTE_CARLO_OUTCOMES, or the name of one of monte_carlo.outcomes of this spacecraft |
 | `at_least` | float / None | `None` | a run meets it with the outcome at or above this, in the outcome's unit |
 | `at_most` | float / None | `None` | a run meets it with the outcome at or below this, in the outcome's unit |
 | `confidence` | float / None | `None` | [-] the bound's confidence, in (0, 1); required, no default (decision MC-5) |

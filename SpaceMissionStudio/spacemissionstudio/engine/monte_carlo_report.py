@@ -70,7 +70,8 @@ DISPERSION_UNITS = {"dry_mass_kg": "kg", "attitude_sigma_bn": "rad", "orbit_elem
                     "inertia_kg_m2": "kg*m^2", "angular_rate_bn_b": "deg/s", "drag_coeff": "-", "srp_coeff": "-",
                     "density_scale": "-", "burn_magnitude_error": "%", "burn_direction_error": "deg",
                     "thruster_force_error": "%", "thruster_misalignment": "deg",
-                    "wheel_coulomb_friction": "N*m", "wheel_torque_bias": "N*m"}
+                    "wheel_coulomb_friction": "N*m", "wheel_torque_bias": "N*m",
+                    "propellant_mass_kg": "kg", "center_of_mass_b_m": "m"}
 # What the report names as the owner of a dispersion of the atmosphere (its spacecraft is empty, MC-37).
 ATMOSPHERE_OWNER = "atmosphere"
 

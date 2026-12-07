@@ -208,7 +208,7 @@ The scenario file's `schema_version` is currently 9.
 | 6 | The optional `monte_carlo.requirements` | 2.13.1 or earlier |
 | 7 | The optional `monte_carlo.seed` and a thermal Monte Carlo's optional `confidence` | 2.14.2 or earlier |
 | 8 | The Monte Carlo dispersion quantity `density_scale`: a scale with no unit on the atmospheric density that drag reads, whose `spacecraft` is empty | 2.15.0 or earlier |
-| 9 | The Monte Carlo dispersion quantities `burn_magnitude_error` [%] and `burn_direction_error` [deg]: the execution errors of a spacecraft's burns in the Mission Sequence, drawn again for each burn; `thruster_force_error` [%] and `thruster_misalignment` [deg]: the errors of each thruster of a spacecraft; `wheel_coulomb_friction` and `wheel_torque_bias` [N*m]: the errors of each reaction wheel of a spacecraft | 2.20.0 or earlier |
+| 9 | The Monte Carlo dispersion quantities `burn_magnitude_error` [%] and `burn_direction_error` [deg]: the execution errors of a spacecraft's burns in the Mission Sequence, drawn again for each burn; `thruster_force_error` [%] and `thruster_misalignment` [deg]: the errors of each thruster of a spacecraft; `wheel_coulomb_friction` and `wheel_torque_bias` [N*m]: the errors of each reaction wheel of a spacecraft; `propellant_mass_kg` [kg] and `center_of_mass_b_m` [m]: a spacecraft's propellant load and centre of mass. The optional `monte_carlo.outcomes` (custom outcomes: `name`, `spacecraft`, `series`, `reduction`, `column`); a requirement's `outcome` may name one of its spacecraft | 2.20.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 3.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1 or 2
@@ -606,9 +606,9 @@ The keys of `batch_results.json`:
 | Key | Presence | Meaning |
 |---|---|---|
 | `scenario_name`, `central_body`, `epoch_utc`, `spacecraft`, `runs`, `failed` | Always | The batch. |
-| `drawn` | Always | Per run, the values drawn by readable label, with the unit in the label. A density scale is `atmospheric density scale [-]`, with no spacecraft. A burn error is `<spacecraft> burn <n> magnitude error [%]` or `<spacecraft> burn <n> direction error [deg]`, for each burn the run executed (n from 1). A thruster error is `<spacecraft> thruster <thruster> force error [%]` or `<spacecraft> thruster <thruster> misalignment [deg]`. A wheel error is `<spacecraft> wheel <wheel> Coulomb friction [N*m]` or `<spacecraft> wheel <wheel> torque bias [N*m]`. |
+| `drawn` | Always | Per run, the values drawn by readable label, with the unit in the label. A density scale is `atmospheric density scale [-]`, with no spacecraft. A burn error is `<spacecraft> burn <n> magnitude error [%]` or `<spacecraft> burn <n> direction error [deg]`, for each burn the run executed (n from 1). A thruster error is `<spacecraft> thruster <thruster> force error [%]` or `<spacecraft> thruster <thruster> misalignment [deg]`. A wheel error is `<spacecraft> wheel <wheel> Coulomb friction [N*m]` or `<spacecraft> wheel <wheel> torque bias [N*m]`. A propellant load is `<spacecraft> propellant mass [kg]`; a centre of mass is `<spacecraft> centre of mass x [m]` (and y, z). |
 | `spread_statistic` | Always | The spread statistic. |
-| `outcomes`, `outcome_units` | Optional | Per successful run, its Overview figures by `<spacecraft>.<outcome>` or `run_length`, and their units. |
+| `outcomes`, `outcome_units` | Optional | Per successful run, its Overview figures by `<spacecraft>.<outcome>` or `run_length`, and their units; also the custom outcomes of `monte_carlo.outcomes` by `<spacecraft>.<name>`, with the unit of their series. |
 | `failed_drawn` | Optional | Per crashed run, its drawn values. |
 | `requirements`, `probability_bound` | Optional | `requirements`: the scenario's `monte_carlo.requirements`. `probability_bound`: its model. |
 | `data_files` | Optional | Per successful run, its reference data files by kind, with path and SHA-256. |

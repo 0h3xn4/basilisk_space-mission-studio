@@ -1289,6 +1289,11 @@ About 176 hours. Python overrides only from installed plugins (TR-5).
 
 ## Later
 
+- **Monte Carlo custom outcomes in a form.** MC-C2 (decision MC-48) adds
+  `monte_carlo.outcomes`, written on the JSON page; the requirement form
+  keeps a custom outcome. A form on the Monte Carlo page to add, edit and
+  remove custom outcomes, with the series of a run to pick from.
+
 Not for an unattended run: these wait until phase A is done and the
 owner has answered the plan's open questions.
 

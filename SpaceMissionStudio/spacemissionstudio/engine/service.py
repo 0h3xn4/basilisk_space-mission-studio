@@ -551,6 +551,8 @@ class _SpacecraftHandle:
     css_sun_estimate_recorder: object | None = None
     fuel_tank_recorder: object | None = None
     fuel_tank_effector: object | None = None  # Phase 2: the fuelTank.FuelTank() itself (long runs carry its mass)
+    # Its FuelTankModelUniformBurn (propMassInit, a Monte Carlo propellant dispersion's target, decision MC-47).
+    fuel_tank_models: list = field(default_factory=list)
     mtb_dipole_recorder: object | None = None  # Phase 2: only set if sc_config.magnetic_momentum_management was configured
     num_mtb: int = 0
     sensor_recorders: dict[str, object] = field(default_factory=dict)  # sensor.name -> (kind, recorder)
@@ -1730,7 +1732,7 @@ class SimulationService:
                         if sc_config.fuel_tank is not None:
                             fuel_tank_effector = fsw.build_fuel_tank(
                                 self.scSim, dyn_task_name, sc_config.name, sc_object, desat_thruster_effector,
-                                sc_config.fuel_tank,
+                                sc_config.fuel_tank, models=handle.fuel_tank_models,
                             )
                             handle.fuel_tank_effector = fuel_tank_effector
                             handle.fuel_tank_recorder = self._record(fuel_tank_effector.fuelTankOutMsg)
@@ -1787,7 +1789,7 @@ class SimulationService:
                         if sc_config.fuel_tank is not None:
                             fuel_tank_effector = fsw.build_fuel_tank(
                                 self.scSim, dyn_task_name, sc_config.name, sc_object, thruster_effector,
-                                sc_config.fuel_tank,
+                                sc_config.fuel_tank, models=handle.fuel_tank_models,
                             )
                             handle.fuel_tank_effector = fuel_tank_effector
                             handle.fuel_tank_recorder = self._record(fuel_tank_effector.fuelTankOutMsg)

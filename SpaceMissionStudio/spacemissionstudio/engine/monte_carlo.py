@@ -145,6 +145,16 @@ there, and every run failed (:class:`_UniformDispersion`):
   service builds that module only for a batch with the bias. Labels:
   ``"<name> wheel <wheel> Coulomb friction [N*m]"`` and
   ``"<name> wheel <wheel> torque bias [N*m]"``.
+* ``propellant_mass_kg`` (decision MC-47): ``UniformDispersion``/
+  ``NormalDispersion`` on ``propMassInit`` of the spacecraft's
+  ``FuelTankModelUniformBurn`` (``sim.get_fuel_tank_<name>()``; the tank
+  has no accessor for it, so the service keeps it on the handle). A normal
+  draw without bounds is held from 0 to the tank's capacity. Label:
+  ``"<name> propellant mass [kg]"``.
+* ``center_of_mass_b_m`` (decision MC-47): a spread on each axis of
+  ``hub.r_BcB_B`` added to the configured centre of mass, with the same
+  classes as the body rate (no unit change). Labels:
+  ``"<name> centre of mass x [m]"`` (and y, z).
 
 Dispersion path resolution
 ---------------------------
@@ -276,9 +286,9 @@ from .. import output_provenance
 from ..config import models, registry
 from ..schema.command import runs_sequence, script_blocks
 from ..schema.scenario import (BURN_DISPERSION_QUANTITIES, MIN_BURN_MAGNITUDE_ERROR_PCT, THRUSTER_DISPERSION_QUANTITIES,
-                               WHEEL_DISPERSION_QUANTITIES, DispersionConfig, MonteCarloConfig, Scenario, SimSettings, burn_error_refusal,
-                               density_scale_refusal, thruster_error_refusal, usable_thread_count,
-                               wheel_error_refusal)
+                               WHEEL_DISPERSION_QUANTITIES, DispersionConfig, MonteCarloConfig, Scenario, SimSettings,
+                               burn_error_refusal, density_scale_refusal, propellant_refusal, thruster_error_refusal,
+                               usable_thread_count, wheel_error_refusal)
 from . import burn_errors, monte_carlo_case, monte_carlo_results, monte_carlo_statistics
 from .solar_arrays import hub_mass_offset_kg
 from .service import SimulationService, _orbit_ic_to_rv
@@ -296,6 +306,7 @@ _QUANTITY_PATHS = {
     # rooted after the drag/SRP effector accessor instead (_EFFECTOR_ACCESSORS)
     "drag_coeff": "coreParams.dragCoeff",
     "srp_coeff": "coefficientReflection",
+    "center_of_mass_b_m": "hub.r_BcB_B",
 }
 # Effector accessor prefix for the coefficient quantities (see _create_sim).
 _EFFECTOR_ACCESSORS = {"drag_coeff": "get_drag_", "srp_coeff": "get_srp_"}
@@ -591,6 +602,7 @@ def _thruster_dispersions(dispersion: DispersionConfig, scenario: Scenario) -> l
 
 
 WHEELS_ACCESSOR_PREFIX = "get_wheels_"
+FUEL_TANK_ACCESSOR_PREFIX = "get_fuel_tank_"
 WHEEL_BIAS_ACCESSOR_PREFIX = "get_wheel_bias_"
 
 
@@ -714,7 +726,17 @@ def _build_dispersion(dispersion: DispersionConfig, scenario: Scenario):
             return _UniformDispersion(path, bounds=dispersion.bounds)
         return NormalDispersion(path, mean=dispersion.mean, stdDeviation=dispersion.std_deviation,
                                 bounds=dispersion.bounds)
-    if dispersion.quantity in ("orbit_elements", "angular_rate_bn_b") and sc_config is None:
+    if dispersion.quantity == "propellant_mass_kg":  # decision MC-47
+        refusal = propellant_refusal(scenario, dispersion)
+        if refusal:
+            raise MonteCarloError(f"monte_carlo dispersion on {dispersion.spacecraft}.propellant_mass_kg: {refusal}")
+        path = f"{accessor.replace('get_spacecraft_', FUEL_TANK_ACCESSOR_PREFIX, 1)}().propMassInit"
+        if dispersion.kind == "uniform":
+            return _UniformDispersion(path, bounds=dispersion.bounds)
+        bounds = dispersion.bounds if dispersion.bounds is not None else [0.0,
+                                                                          sc_config.fuel_tank.max_propellant_mass_kg]
+        return NormalDispersion(path, mean=dispersion.mean, stdDeviation=dispersion.std_deviation, bounds=bounds)
+    if dispersion.quantity in ("orbit_elements", "angular_rate_bn_b", "center_of_mass_b_m") and sc_config is None:
         raise MonteCarloError(
             f"dispersion.spacecraft {dispersion.spacecraft!r} is not one of this scenario's spacecraft")
     if dispersion.quantity == "orbit_elements":
@@ -724,6 +746,11 @@ def _build_dispersion(dispersion: DispersionConfig, scenario: Scenario):
         bounds = dispersion.bounds if dispersion.bounds is not None else [-math.inf, math.inf]
         return InertiaTensorDispersion(path, stdDiag=dispersion.std_deviation, boundsDiag=bounds,
                                        stdAngle=math.radians(dispersion.angle_std_deg or 0.0))
+    if dispersion.quantity == "center_of_mass_b_m":  # decision MC-47: an offset [m] on each axis
+        nominal = sc_config.center_of_mass_b_m  # [m]
+        if dispersion.kind == "normal":
+            return _AddedToNominalNormalRate(path, dispersion.std_deviation, nominal)
+        return _AddedToNominalUniformRate(path, list(dispersion.bounds), nominal)
     if dispersion.quantity == "angular_rate_bn_b":
         nominal = sc_config.omega_bn_b_init_rad_s  # [rad/s]
         if dispersion.kind == "normal":
@@ -851,6 +878,13 @@ def _create_sim(scenario: Scenario, folders: dict[str, str] | None = None, seed:
                                       "this run builds no thrusters for it")
             setattr(sim, _thrusters_accessor_name(dispersion.spacecraft),
                     (lambda effector=handle.thruster_effector: effector))
+        if dispersion.quantity == "propellant_mass_kg":  # decision MC-47
+            handle = service.spacecraft_handles.get(dispersion.spacecraft)
+            if handle is None or not handle.fuel_tank_models:
+                raise MonteCarloError(f"monte_carlo dispersion on {dispersion.spacecraft}.propellant_mass_kg: this run "
+                                      "builds no fuel tank for it")
+            setattr(sim, _accessor_name(dispersion.spacecraft).replace("get_spacecraft_", FUEL_TANK_ACCESSOR_PREFIX, 1),
+                    (lambda model=handle.fuel_tank_models[0]: model))
         if dispersion.quantity in WHEEL_DISPERSION_QUANTITIES:  # decision MC-46
             handle = service.spacecraft_handles.get(dispersion.spacecraft)
             friction = dispersion.quantity == "wheel_coulomb_friction"
@@ -881,7 +915,7 @@ def _execute_sim(sim, allow_scripts: bool = False) -> None:
     sim._spacemissionstudio_data_files = data_file_hashes(getattr(service, "_data_files", {}))
     service.initialize()
     result, _summary = _fly(service, allow_scripts)
-    sim._spacemissionstudio_outcomes = _outcomes_or_none(result)
+    sim._spacemissionstudio_outcomes = _outcomes_or_none(result, service.scenario.monte_carlo.outcomes)
 
 
 def _fly(service, allow_scripts: bool = False) -> tuple:
@@ -930,13 +964,15 @@ def data_file_hashes(data_files: dict) -> dict[str, dict[str, str]]:
     return hashes
 
 
-def run_outcomes(result) -> tuple[dict[str, float], dict[str, str]]:
+def run_outcomes(result, outcomes=()) -> tuple[dict[str, float], dict[str, str]]:
     """A run's outcomes and their units (decision MC-2): the figures of
     ``engine.run_summary.overview_figures`` by key, ``"<spacecraft>.<outcome>"``
     (``schema.scenario.MONTE_CARLO_OUTCOMES``) or ``"run_length"``. A run
     whose altitude does not vary has one figure, the altitude; it is kept
     as both the lowest and the highest altitude, so every run has the same
-    keys."""
+    keys. With ``outcomes`` (``monte_carlo.outcomes``, decision MC-48), each
+    custom outcome the run can give is added under ``"<spacecraft>.<name>"``
+    (``monte_carlo_results.custom_outcomes``); one it cannot give is logged."""
     from . import run_summary
 
     values: dict[str, float] = {}
@@ -947,17 +983,22 @@ def run_outcomes(result) -> tuple[dict[str, float], dict[str, str]]:
         for key in keys:
             values[key] = float(figure.value)
             units[key] = figure.unit
+    custom, custom_units, problems = monte_carlo_results.custom_outcomes(result, outcomes)
+    for problem in problems:
+        _logger.warning("Monte Carlo run: %s", problem)
+    values.update(custom)
+    units.update(custom_units)
     return values, units
 
 
-def _outcomes_or_none(result) -> tuple[dict, dict]:
+def _outcomes_or_none(result, outcomes=()) -> tuple[dict, dict]:
     """:func:`run_outcomes` of ``result``; none (logged) when it cannot be
     read: the run itself succeeded, and a requirement then counts it "not
     evaluated" rather than losing the run."""
     if result is None:
         return {}, {}
     try:
-        return run_outcomes(result)
+        return run_outcomes(result, outcomes)
     except Exception:  # noqa: BLE001 -- a figure that cannot be read must not fail a run that succeeded
         _logger.exception("Monte Carlo run finished, but its outcomes could not be read")
         return {}, {}
@@ -1224,6 +1265,11 @@ def _drawn_values(params: dict[str, str], scenario: Scenario, mu: float) -> dict
                 what = "torque bias" if wheel_prefix == WHEEL_BIAS_ACCESSOR_PREFIX else "Coulomb friction"
                 drawn[f"{sc.name} wheel {wheels[int(match.group(1))].name} {what} [N*m]"] = float(json.loads(text))
             continue
+        if accessor.startswith(FUEL_TANK_ACCESSOR_PREFIX):
+            sc = by_accessor.get(accessor.replace(FUEL_TANK_ACCESSOR_PREFIX, "get_spacecraft_", 1))
+            if sc is not None:
+                drawn[f"{sc.name} propellant mass [kg]"] = float(json.loads(text))
+            continue
         if accessor.startswith(THRUSTERS_ACCESSOR_PREFIX):
             sc = by_accessor.get(accessor.replace(THRUSTERS_ACCESSOR_PREFIX, "get_spacecraft_", 1))
             if sc is not None:
@@ -1248,6 +1294,9 @@ def _drawn_values(params: dict[str, str], scenario: Scenario, mu: float) -> dict
         elif path == "hub.omega_BN_BInit":
             for axis, rate in zip("xyz", value.ravel()):
                 drawn[f"{sc.name} rate {axis} [deg/s]"] = math.degrees(float(rate))
+        elif path == "hub.r_BcB_B":
+            for axis, offset in zip("xyz", value.ravel()):
+                drawn[f"{sc.name} centre of mass {axis} [m]"] = float(offset)
         elif path == "hub.sigma_BNInit":
             for index, component in enumerate(value.ravel(), start=1):
                 drawn[f"{sc.name} attitude MRP {index} [-]"] = float(component)

@@ -617,13 +617,58 @@ unbiased.
 friction: the Coulomb friction is the term every wheel has, and the other
 two are zero in every template.
 
+### 6.5 C1 propellant load and centre of mass spike (2026-12-07)
+
+The fifth and last item of C1 (MC-36), backlog item MC-C1d. Decision:
+MC-47.
+
+**The tank's mass.** The app builds Basilisk's `fuelTank.FuelTank` only
+for a spacecraft with a `fuel_tank` whose thrusters fly
+(`engine/fsw.py` `build_fuel_tank`), with a `FuelTankModelUniformBurn`
+whose `propMassInit` is the configured load. The tank registers its mass
+state from `propMassInit` when the run starts, so a value set by the
+Controller before the run is the starting load. `FuelTank` has no
+accessor for its model, and a SWIG proxy takes no new attribute, so
+`build_fuel_tank` hands the model to the caller (`models=`), and the
+service keeps it on the spacecraft's handle. The station-keeping and
+constant-thrust propellant is a number in the app's own controllers
+(`engine/orbit_maintenance`), not a Basilisk tank; it is not dispersed.
+
+**The hub's centre of mass.** The service sets `hub.r_BcB_B` from
+`center_of_mass_b_m`. The Controller sets the same attribute before the
+run. The flight software's vehicle configuration (`VehicleConfigMsg`)
+holds only the inertia, so the flight software does not change.
+
+### 6.6 C2 custom outcomes spike (2026-12-07)
+
+Backlog item MC-C2. Decision: MC-48.
+
+**What a run records.** A run's `ResultSet` holds every series the run
+recorded, named `"<spacecraft>.<series>"` with its columns and unit (for
+example `sat-1.rw_speeds`, columns per wheel, rad/s). The batch keeps,
+per run, only the outcomes: `_execute_sim` computes them from the
+`ResultSet` (`run_outcomes`), and the retention function hands them to
+the Controller. A requirement is judged on those per-run numbers
+(`engine/monte_carlo_requirements.py`), with the unit from the built-in
+outcome table.
+
+**The design.** `monte_carlo.outcomes` names a series and a reduction;
+`run_outcomes` adds each custom outcome the run can give, keyed
+`"<spacecraft>.<name>"` like the built-in ones, with the unit of its
+series. The per-run outcome table, the Runs table, the summary, the
+statistics and the requirements then carry it without a change of
+format. A requirement takes the unit of a custom outcome from the
+batch's `outcome_units`. The series are only known when a run is built,
+so the schema checks the form of an outcome, and a run without the
+series has no value (logged, and "not evaluated" for a requirement).
+
 ## 7. File format changes, per phase
 
 | Phase | Scenario file | Batch summary | Other outputs | CLI and API |
 |---|---|---|---|---|
 | A | Schema 6: `monte_carlo.requirements` (optional). Version-only migration. | Format 1 kept; optional keys `outcomes`, `outcome_units`, `requirements`, `failed_drawn`. | Runs CSV: outcome and status columns. Run record: `monte_carlo_case`. | `monte-carlo --case`, `--out-dir`; exit code 5; `api.monte_carlo_case`. |
 | B | Schema 7 (or 6, Q2): `monte_carlo.seed`; thermal Monte Carlo `confidence`. | Optional `seed`; thermal limit counts. | The batch report (JSON, Markdown). | `--summarize`, `--report`, `--runs`, `--processes`. |
-| C | New dispersion quantities; `monte_carlo.outcomes`. Schema 8 (C-1): the dispersion `density_scale`, with an empty `spacecraft`. Version-only migration. Schema 9 (C-2, C-3): the dispersions `burn_magnitude_error`, `burn_direction_error`, `thruster_force_error`, `thruster_misalignment`, `wheel_coulomb_friction` and `wheel_torque_bias`. Version-only migration. | Reduced series per run. C-1: the drawn label `atmospheric density scale [-]`. C-2: the drawn labels `<name> burn <n> magnitude error [%]` and `<name> burn <n> direction error [deg]`. C-3: `<name> thruster <thruster> force error [%]` and `<name> thruster <thruster> misalignment [deg]`. C-4: `<name> wheel <wheel> Coulomb friction [N*m]` and `<name> wheel <wheel> torque bias [N*m]`. | — | as needed. |
+| C | New dispersion quantities; `monte_carlo.outcomes`. Schema 8 (C-1): the dispersion `density_scale`, with an empty `spacecraft`. Version-only migration. Schema 9 (C-2, C-3): the dispersions `burn_magnitude_error`, `burn_direction_error`, `thruster_force_error`, `thruster_misalignment`, `wheel_coulomb_friction`, `wheel_torque_bias`, `propellant_mass_kg` and `center_of_mass_b_m`. Version-only migration. The optional `monte_carlo.outcomes` (C2), saved only when set. | Reduced series per run. C-1: the drawn label `atmospheric density scale [-]`. C-2: the drawn labels `<name> burn <n> magnitude error [%]` and `<name> burn <n> direction error [deg]`. C-3: `<name> thruster <thruster> force error [%]` and `<name> thruster <thruster> misalignment [deg]`. C-4: `<name> wheel <wheel> Coulomb friction [N*m]` and `<name> wheel <wheel> torque bias [N*m]`. C-5: `<name> propellant mass [kg]` and `<name> centre of mass x [m]` (y, z). | — | as needed. |
 
 **Why each change.** A requirement belongs to the scenario, so it is
 shared and kept with the dispersions it is judged against. A version

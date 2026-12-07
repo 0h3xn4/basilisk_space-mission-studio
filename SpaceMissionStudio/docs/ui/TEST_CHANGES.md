@@ -3229,3 +3229,32 @@ No existing test changed. New tests:
   refused.
 - `tests/gui/test_monte_carlo_editor.py`:
   `test_a_wheel_error_starts_at_no_error_and_shows_its_unit`.
+
+## Monte Carlo phase C, MC-C1d: propellant load and centre of mass (2026-12-07)
+
+No existing test changed. New tests:
+- `tests/test_monte_carlo.py`:
+  `test_a_drawn_propellant_load_is_the_tanks_starting_mass`,
+  `test_a_drawn_centre_of_mass_is_added_to_the_configured_one_and_changes_the_attitude`
+  and `test_a_propellant_draw_without_a_tank_is_refused_by_the_engine_too`.
+- `tests/test_scenario_schema.py`: a propellant load validates and
+  round-trips, one outside the tank or without a tank that flies is
+  refused; a centre-of-mass spread validates, round-trips and needs
+  attitude.
+- `tests/gui/test_monte_carlo_editor.py`:
+  `test_a_propellant_load_starts_at_the_tanks_own_load`.
+
+## Monte Carlo phase C, MC-C2: custom outcomes (2026-12-07)
+
+No existing test changed. New tests:
+- `tests/test_monte_carlo_results.py`:
+  `test_a_series_reduces_to_the_known_number` (five reductions),
+  `test_a_series_that_cannot_reduce_says_why` and
+  `test_a_runs_custom_outcomes_are_its_series_reduced_and_reach_the_table_and_requirements`.
+- `tests/test_monte_carlo.py`:
+  `test_a_batch_keeps_its_custom_outcomes_and_judges_a_requirement_on_them`.
+- `tests/test_scenario_schema.py`: a custom outcome validates and
+  round-trips, a badly formed one is refused, a requirement on another
+  spacecraft's outcome is refused.
+- `tests/gui/test_monte_carlo_editor.py`:
+  `test_a_requirement_on_a_custom_outcome_keeps_it`.

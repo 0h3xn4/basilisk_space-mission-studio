@@ -94,7 +94,7 @@
   "bounds": "[lo, hi] in the quantity's unit (User Manual section 10)",
   "element_spread": "\"orbit_elements\": {element key: spread}",
   "kind": "one of DISPERSION_KINDS_BY_QUANTITY[quantity]",
-  "mean": "required for \"normal\" on dry_mass_kg, drag_coeff, srp_coeff, density_scale, burn_magnitude_error, thruster_force_error, wheel_coulomb_friction, wheel_torque_bias required for \"normal\": kg, [-], kg*m^2 (each diagonal element of the inertia), deg/s (each axis of the initial rate), % (a burn's magnitude, a thruster's force), deg (a burn's or a thruster's direction, about each axis across it), N*m (a wheel's friction or torque bias)",
+  "mean": "required for \"normal\" on dry_mass_kg, drag_coeff, srp_coeff, density_scale, burn_magnitude_error, thruster_force_error, wheel_coulomb_friction, wheel_torque_bias, propellant_mass_kg required for \"normal\": kg, [-], kg*m^2 (each diagonal element of the inertia), deg/s (each axis of the initial rate), % (a burn's magnitude, a thruster's force), deg (a burn's or a thruster's direction, about each axis across it), N*m (a wheel's friction or torque bias), m (each axis of the centre of mass)",
   "quantity": "one of DISPERSION_QUANTITIES",
   "spacecraft": "must match a SpacecraftConfig.name in this scenario; empty for density_scale (the atmosphere's)",
   "std_deviation": "1-sigma in the quantity's unit (User Manual section 10)"
@@ -258,8 +258,16 @@
  },
  "MonteCarloConfig": {
   "dispersions": "list[DispersionConfig]",
+  "outcomes": "list[MonteCarloOutcomeConfig]",
   "requirements": "list[MonteCarloRequirementConfig]",
   "seed": "Optional, 0 to 2147483647: the batch seed (schema 7, decision MC-20). Empty: each run draws what Basilisk's own seeding gives it, as before; a number: each run's draws come from it and the run's index, so another seed gives other draws (engine.monte_carlo._reseed)."
+ },
+ "MonteCarloOutcomeConfig": {
+  "column": "one column of the series; not with \"maximum_magnitude\"",
+  "name": "unique in the list; letters, digits and \"_\", starting with a letter; not a built-in outcome",
+  "reduction": "one of MONTE_CARLO_REDUCTIONS",
+  "series": "a recorded series of the spacecraft, e.g. \"rw_speeds\"",
+  "spacecraft": "must match a SpacecraftConfig.name in this scenario"
  },
  "MonteCarloRequirementConfig": {
   "at_least": "a run meets it with the outcome at or above this, in the outcome's unit",
@@ -267,7 +275,7 @@
   "confidence": "[-] the bound's confidence, in (0, 1); required, no default (decision MC-5)",
   "max_probability": "[-] optional: the allowed probability of not meeting it, in [0, 1)",
   "name": "the requirement's label, unique in the list, e.g. \"R-ALT-01\"",
-  "outcome": "one of MONTE_CARLO_OUTCOMES",
+  "outcome": "one of MONTE_CARLO_OUTCOMES, or the name of one of monte_carlo.outcomes of this spacecraft",
   "spacecraft": "must match a SpacecraftConfig.name in this scenario"
  },
  "MountConfig": {

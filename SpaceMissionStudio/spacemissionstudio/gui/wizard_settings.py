@@ -371,7 +371,8 @@ _DISPERSION_TITLES = {"dry_mass_kg": "dry mass", "attitude_sigma_bn": "starting 
                       "srp_coeff": "SRP coefficient", "density_scale": "density scale",
                       "burn_magnitude_error": "burn magnitude error", "burn_direction_error": "burn direction error",
                       "thruster_force_error": "thruster force error", "thruster_misalignment": "thruster misalignment",
-                      "wheel_coulomb_friction": "wheel friction", "wheel_torque_bias": "wheel torque bias"}
+                      "wheel_coulomb_friction": "wheel friction", "wheel_torque_bias": "wheel torque bias",
+                      "propellant_mass_kg": "propellant load", "center_of_mass_b_m": "centre of mass"}
 
 
 # The unit tokens a schema field name ends with ("record_interval_s"), and
