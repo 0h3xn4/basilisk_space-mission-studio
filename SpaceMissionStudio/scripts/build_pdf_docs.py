@@ -210,7 +210,7 @@ DOCUMENTS = {
         toc_depth=2,
         chapters=(Chapter("docs/user-manual/README.md", "Find your task", numbered=False),)
         + tuple(Chapter(f"docs/user-manual/{name}.md") for name in (
-            "run-a-template", "customize-a-template", "build-your-own-scenario", "read-the-results",
+            "run-a-template", "customize-a-template", "build-your-own-scenario", "read-the-results", "trace-a-number",
             "command-line", "project-configuration", "change-history", "plugins", "mission-sequence",
             "orbit-keeping-and-formations", "roe-formation", "optical-navigation", "small-body-navigation",
             "attitude-and-hardware", "3d-model", "idm-cic", "model-analyses", "power-link-and-data", "budgets",
@@ -227,7 +227,8 @@ DOCUMENTS = {
         toc_depth=2,
         chapters=(Chapter("docs/models/README.md", "Overview", numbered=False),)
         + tuple(Chapter(f"docs/models/{name}.md") for name in (
-            "propellant-budget", "lifetime", "link-data-and-power", "reading-results", "dynamics-run-control",
+            "how-spacemissionstudio-computes", "propellant-budget", "lifetime", "link-data-and-power",
+            "reading-results", "dynamics-run-control",
             "environment-and-data", "orbit-control", "roe-formation", "flight-software-and-navigation",
             "pre-run-checks", "explain", "monte-carlo-statistics", "model-analyses", "reentry", "thermal",
             "operations", "materials", "scenario-limits", "value-marks", "constants")),

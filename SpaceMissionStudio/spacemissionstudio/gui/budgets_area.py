@@ -1437,8 +1437,11 @@ _POINTING_MARKS = {
     "not met": ("octagon-alert", "status.critical", "status.critical.text"),
     "TBD": ("triangle-alert", "status.caution", "status.caution.text"),
     "no contributor": ("triangle-alert", "status.caution", "status.caution.text"),
+    "not measured": ("circle-minus", "status.standby", "status.standby.text"),
 }
 _AXIS_TEXT = {"": "not stated", "x": "x", "y": "y", "z": "z"}
+_NO_RUN_TEXT = ("No run yet. Run the scenario: a Mission Plan or comms pointing records the attitude error that the "
+                "absolute, mean and relative errors are measured from.")
 _POINTING_SIZED_ROWS = 8  # [-] rows the requirement and contributor columns are measured from (15 columns each)
 
 
@@ -1468,7 +1471,9 @@ class PointingPage(QWidget):
     it. :attr:`edited` carries a copy of the whole section after each edit,
     as the Equipment page's. The result is computed from the section on
     the GUI thread, in the event after the tables are filled, so neither
-    step takes long (PE-20)."""
+    step takes long (PE-20). After a run (:meth:`set_last_run`), the
+    errors measured from it stand beside the budget's values (scope C,
+    PE-27 to PE-37)."""
 
     edited = Signal(object)  # schema.budgets.BudgetsConfig (a copy)
 
@@ -1481,6 +1486,9 @@ class PointingPage(QWidget):
         self._scenario = None
         self._invalid = False
         self._computed_for: tuple = (object(), None, None)  # (name, section, invalid) of the result shown
+        self._run_result = None  # engine.results.ResultSet of the last run, None before one
+        self._run_label = ""  # the last run's name, for example "Run 3"
+        self.measured: list = []  # engine.pointing_budget.Measured of the last run, per requirement
         self._compute_timer = QTimer(self)
         self._compute_timer.setSingleShot(True)
         self._compute_timer.setInterval(0)
@@ -1589,6 +1597,12 @@ class PointingPage(QWidget):
         results_layout.addWidget(self.terms_table, 2)
         self.notes = NoteList("note")
         results_layout.addWidget(self.notes)
+        self.measured_label = set_role(QLabel("Measured from the last run"), role="heading")
+        results_layout.addWidget(self.measured_label)
+        self.measured_table = DataTable(_NO_RUN_TEXT)
+        self.measured_table.view.setAccessibleName("Pointing errors measured from the last run")
+        self.measured_table.set_fit_width()
+        results_layout.addWidget(self.measured_table, 2)
 
         self.splitter = QSplitter(Qt.Orientation.Vertical)
         self.splitter.setChildrenCollapsible(False)
@@ -1604,7 +1618,7 @@ class PointingPage(QWidget):
             "|mean| + std max sqrt(-2 ln(1 - P)) from the two axes across it. Angles in arcsec."), role="caption")
         self.rule_label.setWordWrap(True)
         layout.addWidget(self.rule_label)
-        body.setMinimumHeight(880)  # [px] the three tables at a useful height; the page scrolls below it
+        body.setMinimumHeight(1040)  # [px] the tables at a useful height; the page scrolls below it
         self.stack.addWidget(_scroll(body))
         self.body = body
         self._show_state()
@@ -1624,6 +1638,14 @@ class PointingPage(QWidget):
         return self.section.pointing if self.section is not None else None
 
     # -- what is shown --------------------------------------------------------------------------------------------
+    def set_last_run(self, result, label: str) -> None:
+        """The run whose attitude error series the measured indices come
+        from (``result``, an ``engine.results.ResultSet``; ``label`` names
+        it, for example "Run 3"). Computed in the next event, as the
+        budget."""
+        self._run_result, self._run_label = result, label
+        self._compute_timer.start()
+
     def set_spacecraft(self, sc, scenario=None, invalid: bool = False) -> None:
         """Show ``sc``'s pointing budget (``sc`` as edited, valid or not;
         ``invalid``: the scenario does not validate, so no result is
@@ -1688,6 +1710,8 @@ class PointingPage(QWidget):
                                      "panel (Ctrl+J).")
             self.terms_table.clear("")
             self.notes.set_notes([])
+            self.measured = []
+            self.measured_table.clear("")
             self.status_badge.setText("Not computed")
             set_badge(self.status_badge, WARNING)
             return
@@ -1722,6 +1746,27 @@ class PointingPage(QWidget):
             self.results_table.view.selectRow(min(picked or 0, len(rows) - 1))  # its terms follow (row_chosen)
         else:
             self._show_terms()
+        self._show_measured(holder)
+
+    def _show_measured(self, sc) -> None:
+        """The errors measured from the last run beside the budget's values
+        (PE-33): one row per requirement, each status an icon and a word,
+        its notes in the tooltip."""
+        from ..engine.pointing_budget import MEASURED_HEADER, measured_cells, measured_indices
+
+        if self._run_result is None:
+            self.measured = []
+            self.measured_label.setText("Measured from the last run")
+            self.measured_table.clear(_NO_RUN_TEXT)
+            return
+        self.measured = measured = measured_indices(sc, self._run_result)
+        series = next((m.series for m in measured if m.series), "")
+        self.measured_label.setText(f"Measured from {self._run_label}" + (f" ({series})" if series else ""))
+        self.measured_table.set_empty_text("No requirement: add one above.")
+        rows = [Row(measured_cells(m), tooltips={10: "; ".join(m.notes)} if m.notes else {},
+                    plain=frozenset({0, 1, 2, 10}), marks={10: _POINTING_MARKS[m.status]}) for m in measured]
+        self.measured_table.set_table(tuple(_two_lines(h) for h in MEASURED_HEADER), rows, numeric=range(3, 10),
+                                      stretch=0)
 
     def _on_result_chosen(self, row: int) -> None:
         if row != self.requirements_table.current_row():
