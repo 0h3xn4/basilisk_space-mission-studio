@@ -201,15 +201,11 @@ _STATUS = {
 
 def node_status(node) -> str:
     """A key of :data:`_STATUS` for a ``thermal.results.NodeSummary``: the
-    worst of its range against the survival, then the operating limits."""
-    for limits, kind in ((node.survival_c, "survival"), (node.operating_c, "operating")):
-        if limits is None:
-            continue
-        if node.min_c < limits[0]:
-            return f"below {kind}"
-        if node.max_c > limits[1]:
-            return f"above {kind}"
-    return "none" if node.operating_c is None and node.survival_c is None else "within"
+    worst of its range against the survival, then the operating limits
+    (``thermal.results.limit_status``, which its trace names)."""
+    from ..thermal.results import limit_status
+
+    return limit_status(node)
 
 
 def _range(limits) -> str:

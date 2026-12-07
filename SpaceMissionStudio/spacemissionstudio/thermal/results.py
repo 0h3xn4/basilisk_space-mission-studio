@@ -22,6 +22,12 @@ radiative link, dissipation, heater) as series and as orbit averages,
 the summary per node against its limits, the radiators' heat, the
 heaters' duty, energy and sized power, the limit violations as
 Timeline events, and the result as named series for plots and CSV.
+
+Each summary value carries its trace (``engine.trace``,
+:attr:`CaseResult.traces`, slice TR-R1b-05), built from the values the
+summary computes with: per node its extremes, mean, margins and limit
+status, its orbit-average heat flows; per heater its duty, energy,
+orbit-average and sized power; per radiator its heat.
 """
 
 from __future__ import annotations
@@ -33,12 +39,28 @@ import numpy as np
 from ..engine.events import THERMAL_LIMIT, Event, intervals
 from ..engine.findings import Finding
 from ..engine.results import TimeSeries
+from ..engine.trace import Quantity, Trace, helper
 from .network import ZERO_C_K, Network
 from .solver import SIGMA, Loads, Solution, _heater_power
 
 FLOW_KINDS = ("solar", "albedo", "infrared", "emitted", "conduction", "heat pipes", "radiation", "dissipation",
               "heater")
 _STEP_LIMIT_K = 0.5  # [K] the step check's rule (thermal.step)
+_REFERENCE = "SpaceMissionStudio's thermal model (docs/models/thermal.md)"
+
+
+def limit_status(node) -> str:
+    """The worst of a :class:`NodeSummary`'s range against the survival,
+    then the operating limits: "below survival", "above survival", "below
+    operating", "above operating", "within" or "none" (no limits)."""
+    for limits, kind in ((node.survival_c, "survival"), (node.operating_c, "operating")):
+        if limits is None:
+            continue
+        if node.min_c < limits[0]:
+            return f"below {kind}"
+        if node.max_c > limits[1]:
+            return f"above {kind}"
+    return "none" if node.operating_c is None and node.survival_c is None else "within"
 
 
 @dataclass
@@ -97,6 +119,11 @@ class CaseResult:
     radiators: list[RadiatorReport]
     events: list[Event]
     findings: list[str] = field(default_factory=list)
+    #: How each summary value was computed (module docstring), by key: ``node/<node>/<min_c|max_c|mean_c|
+    #: cold_margin_k|hot_margin_k|status>``, ``flow/<node>/<kind>``, ``heater/<heater>/<duty|energy_wh|
+    #: orbit_average_w|sized_w>`` and ``radiator/<node>/<emitted_w|absorbed_w|rejected_w>``; each trace's id is
+    #: ``thermal/<spacecraft>/<case>/<key>``.
+    traces: dict = field(default_factory=dict, compare=False, repr=False)
 
     @property
     def time_s(self) -> np.ndarray:
@@ -239,8 +266,187 @@ def summarise(name: str, notes: list[str], network: Network, loads_: Loads, solu
         findings.append(Finding(f"{spacecraft}: thermal {name}: halving the time step changes temperatures by "
                                 f"{solution.step_check_k:.2f} K", "thermal.step",
                                 actual=f"{solution.step_check_k:.2f} K", limit=f"{_STEP_LIMIT_K} K"))
-    return CaseResult(name, notes, network, loads_, solution, node_flows, averages, summary, heaters, radiators,
-                      events, findings + list(solution.warnings))
+    result = CaseResult(name, notes, network, loads_, solution, node_flows, averages, summary, heaters, radiators,
+                        events, findings + list(solution.warnings))
+    result.traces = _traces(result, spacecraft, window)
+    return result
+
+
+# -- the traces (TR-R1b-05) --------------------------------------------------------------------------------------
+
+def _integral(values: np.ndarray, time_s: np.ndarray, window: slice) -> tuple[float, float]:
+    """``(integral, length)`` of ``values`` over ``window`` (trapezoid), the
+    two numbers :func:`_average` divides; a window of one sample gives
+    ``(value, 1)``, as :func:`_average` takes its mean."""
+    t, y = time_s[window], values[window]
+    if len(t) < 2:
+        return (float(y.mean()) if len(y) else 0.0), 1.0
+    return float(np.trapezoid(y, t)), float(t[-1] - t[0])
+
+
+@helper
+def _thermal_trace(prefix: str, key: str, quantity: str, symbol: str, value, unit: str, equation: str,
+                   inputs: tuple, equation_id: str, notes: tuple = (), intermediates: tuple = ()) -> tuple:
+    return key, Trace(quantity, symbol, value, unit, equation, _REFERENCE, inputs=inputs, intermediates=intermediates,
+                      notes=notes, equation_id=equation_id, id=prefix + key)
+
+
+def _sample(case: CaseResult, node_index: int, index: int) -> str:
+    return (f"computed: the solve's temperature of {case.network.names[node_index]}, sample {index} "
+            f"(t = {float(case.time_s[index]):.10g} s)")
+
+
+def _node_traces(prefix: str, case: CaseResult, i: int, node: NodeSummary) -> list:
+    found = []
+    temp_c = case.solution.temperature_c[:, i]
+    where = f"thermal.nodes[{node.name}]"
+    base = f"node/{node.name}/"
+    for key, pick, words, symbol in (("min_c", np.argmin, "Lowest", "T_min"), ("max_c", np.argmax, "Highest", "T_max")):
+        index = int(pick(temp_c))
+        found.append(_thermal_trace(
+            prefix, base + key, f"{words} temperature of {node.name} in {case.name}", symbol, getattr(node, key),
+            "[degC]", f"{symbol} = {'min' if key == 'min_c' else 'max'} of T over the solve's {len(temp_c)} samples",
+            (Quantity(f"temperature at sample {index}", "T_k", float(temp_c[index]), "[degC]", _sample(case, i, index)),),
+            equation_id="thermal.extreme"))
+    found.append(_thermal_trace(
+        prefix, base + "mean_c", f"Mean temperature of {node.name} in {case.name}", "T_mean", node.mean_c, "[degC]",
+        "T_mean = sum of T_k / N over the solve's samples",
+        (Quantity("sum of the samples", "S", float(temp_c.sum()), "[degC]",
+                  f"computed: the solve's temperatures of {node.name}"),
+         Quantity("samples", "N", len(temp_c), "[-]", "computed: the solve's times")),
+        equation_id="thermal.mean"))
+    limits = []
+    if node.operating_c is not None:
+        limits = [Quantity("operating minimum", "T_op,min", node.operating_c[0], "[degC]",
+                           f"scenario: {where}.operating_c"),
+                  Quantity("operating maximum", "T_op,max", node.operating_c[1], "[degC]",
+                           f"scenario: {where}.operating_c")]
+        found.append(_thermal_trace(
+            prefix, base + "cold_margin_k", f"Cold margin of {node.name} in {case.name}", "dT_cold", node.cold_margin_k,
+            "[K]", "dT_cold = T_min - T_op,min",
+            (Quantity("lowest temperature", "T_min", node.min_c, "[degC]", f"trace: {prefix}{base}min_c"), limits[0]),
+            equation_id="thermal.cold_margin"))
+        found.append(_thermal_trace(
+            prefix, base + "hot_margin_k", f"Hot margin of {node.name} in {case.name}", "dT_hot", node.hot_margin_k,
+            "[K]", "dT_hot = T_op,max - T_max",
+            (limits[1], Quantity("highest temperature", "T_max", node.max_c, "[degC]", f"trace: {prefix}{base}max_c")),
+            equation_id="thermal.hot_margin"))
+    if node.survival_c is not None:
+        limits += [Quantity("survival minimum", "T_sv,min", node.survival_c[0], "[degC]",
+                            f"scenario: {where}.survival_c"),
+                   Quantity("survival maximum", "T_sv,max", node.survival_c[1], "[degC]",
+                            f"scenario: {where}.survival_c")]
+    found.append(_thermal_trace(
+        prefix, base + "status", f"Limits of {node.name} in {case.name}", "status", limit_status(node), "[-]",
+        "the first that holds: T_min < T_sv,min, T_max > T_sv,max, T_min < T_op,min, T_max > T_op,max; else within",
+        (Quantity("lowest temperature", "T_min", node.min_c, "[degC]", f"trace: {prefix}{base}min_c"),
+         Quantity("highest temperature", "T_max", node.max_c, "[degC]", f"trace: {prefix}{base}max_c"), *limits),
+        equation_id="thermal.limit_status",
+        notes=() if limits else ("the node has no operating or survival limits",)))
+    return found
+
+
+def _flow_traces(prefix: str, case: CaseResult, node: str, window: slice) -> list:
+    found = []
+    for kind, values in case.flows[node].items():
+        integral, length = _integral(values, case.time_s, window)
+        found.append(_thermal_trace(
+            prefix, f"flow/{node}/{kind}", f"Orbit-average {kind} heat into {node} in {case.name}", "Q",
+            case.orbit_average[node][kind], "[W]", "Q = J / T_w",
+            (Quantity(f"{kind} heat into {node}, integrated over the window", "J", integral, "[J]",
+                      "computed: the solve's heat flow, trapezoid rule"),
+             Quantity("the window: the last full orbit", "T_w", length, "[s]", "computed: the solve's times")),
+            equation_id="thermal.orbit_average"))
+    return found
+
+
+def _heater_traces(prefix: str, case: CaseResult, k: int, report: HeaterReport, window: slice) -> list:
+    run = case.solution.integration
+    dt = np.diff(run.time_s)
+    on = run.heater_on[1:, k] if len(run.heater_on) > 1 else np.zeros(0, bool)
+    on_s = float(np.sum(dt * on))
+    span = float(run.time_s[-1] - run.time_s[0]) or 1.0
+    base = f"heater/{report.name}/"
+    power = Quantity("power while on", "P", report.power_w, "[W]", f"scenario: thermal.heaters[{report.name}].power_w")
+    on_time = Quantity("time on", "t_on", on_s, "[s]", "computed: the solve's heater states, each step's length")
+    found = [
+        _thermal_trace(prefix, base + "duty", f"Duty of {report.name} in {case.name}", "d", report.duty, "[-]",
+                       "d = t_on / T_run", (on_time, Quantity("the solve's length", "T_run", span, "[s]",
+                                                              "computed: the solve's times")),
+                       equation_id="thermal.heater_duty"),
+        _thermal_trace(prefix, base + "energy_wh", f"Energy of {report.name} in {case.name}", "E", report.energy_wh,
+                       "[W*h]", "E = t_on * P / 3600", (on_time, power), equation_id="thermal.heater_energy"),
+    ]
+    integral, length = _integral(run.heater_on[:, k].astype(float) * report.power_w, run.time_s, window)
+    found.append(_thermal_trace(
+        prefix, base + "orbit_average_w", f"Orbit-average power of {report.name} in {case.name}", "P_avg",
+        report.orbit_average_w, "[W]", "P_avg = J / T_w",
+        (Quantity("heater power integrated over the window", "J", integral, "[J]",
+                  "computed: the heater's state times P, trapezoid rule"),
+         Quantity("the window: the last full orbit", "T_w", length, "[s]", "computed: the solve's times")),
+        equation_id="thermal.orbit_average"))
+    if report.sized_w is not None:
+        found.append(_thermal_trace(
+            prefix, base + "sized_w", f"Sized power of {report.name} in {case.name}", "P_sized", report.sized_w, "[W]",
+            "P_sized = the least constant power that holds the setpoint over the orbit",
+            (Quantity("node", "node", report.node, "[-]", f"scenario: thermal.heaters[{report.name}].node"),),
+            equation_id="thermal.heater_sized", notes=("found by the solver's search (decision T-12)",)))
+    return found
+
+
+def _radiator_traces(prefix: str, case: CaseResult, report: RadiatorReport, window: slice) -> list:
+    network = case.network
+    node_index = network.index(report.node)
+    faces = [f for f in network.facets if f.radiator and f.node == node_index]
+    e_rad = sum(f.emissivity * SIGMA * f.area_m2 for f in faces)
+    integral, length = _integral(e_rad * case.solution.integration.temperature_k[:, node_index] ** 4, case.time_s,
+                                 window)
+    base = f"radiator/{report.node}/"
+    averages = case.orbit_average[report.node]
+    visible = sum(f.absorptance * f.area_m2 for f in faces) / max(
+        sum(g.absorptance * g.area_m2 for g in network.facets if g.node == node_index), 1.0e-12)
+    emission = case.loads.emission_w_k4[node_index]
+    share = e_rad / emission if emission > 0 else 0.0
+    flow = f"trace: {prefix}flow/{report.node}/"
+    return [
+        _thermal_trace(prefix, base + "emitted_w", f"Heat emitted by the radiator of {report.node} in {case.name}",
+                       "Q_e", report.emitted_w, "[W]", "Q_e = J / T_w, J = integral of eps sigma A T^4",
+                       (Quantity("emission integrated over the window", "J", integral, "[J]",
+                                 "computed: the radiator faces' eps sigma A and the node's temperature"),
+                        Quantity("the window: the last full orbit", "T_w", length, "[s]",
+                                 "computed: the solve's times")),
+                       equation_id="thermal.orbit_average"),
+        _thermal_trace(prefix, base + "absorbed_w", f"Heat absorbed by the radiator of {report.node} in {case.name}",
+                       "Q_a", report.absorbed_w, "[W]", "Q_a = f_vis * (Q_sol + Q_alb) + f_ir * Q_ir",
+                       (Quantity("the radiator's share of the node's absorptance-area", "f_vis", visible, "[-]",
+                                 "computed: the faces' absorptance and area"),
+                        Quantity("orbit-average solar heat", "Q_sol", averages["solar"], "[W]", flow + "solar"),
+                        Quantity("orbit-average albedo heat", "Q_alb", averages["albedo"], "[W]", flow + "albedo"),
+                        Quantity("the radiator's share of the node's emission", "f_ir", share, "[-]",
+                                 "computed: the faces' emissivity and area"),
+                        Quantity("orbit-average planetary infrared", "Q_ir", averages["infrared"], "[W]",
+                                 flow + "infrared")),
+                       equation_id="thermal.radiator_absorbed"),
+        _thermal_trace(prefix, base + "rejected_w", f"Heat rejected by the radiator of {report.node} in {case.name}",
+                       "Q_r", report.rejected_w, "[W]", "Q_r = Q_e - Q_a",
+                       (Quantity("heat emitted", "Q_e", report.emitted_w, "[W]", f"trace: {prefix}{base}emitted_w"),
+                        Quantity("heat absorbed", "Q_a", report.absorbed_w, "[W]", f"trace: {prefix}{base}absorbed_w")),
+                       equation_id="thermal.radiator_rejected"),
+    ]
+
+
+def _traces(case: CaseResult, spacecraft: str, window: slice) -> dict:
+    """Every summary value's trace (:attr:`CaseResult.traces`)."""
+    prefix = f"thermal/{spacecraft}/{case.name}/"
+    found = []
+    for i, node in enumerate(case.summary):
+        found += _node_traces(prefix, case, i, node)
+        found += _flow_traces(prefix, case, node.name, window)
+    for k, report in enumerate(case.heaters):
+        found += _heater_traces(prefix, case, k, report, window)
+    for report in case.radiators:
+        found += _radiator_traces(prefix, case, report, window)
+    return dict(found)
 
 
 def limit_events(network: Network, solution: Solution, spacecraft: str, case: str) -> tuple[list[Event], list]:

@@ -23941,3 +23941,14 @@ two notes that start with a count; each is now in `NOT_TRACED` with
 its reason. A first version of the cell test asked column 3 of the
 totals for the system margin; column 3 is the load with the unit
 margins, so the test asks column 4.
+
+**TR-R1b-05, the thermal summary.** `thermal.results.summarise` already
+computed every value from the solution; it now builds a trace for each,
+after the result is made. The heaters and the radiators compute their
+integrals again for the trace with the same arithmetic as
+`_average`, split into the integral and the window's length. The node
+status rule lived in the GUI (`node_status`); it moves to the engine,
+and the GUI calls it. The test runs on the module's solved fixture
+(template 32 for 0.15 days, three cases), plus one cold solve with a
+face marked as a radiator and the heater sized, so that every entry of
+the catalogue is reached. The thermal GUI tests pass unchanged.

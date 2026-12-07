@@ -9039,3 +9039,23 @@ numbers after them.
   text, so `run --explain` prints the same. **Why:** the slice's goal
   read against the code; a new page of run results in a design area is
   a workflow choice for the owner.
+- **Decision TR-54: the thermal traces are in `CaseResult.traces`, with
+  ids `thermal/<spacecraft>/<case>/<key>`.** The keys:
+  `node/<node>/min_c|max_c|mean_c|cold_margin_k|hot_margin_k|status`,
+  `flow/<node>/<kind>`, `heater/<heater>/duty|energy_wh|
+  orbit_average_w|sized_w` and `radiator/<node>/emitted_w|absorbed_w|
+  rejected_w`: every number of the summary, heat-flow, heater and
+  radiator tables. `summarise` builds them from the solution it reads.
+  An extreme names its sample and time; a temperature sample's source
+  is `computed:`, because the solve's series are not in the run's
+  results, so there is no series that the app could open. An orbit
+  average's inputs are the integral over the last full orbit and its
+  length, the two numbers that `_average` divides. The rule of a node's
+  status moves to `thermal.results.limit_status`, so that the engine
+  owns the verdict that its trace names; `gui.thermal_widget.node_status`
+  calls it. The sized power names the solver's search (T-12) and is not
+  computed again from its trace. The catalogue entries are `thermal.*`,
+  explained in a new subsection of `docs/models/thermal.md`. The
+  equations are this project's own; no other tool's code or rules.
+  **Why:** the slice's three kinds of value, and the other numbers of
+  the same tables, which the next slice gives the action.

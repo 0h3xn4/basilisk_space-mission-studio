@@ -123,6 +123,13 @@ fixes bugs.
   bus's source power, a line's growth allowance or a requirement's
   margin. The mass totals under the table answer too. The data totals
   of a run now carry stable ids in their traces as well.
+- **The thermal summary explains itself** (TR-R1b-05). For every case
+  of a thermal analysis, each node's lowest, highest and mean
+  temperature, its cold and hot margins and whether it stayed within
+  its limits now carry a trace, as do its orbit-average heat flows,
+  each heater's duty, energy, orbit-average and sized power, and each
+  radiator's emitted, absorbed and rejected heat. An extreme points at
+  the very sample of the solve where it happened.
 
 ## 2.20.0 (2026-12-07)
 

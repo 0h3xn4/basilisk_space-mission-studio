@@ -265,6 +265,27 @@ takes one value of its node: the hottest, the coldest, the mean, or the
 value at a time that you choose. The scale is diverging. Parts without a
 node are grey.
 
+### How each summary value was computed
+
+`thermal.results.summarise` gives each summary value of a case its
+trace (`CaseResult.traces`). Per node:
+
+- **Lowest and highest temperature:** the sample of the solve where the
+  extreme is, with its time.
+- **Mean temperature:** the sum of the samples divided by their number.
+- **Cold and hot margins:** `T_min - T_op,min` and `T_op,max - T_max`.
+- **Limits:** the first that holds of: below survival, above survival,
+  below operating, above operating; else within.
+- **Orbit-average heat flows:** `Q = J / T_w`, the flow integrated over
+  the last full orbit (trapezoid rule) divided by its length.
+
+Per heater, the duty `d = t_on / T_run`, the energy
+`E = t_on * P / 3600`, the orbit-average power and the sized power.
+Per radiator, the heat emitted, absorbed and rejected. A limit or a
+heater's power names its field of `thermal`.
+`tests/test_thermal_analysis.py` computes each value again from its
+trace.
+
 ## Not modelled
 
 - ray-traced radiation between parts, and self-shadowing;
