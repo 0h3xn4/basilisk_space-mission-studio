@@ -1488,3 +1488,65 @@ def test_assumptions_marks_the_values_a_margin_policy_sets(tmp_path, capsys):
     residual = next(line for line in out.splitlines() if "residual_fraction" in line)
     assert "0.1 " in residual and "SET BY propellant_budget.margin_policy: ad10_summary_table (default 0.01)" in residual
     assert "uncertainty_fraction" in out and "cam_count_factor" not in out
+
+
+def _project_folder(tmp_path):
+    import shutil
+    from pathlib import Path
+
+    import spacemissionstudio
+
+    templates = Path(spacemissionstudio.__file__).resolve().parent / "scenarios" / "templates"
+    folder = tmp_path / "mission"
+    folder.mkdir()
+    for name in ("01_two_body_circular_orbit.json", "02_elliptical_orbit_with_perturbations.json"):
+        shutil.copy2(templates / name, folder / name)
+    return folder
+
+
+def test_project_export_and_import_round_trip(tmp_path, capsys):
+    """PROJ-03: ``project export FOLDER`` writes FOLDER/<name>.smsproj and
+    says what it wrote; ``project import FILE FOLDER`` reads it into a new
+    folder and says how many scenarios came in. Both exit with 0."""
+    folder = _project_folder(tmp_path)
+    assert cli.main(["project", "export", str(folder)]) == 0
+    archive = folder / "mission.smsproj"
+    assert archive.is_file()
+    assert f"Wrote {archive}: 2 scenarios, 2 files." in capsys.readouterr().out
+    target = tmp_path / "copy"
+    assert cli.main(["project", "import", str(archive), str(target)]) == 0
+    assert f"Imported 2 scenarios (2 files) into {target}." in capsys.readouterr().out
+    for name in ("01_two_body_circular_orbit.json", "02_elliptical_orbit_with_perturbations.json"):
+        assert (target / name).read_bytes() == (folder / name).read_bytes()
+
+
+def test_project_export_takes_out_and_results(tmp_path, capsys):
+    """``--out`` names the file; ``--results`` asks for the last runs (none
+    saved here, so none goes in)."""
+    folder = _project_folder(tmp_path)
+    out = tmp_path / "elsewhere.smsproj"
+    assert cli.main(["project", "export", str(folder), "--out", str(out), "--results"]) == 0
+    assert out.is_file() and f"Wrote {out}: 2 scenarios, 2 files, the last run of" in capsys.readouterr().out
+
+
+def test_project_refusals_exit_with_1_and_write_nothing(tmp_path, capsys):
+    """A folder without a scenario, and a project file with a changed
+    byte: ERROR on standard error, exit status 1, nothing written."""
+    import zipfile
+
+    (tmp_path / "empty").mkdir()
+    assert cli.main(["project", "export", str(tmp_path / "empty")]) == 1
+    assert "ERROR:" in capsys.readouterr().err and list((tmp_path / "empty").iterdir()) == []
+    folder = _project_folder(tmp_path)
+    assert cli.main(["project", "export", str(folder)]) == 0
+    capsys.readouterr()
+    changed = tmp_path / "changed.smsproj"
+    with zipfile.ZipFile(folder / "mission.smsproj") as zin, zipfile.ZipFile(changed, "w") as zout:
+        for info in zin.infolist():
+            data = zin.read(info)
+            zout.writestr(info.filename, data.replace(b"circular", b"Circular") if info.filename.endswith(".json")
+                          and info.filename != "manifest.json" else data)
+    target = tmp_path / "copy"
+    assert cli.main(["project", "import", str(changed), str(target)]) == 1
+    assert "does not match its SHA-256" in capsys.readouterr().err
+    assert list(target.iterdir()) == []

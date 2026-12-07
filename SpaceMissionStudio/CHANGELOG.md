@@ -40,6 +40,13 @@ fixes bugs.
   nothing is written. Each scenario opens as Open opens it. The report
   names missing plugins, reference data that differs, older scenarios
   and scenarios with a script block, which runs only with your consent.
+- **`spacemissionstudio project export` and `project import`**
+  (PROJ-03). `project export FOLDER` writes the scenarios of a folder to
+  `FOLDER/<name>.smsproj` (`--out` for another file, `--results` for
+  the last runs). `project import FILE FOLDER` checks the file and reads
+  it into a folder; it prints each note of the report. A refused folder
+  or file ends with exit status 1 and writes nothing. The ICD describes
+  the file and its manifest (5.3.1.4).
 
 ## 2.20.0 (2026-12-07)
 
