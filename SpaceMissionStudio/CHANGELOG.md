@@ -49,6 +49,13 @@ fixes bugs.
   value and unit, each with its source on the line below, so the panel
   stays readable at the Inspector's width. The data files used, how a
   series was made and the notes follow.
+- **Every source in the Calculation panel takes you to it** (TR-R1a-12).
+  **Go to** on a scenario field opens its page and puts the cursor in
+  the field itself, on the spacecraft the number is about. A constant
+  opens the table of physical constants in Help. Each data file the
+  number used has **Go to** as well, which opens the Reference data
+  window with that file's row selected. Parameters, series and other
+  computed numbers already opened.
 
 ## 2.20.0 (2026-12-07)
 

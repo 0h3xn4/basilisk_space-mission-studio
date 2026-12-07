@@ -8845,4 +8845,23 @@ Design `docs/developer/transparency-design.md` sections 5.4 and 7.
   model page opens that page. An installation without the page says so
   in the status bar. **Why:** the app works offline, and the catalogue
   already names each page and anchor (decision TR-9).
+- **Decision TR-26: each source opens what it names, the field at its
+  widget.** **Go to** on a field opens its page in the Scenario area and
+  focuses its widget with the forms' own `field_widget` (the Problems
+  panel's way, U-12): the scenario's fields, the Environment page, a
+  spacecraft or a ground station (`problem_location.locate_field`). A
+  field that a trace names from its spacecraft (`dry_mass_kg`) is of the
+  spacecraft that the explanation's title or trace names ("Budget:
+  sat-1"), else of the first one; a field of the spacecraft's budgets
+  opens the Budgets area. A field without a widget of its own shows its
+  page, and the status bar names it. A constant opens the table of the
+  constants page in Help (`docs/models/constants.md#the-set`). A data
+  file opens the Reference data window at its row: the file of that
+  name ("spice:de430.bsp"), else the first file of its kind
+  (`reference_data.file_of_key`); while the inventory is read, the row
+  is selected when it is shown. The field paths (TR-R1a-18, TR-R1a-19)
+  can later replace `field_widget`; the window's slot stays the same. A
+  `run_input` ref is for the Monte Carlo traces of R1b. **Why:** every
+  ref kind of R1a opens; the code that Problems already tests finds the
+  widget.
 

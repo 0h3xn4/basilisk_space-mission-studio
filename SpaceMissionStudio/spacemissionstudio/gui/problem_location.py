@@ -31,8 +31,10 @@ U-12). The messages come from ``Scenario.validate()`` and
   ``operations: activity type 'image': duration_s ...`` is about the field
   ``operations.activity_types[image].duration_s``.
 
-:func:`locate` turns a message into a :class:`ProblemLocation`. No Qt here;
-the windows decide what to open for a location.
+:func:`locate` turns a message into a :class:`ProblemLocation`;
+:func:`locate_field` turns a field path, as a trace's ``field`` ref names
+it (``engine.trace.Ref``), into one (the Trace panel's **Go to**, slice
+TR-R1a-12). No Qt here; the windows decide what to open for a location.
 """
 
 from __future__ import annotations
@@ -42,7 +44,7 @@ import re
 from dataclasses import dataclass
 from collections.abc import Iterable
 
-from ..schema.scenario import GroundStationConfig, OrbitIC, SpacecraftConfig
+from ..schema.scenario import GroundStationConfig, OrbitIC, Scenario, SpacecraftConfig
 
 SCENARIO = "scenario"
 PROPAGATION = "propagation"
@@ -55,6 +57,9 @@ OPERATIONS = "operations"  # the operations section (gui/operations_editor.py)
 _PROPAGATION_SECTIONS = ("sim_settings", "gravity", "space_weather")
 _SPACECRAFT_FIELDS = {f.name for f in dataclasses.fields(SpacecraftConfig)}
 _STATION_FIELDS = {f.name for f in dataclasses.fields(GroundStationConfig)}
+_SCENARIO_FIELDS = {f.name for f in dataclasses.fields(Scenario)}
+# "spacecraft[sat-1].dry_mass_kg", "ground_stations[1].min_elevation_deg": an object of a list, by name or index.
+_ITEM = re.compile(r"^(spacecraft|ground_stations)\[([^\]]+)\](?:\.(.+))?$")
 _ORBIT_FIELDS = [f.name for f in dataclasses.fields(OrbitIC) if f.name != "type"]
 # A field path at the start of a message: "dry_mass_kg", "power.bus_idle_power_w",
 # "fsw_params['target_ground_station']".
@@ -206,3 +211,33 @@ def operations_path(text: str) -> str:
     if "spacecraft to plan" in rest:
         return "operations.spacecraft"
     return "operations"
+
+
+def locate_field(path: str, spacecraft: list[str], stations: list[str], current: str = "") -> ProblemLocation:
+    """Where the scenario field ``path`` is edited. ``path`` starts at the
+    scenario ("epoch_utc", "sim_settings.duration_days",
+    "spacecraft[sat-1].dry_mass_kg", "ground_stations[gs-1].min_elevation_deg")
+    or, as a trace names it, at a spacecraft ("dry_mass_kg",
+    "spacecraft.dry_mass_kg"): then the spacecraft is ``current`` (the one
+    the trace is about), else the first of ``spacecraft``."""
+    item = _ITEM.match(path)
+    if item is not None:
+        names = spacecraft if item.group(1) == "spacecraft" else stations
+        name = item.group(2).strip("'\"")
+        if name.isdigit() and int(name) < len(names):
+            name = names[int(name)]
+        return ProblemLocation(SPACECRAFT if item.group(1) == "spacecraft" else GROUND_STATION, name,
+                               item.group(3) or "")
+    top = path.split(".")[0].split("[")[0]
+    if top in _PROPAGATION_SECTIONS:
+        return ProblemLocation(PROPAGATION, "", path)
+    if top == "operations":
+        return ProblemLocation(OPERATIONS, "", path)
+    if top == "mission_sequence":
+        return ProblemLocation(MISSION_SEQUENCE, "", path)
+    if top == "spacecraft":
+        path = path.partition(".")[2]
+    elif top in _SCENARIO_FIELDS:
+        return ProblemLocation(SCENARIO, "", path)
+    return ProblemLocation(SPACECRAFT, current or (spacecraft[0] if spacecraft else ""), path)
+

@@ -493,8 +493,16 @@ download later in **Settings › Reference data**. Home looks like this:
   without the panel.
 
   The **Go to** button at the end of a row opens what its source
-  names. For a parameter, that is its row on **Scenario › Assumptions**.
-  For a series, that is its plot, with the time cursor on the sample.
+  names:
+
+  | Source | What **Go to** opens |
+  |---|---|
+  | A scenario field | Its page in the **Scenario** area, with the cursor in the field. A field of a spacecraft is of the spacecraft that the number is about |
+  | A parameter | Its row on **Scenario › Assumptions** |
+  | A constant | The table of physical constants in Help |
+  | A series | Its plot, with the time cursor on the sample |
+  | A data file | The **Reference data** window, with the row of the file selected |
+
   **Copy JSON** puts the trace record on the clipboard.
 * `Ctrl+I` and `Ctrl+J` show and hide their panel. A panel that they
   show gets the keyboard focus. The title bar of each panel has two

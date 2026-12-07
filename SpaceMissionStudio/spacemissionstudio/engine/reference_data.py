@@ -116,6 +116,34 @@ SUPPORT_DATA_KINDS = {
 }
 UNKNOWN_SUPPORT_DATA_KIND = "support data file"
 
+# The kind of file of a key of a run's ``provenance.data_files`` (the
+# simulation service names them; "spice:de430.bsp" is a SPICE kernel), as
+# the inventory names its kind. A trace names its data files by these keys
+# (``engine.trace.Trace.data_files``); the Trace panel shows the kind and
+# opens the file's row of the Reference data window (slice TR-R1a-12).
+DATA_FILE_KINDS = {"gravity_field": "gravity field", "magnetic_field": "magnetic model", "albedo_map": "albedo map",
+                   "atmosphere_table": "atmosphere table", "space_weather": "space weather",
+                   "space_weather_forecast": "solar-activity prediction", "shape_model": "shape model",
+                   "spice": "SPICE kernel", "earth_orientation": "Earth orientation"}
+
+
+def data_file_kind(key: str) -> str:
+    """The kind of reference data file of the provenance key ``key``."""
+    return DATA_FILE_KINDS.get(key.partition(":")[0], "reference data file")
+
+
+def file_of_key(files: list[ReferenceFile], key: str) -> int | None:
+    """The index in ``files`` (an inventory) of the file of the provenance
+    key ``key``: the file of that name ("spice:de430.bsp" is de430.bsp),
+    else the first of its kind; None when there is none."""
+    name = key.partition(":")[2]
+    if name:
+        found = next((i for i, file in enumerate(files) if file.name == name), None)
+        if found is not None:
+            return found
+    kind = data_file_kind(key)
+    return next((i for i, file in enumerate(files) if file.kind == kind), None)
+
 
 def support_data_kind(entry) -> str:
     """The kind of support-data file ``entry`` (a member of one of

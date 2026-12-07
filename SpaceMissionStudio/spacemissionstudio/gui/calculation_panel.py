@@ -44,9 +44,10 @@ TR-24):
 
 An input that is another number of the same explanation (source
 ``trace: ...``) has **Open** to that number's trace; **Back** returns. An
-input whose source names a scenario field, a parameter or a series has
-**Go to**: the panel emits ``source_requested(Ref)`` and the window opens
-what it names. **Copy** puts the text on the clipboard, as ``--explain``
+input whose source names a scenario field, a parameter, a constant or a
+series, and each data file, has **Go to**: the panel emits
+``source_requested(Ref)`` and the window opens what it names (slice
+TR-R1a-12). **Copy** puts the text on the clipboard, as ``--explain``
 prints it; **Copy JSON** the trace record.
 """
 
@@ -60,29 +61,22 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 from ..engine import equations
-from ..engine.trace import Quantity, Trace
+from ..engine.reference_data import data_file_kind
+from ..engine.trace import Quantity, Ref, Trace
 from .theme import SPACE, set_role
 from .value_sheet import NoteList, ValueSheet
 from .widgets import EmptyState
 
 #: The ref kinds the window can open (``MainWindow.open_source``); a trace opens in the panel itself.
-NAVIGABLE = ("field", "parameter", "series")
+NAVIGABLE = ("field", "parameter", "constant", "series", "data_file")
+
+#: How a tooltip names each kind of ref.
+_REF_TEXT = {"field": "scenario field", "parameter": "parameter", "constant": "constant", "series": "series",
+             "data_file": "reference data file"}
 
 #: What each kind of trace (``engine.trace.TRACE_KINDS``) is, as the header says it.
 KIND_TEXT = {"analysis": "analysis figure", "input": "input value", "series": "series of the run",
              "sample": "sample of a series"}
-
-#: The kind of reference data file (``engine.reference_data``) of a key of
-#: the run's ``provenance.data_files`` ("spice:de430.bsp" is a SPICE kernel).
-DATA_FILE_KINDS = {"gravity_field": "gravity field", "magnetic_field": "magnetic model", "albedo_map": "albedo map",
-                   "atmosphere_table": "atmosphere table", "space_weather": "space weather",
-                   "space_weather_forecast": "solar-activity prediction", "shape_model": "shape model",
-                   "spice": "SPICE kernel", "earth_orientation": "Earth orientation"}
-
-
-def data_file_kind(key: str) -> str:
-    """What the data file of ``key`` is, as the Reference data window names its kind."""
-    return DATA_FILE_KINDS.get(key.partition(":")[0], "reference data file")
 
 
 @dataclass
@@ -160,7 +154,8 @@ def _label(text: str = "", tone: str | None = None, role: str | None = None, wra
 
 class CalculationPanel(QWidget):
     """See this module's docstring. ``source_requested(Ref)``: **Go to**
-    on an input whose source names a field, a parameter or a series.
+    on an input whose source names a field, a parameter, a constant or a
+    series, or on a data file.
     ``model_page_requested(str)``: **Open model page**, with the catalogue
     entry's ``docs`` ("docs/models/<page>.md#<anchor>")."""
 
@@ -336,7 +331,8 @@ class CalculationPanel(QWidget):
                            actions=[self._link(q) for q in quantities])
             sheet.setVisible(bool(quantities))
             self.source_labels += sheet.source_labels
-        self.data_files_sheet.set_rows([(key, data_file_kind(key), "") for key in trace.data_files])
+        self.data_files_sheet.set_rows([(key, data_file_kind(key), "") for key in trace.data_files],
+                                       actions=[self._go_to(Ref("data_file", key)) for key in trace.data_files])
         self.data_files_sheet.setVisible(bool(trace.data_files))
         rows = lineage_rows(self._explanation.lineage if self._explanation is not None else None)
         self.lineage_sheet.set_rows(rows)
@@ -362,10 +358,14 @@ class CalculationPanel(QWidget):
             self.open_buttons[target] = button
             return button
         if link is not None and link.kind in NAVIGABLE:
-            button = set_role(QPushButton("Go to"), variant="ghost")
-            button.setToolTip(f"Open the {link.kind} {link.name}")
-            button.setAccessibleName(f"Go to {link.name}")
-            button.clicked.connect(lambda _checked=False, ref=link: self.source_requested.emit(ref))
-            self.go_buttons.append(button)
-            return button
+            return self._go_to(link)
         return None
+
+    def _go_to(self, ref: Ref) -> QPushButton:
+        """**Go to** what ``ref`` names: the panel sends it, the window opens it."""
+        button = set_role(QPushButton("Go to"), variant="ghost")
+        button.setToolTip(f"Open the {_REF_TEXT.get(ref.kind, ref.kind)} {ref.name}")
+        button.setAccessibleName(f"Go to {ref.name}")
+        button.clicked.connect(lambda _checked=False, ref=ref: self.source_requested.emit(ref))
+        self.go_buttons.append(button)
+        return button

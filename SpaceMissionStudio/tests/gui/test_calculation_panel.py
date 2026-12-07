@@ -170,8 +170,9 @@ def test_the_inputs_are_a_value_sheet_with_a_source_column(panel):
                              "(source not recorded)"]
     assert sheet.source("dry mass (m)") == "scenario: dry_mass_kg"
     assert "dry mass (m): 10 kg (scenario: dry_mass_kg)" in sheet.text()
-    assert [b.accessibleName() for b in panel.go_buttons] == ["Go to power.degradation_per_year", "Go to dry_mass_kg"]
-    assert all(sheet.grid.indexOf(button) >= 0 for button in panel.go_buttons)  # in the sheet, at the row's end
+    assert [b.accessibleName() for b in panel.go_buttons] == ["Go to power.degradation_per_year", "Go to dry_mass_kg",
+                                                              "Go to space_weather", "Go to spice:de430.bsp"]
+    assert all(sheet.grid.indexOf(button) >= 0 for button in panel.go_buttons[:2])  # in the sheet, at the row's end
     assert panel.intermediates_sheet.isHidden()
     assert panel.data_files_sheet.rows == [("space_weather", "space weather", ""),
                                            ("spice:de430.bsp", "SPICE kernel", "")]
