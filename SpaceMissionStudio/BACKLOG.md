@@ -142,7 +142,8 @@ of the owner. A slice runs only when each slice in its "After:" is in
 
 Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 to TR-8). About 208 hours.
 
-- **TR-R1a-19b: Field paths: the model editor, Budgets, sequence.**
+- **In progress** (branch tr-r1a/field-paths-rest, 2026-12-07) — the
+  weekly run skips it. **TR-R1a-19b: Field paths: the model editor, Budgets, sequence.**
   About 6 hours. After: TR-R1a-19. Goal: Tag the widgets of the 3D
   model editor (`model_editor_dialog.py`, `model_property_tabs.py`,
   `model_equipment_tabs.py`), the Budgets area (`budgets_area.py` and
