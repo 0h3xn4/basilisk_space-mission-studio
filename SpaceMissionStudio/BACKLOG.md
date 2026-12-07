@@ -54,19 +54,6 @@ The absolute, relative and mean performance errors measured from a run's attitud
 More dispersions and outcomes (`docs/developer/monte-carlo-plan.md` section 6; about 47 hours with the spikes), in the owner's order (MC-36). Each slice starts with its spike; the atmospheric density is done.
 
 - **In progress** (branch feat/mc-phase-c, 2026-12-07) — the
-  weekly run skips it. **MC-C1a: Monte Carlo phase C: maneuver execution errors.** About 8
-  hours. After: none. Goal: Spike first (2 h): how the Mission Sequence
-  draws a burn's magnitude and direction error (the Controller cannot
-  reach a command; `docs/developer/monte-carlo-plan.md` section 6, C1).
-  Then the dispersion quantities for impulsive and Lambert burns, with a
-  schema step and migration. Files: `engine/mission_engine.py`,
-  `engine/monte_carlo.py`, `schema/scenario.py`, `schema/migrations.py`.
-  Tests: `tests/test_monte_carlo.py`: drawn errors reach the burn; a
-  batch reproduces with its seed. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated; decisions entries for the spike.
-
-- **In progress** (branch feat/mc-phase-c, 2026-12-07) — the
   weekly run skips it. **MC-C1b: Monte Carlo phase C: thruster force and misalignment.**
   About 6 hours. After: MC-C1a. Goal: Spike first (1 h): the Basilisk
   2.12.0 path for each thruster's force and direction. Then the
@@ -1341,6 +1328,11 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **MC-C1a: Monte Carlo phase C: maneuver execution errors.** Done on
+  `feat/mc-phase-c` at `712de8b` (2026-12-07, decisions MC-42 to MC-44).
+  `burn_magnitude_error` and `burn_direction_error` act on each executed
+  maneuver and Lambert transfer; the Mission Sequence draws them from a
+  seed per run. Schema 9; golden files unchanged.
 - **PROJ-03: Project file: command line and ICD.** Done on `develop` at
   `06c989a` (2026-12-07, decisions PROJ-12 and PROJ-13).
   `spacemissionstudio project export` and `project import`; the ICD's
