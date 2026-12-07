@@ -1309,8 +1309,8 @@ times the drag area of the chief, held for 3 days.
 
 | Compensate differential drag | Along-track | Burns | Delta-V |
 |---|---|---|---|
-| On | Within 13 m | 30 | 0.036 m/s |
-| Off | Within 27 m | 60 | 0.044 m/s |
+| On | Within 20.1 m | 30 | 0.037 m/s |
+| Off | Within 27 m | 57 | 0.044 m/s |
 
 See [Fly a formation with relative orbital elements](docs/user-manual/roe-formation.md).
 

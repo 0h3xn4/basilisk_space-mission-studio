@@ -3694,7 +3694,7 @@ Levels: *unit* runs without Basilisk or Qt; *integration* runs a Basilisk simula
 | `test_sensor_noise_compares_value_by_value_only_on_the_library_that_recorded_it` | A sensor's noise from another C++ standard library is another draw: only its count is compared there. | - | integration |
 | `test_a_navigation_error_compares_value_by_value_only_on_the_library_that_recorded_it` | A navigation error is drawn by the same GaussMarkov as sensor noise (template 41): on the recording library every value is compared; elsewhere only its count. | - | integration |
 | `test_on_another_library_numbers_are_held_to_one_percent` | Off the recording platform every number is held to 1 % of its scale (switching controllers turn last bits into shifted switches there): a 0.1 % change passes, a 5 % one does not, and a count still must match. | - | integration |
-| `test_only_the_named_amplified_series_gets_a_wider_tolerance` | Template 27's wheel speeds may move by 1e-5 of their scale (its barely damped hinge mode amplifies last bits: 1.04e-6 measured between two CI runs); 1e-4 is still caught there, and the same 2e-6 change is caught in anoth | - | integration |
+| `test_only_the_named_amplified_series_gets_a_wider_tolerance` | Template 27's wheel speeds may move by 1e-5 of their scale (its barely damped hinge mode amplifies last bits: 1.04e-6 measured between two CI runs), and so may template 33's (1.19e-6 measured between CI and a development | - | integration |
 
 ### `tests/test_gravity_field.py`
 
@@ -5885,7 +5885,7 @@ Levels: *unit* runs without Basilisk or Qt; *integration* runs a Basilisk simula
 | `test_the_shipped_record_parses_as_published` | Spot checks against the raw lines of data/spaceweather/SW-All.txt. | - | unit |
 | `test_the_last_observed_day_is_found_once` | CelestrakData.last_observed is the last observed day, kept on the data: the checks while a scenario is edited ask on every edit. | - | unit |
 | `test_a_past_run_gets_the_observed_days_unchanged` | The 2003 Halloween storms, as observed. | E-ST-10-04C 6.2.3b | unit |
-| `test_a_future_run_uses_msfcs_prediction_at_the_chosen_percentile` | January 2030 from MSFC's November 2026 table: 74.1 sfu / Ap 11.3 at the 50th percentile, 78.7 / 15.9 at the 95th (AD10: operations). | E-ST-10-04C 6.2.3b, E-ST-10-04C 7.2.1.2e | unit |
+| `test_a_future_run_uses_msfcs_prediction_at_the_chosen_percentile` | January 2030 from MSFC's December 2026 table: 74.0 sfu / Ap 10.8 at the 50th percentile, 78.7 / 15.5 at the 95th (AD10: operations). | E-ST-10-04C 6.2.3b, E-ST-10-04C 7.2.1.2e | unit |
 | `test_noaa_fills_only_the_months_before_msfc_starts` | Between the end of CelesTrak's 45-day forecast and the first month of MSFC's table, NOAA's monthly F10.7 (with the observed-mean Ap) is all the real data there is. | - | unit |
 | `test_msfc_parses_as_published_and_repeats_its_last_132_months` | AD10 Sec. | - | unit |
 | `test_runs_past_2041_continue_on_the_repeated_cycle` | A run past October 2041 resolves, warning that MSFC's last 132 months repeat (ESA AD10 Sec. | - | unit |

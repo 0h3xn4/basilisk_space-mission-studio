@@ -9081,3 +9081,57 @@ The backlog item PEB-C3. Scope C is done with it; scope D stays in
   - **Why:** the design shows the indices "next to the budget's value";
     the run store is how `compare` reads a saved run; a run is not
     started from the `budgets` command, which needs no Basilisk.
+
+## NASA MSFC's December 2026 prediction, SW-01 (2026-12-07)
+
+The owner decided on 2026-12-07 to adopt NASA MSFC's December 2026
+solar-cycle prediction and to close SRelD K-55.
+
+- **Decision SW-1: the December 2026 issue is the bundled prediction.**
+  `dec2026f10-prd.txt` replaces `nov2026f10-prd.txt` in
+  `spacemissionstudio/data/spaceweather/`, in `MSFC_BUNDLED_PATH`, in
+  the package data, in the licence inventory and in the notices. The
+  golden files that it moves were rewritten with
+  `scripts/update_golden_outputs.py --write`, only for the 27 templates
+  whose comparison found a difference (`docs/changes.md`). **Why:** the
+  newest issue is the best real data for drag after CelesTrak's daily
+  forecast, as ESA's AD10 (Sec. 5.9) asks; K-33 set the procedure.
+- **Decision SW-2: the file is stored as published, with the same
+  whitespace changes as before.** LF instead of CRLF, and no trailing
+  space on the percentile header, which the pre-commit hooks remove.
+  The November issue, downloaded again on the same day and changed the
+  same way, is byte for byte the bundled copy. The data folder's README
+  records the URL of the issue, the date and two SHA-256 values: the
+  file as published and the file as stored. **Why:** anyone can check
+  the stored file against NASA's, and a run's provenance already
+  records the SHA-256 of the stored file.
+- **Decision SW-3: template 45 names the new issue.** Its description
+  said "NASA MSFC's prediction of November 2026" and "about 7.5 km" at
+  the 50th percentile (now 7.38 km). The generator's text and the
+  template now say "December 2026" and "about 7.4 km"; its two scenario
+  hashes change (`docs/changes.md`). Template 03, which the generator
+  also rewrites with other last digits of three angles, was put back
+  as it was: that difference is not part of this change. Template 37's
+  description counted 2 of 30 runs over R-DECAY-01's 19 m; with the new
+  file 1 run is (estimate 0.033, bound 0.12). Its description and its
+  claims test give the new count, and its two hashes change too.
+  **Why:** a template must not name a file that the app no longer ships
+  or a count that its batch no longer gives.
+- **Decision SW-4: the printed examples follow the new file.** The
+  lifetime of template 22 in the User Manual is 2047-04-09, 17.27 years
+  (it was 2047-04-08, 17.26), and the altitude sweep in
+  `examples/README.md` gives 2.67 years at 400 km and 17.27 years at
+  550 km. The two tables of the differential-drag example give 20.1 m,
+  30 burns and 0.037 m/s compensated, 26.7 m and 57 burns without. The
+  test of that example keeps its assertions; only the measured values
+  in its docstring change. **Why:** DOC-19, printed output is what the
+  commands print now.
+- **Decision SW-5: template 33's wheel speeds have the amplified-series
+  tolerance.** With the new prediction, one wheel-speed sample of template
+  33 was 1.19e-6 of its scale away from the stored output on the Linux CI
+  runner, and equal to it on the development machine. The tolerance is
+  1e-6 for each other series. Template 33's wheel speeds now have 1e-5,
+  as template 27's do since PR #266. A change of 2e-4 is still caught,
+  and the test shows it. **Why:** the difference is in the last bits of
+  two Linux builds, not in the model; we keep the stored output that the
+  generator writes and do not change it by hand.
