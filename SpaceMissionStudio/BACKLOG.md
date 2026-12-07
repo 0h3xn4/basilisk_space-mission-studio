@@ -142,16 +142,17 @@ of the owner. A slice runs only when each slice in its "After:" is in
 
 Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 to TR-8). About 208 hours.
 
-- **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
-  weekly run skips it. **TR-R1a-19: Field paths: the other forms.**
-  About 8 hours. After: TR-R1a-18. Goal: Tag the widgets of
-  `spacecraft_editor.py`, `orbit_ic_widget.py`,
-  `propagation_setup_dialog.py` and the other hand-made forms. Files:
-  those files. Tests: `tests/gui/test_field_paths.py` over the templates
-  of `test_field_editability.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated; every field that `test_field_editability.py`
-  reaches has a tag.
+- **TR-R1a-19b: Field paths: the model editor, Budgets, sequence.**
+  About 6 hours. After: TR-R1a-19. Goal: Tag the widgets of the 3D
+  model editor (`model_editor_dialog.py`, `model_property_tabs.py`,
+  `model_equipment_tabs.py`), the Budgets area (`budgets_area.py` and
+  its tables) and the mission sequence editor
+  (`mission_sequence_editor.py`) with their scenario paths (decision
+  TR-33). Files: those files. Tests: `tests/gui/test_field_paths.py`:
+  `LATER` is empty. Done when: the tests above pass; the checks of
+  `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
+  updated; every field that `test_field_editability.py` reaches has a
+  tag.
 
 - **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
   weekly run skips it. **TR-R1a-20: Inspector: unit, default, allowed
@@ -1231,6 +1232,11 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R1a-19: Field paths: the other forms.** Done on
+  `tr-r1a/inspector-and-report` at `18435f3` (2026-12-07, decision
+  TR-33). The Scenario editor's forms carry full paths; the 3D model
+  editor, the Budgets area and the mission sequence editor moved to
+  TR-R1a-19b.
 - **TR-R1a-18: Field paths: the generic forms.** Done on
   `tr-r1a/inspector-and-report` at `20da07f` (2026-12-07, decision
   TR-32). `ParamForm` and `InlineForm` tag each widget with its path;
