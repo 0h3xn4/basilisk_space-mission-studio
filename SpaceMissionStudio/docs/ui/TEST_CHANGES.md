@@ -3190,3 +3190,12 @@ Four tests in `tests/test_spaceweather.py` and one in
 is 103.9 sfu (it was 104.3); the table starts in June 2026 (it started in
 May) and has 185 months (it had 186). No test changed how it reaches a
 widget.
+
+One golden-file tolerance changed (decision SW-5). Template 33's wheel
+speeds moved by 1.19e-6 of their scale on the Linux CI runner, against
+1e-6 allowed; the development machine gives the stored output exactly.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `test_golden_outputs.py::test_every_template_gives_its_recorded_outputs[33_microsat_thermal]` (via `AMPLIFIED_SERIES` in `golden_capture.py`) | template 33's wheel speeds held to 1e-6 of their scale | 1e-5, as template 27's | Last-bit difference between two Linux builds; every other series of template 33 keeps 1e-6 |
+| `test_golden_outputs.py::test_only_the_named_amplified_series_gets_a_wider_tolerance` | checks templates 27 and 07 | also checks that template 33 allows 4e-6 and still catches 2e-4 | Covers the new entry |

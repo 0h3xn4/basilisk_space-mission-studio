@@ -8887,3 +8887,12 @@ solar-cycle prediction and to close SRelD K-55.
   test of that example keeps its assertions; only the measured values
   in its docstring change. **Why:** DOC-19, printed output is what the
   commands print now.
+- **Decision SW-5: template 33's wheel speeds have the amplified-series
+  tolerance.** With the new prediction, one wheel-speed sample of template
+  33 was 1.19e-6 of its scale away from the stored output on the Linux CI
+  runner, and equal to it on the development machine. The tolerance is
+  1e-6 for each other series. Template 33's wheel speeds now have 1e-5,
+  as template 27's do since PR #266. A change of 2e-4 is still caught,
+  and the test shows it. **Why:** the difference is in the last bits of
+  two Linux builds, not in the model; we keep the stored output that the
+  generator writes and do not change it by hand.
