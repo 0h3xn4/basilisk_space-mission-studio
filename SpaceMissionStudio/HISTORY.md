@@ -23923,3 +23923,31 @@ too. A Mission Sequence and a Monte Carlo case are refused as well.
 
 The support data (SPICE kernels) was not installed in this container;
 `spacemissionstudio kernels-status` installed it before the tests ran.
+
+## Deep trace, slice TR-R1b-16: Trace inputs at this time (2026-12-07)
+
+The Calculation panel offers **Trace inputs at this time** under the
+lineage of one recorded sample of a Basilisk series (decision TR-62).
+The main window gives the panel the scenario as run and the result of
+its last run (`CalculationPanel.set_run`). A run opened from disk has no
+scenario as run in the window, so the button does not show for it. The
+sample's value must equal the value of the run the panel holds; else
+another run is shown.
+
+`run_worker.DeepTraceWorker` runs the deep trace off the GUI thread. It
+imports the engine with `FIRST_IMPORTS` held, as the run worker does.
+The panel shows a progress bar and **Cancel** beside the button. The
+result is a value sheet of the sample and one value sheet per upstream
+message, field by field, at the dock's 320 px width.
+
+A first grab of the panel was 450 px wide: a 3 x 3 matrix and a vector
+stayed on one line each. A vector now shows one element per line and
+a matrix row after row. The inputs a message feeds are the line under
+its payload row. The sheets of a deep trace now need 319 px at most.
+The lineage sheet above them needs 358 px on `develop` already.
+
+`tests/gui/test_deep_trace_gui.py` checks when the button shows, the
+sheets of a deep trace, a real run of template 01 in the worker, and
+cancel and refusal. Slice TR-R1b-17 waits: its how-to page,
+`docs/user-manual/trace-a-number.md`, comes with TR-R1a-28, which is not
+on `develop` yet.

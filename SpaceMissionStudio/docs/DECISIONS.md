@@ -9020,3 +9020,28 @@ of R1a and R1b in other branches take the numbers after TR-31.
   **Why:** the payload as Basilisk holds it, with no conversion. The
   first segment is the only one that a build of the scenario as run
   gives again.
+- **Decision TR-62: Trace inputs at this time, in the Calculation
+  panel.** The button is under the lineage of a trace of one recorded
+  sample (`point.recorded_sample`) of a Basilisk series. It shows only
+  for the run that the window last ran (`CalculationPanel.set_run`,
+  with the scenario as run). The sample's value must equal the value in
+  that run, else another run is shown and the button stays hidden.
+  - `run_worker.DeepTraceWorker` runs the deep trace. A progress bar and
+    **Cancel** show beside the button while it runs.
+  - The result is a value sheet of the sample: module, time, recorded,
+    run again, difference and agreement, in words. Each upstream message
+    is a value sheet titled with its name. Its first row is the payload
+    type, with the inputs it feeds on the line under it; each field
+    follows. A vector
+    shows one element per line, a matrix row after row, so that the
+    sheet fits the 320 px dock. A field's note is the line under it.
+  - A sample that does not agree gets a warning in a `NoteList`. A
+    refusal or a cancel is one line of text under the button.
+  - **Copy JSON** and **Export...** hold the deep trace under
+    `deep_trace`. Another trace shown cancels a deep trace that runs,
+    and its result is not shown.
+
+  **Why:** a run opened from disk has no scenario as run in the window
+  yet, and a deep trace of the wrong run would mislead. The value check
+  costs nothing. A payload has no units, so each field's unit column
+  stays empty.

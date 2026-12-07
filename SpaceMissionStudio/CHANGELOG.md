@@ -110,6 +110,13 @@ fixes bugs.
   days, only samples of the first segment can be traced; a later sample
   is refused with the reason, because each later segment starts from a
   carried state rather than from the scenario.
+- **Trace inputs at this time** (TR-R1b-16). Open the trace of a
+  recorded sample, for example with **Why this value?** on a point of a
+  plot. A new button under "How the series was made" runs the scenario
+  again up to that sample, in the background, with **Cancel** at hand.
+  You see whether it gives the same sample and, field by field,
+  every message that fed the module at that moment (**Copy JSON** and
+  **Export...** include them).
 
 ## 2.20.0 (2026-12-07)
 

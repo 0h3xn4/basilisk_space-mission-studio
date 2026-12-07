@@ -367,18 +367,8 @@ About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR
   the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
   decisions updated.
 
-- **In progress** (branch tr-r1b/deep-trace, 2026-12-07) — the
-  weekly run skips it. **TR-R1b-16: Deep trace in the app.** About 8 hours. After: TR-R1b-15,
-  TR-R1a-13. Goal: **Trace inputs at this time** in the Trace panel's
-  lineage section, in a worker with progress and cancel; the payloads as
-  `ValueSheet`s. Files: `gui/run_worker.py`, `gui/calculation_panel.py`.
-  Tests: `tests/gui/test_deep_trace_gui.py`. Done when: the tests above
-  pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated.
-
-- **In progress** (branch tr-r1b/deep-trace, 2026-12-07) — the
-  weekly run skips it. **TR-R1b-17: Deep trace on three templates, and documents.** About 6
-  hours. After: TR-R1b-16. Goal: The ADCS template too; the how-to page
+- **TR-R1b-17: Deep trace on three templates, and documents.** About 6
+  hours. After: TR-R1b-16, TR-R1a-28 (the how-to page). Goal: The ADCS template too; the how-to page
   and the User Manual. Files: `tests/test_deep_trace.py`,
   `docs/user-manual/trace-a-number.md`. Tests: the tests. Done when: the
   tests above pass; the checks of `CLAUDE.md` pass; golden files
@@ -1212,14 +1202,19 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R1b-16: Deep trace in the app.** Done on
+  `tr-r1b/deep-trace-app` (2026-12-07, decision TR-62). **Trace inputs
+  at this time** is under the lineage of a recorded sample of the run
+  last made. `run_worker.DeepTraceWorker` runs it with progress and
+  **Cancel**. The sample and each upstream payload are value sheets.
 - **TR-R1b-15: Deep trace: payloads.** Done on `tr-r1b/deep-trace`
-  (2026-12-07, decision TR-61). Each upstream payload is read field by
+  at `6045761` (2026-12-07, decision TR-61). Each upstream payload is read field by
   field from its recorder (from the message at the stop time where the
   recorder has no such field; `repr` with a note for an uncommon type).
   A sample past the first segment of a long run is refused with the
   reason. The drag template (22) returns the atmosphere's payload.
 - **TR-R1b-14: Deep trace: the run again to a time.** Done on
-  `tr-r1b/deep-trace` (2026-12-07, decision TR-60).
+  `tr-r1b/deep-trace` at `6045761` (2026-12-07, decision TR-60).
   `engine/deep_trace.py: inputs_at` runs the scenario as run again with
   the recorded seeds. It records the inputs of the series' module and
   of a hub's drag and SRP effectors. It stops at the sample and checks

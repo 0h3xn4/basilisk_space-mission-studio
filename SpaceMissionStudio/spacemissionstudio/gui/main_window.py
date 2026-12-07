@@ -3533,6 +3533,8 @@ class MainWindow(QMainWindow):
             self._set_model_analyses_tab(self._last_run_scenario, result)
             self.thermal_widget.set_run(self._last_run_scenario, result, self._scenario_dir())
             self.plan_widget.set_run(self._last_run_scenario, result, self._scenario_dir())
+            # Trace inputs at this time (TR-R1b-16): the run again needs the scenario as run.
+            self.calculation_panel.set_run(self._last_run_scenario, result, self._scenario_dir())
 
         def shown() -> None:
             if stay_in_3d:

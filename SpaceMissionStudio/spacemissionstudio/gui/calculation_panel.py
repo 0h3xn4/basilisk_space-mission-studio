@@ -42,6 +42,15 @@ TR-24):
 - the data files the number used, for a series or one of its samples the
   series' lineage (``engine.lineage``), and the notes.
 
+Under the lineage of a recorded sample of a Basilisk series of the run
+shown (:meth:`CalculationPanel.set_run`), **Trace inputs at this time**
+starts a deep trace (``engine.deep_trace``; slice TR-R1b-16, decision
+TR-62) in a worker (``run_worker.DeepTraceWorker``), with a progress bar
+and **Cancel**. The result is a value sheet of the sample (recorded, run
+again, and how well they agree) and one value sheet per message that fed
+the series' module, field by field. **Copy JSON** and **Export...** then
+hold it too, under ``deep_trace``.
+
 An input that is another number of the same explanation (source
 ``trace: ...``) has **Open** to that number's trace; **Back** returns. An
 input whose source names a scenario field, a parameter, a constant or a
@@ -60,8 +69,8 @@ import json
 from pathlib import Path
 
 from PySide6.QtCore import QThread, Qt, Signal
-from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, QProgressBar, QPushButton, QScrollArea,
+                               QVBoxLayout, QWidget)
 
 from ..engine import equations
 from ..engine.reference_data import data_file_kind
@@ -174,6 +183,54 @@ class _ExportWorker(QThread):
 
 
 _EXPORTS: set = set()  # the export threads running, kept until each ends
+_DEEP_TRACES: set = set()  # the deep-trace threads running, kept until each ends
+_PROGRESS_STEPS = 1000  # the progress bar's range
+
+
+def recorded_sample(trace: Trace | None) -> tuple[str, int, int] | None:
+    """``(series, column, index)`` of a trace of one recorded sample
+    (``engine.point_trace.sample_at``), else None."""
+    if trace is None or trace.kind != "sample" or trace.equation_id != "point.recorded_sample" \
+            or not trace.id.startswith("sample/"):
+        return None
+    name, column, index = (trace.id[len("sample/"):].rsplit("/", 2) + ["", ""])[:3]
+    try:
+        return name, int(column), int(index)
+    except ValueError:
+        return None
+
+
+def deep_summary_rows(found) -> list[tuple[str, str, str]]:
+    """The sample of a deep trace (``engine.deep_trace.DeepTrace``) as
+    value-sheet rows: where and when, each column recorded and run again,
+    the difference as a fraction of the scale, and the agreement."""
+    verdict = (f"agrees, within {found.tolerance:g} of the scale" if found.agrees
+               else f"differs by more than {found.tolerance:g} of the scale")
+    rows = [("Module", found.module, ""), ("Time", f"{found.time_s:.9g}", "s"), ("Sample", str(found.index), "")]
+    for column, recorded, again in zip(found.columns, found.recorded, found.recomputed):
+        rows += [(f"{column}, recorded", f"{recorded:.9g}", found.units), (f"{column}, run again", f"{again:.9g}",
+                                                                           found.units)]
+    return rows + [("Difference / scale", f"{found.relative_difference:.3g}", ""), ("Agreement", verdict, "")]
+
+
+def _lines(text: str) -> str:
+    """A field's value for the 320 px dock: a vector one element per
+    line, a matrix too, row after row."""
+    return text.replace("; ", "\n").replace(", ", "\n")
+
+
+def message_rows(message) -> tuple[list[tuple[str, str, str]], list[str]]:
+    """One upstream message (``engine.deep_trace.UpstreamMessage``) as
+    value-sheet rows and the source line of each (a field's note)."""
+    rows = [("Payload", message.payload_type, "")]
+    sources = ["read by " + ", ".join(message.readers) if message.readers else ""]  # the line spans the dock
+    if message.note:
+        rows.append(("Note", message.note, ""))
+        sources.append("")
+    for item in message.fields:
+        rows.append((item.name, _lines(item.text), ""))
+        sources.append(item.note)
+    return rows, sources
 
 
 def _label(text: str = "", tone: str | None = None, role: str | None = None, wrap: bool = True) -> QLabel:
@@ -257,6 +314,7 @@ class CalculationPanel(QWidget):
         column.addWidget(self.data_files_sheet)
         self.lineage_sheet = ValueSheet("How the series was made", wrap=True)
         column.addWidget(self.lineage_sheet)
+        column.addWidget(self._make_deep_trace())
         self.notes_list = NoteList("note")
         column.addWidget(self.notes_list)
         column.addStretch(1)
@@ -280,7 +338,172 @@ class CalculationPanel(QWidget):
         layout.addWidget(self.body, 1)
         self.body.setVisible(False)
 
+    def _make_deep_trace(self) -> QWidget:
+        """The deep trace's part of the lineage section (module docstring)."""
+        self._run: tuple | None = None  # (scenario as run, result, model base dir) of the run shown
+        self._deep_worker = None
+        self._deep_for: str | None = None  # the id of the trace the deep trace runs or ran for
+        self.deep_trace_result = None  # engine.deep_trace.DeepTrace shown, or None
+        self.deep_sheets: list[ValueSheet] = []
+        self.deep_box = box = QWidget()
+        column = QVBoxLayout(box)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(SPACE["sm"])
+        row = QHBoxLayout()
+        self.deep_button = QPushButton("Trace inputs at this time")
+        self.deep_button.setToolTip("Run the scenario again to this sample, then show each message that fed the "
+                                    "series' module at this time, field by field")
+        self.deep_button.clicked.connect(self.trace_inputs)
+        row.addWidget(self.deep_button)
+        self.deep_progress = QProgressBar()
+        self.deep_progress.setRange(0, _PROGRESS_STEPS)
+        self.deep_progress.setTextVisible(False)
+        self.deep_progress.setAccessibleName("Deep trace progress")
+        row.addWidget(self.deep_progress, 1)
+        self.deep_cancel_button = set_role(QPushButton("Cancel"), variant="ghost")
+        self.deep_cancel_button.setToolTip("Stop the run again; nothing is shown")
+        self.deep_cancel_button.clicked.connect(self.cancel_deep_trace)
+        row.addWidget(self.deep_cancel_button)
+        row.addStretch(0)
+        column.addLayout(row)
+        self.deep_status_label = _label(tone="secondary")
+        column.addWidget(self.deep_status_label)
+        self.deep_warnings = NoteList("warning")
+        column.addWidget(self.deep_warnings)
+        self.deep_summary_sheet = ValueSheet("Inputs at this time", wrap=True)
+        column.addWidget(self.deep_summary_sheet)
+        self.deep_sheets_box = QWidget()
+        self.deep_sheets_layout = QVBoxLayout(self.deep_sheets_box)
+        self.deep_sheets_layout.setContentsMargins(0, 0, 0, 0)
+        self.deep_sheets_layout.setSpacing(SPACE["md"])
+        column.addWidget(self.deep_sheets_box)
+        self.deep_notes = NoteList("note")
+        column.addWidget(self.deep_notes)
+        self._show_deep_trace(None)
+        self._set_deep_running(False)
+        box.setVisible(False)
+        return box
+
     # -- what it shows ------------------------------------------------------------------------
+    def set_run(self, scenario, result, model_base_dir=None) -> None:
+        """The run shown: its scenario as run, its ``ResultSet`` and the
+        folder of its model files. A recorded sample of one of its Basilisk
+        series offers **Trace inputs at this time**. None: no run."""
+        self._run = None if scenario is None or result is None else (scenario, result, model_base_dir)
+        if self.trace is not None:
+            self._render(self.trace)
+
+    def deep_trace_target(self) -> tuple | None:
+        """``(series, index)`` of the run shown for the trace shown, when a
+        deep trace can be asked for it: a recorded sample of a series that a
+        Basilisk module writes, with the same value in the run shown."""
+        sample = recorded_sample(self.trace)
+        lineage = self._explanation.lineage if self._explanation is not None else None
+        if sample is None or self._run is None or lineage is None or lineage.producer != "basilisk_message":
+            return None
+        name, column, index = sample
+        series = self._run[1].series.get(name)
+        if series is None or not 0 <= index < len(series.time_s):
+            return None
+        data = series.data.reshape(len(series.time_s), -1)
+        if column >= data.shape[1] or float(data[index, column]) != float(self.trace.value):
+            return None  # another run is shown than the one this sample is of
+        return series, index
+
+    def trace_inputs(self) -> bool:
+        """Trace inputs at this time: start the deep trace in a worker.
+        False when none can be asked for, or one runs."""
+        target = self.deep_trace_target()
+        if target is None or self._deep_worker is not None:
+            return False
+        from .run_worker import DeepTraceWorker
+
+        series, index = target
+        scenario, result, base_dir = self._run
+        time_s = float(series.time_s[index])  # [s]
+        worker = self._deep_worker = DeepTraceWorker(scenario, result.provenance, series, time_s, base_dir)
+        self._deep_for = self.trace.id
+        worker.fraction.connect(lambda fraction: self.deep_progress.setValue(round(fraction * _PROGRESS_STEPS)))
+        worker.finished_ok.connect(lambda found, worker=worker: self._on_deep_trace(worker, found))
+        worker.failed.connect(lambda message, worker=worker: self._on_deep_failed(worker, message))
+        worker.cancelled.connect(lambda worker=worker: self._on_deep_failed(worker, None))
+        _DEEP_TRACES.add(worker)
+        worker.finished.connect(lambda: _DEEP_TRACES.discard(worker))
+        self._show_deep_trace(None)
+        self.deep_status_label.setText(f"Running the scenario again to t = {time_s:.9g} s...")
+        self.deep_status_label.setVisible(True)
+        self._set_deep_running(True)
+        worker.start()
+        return True
+
+    def cancel_deep_trace(self) -> None:
+        """Cancel: the worker stops at the next part of its run."""
+        if self._deep_worker is not None:
+            self._deep_worker.request_cancel()
+            self.deep_status_label.setText("Cancelling...")
+
+    def wait_for_deep_trace(self, timeout_ms: int = 120000) -> None:  # [ms]
+        """Wait for a deep trace that runs (for tests)."""
+        worker = self._deep_worker
+        if worker is not None:
+            worker.wait(timeout_ms)
+            QApplication.processEvents()
+
+    def _set_deep_running(self, running: bool) -> None:
+        self.deep_button.setEnabled(not running)
+        self.deep_progress.setVisible(running)
+        self.deep_cancel_button.setVisible(running)
+        if running:
+            self.deep_progress.setValue(0)
+
+    def _end_deep_trace(self, worker) -> bool:
+        """The worker ended; True when its result is for the trace shown."""
+        if worker is self._deep_worker:
+            self._deep_worker = None
+            self._set_deep_running(False)
+        return self.trace is not None and self._deep_for == self.trace.id
+
+    def _on_deep_trace(self, worker, found) -> None:
+        if self._end_deep_trace(worker):
+            self._show_deep_trace(found)
+
+    def _on_deep_failed(self, worker, message: str | None) -> None:
+        if not self._end_deep_trace(worker):
+            return
+        self._show_deep_trace(None)
+        self.deep_status_label.setText("Cancelled: nothing was traced." if message is None
+                                       else f"No deep trace: {message}")
+        self.deep_status_label.setVisible(True)
+
+    def _show_deep_trace(self, found) -> None:
+        """Show the deep trace ``found``, or nothing (None)."""
+        self.deep_trace_result = found
+        for sheet in self.deep_sheets:
+            self.deep_sheets_layout.removeWidget(sheet)
+            sheet.hide()
+            sheet.deleteLater()
+        self.deep_sheets = []
+        self.deep_status_label.setVisible(False)
+        self.deep_summary_sheet.setVisible(found is not None)
+        self.deep_warnings.set_notes([] if found is None or found.agrees else [
+            "The run again does not give the recorded sample: the inputs below may not be the ones of the run. "
+            "The scenario, the reference data or the platform may differ."])
+        self.deep_warnings.setVisible(found is not None and not found.agrees)
+        self.deep_notes.set_notes(list(found.notes) if found is not None else [])
+        self.deep_notes.setVisible(bool(found is not None and found.notes))
+        if found is None:
+            return
+        self.deep_summary_sheet.set_rows(deep_summary_rows(found))
+        for message in found.upstream:
+            rows, sources = message_rows(message)
+            sheet = ValueSheet(message.name, wrap=True)
+            sheet.set_rows(rows, sources=sources)
+            self.deep_sheets_layout.addWidget(sheet)
+            self.deep_sheets.append(sheet)
+        if not found.upstream:
+            self.deep_status_label.setText("No message feeds this module: its value comes from its own state.")
+            self.deep_status_label.setVisible(True)
+
     def explain(self, explanation: Explanation) -> None:
         """Show ``explanation``'s first trace; its others are reached from it."""
         self._explanation = explanation
@@ -335,6 +558,8 @@ class CalculationPanel(QWidget):
         record = self.trace.to_dict()
         if self._explanation is not None and self._explanation.lineage is not None:
             record["lineage"] = self._explanation.lineage.to_dict()
+        if self.deep_trace_result is not None and self._deep_for == self.trace.id:
+            record["deep_trace"] = self.deep_trace_result.to_dict()
         return record
 
     def on_export(self) -> None:
@@ -426,6 +651,11 @@ class CalculationPanel(QWidget):
         rows = lineage_rows(self._explanation.lineage if self._explanation is not None else None)
         self.lineage_sheet.set_rows(rows)
         self.lineage_sheet.setVisible(bool(rows))
+        if self._deep_for != trace.id:
+            if self._deep_worker is not None:
+                self.cancel_deep_trace()
+            self._show_deep_trace(None)
+        self.deep_box.setVisible(self.deep_trace_target() is not None)
         self.notes_list.set_notes(trace.notes)
         self.notes_list.setVisible(bool(trace.notes))
         self.back_button.setVisible(len(self._history) > 1)
