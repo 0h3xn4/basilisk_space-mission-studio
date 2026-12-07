@@ -155,15 +155,6 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   tag.
 
 - **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
-  weekly run skips it. **TR-R1a-24: trace.json from the app.** About 4
-  hours. After: TR-R1a-23. Goal: The app's run save and **Export all**
-  write `trace.json`; a run opened from disk shows its lineage. Files:
-  `gui/exports_page.py`, `gui/run_worker.py`. Tests:
-  `tests/gui/test_exports_page.py`: Export all writes it. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
-
-- **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
   weekly run skips it. **TR-R1a-25: Calculation report.** About 8 hours.
   After: TR-R1a-23. Goal: `engine/trace_report.py`: a Markdown and an
   HTML file (offline, no script) with each figure of the run, its trace
@@ -1184,6 +1175,10 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R1a-24: trace.json from the app.** Done on
+  `tr-r1a/inspector-and-report` at `f732fe8` (2026-12-07, decision
+  TR-38). Export all writes it; the Exports page names it; a saved run
+  keeps its lineage.
 - **TR-R1a-23: trace.json in the run folder.** Done on
   `tr-r1a/inspector-and-report` at `e1e8f82` (2026-12-07, decision
   TR-37). run --out-dir, the bundle and the run store write it; ICD
