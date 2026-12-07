@@ -37,7 +37,8 @@ from collections import deque
 from dataclasses import dataclass
 from collections.abc import Sequence
 
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, QObject, QSortFilterProxyModel, Qt, QUrl, Signal
+from PySide6.QtCore import (QAbstractTableModel, QModelIndex, QObject, QSortFilterProxyModel, Qt, QTimer, QUrl,
+                            Signal)
 from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QDoubleSpinBox,
                                QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
@@ -188,6 +189,11 @@ class InspectorWidget(QWidget):
         self.field_sheet = ValueSheet("Scenario field", wrap=True)
         self.field_sheet.setVisible(False)
         layout.addWidget(self.field_sheet)
+        # Where the value comes from (TR-R1a-21): the window gives the scenario as edited and its history.
+        self.source_sheet = ValueSheet("Source", wrap=True)
+        self.source_sheet.setVisible(False)
+        layout.addWidget(self.source_sheet)
+        self.source_provider = None  # () -> (scenario, history entries), or None
         layout.addStretch(1)
         self.form.setVisible(False)
         self.path = ""  # the inspected widget's scenario path ("" for none)
@@ -211,6 +217,7 @@ class InspectorWidget(QWidget):
             self.empty_label.setVisible(True)
             self.form.setVisible(False)
             self.field_sheet.setVisible(False)
+            self.source_sheet.setVisible(False)
             return
         name = field_label(widget) or _plain(widget.toolTip()).split("\n")[0] or _shown_name(widget)
         self.name_label.setText(name)
@@ -227,8 +234,40 @@ class InspectorWidget(QWidget):
         for label in (self.value_label, self.range_label, self.help_label):  # the sheet shows them, with units
             form.setRowVisible(label, found is None)
         self.field_sheet.setVisible(found is not None)
+        # The chain reads the whole scenario: after this event, never inside the focus change (it crashed
+        # a window's teardown), and only for a field of the scenario.
+        self.source_sheet.setVisible(False)
+        if found is not None and field_at(self.path) is not None and self.source_provider is not None:
+            QTimer.singleShot(0, self, self._show_source)
         self.empty_label.setVisible(False)
         self.form.setVisible(True)
+
+
+    def _show_source(self) -> None:
+        """The Source sheet of the field inspected now (none when it left)."""
+        widget = self._widget
+        try:
+            alive = widget is not None and widget.isVisible() is not None
+        except RuntimeError:
+            alive = False
+        if not alive or not self.path or path_of(widget) != self.path:
+            return
+        chain = self._source_chain()
+        self.source_sheet.set_rows([(step, text, "") for step, text in chain])
+        self.source_sheet.setVisible(bool(chain))
+
+    def _source_chain(self) -> list[tuple[str, str]]:
+        """The inspected field's source chain (``history.source_chain``),
+        or none without a scenario."""
+        from .. import history
+
+        if self.source_provider is None:
+            return []
+        try:
+            scenario, entries = self.source_provider()
+        except Exception:  # noqa: BLE001 -- a form that does not read yet: no chain, the Inspector stays
+            return []
+        return history.source_chain(scenario, self.path, entries) if scenario is not None else []
 
 
 def _shown_name(widget: QWidget) -> str:

@@ -9005,6 +9005,24 @@ Design `docs/developer/transparency-design.md` sections 5.4 and 7.
   the facts; the sheet follows design rule 4 (a value per row with its
   unit), and the Help viewer bundles the User Manual and the model pages
   but not the ICD, so a link would open nothing.
+- **Decision TR-35: the Inspector's source chain.**
+  `history.source_chain(scenario, path, entries)` gives (step, text)
+  rows, oldest first: Origin (the `PresetRecord` that holds the value,
+  else the `ImportRecord`, else the scenario file), Edited (the newest
+  `edit` or `override` entry of the change history for the value), Computed
+  or Overridden (its `ValueMark`) and Part of (the spacecraft or
+  station). `schema.scenario.named_value_path` turns a form's path (items
+  by index) into the marks' and the history's path (items by name). The
+  window gives the Inspector the scenario as edited and the history of
+  its file through a provider that holds the window by a weak reference;
+  the Inspector reads it after the focus event, not inside it. A project
+  parameter is not a source of a scenario field (the parameters are the
+  models' own, on Scenario › Assumptions), so the chain has no such
+  step, and a template is "the scenario file": a scenario does not
+  record the template it came from. **Why:** each source is already a
+  record of the scenario or of its history; a strong reference to the
+  window from its own panel kept a closed window alive and crashed
+  `tests/gui/test_workspace.py`.
 
 ## The project file, PROJ-03: the command line and the ICD (2026-12-07)
 

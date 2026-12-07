@@ -112,6 +112,13 @@ fixes bugs.
   range, the help text from the schema, and the page of the field
   reference that lists the record. A field outside the scenario still
   shows its label, value, range and tooltip as before.
+- **The Inspector says where a value came from** (TR-R1a-21). Under the
+  field's sheet, a Source sheet tells its story: whether it came from a
+  preset, a CCSDS or IDM-CIC file or the scenario file, the last saved
+  change to it (when, who, old and new value, and the reason), whether
+  the app computed it (the Sun-synchronous inclination, for one) or you
+  overrode a computed value, and which spacecraft or station it belongs
+  to.
 - **`spacemissionstudio project export` and `project import`**
   (PROJ-03). `project export FOLDER` writes the scenarios of a folder to
   `FOLDER/<name>.smsproj` (`--out` for another file, `--results` for

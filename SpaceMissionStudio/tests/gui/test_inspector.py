@@ -96,3 +96,65 @@ def test_a_choice_shows_its_allowed_values_and_an_untagged_field_the_old_rows(qt
     inspector.inspect(loose)
     assert inspector.path == "" and not inspector.field_sheet.isVisibleTo(inspector)
     assert inspector.value_label.isVisibleTo(inspector)
+
+
+def _editor_on_spacecraft(qtbot):
+    """A Scenario editor with template 01, its first spacecraft's page built."""
+    import glob
+    from pathlib import Path
+
+    from spacemissionstudio.gui.scenario_editor import ScenarioEditorWidget
+    from spacemissionstudio.schema.scenario import load_scenario
+
+    templates = Path(__file__).resolve().parents[2] / "spacemissionstudio" / "scenarios" / "templates"
+    editor = ScenarioEditorWidget()
+    qtbot.addWidget(editor)
+    editor.from_scenario(load_scenario(glob.glob(str(templates / "01_*.json"))[0]))
+    editor.show_spacecraft(0)
+    form = editor._spacecraft_nodes[0].form
+    form.build_sections()
+    return editor, form
+
+
+def test_an_edited_field_names_its_history_entry(qtbot):
+    """The Inspector's Source names the newest change-history entry of the
+    field: when, who, the old and the new value and the reason."""
+    from spacemissionstudio.gui.workspace_panels import InspectorWidget
+
+    editor, form = _editor_on_spacecraft(qtbot)
+    name = editor.draft_scenario().spacecraft[0].name
+    entry = {"kind": "edit", "path": f"spacecraft[{name}].dry_mass_kg", "old": 10.0, "new": 12.0,
+             "time_utc": "2026-12-07T09:00:00Z", "author": "a tester", "reason": "new battery"}
+    other = dict(entry, path=f"spacecraft[{name}].drag_coeff", author="someone else")
+    inspector = InspectorWidget()
+    qtbot.addWidget(inspector)
+    inspector.source_provider = lambda: (editor.draft_scenario(), [entry, other])
+    inspector.inspect(form.dry_mass_kg)
+    assert inspector.path == "spacecraft[0].dry_mass_kg"
+    qtbot.waitUntil(lambda: inspector.source_sheet.isVisibleTo(inspector))  # read after the focus change
+    edited = inspector.source_sheet.value("Edited")
+    assert "a tester" in edited and "2026-12-07T09:00:00Z" in edited and "new battery" in edited
+    assert inspector.source_sheet.value("Origin") == "the scenario file"
+    assert inspector.source_sheet.value("Part of") == f"spacecraft {name}"
+
+
+def test_a_computed_sso_inclination_names_its_value_mark(qtbot):
+    """Compute the Sun-synchronous inclination: the Inspector's Source on
+    the inclination says it was computed, and by what."""
+    from PySide6.QtWidgets import QPushButton
+
+    from spacemissionstudio.gui.workspace_panels import InspectorWidget
+
+    editor, form = _editor_on_spacecraft(qtbot)
+    button = next(b for b in form.orbit_widget.findChildren(QPushButton)
+                  if b.text().startswith("Compute Sun-sync inclination"))
+    button.click()
+    inspector = InspectorWidget()
+    qtbot.addWidget(inspector)
+    inspector.source_provider = lambda: (editor.draft_scenario(), [])
+    inspector.inspect(form.orbit_widget.inc_deg)
+    assert inspector.path == "spacecraft[0].orbit.inclination_deg"
+    qtbot.waitUntil(lambda: inspector.source_sheet.isVisibleTo(inspector))
+    computed = inspector.source_sheet.value("Computed")
+    assert "Sun-synchronous inclination" in computed
+    assert "Edited" not in [name for name, _value, _unit in inspector.source_sheet.rows]

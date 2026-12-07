@@ -480,6 +480,9 @@ class MainWindow(QMainWindow):
         # focused field. Explain (what the scenario does) is the Scenario
         # tree's first node, Overview (M4b).
         self.inspector_widget = InspectorWidget()
+        window = weakref.ref(self)  # not the window itself: a closed window must not stay alive through its panel
+        self.inspector_widget.source_provider = lambda: (window()._inspector_sources() if window() is not None
+                                                         else (None, []))
         self.side_dock = self._make_dock("Inspector", "inspectorDock", self.inspector_widget)
         # How a computed number was reached (transparency plan, Phase 4b): a
         # tab beside the Inspector, hidden until a page's Show calculation.
@@ -1354,6 +1357,15 @@ class MainWindow(QMainWindow):
             self._show_data_panel()
             if not self.data_panel_widget.select_file(ref.name):
                 self.statusBar().showMessage(f"Reference data file: {ref.name}")
+
+    def _inspector_sources(self) -> tuple:
+        """The Inspector's source chain needs (TR-R1a-21): the scenario as
+        edited, and the change history of its file (none for a new one)."""
+        from .. import history
+
+        scenario = self.scenario_editor.draft_scenario()
+        entries = history.read(self._current_path)[0] if self._current_path else []
+        return scenario, entries
 
     def _open_field(self, path: str) -> None:
         """A trace's field: its page in the Scenario area, its widget shown
