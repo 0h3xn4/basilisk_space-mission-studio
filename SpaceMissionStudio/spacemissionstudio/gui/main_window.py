@@ -1426,7 +1426,9 @@ class MainWindow(QMainWindow):
         return next((name for name in spacecraft
                      if re.search(rf"(?<![\w.-]){re.escape(name)}(?![\w-])", text)), "")
 
-    HOW_COMPUTES = "docs/models/how-spacemissionstudio-computes.md"  # Help › How SpaceMissionStudio Computes
+    # Help › How SpaceMissionStudio Computes: a key of the bundled model
+    # pages ("models/<page>.md"), not a path that the window shows (UI-43)
+    HOW_COMPUTES = Path("models", "how-spacemissionstudio-computes.md").as_posix()
 
     def on_how_computes(self) -> bool:
         """Help › How SpaceMissionStudio Computes (slice TR-R1a-26): the help

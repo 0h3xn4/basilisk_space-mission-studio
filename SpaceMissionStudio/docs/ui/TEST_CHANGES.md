@@ -3249,3 +3249,20 @@ speeds moved by 1.19e-6 of their scale on the Linux CI runner, against
 |---|---|---|---|
 | `test_golden_outputs.py::test_every_template_gives_its_recorded_outputs[33_microsat_thermal]` (via `AMPLIFIED_SERIES` in `golden_capture.py`) | template 33's wheel speeds held to 1e-6 of their scale | 1e-5, as template 27's | Last-bit difference between two Linux builds; every other series of template 33 keeps 1e-6 |
 | `test_golden_outputs.py::test_only_the_named_amplified_series_gets_a_wider_tolerance` | checks templates 27 and 07 | also checks that template 33 allows 4e-6 and still catches 2e-4 | Covers the new entry |
+
+## Transparency R1a done: the backlog tests and a help key (2026-12-07)
+
+All slices of R1a are in "Done", so "Next release" holds no R1a slice.
+Two tests of `tests/test_transparency_records.py` took an R1a slice as
+given; they now take the first release that still has slices.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `test_transparency_records.py::test_every_release_is_in_the_backlog_as_slices_of_at_most_8_hours` | the releases under "Next release" were R1a to R6 | they are the last releases of R1a to R6, in order; a release with all slices done leaves the list | R1a is done; the order and the slice checks stay |
+| `test_transparency_records.py::test_the_transparency_slices_come_after_every_other_item` | found the first `TR-R1a-` slice | finds the first `TR-R…` slice still to do | Same reason; every other check stays |
+
+`MainWindow.HOW_COMPUTES` was the repository path
+`docs/models/how-spacemissionstudio-computes.md`, which
+`test_value_rows.py::test_the_window_names_the_manual_not_a_file_of_the_repository`
+(UI-43) refuses in window code. It is now the key of the bundled model
+page, `models/how-spacemissionstudio-computes.md`; the test is unchanged.
