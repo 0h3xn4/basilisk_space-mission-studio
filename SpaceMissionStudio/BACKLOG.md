@@ -155,21 +155,6 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   tag.
 
 - **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
-  weekly run skips it. **TR-R1a-23: trace.json in the run folder.**
-  About 8 hours. After: TR-R1a-05, TR-R1a-02. Goal:
-  `engine/trace_export.py`: `trace.json` (format 1) with the run
-  summary's traces, every series' lineage and the catalogue entries
-  used, and a JSON schema. `cli.py: _write_run_outputs`, reproduction
-  bundles and `run_store` write and read it; an older run folder without
-  it opens with lineage "not recorded". Files: `engine/trace_export.py`,
-  `cli.py`, `reproduction.py`, `engine/run_store.py`,
-  `compliance/docs/ICD.md`. Tests: `tests/test_trace_export.py`: written
-  by `run --out`, valid against its schema, read back. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated; ICD-03 describes the file;
-  golden files unchanged.
-
-- **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
   weekly run skips it. **TR-R1a-24: trace.json from the app.** About 4
   hours. After: TR-R1a-23. Goal: The app's run save and **Export all**
   write `trace.json`; a run opened from disk shows its lineage. Files:
@@ -1199,6 +1184,10 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R1a-23: trace.json in the run folder.** Done on
+  `tr-r1a/inspector-and-report` at `e1e8f82` (2026-12-07, decision
+  TR-37). run --out-dir, the bundle and the run store write it; ICD
+  5.3.3.11 describes it.
 - **TR-R1a-22: Inspector follows the selection.** Done on
   `tr-r1a/inspector-and-report` at `751c5fc` (2026-12-07, decision
   TR-36). A selected number shows its value, equation and inputs;
