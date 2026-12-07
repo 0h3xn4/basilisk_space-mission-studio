@@ -1218,7 +1218,7 @@ owner has answered the plan's open questions.
   lineage) to a `.json` file in a worker; Back is at the top of the
   panel.
 - **MC-C5a: Monte Carlo phase C: other sampling, spike and engine.**
-  Done on `feat/mc-phase-c` at `COMMIT` (2026-12-07, decision MC-51).
+  Done on `feat/mc-phase-c` at `5f128a4` (2026-12-07, decision MC-51).
   A Latin hypercube gives the one-number uniform and normal dispersions
   their values (`run_monte_carlo(..., sampling="latin_hypercube")`).
   Golden files unchanged.
