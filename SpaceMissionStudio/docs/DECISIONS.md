@@ -8940,4 +8940,3 @@ Design `docs/developer/transparency-design.md` sections 5.4 and 7.
   and the Timeline's count of events. **Why:** a number added to a page
   later fails the test until it has the action or a reason, as
   `test_field_editability.py` does for the fields.
-
