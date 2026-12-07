@@ -53,7 +53,8 @@ The absolute, relative and mean performance errors measured from a run's attitud
 
 More dispersions and outcomes (`docs/developer/monte-carlo-plan.md` section 6; about 47 hours with the spikes), in the owner's order (MC-36). Each slice starts with its spike; the atmospheric density is done.
 
-- **MC-C1a: Monte Carlo phase C: maneuver execution errors.** About 8
+- **In progress** (branch feat/mc-phase-c, 2026-12-07) — the
+  weekly run skips it. **MC-C1a: Monte Carlo phase C: maneuver execution errors.** About 8
   hours. After: none. Goal: Spike first (2 h): how the Mission Sequence
   draws a burn's magnitude and direction error (the Controller cannot
   reach a command; `docs/developer/monte-carlo-plan.md` section 6, C1).
@@ -65,7 +66,8 @@ More dispersions and outcomes (`docs/developer/monte-carlo-plan.md` section 6; a
   checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
   decisions updated; decisions entries for the spike.
 
-- **MC-C1b: Monte Carlo phase C: thruster force and misalignment.**
+- **In progress** (branch feat/mc-phase-c, 2026-12-07) — the
+  weekly run skips it. **MC-C1b: Monte Carlo phase C: thruster force and misalignment.**
   About 6 hours. After: MC-C1a. Goal: Spike first (1 h): the Basilisk
   2.12.0 path for each thruster's force and direction. Then the
   dispersions. Files: `engine/monte_carlo.py`, `schema/scenario.py`.
@@ -73,7 +75,8 @@ More dispersions and outcomes (`docs/developer/monte-carlo-plan.md` section 6; a
   the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
   decisions updated.
 
-- **MC-C1c: Monte Carlo phase C: reaction-wheel friction and bias.**
+- **In progress** (branch feat/mc-phase-c, 2026-12-07) — the
+  weekly run skips it. **MC-C1c: Monte Carlo phase C: reaction-wheel friction and bias.**
   About 6 hours. After: MC-C1b. Goal: Spike first (1 h): the wheel
   friction and bias paths. Then the dispersions. Files:
   `engine/monte_carlo.py`, `schema/scenario.py`. Tests:
@@ -81,7 +84,8 @@ More dispersions and outcomes (`docs/developer/monte-carlo-plan.md` section 6; a
   checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
   decisions updated.
 
-- **MC-C1d: Monte Carlo phase C: propellant load and centre of mass.**
+- **In progress** (branch feat/mc-phase-c, 2026-12-07) — the
+  weekly run skips it. **MC-C1d: Monte Carlo phase C: propellant load and centre of mass.**
   About 6 hours. After: MC-C1c. Goal: Spike first (1 h): the tank's mass
   and the hub's centre-of-mass paths. Then the dispersions. Files:
   `engine/monte_carlo.py`, `schema/scenario.py`. Tests:
@@ -89,7 +93,8 @@ More dispersions and outcomes (`docs/developer/monte-carlo-plan.md` section 6; a
   checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
   decisions updated.
 
-- **MC-C2: Monte Carlo phase C: custom outcomes.** About 4 hours. After:
+- **In progress** (branch feat/mc-phase-c, 2026-12-07) — the
+  weekly run skips it. **MC-C2: Monte Carlo phase C: custom outcomes.** About 4 hours. After:
   MC-C1d. Goal: Spike first (30 min). `monte_carlo.outcomes`: any
   recorded series of a spacecraft with a reduction (minimum, maximum,
   maximum of the magnitude, final, mean), usable in requirements. Files:
@@ -98,7 +103,8 @@ More dispersions and outcomes (`docs/developer/monte-carlo-plan.md` section 6; a
   the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
   decisions updated.
 
-- **MC-C3: Monte Carlo phase C: convergence and more cases.** About 4
+- **In progress** (branch feat/mc-phase-c, 2026-12-07) — the
+  weekly run skips it. **MC-C3: Monte Carlo phase C: convergence and more cases.** About 4
   hours. After: MC-C2. Goal: Spike first (1 h): adding cases when
   Basilisk numbers cases from 0 (`runInitialConditions`, or a second
   batch merged by case number). The running estimate and bound against
@@ -108,7 +114,8 @@ More dispersions and outcomes (`docs/developer/monte-carlo-plan.md` section 6; a
   pass; the checks of `CLAUDE.md` pass; golden files unchanged;
   CHANGELOG and decisions updated.
 
-- **MC-C4: Monte Carlo phase C: envelopes over time.** About 3 hours.
+- **In progress** (branch feat/mc-phase-c, 2026-12-07) — the
+  weekly run skips it. **MC-C4: Monte Carlo phase C: envelopes over time.** About 3 hours.
   After: MC-C3. Goal: Spike first (30 min). Percentile bands of a
   retained series over time (the thermal and operations batches first).
   Files: `engine/monte_carlo_results.py`, `gui/monte_carlo_*`. Tests:
