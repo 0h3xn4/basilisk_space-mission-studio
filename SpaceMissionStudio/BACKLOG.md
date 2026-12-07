@@ -6,14 +6,6 @@
 
 The owner asked for it on 2026-11-29 and confirmed its defaults on 2026-11-30: the extension `.smsproj`; the results off by default (a checkbox at export); several scenarios per project (the scenarios of one folder). The installed reference data stays out; its SHA-256 goes in the manifest. Save As already copies a scenario's own files (`scenario_files.py`, SAF-1 to SAF-6): the export uses its list and its copy rules.
 
-- **PROJ-03: Project file: command line and ICD.** About 6 hours. After:
-  PROJ-02. Goal: `spacemissionstudio project export` and `project
-  import`; the file format in the ICD with the manifest's schema. Files:
-  `cli.py`, `compliance/docs/ICD.md`. Tests: `tests/test_cli.py`. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated; ICD-02 and a new
-  file entry.
-
 - **PROJ-04: Project file: in the app.** About 8 hours. After: PROJ-03.
   Goal: File › **Export Project...** (a checkbox for the results) and
   File › **Import Project...** (a folder chosen), in workers, also in
@@ -1342,6 +1334,11 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **PROJ-03: Project file: command line and ICD.** Done on `develop` at
+  `06c989a` (2026-12-07, decisions PROJ-12 and PROJ-13).
+  `spacemissionstudio project export` and `project import`; the ICD's
+  section 5.3.1.4 describes the file and its manifest; the
+  feature-access page has two Backlog rows until PROJ-04.
 - **PROJ-02: Project file: import engine.** Done on `develop` at
   `626dbc5` (2026-12-07, decisions PROJ-7 to PROJ-11).
   `project_file.import_project` checks the whole archive (limits, names,
