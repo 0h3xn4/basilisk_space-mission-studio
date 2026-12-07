@@ -1997,7 +1997,7 @@ class SpacecraftEditorDialog(QDialog):
         tag_fields(self, _FIELD_PATHS, _FIELD_SCOPES)
         for channel, unit in ((row[0], row[2]) for row in self._NAV_ROWS):
             suffix = unit.replace("/", "_")
-            for spin, part in zip(getattr(self, "nav_spins", {}).get(channel, ()), ("step", "bound")):
+            for spin, part in zip(self.__dict__.get("nav_spins", {}).get(channel, ()), ("step", "bound")):
                 tag(spin, f"navigation_error.{channel}_{part}_{suffix}")
 
     def build_sections(self, through: str | None = None) -> None:
