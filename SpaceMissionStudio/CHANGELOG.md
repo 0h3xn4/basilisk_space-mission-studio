@@ -87,6 +87,13 @@ fixes bugs.
   page of results that this work covers and checks that every number on
   it offers **How was this computed?**, or is on a short list with the
   reason why not. A number added later without the action fails it.
+- **`spacemissionstudio project export` and `project import`**
+  (PROJ-03). `project export FOLDER` writes the scenarios of a folder to
+  `FOLDER/<name>.smsproj` (`--out` for another file, `--results` for
+  the last runs). `project import FILE FOLDER` checks the file and reads
+  it into a folder; it prints each note of the report. A refused folder
+  or file ends with exit status 1 and writes nothing. The ICD describes
+  the file and its manifest (5.3.1.4).
 
 ## 2.20.0 (2026-12-07)
 

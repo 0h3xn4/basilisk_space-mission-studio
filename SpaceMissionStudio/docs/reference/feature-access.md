@@ -62,9 +62,9 @@ The counts of the rows of the tables below
 |---|---|
 | OK | 187 |
 | Fixed | 19 |
-| Backlog | 0 |
+| Backlog | 2 |
 | CLI only | 0 |
-| All | 206 |
+| All | 208 |
 
 The audit fixed these items:
 
@@ -85,7 +85,9 @@ their path in the app (decisions FA-11 to FA-14):
 - `link-budget`: **Tools › Link Budget at a Geometry...**;
 - `reproduce`: **Reports › Reproduce a Bundle...**.
 
-"Backlog" has no rows. The operations section has its form,
+"Backlog" has two rows: `project export` and `project import` (PROJ-03)
+get **File › Export Project...** and **Import Project...** with the
+backlog item PROJ-04. The operations section has its form,
 **Scenario › Operations** (decisions FA-17 to FA-24). The form imports
 targets from a CSV or GeoJSON file.
 
@@ -356,6 +358,8 @@ result in another way. No command is CLI only (FA-15).
 | `earth-orientation` | `--fetch` `--import` `--rollback` | Tools › Reference Data... › Download..., Import..., Roll back | `tests/gui/test_data_panel_widget.py` | OK |
 | `plugins` | none | **Scenario › Assumptions** (the plugins loaded) | `tests/test_plugins.py` | OK |
 | `history` | `--spacecraft` `--field` | File › Change History... (its spacecraft and field filters) | `tests/test_history.py` | OK |
+| `project export` | `--out` `--results` | none yet: File › Export Project... comes with PROJ-04 | `tests/test_cli.py`, `tests/test_project_file.py` | Backlog: PROJ-04 adds File › Export Project... |
+| `project import` | none | none yet: File › Import Project... comes with PROJ-04 | `tests/test_cli.py`, `tests/test_project_file.py` | Backlog: PROJ-04 adds File › Import Project... |
 | `small-bodies` | `--fetch` `--import` | Tools › Reference Data... › Download..., Import... | `tests/gui/test_data_panel_widget.py` | OK |
 | `gaseous-attenuation` | `--fetch` `--import` | Tools › Reference Data... › Download..., Import... | `tests/test_gaseous_attenuation.py` | OK |
 | `ccsds-validate` | none | Tools › Check a CCSDS File... | `tests/test_ccsds_files.py` | OK |

@@ -138,7 +138,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML | The app's own, `schema_version` 8 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 8 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -251,6 +251,47 @@ parameters:
   propellant_budget.cam_count_factor: 5.0  # [-]
 ```
 
+##### 5.3.1.4 Project file (`.smsproj`)
+
+| Item | Definition |
+|---|---|
+| Service | The scenarios of one folder, with every file they need, in one file to pass on. `project export` writes it, `project import` reads it into a folder (ICD-02). Module `spacemissionstudio.project_file`. |
+| File | A ZIP archive (deflate), extension `.smsproj`. `manifest.json` is its first entry. |
+| Entries | Each scenario of the folder (each `*.json` file there that opens as a scenario), byte for byte, at its name; its change history `<name>.history.jsonl`; each file that a scenario names relative to its folder, at the same relative path (a built-in template's own file under the folder, and the scenario written again with that path); every other file that a scenario names under `external/<n>/<name>`; on request, the last saved run of each scenario under `results/<scenario>/` (`run.json`, `series.npz`). |
+| Not in it | The installed reference data (its SHA-256 is in the manifest) and the app's own **Settings** (theme, author, window). |
+| Limits on import | 4 GiB file; 20 000 entries; 2 GiB per entry and 8 GiB in all, uncompressed; an entry over 1 MiB expands at most 1000 times; a 50 MiB manifest. An entry name is a plain relative path: no absolute path, drive, `\`, `.` or `..` part, no link, no two names that differ only in case. |
+| Checks on import | Every entry is listed in the manifest and every listed file is in the archive, with its size and SHA-256; a newer `schema_version` is refused; a different file of the project already in the target folder is refused; each scenario opens. Any refusal writes nothing. A `script_block` does not run. |
+| Frequency | On the user's request. |
+
+The manifest, `schema_version` 1:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `format` | string | `spacemissionstudio-project` |
+| `schema_version` | integer | 1 |
+| `app_version` | string | The app that wrote it. |
+| `scenario_schema_version` | integer | The scenario file version of that app (8). |
+| `created_utc` | string | ISO 8601, UTC, with `Z`. |
+| `folder` | string | The exported folder's name. |
+| `scenarios` | list | Per scenario: `file`, `name`, `schema_version` of the file, optional `history` (its entry) and `results` (`run`, `number`, `finished`, `files`, `format_version`). |
+| `files` | list | Per entry but the manifest: `path`, `role` (`scenario`, `history`, `result`, or the reference's role, such as `config_file`), `scenario`, optional `reference` (the path the scenario names), `rewritten` (the scenario was written again) and `also` (other references to the same file), `size_bytes`, `sha256`. |
+| `missing` | list of strings | `<scenario>: <reference> (<role>)` for each file not found at the export. |
+| `results_included` | boolean | Whether the last runs were asked for. |
+| `plugins` | list | The plugins loaded at the export: `name`, `distribution`, `version`. |
+| `reference_data` | object | `sha256`: the SHA-256 of the sorted lines `kind<TAB>name<TAB>sha256` of the Reference data inventory's files with a SHA-256; `files`: their number. |
+
+On import, a scenario with a file under `external/` is written again
+with the new path. The path is relative to the folder for a mesh or a
+configuration. It is absolute for a space-weather or MSFC file. The
+command prints each such change. It also prints a note for each of
+these:
+
+- a plugin that is missing or has another version;
+- other reference data;
+- a file that was missing at the export;
+- a scenario of an older schema version (Open migrates it);
+- a scenario with a `script_block`.
+
 #### 5.3.2 Command-line interface (ICD-02)
 
 RD5 lists every command, argument and help text. It is generated from the
@@ -258,7 +299,7 @@ CLI's parser. The commands are:
 
 | Group | Commands |
 |---|---|
-| Scenario and runs | `validate`, `run`, `runs`, `compare`, `assumptions`, `reproduce`, `monte-carlo`, `history` |
+| Scenario and runs | `validate`, `run`, `runs`, `compare`, `assumptions`, `reproduce`, `monte-carlo`, `history`, `project` |
 | Analyses | `lifetime`, `budget`, `link-budget`, `budgets`, `model-analyses`, `thermal`, `reentry`, `plan`, `spaceweather-resolve` |
 | 3D model | `model`, `check-design` |
 | Design | `generate-constellation`, `generate-phasing-formation`, `generate-roe-formation` |
@@ -905,7 +946,7 @@ When the user chooses them:
 
 | ID | Method | Evidence |
 |---|---|---|
-| ICD-01 | T | `tests/test_scenario_schema.py` (incl. `test_load_scenario_rejects_an_unknown_field_naming_it`), `tests/test_migrations.py`, `tests/test_scenario_templates.py` |
+| ICD-01 | T | `tests/test_scenario_schema.py` (incl. `test_load_scenario_rejects_an_unknown_field_naming_it`), `tests/test_migrations.py`, `tests/test_scenario_templates.py`, `tests/test_project_file.py` (the project file: export, import, every refusal) |
 | ICD-02 | T | `tests/test_cli.py` |
 | ICD-03 | T | `tests/test_results.py`, `tests/test_frames.py` |
 | ICD-04 | T | `tests/test_ccsds_odm.py` (Annex G examples, every rule, every ICS keyword), `tests/validation/test_v06_ccsds_oem.py` (exchange with GMAT) |

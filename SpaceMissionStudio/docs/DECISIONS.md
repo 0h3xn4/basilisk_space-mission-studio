@@ -8940,3 +8940,26 @@ Design `docs/developer/transparency-design.md` sections 5.4 and 7.
   and the Timeline's count of events. **Why:** a number added to a page
   later fails the test until it has the action or a reason, as
   `test_field_editability.py` does for the fields.
+
+## The project file, PROJ-03: the command line and the ICD (2026-12-07)
+
+The backlog item PROJ-03.
+
+- **Decision PROJ-12: one command with two actions.** `spacemissionstudio
+  project export FOLDER [--out FILE] [--results]` and `project import
+  FILE FOLDER`, as `plan` has its actions. Export writes
+  `FOLDER/<folder name>.smsproj` by default. A scenario left out and a
+  file not found are warnings on standard error; the summary line goes
+  to standard output. Import prints each scenario written again with a
+  new path, and each note of the report as `NOTE:`. A refusal
+  (`ProjectFileError`) is an input error: `ERROR:` and exit status 1,
+  nothing written. **Why:** the exit statuses of ICD-02; the notes need
+  no action, so they do not change the status.
+- **Decision PROJ-13: the file is a part of ICD-01.** The ICD describes
+  the project file in a new section 5.3.1.4, beside the scenario file
+  and the project configuration it carries, not as a new interface
+  ICD-13. The interface summary names it, 5.3.2 lists `project`, and
+  section 6 names `tests/test_project_file.py` as evidence. The change
+  record gets its row with the release. **Why:** a project file holds
+  scenario files and their configuration; a new interface would need a
+  new SRS requirement that no one asked for.

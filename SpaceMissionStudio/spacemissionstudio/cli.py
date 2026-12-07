@@ -2091,6 +2091,39 @@ def cmd_history(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_project(args: argparse.Namespace) -> int:
+    """``project export FOLDER``: the scenarios of FOLDER, every file they
+    name and their histories in a ``.smsproj`` file (``--results``: also
+    each one's last saved run). ``project import FILE FOLDER``: read one
+    into FOLDER, after every check (``spacemissionstudio.project_file``).
+    Exit status 1 when the folder or the file is refused; nothing is
+    written then."""
+    from . import project_file
+
+    try:
+        if args.action == "export":
+            report = project_file.export_project(args.folder, args.out, include_results=args.results)
+        else:
+            report = project_file.import_project(args.project, args.folder)
+    except project_file.ProjectFileError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    if args.action == "export":
+        for line in report.skipped:
+            print(f"WARNING: not a scenario, left out: {line}", file=sys.stderr)
+        for line in report.missing:
+            print(f"WARNING: not found, left out: {line}", file=sys.stderr)
+        results = f", the last run of {len(report.results)}" if args.results else ""
+        print(f"Wrote {report.path}: {len(report.scenarios)} scenarios, {report.files} files{results}.")
+        return 0
+    for line in report.retargeted:
+        print(f"  {line}")
+    for line in report.notes():
+        print(f"NOTE: {line}")
+    print(f"Imported {len(report.scenarios)} scenarios ({report.files} files) into {report.folder}.")
+    return 0
+
+
 def cmd_small_bodies(args: argparse.Namespace) -> int:
     """Status of the small-body files (433 Eros: ephemeris and shape);
     --fetch downloads them (network: only when asked), --import installs
@@ -3070,6 +3103,23 @@ def build_parser() -> argparse.ArgumentParser:
     p_history.add_argument("--spacecraft", help="only this spacecraft's changes (and the scenario's own)")
     p_history.add_argument("--field", help="only changes whose path contains this, e.g. dry_mass_kg")
     p_history.set_defaults(func=cmd_history)
+
+    p_project = subparsers.add_parser("project", help="a project file (.smsproj): export the scenarios of a folder, "
+                                                      "or import one")
+    project_actions = p_project.add_subparsers(dest="action", required=True)
+    p_project_export = project_actions.add_parser(
+        "export", help="write the scenarios of FOLDER, every file they name and their histories to a .smsproj file")
+    p_project_export.add_argument("folder", type=Path, help="the folder whose *.json scenarios go in")
+    p_project_export.add_argument("--out", type=Path, help="the project file (default: FOLDER/<folder name>.smsproj)")
+    p_project_export.add_argument("--results", action="store_true",
+                                  help="also the last saved run of each scenario (off by default)")
+    p_project_import = project_actions.add_parser(
+        "import", help="check a .smsproj file and read it into FOLDER; nothing runs")
+    p_project_import.add_argument("project", type=Path, help="the .smsproj file")
+    p_project_import.add_argument("folder", type=Path,
+                                  help="the folder to read it into (made when needed; a different file of the "
+                                       "project already there stops the import)")
+    p_project.set_defaults(func=cmd_project)
 
     p_small = subparsers.add_parser("small-bodies",
                                     help="small-body files (433 Eros ephemeris and shape): status, --fetch, --import")

@@ -264,6 +264,14 @@ a scenario's change history, newest first (reads only)
 | `--spacecraft` | only this spacecraft's changes (and the scenario's own) |
 | `--field` | only changes whose path contains this, e.g. dry_mass_kg |
 
+## `project`
+
+a project file (.smsproj): export the scenarios of a folder, or import one
+
+| Argument | Help |
+|---|---|
+| `action {export,import}` |  |
+
 ## `small-bodies`
 
 small-body files (433 Eros ephemeris and shape): status, --fetch, --import

@@ -6,25 +6,6 @@
 
 The owner asked for it on 2026-11-29 and confirmed its defaults on 2026-11-30: the extension `.smsproj`; the results off by default (a checkbox at export); several scenarios per project (the scenarios of one folder). The installed reference data stays out; its SHA-256 goes in the manifest. Save As already copies a scenario's own files (`scenario_files.py`, SAF-1 to SAF-6): the export uses its list and its copy rules.
 
-- **PROJ-02: Project file: import engine.** About 8 hours. After:
-  PROJ-01. Goal: Read a `.smsproj` into a folder: the import code's safe
-  archive limits (size, paths), every SHA-256 checked before anything
-  opens, older scenarios migrated as Open does, a report of missing
-  plugins and of reference data that differs. A `script_block` never
-  runs without consent. Files: `project_file.py`. Tests:
-  `tests/test_project_file.py`: a round trip; a changed byte is refused;
-  a `..` path is refused. Done when: the tests above pass; the checks of
-  `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-
-- **PROJ-03: Project file: command line and ICD.** About 6 hours. After:
-  PROJ-02. Goal: `spacemissionstudio project export` and `project
-  import`; the file format in the ICD with the manifest's schema. Files:
-  `cli.py`, `compliance/docs/ICD.md`. Tests: `tests/test_cli.py`. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated; ICD-02 and a new
-  file entry.
-
 - **PROJ-04: Project file: in the app.** About 8 hours. After: PROJ-03.
   Goal: File › **Export Project...** (a checkbox for the results) and
   File › **Import Project...** (a folder chosen), in workers, also in
@@ -1294,21 +1275,21 @@ owner has answered the plan's open questions.
   **Export...** writes the Copy JSON record (the trace and the series'
   lineage) to a `.json` file in a worker; Back is at the top of the
   panel.
+- **PROJ-03: Project file: command line and ICD.** Done on `develop` at
+  `06c989a` (2026-12-07, decisions PROJ-12 and PROJ-13).
+  `spacemissionstudio project export` and `project import`; the ICD's
+  section 5.3.1.4 describes the file and its manifest; the
+  feature-access page has two Backlog rows until PROJ-04.
+- **PROJ-02: Project file: import engine.** Done on `develop` at
+  `626dbc5` (2026-12-07, decisions PROJ-7 to PROJ-11).
+  `project_file.import_project` checks the whole archive (limits, names,
+  every SHA-256) before a file lands; the report names plugins,
+  reference data, older scenarios and script blocks.
 - **PROJ-01: Project file: export engine.** Done on `develop` at
   `1a87f4e` (2026-12-07, decisions PROJ-1 to PROJ-6).
   `project_file.export_project` writes the scenarios of one folder,
   their files and histories, and `manifest.json`; the last runs on
   request.
-- **REL-PDF-02: PDF editions in the release records and check.** Done on
-  `develop` at `eb3e70e` (2026-12-07, decisions PDF-26 to PDF-28). The
-  release check refuses a commit whose `docs/pdf/` lacks a PDF; the
-  notes list the PDFs in one download row; a release has 33 files.
-- **REL-PDF-01: PDF editions in the release workflow.** Done on
-  `develop` at `87e844a` (2026-12-07, decisions PDF-24 and PDF-25). The
-  Linux job copies the PDFs that `build_pdf_docs.py --list` names and
-  adds them to `SHA256SUMS-linux`; a missing one stops the release. No
-  dry run by hand: the next release made by the tag workflow is the test
-  release.
 - A theme switch adds a JSON error to the Problems panel (decision
   JV-1), on `fix/four-small-items` at `10f3b5a` (2026-12-02). A change
   of the text's format only is no edit of the JSON page.
@@ -1603,6 +1584,13 @@ owner has answered the plan's open questions.
 
 ## Needs human
 
+- **REL-PDF-01 and REL-PDF-02: PDF editions with each release.** The
+  code is on `develop` (`87e844a`, `eb3e70e`, 2026-12-07; decisions
+  PDF-24 to PDF-28), all checks and CI pass. Needs a person: the "Done
+  when" asks for the PDFs on a test release and on the next release. A
+  dry run needs an existing tag and replaces that release's files, so
+  the unattended run made none. Check the files of the next release,
+  then move both items to Done.
 - The rest of SRelD K-44 (fix/k44-thread-crashes, 2026-11-20). The
   access violation in `_SpaceWeatherWarmUp` and the export test's
   segmentation fault had one cause, now fixed: a garbage collection in a
