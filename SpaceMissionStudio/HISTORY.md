@@ -23937,3 +23937,29 @@ flies what a plain run with an 11 m/s burn in place of 10 m/s flies, to
 a minute after the burn. A seeded batch of three runs with two burns
 each gives the same twelve errors and positions twice, other errors
 with another seed, and each case runs again to 1e-6 m.
+
+## Monte Carlo phase C, MC-C1b: thruster force and misalignment (2026-12-07)
+
+On branch `feat/mc-phase-c`. Decision MC-45; the spike is §6.3 of the
+Monte Carlo plan.
+
+The spike read the Basilisk source first. Basilisk's thruster
+effector holds shared pointers to the factory's own `THRSimConfig`
+objects, so the Controller can set `thrusterData[i].MaxThrust` and
+`thrDir_B` before a run and the run flies those values. A short script
+set them through the Controller's own `applyModification` and read them
+back from the effector and the factory.
+
+Two traps shaped the design. Basilisk's `thrusterMagDisp`, the field made
+for thrust dispersions, scales the force but not the mass flow of the
+fuel tank, so a 10 % stronger thruster would get 10 % more impulse from
+the same propellant. The app scales `MaxThrust` instead. And Basilisk's
+thruster direction dispersion takes its turn axis from a random vector
+of the positive octant, so its misalignments lean one way. The app turns
+the direction about the two axes across it, as for the burn errors.
+
+Each thruster draws its own errors once per run. The flight software
+keeps the nominal values. A spacecraft whose thrusters do not fly, and a
+force error on blow-down thrusters, are refused. On template 11 a
+seeded batch of two cases with eight thrusters gives the same sixteen
+drawn values twice, flies the same, and each case runs again to 1e-6 m.

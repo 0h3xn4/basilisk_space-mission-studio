@@ -2957,6 +2957,8 @@ full atmosphere):
 | `density_scale` | a scale on the atmospheric density that drag reads (no unit; 1 is the model's own density): one draw per run, for every spacecraft with drag | uniform, normal |
 | `burn_magnitude_error` | the size of each burn of the spacecraft in the Mission Sequence (`maneuver`, `lambert_transfer`), as % of the commanded delta-V, added to it: drawn again for each burn | normal, uniform |
 | `burn_direction_error` | the direction of each burn of the spacecraft: a turn about each of the two axes across the commanded direction, 1-sigma [°]: drawn again for each burn | normal (1-sigma) |
+| `thruster_force_error` | the maximum thrust of each thruster of the spacecraft, as % added to it: each thruster draws its own, once per run | normal, uniform |
+| `thruster_misalignment` | the direction of each thruster of the spacecraft: a turn about each of the two axes across it, 1-sigma [°]: each thruster draws its own, once per run | normal (1-sigma) |
 
 The rules:
 
@@ -2978,6 +2980,13 @@ The rules:
   kind at most. A magnitude error cannot be below -100 % (no burn); a
   normal draw stays at -100 % or above. A Lambert transfer is solved
   from the true state, then flown with the error.
+- A thruster error needs thrusters that fly: thruster actuators with a
+  flight software mode, and momentum dumping when the spacecraft also
+  has reaction wheels. The flight software keeps the nominal values, as
+  it would on a real spacecraft. A force error changes the force and the
+  propellant flow together. A thruster with `thrBlowDownCoeff` cannot
+  take a force error. The Runs table shows "sat-1 thruster thr-1 force
+  error [%]" and "sat-1 thruster thr-1 misalignment [deg]".
 - The Runs table shows the error of each executed burn. The burns have
   numbers in the order of the run: "sat-1 burn 1 magnitude error [%]",
   "sat-1 burn 1 direction error [deg]". A run that fails before a burn

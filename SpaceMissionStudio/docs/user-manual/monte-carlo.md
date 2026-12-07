@@ -44,6 +44,8 @@ runs stay in the folder, and **Results › Monte Carlo** opens on them.
 | `density_scale` | A scale on the atmospheric density that drag reads [-]. 1 is the density of the atmosphere model | uniform, normal |
 | `burn_magnitude_error` | The size of each burn of the spacecraft [%], added to the commanded delta-V | normal, uniform |
 | `burn_direction_error` | The direction of each burn of the spacecraft: 1-sigma turn about each axis across it [deg] | normal |
+| `thruster_force_error` | The maximum thrust of each thruster of the spacecraft [%], added to it | normal, uniform |
+| `thruster_misalignment` | The direction of each thruster of the spacecraft: 1-sigma turn about each axis across it [deg] | normal |
 
 The inertia and the body rate need **Full attitude**. The coefficients
 need drag or solar pressure on.
@@ -81,6 +83,25 @@ spacecraft. The run draws new errors for each burn that it executes.
   of the run, for example "sat-1 burn 2 direction error [deg]".
 - The batch seed draws the same errors again, and **Run This Case**
   flies the case with its errors.
+
+**The thruster errors** are the force and the direction errors of each
+thruster of a spacecraft. Each thruster draws its own errors, once per
+run.
+
+- The force error is a percentage of the thruster's maximum thrust. The
+  force and the propellant flow change together, so the specific impulse
+  stays the same.
+- The misalignment turns the thruster's direction about the two axes
+  across it, with a normal draw for each angle (1-sigma in degrees).
+- The flight software keeps the nominal thrust and direction, as on a
+  real spacecraft.
+- The thrusters must fly: thruster actuators with a flight software
+  mode, and momentum dumping when the spacecraft also has reaction
+  wheels.
+- A thruster with `thrBlowDownCoeff` cannot take a force error: its
+  thrust follows the tank pressure.
+- The **Runs** table shows one value per thruster, for example "sat-1
+  thruster thr-3 misalignment [deg]".
 
 ## State a requirement
 

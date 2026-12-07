@@ -541,6 +541,9 @@ class _SpacecraftHandle:
     num_rw: int = 0
     thruster_on_time_recorder: object | None = None
     num_thrusters: int = 0
+    # The ThrusterDynamicEffector of the spacecraft's thrusters, in actuator order (a Monte Carlo
+    # thruster dispersion's target, decision MC-45); None when the run builds none.
+    thruster_effector: object | None = None
     css_sun_estimate_recorder: object | None = None
     fuel_tank_recorder: object | None = None
     fuel_tank_effector: object | None = None  # Phase 2: the fuelTank.FuelTank() itself (long runs carry its mass)
@@ -1713,6 +1716,7 @@ class SimulationService:
                         )
                         self._desat_controls.append(desat_control)
                         handle.num_thrusters = len(desat_thruster_actuators)
+                        handle.thruster_effector = desat_thruster_effector
                         handle.thruster_on_time_recorder = self._record(desat_dumping.thrusterOnTimeOutMsg)
                         self.scSim.AddModelToTask(dyn_task_name, handle.thruster_on_time_recorder)
                         if sc_config.fuel_tank is not None:
@@ -1756,6 +1760,7 @@ class SimulationService:
                             thr_factory.thrusterList, thruster_actuators, f"spacecraft[{sc_config.name}].actuators",
                             effective_config.THRUSTER_ATTRIBUTES))
                         handle.num_thrusters = len(thruster_actuators)
+                        handle.thruster_effector = thruster_effector
                         _, firing_logic = fsw.build_thruster_force_mapping(
                             self.scSim, dyn_task_name, sc_config.name, mrp, thr_config_msg, veh_config_msg,
                             thruster_effector, scenario=scenario,

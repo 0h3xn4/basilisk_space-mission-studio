@@ -123,6 +123,18 @@ there, and every run failed (:class:`_UniformDispersion`):
   errors each run drew are retained with its outcomes and are its drawn
   values (``"<name> burn <n> magnitude error [%]"``,
   ``"<name> burn <n> direction error [deg]"``).
+* ``thruster_force_error``/``thruster_misalignment`` (decision MC-45): one
+  draw per thruster of the spacecraft, on its ``THRSimConfig`` in the
+  ``ThrusterDynamicEffector`` (``sim.get_thrusters_<name>().thrusterData[i]``;
+  the effector holds the factory's own objects, so the value set is the one
+  it flies). The force error sets ``MaxThrust`` to the nominal times
+  ``1 + e / 100`` (:class:`_ThrusterForceError`): the force and the mass
+  flow change together, the specific impulse is kept. The misalignment sets
+  ``thrDir_B`` to the nominal direction turned about the two axes across it
+  (:class:`_ThrusterMisalignment`). The flight software keeps the nominal
+  values: its configuration message is built from the factory before the
+  draw. Labels: ``"<name> thruster <thruster> force error [%]"`` and
+  ``"<name> thruster <thruster> misalignment [deg]"``.
 
 Dispersion path resolution
 ---------------------------
@@ -253,8 +265,9 @@ from Basilisk.utilities.MonteCarlo.RetentionPolicy import RetentionPolicy
 from .. import output_provenance
 from ..config import models, registry
 from ..schema.command import runs_sequence, script_blocks
-from ..schema.scenario import (BURN_DISPERSION_QUANTITIES, DispersionConfig, MonteCarloConfig, Scenario, SimSettings,
-                               burn_error_refusal, density_scale_refusal, usable_thread_count)
+from ..schema.scenario import (BURN_DISPERSION_QUANTITIES, MIN_BURN_MAGNITUDE_ERROR_PCT, THRUSTER_DISPERSION_QUANTITIES,
+                               DispersionConfig, MonteCarloConfig, Scenario, SimSettings, burn_error_refusal,
+                               density_scale_refusal, thruster_error_refusal, usable_thread_count)
 from . import burn_errors, monte_carlo_case, monte_carlo_results, monte_carlo_statistics
 from .solar_arrays import hub_mass_offset_kg
 from .service import SimulationService, _orbit_ic_to_rv
@@ -486,6 +499,94 @@ def _burn_accessor_name(spacecraft_name: str) -> str:
     return _accessor_name(spacecraft_name).replace("get_spacecraft_", burn_errors.ACCESSOR_PREFIX, 1)
 
 
+THRUSTERS_ACCESSOR_PREFIX = "get_thrusters_"
+
+
+def _thrusters_accessor_name(spacecraft_name: str) -> str:
+    """``sim.get_thrusters_<...>()`` of a spacecraft: its ``ThrusterDynamicEffector`` (decision MC-45)."""
+    return _accessor_name(spacecraft_name).replace("get_spacecraft_", THRUSTERS_ACCESSOR_PREFIX, 1)
+
+
+def _thrusters_of(sc_config) -> list:
+    """The spacecraft's thruster actuators, in the order the run builds them (``thrusterData[i]``)."""
+    return [actuator for actuator in sc_config.actuators if actuator.kind == "thruster"]
+
+
+def _percent_error(config: DispersionConfig) -> float:
+    """[%] one draw of a percentage error (``random``, as Basilisk's own
+    classes draw): uniform in the bounds, or normal, clipped to the bounds or
+    else held at -100 % or above."""
+    if config.kind == "uniform":
+        low, high = config.bounds
+        return random.uniform(low, high)  # noqa: S311 -- a simulation draw, not a secret
+    value = random.gauss(config.mean, config.std_deviation)  # noqa: S311 -- a simulation draw
+    low, high = config.bounds if config.bounds is not None else (MIN_BURN_MAGNITUDE_ERROR_PCT, math.inf)
+    return min(max(value, low), high)
+
+
+class _ThrusterForceError(SingleVariableDispersion):
+    """One thruster's ``MaxThrust`` [N]: the nominal times ``1 + e / 100``,
+    ``e`` [%] drawn from the scenario's ``thruster_force_error`` (decision MC-45)."""
+
+    def __init__(self, varName, nominal_n: float, config: DispersionConfig):
+        super().__init__(varName, bounds=None)
+        self._nominal_n = float(nominal_n)  # [N]
+        self._config = config
+
+    def generate(self, sim=None):
+        error_pct = _percent_error(self._config)
+        self.magnitude.append(f"{error_pct:.4g} %")
+        return self._nominal_n * (1.0 + error_pct / 100.0)
+
+
+class _ThrusterMisalignment(SingleVariableDispersion):
+    """One thruster's ``thrDir_B``: the nominal direction turned about the two
+    axes across it, each angle normal with mean 0 and the scenario's 1-sigma
+    [deg] (``thruster_misalignment``, decision MC-45). Basilisk's
+    ``NormalThrusterUnitDirectionVectorDispersion`` is not used: it takes its
+    turn axis from a random vector of the positive octant only, so the turn
+    does not point in every direction around the thruster."""
+
+    def __init__(self, varName, nominal_b, std_deg: float):
+        super().__init__(varName, bounds=None)
+        self._nominal = np.asarray(nominal_b, dtype=float)
+        self._std_rad = math.radians(std_deg)  # [rad]
+
+    def generate(self, sim=None):
+        size = float(np.linalg.norm(self._nominal))
+        first, second = burn_errors.across(self._nominal / size)
+        angles = [random.gauss(0.0, self._std_rad) for _ in range(2)]  # noqa: S311 -- [rad] a simulation draw
+        turned = burn_errors.rotate(self._nominal, angles[0] * first + angles[1] * second)
+        self.magnitude.append(f"{math.degrees(math.hypot(*angles)):.4g} deg")
+        return [float(value) for value in turned]
+
+
+def _thruster_dispersions(dispersion: DispersionConfig, scenario: Scenario) -> list:
+    """One dispersion per thruster of ``dispersion.spacecraft`` (decision MC-45)."""
+    refusal = thruster_error_refusal(scenario, dispersion)
+    if refusal:
+        raise MonteCarloError(f"monte_carlo dispersion on {dispersion.spacecraft}.{dispersion.quantity}: {refusal}")
+    sc_config = next(sc for sc in scenario.spacecraft if sc.name == dispersion.spacecraft)
+    accessor = _thrusters_accessor_name(sc_config.name)
+    built = []
+    for index, thruster in enumerate(_thrusters_of(sc_config)):
+        root = f"{accessor}().thrusterData[{index}]"
+        if dispersion.quantity == "thruster_force_error":
+            built.append(_ThrusterForceError(f"{root}.MaxThrust", float(thruster.params["MaxThrust"]), dispersion))
+        else:
+            built.append(_ThrusterMisalignment(f"{root}.thrDir_B", [float(v) for v in thruster.params["tHat_B"]],
+                                               dispersion.std_deviation))
+    return built
+
+
+def _build_dispersions(dispersion: DispersionConfig, scenario: Scenario) -> list:
+    """The Basilisk dispersions of one scenario dispersion: one per thruster
+    for a thruster quantity, else the one of :func:`_build_dispersion`."""
+    if dispersion.quantity in THRUSTER_DISPERSION_QUANTITIES:
+        return _thruster_dispersions(dispersion, scenario)
+    return [_build_dispersion(dispersion, scenario)]
+
+
 def _central_body_mu(scenario: Scenario) -> float:
     """[m^3/s^2] the central body's mu, from the same gravity factory the
     service builds the run with."""
@@ -677,6 +778,15 @@ def _create_sim(scenario: Scenario, folders: dict[str, str] | None = None, seed:
         if name not in service.spacecraft_handles:
             raise MonteCarloError(f"monte_carlo dispersion of the burns of {name!r}: no such spacecraft in the run")
         setattr(sim, _burn_accessor_name(name), (lambda errors=errors: errors))
+    # The thruster dispersions' target (decision MC-45).
+    for dispersion in scenario.monte_carlo.dispersions:
+        if dispersion.quantity in THRUSTER_DISPERSION_QUANTITIES:
+            handle = service.spacecraft_handles.get(dispersion.spacecraft)
+            if handle is None or handle.thruster_effector is None:
+                raise MonteCarloError(f"monte_carlo dispersion on {dispersion.spacecraft}.{dispersion.quantity}: "
+                                      "this run builds no thrusters for it")
+            setattr(sim, _thrusters_accessor_name(dispersion.spacecraft),
+                    (lambda effector=handle.thruster_effector: effector))
 
     sim.msgRecList = {f"{name}.scState": handle.recorder for name, handle in service.spacecraft_handles.items()}
     sim._spacemissionstudio_service = service  # stashed for _execute_sim to finish init/configure/execute
@@ -895,7 +1005,8 @@ def run_monte_carlo(scenario: Scenario, mc_config: MonteCarloConfig, archive_dir
     controller.setArchiveDir(str(archive_dir))
 
     for dispersion in mc_config.dispersions:
-        controller.addDispersion(_build_dispersion(dispersion, scenario))
+        for built in _build_dispersions(dispersion, scenario):
+            controller.addDispersion(built)
 
     controller.addRetentionPolicy(_default_retention_policy(scenario))
 
@@ -1029,6 +1140,11 @@ def _drawn_values(params: dict[str, str], scenario: Scenario, mu: float) -> dict
             drawn[DENSITY_SCALE_LABEL] = float(json.loads(text))
             continue
         accessor, _, path = key.partition("().")
+        if accessor.startswith(THRUSTERS_ACCESSOR_PREFIX):
+            sc = by_accessor.get(accessor.replace(THRUSTERS_ACCESSOR_PREFIX, "get_spacecraft_", 1))
+            if sc is not None:
+                drawn.update(_thruster_drawn(sc, path, np.asarray(json.loads(text), dtype=float)))
+            continue
         for prefix in _EFFECTOR_ACCESSORS.values():
             if accessor.startswith(prefix):
                 accessor = accessor.replace(prefix, "get_spacecraft_", 1)
@@ -1064,6 +1180,26 @@ def _drawn_values(params: dict[str, str], scenario: Scenario, mu: float) -> dict
                     drawn_value = nominal[element] + (drawn_value - nominal[element] + 180.0) % 360.0 - 180.0
                 drawn[f"{sc.name} {_ELEMENT_LABELS[element]}"] = float(drawn_value)
     return drawn
+
+
+_THRUSTER_PATH = re.compile(r"thrusterData\[(\d+)\]\.(MaxThrust|thrDir_B)$")
+
+
+def _thruster_drawn(sc, path: str, value: np.ndarray) -> dict[str, float]:
+    """The drawn value of one thruster (decision MC-45): its force error [%]
+    from the drawn ``MaxThrust``, or its misalignment [deg], the angle
+    between the drawn and the nominal direction."""
+    match = _THRUSTER_PATH.match(path)
+    thrusters = _thrusters_of(sc)
+    if match is None or int(match.group(1)) >= len(thrusters):
+        return {}
+    thruster = thrusters[int(match.group(1))]
+    if match.group(2) == "MaxThrust":
+        nominal = float(thruster.params["MaxThrust"])  # [N]
+        return {f"{sc.name} thruster {thruster.name} force error [%]": (float(value) / nominal - 1.0) * 100.0}
+    nominal_b = np.asarray(thruster.params["tHat_B"], dtype=float)
+    cosine = float(np.dot(value.ravel(), nominal_b) / np.linalg.norm(value) / np.linalg.norm(nominal_b))
+    return {f"{sc.name} thruster {thruster.name} misalignment [deg]": math.degrees(math.acos(min(1.0, cosine)))}
 
 
 def _run_params(archive_dir: Path, run: int) -> dict:

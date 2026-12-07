@@ -291,7 +291,8 @@ _MIN_COSINE_GAIN_DBI = 10.0 * math.log10(2.0) - 1e-9  # [dBi] cos^0 over a hemis
 # initial body rate, as a spread added to the nominal rate.
 DISPERSION_QUANTITIES = ("dry_mass_kg", "attitude_sigma_bn", "orbit_elements", "inertia_kg_m2",
                          "angular_rate_bn_b", "drag_coeff", "srp_coeff", "density_scale",
-                         "burn_magnitude_error", "burn_direction_error")
+                         "burn_magnitude_error", "burn_direction_error", "thruster_force_error",
+                         "thruster_misalignment")
 DISPERSION_KINDS_BY_QUANTITY = {
     "dry_mass_kg": ("uniform", "normal"),
     "attitude_sigma_bn": ("uniform_euler_mrp",),
@@ -303,6 +304,8 @@ DISPERSION_KINDS_BY_QUANTITY = {
     "density_scale": ("uniform", "normal"),
     "burn_magnitude_error": ("normal", "uniform"),
     "burn_direction_error": ("normal",),
+    "thruster_force_error": ("normal", "uniform"),
+    "thruster_misalignment": ("normal",),
 }
 # Execution errors of a spacecraft's burns (schema 9, decision MC-42): the
 # Mission Sequence draws them for each executed burn (BURN_COMMAND_KINDS) of
@@ -314,6 +317,13 @@ BURN_DISPERSION_QUANTITIES = ("burn_magnitude_error", "burn_direction_error")
 BURN_COMMAND_KINDS = ("maneuver", "lambert_transfer")
 # The lowest magnitude error [%]: -100 % is no burn; below it the burn would turn round.
 MIN_BURN_MAGNITUDE_ERROR_PCT = -100.0  # [%]
+# Errors of each thruster of a spacecraft (schema 9, decision MC-45): each thruster draws its own.
+# thruster_force_error: a percentage of the thruster's MaxThrust [%], added to it (force and mass flow,
+# the specific impulse kept); thruster_misalignment: the 1-sigma [deg] of the turn of its direction
+# about each of the two axes across it.
+THRUSTER_DISPERSION_QUANTITIES = ("thruster_force_error", "thruster_misalignment")
+# Quantities whose value is a percentage error that cannot go below -100 % (no burn, no thrust).
+PERCENT_ERROR_QUANTITIES = ("burn_magnitude_error", "thruster_force_error")
 # Quantities of the atmosphere, not of one spacecraft (schema 8, decision MC-37): their
 # DispersionConfig.spacecraft is empty, and one draw per run scales the density that every spacecraft
 # with drag reads (engine.density_scale).
@@ -327,7 +337,8 @@ ORBIT_ELEMENT_SPREAD_KEYS = ("semi_major_axis_km", "eccentricity", "inclination_
                              "arg_periapsis_deg", "true_anomaly_deg")
 # Quantities whose "normal" kind takes a spread only (no mean): the vector
 # and tensor ones, dispersed around their nominal values.
-SPREAD_ONLY_DISPERSION_QUANTITIES = ("orbit_elements", "inertia_kg_m2", "angular_rate_bn_b", "burn_direction_error")
+SPREAD_ONLY_DISPERSION_QUANTITIES = ("orbit_elements", "inertia_kg_m2", "angular_rate_bn_b", "burn_direction_error",
+                                     "thruster_misalignment")
 
 # The outcomes a Monte Carlo run records (decision MC-2): the keys of its
 # Overview figures (engine.run_summary.overview_figures), per spacecraft,
@@ -3014,13 +3025,15 @@ class DispersionConfig:
     # [lo, hi]; required for "uniform"/"uniform_euler_mrp". In the quantity's
     # unit: kg, rad (Euler angles), [-] (coefficients and the density scale),
     # deg/s added to the nominal rate ("angular_rate_bn_b"), % of the
-    # commanded delta-V ("burn_magnitude_error"); for "inertia_kg_m2" an
+    # commanded delta-V ("burn_magnitude_error") or of each thruster's
+    # MaxThrust ("thruster_force_error"); for "inertia_kg_m2" an
     # optional clip [kg*m^2] on each diagonal offset.
     bounds: list | None = None  # [lo, hi] in the quantity's unit (User Manual section 10)
-    mean: float | None = None  # required for "normal" on dry_mass_kg, drag_coeff, srp_coeff, density_scale, burn_magnitude_error
+    mean: float | None = None  # required for "normal" on dry_mass_kg, drag_coeff, srp_coeff, density_scale, burn_magnitude_error, thruster_force_error
     # required for "normal": kg, [-], kg*m^2 (each diagonal element of the
-    # inertia), deg/s (each axis of the initial rate), % (a burn's magnitude),
-    # deg (a burn's direction, about each axis across it)
+    # inertia), deg/s (each axis of the initial rate), % (a burn's magnitude,
+    # a thruster's force), deg (a burn's or a thruster's direction, about
+    # each axis across it)
     std_deviation: float | None = None  # 1-sigma in the quantity's unit (User Manual section 10)
     # "orbit_elements": {key in ORBIT_ELEMENT_SPREAD_KEYS: spread}, in km,
     # [-] or deg; elements left out are not dispersed
@@ -3078,13 +3091,13 @@ class DispersionConfig:
                      f"{where}: bounds must not be below 0 (the scale multiplies the density), got {self.bounds!r}")
             _require(self.mean is None or self.mean > 0,
                      f"{where}: mean must be above 0 (the scale multiplies the density), got {self.mean!r}")
-        if self.quantity == "burn_magnitude_error":
-            # Below -100 % the burn would turn round (decision MC-42).
+        if self.quantity in PERCENT_ERROR_QUANTITIES:
+            # Below -100 % the burn would turn round, the thruster pull (decisions MC-42, MC-45).
             _require(self.bounds is None or self.bounds[0] >= MIN_BURN_MAGNITUDE_ERROR_PCT,
-                     f"{where}: bounds must not be below {MIN_BURN_MAGNITUDE_ERROR_PCT:g} % (no burn), "
+                     f"{where}: bounds must not be below {MIN_BURN_MAGNITUDE_ERROR_PCT:g} % (none), "
                      f"got {self.bounds!r}")
             _require(self.mean is None or self.mean > MIN_BURN_MAGNITUDE_ERROR_PCT,
-                     f"{where}: mean must be above {MIN_BURN_MAGNITUDE_ERROR_PCT:g} % (no burn), got {self.mean!r}")
+                     f"{where}: mean must be above {MIN_BURN_MAGNITUDE_ERROR_PCT:g} % (none), got {self.mean!r}")
         if self.quantity == "inertia_kg_m2":
             _require(self.bounds is None or len(self.bounds) == 2,
                       f"{where}: bounds, if given, must be a 2-element [lo, hi] list")
@@ -3119,6 +3132,41 @@ def burn_error_refusal(scenario, dispersion) -> str:
     if not _burns_of(scenario.mission_sequence, dispersion.spacecraft):
         return (f"the Mission Sequence has no enabled maneuver or lambert_transfer of {dispersion.spacecraft!r}, so "
                 "the error would change nothing; add a burn, or remove the dispersion")
+    return ""
+
+
+def thrusters_built(sc) -> bool:
+    """Whether a run builds the thrusters of the spacecraft ``sc``
+    (``engine.service``): it has ``thruster`` actuators and a flight
+    software mode, and either no reaction wheels (the thrusters control the
+    attitude) or ``momentum_dumping`` (they unload the wheels)."""
+    kinds = [actuator.kind for actuator in sc.actuators]
+    return ("thruster" in kinds and sc.fsw_mode is not None
+            and ("reaction_wheel" not in kinds or sc.momentum_dumping is not None))
+
+
+def thruster_error_refusal(scenario, dispersion) -> str:
+    """Why ``scenario`` cannot disperse the thrusters of
+    ``dispersion.spacecraft`` with ``dispersion`` (decision MC-45), or ""
+    when it can: the run must build its thrusters (:func:`thrusters_built`),
+    a force error needs thrusters without blow-down coefficients (their
+    thrust is absolute, so a scale on ``MaxThrust`` would be undone), and the
+    batch has one dispersion of each thruster quantity per spacecraft."""
+    sc = next((item for item in scenario.spacecraft if item.name == dispersion.spacecraft), None)
+    if sc is None:
+        return f"{dispersion.spacecraft!r} is not one of this scenario's spacecraft"
+    count = sum(d.quantity == dispersion.quantity and d.spacecraft == dispersion.spacecraft
+                for d in scenario.monte_carlo.dispersions)
+    if count > 1:
+        return f"the scenario has {count} {dispersion.quantity} dispersions for {sc.name!r}; give one"
+    if not thrusters_built(sc):
+        return (f"{sc.name!r} has no thrusters that the run builds (thruster actuators with an fsw_mode, and "
+                "momentum_dumping when it has reaction wheels), so the error would change nothing")
+    if dispersion.quantity == "thruster_force_error":
+        blowdown = [a.name for a in sc.actuators if a.kind == "thruster" and a.params.get("thrBlowDownCoeff")]
+        if blowdown:
+            return (f"thrusters {blowdown} have thrBlowDownCoeff: their thrust follows the tank pressure, not "
+                    "MaxThrust, so the force error would be undone")
     return ""
 
 
@@ -4167,6 +4215,9 @@ class Scenario:
                           f"{where}: needs enable_srp and no facets (facets carry their own coefficients)")
             if dispersion.quantity in BURN_DISPERSION_QUANTITIES:
                 refusal = burn_error_refusal(self, dispersion)
+                _require(not refusal, f"{where}: {refusal}")
+            if dispersion.quantity in THRUSTER_DISPERSION_QUANTITIES:
+                refusal = thruster_error_refusal(self, dispersion)
                 _require(not refusal, f"{where}: {refusal}")
         for requirement in self.monte_carlo.requirements:
             _require(requirement.spacecraft in names,

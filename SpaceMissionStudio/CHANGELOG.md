@@ -12,6 +12,12 @@ fixes bugs.
 
 ### Added
 
+- **Thrusters can be stronger, weaker or crooked in a Monte Carlo
+  batch** (MC-C1b). `thruster_force_error` and `thruster_misalignment`
+  give each thruster of a spacecraft its own error, once per run. The
+  force error scales the thrust and the propellant flow together, and the
+  flight software keeps flying on the nominal values, as it would in
+  orbit. The Runs table has a column per thruster.
 - **Burns can miss in a Monte Carlo batch** (MC-C1a). Two new
   dispersions, `burn_magnitude_error` (a percentage of the commanded
   delta-V) and `burn_direction_error` (a pointing error in degrees), give

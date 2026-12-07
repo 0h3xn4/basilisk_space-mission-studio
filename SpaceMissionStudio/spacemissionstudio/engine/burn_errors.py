@@ -75,7 +75,7 @@ def direction_label(spacecraft: str, burn: int) -> str:
     return f"{spacecraft} burn {burn} direction error [deg]"
 
 
-def _across(direction: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def across(direction: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Two unit vectors across the unit vector ``direction``, at right angles
     to it and to each other: the first is across the inertial axis least in
     line with ``direction``."""
@@ -86,7 +86,7 @@ def _across(direction: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return first, np.cross(direction, first)
 
 
-def _rotate(vector: np.ndarray, rotation: np.ndarray) -> np.ndarray:
+def rotate(vector: np.ndarray, rotation: np.ndarray) -> np.ndarray:
     """``vector`` turned by the rotation vector ``rotation`` [rad] (Rodrigues' formula)."""
     angle = float(np.linalg.norm(rotation))
     if angle == 0.0:
@@ -144,7 +144,7 @@ class BurnErrors:
         config = self.direction
         if config is None:
             return np.zeros(3)
-        first, second = _across(unit)
+        first, second = across(unit)
         angles = self._generator("direction").normal(0.0, math.radians(config.std_deviation), 2)  # [rad]
         return angles[0] * first + angles[1] * second
 
@@ -158,7 +158,7 @@ class BurnErrors:
         size = float(np.linalg.norm(commanded))
         unit = commanded / size if size > 0.0 else np.array([1.0, 0.0, 0.0])
         rotation = self._direction_rotation(unit)
-        executed = _rotate(commanded, rotation) * (1.0 + error_pct / 100.0)
+        executed = rotate(commanded, rotation) * (1.0 + error_pct / 100.0)
         self.applied.append({"command": path, "commanded_m_s": commanded.tolist(), "executed_m_s": executed.tolist(),
                              "magnitude_error_pct": error_pct,
                              "direction_error_deg": math.degrees(float(np.linalg.norm(rotation)))})

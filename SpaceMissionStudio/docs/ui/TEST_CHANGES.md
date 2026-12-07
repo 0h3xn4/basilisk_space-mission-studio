@@ -3203,3 +3203,16 @@ New tests:
   would change nothing is refused.
 - `tests/test_migrations.py`: `test_the_step_from_8_to_9_only_sets_the_version`
   and `test_a_version_9_file_is_refused_by_a_build_that_reads_version_8`.
+
+## Monte Carlo phase C, MC-C1b: thruster force and misalignment (2026-12-07)
+
+No existing test changed. New tests:
+- `tests/test_monte_carlo.py`:
+  `test_the_drawn_thruster_errors_reach_the_thrusters_that_fly`,
+  `test_a_seeded_batch_draws_the_same_thruster_errors_again_and_they_change_the_attitude`
+  and `test_a_thruster_error_without_thrusters_that_fly_is_refused_by_the_engine_too`.
+- `tests/test_scenario_schema.py`: a thruster error validates and
+  round-trips; a badly formed one is refused naming the field; one that
+  would change nothing is refused.
+- `tests/gui/test_monte_carlo_editor.py`:
+  `test_a_thruster_error_starts_at_no_error_and_shows_its_unit`.

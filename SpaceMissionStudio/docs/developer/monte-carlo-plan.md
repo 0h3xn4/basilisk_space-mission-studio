@@ -543,13 +543,51 @@ batch summary shows them as drawn values. No change to Basilisk.
 - The same batch seed gives the same errors and positions; another seed
   gives other errors; each case runs again to 1e-6 m.
 
+### 6.3 C1 thruster force and misalignment spike (2026-12-07)
+
+The third item of C1 (MC-36), backlog item MC-C1b. Decision: MC-45.
+
+**How the app builds thrusters** (`engine/service.py`, `engine/fsw.py`
+`build_thrusters`). A spacecraft with `thruster` actuators and a flight
+software mode gets one `ThrusterDynamicEffector`. Without reaction
+wheels, the thrusters control the attitude (`thrForceMapping`,
+`thrFiringSchmitt`); with wheels, they fly only with `momentum_dumping`.
+`simIncludeThruster.thrusterFactory` makes one `THRSimConfig` per
+actuator, in actuator order, and `addToSpacecraft` adds them to the
+effector. The flight software's `THRArrayConfigMsg` is a copy, made from
+the factory at build time.
+
+**The Basilisk 2.12.0 path.** The effector keeps `thrusterData`, a
+vector of `shared_ptr<THRSimConfig>`: the factory's own objects, not
+copies. So `get_thrusters_<name>().thrusterData[i].MaxThrust` and
+`.thrDir_B`, set by the Controller before the run, are the values that
+fly (checked: a value set through the Controller's path reads back from
+the effector and from the factory). In `ComputeForceTorque` the force of
+thruster i is `MaxThrust * ThrustFactor * thrustBlowDownFactor * (1 +
+thrusterMagDisp)` along `thrDir_B`; the mass flow of the fuel tank
+(`computeStateContribution`) is `MaxThrust * ... / (g0 * steadyIsp)`,
+without `thrusterMagDisp`.
+
+**The options.**
+
+| Option | Force | Mass flow | Verdict |
+|---|---|---|---|
+| `thrusterMagDisp` (Basilisk's own field) | scaled | not scaled: the specific impulse changes with the error | rejected: a thrust error with a free gain of propellant |
+| `MaxThrust` times `1 + e / 100` | scaled | scaled: the specific impulse is kept | **chosen** |
+| `NormalThrusterUnitDirectionVectorDispersion` for the direction | turned | — | rejected: its turn axis comes from `np.random.random(3)`, the positive octant only |
+| The nominal direction turned about the two axes across it | turned | — | **chosen**, as the burn direction error (MC-42) |
+
+A thruster with `thrBlowDownCoeff` has a thrust from the tank pressure:
+`thrustBlowDownFactor` is that thrust over `MaxThrust`, so a scaled
+`MaxThrust` cancels out. Such a thruster is refused for a force error.
+
 ## 7. File format changes, per phase
 
 | Phase | Scenario file | Batch summary | Other outputs | CLI and API |
 |---|---|---|---|---|
 | A | Schema 6: `monte_carlo.requirements` (optional). Version-only migration. | Format 1 kept; optional keys `outcomes`, `outcome_units`, `requirements`, `failed_drawn`. | Runs CSV: outcome and status columns. Run record: `monte_carlo_case`. | `monte-carlo --case`, `--out-dir`; exit code 5; `api.monte_carlo_case`. |
 | B | Schema 7 (or 6, Q2): `monte_carlo.seed`; thermal Monte Carlo `confidence`. | Optional `seed`; thermal limit counts. | The batch report (JSON, Markdown). | `--summarize`, `--report`, `--runs`, `--processes`. |
-| C | New dispersion quantities; `monte_carlo.outcomes`. Schema 8 (C-1): the dispersion `density_scale`, with an empty `spacecraft`. Version-only migration. Schema 9 (C-2): the dispersions `burn_magnitude_error` and `burn_direction_error`. Version-only migration. | Reduced series per run. C-1: the drawn label `atmospheric density scale [-]`. C-2: the drawn labels `<name> burn <n> magnitude error [%]` and `<name> burn <n> direction error [deg]`. | — | as needed. |
+| C | New dispersion quantities; `monte_carlo.outcomes`. Schema 8 (C-1): the dispersion `density_scale`, with an empty `spacecraft`. Version-only migration. Schema 9 (C-2, C-3): the dispersions `burn_magnitude_error`, `burn_direction_error`, `thruster_force_error` and `thruster_misalignment`. Version-only migration. | Reduced series per run. C-1: the drawn label `atmospheric density scale [-]`. C-2: the drawn labels `<name> burn <n> magnitude error [%]` and `<name> burn <n> direction error [deg]`. C-3: `<name> thruster <thruster> force error [%]` and `<name> thruster <thruster> misalignment [deg]`. | — | as needed. |
 
 **Why each change.** A requirement belongs to the scenario, so it is
 shared and kept with the dispersions it is judged against. A version

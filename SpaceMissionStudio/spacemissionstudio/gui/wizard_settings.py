@@ -369,7 +369,8 @@ _DISPERSION_TITLES = {"dry_mass_kg": "dry mass", "attitude_sigma_bn": "starting 
                       "orbit_elements": "orbit elements", "inertia_kg_m2": "inertia",
                       "angular_rate_bn_b": "starting body rate", "drag_coeff": "drag coefficient",
                       "srp_coeff": "SRP coefficient", "density_scale": "density scale",
-                      "burn_magnitude_error": "burn magnitude error", "burn_direction_error": "burn direction error"}
+                      "burn_magnitude_error": "burn magnitude error", "burn_direction_error": "burn direction error",
+                      "thruster_force_error": "thruster force error", "thruster_misalignment": "thruster misalignment"}
 
 
 # The unit tokens a schema field name ends with ("record_interval_s"), and

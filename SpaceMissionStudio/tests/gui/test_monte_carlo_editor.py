@@ -577,3 +577,25 @@ def test_a_burn_error_names_its_spacecraft_starts_at_no_error_and_shows_its_unit
     config = dialog.to_dataclass()
     assert (config.spacecraft, config.quantity, config.kind, config.mean, config.std_deviation) == \
         ("sat-2", "burn_direction_error", "normal", None, 0.5)
+
+
+def test_a_thruster_error_starts_at_no_error_and_shows_its_unit(qtbot):
+    """The thruster errors (decision MC-45) start at no error when picked;
+    the force error is in %, the misalignment a spread in degrees only."""
+    from spacemissionstudio.gui.monte_carlo_editor import _DispersionEditorDialog
+
+    dialog = _DispersionEditorDialog(["sat-1"])
+    qtbot.addWidget(dialog)
+    dialog.show()
+    dialog.quantity_combo.setCurrentText("dry_mass_kg")
+    dialog.start_at(150.0)
+    dialog.quantity_combo.setCurrentText("thruster_force_error")
+    dialog.kind_combo.setCurrentText("uniform")
+    assert "maximum thrust" in dialog.units_label.text() and "%" in dialog.bounds_lo_spin.suffix()
+    assert dialog.to_dataclass().bounds == [0.0, 0.0]
+    dialog.quantity_combo.setCurrentText("thruster_misalignment")
+    assert not dialog.mean_spin.isVisible() and dialog.std_spin.isVisible()
+    dialog.std_spin.setValue(0.3)
+    config = dialog.to_dataclass()
+    assert (config.quantity, config.kind, config.mean, config.std_deviation) == \
+        ("thruster_misalignment", "normal", None, 0.3)

@@ -8925,3 +8925,45 @@ byte-identical.
     so they do not change.
   - No template gets the dispersion. **Why:** every golden file stays
     byte-identical. A template can show it later.
+
+## Monte Carlo phase C, item 3: thruster force and misalignment, MC-C1b (2026-12-07)
+
+The third dispersion of C1 (MC-36), the backlog item MC-C1b. The spike
+is §6.3 of [`developer/monte-carlo-plan.md`](developer/monte-carlo-plan.md).
+The work ran without questions. The scenario file stays at version 9
+(MC-43). The golden files are byte-identical.
+
+- **Decision MC-45: one force error and one misalignment per thruster.**
+  - `thruster_force_error` [%] (`normal`: mean, 1-sigma, optional
+    bounds; `uniform`: bounds) and `thruster_misalignment` [deg]
+    (`normal`, spread only) on a spacecraft. Each thruster of the
+    spacecraft draws its own value once per run: one Basilisk dispersion
+    per thruster. **Why:** the errors of a real thruster set are
+    independent from thruster to thruster and fixed during a run.
+  - The force error sets `MaxThrust` of the thruster's `THRSimConfig` to
+    the nominal times `1 + e / 100`. **Why:** the force and the fuel
+    tank's mass flow then change together and the specific impulse is
+    kept. Basilisk's `thrusterMagDisp` scales the force only, so a
+    stronger thruster would burn no more propellant.
+  - The misalignment turns `thrDir_B` about the two axes across the
+    nominal direction, each angle normal with mean 0. **Why:** the same
+    model as the burn direction error (MC-42). Basilisk's
+    `NormalThrusterUnitDirectionVectorDispersion` takes its turn axis
+    from the positive octant only.
+  - The draws come from `random`, in the Controller's order, so the
+    batch seed reproduces them. The drawn values are in `run<N>.json`
+    and are the labels `<name> thruster <thruster> force error [%]` and
+    `<name> thruster <thruster> misalignment [deg]` (the angle to the
+    nominal direction).
+  - The flight software keeps the nominal values: its
+    `THRArrayConfigMsg` was copied from the factory before the draw.
+    **Why:** a real flight software does not know the error of its
+    thrusters.
+  - Refused, never drawn and ignored (`schema.scenario.thruster_error_refusal`,
+    and again in the engine): a spacecraft whose run builds no thrusters
+    (`thrusters_built`: thruster actuators and an `fsw_mode`, and
+    `momentum_dumping` with reaction wheels); two errors of one kind; a
+    force error on a thruster with `thrBlowDownCoeff`, whose thrust
+    follows the tank pressure, not `MaxThrust`.
+  - The service keeps the effector on the spacecraft's handle
+    (`thruster_effector`); nothing else in a run changes.

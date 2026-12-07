@@ -1590,3 +1590,123 @@ def test_a_burn_error_without_a_burn_is_refused_by_the_engine_too():
     scenario.monte_carlo.dispersions = [dispersion]
     with pytest.raises(monte_carlo.MonteCarloError, match="has no enabled maneuver or lambert_transfer"):
         monte_carlo._build_dispersion(dispersion, scenario)
+
+
+# -- Thruster force and misalignment (Monte Carlo plan C1, decision MC-45) ------------------------
+
+
+_TEMPLATE_11 = "11_thruster_attitude_control.json"
+
+
+def _template_11(num_runs=1, duration_s=60.0, **monte_carlo):
+    """Template 11 (eight thrusters control the attitude), shortened."""
+    from pathlib import Path
+
+    from spacemissionstudio.schema import load_scenario
+
+    scenario = load_scenario(Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates"
+                             / _TEMPLATE_11)
+    scenario.sim_settings.duration_days = duration_s / 86400.0  # [day]
+    scenario.monte_carlo = MonteCarloConfig(enabled=True, num_runs=num_runs, **monte_carlo)
+    return scenario
+
+
+def test_the_drawn_thruster_errors_reach_the_thrusters_that_fly():
+    """Each thruster draws its own force error and misalignment; the values
+    the Controller sets reach the ThrusterDynamicEffector of the run: its
+    MaxThrust is the nominal times 1 + e/100 and its direction is turned by
+    the angle the summary shows. The flight software keeps the nominal
+    thrust (its configuration message was built before the draw)."""
+    import json
+
+    import numpy as np
+    from Basilisk.utilities.MonteCarlo.Controller import SimulationExecutor
+
+    from spacemissionstudio.engine import monte_carlo
+
+    scenario = _template_11()
+    force = DispersionConfig("sat-1", "thruster_force_error", "uniform", bounds=[10.0, 10.0])
+    turn = DispersionConfig("sat-1", "thruster_misalignment", "normal", std_deviation=2.0)
+    scenario.monte_carlo.dispersions = [force, turn]
+    scenario.validate()
+    built = [d for dispersion in scenario.monte_carlo.dispersions
+             for d in monte_carlo._build_dispersions(dispersion, scenario)]
+    assert len(built) == 16  # eight thrusters, two quantities
+    sim = monte_carlo._create_sim(scenario)
+    params = {d.getName(): d.generateString(sim) for d in built}
+    for name, value in params.items():
+        SimulationExecutor.applyModification(sim, name, value)
+    effector = sim._spacemissionstudio_service.spacecraft_handles["sat-1"].thruster_effector
+    thrusters = [a for a in scenario.spacecraft[0].actuators if a.kind == "thruster"]
+    drawn = monte_carlo._drawn_values(params, scenario, monte_carlo._central_body_mu(scenario))
+    assert len(drawn) == 16
+    angles = []
+    for index, thruster in enumerate(thrusters):
+        data = effector.thrusterData[index]
+        assert data.MaxThrust == pytest.approx(1.1 * thruster.params["MaxThrust"], rel=1e-12)
+        assert drawn[f"sat-1 thruster {thruster.name} force error [%]"] == pytest.approx(10.0, abs=1e-9)
+        direction = np.asarray(data.thrDir_B, dtype=float).ravel()
+        nominal = np.asarray(thruster.params["tHat_B"], dtype=float)
+        assert np.linalg.norm(direction) == pytest.approx(np.linalg.norm(nominal), rel=1e-12)
+        angle = math.degrees(math.acos(min(1.0, np.dot(direction, nominal) / np.linalg.norm(nominal) ** 2)))
+        assert drawn[f"sat-1 thruster {thruster.name} misalignment [deg]"] == pytest.approx(angle, abs=1e-6)
+        angles.append(angle)
+    assert len(set(angles)) == 8 and 0.0 < max(angles) < 12.0  # each thruster its own draw
+    json.dumps(params)  # run<N>.json holds them
+
+
+def test_a_seeded_batch_draws_the_same_thruster_errors_again_and_they_change_the_attitude(tmp_path):
+    """Two batches of one seed draw the same errors per thruster and fly the
+    same; another seed draws others; a case runs again as the batch flew it;
+    and the attitude of a case with errors is not the nominal attitude."""
+    import numpy as np
+
+    from spacemissionstudio.engine import monte_carlo
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+
+    def batch(folder, seed):
+        scenario = _template_11(num_runs=2, seed=seed)
+        scenario.monte_carlo.dispersions = [
+            DispersionConfig("sat-1", "thruster_force_error", "normal", mean=0.0, std_deviation=20.0),
+            DispersionConfig("sat-1", "thruster_misalignment", "normal", std_deviation=5.0)]
+        scenario.validate()
+        assert monte_carlo.run_monte_carlo(scenario, scenario.monte_carlo, tmp_path / folder) == []
+        return scenario, mcr.load(tmp_path / folder)
+
+    scenario, first = batch("first", 41)
+    _, again = batch("again", 41)
+    _, other = batch("other", 42)
+    assert all(len(drawn) == 16 for drawn in first.drawn) and first.drawn == again.drawn
+    assert np.array_equal(first.positions["sat-1"], again.positions["sat-1"])
+    assert all(a != b for a, b in zip(first.drawn[0].values(), other.drawn[0].values()))
+    assert mcr.folder_state(tmp_path / "first") == "batch"
+
+    replayed, _summary = monte_carlo.replay_case(scenario, tmp_path / "first", 0)
+    position = _position_at_kept_samples(replayed, "sat-1", first.time_s)
+    assert np.max(np.abs(position - first.positions["sat-1"][0])) <= 1e-6  # [m]
+    plain = _template_11()
+    nominal, _summary = monte_carlo._fly(_initialized(plain))
+    sigma = np.asarray(replayed.series["sat-1.attitude_sigma_BN"].data)
+    assert np.max(np.abs(sigma - np.asarray(nominal.series["sat-1.attitude_sigma_BN"].data))) > 1e-6
+
+
+def _initialized(scenario):
+    """An initialized SimulationService of ``scenario``, as a batch's run starts."""
+    from spacemissionstudio.engine.service import SimulationService
+
+    service = SimulationService(scenario)
+    service.build(initialize=False)
+    service.initialize()
+    return service
+
+
+def test_a_thruster_error_without_thrusters_that_fly_is_refused_by_the_engine_too():
+    """The engine checks again what Scenario.validate refuses: a spacecraft
+    whose run builds no thrusters."""
+    from spacemissionstudio.engine import monte_carlo
+
+    scenario = _scenario()
+    dispersion = DispersionConfig("sat-1", "thruster_misalignment", "normal", std_deviation=1.0)
+    scenario.monte_carlo.dispersions = [dispersion]
+    with pytest.raises(monte_carlo.MonteCarloError, match="has no thrusters that the run builds"):
+        monte_carlo._build_dispersions(dispersion, scenario)

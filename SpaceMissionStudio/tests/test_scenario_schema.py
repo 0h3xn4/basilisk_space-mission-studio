@@ -1561,6 +1561,81 @@ def test_a_burn_error_that_would_change_nothing_is_refused_not_ignored():
     assert burn_error_refusal(sc, sc.monte_carlo.dispersions[0]) == ""
 
 
+# -- Thruster force and misalignment (schema 9, Monte Carlo plan C1, decision MC-45) -----------------
+
+
+def _with_thruster_error(quantity="thruster_force_error", **fields):
+    """Template 11 (eight thrusters control the attitude) with one thruster
+    error dispersion of ``quantity`` on sat-1."""
+    from pathlib import Path
+
+    from spacemissionstudio.schema import load_scenario
+
+    sc = load_scenario(Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates"
+                       / "11_thruster_attitude_control.json")
+    defaults = ({"kind": "normal", "mean": 0.0, "std_deviation": 2.0} if quantity == "thruster_force_error"
+                else {"kind": "normal", "std_deviation": 0.5})
+    fields = {**defaults, **fields}
+    sc.monte_carlo = MonteCarloConfig(enabled=True, dispersions=[
+        DispersionConfig(spacecraft=fields.pop("spacecraft", "sat-1"), quantity=quantity, **fields)])
+    return sc
+
+
+@pytest.mark.parametrize("quantity, fields", [
+    ("thruster_force_error", {}),
+    ("thruster_force_error", {"kind": "uniform", "bounds": [-5.0, 5.0], "mean": None, "std_deviation": None}),
+    ("thruster_misalignment", {}),
+])
+def test_a_thruster_error_validates_and_round_trips(quantity, fields):
+    """The thruster errors of a spacecraft whose thrusters fly validate and
+    save and load as they were."""
+    from spacemissionstudio.schema.scenario import scenario_text
+
+    sc = _with_thruster_error(quantity, **fields)
+    sc.validate()
+    saved = json.loads(scenario_text(sc))
+    assert Scenario.from_dict(saved).monte_carlo.dispersions == sc.monte_carlo.dispersions
+
+
+@pytest.mark.parametrize("quantity, fields, message", [
+    ("thruster_force_error", {"bounds": [-101.0, 3.0]}, "bounds must not be below -100 %"),
+    ("thruster_force_error", {"mean": -100.0}, "mean must be above -100 %"),
+    ("thruster_misalignment", {"kind": "uniform", "bounds": [0.0, 1.0]}, "must be one of"),
+    ("thruster_misalignment", {"std_deviation": -0.1}, "needs std_deviation >= 0"),
+])
+def test_a_badly_formed_thruster_error_is_refused_naming_the_field(quantity, fields, message):
+    """A force error that would pull the thruster, a kind it has not, a
+    negative spread: refused."""
+    with pytest.raises(ScenarioValidationError, match=message):
+        _with_thruster_error(quantity, **fields).validate()
+
+
+def test_a_thruster_error_that_would_change_nothing_is_refused_not_ignored():
+    """No thruster actuators, thrusters that the run does not build (wheels
+    without momentum dumping, no fsw_mode), two errors of one kind, and a
+    force error on blow-down thrusters (their thrust does not follow
+    MaxThrust) are refused with the reason (decision MC-45)."""
+    from spacemissionstudio.schema.scenario import ActuatorConfig, thruster_error_refusal
+
+    sc = _with_thruster_error()
+    sc.spacecraft[0].actuators = [a for a in sc.spacecraft[0].actuators if a.kind != "thruster"]
+    assert "has no thrusters that the run builds" in thruster_error_refusal(sc, sc.monte_carlo.dispersions[0])
+    sc = _with_thruster_error()
+    sc.spacecraft[0].actuators.append(ActuatorConfig(kind="reaction_wheel", name="rw-1", params={
+        "gsHat_B": [1, 0, 0], "rw_type": "Honeywell_HR16", "maxMomentum": 50.0}))
+    assert "has no thrusters that the run builds" in thruster_error_refusal(sc, sc.monte_carlo.dispersions[0])
+    sc = _with_thruster_error("thruster_misalignment")
+    sc.monte_carlo.dispersions.append(copy.deepcopy(sc.monte_carlo.dispersions[0]))
+    with pytest.raises(ScenarioValidationError, match="2 thruster_misalignment dispersions for 'sat-1'"):
+        sc.validate()
+    sc = _with_thruster_error()
+    sc.spacecraft[0].actuators[0].params["thrBlowDownCoeff"] = [0.0, 0.0, 1.0]
+    with pytest.raises(ScenarioValidationError, match="have thrBlowDownCoeff"):
+        sc.validate()
+    sc.monte_carlo.dispersions[0] = DispersionConfig("sat-1", "thruster_misalignment", "normal", std_deviation=1.0)
+    assert thruster_error_refusal(sc, sc.monte_carlo.dispersions[0]) == ""  # a direction error still acts
+
+
 def test_a_density_scale_that_would_change_nothing_is_refused_not_ignored(monkeypatch):
     """No spacecraft with drag, a central body without an atmosphere model,
     an atmosphere model the scale does not apply to, two scales: each is
