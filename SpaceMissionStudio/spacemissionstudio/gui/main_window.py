@@ -1415,12 +1415,12 @@ class MainWindow(QMainWindow):
         return next((name for name in spacecraft
                      if re.search(rf"(?<![\w.-]){re.escape(name)}(?![\w-])", text)), "")
 
-    HOW_COMPUTES = "docs/models/how-spacemissionstudio-computes.md"  # Help › How SpaceMissionStudio Computes
-
     def on_how_computes(self) -> bool:
         """Help › How SpaceMissionStudio Computes (slice TR-R1a-26): the help
         page from scenario to number, in a Help window."""
-        shown = self.open_model_page(self.HOW_COMPUTES)
+        from ..engine.equations import HOW_COMPUTES_DOCS
+
+        shown = self.open_model_page(HOW_COMPUTES_DOCS)
         if shown:
             self._model_dialog.setWindowTitle("How SpaceMissionStudio computes")
         return shown

@@ -120,7 +120,9 @@ def test_how_spacemissionstudio_computes_opens_its_page_with_links_to_the_models
     window.commands["help.how_computes"].action.trigger()
     dialog = window._model_dialog
     assert dialog is not None and dialog.windowTitle() == "How SpaceMissionStudio computes"
-    path, _anchor = model_page(MainWindow.HOW_COMPUTES)
+    from spacemissionstudio.engine.equations import HOW_COMPUTES_DOCS
+
+    path, _anchor = model_page(HOW_COMPUTES_DOCS)
     text = path.read_text(encoding="utf-8")
     for heading in ("## 1. The scenario", "## 2. The build", "## 3. The run", "## 4. The results"):
         assert heading in text
