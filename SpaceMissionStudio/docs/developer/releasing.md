@@ -969,6 +969,35 @@ every file, attached the eleven and published the release 50 minutes
 after the tag. It was never a public release without files. The record
 of the publication sets the front-page `README.md` to 2.20.0.
 
+2.21.0 was prepared on 2026-12-07 by this checklist, on
+`release/2.21.0` from `develop` at `5be85e2` (the merge of #375): the
+work since the 2.20.0 tag, #369 to #373 and #375, and the backlog run's
+commits on `develop` (the 2.20.0 publication record, the PDF editions in
+the release workflow and the release check, the project file's engines,
+command line and menu items, the Trace panel, "How was this computed?"
+on the results pages and the plots, NASA MSFC's December 2026
+prediction and the pointing budget's errors measured from a run); a
+minor release because it adds features. No scenario schema step:
+`spacemissionstudio/schema/` is unchanged since the tag on `4917acb`,
+and the file stays at version 8. `git diff spacemissionstudio-v2.20.0`
+shows templates 37 and 45 changed in their descriptions, their four
+scenario hashes recorded again and 27 golden files written again for
+the December 2026 prediction, by the owner's decision
+(`docs/changes.md`); the 45 other templates, their 90 hashes and the 20
+other golden files are byte-identical. 2.20.0's code opens all 47
+templates as 2.21.0 saves them. The space weather was refreshed:
+CelesTrak answered the first connection (observations to 2026-12-06,
+updated 2026-12-07), and the golden outputs pass unchanged. It is the
+first release whose files include the 22 PDF editions (decision
+PDF-23), 33 files in all. The backlog run's release rule in `CLAUDE.md`
+no longer waits for an empty "Next release" (decision REL-1). The
+CHANGELOG heading carries 2026-12-08, the UTC day the tag will be made:
+the preparation began at 18:55 UTC on 2026-12-07, CI is slow that day,
+and the release check wants the tag's day. By the owner's decision
+(SRelD K-45), the release pull request may be merged with CI's "Windows
+(MAX Python)" job red, for the Basilisk framework test
+`LambertInputValidation` only.
+
 <!-- check-writing: on -->
 
 ---

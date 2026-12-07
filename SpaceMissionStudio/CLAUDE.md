@@ -204,9 +204,10 @@ relative to `SpaceMissionStudio/` unless they start with `.github/`.
   this run, do not release: push the item commits, publish nothing and
   report that the release waits for that work. Do the same when CI was
   already red on the default branch before your first push.
-- **Release** (only when `## Next release` is empty, this run moved at
-  least one item to `## Done`, and the two rules above allow it), by
-  `docs/developer/releasing.md` sections 2 to 4 and 6:
+- **Release** (only when this run moved at least one item to `## Done`
+  and the two rules above allow it). Items that stay in
+  `## Next release` do not stop the release; they go into a later one.
+  Follow `docs/developer/releasing.md` sections 2 to 4 and 6:
   1. The version: take the newest tag with
      `git ls-remote --tags --refs origin 'spacemissionstudio-v*' | sed 's|.*/spacemissionstudio-v||' | sort -V | tail -1`
      and raise it by the semver rule above. It must be new. Sort by

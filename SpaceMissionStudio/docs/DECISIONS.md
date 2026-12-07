@@ -9173,6 +9173,25 @@ solar-cycle prediction and to close SRelD K-55.
   two Linux builds, not in the model; we keep the stored output that the
   generator writes and do not change it by hand.
 
+## The weekly run releases when it moved an item to Done (2026-12-07)
+
+The owner changed the release rule of the unattended backlog run on
+2026-12-07, with the 2.21.0 release.
+
+- **Decision REL-1: items left in "Next release" do not stop a release.**
+  `CLAUDE.md` said that a run releases "only when `## Next release` is
+  empty, this run moved at least one item to `## Done`, and the two
+  rules above allow it". The first condition is removed. A run now
+  releases when it moved at least one item to `## Done`, no Unreleased
+  entry comes from other work, and CI was green on the default branch
+  before its first push. The items that it did not reach stay in
+  `## Next release` for a later run and a later release. The other rules
+  (the items to skip, the stops, no release without done items, no
+  release of other work) do not change. **Why:** "Next release" now
+  holds 144 items, 135 of them slices of the transparency work (decision
+  TR-8), and a weekly run does only a few of them. With the old rule no weekly run
+  could release before all of them were done.
+
 ## Trace every number, slices TR-R1b-14 to TR-R1b-17: the deep trace (2026-12-07)
 
 Design `docs/developer/transparency-design.md` sections 5.3 item 6 and

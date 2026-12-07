@@ -12,6 +12,59 @@ fixes bugs.
 
 ### Added
 
+- **Deep trace: run it again up to one sample** (TR-R1b-14). For a
+  series that a Basilisk module writes, `engine/deep_trace.py` rebuilds
+  the run from the scenario as run and the recorded seeds. It records
+  every message that feeds that module up to the sample's time, then
+  checks the new sample (within 1e-6 of the series' scale). The hub's
+  drag and solar-pressure effectors count as part of it, so the
+  atmosphere and the Sun are inputs of a spacecraft's state. A series
+  computed after the run, a Mission Sequence or a Monte Carlo case is
+  refused with the reason.
+- **Deep trace: every input message, field by field** (TR-R1b-15). The
+  deep trace now reads each message that feeds the module, one field at
+  a time. The drag template's atmosphere gives its density and
+  temperature, and the Sun its position and name. A field of an unusual
+  type shows as text, with a note saying so. In a run longer than 90
+  days, only samples of the first segment can be traced; a later sample
+  is refused with the reason, because each later segment starts from a
+  carried state rather than from the scenario.
+- **Trace inputs at this time** (TR-R1b-16). Open the trace of a
+  recorded sample, for example with **Why this value?** on a point of a
+  plot. A new button under "How the series was made" runs the scenario
+  again up to that sample, in the background, with **Cancel** at hand.
+  You see whether it gives the same sample and, field by field,
+  every message that fed the module at that moment (**Copy JSON** and
+  **Export...** include them).
+
+## 2.21.0 (2026-12-08)
+
+SpaceMissionStudio 2.21.0 lets you ask almost any number of a run how it
+was computed. Click the small calculator on a card of the Overview,
+right-click a figure on the Propellant budget, End of Life, the
+Dashboard or the Timeline and choose **How was this computed?**, or ask
+a point of a plot **Why this value?**. The Calculation panel now reads
+like a sheet: the number, the equation with its model page in Help, and
+each input with its value, unit and source. **Go to** takes you to the
+field, constant or data file that a number came from, and **Export...**
+saves the whole trace as a JSON file. A new test makes sure that no
+number added later skips the explanation.
+
+You can now hand a whole project to a colleague in one file: File ›
+Export Project... packs the scenarios of a folder, every file they need
+and their change history into a `.smsproj`, and File › Import
+Project... checks every byte before it writes anything (on the command
+line too, as `project export` and `project import`). The pointing
+budget now puts the absolute, mean and relative errors that a run really
+had beside the budget's values. Drag after CelesTrak's forecast follows
+NASA MSFC's December 2026 prediction, so lifetimes grow by up to a few
+days, and the bundled space weather is current again. The 22 PDF
+editions of the documents are attached to the release from now on. The
+scenario file stays at schema version 8, so 2.20.0 opens every file
+that 2.21.0 saves.
+
+### Added
+
 - **The pointing budget measures the absolute error of a run**
   (PEB-C1). `engine.pointing_budget.measured_indices` reads the attitude
   error angle that a run records (the Mission Plan's executor or comms
@@ -119,29 +172,6 @@ fixes bugs.
   it into a folder; it prints each note of the report. A refused folder
   or file ends with exit status 1 and writes nothing. The ICD describes
   the file and its manifest (5.3.1.4).
-- **Deep trace: run it again up to one sample** (TR-R1b-14). For a
-  series that a Basilisk module writes, `engine/deep_trace.py` rebuilds
-  the run from the scenario as run and the recorded seeds. It records
-  every message that feeds that module up to the sample's time, then
-  checks the new sample (within 1e-6 of the series' scale). The hub's
-  drag and solar-pressure effectors count as part of it, so the
-  atmosphere and the Sun are inputs of a spacecraft's state. A series computed after the run,
-  a Mission Sequence or a Monte Carlo case is refused with the reason.
-- **Deep trace: every input message, field by field** (TR-R1b-15). The
-  deep trace now reads each message that feeds the module, one field at
-  a time. The drag template's atmosphere gives its density and
-  temperature, and the Sun its position and name. A field of an unusual
-  type shows as text, with a note saying so. In a run longer than 90
-  days, only samples of the first segment can be traced; a later sample
-  is refused with the reason, because each later segment starts from a
-  carried state rather than from the scenario.
-- **Trace inputs at this time** (TR-R1b-16). Open the trace of a
-  recorded sample, for example with **Why this value?** on a point of a
-  plot. A new button under "How the series was made" runs the scenario
-  again up to that sample, in the background, with **Cancel** at hand.
-  You see whether it gives the same sample and, field by field,
-  every message that fed the module at that moment (**Copy JSON** and
-  **Export...** include them).
 - **Export Project... and Import Project... in the File menu** (PROJ-04).
   You no longer need the command line to send a project: File › Export
   Project... picks the folder and the file, with a check box for the
@@ -175,6 +205,72 @@ fixes bugs.
   [`docs/changes.md`](docs/changes.md). A study that set its own file
   under **MSFC prediction** is not affected. This closes known limit
   K-55.
+- **The bundled space weather is current again.** It is CelesTrak's
+  file of 2026-12-07, with observations to 2026-12-06 and the daily
+  forecast to 2027-01-20. CelesTrak revised its values from 2026-10-27,
+  so drag on dates from then to the end of April 2027 can change a
+  little. No template's results change.
+
+### Who should update
+
+- **Anyone who has to explain a number:** the figures of the Overview,
+  the Propellant budget, End of Life, the Dashboard and the Timeline,
+  and any point of a plot, now tell you how they came about. The
+  Calculation panel opens the model page and takes you to each source,
+  and **Export...** saves the trace for a report or a review.
+- **Anyone who sends studies to others or gets them:** File › Export
+  Project... and File › Import Project... move the scenarios of a folder
+  with every file they name, and the import checks each file before it
+  writes one. The how-to page "Send or receive a project" walks through
+  it.
+- **Anyone with a pointing requirement:** Budgets › Pointing shows the
+  errors that the last run really had, beside the budget's values, and
+  `budgets --pointing --run N` prints them for a saved run.
+- **Anyone who studies lifetime or long drag runs:** NASA MSFC's December
+  2026 prediction gives a slightly quieter Sun until late 2031, so
+  orbits decay a little more slowly. Template 18's satellite now
+  re-enters after 331.0 days instead of 327.6. `docs/changes.md` lists
+  every number that moved.
+- **Anyone who wants the documents on paper or offline:** the 22 PDF
+  editions are attached to the release and in `docs/pdf/`, and show
+  2.21.0 on their cover.
+- **Everyone else:** 20 of the 47 templates give their stored outputs
+  unchanged, byte for byte. The other 27 move only with the new
+  prediction, and the notes of templates 37 and 45 follow it.
+- **Compatibility:** the scenario file stays at schema version 8 and a
+  spacecraft's budgets section at its own version 3, so 2.20.0 and
+  2.21.0 open each other's files. The batch summary keeps format 1. A
+  project file has a manifest of its own, at version 1.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.21.0_amd64.deb` replaces 2.20.0; on Windows, run
+  the 2.21.0 setup over 2.20.0. Check each against `SHA256SUMS-linux` or
+  `SHA256SUMS-windows`, or its signed provenance with `gh attestation
+  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`.
+
+### Known limits
+
+- **"How was this computed?" does not reach every field yet.** The
+  forms and the Inspector do not trace a field's value, and a run
+  writes no trace file of its own. A calculation report is still to
+  come too. The next steps of "Trace every number" add them.
+- **The pointing budget measures one run at a time.** It does not yet
+  give the errors over a Monte Carlo batch. Only a spacecraft that
+  records its attitude error (the Mission Plan or comms pointing) gets
+  measured values; the others show "not measured".
+- **A project file does not carry the installed reference data or your
+  Settings.** It records the SHA-256 of the reference data, and the
+  import tells you when yours differ.
+- **One CI check of the Basilisk framework is still red on Windows,** as
+  in 2.20.0. The framework test
+  `LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling`
+  fails in the "Windows (MAX Python)" job with the MSVC 19.52 compiler.
+  It belongs to the framework, which SpaceMissionStudio never changes,
+  and the installers carry Basilisk 2.12.0 from PyPI.
+- **pillow stays at 12.2.0,** the highest the qualified Basilisk allows;
+  its accepted advisories are listed, with the reason, in
+  `packaging/audit-exceptions.txt`.
+- **The PDF editions match this release.** Between releases, the
+  Markdown files are the current text.
 
 ## 2.20.0 (2026-12-07)
 
