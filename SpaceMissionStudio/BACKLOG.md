@@ -154,18 +154,6 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   updated; every field that `test_field_editability.py` reaches has a
   tag.
 
-- **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
-  weekly run skips it. **TR-R1a-28: Documents of R1a.** About 8 hours.
-  After: TR-R1a-22, TR-R1a-25, TR-R1a-27. Goal:
-  `docs/user-manual/trace-a-number.md` (a how-to), the User Manual
-  section, the feature-access page, `docs/models` anchors for the
-  catalogue, the walkthrough of `docs/definition-of-done.md` updated.
-  Files: those documents. Tests: `tests/test_writing_style.py` lists the
-  new page; `tests/gui/test_help.py`. Done when: the tests above pass;
-  the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated; R1a done; the human check of design 5.6 is a human
-  action.
-
 ### Transparency R1b: trace coverage and the deep trace
 
 About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR-3).
@@ -1135,6 +1123,10 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R1a-28: Documents of R1a.** Done on `tr-r1a/inspector-and-report`
+  at `4054ac5` (2026-12-07, decision TR-42). The how-to, the manual
+  section, feature access, the walkthrough; the timing is human action
+  H14. R1a is done except TR-R1a-19b.
 - **TR-R1a-27: Discoverability: first use.** Done on
   `tr-r1a/inspector-and-report` at `e3c2707` (2026-12-07, decision
   TR-41). The guide's Trace step names the run length; one toast after
