@@ -488,6 +488,7 @@ class MainWindow(QMainWindow):
         # How a computed number was reached (transparency plan, Phase 4b): a
         # tab beside the Inspector, hidden until a page's Show calculation.
         self.calculation_panel = CalculationPanel()
+        self._trace_panel_used = False  # the first "How was this computed?" shows the Inspector too
         self.calculation_dock = self._make_dock("Calculation", "calculationDock", self.calculation_panel)
         self.tabifyDockWidget(self.side_dock, self.calculation_dock)
         for page in (self.budget_widget, self.lifetime_widget, self.mission_dashboard_widget, self.results_overview,
@@ -1325,7 +1326,7 @@ class MainWindow(QMainWindow):
         """How Was This Computed? (Ctrl+Shift+I): the trace of the focused
         number (gui.trace_affordance), else the Calculation panel as it is."""
         if not trace_affordance.request(QApplication.focusWidget()):
-            self.show_panel(self.calculation_dock)
+            self._show_trace_panel()
             self.statusBar().showMessage("Focus a number with a trace first: a card of Results › Overview or a "
                                          "row of the readout. Then press Ctrl+Shift+I.")
 
@@ -1413,6 +1414,16 @@ class MainWindow(QMainWindow):
         """A page's Show calculation: the Calculation panel, shown, with
         ``explanation`` (gui.calculation_panel)."""
         self.calculation_panel.explain(explanation)
+        self._show_trace_panel()
+
+    def _show_trace_panel(self) -> None:
+        """The Calculation panel, shown and focused. The first time, the
+        Inspector shows too, beside it: a window narrower than 1440 px
+        starts without it (UI-06), and the first "How was this computed?"
+        shows it (design section 7, slice TR-R1a-14)."""
+        if not self._trace_panel_used:
+            self._trace_panel_used = True
+            self.side_dock.show()
         self.show_panel(self.calculation_dock)
 
     def _on_dock_toggled(self, shown: bool) -> None:

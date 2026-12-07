@@ -114,6 +114,51 @@ def test_install_gives_a_widget_the_action_and_finds_it_from_a_child(qtbot):
     assert not trace_affordance.request(QLabel("no number"))
 
 
+def test_a_card_has_the_menu_item_the_key_and_the_icon_on_hover_or_focus(qtbot):
+    """TR-R1a-14: an Overview card has the context-menu item, the tooltip
+    "Click: how this was computed", and a 16 px calculator icon that shows
+    on hover or focus only; a click on the icon shows the card's trace."""
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QEnterEvent
+    from PySide6.QtWidgets import QApplication, QWidget
+    from test_results_overview import _result
+
+    from spacemissionstudio.gui import trace_affordance
+    from spacemissionstudio.gui.results_overview import ResultsOverview
+
+    overview = ResultsOverview()
+    qtbot.addWidget(overview)
+    with qtbot.waitSignal(overview.summarized, timeout=10000):
+        overview.set_run(_result(), "Run 1")
+    overview.resize(1000, 600)
+    overview.show()
+    qtbot.waitExposed(overview)
+    card = next(c for c in overview.cards if c.figure.key == "sat-1.lowest_link_margin")
+    assert card.toolTip() == "Click: how this was computed"
+    assert card.contextMenuPolicy() == Qt.ContextMenuPolicy.ActionsContextMenu
+    assert [a.text() for a in card.actions()] == ["How was this computed?"]
+    icon = trace_affordance.icon_of(card)
+    assert icon is not None and icon.iconSize().width() == 16 and icon.focusPolicy() == Qt.FocusPolicy.NoFocus
+    assert icon.isHidden()  # calm by default
+    QApplication.sendEvent(card, QEnterEvent(QPointF(5, 5), QPointF(5, 5), QPointF(5, 5)))
+    assert not icon.isHidden() and icon.geometry().right() < card.width()
+    QApplication.sendEvent(card, QEvent(QEvent.Type.Leave))
+    assert icon.isHidden()
+    card.setFocus()
+    qtbot.waitUntil(card.hasFocus)
+    assert not icon.isHidden()
+    with qtbot.waitSignal(overview.calculation_requested) as sent:
+        icon.click()
+    assert sent.args[0].traces == [card.figure.trace]
+    QWidget(overview).setFocus()  # the focus leaves the card
+    other = next(c for c in overview.cards if c is not card and c.figure.trace is not None)
+    other.setFocus()
+    qtbot.waitUntil(other.hasFocus)
+    assert icon.isHidden() and not trace_affordance.icon_of(other).isHidden()
+    assert trace_affordance.icon_of(overview) is None
+    overview.wait_for_worker()
+
+
 def _readout_result():
     from spacemissionstudio.engine.results import ResultSet, TimeSeries
 
@@ -197,3 +242,25 @@ def test_ctrl_shift_i_explains_the_focused_card_and_go_to_opens_a_parameter(wind
     window.open_source(Ref("parameter", "link.required_margin_db"))
     assert window.scenario_editor.assumptions_page._selected == "link.required_margin_db"
     overview.wait_for_worker()
+
+
+def test_the_first_use_shows_the_inspector_on_a_narrow_window(window, qtbot):
+    """TR-R1a-14: a window narrower than 1440 px starts without the
+    Inspector (UI-06); the first "How was this computed?" shows it, with
+    the Calculation panel raised beside it. Later uses leave the
+    Inspector as the user set it."""
+    from spacemissionstudio.engine.trace import Trace
+    from spacemissionstudio.gui.calculation_panel import Explanation
+
+    window.resize(1280, 720)  # [px]
+    window.show()
+    qtbot.waitExposed(window)
+    window.reset_layout()
+    assert window.side_dock.isHidden() and window.calculation_dock.isHidden()
+    trace = Trace("Figure", "x", 1.0, "[-]", "x = 1", "SpaceMissionStudio's own")
+    window.show_calculation(Explanation("Run 1: Figure", [trace]))
+    assert window.side_dock.isVisible() and window.calculation_dock.isVisible()
+    assert window.tabifiedDockWidgets(window.calculation_dock) == [window.side_dock]
+    window.side_dock.hide()
+    window.show_calculation(Explanation("Run 1: Figure", [trace]))
+    assert window.side_dock.isHidden() and window.calculation_dock.isVisible()

@@ -62,6 +62,13 @@ fixes bugs.
   It holds the same record that **Copy JSON** copies, and for a value
   of a series, how the series was made. **Back** now sits at the top of
   the panel, next to where the number came from.
+- **A small calculator shows where you can ask** (TR-R1a-14). Hover
+  over a card of a run's Overview, or give it the focus, and a 16 px
+  calculator icon appears in its corner; click it to see how the figure
+  was computed. It stays hidden otherwise. The cards' tooltip now says
+  "Click: how this was computed". On a window narrower than 1440 px,
+  the first "How was this computed?" also brings back the Inspector,
+  with the Calculation panel on top.
 
 ## 2.20.0 (2026-12-07)
 

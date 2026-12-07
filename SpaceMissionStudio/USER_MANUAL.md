@@ -452,7 +452,9 @@ download later in **Settings › Reference data**. Home looks like this:
   * the **Link Budget at a Geometry** window;
   * **View › How Was This Computed?** (`Ctrl+Shift+I`) on the number
     that has the focus, or **How was this computed?** in its context
-    menu (the cards of the **Overview**);
+    menu (the cards of the **Overview**). When the pointer is on a card,
+    or the card has the focus, a small calculator icon shows in its
+    corner. Click the icon to open the panel;
   * **Why this value?** in the context menu of a row of the readout of
     **Results › Plots**. It explains the value of that series at the
     time of the readout.
@@ -489,7 +491,8 @@ download later in **Settings › Reference data**. Home looks like this:
   the end of its row, to its own calculation. **Back**, at the top of
   the panel, goes back. **Copy** puts the calculation on the clipboard
   as text, as the `--explain` option of the command line prints it. A
-  new window starts without the panel.
+  new window starts without the panel. In a window narrower than
+  1440 px, the first use also shows the **Inspector** beside it.
 
   The **Go to** button at the end of a row opens what its source
   names:

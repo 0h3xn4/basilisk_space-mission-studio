@@ -828,7 +828,7 @@ class ResultsWidget(QWidget):
         self.readout = ReadoutPanel()
         self._readout_points: list = []  # per readout row: (series name, column, stepped) or None for a title
         trace_affordance.install(self.readout.table, self.readout_explanation, self.calculation_requested.emit,
-                                 text="Why this value?")
+                                 text="Why this value?", icon_shown=False)
         # The catalog over the readout, beside the grid: the plots keep the
         # width (at 1280 px with the side panel open the pane is ~880 px).
         self.side_splitter = QSplitter(Qt.Orientation.Vertical)

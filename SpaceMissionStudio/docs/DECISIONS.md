@@ -8875,3 +8875,19 @@ Design `docs/developer/transparency-design.md` sections 5.4 and 7.
   only when there is a number to go back to. Thus Copy, Copy JSON and
   Export... fit the dock's 320 px. **Why:** one record in both places,
   and the design's buttons without a wider dock.
+- **Decision TR-28: the icon is painted on the widget, and the first use
+  shows the Inspector.** `trace_affordance.install` puts a 16 px Lucide
+  `calculator` icon in the top right corner of the widget, 4 px in. It
+  shows while the pointer is over the widget or the widget has the
+  focus, and hides otherwise. A click on it is the action. The icon
+  paints itself each time (as the `NoteList` marks do), so it follows a
+  theme switch, and a style sheet does not pad it. It takes no focus,
+  so the Tab order does not change. A table gets no icon: the icon of a
+  whole table says nothing about a cell. The Overview cards' tooltip is
+  "Click: how this was computed" (design section 7); one test quotes it
+  (`docs/ui/TEST_CHANGES.md`). The first "How was this computed?" of a
+  window shows the Inspector too, with the Calculation panel raised
+  beside it; later uses leave the Inspector as the user set it. **Why:**
+  the design's "a quiet visible sign" and its rule for a narrow window
+  (UI-06).
+
