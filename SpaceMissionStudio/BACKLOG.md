@@ -367,7 +367,8 @@ About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR
   the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
   decisions updated.
 
-- **TR-R1b-14: Deep trace: the run again to a time.** About 8 hours.
+- **In progress** (branch tr-r1b/deep-trace, 2026-12-07) — the
+  weekly run skips it. **TR-R1b-14: Deep trace: the run again to a time.** About 8 hours.
   After: TR-R1a-07. Goal: `engine/deep_trace.py:
   inputs_at(scenario_as_run, provenance, series, t)`: builds the run
   again from the scenario as run and the recorded seeds, adds recorders
@@ -379,7 +380,8 @@ About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR
   checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
   decisions updated.
 
-- **TR-R1b-15: Deep trace: payloads.** About 8 hours. After: TR-R1b-14.
+- **In progress** (branch tr-r1b/deep-trace, 2026-12-07) — the
+  weekly run skips it. **TR-R1b-15: Deep trace: payloads.** About 8 hours. After: TR-R1b-14.
   Goal: Each upstream payload is read field by field (SWIG attributes;
   `repr` with a note for an uncommon type). Past a segment boundary of a
   long run, refuse with the reason. Files: `engine/deep_trace.py`.
@@ -388,7 +390,8 @@ About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR
   `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
   updated.
 
-- **TR-R1b-16: Deep trace in the app.** About 8 hours. After: TR-R1b-15,
+- **In progress** (branch tr-r1b/deep-trace, 2026-12-07) — the
+  weekly run skips it. **TR-R1b-16: Deep trace in the app.** About 8 hours. After: TR-R1b-15,
   TR-R1a-13. Goal: **Trace inputs at this time** in the Trace panel's
   lineage section, in a worker with progress and cancel; the payloads as
   `ValueSheet`s. Files: `gui/run_worker.py`, `gui/calculation_panel.py`.
@@ -396,7 +399,8 @@ About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR
   pass; the checks of `CLAUDE.md` pass; golden files unchanged;
   CHANGELOG and decisions updated.
 
-- **TR-R1b-17: Deep trace on three templates, and documents.** About 6
+- **In progress** (branch tr-r1b/deep-trace, 2026-12-07) — the
+  weekly run skips it. **TR-R1b-17: Deep trace on three templates, and documents.** About 6
   hours. After: TR-R1b-16. Goal: The ADCS template too; the how-to page
   and the User Manual. Files: `tests/test_deep_trace.py`,
   `docs/user-manual/trace-a-number.md`. Tests: the tests. Done when: the
