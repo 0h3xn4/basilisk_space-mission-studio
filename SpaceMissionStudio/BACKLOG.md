@@ -54,15 +54,6 @@ The absolute, relative and mean performance errors measured from a run's attitud
 More dispersions and outcomes (`docs/developer/monte-carlo-plan.md` section 6; about 47 hours with the spikes), in the owner's order (MC-36). Each slice starts with its spike; the atmospheric density is done.
 
 - **In progress** (branch feat/mc-phase-c, 2026-12-07) — the
-  weekly run skips it. **MC-C1c: Monte Carlo phase C: reaction-wheel friction and bias.**
-  About 6 hours. After: MC-C1b. Goal: Spike first (1 h): the wheel
-  friction and bias paths. Then the dispersions. Files:
-  `engine/monte_carlo.py`, `schema/scenario.py`. Tests:
-  `tests/test_monte_carlo.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **In progress** (branch feat/mc-phase-c, 2026-12-07) — the
   weekly run skips it. **MC-C1d: Monte Carlo phase C: propellant load and centre of mass.**
   About 6 hours. After: MC-C1c. Goal: Spike first (1 h): the tank's mass
   and the hub's centre-of-mass paths. Then the dispersions. Files:
@@ -1319,6 +1310,11 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **MC-C1c: Monte Carlo phase C: reaction-wheel friction and bias.** Done
+  on `feat/mc-phase-c` at `c1541ad` (2026-12-07, decision MC-46).
+  `wheel_coulomb_friction` sets each wheel's `fCoulomb`;
+  `wheel_torque_bias` adds a torque to its command
+  (`engine/wheel_torque_bias.py`). Golden files unchanged.
 - **MC-C1b: Monte Carlo phase C: thruster force and misalignment.** Done
   on `feat/mc-phase-c` at `118c895` (2026-12-07, decision MC-45).
   `thruster_force_error` scales each thruster's `MaxThrust`;
