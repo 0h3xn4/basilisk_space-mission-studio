@@ -2,27 +2,6 @@
 
 ## Next release
 
-### PDF editions with each release
-
-The owner's request of 2026-12-01: attach the PDF editions to each release.
-The 22 PDFs are in the repository since decision PDF-21 (`docs/pdf/`),
-and the release pull request rebuilds them (decision PDF-22). Thus the
-release workflow attaches the committed files and builds nothing
-(decision PDF-23).
-
-- **REL-PDF-02: PDF editions in the release records and check.** About
-  1.5 hours. After: REL-PDF-01. Goal: `packaging/release_check.py`
-  expects the 22 PDFs on the release; `packaging/release_notes.py` lists
-  them under the downloads; `docs/developer/releasing.md` section 6 and
-  `CLAUDE.md`'s release procedure count the new number of files (they
-  say eleven today). Files: `packaging/release_check.py`,
-  `packaging/release_notes.py`, `docs/developer/releasing.md`,
-  `CLAUDE.md`. Tests: `tests/test_release_check.py`: a release without
-  the PDFs fails the check; `tests/test_release_notes.py`: the notes
-  list them. Done when: the tests above pass; the checks of `CLAUDE.md`
-  pass; golden files unchanged; CHANGELOG and decisions updated; the
-  next release has the PDFs.
-
 ### The project file (.smsproj)
 
 The owner asked for it on 2026-11-29 and confirmed its defaults on 2026-11-30: the extension `.smsproj`; the results off by default (a checkbox at export); several scenarios per project (the scenarios of one folder). The installed reference data stays out; its SHA-256 goes in the manifest. Save As already copies a scenario's own files (`scenario_files.py`, SAF-1 to SAF-6): the export uses its list and its copy rules.
@@ -1388,6 +1367,10 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **REL-PDF-02: PDF editions in the release records and check.** Done on
+  `develop` at `eb3e70e` (2026-12-07, decisions PDF-26 to PDF-28). The
+  release check refuses a commit whose `docs/pdf/` lacks a PDF; the
+  notes list the PDFs in one download row; a release has 33 files.
 - **REL-PDF-01: PDF editions in the release workflow.** Done on
   `develop` at `87e844a` (2026-12-07, decisions PDF-24 and PDF-25). The
   Linux job copies the PDFs that `build_pdf_docs.py --list` names and
