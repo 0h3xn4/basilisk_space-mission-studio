@@ -1065,27 +1065,27 @@ owner has answered the plan's open questions.
 ## Done
 
 - **TR-R1a-19b: Field paths: the model editor, Budgets, sequence.** Done
-  on `tr-r1a/inspector-and-report` at `c205a62` (2026-12-07, decision
+  on `tr-r1a/field-paths-rest` at `c205a62` (2026-12-07, decision
   TR-43). The 3D model editor, the Budgets area and the mission sequence
   carry their paths; LATER is empty. R1a is done.
-- **TR-R1a-28: Documents of R1a.** Done on `tr-r1a/inspector-and-report`
+- **TR-R1a-28: Documents of R1a.** Done on `tr-r1a/report-and-docs`
   at `4054ac5` (2026-12-07, decision TR-42). The how-to, the manual
   section, feature access, the walkthrough; the timing is human action
   H14. R1a is done except TR-R1a-19b.
 - **TR-R1a-27: Discoverability: first use.** Done on
-  `tr-r1a/inspector-and-report` at `e3c2707` (2026-12-07, decision
+  `tr-r1a/report-and-docs` at `e3c2707` (2026-12-07, decision
   TR-41). The guide's Trace step names the run length; one toast after
   the first run, once per user.
 - **TR-R1a-26: Discoverability: names, keys, help page.** Done on
-  `tr-r1a/inspector-and-report` at `f216935` (2026-12-07, decision
+  `tr-r1a/report-and-docs` at `f216935` (2026-12-07, decision
   TR-40). View > Trace, the palette words, Help > How SpaceMissionStudio
   Computes.
 - **TR-R1a-25: Calculation report.** Done on
-  `tr-r1a/inspector-and-report` at `4bd9599` (2026-12-07, decision
+  `tr-r1a/report-and-docs` at `4bd9599` (2026-12-07, decision
   TR-39). Markdown and offline HTML; run --explain and Reports > Exports
   write it.
 - **TR-R1a-24: trace.json from the app.** Done on
-  `tr-r1a/inspector-and-report` at `f732fe8` (2026-12-07, decision
+  `tr-r1a/report-and-docs` at `f732fe8` (2026-12-07, decision
   TR-38). Export all writes it; the Exports page names it; a saved run
   keeps its lineage.
 - **TR-R1a-23: trace.json in the run folder.** Done on
