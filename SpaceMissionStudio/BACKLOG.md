@@ -267,16 +267,6 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
 About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR-3).
 
 - **In progress** (branch tr-r1b/budget-traces, 2026-12-07) — the
-  weekly run skips it. **TR-R1b-01: Mass budget traces.** About 6 hours. After: TR-R1a-02.
-  Goal: Each figure of the mass budget builds a `Trace` from the values
-  it uses (the pattern of `propellant_budget.py`), with catalogue
-  entries. Files: `analyses/mass_budget.py`, `engine/equations.py`.
-  Tests: `tests/test_budgets_mass_and_findings.py`: each figure
-  recomputes from its trace. Done when: the tests above pass; the checks
-  of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-
-- **In progress** (branch tr-r1b/budget-traces, 2026-12-07) — the
   weekly run skips it. **TR-R1b-02: Power budget traces.** About 6 hours. After: TR-R1a-02.
   Goal: The same for the power budget. Files:
   `analyses/power_budget.py`, `engine/equations.py`. Tests:
@@ -1237,6 +1227,11 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R1b-01: Mass budget traces.** Done on `tr-r1b/budget-traces` at
+  `e4eb8bb` (2026-12-07, decision TR-50). Each line's growth allowance
+  (percent and kilograms) and each total have a trace in
+  `MassBudget.traces`; the test computes each figure again from its
+  trace.
 - **TR-R1a-17: Coverage test of the action.** Done on
   `tr-r1a/action-everywhere` at `2589407` (2026-12-07, decision TR-31).
   `CLAIMS` holds the six pages of R1a's scope; the test finds each
