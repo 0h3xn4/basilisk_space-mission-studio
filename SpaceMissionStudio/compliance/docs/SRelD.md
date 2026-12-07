@@ -1,11 +1,11 @@
 # SpaceMissionStudio: Software Release Document (SRelD)
 
 DRD: ECSS-E-ST-40C Annex G
-Document: SMS-SRelD, issue 66, 2026-12-07. Remediation R14.
+Document: SMS-SRelD, issue 67, 2026-12-07. Remediation R14.
 
-**Status:** release **2.20.0**, published 2026-12-07 (00:51 UTC),
-tagged 2026-12-07 (00:01 UTC). 2.20.0 is a minor release: it adds
-features.
+**Status:** release **2.21.0**, prepared 2026-12-07, not yet
+published. It is to be tagged with the tag workflow after its release
+pull request is merged. 2.21.0 is a minor release: it adds features.
 The scenario file stays at schema version 8, and a spacecraft's budgets
 section stays at its own version 3. The record of this release is in
 section 8, with those of the earlier releases. The change record lists
@@ -18,6 +18,7 @@ has the record of each.
 
 | Release | Published |
 |---|---|
+| 2.21.0 | Not yet (prepared 2026-12-07) |
 | 2.20.0 | 2026-12-07 (00:51 UTC) |
 | 2.19.0 | 2026-12-01 (19:18 UTC) |
 | 2.18.0 | 2026-11-30 (11:57 UTC) |
@@ -51,9 +52,9 @@ has the record of each.
 
 ## 1 Introduction (G.2.1<1>)
 
-This SRelD describes release 2.20.0 of SpaceMissionStudio in
+This SRelD describes release 2.21.0 of SpaceMissionStudio in
 `0h3xn4/basilisk_space-mission-studio`. It says what the release
-contains, what changed since 2.19.0 (commit `15e3dc7`), what is known to
+contains, what changed since 2.20.0 (commit `4917acb`), what is known to
 be wrong, and how to use it.
 
 ## 2 Applicable and reference documents (G.2.1<2>)
@@ -78,18 +79,19 @@ be wrong, and how to use it.
 | Item | Value |
 |---|---|
 | Configuration item | SpaceMissionStudio (`SpaceMissionStudio/` in the repository) |
-| Baseline | `develop` after the 2.20.0 release pull request (the changes since the 2.19.0 tag: #357 to #362 and #364 to #367, from `develop` at `d1616d5`, the merge of #367, and the release's records), tagged `spacemissionstudio-v2.20.0` on `4917acb` (`4917acb435358dbb8bc02d395dc9f734e1044956`), the merge of #368, by the tag workflow on 2026-12-07. |
-|  | Previous release: 2.19.0, commit `15e3dc7` (`15e3dc756362f72b6e88ebb79c551ade9002ad2a`), tagged `spacemissionstudio-v2.19.0`. |
+| Baseline | `develop` after the 2.21.0 release pull request (the changes since the 2.20.0 tag: #369 to #373 and #375, and the backlog run's commits for REL-PDF-01, REL-PDF-02 and PROJ-01 to PROJ-03, from `develop` at `5be85e2`, the merge of #375, and the release's records), to be tagged `spacemissionstudio-v2.21.0` with the tag workflow. |
+|  | Previous release: 2.20.0, commit `4917acb` (`4917acb435358dbb8bc02d395dc9f734e1044956`), tagged `spacemissionstudio-v2.20.0`. |
 | Reused software baseline | Basilisk 2.12.0 (PyPI), numpy, sgp4, pyerfa, PySide6, plotly (RD3); the tested versions are pinned in `packaging/constraints.txt`. |
 |  | Bundled with the GUI as files, not packages: Inter 4.1 and JetBrains Mono 2.304 (SIL OFL 1.1), 47 Lucide icons from lucide-static 1.52.0 (ISC), and for the 3D View three.js 0.187.0 (MIT, one bundle built from the pinned npm packages) and resized copies of NASA's Blue Marble (also under the 2D map and in the app icon) and Deep Star Maps 2020 (public domain), with versions, sources and checksums in `docs/THIRD_PARTY_ASSETS.md`. |
 |  | The installers also carry CPython 3.14.8 (python-build-standalone 20261013, SHA-256 pinned) with every installed package and the reference data; each build lists them in its `SPACEMISSIONSTUDIO_RUNTIME.json`, and `docs/THIRD_PARTY_ASSETS.md` ("In the installers") gives their licences |
 | Platform | The installers: Linux x86_64 with glibc 2.34 or newer (`.deb`), Windows 10/11 x64; no Python needed. From source: Python 3.14 (3.11 to 3.13 are no longer supported; Basilisk 2.12.0 and PySide6 6.11 do not install on 3.15 yet) |
-| Delivery | Attached to the GitHub release by the release workflow (`.github/workflows/spacemissionstudio-release.yml`): the wheel and sdist, the Debian package `spacemissionstudio_2.20.0_amd64.deb`, the Windows setup program `spacemissionstudio-2.20.0-setup.exe` (not signed, D-13), each installer's bill of materials (`spacemissionstudio_2.20.0_amd64.cdx.json`, `spacemissionstudio-2.20.0-setup.cdx.json`, CycloneDX 1.6), `SHA256SUMS-linux` and `SHA256SUMS-windows`; since 2.7.0, the complete source of the LGPL-3.0 Qt libraries the installers carry (`qt-everywhere-src-6.11.2.tar.xz`, `pyside-setup-everywhere-src-6.11.2.tar.xz`, checked against the size and SHA-256 Qt publishes, `packaging/legal/qt-sources.json`) with `SHA256SUMS-sources`, and a Sigstore-signed build provenance of every built file (`gh attestation verify`) |
+| Delivery | Attached to the GitHub release by the release workflow (`.github/workflows/spacemissionstudio-release.yml`): the wheel and sdist, the Debian package `spacemissionstudio_2.21.0_amd64.deb`, the Windows setup program `spacemissionstudio-2.21.0-setup.exe` (not signed, D-13), each installer's bill of materials (`spacemissionstudio_2.21.0_amd64.cdx.json`, `spacemissionstudio-2.21.0-setup.cdx.json`, CycloneDX 1.6), `SHA256SUMS-linux` and `SHA256SUMS-windows`; since 2.7.0, the complete source of the LGPL-3.0 Qt libraries the installers carry (`qt-everywhere-src-6.11.2.tar.xz`, `pyside-setup-everywhere-src-6.11.2.tar.xz`, checked against the size and SHA-256 Qt publishes, `packaging/legal/qt-sources.json`) with `SHA256SUMS-sources`, and a Sigstore-signed build provenance of every built file (`gh attestation verify`); since 2.21.0, the 22 PDF editions of `docs/pdf/` (`SMS-*.pdf`, in `SHA256SUMS-linux`, with a signed provenance; decisions PDF-23 to PDF-25), 33 files in all |
 | Documentation | SUM and `USER_MANUAL.md`; the documents in `compliance/docs/` |
 | Basilisk framework | No Basilisk source, module or test changed. |
-|  | Since 2.19.0 only the front-page `README.md` changed outside `SpaceMissionStudio/` (`git diff --name-only 15e3dc7`): the record of the 2.19.0 publication (#365) set its version badge and Version line to 2.19.0. |
-|  | The 2.20.0 release pull request changed no file outside `SpaceMissionStudio/`. The record of the publication sets the front-page `README.md`'s version badge and Version line to 2.20.0, which the owner allows. |
-|  | 2.20.0 adds no Basilisk interface that changes a run. The lineage reads Basilisk 2.12.0's connection graph once per run, after the run (`SimBaseClass.GetMessageConnectionGraph(includeRecorders=False)`, in `engine/pipeline.py`; TR-16). |
+|  | Since 2.20.0 two files changed outside `SpaceMissionStudio/` (`git diff --name-only 4917acb`): the front-page `README.md`, whose version badge and Version line the record of the 2.20.0 publication (#369) set to 2.20.0, and `.github/workflows/spacemissionstudio-release.yml`, which attaches the PDF editions (REL-PDF-01). |
+|  | The 2.21.0 release pull request changes no file outside `SpaceMissionStudio/`. The record of the publication sets the front-page `README.md`'s version badge and Version line to 2.21.0, which the owner allows. |
+|  | 2.21.0 adds no Basilisk interface. The measured pointing errors read the attitude error angle that the run recorded (`engine/pointing_budget.py`, PE-27). The project file copies the app's own files. |
+|  | 2.20.0 added no Basilisk interface that changes a run. The lineage reads Basilisk 2.12.0's connection graph once per run, after the run (`SimBaseClass.GetMessageConnectionGraph(includeRecorders=False)`, in `engine/pipeline.py`; TR-16). |
 |  | The trace of an orbital element calls the same Basilisk functions as the run, `orbitalMotion.rv2elem` and `orbitalMotion.clMeanOscMap` (`engine/point_trace.py`; TR-18). |
 |  | 2.20.0 gives each sun-sensor copy of the Sun-heading estimate its sensor's seed through `seeds.link_seeds`, as 2.19.0 did for a faulted sensor (SF-5). |
 |  | 2.19.0 added no Basilisk interface: the flight software's copies of a faulted sensor take the fault through the same Basilisk 2.12.0 attributes that the sensor uses (`faultState` and the fault values, in `fsw._set_css_fault` and `fsw._set_magnetometer_fault`). |
@@ -107,159 +109,158 @@ be wrong, and how to use it.
 
 ### 5.1 Evolution since previous version (G.2.1<5.1>)
 
-`CHANGELOG.md` 2.20.0 lists the changes since 2.19.0 (commit `15e3dc7`).
-RD1 has the full story. It runs from "PDF editions, phase 2b: the other
-ECSS documents" to "Release 2.20.0 prepared". The pull requests #357 to
-#361, #366 and #367 have no entry of their own; their descriptions and
-`docs/DECISIONS.md` hold their story. In summary:
+`CHANGELOG.md` 2.21.0 lists the changes since 2.20.0 (commit `4917acb`).
+RD1 has the full story. It runs from "Pointing budget, scope C, PEB-C1:
+the absolute error from a run" to "Release 2.21.0 prepared". The pull
+requests #370, #371 and #375 and the backlog run's commits on `develop`
+(REL-PDF-01, REL-PDF-02, PROJ-01 to PROJ-03) have no entry of their
+own; their descriptions, their commit messages and `docs/DECISIONS.md`
+hold their story. In summary:
 
-- **Trace record version 2 and the equation catalogue** (#358; TR-9 to
-  TR-13; `engine/equations.py`, `engine/explain.py`):
-  - Each trace names an entry of the equation catalogue, the selectable
-    model in effect and the code (module, function and version) that
-    made it.
-  - Each input and intermediate has a `ref` to the field, parameter,
-    constant, series, trace or data file that it names.
-  - Version 2 adds keys and removes none. `--explain` prints the same
-    text (ICD 5.3.3.5).
-- **The lineage of every series** (#359; TR-14 to TR-17;
-  `engine/lineage.py`, `engine/pipeline.py`):
-  - Each series says what made it: a Basilisk module's message, the
-    app after the run or one of the app's controllers.
-  - It also gives the module, the message and field, the task, the
-    priority and the interval. It gives the frame, the unit and the
-    scenario fields that configure it.
-  - The task and the priority come from Basilisk's connection graph,
-    read once per run. A result read from disk gets the lineage from
-    the names of its series. The API gives it as `result.lineage`.
-- **The trace of a plot point** (#360, merged with #361; TR-18 to TR-20;
-  `engine/point_trace.py`):
-  - An orbital element is computed again from the recorded position
-    and velocity with the run's Basilisk function. The result equals
-    the plotted value.
-  - Another value shows its sample and the module and message that made
-    it. A time between two samples shows the interpolation of the
-    readout.
-- **"How was this computed?" and "Why this value?"** (#361; TR-21 to
-  TR-23; `gui/trace_affordance.py`, `gui/calculation_panel.py`):
-  - View › How Was This Computed? (`Ctrl+Shift+I`) shows the trace of
-    the focused card of Results › Overview. "Why this value?" on a row
-    of the plots' readout shows the trace of the value at the time
-    cursor.
-  - The Calculation panel shows the catalogue entry, the model page, the
-    model, the code and the lineage. It has **Copy JSON** and **Go to**.
-- **The transparency design** (#357; TR-1 to TR-8):
-  `docs/developer/transparency-design.md` and the backlog slices of
-  "Trace every number". The old transparency audit's header says what
-  2.0.0 did.
-- **PDF editions, phase 2b, and in the repository** (#362, #364; PDF-14
-  to PDF-23; `scripts/build_pdf_docs.py`):
-  - The fifteen other documents of `compliance/docs` have a PDF each.
-    The SRS, CSD, SDD, SUM, SDP, SVR, SRF, SMP, SPAMR and this document
-    are restructured; no requirement, identifier, section number or
-    fact changed.
-  - qpdf compresses each PDF. The 22 PDFs are in `docs/pdf/`, rebuilt
-    for each release. `tests/test_pdf_docs.py` fails when a cover shows
-    another version than `pyproject.toml`.
-- **Fixes** (#366, #367; FA-28, FA-29, JV-1, DOC-49, SF-5, SAF-7):
-  - A new row of a thermal table is valid at once (K-54, closed).
-  - A theme switch is no edit of the JSON page (K-52, closed).
-  - Some tooltips, a warning and the flight-software export's
-    `TRACEABILITY.md` name the place as the window does.
-  - Each sun-sensor copy of the Sun-heading estimate draws its sensor's
-    noise (K-53, closed).
-  - Template 43's note says that Save As copies the mesh.
-- **Space weather:** CelesTrak's `SW-All.txt` of 2026-12-06
-  (observations to 2026-12-05; K-13). NASA MSFC's December 2026
-  prediction is not bundled (K-55).
-- **Records:** the 2.19.0 publication (#365).
+- **The Trace panel** (#370; TR-R1a-11 to -13; TR-24 to TR-27;
+  `gui/calculation_panel.py`, `gui/value_sheet.py`, `help/models/`):
+  - The panel gives the number, its kind, the model in effect and the
+    function, then the equation with its catalogue entry. **Open model
+    page** opens the section of the models reference in Help. It needs
+    no network: the model pages are bundled with the help now.
+  - The inputs are rows of name, value and unit, each with its source.
+    **Go to** opens the source. A scenario field opens with the cursor
+    in it, and a constant opens the table of constants in Help. A data
+    file opens the Reference data window, with its row selected.
+  - **Export...** writes the trace record that **Copy JSON** copies, as
+    a `.json` file (record version 2, ICD 5.3.3.5).
+- **"How was this computed?" everywhere** (#371; TR-R1a-14 to -17;
+  TR-28 to TR-31; `gui/trace_affordance.py` and the results pages):
+  - The cards of the Overview show a calculator icon on hover and on
+    focus. The Propellant budget, End of Life, the Dashboard and the
+    Timeline's rows have the action in their context menu and with
+    `Ctrl+Shift+I`.
+  - The plots have **Why this value?** in their context menu, and a
+    calculator button that opens the lineage of a series.
+  - A coverage test opens each page of R1a's scope. Each number on it
+    must have the action, or be on a short list with a reason.
+- **The project file** (PROJ-01 to PROJ-03 on `develop`, #375 for
+  PROJ-04; PROJ-1 to PROJ-17; `project_file.py`, `cli.py`,
+  `gui/project_file_dialogs.py`):
+  - `export_project` writes the scenarios of a folder, their histories,
+    every file that they name and `manifest.json` (its own version 1)
+    to a ZIP file `.smsproj`. The last runs go in only on request.
+  - `import_project` checks the whole archive first (sizes, names,
+    compression, each SHA-256 against the manifest) and writes nothing
+    on a refusal. A `script_block` never runs on import.
+  - `project export` and `project import` on the command line (ICD
+    5.3.1.4), and File › Export Project... and File › Import Project...
+    in a worker in the app.
+- **The pointing budget, scope C** (#373; PEB-C1 to PEB-C3; PE-27 to
+  PE-37; `engine/pointing_budget.py`, `gui/budgets_area.py`, `cli.py`):
+  - `measured_indices` reads the attitude error angle that a run
+    records. It gives each performance requirement its absolute, mean
+    and relative error at the requirement's probability, with a margin.
+  - The absolute and the mean errors are upper bounds. The relative
+    error is not (PE-36), and its note says so. A spacecraft that
+    records no error angle gets "not measured".
+  - Budgets › Pointing has **Measured from Run N**; `budgets --pointing
+    --run N` prints the same, as text or CSV.
+- **NASA MSFC's December 2026 prediction** (#372; SW-1 to SW-5): the
+  bundled prediction is `dec2026f10-prd.txt` (K-55, closed). The 27
+  golden files that it moves are written again, and `docs/changes.md`
+  lists each change.
+- **The PDF editions with each release** (REL-PDF-01, REL-PDF-02 on
+  `develop`; PDF-24 to PDF-28):
+  - The release workflow attaches the 22 PDFs of `docs/pdf/` of the
+    tagged commit, lists them in `SHA256SUMS-linux` and signs their
+    provenance. It builds none. A missing PDF stops the release.
+  - `packaging/release_check.py` refuses a commit whose `docs/pdf/`
+    lacks a PDF or holds an empty one. The notes list the PDFs. A
+    release has 33 files.
+- **Space weather:** CelesTrak's `SW-All.txt` of 2026-12-07
+  (observations to 2026-12-06; K-13).
+- **Records:** the 2.20.0 publication (#369). The backlog run's release
+  rule in `CLAUDE.md` (decision REL-1, the owner's of 2026-12-07): a
+  run releases when it moved at least one item to Done; items left in
+  "Next release" do not stop it.
 
-**Unchanged:** every scenario field, command and option. The golden
-outputs of the 47 templates pass unchanged. What runs compute is
-unchanged, with two exceptions. A scenario that uses the Sun-heading
-estimate with noisy sun sensors changes (SF-5, `docs/changes.md`).
-Drag on dates from 2026-10-10 to 2027-01-19 changes with the bundled
-space weather. The
-batch summary is still format 1.
+**Unchanged:** every scenario field and every command and option but
+those added. What runs compute is unchanged, with two exceptions. Drag
+after CelesTrak's daily forecast follows the December 2026 prediction
+(SW-1, `docs/changes.md`). Drag on dates from 2026-10-27 to April 2027
+changes with the bundled space weather. The batch summary is still
+format 1.
 
 **Changed in the interface** (ICD):
-- The analysis records of `--out` write their traces at record
-  version 2 (ICD 5.3.3.5). Every key of version 1 stays.
-- The API adds `result.lineage` and `point_trace.at`.
+- The project file `.smsproj` and its manifest (ICD 5.3.1.4), with the
+  command `project export` and `project import`.
+- `budgets --pointing` adds `--run N` and `--store`.
+- The Calculation panel's **Export...** writes a trace record, version
+  2 (ICD 5.3.3.5).
+- The notes that name the bundled MSFC prediction name
+  `dec2026f10-prd.txt`.
 - The scenario file's `schema_version` stays 8, and the budgets section
   stays at its own version 3.
 
 **File format,** checked on the code with `git diff
-spacemissionstudio-v2.19.0` (the tag, on `15e3dc7`):
+spacemissionstudio-v2.20.0` (the tag, on `4917acb`):
 - `spacemissionstudio/schema/` is unchanged, so the scenario file stays
   at schema version 8.
-- `tests/data/scenario_hashes.json` has template 43's two hashes
-  recorded again (SAF-7); the 92 of the 46 other templates are
+- `tests/data/scenario_hashes.json` has the two hashes of templates 37
+  and 45 recorded again (SW-3); the 90 of the 45 other templates are
   unchanged.
-- Template 43 changed in one line (its description). The 46 other
-  templates and the 47 golden files are byte-identical to those at the
-  tag.
-- `packaging/` changed in the Inno Setup script's version line and in
-  one line of `packaging/constraints-dev.txt`: the development tool
-  filelock moves from 4.2.4 to 4.3.0.
-- `packaging/constraints.txt` is unchanged, so the installers carry the
-  same packages as 2.19.0.
+- Templates 37 and 45 changed in one line each (their descriptions).
+  The 45 other templates are byte-identical to those at the tag.
+- 27 golden files are written again for the December 2026 prediction,
+  by the owner's decision (SW-1, `docs/changes.md`). The 20 others are
+  byte-identical. Template 33's wheel speeds have the amplified-series
+  tolerance (SW-5, `docs/ui/TEST_CHANGES.md`).
+- `packaging/` changed in the Inno Setup script's version line, in
+  `packaging/legal/components.json` (the MSFC file's name) and in
+  `release_check.py` and `release_notes.py` (the PDF editions).
+- `packaging/constraints.txt` and `packaging/constraints-dev.txt` are
+  unchanged, so the installers carry the same packages as 2.20.0.
 
-**Development tools:** on the release pull request's CI (job
-146233250532), pip-audit found 30 advisories against filelock 4.2.4,
-published that day. All are fixed in 4.3.0. filelock comes in through
-pip-audit and pre-commit. It is only in `packaging/constraints-dev.txt`
-and is not in the installers. The pin is now 4.3.0, and no exception is
-added. The development install resolves with it, and pip-audit, run as
-CI runs it, finds no vulnerability that `packaging/audit-exceptions.txt`
-does not accept.
-
-**Compatibility,** checked with 2.19.0's code (the tag, `15e3dc7`):
-- 2.19.0 opens all 47 templates as 2.20.0 saves them.
-- 2.20.0 saves each of the 47 templates byte for byte as the file it
+**Compatibility,** checked with 2.20.0's code (the tag, `4917acb`):
+- 2.20.0 opens all 47 templates as 2.21.0 saves them.
+- 2.21.0 saves each of the 47 templates byte for byte as the file it
   ships.
 
 **Tests** on the release's code, Linux, Python 3.14:
 - With the new space-weather file, `tests/test_golden_outputs.py`,
   `tests/test_template_claims.py`, `tests/test_spaceweather.py` and
-  `tests/gui/test_labels.py` ran with `-n 3`: 153 passed and 3 skipped.
-  The golden outputs of the 47 templates pass unchanged.
-- Three tests failed in that run: those that pinned the old file. Four
-  tests of `tests/test_spaceweather.py` now read the new file
-  (`docs/ui/TEST_CHANGES.md`), and the file passes (46).
+  `tests/gui/test_labels.py` ran with `-n 3`: 156 passed and 3 skipped.
+  The golden outputs of the 47 templates pass unchanged. The two tests
+  that pin the file's lines and the labels fixture read the new file
+  (`docs/ui/TEST_CHANGES.md`).
 - The test files that read the changed documents passed on the final
-  files, `tests/test_pdf_docs.py` among them.
-- The full suite ran on the release's code while CI ran on the release
-  pull request (`pytest tests -q -n 3 -p no:cacheprovider -o
-  faulthandler_timeout=300`, 6891 tests). 6871 passed, 19 skipped and 1
-  failed, in 40 min 1 s. The failure is
-  `tests/gui/test_shell_chrome.py::test_a_reported_path_is_not_clipped_in_the_status_bar`,
-  which fails only in this container, on `develop` too. CI is the
-  reference.
-
-CI on the tagged commit `4917acb` (run 47709207669) passed at the first
-attempt. The release workflow's tests (run 47719650406) passed at the
-first attempt, on the Windows runner too.
+  files, `tests/test_pdf_docs.py` among them (71 tests). Two of its
+  tests, which CI skips, first failed on `develop` too. The ICD's
+  heading 5.3.1.4 now has no code span, and a test helper reads the
+  object streams that end with the byte 0x0A
+  (`docs/ui/TEST_CHANGES.md`).
+- The full suite runs on the release's code while CI runs on the
+  release pull request. The record of the publication gives its result.
+  CI is the reference.
 
 Coverage was not measured again for this release.
 
 **Still open:** K-19 (about 0.4 s), K-22, K-23 (smaller), K-24 (fixed
 when a seed is set). Also K-25 to K-28, K-30, K-31 and K-34 to K-39.
-Also K-41 to K-45 (K-44 partly fixed) and K-47 to K-51. K-55 is new.
-K-52, K-53 and K-54 are closed in 2.20.0.
+Also K-41 to K-45 (K-44 partly fixed) and K-47 to K-51. None is new.
+K-55 is closed in 2.21.0.
 
 **Changes users notice:**
-- View › How Was This Computed? (`Ctrl+Shift+I`) and "Why this value?"
-  on the plots' readout open the trace of a number in the Calculation
-  panel;
-- the panel names the equation, its model page, the model and the
-  code, and shows how a series was made;
-- the panel has Copy JSON and Go to;
-- the 22 PDF editions are in `docs/pdf/`;
-- a new row of a thermal table is valid, and its buttons name the row;
-- a theme switch no longer adds a JSON error to Problems;
-- a few tooltips and messages name the place as the window does;
-- the bundled space weather has observations to 2026-12-05.
+- the Calculation panel reads like a sheet, opens the model page in
+  Help and takes each source to its place with **Go to**;
+- **Export...** saves a trace as a `.json` file;
+- "How was this computed?" on the Overview's cards (a calculator icon),
+  the Propellant budget, End of Life, the Dashboard and the Timeline;
+  **Why this value?** and the series' lineage on the plots;
+- File › Export Project... and File › Import Project..., and the
+  commands `project export` and `project import`;
+- Budgets › Pointing has **Measured from Run N**, and `budgets
+  --pointing --run N` prints it;
+- drag after CelesTrak's forecast follows NASA MSFC's December 2026
+  prediction: lifetimes are a few days longer;
+- the 22 PDF editions are attached to the release;
+- the bundled space weather has observations to 2026-12-06.
 
 ### 5.2 Known problems and limitations (G.2.1<5.2>)
 
@@ -286,7 +287,7 @@ K-52, K-53 and K-54 are closed in 2.20.0.
 | K-09 | Closed (2026-10-19): 1054 of the 2314 unit and integration test functions had no docstring. Every one now has a docstring stating what it checks, read from its body; no test code changed (each file's syntax tree without docstrings equals the one before) | – | `SUITP_test_cases.md`; HISTORY.md |
 | K-12 | The Windows setup program is built, installed silently and the installed tool run on a GitHub Windows runner (1.1.1: with an empty support-data cache, the GUI opened offscreen); the wizard has not been clicked through by hand and the GUI not opened on a real Windows machine, and an upgrade over an installed 1.1.0 has not been tried. | Unknown for interactive use on Windows | `AUDIT.md` sections 5 and 6; `packaging/README.md` |
 |  | The graceful SIL close (M15) has not run on Windows |  |  |
-| K-13 | Closed: the bundled CelesTrak space weather (observations to 2025-07-20) was refreshed for this release: observations to 2026-10-11, updated 2026-10-12. | Drag on dates after 2026-12-05 uses CelesTrak's forecast until the file is fetched | `spacemissionstudio/data/spaceweather/README.md` |
+| K-13 | Closed: the bundled CelesTrak space weather (observations to 2025-07-20) was refreshed for this release: observations to 2026-10-11, updated 2026-10-12. | Drag on dates after 2026-12-06 uses CelesTrak's forecast until the file is fetched | `spacemissionstudio/data/spaceweather/README.md` |
 |  | Refreshed again on 2026-10-19 for the next release: observations to 2026-10-18, CelesTrak's daily forecast to 2026-12-02, updated 2026-10-19 20:34 UTC. |  |  |
 |  | Refreshed for 1.3.0 on 2026-10-26: observations to 2026-10-24, daily forecast to 2026-12-07, updated 2026-10-25 23:32 UTC (CelesTrak revised its values from 2026-09-09 and the monthly forecast's 2027-01 and 2027-02). |  |  |
 |  | Results of drag runs dated after 2025-07-20 change, because observed solar activity replaces the earlier forecasts. |  |  |
@@ -310,6 +311,8 @@ K-52, K-53 and K-54 are closed in 2.20.0.
 |  | Not refreshed for 2.19.0: on 2026-12-01 at 09:36 UTC CelesTrak reset the one connection tried from this environment (`curl` error 35; not tried again), so 2.19.0 carries 2.13.0's file. |  |  |
 |  | Refreshed for 2.20.0 on 2026-12-06: observations to 2026-12-05, daily forecast to 2027-01-19, updated 2026-12-06 19:32 UTC (CelesTrak answered the first connection, at 20:03 UTC; it revised its values from 2026-10-10, and its monthly forecast starts in February 2027, so the file has no row from 2027-01-20 to 2027-01-31, which NASA MSFC's prediction covers); drag on dates from 2026-10-10 to 2027-01-19 changes, no template does (the golden outputs pass unchanged). |  |  |
 |  | NASA MSFC's December 2026 prediction (`dec2026f10-prd.txt`) was published before 2.20.0 was prepared; it is not bundled (K-55). |  |  |
+|  | Refreshed for 2.21.0 on 2026-12-07: observations to 2026-12-06, daily forecast to 2027-01-20, updated 2026-12-07 18:35 UTC (CelesTrak answered the first connection, at 18:57 UTC; it revised its values from 2026-10-27 and the 81-day means of its monthly forecast for February to April 2027; the file has no row from 2027-01-21 to 2027-01-31, which NASA MSFC's prediction covers); drag on dates from 2026-10-27 to 2027-04-30 changes, no template does (the golden outputs pass unchanged). |  |  |
+|  | NASA MSFC's December 2026 prediction is bundled from 2.21.0 (K-55, closed). |  |  |
 |  | Users fetch the current one in the app (Home's reference-data card, **Settings › Reference data**) or with `spacemissionstudio spaceweather-download` |  |  |
 | K-14 | Addressed, under watch: platform test failures. | Windows: an altitude trade with several workers may have failed with an unexplained error; a recurrence now names the error. macOS: the wide-screen layout was not checked in CI until PR #73 | PR #64 and #65 comments |
 |  | On Windows, two tests fail intermittently in CI (PR #64, 2026-10-14; each passed on the same commit in another run). |  |  |
@@ -471,10 +474,10 @@ K-52, K-53 and K-54 are closed in 2.20.0.
 |  | **Fixed for 2.16.0** (#323), of the same kind: on the Windows runner a Monte Carlo insight worker emitted a signal of its view while the view was in its destructor ("TypeError: only accepts 0 argument(s), 3 given!", CI of #322). |  |  |
 |  | The workers now report through a relay object of their own, and a deleted view gets no late result (`gui/monte_carlo_insight.py`; HISTORY.md, "Monte Carlo workers report through a relay"). |  |  |
 |  | Earlier causes fixed: the toast follower's Python state (B11 follow-up) and stale layout item wrappers (2.13.0) |  |  |
-| K-45 | Owner decision (2026-11-19): CI's "Windows (MAX Python)" job, in Basilisk's own "Pull Request" workflow, fails the Basilisk framework test `LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling` on GitHub's runner image 20261111 (MSVC 19.52.37029); it passed on image 20261103 (MSVC 19.51). | None on SpaceMissionStudio's results: the installers carry Basilisk 2.12.0 from PyPI, not a build of this repository's framework | HISTORY.md, "Release 2.13.0 prepared", "Release 2.14.0 prepared", "Release 2.14.1 prepared", "Release 2.15.0 prepared", "Release 2.16.0 prepared", "Release 2.17.0 prepared", "Release 2.18.0 prepared", "Release 2.19.0 prepared" and "Release 2.20.0 prepared"; the audit report's owner decision |
+| K-45 | Owner decision (2026-11-19): CI's "Windows (MAX Python)" job, in Basilisk's own "Pull Request" workflow, fails the Basilisk framework test `LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling` on GitHub's runner image 20261111 (MSVC 19.52.37029); it passed on image 20261103 (MSVC 19.51). | None on SpaceMissionStudio's results: the installers carry Basilisk 2.12.0 from PyPI, not a build of this repository's framework | HISTORY.md, "Release 2.13.0 prepared", "Release 2.14.0 prepared", "Release 2.14.1 prepared", "Release 2.15.0 prepared", "Release 2.16.0 prepared", "Release 2.17.0 prepared", "Release 2.18.0 prepared", "Release 2.19.0 prepared", "Release 2.20.0 prepared" and "Release 2.21.0 prepared"; the audit report's owner decision |
 |  | It fails on every branch, also without a change of SpaceMissionStudio. |  |  |
 |  | The owner chose to merge SpaceMissionStudio's pull requests (B10 to B12 and the 2.13.0 release) with this one check red, and never to change the framework. |  |  |
-|  | The decision also covers the 2.13.1, 2.14.0, 2.14.1, 2.15.0, 2.16.0, 2.17.0, 2.18.0, 2.19.0 and 2.20.0 release pull requests, for this framework test only. |  |  |
+|  | The decision also covers the 2.13.1, 2.14.0, 2.14.1, 2.15.0, 2.16.0, 2.17.0, 2.18.0, 2.19.0, 2.20.0 and 2.21.0 release pull requests, for this framework test only. |  |  |
 |  | The "SpaceMissionStudio" workflow, which the release check and the release workflow need, is a separate check |  |  |
 | K-46 | Closed: fixed for 2.13.1 (2026-11-20, #300 and #301). | – (was small: how the window shows values, not the values) | `CHANGELOG.md` 2.13.1, Fixed; `CHANGELOG.md` 2.13.0, Known limits |
 |  | Limitation (2026-11-19): what the UI audit left for later, as users see it. |  |  |
@@ -527,7 +530,7 @@ K-52, K-53 and K-54 are closed in 2.20.0.
 |  | Limitation (2026-12-01, found by the strict field test of #355): on a spacecraft's Thermal model, Add put an empty row in a table (nodes, faces, conductors, heat pipes and the others). |  |  |
 |  | The row did not validate until the user filled in its values. |  |  |
 |  | A row that needs a node or a 3D model that is not there is not added; the status line says what to add first |  |  |
-| K-55 | Closed on `develop` (2026-12-07) by the owner's decision (SW-1): the next release bundles the December 2026 issue (`dec2026f10-prd.txt`). | Up to 2.20.0: drag after CelesTrak's daily forecast uses the November 2026 prediction unless the study sets its own file (**MSFC prediction**, Scenario › Environment) | `spacemissionstudio/data/spaceweather/README.md`; `CHANGELOG.md` 2.20.0, Known limits, and Unreleased, Changed; `docs/changes.md`; K-33 |
+| K-55 | Closed: fixed for 2.21.0 (2026-12-07, #372) by the owner's decision (SW-1): 2.21.0 bundles the December 2026 issue (`dec2026f10-prd.txt`). | Up to 2.20.0: drag after CelesTrak's daily forecast uses the November 2026 prediction unless the study sets its own file (**MSFC prediction**, Scenario › Environment) | `spacemissionstudio/data/spaceweather/README.md`; `CHANGELOG.md` 2.20.0, Known limits, and 2.21.0, Changed; `docs/changes.md`; K-33 |
 |  | Limitation (2026-12-06): the bundled NASA MSFC solar-cycle prediction is the November 2026 issue (`nov2026f10-prd.txt`). |  |  |
 |  | The December 2026 issue (`dec2026f10-prd.txt`) was published before 2.20.0 was prepared. |  |  |
 |  | As for K-33, a new issue moves the drag of the runs after CelesTrak's forecast, so adopting it is the owner's decision, not taken for the release. |  |  |
@@ -555,8 +558,8 @@ are not (decision 14, H08).
 - **Re-run propellant budgets made with 1.x** (E2) and lifetimes at the
   critical inclinations (E1).
 - **Fetch the current space weather before a drag study** (K-13). The
-  bundled file's observations end on 2026-12-05. Its MSFC prediction is
-  November 2026's (K-55).
+  bundled file's observations end on 2026-12-06. Its MSFC prediction is
+  December 2026's (K-55, closed).
 - **Update a team together** (K-26, K-27, K-30, K-31, K-34, K-36, K-38,
   K-47).
 - **Run script blocks only from scenarios you trust and have read**
@@ -583,6 +586,63 @@ once a qualified Basilisk release fixes F-01 and F-07 (H10).
 ## 8 Release records
 
 The record of each release, newest first: what it holds, and how it was tagged and published.
+
+### Release 2.21.0
+
+Prepared 2026-12-07, not yet published. It is to be tagged with the tag
+workflow after its release pull request is merged. 2.21.0 is a minor
+release: it adds features. It holds the work merged into `develop` since
+the 2.20.0 tag. This is the pull requests #369 to #373 and #375, and the
+backlog run's commits on `develop` (REL-PDF-01, REL-PDF-02, PROJ-01 to
+PROJ-03):
+- **Trace every number, the Trace panel and the action** (#370, #371;
+  TR-R1a-11 to -17, TR-24 to TR-31).
+  - The Calculation panel as a sheet, the model page in Help, **Go to**
+    for each source and **Export...** (#370).
+  - "How was this computed?" on the Overview, the Propellant budget,
+    End of Life, the Dashboard and the Timeline, **Why this value?** and
+    the lineage on the plots, and a test that keeps every number
+    explained (#371).
+- **The project file** (PROJ-01 to PROJ-04, PROJ-1 to PROJ-17).
+  - The export and import engines and the command `project`, on
+    `develop` (`1a87f4e`, `626dbc5`, `06c989a`).
+  - File › Export Project... and File › Import Project... (#375).
+- **The pointing budget, scope C** (#373; PEB-C1 to PEB-C3, PE-27 to
+  PE-37): the absolute, mean and relative errors measured from a run,
+  in Budgets › Pointing and with `budgets --pointing --run N`.
+- **NASA MSFC's December 2026 prediction** (#372; SW-01, SW-1 to SW-5;
+  K-55). 27 golden files and the descriptions of templates 37 and 45
+  change, by the owner's decision (`docs/changes.md`).
+- **The PDF editions with each release** (REL-PDF-01, REL-PDF-02 on
+  `develop`, `87e844a` and `eb3e70e`; PDF-24 to PDF-28). This is the
+  first release that attaches them.
+- **Records:** the 2.20.0 publication (#369, issue 66 of this
+  document). The backlog run's release rule (`CLAUDE.md`, decision
+  REL-1).
+
+No scenario schema step:
+- `git diff spacemissionstudio-v2.20.0` (the tag, on `4917acb`) shows
+  `spacemissionstudio/schema/` unchanged.
+- In `tests/data/scenario_hashes.json` only the two hashes of templates
+  37 and 45 changed, and the 90 others are unchanged.
+- Templates 37 and 45 changed in one line each (their descriptions). The
+  45 other templates are byte-identical. 27 golden files changed with
+  the December 2026 prediction, and the 20 others are byte-identical.
+- 2.20.0's code opens all 47 templates as 2.21.0 saves them.
+
+The bundled CelesTrak space weather is refreshed: CelesTrak's file of
+2026-12-07, with observations to 2026-12-06 (K-13). By the owner's
+decision of 2026-11-19, the release pull request may be merged with
+CI's "Windows (MAX Python)" job red. This applies only to the Basilisk
+framework test `LambertInputValidation` (K-45). Basilisk is unchanged,
+and the dependency versions do not change: `packaging/constraints.txt`
+and `packaging/constraints-dev.txt` are unchanged.
+
+The release pull request changes no file outside `SpaceMissionStudio/`.
+Since 2.20.0, `.github/workflows/spacemissionstudio-release.yml`
+changed for REL-PDF-01, and the record of the 2.20.0 publication set
+the front-page `README.md` to 2.20.0. The record of this publication
+sets it to 2.21.0 (section 4).
 
 ### Release 2.20.0
 

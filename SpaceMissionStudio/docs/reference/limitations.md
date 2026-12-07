@@ -495,8 +495,8 @@ integrators, and more Monte Carlo data for each run.
 
 ## Known limits of this version
 
-* **The bundled space weather has observations to 2026-12-05 and
-  CelesTrak's daily forecast to 2027-01-19.** Before a drag study,
+* **The bundled space weather has observations to 2026-12-06 and
+  CelesTrak's daily forecast to 2027-01-20.** Before a drag study,
   download the current file. Use the **Fetch or update reference
   data?** card on **Home**, **Settings › Reference data**, or
   `spacemissionstudio spaceweather-download`.

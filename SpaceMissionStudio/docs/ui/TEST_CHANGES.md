@@ -3223,3 +3223,40 @@ speeds moved by 1.19e-6 of their scale on the Linux CI runner, against
 |---|---|---|---|
 | `test_golden_outputs.py::test_every_template_gives_its_recorded_outputs[33_microsat_thermal]` (via `AMPLIFIED_SERIES` in `golden_capture.py`) | template 33's wheel speeds held to 1e-6 of their scale | 1e-5, as template 27's | Last-bit difference between two Linux builds; every other series of template 33 keeps 1e-6 |
 | `test_golden_outputs.py::test_only_the_named_amplified_series_gets_a_wider_tolerance` | checks templates 27 and 07 | also checks that template 33 allows 4e-6 and still catches 2e-4 | Covers the new entry |
+
+## Release 2.21.0: the space weather refreshed (2026-12-07)
+
+The bundled CelesTrak file of 2026-12-07 has observations to 2026-12-06.
+One existing GUI test changed, as at the 2.20.0 refresh. Its inventory
+fixture names the bundled space-weather file with the date range of the
+real file, because the Reference data window shows the bundled file's
+own range in that row.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `test_labels.py::test_the_reference_data_window_has_no_sideways_scroll_at_1280_by_720` (via the `_INVENTORY` fixture) | the space-weather row covers "1957-10-01 to 2041-10-31 (observed to 2026-12-05)" | "... (observed to 2026-12-06)" | The last observed day of the refreshed file; the assertion is unchanged |
+
+Two tests in `tests/test_spaceweather.py` read the new lines of the
+shipped file. They pin its raw lines, as at the 2.20.0 refresh: the
+update time, the last observed day (2026-12-06: Ap 6, F10.7 136.2 sfu)
+and the first day of the daily forecast (2026-12-07). The January 2030
+value (76.5 sfu) and the mean observed Ap (12.82) do not change. The
+docstring of `test_noaa_fills_only_the_months_before_msfc_starts` names
+the new file and its last day of the daily forecast (2027-01-20); its
+assertions do not change. No test changed how it reaches a widget.
+
+## Release 2.21.0: two failures of the local PDF tests (2026-12-07)
+
+CI skips the tests of `tests/test_pdf_docs.py` that build a PDF, because
+it has no pandoc. On the release's code, two of them failed locally, on
+`develop` too. One test helper changed; no assertion changed.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `test_pdf_docs.py::test_the_pdf_edition[user-manual]` (via the helper `_pdf_objects`) | each compressed stream decompressed as the pattern found it | a stream that does not decompress is tried again with a last byte 0x0A | qpdf writes `endstream` right after the data. When the compressed data ends with 0x0A, the pattern's optional line break took that byte, so two object streams of the User Manual did not decompress, and 92 of its bookmarks were not found. The check of each bookmark is unchanged |
+
+The other failure, `test_every_section_of_the_icd_is_in_the_pdf`, is
+fixed in the ICD, not in the test. Its heading "5.3.1.4 Project file
+(`.smsproj`)" printed as "Project file ( .smsproj )", because a code
+span has padding. The heading is now "5.3.1.4 Project file (.smsproj)".
+No test changed how it reaches a widget.
