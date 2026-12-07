@@ -201,7 +201,7 @@ the app and shows the same report
 | `budget scenario.json --launch-delays` | The same budget for launches 1 to 5 years late |
 | `budget scenario.json --altitudes 400,450,500` | The altitude that the tank permits |
 | `budget scenario.json --launch-delays --out sweep.json` | Writes each launch date's budget as JSON, with its provenance. `--altitudes` writes the altitude trade in the same way |
-| `budgets scenario.json` | The static power budget of the `budgets` section of a spacecraft, for each system mode, without a run. Options: `--spacecraft`, `--csv`, `--explain`, `--pointing` (the pointing error budget). See [Equipment list and power budget](budgets.md) |
+| `budgets scenario.json` | The static power budget of the `budgets` section of a spacecraft, for each system mode, without a run. Options: `--spacecraft`, `--csv`, `--explain`, `--pointing` (the pointing error budget), `--run N` and `--store` (with `--pointing`: the errors measured from saved run N). See [Equipment list and power budget](budgets.md) |
 | `link-budget scenario.json` | The Eb/N0 budget of the downlink at the longest range of a pass. Options: `--spacecraft`, `--station`, `--range-km`, `--elevation-deg` (for the default range), `--pointing-deg`, `--explain`, `--out`. In the app: **Tools › Link Budget at a Geometry...** |
 | `check-design scenario.json` | The design checks of a 3D model, without a run: field-of-view obstruction, thruster authority and plumes, mass budget, launcher envelope. Options: `--spacecraft`, `--samples` (rays per cone), `--explain`, `--out` (the record), `--tables DIR` (the CSV tables). See [Analyses built on the 3D model](model-analyses.md) |
 | `model-analyses scenario.json` | Runs the scenario and reports its model analyses: disturbance torques with the wheel and magnetorquer sizing, blinding, antenna obstruction, array shading, exposure and brightness. Options: `--spacecraft`, `--out`, `--tables DIR` |
@@ -215,14 +215,15 @@ the app and shows the same report
 | `spaceweather-resolve scenario.json` | The space-weather file that a run uses. In the app: **Scenario › Environment** |
 | `assumptions [scenario.json]` | The named parameters: value, unit and source, and which ones the configuration file of the scenario changes. Options: `--changed`, `--area`, `--yaml` (the file of defaults). See [Change a parameter](project-configuration.md) |
 | `history scenario.json` | The change history of the scenario, newest first: who changed what, when and why. Options: `--spacecraft`, `--field`. It only reads. See [The change history](change-history.md) |
+| `project export folder`, `project import file.smsproj folder` | All the scenarios of a folder, with the files they name, in one project file, and back. Options of `export`: `--out`, `--results` (the last run of each scenario). See [Send or receive a project](project-file.md) |
 | `plugins` | The plugins installed: the parameters, rules and models of each one, and the plugins that could not load (exit status 5). See [Add your own models and rules](plugins.md) |
 
 ```console
 $ spacemissionstudio lifetime spacemissionstudio/scenarios/templates/22_starter_first_leo_satellite.json
-my-sat: re-entry 2047-04-08, 17.26 years from 2030-01-01
+my-sat: re-entry 2047-04-09, 17.27 years from 2030-01-01
   5-year rule: not met
   25-year guideline: met
-WARNING: space weather uses MSFC's prediction (nov2026f10-prd.txt), 50th percentile F10.7 and Ap
+WARNING: space weather uses MSFC's prediction (dec2026f10-prd.txt), 50th percentile F10.7 and Ap
 WARNING: past 2041-10 MSFC's last 132 months repeat (ESA AD10 Sec. 5.9)
 ```
 

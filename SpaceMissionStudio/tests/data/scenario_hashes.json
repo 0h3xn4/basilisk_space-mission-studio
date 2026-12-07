@@ -144,8 +144,8 @@
   "scenario_sha256": "f310e57e414f6f1a608b883f794ece8df4bc5e1ed805c020d1694d51cd1e9836"
  },
  "37_monte_carlo_requirements_and_sensitivity": {
-  "saved_text_sha256": "ec72e6b983927b3bfb854c71545217e4d627bbd83c43cb6d7634d93c60d4baa3",
-  "scenario_sha256": "34d7a45aa18d0f43eaa28cf53db1279902ff50b73b8ad64f7d115f5b427c67d2"
+  "saved_text_sha256": "75d8bed42d9e1a9d6a3da3670b83fc0184cc916aefa5fe314733023e4964c124",
+  "scenario_sha256": "967d91754806b9adf9fbb8db0adf17106d0357945714534366eabaddf89535db"
  },
  "38_budgets_equipment_power_mass_propellant": {
   "saved_text_sha256": "026b4216447d73625e684e77e647c66708a10d0568f9c421377673553c77f2af",
@@ -176,8 +176,8 @@
   "scenario_sha256": "be74ccdd94c0c0ef709c090c3e308512412c54ed00a0e91cbc456493e74f9aea"
  },
  "45_solar_activity_past_104_days": {
-  "saved_text_sha256": "8a396d44753e3e341ca890181bf88395fd5b7035193bf9370e0784e2c4549cc0",
-  "scenario_sha256": "8affc5ed98b0fabc1834cd4b8be02b348ed5210baeadbbb687bb730845af9428"
+  "saved_text_sha256": "048020c034d4bdd170a8d4e7df18f48c6693022627b453c9654eb03529801410",
+  "scenario_sha256": "a34a073578e9ae03ec2932b7919ac169c57bbb2291b70e9ea85aa9d7a74e501b"
  },
  "46_mission_sequence_control_flow": {
   "saved_text_sha256": "27e367fa3eb7f1026417f94b4cb207ef920b0063f673cf25acb18cedb79565ed",

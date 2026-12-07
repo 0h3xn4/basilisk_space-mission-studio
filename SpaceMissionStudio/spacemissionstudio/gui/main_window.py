@@ -520,6 +520,8 @@ class MainWindow(QMainWindow):
         self._history_window = None  # File > Change History's window, once opened
         self._link_budget_window = None  # Tools > Link Budget at a Geometry's window, once opened (FA-13)
         self._reproduction = None  # Reports > Reproduce a Bundle...: the one going (gui.reproduce_bundle, FA-14)
+        self._project_job = None  # File > Export Project... or Import Project...: the one going (PROJ-04)
+        self._project_report = None  # the last import's report window
         self.mission_dashboard_widget.what_if_requested.connect(self.on_link_budget_what_if)
         self.compare_widget.export_changed.connect(self._refresh_comparison_command)
         self.data_dialog.setWindowTitle("Reference data")
@@ -705,6 +707,15 @@ class MainWindow(QMainWindow):
             tip="Every change the saves of this scenario recorded, newest first, with the time, the author and the "
                 "reason; filter by spacecraft or field. Read from the history file beside the scenario.",
             keywords=("history", "audit trail", "changes"))
+        # The project file (.smsproj) of the command line's project export and import (PROJ-04).
+        add("file.export_project", "Export &Project...", self.on_export_project, category="File", area="home",
+            keywords=("project export", "smsproj", "share", "archive", "send the scenarios"),
+            tip="Writes every scenario of a folder, the files they name and their change histories to one "
+                ".smsproj file; a check box adds each scenario's last run.")
+        add("file.import_project", "&Import Project...", self.on_import_project, category="File", area="home",
+            keywords=("project import", "smsproj", "unpack", "receive"),
+            tip="Reads a .smsproj file into a folder you choose, after it checks every file in it; then it shows "
+                "what needs a look. It runs nothing.")
         add("file.quit", "&Quit", self.close, category="File", area="global",
             shortcut=QKeySequence.StandardKey.Quit,
             tip="Closes SpaceMissionStudio, asking to save first if the scenario has unsaved changes.")
@@ -1990,6 +2001,143 @@ class MainWindow(QMainWindow):
         self._reproduction = None
         self._end_reproduction("Reproduction not run.", "idle", "Ready")
         report(self, message, kind="info")
+
+    # -- the project file (.smsproj; PROJ-04, decisions PROJ-14 to PROJ-17) ----------------------------------------
+
+    def _project_folder(self) -> Path:
+        """Where the project dialogs start: the open scenario's folder, else the home folder."""
+        return Path(self._current_path).parent if self._current_path is not None else Path.home()
+
+    def on_export_project(self) -> None:
+        """File › Export Project... (``project export``): the folder, the
+        file and the results check box, then :meth:`export_project`."""
+        from .project_file_dialogs import ProjectExportDialog
+
+        if getattr(self, "_running", False):
+            report(self, _RUN_GOING, kind="info")
+            return
+        dialog = ProjectExportDialog(self._project_folder(), self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            folder, out, results = dialog.choices()
+            self.export_project(folder, out, include_results=results)
+        dialog.deleteLater()
+
+    def on_import_project(self) -> None:
+        """File › Import Project... (``project import``): the file, then the
+        folder it goes into, then :meth:`import_project`."""
+        from .. import project_file
+
+        if getattr(self, "_running", False):
+            report(self, _RUN_GOING, kind="info")
+            return
+        name, _ = QFileDialog.getOpenFileName(self, "Import a project", str(self._project_folder()),
+                                              f"Project file (*{project_file.SUFFIX})")
+        if not name:
+            return
+        folder = QFileDialog.getExistingDirectory(self, "Import the project into this folder (best an empty one)",
+                                                  str(Path(name).parent))
+        if folder:
+            self.import_project(Path(name), Path(folder))
+
+    def export_project(self, folder: Path, out: Path, include_results: bool = False) -> bool:
+        """Write the project file ``out`` from the scenarios of ``folder``
+        in a worker, with the progress strip and Cancel (Esc). False when it
+        cannot start (a run or another project job goes)."""
+        from .project_file_dialogs import ProjectJob
+
+        job = ProjectJob("export", self, folder=Path(folder), out_path=Path(out), include_results=include_results,
+                         runs_root=self.run_history.store_root)
+        return self._start_project_job(job, f"Exporting the project {Path(out).name}...")
+
+    def import_project(self, path: Path, folder: Path) -> bool:
+        """Read the project file ``path`` into ``folder`` in a worker; the
+        report opens when it is done. False when it cannot start."""
+        from .project_file_dialogs import ProjectJob
+
+        job = ProjectJob("import", self, path=Path(path), folder=Path(folder))
+        return self._start_project_job(job, f"Importing the project {Path(path).name}...")
+
+    def _start_project_job(self, job, message: str) -> bool:
+        if getattr(self, "_running", False):
+            job.deleteLater()
+            report(self, _RUN_GOING, kind="info")
+            return False
+        self._project_job = job
+        job.progress.connect(self._on_project_progress)
+        job.finished_ok.connect(self._on_project_done)
+        job.failed.connect(self._on_project_failed)
+        job.cancelled.connect(self._on_project_cancelled)
+        self._start_busy(message, determinate=job.cancellable, cancellable=job.cancellable,
+                         cancel_note="" if job.cancellable else "An import checks every file first, then moves "
+                                                                 "them in one step: it is not cancelled.")
+        if job.cancellable:
+            self.commands.set_available("run.cancel")
+        for command_id in ("file.export_project", "file.import_project"):
+            self.commands.set_available(command_id, _RUN_GOING)
+        _run_logger.info(message.rstrip("."))
+        job.start()
+        return True
+
+    def _on_project_progress(self, done: int, total: int) -> None:
+        if self._project_job is not None:
+            self.run_progress.set_phase(f"Exporting the project: scenario {done} of {total}")
+            self.run_progress.set_fraction(done / total if total else 1.0)
+
+    def _end_project_job(self, message: str, state: str, text: str) -> None:
+        job, self._project_job = self._project_job, None
+        if job is not None:
+            job.wait()
+            job.deleteLater()
+        self._stop_busy(message, state, text)
+        for command_id in ("file.export_project", "file.import_project"):
+            self.commands.set_available(command_id, "")
+
+    def _on_project_done(self, result) -> None:
+        from .. import project_file
+
+        if isinstance(result, project_file.ExportReport):
+            self._end_project_job("Project exported.", "idle", "Ready")
+            left_out = [f"not a scenario, left out: {line}" for line in result.skipped]
+            left_out += [f"not found, left out: {line}" for line in result.missing]
+            for line in left_out:
+                _run_logger.warning("Export Project: %s", line)
+            runs = f", the last run of {len(result.results)}" if result.results else ""
+            report(self, f"Wrote {result.path.name}: {len(result.scenarios)} scenarios, {result.files} files{runs}"
+                   + (f"; {len(left_out)} left out (see the Log)" if left_out else ""),
+                   kind="warning" if left_out else "success")
+            return
+        source = self._project_job.source if self._project_job is not None else None
+        self._end_project_job("Project imported.", "idle", "Ready")
+        self.show_project_report(result, source)
+        report(self, f"Imported {len(result.scenarios)} scenarios into {result.folder}",
+               kind="warning" if result.notes() else "success")
+
+    def show_project_report(self, result, source: Path | None = None) -> None:
+        """The import's report, in a window of its own (not modal)."""
+        from .project_file_dialogs import ProjectImportReport
+
+        if self._project_report is not None:
+            self._project_report.close()
+            self._project_report.deleteLater()
+        dialog = self._project_report = ProjectImportReport(result, source, self)
+        dialog.open_requested.connect(self._open_from_project_folder)
+        dialog.show()
+
+    def _open_from_project_folder(self, folder) -> None:
+        if not self._confirm_discard_unsaved():
+            return
+        name, _ = QFileDialog.getOpenFileName(self, "Open scenario", str(folder), _FILE_FILTER)
+        if name:
+            self.open_path(Path(name))
+
+    def _on_project_failed(self, message: str) -> None:
+        kind = self._project_job.kind if self._project_job is not None else "export"
+        self._end_project_job(f"Project {kind} failed.", "failed", "Failed")
+        report(self, f"Could not {kind} the project: {message}. Nothing was written.")
+
+    def _on_project_cancelled(self) -> None:
+        self._end_project_job("Export cancelled.", "cancelled", "Cancelled")
+        show_toast(self, "Export cancelled: no project file was written", kind="info")
 
     def _show_scenario_editor(self) -> None:
         self.show_view(self.scenario_editor)
@@ -3437,6 +3585,11 @@ class MainWindow(QMainWindow):
             self.commands.set_available("run.cancel", _RUN_CANCELLING)
             self.run_progress.cancelling()
             self.statusBar().showMessage("Cancelling... the reproduction stops at its next checkpoint.")
+        elif self._project_job is not None and self._project_job.cancellable:
+            self._project_job.request_cancel()  # Export Project...: before its next scenario, and no file is left
+            self.commands.set_available("run.cancel", _RUN_CANCELLING)
+            self.run_progress.cancelling()
+            self.statusBar().showMessage("Cancelling... the export stops before its next scenario.")
         elif self._mc_worker is not None and self._mc_worker.isRunning():
             self._mc_worker.request_cancel()  # audit G3: the cases finished stay
             self.commands.set_available("run.cancel", _RUN_CANCELLING)
@@ -3530,6 +3683,7 @@ class MainWindow(QMainWindow):
             self._keep_run(result, cancelled=False)
             self.lifetime_widget.set_last_run(self._last_run_scenario, result)
             self.budget_widget.set_last_run(self._last_run_scenario, result)
+            self.budgets_views.pointing_page.set_last_run(result, f"Run {number}")
             self._set_model_analyses_tab(self._last_run_scenario, result)
             self.thermal_widget.set_run(self._last_run_scenario, result, self._scenario_dir())
             self.plan_widget.set_run(self._last_run_scenario, result, self._scenario_dir())
@@ -3806,7 +3960,8 @@ class MainWindow(QMainWindow):
         # closing waits for a single run, rather than firing an implicit
         # abort the user never asked for. A Monte Carlo batch asks first.
         if (self._run_worker is not None and self._run_worker.isRunning()) or \
-                (self._reproduction is not None and self._reproduction.running):
+                (self._reproduction is not None and self._reproduction.running) or \
+                (self._project_job is not None and self._project_job.isRunning()):
             self._report_run_problem("A simulation is still running: wait for it to finish, or cancel it (Esc), "
                                      "before closing SpaceMissionStudio.", level=logging.INFO)
             event.ignore()

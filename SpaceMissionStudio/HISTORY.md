@@ -23884,6 +23884,145 @@ The front-page `README.md`'s SpaceMissionStudio part names 2.20.0 now
 (its badge and Version line), which the owner allows outside
 `SpaceMissionStudio/`. The CHANGELOG is unchanged.
 
+## Pointing budget, scope C, PEB-C1: the absolute error from a run (2026-12-07)
+
+The backlog item PEB-C1, on branch `feat/peb-scope-c`. It starts option
+C of the pointing budget design: the indices measured from a run.
+
+**The spike.** A run records the angle of the attitude error in two
+series: `<sc>.plan.pointing_error_deg` (the Mission Plan's executor) and
+`<sc>.comms_pointing.pointing_error_deg`. Both are 4 atan(|sigma_BR|) in
+degrees. A spacecraft that flies only an FSW guidance mode records no
+error series. A new series would change the golden files, so this item
+adds none (PE-27). A requirement gives its windows as lengths, with no
+start time, and its modes are power budget modes that a run does not
+record; the measurement uses the whole series (PE-28).
+
+- `engine/pointing_budget.py`: `error_series` (degrees to radians, the
+  one conversion on the run's side), `sample_quantile`, `Measured`,
+  `measure` and `measured_indices`. The absolute error is the smallest
+  sample that at least the requirement's probability of the samples do
+  not exceed (PE-30). The value is an upper bound for an axis or a
+  half-cone (PE-29); knowledge, drift and reproducibility are "not
+  measured" (PE-32).
+- Records: decisions PE-27 to PE-33, the CHANGELOG.
+
+**How it was checked.** `tests/test_pointing_budget.py`: a shuffled
+series of 1 to 1000 arcsec gives 998 arcsec at 0.9973 (margin 2 arcsec
+against 1000); the quantile's rank rule; the plan's series before the
+comms pointing's; every "not measured" and "TBD" case with its note; a
+spacecraft's two requirements with their budget values beside the
+measured ones. No golden file changes.
+
+## Pointing budget, scope C, PEB-C2: the mean and relative errors from a run (2026-12-07)
+
+The backlog item PEB-C2, on branch `feat/peb-scope-c`.
+
+- `engine/pointing_budget.py`: `windows` cuts the series into
+  consecutive full windows from its first sample (PE-34). `measure`
+  gives the mean error as the sample quantile of the window means and
+  the relative error as the sample quantile of each sample's distance
+  from its window's mean, with the stability time when it is given
+  (PE-35). The note of a relative value says that the angle can hide a
+  change of direction (PE-36).
+- Records: decisions PE-34 to PE-36, the CHANGELOG.
+
+**How it was checked.** `tests/test_pointing_budget.py`: ten 10 s windows
+with means 5 to 14 arcsec give an MPE of 13 arcsec at 0.9; ten windows
+with amplitudes 1 to 10 arcsec give an RPE of 10 arcsec at 0.95 and 9 at
+0.85; the stability time sets the relative window; 20 s windows give
+9.5 arcsec, computed by hand; part windows, a TBD window and a run
+shorter than one window. A first hand value for the 20 s windows was
+wrong (the test said "larger"); the exact value is smaller, and the test
+now states it.
+
+## Pointing budget, scope C, PEB-C3: in the app and the records (2026-12-07)
+
+The backlog item PEB-C3, on branch `feat/peb-scope-c`. Scope C of the
+pointing budget is done with it.
+
+- `gui/budgets_area.py`: `PointingPage.set_last_run` and a **Measured
+  from Run N** table under the result (PE-37). The main window hands
+  each finished run to the page, as it does to the propellant budget.
+- `cli.py`: `budgets --pointing --run N [--store DIR]` reads saved run N
+  and prints the measured table after the budget (CSV after a blank
+  row).
+- `engine/pointing_budget.py`: `MEASURED_HEADER`, `measured_cells`,
+  `measured_lines`, `measured_rows` and `measured_csv_rows`.
+- Records: decision PE-37, SRS-F-32 (a requirement line and its
+  evidence), the generated ICD of the command line, the User Manual and
+  its help copy, `docs/user-manual/budgets.md`, the command-line page,
+  the feature-access page, the model page `docs/models/reading-results.md`
+  (a new section) and the design note's progress.
+
+**How it was checked.** `tests/gui/test_budgets_pointing.py`: the empty
+state before a run; after a run of 1 to 100 arcsec, each requirement's
+budget value (29.6 and 34.48 arcsec) beside its measured 95 arcsec, the
+status as an icon and a word with its notes, under 50 ms; a run without
+the series gives "not measured"; a finished run reaches the page.
+`tests/test_budgets_import_and_cli.py`: `--run 1` as text and CSV (APE
+95, MPE 85.5 arcsec by hand) and the refusals. No golden file changes.
+
+## NASA MSFC's December 2026 prediction (2026-12-07)
+
+The owner decided on 2026-12-07 to adopt NASA MSFC's December 2026
+solar-cycle prediction, which was not bundled with 2.20.0 because it
+moves the golden outputs (SRelD K-55). The work follows #264, which
+adopted the November issue and closed K-33.
+
+The file was downloaded from NASA's site
+(`https://www.nasa.gov/wp-content/uploads/2026/12/dec2026f10-prd.txt`,
+HTTP 200, 14 403 bytes, SHA-256 `bec57047...9b050`) into an empty
+folder and read as data only. It is plain ASCII with CRLF line endings
+and one trailing space, on the percentile header. The November issue,
+downloaded the same way, is byte for byte the bundled copy after the
+same two changes (LF line endings, no trailing space). The December
+file was changed the same way (SHA-256 `313b942c...3f911` as stored).
+It starts in June 2026 (November's started in May) and ends in October
+2041, as before. It differs from November's from June 2026 to November
+2031. The README of the data folder records the URL, the date and both
+SHA-256 values.
+
+`MSFC_BUNDLED_PATH`, the Reference data entry, the package data, the
+Propagation setup tooltip, the licence inventory and the notices name
+the new file. The notices were generated again from a built wheel with
+`packaging/legal/licences.py`; only the MSFC line changed.
+
+The regression baseline was compared first for every template. 27 of
+them differ. Template 31 was not run, because the Eros shape model is
+not installed in this container; it has drag off and no lifetime.
+`--write` then rewrote only those 27, and gave the same counts of
+differences. Each difference was read with a script that compares the
+old and new files leaf by leaf. Only the lifetimes, the runs that start
+in 2030, the batch spreads of the Monte Carlo templates, and the file
+name in the notes change. The largest changes: template 18's satellite
+with its own drag coefficient re-enters after 331.0 days (was 327.6),
+template 44's after 314.1 and 232.3 days (were 311.5 and 229.8), and
+the mean semi-major axis of a run moves by 0.33 m at most (template 18).
+More templates change than in #264 (16) because the templates added
+since then (33 to 45) fly in 2030 too.
+
+Some numbers outside the baseline also moved, and the texts that give
+them were updated with the new measured values: the `lifetime` output
+of template 22 (2047-04-09, 17.27 years), the altitude sweep of
+`examples/` (2.67 years at 400 km), the differential-drag example (30
+burns instead of 36) and template 45's description (December 2026,
+about 7.4 km at the 50th percentile). The full local test suite found
+one more: template 37's batch now has 1 run, not 2, that loses more
+than R-DECAY-01's 19 m (estimate 0.033, bound 0.12; with the November
+file the same script gave 2, 0.067 and 0.168). Its description and its
+claims test now give 1 of 30. The table in `USER_MANUAL.md`
+for the differential-drag example still gave October's values; it now
+gives December's. The changes of templates 37 and 45 move their scenario hashes.
+The generator also rewrote template 03 with other last digits of three
+angles; that file was put back, as it is not part of this change.
+
+`tests/test_spaceweather.py` checks the December values (January 2030:
+74.0 sfu and Ap 10.8 at the 50th percentile, 78.7 and 15.5 at the
+95th; June 2027: 103.9 sfu; 185 months from June 2026).
+`tests/test_template_claims.py` reads the 95th-percentile values of
+January 2030 from the new file. One GUI fixture names the new file
+(`docs/ui/TEST_CHANGES.md`). Decisions SW-1 to SW-4 record the choices.
 ## Monte Carlo phase C, MC-C1a: maneuver execution errors (2026-12-07)
 
 On branch `feat/mc-phase-c` from `develop` at `b266037`. The second
