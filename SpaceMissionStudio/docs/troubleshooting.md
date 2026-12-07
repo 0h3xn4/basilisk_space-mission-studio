@@ -211,7 +211,7 @@ reason.
 |---|---|
 | `INFO ... Logging to ~/.spacemissionstudio/logs/...log` | Each command gives its log file. |
 | `INFO matplotlib.font_manager: ... generated new fontManager` | The first run makes a font cache, one time. |
-| `WARNING: space weather uses MSFC's prediction (nov2026f10-prd.txt), 50th percentile F10.7 and Ap` | The run is after the end of the observed space weather, so the drag uses NASA MSFC's prediction. |
+| `WARNING: space weather uses MSFC's prediction (dec2026f10-prd.txt), 50th percentile F10.7 and Ap` | The run is after the end of the observed space weather, so the drag uses NASA MSFC's prediction. |
 | `WARNING: past 2041-10 MSFC's last 132 months repeat (ESA AD10 Sec. 5.9)` | A long lifetime estimate goes past the end of MSFC's prediction. The app repeats its last solar cycle. |
 | `N: Download is performed unsandboxed as root, as file '.../spacemissionstudio_<version>_amd64.deb' couldn't be accessed by user '_apt'` | apt shows this notice when its user `_apt` cannot read the folder of the `.deb`, for example your home folder. The installation is correct. To prevent the notice, copy the `.deb` to `/tmp` and install it from there. |
 

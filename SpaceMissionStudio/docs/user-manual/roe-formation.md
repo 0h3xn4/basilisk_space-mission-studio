@@ -124,9 +124,9 @@ decreases 3.5 m a day. It holds a 200 m helix 500 m behind for 3 days.
 
 | | Compensated | Not compensated |
 |---|---|---|
-| Along-track error after half a day | At most 20.2 m: its 20 m tolerance, and the overshoot until the burn takes it back | Up to 26.8 m |
-| Burns | 36 | 60 |
-| Delta-V | 0.038 m/s | 0.044 m/s |
+| Along-track error after half a day | At most 20.1 m: its 20 m tolerance, and the overshoot until the burn takes it back | Up to 26.7 m |
+| Burns | 30 | 57 |
+| Delta-V | 0.037 m/s | 0.044 m/s |
 
 Twin spacecraft see a decay that is too small to compensate (less than
 0.1 m a day). They fly as without the setting. **Scenario › Overview**

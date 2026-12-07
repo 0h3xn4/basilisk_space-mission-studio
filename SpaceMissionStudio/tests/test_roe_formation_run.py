@@ -210,12 +210,12 @@ def test_compensating_differential_drag_keeps_the_hold_in_tolerance(heavy_hold, 
     """With the compensation the heavy follower's mean longitude stays
     within its 20 m tolerance after the first half day, give or take the
     dead band's overshoot (the controller burns once the error is past the
-    tolerance: never 1 m beyond it, 20.2 m measured), the e and i vectors
+    tolerance: never 1 m beyond it, 20.1 m measured), the e and i vectors
     as in the twin hold, the relative semi-major axis within three times
     its; without it the mean longitude leaves the tolerance by more than
-    that (26.8 m measured). It also takes less delta-V (0.038 against
-    0.044 m/s over 3 days measured) and at most 70 % of the burns (36
-    against 60)."""
+    that (26.7 m measured). It also takes less delta-V (0.037 against
+    0.044 m/s over 3 days measured) and at most 70 % of the burns (30
+    against 57)."""
     _, name, result = heavy_hold
     error = np.abs(_after(_series(result, name, "roe_error"), 0.5))
     assert np.max(error[:, 1]) <= TOLERANCE_M[1] + _OVERSHOOT_M
