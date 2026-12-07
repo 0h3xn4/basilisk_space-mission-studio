@@ -334,7 +334,7 @@ About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR
   decisions updated.
 
 - **TR-R1b-17: Deep trace on three templates, and documents.** About 6
-  hours. After: TR-R1b-16, TR-R1a-28 (the how-to page). Goal: The ADCS template too; the how-to page
+  hours. After: TR-R1b-16, TR-R1a-28. Goal: The ADCS template too; the how-to page
   and the User Manual. Files: `tests/test_deep_trace.py`,
   `docs/user-manual/trace-a-number.md`. Tests: the tests. Done when: the
   tests above pass; the checks of `CLAUDE.md` pass; golden files
