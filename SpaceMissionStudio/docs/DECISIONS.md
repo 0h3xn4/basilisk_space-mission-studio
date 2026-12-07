@@ -9021,3 +9021,21 @@ numbers after them.
   note and the User Manual). **Why:** the page's numbers traced; the
   budget of the design note's example takes under 1 ms with its traces,
   so the GUI thread keeps PE-20.
+- **Decision TR-53: the Budgets area's action takes the current cell; the
+  data budget has no page.** On the Power, Mass and Pointing pages each
+  table has "How was this computed?" without a hover icon, as the
+  propellant budget's table. The current cell picks the figure: a
+  flow's column its flow, a line's percent or kilograms, a
+  requirement's mean, deviation, value, margin or status, a term's
+  share, mean or deviation. A cell of an input (an average, a duty
+  cycle, a limit, a probability) gives the row's main figure. The mass
+  totals' labels have the action; the limit and the power budget's
+  "Computed with" values are inputs, listed in the coverage test's
+  `NOT_TRACED` with their reason, as is a note that starts with a count.
+  The Equipment page shows inputs only, so the coverage test does not
+  claim it. The app has no data budget page: the data totals are a
+  run's, and the command line prints them. Their traces had no ids; now
+  they are `data/<spacecraft>/<key>`. The "Data lost" source keeps its
+  text, so `run --explain` prints the same. **Why:** the slice's goal
+  read against the code; a new page of run results in a design area is
+  a workflow choice for the owner.

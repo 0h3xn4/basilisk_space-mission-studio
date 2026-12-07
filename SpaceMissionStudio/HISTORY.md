@@ -23928,3 +23928,16 @@ correlated group's sum as one term, and each group has its own trace.
 The first run of the new test failed on a hand value: the section with
 the added contributors no longer gives the hand case's 29.6 arcsec, so
 the test reads that value from the plain section.
+
+**TR-R1b-04, the Budgets area.** The backlog names "the data budget
+page", but the app has none: `engine.data_budget` reads a run's totals,
+which the command line prints, and its five traces were there already.
+The slice gives them ids and puts the action on every computed number
+of the Budgets area. Each table's provider reads the current cell
+through the table's proxy, so a sorted table still finds its row. The
+coverage test claims the Power, Mass and Pointing pages. Its first run
+found the power budget's "Computed with" values, the mass limit and
+two notes that start with a count; each is now in `NOT_TRACED` with
+its reason. A first version of the cell test asked column 3 of the
+totals for the system margin; column 3 is the load with the unit
+margins, so the test asks column 4.

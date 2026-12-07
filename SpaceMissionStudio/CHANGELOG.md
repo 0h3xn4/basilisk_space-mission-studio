@@ -116,6 +116,13 @@ fixes bugs.
   trace, in arcsec as the page shows them. A periodic contributor's
   share shows the window rule with its period and window; a correlated
   group shows its own sum before the root-sum-square.
+- **Ask the Budgets area how it got its numbers** (TR-R1b-04).
+  Right-click a figure on the Power, Mass or Pointing page, or select it
+  and press `Ctrl+Shift+I`, and choose **How was this computed?**: the
+  Calculation panel opens the trace of that very cell, whether it is a
+  bus's source power, a line's growth allowance or a requirement's
+  margin. The mass totals under the table answer too. The data totals
+  of a run now carry stable ids in their traces as well.
 
 ## 2.20.0 (2026-12-07)
 

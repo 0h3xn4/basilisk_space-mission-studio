@@ -42,6 +42,7 @@ These numbers have their calculation trace:
 
 - the numbers of the propellant budget, of the orbital lifetime and of
   the link budget;
+- the figures of the mass, power and pointing error budgets;
 - the headline figures of a run, its data totals and its power at the
   time cursor;
 - the events of a run.
@@ -61,13 +62,15 @@ run.
 | **Run › End of Life** | Click **Show calculation** |
 | **Results › Dashboard** | Click **Show calculation** (the link, the **Power** card) |
 | **Timeline** | Select an event and click **Show calculation** |
+| **Budgets › Power, Mass, Pointing** | Right-click a figure and click **How was this computed?**, or press `Ctrl+Shift+I` |
 | **Results › Overview** | Click a card |
 
 Each page has a section "How each ... was computed":
 [Reading a run's results](reading-results.md),
 [Propellant budget](propellant-budget.md),
-[Orbital lifetime](lifetime.md) and
-[RF link, data handling and power](link-data-and-power.md). The other
+[Orbital lifetime](lifetime.md),
+[RF link, data handling and power](link-data-and-power.md) and
+[Analyses built on the 3D model](model-analyses.md). The other
 models have no trace yet (the transparency plan, Phase 4).
 
 **One set of physical constants:** every calculation uses Basilisk's

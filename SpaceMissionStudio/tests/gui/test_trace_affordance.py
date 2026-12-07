@@ -549,6 +549,50 @@ def _plots_page(qtbot):
     return page
 
 
+def _power_page(qtbot):
+    import budgets_fixtures as fx
+
+    from spacemissionstudio.gui.budgets_area import PowerPage
+
+    scenario = fx.scenario()
+    page = PowerPage()
+    qtbot.addWidget(page)
+    page.set_spacecraft(scenario.spacecraft[0], scenario)
+    return page
+
+
+def _mass_page(qtbot):
+    import budgets_fixtures as fx
+
+    from spacemissionstudio.gui.budgets_area import MassPage
+    from spacemissionstudio.schema.scenario import MassBudgetConfig
+
+    scenario = fx.scenario(template=fx.MODEL_TEMPLATE)
+    scenario.spacecraft[0].model.mass_budget = MassBudgetConfig(system_margin_percent=20.0, mass_limit_kg=80.0,
+                                                                limit_source="a test limit")  # [%], [kg]
+    page = MassPage()
+    qtbot.addWidget(page)
+    page.set_spacecraft(scenario.spacecraft[0], scenario)
+    return page
+
+
+def _pointing_page(qtbot):
+    import json
+
+    import budgets_fixtures as fx
+    from test_pointing_budget import _POINTING, _section_with_pointing
+
+    from spacemissionstudio.gui.budgets_area import PointingPage
+
+    scenario = _section_with_pointing(json.loads(json.dumps(_POINTING)))
+    page = PointingPage()
+    qtbot.addWidget(page)
+    page.set_spacecraft(scenario.spacecraft[0], scenario)
+    qtbot.waitUntil(lambda: page.budget is not None and not page._compute_timer.isActive(), timeout=5000)
+    assert fx  # the fixtures' module, imported for the section
+    return page
+
+
 #: Each page of R1a's scope that shows computed numbers (design section 6, R1a's result): how to show it
 #: with numbers, and the widgets that must have the action besides its labels (the tables, the plots).
 CLAIMS = {
@@ -558,6 +602,11 @@ CLAIMS = {
     "Dashboard": (_dashboard_page, ()),
     "Timeline": (_timeline_page, ("table.view",)),
     "Plots": (_plots_page, ("readout.table", "web_view")),
+    # R1b (TR-R1b-04): the Budgets area's pages that compute; Equipment shows inputs only.
+    "Budgets › Power": (_power_page, ("totals_table.view", "items_table.view", "subsystems_table.view",
+                                      "buses_table.view")),
+    "Budgets › Mass": (_mass_page, ("table.view",)),
+    "Budgets › Pointing": (_pointing_page, ("results_table.view", "terms_table.view")),
 }
 
 #: A number shown without the action, by page and name, with the reason.
@@ -570,6 +619,17 @@ NOT_TRACED = {
     ("Dashboard", "sim_time_label"): "the time of the samples shown, not a computed number",
     ("Timeline", "summary_label"): "a count of the events in the table, each row with its trace, and why a kind "
                                    "has none",
+    # R1b (TR-R1b-04): the inputs the budgets show beside their figures; each figure's trace names them.
+    **{("Budgets › Power", f"Computed with: {name}"): "an input of the budgets section, not computed: the traces "
+                                                      "that use it name it with its field"
+       for name in ("power margin, maturity existing", "power margin, maturity estimated", "system power margin",
+                    "distribution loss", "converter efficiency, bus main")},
+    ("Budgets › Mass", "Totals: Launch mass limit"): "an input (model.mass_budget.mass_limit_kg), not computed: the "
+                                                     "headroom's trace names it",
+    ("Budgets › Mass", "3 equipment list item(s) are not in the 3D model (mass_in_model false): the run's dry mass, "
+                       "from the model, leaves them out"): "a note, not a number: it starts with a count of lines",
+    ("Budgets › Mass", "1 line(s) of unknown mass (a placeholder): the totals leave them out and are incomplete: "
+                       "harness"): "a note, not a number: it starts with a count of lines",
 }
 
 #: Labels that hold digits but no number of a result: a heading, an instruction or an empty state.
@@ -632,3 +692,70 @@ def test_every_number_of_r1as_pages_has_the_action_or_a_reason(qtbot, name):
     assert not missing, f"{name}: numbers without the action or a reason: {missing}"
     stale = [number for page_name, number in NOT_TRACED if page_name == name and number not in found]
     assert not stale, f"{name}: NOT_TRACED names numbers the page does not show: {stale}"
+
+
+# -- the Budgets area (TR-R1b-04) -------------------------------------------------------------------------------------
+
+def _at(table, row: int, column: int):
+    """Make the table's cell (``row``, ``column`` of its model) the current one."""
+    table.view.setCurrentIndex(table.proxy.mapFromSource(table.model.index(row, column)))
+
+
+def test_a_budget_cell_opens_the_trace_of_its_figure(qtbot):
+    """On the Power, Mass and Pointing pages the current cell picks the
+    figure: a column of a flow its flow, a line's percent or kilograms, a
+    requirement's margin, a term's share; a column of an input gives the
+    row's main figure. Each explanation holds the budget's other traces,
+    so the inputs open."""
+    from spacemissionstudio.gui import trace_affordance
+
+    power = _power_page(qtbot)
+    mode = power.budget.modes[0].mode
+    _at(power.totals_table, 0, 4)  # Mode, Duty, Load, With unit margins, With system margin
+    explained = trace_affordance.explanation_for(power.totals_table.view)
+    assert explained.traces[0].id == f"power/{power.budget.spacecraft}/{mode}/average/system_margined"
+    assert len(explained.traces) == len(power.budget.traces)
+    _at(power.totals_table, 0, 8)
+    assert trace_affordance.explanation_for(power.totals_table.view).traces[0].id.endswith(f"{mode}/peak/source_margined")
+    item = power._mode().rows[0].item
+    _at(power.items_table, 0, 9)
+    assert trace_affordance.explanation_for(power.items_table.view).traces[0].id.endswith(f"/item/{item}/margined")
+    _at(power.items_table, 0, 5)  # the average: an input, so the effective power
+    assert trace_affordance.explanation_for(power.items_table.view).traces[0].id.endswith(f"/item/{item}/effective")
+    _at(power.buses_table, 0, 6)
+    assert trace_affordance.explanation_for(power.buses_table.view).traces[0].id.endswith("/average/source_margined")
+
+    mass = _mass_page(qtbot)
+    _at(mass.table, 0, 5)
+    assert trace_affordance.explanation_for(mass.table.view).traces[0].id.endswith("/line/0/growth_percent")
+    _at(mass.table, 0, 6)
+    assert trace_affordance.explanation_for(mass.table.view).traces[0].id.endswith("/line/0/growth_kg")
+    headroom = mass.totals_sheet.value_label("Headroom")
+    assert trace_affordance.explanation_for(headroom).traces[0].id.endswith("/headroom")
+
+    pointing = _pointing_page(qtbot)
+    _at(pointing.results_table, 0, 9)
+    first = trace_affordance.explanation_for(pointing.results_table.view).traces[0]
+    assert first.id.endswith("/APE x/margin") and first.unit == "[arcsec]"
+    pointing.results_table.view.selectRow(0)
+    _at(pointing.terms_table, 0, 4)
+    assert trace_affordance.explanation_for(pointing.terms_table.view).traces[0].id.endswith(
+        f"/APE x/term/{pointing.budget.results[0].terms[0].contributor}/share")
+
+
+def test_the_budgets_area_sends_its_pages_explanations(qtbot):
+    """BudgetsViews passes a page's explanation on (the window connects
+    it to the Calculation panel, as the other pages')."""
+    from spacemissionstudio.gui import trace_affordance
+    from spacemissionstudio.gui.budgets_area import BudgetsViews
+
+    import budgets_fixtures as fx
+
+    views = BudgetsViews()
+    qtbot.addWidget(views)
+    scenario = fx.scenario()
+    views.mass_page.set_spacecraft(scenario.spacecraft[0], scenario)
+    with qtbot.waitSignal(views.calculation_requested, timeout=2000) as sent:
+        assert trace_affordance.request(views.mass_page.totals_sheet.value_label("= Launch mass"))
+    assert sent.args[0].traces[0].id.endswith("/launch_mass")
+    assert sent.args[0].title == f"Mass budget: {scenario.spacecraft[0].name}"
