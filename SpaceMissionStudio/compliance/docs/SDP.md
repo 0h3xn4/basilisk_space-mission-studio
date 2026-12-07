@@ -68,11 +68,12 @@ The objectives, in order:
 
 No project master schedule exists. Development is continuous and driven by
 the user's requests. Releases are made when the user decides, tagged, not
-signed (decision 11). The current release is 2.20.0, published on 2026-12-07.
+signed (decision 11). The current release is 2.21.0, prepared on 2026-12-07.
 The table gives each release with its date, newest first.
 
 | Release | Date | Contents |
 |---|---|---|
+| 2.21.0 | 2026-12-08 | Trace every number, the Trace panel: "How was this computed?" on the results pages, the plots and the Dashboard, sources that open, a trace saved as a file, and a test that keeps every number explained. The project file (`.smsproj`) on the command line and in the app. The pointing budget's errors measured from a run (scope C). The PDF editions attached to each release. NASA MSFC's December 2026 prediction, and the bundled space weather refreshed. The scenario file is still at schema version 8. |
 | 2.20.0 | 2026-12-07 | Trace every number, first part: trace record version 2 with the equation catalogue, the lineage of every series, the trace of a plot point, "How was this computed?" and "Why this value?" in the Calculation panel. The 22 PDF editions in `docs/pdf`, with the fifteen other ECSS documents. The bundled space weather refreshed. The scenario file is still at schema version 8. |
 | 2.19.0 | 2026-12-01 | Sensor faults that reach the flight software. Save As that copies a scenario's own files. The strict field test with its fixes. The documents as PDF editions. The scenario file is still at schema version 8. |
 | 2.18.0 | 2026-11-30 | The operations form (Scenario › Operations, no feature hidden). A gyroscope's angle error from the time between attitude fixes in the pointing budget: the budgets section at its own version 3, which 2.17.0 and earlier do not open. The User Manual, the reference pages, the API page and the developer documents in Simplified Technical English. The scenario file is still at schema version 8. |
@@ -181,7 +182,7 @@ Incremental development on the `develop` line.
 - **Versioning:** semantic version (`MAJOR.MINOR.PATCH`) in
   `spacemissionstudio/__init__.py`, `pyproject.toml` and the Inno Setup
   script, set at release (`docs/developer/releasing.md`); the current
-  release is 2.20.0, and the code is at 2.20.0.
+  release is 2.21.0, and the code is at 2.21.0.
 - **Processes covered:**
   - requirements: SRS;
   - design: SDD;

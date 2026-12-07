@@ -435,10 +435,14 @@ def _pdf_objects(pdf: Path) -> bytes:
     raw = pdf.read_bytes()
     parts = [raw]
     for stream in re.findall(rb"stream\r?\n(.*?)(?:\r?\n)?endstream", raw, re.DOTALL):
-        try:
-            parts.append(zlib.decompress(stream))
-        except zlib.error:
-            continue
+        # A stream whose data ends with the byte 0x0A loses it to the
+        # optional line break of the pattern: try it with that byte again.
+        for data in (stream, stream + b"\n"):
+            try:
+                parts.append(zlib.decompress(data))
+                break
+            except zlib.error:
+                continue
     return b"\n".join(parts)
 
 
