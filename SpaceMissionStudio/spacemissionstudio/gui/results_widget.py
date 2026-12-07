@@ -2274,7 +2274,7 @@ class ResultsWidget(QWidget):
     def export_all(self, folder: Path, fmt: str = "png") -> None:
         """Every shown plot as ``fmt`` (png or svg) into ``folder``, numbered
         in grid order, with each plot's series as CSV and the run's
-        provenance (U-29). Rendering is asynchronous: the files are written
+        provenance (U-29) and ``trace.json`` (TR-R1a-24). Rendering is asynchronous: the files are written
         when the page answers (see :meth:`_on_save_plot_png`)."""
         if not self.figures or self._png_poll_state is not None:
             return
@@ -2312,7 +2312,7 @@ class ResultsWidget(QWidget):
         def job(step) -> tuple[int, int]:
             out_dir = Path(folder)
             out_dir.mkdir(parents=True, exist_ok=True)
-            total = len(urls) + len(series) + (provenance is not None)
+            total = len(urls) + len(series) + 1 + (provenance is not None)
             for index, url in enumerate(urls):
                 step(index, total)
                 content = decode(url, fmt, provenance)
@@ -2324,6 +2324,11 @@ class ResultsWidget(QWidget):
             for index, (name, one) in enumerate(series):
                 step(len(urls) + index, total)
                 one.to_csv(output_path(out_dir, f"{name}.csv"))
+            if result is not None:  # how the run's numbers were computed (TR-R1a-24, ICD 5.3.3.11)
+                from ..engine import events, trace_export
+
+                step(len(urls) + len(series), total)
+                trace_export.write(out_dir, result, events.extract_events(result))
             if provenance is not None:  # last: a test waits for it
                 step(total - 1, total)
                 (out_dir / "provenance.json").write_text(json.dumps(record, indent=2))

@@ -3177,6 +3177,18 @@ thing as before.
 
 No test changed how it reaches a widget.
 
+## trace.json from the app (2026-12-07)
+
+One existing test lists one more file (slice TR-R1a-24, decision
+TR-38): **Export all** writes `trace.json` too. The test checks every
+file it checked before, and the new one.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `tests/gui/test_plot_workspace.py::test_export_all_writes_every_plot_its_data_and_the_provenance` | the folder holds the two images, the two CSV files and `provenance.json` | the same files and `trace.json` | Export all writes how the run's numbers were computed (ICD 5.3.3.11) |
+
+No test changed how it reaches a widget.
+
 ## Release 2.20.0: the space weather refreshed (2026-12-06)
 
 The bundled CelesTrak file of 2026-12-06 has observations to 2026-12-05.

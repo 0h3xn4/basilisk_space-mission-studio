@@ -133,6 +133,11 @@ fixes bugs.
   from it. Older run folders still open; where they lack the file, the
   lineage is worked out again from the series' names. ICD section
   5.3.3.11 describes the file and its JSON schema.
+- **The app saves trace.json too** (TR-R1a-24). Results › Plots ›
+  **Export all** now puts `trace.json` beside the plots, their CSV files
+  and `provenance.json`, and the Exports page says so for Export all and
+  the reproduction bundle. The app's saved runs keep it, so a run you
+  open again from Run history shows the lineage it recorded.
 - **`spacemissionstudio project export` and `project import`**
   (PROJ-03). `project export FOLDER` writes the scenarios of a folder to
   `FOLDER/<name>.smsproj` (`--out` for another file, `--results` for

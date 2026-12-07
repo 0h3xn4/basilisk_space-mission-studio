@@ -9053,6 +9053,17 @@ Design `docs/developer/transparency-design.md` sections 5.4 and 7.
   lists it among the run's files (ICD 5.3.1.4 says so). **Why:** the
   design's section 5.5; one record of the figures, the series and the
   equations lets a reader check a run without the app.
+- **Decision TR-38: trace.json from the app.** **Export all** writes
+  `trace.json` in its worker, after the CSV files and before
+  `provenance.json` (which stays the last file, as a test waits for
+  it), with the run's events, as `run --out-dir` does. The app's run
+  save is the run store's (`run_history` calls `run_store.save`, which
+  writes it since TR-R1a-23) and the bundle is
+  `reproduction.export_bundle`'s, so `gui/run_worker.py` does not
+  change. The Exports page's rows of Export all and the bundle name the
+  file. `tests/gui/test_plot_workspace.py`'s Export all test lists one
+  more file (`docs/ui/TEST_CHANGES.md`). **Why:** one writer for the
+  file; the app's exports hold what the command line's run folder holds.
 
 ## The project file, PROJ-03: the command line and the ICD (2026-12-07)
 
