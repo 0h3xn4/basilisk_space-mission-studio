@@ -6,7 +6,9 @@
 
 The owner asked for it on 2026-11-29 and confirmed its defaults on 2026-11-30: the extension `.smsproj`; the results off by default (a checkbox at export); several scenarios per project (the scenarios of one folder). The installed reference data stays out; its SHA-256 goes in the manifest. Save As already copies a scenario's own files (`scenario_files.py`, SAF-1 to SAF-6): the export uses its list and its copy rules.
 
-- **PROJ-04: Project file: in the app.** About 8 hours. After: PROJ-03.
+- **In progress** (branch feat/proj-04-in-app, 2026-12-07) — the weekly
+  run skips it. **PROJ-04: Project file: in the app.** About 8 hours.
+  After: PROJ-03.
   Goal: File › **Export Project...** (a checkbox for the results) and
   File › **Import Project...** (a folder chosen), in workers, also in
   the command palette; the import's report as a `NoteList`. Files:
