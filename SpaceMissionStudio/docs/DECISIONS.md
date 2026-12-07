@@ -8925,4 +8925,19 @@ Design `docs/developer/transparency-design.md` sections 5.4 and 7.
   the series was recorded, and the lineage. **Why:** the plots are one
   web page; the mode bar is Plotly's own place for a plot's tools, and
   it shows only on hover ("calm by default").
+- **Decision TR-31: the coverage test finds the numbers itself.**
+  `tests/gui/test_trace_affordance.py` has `CLAIMS`, one entry for each
+  page of R1a's scope that shows computed numbers: Results › Overview,
+  the Propellant budget, End of Life, the Dashboard, the Timeline and
+  the Plots. The test shows each page with a result and finds each
+  visible label whose text starts with a number. Each one must have the
+  action (itself or a widget that holds it) and give an explanation, or
+  be in `NOT_TRACED` with a reason. The tables and the plots, which
+  hold no number labels, are named in `CLAIMS` and must have the action.
+  An entry of `NOT_TRACED` that the page no longer shows, or that has
+  the action now, fails the test. Four numbers have a reason: the
+  budget's total delta-V and specific impulse, the Dashboard's sim time
+  and the Timeline's count of events. **Why:** a number added to a page
+  later fails the test until it has the action or a reason, as
+  `test_field_editability.py` does for the fields.
 

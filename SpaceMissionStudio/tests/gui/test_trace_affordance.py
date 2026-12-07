@@ -459,3 +459,176 @@ def test_the_mode_bar_button_is_on_the_drawn_plot_and_sends_the_lineage(qtbot):
         widget.web_view.page().runJavaScript(
             f"document.querySelector('.modebar-btn[data-title=\"{plot_page.LINEAGE_TITLE}\"]').click();")
     assert sent.args[0].traces[0].kind == "series"
+
+
+# -- coverage: every number of R1a's pages has the action, or a reason (TR-R1a-17) -------------
+
+def _overview_page(qtbot):
+    from test_results_overview import _result
+
+    from spacemissionstudio.gui.results_overview import ResultsOverview
+
+    page = ResultsOverview()
+    qtbot.addWidget(page)
+    with qtbot.waitSignal(page.summarized, timeout=10000):
+        page.set_run(_result(), "Run 1")
+    page.wait_for_worker()
+    return page
+
+
+def _budget_page(qtbot):
+    from test_calculation_panel import _budget_scenario, _no_reentry
+
+    from spacemissionstudio.engine import propellant_budget as pb
+    from spacemissionstudio.gui.budget_widget import BudgetWidget
+
+    scenario = _budget_scenario()
+    page = BudgetWidget()
+    qtbot.addWidget(page)
+    page.set_scenario(scenario)
+    page._show(pb.compute_budget(scenario, scenario.spacecraft[0].name, reentry_solver=_no_reentry))
+    return page
+
+
+def _end_of_life_page(qtbot):
+    from test_calculation_panel import _TEMPLATE_18
+
+    from spacemissionstudio.engine import lifetime
+    from spacemissionstudio.gui.lifetime_widget import LifetimeWidget
+    from spacemissionstudio.schema import load_scenario
+
+    scenario = load_scenario(_TEMPLATE_18)
+    scenario.space_weather.atmosphere_model = "exponential"
+    page = LifetimeWidget()
+    qtbot.addWidget(page)
+    page.set_scenario(scenario)
+    page._computed_for = scenario
+    page._show(lifetime.end_of_life(scenario, scenario.spacecraft[0].name, max_years=5.0))
+    return page
+
+
+def _dashboard_page(qtbot):
+    from test_mission_dashboard_widget import _result_set, _scenario
+
+    from spacemissionstudio.gui.mission_dashboard_widget import MissionDashboardWidget
+
+    page = MissionDashboardWidget()
+    qtbot.addWidget(page)
+    page.set_result(_result_set(active_mode=[1], pointing_error_deg=[5.0], has_access=[1], slant_range_m=[1.5e6],
+                                battery_charge_wh=[33.0], net_power_w=[-10.0]), _scenario())
+    return page
+
+
+def _timeline_page(qtbot):
+    from spacemissionstudio.engine.results import ResultSet, TimeSeries
+    from spacemissionstudio.gui.event_timeline_widget import EventTimelineWidget
+
+    t = np.arange(8, dtype=float) * 60.0  # [s]
+    result = ResultSet("burn")
+    result.add(TimeSeries("sat.station_keeping.burn_on", t, ("burn_on",),
+                          np.array([0, 0, 1, 1, 0, 0, 0, 0], dtype=float)[:, None]))
+    result.add(TimeSeries("sat.station_keeping.delta_v", t, ("cumulative_delta_v",),
+                          np.array([0, 0, 0, 0.3, 0.7, 0.7, 0.7, 0.7])[:, None], "m/s"))
+    page = EventTimelineWidget()
+    qtbot.addWidget(page)
+    page.set_result(result)
+    return page
+
+
+def _plots_page(qtbot):
+    from spacemissionstudio.gui.results_widget import ResultsWidget
+    from spacemissionstudio.gui.time_cursor import TimeCursor
+
+    page = ResultsWidget()
+    qtbot.addWidget(page)
+    cursor = TimeCursor(page)
+    page.set_time_cursor(cursor)
+    page.set_result(_readout_result())
+    page.show_series("sat.battery_charge")
+    cursor.set_time(120.0)  # [s]
+    return page
+
+
+#: Each page of R1a's scope that shows computed numbers (design section 6, R1a's result): how to show it
+#: with numbers, and the widgets that must have the action besides its labels (the tables, the plots).
+CLAIMS = {
+    "Results › Overview": (_overview_page, ()),
+    "Propellant budget": (_budget_page, ("table.view",)),
+    "End of Life": (_end_of_life_page, ()),
+    "Dashboard": (_dashboard_page, ()),
+    "Timeline": (_timeline_page, ("table.view",)),
+    "Plots": (_plots_page, ("readout.table", "web_view")),
+}
+
+#: A number shown without the action, by page and name, with the reason.
+NOT_TRACED = {
+    ("Propellant budget", "Totals: Delta-V"): "the sum of the rows' delta-V, each row with its trace; the budget "
+                                               "makes no trace of the sum (its set of traces is fixed, "
+                                               "tests/test_trace.py)",
+    ("Propellant budget", "Computed with: Specific impulse"): "an input of the scenario, not computed: the exhaust "
+                                                              "speed's trace names it with its source",
+    ("Dashboard", "sim_time_label"): "the time of the samples shown, not a computed number",
+    ("Timeline", "summary_label"): "a count of the events in the table, each row with its trace, and why a kind "
+                                   "has none",
+}
+
+#: Labels that hold digits but no number of a result: a heading, an instruction or an empty state.
+_NOT_A_NUMBER = ("Run 1",)
+
+
+def _looks_like_a_number(text: str) -> bool:
+    import re
+
+    return bool(re.match(r"^\s*[-+−>]?\s*(\d|\.\d)", text)) and text.strip() not in _NOT_A_NUMBER
+
+
+def _name_of(page, label) -> str:
+    """The name of a number on ``page``: its attribute, or its value sheet and row, or its text."""
+    from spacemissionstudio.gui.value_sheet import ValueSheet
+
+    for attribute, value in vars(page).items():
+        if value is label:
+            return attribute
+    for sheet in page.findChildren(ValueSheet):
+        for (row, _value, _unit), shown in zip(sheet.rows, getattr(sheet, "value_labels", [])):
+            if shown is label:
+                return f"{sheet.title_label.text()}: {row}"
+    return label.text()
+
+
+@pytest.mark.parametrize("name", [pytest.param(name, marks=pytest.mark.requires_basilisk) if name == "End of Life"
+                                  else name for name in CLAIMS])
+def test_every_number_of_r1as_pages_has_the_action_or_a_reason(qtbot, name):
+    """TR-R1a-17: on each page of R1a's scope, each label that shows a
+    number, and each table and plot that :data:`CLAIMS` names, has "How
+    was this computed?" (itself or the widget that holds it) and gives an
+    explanation, or is in :data:`NOT_TRACED` with its reason. Each entry
+    of NOT_TRACED is still on its page and still without the action."""
+    from PySide6.QtWidgets import QLabel
+
+    from spacemissionstudio.gui import trace_affordance
+
+    build, widgets = CLAIMS[name]
+    page = build(qtbot)
+    for path in widgets:
+        widget = page
+        for part in path.split("."):
+            widget = getattr(widget, part)
+        assert trace_affordance.has_action(widget), f"{name}: {path}"
+    found, missing = set(), []
+    for label in page.findChildren(QLabel):
+        if not label.isVisibleTo(page) or not _looks_like_a_number(label.text()):
+            continue
+        number = _name_of(page, label)
+        found.add(number)
+        owner = trace_affordance._owner(label)
+        if owner is None:
+            if (name, number) not in NOT_TRACED:
+                missing.append(f"{number} ({label.text()})")
+            continue
+        assert (name, number) not in NOT_TRACED, f"{name}: {number} has the action; drop it from NOT_TRACED"
+        assert trace_affordance.explanation_for(label) is not None, f"{name}: {number} gives no explanation"
+    assert found or widgets, f"{name}: no number found"
+    assert not missing, f"{name}: numbers without the action or a reason: {missing}"
+    stale = [number for page_name, number in NOT_TRACED if page_name == name and number not in found]
+    assert not stale, f"{name}: NOT_TRACED names numbers the page does not show: {stale}"

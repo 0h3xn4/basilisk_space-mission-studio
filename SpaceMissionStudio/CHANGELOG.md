@@ -83,6 +83,10 @@ fixes bugs.
   has a small calculator, **How was this series made?**, which opens the
   series' lineage: the Basilisk module and message it was recorded
   from, the task and the rate, and what configures it.
+- **A test keeps every number explained** (TR-R1a-17). It opens each
+  page of results that this work covers and checks that every number on
+  it offers **How was this computed?**, or is on a short list with the
+  reason why not. A number added later without the action fails it.
 
 ## 2.20.0 (2026-12-07)
 
