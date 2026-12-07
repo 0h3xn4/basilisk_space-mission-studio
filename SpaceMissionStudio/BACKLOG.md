@@ -155,18 +155,6 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   tag.
 
 - **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
-  weekly run skips it. **TR-R1a-27: Discoverability: first use.** About
-  6 hours. After: TR-R1a-26. Goal: The Mission guide lists Trace and
-  names one number of the open template to trace; after the first run,
-  one toast "Click any number or plot point to see how it was computed
-  (Ctrl+Shift+I)", once per user (a setting). The templates'
-  descriptions do not change (design section 9: their hashes stay).
-  Files: `gui/mission_guide.py`, `gui/settings_page.py`. Tests:
-  `tests/gui/test_mission_guide.py`; a toast test that shows it once.
-  Done when: the tests above pass; the checks of `CLAUDE.md` pass;
-  golden files unchanged; CHANGELOG and decisions updated.
-
-- **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
   weekly run skips it. **TR-R1a-28: Documents of R1a.** About 8 hours.
   After: TR-R1a-22, TR-R1a-25, TR-R1a-27. Goal:
   `docs/user-manual/trace-a-number.md` (a how-to), the User Manual
@@ -1147,6 +1135,10 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R1a-27: Discoverability: first use.** Done on
+  `tr-r1a/inspector-and-report` at `e3c2707` (2026-12-07, decision
+  TR-41). The guide's Trace step names the run length; one toast after
+  the first run, once per user.
 - **TR-R1a-26: Discoverability: names, keys, help page.** Done on
   `tr-r1a/inspector-and-report` at `f216935` (2026-12-07, decision
   TR-40). View > Trace, the palette words, Help > How SpaceMissionStudio
