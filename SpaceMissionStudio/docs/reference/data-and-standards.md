@@ -154,10 +154,10 @@ The file in the package (updated 2026-11-19; <https://celestrak.org/SpaceData/>)
 holds the observed daily F10.7 and Ap from 1957-10-01, and CelesTrak's
 45-day forecast.
 
-After that, solar activity comes from NASA MSFC's November 2026
+After that, solar activity comes from NASA MSFC's December 2026
 prediction, as ESA's AD10 guideline (EOP-FM/2024-07-177, Sec. 5.9)
 specifies. The package also includes this prediction: F10.7 and Ap at
-the 95th, 50th and 5th percentiles, from 2026-05 to 2041-10. After
+the 95th, 50th and 5th percentiles, from 2026-06 to 2041-10. After
 2041-10, the last 132 months repeat.
 
 "Solar activity" selects the column:

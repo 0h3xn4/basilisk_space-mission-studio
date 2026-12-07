@@ -48,6 +48,28 @@ fixes bugs.
   or file ends with exit status 1 and writes nothing. The ICD describes
   the file and its manifest (5.3.1.4).
 
+### Changed
+
+- **NASA MSFC's December 2026 solar-cycle prediction replaces
+  November's.** Drag beyond CelesTrak's daily forecast now comes from
+  `dec2026f10-prd.txt`, which starts in June 2026 and still runs to
+  October 2041. It predicts a slightly quieter Sun for the next few
+  years (January 2030 at the 50th percentile: F10.7 74.0 sfu and Ap
+  10.8, were 74.1 and 11.3); from December 2031 on the two issues agree.
+  So orbits decay a little more slowly. Runs in 2030 move by a third of
+  a metre of semi-major axis at most. Lifetimes move more: after a
+  year, perigee ends up 1 m to 0.5 km higher in most templates
+  and 1.9 km higher in LEO station keeping, whose satellite, with its
+  own drag coefficient, now re-enters after 331.0 days instead of 327.6.
+  Template 22's satellite re-enters a day later (2047-04-09). The
+  formation follower with three times its chief's drag area now needs
+  30 burns instead of 36 to hold its tolerance, and in template 37's
+  batch only 1 of 30 runs now loses more than 19 m (was 2). Template
+  45's description names the new issue. Every change is listed in
+  [`docs/changes.md`](docs/changes.md). A study that set its own file
+  under **MSFC prediction** is not affected. This closes known limit
+  K-55.
+
 ## 2.20.0 (2026-12-07)
 
 SpaceMissionStudio 2.20.0 is the first step towards making every number

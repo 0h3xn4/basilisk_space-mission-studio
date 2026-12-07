@@ -527,9 +527,11 @@ K-52, K-53 and K-54 are closed in 2.20.0.
 |  | Limitation (2026-12-01, found by the strict field test of #355): on a spacecraft's Thermal model, Add put an empty row in a table (nodes, faces, conductors, heat pipes and the others). |  |  |
 |  | The row did not validate until the user filled in its values. |  |  |
 |  | A row that needs a node or a 3D model that is not there is not added; the status line says what to add first |  |  |
-| K-55 | Limitation (2026-12-06): the bundled NASA MSFC solar-cycle prediction is the November 2026 issue (`nov2026f10-prd.txt`). | Drag after CelesTrak's daily forecast uses the November 2026 prediction unless the study sets its own file (**MSFC prediction**, Scenario › Environment) | `spacemissionstudio/data/spaceweather/README.md`; `CHANGELOG.md` 2.20.0, Known limits; K-33 |
+| K-55 | Closed on `develop` (2026-12-07) by the owner's decision (SW-1): the next release bundles the December 2026 issue (`dec2026f10-prd.txt`). | Up to 2.20.0: drag after CelesTrak's daily forecast uses the November 2026 prediction unless the study sets its own file (**MSFC prediction**, Scenario › Environment) | `spacemissionstudio/data/spaceweather/README.md`; `CHANGELOG.md` 2.20.0, Known limits, and Unreleased, Changed; `docs/changes.md`; K-33 |
+|  | Limitation (2026-12-06): the bundled NASA MSFC solar-cycle prediction is the November 2026 issue (`nov2026f10-prd.txt`). |  |  |
 |  | The December 2026 issue (`dec2026f10-prd.txt`) was published before 2.20.0 was prepared. |  |  |
-|  | As for K-33, a new issue moves the drag of the runs after CelesTrak's forecast, so adopting it is the owner's decision, not taken for the release |  |  |
+|  | As for K-33, a new issue moves the drag of the runs after CelesTrak's forecast, so adopting it is the owner's decision, not taken for the release. |  |  |
+|  | Closed by the owner's decision on 2026-12-07: the bundled prediction is the December 2026 issue. The lifetimes over a year move (template 18's satellite with its own drag coefficient re-enters after 331.0 days, was 327.6), and the runs in 2030 by at most 0.33 m of mean semi-major axis (`docs/changes.md`) |  |  |
 
 **Waivers and deviations:** D-01 to D-13 (RD4). D-08 to D-13 are signed; D-01 to D-07
 are not (decision 14, H08).
