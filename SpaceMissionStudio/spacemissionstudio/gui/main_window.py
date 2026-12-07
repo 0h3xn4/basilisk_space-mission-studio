@@ -3530,6 +3530,7 @@ class MainWindow(QMainWindow):
             self._keep_run(result, cancelled=False)
             self.lifetime_widget.set_last_run(self._last_run_scenario, result)
             self.budget_widget.set_last_run(self._last_run_scenario, result)
+            self.budgets_views.pointing_page.set_last_run(result, f"Run {number}")
             self._set_model_analyses_tab(self._last_run_scenario, result)
             self.thermal_widget.set_run(self._last_run_scenario, result, self._scenario_dir())
             self.plan_widget.set_run(self._last_run_scenario, result, self._scenario_dir())
