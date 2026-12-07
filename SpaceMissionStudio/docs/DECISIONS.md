@@ -8659,3 +8659,31 @@ Four items of the backlog, done together.
   its two hashes on 2026-12-01 (`docs/changes.md`). The generator's text
   (`scripts/_template_descriptions.py`) is the same. **Why:** the old
   note asked for work that Save As now does.
+
+## PDF editions with each release, REL-PDF-01: the release workflow (2026-12-07)
+
+The backlog item REL-PDF-01 (decision PDF-23).
+
+- **Decision PDF-24: the Linux job takes the PDFs, and
+  `build_pdf_docs.py --list` names them.** A new step of the Linux job
+  of `.github/workflows/spacemissionstudio-release.yml` reads the names
+  from `scripts/build_pdf_docs.py --list` (no PDF tool needed: the list
+  uses the standard library only), checks that each one is in
+  `docs/pdf/` of the tagged commit and only then copies them to `dist/`.
+  One missing PDF stops the job before any file is copied, so the
+  release attaches no partial set. `SHA256SUMS-linux` lists them with
+  the Linux packages, as the item asks; no third checksum file is made.
+  The attach job counts them against the same list, attests them with
+  the other files (Sigstore build provenance), attaches them and counts
+  them before it publishes. **Why:** one list of documents, in one
+  place; the checksums go to the file users already check.
+- **Decision PDF-25: the first release is the test release.** The item
+  asks for a dry run by hand (`workflow_dispatch` without publish). The
+  workflow's dispatch needs an existing tag and replaces the files of
+  that tag's release, so a dry run on a published release would change
+  its files. A backlog run makes no tag by hand. Thus the run tests the
+  step with bash in `tests/test_release_workflow.py` (every listed PDF
+  copied byte for byte; one missing PDF stops the step), and the next
+  release made by the tag workflow is the test release that shows the
+  PDFs and their checksums. **Why:** no published release changes for a
+  test.

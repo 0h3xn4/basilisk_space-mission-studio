@@ -10,6 +10,15 @@ fixes bugs.
 
 ## Unreleased
 
+### Added
+
+- **The PDF editions come with each release** (REL-PDF-01). The release
+  workflow now attaches the 22 PDFs of `docs/pdf/` of the tagged commit
+  to the GitHub release, with their checksums in `SHA256SUMS-linux` and
+  a signed build provenance. The runner builds none of them: they are
+  the files the release pull request rebuilt and checked. If one is
+  missing, the release stops and attaches nothing.
+
 ## 2.20.0 (2026-12-07)
 
 SpaceMissionStudio 2.20.0 is the first step towards making every number
