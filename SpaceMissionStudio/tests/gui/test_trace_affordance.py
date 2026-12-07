@@ -55,11 +55,11 @@ def test_the_panel_shows_the_catalogue_entry_the_model_and_the_code(panel):
     from spacemissionstudio.gui.calculation_panel import Explanation
 
     panel.explain(Explanation("Power", [_v2_trace()]))
-    text = panel.catalogue_label.text()
-    assert "Solar panel efficiency, yearly rate (power.degradation_yearly_rate)" in text
-    assert "docs/models/link-data-and-power.md#solar-array-degradation-degradation" in text
-    assert "Model: power.degradation = yearly_rate" in text
-    assert "Computed by: test_trace_affordance._v2_trace" in text
+    assert "Solar panel efficiency, yearly rate (power.degradation_yearly_rate)" in panel.equation_title_label.text()
+    assert "docs/models/link-data-and-power.md#solar-array-degradation-degradation" in \
+        panel.model_page_button.toolTip()
+    assert panel.header_sheet.value("Model") == "power.degradation = yearly_rate"
+    assert panel.header_sheet.value("Computed by").startswith("test_trace_affordance._v2_trace")
     assert not panel.lineage_sheet.isVisibleTo(panel)
 
 

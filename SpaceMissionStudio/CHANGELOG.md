@@ -40,6 +40,15 @@ fixes bugs.
   nothing is written. Each scenario opens as Open opens it. The report
   names missing plugins, reference data that differs, older scenarios
   and scenarios with a script block, which runs only with your consent.
+- **The Calculation panel reads like a sheet now** (TR-R1a-11). The top
+  gives the number, then what kind of number it is, the model in effect
+  and the function that computed it. The equation comes with its
+  catalogue entry, its general form and an **Open model page** button
+  that opens the explaining page of the models reference in Help, right
+  at its section, without a network. The inputs are rows of name,
+  value and unit, each with its source on the line below, so the panel
+  stays readable at the Inspector's width. The data files used, how a
+  series was made and the notes follow.
 
 ## 2.20.0 (2026-12-07)
 

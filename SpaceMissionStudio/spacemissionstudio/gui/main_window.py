@@ -489,6 +489,7 @@ class MainWindow(QMainWindow):
                      self.event_timeline_widget, self.results_widget):
             page.calculation_requested.connect(self.show_calculation)
         self.calculation_panel.source_requested.connect(self.open_source)
+        self.calculation_panel.model_page_requested.connect(self.open_model_page)
         self.scenario_explainer_widget.setMaximumWidth(CONTENT_MAX_WIDTH_PX)
         self.overview_item = self.scenario_editor.page_tree.add_page("Overview", self.scenario_explainer_widget,
                                                                      index=0)
@@ -511,6 +512,7 @@ class MainWindow(QMainWindow):
         # rollbacks: a window of its own the status bar's entry opens.
         self.data_dialog = make_window(QDialog(self))
         self._manual_dialog = None  # Help > User Manual's window, once opened
+        self._model_dialog = None  # the Calculation panel's Open model page: Help's window of a model page
         self._licences_dialog = None  # Help > Third-Party Licences' window, once opened
         self._about_dialog = None  # Help > About's window, once opened
         self._history_window = None  # File > Change History's window, once opened
@@ -1339,6 +1341,28 @@ class MainWindow(QMainWindow):
         elif ref.kind == "field":
             self.show_view(self.scenario_explainer_widget)
             self.statusBar().showMessage(f"Scenario field: {ref.name}")
+
+    def open_model_page(self, docs: str) -> bool:
+        """Open model page (gui.calculation_panel): the bundled model page
+        of a catalogue entry ("docs/models/<page>.md#<anchor>") in a Help
+        window, at the anchor; False, with a status message, when this
+        installation lacks the page."""
+        from .help_dialog import ManualDialog, model_page
+
+        found = model_page(docs)
+        if found is None:
+            self.statusBar().showMessage(f"The model page {docs} is not in this installation.")
+            return False
+        path, anchor = found
+        if self._model_dialog is None:
+            self._model_dialog = ManualDialog(self, path)
+        else:
+            self._model_dialog.load(path)
+        self._model_dialog.setWindowTitle(f"Model page: {path.stem}")
+        show_window(self._model_dialog)
+        if anchor:
+            self._model_dialog.show_section(anchor)
+        return True
 
     def show_calculation(self, explanation) -> None:
         """A page's Show calculation: the Calculation panel, shown, with

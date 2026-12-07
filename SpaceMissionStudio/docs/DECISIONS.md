@@ -8819,3 +8819,30 @@ The backlog item PROJ-02. `project_file.import_project` reads a
   `script_block`. The import runs nothing; a script block still needs
   consent when the scenario runs. **Why:** the user sees what can make
   a result differ before a run.
+
+## Trace every number, slices TR-R1a-11 to TR-R1a-17: the Trace panel and the action (2026-12-07)
+
+Design `docs/developer/transparency-design.md` sections 5.4 and 7.
+
+- **Decision TR-24: the source is part of the value sheet, on its own
+  line.** `ValueSheet.set_rows` takes a source and an action widget per
+  row. The source goes on the line under its row, across the sheet; the
+  action (**Open** or **Go to**) goes at the end of the row. The Trace
+  panel's inputs and intermediates are two such sheets, the name with
+  the symbol ("delta-V (dV)") and the unit without its brackets. A
+  fourth column does not fit the dock: at its 320 px the source would
+  get no room beside the name, the value, the unit and the button (the
+  reason of TR-22). The header (kind, model, code), the data files and
+  the lineage are sheets whose text values wrap, so that a module or a
+  message name does not push the panel sideways; the panel's side
+  margins are 8 px. The notes are a `NoteList`. **Why:** the design's
+  "a `ValueSheet` with a source column", read in a narrow dock.
+- **Decision TR-25: the model pages are in the package; Help opens them
+  at the anchor.** `scripts/sync_help.py` copies `docs/models/*.md` to
+  `spacemissionstudio/help/models/` (21 pages, about 270 KB), as it
+  copies the User Manual. **Open model page** opens the catalogue
+  entry's page in a Help window, at its heading; a link to another
+  model page opens that page. An installation without the page says so
+  in the status bar. **Why:** the app works offline, and the catalogue
+  already names each page and anchor (decision TR-9).
+

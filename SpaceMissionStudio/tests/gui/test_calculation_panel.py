@@ -66,17 +66,17 @@ def test_the_panel_shows_a_trace_and_opens_the_numbers_it_is_built_from(panel):
     assert panel.result_label.text() == "Propellant: m_p = 3.5 [kg]"
     assert panel.equation_label.text() == "m_p = m * (1 - exp(-dV / Ve))"
     assert panel.reference_label.text() == "From: ESA AD10 Sec. 6.2.1"
-    assert [label.text() for label in panel.value_labels] == [
-        "dV = 100 [m/s]   delta-V", "Ve = 2940 [m/s]   exhaust speed", "m = 105 [kg]   mass before the burn"]
+    assert panel.inputs_sheet.rows + panel.intermediates_sheet.rows == [
+        ("delta-V (dV)", "100", "m/s"), ("exhaust speed (Ve)", "2940", "m/s"), ("mass before the burn (m)", "105", "kg")]
     assert [label.text() for label in panel.source_labels] == ["scenario: x", "trace: Exhaust speed", "computed: m_dry"]
     assert list(panel.open_buttons) == ["Exhaust speed"]
-    assert panel.notes_label.text() == "Note: one burn"
+    assert panel.notes_list.text() == "- one burn"
     assert not panel.back_button.isEnabled()
 
     panel.open_buttons["Exhaust speed"].click()
     assert panel.trace is speed and panel.result_label.text() == "Exhaust speed: Ve = 2940 [m/s]"
     assert [label.text() for label in panel.source_labels] == ["scenario: propellant_budget.isp_s"]
-    assert panel.notes_label.isHidden()
+    assert panel.notes_list.isHidden()
     assert panel.back_button.isEnabled()
     panel.back()
     assert panel.trace is propellant and not panel.back_button.isEnabled()
@@ -110,6 +110,89 @@ def test_an_explanation_without_traces_shows_the_empty_panel(panel):
     panel.explain(Explanation("Budget: sat-1", list(_two_traces())))
     panel.explain(Explanation("Budget: sat-1", []))
     assert panel.trace is None and not panel.empty_label.isHidden() and panel.body.isHidden()
+
+
+def _v2_trace():
+    from spacemissionstudio.engine.trace import ModelChoice, Quantity, Trace
+
+    return Trace("Solar panel efficiency", "eta", 0.27, "[-]", "eta = 0.3 * 0.9", "NASA",
+                 inputs=(Quantity("yearly loss", "D", 0.0275, "[-]", "parameter: power.degradation_per_year"),
+                         Quantity("dry mass", "m", 10.0, "[kg]", "scenario: dry_mass_kg"),
+                         Quantity("found", "x", 1.0, "[-]", "")),
+                 equation_id="power.degradation_yearly_rate", model=ModelChoice("power.degradation", "yearly_rate"),
+                 data_files=("space_weather", "spice:de430.bsp"))
+
+
+def test_the_header_names_the_value_its_kind_the_model_and_the_code(panel):
+    """TR-R1a-11: the header gives the quantity, its value and unit, and a
+    value sheet with the kind, the model and its choice, and the code."""
+    from spacemissionstudio.gui.calculation_panel import Explanation
+
+    panel.explain(Explanation("Power: sat-1", [_v2_trace()]))
+    assert panel.result_label.text() == "Solar panel efficiency: eta = 0.27 [-]"
+    assert panel.header_sheet.value("Kind") == "analysis figure"
+    assert panel.header_sheet.value("Model") == "power.degradation = yearly_rate"
+    assert panel.header_sheet.value("Computed by").startswith("test_calculation_panel._v2_trace (version ")
+
+
+def test_the_equation_shows_the_catalogue_entry_and_opens_its_model_page(panel, qtbot):
+    """TR-R1a-11: the catalogue's title and id over the equation, the
+    general form when it differs, the reference, and Open model page,
+    which sends the entry's page and anchor."""
+    from spacemissionstudio.engine import equations
+    from spacemissionstudio.gui.calculation_panel import Explanation
+
+    panel.explain(Explanation("Power: sat-1", [_v2_trace()]))
+    entry = equations.equation("power.degradation_yearly_rate")
+    assert panel.equation_title_label.text() == f"Equation: {entry.title} ({entry.id})"
+    assert panel.equation_label.text() == "eta = 0.3 * 0.9"
+    assert panel.general_label.text() == f"General form: {entry.text}"
+    assert panel.reference_label.text() == "From: NASA"
+    assert not panel.model_page_button.isHidden() and entry.docs in panel.model_page_button.toolTip()
+    with qtbot.waitSignal(panel.model_page_requested) as sent:
+        panel.model_page_button.click()
+    assert sent.args == [entry.docs]
+    propellant, _speed = _two_traces()  # no catalogue entry: no model page to open
+    panel.explain(Explanation("Budget: sat-1", [propellant]))
+    assert panel.model_page_button.isHidden() and panel.equation_title_label.text() == "Equation"
+
+
+def test_the_inputs_are_a_value_sheet_with_a_source_column(panel):
+    """TR-R1a-11: each input is a row (name and symbol, value, unit) with
+    its source under it; a source that the window can open has Go to at
+    the end of its row; the data files are a sheet of their own."""
+    from spacemissionstudio.gui.calculation_panel import Explanation
+
+    panel.explain(Explanation("Power: sat-1", [_v2_trace()]))
+    sheet = panel.inputs_sheet
+    assert sheet.rows == [("yearly loss (D)", "0.0275", ""), ("dry mass (m)", "10", "kg"), ("found (x)", "1", "")]
+    assert sheet.sources == ["parameter: power.degradation_per_year", "scenario: dry_mass_kg",
+                             "(source not recorded)"]
+    assert sheet.source("dry mass (m)") == "scenario: dry_mass_kg"
+    assert "dry mass (m): 10 kg (scenario: dry_mass_kg)" in sheet.text()
+    assert [b.accessibleName() for b in panel.go_buttons] == ["Go to power.degradation_per_year", "Go to dry_mass_kg"]
+    assert all(sheet.grid.indexOf(button) >= 0 for button in panel.go_buttons)  # in the sheet, at the row's end
+    assert panel.intermediates_sheet.isHidden()
+    assert panel.data_files_sheet.rows == [("space_weather", "space weather", ""),
+                                           ("spice:de430.bsp", "SPICE kernel", "")]
+
+
+def test_the_panel_fits_the_inspectors_width(panel, qtbot):
+    """The panel at the dock's 320 px needs no sideways scroll: each
+    source wraps on its own line under its row, and the header and the
+    lineage wrap their text values."""
+    from spacemissionstudio.engine import lineage
+    from spacemissionstudio.gui.calculation_panel import Explanation
+    from spacemissionstudio.gui.theme import INSPECTOR_WIDTH
+
+    made = lineage.lineage_of("sat.battery_charge", units="W*hr")
+    panel.explain(Explanation("Power: sat-1", [_v2_trace()], made))
+    panel.resize(INSPECTOR_WIDTH, 700)
+    panel.show()
+    qtbot.waitExposed(panel)
+    qtbot.waitUntil(lambda: panel.scroll.widget().width() > 0)
+    assert panel.scroll.widget().width() <= panel.scroll.viewport().width()
+    assert not panel.scroll.horizontalScrollBar().isVisible()
 
 
 # -- the pages' Show calculation ----------------------------------------------------------------
@@ -387,3 +470,21 @@ def test_the_calculation_panel_is_hidden_until_a_page_asks_for_it(window, qtbot)
     window.calculation_dock.hide()
     window.results_overview.calculation_requested.emit(Explanation("Run 1: Delta-V", [speed]))
     assert window.calculation_dock.isVisible() and window.calculation_panel.trace is speed
+
+
+def test_open_model_page_shows_the_page_in_help_at_its_anchor(window, qtbot):
+    """TR-R1a-11: Open model page opens the bundled model page of the
+    equation in a Help window, at the equation's heading."""
+    from spacemissionstudio.engine import equations
+    from spacemissionstudio.gui.calculation_panel import Explanation
+    from spacemissionstudio.gui.help_dialog import heading_slug
+
+    window.show_calculation(Explanation("Power: sat-1", [_v2_trace()]))
+    window.calculation_panel.model_page_button.click()
+    dialog = window._model_dialog
+    assert dialog is not None and dialog.isVisible()
+    assert dialog.windowTitle() == "Model page: link-data-and-power"
+    anchor = equations.equation("power.degradation_yearly_rate").docs.partition("#")[2]
+    assert heading_slug(dialog.browser.textCursor().block().text()) == anchor
+    assert not window.open_model_page("docs/models/no-such-page.md#x")
+    dialog.close()

@@ -3153,6 +3153,18 @@ before (decision DOC-49).
 
 No test changed how it reaches a widget.
 
+## The Trace panel: header, equation, inputs (2026-12-07)
+
+Three existing tests changed how they reach a widget (slice TR-R1a-11,
+decision TR-24). The panel shows the same facts in value sheets, so
+each test reads them there. No assertion was dropped.
+
+| Test | Before | Now | Why |
+|---|---|---|---|
+| `tests/gui/test_calculation_panel.py::test_the_panel_shows_a_trace_and_opens_the_numbers_it_is_built_from` | the text of `panel.value_labels`, one label per input ("dV = 100 [m/s]   delta-V") | the rows of `panel.inputs_sheet` and `panel.intermediates_sheet` (("delta-V (dV)", "100", "m/s")): the same name, symbol, value and unit | The inputs are a `ValueSheet` |
+| the same test | `panel.notes_label.text() == "Note: one burn"`; `panel.notes_label.isHidden()` | `panel.notes_list.text() == "- one burn"`; `panel.notes_list.isHidden()` | The notes are a `NoteList` |
+| `tests/gui/test_trace_affordance.py::test_the_panel_shows_the_catalogue_entry_the_model_and_the_code` | the entry's title, its model page, the model and the code in `panel.catalogue_label` | the title in `panel.equation_title_label`, the model page in the tooltip of `panel.model_page_button`, the model and the code in `panel.header_sheet` | The header and the equation are parts of their own |
+
 ## Release 2.20.0: the space weather refreshed (2026-12-06)
 
 The bundled CelesTrak file of 2026-12-06 has observations to 2026-12-05.
