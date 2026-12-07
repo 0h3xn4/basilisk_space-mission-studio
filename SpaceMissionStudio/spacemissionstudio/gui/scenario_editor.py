@@ -892,6 +892,38 @@ class ScenarioEditorWidget(QWidget):
             if message:
                 node.form.show_problem(path, message)
 
+    def show_field(self, location) -> bool:
+        """The page of the field at ``location`` (a
+        ``problem_location.ProblemLocation``), with its widget shown and
+        focused: the Trace panel's **Go to** (slice TR-R1a-12). False when
+        only the page could be shown (a field without a widget of its own,
+        or an unknown object)."""
+        widget = None
+        if location.area == SCENARIO:
+            self.show_scenario_page()
+            widget = self.field_widget(location.path)
+        elif location.area == PROPAGATION:
+            self.page_tree.tree.setCurrentItem(self.environment_item)
+            form = self._environment_form
+            widget = form.field_widget(location.path) if form is not None else None
+        elif location.area in (SPACECRAFT, GROUND_STATION):
+            nodes = self._spacecraft_nodes if location.area == SPACECRAFT else self._station_nodes
+            rows = [node.config.name for node in nodes]
+            if location.name not in rows:
+                return False
+            node = self._show_node(nodes, rows.index(location.name))
+            widget = node.form.field_widget(location.path) if location.path else None
+        elif location.area == MISSION_SEQUENCE:
+            self.show_step(location.path)
+        elif location.area == OPERATIONS:
+            item = self.page_tree.item_of(self.operations_editor)
+            if item is not None:
+                self.page_tree.tree.setCurrentItem(item)
+        if widget is None:
+            return False
+        bring_into_view(widget)
+        return True
+
     def show_step(self, path: str) -> None:
         """The Mission sequence page, at the step a problem's ``path`` names
         (``mission_sequence[2].children[0]``)."""

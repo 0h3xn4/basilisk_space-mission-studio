@@ -40,7 +40,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import export_log
+from . import export_log, trace_affordance
 from .badges import MUTED, SUCCESS, WARNING, set_badge
 from .feedback import report
 from .calculation_panel import Explanation
@@ -485,6 +485,26 @@ class LifetimeWidget(QWidget):
         if explanation is not None:
             self.calculation_requested.emit(explanation)
 
+    def explanation_of(self, key: str) -> Explanation | None:
+        """The estimate's explanation with its trace ``key`` first (a tile
+        or a rule's badge, slice TR-R1a-15)."""
+        explanation = self.explanation()
+        if explanation is None or self._end_of_life is None:
+            return None
+        return explanation.starting_with(self._end_of_life.traces.get(key))
+
+    def _trace(self, widget: QWidget, key: str, icon_shown: bool = True) -> None:
+        if self._end_of_life is not None and key in self._end_of_life.traces:
+            trace_affordance.install(widget, lambda: self.explanation_of(key), self.calculation_requested.emit,
+                                     icon_shown=icon_shown)
+
+    def _add_tile(self, tile: QWidget, key: str) -> None:
+        """A tile of the estimate, with How was this computed? on the trace ``key``."""
+        if self._end_of_life is not None and key in self._end_of_life.traces:
+            tile.setFocusPolicy(Qt.FocusPolicy.StrongFocus)  # Ctrl+Shift+I reaches it from the keyboard
+        self._trace(tile, key)
+        self.tiles_row.addWidget(tile)
+
     def _worker_done(self) -> None:
         self._worker = None
         self._update_from_choices()
@@ -525,25 +545,26 @@ class LifetimeWidget(QWidget):
                                   else "From the start of the scenario")
         horizon_years = result.horizon_years or self.horizon_spin.value()  # [year] can stop at the data's end
         if result.reentered:
-            self.tiles_row.addWidget(_stat_tile("Re-entry", f"{result.reentry_utc:%Y-%m-%d}"))
-            self.tiles_row.addWidget(_stat_tile("Lifetime", _years_text(result.lifetime_years)))
+            self._add_tile(_stat_tile("Re-entry", f"{result.reentry_utc:%Y-%m-%d}"), "lifetime")
+            self._add_tile(_stat_tile("Lifetime", _years_text(result.lifetime_years)), "lifetime")
         else:
             end_utc = result.start_utc + timedelta(days=horizon_years * 365.25)
-            self.tiles_row.addWidget(_stat_tile("Re-entry", f"after {end_utc:%Y-%m}"))
-            self.tiles_row.addWidget(_stat_tile("Lifetime", f"> {horizon_years:.1f} years"))
-        self.tiles_row.addWidget(_stat_tile("Mass", f"{end_of_life.mass_kg:.1f} kg"))
+            self._add_tile(_stat_tile("Re-entry", f"after {end_utc:%Y-%m}"), "lifetime")
+            self._add_tile(_stat_tile("Lifetime", f"> {horizon_years:.1f} years"), "lifetime")
+        self._add_tile(_stat_tile("Mass", f"{end_of_life.mass_kg:.1f} kg"), "mass")
         plan = end_of_life.deorbit
         if plan is not None:
-            self.tiles_row.addWidget(_stat_tile("Deorbit burn", f"{plan.delta_v_m_s:.1f} m/s, "
-                                                f"{plan.propellant_kg:.2f} kg"))
+            self._add_tile(_stat_tile("Deorbit burn", f"{plan.delta_v_m_s:.1f} m/s, {plan.propellant_kg:.2f} kg"),
+                           "deorbit")
         self.tiles_row.addStretch(1)
 
-        for years, label, _key in lt.disposal_rules(scenario):
+        for years, label, key in lt.disposal_rules(scenario):
             unknown = not result.known(years)
             met = result.meets(years)
             text = f"{label}: {'not known' if unknown else 'met' if met else 'not met'}"
             badge = QLabel(text)
             set_badge(badge, MUTED if unknown else SUCCESS if met else WARNING)
+            self._trace(badge, key, icon_shown=False)
             self.badges_row.addWidget(badge)
         self.badges_row.addStretch(1)
 

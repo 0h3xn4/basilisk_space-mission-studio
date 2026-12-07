@@ -112,6 +112,10 @@ the module class and its tag, the message and field, the task and
 priority, and the recording interval. It also names the scenario fields
 and parameters that configure the module.
 
+The whole series has a trace too (`point.series`): its number of
+samples, its first and last sample, and where it was recorded, with its
+lineage. A plot's **How was this series made?** button shows it.
+
 ## Events
 
 An event is a contiguous set of samples in which a recorded series says

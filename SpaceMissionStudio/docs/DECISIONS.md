@@ -8820,6 +8820,127 @@ The backlog item PROJ-02. `project_file.import_project` reads a
   consent when the scenario runs. **Why:** the user sees what can make
   a result differ before a run.
 
+## Trace every number, slices TR-R1a-11 to TR-R1a-17: the Trace panel and the action (2026-12-07)
+
+Design `docs/developer/transparency-design.md` sections 5.4 and 7.
+
+- **Decision TR-24: the source is part of the value sheet, on its own
+  line.** `ValueSheet.set_rows` takes a source and an action widget per
+  row. The source goes on the line under its row, across the sheet. The
+  action (**Open** or **Go to**) goes at the end of the row. The Trace
+  panel's inputs and intermediates are two such sheets. The name holds
+  the symbol ("delta-V (dV)"); the unit has no brackets. A fourth column
+  does not fit the dock: at 320 px, the name, the value, the unit and the
+  button leave no room for the source (the reason of TR-22). The header
+  (kind, model, code), the data files and the lineage wrap their text
+  values, so that a long module name does not push the panel sideways.
+  The panel's side margins are 8 px. The notes are a `NoteList`.
+  **Why:** the design's "a `ValueSheet` with a source column", read in a
+  narrow dock.
+- **Decision TR-25: the model pages are in the package; Help opens them
+  at the anchor.** `scripts/sync_help.py` copies `docs/models/*.md` to
+  `spacemissionstudio/help/models/` (21 pages, about 270 KB), as it
+  copies the User Manual. **Open model page** opens the catalogue
+  entry's page in a Help window, at its heading. A link to another model
+  page opens that page. An installation without the page says so in the
+  status bar. **Why:** the app works offline, and the catalogue already
+  names each page and anchor (decision TR-9).
+- **Decision TR-26: each source opens what it names, the field at its
+  widget.** **Go to** on a field opens its page in the Scenario area.
+  The forms' own `field_widget` finds the widget, as for the Problems
+  panel (U-12), and the widget gets the focus.
+  `problem_location.locate_field` reads the path: a field of the
+  scenario, of the Environment page, of a spacecraft or of a ground
+  station. A field that a trace names from its spacecraft (`dry_mass_kg`)
+  is of the spacecraft that the explanation names ("Budget: sat-1").
+  Without a name, it is of the first spacecraft. A field of the
+  spacecraft's budgets opens the Budgets area. A field without a widget
+  of its own shows its page, and the status bar names it. A constant
+  opens the table of the constants page in Help
+  (`docs/models/constants.md#the-set`). A data file opens the Reference
+  data window at its row: the file of that name ("spice:de430.bsp"),
+  else the first file of its kind (`reference_data.file_of_key`). If
+  the inventory is still read, the row is selected when it shows. The
+  field paths (TR-R1a-18, TR-R1a-19) can later replace `field_widget`;
+  the window's slot stays the same. A `run_input` ref is for the Monte
+  Carlo traces of R1b. **Why:** every ref kind of R1a opens, with code
+  that the Problems panel already tests.
+- **Decision TR-27: Export... writes the record that Copy JSON copies.**
+  The file is `Trace.to_dict()`, with the series' lineage under
+  `lineage` for a value of a series. It is JSON with an indent of 2,
+  written by a worker; a toast says where. The name offered is
+  `trace_<quantity>.json`. It is not in Reports › Exports: that list
+  holds the run's exports, and a trace is one number's. **Back** moved
+  to the top of the panel, beside the title of the explanation. It shows
+  only when there is a number to go back to. Thus Copy, Copy JSON and
+  Export... fit the dock's 320 px. **Why:** one record in both places,
+  and the design's buttons without a wider dock.
+- **Decision TR-28: the icon is painted on the widget, and the first use
+  shows the Inspector.** `trace_affordance.install` puts a 16 px Lucide
+  `calculator` icon in the top right corner of the widget, 4 px in. It
+  shows while the pointer is over the widget or the widget has the
+  focus, and hides otherwise. A click on it is the action. The icon
+  paints itself each time (as the `NoteList` marks do), so it follows a
+  theme switch, and a style sheet does not pad it. It takes no focus,
+  so the Tab order does not change. A table gets no icon: the icon of a
+  whole table says nothing about a cell. The Overview cards' tooltip is
+  "Click: how this was computed" (design section 7); one test quotes it
+  (`docs/ui/TEST_CHANGES.md`). The first "How was this computed?" of a
+  window shows the Inspector too, with the Calculation panel raised
+  beside it; later uses leave the Inspector as the user set it. **Why:**
+  the design's "a quiet visible sign" and its rule for a narrow window
+  (UI-06).
+- **Decision TR-29: the action on each number of the budget, End of
+  Life, the Dashboard and the Timeline.** Each number with a trace gets
+  `install`. A row of the budget's table and of the Timeline's table
+  explains the selected row (the table's view has the action, without
+  an icon). Under the budget, the propellant total, the dry mass, the
+  efficiency and the iterations open their traces; the total delta-V
+  and the specific impulse have none (the budget's set of traces is
+  fixed, and a test of the records checks it). On End of Life, each
+  tile and each rule's badge opens its trace; the tiles take the focus,
+  so `Ctrl+Shift+I` reaches them. On the Dashboard, the link figures,
+  the link status and the power figures open their traces. The pointing
+  error, the slant range, the mode and the visibility open the trace of
+  the sample shown (`engine.point_trace`) with the series' lineage. The
+  sim time and the tracking word have none: one is the time of the
+  sample, the other a word for the pointing error, which has its trace.
+  A label gets no icon: on a small label it would cover the digits.
+  Each **Show calculation** button stays as a second way. **Why:** one
+  action on every number that has a trace; the coverage test
+  (TR-R1a-17) lists the others with these reasons.
+- **Decision TR-30: on a plot, "Why this value?" in its context menu and
+  the lineage in its mode bar.** The plots' web view has **Why this
+  value?** as its context menu: the trace of the selected plot's series
+  at the time cursor, which a click on a point sets. The column is the
+  readout's row when it belongs to that series, else the first; a
+  stepped or wrapping series holds its last sample, as on the readout.
+  The menu replaces the web view's own (Back, Reload), which the plots
+  do not need. The plot title's icon is a button of Plotly's mode bar,
+  which shows on hover at the title's right: the Lucide `calculator`
+  icon in the theme's secondary text colour, tooltip "How was this
+  series made?". Its click sends a "lineage" message through the page
+  title, as the clicks do. It opens a trace of kind `series`: the number
+  of samples, the first and the last sample (refs to the series), where
+  the series was recorded, and the lineage. **Why:** the plots are one
+  web page; the mode bar is Plotly's own place for a plot's tools, and
+  it shows only on hover ("calm by default").
+- **Decision TR-31: the coverage test finds the numbers itself.**
+  `tests/gui/test_trace_affordance.py` has `CLAIMS`, one entry for each
+  page of R1a's scope that shows computed numbers: Results › Overview,
+  the Propellant budget, End of Life, the Dashboard, the Timeline and
+  the Plots. The test shows each page with a result and finds each
+  visible label whose text starts with a number. Each one must have the
+  action (itself or a widget that holds it) and give an explanation, or
+  be in `NOT_TRACED` with a reason. The tables and the plots, which
+  hold no number labels, are named in `CLAIMS` and must have the action.
+  An entry of `NOT_TRACED` that the page no longer shows, or that has
+  the action now, fails the test. Four numbers have a reason: the
+  budget's total delta-V and specific impulse, the Dashboard's sim time
+  and the Timeline's count of events. **Why:** a number added to a page
+  later fails the test until it has the action or a reason, as
+  `test_field_editability.py` does for the fields.
+
 ## The project file, PROJ-03: the command line and the ICD (2026-12-07)
 
 The backlog item PROJ-03.

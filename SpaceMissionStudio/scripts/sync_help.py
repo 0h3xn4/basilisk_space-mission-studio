@@ -16,11 +16,14 @@
 #
 #
 """Copy the user manual and its images into the package, so installs carry
-the help the app shows offline (UX/UI guidelines, "help built in").
+the help the app shows offline (UX/UI guidelines, "help built in"). The
+model pages of ``docs/models/`` go with them: the Trace panel's **Open
+model page** shows them (slice TR-R1a-11).
 
-``USER_MANUAL.md`` and ``docs/images/`` stay the source; the copy in
-``spacemissionstudio/help/`` is package data. ``tests/test_help.py`` fails
-when the copy is out of date: run this script after editing the manual.
+``USER_MANUAL.md``, ``docs/images/`` and ``docs/models/`` stay the source;
+the copy in ``spacemissionstudio/help/`` is package data.
+``tests/gui/test_help.py`` fails when the copy is out of date: run this
+script after editing the manual or a model page.
 
 Usage::
 
@@ -35,6 +38,7 @@ from pathlib import Path
 TOOL = Path(__file__).resolve().parent.parent
 MANUAL = TOOL / "USER_MANUAL.md"
 HELP = TOOL / "spacemissionstudio" / "help"
+MODELS = TOOL / "docs" / "models"
 IMAGE = re.compile(r"!\[[^\]]*\]\(([^)]+)\)")
 
 
@@ -53,7 +57,11 @@ def main() -> int:
         target = HELP / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(TOOL / relative, target)
-    print(f"copied {MANUAL.name} and {len(manual_images(text))} image(s) to {HELP}")
+    (HELP / "models").mkdir()
+    pages = sorted(MODELS.glob("*.md"))
+    for page in pages:
+        shutil.copyfile(page, HELP / "models" / page.name)
+    print(f"copied {MANUAL.name}, {len(manual_images(text))} image(s) and {len(pages)} model page(s) to {HELP}")
     return 0
 
 

@@ -1,0 +1,198 @@
+# Flight software and navigation
+
+This page gives the rules inside the run's flight software and
+navigation filters that a scenario does not set:
+
+- the Schmitt trigger of the attitude thrusters;
+- the filter of optical navigation (Basilisk's `relativeODuKF`);
+- the filter of landmark navigation (the tool's own filter);
+- the sensor faults that reach the flight software.
+
+The scenario sets these values (`fsw_mode`, `control_params`,
+`fsw_params`, `optical_navigation`, `landmark_navigation`):
+
+- the control gains, the modes and the sensors;
+- the camera, noise, intervals and initial uncertainty of each navigation
+  chain.
+
+The User Manual describes those settings.
+
+**Code:** `spacemissionstudio/engine/fsw.py`,
+`engine/optical_navigation.py`, `engine/landmark_navigation.py`,
+`engine/landmarks.py`.
+
+## The attitude controller's gains: their units
+
+The gains that `control_params` sets (`K`, `P`, `Ki`, `integral_limit`)
+are the gains of Basilisk's `mrpFeedback`. The spacecraft's page in the
+**Scenario** area shows each gain with the unit of its control law,
+Basilisk's `mrpFeedback.rst`:
+
+L_r = -K sigma - [P] delta_omega - [P][K_I] z, with
+z = K integral(sigma) dt + [I_RW](delta_omega - delta_omega_0)
+
+Here sigma (the MRP error) is dimensionless, delta_omega is in rad/s and
+L_r is a torque, N·m:
+
+| Gain | Unit shown | From the law | `mrpFeedback.h`'s comment |
+|---|---|---|---|
+| `K` | N·m | K sigma is a torque | `[rad/sec]` |
+| `P` | N·m·s | P delta_omega is a torque | `[N*m*s]` |
+| `Ki` | 1/(N·m·s²) | z is in N·m·s, so [P][K_I] z is a torque only if K_I is | `[N*m]` |
+| `integral_limit` | s | it bounds each element of the integral of sigma (`mrpFeedback.rst`: "within the desired limit") | `[N*m]` |
+
+The header's comments for `K`, `Ki` and `integralLimit` do not agree with
+the law. The app follows the law. This changes no computed value:
+Basilisk reads the numbers as they are.
+
+The gain of the magnetic momentum management (`c_gain`, Basilisk's
+`mtbMomentumManagement` `cGain`) is in 1/s. The module's torque is
+-cGain times the momentum error of the wheels (`mtbMomentumManagement.c`),
+as its header says (`[1/s]`). The app shows it as
+**Control gain [1/s]**.
+
+## The attitude thrusters' Schmitt trigger
+
+With thrusters for attitude control, the app maps the torque of
+`mrpFeedback` to the force of each thruster (`thrForceMapping`, all three
+body axes). Then Basilisk's `thrFiringSchmitt` turns each force into an
+on-time for the control period:
+
+- **A request of at least `thruster_min_fire_time_s`** (2 ms) fires as
+  asked, up to the whole period.
+- **A shorter request** fires for the minimum fire time or not at all:
+  - **on** when it is at least `thruster_level_on` of the minimum (0.75);
+  - **off** when it is at most `thruster_level_off` of the minimum (0.25);
+  - **between the two**, the thruster keeps its last state.
+
+The defaults are those of Basilisk's
+`examples/scenarioAttitudeFeedback2T_TH.py` for its attitude-control
+thrusters. Nobody derived them for this app's thrusters.
+
+## Optical navigation's filter
+
+`relativeODuKF` (Basilisk, unmodified) filters the positions that
+`pixelLineConverter` gives, with two-body dynamics about the central
+body. The settings of its unscented transform:
+
+- `opnav_ukf_alpha` (0.02), the spread of the sigma points;
+- `opnav_ukf_beta` (2), the weight on the prior's distribution;
+- `opnav_ukf_kappa` (0), the secondary scaling;
+- `opnav_ukf_noise_scale` (1), `noiseSF`, which Basilisk's header calls
+  the scale factor for measurement noise.
+
+The defaults are those of Basilisk's own `relativeODuKF` unit test and
+`examples/OpNavScenarios`.
+
+## Landmark navigation's filter
+
+The tool's extended Kalman filter (`landmarks.LandmarkFilter`) predicts
+to each image with the gravity of the shape and the spin of the body.
+
+1. It integrates the state and its transition matrix with RK4, in steps
+   no longer than `landmark_filter_max_step_s` (60 s).
+2. Then it updates with the landmarks seen.
+
+## Sensor faults in the flight software
+
+A sun sensor and a magnetometer can have a fault (`fault_mode`). The
+fault changes the sensor's reading. It also reaches the flight software
+where the flight software reads the sensor (decisions SF-1 to SF-4, the
+owner's choice of 2026-11-30):
+
+- **The Sun heading from the sun sensors**
+  (`fsw_params.use_css_estimation`). The estimate (`cssWlsEst`) reads
+  its own copy of each sun sensor. A copy has the sensor's direction,
+  field of view and noise. The copy of a sensor with a fault also has
+  the same fault: the fault mode and `fault_noise_std`. It does not have
+  the sensor's bias or saturation.
+- **The torque rods' momentum management**
+  (`magnetic_momentum_management`). It reads its own magnetometer,
+  without noise or bias. This magnetometer takes the fault of the
+  spacecraft's first magnetometer with a fault. It takes the fault mode,
+  the axis, the stuck value and the spikes.
+
+A copy with a fault draws from the sensor's own seed
+(`engine.seeds.link_seeds`). Thus it draws the same noise and the same
+random fault values as the sensor. The `random` values are the same
+sample by sample, `stuck_rand` holds the same value, and the spikes come
+at the same steps. The provenance gives the momentum management's
+magnetometer (`<spacecraft>_desatTAM`) the sensor's seed.
+
+A sensor without a fault does not change its copy. The other sensors
+(star tracker, IMU, thermal sensor) do not feed the flight software.
+
+## Rules and parameters
+
+Each rule is a named parameter: `flight_software.<name>` or
+`navigation.<name>`.
+
+- `spacemissionstudio assumptions --area flight_software` (or `--area
+  navigation`) lists the values in effect.
+- A project configuration file changes them
+  ([Change a parameter](../user-manual/project-configuration.md)).
+- The run reads them when it builds each module.
+
+| Parameter | Default | Unit | What it changes | Source |
+|---|---|---|---|---|
+| `flight_software.thruster_min_fire_time_s` | 0.002 | [s] | The shortest on-time the Schmitt trigger commands | Basilisk's `examples/scenarioAttitudeFeedback2T_TH.py` |
+| `flight_software.thruster_level_on` | 0.75 | [-] | The share of the minimum fire time a short request needs to fire | Same example |
+| `flight_software.thruster_level_off` | 0.25 | [-] | The share at or below which a short request turns the thruster off | Same example |
+| `navigation.opnav_ukf_alpha` | 0.02 | [-] | The spread of `relativeODuKF`'s sigma points | Basilisk's `relativeODuKF` unit test and `examples/OpNavScenarios` |
+| `navigation.opnav_ukf_beta` | 2 | [-] | The weight on the prior's distribution | Same |
+| `navigation.opnav_ukf_kappa` | 0 | [-] | The secondary scaling | Same |
+| `navigation.opnav_ukf_noise_scale` | 1 | [-] | `relativeODuKF`'s `noiseSF` | Basilisk's `relativeODuKF` unit test |
+| `navigation.landmark_filter_max_step_s` | 60 | [s] | The longest RK4 step of the landmark filter's prediction | SpaceMissionStudio's own choice (no derivation recorded) |
+
+**Not parameters:**
+
+- **The `angErrThresh` of the momentum-dump mapping (3.15).** Above pi,
+  it turns off the output scaling of the mapping, which momentum dumping
+  needs (Basilisk's `examples/scenarioMomentumDumping.py`). It is a
+  switch, not a tuning value.
+- **The control axes of the thruster mapping:** all three body axes. The
+  app builds one thruster cluster per spacecraft.
+- **The focal length of the landmark camera (25 mm).** The app derives
+  the pixel pitch from it and the field of view. Thus the pinhole model's
+  ratio f / w, and every pixel, are the same for any focal length.
+  Checked: `tests/test_landmarks.py::test_the_focal_length_sets_no_result`.
+- **Rounding to whole pixels:** the landmark filter takes its noise as
+  1/sqrt(12) px, the standard deviation of rounding. It is exact, not a
+  choice.
+- **The smallest variance that optical navigation writes** (1e-3 px): a
+  numerical floor, because the filter takes a Cholesky factor of it.
+- **Task priorities:** the two navigation chains run after the dynamics.
+
+## Assumptions
+
+From the [transparency audit](../transparency_audit.md), Section 2:
+
+- **The attitude loop is closed on `simpleNav`:** truth, or truth plus
+  the scenario's navigation error. The star tracker, IMU, magnetometer
+  and CSS models are telemetry. The exceptions are the CSS estimate when
+  `fsw_params.use_css_estimation` is set, and the momentum management's
+  magnetometer. Both read copies of the sensors, which take the
+  sensors' faults ([above](#sensor-faults-in-the-flight-software)).
+- **The inertia of the flight software is the truth's inertia:** there is
+  no model uncertainty.
+- **The attitude knowledge of optical navigation is perfect**, and its
+  filter uses two-body dynamics.
+- **Landmark navigation knows the attitude and the orientation of the
+  body exactly**, and its landmark map is the camera's map.
+
+## Checked against
+
+- `tests/test_config.py`:
+  - each parameter changes what it controls:
+    - the on-times that `thrFiringSchmitt` commands for a set of requests;
+    - the filter that the run builds for template 30;
+    - the steps of the landmark filter;
+  - each parameter at its default leaves that as it was.
+- `tests/test_landmarks.py`: the landmark filter finds the orbit from
+  landmark pixels; the focal length sets no result.
+- `tests/test_optical_navigation_run.py`, `tests/test_landmark_navigation_run.py`:
+  the chains in Basilisk runs.
+- `tests/test_sensor_faults_in_fsw.py`: a stuck sun sensor moves the
+  estimated Sun heading; a stuck magnetometer axis changes the torque
+  rods' dipoles; a copy reads the same random fault values as its
+  sensor; a sensor without a fault changes nothing.
