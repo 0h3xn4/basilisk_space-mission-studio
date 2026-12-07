@@ -23827,3 +23827,59 @@ packaging/constraints.txt -r packaging/constraints-dev.txt --no-deps
 found no known vulnerability (67 ignored); with the old pin it found the
 30. The 2.20.0 CHANGELOG section says so under Fixed. The PDF editions
 were built again from the commit of this change.
+
+### Release 2.20.0 published (2026-12-07)
+
+On the first head of the release pull request #368 (`bcfddfd`), CI's
+`test` job (job 146233250532) passed every test and then failed at
+pip-audit: 30 advisories against the development tool filelock 4.2.4
+were published that day. The pull request pinned filelock 4.3.0 in
+`packaging/constraints-dev.txt` and rebuilt the PDF editions (see
+"Release 2.20.0 prepared"). On its last head `c220eca`, only CI's
+"Windows (MAX Python)" job was red. Its log (job 146247109366) shows
+only the Basilisk framework test `LambertInputValidation` failed
+(K-45), 1 test of 842; its pytest steps passed. #368 was merged at
+22:17:46 UTC on 2026-12-06 as `4917acb`.
+
+CI ("SpaceMissionStudio") on `develop`'s head `4917acb` (run
+47709207669, 22:17:48 to 23:24:29 UTC) passed at the first attempt.
+
+The CHANGELOG heading is dated 2026-12-07, so the tag workflow was
+started after midnight UTC. `develop`'s head was still `4917acb` when
+the tag workflow was started at 00:00:27 UTC on 2026-12-07. The tag
+workflow (run 47719543524, 00:00:28 to 00:01:28 UTC) ran the release
+check on `4917acb`. The check passed, and the workflow tagged
+`spacemissionstudio-v2.20.0` at 00:01:21 UTC, on the day of the
+CHANGELOG heading. The tag is annotated and not signed (tag object
+`c01e7d1`). The release workflow (run 47719650406, 00:01:25 to
+00:51:25 UTC) passed at the first attempt. Every job passed, the
+Windows tests too. It built, installed and checked every file. It
+attached the eleven files and published "SpaceMissionStudio 2.20.0" at
+00:51:22 UTC. The release is not a draft and not a pre-release. It was
+never public without its files.
+
+The release and its files were checked after the publication:
+- The release notes are the CHANGELOG's 2.20.0 section. They do not
+  name the 3D vendor.
+- All eleven files were downloaded from the release into an empty
+  folder (`curl -C - --retry 3`). The download of the setup program was
+  cut once (connection reset) and resumed. Each size equals GitHub's,
+  and each SHA-256 equals GitHub's digest. `sha256sum -c` passed for
+  `SHA256SUMS-linux`, `SHA256SUMS-windows` and `SHA256SUMS-sources`
+  (eight files OK). The folder was then removed.
+- The LGPL sources are the same files as 2.19.0's.
+
+Nothing was merged into `develop` between the tag and the publication.
+
+The full suite ran on the release's code while CI ran on #368 (Linux,
+Python 3.14, `pytest tests -q -n 3 -p no:cacheprovider -o
+faulthandler_timeout=300`, from 20:17 to 20:57 UTC): 6871 passed, 19
+skipped and 1 failed of 6891, in 40 min 1 s. The failure is
+`test_shell_chrome.py::test_a_reported_path_is_not_clipped_in_the_status_bar`,
+which fails only in this container and on `develop` too.
+
+SRelD issue 66, the SDP, H05 and `releasing.md` record the tag, the runs
+and the files' digests. H05 keeps the entries of the earlier releases.
+The front-page `README.md`'s SpaceMissionStudio part names 2.20.0 now
+(its badge and Version line), which the owner allows outside
+`SpaceMissionStudio/`. The CHANGELOG is unchanged.
