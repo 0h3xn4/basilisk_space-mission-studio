@@ -156,9 +156,17 @@ def probe(page, qapp) -> list:
     found = []
 
     class PathProber(fp.Prober):
+        seen: dict = {}  # id -> the path a widget had when it was found (a form rebuilt by its edit loses it)
+
+        def _widgets(self):
+            found = super()._widgets()
+            for _kind, widget in found:
+                self.seen[id(widget)] = path_of(widget)
+            return found
+
         def _record(self, kind, widget, expected, shown, label):
             alive = widget is not None and self.live.ok(widget)
-            path = path_of(widget) if alive else ""
+            path = path_of(widget) if alive else self.seen.get(id(widget), "") if widget is not None else ""
             in_params = False
             node = widget if alive else None
             while node is not None and not in_params:
@@ -215,6 +223,11 @@ COUPLED: dict[str, tuple] = {
                                     "a reaction wheel added or taken away adds or takes away its bias row"),
     r"^operations\.activity_types\[\d+\]\.name$": (r"^operations\.(targets|locked)\[\d+\]\.activity$",
                                                   "a renamed activity type is renamed where it is named"),
+    r"^model\.materials\[\d+\]\.name$": (r"^model\.(face_properties\[\d+\]|parts\[\d+\])\.material$",
+                                         "a renamed material is renamed where a part or a face names it"),
+    r"^model\.parts\[\d+\]\.name$": (r"^(model\.(face_properties|stowed)\[\d+\]\.part|"
+                                     r".*\.mount\.part)$",
+                                     "a renamed part is renamed where a face, a pose or a mount names it"),
 }
 
 
@@ -242,14 +255,8 @@ def mismatches(found: list) -> list:
     return bad
 
 
-# The pages whose forms are tagged later, with the backlog slice.
-LATER: dict[str, str] = {
-    **{name: "TR-R1a-19b: the 3D model editor" for name in ("model_28", "model_32", "model_43", "model_mesh",
-                                                             "model_antenna")},
-    **{name: "TR-R1a-19b: the Budgets area" for name in ("budgets_equipment", "budgets_pointing", "budgets_add",
-                                                          "budgets_add_pointing")},
-    "sequence": "TR-R1a-19b: the mission sequence editor",
-}
+# The pages whose forms are tagged later, with the backlog slice: none since TR-R1a-19b.
+LATER: dict[str, str] = {}
 
 
 def test_each_later_page_is_a_page_of_the_editability_test():

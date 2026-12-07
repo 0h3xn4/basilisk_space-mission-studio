@@ -9120,6 +9120,27 @@ Design `docs/developer/transparency-design.md` sections 5.4 and 7.
   `compliance/human_actions.md`. With TR-R1a-28, R1a is done except
   TR-R1a-19b (decision TR-33). **Why:** one task page for the user; the
   records that list features and checks say what R1a added.
+- **Decision TR-43: field paths of the model editor, the Budgets area
+  and the sequence.** The mission sequence's step form has a table
+  (`_STEP_FIELDS`: `kind`, `label` and the `params` keys of each kind);
+  the form shown is the scope of its step's path
+  (`mission_sequence[2].children[0]`), and the step tree and its buttons
+  edit `mission_sequence`. The Budgets area is the scope
+  `spacecraft[i].budgets` of the spacecraft it shows; each
+  `EditableTable` is tagged with its list (the power settings with the
+  section itself, as they mix its own fields), and each empty state's
+  button with what it adds. The 3D model editor's paths are the
+  spacecraft's, as its OK applies them (`model.parts[0].mass_kg`,
+  `sensors[1].mount.part`, `rf_link.antenna_mount.part`): the part form
+  is tagged from its `part_widgets`, the equipment form is the scope of
+  the row's record with its mount's fields under `mount` (or
+  `antenna_mount`), the material form the scope of the material picked.
+  The test remembers each widget's path when it finds it, as a form
+  that its edit rebuilds (a part's name) loses the widget, and accepts
+  two more couplings by name (a renamed material, a renamed part).
+  `LATER` is empty: every field that `test_field_editability.py`
+  reaches has a tag. **Why:** the same rules as TR-33, so one test covers
+  every form.
 
 ## The project file, PROJ-03: the command line and the ICD (2026-12-07)
 

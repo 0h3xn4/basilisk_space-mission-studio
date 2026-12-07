@@ -70,6 +70,7 @@ from ..schema.budgets import (MASS_COLUMNS, BudgetBusConfig, BudgetEquipmentConf
 from .badges import DANGER, SUCCESS, WARNING, set_badge
 from .data_table import DataTable, Row, fit_widths, text_elided
 from .feedback import show_toast
+from .field_paths import own_tag, scope, tag, tag_fields
 from .theme import SPACE, icon, numeric_font, set_role
 from .value_sheet import NoteList, ValueSheet
 from .widgets import ComboBox, EmptyState, TabWidget, connect_while_alive, exact_number_text, set_table_look
@@ -2096,6 +2097,24 @@ class BudgetsViews(TabWidget):
         self.addTab(self.power_page, "Power")
         self.addTab(self.mass_page, "Mass")
         self.addTab(self.pointing_page, "Pointing")  # after Mass (the owner, 2026-11-24; PE-1)
+        # Each table and field's place in the spacecraft's budgets (gui.field_paths, TR-R1a-19b); the area is the
+        # scope spacecraft[i].budgets of the spacecraft it shows (refresh). The power settings mix the section's
+        # own fields: they are the section itself.
+        tag_fields(self.equipment_page, {"items_table": "equipment", "modes_table": "equipment",
+                                         "system_modes_table": "modes", "settings_table": ""})
+        tag_fields(self.pointing_page, {"requirements_table": "pointing.requirements",
+                                        "contributors_table": "pointing.contributors",
+                                        "line_of_sight_combo": "pointing.line_of_sight",
+                                        "fix_interval_edit": "pointing.attitude_fix_interval_s",
+                                        "fix_source_edit": "pointing.attitude_fix_interval_s"})
+        tag(self.equipment_page.empty_state.button, "")  # Add Budgets Section
+        for page in (self.equipment_page, self.pointing_page):  # a table's empty state adds to its table
+            for table in page.findChildren(EditableTable):
+                if own_tag(table) is not None:
+                    tag(table.empty.button, own_tag(table))
+        tag(self.pointing_page.results_table.empty_button, "pointing.requirements")  # its Add Requirement
+        tag(self.pointing_page.terms_table.empty_button, "pointing.contributors")  # its Add Contributor
+        tag(self.pointing_page.empty_state.button, "pointing")  # Add Pointing Budget
         # Copy as CSV: the table of the page shown (the window's Budgets › Copy Budget as CSV).
         self.copy_action = QAction(icon("file-output", "text.secondary"), "Copy as CSV", self)
         self.copy_action.setShortcut(QKeySequence("Ctrl+Shift+C"))  # the window's (Budgets › Copy as CSV)
@@ -2169,6 +2188,8 @@ class BudgetsViews(TabWidget):
             return
         self._stale = False
         name = self.spacecraft_name()
+        names = [sc.name for sc in self._draft.spacecraft] if self._draft is not None else []
+        scope(self, f"spacecraft[{names.index(name)}].budgets" if name in names else "")
         draft_sc = self._named(self._draft, name)
         valid_sc = self._named(self._scenario, name)
         invalid = self._scenario is None and self._draft is not None and draft_sc is not None

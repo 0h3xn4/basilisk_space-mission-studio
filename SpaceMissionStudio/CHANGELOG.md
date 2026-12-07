@@ -167,6 +167,12 @@ fixes bugs.
   calculation report and `trace.json`, and the definition of done's
   walkthrough names the new ways in. Timing the walkthrough with five
   testers is now human action H14.
+- **Every form now knows its fields** (TR-R1a-19b). The 3D model
+  editor (parts, materials, equipment and mounts, stowed poses, the mass
+  budget and the launcher), the Budgets area and the mission sequence
+  editor now tag their widgets with the scenario field they edit, like
+  the Scenario editor's forms already did. So the Inspector can explain
+  a field wherever you edit it.
 - **`spacemissionstudio project export` and `project import`**
   (PROJ-03). `project export FOLDER` writes the scenarios of a folder to
   `FOLDER/<name>.smsproj` (`--out` for another file, `--results` for

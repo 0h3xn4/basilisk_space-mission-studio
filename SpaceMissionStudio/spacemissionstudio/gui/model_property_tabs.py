@@ -42,6 +42,7 @@ from ..config import materials as library
 from ..schema.scenario import (LAUNCHER_SHAPES, MATERIAL_FIELDS, MODEL_SHAPE_FACES, FacePropertyConfig,
                                LauncherConfig, MassBudgetConfig, MaterialConfig)
 from .model_equipment_tabs import _OptionalNumber, _Vector
+from .field_paths import scope, tag, tag_fields
 from .theme import set_role
 from .widgets import ComboBox, set_table_look
 
@@ -144,6 +145,13 @@ class MaterialsTab(QWidget):
         right.addWidget(self.problem)
         right.addStretch(1)
         layout.addWidget(self.form_widget, 2)
+        # Each widget's field (gui.field_paths, TR-R1a-19b); the form is the scope of the material picked.
+        for widget in (self.list, self.add_button, self.delete_button):
+            tag(widget, "model.materials")
+        tag(self.name_edit, "name")
+        tag(self.source_edit, "source")
+        for name, box in self.fields.items():
+            tag(box, name)
         self.refresh()
 
     def refresh(self) -> None:
@@ -197,6 +205,7 @@ class MaterialsTab(QWidget):
         self.problem.setText("")
         if material is None:
             return
+        scope(self.form_widget, f"model.materials[{self.list.currentRow()}]")  # gui.field_paths
         self._loading = True
         self.name_edit.setText(material.name)
         for name, box in self.fields.items():
@@ -370,6 +379,8 @@ class BudgetLauncherTab(QWidget):
         add_point.clicked.connect(self._add_profile_point)
         remove_point = QPushButton("Remove point")
         remove_point.clicked.connect(self._remove_profile_point)
+        for button in (add_point, remove_point):
+            tag(button, "model.launcher.profile")
         profile_buttons.addWidget(add_point)
         profile_buttons.addWidget(remove_point)
         profile_buttons.addStretch(1)
@@ -403,6 +414,21 @@ class BudgetLauncherTab(QWidget):
         set_role(self.problem, tone="caution")
         launcher.addRow(self.problem)
 
+        # Each widget's field of the spacecraft (gui.field_paths, TR-R1a-19b): the model editor's paths are the
+        # spacecraft's, as its OK applies them.
+        tag_fields(self, {"budget_group": "model.mass_budget", "policy": "model.mass_budget.policy",
+                          "system_margin": "model.mass_budget.system_margin_percent",
+                          "mass_limit": "model.mass_budget.mass_limit_kg",
+                          "limit_source": "model.mass_budget.limit_source", "launcher_group": "model.launcher",
+                          "envelope": "model.launcher.envelope", "shape": "model.launcher.shape",
+                          "profile": "model.launcher.profile", "origin": "model.launcher.origin_b_m",
+                          "axis": "model.launcher.axis_b", "width_axis": "model.launcher.width_axis_b",
+                          "launcher_mass": "model.launcher.mass_limit_kg",
+                          "com_height": "model.launcher.com_height_limit_m",
+                          "com_lateral": "model.launcher.com_lateral_limit_m",
+                          "launcher_source": "model.launcher.source"})
+        for name, box in self.dimensions.items():
+            tag(box, f"model.launcher.{name}")
         self.load()
         self.budget_group.toggled.connect(self._on_budget_edited)
         self.policy.currentIndexChanged.connect(self._on_budget_edited)
