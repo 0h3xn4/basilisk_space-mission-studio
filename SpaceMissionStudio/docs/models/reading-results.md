@@ -222,6 +222,48 @@ correction.
 | The lifetime's last step | `lifetime.ground_in_step` | the orbit reaches the ground within one decay step | none |
 | The lifetime's tabular atmosphere | `lifetime.tabular_atmosphere` | the lifetime uses the tabular atmosphere | the table's top |
 
+## Pointing errors measured from a run
+
+**Budgets › Pointing** and `budgets --pointing --run N` measure the
+performance errors of a pointing requirement from a run
+(`engine.pointing_budget.measured_indices`; decisions PE-27 to PE-37).
+The value stands beside the budget's value; it does not change the
+budget.
+
+**The series.** The angle of the attitude error that the flight
+software sees, theta = 4 atan(|sigma_BR|) [deg]: `<sc>.plan.pointing_error_deg`
+(a Mission Plan), else `<sc>.comms_pointing.pointing_error_deg`. A
+spacecraft without one of them is "not measured". The degrees become
+radians once, when the series is read.
+
+**The value at the probability P** is the sample quantile. It is the
+smallest value that at least P of the values do not exceed, with no
+interpolation. Each sample has the same weight.
+
+| Index | The values | Windows |
+|---|---|---|
+| Absolute | each sample's error | none: the whole series |
+| Mean | each window's mean error | consecutive, of the observation period |
+| Relative | each sample's distance from its window's mean | consecutive, of the stability time, else the observation period |
+
+The windows start at the first sample. Each sample stands for the median
+time between samples. A last window that the series does not cover in
+full is left out. A run shorter than one window is "not measured".
+
+**Assumptions and limits.**
+
+- The whole series counts, slews included: a requirement's modes are
+  power budget modes, and a run does not record them.
+- The angle is that of the whole error. About one axis, or across the
+  line of sight, the absolute and mean values are upper bounds. The
+  relative value is not a bound: a change of direction at the same angle
+  does not show.
+- The angle is the flight software's view. With navigation errors it
+  differs from the true error by the knowledge error.
+- One run gives the temporal view. An ensemble or mixed requirement
+  needs the runs of a Monte Carlo batch (not yet built).
+- Knowledge, drift and reproducibility are not measured.
+
 ## Rules and parameters
 
 Each rule is a named parameter, `results.<name>`.

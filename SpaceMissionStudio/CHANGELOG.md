@@ -12,6 +12,31 @@ fixes bugs.
 
 ### Added
 
+- **The pointing budget measures the absolute error of a run**
+  (PEB-C1). `engine.pointing_budget.measured_indices` reads the attitude
+  error angle that a run records (the Mission Plan's executor or comms
+  pointing) and gives each performance requirement its absolute error at
+  the requirement's probability, with a margin against the limit, next
+  to the budget's own value. The angle covers the whole error, so the
+  measured value is an upper bound for one axis or a half-cone, and the
+  note says so. A spacecraft that records no error series gets "not
+  measured" rather than a made-up number.
+- **The mean and relative errors of a run, too** (PEB-C2). The
+  measured indices now include the mean error, taken over consecutive
+  windows of the requirement's observation period, and the relative
+  error, each sample against the mean of its window (the stability time
+  when one is given). Only full windows count. The mean is an upper
+  bound like the absolute error. The relative error is not: an error
+  that only turns in direction does not show in the angle, and its note
+  tells you so.
+- **Measured pointing errors in the app and on the command line**
+  (PEB-C3). Budgets › Pointing now has a "Measured from Run N" table
+  under the result: after each run it puts the absolute, mean and
+  relative errors the run really had beside the budget's values, with
+  their margins and a status you can read without colour. On the command
+  line, `budgets --pointing --run N` does the same for a saved run, as
+  text or, with `--csv`, as CSV. This completes scope C of the pointing
+  budget; the Monte Carlo view (scope D) comes later.
 - **The PDF editions come with each release** (REL-PDF-01). The release
   workflow now attaches the 22 PDFs of `docs/pdf/` of the tagged commit
   to the GitHub release, with their checksums in `SHA256SUMS-linux` and

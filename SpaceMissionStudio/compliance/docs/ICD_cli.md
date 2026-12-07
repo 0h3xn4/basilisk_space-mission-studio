@@ -143,6 +143,8 @@ the static power budget of a spacecraft's budgets section per system mode: loads
 | `--csv` | print the totals of each system mode as CSV |
 | `--explain` | each finding's rule, why, fix and override |
 | `--pointing` | print the pointing error budget instead (budgets.pointing): per requirement the value at its probability, the limit and the margin in arcsec, its status, and the contributors that enter it with their share; with --csv, as CSV |
+| `--run` | with --pointing: also the absolute, mean and relative performance errors measured from saved run N ('runs' lists them), beside the budget's values |
+| `--store` | the run store's folder (default: the app's) |
 
 ## `model-analyses`
 
