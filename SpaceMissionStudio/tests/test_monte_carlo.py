@@ -2010,3 +2010,82 @@ def test_cases_are_added_only_to_a_batch_of_the_same_scenario(tmp_path):
     with pytest.raises(MonteCarloError, match="another scenario"):
         add_cases(changed, tmp_path / "b", 1)
     assert sorted(p.name for p in (tmp_path / "b").glob("run*.data")) == ["run0.data"]
+
+
+# -- other sampling: a Latin hypercube design (plan C5, decision MC-51) ------------------------------------
+
+
+def test_a_latin_hypercube_puts_one_run_in_each_stratum_of_each_dimension():
+    """Each dimension of the design has one run in each of the N equal
+    strata; the same seed gives the same design, another seed another."""
+    import numpy as np
+
+    from spacemissionstudio.engine.monte_carlo import latin_hypercube
+
+    design = latin_hypercube(20, 3, 7)
+    assert design.shape == (20, 3) and np.all((design >= 0.0) & (design < 1.0))
+    for j in range(3):
+        assert sorted(np.floor(design[:, j] * 20).astype(int)) == list(range(20))
+    assert np.array_equal(latin_hypercube(20, 3, 7), design)
+    assert not np.array_equal(latin_hypercube(20, 3, 8), design)
+    assert latin_hypercube(1, 0, None).shape == (1, 0)
+
+
+def test_only_one_number_uniform_and_normal_dispersions_are_designed():
+    """The dry mass, a coefficient and the density scale take their values
+    from the design; an attitude or a rate keeps Basilisk's draws. The
+    dimensions follow the order of the dispersions."""
+    from spacemissionstudio.engine.monte_carlo import _designed, _DesignedDispersion, _build_dispersions
+
+    scenario = _template_07_with([
+        {"quantity": "drag_coeff", "kind": "uniform", "bounds": [2.0, 3.0]},
+        {"quantity": "angular_rate_bn_b", "kind": "normal", "std_deviation": 0.05},
+        {"quantity": "srp_coeff", "kind": "normal", "mean": 1.3, "std_deviation": 0.05},
+    ])
+    built = [b for d in scenario.monte_carlo.dispersions for b in _build_dispersions(d, scenario)]
+    designed = _designed(built, 5, 1)
+    kinds = [isinstance(d, _DesignedDispersion) for d in designed]
+    assert kinds == [True, False, True]
+    assert [d.dimension for d in designed if isinstance(d, _DesignedDispersion)] == [0, 1]
+
+
+@pytest.mark.parametrize("seed", [None, 11])
+def test_a_latin_hypercube_batch_covers_each_stratum_once(tmp_path, seed):
+    """Five runs with a uniform dry mass in [90, 110] kg: one run in each
+    4 kg stratum.
+    The provenance records the design, and cases cannot be added to it."""
+    import json
+
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+    from spacemissionstudio.engine.monte_carlo import MonteCarloError, add_cases, run_monte_carlo
+
+    scenario = _mass_batch(seed)
+    scenario.monte_carlo.num_runs = 5
+    assert run_monte_carlo(scenario, scenario.monte_carlo, tmp_path, sampling="latin_hypercube") == []
+    masses = [row["sat-1 dry mass [kg]"] for row in mcr.load(tmp_path).drawn]
+    assert sorted(int((m - 90.0) // 4.0) for m in masses) == [0, 1, 2, 3, 4]  # [kg] 4 kg strata
+    record = json.loads((tmp_path / "archive.provenance.json").read_text())
+    assert record["monte_carlo_settings"]["sampling"] == "latin_hypercube"
+    with pytest.raises(MonteCarloError, match="Latin hypercube"):
+        add_cases(scenario, tmp_path, 1)
+
+
+def test_a_designed_normal_dispersion_falls_once_in_each_fifth_of_its_distribution():
+    """The normal value is mean + sigma Phi^-1(u), clipped to the bounds as
+    Basilisk clips: with five runs, one value in each fifth of N(2.2, 0.1),
+    and a note in sigma."""
+    import statistics
+    from types import SimpleNamespace
+
+    from Basilisk.utilities.MonteCarlo.Dispersions import NormalDispersion
+
+    from spacemissionstudio.engine.monte_carlo import CASE_INDEX_ATTRIBUTE, _DesignedDispersion
+
+    inner = NormalDispersion("x", mean=2.2, stdDeviation=0.1, bounds=[0.0, 10.0])
+    designed = _DesignedDispersion(inner, 0, 1, 5, 3)
+    values = [designed.generate(SimpleNamespace(**{CASE_INDEX_ATTRIBUTE: k})) for k in range(5)]
+    fifths = [statistics.NormalDist(2.2, 0.1).inv_cdf(q / 5) for q in range(1, 5)]
+    assert sorted(sum(v > edge for edge in fifths) for v in values) == [0, 1, 2, 3, 4]
+    assert all(note.endswith(" sigma") for note in designed.magnitude)
+    with pytest.raises(Exception, match="no case of its design"):
+        designed.generate(SimpleNamespace())

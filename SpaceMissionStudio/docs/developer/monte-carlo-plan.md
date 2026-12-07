@@ -741,6 +741,38 @@ when the batch is read. The view offers it beside the band.
 offsets would need their own series, and a test fixes the series list
 of an orbit batch. It is in "Later".
 
+### 6.9 C5 other sampling spike (2026-12-07)
+
+Backlog item MC-C5a. Decision: MC-51.
+
+**Where a value comes from.** In Basilisk 2.12.0,
+`SimulationExecutor` calls the creation function first. Then it calls
+`generateString(sim)` of each dispersion, with the simulation that the
+creation function returned. `UniformDispersion` draws with
+`random.uniform`; `NormalDispersion` draws with `random.gauss` and clips
+the value to its bounds. The Controller writes each value to
+`run<N>.json`, and `--case` takes the values from that file again.
+
+**How the app gives its own values.** `_create_sim` notes the case index
+on the simulation (`basilisk_run_index`). A wrapper dispersion reads the
+index and takes the value of that case from a design. So the Controller,
+`run<N>.json` and `--case` stay as they are. The app makes no initial
+conditions file and does not use `runInitialConditions`.
+
+**The design.** A Latin hypercube of N points (McKay, Beckman and
+Conover, 1979), one dimension per one-number uniform or normal
+dispersion. The design comes from the batch seed alone, so each worker
+process computes the same design. A uniform value is low + (high - low)
+u. A normal value is mean + sigma times the inverse normal of u,
+clipped as Basilisk clips.
+
+**What stays random.** The vector dispersions (orbit elements,
+attitude, inertia, rate, centre of mass) and the per-thruster and
+per-wheel errors. Each draws several numbers in its own way.
+
+**Adding cases.** A design is for N runs. A case added after it would
+fall outside its strata, so `add_cases` refuses a designed batch.
+
 ## 7. File format changes, per phase
 
 | Phase | Scenario file | Batch summary | Other outputs | CLI and API |

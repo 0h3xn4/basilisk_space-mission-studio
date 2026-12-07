@@ -24088,3 +24088,21 @@ one time grid. So the envelope is computed when the batch is read, and
 the summary format does not change. The orbit batch waits: its series
 list is fixed by a test, and the slice names the thermal and operations
 batches first.
+
+## Monte Carlo phase C, MC-C5a: other sampling, spike and engine (2026-12-07)
+
+On branch `feat/mc-phase-c`. Decision MC-51; the spike is §6.9 of the
+Monte Carlo plan.
+
+The backlog item planned that the app would draw the values and hand
+them to Basilisk as initial conditions. The spike found a simpler way.
+Basilisk calls the creation function first and passes the simulation to
+each dispersion after that. So the creation function notes the case
+index, and a wrapper dispersion takes the case's value from a Latin
+hypercube design. The Controller, the `run<N>.json` files and running
+one case again stay as they are.
+
+The design comes from the batch seed alone, so each worker process
+computes the same one. A test runs five cases with a uniform dry mass:
+one case falls in each fifth of the range. Cases cannot be added to a
+designed batch, because its strata are for its own number of runs.

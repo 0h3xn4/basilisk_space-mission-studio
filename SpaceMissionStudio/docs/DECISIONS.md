@@ -9284,3 +9284,36 @@ are byte-identical.
     run. The model record of `monte_carlo.percentile_method` lists it.
   - An orbit batch has no envelope yet ("Later"). **Why:** the slice
     names the thermal and operations batches first.
+
+## Monte Carlo phase C, other sampling: spike and engine, MC-C5a (2026-12-07)
+
+Item C5 of phase C, first half: the backlog item MC-C5a. The spike is
+§6.9 of [`developer/monte-carlo-plan.md`](developer/monte-carlo-plan.md).
+The work ran without questions. No file format changes, except the
+optional `sampling` key of `archive.provenance.json`. The golden files
+are byte-identical.
+
+- **Decision MC-51: a Latin hypercube gives the one-number dispersions
+  their values; Basilisk still applies them.**
+  - `engine.monte_carlo.latin_hypercube(N, d, seed)`: on each
+    dimension, one run in each of N equal strata, at a uniform place in
+    it. From the batch seed alone (0 without one), on its own stream.
+    **Why:** every worker process must compute the same design without
+    a file.
+  - `_create_sim` notes the case index on the simulation; a wrapper
+    (`_DesignedDispersion`) takes that case's value from the design.
+    **Why:** the spike found that Basilisk passes the simulation to each
+    dispersion after the creation function. `run<N>.json` and `--case`
+    stay as they are; no `runInitialConditions`.
+  - Designed: the uniform and normal dispersions of one number (dry
+    mass, drag and SRP coefficients, density scale, propellant load).
+    The vector and per-device dispersions keep Basilisk's draws.
+    **Why:** each of those draws several numbers in its own way; a
+    design for them is a later step.
+  - A normal value is mean + sigma Phi^-1(u), clipped to its bounds as
+    Basilisk clips its draw. The note of the draw is Basilisk's.
+  - `run_monte_carlo(..., sampling=...)` takes `random` (the default)
+    or `latin_hypercube`; the provenance's `monte_carlo_settings`
+    records it. The scenario field and the form come with MC-C5b.
+  - `add_cases` refuses a designed batch. **Why:** the strata are for N
+    runs; an added case would not be in one.

@@ -3314,3 +3314,12 @@ No existing test changed. New tests:
   `test_the_envelope_is_the_runs_percentiles_at_each_sample`.
 - `tests/gui/test_monte_carlo_results_widget.py`:
   `test_a_thermal_batch_offers_the_runs_percentile_envelope`.
+
+## Monte Carlo phase C, MC-C5a: other sampling, engine (2026-12-07)
+
+No existing test changed. New tests in `tests/test_monte_carlo.py`:
+`test_a_latin_hypercube_puts_one_run_in_each_stratum_of_each_dimension`,
+`test_only_one_number_uniform_and_normal_dispersions_are_designed`,
+`test_a_latin_hypercube_batch_covers_each_stratum_once` (with and
+without a batch seed) and
+`test_a_designed_normal_dispersion_falls_once_in_each_fifth_of_its_distribution`.

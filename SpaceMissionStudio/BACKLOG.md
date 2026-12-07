@@ -53,14 +53,6 @@ The absolute, relative and mean performance errors measured from a run's attitud
 
 More dispersions and outcomes (`docs/developer/monte-carlo-plan.md` section 6; about 47 hours with the spikes), in the owner's order (MC-36). Each slice starts with its spike; the atmospheric density is done.
 
-- **MC-C5a: Monte Carlo phase C: other sampling, spike and engine.**
-  About 6 hours. After: MC-C4. Goal: Spike first (2 h): the app draws
-  the values (Latin hypercube) and gives them to Basilisk as initial
-  conditions. Then the engine. Files: `engine/monte_carlo.py`. Tests:
-  `tests/test_monte_carlo.py`: a stratified design covers each stratum
-  once. Done when: the tests above pass; the checks of `CLAUDE.md` pass;
-  golden files unchanged; CHANGELOG and decisions updated.
-
 - **MC-C5b: Monte Carlo phase C: other sampling, schema and app.** About
   4 hours. After: MC-C5a. Goal: The sampling design in the scenario
   (schema step) and on the Monte Carlo page; the docs. Files:
@@ -1225,6 +1217,11 @@ owner has answered the plan's open questions.
   **Export...** writes the Copy JSON record (the trace and the series'
   lineage) to a `.json` file in a worker; Back is at the top of the
   panel.
+- **MC-C5a: Monte Carlo phase C: other sampling, spike and engine.**
+  Done on `feat/mc-phase-c` at `COMMIT` (2026-12-07, decision MC-51).
+  A Latin hypercube gives the one-number uniform and normal dispersions
+  their values (`run_monte_carlo(..., sampling="latin_hypercube")`).
+  Golden files unchanged.
 - **MC-C4: Monte Carlo phase C: envelopes over time.** Done on
   `feat/mc-phase-c` at `6c025ea` (2026-12-07, decision MC-50). A
   thermal node and an operations profile have an `.envelope` series:

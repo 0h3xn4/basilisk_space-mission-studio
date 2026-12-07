@@ -591,6 +591,7 @@ A Monte Carlo folder holds `archive.provenance.json`:
 | `seed` | The batch seed. |
 | `dispersions` | As the scenario file writes them. |
 | `overrides` | Each value that `monte-carlo --runs` or `--processes` changed, as `{"scenario": ..., "batch": ...}`. Empty without one. |
+| `sampling` | `random` (Basilisk's draws) or `latin_hypercube` (decision MC-51). Absent in a batch made before it. |
 
 `monte-carlo --case N` reads `scenario_sha256` and `run<N>.json` (JSON
 only, never the pickled run files). It refuses the case when the

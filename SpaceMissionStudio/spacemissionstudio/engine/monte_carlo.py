@@ -263,6 +263,7 @@ import pickle  # noqa: S403 -- reads back only the archive this same call wrote 
 import random
 import re
 import shutil
+import statistics
 from pathlib import Path
 
 import math
@@ -789,6 +790,106 @@ def _build_dispersion(dispersion: DispersionConfig, scenario: Scenario):
     )
 
 
+# -- Other sampling: a Latin hypercube design (Monte Carlo plan C5, decision MC-51) ------------------------
+
+# The sampling designs of a batch: "random" (Basilisk's own draws, as before) or "latin_hypercube".
+SAMPLING_DESIGNS = ("random", "latin_hypercube")
+# The spawn key that separates the design's stream from the runs' streams of the same batch seed (_seed_words).
+_DESIGN_STREAM = 0x4C48  # "LH"
+# Where _create_sim notes the case index for the designed dispersions (only for a designed batch).
+CASE_INDEX_ATTRIBUTE = "_spacemissionstudio_case_index"
+
+
+@functools.lru_cache(maxsize=8)
+def latin_hypercube(runs: int, dimensions: int, seed: int | None) -> np.ndarray:
+    """A Latin hypercube design of ``runs`` points in ``dimensions``
+    dimensions, shape (runs, dimensions), each value in [0, 1) (McKay,
+    Beckman and Conover, Technometrics 21(2), 1979). On each dimension the
+    runs fall one in each of the ``runs`` equal strata: run k's value on
+    dimension j is (pi_j(k) + v_kj) / runs, with pi_j a random permutation
+    and v_kj uniform in [0, 1). The design comes from the batch ``seed``
+    (0 without one) alone, so every worker process computes the same one."""
+    if runs < 1 or dimensions < 0:
+        raise ValueError(f"a design needs at least one run and no negative dimension, got {runs}, {dimensions}")
+    rng = np.random.default_rng(np.random.SeedSequence(entropy=int(seed or 0), spawn_key=(_DESIGN_STREAM,)))
+    design = np.empty((runs, dimensions))
+    for j in range(dimensions):
+        design[:, j] = (rng.permutation(runs) + rng.random(runs)) / runs
+    design.setflags(write=False)
+    return design
+
+
+def designable(dispersion) -> bool:
+    """Whether a built dispersion draws one number, uniform or normal, so
+    a design can give it its value (:class:`_DesignedDispersion`): the
+    dry mass, the drag and SRP coefficients, the density scale and the
+    propellant load. The others keep Basilisk's draws."""
+    return type(dispersion) in _DESIGNABLE
+
+
+# The dispersion classes a design gives values to: exactly these (a subclass draws in its own way).
+_DESIGNABLE = {_UniformDispersion, _DryMassPlusPropellantUniformDispersion, _UniformDensityScale,
+               NormalDispersion, _DryMassPlusPropellantNormalDispersion}
+
+
+class _DesignedDispersion(SingleVariableDispersion):
+    """A uniform or normal one-number dispersion whose value comes from
+    the batch's design (decision MC-51): for case k, the design's value u
+    on this dispersion's dimension, through the inverse of the
+    distribution: low + (high - low) u for a uniform one, mean + sigma
+    Phi^-1(u) clipped to the bounds for a normal one (as Basilisk clips
+    its own draw). A dry mass keeps its propellant offset. The note of
+    the draw's place is Basilisk's ("12.5 %", "-0.42 sigma")."""
+
+    def __init__(self, inner, dimension: int, dimensions: int, runs: int, seed: int | None):
+        super().__init__(inner.varName, getattr(inner, "bounds", None))
+        self.inner, self.dimension, self.dimensions, self.runs, self.seed = inner, dimension, dimensions, runs, seed
+
+    def generate(self, sim):
+        index = getattr(sim, CASE_INDEX_ATTRIBUTE, None)
+        if index is None or not 0 <= index < self.runs:
+            raise MonteCarloError(f"the designed dispersion of {self.varName} has no case of its design "
+                                  f"(case {index!r} of {self.runs})")
+        u = float(latin_hypercube(self.runs, self.dimensions, self.seed)[index, self.dimension])
+        u = min(max(u, 1e-12), 1.0 - 1e-12)  # the normal's inverse needs 0 < u < 1
+        inner = self.inner
+        if isinstance(inner, UniformDispersion):
+            low, high = inner.bounds
+            value = low + (high - low) * u
+            half = (high - low) / 2.0
+            self.magnitude.append("0.0 %" if half == 0 else f"{round((value - (low + half)) / half * 100, 2)} %")
+        else:
+            value = inner.mean + inner.stdDeviation * statistics.NormalDist().inv_cdf(u)
+            value = inner.checkBounds(value) if inner.bounds is not None else value
+            if inner.stdDeviation != 0:
+                self.magnitude.append(f"{round((value - inner.mean) / inner.stdDeviation, 2)} sigma")
+        return value + getattr(inner, "_propellant_offset_kg", 0.0)
+
+
+def _designed(built: list, runs: int, seed: int | None) -> list:
+    """``built`` with each designable dispersion (:func:`designable`)
+    wrapped to take its value from a Latin hypercube of ``runs`` points,
+    one dimension each, in the order of the list."""
+    count = sum(1 for dispersion in built if designable(dispersion))
+    found, dimension = [], 0
+    for dispersion in built:
+        if designable(dispersion):
+            found.append(_DesignedDispersion(dispersion, dimension, count, runs, seed))
+            dimension += 1
+        else:
+            found.append(dispersion)
+    return found
+
+
+def _built_dispersions(scenario: Scenario, mc_config: MonteCarloConfig, sampling: str) -> list:
+    """Every dispersion of the batch as the Controller takes it, designed
+    for a Latin hypercube batch."""
+    built = [b for dispersion in mc_config.dispersions for b in _build_dispersions(dispersion, scenario)]
+    if sampling == "latin_hypercube":
+        return _designed(built, mc_config.num_runs, mc_config.seed)
+    return built
+
+
 # NumPy's legacy MT19937 state right after ``numpy.random.seed(<int>)``:
 # the integer is the state's first key and every key is unused.
 _MT19937_KEYS = 624
@@ -832,7 +933,8 @@ def _reseed(seed: int) -> int:
     return index
 
 
-def _create_sim(scenario: Scenario, folders: dict[str, str] | None = None, seed: int | None = None):
+def _create_sim(scenario: Scenario, folders: dict[str, str] | None = None, seed: int | None = None,
+                designed: bool = False):
     """Monte Carlo creation function (see module docstring for why
     ``initialize=False``). Module-level + ``functools.partial``-bound
     (never a closure) so it stays picklable for ``thread_count > 1``.
@@ -841,8 +943,7 @@ def _create_sim(scenario: Scenario, folders: dict[str, str] | None = None, seed:
     With the batch ``seed`` (``monte_carlo.seed``), the global generators
     are reseeded first (:func:`_reseed`); a case run again passes none.
     """
-    if seed is not None:
-        _reseed(seed)
+    index = _reseed(seed) if seed is not None else (basilisk_run_index() if designed else None)
     apply_data_folders(folders)
     service = SimulationService(scenario, density_scale=disperses_density(scenario),
                                 wheel_torque_bias=_wheel_biased(scenario))
@@ -899,6 +1000,8 @@ def _create_sim(scenario: Scenario, folders: dict[str, str] | None = None, seed:
 
     sim.msgRecList = {f"{name}.scState": handle.recorder for name, handle in service.spacecraft_handles.items()}
     sim._spacemissionstudio_service = service  # stashed for _execute_sim to finish init/configure/execute
+    if designed:  # the designed dispersions read their case of the design (decision MC-51)
+        setattr(sim, CASE_INDEX_ATTRIBUTE, index)
     return sim
 
 
@@ -1040,7 +1143,7 @@ def _check_script_consent(scenario: Scenario, allow_scripts: bool) -> None:
 
 def run_monte_carlo(scenario: Scenario, mc_config: MonteCarloConfig, archive_dir: str | Path,
                     allow_scripts: bool = False, overwrite: bool = False,
-                    scenario_file: dict | None = None) -> list[int]:
+                    scenario_file: dict | None = None, sampling: str | None = None) -> list[int]:
     """Runs ``mc_config.num_runs`` dispersed executions of ``scenario`` via
     ``Basilisk.utilities.MonteCarlo.Controller``, archiving retained
     position/velocity data (JSON per-run parameter files plus the
@@ -1057,6 +1160,12 @@ def run_monte_carlo(scenario: Scenario, mc_config: MonteCarloConfig, archive_dir
     ``scenario_file``: the record of the file the scenario was loaded from
     (``output_provenance.scenario_file_record``), when it is that file
     unchanged.
+
+    ``sampling`` (one of :data:`SAMPLING_DESIGNS`; by default the batch's
+    own, ``mc_config.sampling``, else ``"random"``) chooses how the
+    one-number uniform and normal dispersions get their values: Basilisk's
+    random draws, or a Latin hypercube design of the batch's runs
+    (:func:`latin_hypercube`, decision MC-51).
 
     ``scenario`` must already be valid (``scenario.validate()`` -- this
     function does not re-validate it, since :func:`SimulationService.build`
@@ -1080,6 +1189,9 @@ def run_monte_carlo(scenario: Scenario, mc_config: MonteCarloConfig, archive_dir
                               "(sim_settings.duration_days) -- shorten the run")
 
     _check_script_consent(scenario, allow_scripts)
+    sampling = sampling or getattr(mc_config, "sampling", "random")
+    if sampling not in SAMPLING_DESIGNS:
+        raise MonteCarloError(f"the sampling design must be one of {SAMPLING_DESIGNS}, got {sampling!r}")
 
     archive_dir = Path(archive_dir)
     if archive_dir.exists() and not archive_dir.is_dir():
@@ -1108,16 +1220,18 @@ def run_monte_carlo(scenario: Scenario, mc_config: MonteCarloConfig, archive_dir
         # module's usual "ERROR: ..." + specific exit code convention.
         raise MonteCarloError(f"could not create Monte Carlo archive directory {archive_dir}: {exc}") from exc
 
-    failures = _execute_batch(scenario, mc_config, archive_dir, mc_config.num_runs, allow_scripts)
+    failures = _execute_batch(scenario, mc_config, archive_dir, mc_config.num_runs, allow_scripts,
+                              sampling=sampling)
     try:
         batch = collect_batch(scenario, archive_dir, mc_config.num_runs, failures, mc_config.seed)
         if batch.runs:
             monte_carlo_results.save(batch, archive_dir)
     except Exception:  # noqa: BLE001 -- the batch itself ran; a summary problem must not lose that
         _logger.exception("Monte Carlo batch finished, but its summary could not be written")
+    record = archive_record(scenario, scenario_file, mc_config.seed, mc_config)
+    record["monte_carlo_settings"]["sampling"] = sampling  # decision MC-51
     try:
-        output_provenance.write_sidecar(archive_dir / "archive", archive_record(scenario, scenario_file,
-                                                                             mc_config.seed, mc_config))
+        output_provenance.write_sidecar(archive_dir / "archive", record)
     except OSError as exc:
         raise MonteCarloError(f"could not write the batch's provenance in {archive_dir}: {exc}") from exc
     return failures
@@ -1139,13 +1253,14 @@ class _CaseOffsetController(Controller):
 
 
 def _execute_batch(scenario: Scenario, mc_config: MonteCarloConfig, archive_dir: Path, count: int,
-                   allow_scripts: bool, first_case: int = 0) -> list[int]:
+                   allow_scripts: bool, first_case: int = 0, sampling: str = "random") -> list[int]:
     """Run cases ``first_case`` to ``first_case + count - 1`` of the batch
     with Basilisk's Controller into ``archive_dir`` (which the Controller
     empties first). Returns the failed cases by their case number."""
     controller = _CaseOffsetController()
     controller.first_case = first_case
-    controller.setSimulationFunction(functools.partial(_create_sim, scenario, data_folders(), mc_config.seed))
+    controller.setSimulationFunction(functools.partial(_create_sim, scenario, data_folders(), mc_config.seed,
+                                                       designed=sampling == "latin_hypercube"))
     controller.setExecutionFunction(functools.partial(_execute_sim, allow_scripts=allow_scripts))
     controller.setExecutionCount(count)
     controller.setShouldDisperseSeeds(True)
@@ -1156,9 +1271,8 @@ def _execute_batch(scenario: Scenario, mc_config: MonteCarloConfig, archive_dir:
     controller.setVerbose(mc_config.verbose)
     controller.setArchiveDir(str(archive_dir))
 
-    for dispersion in mc_config.dispersions:
-        for built in _build_dispersions(dispersion, scenario):
-            controller.addDispersion(built)
+    for built in _built_dispersions(scenario, mc_config, sampling):
+        controller.addDispersion(built)
 
     controller.addRetentionPolicy(_default_retention_policy(scenario))
 
@@ -1241,6 +1355,9 @@ def add_cases(scenario: Scenario, archive_dir: str | Path, count: int, allow_scr
         raise MonteCarloError(f"the batch would have {first + count} cases; at most {MAX_MONTE_CARLO_RUNS} are "
                               "allowed")
     record = json.loads((archive_dir / "archive.provenance.json").read_text(encoding="utf-8"))
+    if (record.get("monte_carlo_settings") or {}).get("sampling", "random") != "random":
+        raise MonteCarloError(f"the batch in {archive_dir} has a Latin hypercube design of its own number of runs: "
+                              "a case added would fall outside its strata; run a new batch with more runs")
     if record.get("scenario_sha256") != output_provenance.scenario_sha256(scenario):
         raise MonteCarloError(f"the batch in {archive_dir} was run from another scenario, or from this one before "
                               "a change: cases can be added only to a batch of the scenario as it is")
@@ -1277,6 +1394,7 @@ def add_cases(scenario: Scenario, archive_dir: str | Path, count: int, allow_scr
     except Exception:  # noqa: BLE001 -- the cases ran; a summary problem must not lose that
         _logger.exception("Monte Carlo cases added, but the summary could not be written")
     new_record = archive_record(scenario, scenario_file, mc_config.seed, mc_config)
+    new_record["monte_carlo_settings"]["sampling"] = "random"
     new_record[ADDED_CASES_KEY] = [*record.get(ADDED_CASES_KEY, []),
                                    {"first_case": first, "count": count, "added_utc": new_record["created_utc"]}]
     new_record["created_utc"] = record.get("created_utc", new_record["created_utc"])
