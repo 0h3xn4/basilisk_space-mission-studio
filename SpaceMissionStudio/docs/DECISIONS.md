@@ -8712,3 +8712,65 @@ The backlog item REL-PDF-02 (decisions PDF-23 and PDF-24).
 - **Decision PDF-28: 33 files.** A release now has 33 files: the eleven
   of 2.20.0 and the 22 PDF editions. `docs/developer/releasing.md`
   section 6 and the release procedure of `CLAUDE.md` count 33.
+
+## The project file, PROJ-01: the export engine (2026-12-07)
+
+The backlog item PROJ-01. The owner asked for the project file on
+2026-11-29 and confirmed its defaults on 2026-11-30: the extension
+`.smsproj`, the results off by default, the scenarios of one folder.
+`spacemissionstudio/project_file.py` writes it; the command line
+(PROJ-03), the import (PROJ-02) and the app (PROJ-04) come later.
+
+- **Decision PROJ-1: a scenario is a `*.json` file of the folder that
+  opens.** The export takes the `*.json` files of the folder itself, not
+  of its subfolders, sorted by name, and keeps each one that
+  `load_scenario` opens. A file that does not open (another JSON file, a
+  scenario whose configuration is not found) is skipped, and the report
+  names it with the reason. A folder without a scenario is refused.
+  **Why:** a folder is what Open and Save As show; a subfolder can hold
+  meshes and runs that are not scenarios.
+- **Decision PROJ-2: the archive mirrors the folder, by Save As's copy
+  rules.** Each scenario is stored at its name, byte for byte as on
+  disk. The files it names relative to its folder go to the same
+  relative place, by `scenario_files.plan_copy` (decision SAF-1): a
+  built-in template's own file (template 43's `../meshes/...`) goes to
+  `meshes/...`, and only then is the archived scenario written again,
+  with that path (`"rewritten": true` in the manifest). Any other file
+  (an absolute path, a space-weather or MSFC file read from the working
+  folder) goes to `external/<n>/<name>`, and its manifest entry keeps
+  the reference it stands for; the import (PROJ-02) points the scenario
+  at it. A file named twice is stored once. A file that is not found is
+  listed under `missing`. **Why:** the same list and rules as Save As and
+  the reproduction bundle, as the item asks; a scenario that is not
+  rewritten keeps its SHA-256 and its change history stays true.
+- **Decision PROJ-3: the settings are the project configuration files.**
+  "The settings the work needs" are the YAML configuration files the
+  scenarios name (`config_file`), which change the computation. They are
+  in the archive with the other files. The app's own preferences (the
+  theme, the author's name, the window) stay out. **Why:** they do not
+  change a result, and the author's name is personal.
+- **Decision PROJ-4: the manifest, schema version 1.** `manifest.json`
+  is the first member of the ZIP. It holds `format`
+  (`"spacemissionstudio-project"`), `schema_version` 1, the app version,
+  the scenario schema version, the time (UTC), the folder's name, each
+  scenario (file, name, the schema version of the file, its history
+  file, its results), each file (path, role, scenario, reference, size,
+  SHA-256), the missing references, `results_included`, the loaded
+  plugins (name, distribution, version) and the reference data. The
+  installed reference data is not copied; its record is the SHA-256 of
+  the sorted lines `kind<TAB>name<TAB>sha256` of each file of the
+  Reference data inventory that has a SHA-256, with the number of
+  files. **Why:** the import checks each file before it opens one, and
+  can say which plugin or reference data differs.
+- **Decision PROJ-5: the results are the last saved run of each
+  scenario.** With `include_results`, the export adds the newest
+  finished run of the run store (`engine.run_store`) whose scenario has
+  the scenario's name: its `run.json` and `series.npz` under
+  `results/<scenario>/`. Off by default. **Why:** the run store is where
+  the app keeps finished runs; a cancelled run is no result.
+- **Decision PROJ-6: no half file.** The archive is written to a hidden
+  `.name.smsproj.partial` beside the target and renamed into place; a
+  failure removes it. The reproduction bundle's code is not changed: the
+  export uses the same shared functions of `scenario_files.py`
+  (`references`, `plan_copy`, `sha256`) that the bundle uses. **Why:** a
+  crash must not leave a file that looks like a project.

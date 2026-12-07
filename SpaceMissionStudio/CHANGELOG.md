@@ -23,6 +23,15 @@ fixes bugs.
   lacks one of the 22 PDFs, or holds an empty one, and names them. The
   release notes list the PDFs in the downloads table. A release has 33
   files now; the release guide counts them.
+- **The project file's export engine** (PROJ-01).
+  `spacemissionstudio/project_file.py` writes the scenarios of one
+  folder to `name.smsproj`, a ZIP file: each scenario as it is on disk,
+  its change history, every file it names (meshes, the project
+  configuration, space-weather files), and `manifest.json` with each
+  file's SHA-256, the app and schema versions, the plugins and the
+  SHA-256 of the installed reference data. The last runs go in only on
+  request. The command line, the import and the menu items follow
+  (PROJ-02 to PROJ-04).
 
 ## 2.20.0 (2026-12-07)
 
