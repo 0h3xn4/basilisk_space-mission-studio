@@ -1226,7 +1226,7 @@ owner has answered the plan's open questions.
   lineage) to a `.json` file in a worker; Back is at the top of the
   panel.
 - **MC-C4: Monte Carlo phase C: envelopes over time.** Done on
-  `feat/mc-phase-c` at `COMMIT` (2026-12-07, decision MC-50). A
+  `feat/mc-phase-c` at `6c025ea` (2026-12-07, decision MC-50). A
   thermal node and an operations profile have an `.envelope` series:
   the runs' percentiles at each sample. Golden files unchanged.
 - **MC-C3: Monte Carlo phase C: convergence and more cases.** Done on
