@@ -22,7 +22,8 @@ hand, the sum (means linearly, independent deviations root-sum-square,
 correlated groups linearly), the probability factor and the margin, the
 line-of-sight rule, the periodic window share, "TBD" carried through, the
 one unit conversion, the scenario's sensors as contributors, the command
-line and the API. No Basilisk, no Qt.
+line and the API, and the indices measured from a run's attitude error
+series (scope C, PE-27 to PE-36). No Basilisk, no Qt.
 
 The hand values: ``k(0.95) = 1.959963985`` (two-sided normal);
 ``sqrt(-2 ln 0.05) = 2.447746831``; ``1 arcsec = pi / 648000 rad``."""
@@ -32,6 +33,7 @@ import io
 import json
 import math
 
+import numpy as np
 import pytest
 
 import budgets_fixtures as fx
@@ -731,3 +733,168 @@ def test_the_pointing_traces_name_their_fields_and_traces():
     pointing["requirements"][0]["limit_arcsec"] = fx.sourced(None, "TBD")
     tbd = pb.pointing_budget(_section_with_pointing(pointing).spacecraft[0])
     assert "APE x/value" in tbd.traces and "APE x/margin" not in tbd.traces and "APE x/status" not in tbd.traces
+
+# -- the indices measured from a run (scope C, PE-27 to PE-33) -------------------------------------------------
+
+def _run(errors_arcsec, spacecraft="sc", suffix="plan.pointing_error_deg", step_s=1.0):
+    """A run with one attitude error series of ``errors_arcsec`` [arcsec],
+    recorded in degrees as the run records it, one sample per ``step_s``."""
+    from spacemissionstudio.engine.results import ResultSet, TimeSeries
+
+    errors = np.asarray(errors_arcsec, dtype=float)
+    time_s = np.arange(len(errors)) * step_s
+    result = ResultSet("synthetic")
+    result.add(TimeSeries(f"{spacecraft}.{suffix}", time_s, ("pointing_error",), (errors / 3600.0)[:, None], "deg"))
+    return result
+
+
+def _series(errors_arcsec):
+    return pb.error_series(_run(errors_arcsec), "sc")
+
+
+def test_the_run_s_attitude_error_series_is_read_in_radians():
+    """3600 arcsec recorded as 1 deg is pi / 180 rad; the plan's series is
+    read before the comms pointing's; a spacecraft without one has none."""
+    series = _series([3600.0, 0.0])
+    assert series.name == "sc.plan.pointing_error_deg"
+    assert series.error_rad[0] == pytest.approx(math.pi / 180.0, rel=1e-15)
+    comms = pb.error_series(_run([1.0], suffix="comms_pointing.pointing_error_deg"), "sc")
+    assert comms.name == "sc.comms_pointing.pointing_error_deg"
+    assert pb.error_series(_run([1.0]), "other") is None
+
+
+def test_the_sample_quantile_is_the_smallest_value_that_holds_the_probability():
+    """1 to 100: 95 of the 100 values are at most 95, so 95; 0.951 needs 96;
+    0.005 needs 1 (the smallest sample)."""
+    values = np.arange(1.0, 101.0)
+    np.random.default_rng(3).shuffle(values)
+    assert pb.sample_quantile(values, 0.95) == 95.0
+    assert pb.sample_quantile(values, 0.951) == 96.0
+    assert pb.sample_quantile(values, 0.005) == 1.0
+    with pytest.raises(ValueError):
+        pb.sample_quantile(values, 1.0)
+    with pytest.raises(ValueError):
+        pb.sample_quantile(np.array([]), 0.5)
+
+
+def test_the_measured_absolute_error_of_a_synthetic_series():
+    """A series of 1 to 1000 arcsec in a shuffled order: at 0.9973 the APE
+    is 998 arcsec (998 of 1000 samples are at most 998; 997 hold only
+    0.997). Limit 1000 arcsec: margin 2 arcsec, met; limit 990: not met."""
+    errors = np.arange(1.0, 1001.0)
+    np.random.default_rng(7).shuffle(errors)
+    requirement = _requirement(limit=1000.0, probability=0.9973)
+    measured = pb.measure(requirement, _series(errors), budget_rad=pb.arcsec_to_rad(12.0))
+    assert pb.rad_to_arcsec(measured.value_rad) == pytest.approx(998.0, rel=1e-12)
+    assert pb.rad_to_arcsec(measured.margin_rad) == pytest.approx(2.0, rel=1e-9)
+    assert measured.status == pb.MET and measured.samples == 1000 and measured.windows == 0
+    assert pb.rad_to_arcsec(measured.budget_rad) == pytest.approx(12.0, rel=1e-15)
+    assert measured.series == "sc.plan.pointing_error_deg"
+    assert pb.measure(_requirement(limit=990.0, probability=0.9973), _series(errors)).status == pb.NOT_MET
+
+
+def test_a_measured_index_without_its_inputs_says_why():
+    """No series, a knowledge requirement, an index a run does not
+    measure, a TBD probability, a TBD limit: no margin, and a note."""
+    series = _series([1.0, 2.0, 3.0])
+    no_series = pb.measure(_requirement(), None)
+    assert no_series.status == pb.NOT_MEASURED and no_series.value_rad is None
+    assert "records no attitude error series" in no_series.notes[0]
+    knowledge = pb.measure(_requirement(kind="knowledge"), series)
+    assert knowledge.status == pb.NOT_MEASURED and "knowledge absolute" in knowledge.notes[0]
+    drift = pb.measure(_requirement(index="drift", window_s=10.0), series)
+    assert drift.status == pb.NOT_MEASURED and drift.value_rad is None
+    tbd = pb.measure(_requirement(probability=None), series)
+    assert tbd.status == pb.TBD and tbd.value_rad is None
+    no_limit = pb.measure(_requirement(limit=None, probability=0.5), series)
+    assert no_limit.status == pb.TBD and pb.rad_to_arcsec(no_limit.value_rad) == pytest.approx(2.0, rel=1e-12)
+    assert any("limit" in note for note in no_limit.notes)
+    ensemble = pb.measure(_requirement(interpretation="ensemble"), series)
+    assert any("temporal view only" in note for note in ensemble.notes)
+
+
+def test_the_measured_indices_of_a_spacecraft_stand_next_to_its_budget():
+    """The section's two requirements, in order, each with the budget's
+    value (29.59963985 and 34.47746831 arcsec, as above) and its APE from
+    a series of 1 to 100 arcsec at 0.95: 95 arcsec."""
+    data = json.loads(json.dumps(_POINTING))
+    sc = _section_with_pointing(data).spacecraft[0]
+    measured = pb.measured_indices(sc, _run(np.arange(1.0, 101.0), spacecraft=sc.name))
+    assert [m.requirement for m in measured] == ["APE x", "APE cone"]
+    assert pb.rad_to_arcsec(measured[0].budget_rad) == pytest.approx(29.59963985, rel=1e-9)
+    assert pb.rad_to_arcsec(measured[1].budget_rad) == pytest.approx(34.47746831, rel=1e-9)
+    assert all(pb.rad_to_arcsec(m.value_rad) == pytest.approx(95.0, rel=1e-12) for m in measured)
+    assert all(m.status == pb.NOT_MET for m in measured)
+    assert pb.measured_indices(fx.scenario().spacecraft[0], _run([1.0])) == []
+
+
+def _stepped(means, amplitudes, length=10):
+    """A series [arcsec] of windows of ``length`` samples (1 s apart): in
+    window ``k`` the samples alternate ``means[k] + amplitudes[k]`` and
+    ``means[k] - amplitudes[k]``, so its mean is ``means[k]`` and each
+    sample is ``amplitudes[k]`` from it."""
+    signs = np.where(np.arange(length) % 2 == 0, 1.0, -1.0)
+    return np.concatenate([m + a * signs for m, a in zip(means, amplitudes)])
+
+
+def test_the_windows_are_consecutive_and_full():
+    """100 samples 1 s apart cover 100 s: ten windows of 10 s, each of 10
+    samples; five more samples (a part window) add none; 30 s windows give
+    three; a window longer than the run gives none."""
+    series = _series(np.arange(100.0))
+    parts = pb.windows(series, 10.0)
+    assert len(parts) == 10 and all(len(part) == 10 for part in parts)
+    assert pb.rad_to_arcsec(parts[3][0]) == pytest.approx(30.0, rel=1e-12)
+    assert len(pb.windows(_series(np.arange(105.0)), 10.0)) == 10
+    assert len(pb.windows(series, 30.0)) == 3
+    assert pb.windows(series, 101.0) == []
+    with pytest.raises(ValueError):
+        pb.windows(series, 0.0)
+
+
+def test_the_measured_mean_error_of_a_synthetic_series():
+    """Ten windows of 10 s with means 5 to 14 arcsec: at 0.9 the MPE is
+    13 arcsec (9 of the 10 means are at most 13); limit 13.5: margin 0.5,
+    met."""
+    errors = _stepped(np.arange(5.0, 15.0), np.full(10, 2.0))
+    requirement = _requirement(index="mean", limit=13.5, probability=0.9, window_s=10.0)
+    measured = pb.measure(requirement, _series(errors))
+    assert pb.rad_to_arcsec(measured.value_rad) == pytest.approx(13.0, rel=1e-12)
+    assert pb.rad_to_arcsec(measured.margin_rad) == pytest.approx(0.5, rel=1e-9)
+    assert measured.status == pb.MET and measured.windows == 10 and measured.samples == 100
+    assert any("at most this angle" in note for note in measured.notes)
+
+
+def test_the_measured_relative_error_of_a_synthetic_series():
+    """Ten windows with amplitudes 1 to 10 arcsec about different means:
+    each window's ten samples are its amplitude from its mean. At 0.95 the
+    RPE is 10 arcsec (rank 95 is in the last window), at 0.85 it is 9; the
+    means do not enter. With a stability time of 10 s and an observation
+    period of 20 s the windows are 10 s long: the same value. Without the
+    stability time the 20 s windows join two means: the last has mean 28.5
+    and distances 8.5 and 9.5 (amplitude 9) and 10.5 and 9.5 (amplitude
+    10), so rank 95 of 100 is 9.5 arcsec."""
+    errors = _stepped(np.arange(20.0, 30.0), np.arange(1.0, 11.0))
+    series = _series(errors)
+    at95 = pb.measure(_requirement(index="relative", limit=12.0, probability=0.95, window_s=10.0), series)
+    assert pb.rad_to_arcsec(at95.value_rad) == pytest.approx(10.0, rel=1e-12) and at95.status == pb.MET
+    at85 = pb.measure(_requirement(index="relative", probability=0.85, window_s=10.0), series)
+    assert pb.rad_to_arcsec(at85.value_rad) == pytest.approx(9.0, rel=1e-12)
+    stability = pb.measure(_requirement(index="relative", probability=0.95, window_s=20.0, stability_s=10.0),
+                           series)
+    assert stability.value_rad == at95.value_rad and stability.windows == 10
+    longer = pb.measure(_requirement(index="relative", probability=0.95, window_s=20.0), series)
+    assert longer.windows == 5 and pb.rad_to_arcsec(longer.value_rad) == pytest.approx(9.5, rel=1e-12)
+    assert any("direction" in note for note in at95.notes)
+
+
+def test_a_mean_or_relative_error_without_a_window_says_why():
+    """No observation period: TBD; a run shorter than one window: not
+    measured; each with its note."""
+    series = _series(np.arange(10.0))
+    no_window = pb.measure(_requirement(index="mean", window_s=None), series)
+    assert no_window.status == pb.TBD and "observation period" in no_window.notes[0]
+    no_relative_window = pb.measure(_requirement(index="relative", window_s=None), series)
+    assert "stability time or observation period" in no_relative_window.notes[0]
+    short = pb.measure(_requirement(index="mean", window_s=60.0), series)
+    assert short.status == pb.NOT_MEASURED and "shorter than one window of 60 s" in short.notes[0]

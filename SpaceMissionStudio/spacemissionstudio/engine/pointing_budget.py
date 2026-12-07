@@ -88,6 +88,18 @@ axis's sums, and each requirement's factor, mean, deviation, value,
 margin and status. The traces are in arcsec, as the rows: the figures
 the page shows.
 
+**Measured from a run** (scope C, decisions PE-27 to PE-36): the
+performance indices of a requirement measured from the attitude error
+series that a run recorded, next to the budget's value.
+:func:`error_series` reads the series (an angle [deg], turned into
+radians: the boundary of the run's side); :func:`measure` gives the index
+at the requirement's probability. The absolute error (APE) is the
+smallest recorded error that at least ``P`` of the samples do not exceed.
+The mean error (MPE) is the same over the means of the consecutive
+windows of the observation period; the relative error (RPE) over each
+sample's distance from the mean of its window (the stability time, else
+the observation period). Only full windows count (:func:`windows`).
+
 Pure Python and NumPy: no Basilisk, no Qt.
 """
 
@@ -864,3 +876,233 @@ def sensor_contributors(sc, pointing) -> list:
         names.add(contributor.name)
         added.append(contributor)
     return added
+
+
+# -- the indices measured from a run (scope C) ---------------------------------------------------------------------
+
+#: The recorded series of a spacecraft's attitude error, in the order they are read: the Mission Plan's executor,
+#: then the comms pointing. Each is the angle of the flight software's attitude error [deg] (PE-27).
+ERROR_SERIES = ("plan.pointing_error_deg", "comms_pointing.pointing_error_deg")
+#: The indices measured from a run.
+MEASURED_INDICES = ("absolute", "mean", "relative")
+#: The status of a requirement that a run does not measure.
+NOT_MEASURED = "not measured"
+
+
+@dataclass(frozen=True)
+class ErrorSeries:
+    """A run's attitude error series: the sample times [s] and the angle of
+    the attitude error [rad] (one value per sample, at least zero)."""
+
+    name: str
+    time_s: np.ndarray
+    error_rad: np.ndarray
+
+
+def error_series(result, spacecraft: str) -> ErrorSeries | None:
+    """The attitude error series of ``spacecraft`` in the run ``result`` (an
+    ``engine.results.ResultSet``), or None when the run records none
+    (:data:`ERROR_SERIES`). The series' degrees become radians here: the
+    one conversion on the run's side. Samples that are not finite are
+    left out."""
+    for suffix in ERROR_SERIES:
+        series = result.series.get(f"{spacecraft}.{suffix}")
+        if series is None or not len(series.time_s):
+            continue
+        time_s = np.asarray(series.time_s, dtype=float)
+        error = np.abs(np.radians(np.asarray(series.data, dtype=float).reshape(len(time_s), -1)[:, 0]))
+        finite = np.isfinite(time_s) & np.isfinite(error)
+        return ErrorSeries(series.name, time_s[finite], error[finite])
+    return None
+
+
+def sample_quantile(values: np.ndarray, probability: float) -> float:
+    """The smallest of ``values`` that at least ``probability`` of them do
+    not exceed (the inverse of the samples' distribution function; no
+    interpolation, so the result is a recorded value)."""
+    if not len(values):
+        raise ValueError("no samples")
+    if not 0.0 < probability < 1.0:
+        raise ValueError("the probability must be in (0, 1)")
+    ordered = np.sort(np.asarray(values, dtype=float))
+    rank = math.ceil(probability * len(ordered) - 1e-12)  # [-] 1-based; the tolerance keeps exact products exact
+    return float(ordered[min(max(rank, 1), len(ordered)) - 1])
+
+
+def windows(series: ErrorSeries, length_s: float) -> list[np.ndarray]:
+    """The consecutive windows of ``length_s`` [s] over ``series``, from its
+    first sample: the samples of each as an array of their errors [rad].
+    Each sample stands for the series' typical step (the median time
+    between samples), so ``n`` samples a step apart cover ``n`` steps. A
+    last window that the series does not cover in full is left out
+    (PE-34). The samples are in time order, as a run records them."""
+    if length_s <= 0.0:
+        raise ValueError("the window must be longer than zero")
+    time_s = series.time_s
+    if not len(time_s):
+        return []
+    step = float(np.median(np.diff(time_s))) if len(time_s) > 1 else 0.0  # [s]
+    span = float(time_s[-1] - time_s[0]) + step  # [s] the time the samples cover
+    count = int(math.floor(span / length_s + 1e-9))  # [-] full windows
+    index = np.floor((time_s - time_s[0]) / length_s + 1e-9)  # [-] each sample's window, in time order
+    bounds = np.searchsorted(index, np.arange(count + 1), side="left")
+    return [series.error_rad[a:b] for a, b in zip(bounds[:-1], bounds[1:]) if b > a]
+
+
+def _window_values(index: str, parts: list) -> np.ndarray:
+    """The values whose sample quantile is the index: the window means
+    (mean), or each sample's distance from its window's mean (relative)."""
+    if index == "mean":
+        return np.array([float(np.mean(part)) for part in parts])
+    return np.concatenate([np.abs(part - np.mean(part)) for part in parts])
+
+
+@dataclass(frozen=True)
+class Measured:
+    """One requirement's index measured from a run [rad] (None: "TBD" or
+    not measured), beside the budget's value of the same requirement."""
+
+    requirement: str
+    index: str
+    kind: str
+    axis: str
+    probability: float | None
+    series: str  # the series' name, "" without one
+    samples: int  # [-] samples the value is taken from
+    windows: int  # [-] windows the value is taken from (0 for the absolute index)
+    value_rad: float | None
+    limit_rad: float | None
+    margin_rad: float | None
+    budget_rad: float | None  # the budget's value at the same probability
+    status: str
+    notes: tuple  # tuple[str]
+
+
+def measure(requirement: Requirement, series: ErrorSeries | None, budget_rad: float | None = None) -> Measured:
+    """The index of ``requirement`` measured from ``series`` (PE-27 to
+    PE-36): the absolute error at the requirement's probability over every
+    sample, the mean error over the window means, the relative error over
+    the samples' distances from their window's mean. A knowledge
+    requirement, an index a run does not measure, a missing series or
+    window, a run shorter than one window or a probability that is TBD
+    gives no value, with a note that says why."""
+    notes: list = []
+    value = None
+    samples = windows_ = 0
+    probability = requirement.probability
+    if requirement.kind != "performance" or requirement.index not in MEASURED_INDICES:
+        notes.append(f"a run does not measure the {requirement.kind} {requirement.index} index")
+        status = NOT_MEASURED
+    elif series is None:
+        notes.append("the run records no attitude error series for this spacecraft (a Mission Plan or comms "
+                     "pointing records one)")
+        status = NOT_MEASURED
+    elif not len(series.error_rad):
+        notes.append(f"{series.name} has no finite sample")
+        status = NOT_MEASURED
+    elif requirement.index != "absolute" and requirement.window_for(requirement.index) is None:
+        what = "stability time or observation period" if requirement.index == "relative" else "observation period"
+        notes.append(f"the {what} of {requirement.name} is TBD")
+        status = TBD
+    elif probability is None:
+        notes.append(f"the probability of {requirement.name} is TBD")
+        status = TBD
+    elif requirement.index == "absolute":
+        samples = len(series.error_rad)
+        value = sample_quantile(series.error_rad, probability)
+        status = TBD
+    else:
+        length = requirement.window_for(requirement.index)
+        parts = windows(series, length)
+        if not parts:
+            notes.append(f"the run is shorter than one window of {length:g} s")
+            status = NOT_MEASURED
+        else:
+            samples = sum(len(part) for part in parts)
+            windows_ = len(parts)
+            value = sample_quantile(_window_values(requirement.index, parts), probability)
+            status = TBD
+    if value is not None and requirement.index == "relative":
+        notes.append("the series is the angle of the error, not its direction: a change of direction at the same "
+                     "angle does not show, so the true relative error can be larger")
+    elif value is not None:
+        notes.append("the series is the angle of the whole attitude error: about one axis or across the line "
+                     "of sight the error is at most this angle")
+        if requirement.interpretation != "temporal":
+            notes.append(f"one run gives the temporal view only; the {requirement.interpretation} "
+                         "interpretation needs the runs of a Monte Carlo batch")
+    limit = requirement.limit_rad
+    if value is not None and limit is None:
+        notes.append(f"the limit of {requirement.name} is TBD")
+    margin = None if value is None or limit is None else limit - value
+    if margin is not None:
+        status = MET if margin >= 0.0 else NOT_MET
+    return Measured(requirement.name, requirement.index, requirement.kind, requirement.axis, probability,
+                    series.name if series is not None else "", samples, windows_, value, limit, margin, budget_rad,
+                    status, tuple(dict.fromkeys(notes)))
+
+
+def measured_indices(sc, result) -> list[Measured]:
+    """The indices of each requirement of ``sc``'s ``budgets.pointing``
+    measured from the run ``result``, in the section's order, each with
+    the budget's value beside it (empty without the section)."""
+    section = sc.budgets.pointing if sc.budgets is not None else None
+    if section is None:
+        return []
+    line_of_sight, requirements, contributors = inputs(section)
+    series = error_series(result, sc.name)
+    return [measure(requirement, series, evaluate(requirement, contributors, line_of_sight).value_rad)
+            for requirement in requirements]
+
+
+# -- the measured indices as text and CSV ----------------------------------------------------------------------------
+
+MEASURED_HEADER = ("Requirement", "Index", "Axis", "Probability [-]", "Samples [-]", "Windows [-]",
+                   "Budget [arcsec]", "Measured [arcsec]", "Limit [arcsec]", "Margin [arcsec]", "Status")
+
+
+def measured_cells(measured: Measured) -> tuple:
+    """The cells of :data:`MEASURED_HEADER` for ``measured``: a value that
+    is not measured is empty, a TBD value "TBD"."""
+    def value(rad):
+        return "" if measured.status == NOT_MEASURED and rad is None else number(rad_to_arcsec(rad))
+
+    return (measured.requirement, measured.index, axis_label(measured.axis), number(measured.probability, 6),
+            str(measured.samples), str(measured.windows), number(rad_to_arcsec(measured.budget_rad)),
+            value(measured.value_rad), number(rad_to_arcsec(measured.limit_rad)), value(measured.margin_rad),
+            measured.status)
+
+
+def measured_lines(measured: list, run: str) -> list[str]:
+    """The measured indices as text: a table, then each requirement's
+    notes. ``run`` names the run (for example "run 3")."""
+    series = next((m.series for m in measured if m.series), "")
+    lines = [f"Measured from {run}" + (f" ({series})" if series else "; it records no attitude error series")
+             + f": {len(measured)} requirement(s)"]
+    table = [MEASURED_HEADER] + [measured_cells(m) for m in measured]
+    widths = [max(len(row[k]) for row in table) for k in range(len(MEASURED_HEADER))]
+    numeric = range(3, 10)
+    for row in table:
+        lines.append("  " + "  ".join(cell.rjust(w) if k in numeric else cell.ljust(w)
+                                      for k, (cell, w) in enumerate(zip(row, widths))).rstrip())
+    for m in measured:
+        for note in m.notes:
+            lines.append(f"  {m.requirement}: {note}")
+    return lines
+
+
+def measured_rows(measured: list) -> list[dict]:
+    """One row per requirement, angles in arcsec (None: "TBD" or not
+    measured)."""
+    return [{"requirement": m.requirement, "index": m.index, "kind": m.kind, "axis": m.axis,
+             "probability": m.probability, "series": m.series, "samples": m.samples, "windows": m.windows,
+             "budget_arcsec": rad_to_arcsec(m.budget_rad), "measured_arcsec": rad_to_arcsec(m.value_rad),
+             "limit_arcsec": rad_to_arcsec(m.limit_rad), "margin_arcsec": rad_to_arcsec(m.margin_rad),
+             "status": m.status, "notes": "; ".join(m.notes)} for m in measured]
+
+
+def measured_csv_rows(measured: list) -> list[tuple]:
+    """The measured indices as CSV rows: a header, then one row per
+    requirement."""
+    rows = measured_rows(measured)
+    return [tuple(rows[0]) if rows else ("no requirement",)] + [tuple(row.values()) for row in rows]
