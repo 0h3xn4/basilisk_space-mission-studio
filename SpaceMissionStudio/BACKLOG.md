@@ -267,14 +267,6 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
 About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR-3).
 
 - **In progress** (branch tr-r1b/budget-traces, 2026-12-07) — the
-  weekly run skips it. **TR-R1b-05: Thermal summary traces.** About 6 hours. After:
-  TR-R1a-02. Goal: The thermal summary values (node limits met, extreme
-  temperatures, heater power) get traces. Files: `thermal/`. Tests:
-  `tests/test_thermal_analysis.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **In progress** (branch tr-r1b/budget-traces, 2026-12-07) — the
   weekly run skips it. **TR-R1b-06: Thermal page action.** About 6 hours. After: TR-R1b-05,
   TR-R1a-14. Goal: Every number of the Thermal page has the action.
   Files: `gui/thermal_widget.py`. Tests:
@@ -1201,6 +1193,11 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R1b-05: Thermal summary traces.** Done on `tr-r1b/budget-pages`
+  at `75583be6d` (2026-12-07, decision TR-54). Each node's extremes, mean,
+  margins and limit status, its orbit-average heat flows, and each
+  heater's and radiator's figures have a trace in `CaseResult.traces`;
+  the test computes each value again from its trace.
 - **TR-R1b-04: Data budget page and the Budgets area.** Done on
   `tr-r1b/budget-pages` at `f399c4c00` (2026-12-07, decision TR-53). Every
   computed number of the Power, Mass and Pointing pages has the action;
