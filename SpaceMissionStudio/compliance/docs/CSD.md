@@ -43,6 +43,7 @@ What each version after 1.1.0 changed in the frames and the time scales.
 | 2.18.0 | Adds the operations form, and a gyroscope's angle error in the pointing budget, from the values given and the time between attitude fixes. No new frame or time conversion. |
 | 2.19.0 | Adds sensor faults to the flight software's copies of the sensors, and Save As that copies a scenario's own files. No new frame or time conversion. |
 | 2.20.0 | Adds the traces of the calculations, the lineage of each series and the trace of a plot point. The trace of an orbital element computes it again from the recorded position and velocity, with the Basilisk function of the run. No new frame or time conversion. |
+| 2.21.0 | Adds the project file, the pointing errors measured from a run and the Trace panel's sources and export. The measured errors read the attitude error angle that a run records, at the run's own times. No new frame or time conversion. |
 
 ## 1 Introduction (A.2.1<1>)
 
@@ -52,7 +53,7 @@ for the tool's inputs, results and exchanged data.
 
 It was prepared during the ECSS/CCSDS audit. Remediation R02 implemented
 the frame and time layer, and R14 wrote this document. It applies to
-versions 1.1.0 to 2.20.0 of the tool. The change record gives what each
+versions 1.1.0 to 2.21.0 of the tool. The change record gives what each
 later version changed in the frames and the time scales.
 
 ## 2 Applicable and reference documents (A.2.1<2>)

@@ -24023,3 +24023,119 @@ angles; that file was put back, as it is not part of this change.
 `tests/test_template_claims.py` reads the 95th-percentile values of
 January 2030 from the new file. One GUI fixture names the new file
 (`docs/ui/TEST_CHANGES.md`). Decisions SW-1 to SW-4 record the choices.
+
+## Release 2.21.0 prepared (2026-12-07)
+
+A minor release: it adds features and no scenario schema step. Contents
+since 2.20.0 (`git log spacemissionstudio-v2.20.0..develop`, `develop`
+at `5be85e2`, the merge of #375):
+- #369: the record of the 2.20.0 publication;
+- the backlog run's commits on `develop`: the PDF editions in the
+  release workflow (REL-PDF-01, `87e844a`) and in the release check and
+  notes (REL-PDF-02, `eb3e70e`), and the project file's export engine
+  (PROJ-01, `1a87f4e`), import engine (PROJ-02, `626dbc5`) and command
+  line (PROJ-03, `06c989a`);
+- #370: the Trace panel, its header, sources that open, Export
+  (TR-R1a-11 to -13; TR-24 to TR-27);
+- #371: "How was this computed?" everywhere, the plots and the coverage
+  test (TR-R1a-14 to -17; TR-28 to TR-31);
+- #372: NASA MSFC's December 2026 prediction (SW-01; SW-1 to SW-5;
+  K-55);
+- #373: the pointing budget's scope C, the indices measured from a run
+  (PEB-C1 to PEB-C3; PE-27 to PE-37);
+- #375: Export Project and Import Project in the app (PROJ-04; PROJ-14
+  to PROJ-17).
+
+Prepared by `docs/developer/releasing.md` sections 1 to 4, on branch
+`release/2.21.0` from `develop` at `5be85e2`. The version is 2.21.0 in
+`pyproject.toml`, `__init__.py` and the Inno Setup script. The
+CHANGELOG's Unreleased entries are under 2.21.0, with an introduction,
+Who should update and Known limits, and an empty Unreleased section
+stays above it. One entry is new: the space weather, under Changed.
+SRelD issue 67 records the release: 2.21.0 is prepared, not yet
+published; K-13 and K-45 are extended, and K-55 is closed. The SDP,
+SRS, ICD (a change record row), CSD (a change record row), SUM,
+`releasing.md` and `SpaceMissionStudio/README.md` name 2.21.0. No code
+changed but the version strings.
+
+The release pull request changes no file outside `SpaceMissionStudio/`.
+The record of the publication will set the front-page `README.md`'s
+version badge and Version line to 2.21.0, which the owner allows.
+
+The release rule of the backlog run changed, by the owner's
+instruction of 2026-12-07 (decision REL-1). `CLAUDE.md` said that a run
+releases "only when `## Next release` is empty, this run moved at least
+one item to `## Done`, and the two rules above allow it". "Next
+release" holds 144 items now, 135 of them slices of the transparency
+work, and a weekly run does only a few. Thus no weekly run could
+release. The first condition is removed: a run releases when it moved
+at least one item to Done and the rules on other work and on CI allow
+it. The items that it did not reach stay for a later run.
+
+The CHANGELOG heading is dated 2026-12-08. The preparation began at
+18:55 UTC on 2026-12-07, and CI is slow today: the CI of the release
+pull request and then of `develop` can run past midnight UTC. The
+release check wants the heading's date to equal the tag's UTC day, so
+the tag workflow is started on 2026-12-08, after 00:00 UTC. The local
+release check ran with `--today 2026-12-08` for that reason.
+
+The space weather was refreshed. One download of CelesTrak's
+`SW-All.txt` was tried on 2026-12-07 at 18:57 UTC, as `releasing.md`
+section 1 asks, and CelesTrak answered. The file was updated at
+18:35 UTC: observations to 2026-12-06, CelesTrak's daily forecast to
+2027-01-20 and NOAA's monthly forecast from 2027-02 to 2041-10. The file
+has no row from 2027-01-21 to 2027-01-31; NASA MSFC's prediction covers
+those days. Only the line endings and the trailing spaces of one comment
+line changed from the download. CelesTrak revised its values from
+2026-10-27, and the 81-day means of the monthly forecast for February
+to April 2027. NOAA's January 2030 value (76.5 sfu) and the mean
+observed Ap (12.82) did not change. Two tests in
+`tests/test_spaceweather.py` pin the file's raw lines and read the new
+ones, and the inventory fixture of `tests/gui/test_labels.py` names the
+new last observed day (`docs/ui/TEST_CHANGES.md`). NASA MSFC's December
+2026 prediction is the latest issue and is bundled since #372.
+
+The file format was checked on the code with `git diff
+spacemissionstudio-v2.20.0` (the tag, on `4917acb`):
+- `spacemissionstudio/schema/` is unchanged: the scenario file stays at
+  schema version 8, and the budgets section at its own version 3.
+- `tests/data/scenario_hashes.json`: only the two hashes of templates
+  37 and 45 changed (their descriptions, SW-3); the 90 hashes of the 45
+  other templates are unchanged.
+- Templates 37 and 45 changed in one line each. The 45 other templates
+  are byte-identical to those at the tag.
+- 27 golden files changed with the December 2026 prediction, by the
+  owner's decision (SW-1; `docs/changes.md` lists each change). The 20
+  others are byte-identical.
+- `packaging/` changed in the Inno Setup script's version line, in the
+  licence inventory (`legal/components.json`, the MSFC file) and in
+  `release_check.py` and `release_notes.py` (REL-PDF-02).
+  `constraints.txt` and `constraints-dev.txt` are unchanged.
+
+Compatibility was checked with 2.20.0's code (`git archive
+spacemissionstudio-v2.20.0`): it opens all 47 templates as 2.21.0 saves
+them. 2.21.0 saves each of the 47 byte for byte as the file it ships.
+
+CI's "Windows (MAX Python)" job still fails the Basilisk framework test
+`LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling`
+(K-45). By the owner's decision, the release pull request may be merged
+with that check red, for that framework test only.
+
+Tests on the release's code, Linux, Python 3.14. With the new
+space-weather file, the golden outputs, the template claims, the space
+weather and the labels ran with `-n 3`: 156 passed and 3 skipped, with
+the two pinned tests and the labels fixture already reading the new
+file. The golden outputs of the 47 templates pass unchanged. The test
+files that read the changed documents passed on the final files,
+`tests/test_pdf_docs.py` with the rebuilt PDFs among them. The full
+suite runs on the release's code while CI runs on the release pull
+request; the record of the publication gives its result. The release
+check (`packaging/release_check.py`, with the commit, `git ls-remote
+--tags origin` and `--today 2026-12-08`) passed. pip-audit and CI's
+result for the commit are checked only by the tag workflow. The five
+compliance generators and `build_matrix.py` changed nothing, and
+`check_drds.py` found 0 problems. ruff passed.
+
+The 22 PDF editions in `docs/pdf/` were rebuilt from the commit of these
+records (`python scripts/build_pdf_docs.py --all --out docs/pdf`), and
+each cover shows 2.21.0 (decision PDF-22).

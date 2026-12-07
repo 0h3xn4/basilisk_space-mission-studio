@@ -4,7 +4,7 @@ DRD: ECSS-E-ST-40C Annex E
 Document: SMS-ICD, issue 1 (draft), 2026-10-08. Remediation R14.
 
 **Status:** draft, derived from the implemented interfaces of version
-2.20.0. It has not been reviewed (H01), and no IRD exists (waived, D-11).
+2.21.0. It has not been reviewed (H01), and no IRD exists (waived, D-11).
 The change record below lists the interface changes of each release.
 `CHANGELOG.md` lists every change of each release.
 
@@ -39,6 +39,7 @@ list, RD5 the command list (section 2).
 | 2.18.0 | Moves a spacecraft's `budgets` section to its own version 3, with the pointing budget's optional `attitude_fix_interval_s`, the time between attitude fixes (RD1). With it, **Add Scenario Sensors** gives a gyroscope its angle error. The scenario file stays at `schema_version` 8. The commands, their options, exit statuses and printed output and the API are as in 2.17.0. The operations form writes the `operations` section's existing fields. Opens every older file. 2.17.0 and earlier refuse a file with a `budgets` section that it saves, by the section's version. The batch summary is still format 1. |
 | 2.19.0 | The `--out` of `ccsds-import`, `idm-import`, `generate-constellation`, `generate-phasing-formation` and `generate-roe-formation` copies the files that the scenario names relative to its folder into the new folder, and prints `copied <from> -> <to>` for each. When a different file of the same name is in the way, the command stops with exit status 1 and saves nothing (5.3.1.3). The scenario file stays at `schema_version` 8, and the `budgets` section at its own version 3. The other commands, their options and the API are as in 2.18.0. Opens every older file, and 2.18.0 opens every file that it saves. The batch summary is still format 1. |
 | 2.20.0 | The analysis records of `--out` write their traces at record version 2 (5.3.3.5). Each trace adds `trace_version`, `id`, `kind`, `equation_id`, `model`, `data_files` and `code`, and each input and intermediate adds a `ref`. Every key of version 1 stays, and `--explain` prints the same text. The API adds `result.lineage` and `point_trace.at`. The scenario file stays at `schema_version` 8, and the `budgets` section at its own version 3. The commands and their options are as in 2.19.0. Opens every older file, and 2.19.0 opens every file that it saves. The batch summary is still format 1. |
+| 2.21.0 | Adds the project file `.smsproj` (5.3.1.4), a ZIP with `manifest.json` at its own `schema_version` 1, and the command `project` with `project export FOLDER` (`--out`, `--results`) and `project import FILE FOLDER` (RD5). A refused folder or file ends with exit status 1 and writes nothing. Adds `--run N` and `--store` to `budgets --pointing`: the absolute, mean and relative errors measured from a saved run, as text or with `--csv`. The Calculation panel's **Export...** writes the trace record that **Copy JSON** copies (version 2, 5.3.3.5). The notes that name the bundled MSFC prediction name `dec2026f10-prd.txt`. The scenario file stays at `schema_version` 8, and the `budgets` section at its own version 3. The other commands and their options are as in 2.20.0. Opens every older file, and 2.20.0 opens every file that it saves. The batch summary is still format 1. |
 
 ## 1 Introduction (E.2.1<1>)
 
