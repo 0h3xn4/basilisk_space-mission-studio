@@ -59,15 +59,15 @@ def _real_excerpt_csv(path, first, last):
 def test_the_shipped_record_parses_as_published():
     """Spot checks against the raw lines of data/spaceweather/SW-All.txt."""
     data = sw.load_celestrak(sw.BUNDLED_DATA_PATH)
-    assert data.updated == "2026 Dec 06 19:32:58 UTC"
+    assert data.updated == "2026 Dec 07 18:35:10 UTC"
     assert (data.first_date, data.last_date) == (date(1957, 10, 1), date(2041, 10, 31))
     first = data.days[date(1957, 10, 1)]
     assert first.ap == (32, 27, 15, 7, 22, 9, 32, 22) and first.ap_avg == 21
     assert (first.f107_obs, first.f107_center81) == (269.3, 266.6)
-    last_observed = data.days[date(2026, 12, 5)]
-    assert last_observed.kind == "observed" and last_observed.ap_avg == 8
-    assert last_observed.f107_obs == 136.7  # [sfu]
-    assert data.days[date(2026, 12, 6)].kind == "daily_forecast"
+    last_observed = data.days[date(2026, 12, 6)]
+    assert last_observed.kind == "observed" and last_observed.ap_avg == 6
+    assert last_observed.f107_obs == 136.2  # [sfu]
+    assert data.days[date(2026, 12, 7)].kind == "daily_forecast"
     month = data.days[date(2030, 1, 17)]
     assert month.kind == "monthly_forecast" and month.f107_obs == 76.5  # [sfu] NOAA's January 2030 value
     assert month.ap_avg == pytest.approx(data.long_term_ap)
@@ -79,7 +79,7 @@ def test_the_last_observed_day_is_found_once():
     """CelestrakData.last_observed is the last observed day, kept on the
     data: the checks while a scenario is edited ask on every edit."""
     data = sw.load_celestrak(sw.BUNDLED_DATA_PATH)
-    assert data.last_observed == max(d for d, r in data.days.items() if r.kind == "observed") == date(2026, 12, 5)
+    assert data.last_observed == max(d for d, r in data.days.items() if r.kind == "observed") == date(2026, 12, 6)
     assert "last_observed" in vars(data)
 
 
@@ -114,7 +114,7 @@ def test_noaa_fills_only_the_months_before_msfc_starts(tmp_path):
     MSFC's table, NOAA's monthly F10.7 (with the observed-mean Ap) is all
     the real data there is. The shipped files now overlap, so the shipped
     MSFC table is cut to start in June 2027 (its own rows, unchanged).
-    CelesTrak's file of 2026-12-06 forecasts daily to 2027-01-19 and
+    CelesTrak's file of 2026-12-07 forecasts daily to 2027-01-20 and
     monthly from February 2027, so the run starts in February."""
     lines = sw.MSFC_BUNDLED_PATH.read_text(encoding="utf-8").splitlines(keepends=True)
     first_row = next(i for i, line in enumerate(lines) if line.split()[:1] == ["2027.4170"])
