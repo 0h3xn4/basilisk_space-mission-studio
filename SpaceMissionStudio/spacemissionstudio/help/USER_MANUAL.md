@@ -487,10 +487,10 @@ download later in **Settings › Reference data**. Home looks like this:
   * The notes.
 
   An input that is another computed number has an **Open** button at
-  the end of its row, to its own calculation. **Back** goes back.
-  **Copy** puts the calculation on the clipboard as text, as the
-  `--explain` option of the command line prints it. A new window starts
-  without the panel.
+  the end of its row, to its own calculation. **Back**, at the top of
+  the panel, goes back. **Copy** puts the calculation on the clipboard
+  as text, as the `--explain` option of the command line prints it. A
+  new window starts without the panel.
 
   The **Go to** button at the end of a row opens what its source
   names:
@@ -503,7 +503,9 @@ download later in **Settings › Reference data**. Home looks like this:
   | A series | Its plot, with the time cursor on the sample |
   | A data file | The **Reference data** window, with the row of the file selected |
 
-  **Copy JSON** puts the trace record on the clipboard.
+  **Copy JSON** puts the trace record on the clipboard, with how the
+  series was made for a value of a series. **Export...** saves the same
+  record as a `.json` file.
 * `Ctrl+I` and `Ctrl+J` show and hide their panel. A panel that they
   show gets the keyboard focus. The title bar of each panel has two
   buttons:

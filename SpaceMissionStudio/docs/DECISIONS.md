@@ -8864,4 +8864,15 @@ Design `docs/developer/transparency-design.md` sections 5.4 and 7.
   `run_input` ref is for the Monte Carlo traces of R1b. **Why:** every
   ref kind of R1a opens; the code that Problems already tests finds the
   widget.
+- **Decision TR-27: Export... writes the record that Copy JSON copies.**
+  The file is `Trace.to_dict()` with the series' lineage under
+  `lineage` when the number belongs to a series, as JSON with an indent
+  of 2, written by a worker; a toast says where. The name offered is
+  `trace_<quantity>.json`. It is not in Reports › Exports: that list
+  holds the run's exports, and a trace is one number's. **Back** moved
+  to the top of the panel, beside where the number was asked from, and
+  shows only when there is a number to go back to: the row of Copy,
+  Copy JSON and Export... then fits the dock's 320 px. **Why:** one
+  record in both places; the design's "Copy JSON, Export..." without a
+  wider dock.
 

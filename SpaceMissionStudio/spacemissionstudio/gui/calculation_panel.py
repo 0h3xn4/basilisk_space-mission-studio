@@ -48,7 +48,8 @@ input whose source names a scenario field, a parameter, a constant or a
 series, and each data file, has **Go to**: the panel emits
 ``source_requested(Ref)`` and the window opens what it names (slice
 TR-R1a-12). **Copy** puts the text on the clipboard, as ``--explain``
-prints it; **Copy JSON** the trace record.
+prints it; **Copy JSON** the trace record; **Export...** writes the same
+record to a ``.json`` file, in a worker (slice TR-R1a-13).
 """
 
 from __future__ import annotations
@@ -56,13 +57,16 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import json
+from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtCore import QThread, Qt, Signal
+from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout,
+                               QWidget)
 
 from ..engine import equations
 from ..engine.reference_data import data_file_kind
 from ..engine.trace import Quantity, Ref, Trace
+from .feedback import report
 from .theme import SPACE, set_role
 from .value_sheet import NoteList, ValueSheet
 from .widgets import EmptyState
@@ -143,6 +147,28 @@ def _value_text(value) -> str:
     return f"{value:.10g}" if isinstance(value, float) else str(value)
 
 
+class _ExportWorker(QThread):
+    """A trace record written to a ``.json`` file off the GUI thread."""
+
+    finished_ok = Signal(str)  # the path written
+    failed = Signal(str)
+
+    def __init__(self, path: Path, record: dict, parent=None) -> None:
+        super().__init__(parent)
+        self._path, self._record = Path(path), record
+
+    def run(self) -> None:
+        try:
+            self._path.write_text(json.dumps(self._record, indent=2, default=str) + "\n", encoding="utf-8")
+        except (OSError, TypeError, ValueError) as exc:
+            self.failed.emit(str(exc))
+            return
+        self.finished_ok.emit(str(self._path))
+
+
+_EXPORTS: set = set()  # the export threads running, kept until each ends
+
+
 def _label(text: str = "", tone: str | None = None, role: str | None = None, wrap: bool = True) -> QLabel:
     label = QLabel(text)
     label.setWordWrap(wrap)
@@ -166,6 +192,7 @@ class CalculationPanel(QWidget):
         super().__init__(parent)
         self._explanation: Explanation | None = None
         self._history: list[Trace] = []
+        self._export_worker: _ExportWorker | None = None
         self.source_labels: list[QLabel] = []  # per input and intermediate with a source: where it came from
         self.open_buttons: dict[str, QPushButton] = {}  # by the trace each opens
         self.go_buttons: list[QPushButton] = []  # per input whose source the window can open
@@ -181,6 +208,15 @@ class CalculationPanel(QWidget):
         body = QVBoxLayout(self.body)
         body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(SPACE["sm"])
+        # Where it was asked from, and Back to the number this one was opened from.
+        top = QHBoxLayout()
+        self.back_button = set_role(QPushButton("Back"), variant="ghost")
+        self.back_button.setToolTip("The number this one was opened from")
+        self.back_button.clicked.connect(self.back)
+        top.addWidget(self.back_button)
+        self.context_label = _label(tone="secondary")
+        top.addWidget(self.context_label, 1)
+        body.addLayout(top)
         self.scroll = scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QScrollArea.Shape.NoFrame)
@@ -188,9 +224,7 @@ class CalculationPanel(QWidget):
         column = QVBoxLayout(content)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(SPACE["sm"])
-        # The header: where it was asked from, the number, and what kind of number it is.
-        self.context_label = _label(tone="secondary")
-        column.addWidget(self.context_label)
+        # The header: the number, and what kind of number it is.
         self.result_label = _label(role="strong")
         column.addWidget(self.result_label)
         self.header_sheet = ValueSheet(wrap=True)
@@ -222,10 +256,6 @@ class CalculationPanel(QWidget):
         scroll.setWidget(content)
         body.addWidget(scroll, 1)
         buttons = QHBoxLayout()
-        self.back_button = QPushButton("Back")
-        self.back_button.setToolTip("The number this one was opened from")
-        self.back_button.clicked.connect(self.back)
-        buttons.addWidget(self.back_button)
         buttons.addStretch(1)
         self.copy_button = QPushButton("Copy")
         self.copy_button.setToolTip("Copy this explanation as text, as --explain prints it")
@@ -235,6 +265,10 @@ class CalculationPanel(QWidget):
         self.copy_json_button.setToolTip("Copy this trace as its JSON record (trace record version 2)")
         self.copy_json_button.clicked.connect(self.copy_json)
         buttons.addWidget(self.copy_json_button)
+        self.export_button = QPushButton("Export...")
+        self.export_button.setToolTip("Save this trace as a JSON file: its record, with the series' lineage")
+        self.export_button.clicked.connect(self.on_export)
+        buttons.addWidget(self.export_button)
         body.addLayout(buttons)
         layout.addWidget(self.body, 1)
         self.body.setVisible(False)
@@ -296,6 +330,52 @@ class CalculationPanel(QWidget):
             record["lineage"] = self._explanation.lineage.to_dict()
         return record
 
+    def on_export(self) -> None:
+        """Export...: ask for the file, then :meth:`export_json`."""
+        if self.trace is None:
+            return
+        name = "".join(c if c.isalnum() or c in "-_" else "_" for c in self.trace.quantity.lower()).strip("_")
+        path, _filter = QFileDialog.getSaveFileName(self, "Export the trace as JSON", f"trace_{name or 'number'}.json",
+                                                    "JSON (*.json)")
+        if path:
+            self.export_json(Path(path))
+
+    def export_json(self, path: Path) -> bool:
+        """Write :meth:`record` to ``path`` in a worker; a toast says when
+        it is written. False when there is no trace or an export goes."""
+        record = self.record()
+        if record is None or self._export_worker is not None:
+            return False
+        worker = self._export_worker = _ExportWorker(path, record)
+        worker.finished_ok.connect(self._on_exported)
+        worker.failed.connect(self._on_export_failed)
+        _EXPORTS.add(worker)
+        worker.finished.connect(lambda: _EXPORTS.discard(worker))
+        self.export_button.setEnabled(False)
+        worker.start()
+        return True
+
+    def wait_for_export(self, timeout_ms: int = 30000) -> None:  # [ms]
+        """Wait for an export that goes (for tests)."""
+        worker = self._export_worker
+        if worker is not None:
+            worker.wait(timeout_ms)
+            QApplication.processEvents()
+
+    def _end_export(self) -> None:
+        worker, self._export_worker = self._export_worker, None
+        if worker is not None:
+            worker.wait()
+        self.export_button.setEnabled(True)
+
+    def _on_exported(self, path: str) -> None:
+        self._end_export()
+        report(self, f"Exported the trace to {path}", kind="success")
+
+    def _on_export_failed(self, message: str) -> None:
+        self._end_export()
+        report(self, f"Could not export the trace: {message}")
+
     def open_model_page(self) -> None:
         """Open model page: the catalogue entry's page, at its anchor."""
         entry = equations.equation(self.trace.equation_id) if self.trace is not None else None
@@ -339,6 +419,7 @@ class CalculationPanel(QWidget):
         self.lineage_sheet.setVisible(bool(rows))
         self.notes_list.set_notes(trace.notes)
         self.notes_list.setVisible(bool(trace.notes))
+        self.back_button.setVisible(len(self._history) > 1)
         self.back_button.setEnabled(len(self._history) > 1)
 
     def _link(self, quantity: Quantity) -> QPushButton | None:

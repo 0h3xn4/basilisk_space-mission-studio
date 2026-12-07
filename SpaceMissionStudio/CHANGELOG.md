@@ -56,6 +56,11 @@ fixes bugs.
   number used has **Go to** as well, which opens the Reference data
   window with that file's row selected. Parameters, series and other
   computed numbers already opened.
+- **Save a trace as a file** (TR-R1a-13). **Export...** in the
+  Calculation panel writes the trace you are reading to a `.json` file,
+  the same record that **Copy JSON** copies, with how its series was
+  made when it is a value of a series. **Back** now sits at the top of
+  the panel, next to where the number came from.
 
 ## 2.20.0 (2026-12-07)
 

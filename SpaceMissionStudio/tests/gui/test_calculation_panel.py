@@ -196,6 +196,58 @@ def test_the_panel_fits_the_inspectors_width(panel, qtbot):
     assert not panel.scroll.horizontalScrollBar().isVisible()
 
 
+def test_a_series_value_shows_the_lineage_rows(panel):
+    """TR-R1a-13: for a value of a series, the lineage section: how it was
+    made, the module class and tag, the message and field, the task, the
+    recording interval, what configures it and its model page."""
+    from spacemissionstudio.engine import lineage
+    from spacemissionstudio.gui.calculation_panel import Explanation
+
+    made = lineage.lineage_of("sat.battery_charge", units="W*hr")
+    panel.explain(Explanation("Readout", [_v2_trace()], made))
+    sheet = panel.lineage_sheet
+    assert not sheet.isHidden()
+    assert sheet.value("Made by") == "a Basilisk message, recorded"
+    assert sheet.value("Module") == made.module_class and sheet.value("Tag") == made.model_tag
+    assert sheet.value("Message") == f"{made.message}.{made.field}"
+    assert sheet.value("Configured by") == ", ".join(ref.name for ref in made.configured_by)
+    assert sheet.value("Model page") == made.docs
+    panel.explain(Explanation("Budget: sat-1", [_v2_trace()]))
+    assert sheet.isHidden()
+
+
+def test_copy_json_gives_the_record_and_export_writes_it(panel, qtbot, tmp_path, monkeypatch):
+    """TR-R1a-13: Copy JSON puts ``to_dict`` on the clipboard, with the
+    series' lineage; Export... writes the same record to a .json file in a
+    worker, and a toast says so."""
+    import json
+
+    from PySide6.QtWidgets import QApplication, QFileDialog
+
+    from spacemissionstudio.engine import lineage
+    from spacemissionstudio.gui.calculation_panel import Explanation
+
+    trace = _v2_trace()
+    panel.explain(Explanation("Budget: sat-1", [trace]))
+    panel.copy_json_button.click()
+    assert json.loads(QApplication.clipboard().text()) == json.loads(json.dumps(trace.to_dict(), default=str))
+    made = lineage.lineage_of("sat.battery_charge", units="W*hr")
+    panel.explain(Explanation("Readout", [trace], made))
+    panel.copy_json_button.click()
+    copied = json.loads(QApplication.clipboard().text())
+    assert copied["lineage"] == json.loads(json.dumps(made.to_dict(), default=str))
+
+    target = tmp_path / "trace.json"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(lambda *args, **kwargs: (str(target), "")))
+    panel.export_button.click()
+    assert not panel.export_button.isEnabled()  # while the worker writes
+    panel.wait_for_export()
+    qtbot.waitUntil(panel.export_button.isEnabled)
+    assert json.loads(target.read_text(encoding="utf-8")) == copied
+    panel.clear()
+    assert not panel.export_json(tmp_path / "none.json")
+
+
 # -- the pages' Show calculation ----------------------------------------------------------------
 
 def _budget_scenario():
