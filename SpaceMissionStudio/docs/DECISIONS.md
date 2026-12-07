@@ -8935,3 +8935,28 @@ No run, no template result and no golden file changes.
   relative error. The note of a measured RPE says so. **Why:** a number
   shown beside a budget must not claim more than it is; a per-axis series
   needs the owner (PE-27).
+
+## Pointing budget, scope C, PEB-C3: in the app and the records (2026-12-07)
+
+The backlog item PEB-C3. Scope C is done with it; scope D stays in
+"Later". No run, no template result and no golden file changes.
+
+- **Decision PE-37: where the measured errors show.**
+  - **Budgets › Pointing**: a **Measured from Run N** table under the
+    result, one row per requirement: probability, samples, windows, the
+    budget's value, the measured value, the limit, the margin and the
+    status (an icon and a word; "not measured" has the standby icon).
+    The notes are the status tooltip. It follows the last finished run
+    of the window, as the propellant budget does. It is computed with the
+    budget, on the GUI thread, in the event after a change (under 50 ms
+    in the test). Before a run, its empty state says what records the
+    error. The page's minimum height is 1040 px (was 880 px), so the four
+    tables keep a useful height; the page scrolls.
+  - **`budgets --pointing --run N [--store DIR]`**: the same table for
+    saved run N of the run store, after the budget; with `--csv`, after
+    a blank row. `--run` without `--pointing`, or a run not in the store,
+    is an input error (exit status 1). Without `--run` the output is the
+    same as before.
+  - **Why:** the design shows the indices "next to the budget's value";
+    the run store is how `compare` reads a saved run; a run is not
+    started from the `budgets` command, which needs no Basilisk.

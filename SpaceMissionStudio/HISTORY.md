@@ -23935,3 +23935,30 @@ with amplitudes 1 to 10 arcsec give an RPE of 10 arcsec at 0.95 and 9 at
 shorter than one window. A first hand value for the 20 s windows was
 wrong (the test said "larger"); the exact value is smaller, and the test
 now states it.
+
+## Pointing budget, scope C, PEB-C3: in the app and the records (2026-12-07)
+
+The backlog item PEB-C3, on branch `feat/peb-scope-c`. Scope C of the
+pointing budget is done with it.
+
+- `gui/budgets_area.py`: `PointingPage.set_last_run` and a **Measured
+  from Run N** table under the result (PE-37). The main window hands
+  each finished run to the page, as it does to the propellant budget.
+- `cli.py`: `budgets --pointing --run N [--store DIR]` reads saved run N
+  and prints the measured table after the budget (CSV after a blank
+  row).
+- `engine/pointing_budget.py`: `MEASURED_HEADER`, `measured_cells`,
+  `measured_lines`, `measured_rows` and `measured_csv_rows`.
+- Records: decision PE-37, SRS-F-32 (a requirement line and its
+  evidence), the generated ICD of the command line, the User Manual and
+  its help copy, `docs/user-manual/budgets.md`, the command-line page,
+  the feature-access page, the model page `docs/models/reading-results.md`
+  (a new section) and the design note's progress.
+
+**How it was checked.** `tests/gui/test_budgets_pointing.py`: the empty
+state before a run; after a run of 1 to 100 arcsec, each requirement's
+budget value (29.6 and 34.48 arcsec) beside its measured 95 arcsec, the
+status as an icon and a word with its notes, under 50 ms; a run without
+the series gives "not measured"; a finished run reaches the page.
+`tests/test_budgets_import_and_cli.py`: `--run 1` as text and CSV (APE
+95, MPE 85.5 arcsec by hand) and the refusals. No golden file changes.

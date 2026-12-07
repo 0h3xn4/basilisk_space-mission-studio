@@ -848,3 +848,56 @@ def measured_indices(sc, result) -> list[Measured]:
     series = error_series(result, sc.name)
     return [measure(requirement, series, evaluate(requirement, contributors, line_of_sight).value_rad)
             for requirement in requirements]
+
+
+# -- the measured indices as text and CSV ----------------------------------------------------------------------------
+
+MEASURED_HEADER = ("Requirement", "Index", "Axis", "Probability [-]", "Samples [-]", "Windows [-]",
+                   "Budget [arcsec]", "Measured [arcsec]", "Limit [arcsec]", "Margin [arcsec]", "Status")
+
+
+def measured_cells(measured: Measured) -> tuple:
+    """The cells of :data:`MEASURED_HEADER` for ``measured``: a value that
+    is not measured is empty, a TBD value "TBD"."""
+    def value(rad):
+        return "" if measured.status == NOT_MEASURED and rad is None else number(rad_to_arcsec(rad))
+
+    return (measured.requirement, measured.index, axis_label(measured.axis), number(measured.probability, 6),
+            str(measured.samples), str(measured.windows), number(rad_to_arcsec(measured.budget_rad)),
+            value(measured.value_rad), number(rad_to_arcsec(measured.limit_rad)), value(measured.margin_rad),
+            measured.status)
+
+
+def measured_lines(measured: list, run: str) -> list[str]:
+    """The measured indices as text: a table, then each requirement's
+    notes. ``run`` names the run (for example "run 3")."""
+    series = next((m.series for m in measured if m.series), "")
+    lines = [f"Measured from {run}" + (f" ({series})" if series else "; it records no attitude error series")
+             + f": {len(measured)} requirement(s)"]
+    table = [MEASURED_HEADER] + [measured_cells(m) for m in measured]
+    widths = [max(len(row[k]) for row in table) for k in range(len(MEASURED_HEADER))]
+    numeric = range(3, 10)
+    for row in table:
+        lines.append("  " + "  ".join(cell.rjust(w) if k in numeric else cell.ljust(w)
+                                      for k, (cell, w) in enumerate(zip(row, widths))).rstrip())
+    for m in measured:
+        for note in m.notes:
+            lines.append(f"  {m.requirement}: {note}")
+    return lines
+
+
+def measured_rows(measured: list) -> list[dict]:
+    """One row per requirement, angles in arcsec (None: "TBD" or not
+    measured)."""
+    return [{"requirement": m.requirement, "index": m.index, "kind": m.kind, "axis": m.axis,
+             "probability": m.probability, "series": m.series, "samples": m.samples, "windows": m.windows,
+             "budget_arcsec": rad_to_arcsec(m.budget_rad), "measured_arcsec": rad_to_arcsec(m.value_rad),
+             "limit_arcsec": rad_to_arcsec(m.limit_rad), "margin_arcsec": rad_to_arcsec(m.margin_rad),
+             "status": m.status, "notes": "; ".join(m.notes)} for m in measured]
+
+
+def measured_csv_rows(measured: list) -> list[tuple]:
+    """The measured indices as CSV rows: a header, then one row per
+    requirement."""
+    rows = measured_rows(measured)
+    return [tuple(rows[0]) if rows else ("no requirement",)] + [tuple(row.values()) for row in rows]

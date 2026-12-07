@@ -1593,6 +1593,26 @@ result with the provenance of the scenario. On the command line:
 `spacemissionstudio budgets scenario.json --pointing` (`--csv` for CSV).
 From Python: `api.pointing_budget(scenario)`.
 
+**Measured from Run N**, under the result, compares the budget with the
+last run. For each requirement it gives the value of the budget and the
+error that the run measured, with its margin and status. The run must
+record the attitude error: a Mission Plan and comms pointing record it.
+Another run gives **not measured**.
+
+- **Absolute**: the error that the probability of the samples do not
+  exceed.
+- **Mean**: the same, over the means of consecutive windows of the
+  observation period.
+- **Relative**: the same, over the distance of each sample from the mean
+  of its window.
+- Knowledge, drift and reproducibility are **not measured**.
+
+The run records the angle of the whole error, so the absolute and mean
+values are upper bounds. The relative value is not a bound. The tooltip
+of a status gives its notes. On the command line: add `--run N` for
+saved run N. The rules are in `docs/models/reading-results.md` and
+`docs/DECISIONS.md` (PE-27 to PE-37).
+
 ### Thermal analysis
 
 A spacecraft with a 3D model can have a thermal model. It is on the

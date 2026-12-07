@@ -29,6 +29,14 @@ fixes bugs.
   bound like the absolute error. The relative error is not: an error
   that only turns in direction does not show in the angle, and its note
   tells you so.
+- **Measured pointing errors in the app and on the command line**
+  (PEB-C3). Budgets › Pointing now has a "Measured from Run N" table
+  under the result: after each run it puts the absolute, mean and
+  relative errors the run really had beside the budget's values, with
+  their margins and a status you can read without colour. On the command
+  line, `budgets --pointing --run N` does the same for a saved run, as
+  text or, with `--csv`, as CSV. This completes scope C of the pointing
+  budget; the Monte Carlo view (scope D) comes later.
 - **The PDF editions come with each release** (REL-PDF-01). The release
   workflow now attaches the 22 PDFs of `docs/pdf/` of the tagged commit
   to the GitHub release, with their checksums in `SHA256SUMS-linux` and

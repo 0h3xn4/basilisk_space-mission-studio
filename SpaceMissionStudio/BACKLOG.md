@@ -15,20 +15,6 @@ The owner asked for it on 2026-11-29 and confirmed its defaults on 2026-11-30: t
   `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
   updated; User Manual, a how-to page and the feature-access page.
 
-### Pointing error budget, scope C
-
-The absolute, relative and mean performance errors measured from a run's attitude error series over each requirement's windows, next to the budget's value (`docs/developer/pointing-error-budget-design.md` section 4; about 14 hours in all). Scope D stays in "Later".
-
-- **In progress** (branch feat/peb-scope-c, 2026-12-07) — the
-  weekly run skips it. **PEB-C3: Pointing budget scope C: in the app and the records.** About
-  4 hours. After: PEB-C2. Goal: The measured indices next to the
-  budget's value on the pointing page and in `budgets --pointing` (text
-  and CSV); the User Manual and the model page. Files: `gui/` pointing
-  page, `cli.py`, `docs/models/`. Tests: `tests/gui/` pointing page
-  test; `tests/test_budgets_import_and_cli.py`. Done when: the tests
-  above pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated; scope C done; scope D stays in Later.
-
 ### Monte Carlo phase C
 
 More dispersions and outcomes (`docs/developer/monte-carlo-plan.md` section 6; about 47 hours with the spikes), in the owner's order (MC-36). Each slice starts with its spike; the atmospheric density is done.
@@ -1299,7 +1285,7 @@ owner has answered the plan's open questions.
 - A pointing error budget, scope D: scope C's indices over a Monte Carlo
   batch, the index at the requirement's probability over the runs
   (`docs/developer/pointing-error-budget-design.md` section 4). After
-  scope C (slices PEB-C1 to PEB-C3 in "Next release").
+  scope C (done: PEB-C1 to PEB-C3, decisions PE-27 to PE-37).
 
 - PDF editions: the owner's questions (decision PDF-14). Does the
   release attach the PDFs (today they are built on request into
@@ -1314,6 +1300,11 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **PEB-C3: Pointing budget scope C: in the app and the records.** Done
+  on `feat/peb-scope-c` (2026-12-07, decision PE-37). Budgets ›
+  Pointing has **Measured from Run N**; `budgets --pointing --run N`
+  (text and CSV); SRS-F-32, the User Manual and the model page. Scope C
+  is done; scope D stays in "Later".
 - **PEB-C2: Pointing budget scope C: relative and mean errors.** Done on
   `feat/peb-scope-c` (2026-12-07, decisions PE-34 to PE-36). The mean
   and relative errors from consecutive full windows of the run's
