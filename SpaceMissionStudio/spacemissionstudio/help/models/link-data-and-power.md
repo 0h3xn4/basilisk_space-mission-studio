@@ -434,6 +434,31 @@ after the headline figures.
 - The **Power** card of **Results › Dashboard** has **Show calculation**
   for them.
 
+### How each power budget figure was computed
+
+`analyses.power_budget.power_budget` gives each known figure of the
+static power budget its trace (`PowerBudget.traces`), for each system
+mode:
+
+- **An item's effective power:** `P_eff = P_avg * d`, from its power
+  mode in the system mode.
+- **An item's power with its unit margin:** `P_m = P * (1 + p / 100)`,
+  for the effective power and for the peak, with the margin of its
+  maturity.
+- **A subsystem's figures, a bus's load and load with the unit
+  margins, a mode's totals:** the sum of the items or of the buses.
+- **The load with the system margin:**
+  `P_sys = P_um * (1 + p_sys / 100)`.
+- **The power at the source:** `P_src = P / (eta * (1 - l))`, of the
+  load and of the load with the margins.
+- **The duty-cycle average:** `P = sum_k d_k * P_k` over the system
+  modes.
+
+An unknown figure has no trace: the findings say which number is
+missing. Each input names its field of the `budgets` section or the
+trace of another figure. `tests/test_power_budget_reference.py`
+computes each figure again from its trace.
+
 ## Outputs and records
 
 A run records, for each station and spacecraft:

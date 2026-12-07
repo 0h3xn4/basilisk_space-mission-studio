@@ -9003,3 +9003,21 @@ numbers after them.
   link, data and power page's "How each figure was computed". **Why:**
   every number of the page traced, at a cost far below the 50 ms of
   design rule 6.
+- **Decision TR-52: the pointing budget's traces are in arcsec, with ids
+  `pointing/<spacecraft>/<key>`.** The engine computes in radians; the
+  traces take the rows' side of the boundary, so that a trace's value is
+  the number on the page. The keys per requirement:
+  `term/<contributor>/share` (one share per contributor, the same about
+  each axis), `term/<contributor>/<axis>/mean|std`,
+  `axis/<axis>/mean|std`, `axis/<axis>/group/<group>` (a correlated
+  group's sum, a step of the root-sum-square) and
+  `factor|mean|std|value|margin|status`. A TBD figure has no trace; the
+  result's notes say why. The traces are made in `pointing_budget`
+  from the requirements, the contributors and the results, so
+  `evaluate` keeps its signature. The catalogue entries are
+  `pointing.*`; their page is a subsection of
+  `docs/models/model-analyses.md`, beside the mass budget's (there is
+  no model page of the pointing budget; its rules are in the design
+  note and the User Manual). **Why:** the page's numbers traced; the
+  budget of the design note's example takes under 1 ms with its traces,
+  so the GUI thread keeps PE-20.

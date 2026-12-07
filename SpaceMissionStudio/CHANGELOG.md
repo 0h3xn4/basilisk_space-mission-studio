@@ -109,6 +109,13 @@ fixes bugs.
   input points at the field of the `budgets` section it came from or at
   the figure it was built on. A figure that is unknown still says
   "unknown" and has no trace; the findings tell you what is missing.
+- **The pointing error budget explains its figures** (TR-R1b-03). For
+  each requirement, the share each contributor enters with, each term's
+  mean and standard deviation, each axis's sums and the requirement's
+  factor, mean, deviation, value, margin and status now carry their
+  trace, in arcsec as the page shows them. A periodic contributor's
+  share shows the window rule with its period and window; a correlated
+  group shows its own sum before the root-sum-square.
 
 ## 2.20.0 (2026-12-07)
 

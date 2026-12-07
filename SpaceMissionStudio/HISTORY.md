@@ -23915,3 +23915,16 @@ no power mode. The term now has no value and no source; the sum is
 unknown and has no trace. The test computes each figure again from its
 trace for four sections: the three-item case, the same without
 settings, the design note's example and the SBS example.
+
+**TR-R1b-03, the pointing error budget.** `engine.pointing_budget`
+computes in radians and turns the results to arcsec only for the rows.
+The traces take the arcsec side, so that each trace shows the number of
+the page; the equations are linear in the angles, so they hold in
+either unit. `pointing_budget` builds them after `evaluate`, from the
+requirement, the contributors and the result. A periodic contributor's
+share names the window rule with its period and window, and `r = t / T`
+as an intermediate. The root-sum-square of an axis takes each
+correlated group's sum as one term, and each group has its own trace.
+The first run of the new test failed on a hand value: the section with
+the added contributors no longer gives the hand case's 29.6 arcsec, so
+the test reads that value from the plain section.

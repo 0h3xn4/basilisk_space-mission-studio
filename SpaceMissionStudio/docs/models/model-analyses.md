@@ -70,6 +70,35 @@ Each input names its field of the spacecraft (for example
 `tests/test_budgets_mass_and_findings.py` computes each figure again
 from its trace.
 
+### How each pointing budget figure was computed
+
+`engine.pointing_budget.pointing_budget` gives each known figure of
+the pointing error budget its trace (`PointingBudget.traces`). The
+traces are in arcsec, as the page shows them. For each requirement:
+
+- **A contributor's share:** the selection table's share for its
+  behaviour and the index. A periodic contributor takes the window
+  rule, with `r = t / T`:
+  - in the mean index, `s = min(1, 1 / (pi r))`;
+  - in the relative index, the largest distance from the window mean;
+  - in the drift and reproducibility indices, `s = 2 min(1, 1 / (pi r))`.
+- **A term's mean and standard deviation:** `m = s * mu` and
+  `sigma = s * w * f`, with `f` from the distribution.
+- **An axis's mean:** the sum of the terms' means.
+- **An axis's standard deviation:** the root-sum-square of the
+  independent terms and of each correlated group's sum.
+- **The factor of the probability:** two-sided normal about one axis,
+  `k = sqrt(-2 ln(1 - P))` about the line of sight.
+- **The mean and the deviation:** of the axis, or across the line of
+  sight `m = sqrt(m_a^2 + m_b^2)` and `sigma = max(sigma_a, sigma_b)`.
+- **The value, the margin, the status:** `v = m + k * sigma`,
+  `M = L - v`, met when `M >= 0`.
+
+A figure that is TBD has no trace: the budget's notes say why.
+`tests/test_pointing_budget.py` computes each figure again from its
+trace. The concepts are those of the ECSS control performance
+standard, in this project's own words and arithmetic.
+
 ## Disturbance torques (in the run)
 
 With `model_analyses.disturbance_torques` set, the run records these

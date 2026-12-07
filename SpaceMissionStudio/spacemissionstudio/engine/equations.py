@@ -47,6 +47,8 @@ _EVENTS = "docs/models/reading-results.md#how-each-event-was-found"
 _POINT = "docs/models/reading-results.md#a-plot-point-and-its-series"
 _POWER_BUDGET = "docs/models/link-data-and-power.md#how-each-power-budget-figure-was-computed"
 _SBS = "System Budget Studio's static power budget (its decision D-040)"
+_POINTING = "docs/models/model-analyses.md#how-each-pointing-budget-figure-was-computed"
+_PE = "ECSS control performance concepts, this project's own arithmetic"
 _MASS = "docs/models/model-analyses.md#how-each-mass-budget-figure-was-computed"
 #: The table of physical constants: where a trace's constant (``constants.py``) is explained.
 CONSTANTS_DOCS = "docs/models/constants.md#the-set"
@@ -201,6 +203,41 @@ _ENTRIES = (
              _POWER_BUDGET),
     Equation("power_budget.duty_average", "Duty-cycle average of the system modes", "P = sum_k d_k * P_k", "P",
              "[W]", _SBS, _POWER_BUDGET),
+    # The pointing error budget (engine.pointing_budget), in arcsec.
+    Equation("pointing.share_table", "Share of a contributor in an index, from the selection table",
+             "s = the table's share for the behaviour and the index", "s", "[-]", f"{_PE} (PE-7)", _POINTING),
+    Equation("pointing.share_mean_window", "Share of a periodic contributor in the mean index",
+             "s = min(1, 1 / (pi r)), r = t / T", "s", "[-]", f"{_PE} (PE-11)", _POINTING),
+    Equation("pointing.share_relative_window", "Share of a periodic contributor in the relative index",
+             "s = the largest distance from the window mean, r = t / T", "s", "[-]", f"{_PE} (PE-7)", _POINTING),
+    Equation("pointing.share_change_window", "Share of a periodic contributor in the drift or reproducibility index",
+             "s = 2 min(1, 1 / (pi r)), r = t / T", "s", "[-]", f"{_PE} (PE-12)", _POINTING),
+    Equation("pointing.term_mean", "Mean of a contributor in an index", "m = s * mu", "m", "[arcsec]", _PE,
+             _POINTING),
+    Equation("pointing.term_std", "Standard deviation of a contributor in an index", "sigma = s * w * f", "sigma",
+             "[arcsec]", f"{_PE} (PE-13)", _POINTING),
+    Equation("pointing.sum_means", "Mean about an axis", "m = sum of the terms' means", "m", "[arcsec]",
+             f"{_PE} (PE-4)", _POINTING),
+    Equation("pointing.group_sum", "Standard deviation of a correlated group", "sigma_g = sum of the deviations",
+             "sigma_g", "[arcsec]", f"{_PE} (PE-4)", _POINTING),
+    Equation("pointing.root_sum_square", "Standard deviation about an axis", "sigma = sqrt(sum of the squares)",
+             "sigma", "[arcsec]", f"{_PE} (PE-4)", _POINTING),
+    Equation("pointing.normal_factor", "Factor of a probability about one axis", "k: P(|X| <= k) = P", "k", "[-]",
+             "the two-sided standard-normal factor", _POINTING),
+    Equation("pointing.cone_factor", "Factor of a probability about the line of sight", "k = sqrt(-2 ln(1 - P))",
+             "k", "[-]", f"{_PE} (PE-10)", _POINTING),
+    Equation("pointing.axis_mean", "Mean of a requirement about one axis", "m = |m_axis|", "m", "[arcsec]", _PE,
+             _POINTING),
+    Equation("pointing.cone_mean", "Mean of a requirement about the line of sight", "m = sqrt(m_a^2 + m_b^2)", "m",
+             "[arcsec]", f"{_PE} (PE-6)", _POINTING),
+    Equation("pointing.axis_std", "Standard deviation of a requirement about one axis", "sigma = sigma_axis",
+             "sigma", "[arcsec]", _PE, _POINTING),
+    Equation("pointing.cone_std", "Standard deviation of a requirement about the line of sight",
+             "sigma = max(sigma_a, sigma_b)", "sigma", "[arcsec]", f"{_PE} (PE-10)", _POINTING),
+    Equation("pointing.value", "Value at the requirement's probability", "v = m + k * sigma", "v", "[arcsec]", _PE,
+             _POINTING),
+    Equation("pointing.margin", "Margin of a requirement", "M = L - v", "M", "[arcsec]", _PE, _POINTING),
+    Equation("pointing.status", "A requirement met or not", "met when M >= 0", "status", "[-]", _PE, _POINTING),
     # The run's events (engine.events).
     Equation("events.span", "An event's start, end and duration", "T = t_end - t_start", "T", "[s]", _OWN,
              _EVENTS),
