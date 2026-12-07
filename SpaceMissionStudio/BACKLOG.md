@@ -53,15 +53,6 @@ The absolute, relative and mean performance errors measured from a run's attitud
 
 More dispersions and outcomes (`docs/developer/monte-carlo-plan.md` section 6; about 47 hours with the spikes), in the owner's order (MC-36). Each slice starts with its spike; the atmospheric density is done.
 
-- **In progress** (branch feat/mc-phase-c, 2026-12-07) — the
-  weekly run skips it. **MC-C4: Monte Carlo phase C: envelopes over time.** About 3 hours.
-  After: MC-C3. Goal: Spike first (30 min). Percentile bands of a
-  retained series over time (the thermal and operations batches first).
-  Files: `engine/monte_carlo_results.py`, `gui/monte_carlo_*`. Tests:
-  `tests/test_monte_carlo_results.py`. Done when: the tests above pass;
-  the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
 - **MC-C5a: Monte Carlo phase C: other sampling, spike and engine.**
   About 6 hours. After: MC-C4. Goal: Spike first (2 h): the app draws
   the values (Latin hypercube) and gives them to Basilisk as initial
@@ -1156,6 +1147,9 @@ About 176 hours. Python overrides only from installed plugins (TR-5).
 
 ## Later
 
+- **Monte Carlo: an envelope for an orbit batch.** MC-C4 (decision
+  MC-50) gives the thermal and operations batches an envelope. The same
+  for an orbit batch's altitude and offsets.
 - **Monte Carlo: add cases and see the convergence in the window.**
   MC-C3 (decision MC-49) adds `monte-carlo --add-cases` and the
   convergence on the command line. An "Add cases..." command on Results ›
@@ -1231,6 +1225,10 @@ owner has answered the plan's open questions.
   **Export...** writes the Copy JSON record (the trace and the series'
   lineage) to a `.json` file in a worker; Back is at the top of the
   panel.
+- **MC-C4: Monte Carlo phase C: envelopes over time.** Done on
+  `feat/mc-phase-c` at `COMMIT` (2026-12-07, decision MC-50). A
+  thermal node and an operations profile have an `.envelope` series:
+  the runs' percentiles at each sample. Golden files unchanged.
 - **MC-C3: Monte Carlo phase C: convergence and more cases.** Done on
   `feat/mc-phase-c` at `b404b6d` (2026-12-07, decision MC-49).
   `monte-carlo --add-cases M` adds cases N to N + M - 1, each with its

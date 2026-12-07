@@ -714,6 +714,33 @@ a requirement on the first n cases for each n, with the rules of
 `monte_carlo_requirements.evaluate`. `runs_to_show` gives the fewest
 runs whose exact bound is at or below the allowed probability.
 
+### 6.8 C4 envelopes over time spike (2026-12-07)
+
+Backlog item MC-C4. Decision: MC-50.
+
+**What a batch keeps over time.** The summary of a thermal batch keeps
+each node's temperature per run and sample (`temperatures_c`, shape
+runs by samples). An operations batch keeps each profile the same way
+(`profiles`). An orbit batch keeps the positions and velocities, from
+which the app computes the altitude and the offsets. All runs share one
+time grid (`collect_batch` strides them to the same samples).
+
+**What the view plots now.** For a node or a profile,
+`monte_carlo_results.to_result_set` gives every run's curve and the
+`.spread` series. That series holds the mean, the mean plus and minus 3
+standard deviations (decision MC-27), and the lowest and highest run.
+
+**The design.** A new `.envelope` series per node or profile. It holds
+the runs' percentiles at each sample, by `numpy.percentile` over the
+runs. The percentiles and the method are the batch's own
+(`percentiles`, `percentile_method`), the same as the **Statistics**
+tab. So the summary format does not change: the envelope is computed
+when the batch is read. The view offers it beside the band.
+
+**What is left.** An orbit batch has no envelope yet. Its altitude and
+offsets would need their own series, and a test fixes the series list
+of an orbit batch. It is in "Later".
+
 ## 7. File format changes, per phase
 
 | Phase | Scenario file | Batch summary | Other outputs | CLI and API |

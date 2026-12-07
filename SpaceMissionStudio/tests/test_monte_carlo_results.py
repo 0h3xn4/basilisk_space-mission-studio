@@ -344,3 +344,37 @@ def test_a_runs_custom_outcomes_are_its_series_reduced_and_reach_the_table_and_r
                            "confidence": 0.9}]
     [judged] = requirements.evaluate(batch)
     assert (judged.unit, judged.evaluated, judged.not_met, judged.not_met_runs) == ("rad/s", 2, 1, (batch.runs[1],))
+
+
+# -- envelopes over time (plan C4, decision MC-50) --------------------------------------------------------
+
+
+def test_the_envelope_is_the_runs_percentiles_at_each_sample(tmp_path):
+    """A thermal batch's node and an operations batch's profile get an
+    ``.envelope`` series: at each sample, the runs' percentiles that the
+    batch shows (in ascending order), by its percentile method, the same
+    as numpy.percentile over the runs. It survives the summary's round
+    trip; the orbit batch's series are as before."""
+    rng = np.random.default_rng(3)
+    t = np.linspace(0.0, 600.0, 7)  # [s]
+    temps = 20.0 + rng.normal(0.0, 2.0, (11, 7))  # [degC]
+    thermal = mcr.MonteCarloBatch("Thermal", "earth", t, list(range(11)), [], {}, {}, [{} for _ in range(11)],
+                                  kind="thermal", temperatures_c={"battery": temps},
+                                  percentiles=[95.0, 5.0, 50.0], percentile_method="linear")
+    mcr.save(thermal, tmp_path / "thermal")
+    series = mcr.to_result_set(mcr.load(tmp_path / "thermal")).series["thermal_monte_carlo.battery.envelope"]
+    assert list(series.columns) == ["P5", "P50", "P95"] and series.units == "degC"
+    expected = np.percentile(temps, [5.0, 50.0, 95.0], axis=0, method="linear").T
+    np.testing.assert_allclose(series.data, expected)
+    assert np.all(series.data[:, 0] <= series.data[:, 1]) and np.all(series.data[:, 1] <= series.data[:, 2])
+    assert np.all(series.data[:, 0] >= temps.min(axis=0)) and np.all(series.data[:, 2] <= temps.max(axis=0))
+
+    soc = np.linspace(0.6, 0.9, 5)[:, None] - np.linspace(0.0, 0.2, 7)[None, :]  # [-] five runs
+    operations = mcr.MonteCarloBatch("Ops", "earth", t, list(range(5)), [], {}, {}, [{} for _ in range(5)],
+                                     kind="operations", profiles={"eo-sat state of charge": soc},
+                                     profile_units={"eo-sat state of charge": "-"})
+    series = mcr.to_result_set(operations).series["operations_monte_carlo.eo-sat state of charge.envelope"]
+    assert list(series.columns) == ["P1", "P5", "P50", "P95", "P99"] and series.units == "-"
+    np.testing.assert_allclose(series.data[:, 2], np.median(soc, axis=0))
+    labels, data = mcr.percentile_envelope(soc, [], "linear")
+    assert labels == [] and data.shape == (7, 0)

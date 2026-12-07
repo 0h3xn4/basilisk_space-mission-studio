@@ -24071,3 +24071,20 @@ cases one by one, but by the case index from a pool of processes.
 The command line now prints the convergence of each requirement: the
 estimate and the bound after a quarter, a half, three quarters and all
 of the cases, and the runs needed to show it met.
+
+## Monte Carlo phase C, MC-C4: envelopes over time (2026-12-07)
+
+On branch `feat/mc-phase-c`. Decision MC-50; the spike is §6.8 of the
+Monte Carlo plan.
+
+The thermal and operations batches plotted every run and a band of the
+mean plus and minus three standard deviations. The band assumes
+nothing, so it says nothing about how many runs are where. The new
+envelope does: at each sample, the runs' percentiles, with the same
+percentiles and the same method as the Statistics tab.
+
+The spike found that the summary already keeps every run's series on
+one time grid. So the envelope is computed when the batch is read, and
+the summary format does not change. The orbit batch waits: its series
+list is fixed by a test, and the slice names the thermal and operations
+batches first.

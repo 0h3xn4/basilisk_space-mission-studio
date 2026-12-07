@@ -3306,3 +3306,11 @@ No existing test changed. New tests:
 - `tests/test_cli.py`:
   `test_add_cases_with_flags_that_do_not_go_with_it_is_a_usage_error`
   and `test_add_cases_grows_the_batch_and_prints_the_convergence`.
+
+## Monte Carlo phase C, MC-C4: envelopes over time (2026-12-07)
+
+No existing test changed. New tests:
+- `tests/test_monte_carlo_results.py`:
+  `test_the_envelope_is_the_runs_percentiles_at_each_sample`.
+- `tests/gui/test_monte_carlo_results_widget.py`:
+  `test_a_thermal_batch_offers_the_runs_percentile_envelope`.

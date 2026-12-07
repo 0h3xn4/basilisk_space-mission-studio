@@ -12,6 +12,11 @@ fixes bugs.
 
 ### Added
 
+- **Percentile envelopes for thermal and operations batches** (MC-C4).
+  Next to the mean and its band, Results › Monte Carlo now plots an
+  envelope for each node or profile: the runs' P1, P5, P50, P95 and P99
+  at every step (whatever percentiles the batch shows). It tells you at
+  a glance how the hottest five percent of runs evolve over an orbit.
 - **Grow a Monte Carlo batch, and watch it converge** (MC-C3).
   `monte-carlo SCENARIO --archive-dir DIR --add-cases 50` adds 50 cases
   to an existing batch. Each new case draws exactly what it would have

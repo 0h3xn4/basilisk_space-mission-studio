@@ -410,6 +410,12 @@ parameters:
   bound with k runs not met is at or below p. Without a failure it is
   ceil(ln(1 - c) / ln(1 - p)): 299 runs for c = 0.95 and p = 0.01.
 
+- **Envelopes over time** (plan C4, decision MC-50;
+  `monte_carlo_results.percentile_envelope`). For a thermal node or an
+  operations profile, the same percentiles by the same method, over the
+  runs at each sample. The series is `<node>.envelope` (thermal) or
+  `<profile>.envelope` (operations). An orbit batch has none yet.
+
 ## Not covered
 
 - No confidence interval on the spread, on a percentile or on a

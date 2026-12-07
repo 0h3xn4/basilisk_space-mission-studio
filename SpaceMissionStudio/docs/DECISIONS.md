@@ -9254,3 +9254,33 @@ golden files are byte-identical.
     bound at or below p, with k runs not met. **Why:** this is the
     number a user needs to choose M. It assumes that no more runs fail,
     and the table says so in its title.
+
+## Monte Carlo phase C, envelopes over time, MC-C4 (2026-12-07)
+
+Item C4 of phase C, the backlog item MC-C4. The spike is §6.8 of
+[`developer/monte-carlo-plan.md`](developer/monte-carlo-plan.md). The
+work ran without questions. No file format changes. The golden files
+are byte-identical.
+
+- **Decision MC-50: an envelope is the runs' percentiles at each
+  sample, for the thermal and operations batches.**
+  - `monte_carlo_results.percentile_envelope(values, percentiles,
+    method)`: `numpy.percentile` over the runs at each sample, one
+    column per percentile in ascending order ("P5", ...). **Why:** the
+    same function and model as the outcome statistics
+    (`monte_carlo.percentile_method`), so a P95 means the same on every
+    page.
+  - The percentiles are the batch's own `percentiles` (P1, P5, P50, P95
+    and P99 by default). **Why:** a second list would be a second
+    setting for the same thing.
+  - `to_result_set` adds `thermal_monte_carlo.<node>.envelope` and
+    `operations_monte_carlo.<profile>.envelope`, computed when the
+    batch is read. **Why:** the summary keeps every run's series
+    already; no format step.
+  - The view offers the envelope between the band and the runs. The
+    band of MC-27 stays. **Why:** a user who reads the band keeps it;
+    the envelope adds what the band cannot say.
+  - The envelope describes these runs only, not a bound on another
+    run. The model record of `monte_carlo.percentile_method` lists it.
+  - An orbit batch has no envelope yet ("Later"). **Why:** the slice
+    names the thermal and operations batches first.

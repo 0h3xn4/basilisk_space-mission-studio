@@ -2862,6 +2862,12 @@ bound)". The band uses no distribution, so it tells nothing about the
 probability of a value. For a probability, use the **Statistics** tab, a
 requirement or the **Node limits** tab.
 
+The **envelope** plot of a node or a profile gives the percentiles of
+the runs at each step. These are the percentiles of the **Statistics**
+tab: P1, P5, P50, P95 and P99 by default. P5 at a time is the value
+that 5 % of the runs were at or below then. The envelope tells what
+these runs did, not what another run will do.
+
 **Checks that the batch is the one you mean.**
 
 - A dispersion of the dry mass, the drag coefficient or the SRP

@@ -467,6 +467,23 @@ def _equatorial_radius_m(central_body: str) -> float:
     return CENTRAL_BODY_EQUATORIAL_RADIUS_KM.get(central_body, 0.0) * 1e3
 
 
+def percentile_envelope(values: np.ndarray, percentiles, method: str = "linear") -> tuple[list[str], np.ndarray]:
+    """The runs' percentiles at each sample (Monte Carlo plan C4, decision
+    MC-50): ``values`` of shape (runs, samples) gives (columns, data), one
+    column per percentile [%] in ascending order ("P5", ...) and data of
+    shape (samples, percentiles), by ``numpy.percentile(..., method=method)``
+    over the runs at each sample. Empirical: a band of what the runs did,
+    not a probability bound on what another run would do."""
+    from .monte_carlo_statistics import percentile_title, shown_percentiles
+
+    shown = shown_percentiles(percentiles)
+    values = np.asarray(values, dtype=float)
+    if not shown or values.ndim != 2 or values.shape[0] == 0:
+        return [], np.zeros((values.shape[-1] if values.ndim else 0, 0))
+    data = np.percentile(values, shown, axis=0, method=method).T
+    return [percentile_title(p) for p in shown], data
+
+
 def to_result_set(batch: MonteCarloBatch) -> ResultSet:
     """The batch as plottable series, per spacecraft:
 
@@ -476,6 +493,11 @@ def to_result_set(batch: MonteCarloBatch) -> ResultSet:
       ``.cross_track_offset`` [m]: each run against the batch mean;
     * ``<sc>.monte_carlo.spread`` [m]: the 1-sigma of the three offsets
       over all runs, by the batch's statistic (:func:`spread`).
+
+    A thermal or operations batch has, per node or profile, every run's
+    series, the mean with its band, and ``.envelope``: the runs'
+    percentiles at each sample, the batch's percentiles by its method
+    (:func:`percentile_envelope`, decision MC-50).
 
     Per-run series hold the first :data:`MAX_PLOTTED_RUNS` runs.
     """
@@ -493,6 +515,10 @@ def to_result_set(batch: MonteCarloBatch) -> ResultSet:
                                   ["mean", MEAN_MINUS_3_SD, MEAN_PLUS_3_SD, "lowest run", "highest run"],
                                   np.column_stack([mean, mean - 3 * sigma, mean + 3 * sigma, values.min(axis=0),
                                                    values.max(axis=0)]), unit))
+            labels, envelope = percentile_envelope(values, batch.percentiles, batch.percentile_method)
+            if labels:
+                result.add(TimeSeries(f"operations_monte_carlo.{name}.envelope", batch.time_s, labels, envelope,
+                                      unit))
         return result
     if batch.kind == "thermal":  # each node: every run's temperature, and the runs' mean and spread
         for name, values in batch.temperatures_c.items():
@@ -504,6 +530,10 @@ def to_result_set(batch: MonteCarloBatch) -> ResultSet:
                                   ["mean", MEAN_MINUS_3_SD, MEAN_PLUS_3_SD, "coldest run", "hottest run"],
                                   np.column_stack([mean, mean - 3 * sigma, mean + 3 * sigma, values.min(axis=0),
                                                    values.max(axis=0)]), "degC"))
+            labels, envelope = percentile_envelope(values, batch.percentiles, batch.percentile_method)
+            if labels:
+                result.add(TimeSeries(f"thermal_monte_carlo.{name}.envelope", batch.time_s, labels, envelope,
+                                      "degC"))
         return result
     radius_m = _equatorial_radius_m(batch.central_body)
     for name in batch.spacecraft:
