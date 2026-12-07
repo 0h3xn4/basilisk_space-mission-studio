@@ -173,3 +173,34 @@ def test_the_guide_is_open_for_a_blank_scenario_and_folded_for_an_opened_one(win
     assert not guide.body.isHidden() and guide.toggle_button.text() == "Hide guide"
     window.on_new()
     assert not guide.body.isHidden()
+
+
+def test_the_guide_lists_trace_and_names_a_number_of_the_open_scenario(window):
+    """TR-R1a-27: the guide's last step is Trace, with its key, and names
+    a number to trace in the open scenario: the run length, at the
+    scenario's own duration. A template's description does not change."""
+    from spacemissionstudio.gui.mission_guide import TRACE_EXAMPLE
+
+    guide = window.scenario_editor.mission_guide
+    assert "trace" in guide.step_badges and "Ctrl+Shift+I" in guide.step_texts["trace"].text()
+    _add_spacecraft(window)
+    hours = window.scenario_editor.draft_scenario().sim_settings.duration_days * 24.0  # [h]
+    assert TRACE_EXAMPLE.format(hours=round(hours, 2)) in guide.step_texts["trace"].text()
+    assert len(guide.step_texts["trace"].text()) <= 160  # tests/gui/test_label_text.py
+
+
+def test_the_trace_tip_shows_after_the_first_run_only_once_per_user(window, monkeypatch):
+    """After a run, one toast says how to see how a number was computed;
+    the next run shows none. Settings › Appearance › Tips brings it back."""
+    from spacemissionstudio.gui import main_window, settings_page
+
+    shown = []
+    monkeypatch.setattr(main_window, "show_toast", lambda _window, text, **_k: shown.append(text))
+    assert not settings_page.trace_tip_shown()
+    assert window._offer_trace_tip() and shown == [settings_page.TRACE_TIP]
+    assert settings_page.trace_tip_shown() and not window._offer_trace_tip() and len(shown) == 1
+    page = settings_page.SettingsPage(window.commands)
+    assert not page.trace_tip.isChecked()
+    page.trace_tip.setChecked(True)  # the tip again after the next run
+    assert window._offer_trace_tip() and len(shown) == 2
+    page.deleteLater()

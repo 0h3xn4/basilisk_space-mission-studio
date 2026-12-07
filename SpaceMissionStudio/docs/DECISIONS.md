@@ -9094,6 +9094,18 @@ Design `docs/developer/transparency-design.md` sections 5.4 and 7.
   GUI tests reach the panel by its new name (`docs/ui/TEST_CHANGES.md`).
   **Why:** one place for help pages; the panel's name says what it
   shows.
+- **Decision TR-41: first use of the trace.** The Mission guide's
+  steps end with "6. Trace" (badge "After a run"); its text names the
+  Run length card of Results › Overview, which every run has, with the
+  open scenario's own duration in hours, so the step changes with the
+  scenario and no template's description changes (design section 9:
+  their hashes stay). Each label stays within 160 characters. After a
+  run the window shows one toast with the design's words, once per user:
+  `tips/trace_tip_shown` in `~/.spacemissionstudio/settings.ini`
+  (`settings_page.trace_tip_shown`). Settings › Appearance has a
+  **Tips** check box that shows it again after the next run. **Why:**
+  the run length is the one number every run shows; a setting per user,
+  not per scenario, as the design asks.
 
 ## The project file, PROJ-03: the command line and the ICD (2026-12-07)
 

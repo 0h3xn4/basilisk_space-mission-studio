@@ -1364,6 +1364,17 @@ class MainWindow(QMainWindow):
             if not self.data_panel_widget.select_file(ref.name):
                 self.statusBar().showMessage(f"Reference data file: {ref.name}")
 
+    def _offer_trace_tip(self) -> bool:
+        """After a run, the tip on traces: once per user (Settings ›
+        Appearance › Tips brings it back; slice TR-R1a-27)."""
+        from .settings_page import TRACE_TIP, set_trace_tip_shown, trace_tip_shown
+
+        if trace_tip_shown():
+            return False
+        set_trace_tip_shown(True)
+        show_toast(self, TRACE_TIP, kind="info", duration_ms=6000)
+        return True
+
     def _inspector_sources(self) -> tuple:
         """The Inspector's source chain needs (TR-R1a-21): the scenario as
         edited, and the change history of its file (none for a new one)."""
@@ -2693,6 +2704,7 @@ class MainWindow(QMainWindow):
                                       result.provenance.to_dict() if result.provenance is not None else None,
                                       record.scenario)
         self.exports_page.set_run(result, record.name)  # its calculation report (TR-R1a-25)
+        self._offer_trace_tip()
         self._refresh_compare_tab()
         case = getattr(self, "_last_run_case", None)
         mode = ("SIL" if getattr(self, "_last_run_sil", False) else f"Monte Carlo case {case[1]}" if case is not None

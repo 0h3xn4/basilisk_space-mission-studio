@@ -70,7 +70,12 @@ _STEPS: tuple[tuple[str, str, str], ...] = (
      "template... starts from a 100-500 kg preset."),
     (GROUND_STATIONS, "4. Ground stations", "Optional: where passes and contacts are computed."),
     ("run", "5. Run", "Run in the top bar (Ctrl+R). Results, the Timeline and Explain then show what happened."),
+    ("trace", "6. Trace", "Select a number or plot point and press Ctrl+Shift+I: the Trace panel shows how it "
+     "was computed."),
 )
+# The number of the open scenario that the Trace step names (TR-R1a-27): the Run length card of Results ›
+# Overview, which every run has, with the scenario's own duration.
+TRACE_EXAMPLE = "Try: Run length on Results › Overview, {hours:g} h here."
 
 # (title, what it does, button text, where the button leads).
 _MORE: tuple[tuple[str, str, str, str], ...] = (
@@ -158,9 +163,11 @@ class MissionGuide(QFrame):
         steps.setColumnStretch(1, 1)
         self.step_badges: dict[str, QLabel] = {}
         self.step_buttons: dict[str, QPushButton] = {}
+        self.step_texts: dict[str, QLabel] = {}
         for row, (key, title, text) in enumerate(_STEPS):
             steps.addWidget(_label(title, role="heading"), row, 0, Qt.AlignmentFlag.AlignTop)
-            steps.addWidget(_label(text), row, 1, Qt.AlignmentFlag.AlignTop)
+            self.step_texts[key] = _label(text)
+            steps.addWidget(self.step_texts[key], row, 1, Qt.AlignmentFlag.AlignTop)
             badge = QLabel()
             self.step_badges[key] = badge
             steps.addWidget(badge, row, 2, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
@@ -200,8 +207,11 @@ class MissionGuide(QFrame):
         badge.setText(text)
         set_role(badge, badge=status)
 
-    def update_state(self, spacecraft: int, ground_stations: int, valid: bool, orbit_only: bool) -> None:
-        """Each step's state, and the mode's wording, from the scenario as it is."""
+    def update_state(self, spacecraft: int, ground_stations: int, valid: bool, orbit_only: bool,
+                     run_hours: float | None = None) -> None:
+        """Each step's state, and the mode's wording, from the scenario as it
+        is; ``run_hours``, the scenario's duration, names the number the
+        Trace step suggests."""
         self._set_badge("scenario", "You are here", "standby")
         self._set_badge(ENVIRONMENT, "Review", "standby")
         if spacecraft:
@@ -216,6 +226,11 @@ class MissionGuide(QFrame):
             self._set_badge("run", "Ready", "normal")
         else:
             self._set_badge("run", "Not yet: see Problems", "off")
+        self._set_badge("trace", "After a run", "off")
+        trace_text = next(text for key, _title, text in _STEPS if key == "trace")
+        if run_hours is not None and run_hours > 0:
+            trace_text += " " + TRACE_EXAMPLE.format(hours=round(run_hours, 2))
+        self.step_texts["trace"].setText(trace_text)
         for label, text in zip(self.mode_labels, ORBIT_ONLY_SUMMARY if orbit_only else FULL_ATTITUDE_SUMMARY):
             label.setText(text)
         self.more_buttons["Full attitude"].setVisible(orbit_only)

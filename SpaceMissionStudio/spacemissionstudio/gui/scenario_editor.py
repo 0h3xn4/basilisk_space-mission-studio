@@ -1358,7 +1358,8 @@ class ScenarioEditorWidget(QWidget):
         self.problems = problems + [("warning", warning) for warning in warnings]
         self.operations_editor.show_problems(self.problems)  # its fields marked where they are
         self.mission_guide.update_state(len(scenario.spacecraft), len(scenario.ground_stations), valid=not errors,
-                                        orbit_only=self.simulation_mode_combo.currentData() == "orbit_only")
+                                        orbit_only=self.simulation_mode_combo.currentData() == "orbit_only",
+                                        run_hours=scenario.sim_settings.duration_days * 24.0)  # [h]
         self._update_problem_counts()
         self._value_marks = list(scenario.value_marks)  # those that went with what they marked are gone
         self._presets = list(scenario.presets)

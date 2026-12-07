@@ -152,6 +152,13 @@ fixes bugs.
   page **Help › How SpaceMissionStudio Computes** walks from the
   scenario through the build and the run to the results, with a link to
   the model page of each step.
+- **A first nudge towards traces** (TR-R1a-27). The Mission guide on
+  the Scenario page has a sixth step, **Trace**, which explains
+  `Ctrl+Shift+I` and points at one number of the open scenario to try it
+  on: its run length on Results › Overview. After your first run, one
+  toast says "Click any number or plot point to see how it was computed
+  (Ctrl+Shift+I)". It shows once per user; Settings › Appearance › Tips
+  brings it back.
 - **`spacemissionstudio project export` and `project import`**
   (PROJ-03). `project export FOLDER` writes the scenarios of a folder to
   `FOLDER/<name>.smsproj` (`--out` for another file, `--results` for
