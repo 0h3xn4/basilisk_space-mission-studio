@@ -240,4 +240,3 @@ def locate_field(path: str, spacecraft: list[str], stations: list[str], current:
     elif top in _SCENARIO_FIELDS:
         return ProblemLocation(SCENARIO, "", path)
     return ProblemLocation(SPACECRAFT, current or (spacecraft[0] if spacecraft else ""), path)
-
