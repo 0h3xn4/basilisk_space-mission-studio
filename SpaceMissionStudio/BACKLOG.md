@@ -142,19 +142,6 @@ of the owner. A slice runs only when each slice in its "After:" is in
 
 Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 to TR-8). About 208 hours.
 
-- **In progress** (branch tr-r1a/field-paths-rest, 2026-12-07) — the
-  weekly run skips it. **TR-R1a-19b: Field paths: the model editor, Budgets, sequence.**
-  About 6 hours. After: TR-R1a-19. Goal: Tag the widgets of the 3D
-  model editor (`model_editor_dialog.py`, `model_property_tabs.py`,
-  `model_equipment_tabs.py`), the Budgets area (`budgets_area.py` and
-  its tables) and the mission sequence editor
-  (`mission_sequence_editor.py`) with their scenario paths (decision
-  TR-33). Files: those files. Tests: `tests/gui/test_field_paths.py`:
-  `LATER` is empty. Done when: the tests above pass; the checks of
-  `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated; every field that `test_field_editability.py` reaches has a
-  tag.
-
 ### Transparency R1b: trace coverage and the deep trace
 
 About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR-3).
@@ -1124,6 +1111,10 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R1a-19b: Field paths: the model editor, Budgets, sequence.** Done
+  on `tr-r1a/inspector-and-report` at `c205a62` (2026-12-07, decision
+  TR-43). The 3D model editor, the Budgets area and the mission sequence
+  carry their paths; LATER is empty. R1a is done.
 - **TR-R1a-28: Documents of R1a.** Done on `tr-r1a/inspector-and-report`
   at `4054ac5` (2026-12-07, decision TR-42). The how-to, the manual
   section, feature access, the walkthrough; the timing is human action
