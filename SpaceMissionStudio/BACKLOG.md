@@ -6,17 +6,6 @@
 
 The owner asked for it on 2026-11-29 and confirmed its defaults on 2026-11-30: the extension `.smsproj`; the results off by default (a checkbox at export); several scenarios per project (the scenarios of one folder). The installed reference data stays out; its SHA-256 goes in the manifest. Save As already copies a scenario's own files (`scenario_files.py`, SAF-1 to SAF-6): the export uses its list and its copy rules.
 
-- **PROJ-02: Project file: import engine.** About 8 hours. After:
-  PROJ-01. Goal: Read a `.smsproj` into a folder: the import code's safe
-  archive limits (size, paths), every SHA-256 checked before anything
-  opens, older scenarios migrated as Open does, a report of missing
-  plugins and of reference data that differs. A `script_block` never
-  runs without consent. Files: `project_file.py`. Tests:
-  `tests/test_project_file.py`: a round trip; a changed byte is refused;
-  a `..` path is refused. Done when: the tests above pass; the checks of
-  `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-
 - **PROJ-03: Project file: command line and ICD.** About 6 hours. After:
   PROJ-02. Goal: `spacemissionstudio project export` and `project
   import`; the file format in the ICD with the manifest's schema. Files:
@@ -1353,6 +1342,11 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **PROJ-02: Project file: import engine.** Done on `develop` at
+  `626dbc5` (2026-12-07, decisions PROJ-7 to PROJ-11).
+  `project_file.import_project` checks the whole archive (limits, names,
+  every SHA-256) before a file lands; the report names plugins,
+  reference data, older scenarios and script blocks.
 - **PROJ-01: Project file: export engine.** Done on `develop` at
   `1a87f4e` (2026-12-07, decisions PROJ-1 to PROJ-6).
   `project_file.export_project` writes the scenarios of one folder,
