@@ -17,10 +17,15 @@ tool itself.
 
 For each output of the audit's Section 6, where its calculation opens.
 In the app it is one click on the output; on the command line one option.
+Since Transparency R1a, every number of these pages also takes
+`Ctrl+Shift+I` (or its calculator icon, or **How was this computed?** in
+its context menu), and the **Trace** panel (the Calculation panel up to
+2.20.0) shows it. The how-to [Trace a number](user-manual/trace-a-number.md)
+gives the steps.
 
 | Output | In the app | On the command line |
 |---|---|---|
-| Results > Overview cards (delta-V, propellant, mean semi-major-axis change, lowest link margin, battery, passes, eclipses, data) | Click the card: the Calculation panel, with the series, the sample and the rule (the mean semi-major-axis change opens the mean elements' own calculation) | `run --explain` |
+| Results > Overview cards (delta-V, propellant, mean semi-major-axis change, lowest link margin, battery, passes, eclipses, data) | Click the card: the Trace panel, with the series, the sample and the rule (the mean semi-major-axis change opens the mean elements' own calculation) | `run --explain` |
 | Lifetime, re-entry date, 5- and 25-year verdicts | End of Life > **Show calculation**: the orbit, the mass, the ballistic coefficient (Cd and area used), the density model and files, the burn and each rule | `lifetime --explain`; `lifetime --out` |
 | Propellant budget | Budget > **Show calculation** on a row (none selected: the total): the mass before the burn, the exhaust speed, the rocket equation, the margin and its source | `budget --explain`; `budget --out` |
 | Launch-delay sweep, altitude trade | Budget: a case's row picks its budget, then **Show calculation**; each case's drag ratio is in the record | `budget --launch-delays --out`, `budget --altitudes --out` (every case) |
@@ -31,6 +36,9 @@ In the app it is one click on the output; on the command line one option.
 | Pre-run pass prediction, Explain's tiles | Scenario > Overview (Explain): the model and its parameters under each section | `validate` prints the pre-run warnings with their rules; the pass model is in [Pre-run checks](models/pre-run-checks.md) |
 | SIL residuals | The SIL panel: each signal's unit; the largest residual names its signal | `sil` |
 | Provenance | Results > Overview > **Provenance** > **Show everything recorded** | `provenance.json` |
+| A point of a plot | Click the point, then **Why this value?** in the plot's context menu: the sample, the series' trace and how the series was made | `trace.json` holds each series' lineage |
+| An input of the scenario | Click into the field: the **Inspector** gives its unit, default, allowed values, help and where its value came from | `spacemissionstudio history` lists its changes |
+| Every figure of a run at once | **Reports › Exports › Calculation report...** (Markdown and HTML) | `run --out-dir DIR --explain` writes the report; `trace.json` in every run folder |
 | Run warnings | Each warning with its rule, why, the value found, the limit and the fix | Printed with its rule |
 
 ### The timing (the team's)
@@ -40,7 +48,9 @@ build the tool. That needs a person. To run it: open template 22 and run
 it; for each row above, start a stopwatch, find the output, open its
 calculation, and stop when the engineer can name the equation and where
 each input came from. Write the times in this table and keep it with the
-review.
+review. The design of Transparency R1a (section 5.6) asks for 5
+testers, one per role, 12 outputs each, before and after R1a:
+`compliance/human_actions.md` H14.
 
 | Output | Time [s] | Engineer | Date |
 |---|---|---|---|

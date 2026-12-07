@@ -159,6 +159,14 @@ fixes bugs.
   toast says "Click any number or plot point to see how it was computed
   (Ctrl+Shift+I)". It shows once per user; Settings › Appearance › Tips
   brings it back.
+- **Documents for tracing a number** (TR-R1a-28). A new how-to, [Trace
+  a number](docs/user-manual/trace-a-number.md), walks through tracing a
+  figure, a plot point and a scenario field, and keeping a run's traces.
+  The User Manual has a short "Trace a number" section, the
+  feature-access page lists the Inspector's field and source sheets, the
+  calculation report and `trace.json`, and the definition of done's
+  walkthrough names the new ways in. Timing the walkthrough with five
+  testers is now human action H14.
 - **`spacemissionstudio project export` and `project import`**
   (PROJ-03). `project export FOLDER` writes the scenarios of a folder to
   `FOLDER/<name>.smsproj` (`--out` for another file, `--results` for

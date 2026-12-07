@@ -2509,6 +2509,23 @@ Explain also checks the scenario before you run it:
   one to see its rule, as in the **Problems** panel
   ([Pre-run checks](docs/models/pre-run-checks.md)).
 
+### Trace a number
+
+Every number of a run can tell how it was computed. Select it and press
+`Ctrl+Shift+I`, click its calculator icon, or right-click it and choose
+**How was this computed?**. On a plot, click a point, then right-click
+and choose **Why this value?**. The **Trace** panel shows the equation,
+each input with its unit and source, and how the series was made. The
+**Inspector** shows the same in short.
+
+For a field of the scenario, the **Inspector** shows its unit, default,
+allowed values, help and where its value came from.
+**Reports › Exports › Calculation report...** writes the traces of the
+whole run as a Markdown file and an HTML file. The how-to
+[Trace a number](docs/user-manual/trace-a-number.md) gives each step,
+and **Help › How SpaceMissionStudio Computes** the way from a scenario
+to a number.
+
 ## 8. Saving your work
 
 | Command | What it does |

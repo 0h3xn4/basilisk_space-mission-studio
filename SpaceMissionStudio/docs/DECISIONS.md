@@ -9106,6 +9106,20 @@ Design `docs/developer/transparency-design.md` sections 5.4 and 7.
   **Tips** check box that shows it again after the next run. **Why:**
   the run length is the one number every run shows; a setting per user,
   not per scenario, as the design asks.
+- **Decision TR-42: the documents of R1a.** The how-to is
+  `docs/user-manual/trace-a-number.md`, listed in the how-to index and
+  in `tests/test_writing_style.py` (with the help page of TR-R1a-26).
+  The User Manual's section 7 ends with "Trace a number", which links to
+  it. The feature-access page has four more rows (the field sheet, the
+  source sheet, the calculation report, `trace.json`). The definition of
+  done's walkthrough says how R1a opens each output and has three more
+  rows (a plot point, a scenario field, the whole run). The catalogue's
+  model-page anchors needed no change: R1a-18 to -28 add no catalogue
+  entry, and `tests/test_equations.py` passes. The timing with testers
+  of design section 5.6 is human action H14 in
+  `compliance/human_actions.md`. With TR-R1a-28, R1a is done except
+  TR-R1a-19b (decision TR-33). **Why:** one task page for the user; the
+  records that list features and checks say what R1a added.
 
 ## The project file, PROJ-03: the command line and the ICD (2026-12-07)
 

@@ -81,6 +81,7 @@ GROUP_2 = (
     "docs/user-manual/run-a-template.md",
     "docs/user-manual/small-body-navigation.md",
     "docs/user-manual/thermal.md",
+    "docs/user-manual/trace-a-number.md",
 )
 # Group 3, the User Manual (decision DOC-23).
 GROUP_3 = (
@@ -110,6 +111,7 @@ GROUP_4 = (
     "docs/models/scenario-limits.md",
     "docs/models/thermal.md",
     "docs/models/value-marks.md",
+    "docs/models/how-spacemissionstudio-computes.md",
 )
 # Group 4, the rest: the reference pages and the API page (decision DOC-30).
 GROUP_4B = (
