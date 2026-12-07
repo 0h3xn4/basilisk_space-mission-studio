@@ -119,7 +119,7 @@ class MetricCard(QFrame):
             self.setObjectName("metricCard")
             self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             self.setCursor(Qt.CursorShape.PointingHandCursor)
-            self.setToolTip("Show how this was computed")
+            self.setToolTip(trace_affordance.CARD_TIP)
             self.setAccessibleName(f"{figure.label}: {figure.text()} {figure.unit}")
             self.setAccessibleDescription("Press Enter to show how this was computed")
         layout = QVBoxLayout(self)

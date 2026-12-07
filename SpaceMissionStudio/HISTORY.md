@@ -23884,6 +23884,85 @@ The front-page `README.md`'s SpaceMissionStudio part names 2.20.0 now
 (its badge and Version line), which the owner allows outside
 `SpaceMissionStudio/`. The CHANGELOG is unchanged.
 
+## Pointing budget, scope C, PEB-C1: the absolute error from a run (2026-12-07)
+
+The backlog item PEB-C1, on branch `feat/peb-scope-c`. It starts option
+C of the pointing budget design: the indices measured from a run.
+
+**The spike.** A run records the angle of the attitude error in two
+series: `<sc>.plan.pointing_error_deg` (the Mission Plan's executor) and
+`<sc>.comms_pointing.pointing_error_deg`. Both are 4 atan(|sigma_BR|) in
+degrees. A spacecraft that flies only an FSW guidance mode records no
+error series. A new series would change the golden files, so this item
+adds none (PE-27). A requirement gives its windows as lengths, with no
+start time, and its modes are power budget modes that a run does not
+record; the measurement uses the whole series (PE-28).
+
+- `engine/pointing_budget.py`: `error_series` (degrees to radians, the
+  one conversion on the run's side), `sample_quantile`, `Measured`,
+  `measure` and `measured_indices`. The absolute error is the smallest
+  sample that at least the requirement's probability of the samples do
+  not exceed (PE-30). The value is an upper bound for an axis or a
+  half-cone (PE-29); knowledge, drift and reproducibility are "not
+  measured" (PE-32).
+- Records: decisions PE-27 to PE-33, the CHANGELOG.
+
+**How it was checked.** `tests/test_pointing_budget.py`: a shuffled
+series of 1 to 1000 arcsec gives 998 arcsec at 0.9973 (margin 2 arcsec
+against 1000); the quantile's rank rule; the plan's series before the
+comms pointing's; every "not measured" and "TBD" case with its note; a
+spacecraft's two requirements with their budget values beside the
+measured ones. No golden file changes.
+
+## Pointing budget, scope C, PEB-C2: the mean and relative errors from a run (2026-12-07)
+
+The backlog item PEB-C2, on branch `feat/peb-scope-c`.
+
+- `engine/pointing_budget.py`: `windows` cuts the series into
+  consecutive full windows from its first sample (PE-34). `measure`
+  gives the mean error as the sample quantile of the window means and
+  the relative error as the sample quantile of each sample's distance
+  from its window's mean, with the stability time when it is given
+  (PE-35). The note of a relative value says that the angle can hide a
+  change of direction (PE-36).
+- Records: decisions PE-34 to PE-36, the CHANGELOG.
+
+**How it was checked.** `tests/test_pointing_budget.py`: ten 10 s windows
+with means 5 to 14 arcsec give an MPE of 13 arcsec at 0.9; ten windows
+with amplitudes 1 to 10 arcsec give an RPE of 10 arcsec at 0.95 and 9 at
+0.85; the stability time sets the relative window; 20 s windows give
+9.5 arcsec, computed by hand; part windows, a TBD window and a run
+shorter than one window. A first hand value for the 20 s windows was
+wrong (the test said "larger"); the exact value is smaller, and the test
+now states it.
+
+## Pointing budget, scope C, PEB-C3: in the app and the records (2026-12-07)
+
+The backlog item PEB-C3, on branch `feat/peb-scope-c`. Scope C of the
+pointing budget is done with it.
+
+- `gui/budgets_area.py`: `PointingPage.set_last_run` and a **Measured
+  from Run N** table under the result (PE-37). The main window hands
+  each finished run to the page, as it does to the propellant budget.
+- `cli.py`: `budgets --pointing --run N [--store DIR]` reads saved run N
+  and prints the measured table after the budget (CSV after a blank
+  row).
+- `engine/pointing_budget.py`: `MEASURED_HEADER`, `measured_cells`,
+  `measured_lines`, `measured_rows` and `measured_csv_rows`.
+- Records: decision PE-37, SRS-F-32 (a requirement line and its
+  evidence), the generated ICD of the command line, the User Manual and
+  its help copy, `docs/user-manual/budgets.md`, the command-line page,
+  the feature-access page, the model page `docs/models/reading-results.md`
+  (a new section) and the design note's progress.
+
+**How it was checked.** `tests/gui/test_budgets_pointing.py`: the empty
+state before a run; after a run of 1 to 100 arcsec, each requirement's
+budget value (29.6 and 34.48 arcsec) beside its measured 95 arcsec, the
+status as an icon and a word with its notes, under 50 ms; a run without
+the series gives "not measured"; a finished run reaches the page.
+`tests/test_budgets_import_and_cli.py`: `--run 1` as text and CSV (APE
+95, MPE 85.5 arcsec by hand) and the refusals. No golden file changes.
+
 ## NASA MSFC's December 2026 prediction (2026-12-07)
 
 The owner decided on 2026-12-07 to adopt NASA MSFC's December 2026

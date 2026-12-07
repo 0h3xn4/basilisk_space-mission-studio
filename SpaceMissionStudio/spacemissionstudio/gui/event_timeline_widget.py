@@ -51,7 +51,7 @@ from PySide6.QtGui import QColor, QFontMetrics, QKeySequence, QPainter, QPen, QS
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton,
                                QSplitter, QToolTip, QVBoxLayout, QWidget)
 
-from . import export_log
+from . import export_log, trace_affordance
 from .. import output_provenance
 from ..engine import events as event_model
 from ..engine.results import ResultSet
@@ -594,6 +594,8 @@ class EventTimelineWidget(QWidget):
         # A DataTable whose rows are made when shown (UI overhaul M7): 10,000 events at once.
         self.table = DataTable("No events in this run.", direct=True)  # filtered here, sorted by its rows
         self.table.view.setAccessibleName("Events")
+        # How was this computed? on a row: how the event was found (slice TR-R1a-15); Show calculation stays.
+        trace_affordance.install(self.table.view, self.explanation, self.calculation_requested.emit, icon_shown=False)
         self.table.set_presorted()
         self.table.view.horizontalHeader().setSortIndicator(0, Qt.SortOrder.AscendingOrder)  # earliest first
         self.table.view.clicked.connect(lambda index: self._on_row_clicked(index.row()))

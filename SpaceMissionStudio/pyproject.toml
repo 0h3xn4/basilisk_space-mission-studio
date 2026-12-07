@@ -101,6 +101,7 @@ spacemissionstudio = ["scenarios/*.json", "scenarios/templates/*.json", "scenari
                       "gui/assets/mission_view/*.jpg", "gui/assets/mission_view/*.txt",
                       "data/spaceweather/SW-All.txt", "data/spaceweather/dec2026f10-prd.txt",
                       "data/spaceweather/README.md", "help/USER_MANUAL.md", "help/docs/images/*.png",
+                      "help/models/*.md",
                       "fsw_export/basilisk_fsw_sources.zip", "fsw_export/basilisk_fsw_sources.json",
                       "fsw_export/templates/*", "config/defaults.yaml", "schema/field_help.json"]
 

@@ -36,6 +36,27 @@ def test_the_bundled_manual_is_the_current_manual():
         assert (HELP_DIR / image).read_bytes() == (_TOOL / image).read_bytes(), image
 
 
+def test_the_bundled_model_pages_are_the_current_pages():
+    """The package holds a copy of each page of docs/models/, for the Trace
+    panel's Open model page (run scripts/sync_help.py after edits)."""
+    from spacemissionstudio.gui.help_dialog import MODELS
+
+    pages = sorted(page.name for page in (_TOOL / "docs" / "models").glob("*.md"))
+    assert pages and sorted(page.name for page in MODELS.glob("*.md")) == pages
+    for name in pages:
+        assert (MODELS / name).read_bytes() == (_TOOL / "docs" / "models" / name).read_bytes(), name
+
+
+def test_a_link_to_another_model_page_opens_it(qtbot):
+    """On a model page, a link to another bundled page opens that page."""
+    from spacemissionstudio.gui.help_dialog import MODELS, ManualDialog
+
+    dialog = ManualDialog(manual=MODELS / "README.md", title="Model page")
+    qtbot.addWidget(dialog)
+    dialog.browser.anchorClicked.emit(QUrl("lifetime.md"))
+    assert dialog.path == MODELS / "lifetime.md"
+
+
 def test_every_contents_link_of_the_manual_finds_its_section(qtbot):
     """Each in-manual link (the table of contents) jumps to a heading."""
     from spacemissionstudio.gui.help_dialog import ManualDialog

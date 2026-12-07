@@ -12,6 +12,31 @@ fixes bugs.
 
 ### Added
 
+- **The pointing budget measures the absolute error of a run**
+  (PEB-C1). `engine.pointing_budget.measured_indices` reads the attitude
+  error angle that a run records (the Mission Plan's executor or comms
+  pointing) and gives each performance requirement its absolute error at
+  the requirement's probability, with a margin against the limit, next
+  to the budget's own value. The angle covers the whole error, so the
+  measured value is an upper bound for one axis or a half-cone, and the
+  note says so. A spacecraft that records no error series gets "not
+  measured" rather than a made-up number.
+- **The mean and relative errors of a run, too** (PEB-C2). The
+  measured indices now include the mean error, taken over consecutive
+  windows of the requirement's observation period, and the relative
+  error, each sample against the mean of its window (the stability time
+  when one is given). Only full windows count. The mean is an upper
+  bound like the absolute error. The relative error is not: an error
+  that only turns in direction does not show in the angle, and its note
+  tells you so.
+- **Measured pointing errors in the app and on the command line**
+  (PEB-C3). Budgets › Pointing now has a "Measured from Run N" table
+  under the result: after each run it puts the absolute, mean and
+  relative errors the run really had beside the budget's values, with
+  their margins and a status you can read without colour. On the command
+  line, `budgets --pointing --run N` does the same for a saved run, as
+  text or, with `--csv`, as CSV. This completes scope C of the pointing
+  budget; the Monte Carlo view (scope D) comes later.
 - **The PDF editions come with each release** (REL-PDF-01). The release
   workflow now attaches the 22 PDFs of `docs/pdf/` of the tagged commit
   to the GitHub release, with their checksums in `SHA256SUMS-linux` and
@@ -40,6 +65,53 @@ fixes bugs.
   nothing is written. Each scenario opens as Open opens it. The report
   names missing plugins, reference data that differs, older scenarios
   and scenarios with a script block, which runs only with your consent.
+- **The Calculation panel reads like a sheet now** (TR-R1a-11). The top
+  gives the number, then what kind of number it is, the model in effect
+  and the function that computed it. The equation comes with its
+  catalogue entry and its general form. **Open model page** opens the
+  section of the models reference that explains it, in Help and without
+  a network. The inputs are rows of name, value and unit, with each
+  source on the line below, so the panel reads well at the Inspector's
+  width. The data files used, how a
+  series was made and the notes follow.
+- **Every source in the Calculation panel takes you to it** (TR-R1a-12).
+  **Go to** on a scenario field opens its page and puts the cursor in
+  the field itself. A spacecraft's field is that of the spacecraft the
+  number is about. A constant
+  opens the table of physical constants in Help. Each data file the
+  number used has **Go to** as well, which opens the Reference data
+  window with that file's row selected. Parameters, series and other
+  computed numbers already opened.
+- **Save a trace as a file** (TR-R1a-13). **Export...** in the
+  Calculation panel writes the trace you are reading to a `.json` file.
+  It holds the same record that **Copy JSON** copies, and for a value
+  of a series, how the series was made. **Back** now sits at the top of
+  the panel, next to where the number came from.
+- **A small calculator shows where you can ask** (TR-R1a-14). Hover
+  over a card of a run's Overview, or give it the focus, and a 16 px
+  calculator icon appears in its corner; click it to see how the figure
+  was computed. It stays hidden otherwise. The cards' tooltip now says
+  "Click: how this was computed". On a window narrower than 1440 px,
+  the first "How was this computed?" also brings back the Inspector,
+  with the Calculation panel on top.
+- **Ask any number how it was computed** (TR-R1a-15). Right-click a
+  figure on the Propellant budget, End of Life, the Dashboard or a row
+  of the Timeline and choose **How was this computed?**, or select it
+  and press `Ctrl+Shift+I`. The link figures, the power figures and the
+  budget's totals open their own trace. The pointing error and the
+  slant range on the Dashboard open the recorded sample they show, with
+  how its series was made. The **Show calculation** buttons stay.
+- **Why this value? on the plots** (TR-R1a-16). Click a point of a
+  plot, then right-click the plot and choose **Why this value?**: the
+  Calculation panel shows that sample of the series, at that time, and
+  how the series was made. Hover over a plot and its row of buttons now
+  has a small calculator, **How was this series made?**, which opens the
+  series' lineage: the Basilisk module and message it was recorded
+  from, the task and the rate, and what configures it.
+- **A test keeps every number explained** (TR-R1a-17). It opens each
+  page of results that this work covers and checks that every number on
+  it offers **How was this computed?**, or is on a short list with the
+  reason why not. A number added later without the action fails it.
 - **`spacemissionstudio project export` and `project import`**
   (PROJ-03). `project export FOLDER` writes the scenarios of a folder to
   `FOLDER/<name>.smsproj` (`--out` for another file, `--results` for

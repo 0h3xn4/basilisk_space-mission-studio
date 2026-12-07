@@ -373,6 +373,21 @@ def test_every_row_is_reachable_in_the_shell(window, row):
     _ROWS[row](window)
 
 
+def test_how_was_this_computed_is_in_the_view_menu_the_palette_and_on_its_key(window):
+    """TR-R1a-14: View › How Was This Computed? is a command of the
+    registry, in the View menu and the palette (also as "why" and
+    "trace"), on Ctrl+Shift+I, and the window's own action."""
+    from spacemissionstudio.gui.command_palette import matches
+
+    _command(window, "view.how_computed")
+    command = window.commands["view.how_computed"]
+    assert command.action.shortcut().toString() == "Ctrl+Shift+I" and command.action in window.actions()
+    view = next(a.menu() for a in window.menuBar().actions() if a.text().replace("&", "") == "View")
+    assert command.action in view.actions()
+    for words in ("why", "trace", "how computed", "provenance"):
+        assert "View > How Was This Computed?" in [e.label for e in matches(words, window.palette_entries())]
+
+
 def test_the_menu_bar_holds_the_commands_and_every_command_is_on_the_window(window):
     """The menu bar's menus, and no toolbar: every command's action is the
     window's own (so its shortcut works in every area, the menu bar hidden

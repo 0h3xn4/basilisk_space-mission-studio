@@ -45,6 +45,8 @@ _POWER = "docs/models/link-data-and-power.md#power"
 _FIGURES = "docs/models/reading-results.md#how-each-figure-was-computed"
 _EVENTS = "docs/models/reading-results.md#how-each-event-was-found"
 _POINT = "docs/models/reading-results.md#a-plot-point-and-its-series"
+#: The table of physical constants: where a trace's constant (``constants.py``) is explained.
+CONSTANTS_DOCS = "docs/models/constants.md#the-set"
 _AD10 = "ESA AD10 (ESSB-HB-E-009)"
 _OWN = "SpaceMissionStudio's own"
 
@@ -217,6 +219,8 @@ _ENTRIES = (
              "mean = clMeanOscMap(R_eq, J2, rv2elem(mu, r, v), -1)", "x", "[-]",
              "Basilisk orbitalMotion.clMeanOscMap, first order in J2", _POINT),
     Equation("point.recorded_sample", "A sample of a series", "y = y_k", "y", "[-]", "the run", _POINT),
+    Equation("point.series", "A series of the run and how it was made", "y_k = y(t_k), k = 0 ... n - 1", "y", "[-]",
+             "the run", _POINT),
     Equation("point.interpolated", "A value between two samples", "y = y_0 + (t - t_0) / (t_1 - t_0) * (y_1 - y_0)",
              "y", "[-]", "the readout's linear interpolation", _POINT),
     Equation("mean_elements.first_order_j2", "Mean orbital elements",
