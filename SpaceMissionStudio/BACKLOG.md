@@ -155,22 +155,6 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   tag.
 
 - **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
-  weekly run skips it. **TR-R1a-26: Discoverability: names, keys, help
-  page.** About 8 hours. After: TR-R1a-14. Goal: Ctrl+K finds the action
-  with "why", "trace", "how computed", "equation", "source",
-  "provenance"; Help › **How SpaceMissionStudio computes** (a help page:
-  scenario, build, run, results, with links to `docs/models/`). Files:
-  `gui/main_window.py`, `gui/command_palette.py`, `help/`,
-  `scripts/sync_help.py`. Tests: `tests/gui/test_shell_reachability.py`;
-  `tests/gui/test_help.py`. Done when: the tests above pass; the checks
-  of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-  Built on `feat/trace-panel` (2026-12-01): the palette keywords of View
-  › How Was This Computed?. Added here (decision TR-22): rename View ›
-  Calculation and the dock to Trace, with the four GUI tests that reach
-  it by name logged in `docs/ui/TEST_CHANGES.md`.
-
-- **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
   weekly run skips it. **TR-R1a-27: Discoverability: first use.** About
   6 hours. After: TR-R1a-26. Goal: The Mission guide lists Trace and
   names one number of the open template to trace; after the first run,
@@ -1163,6 +1147,10 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R1a-26: Discoverability: names, keys, help page.** Done on
+  `tr-r1a/inspector-and-report` at `f216935` (2026-12-07, decision
+  TR-40). View > Trace, the palette words, Help > How SpaceMissionStudio
+  Computes.
 - **TR-R1a-25: Calculation report.** Done on
   `tr-r1a/inspector-and-report` at `4bd9599` (2026-12-07, decision
   TR-39). Markdown and offline HTML; run --explain and Reports > Exports
