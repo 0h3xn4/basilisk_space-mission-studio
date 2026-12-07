@@ -6,20 +6,6 @@
 
 The owner asked for it on 2026-11-29 and confirmed its defaults on 2026-11-30: the extension `.smsproj`; the results off by default (a checkbox at export); several scenarios per project (the scenarios of one folder). The installed reference data stays out; its SHA-256 goes in the manifest. Save As already copies a scenario's own files (`scenario_files.py`, SAF-1 to SAF-6): the export uses its list and its copy rules.
 
-- **PROJ-01: Project file: export engine.** About 8 hours. After: none.
-  Goal: `spacemissionstudio/project_file.py`: write `name.smsproj` (a
-  ZIP) with the scenarios of one folder, every file each names (the list
-  of `scenario_files.py`), each scenario's change history, the settings
-  the work needs, the plugins with versions, and a manifest
-  (`manifest.json`, schema version 1: each file's path, SHA-256, the app
-  and schema versions, the SHA-256 of the installed reference data).
-  Results of the last run only when asked (off by default). Reuse
-  `reproduction.py`'s copying and manifest. Files: `project_file.py`,
-  `reproduction.py`. Tests: `tests/test_project_file.py`: a template
-  folder exports; the manifest lists every file with its SHA-256. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated; decisions entry.
-
 - **PROJ-02: Project file: import engine.** About 8 hours. After:
   PROJ-01. Goal: Read a `.smsproj` into a folder: the import code's safe
   archive limits (size, paths), every SHA-256 checked before anything
@@ -1367,6 +1353,11 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **PROJ-01: Project file: export engine.** Done on `develop` at
+  `1a87f4e` (2026-12-07, decisions PROJ-1 to PROJ-6).
+  `project_file.export_project` writes the scenarios of one folder,
+  their files and histories, and `manifest.json`; the last runs on
+  request.
 - **REL-PDF-02: PDF editions in the release records and check.** Done on
   `develop` at `eb3e70e` (2026-12-07, decisions PDF-26 to PDF-28). The
   release check refuses a commit whose `docs/pdf/` lacks a PDF; the
