@@ -1,0 +1,163 @@
+# Environment data: the atmosphere, space weather, Earth orientation, TLEs
+
+This page gives the rules that SpaceMissionStudio applies to the data of
+the environment, and the checks that it does on the data.
+
+**Code:**
+
+- `spacemissionstudio/engine/spaceweather.py`;
+- `engine/atmosphere_tables.py`, `engine/geodetic_atmosphere.py`;
+- `engine/earth_orientation.py`, `engine/tle.py`;
+- `engine/scenario_checks.py`, `engine/mean_elements.py`.
+
+**Where each file comes from, and how to update it:**
+[Reference data](../user-manual/reference-data.md) and
+[Data and standards](../reference/data-and-standards.md).
+
+## The atmosphere
+
+A run with drag reads the density of one of three models. The scenario
+chooses it: `space_weather.atmosphere_model` (**Scenario › Environment**,
+**Atmosphere model**). Each model is Basilisk's. The altitude that the
+model gets is the WGS-84 geodetic altitude (`engine/geodetic_atmosphere.py`).
+
+| Model | Name | Density from | Use it for |
+|---|---|---|---|
+| NRLMSISE-00 | `nrlmsise00` (default) | the day's real space weather (below), position and time | any orbit: lifetimes, station keeping |
+| Exponential | `exponential` | 1.217 kg/m^3 at sea level, 8.5 km scale height | a quick check only: far too thin above about 150 km |
+| Tabular | `tabular` | a published profile, by altitude only | entry and low-altitude analyses within the table, a fixed reference profile |
+
+**The tabular model** interpolates linearly in altitude in one of the
+profiles that Basilisk ships (`supportData/AtmosphereData`). Basilisk's
+`readAtmTable` reads the profile, and its `TabularAtmosphere` interpolates
+it. The scenario names the profile in `space_weather.atmosphere_table`
+(`engine/atmosphere_tables.py`):
+
+| Table | Name | Altitudes | Made for |
+|---|---|---|---|
+| U.S. Standard Atmosphere, 1976 | `us_standard_1976` | -5 to 86 km | the standard's mid-latitude year-round mean; not defined above 86 km |
+| Earth-GRAM 2016, nominal profile | `earthgram_2016_nominal` | 0 to 200 km | 40 deg N, 105.27 deg W, 2021-09-21 21 h; F10.7 230, Ap 16.3 |
+| NRLMSISE-00, nominal profile | `nrlmsise00_nominal` | 0 to 499.5 km | 40 deg N, 40 deg E, 2021-04-01 21 h UT; the indices were ModelWeb's defaults, not recorded |
+
+- **Sources:**
+  - the U.S. Standard Atmosphere, 1976 (NOAA, NASA, USAF; NOAA-S/T
+    76-1562);
+  - NASA's Earth-GRAM 2016;
+  - NRLMSISE-00 from NASA CCMC's ModelWeb.
+
+  Each table has a value every 500 m, as Basilisk's
+  `supportData/AtmosphereData/support/README.txt` and its Earth-GRAM
+  namelist record.
+- **Assumptions:** one column, the same at all places and at all times.
+  There is no latitude, local time or solar activity. Above the top of the
+  table, and below its bottom, the density is 0.
+- **What it says:**
+  - A spacecraft with drag whose perigee is above the top gets the run
+    warning `run.above_atmosphere_table`.
+  - A lifetime with the tabular model gives the warning
+    `lifetime.tabular_atmosphere`: an orbit above the top never decays.
+  - The run's provenance records the file of the table and its SHA-256
+    (`data_files.atmosphere_table`). A lifetime's record names the table.
+- **Checked against:** `tests/test_atmosphere_tables.py`:
+  - Basilisk's reader reads each table between the altitudes that this
+    page gives;
+  - the sea level of the US Standard Atmosphere is its defining
+    1.225 kg/m^3 and 288.15 K;
+  - a run at 300 km reads the density of the NRLMSISE-00 profile at its
+    altitude;
+  - above the 86 km of the US Standard, the drag is zero and the run gives
+    the warning;
+  - a lifetime reads the same table.
+- **Data:** the three files are support data (`engine.kernels`). The
+  installers include them. A source installation downloads them one time
+  with the other support data (`spacemissionstudio kernels-status`). A run
+  never downloads.
+
+## Space weather
+
+NRLMSISE-00 needs F10.7 and Ap for each day of a run with drag, and for
+10 days on each side. The app takes each day from the first source that
+has it:
+
+1. CelesTrak's observations, and its 45-day forecast after them.
+2. MSFC's prediction, at the forecast percentile that the scenario
+   chooses (95, 50 or 5; ESA AD10 Sec. 5.9). The 13-month smoothed F10.7
+   is the day's value and its 81-day average. Its Ap fills all eight
+   3-hour slots.
+3. After the end of MSFC's prediction, its last `msfc_repeat_months`
+   (132) months repeat: one solar cycle, as AD10 Sec. 5.9 asks. A run
+   that gets there gives the warning "past 2041-10 MSFC's last 132 months
+   repeat".
+4. NOAA's monthly F10.7 forecast, for a month that MSFC does not cover,
+   with Ap held at the observed mean.
+
+The app refuses a run outside all of these sources, with the dates that
+the data covers. Nothing is made up: there is no synthetic space weather.
+
+A prediction table must hold at least 132 months (one cycle), and at
+least as many months as repeat.
+
+## TLEs
+
+SGP4 propagates a TLE from its epoch to the scenario's epoch. Then the
+app turns the state from TEME to EME2000. The accuracy of SGP4 falls with
+the span that it propagates over. Thus the scenario checks give a warning
+when the TLE's epoch is more than `age_warning_days` (3 days,
+`tle.age_warning_days`) from the scenario's epoch.
+
+## Fixed rules, and why
+
+These rules are properties of the data or of the mathematics. A project
+does not choose them.
+
+- **Earth orientation is high-accuracy until 10 weeks after its last
+  datum.** NAIF's comment file for the predicted Earth orientation says
+  so. After that, the run says that it uses predicted values of lower
+  accuracy.
+- **Mean elements near the critical inclination.** The first-order map
+  between mean and osculating elements is singular at 63.435°.
+  - Within 1° of it, the map is blended from its values at the edges of
+    the band.
+  - Below 1° (or above 179°), the app evaluates it at 1°.
+  - To place a satellite by its mean elements, the app inverts the map in
+    six correction steps. Two steps already bring the semi-major axis
+    within a millimetre.
+
+  A run has mean elements only for an Earth orbit with gravity of degree
+  2 or more. Their trace (`mean_elements.series_trace`) names:
+  - Basilisk's `clMeanOscMap`;
+  - the radius and J2 that the run used (`EARTH_EQUATORIAL_RADIUS_M`,
+    `EARTH_J2`: Basilisk's `radEquator` and `J2_EARTH`);
+  - the two bands;
+  - how many samples were in each band, and how many had no closed orbit.
+
+  To see the trace in the app, click the card of the mean semi-major axis
+  change on **Results › Overview**. In the **Calculation** panel, click
+  **Open** beside its source. `run --explain` prints the trace.
+- **The magnetic field model (WMM) is valid for 5 years** from its epoch,
+  by its release rule. After that, a run gives a warning.
+- **Space weather older than 60 days is out of date.** The **Reference
+  data** window shows it as **Out of date**. This applies to the whole
+  app, not to one scenario.
+
+## Rules and parameters
+
+Each rule is a named parameter.
+
+- `spacemissionstudio assumptions --area space_weather` and `--area tle`
+  list the values in effect.
+- A project configuration file changes them
+  ([Change a parameter](../user-manual/project-configuration.md)).
+
+| Parameter | Default | Unit | What it changes | Source |
+|---|---|---|---|---|
+| `space_weather.msfc_repeat_months` | 132 | [month] | How many of MSFC's last months repeat past its prediction's end | ESA AD10 Sec. 5.9 |
+| `tle.age_warning_days` | 3 | [day] | The TLE age at which the scenario checks warn | SpaceMissionStudio's own choice |
+
+## Checked against
+
+- `tests/test_spaceweather.py`: the MSFC table as published, its repeat,
+  the order of the sources, and a run outside the data refused.
+- `tests/test_tle.py`: the TLE checks and the age warning.
+- `tests/test_mean_elements.py`: the map at and near the critical
+  inclination.

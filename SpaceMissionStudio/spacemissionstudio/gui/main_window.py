@@ -35,6 +35,7 @@ import dataclasses
 import functools
 import hashlib
 import logging
+import re
 from datetime import datetime, UTC
 import time
 import weakref
@@ -88,7 +89,7 @@ from .mission_output_widget import MissionOutputWidget
 from .monte_carlo_results_widget import RUN_CASE_TIP, MonteCarloResultsWidget
 from .results_widget import ResultsWidget
 from .problem_location import (GROUND_STATION, JSON_VIEW, MISSION_SEQUENCE, OPERATIONS, PROPAGATION, SCENARIO,
-                               SPACECRAFT, locate)
+                               SPACECRAFT, locate, locate_field)
 from .run_worker import MonteCarloWorker, RunWorker
 from .scenario_editor import ScenarioEditorWidget
 from .budget_widget import BudgetWidget
@@ -483,12 +484,14 @@ class MainWindow(QMainWindow):
         # How a computed number was reached (transparency plan, Phase 4b): a
         # tab beside the Inspector, hidden until a page's Show calculation.
         self.calculation_panel = CalculationPanel()
+        self._trace_panel_used = False  # the first "How was this computed?" shows the Inspector too
         self.calculation_dock = self._make_dock("Calculation", "calculationDock", self.calculation_panel)
         self.tabifyDockWidget(self.side_dock, self.calculation_dock)
         for page in (self.budget_widget, self.lifetime_widget, self.mission_dashboard_widget, self.results_overview,
                      self.event_timeline_widget, self.results_widget):
             page.calculation_requested.connect(self.show_calculation)
         self.calculation_panel.source_requested.connect(self.open_source)
+        self.calculation_panel.model_page_requested.connect(self.open_model_page)
         self.scenario_explainer_widget.setMaximumWidth(CONTENT_MAX_WIDTH_PX)
         self.overview_item = self.scenario_editor.page_tree.add_page("Overview", self.scenario_explainer_widget,
                                                                      index=0)
@@ -511,6 +514,7 @@ class MainWindow(QMainWindow):
         # rollbacks: a window of its own the status bar's entry opens.
         self.data_dialog = make_window(QDialog(self))
         self._manual_dialog = None  # Help > User Manual's window, once opened
+        self._model_dialog = None  # the Calculation panel's Open model page: Help's window of a model page
         self._licences_dialog = None  # Help > Third-Party Licences' window, once opened
         self._about_dialog = None  # Help > About's window, once opened
         self._history_window = None  # File > Change History's window, once opened
@@ -1329,14 +1333,17 @@ class MainWindow(QMainWindow):
         """How Was This Computed? (Ctrl+Shift+I): the trace of the focused
         number (gui.trace_affordance), else the Calculation panel as it is."""
         if not trace_affordance.request(QApplication.focusWidget()):
-            self.show_panel(self.calculation_dock)
+            self._show_trace_panel()
             self.statusBar().showMessage("Focus a number with a trace first: a card of Results › Overview or a "
                                          "row of the readout. Then press Ctrl+Shift+I.")
 
     def open_source(self, ref) -> None:
-        """Go to what a trace's input names (gui.calculation_panel's Go to):
-        a parameter's row on Scenario › Assumptions, a series' plot with the
-        time cursor on the sample, or the Scenario area for a field."""
+        """Go to what a trace's input names (gui.calculation_panel's Go to,
+        slice TR-R1a-12): a parameter's row on Scenario › Assumptions, a
+        series' plot with the time cursor on the sample, a field's widget in
+        the Scenario area (else its page), a constant's table on its model
+        page, a data file's row in the Reference data window. A trace opens
+        in the panel itself."""
         if ref.kind == "parameter":
             page = self.scenario_editor.assumptions_page
             self.show_view(page)
@@ -1348,13 +1355,85 @@ class MainWindow(QMainWindow):
             if series is not None and ref.index is not None and 0 <= ref.index < len(series.time_s):
                 self.time_cursor.set_time(float(series.time_s[ref.index]))
         elif ref.kind == "field":
-            self.show_view(self.scenario_explainer_widget)
-            self.statusBar().showMessage(f"Scenario field: {ref.name}")
+            self._open_field(ref.name)
+        elif ref.kind == "constant":
+            from ..engine.equations import CONSTANTS_DOCS
+
+            if self.open_model_page(CONSTANTS_DOCS):
+                self.statusBar().showMessage(f"Constant: {ref.name}, in the table of the constants page")
+        elif ref.kind == "data_file":
+            self._show_data_panel()
+            if not self.data_panel_widget.select_file(ref.name):
+                self.statusBar().showMessage(f"Reference data file: {ref.name}")
+
+    def _open_field(self, path: str) -> None:
+        """A trace's field: its page in the Scenario area, its widget shown
+        and focused. A field that a trace names from its spacecraft
+        ("dry_mass_kg") is of the spacecraft that the trace is about; a
+        field of a spacecraft's budgets opens the Budgets area. The status
+        bar names a field without a widget of its own."""
+        editor = self.scenario_editor
+        spacecraft = [c.name for c in editor.spacecraft_list.to_list()]
+        stations = [g.name for g in editor.ground_station_list.to_list()]
+        location = locate_field(path, spacecraft, stations, self._trace_spacecraft(spacecraft))
+        if location.area == SPACECRAFT and _in_budgets(location.path):
+            self.show_budgets(location.name)
+            return
+        self._show_scenario_editor()
+        if editor.json_mode and not editor.set_json_mode(False):
+            return  # the JSON text does not apply: its banner says why
+        if not editor.show_field(location):
+            self.statusBar().showMessage(f"Scenario field: {path}")
+
+    def _trace_spacecraft(self, spacecraft: list[str]) -> str:
+        """The spacecraft that the Calculation panel's explanation is about:
+        the first of ``spacecraft`` that its title or its trace names
+        ("Budget: sat-1", "Mean orbital elements (sat)"); "" for none."""
+        explanation = self.calculation_panel.explanation
+        if explanation is None:
+            return ""
+        trace = self.calculation_panel.trace
+        text = " ".join([explanation.title] + ([trace.quantity, trace.id] if trace is not None else []))
+        return next((name for name in spacecraft
+                     if re.search(rf"(?<![\w.-]){re.escape(name)}(?![\w-])", text)), "")
+
+    def open_model_page(self, docs: str) -> bool:
+        """Open model page (gui.calculation_panel): the bundled model page
+        of a catalogue entry ("docs/models/<page>.md#<anchor>") in a Help
+        window, at the anchor; False, with a status message, when this
+        installation lacks the page."""
+        from .help_dialog import ManualDialog, model_page
+
+        found = model_page(docs)
+        if found is None:
+            self.statusBar().showMessage("This installation has no copy of that model page. Installing "
+                                         "SpaceMissionStudio again restores it.")
+            return False
+        path, anchor = found
+        if self._model_dialog is None:
+            self._model_dialog = ManualDialog(self, path)
+        else:
+            self._model_dialog.load(path)
+        self._model_dialog.setWindowTitle(f"Model page: {path.stem}")
+        show_window(self._model_dialog)
+        if anchor:
+            self._model_dialog.show_section(anchor)
+        return True
 
     def show_calculation(self, explanation) -> None:
         """A page's Show calculation: the Calculation panel, shown, with
         ``explanation`` (gui.calculation_panel)."""
         self.calculation_panel.explain(explanation)
+        self._show_trace_panel()
+
+    def _show_trace_panel(self) -> None:
+        """The Calculation panel, shown and focused. The first time, the
+        Inspector shows too, beside it: a window narrower than 1440 px
+        starts without it (UI-06), and the first "How was this computed?"
+        shows it (design section 7, slice TR-R1a-14)."""
+        if not self._trace_panel_used:
+            self._trace_panel_used = True
+            self.side_dock.show()
         self.show_panel(self.calculation_dock)
 
     def _on_dock_toggled(self, shown: bool) -> None:
