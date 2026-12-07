@@ -69,12 +69,13 @@ def test_every_release_is_in_the_backlog_as_slices_of_at_most_8_hours():
     """R1a to R6 are under "Next release" as slices (TR-8), in the
     releases' order, each of at most about 8 hours, with a goal, files,
     tests, done criteria, and "After:" ids that exist (a done slice is
-    named in "Done")."""
+    named in "Done"). R1a leaves "Next release" once each of its slices
+    is done (TR-R1a-19b, 2026-12-07)."""
     slices = _slices(_next_release())
     done = set(re.findall(r"TR-R\d[ab]?-\d\d", _done()))
     releases = [re.match(r"TR-(R\d[ab]?)-", sid).group(1) for sid in slices]
     order = ["R1a", "R1b", "R2", "R3", "R4", "R5", "R6"]
-    assert sorted(set(releases), key=order.index)[1:] == order[1:]
+    assert sorted(set(releases) - {"R1a"}, key=order.index) == order[1:]
     assert releases == sorted(releases, key=order.index), "the releases are in order"
     for sid, item in slices.items():
         hours = int(re.search(r"About\s+(\d+)\s+hours", item).group(1))
@@ -93,7 +94,7 @@ def test_the_transparency_slices_come_after_every_other_item():
     before the first transparency slice; a slice marked as in progress
     names its branch and date, so that the weekly run skips it."""
     text = _next_release()
-    first = re.search(r"\*\*TR-R1a-\d\d", text).start()
+    first = re.search(r"\*\*TR-R\d[ab]?-\d\d", text).start()  # R1a's first, or R1b's once R1a is done
     assert "come after every item above" in text[:first]
     for sid, item in _slices(text).items():
         if "**In progress**" in item:  # a slice in work names its branch, so the weekly run skips it
