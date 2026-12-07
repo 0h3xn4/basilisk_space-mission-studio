@@ -19,7 +19,8 @@ The owner asked for it on 2026-11-29 and confirmed its defaults on 2026-11-30: t
 
 The absolute, relative and mean performance errors measured from a run's attitude error series over each requirement's windows, next to the budget's value (`docs/developer/pointing-error-budget-design.md` section 4; about 14 hours in all). Scope D stays in "Later".
 
-- **PEB-C1: Pointing budget scope C: spike and the absolute error from a
+- **In progress** (branch feat/peb-scope-c, 2026-12-07) — the
+  weekly run skips it. **PEB-C1: Pointing budget scope C: spike and the absolute error from a
   run.** About 6 hours. After: none. Goal: Spike first (1 h): read which
   attitude error series a run records and how a requirement's windows
   are given (design `docs/developer/pointing-error-budget-design.md`
@@ -32,7 +33,8 @@ The absolute, relative and mean performance errors measured from a run's attitud
   pass; golden files unchanged; CHANGELOG and decisions updated;
   decisions entry for the spike's findings.
 
-- **PEB-C2: Pointing budget scope C: relative and mean errors.** About 4
+- **In progress** (branch feat/peb-scope-c, 2026-12-07) — the
+  weekly run skips it. **PEB-C2: Pointing budget scope C: relative and mean errors.** About 4
   hours. After: PEB-C1. Goal: The relative (RPE, over the requirement's
   window length) and mean (MPE) performance errors from the same series.
   Files: `engine/pointing_budget.py`. Tests:
@@ -40,7 +42,8 @@ The absolute, relative and mean performance errors measured from a run's attitud
   series. Done when: the tests above pass; the checks of `CLAUDE.md`
   pass; golden files unchanged; CHANGELOG and decisions updated.
 
-- **PEB-C3: Pointing budget scope C: in the app and the records.** About
+- **In progress** (branch feat/peb-scope-c, 2026-12-07) — the
+  weekly run skips it. **PEB-C3: Pointing budget scope C: in the app and the records.** About
   4 hours. After: PEB-C2. Goal: The measured indices next to the
   budget's value on the pointing page and in `budgets --pointing` (text
   and CSV); the User Manual and the model page. Files: `gui/` pointing
