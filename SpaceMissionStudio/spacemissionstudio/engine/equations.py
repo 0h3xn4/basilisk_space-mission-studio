@@ -47,6 +47,7 @@ _EVENTS = "docs/models/reading-results.md#how-each-event-was-found"
 _POINT = "docs/models/reading-results.md#a-plot-point-and-its-series"
 #: The table of physical constants: where a trace's constant (``constants.py``) is explained.
 CONSTANTS_DOCS = "docs/models/constants.md#the-set"
+HOW_COMPUTES_DOCS = "docs/models/how-spacemissionstudio-computes.md"  # Help › How SpaceMissionStudio Computes (TR-R1a-26)
 _AD10 = "ESA AD10 (ESSB-HB-E-009)"
 _OWN = "SpaceMissionStudio's own"
 
