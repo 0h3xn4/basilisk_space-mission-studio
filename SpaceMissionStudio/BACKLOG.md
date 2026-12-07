@@ -1221,9 +1221,9 @@ owner has answered the plan's open questions.
 - **TR-R1b-14: Deep trace: the run again to a time.** Done on
   `tr-r1b/deep-trace` (2026-12-07, decision TR-60).
   `engine/deep_trace.py: inputs_at` runs the scenario as run again with
-  the recorded seeds, records each message that feeds the series'
-  module (and a hub's drag and SRP effectors), stops at the sample and
-  checks it within 1e-6 of the series' scale. Templates 01, 07 and 22
+  the recorded seeds. It records the inputs of the series' module and
+  of a hub's drag and SRP effectors. It stops at the sample and checks
+  it within 1e-6 of the series' scale. Templates 01, 07 and 22
   agree to 0.0.
 - **TR-R1a-17: Coverage test of the action.** Done on
   `tr-r1a/action-everywhere` at `2589407` (2026-12-07, decision TR-31).

@@ -96,18 +96,16 @@ fixes bugs.
   the file and its manifest (5.3.1.4).
 - **Deep trace: run it again up to one sample** (TR-R1b-14). For a
   series that a Basilisk module writes, `engine/deep_trace.py` rebuilds
-  the run from the scenario as run and the seeds it recorded, puts a
-  recorder on every message that feeds that module, and stops at the
-  sample's time. It then checks the new sample against the recorded one,
-  within 1e-6 of the series' scale. For a spacecraft's state, the drag
-  and solar-pressure effectors count as part of the hub, so the
-  atmosphere and the Sun show up among its inputs. A series computed
-  after the run, a Mission Sequence or a Monte Carlo case is refused
-  with the reason.
+  the run from the scenario as run and the recorded seeds. It records
+  every message that feeds that module up to the sample's time, then
+  checks the new sample (within 1e-6 of the series' scale). The hub's
+  drag and solar-pressure effectors count as part of it, so the
+  atmosphere and the Sun are inputs of a spacecraft's state. A series computed after the run,
+  a Mission Sequence or a Monte Carlo case is refused with the reason.
 - **Deep trace: every input message, field by field** (TR-R1b-15). The
   deep trace now reads each message that feeds the module, one field at
-  a time: the drag template's atmosphere gives its density and
-  temperature, the Sun its position and name. A field of an unusual
+  a time. The drag template's atmosphere gives its density and
+  temperature, and the Sun its position and name. A field of an unusual
   type shows as text, with a note saying so. In a run longer than 90
   days, only samples of the first segment can be traced; a later sample
   is refused with the reason, because each later segment starts from a

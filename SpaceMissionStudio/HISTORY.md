@@ -23892,17 +23892,16 @@ message; the deep trace shows what the module read at one sample.
 
 `engine/deep_trace.py: inputs_at` builds the run again from the
 scenario as run, with `build(initialize=False)`. It adds a recorder on
-each output message that the connection-graph snapshot connects to the
-series' module, gives each model its recorded seed, initialises and
-runs to the sample's time in 20 parts. The new sample is compared with
+each output message that feeds the series' module in the snapshot of
+the connection graph. It gives each model its recorded seed. Then it
+initialises and runs to the sample's time in 20 parts. The new sample is compared with
 the recorded one within 1e-6 of the series' scale (TR-3).
 
 Two findings shaped it:
 - The hub of template 01 has one input: the Earth's state for its
   gravity (`midStepOrientation_earth.planetOutMsg`). The drag of
-  template 22 is not an input of the hub: the drag effector is a module
-  of its own, attached to the hub, and it reads the atmosphere and the
-  wind. The hub's drag and SRP effectors therefore count as part of the
+  template 22 is not an input of the hub. The drag effector is a module
+  of its own, attached to the hub; it reads the atmosphere and the wind. The hub's drag and SRP effectors therefore count as part of the
   hub (TR-60). Template 22's state then has six inputs, the atmosphere's
   among them.
 - After the engine's imports, `EclipseMsg.read()` gives a SWIG proxy of
