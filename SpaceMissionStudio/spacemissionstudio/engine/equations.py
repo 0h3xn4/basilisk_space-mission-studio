@@ -45,6 +45,8 @@ _POWER = "docs/models/link-data-and-power.md#power"
 _FIGURES = "docs/models/reading-results.md#how-each-figure-was-computed"
 _EVENTS = "docs/models/reading-results.md#how-each-event-was-found"
 _POINT = "docs/models/reading-results.md#a-plot-point-and-its-series"
+#: The table of physical constants: where a trace's constant (``constants.py``) is explained.
+CONSTANTS_DOCS = "docs/models/constants.md#the-set"
 _AD10 = "ESA AD10 (ESSB-HB-E-009)"
 _OWN = "SpaceMissionStudio's own"
 

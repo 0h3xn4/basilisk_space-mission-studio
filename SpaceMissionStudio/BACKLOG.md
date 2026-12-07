@@ -142,56 +142,8 @@ of the owner. A slice runs only when each slice in its "After:" is in
 
 Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 to TR-8). About 208 hours.
 
-- **TR-R1a-11: Trace panel: header, equation,
-  inputs.** About 8 hours. After: TR-R1a-02. Goal: The Calculation panel
-  becomes the Trace panel (same dock): header (value, unit, quantity,
-  kind, model and choice), the catalogue's title and equation with
-  **Open model page** (Help at the anchor), inputs and intermediates as
-  a `ValueSheet` with a source column, data files, notes. **Copy** keeps
-  the `--explain` text. Files: `gui/calculation_panel.py`,
-  `gui/value_sheet.py`, `gui/main_window.py` (rename View › Calculation
-  to View › Trace). Tests: `tests/gui/test_calculation_panel.py`: the
-  header, the equation, a source column; `test_design_rules.py` passes;
-  `docs/ui/TEST_CHANGES.md` notes any reach change. Done when: the tests
-  above pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated; screenshot noted; User Manual names
-  the panel.
-  Built on `feat/trace-panel` (2026-12-01, decision TR-22): the
-  catalogue entry and model page as text, the kind, the model, the code.
-  Left: the inputs as a `ValueSheet` with a source column, **Open model
-  page** in Help, the rename to View › Trace (moved to TR-R1a-26).
-
-- **TR-R1a-12: Trace panel: sources that open what
-  they name.** About 8 hours. After: TR-R1a-11. Goal: Each input's ref
-  is a link: a field opens the Scenario area and focuses its widget
-  (`gui/field_paths.py` when present, else the page); a parameter opens
-  its row on the Assumptions page; a series opens its plot with the
-  cursor on the sample; a trace opens it (Back returns); a data file
-  opens Reference data at its row. Files: `gui/calculation_panel.py`,
-  `gui/main_window.py` (navigation slots), `gui/assumptions_page.py`.
-  Tests: `tests/gui/test_trace_navigation.py`: one link of each kind
-  lands on the right widget. Done when: the tests above pass; the checks
-  of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated; every ref kind of R1a navigates.
-  Built on `feat/trace-panel` (2026-12-01, decision TR-22): Go to for a
-  parameter (its Assumptions row), a series (its plot, the cursor on the
-  sample) and a trace of the explanation (Open). Left: a field focuses
-  its widget (needs TR-R1a-19), a data file opens Reference data.
-
-- **TR-R1a-13: Trace panel: lineage, Copy JSON,
-  Export.** About 6 hours. After: TR-R1a-12, TR-R1a-05. Goal: For a
-  series or a sample: a lineage section (producer, module class and tag,
-  message, field, task, rate, priority, configured by, derived from).
-  **Copy JSON** and **Export...** (a `.json` file of the trace, in a
-  worker). Files: `gui/calculation_panel.py`. Tests:
-  `tests/gui/test_calculation_panel.py`: the lineage rows; Copy JSON
-  gives `to_dict`. Done when: the tests above pass; the checks of
-  `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-  Built on `feat/trace-panel` (2026-12-01): the lineage value sheet and
-  Copy JSON. Left: Export... (a `.json` file in a worker).
-
-- **TR-R1a-14: "How was this computed?" action.**
+- **In progress** (branch tr-r1a/panel-and-action, 2026-12-07) — the
+  weekly run skips it. **TR-R1a-14: "How was this computed?" action.**
   About 8 hours. After: TR-R1a-11. Goal: `gui/trace_affordance.py:
   install(widget, provider)`: the context-menu item **How was this
   computed?**, the shortcut `Ctrl+Shift+I` (free in `docs/DESIGN.md`), a
@@ -210,7 +162,8 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   cards. Left: the 16 px icon on hover or focus, and showing the
   Inspector on the first use.
 
-- **TR-R1a-15: The action on the budget, lifetime,
+- **In progress** (branch tr-r1a/panel-and-action, 2026-12-07) — the
+  weekly run skips it. **TR-R1a-15: The action on the budget, lifetime,
   dashboard and timeline.** About 8 hours. After: TR-R1a-14. Goal: Every
   number of the propellant budget, End of Life, the Dashboard and the
   Timeline uses `install`. **Show calculation** buttons stay as a second
@@ -221,7 +174,8 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
   updated.
 
-- **TR-R1a-16: Plots and readout: "Why this
+- **In progress** (branch tr-r1a/panel-and-action, 2026-12-07) — the
+  weekly run skips it. **TR-R1a-16: Plots and readout: "Why this
   value?".** About 8 hours. After: TR-R1a-14, TR-R1a-10. Goal: The
   readout row of a series and the plot's context menu get **Why this
   value?**, which opens `point_trace.at` for the cursor's time. A plot
@@ -235,7 +189,8 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   value? on a readout row. Left: the plot's own context menu and the
   icon on the plot title for the lineage.
 
-- **TR-R1a-17: Coverage test of the action.** About
+- **In progress** (branch tr-r1a/panel-and-action, 2026-12-07) — the
+  weekly run skips it. **TR-R1a-17: Coverage test of the action.** About
   6 hours. After: TR-R1a-15, TR-R1a-16. Goal: A `CLAIMS` table of each
   page of R1a's scope that shows computed numbers (built like
   `tests/gui/test_field_editability.py`): each number widget has the
@@ -1334,6 +1289,28 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R1a-11: Trace panel: header, equation, inputs.** Done on
+  `tr-r1a/panel-and-action` at `442daf8` (2026-12-07, decisions TR-24
+  and TR-25). The header (value, unit, quantity, kind, model and its
+  choice, code), the catalogue's title and equation with **Open model
+  page** (Help at the anchor; the model pages are package data now), the
+  inputs and intermediates as value sheets with the source under each
+  row, the data files and the notes. **Copy** keeps the `--explain`
+  text. Screenshot: the panel at 320 px in both themes, no sideways
+  scroll. The rename to View › Trace stays with TR-R1a-26 (decision
+  TR-22).
+- **TR-R1a-12: Trace panel: sources that open what they name.** Done on
+  `tr-r1a/panel-and-action` at `f5bdb0d` (2026-12-07, decision TR-26).
+  A field focuses its widget in the Scenario area (of the spacecraft
+  that the trace is about), a parameter opens its Assumptions row, a
+  constant the constants page, a series its plot at the sample, a trace
+  opens in the panel (Back returns), a data file its Reference data
+  row. `run_input` waits for R1b.
+- **TR-R1a-13: Trace panel: lineage, Copy JSON, Export.** Done on
+  `tr-r1a/panel-and-action` at `a2dc7bf` (2026-12-07, decision TR-27).
+  **Export...** writes the Copy JSON record (the trace and the series'
+  lineage) to a `.json` file in a worker; Back is at the top of the
+  panel.
 - **PROJ-03: Project file: command line and ICD.** Done on `develop` at
   `06c989a` (2026-12-07, decisions PROJ-12 and PROJ-13).
   `spacemissionstudio project export` and `project import`; the ICD's

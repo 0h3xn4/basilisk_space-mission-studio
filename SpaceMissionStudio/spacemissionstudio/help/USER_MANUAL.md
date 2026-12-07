@@ -457,36 +457,54 @@ download later in **Settings › Reference data**. Home looks like this:
     **Results › Plots**. It explains the value of that series at the
     time of the readout.
 
-  It gives the result, the equation and the standard that the equation
-  comes from. Then it gives each input and intermediate value with its
-  unit, and under it, its source:
+  The panel shows these parts, from the top:
 
-  | Source | What it is |
+  * **The header:** the quantity with its value and unit. Under it, the
+    kind of number, the model in effect and the function of the app that
+    computed it. The kind is an analysis figure, an input value, a
+    series or a sample of a series.
+  * **The equation:** its entry in the app's catalogue, the equation
+    with its values, the general form and the standard that the
+    equation comes from. **Open model page** opens the section of the
+    models reference that explains the equation, in a Help window.
+  * **Inputs** and **Intermediates:** one row for each value, with its
+    name and symbol, its value and its unit. Under each row is the
+    source of the value:
+
+    | Source | What it is |
+    |---|---|
+    | `scenario:` | A scenario field |
+    | `parameter:` | A named parameter, at the value in effect |
+    | `constant:` | A physical constant |
+    | `last run:` | A series of the last run |
+    | `computed:` | A value that the app computed on the way |
+
+  * **Data files:** the reference data files that the number used.
+  * **How the series was made**, for a value of a series: the Basilisk
+    module and message, or the function of the app; the task and the
+    recording interval; the scenario fields that configure the module.
+  * The notes.
+
+  An input that is another computed number has an **Open** button at
+  the end of its row, to its own calculation. **Back**, at the top of
+  the panel, goes back. **Copy** puts the calculation on the clipboard
+  as text, as the `--explain` option of the command line prints it. A
+  new window starts without the panel.
+
+  The **Go to** button at the end of a row opens what its source
+  names:
+
+  | Source | What **Go to** opens |
   |---|---|
-  | `scenario:` | A scenario field |
-  | `parameter:` | A named parameter, at the value in effect |
-  | `constant:` | A physical constant |
-  | `last run:` | A series of the last run |
-  | `computed:` | A value that the app computed on the way |
+  | A scenario field | Its page in the **Scenario** area, with the cursor in the field. A field of a spacecraft is of the spacecraft that the number is about |
+  | A parameter | Its row on **Scenario › Assumptions** |
+  | A constant | The table of physical constants in Help |
+  | A series | Its plot, with the time cursor on the sample |
+  | A data file | The **Reference data** window, with the row of the file selected |
 
-  An input that is another computed number has an **Open** button to
-  its own calculation. **Back** goes back. **Copy** puts the calculation
-  on the clipboard as text, as the `--explain` option of the command
-  line prints it. A new window starts without the panel.
-
-  Under the standard, the panel names the equation's entry in the app's
-  catalogue and its model page. It also names the model in effect and
-  the function of the app that computed the number. For a value of a
-  series, it shows how the series was made:
-
-  * the Basilisk module and message, or the function of the app;
-  * the task and the recording interval;
-  * the scenario fields that configure the module.
-
-  The **Go to** button beside a source opens what the source names. For
-  a parameter, that is its row on **Scenario › Assumptions**. For a
-  series, that is its plot, with the time cursor on the sample. **Copy
-  JSON** puts the trace record on the clipboard.
+  **Copy JSON** puts the trace record on the clipboard. For a value of a
+  series, the record also tells how the series was made. **Export...**
+  saves the same record as a `.json` file.
 * `Ctrl+I` and `Ctrl+J` show and hide their panel. A panel that they
   show gets the keyboard focus. The title bar of each panel has two
   buttons:

@@ -24,6 +24,11 @@ kept current by ``scripts/sync_help.py``), rendered by Qt's own Markdown
 support. Links inside the manual jump to their section; links to other
 sites are not opened (the tool works offline) -- the address is shown
 instead, for the user to open elsewhere if they wish.
+
+The model pages of ``docs/models/`` are package data too
+(``spacemissionstudio/help/models/``, the same script): the Trace panel's
+**Open model page** shows one at the anchor of its equation
+(:func:`model_page`), and a link from one page to another opens it.
 """
 
 from __future__ import annotations
@@ -39,6 +44,17 @@ from .widgets import make_window
 
 HELP_DIR = Path(__file__).resolve().parent.parent / "help"
 MANUAL = HELP_DIR / "USER_MANUAL.md"
+MODELS = HELP_DIR / "models"  # the copy of docs/models/
+
+
+def model_page(docs: str) -> tuple[Path, str] | None:
+    """The bundled file and the anchor of a catalogue entry's ``docs``
+    ("docs/models/<page>.md#<anchor>"), or None when it is not bundled."""
+    page, _, anchor = docs.partition("#")
+    if Path(page).parent.name != MODELS.name:
+        return None
+    path = MODELS / Path(page).name
+    return (path, anchor) if path.is_file() else None
 
 
 def heading_slug(text: str) -> str:
@@ -52,14 +68,14 @@ class ManualDialog(QDialog):
     """The bundled user manual, in a window of its own
     (``widgets.show_window``)."""
 
-    def __init__(self, parent: QWidget | None = None, manual: Path = MANUAL):
+    def __init__(self, parent: QWidget | None = None, manual: Path = MANUAL,
+                 title: str = "SpaceMissionStudio User Manual"):
         super().__init__(parent)
         make_window(self)
-        self.setWindowTitle("SpaceMissionStudio User Manual")
+        self.setWindowTitle(title)
         self.resize(900, 760)  # [px]
         self.browser = QTextBrowser()
         self.browser.setOpenLinks(False)
-        self.browser.setSearchPaths([str(manual.parent)])
         self.browser.anchorClicked.connect(self._on_link)
         self.link_note = QLabel("")
         self.link_note.setWordWrap(True)
@@ -70,13 +86,20 @@ class ManualDialog(QDialog):
         layout.addWidget(self.browser)
         layout.addWidget(self.link_note)
         layout.addWidget(buttons)
+        self.load(manual)
+
+    def load(self, path: Path) -> None:
+        """Show the Markdown file ``path`` (the manual or a model page)."""
+        self.path = path
+        self.browser.setSearchPaths([str(path.parent)])
         try:
-            self.browser.setMarkdown(manual.read_text(encoding="utf-8"))
+            self.browser.setMarkdown(path.read_text(encoding="utf-8"))
         except OSError as exc:
-            self.browser.setPlainText(f"The user manual could not be read ({exc}). Installing "
+            self.browser.setPlainText(f"The page {path.name} could not be read ({exc}). Installing "
                                       "SpaceMissionStudio again restores it.")
-        self._fit_images(manual.parent)
+        self._fit_images(path.parent)
         self._anchors = self._heading_positions()
+        self.link_note.setText("")
 
     def _fit_images(self, base: Path, max_width_px: int = 820) -> None:
         """Scale screenshots wider than ``max_width_px`` down, keeping their
@@ -126,6 +149,13 @@ class ManualDialog(QDialog):
             self.link_note.setText(f"Links to other sites are not opened (SpaceMissionStudio works offline): "
                                    f"{url.toString()}")
             return
+        if url.path().endswith(".md") and not url.isLocalFile():
+            target = (self.path.parent / url.path()).resolve()
+            if target.is_file() and HELP_DIR.resolve() in target.parents:  # another bundled page
+                self.load(target)
+                if url.hasFragment():
+                    self.show_section(url.fragment())
+                return
         if url.hasFragment() and self.show_section(url.fragment()):
             self.link_note.setText("")
             return

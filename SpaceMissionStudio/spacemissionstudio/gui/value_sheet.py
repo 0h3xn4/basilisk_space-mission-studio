@@ -28,6 +28,12 @@ source). Values can be selected and copied.
 Use it wherever the GUI shows several values of one thing: a dialog that
 compares two states, a summary, a popover. ``rows`` are
 ``(name, value, unit)``; an empty unit leaves the cell blank.
+
+A sheet can also say where each value comes from (the Trace panel's
+inputs): ``set_rows(..., sources=...)`` gives each row a source, drawn on
+its own line under the row, so that a 320 px dock shows it without a
+sideways scroll; ``actions`` puts a widget (a link button) at the end of
+the row.
 """
 
 from __future__ import annotations
@@ -51,8 +57,9 @@ class ValueSheet(QWidget):
     """A titled sheet of ``(name, value, unit)`` rows (module docstring)."""
 
     def __init__(self, title: str = "", rows: Iterable[Row] = (), note: str = "", empty: str = "",
-                 parent: QWidget | None = None) -> None:
+                 parent: QWidget | None = None, wrap: bool = False) -> None:
         super().__init__(parent)
+        self.wrap = wrap  # text values wrap, left-aligned, in the room left (a narrow dock)
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(SPACE["xs"])
@@ -73,16 +80,22 @@ class ValueSheet(QWidget):
         self.rows: list[Row] = []
         self.set_rows(rows)
 
-    def set_rows(self, rows: Iterable[Row], tips: Iterable[str] = ()) -> None:
+    def set_rows(self, rows: Iterable[Row], tips: Iterable[str] = (), sources: Iterable[str] = (),
+                 actions: Iterable[QWidget | None] = ()) -> None:
         """``rows`` of (name, value, unit); ``tips``, when given, a tooltip
-        per row (where a value comes from), "" for none."""
+        per row (where a value comes from), "" for none. ``sources``, when
+        given, the source of each row, on a line of its own under it ("" for
+        none); ``actions`` a widget per row (None for none) at its end."""
         while self.grid.count():
             item = self.grid.takeAt(0)
             if item.widget() is not None:
                 item.widget().hide()  # not drawn under the new rows until it is deleted
                 item.widget().deleteLater()
         self.rows = [tuple(row) for row in rows]
-        tips = list(tips)
+        tips, sources, actions = list(tips), list(sources), list(actions)
+        self.sources = [sources[i] if i < len(sources) else "" for i in range(len(self.rows))]
+        self.source_labels: list[QLabel] = []
+        line = 0
         for index, (name, value, unit) in enumerate(self.rows):
             name_label = set_role(QLabel(name), tone="secondary")
             value_label = QLabel(value)
@@ -90,26 +103,50 @@ class ValueSheet(QWidget):
                 value_label.setFont(numeric_font("body"))
                 value_label.setProperty("smsNumeric", True)
             value_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            if self.wrap and not _looks_numeric(value):
+                value_label.setWordWrap(True)
+                value_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
             value_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             unit_label = set_role(QLabel(unit), tone="secondary")
             if index < len(tips) and tips[index]:
                 name_label.setToolTip(tips[index])
                 value_label.setToolTip(tips[index])
-            self.grid.addWidget(name_label, index, 0)
-            self.grid.addWidget(value_label, index, 1)
-            self.grid.addWidget(unit_label, index, 2)
-        self.grid.setColumnStretch(3, 1)  # the room is left over on the right, values stay by their names
+            self.grid.addWidget(name_label, line, 0)
+            self.grid.addWidget(value_label, line, 1)
+            self.grid.addWidget(unit_label, line, 2)
+            action = actions[index] if index < len(actions) else None
+            if action is not None:
+                self.grid.addWidget(action, line, 3)
+            line += 1
+            if self.sources[index]:
+                source = set_role(QLabel(self.sources[index]), tone="secondary")
+                source.setWordWrap(True)
+                source.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+                source.setContentsMargins(SPACE["md"], 0, 0, SPACE["xs"])
+                self.grid.addWidget(source, line, 0, 1, 5)
+                self.source_labels.append(source)
+                line += 1
+        # The room is left over on the right, values stay by their names; a
+        # sheet that wraps gives it to its values.
+        self.grid.setColumnStretch(1, 1 if self.wrap else 0)
+        self.grid.setHorizontalSpacing(SPACE["sm"] if self.wrap else SPACE["md"])
+        self.grid.setColumnStretch(4, 0 if self.wrap else 1)
         self.empty_label.setVisible(not self.rows and bool(self.empty_label.text()))
 
     def value(self, name: str) -> str:
         """The value shown for ``name`` ("" when there is none)."""
         return next((value for row_name, value, _unit in self.rows if row_name == name), "")
 
+    def source(self, name: str) -> str:
+        """The source shown for ``name`` ("" when there is none)."""
+        return next((source for (row_name, _v, _u), source in zip(self.rows, self.sources) if row_name == name), "")
+
     def text(self) -> str:
-        """The sheet as plain lines, "name: value unit" (for copying, tests
-        and screen readers)."""
+        """The sheet as plain lines, "name: value unit (source)" (for
+        copying, tests and screen readers)."""
         lines = [self.title_label.text()] if self.title_label.text() else []
-        lines += [f"{name}: {value} {unit}".rstrip() for name, value, unit in self.rows]
+        lines += [f"{name}: {value} {unit}".rstrip() + (f" ({source})" if source else "")
+                  for (name, value, unit), source in zip(self.rows, self.sources)]
         if not self.rows and self.empty_label.text():
             lines.append(self.empty_label.text())
         if self.note_label.text():
