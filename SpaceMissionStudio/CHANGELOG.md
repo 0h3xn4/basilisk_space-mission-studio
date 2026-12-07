@@ -43,23 +43,24 @@ fixes bugs.
 - **The Calculation panel reads like a sheet now** (TR-R1a-11). The top
   gives the number, then what kind of number it is, the model in effect
   and the function that computed it. The equation comes with its
-  catalogue entry, its general form and an **Open model page** button
-  that opens the explaining page of the models reference in Help, right
-  at its section, without a network. The inputs are rows of name,
-  value and unit, each with its source on the line below, so the panel
-  stays readable at the Inspector's width. The data files used, how a
+  catalogue entry and its general form. **Open model page** opens the
+  section of the models reference that explains it, in Help and without
+  a network. The inputs are rows of name, value and unit, with each
+  source on the line below, so the panel reads well at the Inspector's
+  width. The data files used, how a
   series was made and the notes follow.
 - **Every source in the Calculation panel takes you to it** (TR-R1a-12).
   **Go to** on a scenario field opens its page and puts the cursor in
-  the field itself, on the spacecraft the number is about. A constant
+  the field itself. A spacecraft's field is that of the spacecraft the
+  number is about. A constant
   opens the table of physical constants in Help. Each data file the
   number used has **Go to** as well, which opens the Reference data
   window with that file's row selected. Parameters, series and other
   computed numbers already opened.
 - **Save a trace as a file** (TR-R1a-13). **Export...** in the
-  Calculation panel writes the trace you are reading to a `.json` file,
-  the same record that **Copy JSON** copies, with how its series was
-  made when it is a value of a series. **Back** now sits at the top of
+  Calculation panel writes the trace you are reading to a `.json` file.
+  It holds the same record that **Copy JSON** copies, and for a value
+  of a series, how the series was made. **Back** now sits at the top of
   the panel, next to where the number came from.
 
 ## 2.20.0 (2026-12-07)

@@ -460,14 +460,13 @@ download later in **Settings › Reference data**. Home looks like this:
   The panel shows these parts, from the top:
 
   * **The header:** the quantity with its value and unit. Under it, the
-    kind of number (an analysis figure, an input value, a series or a
-    sample of a series), the model in effect and the function of the
-    app that computed it.
+    kind of number, the model in effect and the function of the app that
+    computed it. The kind is an analysis figure, an input value, a
+    series or a sample of a series.
   * **The equation:** its entry in the app's catalogue, the equation
     with its values, the general form and the standard that the
-    equation comes from. **Open model page** opens the page of the
-    models reference that explains the equation, in a Help window, at
-    its section.
+    equation comes from. **Open model page** opens the section of the
+    models reference that explains the equation, in a Help window.
   * **Inputs** and **Intermediates:** one row for each value, with its
     name and symbol, its value and its unit. Under each row is the
     source of the value:
@@ -503,9 +502,9 @@ download later in **Settings › Reference data**. Home looks like this:
   | A series | Its plot, with the time cursor on the sample |
   | A data file | The **Reference data** window, with the row of the file selected |
 
-  **Copy JSON** puts the trace record on the clipboard, with how the
-  series was made for a value of a series. **Export...** saves the same
-  record as a `.json` file.
+  **Copy JSON** puts the trace record on the clipboard. For a value of a
+  series, the record also tells how the series was made. **Export...**
+  saves the same record as a `.json` file.
 * `Ctrl+I` and `Ctrl+J` show and hide their panel. A panel that they
   show gets the keyboard focus. The title bar of each panel has two
   buttons:

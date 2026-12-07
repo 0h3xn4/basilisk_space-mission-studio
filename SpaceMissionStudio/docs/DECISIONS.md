@@ -8826,53 +8826,52 @@ Design `docs/developer/transparency-design.md` sections 5.4 and 7.
 
 - **Decision TR-24: the source is part of the value sheet, on its own
   line.** `ValueSheet.set_rows` takes a source and an action widget per
-  row. The source goes on the line under its row, across the sheet; the
+  row. The source goes on the line under its row, across the sheet. The
   action (**Open** or **Go to**) goes at the end of the row. The Trace
-  panel's inputs and intermediates are two such sheets, the name with
-  the symbol ("delta-V (dV)") and the unit without its brackets. A
-  fourth column does not fit the dock: at its 320 px the source would
-  get no room beside the name, the value, the unit and the button (the
-  reason of TR-22). The header (kind, model, code), the data files and
-  the lineage are sheets whose text values wrap, so that a module or a
-  message name does not push the panel sideways; the panel's side
-  margins are 8 px. The notes are a `NoteList`. **Why:** the design's
-  "a `ValueSheet` with a source column", read in a narrow dock.
+  panel's inputs and intermediates are two such sheets. The name holds
+  the symbol ("delta-V (dV)"); the unit has no brackets. A fourth column
+  does not fit the dock: at 320 px, the name, the value, the unit and the
+  button leave no room for the source (the reason of TR-22). The header
+  (kind, model, code), the data files and the lineage wrap their text
+  values, so that a long module name does not push the panel sideways.
+  The panel's side margins are 8 px. The notes are a `NoteList`.
+  **Why:** the design's "a `ValueSheet` with a source column", read in a
+  narrow dock.
 - **Decision TR-25: the model pages are in the package; Help opens them
   at the anchor.** `scripts/sync_help.py` copies `docs/models/*.md` to
   `spacemissionstudio/help/models/` (21 pages, about 270 KB), as it
   copies the User Manual. **Open model page** opens the catalogue
-  entry's page in a Help window, at its heading; a link to another
-  model page opens that page. An installation without the page says so
-  in the status bar. **Why:** the app works offline, and the catalogue
-  already names each page and anchor (decision TR-9).
+  entry's page in a Help window, at its heading. A link to another model
+  page opens that page. An installation without the page says so in the
+  status bar. **Why:** the app works offline, and the catalogue already
+  names each page and anchor (decision TR-9).
 - **Decision TR-26: each source opens what it names, the field at its
-  widget.** **Go to** on a field opens its page in the Scenario area and
-  focuses its widget with the forms' own `field_widget` (the Problems
-  panel's way, U-12): the scenario's fields, the Environment page, a
-  spacecraft or a ground station (`problem_location.locate_field`). A
-  field that a trace names from its spacecraft (`dry_mass_kg`) is of the
-  spacecraft that the explanation's title or trace names ("Budget:
-  sat-1"), else of the first one; a field of the spacecraft's budgets
-  opens the Budgets area. A field without a widget of its own shows its
-  page, and the status bar names it. A constant opens the table of the
-  constants page in Help (`docs/models/constants.md#the-set`). A data
-  file opens the Reference data window at its row: the file of that
-  name ("spice:de430.bsp"), else the first file of its kind
-  (`reference_data.file_of_key`); while the inventory is read, the row
-  is selected when it is shown. The field paths (TR-R1a-18, TR-R1a-19)
-  can later replace `field_widget`; the window's slot stays the same. A
-  `run_input` ref is for the Monte Carlo traces of R1b. **Why:** every
-  ref kind of R1a opens; the code that Problems already tests finds the
-  widget.
+  widget.** **Go to** on a field opens its page in the Scenario area.
+  The forms' own `field_widget` finds the widget, as for the Problems
+  panel (U-12), and the widget gets the focus.
+  `problem_location.locate_field` reads the path: a field of the
+  scenario, of the Environment page, of a spacecraft or of a ground
+  station. A field that a trace names from its spacecraft (`dry_mass_kg`)
+  is of the spacecraft that the explanation names ("Budget: sat-1").
+  Without a name, it is of the first spacecraft. A field of the
+  spacecraft's budgets opens the Budgets area. A field without a widget
+  of its own shows its page, and the status bar names it. A constant
+  opens the table of the constants page in Help
+  (`docs/models/constants.md#the-set`). A data file opens the Reference
+  data window at its row: the file of that name ("spice:de430.bsp"),
+  else the first file of its kind (`reference_data.file_of_key`). If
+  the inventory is still read, the row is selected when it shows. The
+  field paths (TR-R1a-18, TR-R1a-19) can later replace `field_widget`;
+  the window's slot stays the same. A `run_input` ref is for the Monte
+  Carlo traces of R1b. **Why:** every ref kind of R1a opens, with code
+  that the Problems panel already tests.
 - **Decision TR-27: Export... writes the record that Copy JSON copies.**
-  The file is `Trace.to_dict()` with the series' lineage under
-  `lineage` when the number belongs to a series, as JSON with an indent
-  of 2, written by a worker; a toast says where. The name offered is
+  The file is `Trace.to_dict()`, with the series' lineage under
+  `lineage` for a value of a series. It is JSON with an indent of 2,
+  written by a worker; a toast says where. The name offered is
   `trace_<quantity>.json`. It is not in Reports › Exports: that list
   holds the run's exports, and a trace is one number's. **Back** moved
-  to the top of the panel, beside where the number was asked from, and
-  shows only when there is a number to go back to: the row of Copy,
-  Copy JSON and Export... then fits the dock's 320 px. **Why:** one
-  record in both places; the design's "Copy JSON, Export..." without a
-  wider dock.
-
+  to the top of the panel, beside the title of the explanation. It shows
+  only when there is a number to go back to. Thus Copy, Copy JSON and
+  Export... fit the dock's 320 px. **Why:** one record in both places,
+  and the design's buttons without a wider dock.
