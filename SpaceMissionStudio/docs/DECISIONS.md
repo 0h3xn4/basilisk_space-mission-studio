@@ -8963,3 +8963,26 @@ The backlog item PROJ-03.
   record gets its row with the release. **Why:** a project file holds
   scenario files and their configuration; a new interface would need a
   new SRS requirement that no one asked for.
+
+## Trace every number, slices TR-R1b-01 to TR-R1b-06: the budgets and the thermal summary (2026-12-07)
+
+Design `docs/developer/transparency-design.md` section 5.3, item 7. The
+numbers start at TR-50: the open pull requests of R1a use TR-32 to
+TR-42, and the branch of the deep trace (TR-R1b-14 to -17) takes the
+numbers after them.
+
+- **Decision TR-50: the mass budget's traces are in `MassBudget.traces`,
+  with ids `mass/<spacecraft>/<key>`.** The keys are
+  `line/<n>/growth_percent` and `line/<n>/growth_kg` for each line `n`
+  of known mass, and `basic_dry`, `growth`, `propellant`,
+  `system_margin`, `launch_mass` and, with a limit, `headroom`. A line
+  of unknown mass has no trace: it has no figure. The sums name it in a
+  note. A total names the traces it adds by their ids
+  (`trace: mass/<spacecraft>/...`), so the Trace panel opens them. The
+  percent's trace takes the table's value as its input: the policy's
+  table is a constant of `config/materials.py`, not a parameter. The
+  catalogue entries are `mass.*`. Their page is a new section of
+  `docs/models/model-analyses.md`, where the mass budget is described;
+  a new model page would also need a new chapter of the PDF edition.
+  **Why:** the pattern of `engine.propellant_budget`; a key per figure
+  that the page shows.

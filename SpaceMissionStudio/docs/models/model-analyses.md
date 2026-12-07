@@ -47,6 +47,29 @@ view, shadow and fragment, with no message.
 The app does not check stiffness and fundamental frequencies. They need
 a structural model.
 
+### How each mass budget figure was computed
+
+`analyses.mass_budget.mass_budget` gives each figure its trace
+(`MassBudget.traces`). The budget makes each trace from the values that
+it computes with.
+
+- **Growth allowance of a line, in percent:** the policy's allowance for
+  the line's maturity category and column. An electronics unit takes the
+  column of its mass bracket. A subsystem that is not a column takes the
+  largest value of the row. A line without a category has 0 %.
+- **Growth allowance of a line, in kilograms:** `m_g = m * p / 100`.
+- **Basic dry mass, growth allowance, propellant:** the sum of the lines
+  or of the tanks. A line of unknown mass is not in the sum. The trace
+  names it in a note.
+- **System margin:** `m_sm = (m_b + m_g) * p_sys / 100`.
+- **Launch mass:** `m_L = m_b + m_g + m_sm + m_p`.
+- **Headroom:** `H = m_lim - m_L`, with a launch mass limit only.
+
+Each input names its field of the spacecraft (for example
+`model.parts[<name>].mass_kg`) or the trace of another figure.
+`tests/test_budgets_mass_and_findings.py` computes each figure again
+from its trace.
+
 ## Disturbance torques (in the run)
 
 With `model_analyses.disturbance_torques` set, the run records these

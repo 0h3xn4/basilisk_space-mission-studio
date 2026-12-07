@@ -45,6 +45,7 @@ _POWER = "docs/models/link-data-and-power.md#power"
 _FIGURES = "docs/models/reading-results.md#how-each-figure-was-computed"
 _EVENTS = "docs/models/reading-results.md#how-each-event-was-found"
 _POINT = "docs/models/reading-results.md#a-plot-point-and-its-series"
+_MASS = "docs/models/model-analyses.md#how-each-mass-budget-figure-was-computed"
 #: The table of physical constants: where a trace's constant (``constants.py``) is explained.
 CONSTANTS_DOCS = "docs/models/constants.md#the-set"
 _AD10 = "ESA AD10 (ESSB-HB-E-009)"
@@ -173,6 +174,19 @@ _ENTRIES = (
              "Walters et al., NASA/CP-2007-214494, eq. 2; NASA TM-86194", _DEGRADATION),
     Equation("power.degradation_plugin", "Solar panel efficiency, a plugin's model",
              "eta = eta_BOL F_UV F_thermal F(t)", "eta", "[-]", "the plugin's references", _DEGRADATION),
+    # The mass budget (analyses.mass_budget).
+    Equation("mass.growth_percent", "Growth allowance of a line, in percent",
+             "p = the policy's allowance for the maturity category and the column", "p", "[%]",
+             "the mass margin policy in force (AIAA S-120-2006 by default)", _MASS),
+    Equation("mass.no_category", "Growth allowance of a line without a maturity category", "p = 0", "p", "[%]",
+             _OWN, _MASS),
+    Equation("mass.line_growth", "Growth allowance of a line, in kilograms", "m_g = m * p / 100", "m_g", "[kg]",
+             "the mass margin policy in force", _MASS),
+    Equation("mass.sum", "A mass total", "m = sum of the terms", "m", "[kg]", _OWN, _MASS),
+    Equation("mass.system_margin", "System margin", "m_sm = (m_b + m_g) * p_sys / 100", "m_sm", "[kg]",
+             "the mass margin policy in force", _MASS),
+    Equation("mass.launch_mass", "Launch mass", "m_L = m_b + m_g + m_sm + m_p", "m_L", "[kg]", _OWN, _MASS),
+    Equation("mass.headroom", "Headroom to the launch mass limit", "H = m_lim - m_L", "H", "[kg]", _OWN, _MASS),
     # The run's events (engine.events).
     Equation("events.span", "An event's start, end and duration", "T = t_end - t_start", "T", "[s]", _OWN,
              _EVENTS),

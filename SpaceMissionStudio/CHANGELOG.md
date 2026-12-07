@@ -94,6 +94,13 @@ fixes bugs.
   it into a folder; it prints each note of the report. A refused folder
   or file ends with exit status 1 and writes nothing. The ICD describes
   the file and its manifest (5.3.1.4).
+- **The mass budget explains its figures** (TR-R1b-01). Every figure
+  of a spacecraft's mass budget now carries its calculation trace: each
+  line's growth allowance, in percent and in kilograms, and each total,
+  from the basic dry mass to the launch mass and the headroom to the
+  limit. A line's trace names the field its mass comes from; a total
+  names the figures it adds up, and a line of unknown mass shows up in
+  a note instead of quietly counting as zero.
 
 ## 2.20.0 (2026-12-07)
 

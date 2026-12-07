@@ -23883,3 +23883,22 @@ and the files' digests. H05 keeps the entries of the earlier releases.
 The front-page `README.md`'s SpaceMissionStudio part names 2.20.0 now
 (its badge and Version line), which the owner allows outside
 `SpaceMissionStudio/`. The CHANGELOG is unchanged.
+
+## Trace every number, R1b: the budgets and the thermal summary (2026-12-07)
+
+Branch `tr-r1b/budget-traces`, slices TR-R1b-01 to TR-R1b-06 of the
+backlog (decisions TR-50 onward).
+
+**TR-R1b-01, the mass budget.** `analyses.mass_budget` had no trace. Its
+totals were properties of `MassBudget`, computed at each read. The
+function now makes one trace per figure after the lines and the
+propellant are known, from the same values: the line's mass and
+percent, and the totals. Each line remembers the field its mass came
+from, and the propellant keeps the field of each tank. The traces of
+the totals name the traces they add by id, so the Trace panel can open
+them. A line of unknown mass (a placeholder of the equipment list) has
+no figure and no trace; the sums say in a note that they leave it out.
+The test computes each figure again from its trace's inputs alone, for
+the starter, the design note's list, template 32 with a margin and a
+limit, and each spacecraft of every template. The golden files do not
+hold a mass budget's traces.
