@@ -51,7 +51,7 @@ def model_page(docs: str) -> tuple[Path, str] | None:
     """The bundled file and the anchor of a catalogue entry's ``docs``
     ("docs/models/<page>.md#<anchor>"), or None when it is not bundled."""
     page, _, anchor = docs.partition("#")
-    if not page.startswith("docs/models/"):
+    if Path(page).parent.name != MODELS.name:
         return None
     path = MODELS / Path(page).name
     return (path, anchor) if path.is_file() else None

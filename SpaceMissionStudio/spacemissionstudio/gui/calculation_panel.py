@@ -409,8 +409,10 @@ class CalculationPanel(QWidget):
         self.reference_label.setText(f"From: {trace.reference}")
         self.model_page_button.setVisible(entry is not None)
         if entry is not None:
-            self.model_page_button.setToolTip(f"Open the model page in Help: {entry.docs}")
-            self.model_page_button.setAccessibleName(f"Open model page {entry.docs}")
+            page, _, anchor = entry.docs.partition("#")
+            self.model_page_button.setToolTip(f"Open the model page {page.rsplit('/', 1)[-1].removesuffix('.md')} "
+                                              f"in Help, at its section {anchor}")
+            self.model_page_button.setAccessibleName("Open model page")
         self.source_labels, self.open_buttons, self.go_buttons = [], {}, []
         for sheet, quantities in ((self.inputs_sheet, trace.inputs), (self.intermediates_sheet, trace.intermediates)):
             sheet.set_rows([quantity_row(q) for q in quantities],
