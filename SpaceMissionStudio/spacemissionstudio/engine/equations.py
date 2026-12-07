@@ -45,6 +45,8 @@ _POWER = "docs/models/link-data-and-power.md#power"
 _FIGURES = "docs/models/reading-results.md#how-each-figure-was-computed"
 _EVENTS = "docs/models/reading-results.md#how-each-event-was-found"
 _POINT = "docs/models/reading-results.md#a-plot-point-and-its-series"
+_POWER_BUDGET = "docs/models/link-data-and-power.md#how-each-power-budget-figure-was-computed"
+_SBS = "System Budget Studio's static power budget (its decision D-040)"
 _MASS = "docs/models/model-analyses.md#how-each-mass-budget-figure-was-computed"
 #: The table of physical constants: where a trace's constant (``constants.py``) is explained.
 CONSTANTS_DOCS = "docs/models/constants.md#the-set"
@@ -187,6 +189,18 @@ _ENTRIES = (
              "the mass margin policy in force", _MASS),
     Equation("mass.launch_mass", "Launch mass", "m_L = m_b + m_g + m_sm + m_p", "m_L", "[kg]", _OWN, _MASS),
     Equation("mass.headroom", "Headroom to the launch mass limit", "H = m_lim - m_L", "H", "[kg]", _OWN, _MASS),
+    # The static power budget (analyses.power_budget).
+    Equation("power_budget.effective", "Effective power of an item in a system mode", "P_eff = P_avg * d", "P_eff",
+             "[W]", _SBS, _POWER_BUDGET),
+    Equation("power_budget.margin", "Power of an item with its unit margin", "P_m = P * (1 + p / 100)", "P_m", "[W]",
+             _SBS, _POWER_BUDGET),
+    Equation("power_budget.sum", "A power total", "P = sum of the terms", "P", "[W]", _SBS, _POWER_BUDGET),
+    Equation("power_budget.system_margin", "Load with the system margin", "P_sys = P_um * (1 + p_sys / 100)",
+             "P_sys", "[W]", _SBS, _POWER_BUDGET),
+    Equation("power_budget.source", "Power at the source", "P_src = P / (eta * (1 - l))", "P_src", "[W]", _SBS,
+             _POWER_BUDGET),
+    Equation("power_budget.duty_average", "Duty-cycle average of the system modes", "P = sum_k d_k * P_k", "P",
+             "[W]", _SBS, _POWER_BUDGET),
     # The run's events (engine.events).
     Equation("events.span", "An event's start, end and duration", "T = t_end - t_start", "T", "[s]", _OWN,
              _EVENTS),

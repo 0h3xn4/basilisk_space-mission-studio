@@ -23902,3 +23902,16 @@ The test computes each figure again from its trace's inputs alone, for
 the starter, the design note's list, template 32 with a margin and a
 limit, and each spacecraft of every template. The golden files do not
 hold a mass budget's traces.
+
+**TR-R1b-02, the power budget.** `analyses.power_budget` keeps its
+arithmetic. After each system mode is built, `_mode_traces` makes a
+trace for each known figure of its rows, subsystems, buses and totals,
+from the values in the result; `_duty_average_traces` adds the
+duty-cycle average. An item's peak names `peak_w` when the scenario
+gives one, else `average_w`, with a note. The first run of the new test
+failed on an item that a system mode does not list: the sum's terms
+were built before the check that the sum is known, and such an item has
+no power mode. The term now has no value and no source; the sum is
+unknown and has no trace. The test computes each figure again from its
+trace for four sections: the three-item case, the same without
+settings, the design note's example and the SBS example.

@@ -101,6 +101,14 @@ fixes bugs.
   limit. A line's trace names the field its mass comes from; a total
   names the figures it adds up, and a line of unknown mass shows up in
   a note instead of quietly counting as zero.
+- **The power budget explains its figures** (TR-R1b-02). In each system
+  mode, every known figure of the static power budget now has its
+  trace: an item's effective power and its power with the margin, each
+  subsystem's sums, each bus's load through to the power its source
+  must deliver, the mode's totals and the duty-cycle average. Each
+  input points at the field of the `budgets` section it came from or at
+  the figure it was built on. A figure that is unknown still says
+  "unknown" and has no trace; the findings tell you what is missing.
 
 ## 2.20.0 (2026-12-07)
 

@@ -8986,3 +8986,20 @@ numbers after them.
   a new model page would also need a new chapter of the PDF edition.
   **Why:** the pattern of `engine.propellant_budget`; a key per figure
   that the page shows.
+- **Decision TR-51: the power budget traces each known figure, with ids
+  `power/<spacecraft>/<key>`.** The keys:
+  `<mode>/item/<item>/effective|margined|margined_peak`,
+  `<mode>/subsystem/<subsystem>/effective|margined|peak|margined_peak`,
+  `<mode>/bus/<bus>/average|peak/<flow>`, `<mode>/average|peak/<flow>`
+  and `duty_average/<flow>`; a flow is `load`, `unit_margined`,
+  `system_margined`, `source` or `source_margined`. These are the
+  numbers that the Power page computes; an item's average power, peak
+  and duty cycle are inputs, not figures. An unknown figure has no trace:
+  the findings already say which number is missing. The traces are
+  made with the budget, on the GUI thread as before: the SBS example
+  of five modes takes about 3 ms more and has 560 traces. The
+  catalogue entries are `power_budget.*`, not `power.*`, which are the
+  run's battery and degradation. Their page is a new subsection of the
+  link, data and power page's "How each figure was computed". **Why:**
+  every number of the page traced, at a cost far below the 50 ms of
+  design rule 6.
