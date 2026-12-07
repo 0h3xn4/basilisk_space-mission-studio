@@ -161,17 +161,6 @@ of the owner. A slice runs only when each slice in its "After:" is in
 
 Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 to TR-8). About 208 hours.
 
-- **In progress** (branch tr-r1a/panel-and-action, 2026-12-07) — the
-  weekly run skips it. **TR-R1a-17: Coverage test of the action.** About
-  6 hours. After: TR-R1a-15, TR-R1a-16. Goal: A `CLAIMS` table of each
-  page of R1a's scope that shows computed numbers (built like
-  `tests/gui/test_field_editability.py`): each number widget has the
-  action or is in `NOT_TRACED` with a reason. Files:
-  `tests/gui/test_trace_affordance.py`. Tests: the test itself. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated; no number of R1a's
-  scope without the action or a reason.
-
 - **TR-R1a-18: Field paths: the generic forms.**
   About 8 hours. After: none. Goal: `gui/field_paths.py: tag(widget,
   path)` and `path_of(widget)`. The form builders `inline_form.py` and
@@ -1261,6 +1250,10 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R1a-17: Coverage test of the action.** Done on
+  `tr-r1a/action-everywhere` at `2589407` (2026-12-07, decision TR-31).
+  `CLAIMS` holds the six pages of R1a's scope; the test finds each
+  number label itself. Four numbers are in `NOT_TRACED` with a reason.
 - **TR-R1a-14: "How was this computed?" action.** Done on
   `tr-r1a/action-everywhere` at `68a4950` (2026-12-07, decision TR-28).
   The 16 px `calculator` icon on hover or focus (a click on it is the
