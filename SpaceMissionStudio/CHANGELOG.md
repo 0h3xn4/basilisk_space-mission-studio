@@ -69,6 +69,13 @@ fixes bugs.
   "Click: how this was computed". On a window narrower than 1440 px,
   the first "How was this computed?" also brings back the Inspector,
   with the Calculation panel on top.
+- **Ask any number how it was computed** (TR-R1a-15). Right-click a
+  figure on the Propellant budget, End of Life, the Dashboard or a row
+  of the Timeline and choose **How was this computed?**, or select it
+  and press `Ctrl+Shift+I`. The link figures, the power figures and the
+  budget's totals open their own trace. The pointing error and the
+  slant range on the Dashboard open the recorded sample they show, with
+  how its series was made. The **Show calculation** buttons stay.
 
 ## 2.20.0 (2026-12-07)
 

@@ -95,6 +95,7 @@ class ValueSheet(QWidget):
         tips, sources, actions = list(tips), list(sources), list(actions)
         self.sources = [sources[i] if i < len(sources) else "" for i in range(len(self.rows))]
         self.source_labels: list[QLabel] = []
+        self.value_labels: list[QLabel] = []  # per row, the label of its value
         line = 0
         for index, (name, value, unit) in enumerate(self.rows):
             name_label = set_role(QLabel(name), tone="secondary")
@@ -107,6 +108,7 @@ class ValueSheet(QWidget):
                 value_label.setWordWrap(True)
                 value_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
             value_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            self.value_labels.append(value_label)
             unit_label = set_role(QLabel(unit), tone="secondary")
             if index < len(tips) and tips[index]:
                 name_label.setToolTip(tips[index])
@@ -136,6 +138,11 @@ class ValueSheet(QWidget):
     def value(self, name: str) -> str:
         """The value shown for ``name`` ("" when there is none)."""
         return next((value for row_name, value, _unit in self.rows if row_name == name), "")
+
+    def value_label(self, name: str) -> QLabel | None:
+        """The label that shows the value of ``name`` (None when there is no such row)."""
+        return next((label for (row_name, _v, _u), label in zip(self.rows, self.value_labels) if row_name == name),
+                    None)
 
     def source(self, name: str) -> str:
         """The source shown for ``name`` ("" when there is none)."""

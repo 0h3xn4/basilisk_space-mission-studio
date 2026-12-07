@@ -448,6 +448,11 @@ download later in **Settings › Reference data**. Home looks like this:
   * **Show calculation** on the **Propellant** and **End of Life**
     pages;
   * **Show calculation** beside the link budget on the **Dashboard**;
+  * **How was this computed?** in the context menu of a number on the
+    **Propellant** and **End of Life** pages and the **Dashboard**, and
+    of a row of the **Timeline**. A figure of the link budget or of the
+    **Power** card opens its own calculation. The pointing error and the
+    slant range open the recorded sample that they show;
   * a card of the **Overview** of the run;
   * the **Link Budget at a Geometry** window;
   * **View › How Was This Computed?** (`Ctrl+Shift+I`) on the number

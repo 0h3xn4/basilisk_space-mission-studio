@@ -264,3 +264,114 @@ def test_the_first_use_shows_the_inspector_on_a_narrow_window(window, qtbot):
     window.side_dock.hide()
     window.show_calculation(Explanation("Run 1: Figure", [trace]))
     assert window.side_dock.isHidden() and window.calculation_dock.isVisible()
+
+
+# -- the action on the budget, End of Life, the Dashboard and the Timeline (TR-R1a-15) ----------
+
+def _asks(qtbot, widget, signal_owner):
+    """``widget``'s action: its explanation, sent by the page's signal."""
+    from spacemissionstudio.gui import trace_affordance
+
+    assert trace_affordance.has_action(widget)
+    assert [a.text() for a in widget.actions()][-1] == "How was this computed?"
+    with qtbot.waitSignal(signal_owner.calculation_requested) as sent:
+        assert trace_affordance.request(widget)
+    return sent.args[0]
+
+
+def test_the_budgets_numbers_open_their_traces(qtbot):
+    """A row of the propellant budget opens its delta-V's trace; the
+    propellant total and the dry mass under the table open theirs."""
+    from test_calculation_panel import _budget_scenario, _no_reentry
+
+    from spacemissionstudio.engine import propellant_budget as pb
+    from spacemissionstudio.gui.budget_widget import BudgetWidget
+
+    scenario = _budget_scenario()
+    budget = pb.compute_budget(scenario, scenario.spacecraft[0].name, reentry_solver=_no_reentry)
+    widget = BudgetWidget()
+    qtbot.addWidget(widget)
+    widget.set_scenario(scenario)
+    widget._show(budget)
+    at = next(i for i, row in enumerate(budget.rows) if row.delta_v_trace is not None)
+    widget.table.view.selectRow(widget.table.proxy.mapFromSource(widget.table.model.index(at, 0)).row())
+    assert _asks(qtbot, widget.table.view, widget).traces[0] is budget.rows[at].delta_v_trace
+    total = _asks(qtbot, widget.totals_sheet.value_label("Propellant"), widget)
+    assert total.traces[0] is budget.traces["total_propellant"] and total.title.startswith("Budget: ")
+    assert _asks(qtbot, widget.inputs_sheet.value_label("Dry mass"), widget).traces[0] is budget.traces["dry_mass"]
+    assert widget.calculation_button.isEnabled()  # Show calculation stays as a second way
+
+
+@pytest.mark.requires_basilisk
+def test_end_of_lifes_tiles_and_rules_open_their_traces(qtbot):
+    """The Lifetime tile opens the lifetime's trace, the Mass tile the
+    mass's, a rule's badge the rule's verdict; the tiles take the focus."""
+    from PySide6.QtCore import Qt
+    from test_calculation_panel import _TEMPLATE_18
+
+    from spacemissionstudio.engine import lifetime
+    from spacemissionstudio.gui.lifetime_widget import LifetimeWidget
+    from spacemissionstudio.schema import load_scenario
+
+    scenario = load_scenario(_TEMPLATE_18)
+    scenario.space_weather.atmosphere_model = "exponential"
+    end = lifetime.end_of_life(scenario, scenario.spacecraft[0].name, max_years=5.0)
+    widget = LifetimeWidget()
+    qtbot.addWidget(widget)
+    widget.set_scenario(scenario)
+    widget._computed_for = scenario
+    widget._show(end)
+    tiles = [widget.tiles_row.itemAt(i).widget() for i in range(widget.tiles_row.count())]
+    tiles = [tile for tile in tiles if tile is not None]
+    lifetime_tile = next(t for t in tiles if "Lifetime" in [c.text() for c in t.findChildren(type(widget.status_label))])
+    assert lifetime_tile.focusPolicy() == Qt.FocusPolicy.StrongFocus
+    assert _asks(qtbot, lifetime_tile, widget).traces[0] is end.traces["lifetime"]
+    mass_tile = next(t for t in tiles if "Mass" in [c.text() for c in t.findChildren(type(widget.status_label))])
+    assert _asks(qtbot, mass_tile, widget).traces[0] is end.traces["mass"]
+    badge = widget.badges_row.itemAt(0).widget()
+    rule = _asks(qtbot, badge, widget).traces[0]
+    assert rule.equation_id == "lifetime.disposal_rule" and rule.value in badge.text()
+
+
+def test_the_dashboards_numbers_open_their_traces(qtbot):
+    """The link margin and the EIRP open their link-budget traces, the
+    state of charge its power trace, and the pointing error the trace of
+    its recorded sample, with the series' lineage."""
+    from test_mission_dashboard_widget import _result_set, _scenario
+
+    from spacemissionstudio.gui.mission_dashboard_widget import MissionDashboardWidget
+
+    widget = MissionDashboardWidget()
+    qtbot.addWidget(widget)
+    widget.set_result(_result_set(active_mode=[1], pointing_error_deg=[5.0], has_access=[1], slant_range_m=[1.5e6],
+                                  battery_charge_wh=[33.0], net_power_w=[-10.0]), _scenario())
+    assert _asks(qtbot, widget.margin_label, widget).traces[0].quantity == "Link margin"
+    assert _asks(qtbot, widget.eirp_label, widget).traces[0].quantity == "EIRP"
+    assert _asks(qtbot, widget.battery_soc_label, widget).traces[0].quantity == "State of charge"
+    pointing = _asks(qtbot, widget.pointing_error_label, widget)
+    assert pointing.traces[0].value == 5.0 and pointing.lineage is not None
+    assert _asks(qtbot, widget.slant_range_label, widget).traces[0].value == 1.5e6
+    assert widget.calculation_button.isEnabled() and widget.power_calculation_button.isEnabled()
+
+
+def test_a_timeline_row_opens_how_its_event_was_found(qtbot):
+    """The Timeline's table: How was this computed? on the selected event
+    gives how it was found."""
+    import numpy as np
+
+    from spacemissionstudio.engine import events
+    from spacemissionstudio.engine.results import ResultSet, TimeSeries
+    from spacemissionstudio.gui.event_timeline_widget import EventTimelineWidget
+
+    t = np.arange(8, dtype=float) * 60.0  # [s]
+    result = ResultSet("burn")
+    result.add(TimeSeries("sat.station_keeping.burn_on", t, ("burn_on",),
+                          np.array([0, 0, 1, 1, 0, 0, 0, 0], dtype=float)[:, None]))
+    result.add(TimeSeries("sat.station_keeping.delta_v", t, ("cumulative_delta_v",),
+                          np.array([0, 0, 0, 0.3, 0.7, 0.7, 0.7, 0.7])[:, None], "m/s"))
+    widget = EventTimelineWidget()
+    qtbot.addWidget(widget)
+    widget.set_result(result)
+    widget.table.view.setCurrentIndex(widget.table.view.model().index(0, 0))
+    (burn,) = events.extract_events(result)
+    assert _asks(qtbot, widget.table.view, widget).traces == events.trace_of(result, burn)

@@ -67,6 +67,7 @@ from ..engine.results import ResultSet
 from ..schema.scenario import Scenario
 from .badges import ACCENT as _ACCENT_BADGE, DANGER as _DANGER_BADGE, MUTED as _MUTED_BADGE
 from .badges import SUCCESS as _SUCCESS_BADGE, set_badge
+from . import trace_affordance
 from .calculation_panel import Explanation
 from .theme import set_role
 from .widgets import EmptyState
@@ -287,6 +288,21 @@ class MissionDashboardWidget(QWidget):
         rf_buttons_row.addStretch(1)
         rf_form.addRow(rf_buttons)
         self._arrange_cards(2)
+        self._sample_series: dict[str, str] = {}  # the series each sample shown is read from, by its role
+        # How was this computed? on each number (slice TR-R1a-15); the Show calculation buttons stay.
+        show = self.calculation_requested.emit
+        for label, key in ((self.margin_label, "margin"), (self.link_status_badge, "closes"),
+                           (self.eirp_label, "eirp"), (self.fspl_label, "fspl"),
+                           (self.pointing_loss_label, "pointing_loss"), (self.atmospheric_loss_label, "atmospheric_loss"),
+                           (self.received_power_label, "received"), (self.noise_label, "n0"),
+                           (self.cn0_label, "cn0"), (self.ebno_label, "ebno")):
+            trace_affordance.install(label, lambda key=key: self.explanation(key), show, icon_shown=False)
+        for label, key in ((self.battery_soc_label, "state_of_charge"), (self.net_power_label, "net_power"),
+                           (self.battery_charge_label, "charge")):
+            trace_affordance.install(label, lambda key=key: self.power_explanation(key), show, icon_shown=False)
+        for label, role in ((self.pointing_error_label, "pointing"), (self.slant_range_label, "range"),
+                            (self.mode_badge, "mode"), (self.visibility_badge, "access")):
+            trace_affordance.install(label, lambda role=role: self.sample_explanation(role), show, icon_shown=False)
 
         self._set_panels_visible(False)
 
@@ -330,17 +346,36 @@ class MissionDashboardWidget(QWidget):
         self._placeholder.setVisible(not visible)
         self._cards.setVisible(visible)
 
-    def explanation(self) -> Explanation | None:
-        """The link margin's calculation at the time cursor; the budget's
-        other figures are reached from it."""
+    def explanation(self, key: str = "margin") -> Explanation | None:
+        """The link budget's calculation at the time cursor, the figure
+        ``key`` (of ``link_budget.link_budget_traces``) first: the margin
+        for Show calculation; the budget's other figures are reached from
+        it. None without a link, or without that figure."""
         if self._link_inputs is None:
             return None
         (range_m, rf_link, station, angle, range_source, angle_source, title, elevation_deg,
          elevation_source) = self._link_inputs
         traces = link_budget.link_budget_traces(range_m, rf_link, station, angle, self._scenario, range_source,
                                                 angle_source, elevation_deg, elevation_source)
-        first = traces.pop("margin")
-        return Explanation(title, [first, *traces.values()])
+        first = traces.pop(key, None)
+        return None if first is None else Explanation(title, [first, *traces.values()])
+
+    def sample_explanation(self, role: str) -> Explanation | None:
+        """The trace of the sample a card shows (``role``: "pointing",
+        "range", "mode" or "access"), at the time cursor or the end of the
+        run, with its series' lineage (``engine.point_trace``)."""
+        from ..engine import lineage, point_trace
+
+        name = self._sample_series.get(role)
+        series = self._result.series.get(name) if self._result is not None and name else None
+        if series is None or series.time_s.shape[0] == 0:
+            return None
+        try:
+            trace = point_trace.at(self._result, name, 0, index=_sample_index(series, self._cursor_s))
+        except (point_trace.PointTraceError, ValueError):
+            return None
+        made = self._result.lineage.get(name) or lineage.lineage_of(name, units=getattr(series, "units", ""))
+        return Explanation(f"Dashboard: {name}", [trace], made)
 
     def show_calculation(self) -> None:
         explanation = self.explanation()
@@ -351,18 +386,19 @@ class MissionDashboardWidget(QWidget):
         if self._what_if is not None:
             self.what_if_requested.emit(dict(self._what_if))
 
-    def power_explanation(self) -> Explanation | None:
+    def power_explanation(self, first: str = "") -> Explanation | None:
         """How the Power card's figures were read at the time cursor: the
-        state of charge first when there is one, then the net power and the
-        charge."""
+        figure ``first`` ("state_of_charge", "net_power" or "charge") first
+        when given, else the state of charge when there is one, then the
+        net power and the charge. None when the figure asked for has none."""
         if self._power_inputs is None or self._result is None:
             return None
         spacecraft, capacity_wh, at_s = self._power_inputs
         traces = power_state.battery_traces(self._result, spacecraft, capacity_wh, at_s)
-        if not traces:
+        if not traces or (first and first not in traces):
             return None
-        order = [traces[key] for key in ("state_of_charge", "net_power", "charge") if key in traces]
-        return Explanation(f"Power: {spacecraft}", order)
+        keys = ([first] if first else []) + [k for k in ("state_of_charge", "net_power", "charge") if k != first]
+        return Explanation(f"Power: {spacecraft}", [traces[key] for key in keys if key in traces])
 
     def show_power_calculation(self) -> None:
         explanation = self.power_explanation()
@@ -401,6 +437,7 @@ class MissionDashboardWidget(QWidget):
         if sc_name is None:
             self._set_panels_visible(False)
             self._link_inputs = self._power_inputs = None
+            self._sample_series = {}
             return
         self._set_panels_visible(True)
         result = self._result
@@ -411,6 +448,8 @@ class MissionDashboardWidget(QWidget):
             sc_config = next((sc for sc in self._scenario.spacecraft if sc.name == sc_name), None)
 
         # -- Operating state --------------------------------------------
+        self._sample_series = {"mode": f"{sc_name}.comms_pointing.active_mode",
+                               "pointing": f"{sc_name}.comms_pointing.pointing_error_deg"}
         active_mode_series = result.series.get(f"{sc_name}.comms_pointing.active_mode")
         at_s = self._cursor_s  # the shared time cursor; None: the end of the run
         sim_time_s = float(active_mode_series.time_s[_sample_index(active_mode_series, at_s)]) \
@@ -437,6 +476,8 @@ class MissionDashboardWidget(QWidget):
         slant_range_m = None
         elevation_deg = None
         if gs_name is not None:
+            self._sample_series.update(range=f"{gs_name}.access_to_{sc_name}.slant_range",
+                                       access=f"{gs_name}.access_to_{sc_name}.has_access")
             has_access_val = _latest(result, f"{gs_name}.access_to_{sc_name}.has_access", at_s)
             has_access = bool(has_access_val is not None and has_access_val > 0.5)
             slant_range_m = _latest(result, f"{gs_name}.access_to_{sc_name}.slant_range", at_s)

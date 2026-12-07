@@ -8890,4 +8890,23 @@ Design `docs/developer/transparency-design.md` sections 5.4 and 7.
   beside it; later uses leave the Inspector as the user set it. **Why:**
   the design's "a quiet visible sign" and its rule for a narrow window
   (UI-06).
+- **Decision TR-29: the action on each number of the budget, End of
+  Life, the Dashboard and the Timeline.** Each number with a trace gets
+  `install`. A row of the budget's table and of the Timeline's table
+  explains the selected row (the table's view has the action, without
+  an icon). Under the budget, the propellant total, the dry mass, the
+  efficiency and the iterations open their traces; the total delta-V
+  and the specific impulse have none (the budget's set of traces is
+  fixed, and a test of the records checks it). On End of Life, each
+  tile and each rule's badge opens its trace; the tiles take the focus,
+  so `Ctrl+Shift+I` reaches them. On the Dashboard, the link figures,
+  the link status and the power figures open their traces. The pointing
+  error, the slant range, the mode and the visibility open the trace of
+  the sample shown (`engine.point_trace`) with the series' lineage. The
+  sim time and the tracking word have none: one is the time of the
+  sample, the other a word for the pointing error, which has its trace.
+  A label gets no icon: on a small label it would cover the digits.
+  Each **Show calculation** button stays as a second way. **Why:** one
+  action on every number that has a trace; the coverage test
+  (TR-R1a-17) lists the others with these reasons.
 
