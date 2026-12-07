@@ -9000,3 +9000,121 @@ Project... (`gui/project_file_dialogs.py`, `gui/main_window.py`).
   toast gives the counts and how many files were left out (a warning
   then); the Log names each one, as the command line's WARNING lines
   do. **Why:** a toast holds one line.
+
+## Pointing budget, scope C, PEB-C1: the spike and the absolute error from a run (2026-12-07)
+
+The backlog item PEB-C1 (design `docs/developer/pointing-error-budget-design.md`,
+option C). The spike read which attitude error series a run records and
+how a requirement gives its windows. No run, no template result and no
+golden file changes.
+
+- **Decision PE-27: the series (spike finding).** A run records the
+  angle of the attitude error in two series only:
+  `<sc>.plan.pointing_error_deg` (the Mission Plan's executor) and
+  `<sc>.comms_pointing.pointing_error_deg` (comms pointing). Each is
+  4 atan(|sigma_BR|) in degrees: the whole rotation between the
+  reference and the attitude that the flight software estimates. The
+  engine reads the plan's series first, then the comms pointing's. A
+  spacecraft that flies only an FSW guidance mode records its attitude
+  (`attitude_sigma_BN`) but not its reference or its guidance error, so
+  it gets "not measured" with a note. **Why:** every series of a run is
+  in the golden fingerprints; a new series would change the golden files
+  of the attitude templates, which needs the owner. The series is the
+  flight software's view: with navigation noise it differs from the true
+  error by the knowledge error; with ideal navigation it is the
+  performance error.
+- **Decision PE-28: the windows (spike finding).** A requirement gives
+  its windows as lengths only: `window_s` (the observation period) and
+  `stability_s` (the window of a relative index). It gives no start
+  time. Its `modes` name system modes of the power budget, which a run
+  does not record. So a measured index uses the whole recorded series,
+  slews included, and the modes do not select times. **Why:** nothing
+  ties a budget system mode to a time of a run; an invented mapping
+  could hide a slew.
+- **Decision PE-29: one angle for every axis.** The series is the angle
+  of the whole error. About one body axis, and across the line of sight,
+  the error is at most this angle. The measured value is therefore an
+  upper bound for a per-axis or a half-cone requirement, and a note says
+  so. **Why:** the run has no per-axis error; a bound is the honest use
+  of the angle.
+- **Decision PE-30: the value at the probability.** The measured
+  absolute error (APE) is the smallest recorded sample that at least the
+  requirement's probability of the samples do not exceed
+  (`sample_quantile`; no interpolation, so it is a recorded value). Each
+  sample has the same weight. **Why:** the recorders sample at a fixed
+  interval, so a sample stands for the same time; the value is one the
+  run really had. Hand case: 1 to 1000 arcsec at 0.9973 gives 998 arcsec.
+- **Decision PE-31: one run is the temporal view.** The measured value
+  is the temporal one for each interpretation. For "ensemble" and
+  "mixed" a note says that the runs of a Monte Carlo batch are needed
+  (scope D). **Why:** one run is one member of an ensemble.
+- **Decision PE-32: what a run does not measure.** A knowledge
+  requirement and the drift and reproducibility indices get the status
+  "not measured" with a note; so does a spacecraft without an error
+  series. A TBD probability gives "TBD"; a TBD limit gives the value and
+  "TBD" status. PEB-C1 measures the absolute index; PEB-C2 adds the
+  mean and relative ones. **Why:** the series holds the performance
+  error only, and the design's option C names absolute, relative and
+  mean.
+- **Decision PE-33: beside the budget, not in it.** `measured_indices`
+  gives each requirement's measured value with the budget's value at
+  the same probability, and its own margin and status against the limit.
+  The budget's sum does not change. **Why:** the design shows the
+  measured indices "next to the budget's value"; the two answer
+  different questions (what the contributors allow, what one run did).
+
+## Pointing budget, scope C, PEB-C2: the mean and relative errors from a run (2026-12-07)
+
+The backlog item PEB-C2. It adds the mean (MPE) and relative (RPE)
+performance errors to the indices measured from a run (PE-27 to PE-33).
+No run, no template result and no golden file changes.
+
+- **Decision PE-34: the windows.** The windows are consecutive, from the
+  first sample, each of the requirement's window length. Each sample
+  stands for the series' typical step (the median time between samples),
+  so 100 samples 1 s apart cover 100 s. Only full windows count; a last
+  part window is left out. A run shorter than one window gives "not
+  measured" with a note; a window that is TBD gives "TBD". **Why:** a
+  requirement has no start time (PE-28); consecutive windows use each
+  sample once, and a part window would give a mean of fewer samples than
+  the requirement means.
+- **Decision PE-35: the values at the probability.** MPE: the sample
+  quantile (PE-30) of the window means. RPE: the sample quantile of the
+  distances of all samples from the mean of their window. The relative
+  window is the stability time when it is given, else the observation
+  period, as in the budget (`Requirement.window_for`). **Why:** the
+  design's definitions (mean: the average over the observation period;
+  relative: the error minus the mean of its window), at the
+  requirement's probability over time.
+- **Decision PE-36: what the angle allows.** The mean of the angle is at
+  least the angle of the mean error, so the measured MPE is an upper
+  bound, as the APE (PE-29). The relative error from the angle is not a
+  bound: an error that turns in direction at the same angle shows no
+  relative error. The note of a measured RPE says so. **Why:** a number
+  shown beside a budget must not claim more than it is; a per-axis series
+  needs the owner (PE-27).
+
+## Pointing budget, scope C, PEB-C3: in the app and the records (2026-12-07)
+
+The backlog item PEB-C3. Scope C is done with it; scope D stays in
+"Later". No run, no template result and no golden file changes.
+
+- **Decision PE-37: where the measured errors show.**
+  - **Budgets › Pointing**: a **Measured from Run N** table under the
+    result, one row per requirement: probability, samples, windows, the
+    budget's value, the measured value, the limit, the margin and the
+    status (an icon and a word; "not measured" has the standby icon).
+    The notes are the status tooltip. It follows the last finished run
+    of the window, as the propellant budget does. It is computed with the
+    budget, on the GUI thread, in the event after a change (under 50 ms
+    in the test). Before a run, its empty state says what records the
+    error. The page's minimum height is 1040 px (was 880 px), so the four
+    tables keep a useful height; the page scrolls.
+  - **`budgets --pointing --run N [--store DIR]`**: the same table for
+    saved run N of the run store, after the budget; with `--csv`, after
+    a blank row. `--run` without `--pointing`, or a run not in the store,
+    is an input error (exit status 1). Without `--run` the output is the
+    same as before.
+  - **Why:** the design shows the indices "next to the budget's value";
+    the run store is how `compare` reads a saved run; a run is not
+    started from the `budgets` command, which needs no Basilisk.

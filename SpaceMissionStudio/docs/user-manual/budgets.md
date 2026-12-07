@@ -328,6 +328,38 @@ The command prints the result table. For each requirement, it prints the
 contributors that go into it, with their share, and why a value is TBD.
 `--csv` prints it as CSV.
 
+### The errors measured from a run
+
+A run can show what the spacecraft really did. With `--run N`, the
+command also measures the performance errors of saved run N (the
+`runs` command lists the saved runs):
+
+```console
+$ spacemissionstudio budgets scenario.json --pointing --run 3
+```
+
+After the budget, a second table gives each requirement the measured
+error beside the value of the budget, with its own margin and status.
+`--store` names another run store. With `--csv`, the measured rows come
+after the budget, after a blank row. In the app, **Budgets › Pointing**
+shows the same table for the last run, under **Measured from Run N**.
+
+- The run must record the attitude error. A Mission Plan and comms
+  pointing record it. Another spacecraft gets **not measured**.
+- **Absolute**: the error that the requirement's probability of the
+  samples do not exceed.
+- **Mean**: the same, over the means of consecutive windows of the
+  observation period. Only full windows count.
+- **Relative**: the same, over the distance of each sample from the mean
+  of its window (the stability time, if given).
+- Knowledge, drift and reproducibility are **not measured**.
+
+The run records the angle of the whole error. About one axis, or across
+the line of sight, the absolute and mean values are upper bounds. The
+relative value is not a bound: an error that only turns in direction
+does not change the angle. One run gives the temporal view only. The
+rules are in [Reading a run's results](../models/reading-results.md#pointing-errors-measured-from-a-run).
+
 ## What the checks say
 
 The **Problems** panel lists what the section leaves unknown:
