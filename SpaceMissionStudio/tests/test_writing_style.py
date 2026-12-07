@@ -73,6 +73,7 @@ GROUP_2 = (
     "docs/user-manual/orbit-files.md",
     "docs/user-manual/orbit-keeping-and-formations.md",
     "docs/user-manual/plugins.md",
+    "docs/user-manual/project-file.md",
     "docs/user-manual/power-link-and-data.md",
     "docs/user-manual/project-configuration.md",
     "docs/user-manual/read-the-results.md",

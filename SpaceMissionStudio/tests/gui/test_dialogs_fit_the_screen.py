@@ -121,6 +121,16 @@ def _idm_import(tmp_path):
     return IdmImportDialog(write_idm(tmp_path / "demosat.idm"))
 
 
+def _project_report(tmp_path):
+    from spacemissionstudio.gui.project_file_dialogs import ProjectImportReport
+    from spacemissionstudio.project_file import ImportReport
+
+    report = ImportReport(tmp_path, scenarios=[f"{n:02d}_scenario.json" for n in range(12)], files=40,
+                          missing=["01_scenario.json: space-weather/a.txt (space_weather.msfc_file_path)"] * 6,
+                          retargeted=["01_scenario.json: config_file -> external/1/project.yaml"])
+    return ProjectImportReport(report, tmp_path / "mission.smsproj")
+
+
 # Every QDialog class of the GUI: "module.Class" -> a factory taking tmp_path.
 _FACTORIES = {
     "help_dialog.ManualDialog": _simple("help_dialog", "ManualDialog"),
@@ -162,6 +172,9 @@ _FACTORIES = {
     "propagation_setup_dialog.PropagationSetupDialog": _propagation,
     "sil_dialog.SilRunDialog": _simple("sil_dialog", "SilRunDialog", "sat-1"),
     "idm_import_dialog.IdmImportDialog": _idm_import,
+    "project_file_dialogs.ProjectExportDialog": lambda p: importlib.import_module(
+        "spacemissionstudio.gui.project_file_dialogs").ProjectExportDialog(p),
+    "project_file_dialogs.ProjectImportReport": _project_report,
 }
 
 

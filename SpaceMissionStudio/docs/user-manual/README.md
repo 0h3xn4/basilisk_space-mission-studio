@@ -20,6 +20,7 @@ the navigation rail, or press `F1`. New to the app? Read
 | Do the work without the GUI | [Use the command line](command-line.md) |
 | Change a rule or a margin of an analysis for your project | [Change a parameter](project-configuration.md) |
 | See what changed in a scenario, when, by whom and why | [The change history](change-history.md) |
+| Send all the scenarios of a folder as one file, or receive one | [Send or receive a project](project-file.md) |
 | Add the models, checks and parameters of your organization | [Add your own models and rules](plugins.md) |
 | See how a number was computed, or run a result again | [Show calculation](../models/README.md), [Reproduce a result](command-line.md#reproduce-a-result) |
 | Write a Python script | [The Python API](../api.md) |

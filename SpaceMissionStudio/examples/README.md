@@ -79,10 +79,10 @@ Final orbit: altitude 699.69 to 700.31 km (target 700 km)
 
 ```text
  altitude      lifetime  within 5 years?
-   400 km       2.66 yr  yes
+   400 km       2.67 yr  yes
    450 km       4.37 yr  yes
    500 km       6.84 yr  no
-   550 km      17.26 yr  no
+   550 km      17.27 yr  no
 ```
 
 **`monte_carlo_spread.py --runs 20 --archive mc_out`**. The values are
