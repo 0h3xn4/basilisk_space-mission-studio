@@ -12,6 +12,15 @@ fixes bugs.
 
 ### Added
 
+- **Burns can miss in a Monte Carlo batch** (MC-C1a). Two new
+  dispersions, `burn_magnitude_error` (a percentage of the commanded
+  delta-V) and `burn_direction_error` (a pointing error in degrees), give
+  every maneuver and Lambert transfer of a spacecraft its own execution
+  error, drawn afresh for each burn the run flies, loops included. The
+  Runs table lists each burn's error, the batch seed reproduces them,
+  and Run This Case flies a case with exactly the errors it had. The
+  scenario file moves to schema version 9; older files open unchanged,
+  and the templates change only in their version line.
 - **The PDF editions come with each release** (REL-PDF-01). The release
   workflow now attaches the 22 PDFs of `docs/pdf/` of the tagged commit
   to the GitHub release, with their checksums in `SHA256SUMS-linux` and

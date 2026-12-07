@@ -239,10 +239,11 @@ def has_summary(folder: str | Path) -> bool:
 # files; its data writer also writes one file per key of the runs' custom
 # data (engine.monte_carlo's outcomes: spacemissionstudio_outcomes.data and
 # spacemissionstudio_outcome_units.data; its data files:
-# spacemissionstudio_data_files.data).
+# spacemissionstudio_data_files.data; the burn errors a batch with them
+# drew, decision MC-44: spacemissionstudio_burn_errors.data).
 BATCH_FILE_PATTERNS = ("MonteCarlo.data", "archive.provenance.json", SUMMARY_JSON, SUMMARY_NPZ,
                        "run*.data", "run*.json", "*.scState.*.data", "spacemissionstudio_outcome*.data",
-                       "spacemissionstudio_data_files.data")
+                       "spacemissionstudio_data_files.data", "spacemissionstudio_burn_errors.data")
 
 
 def batch_files(folder: str | Path) -> list[Path]:

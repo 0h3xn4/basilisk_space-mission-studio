@@ -23883,3 +23883,57 @@ and the files' digests. H05 keeps the entries of the earlier releases.
 The front-page `README.md`'s SpaceMissionStudio part names 2.20.0 now
 (its badge and Version line), which the owner allows outside
 `SpaceMissionStudio/`. The CHANGELOG is unchanged.
+
+## Monte Carlo phase C, MC-C1a: maneuver execution errors (2026-12-07)
+
+On branch `feat/mc-phase-c` from `develop` at `b266037`. The second
+dispersion of phase C by the owner's order (MC-36): the execution
+errors of the Mission Sequence's impulsive and Lambert burns. The work
+ran without questions; `docs/DECISIONS.md` records each choice as MC-42
+to MC-44.
+
+**The spike** (plan §6.2). Basilisk's Monte Carlo Controller sets each
+drawn value on the simulation object once, before the run, through a
+path of attributes and calls. A burn is a command of the Mission
+Sequence: the Controller cannot reach it, and a burn inside a `while`
+runs a number of times that nobody knows before the run. So the
+Controller now draws one seed per run and quantity, as it draws a
+model's `RNGSeed`, and the Mission Sequence draws each executed burn's
+errors from that seed (`engine/burn_errors.py`). The seed sits in
+`run<N>.json` with the other draws, so the batch seed and Run This Case
+give the same errors again.
+
+**What was built.** Two quantities per spacecraft:
+`burn_magnitude_error` (a percentage of the commanded delta-V, normal or
+uniform) and `burn_direction_error` (a normal turn about each of the two
+axes across the burn, 1-sigma in degrees). Both act on every executed
+`maneuver` and `lambert_transfer` of the spacecraft; a Lambert transfer
+is solved from the true state and then flown with the error. The drawn
+values a run shows are the errors of each burn it executed ("sat-1 burn
+2 direction error [deg]"), taken from the run's retained data, not the
+seeds. A scenario whose spacecraft has no enabled burn, or that has two
+errors of one kind for one spacecraft, is refused with the reason. A
+normal magnitude error is held at -100 % or above, so no burn turns
+round. A plain run, and a batch without a burn error, fly every burn as
+before; no golden file changed.
+
+**A trap avoided.** The existing Lambert test drives
+`MissionEngine._run_lambert_transfer` with a stand-in engine object that
+has only a `service`. A first version called a new method on the engine
+and would have broken it; the hook is now a module function,
+`executed_delta_v(service, ...)`, which reads `service.burn_errors` when
+it is there.
+
+**Schema 9.** The migration from 8 only sets the version. The 47
+templates change only on their `schema_version` line; the 94 hashes in
+`tests/data/scenario_hashes.json` were recorded again, and each template
+at version 9 with the version set back to 8 gives its recorded version 8
+hashes. `docs/changes.md` says why. The later items of phase C go into
+the same version while it is not released (MC-43).
+
+**Measured.** A one-run batch whose magnitude error can only be +10 %
+flies what a plain run with an 11 m/s burn in place of 10 m/s flies, to
+1e-6 m at every kept sample; without the error the runs are 59.8 m apart
+a minute after the burn. A seeded batch of three runs with two burns
+each gives the same twelve errors and positions twice, other errors
+with another seed, and each case runs again to 1e-6 m.

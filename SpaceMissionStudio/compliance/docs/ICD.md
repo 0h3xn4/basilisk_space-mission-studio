@@ -138,7 +138,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 8 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 9 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -177,7 +177,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 8,
+  "schema_version": 9,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -199,7 +199,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 
 ##### 5.3.1.2 Versioning
 
-The scenario file's `schema_version` is currently 8.
+The scenario file's `schema_version` is currently 9.
 `schema/migrations.py` upgrades older files on load.
 
 | `schema_version` | Adds | Does not open in |
@@ -208,6 +208,7 @@ The scenario file's `schema_version` is currently 8.
 | 6 | The optional `monte_carlo.requirements` | 2.13.1 or earlier |
 | 7 | The optional `monte_carlo.seed` and a thermal Monte Carlo's optional `confidence` | 2.14.2 or earlier |
 | 8 | The Monte Carlo dispersion quantity `density_scale`: a scale with no unit on the atmospheric density that drag reads, whose `spacecraft` is empty | 2.15.0 or earlier |
+| 9 | The Monte Carlo dispersion quantities `burn_magnitude_error` [%] and `burn_direction_error` [deg]: the execution errors of a spacecraft's burns in the Mission Sequence, drawn again for each burn | 2.20.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 3.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1 or 2
@@ -270,7 +271,7 @@ The manifest, `schema_version` 1:
 | `format` | string | `spacemissionstudio-project` |
 | `schema_version` | integer | 1 |
 | `app_version` | string | The app that wrote it. |
-| `scenario_schema_version` | integer | The scenario file version of that app (8). |
+| `scenario_schema_version` | integer | The scenario file version of that app (9). |
 | `created_utc` | string | ISO 8601, UTC, with `Z`. |
 | `folder` | string | The exported folder's name. |
 | `scenarios` | list | Per scenario: `file`, `name`, `schema_version` of the file, optional `history` (its entry) and `results` (`run`, `number`, `finished`, `files`, `format_version`). |
@@ -605,7 +606,7 @@ The keys of `batch_results.json`:
 | Key | Presence | Meaning |
 |---|---|---|
 | `scenario_name`, `central_body`, `epoch_utc`, `spacecraft`, `runs`, `failed` | Always | The batch. |
-| `drawn` | Always | Per run, the values drawn by readable label, with the unit in the label. A density scale is `atmospheric density scale [-]`, with no spacecraft. |
+| `drawn` | Always | Per run, the values drawn by readable label, with the unit in the label. A density scale is `atmospheric density scale [-]`, with no spacecraft. A burn error is `<spacecraft> burn <n> magnitude error [%]` or `<spacecraft> burn <n> direction error [deg]`, for each burn the run executed (n from 1). |
 | `spread_statistic` | Always | The spread statistic. |
 | `outcomes`, `outcome_units` | Optional | Per successful run, its Overview figures by `<spacecraft>.<outcome>` or `run_length`, and their units. |
 | `failed_drawn` | Optional | Per crashed run, its drawn values. |

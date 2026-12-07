@@ -42,6 +42,8 @@ runs stay in the folder, and **Results › Monte Carlo** opens on them.
 | `angular_rate_bn_b` | Start body rate [deg/s] | normal, uniform |
 | `drag_coeff`, `srp_coeff` | The drag or solar-pressure coefficient | uniform, normal |
 | `density_scale` | A scale on the atmospheric density that drag reads [-]. 1 is the density of the atmosphere model | uniform, normal |
+| `burn_magnitude_error` | The size of each burn of the spacecraft [%], added to the commanded delta-V | normal, uniform |
+| `burn_direction_error` | The direction of each burn of the spacecraft: 1-sigma turn about each axis across it [deg] | normal |
 
 The inertia and the body rate need **Full attitude**. The coefficients
 need drag or solar pressure on.
@@ -59,6 +61,26 @@ scale.
   uniform from 0.7 to 1.3.
 - The **Runs** table shows the drawn scale as "atmospheric density
   scale [-]".
+
+**The burn errors** are the execution errors of a spacecraft's burns in
+the Mission Sequence: each `maneuver` and each `lambert_transfer` of that
+spacecraft. The run draws new errors for each burn that it executes.
+
+- The magnitude error is a percentage of the commanded delta-V. For
+  example, normal with mean 0 % and 1-sigma 1 %. It cannot be below
+  -100 % (no burn).
+- The direction error turns the burn about the two axes across it. Each
+  angle has a normal draw with mean 0 and the 1-sigma that you give in
+  degrees.
+- A Lambert transfer is solved from the true state, then flown with the
+  error, as a real thruster would fly it.
+- It needs an enabled burn of the spacecraft in the Mission Sequence. A
+  spacecraft has one error of each kind at most.
+- A new one starts at no error. Make it wider.
+- The **Runs** table shows each burn's drawn error, numbered in the order
+  of the run, for example "sat-1 burn 2 direction error [deg]".
+- The batch seed draws the same errors again, and **Run This Case**
+  flies the case with its errors.
 
 ## State a requirement
 

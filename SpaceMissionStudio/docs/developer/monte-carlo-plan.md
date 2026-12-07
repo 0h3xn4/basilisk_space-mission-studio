@@ -487,13 +487,69 @@ Controller's path is `get_density_scale().scale`. No change to Basilisk.
   and third of three runs each; the first includes the start-up. A batch without
   the quantity does not build the module.
 
+### 6.2 C1 maneuver execution error spike (2026-12-07)
+
+The second item of C1 by the owner's order (MC-36). The spike read the
+code of the app and of the installed Basilisk 2.12.0 wheel before any
+design. Decisions: MC-42 to MC-44.
+
+**How the Mission Sequence burns** (`engine/mission_engine.py`). A
+`maneuver` reads the hub's position and velocity state objects. It turns
+`delta_v_m_s` into the inertial frame (from inertial, VNB or RTN). Then
+it adds that delta-V to the velocity state. A `lambert_transfer` solves
+the delta-V from the true state in a small separate simulation
+(`lambertPlanner`, `lambertSolver`, `lambertValidator`). It sets the
+velocity the same way. Both burn at once, between two
+`propagate` commands. A burn can be in an `if` or a `while`, so a run can
+execute a different number of burns.
+
+**What the Controller can reach.** `Controller.SimulationExecutor`
+(Basilisk 2.12.0) first calls the creation function. Then it draws the
+`RNGSeed` of each model in a task that has one
+(`random.randint(0, 2**32 - 1)`). Then it draws each dispersion
+(`generateString`) in the order they were added. It writes all draws to
+`run<N>.json`. It sets each one on the simulation object through a path
+of attributes, indices and zero-argument calls (`applyModification`).
+It sets the values once, before the execution function starts. A command of the Mission Sequence
+is not on that path, and the number of burns is not known before the
+run.
+
+**The options.**
+
+| Option | Per burn | Loops | In `run<N>.json` | Verdict |
+|---|---|---|---|---|
+| The Controller draws one error per spacecraft, the same for each burn | no | yes | yes | a fixed bias only, not an execution error |
+| The Controller draws an error for each burn command of the file | yes | no: a burn in a `while` runs several times | yes | breaks on loops |
+| The Controller draws a seed per run; the Mission Sequence draws each executed burn's error from it | yes | yes | the seed | **chosen** (MC-42) |
+| A model with `RNGSeed` in a task, seeded by `setShouldDisperseSeeds` | yes | yes | the seed | one more seed among the models' seeds moves the seeds of the models drawn after it, so adding the error would change the other draws of the batch |
+
+**The chosen design.** `engine/burn_errors.py`: one `BurnErrors` per
+spacecraft with a burn error, attached as `sim.get_burn_errors_<name>()`
+and as `service.burn_errors`. The Controller draws `magnitude_seed` and
+`direction_seed` with `_BurnErrorSeed` (one `random.randint`, as a
+model's `RNGSeed`). `MissionEngine` passes each burn's inertial delta-V
+through `executed_delta_v`, which asks the spacecraft's `BurnErrors`, when
+there is one, for the next draw. Each executed burn is recorded; the
+retention function keeps the drawn errors with the outcomes, and the
+batch summary shows them as drawn values. No change to Basilisk.
+
+**Measured here** (Linux container, tests in `tests/test_monte_carlo.py`).
+- The magnitude error of one batch can only be +10 %. Its run agrees
+  with a plain run with an 11 m/s burn in place of 10 m/s to 1e-6 m at
+  every kept sample. Without the error the two runs are 59.8 m apart
+  after a minute.
+- A Lambert transfer with +10 % and a direction error executes 1.1 times
+  the solved delta-V, turned by the recorded angle.
+- The same batch seed gives the same errors and positions; another seed
+  gives other errors; each case runs again to 1e-6 m.
+
 ## 7. File format changes, per phase
 
 | Phase | Scenario file | Batch summary | Other outputs | CLI and API |
 |---|---|---|---|---|
 | A | Schema 6: `monte_carlo.requirements` (optional). Version-only migration. | Format 1 kept; optional keys `outcomes`, `outcome_units`, `requirements`, `failed_drawn`. | Runs CSV: outcome and status columns. Run record: `monte_carlo_case`. | `monte-carlo --case`, `--out-dir`; exit code 5; `api.monte_carlo_case`. |
 | B | Schema 7 (or 6, Q2): `monte_carlo.seed`; thermal Monte Carlo `confidence`. | Optional `seed`; thermal limit counts. | The batch report (JSON, Markdown). | `--summarize`, `--report`, `--runs`, `--processes`. |
-| C | New dispersion quantities; `monte_carlo.outcomes`. Schema 8 (C-1): the dispersion `density_scale`, with an empty `spacecraft`. Version-only migration. | Reduced series per run. C-1: the drawn label `atmospheric density scale [-]`. | — | as needed. |
+| C | New dispersion quantities; `monte_carlo.outcomes`. Schema 8 (C-1): the dispersion `density_scale`, with an empty `spacecraft`. Version-only migration. Schema 9 (C-2): the dispersions `burn_magnitude_error` and `burn_direction_error`. Version-only migration. | Reduced series per run. C-1: the drawn label `atmospheric density scale [-]`. C-2: the drawn labels `<name> burn <n> magnitude error [%]` and `<name> burn <n> direction error [deg]`. | — | as needed. |
 
 **Why each change.** A requirement belongs to the scenario, so it is
 shared and kept with the dispersions it is judged against. A version

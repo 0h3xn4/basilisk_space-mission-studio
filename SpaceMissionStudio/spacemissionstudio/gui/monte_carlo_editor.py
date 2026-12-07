@@ -111,12 +111,17 @@ _UNITS = {
     "srp_coeff": "radiation-pressure coefficient Cr [-]",
     "density_scale": "a factor on the atmospheric density that every spacecraft's drag reads [-]; 1 is the "
                      "atmosphere model's own density",
+    "burn_magnitude_error": "% of each burn's commanded delta-V, added to it; drawn again for each maneuver and "
+                            "Lambert transfer of the spacecraft",
+    "burn_direction_error": "° of turn about each of the two axes across each burn's commanded direction "
+                            "(1-sigma); drawn again for each maneuver and Lambert transfer of the spacecraft",
 }
 # The unit the mean, standard deviation and bounds fields carry for each
 # quantity (orbit_elements has a field per element, with its own unit).
 _FIELD_UNITS = {
     "dry_mass_kg": "kg", "attitude_sigma_bn": "deg", "inertia_kg_m2": "kg*m^2", "angular_rate_bn_b": "deg/s",
-    "drag_coeff": "-", "srp_coeff": "-", "density_scale": "-",
+    "drag_coeff": "-", "srp_coeff": "-", "density_scale": "-", "burn_magnitude_error": "%",
+    "burn_direction_error": "deg",
 }
 _ELEMENT_LABELS = {
     "semi_major_axis_km": "Semi-major axis [km]",
@@ -138,6 +143,10 @@ DEGREE_BOUND_QUANTITIES = ("attitude_sigma_bn",)
 SCALAR_DISPERSION_QUANTITIES = ("dry_mass_kg", "drag_coeff", "srp_coeff")
 # The atmosphere's density scale starts at the model's own density (decision MC-37).
 NOMINAL_DENSITY_SCALE = 1.0  # [-]
+# What a quantity the user picks starts at, with no spread: the density scale at the model's own
+# density, a burn error at none (decision MC-42).
+START_VALUES = {"density_scale": NOMINAL_DENSITY_SCALE, "burn_magnitude_error": 0.0,  # [-], [%]
+                "burn_direction_error": 0.0}  # [deg]
 # What a dispersion of the atmosphere names in place of a spacecraft.
 ATMOSPHERE_OWNER = "atmosphere"
 
@@ -184,8 +193,9 @@ class _DispersionEditorDialog(QDialog):
         self.quantity_combo.setToolTip(
             "Which quantity gets randomized, independently, on each Monte Carlo run – e.g. a "
             "real uncertainty in orbit insertion, mass properties, initial attitude or rate, "
-            "the drag and radiation-pressure coefficients, or the atmospheric density (a scale "
-            "on the density every spacecraft's drag reads, not a spacecraft's own). Every other "
+            "the drag and radiation-pressure coefficients, the atmospheric density (a scale "
+            "on the density every spacecraft's drag reads, not a spacecraft's own), or the "
+            "execution errors of a spacecraft's burns. Every other "
             "dispersion varies independently alongside it. See User Manual, section 10."
         )
         self.quantity_combo.addItems(DISPERSION_QUANTITIES)
@@ -307,9 +317,10 @@ class _DispersionEditorDialog(QDialog):
     def _on_quantity_picked(self, quantity: str) -> None:
         """The density scale, picked by the user, starts at the model's own
         density (1, no spread): the fields of another quantity (a dry mass
-        of 150 kg) would scale the density by 150."""
-        if not self._loading and quantity in ATMOSPHERE_DISPERSION_QUANTITIES:
-            self.start_at(NOMINAL_DENSITY_SCALE)
+        of 150 kg) would scale the density by 150. A burn error starts at no
+        error (:data:`START_VALUES`)."""
+        if not self._loading and quantity in START_VALUES:
+            self.start_at(START_VALUES[quantity])
 
     def _refresh_kind_choices(self, quantity: str) -> None:
         current = self.kind_combo.currentText()

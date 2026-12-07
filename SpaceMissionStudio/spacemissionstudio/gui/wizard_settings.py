@@ -368,7 +368,8 @@ def _page_and_label(path: Path, scenario: Scenario) -> tuple[str, str, str, str,
 _DISPERSION_TITLES = {"dry_mass_kg": "dry mass", "attitude_sigma_bn": "starting attitude",
                       "orbit_elements": "orbit elements", "inertia_kg_m2": "inertia",
                       "angular_rate_bn_b": "starting body rate", "drag_coeff": "drag coefficient",
-                      "srp_coeff": "SRP coefficient", "density_scale": "density scale"}
+                      "srp_coeff": "SRP coefficient", "density_scale": "density scale",
+                      "burn_magnitude_error": "burn magnitude error", "burn_direction_error": "burn direction error"}
 
 
 # The unit tokens a schema field name ends with ("record_interval_s"), and

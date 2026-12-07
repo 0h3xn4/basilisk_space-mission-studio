@@ -8842,3 +8842,86 @@ The backlog item PROJ-03.
   record gets its row with the release. **Why:** a project file holds
   scenario files and their configuration; a new interface would need a
   new SRS requirement that no one asked for.
+
+## Monte Carlo phase C, item 2: maneuver execution errors, MC-C1a (2026-12-07)
+
+The second dispersion of C1 by the owner's order (MC-36), the backlog
+item MC-C1a. The spike is §6.2 of
+[`developer/monte-carlo-plan.md`](developer/monte-carlo-plan.md). The
+work ran without questions. Schema step 8 to 9. The golden files are
+byte-identical.
+
+- **Decision MC-42: the Mission Sequence draws each burn's errors from
+  a seed that the batch draws.**
+  - Two quantities per spacecraft: `burn_magnitude_error` [%], added to
+    the size of the commanded delta-V (`normal`: mean, 1-sigma,
+    optional bounds; `uniform`: bounds); `burn_direction_error` [deg],
+    the 1-sigma of a normal turn about each of the two axes across the
+    commanded direction (`normal` only, spread only, mean 0). They act
+    on every executed `maneuver` and `lambert_transfer` of the
+    spacecraft. **Why:** the two classic execution errors of an
+    impulsive burn (size and pointing); a percentage holds for burns of
+    any size. A uniform direction error is not offered: a uniform angle
+    about each axis has no physical reason, and a uniform cone needs a
+    second parameter.
+  - The Controller draws one seed per run and quantity
+    (`engine.monte_carlo._BurnErrorSeed`, one `random.randint(0,
+    2**32 - 1)`, as Basilisk draws a model's `RNGSeed`) on
+    `sim.get_burn_errors_<name>()`. The Mission Sequence draws the
+    errors of each burn it executes from NumPy's `default_rng` of that
+    seed, in the order of execution (`engine.burn_errors`). **Why:** the
+    Controller sets values before the run and cannot reach a command; a
+    burn in a `while` runs a number of times that is not known before
+    the run. The seed is in `run<N>.json`, so the batch seed draws it
+    again and a case run again flies the same errors (tests in
+    `tests/test_monte_carlo.py`). Magnitude and direction have their own
+    streams: adding a direction error does not change the magnitude
+    errors.
+  - A Lambert transfer is solved from the true state, then flown with
+    the errors. **Why:** the error is of the execution, not of the
+    guidance; a guidance error is a navigation error, not built here.
+  - A normal magnitude error without bounds is held at -100 % or above.
+    Bounds below -100 % and a mean at or below -100 % are refused.
+    **Why:** below -100 % the burn turns round, which no thruster does.
+  - A burn of zero delta-V stays zero but takes its draws. **Why:** the
+    burns after it keep their errors when a burn is set to zero.
+  - A plain run, and a batch without a burn error, fly every burn as
+    before: `MissionEngine` changes a burn only when
+    `service.burn_errors` names its spacecraft. The golden files do not
+    change.
+- **Decision MC-43: the schema and its checks** (schema 9).
+  - Refused, never drawn and ignored (`Scenario.validate`,
+    `schema.scenario.burn_error_refusal`; the engine checks again when
+    it builds the dispersion): a spacecraft without an enabled burn in
+    the Mission Sequence (a burn inside an enabled `if` or `while`
+    counts); two errors of one quantity for one spacecraft.
+  - Schema step 8 to 9, version only, as the steps to 6, 7 and 8. The 47
+    templates change only on their `schema_version` line;
+    `tests/data/scenario_hashes.json` is recorded again (94 values);
+    `docs/changes.md` says why. A version 9 file does not open in 2.20.0;
+    a build at version 8 also refuses the quantities by name. The later
+    dispersions of phase C (MC-C1b to MC-C1d) go into the same version 9
+    while it is not released. **Why:** one step per release is enough
+    for "an older version refuses an unknown quantity"; no file at
+    version 9 exists outside this branch.
+- **Decision MC-44: where the errors show.**
+  - The drawn values of each run are the errors of each burn it
+    executed: `<name> burn <n> magnitude error [%]` and `<name> burn <n>
+    direction error [deg]` (the angle between the commanded and the
+    executed direction), n from 1 in the order of the run. They come
+    from the run's retained data (`spacemissionstudio_burn_errors`), not
+    from `run<N>.json`, which holds only the seeds. Only a batch with a
+    burn error retains the key: Basilisk's data writer makes one file of
+    each key, `spacemissionstudio_burn_errors.data`, which is a batch file
+    now (`monte_carlo_results.BATCH_FILE_PATTERNS`). A batch without one
+    writes the files it wrote before. They reach the batch
+    summary, the Runs table and its CSV, the statistics, the sensitivity
+    and the report like every drawn value. A run that executed fewer
+    burns has no value for the others; a crashed run has none.
+    **Why:** a seed means nothing to an engineer; the errors do.
+  - GUI (Scenario › Monte Carlo): the two quantities are in the list,
+    with their units (% and deg) and help; a burn error the user picks
+    starts at no error. The command line and the API list no quantities,
+    so they do not change.
+  - No template gets the dispersion. **Why:** every golden file stays
+    byte-identical. A template can show it later.

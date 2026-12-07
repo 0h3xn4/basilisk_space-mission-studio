@@ -1377,3 +1377,216 @@ def test_a_batch_with_an_untouched_new_dry_mass_dispersion_runs(tmp_path):
     assert run_monte_carlo(scenario, scenario.monte_carlo, tmp_path) == []
     batch = mcr.load(tmp_path)
     assert batch.drawn[0][f"{name} dry mass [kg]"] == pytest.approx(150.0)
+
+
+# -- Maneuver execution errors (Monte Carlo plan C1, decisions MC-42 to MC-44) --
+
+
+def _with_burns(num_runs=1, burns=1, **monte_carlo):
+    """A 3-minute run of sat-1 with ``burns`` maneuvers of 10 m/s along the
+    velocity, each after a minute of flight, and the given batch settings."""
+    scenario = _short(_scenario(), duration_s=60.0 * (burns + 1), num_runs=num_runs, **monte_carlo)
+    sequence = [Command(kind="propagate", params={"duration_days": 60.0 / 86400.0})]  # [day]
+    for _ in range(burns):
+        sequence += [Command(kind="maneuver", params={"spacecraft": "sat-1", "delta_v_m_s": [10.0, 0.0, 0.0],
+                                                      "frame": "vnb"}),
+                     Command(kind="propagate", params={"duration_days": 60.0 / 86400.0})]  # [day]
+    scenario.mission_sequence = sequence
+    return scenario
+
+
+def test_the_burn_errors_turn_and_scale_the_commanded_delta_v():
+    """engine.burn_errors: a magnitude error of +10 % makes a burn 10 %
+    larger; a direction error turns it by the angle it records and keeps
+    its size; one seed draws the same errors again; a zero burn stays zero
+    and still takes its draws, so the next burn keeps its own."""
+    import numpy as np
+
+    from spacemissionstudio.engine.burn_errors import BurnErrors
+
+    magnitude = DispersionConfig("sat-1", "burn_magnitude_error", "uniform", bounds=[10.0, 10.0])
+    direction = DispersionConfig("sat-1", "burn_direction_error", "normal", std_deviation=2.0)
+
+    def errors(seed):
+        made = BurnErrors("sat-1", magnitude, direction)
+        made.magnitude_seed, made.direction_seed = seed, seed + 1
+        return made
+
+    first = errors(7)
+    commanded = np.array([3.0, -4.0, 12.0])  # [m/s]
+    executed = first.apply(commanded, "mission_sequence[1]")
+    assert np.linalg.norm(executed) == pytest.approx(1.1 * 13.0, rel=1e-12)  # [m/s]
+    angle = math.degrees(math.acos(np.dot(executed, commanded) / np.linalg.norm(executed) / 13.0))
+    entry = first.applied[0]
+    assert entry["direction_error_deg"] == pytest.approx(angle, abs=1e-9) and 0.0 < angle < 10.0
+    assert entry["magnitude_error_pct"] == 10.0 and entry["command"] == "mission_sequence[1]"
+    assert entry["commanded_m_s"] == commanded.tolist() and entry["executed_m_s"] == executed.tolist()
+
+    again = errors(7)
+    assert again.apply(commanded).tolist() == executed.tolist()
+    skipped = errors(7)
+    assert skipped.apply(np.zeros(3)).tolist() == [0.0, 0.0, 0.0]
+    second = first.apply(commanded)
+    assert skipped.apply(commanded).tolist() == second.tolist()  # the second burn's draws are the same
+    assert first.drawn() == {"sat-1 burn 1 magnitude error [%]": 10.0,
+                             "sat-1 burn 1 direction error [deg]": entry["direction_error_deg"],
+                             "sat-1 burn 2 magnitude error [%]": 10.0,
+                             "sat-1 burn 2 direction error [deg]": first.applied[1]["direction_error_deg"]}
+    only_magnitude = BurnErrors("sat-1", magnitude)
+    only_magnitude.magnitude_seed = 3
+    assert only_magnitude.apply(commanded).tolist() == (commanded * 1.1).tolist()
+    assert list(only_magnitude.drawn()) == ["sat-1 burn 1 magnitude error [%]"]
+
+
+def test_a_normal_magnitude_error_does_not_turn_a_burn_round():
+    """Without bounds, a normal magnitude error is held at -100 % or above:
+    a mean of -90 % with a 1-sigma of 50 % would otherwise reverse many
+    burns. With bounds, the draw stays inside them."""
+    import numpy as np
+
+    from spacemissionstudio.engine.burn_errors import BurnErrors
+
+    errors = BurnErrors("sat-1", DispersionConfig("sat-1", "burn_magnitude_error", "normal", mean=-90.0,
+                                                  std_deviation=50.0))
+    errors.magnitude_seed = 11
+    for _ in range(200):
+        assert np.dot(errors.apply([1.0, 0.0, 0.0]), [1.0, 0.0, 0.0]) >= 0.0
+    assert min(entry["magnitude_error_pct"] for entry in errors.applied) == -100.0
+    bounded = BurnErrors("sat-1", DispersionConfig("sat-1", "burn_magnitude_error", "normal", mean=0.0,
+                                                   std_deviation=5.0, bounds=[-1.0, 1.0]))
+    bounded.magnitude_seed = 11
+    for _ in range(50):
+        bounded.apply([1.0, 0.0, 0.0])
+    values = [entry["magnitude_error_pct"] for entry in bounded.applied]
+    assert min(values) == -1.0 and max(values) == 1.0
+
+
+def test_a_drawn_magnitude_error_reaches_the_burn_of_the_run(tmp_path):
+    """The Controller's draw reaches the Mission Sequence's burn: a 1-run
+    batch whose magnitude error can only be +10 % flies what a plain run
+    with an 11 m/s burn flies, to 1e-6 m at every kept sample. The summary
+    keeps the burn's drawn error under its label."""
+    import numpy as np
+
+    from spacemissionstudio.engine import monte_carlo
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+    from spacemissionstudio.engine.mission_engine import MissionEngine
+
+    scenario = _with_burns()
+    scenario.monte_carlo.dispersions = [DispersionConfig("sat-1", "burn_magnitude_error", "uniform",
+                                                         bounds=[10.0, 10.0])]
+    scenario.validate()
+    assert monte_carlo.run_monte_carlo(scenario, scenario.monte_carlo, tmp_path / "batch") == []
+    batch = mcr.load(tmp_path / "batch")
+    assert batch.drawn == [{"sat-1 burn 1 magnitude error [%]": 10.0}]
+
+    plain = _with_burns()
+    plain.mission_sequence[1].params["delta_v_m_s"] = [11.0, 0.0, 0.0]  # [m/s]
+    result, _summary = MissionEngine(plain).run()
+    position = _position_at_kept_samples(result, "sat-1", batch.time_s)
+    assert np.max(np.abs(position - batch.positions["sat-1"][0])) <= 1e-6  # [m]
+    nominal, _summary = MissionEngine(_with_burns()).run()
+    assert np.max(np.abs(_position_at_kept_samples(nominal, "sat-1", batch.time_s) - position)) > 50.0  # [m] 1 m/s for 60 s
+
+
+def test_the_burn_errors_reach_a_lambert_transfer():
+    """A lambert_transfer executes its solved delta-V with the errors: +10 %
+    on its size and turned by the recorded angle. Without errors it
+    executes the solution as before."""
+    from types import SimpleNamespace
+
+    import numpy as np
+    from Basilisk.utilities import orbitalMotion
+
+    from spacemissionstudio.engine.burn_errors import BurnErrors
+    from spacemissionstudio.engine.mission_engine import MissionEngine
+
+    from test_lambert_transfer import _MU, _R_EARTH, _build_spacecraft_with_state
+
+    oe = orbitalMotion.ClassicElements()
+    oe.a, oe.e, oe.i = 10000.0e3, 0.001, math.radians(5.0)  # [m], [-], [rad]
+    oe.Omega, oe.omega, oe.f = math.radians(10.0), math.radians(10.0), math.radians(10.0)  # [rad]
+    r_bn_n, v_bn_n = orbitalMotion.elem2rv(_MU, oe)
+    command = Command(kind="lambert_transfer", params={"spacecraft": "sat-1", "time_of_flight_s": 2490.0,
+                                                       "target_position_m": [-(_R_EARTH + 200.0e3), 0.0, 0.0]})
+
+    def burn(errors):
+        _sim, sc_object = _build_spacecraft_with_state(r_bn_n, v_bn_n)
+        service = SimpleNamespace(mu=_MU, spacecraft_handles={"sat-1": SimpleNamespace(sc_object=sc_object)},
+                                  burn_errors=errors)
+        MissionEngine._run_lambert_transfer(SimpleNamespace(service=service), command, summary=None, path="test")
+        velocity = sc_object.dynManager.getStateObject(sc_object.hub.nameOfHubVelocity).getState()
+        return np.asarray(velocity, dtype=float).ravel() - np.asarray(v_bn_n, dtype=float)
+
+    solved = burn({})
+    errors = BurnErrors("sat-1", DispersionConfig("sat-1", "burn_magnitude_error", "uniform", bounds=[10.0, 10.0]),
+                        DispersionConfig("sat-1", "burn_direction_error", "normal", std_deviation=1.0))
+    errors.magnitude_seed, errors.direction_seed = 1, 2
+    executed = burn({"sat-1": errors})
+    assert errors.applied[0]["commanded_m_s"] == pytest.approx(solved.tolist(), rel=1e-12)
+    assert np.linalg.norm(executed) == pytest.approx(1.1 * np.linalg.norm(solved), rel=1e-9)
+    angle = math.degrees(math.acos(np.dot(executed, solved) / np.linalg.norm(executed) / np.linalg.norm(solved)))
+    assert angle == pytest.approx(errors.applied[0]["direction_error_deg"], abs=1e-6) and angle > 0.0
+
+
+def test_a_seeded_batch_draws_the_same_burn_errors_again_and_its_cases_run_again(tmp_path):
+    """Reproducibility with the batch seed: one seed gives the same burn
+    errors and trajectories twice, another seed other errors; each run draws
+    the errors of each of its two burns; the run<N>.json holds the seeds; and
+    each case, run again, flies as the batch flew it."""
+    import json
+
+    import numpy as np
+
+    from spacemissionstudio.engine import monte_carlo
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+
+    def batch(folder, seed):
+        scenario = _with_burns(num_runs=3, burns=2, seed=seed)
+        scenario.monte_carlo.dispersions = [
+            DispersionConfig("sat-1", "burn_magnitude_error", "normal", mean=0.0, std_deviation=2.0),
+            DispersionConfig("sat-1", "burn_direction_error", "normal", std_deviation=1.0)]
+        scenario.validate()
+        assert monte_carlo.run_monte_carlo(scenario, scenario.monte_carlo, tmp_path / folder) == []
+        return scenario, mcr.load(tmp_path / folder)
+
+    scenario, first = batch("first", 37)
+    _, again = batch("again", 37)
+    _, other = batch("other", 38)
+    assert mcr.folder_state(tmp_path / "first") == "batch"  # the burn errors' file is a batch file
+    labels = [f"sat-1 burn {n} {what}" for n in (1, 2) for what in ("magnitude error [%]", "direction error [deg]")]
+    assert all(sorted(drawn) == sorted(labels) for drawn in first.drawn)
+    values = [[drawn[label] for label in labels] for drawn in first.drawn]
+    assert len({tuple(row) for row in values}) == 3 and all(len(set(row)) == 4 for row in values)
+    assert [[drawn[label] for label in labels] for drawn in again.drawn] == values
+    assert np.array_equal(first.positions["sat-1"], again.positions["sat-1"])
+    assert all(a != b for a, b in zip(values, ([drawn[label] for label in labels] for drawn in other.drawn)))
+    params = json.loads((tmp_path / "first" / "run0.json").read_text())
+    assert {key for key in params if "get_burn_errors_" in key} == {"get_burn_errors_sat_1().magnitude_seed",
+                                                                   "get_burn_errors_sat_1().direction_seed"}
+
+    from spacemissionstudio.engine import monte_carlo_report as report
+
+    columns, rows = mcr.run_table(first, outcomes=True)
+    assert [[row[columns.index(label)] for label in labels] for row in rows] == values
+    record = report.build(first, tmp_path / "first")
+    assert [(d["quantity"], d["unit"]) for d in record["dispersions"]] == [("burn_magnitude_error", "%"),
+                                                                         ("burn_direction_error", "deg")]
+    json.dumps(record, allow_nan=False)
+
+    for k, case in enumerate(first.runs):
+        result, _summary = monte_carlo.replay_case(scenario, tmp_path / "first", case)
+        position = _position_at_kept_samples(result, "sat-1", first.time_s)
+        assert np.max(np.abs(position - first.positions["sat-1"][k])) <= 1e-6  # [m]
+
+
+def test_a_burn_error_without_a_burn_is_refused_by_the_engine_too():
+    """The engine checks again what Scenario.validate refuses: the error of
+    a spacecraft that has no burn in the Mission Sequence."""
+    from spacemissionstudio.engine import monte_carlo
+
+    scenario = _with_burns(burns=0)
+    dispersion = DispersionConfig("sat-1", "burn_direction_error", "normal", std_deviation=1.0)
+    scenario.monte_carlo.dispersions = [dispersion]
+    with pytest.raises(monte_carlo.MonteCarloError, match="has no enabled maneuver or lambert_transfer"):
+        monte_carlo._build_dispersion(dispersion, scenario)

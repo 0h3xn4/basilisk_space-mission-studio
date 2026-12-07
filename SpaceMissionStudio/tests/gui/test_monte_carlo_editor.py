@@ -537,3 +537,43 @@ def test_a_saved_density_scale_shows_as_saved_and_a_negative_bound_is_refused(qt
     widget.from_list([saved])
     assert widget.list_widget.item(0).text() == "atmosphere: density_scale (normal)"
     assert widget.to_list() == [saved]
+
+
+# -- Maneuver execution errors (Monte Carlo plan C1, decision MC-42) -------------------------------
+
+
+def test_a_burn_error_names_its_spacecraft_starts_at_no_error_and_shows_its_unit(qtbot):
+    """A burn error is a spacecraft's: the form shows the spacecraft row. A
+    burn error the user picks starts at no error, not at the fields of the
+    quantity shown before (a dry mass of 150 kg). The magnitude takes a mean
+    in %; the direction takes a spread in degrees only; a magnitude error
+    below -100 % is refused by the form."""
+    from spacemissionstudio.gui.monte_carlo_editor import _DispersionEditorDialog
+
+    dialog = _DispersionEditorDialog(["sat-1", "sat-2"])
+    qtbot.addWidget(dialog)
+    dialog.show()
+    dialog.quantity_combo.setCurrentText("dry_mass_kg")
+    dialog.start_at(150.0)
+    dialog.spacecraft_combo.setCurrentIndex(1)
+    dialog.quantity_combo.setCurrentText("burn_magnitude_error")
+    assert dialog.spacecraft_combo.isVisible() and "commanded delta-V" in dialog.units_label.text()
+    assert "%" in dialog.mean_spin.suffix()
+    dialog.kind_combo.setCurrentText("normal")
+    config = dialog.to_dataclass()
+    assert (config.spacecraft, config.quantity, config.mean, config.std_deviation) == \
+        ("sat-2", "burn_magnitude_error", 0.0, 0.0)
+    dialog.std_spin.setValue(1.5)
+    assert dialog.to_dataclass().std_deviation == 1.5
+    dialog.mean_spin.setValue(-120.0)
+    with pytest.raises(ValueError, match="mean must be above -100 %"):
+        dialog.to_dataclass()
+
+    dialog.quantity_combo.setCurrentText("burn_direction_error")
+    assert [dialog.kind_combo.itemText(i) for i in range(dialog.kind_combo.count())] == ["normal"]
+    assert dialog.std_spin.isVisible() and not dialog.mean_spin.isVisible() and not dialog.bounds_lo_spin.isVisible()
+    assert "deg" in dialog.std_spin.suffix() or "°" in dialog.std_spin.suffix()
+    dialog.std_spin.setValue(0.5)
+    config = dialog.to_dataclass()
+    assert (config.spacecraft, config.quantity, config.kind, config.mean, config.std_deviation) == \
+        ("sat-2", "burn_direction_error", "normal", None, 0.5)

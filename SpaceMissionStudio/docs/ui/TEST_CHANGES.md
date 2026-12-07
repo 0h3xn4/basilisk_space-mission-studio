@@ -3172,3 +3172,34 @@ was 76.6), and the mean observed Ap is 12.82 (it was 12.83). The fourth,
 `test_a_celestrak_csv_with_forecast_rows_reads_like_the_text_file`,
 takes its day of the daily forecast on 2026-12-20, because 2026-11-20 is
 now an observed day. No test changed how it reaches a widget.
+
+## Monte Carlo phase C, MC-C1a: maneuver execution errors (2026-12-07)
+
+No GUI test reaches a widget another way. Four tests pin the schema
+version; their pins moved with the step 8 to 9 (decision MC-43), as at
+the step 7 to 8 (MC-40):
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `tests/test_scenario_schema.py::test_a_density_scale_has_no_spacecraft_validates_with_each_atmosphere_model_and_round_trips` | `CURRENT_SCHEMA_VERSION == 8` | `== 9` | the schema is at version 9 |
+| `tests/test_scenario_schema.py::test_a_requirement_has_its_fields_and_round_trips` | `CURRENT_SCHEMA_VERSION == 8` | `== 9` | the same |
+| `tests/test_scenario_schema.py::test_the_batch_seed_is_optional_and_saved_only_when_set` | a saved seed at `schema_version` 8 | at 9 | the same |
+| `tests/test_migrations.py::test_the_step_from_7_to_8_only_sets_the_version` | the migrated file ends at `8 == CURRENT_SCHEMA_VERSION` | ends at `CURRENT_SCHEMA_VERSION` | as the steps from 5 and 6 already do; the step itself is still checked to give 8 |
+
+New tests:
+- `tests/gui/test_monte_carlo_editor.py`:
+  `test_a_burn_error_names_its_spacecraft_starts_at_no_error_and_shows_its_unit`.
+- `tests/test_monte_carlo.py`:
+  `test_the_burn_errors_turn_and_scale_the_commanded_delta_v`,
+  `test_a_normal_magnitude_error_does_not_turn_a_burn_round`,
+  `test_a_drawn_magnitude_error_reaches_the_burn_of_the_run` (+10 % flies
+  as an 11 m/s burn),
+  `test_the_burn_errors_reach_a_lambert_transfer`,
+  `test_a_seeded_batch_draws_the_same_burn_errors_again_and_its_cases_run_again`
+  (the batch seed, the Runs table, the report, Run This Case) and
+  `test_a_burn_error_without_a_burn_is_refused_by_the_engine_too`.
+- `tests/test_scenario_schema.py`: a burn error validates and
+  round-trips; a badly formed one is refused naming the field; one that
+  would change nothing is refused.
+- `tests/test_migrations.py`: `test_the_step_from_8_to_9_only_sets_the_version`
+  and `test_a_version_9_file_is_refused_by_a_build_that_reads_version_8`.

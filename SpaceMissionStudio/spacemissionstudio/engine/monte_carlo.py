@@ -112,6 +112,17 @@ there, and every run failed (:class:`_UniformDispersion`):
   atmosphere model and every drag effector, only for a batch that disperses
   the density. A normal draw without bounds is held at 0 or above (bounds
   [0, inf]): a scale on the density cannot be negative.
+* ``burn_magnitude_error``/``burn_direction_error`` (decision MC-42): the
+  execution errors of a spacecraft's burns. The Controller cannot reach a
+  command of the Mission Sequence, so it draws one seed per run and
+  quantity (:class:`_BurnErrorSeed`, from ``random`` as Basilisk draws a
+  model's ``RNGSeed``) on ``sim.get_burn_errors_<name>()``, an
+  ``engine.burn_errors.BurnErrors`` that the Mission Sequence draws each
+  executed burn's errors from. The seeds are in ``run<N>.json``, so a batch
+  seed draws them again and a case run again flies the same errors; the
+  errors each run drew are retained with its outcomes and are its drawn
+  values (``"<name> burn <n> magnitude error [%]"``,
+  ``"<name> burn <n> direction error [deg]"``).
 
 Dispersion path resolution
 ---------------------------
@@ -232,6 +243,7 @@ from Basilisk.utilities.MonteCarlo.Dispersions import (
     NormalDispersion,
     NormalVectorCartDispersion,
     OrbitalElementDispersion,
+    SingleVariableDispersion,
     UniformDispersion,
     UniformEulerAngleMRPDispersion,
     UniformVectorCartDispersion,
@@ -241,9 +253,9 @@ from Basilisk.utilities.MonteCarlo.RetentionPolicy import RetentionPolicy
 from .. import output_provenance
 from ..config import models, registry
 from ..schema.command import runs_sequence, script_blocks
-from ..schema.scenario import (DispersionConfig, MonteCarloConfig, Scenario, SimSettings, density_scale_refusal,
-                               usable_thread_count)
-from . import monte_carlo_case, monte_carlo_results, monte_carlo_statistics
+from ..schema.scenario import (BURN_DISPERSION_QUANTITIES, DispersionConfig, MonteCarloConfig, Scenario, SimSettings,
+                               burn_error_refusal, density_scale_refusal, usable_thread_count)
+from . import burn_errors, monte_carlo_case, monte_carlo_results, monte_carlo_statistics
 from .solar_arrays import hub_mass_offset_kg
 from .service import SimulationService, _orbit_ic_to_rv
 
@@ -450,6 +462,30 @@ class _UniformDensityScale(_UniformDispersion):
     at [1, 1], so it takes equal bounds as :class:`_UniformDispersion` does."""
 
 
+# The largest seed of a burn error stream: as a model's RNGSeed (Controller.disperseSeeds).
+_MAX_BURN_SEED = (1 << 32) - 1
+
+
+class _BurnErrorSeed(SingleVariableDispersion):
+    """The seed of one burn error stream of a run (decision MC-42): one
+    number from ``random``, as Basilisk's Controller draws a model's
+    ``RNGSeed``. The Mission Sequence draws each burn's error from it
+    (``engine.burn_errors``)."""
+
+    def __init__(self, varName):
+        super().__init__(varName, bounds=None)
+
+    def generate(self, sim=None):
+        value = random.randint(0, _MAX_BURN_SEED)  # noqa: S311 -- a simulation seed, not a secret
+        self.magnitude.append("seed")
+        return value
+
+
+def _burn_accessor_name(spacecraft_name: str) -> str:
+    """``sim.get_burn_errors_<...>()`` of a spacecraft (as :func:`_accessor_name`)."""
+    return _accessor_name(spacecraft_name).replace("get_spacecraft_", burn_errors.ACCESSOR_PREFIX, 1)
+
+
 def _central_body_mu(scenario: Scenario) -> float:
     """[m^3/s^2] the central body's mu, from the same gravity factory the
     service builds the run with."""
@@ -499,6 +535,12 @@ def _build_dispersion(dispersion: DispersionConfig, scenario: Scenario):
         bounds = dispersion.bounds if dispersion.bounds is not None else [0.0, math.inf]
         return NormalDispersion(DENSITY_SCALE_PATH, mean=dispersion.mean, stdDeviation=dispersion.std_deviation,
                                 bounds=bounds)
+    if dispersion.quantity in BURN_DISPERSION_QUANTITIES:
+        refusal = burn_error_refusal(scenario, dispersion)
+        if refusal:
+            raise MonteCarloError(f"monte_carlo dispersion on {dispersion.spacecraft}.{dispersion.quantity}: {refusal}")
+        return _BurnErrorSeed(f"{_burn_accessor_name(dispersion.spacecraft)}()."
+                              f"{burn_errors.SEED_ATTRIBUTES[dispersion.quantity]}")
     accessor = _accessor_name(dispersion.spacecraft)
     sc_config = next((sc for sc in scenario.spacecraft if sc.name == dispersion.spacecraft), None)
     if dispersion.quantity in _EFFECTOR_ACCESSORS:
@@ -629,6 +671,13 @@ def _create_sim(scenario: Scenario, folders: dict[str, str] | None = None, seed:
             if effector is not None:
                 setattr(sim, accessor.replace("get_spacecraft_", prefix, 1), (lambda effector=effector: effector))
 
+    # The burn errors the Mission Sequence draws (decision MC-42); the Controller sets their seeds.
+    service.burn_errors = burn_errors.from_scenario(scenario)
+    for name, errors in service.burn_errors.items():
+        if name not in service.spacecraft_handles:
+            raise MonteCarloError(f"monte_carlo dispersion of the burns of {name!r}: no such spacecraft in the run")
+        setattr(sim, _burn_accessor_name(name), (lambda errors=errors: errors))
+
     sim.msgRecList = {f"{name}.scState": handle.recorder for name, handle in service.spacecraft_handles.items()}
     sim._spacemissionstudio_service = service  # stashed for _execute_sim to finish init/configure/execute
     return sim
@@ -668,6 +717,18 @@ OUTCOMES_KEY = "spacemissionstudio_outcomes"
 OUTCOME_UNITS_KEY = "spacemissionstudio_outcome_units"
 # ... and of its reference data files (decision MC-19).
 DATA_FILES_KEY = "spacemissionstudio_data_files"
+# ... and of the burn errors the Mission Sequence drew, by label (decision MC-42).
+BURN_ERRORS_KEY = "spacemissionstudio_burn_errors"
+
+
+def _burn_errors_drawn(sim) -> dict[str, float]:
+    """The burn errors each spacecraft's executed burns drew in the run, by
+    label (``engine.burn_errors.BurnErrors.drawn``); empty without them."""
+    service = getattr(sim, "_spacemissionstudio_service", None)
+    drawn: dict[str, float] = {}
+    for errors in (getattr(service, "burn_errors", None) or {}).values():
+        drawn.update(errors.drawn())
+    return drawn
 
 
 def data_file_hashes(data_files: dict) -> dict[str, dict[str, str]]:
@@ -720,12 +781,17 @@ def _outcomes_or_none(result) -> tuple[dict, dict]:
 
 def _retained_outcomes(sim) -> dict:
     """The retention function (``RetentionPolicy.addRetentionFunction``):
-    the outcomes :func:`_execute_sim` stored on ``sim``, and the run's data
-    files (:func:`data_file_hashes`, decision MC-19). Module-level, so it
+    the outcomes :func:`_execute_sim` stored on ``sim``, the run's data
+    files (:func:`data_file_hashes`, decision MC-19) and the burn errors it
+    drew (:func:`_burn_errors_drawn`, decision MC-42). Module-level, so it
     pickles for ``thread_count > 1``."""
     values, units = getattr(sim, "_spacemissionstudio_outcomes", ({}, {}))
     files = getattr(sim, "_spacemissionstudio_data_files", {})
-    return {OUTCOMES_KEY: dict(values), OUTCOME_UNITS_KEY: dict(units), DATA_FILES_KEY: dict(files)}
+    retained = {OUTCOMES_KEY: dict(values), OUTCOME_UNITS_KEY: dict(units), DATA_FILES_KEY: dict(files)}
+    if getattr(getattr(sim, "_spacemissionstudio_service", None), "burn_errors", None):
+        # Only a batch with burn errors: the data writer makes a file of each key (MC-44).
+        retained[BURN_ERRORS_KEY] = _burn_errors_drawn(sim)
+    return retained
 
 
 def _default_retention_policy(scenario: Scenario) -> RetentionPolicy:
@@ -1040,8 +1106,9 @@ def collect_batch(scenario: Scenario, archive_dir: str | Path, num_runs: int,
             continue  # cut short by a cancelled batch (audit G3): counted as not finished
         raw.append({name: (np.asarray(messages[f"{name}.scState.r_BN_N"], dtype=float),
                            np.asarray(messages[f"{name}.scState.v_BN_N"], dtype=float)) for name in names})
-        drawn.append(_drawn_values(_run_params(archive_dir, run), scenario, mu))
         custom = retained.get("custom") or {}
+        drawn.append({**_drawn_values(_run_params(archive_dir, run), scenario, mu),
+                      **{str(key): float(value) for key, value in (custom.get(BURN_ERRORS_KEY) or {}).items()}})
         outcomes.append({str(key): float(value) for key, value in (custom.get(OUTCOMES_KEY) or {}).items()})
         units.update({str(key): str(unit) for key, unit in (custom.get(OUTCOME_UNITS_KEY) or {}).items()})
         data_files.append(data_file_hashes(custom.get(DATA_FILES_KEY) or {}))

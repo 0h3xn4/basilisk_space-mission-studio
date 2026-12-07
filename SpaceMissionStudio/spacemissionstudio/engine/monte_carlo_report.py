@@ -68,7 +68,7 @@ NOT_RECORDED = "not recorded: the batch was made before its settings were kept (
 # The unit of each dispersed quantity's bounds, mean and spread (schema.scenario.DispersionConfig).
 DISPERSION_UNITS = {"dry_mass_kg": "kg", "attitude_sigma_bn": "rad", "orbit_elements": "per element",
                     "inertia_kg_m2": "kg*m^2", "angular_rate_bn_b": "deg/s", "drag_coeff": "-", "srp_coeff": "-",
-                    "density_scale": "-"}
+                    "density_scale": "-", "burn_magnitude_error": "%", "burn_direction_error": "deg"}
 # What the report names as the owner of a dispersion of the atmosphere (its spacecraft is empty, MC-37).
 ATMOSPHERE_OWNER = "atmosphere"
 

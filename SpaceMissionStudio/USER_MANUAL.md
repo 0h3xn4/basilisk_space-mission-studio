@@ -2955,6 +2955,8 @@ full atmosphere):
 | `angular_rate_bn_b` | starting body rate, each axis [°/s], on top of the configured rate | normal, uniform |
 | `drag_coeff`, `srp_coeff` | the drag or radiation-pressure coefficient | uniform, normal |
 | `density_scale` | a scale on the atmospheric density that drag reads (no unit; 1 is the model's own density): one draw per run, for every spacecraft with drag | uniform, normal |
+| `burn_magnitude_error` | the size of each burn of the spacecraft in the Mission Sequence (`maneuver`, `lambert_transfer`), as % of the commanded delta-V, added to it: drawn again for each burn | normal, uniform |
+| `burn_direction_error` | the direction of each burn of the spacecraft: a turn about each of the two axes across the commanded direction, 1-sigma [°]: drawn again for each burn | normal (1-sigma) |
 
 The rules:
 
@@ -2971,6 +2973,15 @@ The rules:
   model and with facets. It needs at least one spacecraft with drag. A
   scenario has one density scale at most.
 - A scale cannot be below 0. A normal draw stays at 0 or above.
+- A burn error needs an enabled `maneuver` or `lambert_transfer` of its
+  spacecraft in the Mission Sequence. A spacecraft has one error of each
+  kind at most. A magnitude error cannot be below -100 % (no burn); a
+  normal draw stays at -100 % or above. A Lambert transfer is solved
+  from the true state, then flown with the error.
+- The Runs table shows the error of each executed burn. The burns have
+  numbers in the order of the run: "sat-1 burn 1 magnitude error [%]",
+  "sat-1 burn 1 direction error [deg]". A run that fails before a burn
+  has no value for it.
 
 ## 11. Common questions and problems
 
