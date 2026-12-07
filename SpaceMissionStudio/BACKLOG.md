@@ -54,25 +54,6 @@ The absolute, relative and mean performance errors measured from a run's attitud
 More dispersions and outcomes (`docs/developer/monte-carlo-plan.md` section 6; about 47 hours with the spikes), in the owner's order (MC-36). Each slice starts with its spike; the atmospheric density is done.
 
 - **In progress** (branch feat/mc-phase-c, 2026-12-07) — the
-  weekly run skips it. **MC-C1d: Monte Carlo phase C: propellant load and centre of mass.**
-  About 6 hours. After: MC-C1c. Goal: Spike first (1 h): the tank's mass
-  and the hub's centre-of-mass paths. Then the dispersions. Files:
-  `engine/monte_carlo.py`, `schema/scenario.py`. Tests:
-  `tests/test_monte_carlo.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **In progress** (branch feat/mc-phase-c, 2026-12-07) — the
-  weekly run skips it. **MC-C2: Monte Carlo phase C: custom outcomes.** About 4 hours. After:
-  MC-C1d. Goal: Spike first (30 min). `monte_carlo.outcomes`: any
-  recorded series of a spacecraft with a reduction (minimum, maximum,
-  maximum of the magnitude, final, mean), usable in requirements. Files:
-  `engine/monte_carlo_results.py`, `schema/scenario.py`. Tests:
-  `tests/test_monte_carlo_results.py`. Done when: the tests above pass;
-  the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **In progress** (branch feat/mc-phase-c, 2026-12-07) — the
   weekly run skips it. **MC-C3: Monte Carlo phase C: convergence and more cases.** About 4
   hours. After: MC-C2. Goal: Spike first (1 h): adding cases when
   Basilisk numbers cases from 0 (`runInitialConditions`, or a second
@@ -1315,6 +1296,15 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **MC-C1d: Monte Carlo phase C: propellant load and centre of mass.**
+  Done on `feat/mc-phase-c` at `ec45813` (2026-12-07, decision MC-47).
+  `propellant_mass_kg` sets the fuel tank's starting load;
+  `center_of_mass_b_m` offsets the hub's centre of mass. Golden files
+  unchanged.
+- **MC-C2: Monte Carlo phase C: custom outcomes.** Done on
+  `feat/mc-phase-c` at `ec45813` (2026-12-07, decision MC-48).
+  `monte_carlo.outcomes` reduces a recorded series to a per-run number,
+  usable in requirements. Golden files unchanged.
 - **MC-C1c: Monte Carlo phase C: reaction-wheel friction and bias.** Done
   on `feat/mc-phase-c` at `c1541ad` (2026-12-07, decision MC-46).
   `wheel_coulomb_friction` sets each wheel's `fCoulomb`;
