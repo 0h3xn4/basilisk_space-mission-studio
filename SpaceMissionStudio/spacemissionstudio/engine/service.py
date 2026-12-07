@@ -538,6 +538,10 @@ class _SpacecraftHandle:
     control_torque_recorder: object | None = None
     rw_speed_recorder: object | None = None
     rw_speed_out_msg: object | None = None  # the wheels' own speed message, read for segmented runs
+    # The ReactionWheelStateEffector, wheels in actuator order (a Monte Carlo wheel dispersion's target,
+    # decision MC-46), and the torque bias between the command and the wheels when requested.
+    rw_state_effector: object | None = None
+    wheel_torque_bias: object | None = None
     num_rw: int = 0
     thruster_on_time_recorder: object | None = None
     num_thrusters: int = 0
@@ -605,8 +609,11 @@ class SimulationService:
 
     def __init__(self, scenario: Scenario, simulation_class: type | None = None,
                  model_base_dir: str | None = None, record_orientation: bool = False, plan=None,
-                 density_scale: bool = False):
+                 density_scale: bool = False, wheel_torque_bias: tuple = ()):
         self.scenario = scenario
+        # The spacecraft whose wheels get a torque bias between the command and the wheels
+        # (engine.wheel_torque_bias): a Monte Carlo run whose scenario disperses it (decision MC-46).
+        self.wheel_torque_bias_requested = tuple(wheel_torque_bias)
         # Build a scale between the atmosphere and the drag (engine.density_scale): a Monte Carlo run whose
         # scenario disperses the density (decision MC-37). Every other run is built without it.
         self.density_scale_requested = density_scale
@@ -1666,6 +1673,7 @@ class SimulationService:
                         rw_factory.rwList, rw_actuators, f"spacecraft[{sc_config.name}].actuators",
                         effective_config.RW_ATTRIBUTES))
                     handle.num_rw = len(rw_actuators)
+                    handle.rw_state_effector = rw_state_effector
                     mrp = fsw.build_mrp_feedback(
                         self.scSim, dyn_task_name, sc_config.name, guid_msg, veh_config_msg, sc_config.control_params,
                         rw_config_msg=rw_config_msg, rw_speed_out_msg=rw_state_effector.rwSpeedOutMsg,
@@ -1746,6 +1754,15 @@ class SimulationService:
                         handle.num_mtb = len(mtb_actuators)
                         handle.mtb_dipole_recorder = self._record(mtb_management.mtbCmdOutMsg)
                         self.scSim.AddModelToTask(dyn_task_name, handle.mtb_dipole_recorder)
+                    if sc_config.name in self.wheel_torque_bias_requested:  # decision MC-46
+                        from . import wheel_torque_bias
+
+                        command_msg = (mtb_management.rwMotorTorqueOutMsg
+                                       if sc_config.magnetic_momentum_management is not None
+                                       else rw_motor_torque_mod.rwMotorTorqueOutMsg)
+                        handle.wheel_torque_bias = wheel_torque_bias.attach(
+                            self.scSim, dyn_task_name, sc_config.name, len(rw_actuators), command_msg,
+                            rw_state_effector)
                 else:
                     thruster_actuators = [a for a in sc_config.actuators if a.kind == "thruster"]
                     if thruster_actuators:

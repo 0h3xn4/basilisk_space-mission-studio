@@ -135,6 +135,16 @@ there, and every run failed (:class:`_UniformDispersion`):
   values: its configuration message is built from the factory before the
   draw. Labels: ``"<name> thruster <thruster> force error [%]"`` and
   ``"<name> thruster <thruster> misalignment [deg]"``.
+* ``wheel_coulomb_friction``/``wheel_torque_bias`` (decision MC-46): one
+  draw per reaction wheel of the spacecraft. The friction is the wheel's
+  ``fCoulomb`` [N*m] in the ``ReactionWheelStateEffector``
+  (``sim.get_wheels_<name>().ReactionWheelData[i]``, the factory's own
+  objects, as for the thrusters), held at 0 or above. The bias is the
+  torque [N*m] that ``engine.wheel_torque_bias`` adds to the wheel's
+  commanded torque (``sim.get_wheel_bias_<name>().wheels[i].torque``); the
+  service builds that module only for a batch with the bias. Labels:
+  ``"<name> wheel <wheel> Coulomb friction [N*m]"`` and
+  ``"<name> wheel <wheel> torque bias [N*m]"``.
 
 Dispersion path resolution
 ---------------------------
@@ -266,8 +276,9 @@ from .. import output_provenance
 from ..config import models, registry
 from ..schema.command import runs_sequence, script_blocks
 from ..schema.scenario import (BURN_DISPERSION_QUANTITIES, MIN_BURN_MAGNITUDE_ERROR_PCT, THRUSTER_DISPERSION_QUANTITIES,
-                               DispersionConfig, MonteCarloConfig, Scenario, SimSettings, burn_error_refusal,
-                               density_scale_refusal, thruster_error_refusal, usable_thread_count)
+                               WHEEL_DISPERSION_QUANTITIES, DispersionConfig, MonteCarloConfig, Scenario, SimSettings, burn_error_refusal,
+                               density_scale_refusal, thruster_error_refusal, usable_thread_count,
+                               wheel_error_refusal)
 from . import burn_errors, monte_carlo_case, monte_carlo_results, monte_carlo_statistics
 from .solar_arrays import hub_mass_offset_kg
 from .service import SimulationService, _orbit_ic_to_rv
@@ -579,12 +590,64 @@ def _thruster_dispersions(dispersion: DispersionConfig, scenario: Scenario) -> l
     return built
 
 
+WHEELS_ACCESSOR_PREFIX = "get_wheels_"
+WHEEL_BIAS_ACCESSOR_PREFIX = "get_wheel_bias_"
+
+
+def _wheels_of(sc_config) -> list:
+    """The spacecraft's reaction wheels, in the order the run builds them (``ReactionWheelData[i]``)."""
+    return [actuator for actuator in sc_config.actuators if actuator.kind == "reaction_wheel"]
+
+
+class _WheelValue(SingleVariableDispersion):
+    """One wheel's friction or torque bias [N*m] (decision MC-46): uniform in
+    the bounds, or normal clipped to the bounds; a friction without bounds is
+    held at 0 or above."""
+
+    def __init__(self, varName, config: DispersionConfig):
+        super().__init__(varName, bounds=None)
+        self._config = config
+
+    def generate(self, sim=None):
+        config = self._config
+        if config.kind == "uniform":
+            value = random.uniform(*config.bounds)  # noqa: S311 -- a simulation draw, not a secret
+        else:
+            value = random.gauss(config.mean, config.std_deviation)  # noqa: S311 -- a simulation draw
+            floor = 0.0 if config.quantity == "wheel_coulomb_friction" else -math.inf
+            low, high = config.bounds if config.bounds is not None else (floor, math.inf)
+            value = min(max(value, low), high)
+        self.magnitude.append(f"{value:.4g} N*m")
+        return value
+
+
+def _wheel_dispersions(dispersion: DispersionConfig, scenario: Scenario) -> list:
+    """One dispersion per reaction wheel of ``dispersion.spacecraft`` (decision MC-46)."""
+    refusal = wheel_error_refusal(scenario, dispersion)
+    if refusal:
+        raise MonteCarloError(f"monte_carlo dispersion on {dispersion.spacecraft}.{dispersion.quantity}: {refusal}")
+    sc_config = next(sc for sc in scenario.spacecraft if sc.name == dispersion.spacecraft)
+    base = _accessor_name(sc_config.name)
+    if dispersion.quantity == "wheel_coulomb_friction":
+        root = base.replace("get_spacecraft_", WHEELS_ACCESSOR_PREFIX, 1) + "().ReactionWheelData[{}].fCoulomb"
+    else:
+        root = base.replace("get_spacecraft_", WHEEL_BIAS_ACCESSOR_PREFIX, 1) + "().wheels[{}].torque"
+    return [_WheelValue(root.format(index), dispersion) for index in range(len(_wheels_of(sc_config)))]
+
+
 def _build_dispersions(dispersion: DispersionConfig, scenario: Scenario) -> list:
     """The Basilisk dispersions of one scenario dispersion: one per thruster
-    for a thruster quantity, else the one of :func:`_build_dispersion`."""
+    or wheel for their quantities, else the one of :func:`_build_dispersion`."""
     if dispersion.quantity in THRUSTER_DISPERSION_QUANTITIES:
         return _thruster_dispersions(dispersion, scenario)
+    if dispersion.quantity in WHEEL_DISPERSION_QUANTITIES:
+        return _wheel_dispersions(dispersion, scenario)
     return [_build_dispersion(dispersion, scenario)]
+
+
+def _wheel_biased(scenario: Scenario) -> tuple:
+    """The spacecraft whose wheels the scenario's batch gives a torque bias (decision MC-46)."""
+    return tuple(d.spacecraft for d in scenario.monte_carlo.dispersions if d.quantity == "wheel_torque_bias")
 
 
 def _central_body_mu(scenario: Scenario) -> float:
@@ -753,7 +816,8 @@ def _create_sim(scenario: Scenario, folders: dict[str, str] | None = None, seed:
     if seed is not None:
         _reseed(seed)
     apply_data_folders(folders)
-    service = SimulationService(scenario, density_scale=disperses_density(scenario))
+    service = SimulationService(scenario, density_scale=disperses_density(scenario),
+                                wheel_torque_bias=_wheel_biased(scenario))
     service.build(initialize=False)
     sim = service.scSim
     if service.density_scale is not None:  # the density dispersion's target (decision MC-37)
@@ -787,6 +851,16 @@ def _create_sim(scenario: Scenario, folders: dict[str, str] | None = None, seed:
                                       "this run builds no thrusters for it")
             setattr(sim, _thrusters_accessor_name(dispersion.spacecraft),
                     (lambda effector=handle.thruster_effector: effector))
+        if dispersion.quantity in WHEEL_DISPERSION_QUANTITIES:  # decision MC-46
+            handle = service.spacecraft_handles.get(dispersion.spacecraft)
+            friction = dispersion.quantity == "wheel_coulomb_friction"
+            target = None if handle is None else (handle.rw_state_effector if friction else handle.wheel_torque_bias)
+            if target is None:
+                raise MonteCarloError(f"monte_carlo dispersion on {dispersion.spacecraft}.{dispersion.quantity}: "
+                                      "this run builds no reaction wheels for it")
+            prefix = WHEELS_ACCESSOR_PREFIX if friction else WHEEL_BIAS_ACCESSOR_PREFIX
+            setattr(sim, _accessor_name(dispersion.spacecraft).replace("get_spacecraft_", prefix, 1),
+                    (lambda target=target: target))
 
     sim.msgRecList = {f"{name}.scState": handle.recorder for name, handle in service.spacecraft_handles.items()}
     sim._spacemissionstudio_service = service  # stashed for _execute_sim to finish init/configure/execute
@@ -1140,6 +1214,16 @@ def _drawn_values(params: dict[str, str], scenario: Scenario, mu: float) -> dict
             drawn[DENSITY_SCALE_LABEL] = float(json.loads(text))
             continue
         accessor, _, path = key.partition("().")
+        wheel_prefix = next((p for p in (WHEEL_BIAS_ACCESSOR_PREFIX, WHEELS_ACCESSOR_PREFIX)
+                             if accessor.startswith(p)), None)
+        if wheel_prefix is not None:
+            sc = by_accessor.get(accessor.replace(wheel_prefix, "get_spacecraft_", 1))
+            match = re.match(r"(?:ReactionWheelData|wheels)\[(\d+)\]\.", path)
+            wheels = _wheels_of(sc) if sc is not None else []
+            if match is not None and int(match.group(1)) < len(wheels):
+                what = "torque bias" if wheel_prefix == WHEEL_BIAS_ACCESSOR_PREFIX else "Coulomb friction"
+                drawn[f"{sc.name} wheel {wheels[int(match.group(1))].name} {what} [N*m]"] = float(json.loads(text))
+            continue
         if accessor.startswith(THRUSTERS_ACCESSOR_PREFIX):
             sc = by_accessor.get(accessor.replace(THRUSTERS_ACCESSOR_PREFIX, "get_spacecraft_", 1))
             if sc is not None:

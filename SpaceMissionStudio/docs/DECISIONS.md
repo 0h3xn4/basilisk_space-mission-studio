@@ -8967,3 +8967,42 @@ The work ran without questions. The scenario file stays at version 9
     follows the tank pressure, not `MaxThrust`.
   - The service keeps the effector on the spacecraft's handle
     (`thruster_effector`); nothing else in a run changes.
+
+## Monte Carlo phase C, item 4: reaction-wheel friction and bias, MC-C1c (2026-12-07)
+
+The fourth dispersion of C1 (MC-36), the backlog item MC-C1c. The spike
+is §6.4 of [`developer/monte-carlo-plan.md`](developer/monte-carlo-plan.md).
+The work ran without questions. The scenario file stays at version 9
+(MC-43). The golden files are byte-identical.
+
+- **Decision MC-46: a Coulomb friction and a torque bias per wheel.**
+  - `wheel_coulomb_friction` [N*m] and `wheel_torque_bias` [N*m]
+    (`normal`: mean, 1-sigma, optional bounds; `uniform`: bounds) on a
+    spacecraft. Each wheel draws its own value once per run, from
+    `random` in the Controller's order (one Basilisk dispersion per
+    wheel), so the batch seed reproduces them.
+  - The friction is the drawn value itself: it replaces the wheel's
+    configured `fCoulomb` in its `RWConfigPayload`
+    (`ReactionWheelData[i]`, the factory's own object). It cannot be
+    below 0: bounds and a mean below 0 are refused, and a normal draw
+    without bounds is held at 0 or above. **Why:** the drawn value is the
+    one the Runs table shows; a friction is a magnitude. The static and
+    the viscous friction are not dispersed: no template has them.
+  - The bias is a constant torque added to the wheel's commanded torque
+    by `engine.wheel_torque_bias.WheelTorqueBias` (priority 21), between
+    the command (`rwMotorTorque`, or the magnetic momentum management)
+    and the wheel effector. **Why:** Basilisk 2.12.0 has no motor torque
+    bias; the command message is the one place every control path of the
+    wheels shares. The wheels still clip the biased torque to `u_max`.
+    The module writes a new payload, so the flight software's own command
+    (and every recorder of it) stays unbiased.
+  - The service builds the bias module only for a batch with the bias
+    (`SimulationService(wheel_torque_bias=(...))`), and so does a case
+    run again. A plain run, and a batch without the bias, build the
+    wheels as before.
+  - Refused, never drawn and ignored (`schema.scenario.wheel_error_refusal`,
+    and again in the engine): a spacecraft without reaction wheels that
+    fly (`reaction_wheel` actuators and an `fsw_mode`); two errors of one
+    kind.
+  - Labels: `<name> wheel <wheel> Coulomb friction [N*m]` and `<name>
+    wheel <wheel> torque bias [N*m]`, from `run<N>.json`.

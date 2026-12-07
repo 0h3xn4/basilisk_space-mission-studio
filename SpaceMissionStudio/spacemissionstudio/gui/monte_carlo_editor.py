@@ -119,6 +119,10 @@ _UNITS = {
                             "draws its own, once per run",
     "thruster_misalignment": "° of turn of each thruster's direction about each of the two axes across it "
                              "(1-sigma); each thruster of the spacecraft draws its own, once per run",
+    "wheel_coulomb_friction": "N·m of Coulomb friction torque on each reaction wheel (not below 0); each wheel "
+                              "of the spacecraft draws its own, once per run",
+    "wheel_torque_bias": "N·m added to each reaction wheel's commanded torque; each wheel of the spacecraft "
+                         "draws its own, once per run",
 }
 # The unit the mean, standard deviation and bounds fields carry for each
 # quantity (orbit_elements has a field per element, with its own unit).
@@ -126,6 +130,7 @@ _FIELD_UNITS = {
     "dry_mass_kg": "kg", "attitude_sigma_bn": "deg", "inertia_kg_m2": "kg*m^2", "angular_rate_bn_b": "deg/s",
     "drag_coeff": "-", "srp_coeff": "-", "density_scale": "-", "burn_magnitude_error": "%",
     "burn_direction_error": "deg", "thruster_force_error": "%", "thruster_misalignment": "deg",
+    "wheel_coulomb_friction": "N*m", "wheel_torque_bias": "N*m",
 }
 _ELEMENT_LABELS = {
     "semi_major_axis_km": "Semi-major axis [km]",
@@ -151,7 +156,8 @@ NOMINAL_DENSITY_SCALE = 1.0  # [-]
 # density, a burn error at none (decision MC-42).
 START_VALUES = {"density_scale": NOMINAL_DENSITY_SCALE, "burn_magnitude_error": 0.0,  # [-], [%]
                 "burn_direction_error": 0.0, "thruster_force_error": 0.0,  # [deg], [%]
-                "thruster_misalignment": 0.0}  # [deg]
+                "thruster_misalignment": 0.0, "wheel_coulomb_friction": 0.0,  # [deg], [N*m]
+                "wheel_torque_bias": 0.0}  # [N*m]
 # What a dispersion of the atmosphere names in place of a spacecraft.
 ATMOSPHERE_OWNER = "atmosphere"
 
@@ -200,7 +206,7 @@ class _DispersionEditorDialog(QDialog):
             "real uncertainty in orbit insertion, mass properties, initial attitude or rate, "
             "the drag and radiation-pressure coefficients, the atmospheric density (a scale "
             "on the density every spacecraft's drag reads, not a spacecraft's own), or the "
-            "execution errors of a spacecraft's burns and thrusters. Every other "
+            "execution errors of a spacecraft's burns, thrusters and reaction wheels. Every other "
             "dispersion varies independently alongside it. See User Manual, section 10."
         )
         self.quantity_combo.addItems(DISPERSION_QUANTITIES)

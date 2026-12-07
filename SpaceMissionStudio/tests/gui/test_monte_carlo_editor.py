@@ -599,3 +599,25 @@ def test_a_thruster_error_starts_at_no_error_and_shows_its_unit(qtbot):
     config = dialog.to_dataclass()
     assert (config.quantity, config.kind, config.mean, config.std_deviation) == \
         ("thruster_misalignment", "normal", None, 0.3)
+
+
+def test_a_wheel_error_starts_at_no_error_and_shows_its_unit(qtbot):
+    """The wheel errors (decision MC-46) start at zero when picked, in N*m;
+    a negative friction is refused by the form, a negative bias is not."""
+    from spacemissionstudio.gui.monte_carlo_editor import _DispersionEditorDialog
+
+    dialog = _DispersionEditorDialog(["sat-1"])
+    qtbot.addWidget(dialog)
+    dialog.show()
+    dialog.quantity_combo.setCurrentText("dry_mass_kg")
+    dialog.start_at(150.0)
+    dialog.quantity_combo.setCurrentText("wheel_coulomb_friction")
+    dialog.kind_combo.setCurrentText("normal")
+    assert "Coulomb friction" in dialog.units_label.text() and "N" in dialog.mean_spin.suffix()
+    assert (dialog.to_dataclass().mean, dialog.to_dataclass().std_deviation) == (0.0, 0.0)
+    dialog.mean_spin.setValue(-0.001)
+    with pytest.raises(ValueError, match="mean must not be below 0"):
+        dialog.to_dataclass()
+    dialog.quantity_combo.setCurrentText("wheel_torque_bias")
+    dialog.mean_spin.setValue(-0.001)
+    assert dialog.to_dataclass().mean == -0.001

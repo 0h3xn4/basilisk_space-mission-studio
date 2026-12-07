@@ -1636,6 +1636,58 @@ def test_a_thruster_error_that_would_change_nothing_is_refused_not_ignored():
     assert thruster_error_refusal(sc, sc.monte_carlo.dispersions[0]) == ""  # a direction error still acts
 
 
+# -- Reaction-wheel friction and torque bias (schema 9, Monte Carlo plan C1, decision MC-46) ---------
+
+
+def _with_wheel_error(quantity="wheel_coulomb_friction", **fields):
+    """Template 07 (three reaction wheels) with one wheel error dispersion of ``quantity`` on sat-1."""
+    from pathlib import Path
+
+    from spacemissionstudio.schema import load_scenario
+
+    sc = load_scenario(Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates"
+                       / "07_attitude_pointing_with_adcs_hardware.json")
+    fields = {"kind": "normal", "mean": 0.001, "std_deviation": 0.0005, **fields}
+    sc.monte_carlo = MonteCarloConfig(enabled=True, dispersions=[
+        DispersionConfig(spacecraft=fields.pop("spacecraft", "sat-1"), quantity=quantity, **fields)])
+    return sc
+
+
+@pytest.mark.parametrize("quantity, fields", [
+    ("wheel_coulomb_friction", {}),
+    ("wheel_coulomb_friction", {"kind": "uniform", "bounds": [0.0, 0.002], "mean": None, "std_deviation": None}),
+    ("wheel_torque_bias", {"mean": -0.001}),
+    ("wheel_torque_bias", {"kind": "uniform", "bounds": [-0.002, 0.002], "mean": None, "std_deviation": None}),
+])
+def test_a_wheel_error_validates_and_round_trips(quantity, fields):
+    """The wheel errors of a spacecraft whose wheels fly validate (a bias may
+    be negative) and save and load as they were."""
+    from spacemissionstudio.schema.scenario import scenario_text
+
+    sc = _with_wheel_error(quantity, **fields)
+    sc.validate()
+    saved = json.loads(scenario_text(sc))
+    assert Scenario.from_dict(saved).monte_carlo.dispersions == sc.monte_carlo.dispersions
+
+
+def test_a_wheel_error_that_is_badly_formed_or_would_change_nothing_is_refused():
+    """A negative friction, a spacecraft without wheels that fly, and two
+    errors of one kind are refused with the reason (decision MC-46)."""
+    from spacemissionstudio.schema.scenario import wheel_error_refusal
+
+    with pytest.raises(ScenarioValidationError, match="mean must not be below 0 N[*]m"):
+        _with_wheel_error(mean=-0.001).validate()
+    with pytest.raises(ScenarioValidationError, match="bounds must not be below 0 N[*]m"):
+        _with_wheel_error(kind="uniform", bounds=[-0.001, 0.001], mean=None, std_deviation=None).validate()
+    sc = _with_wheel_error("wheel_torque_bias")
+    sc.spacecraft[0].actuators = [a for a in sc.spacecraft[0].actuators if a.kind != "reaction_wheel"]
+    assert "has no reaction wheels that the run builds" in wheel_error_refusal(sc, sc.monte_carlo.dispersions[0])
+    sc = _with_wheel_error("wheel_torque_bias")
+    sc.monte_carlo.dispersions.append(copy.deepcopy(sc.monte_carlo.dispersions[0]))
+    with pytest.raises(ScenarioValidationError, match="2 wheel_torque_bias dispersions for 'sat-1'"):
+        sc.validate()
+
+
 def test_a_density_scale_that_would_change_nothing_is_refused_not_ignored(monkeypatch):
     """No spacecraft with drag, a central body without an atmosphere model,
     an atmosphere model the scale does not apply to, two scales: each is

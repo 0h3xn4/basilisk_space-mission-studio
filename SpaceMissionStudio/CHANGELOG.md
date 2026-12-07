@@ -12,6 +12,11 @@ fixes bugs.
 
 ### Added
 
+- **Reaction wheels get friction and a torque bias in a Monte Carlo
+  batch** (MC-C1c). `wheel_coulomb_friction` sets each wheel's Coulomb
+  friction and `wheel_torque_bias` adds a steady torque to each wheel's
+  command, every wheel with its own draw. The flight software never sees
+  the bias; the wheels feel it and still respect their torque limit.
 - **Thrusters can be stronger, weaker or crooked in a Monte Carlo
   batch** (MC-C1b). `thruster_force_error` and `thruster_misalignment`
   give each thruster of a spacecraft its own error, once per run. The

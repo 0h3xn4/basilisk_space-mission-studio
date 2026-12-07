@@ -1710,3 +1710,113 @@ def test_a_thruster_error_without_thrusters_that_fly_is_refused_by_the_engine_to
     scenario.monte_carlo.dispersions = [dispersion]
     with pytest.raises(monte_carlo.MonteCarloError, match="has no thrusters that the run builds"):
         monte_carlo._build_dispersions(dispersion, scenario)
+
+
+# -- Reaction-wheel friction and torque bias (Monte Carlo plan C1, decision MC-46) -----------------
+
+
+def _template_07_wheels(num_runs=1, duration_s=120.0, **monte_carlo):
+    """Template 07 (three reaction wheels in Sun-safe pointing), shortened."""
+    from pathlib import Path
+
+    from spacemissionstudio.schema import load_scenario
+
+    scenario = load_scenario(Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates"
+                             / _TEMPLATE_07)
+    scenario.sim_settings.duration_days = duration_s / 86400.0  # [day]
+    scenario.monte_carlo = MonteCarloConfig(enabled=True, num_runs=num_runs, **monte_carlo)
+    return scenario
+
+
+def test_the_drawn_wheel_friction_and_bias_reach_the_wheels():
+    """Each wheel draws its own friction and torque bias. The friction is the
+    fCoulomb the wheel effector flies; the bias is added to each wheel's
+    commanded torque between the flight software and the wheels, and the
+    wheels apply the sum."""
+    import numpy as np
+    from Basilisk.utilities.MonteCarlo.Controller import SimulationExecutor
+
+    from spacemissionstudio.engine import monte_carlo
+
+    scenario = _template_07_wheels()
+    scenario.monte_carlo.dispersions = [
+        DispersionConfig("sat-1", "wheel_coulomb_friction", "uniform", bounds=[0.001, 0.003]),
+        DispersionConfig("sat-1", "wheel_torque_bias", "normal", mean=0.0, std_deviation=0.002)]
+    scenario.validate()
+    built = [d for dispersion in scenario.monte_carlo.dispersions
+             for d in monte_carlo._build_dispersions(dispersion, scenario)]
+    assert len(built) == 6
+    sim = monte_carlo._create_sim(scenario)
+    params = {d.getName(): d.generateString(sim) for d in built}
+    for name, value in params.items():
+        SimulationExecutor.applyModification(sim, name, value)
+    drawn = monte_carlo._drawn_values(params, scenario, monte_carlo._central_body_mu(scenario))
+    handle = sim._spacemissionstudio_service.spacecraft_handles["sat-1"]
+    biases = []
+    for index, wheel in enumerate(("rw-1", "rw-2", "rw-3")):
+        friction = drawn[f"sat-1 wheel {wheel} Coulomb friction [N*m]"]
+        assert 0.001 <= friction <= 0.003
+        assert handle.rw_state_effector.ReactionWheelData[index].fCoulomb == friction
+        biases.append(drawn[f"sat-1 wheel {wheel} torque bias [N*m]"])
+        assert handle.wheel_torque_bias.wheels[index].torque == biases[-1]
+    assert len(set(biases)) == 3
+
+    service = sim._spacemissionstudio_service
+    service.initialize()
+    service.scSim.ConfigureStopTime(int(30e9))  # [ns]
+    service.scSim.ExecuteSimulation()
+    module = handle.wheel_torque_bias
+    # The wheels apply what the module wrote at the start of the last step (biased command).
+    applied = np.asarray(module.cmdOutMsg.read().motorTorque[:3])  # [N*m]
+    u_current = [handle.rw_state_effector.rwOutMsgs[i].read().u_current for i in range(3)]  # [N*m]
+    assert u_current == pytest.approx(applied.tolist(), abs=1e-12)
+    # The flight software has written its next command since; the module adds the bias to it.
+    module.UpdateState(int(31e9))  # [ns]
+    commanded = np.asarray(module.cmdInMsg().motorTorque[:3])  # [N*m]
+    biased = np.asarray(module.cmdOutMsg.read().motorTorque[:3])  # [N*m]
+    assert biased - commanded == pytest.approx(biases, abs=1e-15)
+
+
+def test_a_seeded_batch_draws_the_same_wheel_errors_again_and_they_change_the_wheels(tmp_path):
+    """One seed draws the same six wheel values twice, another seed others; a
+    case runs again as the batch flew it; and its wheel speeds are not the
+    nominal run's."""
+    import numpy as np
+
+    from spacemissionstudio.engine import monte_carlo
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+
+    def batch(folder, seed):
+        scenario = _template_07_wheels(num_runs=2, seed=seed)
+        scenario.monte_carlo.dispersions = [
+            DispersionConfig("sat-1", "wheel_coulomb_friction", "normal", mean=0.002, std_deviation=0.001),
+            DispersionConfig("sat-1", "wheel_torque_bias", "uniform", bounds=[-0.005, 0.005])]
+        scenario.validate()
+        assert monte_carlo.run_monte_carlo(scenario, scenario.monte_carlo, tmp_path / folder) == []
+        return scenario, mcr.load(tmp_path / folder)
+
+    scenario, first = batch("first", 5)
+    _, again = batch("again", 5)
+    _, other = batch("other", 6)
+    assert all(len(drawn) == 6 for drawn in first.drawn) and first.drawn == again.drawn
+    assert all(value >= 0.0 for drawn in first.drawn for label, value in drawn.items() if "friction" in label)
+    assert all(a != b for a, b in zip(first.drawn[0].values(), other.drawn[0].values()))
+    replayed, _summary = monte_carlo.replay_case(scenario, tmp_path / "first", 1)
+    position = _position_at_kept_samples(replayed, "sat-1", first.time_s)
+    assert np.max(np.abs(position - first.positions["sat-1"][1])) <= 1e-6  # [m]
+    nominal, _summary = monte_carlo._fly(_initialized(_template_07_wheels()))
+    speeds = np.asarray(replayed.series["sat-1.rw_speeds"].data)
+    assert np.max(np.abs(speeds - np.asarray(nominal.series["sat-1.rw_speeds"].data))) > 1e-3  # [rad/s]
+
+
+def test_a_batch_without_a_wheel_bias_builds_no_bias_module():
+    """The torque bias module is built only for a batch with the bias: a
+    friction alone, and a plain run, keep the wheels' command as before."""
+    from spacemissionstudio.engine import monte_carlo
+
+    scenario = _template_07_wheels()
+    scenario.monte_carlo.dispersions = [DispersionConfig("sat-1", "wheel_coulomb_friction", "uniform",
+                                                         bounds=[0.001, 0.001])]
+    sim = monte_carlo._create_sim(scenario)
+    assert sim._spacemissionstudio_service.spacecraft_handles["sat-1"].wheel_torque_bias is None
+    assert not hasattr(sim, "get_wheel_bias_sat_1")

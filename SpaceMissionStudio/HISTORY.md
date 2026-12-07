@@ -23963,3 +23963,26 @@ keeps the nominal values. A spacecraft whose thrusters do not fly, and a
 force error on blow-down thrusters, are refused. On template 11 a
 seeded batch of two cases with eight thrusters gives the same sixteen
 drawn values twice, flies the same, and each case runs again to 1e-6 m.
+
+## Monte Carlo phase C, MC-C1c: reaction-wheel friction and torque bias (2026-12-07)
+
+On branch `feat/mc-phase-c`. Decision MC-46; the spike is §6.4 of the
+Monte Carlo plan.
+
+The friction went the same way as the thrusters: the wheel effector
+holds the factory's own wheel objects, so the Controller sets each
+wheel's `fCoulomb` and the run flies it.
+
+The bias was the harder half. Basilisk's wheel has no torque bias, so the
+app now puts a small module between the wheel command and the wheels, as
+it did for the density. Its first version had a quiet bug, which its own
+test found: a Basilisk message reader in Python hands back the source
+message's own payload, so adding the bias to it changed the flight
+software's command too, and the bias came out as zero in the comparison.
+The module now writes a fresh payload, and the test checks that the
+command stays as the flight software wrote it while the wheels apply the
+command plus the bias.
+
+On template 07, a seeded batch of two cases with three wheels gives the
+same six drawn values twice, each case runs again to 1e-6 m, and the
+wheel speeds of a case differ from the nominal run's.

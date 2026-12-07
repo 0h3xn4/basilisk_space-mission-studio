@@ -581,13 +581,49 @@ A thruster with `thrBlowDownCoeff` has a thrust from the tank pressure:
 `thrustBlowDownFactor` is that thrust over `MaxThrust`, so a scaled
 `MaxThrust` cancels out. Such a thruster is refused for a force error.
 
+### 6.4 C1 reaction-wheel friction and bias spike (2026-12-07)
+
+The fourth item of C1 (MC-36), backlog item MC-C1c. Decision: MC-46.
+
+**How the app builds wheels** (`engine/fsw.py` `build_reaction_wheels`).
+A spacecraft with `reaction_wheel` actuators and a flight software mode
+gets one `ReactionWheelStateEffector`, built by
+`simIncludeRW.rwFactory`, wheels in actuator order. `rwMotorTorque` turns
+the control torque into one torque per wheel (`ArrayMotorTorqueMsg`) and
+the effector reads it at `rwMotorCmdInMsg`; with magnetic momentum
+management, `mtbMomentumManagement` writes that command instead.
+
+**The friction path.** `RWConfigPayload` has `fCoulomb` [N*m],
+`fStatic`, `betaStatic` and `cViscous`. The effector keeps
+`ReactionWheelData`, a vector of `shared_ptr<RWConfigPayload>`: the
+factory's own objects. The Controller's path
+`get_wheels_<name>().ReactionWheelData[i].fCoulomb` sets the value that
+flies (checked by a script, as for the thrusters). The flight software's
+`RWArrayConfigMsg` holds no friction.
+
+**The bias path.** `RWConfigPayload` has no bias on the motor torque. A
+small Python module, `engine/wheel_torque_bias.py` (priority 21, just
+before the wheel effector at 20), reads the command and writes a copy
+with a constant torque added per wheel; the effector reads the copy. The
+effector runs before the flight software in a step, so it read the
+previous step's command before and reads the previous step's command
+plus the bias now: the timing does not change. A first version changed
+the reader's payload in place: the reader returns the command message's
+own payload, so the flight software's command itself became biased. The
+module now writes a new payload; a test checks that the command stays
+unbiased.
+
+**What is not dispersed.** The static (Stribeck) and the viscous
+friction: the Coulomb friction is the term every wheel has, and the other
+two are zero in every template.
+
 ## 7. File format changes, per phase
 
 | Phase | Scenario file | Batch summary | Other outputs | CLI and API |
 |---|---|---|---|---|
 | A | Schema 6: `monte_carlo.requirements` (optional). Version-only migration. | Format 1 kept; optional keys `outcomes`, `outcome_units`, `requirements`, `failed_drawn`. | Runs CSV: outcome and status columns. Run record: `monte_carlo_case`. | `monte-carlo --case`, `--out-dir`; exit code 5; `api.monte_carlo_case`. |
 | B | Schema 7 (or 6, Q2): `monte_carlo.seed`; thermal Monte Carlo `confidence`. | Optional `seed`; thermal limit counts. | The batch report (JSON, Markdown). | `--summarize`, `--report`, `--runs`, `--processes`. |
-| C | New dispersion quantities; `monte_carlo.outcomes`. Schema 8 (C-1): the dispersion `density_scale`, with an empty `spacecraft`. Version-only migration. Schema 9 (C-2, C-3): the dispersions `burn_magnitude_error`, `burn_direction_error`, `thruster_force_error` and `thruster_misalignment`. Version-only migration. | Reduced series per run. C-1: the drawn label `atmospheric density scale [-]`. C-2: the drawn labels `<name> burn <n> magnitude error [%]` and `<name> burn <n> direction error [deg]`. C-3: `<name> thruster <thruster> force error [%]` and `<name> thruster <thruster> misalignment [deg]`. | — | as needed. |
+| C | New dispersion quantities; `monte_carlo.outcomes`. Schema 8 (C-1): the dispersion `density_scale`, with an empty `spacecraft`. Version-only migration. Schema 9 (C-2, C-3): the dispersions `burn_magnitude_error`, `burn_direction_error`, `thruster_force_error`, `thruster_misalignment`, `wheel_coulomb_friction` and `wheel_torque_bias`. Version-only migration. | Reduced series per run. C-1: the drawn label `atmospheric density scale [-]`. C-2: the drawn labels `<name> burn <n> magnitude error [%]` and `<name> burn <n> direction error [deg]`. C-3: `<name> thruster <thruster> force error [%]` and `<name> thruster <thruster> misalignment [deg]`. C-4: `<name> wheel <wheel> Coulomb friction [N*m]` and `<name> wheel <wheel> torque bias [N*m]`. | — | as needed. |
 
 **Why each change.** A requirement belongs to the scenario, so it is
 shared and kept with the dispersions it is judged against. A version

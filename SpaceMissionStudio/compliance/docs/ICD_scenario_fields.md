@@ -155,7 +155,7 @@ One dispersed quantity for one spacecraft in a Monte Carlo batch, or for the atm
 | `quantity` | str | `required` | one of DISPERSION_QUANTITIES |
 | `kind` | str | `required` | one of DISPERSION_KINDS_BY_QUANTITY[quantity] |
 | `bounds` | list / None | `None` | [lo, hi] in the quantity's unit (User Manual section 10) |
-| `mean` | float / None | `None` | required for "normal" on dry_mass_kg, drag_coeff, srp_coeff, density_scale, burn_magnitude_error, thruster_force_error |
+| `mean` | float / None | `None` | required for "normal" on dry_mass_kg, drag_coeff, srp_coeff, density_scale, burn_magnitude_error, thruster_force_error, wheel_coulomb_friction, wheel_torque_bia |
 | `std_deviation` | float / None | `None` | 1-sigma in the quantity's unit (User Manual section 10) |
 | `element_spread` | dict / None | `None` | "orbit_elements": {element key: spread} |
 | `angle_std_deg` | float / None | `None` | [deg] "inertia_kg_m2": 1-sigma rotation that mixes in off-diagonal terms |

@@ -46,6 +46,8 @@ runs stay in the folder, and **Results › Monte Carlo** opens on them.
 | `burn_direction_error` | The direction of each burn of the spacecraft: 1-sigma turn about each axis across it [deg] | normal |
 | `thruster_force_error` | The maximum thrust of each thruster of the spacecraft [%], added to it | normal, uniform |
 | `thruster_misalignment` | The direction of each thruster of the spacecraft: 1-sigma turn about each axis across it [deg] | normal |
+| `wheel_coulomb_friction` | The Coulomb friction of each reaction wheel of the spacecraft [N m] | normal, uniform |
+| `wheel_torque_bias` | A constant torque added to each reaction wheel's command [N m] | normal, uniform |
 
 The inertia and the body rate need **Full attitude**. The coefficients
 need drag or solar pressure on.
@@ -102,6 +104,18 @@ run.
   thrust follows the tank pressure.
 - The **Runs** table shows one value per thruster, for example "sat-1
   thruster thr-3 misalignment [deg]".
+
+**The wheel errors** are the friction and a torque bias of each reaction
+wheel of a spacecraft. Each wheel draws its own values, once per run.
+
+- The friction is the wheel's Coulomb friction torque in N m. The draw
+  replaces the value of the wheel's settings. It cannot be below 0.
+- The torque bias is added to the torque that the flight software
+  commands. The wheel still applies its own torque limit.
+- The wheels must fly: reaction wheel actuators with a flight software
+  mode.
+- The **Runs** table shows one value per wheel, for example "sat-1 wheel
+  rw-2 torque bias [N*m]".
 
 ## State a requirement
 

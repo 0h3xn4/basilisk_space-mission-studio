@@ -3216,3 +3216,16 @@ No existing test changed. New tests:
   would change nothing is refused.
 - `tests/gui/test_monte_carlo_editor.py`:
   `test_a_thruster_error_starts_at_no_error_and_shows_its_unit`.
+
+## Monte Carlo phase C, MC-C1c: reaction-wheel friction and torque bias (2026-12-07)
+
+No existing test changed. New tests:
+- `tests/test_monte_carlo.py`:
+  `test_the_drawn_wheel_friction_and_bias_reach_the_wheels`,
+  `test_a_seeded_batch_draws_the_same_wheel_errors_again_and_they_change_the_wheels`
+  and `test_a_batch_without_a_wheel_bias_builds_no_bias_module`.
+- `tests/test_scenario_schema.py`: a wheel error validates and
+  round-trips; a badly formed one, or one that would change nothing, is
+  refused.
+- `tests/gui/test_monte_carlo_editor.py`:
+  `test_a_wheel_error_starts_at_no_error_and_shows_its_unit`.

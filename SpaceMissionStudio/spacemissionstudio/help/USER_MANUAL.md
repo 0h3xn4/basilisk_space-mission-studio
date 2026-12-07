@@ -2959,6 +2959,8 @@ full atmosphere):
 | `burn_direction_error` | the direction of each burn of the spacecraft: a turn about each of the two axes across the commanded direction, 1-sigma [°]: drawn again for each burn | normal (1-sigma) |
 | `thruster_force_error` | the maximum thrust of each thruster of the spacecraft, as % added to it: each thruster draws its own, once per run | normal, uniform |
 | `thruster_misalignment` | the direction of each thruster of the spacecraft: a turn about each of the two axes across it, 1-sigma [°]: each thruster draws its own, once per run | normal (1-sigma) |
+| `wheel_coulomb_friction` | the Coulomb friction torque of each reaction wheel of the spacecraft [N·m], in place of its configured `fCoulomb`: each wheel draws its own, once per run | normal, uniform |
+| `wheel_torque_bias` | a constant torque [N·m] added to each reaction wheel's commanded torque: each wheel draws its own, once per run | normal, uniform |
 
 The rules:
 
@@ -2987,6 +2989,11 @@ The rules:
   propellant flow together. A thruster with `thrBlowDownCoeff` cannot
   take a force error. The Runs table shows "sat-1 thruster thr-1 force
   error [%]" and "sat-1 thruster thr-1 misalignment [deg]".
+- A wheel error needs reaction wheels that fly (reaction wheel
+  actuators with a flight software mode). A friction cannot be below 0;
+  a bias can. The wheels still apply their own torque limit to the
+  biased command. The Runs table shows "sat-1 wheel rw-1 Coulomb
+  friction [N*m]" and "sat-1 wheel rw-1 torque bias [N*m]".
 - The Runs table shows the error of each executed burn. The burns have
   numbers in the order of the run: "sat-1 burn 1 magnitude error [%]",
   "sat-1 burn 1 direction error [deg]". A run that fails before a burn
