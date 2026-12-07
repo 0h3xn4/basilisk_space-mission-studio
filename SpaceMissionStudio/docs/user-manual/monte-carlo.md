@@ -272,13 +272,22 @@ its data files, so the app does not check them for its cases.
 spacemissionstudio monte-carlo spacemissionstudio/scenarios/templates/25_monte_carlo_orbit_and_drag_dispersions.json --archive-dir mc
 spacemissionstudio monte-carlo spacemissionstudio/scenarios/templates/25_monte_carlo_orbit_and_drag_dispersions.json --archive-dir mc --case 7 --out-dir case7
 spacemissionstudio monte-carlo spacemissionstudio/scenarios/templates/37_monte_carlo_requirements_and_sensitivity.json --archive-dir mc37 --runs 60 --processes 4 --report mc37.md
+spacemissionstudio monte-carlo spacemissionstudio/scenarios/templates/37_monte_carlo_requirements_and_sensitivity.json --archive-dir mc37 --add-cases 40
 spacemissionstudio monte-carlo --summarize mc37 --csv runs.csv --report mc37.json
 python3 examples/monte_carlo_spread.py --runs 20 --archive mc_out
 ```
 
 `monte-carlo` prints the batch seed (when one is set), the range of each
 outcome, the requirements, the outcome statistics and the ten strongest
-correlations. [Use the command line](command-line.md#check-and-run)
+correlations. Under the requirements, **Convergence** gives each
+requirement's estimate and bound after a quarter, a half, three
+quarters and all of the cases. Its last column gives the runs needed to
+show the requirement met, if no more runs fail.
+
+Too few runs to show a requirement met? `--add-cases M` adds M cases to
+the batch in `--archive-dir`. Each new case draws what a bigger batch
+draws for it, so the result is the same as one batch of all the cases.
+The scenario must be unchanged since the batch. [Use the command line](command-line.md#check-and-run)
 gives each option. It exits with status 3 when a run failed, else 5 when
 a requirement with an allowed probability is not shown met
 ([Exit codes](command-line.md#exit-codes)).

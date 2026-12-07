@@ -54,17 +54,6 @@ The absolute, relative and mean performance errors measured from a run's attitud
 More dispersions and outcomes (`docs/developer/monte-carlo-plan.md` section 6; about 47 hours with the spikes), in the owner's order (MC-36). Each slice starts with its spike; the atmospheric density is done.
 
 - **In progress** (branch feat/mc-phase-c, 2026-12-07) — the
-  weekly run skips it. **MC-C3: Monte Carlo phase C: convergence and more cases.** About 4
-  hours. After: MC-C2. Goal: Spike first (1 h): adding cases when
-  Basilisk numbers cases from 0 (`runInitialConditions`, or a second
-  batch merged by case number). The running estimate and bound against
-  the number of runs; "add M cases". Files: `engine/monte_carlo.py`,
-  `engine/monte_carlo_statistics.py`. Tests:
-  `tests/test_monte_carlo_statistics.py`. Done when: the tests above
-  pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated.
-
-- **In progress** (branch feat/mc-phase-c, 2026-12-07) — the
   weekly run skips it. **MC-C4: Monte Carlo phase C: envelopes over time.** About 3 hours.
   After: MC-C3. Goal: Spike first (30 min). Percentile bands of a
   retained series over time (the thermal and operations batches first).
@@ -1167,6 +1156,11 @@ About 176 hours. Python overrides only from installed plugins (TR-5).
 
 ## Later
 
+- **Monte Carlo: add cases and see the convergence in the window.**
+  MC-C3 (decision MC-49) adds `monte-carlo --add-cases` and the
+  convergence on the command line. An "Add cases..." command on Results ›
+  Monte Carlo and a plot of each requirement's estimate and bound
+  against the number of cases.
 - **Monte Carlo custom outcomes: the series from a list.** The Monte
   Carlo page's Custom outcomes form takes a typed series name (decision
   MC-48). A list of the series that the spacecraft records, to pick
@@ -1237,6 +1231,11 @@ owner has answered the plan's open questions.
   **Export...** writes the Copy JSON record (the trace and the series'
   lineage) to a `.json` file in a worker; Back is at the top of the
   panel.
+- **MC-C3: Monte Carlo phase C: convergence and more cases.** Done on
+  `feat/mc-phase-c` at `COMMIT` (2026-12-07, decision MC-49).
+  `monte-carlo --add-cases M` adds cases N to N + M - 1, each with its
+  own draws; the command line prints each requirement's convergence and
+  the runs to show it met. Golden files unchanged.
 - **MC-C1d: Monte Carlo phase C: propellant load and centre of mass.**
   Done on `feat/mc-phase-c` at `ec45813` (2026-12-07, decision MC-47).
   `propellant_mass_kg` sets the fuel tank's starting load;

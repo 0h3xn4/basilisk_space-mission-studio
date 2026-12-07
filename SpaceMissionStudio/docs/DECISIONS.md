@@ -9215,3 +9215,42 @@ work ran without questions. The scenario file stays at version 9
     series is typed, not picked from a list: the series of a run are
     known only when the run is built. A new outcome is the largest body
     rate of the first spacecraft, a series that every run records.
+
+## Monte Carlo phase C, convergence and more cases, MC-C3 (2026-12-07)
+
+Item C3 of phase C, the backlog item MC-C3. The spike is §6.7 of
+[`developer/monte-carlo-plan.md`](developer/monte-carlo-plan.md). The
+work ran without questions. The scenario file does not change. The
+golden files are byte-identical.
+
+- **Decision MC-49: cases are added with their own index; the
+  convergence is per requirement.**
+  - `engine.monte_carlo.add_cases` runs cases N to N + M - 1 of a batch
+    with a Controller whose `generateSims` adds N to each index. **Why:**
+    Basilisk seeds a case from its index alone, so each added case
+    draws what a batch of N + M cases draws for it, with or without a
+    batch seed. A test compares two plus two cases with four.
+  - The batch must be of the scenario as it is: the SHA-256 in its
+    `archive.provenance.json` is the scenario's. N is the provenance's
+    `monte_carlo_settings.num_runs`. **Why:** cases drawn from another
+    scenario are not the same batch.
+  - The cases run in `.adding-cases` inside the batch folder, then move
+    in; the message files are joined with pandas. **Why:** the
+    Controller empties its archive folder first. A hidden folder keeps
+    an interrupted addition from making the batch folder "other".
+  - The provenance is written again for N + M cases. `added_cases`
+    lists each addition; `created_utc` stays the first batch's.
+  - The command line has `monte-carlo SCENARIO --archive-dir DIR
+    --add-cases M` (not with `--runs`, `--case` or `--overwrite`;
+    `--processes` applies). The window has no command to add cases.
+    **Why:** the slice names the engine and the statistics; a GUI
+    command and a convergence plot are in "Later".
+  - `monte_carlo_statistics.requirement_convergence` gives, for each
+    case in case order, the N, k, estimate and bound of a requirement on
+    the cases up to it, with the rules of `evaluate`. The command line
+    prints the points at a quarter, a half, three quarters and all of
+    the cases (`convergence_table`).
+  - `runs_to_show(p, c, k)`: the fewest evaluated runs with the exact
+    bound at or below p, with k runs not met. **Why:** this is the
+    number a user needs to choose M. It assumes that no more runs fail,
+    and the table says so in its title.

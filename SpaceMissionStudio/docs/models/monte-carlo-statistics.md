@@ -399,6 +399,16 @@ parameters:
   references).
 - **The command line** (`monte-carlo`, and `--summarize`) prints the
   statistics table and the ten strongest correlations.
+- **Convergence** (plan C3, decision MC-49;
+  `monte_carlo_statistics.requirement_convergence`). Each requirement
+  is judged on the first n cases, in case order, for each n up to the
+  number of cases. The
+  rules are those of `evaluate`: a crashed case counts as not met, and
+  a case without the outcome is not evaluated. The command line prints
+  the points at a quarter, a half, three quarters and all of the cases.
+  `runs_to_show(p, c, k)` is the fewest evaluated runs whose exact
+  bound with k runs not met is at or below p. Without a failure it is
+  ceil(ln(1 - c) / ln(1 - p)): 299 runs for c = 0.95 and p = 0.01.
 
 ## Not covered
 

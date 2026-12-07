@@ -676,6 +676,44 @@ batch's `outcome_units`. The app knows the series only when it builds a
 run. So the schema checks only the form of an outcome. A run without the
 series has no value (logged, and "not evaluated" for a requirement).
 
+### 6.7 C3 convergence and more cases spike (2026-12-07)
+
+Backlog item MC-C3. Decision: MC-49.
+
+**How Basilisk numbers and seeds a case.** In Basilisk 2.12.0,
+`Controller.generateSims` gives each case its index and its file name
+`run<index>`. `SimulationExecutor` seeds NumPy and `random` with the
+index times 10 before it builds the case. With a batch seed,
+`engine/monte_carlo.py` `_reseed` reads that index back and reseeds from
+the batch seed and the index. So the draws of a case depend only on its
+index, not on the size of the batch.
+
+**Why not `runInitialConditions`.** It runs cases again from their
+`run<N>.json`: it can repeat a case, not draw a new one.
+
+**Why not a second batch merged by case number.** A second batch
+numbers its cases from 0 again. Its case 0 draws what case 0 of the
+first batch drew.
+
+**The design.** A subclass of the Controller adds an offset to the case
+indices in `generateSims`. It runs cases N to N + M - 1 in a hidden
+folder inside the batch folder, because `executeSimulations` empties its
+archive folder first. Then the run files move into the batch folder.
+
+The message files of the data writer (pandas tables by run and
+component) are joined. The summary and `archive.provenance.json` are
+written again for N + M cases. The provenance lists the addition
+(`added_cases`).
+
+**The failed cases.** Run one by one, the Controller reports a failed
+case by its loop position. From a pool of processes, it reports the
+index of the case. `_execute_batch` turns both into case numbers.
+
+**Convergence.** `monte_carlo_statistics.requirement_convergence` judges
+a requirement on the first n cases for each n, with the rules of
+`monte_carlo_requirements.evaluate`. `runs_to_show` gives the fewest
+runs whose exact bound is at or below the allowed probability.
+
 ## 7. File format changes, per phase
 
 | Phase | Scenario file | Batch summary | Other outputs | CLI and API |

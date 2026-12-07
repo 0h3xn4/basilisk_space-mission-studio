@@ -1948,3 +1948,65 @@ def test_a_batch_keeps_its_custom_outcomes_and_judges_a_requirement_on_them(tmp_
     assert batch.outcomes[0]["sat-1.peak_wheel_speed"] != batch.outcomes[1]["sat-1.peak_wheel_speed"]
     [judged] = requirements.evaluate(batch)
     assert (judged.outcome, judged.unit, judged.evaluated, judged.not_met) == ("peak_wheel_speed", "rad/s", 2, 0)
+
+
+def _mass_batch(seed=None):
+    """A short batch of four cases with a dispersed dry mass and the given batch seed."""
+    scenario = _short(_scenario(), num_runs=4, seed=seed)
+    scenario.monte_carlo.dispersions = [DispersionConfig(spacecraft="sat-1", quantity="dry_mass_kg", kind="uniform",
+                                                         bounds=[90.0, 110.0])]  # [kg]
+    return scenario
+
+
+@pytest.mark.parametrize("seed", [None, 7])
+def test_added_cases_draw_what_a_bigger_batch_draws(tmp_path, seed):
+    """Two cases, then two cases added (Monte Carlo plan C3, decision
+    MC-49), give the batch that four cases in one go give: the same draws
+    per case, the same summary, the message files joined; the provenance
+    lists the addition. With Basilisk's own seeding and with a batch seed."""
+    import dataclasses
+    import json
+
+    import pandas as pd
+
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+    from spacemissionstudio.engine.monte_carlo import ADDED_CASES_KEY, add_cases, run_monte_carlo
+
+    scenario = _mass_batch(seed)
+    assert run_monte_carlo(scenario, scenario.monte_carlo, tmp_path / "whole") == []
+    assert run_monte_carlo(scenario, dataclasses.replace(scenario.monte_carlo, num_runs=2), tmp_path / "grown") == []
+    assert add_cases(scenario, tmp_path / "grown", 2) == []
+
+    whole, grown = mcr.load(tmp_path / "whole"), mcr.load(tmp_path / "grown")
+    assert grown.runs == whole.runs == [0, 1, 2, 3]
+    assert grown.drawn == whole.drawn
+    assert len({row["sat-1 dry mass [kg]"] for row in grown.drawn}) == 4
+    for case in range(4):
+        assert (json.loads((tmp_path / "grown" / f"run{case}.json").read_text())
+                == json.loads((tmp_path / "whole" / f"run{case}.json").read_text()))
+    messages = pd.read_pickle(tmp_path / "grown" / "sat-1.scState.r_BN_N.data")  # noqa: S301 -- this test's own
+    assert sorted({int(run) for run, _ in messages.columns}) == [0, 1, 2, 3]
+    record = json.loads((tmp_path / "grown" / "archive.provenance.json").read_text())
+    assert record["monte_carlo_settings"]["num_runs"] == 4
+    assert [(a["first_case"], a["count"]) for a in record[ADDED_CASES_KEY]] == [(2, 2)]
+    assert mcr.folder_state(tmp_path / "grown") == "batch"
+
+
+def test_cases_are_added_only_to_a_batch_of_the_same_scenario(tmp_path):
+    """A changed scenario, a folder without a batch, or no case to add is
+    refused, and nothing is run."""
+    import dataclasses
+
+    from spacemissionstudio.engine.monte_carlo import MonteCarloError, add_cases, run_monte_carlo
+
+    scenario = _mass_batch()
+    with pytest.raises(MonteCarloError, match="no Monte Carlo batch"):
+        add_cases(scenario, tmp_path / "empty", 2)
+    assert run_monte_carlo(scenario, dataclasses.replace(scenario.monte_carlo, num_runs=1), tmp_path / "b") == []
+    with pytest.raises(MonteCarloError, match="at least 1"):
+        add_cases(scenario, tmp_path / "b", 0)
+    changed = _mass_batch()
+    changed.spacecraft[0].dry_mass_kg = 101.0  # [kg]
+    with pytest.raises(MonteCarloError, match="another scenario"):
+        add_cases(changed, tmp_path / "b", 1)
+    assert sorted(p.name for p in (tmp_path / "b").glob("run*.data")) == ["run0.data"]

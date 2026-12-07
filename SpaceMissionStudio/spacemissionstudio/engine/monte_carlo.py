@@ -262,6 +262,7 @@ import logging
 import pickle  # noqa: S403 -- reads back only the archive this same call wrote (security analysis S-04)
 import random
 import re
+import shutil
 from pathlib import Path
 
 import math
@@ -285,7 +286,7 @@ from Basilisk.utilities.MonteCarlo.RetentionPolicy import RetentionPolicy
 from .. import output_provenance
 from ..config import models, registry
 from ..schema.command import runs_sequence, script_blocks
-from ..schema.scenario import (BURN_DISPERSION_QUANTITIES, MIN_BURN_MAGNITUDE_ERROR_PCT, THRUSTER_DISPERSION_QUANTITIES,
+from ..schema.scenario import (BURN_DISPERSION_QUANTITIES, MAX_MONTE_CARLO_RUNS, MIN_BURN_MAGNITUDE_ERROR_PCT, THRUSTER_DISPERSION_QUANTITIES,
                                WHEEL_DISPERSION_QUANTITIES, DispersionConfig, MonteCarloConfig, Scenario, SimSettings,
                                burn_error_refusal, density_scale_refusal, propellant_refusal, thruster_error_refusal,
                                usable_thread_count, wheel_error_refusal)
@@ -1107,10 +1108,46 @@ def run_monte_carlo(scenario: Scenario, mc_config: MonteCarloConfig, archive_dir
         # module's usual "ERROR: ..." + specific exit code convention.
         raise MonteCarloError(f"could not create Monte Carlo archive directory {archive_dir}: {exc}") from exc
 
-    controller = Controller()
+    failures = _execute_batch(scenario, mc_config, archive_dir, mc_config.num_runs, allow_scripts)
+    try:
+        batch = collect_batch(scenario, archive_dir, mc_config.num_runs, failures, mc_config.seed)
+        if batch.runs:
+            monte_carlo_results.save(batch, archive_dir)
+    except Exception:  # noqa: BLE001 -- the batch itself ran; a summary problem must not lose that
+        _logger.exception("Monte Carlo batch finished, but its summary could not be written")
+    try:
+        output_provenance.write_sidecar(archive_dir / "archive", archive_record(scenario, scenario_file,
+                                                                             mc_config.seed, mc_config))
+    except OSError as exc:
+        raise MonteCarloError(f"could not write the batch's provenance in {archive_dir}: {exc}") from exc
+    return failures
+
+
+class _CaseOffsetController(Controller):
+    """Basilisk's Controller, numbering its cases from ``first_case``
+    instead of 0 (Monte Carlo plan C3, decision MC-49). Basilisk 2.12.0
+    gives each case its index in ``generateSims``; the worker seeds the
+    case's generators from that index alone (``SimulationExecutor``:
+    ``np.random.seed(index * 10)``, and :func:`_reseed` with a batch seed),
+    and names its files ``run<index>``. So cases N to N + M - 1 run here
+    draw exactly what a batch of N + M cases draws for them."""
+
+    first_case = 0
+
+    def generateSims(self, simNumList):  # noqa: N802 -- Basilisk's name
+        return super().generateSims([int(i) + self.first_case for i in simNumList])
+
+
+def _execute_batch(scenario: Scenario, mc_config: MonteCarloConfig, archive_dir: Path, count: int,
+                   allow_scripts: bool, first_case: int = 0) -> list[int]:
+    """Run cases ``first_case`` to ``first_case + count - 1`` of the batch
+    with Basilisk's Controller into ``archive_dir`` (which the Controller
+    empties first). Returns the failed cases by their case number."""
+    controller = _CaseOffsetController()
+    controller.first_case = first_case
     controller.setSimulationFunction(functools.partial(_create_sim, scenario, data_folders(), mc_config.seed))
     controller.setExecutionFunction(functools.partial(_execute_sim, allow_scripts=allow_scripts))
-    controller.setExecutionCount(mc_config.num_runs)
+    controller.setExecutionCount(count)
     controller.setShouldDisperseSeeds(True)
     threads = usable_thread_count(mc_config.thread_count)
     if threads < mc_config.thread_count:
@@ -1135,15 +1172,116 @@ def run_monte_carlo(scenario: Scenario, mc_config: MonteCarloConfig, archive_dir
         failures = controller.executeSimulations()
     except Exception as exc:  # noqa: BLE001 -- report ANY batch-level failure with a specific message
         raise MonteCarloError(f"Monte Carlo batch execution failed: {exc}") from exc
+    if not first_case:
+        return list(failures)
+    # Basilisk 2.12.0 reports a failed case by its loop position when it runs
+    # the cases one by one, and by the case's index from a pool of processes
+    # (except when the pool itself fails: then by position). Both as case numbers:
+    if controller.numProcess == 1:
+        return sorted({int(f) + first_case for f in failures})
+    return sorted({int(f) if int(f) >= first_case else int(f) + first_case for f in failures})
+
+
+# The folder, inside the batch folder, that the added cases run in: the
+# Controller empties its archive folder first, so it cannot run in the
+# batch folder itself. Hidden, so an interrupted addition leaves the folder
+# a batch (monte_carlo_results.folder_state ignores hidden entries).
+ADDING_FOLDER = ".adding-cases"
+# The provenance key that lists each addition (decision MC-49).
+ADDED_CASES_KEY = "added_cases"
+
+
+def _merge_message_file(old: Path, new: Path) -> None:
+    """Join the added cases' columns of a message file of Basilisk's data
+    writer (a pandas DataFrame, columns (runNum, varIdx)) to the batch's
+    file. Both are this tool's own output (security analysis S-04)."""
+    import pandas as pd
+
+    joined = pd.concat([pd.read_pickle(old), pd.read_pickle(new)], axis=1)  # noqa: S301 -- see docstring
+    joined = joined.loc[:, ~joined.columns.duplicated(keep="last")].sort_index(axis=1)
+    joined.to_pickle(old)
+
+
+def batch_case_count(archive_dir: str | Path) -> int:
+    """How many cases the batch in ``archive_dir`` has: the number of runs
+    its provenance records (``monte_carlo_settings``). Raises
+    :class:`MonteCarloError` when the folder holds no batch with one."""
+    archive_dir = Path(archive_dir)
+    sidecar = archive_dir / "archive.provenance.json"
+    if monte_carlo_results.folder_state(archive_dir) != "batch" or not sidecar.is_file():
+        raise MonteCarloError(f"{archive_dir} holds no Monte Carlo batch of this version to add cases to")
     try:
-        batch = collect_batch(scenario, archive_dir, mc_config.num_runs, failures, mc_config.seed)
+        record = json.loads(sidecar.read_text(encoding="utf-8"))
+        return int(record["monte_carlo_settings"]["num_runs"])
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise MonteCarloError(f"could not read the number of cases from {sidecar}: {exc}") from exc
+
+
+def add_cases(scenario: Scenario, archive_dir: str | Path, count: int, allow_scripts: bool = False,
+              scenario_file: dict | None = None, thread_count: int | None = None) -> list[int]:
+    """Add ``count`` cases to the batch of ``scenario`` in ``archive_dir``
+    (Monte Carlo plan C3, decision MC-49): cases N to N + ``count`` - 1,
+    where N is the batch's number of cases. Each draws what a batch of
+    N + ``count`` cases draws for it (:class:`_CaseOffsetController`), so
+    the bigger batch is the same as one run in one go, its seed (or
+    Basilisk's own seeding) included.
+
+    The batch must be of this scenario, unchanged: its provenance's
+    ``scenario_sha256`` is the scenario's. The cases run in
+    :data:`ADDING_FOLDER`; their run files move into the batch folder, the
+    message files are joined, and the summary and provenance are written
+    again for N + ``count`` cases. The provenance lists each addition
+    (:data:`ADDED_CASES_KEY`). Returns the failed cases of the whole batch.
+    """
+    if not (isinstance(count, int) and count >= 1):
+        raise MonteCarloError(f"the number of cases to add must be at least 1, got {count!r}")
+    archive_dir = Path(archive_dir)
+    first = batch_case_count(archive_dir)
+    if first + count > MAX_MONTE_CARLO_RUNS:
+        raise MonteCarloError(f"the batch would have {first + count} cases; at most {MAX_MONTE_CARLO_RUNS} are "
+                              "allowed")
+    record = json.loads((archive_dir / "archive.provenance.json").read_text(encoding="utf-8"))
+    if record.get("scenario_sha256") != output_provenance.scenario_sha256(scenario):
+        raise MonteCarloError(f"the batch in {archive_dir} was run from another scenario, or from this one before "
+                              "a change: cases can be added only to a batch of the scenario as it is")
+    _check_script_consent(scenario, allow_scripts)
+    mc_config = dataclasses.replace(scenario.monte_carlo, num_runs=first + count,
+                                    thread_count=thread_count or scenario.monte_carlo.thread_count)
+    old_failed = []
+    if monte_carlo_results.has_summary(archive_dir):
+        try:
+            old_failed = [int(run) for run in monte_carlo_results.load(archive_dir).failed]
+        except monte_carlo_results.MonteCarloResultsError:
+            old_failed = []  # the runs without their file count as failed in collect_batch
+    adding = archive_dir / ADDING_FOLDER
+    try:
+        if adding.exists():
+            shutil.rmtree(adding)
+        new_failed = _execute_batch(scenario, mc_config, adding, count, allow_scripts, first_case=first)
+        for path in sorted(adding.iterdir()):
+            if path.name == "MonteCarlo.data" or not path.is_file():
+                continue  # the batch keeps its own archived Controller
+            target = archive_dir / path.name
+            if re.fullmatch(r"run\d+\.(data|json)", path.name) or not target.exists():
+                path.replace(target)
+            elif path.suffix == ".data":
+                _merge_message_file(target, path)
+        shutil.rmtree(adding, ignore_errors=True)
+    except OSError as exc:
+        raise MonteCarloError(f"could not add the cases to {archive_dir}: {exc}") from exc
+    failures = sorted(set(old_failed) | set(new_failed))
+    try:
+        batch = collect_batch(scenario, archive_dir, first + count, failures, mc_config.seed)
         if batch.runs:
             monte_carlo_results.save(batch, archive_dir)
-    except Exception:  # noqa: BLE001 -- the batch itself ran; a summary problem must not lose that
-        _logger.exception("Monte Carlo batch finished, but its summary could not be written")
+    except Exception:  # noqa: BLE001 -- the cases ran; a summary problem must not lose that
+        _logger.exception("Monte Carlo cases added, but the summary could not be written")
+    new_record = archive_record(scenario, scenario_file, mc_config.seed, mc_config)
+    new_record[ADDED_CASES_KEY] = [*record.get(ADDED_CASES_KEY, []),
+                                   {"first_case": first, "count": count, "added_utc": new_record["created_utc"]}]
+    new_record["created_utc"] = record.get("created_utc", new_record["created_utc"])
     try:
-        output_provenance.write_sidecar(archive_dir / "archive", archive_record(scenario, scenario_file,
-                                                                             mc_config.seed, mc_config))
+        output_provenance.write_sidecar(archive_dir / "archive", new_record)
     except OSError as exc:
         raise MonteCarloError(f"could not write the batch's provenance in {archive_dir}: {exc}") from exc
     return failures

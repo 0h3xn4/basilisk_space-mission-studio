@@ -12,6 +12,13 @@ fixes bugs.
 
 ### Added
 
+- **Grow a Monte Carlo batch, and watch it converge** (MC-C3).
+  `monte-carlo SCENARIO --archive-dir DIR --add-cases 50` adds 50 cases
+  to an existing batch. Each new case draws exactly what it would have
+  drawn in one bigger batch, so you can start small and add runs until
+  a requirement is shown met. The command also prints how each
+  requirement's estimate and bound settle as cases are added, and how
+  many runs it would take to show the requirement met.
 - **Your own Monte Carlo outcomes** (MC-C2). `monte_carlo.outcomes`
   turns any recorded series of a spacecraft into a per-run number: its
   minimum, maximum, mean, final value, or the largest length of the

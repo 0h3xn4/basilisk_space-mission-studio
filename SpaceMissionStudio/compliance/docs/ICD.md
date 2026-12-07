@@ -580,6 +580,7 @@ A Monte Carlo folder holds `archive.provenance.json`:
 | `rng_seeds` | A note that each run's seeds are in its `run<N>.json`. With a batch seed, the note also says that the batch reseeded each run first. |
 | `monte_carlo_seed` | The batch seed (`monte_carlo.seed`). Null for Basilisk's own seeding. |
 | `monte_carlo_settings` | What the batch ran with (table below). Absent in a batch made by 2.14.1 or earlier. |
+| `added_cases` | Optional. One entry per `monte-carlo --add-cases`: `first_case`, `count` and `added_utc`. `monte_carlo_settings` then gives the batch as it is now; `created_utc` stays the time of the first batch. Absent in a batch without an addition. |
 
 `monte_carlo_settings`:
 

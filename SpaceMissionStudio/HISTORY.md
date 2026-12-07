@@ -24048,3 +24048,26 @@ a run are known only when the run is built.
 The writing check also failed on the User Manual and the Monte Carlo
 plan (long sentences and paragraphs from the C1 and C2 spikes). They are
 split; the content is the same.
+
+## Monte Carlo phase C, MC-C3: convergence and more cases (2026-12-07)
+
+On branch `feat/mc-phase-c`. Decision MC-49; the spike is §6.7 of the
+Monte Carlo plan.
+
+A batch that was too small to show a requirement met had to run again
+from the start, with more cases. Now `monte-carlo --add-cases M` grows
+it. The spike found that Basilisk seeds each case from its index alone.
+So a Controller that numbers its cases from N draws, for case N + i,
+exactly what a bigger batch draws for it. A test runs two cases, adds
+two, and compares the four with a batch of four in one go: the same
+draws, the same summary, with Basilisk's seeding and with a batch seed.
+
+One trap was in Basilisk: `executeSimulations` empties its archive
+folder before it starts. The added cases therefore run in a hidden
+folder inside the batch folder and move in afterwards. Another: the
+Controller reports a failed case by its loop position when it runs the
+cases one by one, but by the case index from a pool of processes.
+
+The command line now prints the convergence of each requirement: the
+estimate and the bound after a quarter, a half, three quarters and all
+of the cases, and the runs needed to show it met.

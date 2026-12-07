@@ -3291,3 +3291,18 @@ No existing test changed. New tests:
 - New tests in `tests/gui/test_monte_carlo_editor.py`:
   `test_the_group_keeps_the_custom_outcomes_and_offers_them_to_a_requirement`
   and `test_a_custom_outcome_is_added_edited_and_removed_through_its_form`.
+
+## Monte Carlo phase C, MC-C3: convergence and more cases (2026-12-07)
+
+No existing test changed. New tests:
+- `tests/test_monte_carlo_statistics.py`:
+  `test_the_running_estimate_and_bound_follow_the_cases_in_order`,
+  `test_the_runs_to_show_a_requirement_met_are_the_fewest_with_the_bound_below`
+  and `test_the_convergence_table_gives_quarters_and_the_runs_needed`.
+- `tests/test_monte_carlo.py`:
+  `test_added_cases_draw_what_a_bigger_batch_draws` (with and without a
+  batch seed) and
+  `test_cases_are_added_only_to_a_batch_of_the_same_scenario`.
+- `tests/test_cli.py`:
+  `test_add_cases_with_flags_that_do_not_go_with_it_is_a_usage_error`
+  and `test_add_cases_grows_the_batch_and_prints_the_convergence`.
