@@ -44,7 +44,7 @@ with its own issue and DRD.
 | [Software Verification Report](SMS-SVR.pdf) | SMS-SVR | 10 | The results of the verification |
 | [Software Reuse File](SMS-SRF.pdf) | SMS-SRF | 10 | The software that the app reuses, its evaluation and the corrective actions |
 | [Software Product Assurance Milestone Report](SMS-SPAMR.pdf) | SMS-SPAMR | 7 | The product assurance status: the verification, the standards, the metrics and the tests |
-| [Software Release Document](SMS-SRelD.pdf) | SMS-SRelD | 68 | The contents, known problems and records of each release |
+| [Software Release Document](SMS-SRelD.pdf) | SMS-SRelD | 69 | The contents, known problems and records of each release |
 
 ## How they are kept current
 
