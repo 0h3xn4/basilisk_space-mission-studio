@@ -633,8 +633,8 @@ What to look at:
 - Run it in Monte Carlo mode (the mode beside Run): about a minute in one process.
 - Requirements tab: R-ALT-01 (lowest altitude at least 389 km, 90 % confidence) is met: no run is \
 below, and the bound, 0.074, is under the allowed 0.1.
-- R-DECAY-01 (at most 19 m of semi-major axis lost) has no allowed probability: 2 of 30 runs lose \
-more, an estimate of 0.067 with a bound of 0.17.
+- R-DECAY-01 (at most 19 m of semi-major axis lost) has no allowed probability: 1 of 30 runs loses \
+more, an estimate of 0.033 with a bound of 0.12.
 - Statistics: each outcome's percentiles and its distribution over the runs.
 - Sensitivity: the drag coefficient drives the decay (rank correlation about -0.9); the dry mass, \
 5 % 1-sigma, much less (about +0.3, which 30 runs can give by chance).
@@ -787,14 +787,14 @@ satellite at 400 km for 110 days from 1 January 2030, orbit only, with drag from
 What to look at:
 - Mean semi-major axis: it falls about 9.2 km in the 110 days.
 - Environment > Solar activity: Conservative, MSFC's 95th percentile (ESA AD10's case for operations).
-- In early 2030 that is F10.7 about 78 and Ap about 15, from NASA MSFC's prediction of November 2026, \
+- In early 2030 that is F10.7 about 78 and Ap about 15, from NASA MSFC's prediction of December 2026, \
 which the app ships.
 - Basilisk's clock holds about 104 days. The run is two simulations, 90 days and then 20, chained into one: \
 the plots go on past day 90 and day 104 without a step.
 - The Log names the space-weather files the run used.
 
 Try changing:
-- Solar activity Low (5th percentile): the orbit falls about 6.0 km; Nominal (50th), about 7.5 km.
+- Solar activity Low (5th percentile): the orbit falls about 6.0 km; Nominal (50th), about 7.4 km.
 - Source local_file and Local file: your own CelesTrak space-weather file (.txt or .csv).
 - Duration 400 days: five segments; set Record every to keep the results small.
 

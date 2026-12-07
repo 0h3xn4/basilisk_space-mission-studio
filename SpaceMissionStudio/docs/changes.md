@@ -17,6 +17,114 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-07: NASA MSFC's December 2026 prediction (SRelD K-55, decision SW-1)
+
+**Drag after CelesTrak's daily forecast changes: lifetimes most, runs
+in 2030 slightly. Template 45's description and its two scenario hashes
+change, and so do template 37's.** By the owner's decision of 2026-12-07, the bundled
+solar-cycle prediction is now NASA MSFC's December 2026 issue
+(`dec2026f10-prd.txt`). It replaces the November 2026 issue. Drag uses
+the prediction only after the end of CelesTrak's daily forecast
+(2027-01-19 in the bundled file). Thus these outputs change:
+
+- the lifetime over a year, which always goes into 2027 or later;
+- the runs of the templates that start in 2030 (they warn "space
+  weather uses MSFC's prediction");
+- the note that names the file, in the warnings and in the disposal
+  notes of the budget.
+
+The December table starts in June 2026 (November's started in May) and
+ends in October 2041, as before. It differs from November's from June
+2026 to November 2031. In those months it is a little lower in most
+months (the 50th-percentile F10.7 is lower in 48 months from 2027 and
+higher in none; the 50th-percentile Ap is lower in 57 and higher in
+none). Thus the orbits decay a little more slowly. From December 2031
+the two tables are the same. In the runs, the mean semi-major axis
+moves by 0.33 m at most over the regression span. The attitude,
+actuator, thermal and operations outputs that respond to drag move by
+small amounts.
+
+| Month | November 2026 issue | December 2026 issue |
+|---|---|---|
+| June 2027, 50th percentile, F10.7 | 104.3 sfu | 103.9 sfu |
+| January 2030, 50th percentile, F10.7 / Ap | 74.1 sfu / 11.3 | 74.0 sfu / 10.8 |
+| January 2030, 95th percentile, F10.7 / Ap | 78.7 sfu / 15.9 | 78.7 sfu / 15.5 |
+
+| Template, spacecraft, drag coefficient | Output | Before | After |
+|---|---|---|---|
+| 18 LEO station keeping, leo-sat-1, its own | lifetime | 28307905.3 s (327.6 days) | 28600238.2 s (331.0 days) |
+| 18 LEO station keeping, leo-sat-1, Cd 2.2 | perigee after a year | 319.760 km | 321.686 km |
+| 44 Monte Carlo attitude, sat-1, Cd 2.2 | lifetime | 26914547.0 s (311.5 days) | 27138691.1 s (314.1 days) |
+| 44 Monte Carlo attitude, sat-1, its own | lifetime | 19854714.0 s (229.8 days) | 20067441.9 s (232.3 days) |
+| 25 Monte Carlo orbit and drag, sat-1, its own | perigee after a year | 359.864 km | 360.326 km |
+| 21 disturbance torques, rods-off, its own | perigee after a year | 416.030 km | 416.408 km |
+| 08 mission sequence orbit raise, sat-1, its own | perigee after a year | 378.598 km | 378.714 km |
+| 22 starter first LEO satellite, my-sat, Cd 2.2 | perigee after a year | 536.416 km | 536.428 km |
+| 04 Walker constellation, leo-01-01, Cd 2.2 | perigee after a year | 688.559 km | 688.560 km |
+| 18 LEO station keeping, leo-sat-1 | run: mean semi-major axis change | 5599.596 m | 5599.926 m |
+| 21 disturbance torques, rods-off | run: mean semi-major axis change | -10.321 m | -10.169 m |
+| 25 Monte Carlo orbit and drag, sat-1 | run: mean semi-major axis change | -3.811 m | -3.662 m |
+| 45 solar activity past 104 days, sat-1 (95th) | run: mean semi-major axis change | -17.136 m | -17.042 m |
+| 05 formation flying phasing, chief-1 | run: mean semi-major axis change | -0.373 m | -0.368 m |
+| 22 starter first LEO satellite, my-sat | run: mean semi-major axis change | 4.763 m | 4.774 m |
+| 29 ROE formation helix, chief-1 | run: mean semi-major axis change | -1.435 m | -1.422 m |
+| 44 Monte Carlo attitude, sat-1 | batch: 1-sigma at the end, along-track / radial | 0.791 m / 0.731 m | 0.783 m / 0.722 m |
+
+Outside the regression baseline:
+
+| Case | Output | Before | After |
+|---|---|---|---|
+| `spacemissionstudio lifetime` on template 22 | re-entry | 2047-04-08, 17.26 years | 2047-04-09, 17.27 years |
+| `examples/altitude_lifetime_sweep.py`, 400 km | lifetime | 2.66 years | 2.67 years |
+| Template 45, 110 days, 95th / 50th / 5th percentile | mean semi-major axis change | -9.20 / -7.49 / -6.05 km | -9.19 / -7.38 / -6.05 km |
+| Template 37, the batch of 30 runs (seed 37) | R-DECAY-01: runs that lose more than 19 m; estimate; bound | 2; 0.067; 0.168 | 1; 0.033; 0.124 |
+| ROE hold, template 05's follower with three times the chief's drag area, 3 days, compensated | largest along-track error after half a day; burns; delta-V | 20.18 m; 36; 0.0377 m/s | 20.09 m; 30; 0.0375 m/s |
+| same, not compensated | largest along-track error after half a day; burns; delta-V | 26.77 m; 60; 0.0436 m/s | 26.67 m; 57; 0.0438 m/s |
+
+The ROE hold is the case of `tests/test_roe_formation_run.py`; its
+assertions do not change, only the measured values its docstring gives.
+The User Manual's table (`docs/user-manual/roe-formation.md`) and the
+one in `USER_MANUAL.md` have the new values. The table in
+`USER_MANUAL.md` still gave October's values (within 13 m, 30 burns,
+0.036 m/s); it now gives December's.
+
+Template 45's description named "NASA MSFC's prediction of November
+2026" and gave a fall of "about 7.5 km" at the 50th percentile. It now
+names December 2026 and "about 7.4 km". The other numbers of the
+description stay true (about 9.2 km, about 6.0 km, Ap about 15).
+Template 37's description said that 2 of 30 runs lose more than 19 m
+(estimate 0.067, bound 0.17). With the new file 1 run does (estimate
+0.033, bound 0.12); R-ALT-01, the lowest altitude and the sensitivities
+do not change. Its description and `test_37_...` in
+`tests/test_template_claims.py` now give these values. Thus the two
+hashes of each of the two templates in `tests/data/scenario_hashes.json`
+change. Their golden files hold neither hash.
+
+| Template | Hash | Before | After |
+|---|---|---|---|
+| 45 | `saved_text_sha256` | `207132dc02f3aca5e6024edd50ce40274438b5eab24d4a557b5482b07c72e566` | `74ffee7a62961ac6e2b5d08aff00631d56f8614730d3c7bb315176753da3a973` |
+| 45 | `scenario_sha256` | `2237be8af139cb7db5bd944ec20feed8fb97ccf8aeeafc934ee95bac18f1cf41` | `22309a1595adf8300a4638f293eb1e809dca0941fc71d5c53b9c548066253616` |
+| 37 | `saved_text_sha256` | `366d89316ec88181f889fd32a1307e892b053a663292424b50f230ecd2933004` | `146ac838699f388d8a735baef7f3432c2e605acb50b11bec5e45db0781eed93b` |
+| 37 | `scenario_sha256` | `48200bb3345a5a9e069cd02e67dd3976f58166d15a0c4c125c51518952dd122c` | `3791c5a72b90bba382f75cd96f21c381376a1179ed0b3393228ea918a8f60cf3` |
+
+Twenty-seven golden files change. The lifetimes move in 25 templates
+(04, 05, 07, 08, 18, 21 to 29, 32 to 38, 40 and 43 to 45), and so do
+their runs, as above. Templates 03 and 46 change only in the file name
+of a disposal note. Nineteen templates compare equal (01, 02, 06, 09 to
+17, 19, 20, 30, 39, 41, 42 and 47): they compute no lifetime with drag,
+and their runs do not reach the prediction. Template 31 was not run
+here, because the Eros shape model is not installed in this container.
+It flies around Eros with drag off and computes no lifetime, so the
+prediction cannot reach it.
+
+Checked: `python scripts/update_golden_outputs.py` compared all the
+templates first. Then `--write` rewrote only the 27 that differ, and
+gave the same counts of differences. Every difference was read with a
+script that compares the old and new files leaf by leaf: the lifetimes,
+the runs above, the batch spreads, the file name, nothing else.
+`tests/test_spaceweather.py` and `tests/test_template_claims.py` read
+the new values from the bundled file.
+
 ## 2026-12-02: the sun-sensor copies draw their sensors' noise; template 43's note (decisions SF-5 and SAF-7)
 
 **Results change only for a scenario that uses the Sun-heading estimate

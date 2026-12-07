@@ -1081,8 +1081,11 @@ def cmd_budgets(args: argparse.Namespace) -> int:
         print(f"ERROR: {sc.name} has no budgets section (idm-import --budgets makes one from an IDM-CIC model)",
               file=sys.stderr)
         return 1
+    if args.run is not None and not args.pointing:
+        print("ERROR: --run needs --pointing: it measures the pointing errors of a saved run", file=sys.stderr)
+        return 1
     if args.pointing:
-        return _print_pointing_budget(sc, args.csv)
+        return _print_pointing_budget(sc, args.csv, args.run, args.store)
     budget = power_budget.power_budget(sc)
     if args.csv:
         import csv
@@ -1128,27 +1131,49 @@ def cmd_budgets(args: argparse.Namespace) -> int:
     return 0
 
 
-def _print_pointing_budget(sc, as_csv: bool) -> int:
+def _print_pointing_budget(sc, as_csv: bool, run: int | None = None, store=None) -> int:
     """The pointing error budget of ``sc``'s ``budgets.pointing`` section
     (engine.pointing_budget): per requirement the value at its probability,
     the margin and its status, then the contributors that enter it; with
-    ``as_csv``, the same as CSV. Angles in arcsec."""
+    ``as_csv``, the same as CSV. Angles in arcsec. With ``run`` (a saved
+    run's number in the run store ``store``), the indices measured from
+    that run follow, beside the budget's values (PE-33)."""
     from .engine import pointing_budget
 
     if sc.budgets.pointing is None:
         print(f"ERROR: {sc.name} has no pointing budget (budgets.pointing; the Budgets area's Pointing tab makes one)",
               file=sys.stderr)
         return 1
+    measured = None
+    if run is not None:
+        from .engine import run_store
+
+        root, saved = _saved_runs(store)
+        by_number = {entry.number: entry for entry in saved}
+        if run not in by_number:
+            print(f"ERROR: no saved run {run} in {root} ('spacemissionstudio runs' lists them)", file=sys.stderr)
+            return 1
+        try:
+            result = run_store.load_result(root, by_number[run])
+        except run_store.RunStoreError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
+        measured = pointing_budget.measured_indices(sc, result)
     budget = pointing_budget.pointing_budget(sc)
     if as_csv:
         import csv
 
+        rows = pointing_budget.csv_rows(budget)
+        if measured is not None:
+            rows += [()] + pointing_budget.measured_csv_rows(measured)
         writer = csv.writer(sys.stdout, lineterminator="\n")
-        writer.writerows(["" if value is None else value for value in row]
-                         for row in pointing_budget.csv_rows(budget))
+        writer.writerows(["" if value is None else value for value in row] for row in rows)
         return 0
     for line in pointing_budget.report_lines(budget):
         print(line)
+    if measured is not None:
+        for line in pointing_budget.measured_lines(measured, f"run {run}"):
+            print(line)
     return 0
 
 
@@ -2938,6 +2963,10 @@ def build_parser() -> argparse.ArgumentParser:
                            help="print the pointing error budget instead (budgets.pointing): per requirement the "
                                 "value at its probability, the limit and the margin in arcsec, its status, and the "
                                 "contributors that enter it with their share; with --csv, as CSV")
+    p_budgets.add_argument("--run", type=int, metavar="N", default=None,
+                           help="with --pointing: also the absolute, mean and relative performance errors measured "
+                                "from saved run N ('runs' lists them), beside the budget's values")
+    p_budgets.add_argument("--store", type=Path, default=None, help="the run store's folder (default: the app's)")
     p_budgets.set_defaults(func=cmd_budgets)
 
     p_analyses = subparsers.add_parser("model-analyses", help="run the scenario and report its model analyses: "

@@ -9076,3 +9076,212 @@ The backlog item PROJ-03.
   record gets its row with the release. **Why:** a project file holds
   scenario files and their configuration; a new interface would need a
   new SRS requirement that no one asked for.
+
+## The project file, PROJ-04: in the app (2026-12-07)
+
+The backlog item PROJ-04. File › Export Project... and File › Import
+Project... (`gui/project_file_dialogs.py`, `gui/main_window.py`).
+
+- **Decision PROJ-14: a small dialog for the export, two file dialogs
+  for the import.** Export Project... opens one dialog with the folder,
+  the project file and the check box **Include the last run of each
+  scenario** (off, as the owner chose on 2026-11-30). The file follows
+  the folder (`<folder>/<folder name>.smsproj`, as `project export`)
+  until the user chooses one. Import Project... asks for the file, then
+  for the folder; no dialog of its own. Both start at the open
+  scenario's folder, else the home folder. Neither has a shortcut: they
+  are not frequent. **Why:** the fewest windows that give every choice
+  of the command line.
+- **Decision PROJ-15: the progress strip, and Cancel for the export
+  only.** Both run in a worker (`ProjectJob`) with the run's progress
+  strip, so no run starts during them, and the window does not close
+  during them. The export reports each scenario and stops before the
+  next one on Cancel (`Esc`); the engine then writes no file (its
+  archive is written only at the end, PROJ-6). The import is not
+  cancelled: it checks every file before it moves them in one step
+  (PROJ-8), and a stop during the move would leave half a project.
+  **Why:** a cancel must leave the disk as it was.
+- **Decision PROJ-16: the import's report is a window, not modal.**
+  **Project imported** shows the file, the folder and the counts as a
+  value sheet, the scenarios, then **Needs a look** as a `NoteList`
+  (`ImportReport.notes()`, the lines `project import` prints as NOTE)
+  and the files from outside the folder that now sit in it. **Open
+  Scenario...** starts the Open dialog in the folder. A toast says the
+  count. **Why:** the notes are findings to read and keep in view; a
+  toast is too short and a modal box blocks the window.
+- **Decision PROJ-17: an export's left-out files go to the Log.** The
+  toast gives the counts and how many files were left out (a warning
+  then); the Log names each one, as the command line's WARNING lines
+  do. **Why:** a toast holds one line.
+
+## Pointing budget, scope C, PEB-C1: the spike and the absolute error from a run (2026-12-07)
+
+The backlog item PEB-C1 (design `docs/developer/pointing-error-budget-design.md`,
+option C). The spike read which attitude error series a run records and
+how a requirement gives its windows. No run, no template result and no
+golden file changes.
+
+- **Decision PE-27: the series (spike finding).** A run records the
+  angle of the attitude error in two series only:
+  `<sc>.plan.pointing_error_deg` (the Mission Plan's executor) and
+  `<sc>.comms_pointing.pointing_error_deg` (comms pointing). Each is
+  4 atan(|sigma_BR|) in degrees: the whole rotation between the
+  reference and the attitude that the flight software estimates. The
+  engine reads the plan's series first, then the comms pointing's. A
+  spacecraft that flies only an FSW guidance mode records its attitude
+  (`attitude_sigma_BN`) but not its reference or its guidance error, so
+  it gets "not measured" with a note. **Why:** every series of a run is
+  in the golden fingerprints; a new series would change the golden files
+  of the attitude templates, which needs the owner. The series is the
+  flight software's view: with navigation noise it differs from the true
+  error by the knowledge error; with ideal navigation it is the
+  performance error.
+- **Decision PE-28: the windows (spike finding).** A requirement gives
+  its windows as lengths only: `window_s` (the observation period) and
+  `stability_s` (the window of a relative index). It gives no start
+  time. Its `modes` name system modes of the power budget, which a run
+  does not record. So a measured index uses the whole recorded series,
+  slews included, and the modes do not select times. **Why:** nothing
+  ties a budget system mode to a time of a run; an invented mapping
+  could hide a slew.
+- **Decision PE-29: one angle for every axis.** The series is the angle
+  of the whole error. About one body axis, and across the line of sight,
+  the error is at most this angle. The measured value is therefore an
+  upper bound for a per-axis or a half-cone requirement, and a note says
+  so. **Why:** the run has no per-axis error; a bound is the honest use
+  of the angle.
+- **Decision PE-30: the value at the probability.** The measured
+  absolute error (APE) is the smallest recorded sample that at least the
+  requirement's probability of the samples do not exceed
+  (`sample_quantile`; no interpolation, so it is a recorded value). Each
+  sample has the same weight. **Why:** the recorders sample at a fixed
+  interval, so a sample stands for the same time; the value is one the
+  run really had. Hand case: 1 to 1000 arcsec at 0.9973 gives 998 arcsec.
+- **Decision PE-31: one run is the temporal view.** The measured value
+  is the temporal one for each interpretation. For "ensemble" and
+  "mixed" a note says that the runs of a Monte Carlo batch are needed
+  (scope D). **Why:** one run is one member of an ensemble.
+- **Decision PE-32: what a run does not measure.** A knowledge
+  requirement and the drift and reproducibility indices get the status
+  "not measured" with a note; so does a spacecraft without an error
+  series. A TBD probability gives "TBD"; a TBD limit gives the value and
+  "TBD" status. PEB-C1 measures the absolute index; PEB-C2 adds the
+  mean and relative ones. **Why:** the series holds the performance
+  error only, and the design's option C names absolute, relative and
+  mean.
+- **Decision PE-33: beside the budget, not in it.** `measured_indices`
+  gives each requirement's measured value with the budget's value at
+  the same probability, and its own margin and status against the limit.
+  The budget's sum does not change. **Why:** the design shows the
+  measured indices "next to the budget's value"; the two answer
+  different questions (what the contributors allow, what one run did).
+
+## Pointing budget, scope C, PEB-C2: the mean and relative errors from a run (2026-12-07)
+
+The backlog item PEB-C2. It adds the mean (MPE) and relative (RPE)
+performance errors to the indices measured from a run (PE-27 to PE-33).
+No run, no template result and no golden file changes.
+
+- **Decision PE-34: the windows.** The windows are consecutive, from the
+  first sample, each of the requirement's window length. Each sample
+  stands for the series' typical step (the median time between samples),
+  so 100 samples 1 s apart cover 100 s. Only full windows count; a last
+  part window is left out. A run shorter than one window gives "not
+  measured" with a note; a window that is TBD gives "TBD". **Why:** a
+  requirement has no start time (PE-28); consecutive windows use each
+  sample once, and a part window would give a mean of fewer samples than
+  the requirement means.
+- **Decision PE-35: the values at the probability.** MPE: the sample
+  quantile (PE-30) of the window means. RPE: the sample quantile of the
+  distances of all samples from the mean of their window. The relative
+  window is the stability time when it is given, else the observation
+  period, as in the budget (`Requirement.window_for`). **Why:** the
+  design's definitions (mean: the average over the observation period;
+  relative: the error minus the mean of its window), at the
+  requirement's probability over time.
+- **Decision PE-36: what the angle allows.** The mean of the angle is at
+  least the angle of the mean error, so the measured MPE is an upper
+  bound, as the APE (PE-29). The relative error from the angle is not a
+  bound: an error that turns in direction at the same angle shows no
+  relative error. The note of a measured RPE says so. **Why:** a number
+  shown beside a budget must not claim more than it is; a per-axis series
+  needs the owner (PE-27).
+
+## Pointing budget, scope C, PEB-C3: in the app and the records (2026-12-07)
+
+The backlog item PEB-C3. Scope C is done with it; scope D stays in
+"Later". No run, no template result and no golden file changes.
+
+- **Decision PE-37: where the measured errors show.**
+  - **Budgets › Pointing**: a **Measured from Run N** table under the
+    result, one row per requirement: probability, samples, windows, the
+    budget's value, the measured value, the limit, the margin and the
+    status (an icon and a word; "not measured" has the standby icon).
+    The notes are the status tooltip. It follows the last finished run
+    of the window, as the propellant budget does. It is computed with the
+    budget, on the GUI thread, in the event after a change (under 50 ms
+    in the test). Before a run, its empty state says what records the
+    error. The page's minimum height is 1040 px (was 880 px), so the four
+    tables keep a useful height; the page scrolls.
+  - **`budgets --pointing --run N [--store DIR]`**: the same table for
+    saved run N of the run store, after the budget; with `--csv`, after
+    a blank row. `--run` without `--pointing`, or a run not in the store,
+    is an input error (exit status 1). Without `--run` the output is the
+    same as before.
+  - **Why:** the design shows the indices "next to the budget's value";
+    the run store is how `compare` reads a saved run; a run is not
+    started from the `budgets` command, which needs no Basilisk.
+
+## NASA MSFC's December 2026 prediction, SW-01 (2026-12-07)
+
+The owner decided on 2026-12-07 to adopt NASA MSFC's December 2026
+solar-cycle prediction and to close SRelD K-55.
+
+- **Decision SW-1: the December 2026 issue is the bundled prediction.**
+  `dec2026f10-prd.txt` replaces `nov2026f10-prd.txt` in
+  `spacemissionstudio/data/spaceweather/`, in `MSFC_BUNDLED_PATH`, in
+  the package data, in the licence inventory and in the notices. The
+  golden files that it moves were rewritten with
+  `scripts/update_golden_outputs.py --write`, only for the 27 templates
+  whose comparison found a difference (`docs/changes.md`). **Why:** the
+  newest issue is the best real data for drag after CelesTrak's daily
+  forecast, as ESA's AD10 (Sec. 5.9) asks; K-33 set the procedure.
+- **Decision SW-2: the file is stored as published, with the same
+  whitespace changes as before.** LF instead of CRLF, and no trailing
+  space on the percentile header, which the pre-commit hooks remove.
+  The November issue, downloaded again on the same day and changed the
+  same way, is byte for byte the bundled copy. The data folder's README
+  records the URL of the issue, the date and two SHA-256 values: the
+  file as published and the file as stored. **Why:** anyone can check
+  the stored file against NASA's, and a run's provenance already
+  records the SHA-256 of the stored file.
+- **Decision SW-3: template 45 names the new issue.** Its description
+  said "NASA MSFC's prediction of November 2026" and "about 7.5 km" at
+  the 50th percentile (now 7.38 km). The generator's text and the
+  template now say "December 2026" and "about 7.4 km"; its two scenario
+  hashes change (`docs/changes.md`). Template 03, which the generator
+  also rewrites with other last digits of three angles, was put back
+  as it was: that difference is not part of this change. Template 37's
+  description counted 2 of 30 runs over R-DECAY-01's 19 m; with the new
+  file 1 run is (estimate 0.033, bound 0.12). Its description and its
+  claims test give the new count, and its two hashes change too.
+  **Why:** a template must not name a file that the app no longer ships
+  or a count that its batch no longer gives.
+- **Decision SW-4: the printed examples follow the new file.** The
+  lifetime of template 22 in the User Manual is 2047-04-09, 17.27 years
+  (it was 2047-04-08, 17.26), and the altitude sweep in
+  `examples/README.md` gives 2.67 years at 400 km and 17.27 years at
+  550 km. The two tables of the differential-drag example give 20.1 m,
+  30 burns and 0.037 m/s compensated, 26.7 m and 57 burns without. The
+  test of that example keeps its assertions; only the measured values
+  in its docstring change. **Why:** DOC-19, printed output is what the
+  commands print now.
+- **Decision SW-5: template 33's wheel speeds have the amplified-series
+  tolerance.** With the new prediction, one wheel-speed sample of template
+  33 was 1.19e-6 of its scale away from the stored output on the Linux CI
+  runner, and equal to it on the development machine. The tolerance is
+  1e-6 for each other series. Template 33's wheel speeds now have 1e-5,
+  as template 27's do since PR #266. A change of 2e-4 is still caught,
+  and the test shows it. **Why:** the difference is in the last bits of
+  two Linux builds, not in the model; we keep the stored output that the
+  generator writes and do not change it by hand.

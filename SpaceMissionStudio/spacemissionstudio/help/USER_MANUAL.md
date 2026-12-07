@@ -1309,8 +1309,8 @@ times the drag area of the chief, held for 3 days.
 
 | Compensate differential drag | Along-track | Burns | Delta-V |
 |---|---|---|---|
-| On | Within 13 m | 30 | 0.036 m/s |
-| Off | Within 27 m | 60 | 0.044 m/s |
+| On | Within 20.1 m | 30 | 0.037 m/s |
+| Off | Within 27 m | 57 | 0.044 m/s |
 
 See [Fly a formation with relative orbital elements](docs/user-manual/roe-formation.md).
 
@@ -1624,6 +1624,26 @@ and `docs/DECISIONS.md` (PE-1 to PE-20). **Copy as CSV** copies the
 result with the provenance of the scenario. On the command line:
 `spacemissionstudio budgets scenario.json --pointing` (`--csv` for CSV).
 From Python: `api.pointing_budget(scenario)`.
+
+**Measured from Run N**, under the result, compares the budget with the
+last run. For each requirement it gives the value of the budget and the
+error that the run measured, with its margin and status. The run must
+record the attitude error: a Mission Plan and comms pointing record it.
+Another run gives **not measured**.
+
+- **Absolute**: the error that the probability of the samples do not
+  exceed.
+- **Mean**: the same, over the means of consecutive windows of the
+  observation period.
+- **Relative**: the same, over the distance of each sample from the mean
+  of its window.
+- Knowledge, drift and reproducibility are **not measured**.
+
+The run records the angle of the whole error, so the absolute and mean
+values are upper bounds. The relative value is not a bound. The tooltip
+of a status gives its notes. On the command line: add `--run N` for
+saved run N. The rules are in `docs/models/reading-results.md` and
+`docs/DECISIONS.md` (PE-27 to PE-37).
 
 ### Thermal analysis
 
@@ -2508,6 +2528,28 @@ Explain also checks the scenario before you run it:
 | **Save As...** (`Ctrl+Shift+S`) | Writes it to a new file or place |
 | **Open...** (`Ctrl+O`) | Opens a scenario file |
 | **New Scenario** (`Ctrl+N`) | Closes the scenario and starts a new, empty one |
+| **Export Project...** | Writes all the scenarios of a folder, with the files they name, to one `.smsproj` file |
+| **Import Project...** | Reads a `.smsproj` file into a folder, after it checks each file |
+
+### Send or receive a project
+
+**File › Export Project...** puts all the scenarios of a folder in one
+project file (`.smsproj`). The file also holds the change histories,
+each file that a scenario names, and a manifest with the SHA-256 of each
+file. Select **Include the last run of each scenario** to add the runs.
+It is off by default. The reference data is not in the file.
+
+**File › Import Project...** reads a project file into a folder that you
+choose. The app checks the whole file first and writes nothing if a
+check fails. Then the window **Project imported** lists the scenarios.
+Under **Needs a look** it lists the notes: older scenarios, plugins,
+different reference data, missing files and script blocks. The import
+runs nothing.
+
+Both run in the background with the progress strip; `Esc` cancels an
+export. The command line does the same with `spacemissionstudio project
+export` and `project import`
+([Send or receive a project](docs/user-manual/project-file.md)).
 
 Each save also records what it changed in a file beside the scenario,
 `mission.history.jsonl`. It records the old and the new value, when, who,
