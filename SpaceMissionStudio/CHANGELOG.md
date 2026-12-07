@@ -18,6 +18,11 @@ fixes bugs.
   a signed build provenance. The runner builds none of them: they are
   the files the release pull request rebuilt and checked. If one is
   missing, the release stops and attaches nothing.
+- **The release check and notes know the PDF editions** (REL-PDF-02).
+  `packaging/release_check.py` refuses a commit whose `docs/pdf/`
+  lacks one of the 22 PDFs, or holds an empty one, and names them. The
+  release notes list the PDFs in the downloads table. A release has 33
+  files now; the release guide counts them.
 
 ## 2.20.0 (2026-12-07)
 

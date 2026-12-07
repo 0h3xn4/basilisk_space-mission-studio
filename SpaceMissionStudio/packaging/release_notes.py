@@ -203,6 +203,12 @@ def sbom_files(files: Path, version: str) -> list[str]:
     return [name for name in names if (files / name).is_file()]
 
 
+def pdf_files(files: Path) -> list[str]:
+    """The PDF editions the release carries (``SMS-*.pdf`` from
+    ``docs/pdf/`` of the tagged commit, decision PDF-23), sorted by name."""
+    return sorted(path.name for path in files.glob("SMS-*.pdf") if path.is_file())
+
+
 def bundled_versions(root: Path = ROOT) -> dict[str, str]:
     """CPython, Basilisk and PySide6 as the installers ship them, read from
     ``packaging/bundle_python.py`` and ``packaging/constraints.txt``."""
@@ -245,6 +251,7 @@ def render(version: str, files: Path, run_url: str, changelog: str, root: Path =
     versions = bundled_versions(root)
     deb, setup = paths["deb"].name, paths["setup"].name
     sboms = sbom_files(files, version)
+    pdfs = pdf_files(files)
 
     out: list[str] = []
     add = out.append
@@ -268,7 +275,11 @@ def render(version: str, files: Path, run_url: str, changelog: str, root: Path =
         f"| {_size(sizes['wheel'])}, {_size(sizes['sdist'])} |")
     if sboms:
         add("| Software bill of materials (CycloneDX 1.6) | " + ", ".join(f"`{name}`" for name in sboms) + " | |")
-    add("| Checksums | `SHA256SUMS-linux`, `SHA256SUMS-windows` | |")
+    if pdfs:
+        total = sum((files / name).stat().st_size for name in pdfs)
+        add(f"| Documents: {len(pdfs)} PDF editions, from the User Manual to the ECSS documents | "
+            + ", ".join(f"`{name}`" for name in pdfs) + f" | {_size(total)} in all |")
+    add("| Checksums | `SHA256SUMS-linux`" + (" (also the PDFs)" if pdfs else "") + ", `SHA256SUMS-windows` | |")
     add("")
 
     add("## Install or upgrade")

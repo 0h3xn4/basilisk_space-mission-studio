@@ -34,7 +34,10 @@ paragraph):
 * no ``## Unreleased`` entries are left above it, which would be left out
   of the release;
 * the tag ``spacemissionstudio-vX.Y.Z`` does not exist yet;
-* the release notes render from the CHANGELOG section.
+* the release notes render from the CHANGELOG section;
+* each PDF edition that ``scripts/build_pdf_docs.py --list`` names is in
+  ``docs/pdf/``: the release workflow attaches them all, and a missing
+  one stops it (decisions PDF-23 and PDF-24).
 
 When everything passes it prints the commit to tag and the commands.
 Exit status 0 when ready, 1 when not. Standard library only.
@@ -51,6 +54,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TAG_PREFIX = "spacemissionstudio-v"
+
+
+def pdf_editions(root: Path = ROOT) -> list[str]:
+    """The file names of the PDF editions a release attaches, in the order
+    of ``scripts/build_pdf_docs.py`` (``SMS-UM.pdf``, ...)."""
+    spec = importlib.util.spec_from_file_location("build_pdf_docs", root / "scripts" / "build_pdf_docs.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # the dataclasses look their module up
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.modules.pop(spec.name, None)
+    return [document.output_name for document in module.DOCUMENTS.values()]
 
 
 def _release_notes():
@@ -94,8 +110,12 @@ def tag_exists(version: str, tags: str) -> bool:
                for line in tags.splitlines() if line.strip())
 
 
-def check(root: Path = ROOT, tags: str = "", today: str | None = None) -> tuple[str | None, list[str], list[str]]:
-    """``(version, problems, passed)``: what blocks the tag, and what passed."""
+def check(root: Path = ROOT, tags: str = "", today: str | None = None,
+          pdfs: list[str] | None = None) -> tuple[str | None, list[str], list[str]]:
+    """``(version, problems, passed)``: what blocks the tag, and what passed.
+    ``pdfs`` are the PDF editions expected in ``root/docs/pdf``; by default
+    those of this checkout's ``scripts/build_pdf_docs.py``."""
+    pdfs = pdf_editions() if pdfs is None else pdfs
     today = today or datetime.now(timezone.utc).date().isoformat()
     problems, passed = [], []
     found = versions(root)
@@ -135,6 +155,15 @@ def check(root: Path = ROOT, tags: str = "", today: str | None = None) -> tuple[
                 passed.append("The release notes render from the CHANGELOG section.")
         except Exception as exc:  # the notes' own error, shown as is
             problems.append(f"The release notes do not render: {exc}")
+    folder = root / "docs" / "pdf"
+    missing = [name for name in pdfs if not (folder / name).is_file() or (folder / name).stat().st_size == 0]
+    if not pdfs:
+        problems.append("scripts/build_pdf_docs.py names no PDF edition.")
+    elif missing:
+        problems.append(f"docs/pdf/ lacks {len(missing)} of the {len(pdfs)} PDF editions the release attaches: "
+                        f"{', '.join(missing)}. Rebuild them (build_pdf_docs.py --all --out docs/pdf).")
+    else:
+        passed.append(f"docs/pdf/ has the {len(pdfs)} PDF editions the release attaches.")
     return version, problems, passed
 
 

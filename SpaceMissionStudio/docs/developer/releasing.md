@@ -223,11 +223,14 @@ what has been verified where.
   and run the workflow again for the tag.
 - Read the draft on
   <https://github.com/0h3xn4/basilisk_space-mission-studio/releases>.
-  Check the eleven files:
+  Check the 33 files:
   - the wheel and the sdist;
   - each installer and its bill of materials;
   - `SHA256SUMS-linux` and `SHA256SUMS-windows`;
-  - from 2.7.0, the two Qt source archives and `SHA256SUMS-sources`.
+  - from 2.7.0, the two Qt source archives and `SHA256SUMS-sources`;
+  - from 2.21.0, the 22 PDF editions of `docs/pdf/` (`SMS-*.pdf`, in
+    `SHA256SUMS-linux`; decision PDF-23). `packaging/release_check.py`
+    refuses a commit that lacks one.
 
   Check the notes. They say which platform has which file, and name the
   workflow run that installed them. Then publish the draft.

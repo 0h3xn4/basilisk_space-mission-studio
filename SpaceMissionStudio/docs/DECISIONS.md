@@ -8687,3 +8687,28 @@ The backlog item REL-PDF-01 (decision PDF-23).
   release made by the tag workflow is the test release that shows the
   PDFs and their checksums. **Why:** no published release changes for a
   test.
+
+## PDF editions with each release, REL-PDF-02: the release check and notes (2026-12-07)
+
+The backlog item REL-PDF-02 (decisions PDF-23 and PDF-24).
+
+- **Decision PDF-26: the release check counts the PDFs in `docs/pdf/`.**
+  `packaging/release_check.py` runs before the tag, when the release
+  does not exist yet. So it checks the commit to tag: each PDF that
+  `scripts/build_pdf_docs.py` names must be in `docs/pdf/` and not
+  empty. A missing or empty one fails the check and is named. It reads
+  the list from `build_pdf_docs.py` itself (standard library only), so
+  the list is kept in one place. The test trees of
+  `tests/test_release_check.py` now hold the 22 files, and the ready
+  commit passes six checks, not five. **Why:** the release workflow
+  stops on a missing PDF (PDF-24); the check finds it before the tag.
+- **Decision PDF-27: the release notes list the PDFs in one download
+  row.** `packaging/release_notes.py` adds the row "Documents: 22 PDF
+  editions, from the User Manual to the ECSS documents" with each file
+  name and the total size, and the checksum row says that
+  `SHA256SUMS-linux` also covers the PDFs. Notes of a folder without
+  PDFs do not change. **Why:** one row keeps the downloads table short;
+  each name is still there to find.
+- **Decision PDF-28: 33 files.** A release now has 33 files: the eleven
+  of 2.20.0 and the 22 PDF editions. `docs/developer/releasing.md`
+  section 6 and the release procedure of `CLAUDE.md` count 33.

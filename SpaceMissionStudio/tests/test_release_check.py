@@ -51,6 +51,9 @@ def _tree(tmp_path: Path, version="3.1.0", iss=None, changelog=_CHANGELOG) -> Pa
     (tmp_path / "packaging" / "windows" / "spacemissionstudio.iss").write_text(
         f'#define MyAppVersion "{iss or version}"\n', encoding="utf-8")
     (tmp_path / "CHANGELOG.md").write_text(changelog, encoding="utf-8")
+    (tmp_path / "docs" / "pdf").mkdir(parents=True)
+    for name in release_check.pdf_editions():
+        (tmp_path / "docs" / "pdf" / name).write_bytes(b"%PDF-1.7\n")
     return tmp_path
 
 
@@ -58,7 +61,7 @@ def test_a_ready_commit_passes_and_gets_the_commands_to_tag_it(tmp_path):
     root = _tree(tmp_path)
     version, problems, passed = release_check.check(root, tags="abc\trefs/tags/spacemissionstudio-v3.0.0",
                                                     today="2027-02-01")
-    assert version == "3.1.0" and problems == [] and len(passed) == 5
+    assert version == "3.1.0" and problems == [] and len(passed) == 6
     text = release_check.report(version, "0123456789abcdef", problems, passed)
     assert 'git tag -a spacemissionstudio-v3.1.0 0123456789abcdef -m "SpaceMissionStudio 3.1.0"' in text
     assert "git push origin spacemissionstudio-v3.1.0" in text and "Ready to tag" in text
@@ -106,3 +109,26 @@ def test_the_command_fails_on_a_problem_and_says_not_ready(capsys, monkeypatch):
         "pyproject.toml"]]) == 1
     out = capsys.readouterr().out
     assert "Not ready to tag" in out and "already exists" in out
+
+
+def test_a_release_without_its_pdf_editions_fails_the_check(tmp_path):
+    """REL-PDF-02: the release attaches the 22 PDF editions of docs/pdf/
+    (decision PDF-23); a commit that lacks one, or holds an empty one, is
+    not ready to tag, and the check names the files."""
+    names = release_check.pdf_editions()
+    assert len(names) == 22 and "SMS-UM.pdf" in names and "SMS-SRelD.pdf" in names
+    root = _tree(tmp_path)
+    (root / "docs" / "pdf" / "SMS-UM.pdf").unlink()
+    (root / "docs" / "pdf" / "SMS-SRelD.pdf").write_bytes(b"")
+    _, problems, passed = release_check.check(root, today="2027-02-01")
+    assert problems == ["docs/pdf/ lacks 2 of the 22 PDF editions the release attaches: SMS-UM.pdf, "
+                        "SMS-SRelD.pdf. Rebuild them (build_pdf_docs.py --all --out docs/pdf)."]
+    assert not any("PDF editions" in line for line in passed)
+
+
+def test_this_checkout_has_every_pdf_edition():
+    """The committed editions are all there, so the next release can attach
+    them (decision PDF-21)."""
+    names = release_check.pdf_editions()
+    folder = _ROOT / "docs" / "pdf"
+    assert [name for name in names if not (folder / name).is_file()] == []

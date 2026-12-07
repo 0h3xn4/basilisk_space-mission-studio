@@ -192,3 +192,25 @@ def test_the_changelog_links_lead_to_the_release_tag(tmp_path):
     assert "[site](https://example.invalid/x)" in notes and "[below](#known-limits)" in notes
     assert f"[`CHANGELOG.md`]({tag}/SpaceMissionStudio/CHANGELOG.md)" in notes
     assert "/blob/develop/" not in notes
+
+
+def test_the_pdf_editions_are_listed_under_the_downloads(tmp_path):
+    """REL-PDF-02: the release attaches the PDF editions (decision PDF-23);
+    the notes list each one in a download row with their total size, and
+    say that SHA256SUMS-linux holds their checksums."""
+    _files(tmp_path)
+    for name in ("SMS-UM.pdf", "SMS-SRS.pdf", "SMS-HOWTO.pdf"):
+        (tmp_path / name).write_bytes(b"%" * 1_000_000)
+    notes = release_notes.render("2.0.0", tmp_path, "https://example.invalid/runs/7", _CHANGELOG)
+    downloads = notes.split("## Downloads", 1)[1].split("\n## ", 1)[0]
+    assert ("| Documents: 3 PDF editions, from the User Manual to the ECSS documents | "
+            "`SMS-HOWTO.pdf`, `SMS-SRS.pdf`, `SMS-UM.pdf` |") in downloads
+    assert "| Checksums | `SHA256SUMS-linux` (also the PDFs), `SHA256SUMS-windows` | |" in downloads
+
+
+def test_a_release_without_pdfs_has_no_documents_row(tmp_path):
+    """The notes of a folder without PDFs keep the old download rows."""
+    _files(tmp_path)
+    notes = release_notes.render("2.0.0", tmp_path, "https://example.invalid/runs/7", _CHANGELOG)
+    assert "PDF editions" not in notes
+    assert "| Checksums | `SHA256SUMS-linux`, `SHA256SUMS-windows` | |" in notes
