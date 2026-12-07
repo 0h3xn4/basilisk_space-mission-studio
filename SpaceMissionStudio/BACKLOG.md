@@ -161,7 +161,8 @@ of the owner. A slice runs only when each slice in its "After:" is in
 
 Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 to TR-8). About 208 hours.
 
-- **TR-R1a-11: Trace panel: header, equation,
+- **In progress** (branch tr-r1a/panel-and-action, 2026-12-07) — the
+  weekly run skips it. **TR-R1a-11: Trace panel: header, equation,
   inputs.** About 8 hours. After: TR-R1a-02. Goal: The Calculation panel
   becomes the Trace panel (same dock): header (value, unit, quantity,
   kind, model and choice), the catalogue's title and equation with
@@ -180,7 +181,8 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   Left: the inputs as a `ValueSheet` with a source column, **Open model
   page** in Help, the rename to View › Trace (moved to TR-R1a-26).
 
-- **TR-R1a-12: Trace panel: sources that open what
+- **In progress** (branch tr-r1a/panel-and-action, 2026-12-07) — the
+  weekly run skips it. **TR-R1a-12: Trace panel: sources that open what
   they name.** About 8 hours. After: TR-R1a-11. Goal: Each input's ref
   is a link: a field opens the Scenario area and focuses its widget
   (`gui/field_paths.py` when present, else the page); a parameter opens
@@ -197,7 +199,8 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   sample) and a trace of the explanation (Open). Left: a field focuses
   its widget (needs TR-R1a-19), a data file opens Reference data.
 
-- **TR-R1a-13: Trace panel: lineage, Copy JSON,
+- **In progress** (branch tr-r1a/panel-and-action, 2026-12-07) — the
+  weekly run skips it. **TR-R1a-13: Trace panel: lineage, Copy JSON,
   Export.** About 6 hours. After: TR-R1a-12, TR-R1a-05. Goal: For a
   series or a sample: a lineage section (producer, module class and tag,
   message, field, task, rate, priority, configured by, derived from).
@@ -210,7 +213,8 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   Built on `feat/trace-panel` (2026-12-01): the lineage value sheet and
   Copy JSON. Left: Export... (a `.json` file in a worker).
 
-- **TR-R1a-14: "How was this computed?" action.**
+- **In progress** (branch tr-r1a/panel-and-action, 2026-12-07) — the
+  weekly run skips it. **TR-R1a-14: "How was this computed?" action.**
   About 8 hours. After: TR-R1a-11. Goal: `gui/trace_affordance.py:
   install(widget, provider)`: the context-menu item **How was this
   computed?**, the shortcut `Ctrl+Shift+I` (free in `docs/DESIGN.md`), a
@@ -229,7 +233,8 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   cards. Left: the 16 px icon on hover or focus, and showing the
   Inspector on the first use.
 
-- **TR-R1a-15: The action on the budget, lifetime,
+- **In progress** (branch tr-r1a/panel-and-action, 2026-12-07) — the
+  weekly run skips it. **TR-R1a-15: The action on the budget, lifetime,
   dashboard and timeline.** About 8 hours. After: TR-R1a-14. Goal: Every
   number of the propellant budget, End of Life, the Dashboard and the
   Timeline uses `install`. **Show calculation** buttons stay as a second
@@ -240,7 +245,8 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
   updated.
 
-- **TR-R1a-16: Plots and readout: "Why this
+- **In progress** (branch tr-r1a/panel-and-action, 2026-12-07) — the
+  weekly run skips it. **TR-R1a-16: Plots and readout: "Why this
   value?".** About 8 hours. After: TR-R1a-14, TR-R1a-10. Goal: The
   readout row of a series and the plot's context menu get **Why this
   value?**, which opens `point_trace.at` for the cursor's time. A plot
@@ -254,7 +260,8 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   value? on a readout row. Left: the plot's own context menu and the
   icon on the plot title for the lineage.
 
-- **TR-R1a-17: Coverage test of the action.** About
+- **In progress** (branch tr-r1a/panel-and-action, 2026-12-07) — the
+  weekly run skips it. **TR-R1a-17: Coverage test of the action.** About
   6 hours. After: TR-R1a-15, TR-R1a-16. Goal: A `CLAIMS` table of each
   page of R1a's scope that shows computed numbers (built like
   `tests/gui/test_field_editability.py`): each number widget has the
