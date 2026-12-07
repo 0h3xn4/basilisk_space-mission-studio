@@ -30,7 +30,7 @@ run a scenario headlessly and export results to CSV
 | `--oem-interpolation {hermite,lagrange}` | interpolation the OEM suggests, degree 7 (GMAT reads only lagrange) |
 | `--allow-scripts` | run the scenario's script_block commands (unrestricted Python: only for files you trust and have read) |
 | `--bundle` | also make --out-dir a reproduction bundle: copies of the files the scenario refers to and the space-weather files read, listed in bundle.json |
-| `--explain` | after the run, its headline figures (Results > Overview) and its data-handling totals, and how each was computed: the series, parameters and constants it came from; each warning is followed by its rule |
+| `--explain` | after the run, its headline figures (Results > Overview) and its data-handling totals, and how each was computed: the series, parameters and constants it came from; each warning is followed by its rule. With --out-dir, also the calculation report (calculation_report.md and .html) in that folder |
 | `--save` | also keep the run in the run store, as the app does, for 'runs' and 'compare' |
 | `--store` | the run store's folder (default: ~/.spacemissionstudio/runs, the app's) |
 

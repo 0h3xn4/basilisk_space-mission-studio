@@ -88,3 +88,26 @@ def test_a_run_opened_from_disk_shows_its_recorded_lineage(tmp_path):
     saved = run_store.save(tmp_path, 1, {"name": "demo"}, result, "2030-01-01T00:00:00", datetime(2026, 12, 7, 12))
     back = run_store.load_result(tmp_path, saved)
     assert {name: made.note for name, made in back.lineage.items()} == {name: "as recorded" for name in result.series}
+
+
+def test_the_calculation_report_is_written_from_the_exports_page(qtbot, tmp_path, monkeypatch):
+    """Reports › Exports › Calculation report... is off without a run; with
+    one, it writes both files in a worker and logs the export."""
+    from test_plot_workspace import _result
+
+    from spacemissionstudio.gui import export_log, feedback
+    from spacemissionstudio.gui.exports_page import ExportsPage
+
+    monkeypatch.setattr(feedback, "show_toast", lambda *a, **k: None)
+    logged = []
+    monkeypatch.setattr(export_log, "record", lambda key, path: logged.append((key, path)))
+    page = ExportsPage()
+    qtbot.addWidget(page)
+    assert not page.report_button.isEnabled() and not page.write_report(tmp_path)
+    page.set_run(_result(), "Run 1")
+    assert page.report_button.isEnabled()
+    with qtbot.waitSignal(page.report_written, timeout=30000):
+        assert page.write_report(tmp_path)
+    assert (tmp_path / "calculation_report.md").read_text(encoding="utf-8").startswith("# Calculation report: Run 1")
+    assert (tmp_path / "calculation_report.html").is_file()
+    assert logged == [("calculation_report", str(tmp_path))]

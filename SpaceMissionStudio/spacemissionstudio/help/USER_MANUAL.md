@@ -519,6 +519,15 @@ download later in **Settings › Reference data**. Home looks like this:
   **Copy JSON** puts the trace record on the clipboard. For a value of a
   series, the record also tells how the series was made. **Export...**
   saves the same record as a `.json` file.
+
+  For a whole run, **Reports › Exports › Calculation report...** writes
+  two files into a folder that you choose: `calculation_report.md` and
+  `calculation_report.html`. They hold each figure of the run with its
+  calculation, and how each series was made. The HTML file opens in any
+  browser, offline. On the command line, `spacemissionstudio run
+  --out-dir DIR --explain` writes the same two files into `DIR`. Each
+  run folder, saved run and **Export all** also holds `trace.json`, the
+  same facts for a program to read.
 * `Ctrl+I` and `Ctrl+J` show and hide their panel. A panel that they
   show gets the keyboard focus. The title bar of each panel has two
   buttons:

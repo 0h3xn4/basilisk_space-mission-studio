@@ -230,6 +230,11 @@ def _write_run_outputs(args, scenario, result, command_summary) -> None:
             print(f"  command_summary: {summary_path}")
 
     if getattr(args, "explain", False):
+        from .engine import trace_report
+
+        report_md, report_html = trace_report.write(args.out_dir, result, found, scenario, scenario.name)
+        written.update({report_md.name, report_html.name})
+        print(f"  calculation report: {report_md}, {report_html}")
         print()
         print("Headline figures, and how each was computed:")
         print("\n".join(run_summary.explain_lines(run_summary.summarize(result, found))))
@@ -2799,7 +2804,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--explain", action="store_true",
                        help="after the run, its headline figures (Results > Overview) and its data-handling "
                             "totals, and how each was computed: the series, parameters and constants it came from; "
-                            "each warning is followed by its rule")
+                            "each warning is followed by its rule. With --out-dir, also the calculation report "
+                            "(calculation_report.md and .html) in that folder")
     p_run.add_argument("--save", action="store_true",
                        help="also keep the run in the run store, as the app does, for 'runs' and 'compare'")
     p_run.add_argument("--store", type=Path, default=None,

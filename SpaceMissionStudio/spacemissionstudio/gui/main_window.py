@@ -1674,6 +1674,9 @@ class MainWindow(QMainWindow):
         if key == "ccsds_orbits":
             self.on_export_ccsds_orbits()
             return
+        if key == "calculation_report":  # made on the Exports page itself
+            self.exports_page.report_button.setFocus()
+            return
         if key in ("monte_carlo_csv", "monte_carlo_report") and \
                 self.results_views.indexOf(self.monte_carlo_results_widget) < 0:
             self.show_view(self.results_views)
@@ -2652,6 +2655,7 @@ class MainWindow(QMainWindow):
         self.stale_results_banner.hide()
         self.results_widget.set_result(None)
         self.results_overview.set_run(None)
+        self.exports_page.set_run(None)
         self.mission_dashboard_widget.set_result(None)
         self.mission_output_widget.clear()
         self.event_timeline_widget.set_result(None)
@@ -2672,6 +2676,7 @@ class MainWindow(QMainWindow):
         self.results_overview.set_run(result, record.name,
                                       result.provenance.to_dict() if result.provenance is not None else None,
                                       record.scenario)
+        self.exports_page.set_run(result, record.name)  # its calculation report (TR-R1a-25)
         self._refresh_compare_tab()
         case = getattr(self, "_last_run_case", None)
         mode = ("SIL" if getattr(self, "_last_run_sil", False) else f"Monte Carlo case {case[1]}" if case is not None

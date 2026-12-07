@@ -338,6 +338,7 @@ A run, an analysis and a Monte Carlo batch write the files below.
 | Monte Carlo Runs table CSV | `monte-carlo --csv FILE`; **Export table CSV...** | 5.3.3.9 |
 | SIL report (JSON) | `sil --report` | 5.3.3.10 |
 | `trace.json` | `run --out-dir`; a reproduction bundle; the app's saved runs | 5.3.3.11 |
+| Calculation report (`calculation_report.md`, `calculation_report.html`) | `run --out-dir DIR --explain`; **Reports › Exports › Calculation report...** | 5.3.3.11 |
 
 ##### 5.3.3.1 Series CSV files
 
@@ -709,6 +710,13 @@ A figure's keys:
 | `value` | number | `unit` | Its value. |
 | `trace` | object or null | - | How it was computed: a trace record of version 2 (`engine.trace.Trace.to_dict`). |
 | `related` | array | - | The trace records that its trace opens. |
+
+The calculation report (`engine.trace_report`, decision TR-39) is made
+from the same record, for people. `calculation_report.md` is Markdown.
+`calculation_report.html` is one HTML page with its style sheet: no
+script, nothing fetched. It lists the run's versions and each figure with
+its equation, catalogue entry, inputs, sources, intermediates and
+notes. A table of the series' lineage ends it.
 
 A number that JSON cannot hold (NaN, infinite) is `null`. Traces of
 single samples are not stored: the app makes them when asked. A run

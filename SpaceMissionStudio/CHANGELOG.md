@@ -138,6 +138,13 @@ fixes bugs.
   and `provenance.json`, and the Exports page says so for Export all and
   the reproduction bundle. The app's saved runs keep it, so a run you
   open again from Run history shows the lineage it recorded.
+- **A calculation report for a whole run** (TR-R1a-25). **Reports ›
+  Exports › Calculation report...** writes the shown run's figures, each
+  with its equation, inputs and where they came from, plus how every
+  series was made, as `calculation_report.md` and an offline
+  `calculation_report.html` you can open in any browser or attach to a
+  review. `spacemissionstudio run --out-dir DIR --explain` writes the
+  same two files into `DIR`.
 - **`spacemissionstudio project export` and `project import`**
   (PROJ-03). `project export FOLDER` writes the scenarios of a folder to
   `FOLDER/<name>.smsproj` (`--out` for another file, `--results` for

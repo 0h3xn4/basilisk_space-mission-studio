@@ -9064,6 +9064,21 @@ Design `docs/developer/transparency-design.md` sections 5.4 and 7.
   file. `tests/gui/test_plot_workspace.py`'s Export all test lists one
   more file (`docs/ui/TEST_CHANGES.md`). **Why:** one writer for the
   file; the app's exports hold what the command line's run folder holds.
+- **Decision TR-39: the calculation report.** `engine/trace_report.py`
+  turns the `trace.json` record (`trace_export.build`) into a list of
+  blocks (headings, paragraphs, the equation as code, tables) and
+  renders it twice: Markdown, and one HTML page with an inline style
+  sheet, no script and no reference to fetch. It holds the run's
+  versions, then per figure the value, the equation, its catalogue entry
+  and model page, the reference, the model, the inputs and
+  intermediates (name, symbol, value, unit, source) and the notes, then
+  the lineage table. `run --out-dir DIR --explain` writes both files
+  (the `--explain` text is printed as before); the Exports page has a
+  **Calculation report...** button for the run the window shows, which
+  writes in a worker and logs the export (a new row of the table). The
+  report is not a PDF: the app has no PDF writer, and the HTML prints.
+  **Why:** one source (the record) for the file and the report keeps
+  them equal; Markdown suits a repository, HTML a reviewer.
 
 ## The project file, PROJ-03: the command line and the ICD (2026-12-07)
 

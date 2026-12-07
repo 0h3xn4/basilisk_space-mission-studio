@@ -3177,15 +3177,17 @@ thing as before.
 
 No test changed how it reaches a widget.
 
-## trace.json from the app (2026-12-07)
+## trace.json and the calculation report from the app (2026-12-07)
 
-One existing test lists one more file (slice TR-R1a-24, decision
-TR-38): **Export all** writes `trace.json` too. The test checks every
-file it checked before, and the new one.
+Two existing tests list one more item (slices TR-R1a-24 and -25,
+decisions TR-38 and TR-39): **Export all** writes `trace.json` too, and
+Reports › Exports lists the calculation report. Each test checks every
+item it checked before, and the new one.
 
 | Test | Before | After | Why |
 |---|---|---|---|
 | `tests/gui/test_plot_workspace.py::test_export_all_writes_every_plot_its_data_and_the_provenance` | the folder holds the two images, the two CSV files and `provenance.json` | the same files and `trace.json` | Export all writes how the run's numbers were computed (ICD 5.3.3.11) |
+| `tests/gui/test_reports_and_settings.py::test_every_export_is_listed_never_written_at_first` | 24 exports listed | 25, with "Calculation report" (slice TR-R1a-25, decision TR-39) | The new export is listed in Reports › Exports; every column of every row is still checked |
 
 No test changed how it reaches a widget.
 
