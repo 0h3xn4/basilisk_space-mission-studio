@@ -122,10 +122,13 @@ def tag_fields(owner, fields: dict[str, str], scopes: dict[str, str] | None = No
     """Tag ``owner``'s widget attributes: ``fields`` maps an attribute's
     name to the field it edits, ``scopes`` to the record or dict it holds.
     An attribute that is not built yet (a section built when first shown)
-    is left out; call it again once it is."""
+    is left out; call it again once it is. Only the owner's own attributes
+    are read: a form whose ``__getattr__`` builds its other sections (the
+    spacecraft form's) is not made to build them."""
+    built = vars(owner)
     for table, mark in ((fields, tag), (scopes or {}, scope)):
         for name, path in table.items():
-            widget = getattr(owner, name, None)
+            widget = built.get(name)
             if isinstance(widget, QWidget):
                 mark(widget, path)
 
