@@ -267,15 +267,6 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
 About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR-3).
 
 - **In progress** (branch tr-r1b/budget-traces, 2026-12-07) — the
-  weekly run skips it. **TR-R1b-03: Pointing budget traces.** About 6 hours. After:
-  TR-R1a-02. Goal: The same for the pointing error budget (each
-  contributor and each requirement's total). Files:
-  `engine/pointing_budget.py`, `engine/equations.py`. Tests:
-  `tests/test_pointing_budget.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **In progress** (branch tr-r1b/budget-traces, 2026-12-07) — the
   weekly run skips it. **TR-R1b-04: Data budget page and the Budgets area.** About 6 hours.
   After: TR-R1b-01, TR-R1b-02, TR-R1b-03, TR-R1a-14. Goal: The data
   budget page's figures get traces; every number of the Budgets area has
@@ -1219,6 +1210,11 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R1b-03: Pointing budget traces.** Done on `tr-r1b/budget-traces`
+  at `48b332172` (2026-12-07, decision TR-52). Each contributor's share, each
+  term, each axis's sums and each requirement's total have a trace in
+  `PointingBudget.traces`, in arcsec; the test computes each figure
+  again from its trace.
 - **TR-R1b-02: Power budget traces.** Done on `tr-r1b/budget-traces` at
   `ebc7e523e` (2026-12-07, decision TR-51). Each known figure of each system
   mode (items, subsystems, buses, totals, the duty-cycle average) has a
