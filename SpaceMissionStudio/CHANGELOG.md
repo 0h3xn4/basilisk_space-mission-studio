@@ -12,6 +12,15 @@ fixes bugs.
 
 ### Added
 
+- **The pointing budget measures the absolute error of a run**
+  (PEB-C1). `engine.pointing_budget.measured_indices` reads the attitude
+  error angle that a run records (the Mission Plan's executor or comms
+  pointing) and gives each performance requirement its absolute error at
+  the requirement's probability, with a margin against the limit, next
+  to the budget's own value. The angle covers the whole error, so the
+  measured value is an upper bound for one axis or a half-cone, and the
+  note says so. A spacecraft that records no error series gets "not
+  measured" rather than a made-up number.
 - **The PDF editions come with each release** (REL-PDF-01). The release
   workflow now attaches the 22 PDFs of `docs/pdf/` of the tagged commit
   to the GitHub release, with their checksums in `SHA256SUMS-linux` and

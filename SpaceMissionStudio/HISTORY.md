@@ -23883,3 +23883,33 @@ and the files' digests. H05 keeps the entries of the earlier releases.
 The front-page `README.md`'s SpaceMissionStudio part names 2.20.0 now
 (its badge and Version line), which the owner allows outside
 `SpaceMissionStudio/`. The CHANGELOG is unchanged.
+
+## Pointing budget, scope C, PEB-C1: the absolute error from a run (2026-12-07)
+
+The backlog item PEB-C1, on branch `feat/peb-scope-c`. It starts option
+C of the pointing budget design: the indices measured from a run.
+
+**The spike.** A run records the angle of the attitude error in two
+series: `<sc>.plan.pointing_error_deg` (the Mission Plan's executor) and
+`<sc>.comms_pointing.pointing_error_deg`. Both are 4 atan(|sigma_BR|) in
+degrees. A spacecraft that flies only an FSW guidance mode records no
+error series. A new series would change the golden files, so this item
+adds none (PE-27). A requirement gives its windows as lengths, with no
+start time, and its modes are power budget modes that a run does not
+record; the measurement uses the whole series (PE-28).
+
+- `engine/pointing_budget.py`: `error_series` (degrees to radians, the
+  one conversion on the run's side), `sample_quantile`, `Measured`,
+  `measure` and `measured_indices`. The absolute error is the smallest
+  sample that at least the requirement's probability of the samples do
+  not exceed (PE-30). The value is an upper bound for an axis or a
+  half-cone (PE-29); knowledge, drift and reproducibility are "not
+  measured" (PE-32).
+- Records: decisions PE-27 to PE-33, the CHANGELOG.
+
+**How it was checked.** `tests/test_pointing_budget.py`: a shuffled
+series of 1 to 1000 arcsec gives 998 arcsec at 0.9973 (margin 2 arcsec
+against 1000); the quantile's rank rule; the plan's series before the
+comms pointing's; every "not measured" and "TBD" case with its note; a
+spacecraft's two requirements with their budget values beside the
+measured ones. No golden file changes.

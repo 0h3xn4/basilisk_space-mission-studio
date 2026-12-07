@@ -81,6 +81,14 @@ contributor needs, or a probability not known makes every value that
 needs it None ("TBD"), never zero. The statistical interpretation is
 recorded and shown; the sum is the same for each (PE-14).
 
+**Measured from a run** (scope C, decisions PE-27 to PE-33): the
+performance indices of a requirement measured from the attitude error
+series that a run recorded, next to the budget's value.
+:func:`error_series` reads the series (an angle [deg], turned into
+radians: the boundary of the run's side); :func:`measure` gives the index
+at the requirement's probability. The absolute error (APE) is the
+smallest recorded error that at least ``P`` of the samples do not exceed.
+
 Pure Python and NumPy: no Basilisk, no Qt.
 """
 
@@ -659,3 +667,132 @@ def sensor_contributors(sc, pointing) -> list:
         names.add(contributor.name)
         added.append(contributor)
     return added
+
+
+# -- the indices measured from a run (scope C) ---------------------------------------------------------------------
+
+#: The recorded series of a spacecraft's attitude error, in the order they are read: the Mission Plan's executor,
+#: then the comms pointing. Each is the angle of the flight software's attitude error [deg] (PE-27).
+ERROR_SERIES = ("plan.pointing_error_deg", "comms_pointing.pointing_error_deg")
+#: The indices measured from a run.
+MEASURED_INDICES = ("absolute",)
+#: The status of a requirement that a run does not measure.
+NOT_MEASURED = "not measured"
+
+
+@dataclass(frozen=True)
+class ErrorSeries:
+    """A run's attitude error series: the sample times [s] and the angle of
+    the attitude error [rad] (one value per sample, at least zero)."""
+
+    name: str
+    time_s: np.ndarray
+    error_rad: np.ndarray
+
+
+def error_series(result, spacecraft: str) -> ErrorSeries | None:
+    """The attitude error series of ``spacecraft`` in the run ``result`` (an
+    ``engine.results.ResultSet``), or None when the run records none
+    (:data:`ERROR_SERIES`). The series' degrees become radians here: the
+    one conversion on the run's side. Samples that are not finite are
+    left out."""
+    for suffix in ERROR_SERIES:
+        series = result.series.get(f"{spacecraft}.{suffix}")
+        if series is None or not len(series.time_s):
+            continue
+        time_s = np.asarray(series.time_s, dtype=float)
+        error = np.abs(np.radians(np.asarray(series.data, dtype=float).reshape(len(time_s), -1)[:, 0]))
+        finite = np.isfinite(time_s) & np.isfinite(error)
+        return ErrorSeries(series.name, time_s[finite], error[finite])
+    return None
+
+
+def sample_quantile(values: np.ndarray, probability: float) -> float:
+    """The smallest of ``values`` that at least ``probability`` of them do
+    not exceed (the inverse of the samples' distribution function; no
+    interpolation, so the result is a recorded value)."""
+    if not len(values):
+        raise ValueError("no samples")
+    if not 0.0 < probability < 1.0:
+        raise ValueError("the probability must be in (0, 1)")
+    ordered = np.sort(np.asarray(values, dtype=float))
+    rank = math.ceil(probability * len(ordered) - 1e-12)  # [-] 1-based; the tolerance keeps exact products exact
+    return float(ordered[min(max(rank, 1), len(ordered)) - 1])
+
+
+@dataclass(frozen=True)
+class Measured:
+    """One requirement's index measured from a run [rad] (None: "TBD" or
+    not measured), beside the budget's value of the same requirement."""
+
+    requirement: str
+    index: str
+    kind: str
+    axis: str
+    probability: float | None
+    series: str  # the series' name, "" without one
+    samples: int  # [-] samples the value is taken from
+    windows: int  # [-] windows the value is taken from (0 for the absolute index)
+    value_rad: float | None
+    limit_rad: float | None
+    margin_rad: float | None
+    budget_rad: float | None  # the budget's value at the same probability
+    status: str
+    notes: tuple  # tuple[str]
+
+
+def measure(requirement: Requirement, series: ErrorSeries | None, budget_rad: float | None = None) -> Measured:
+    """The index of ``requirement`` measured from ``series`` (PE-27 to
+    PE-33): the absolute error at the requirement's probability over every
+    sample. A knowledge requirement, an index a run does not measure, a
+    missing series or a probability that is TBD gives no value, with a
+    note that says why."""
+    notes: list = []
+    value = None
+    samples = windows = 0
+    probability = requirement.probability
+    if requirement.kind != "performance" or requirement.index not in MEASURED_INDICES:
+        notes.append(f"a run does not measure the {requirement.kind} {requirement.index} index")
+        status = NOT_MEASURED
+    elif series is None:
+        notes.append("the run records no attitude error series for this spacecraft (a Mission Plan or comms "
+                     "pointing records one)")
+        status = NOT_MEASURED
+    elif not len(series.error_rad):
+        notes.append(f"{series.name} has no finite sample")
+        status = NOT_MEASURED
+    elif probability is None:
+        notes.append(f"the probability of {requirement.name} is TBD")
+        status = TBD
+    else:
+        samples = len(series.error_rad)
+        value = sample_quantile(series.error_rad, probability)
+        status = TBD
+    if value is not None:
+        notes.append("the series is the angle of the whole attitude error: about one axis or across the line "
+                     "of sight the error is at most this angle")
+        if requirement.interpretation != "temporal":
+            notes.append(f"one run gives the temporal view only; the {requirement.interpretation} "
+                         "interpretation needs the runs of a Monte Carlo batch")
+    limit = requirement.limit_rad
+    if value is not None and limit is None:
+        notes.append(f"the limit of {requirement.name} is TBD")
+    margin = None if value is None or limit is None else limit - value
+    if margin is not None:
+        status = MET if margin >= 0.0 else NOT_MET
+    return Measured(requirement.name, requirement.index, requirement.kind, requirement.axis, probability,
+                    series.name if series is not None else "", samples, windows, value, limit, margin, budget_rad,
+                    status, tuple(dict.fromkeys(notes)))
+
+
+def measured_indices(sc, result) -> list[Measured]:
+    """The indices of each requirement of ``sc``'s ``budgets.pointing``
+    measured from the run ``result``, in the section's order, each with
+    the budget's value beside it (empty without the section)."""
+    section = sc.budgets.pointing if sc.budgets is not None else None
+    if section is None:
+        return []
+    line_of_sight, requirements, contributors = inputs(section)
+    series = error_series(result, sc.name)
+    return [measure(requirement, series, evaluate(requirement, contributors, line_of_sight).value_rad)
+            for requirement in requirements]

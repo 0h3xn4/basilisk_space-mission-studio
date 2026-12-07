@@ -20,20 +20,6 @@ The owner asked for it on 2026-11-29 and confirmed its defaults on 2026-11-30: t
 The absolute, relative and mean performance errors measured from a run's attitude error series over each requirement's windows, next to the budget's value (`docs/developer/pointing-error-budget-design.md` section 4; about 14 hours in all). Scope D stays in "Later".
 
 - **In progress** (branch feat/peb-scope-c, 2026-12-07) — the
-  weekly run skips it. **PEB-C1: Pointing budget scope C: spike and the absolute error from a
-  run.** About 6 hours. After: none. Goal: Spike first (1 h): read which
-  attitude error series a run records and how a requirement's windows
-  are given (design `docs/developer/pointing-error-budget-design.md`
-  sections 3 and 4). Then compute the absolute performance error (APE)
-  of each requirement from the run's attitude error series over its
-  windows, at the requirement's probability, in
-  `engine/pointing_budget.py`. Files: `engine/pointing_budget.py`.
-  Tests: `tests/test_pointing_budget.py`: a synthetic series with a
-  known APE. Done when: the tests above pass; the checks of `CLAUDE.md`
-  pass; golden files unchanged; CHANGELOG and decisions updated;
-  decisions entry for the spike's findings.
-
-- **In progress** (branch feat/peb-scope-c, 2026-12-07) — the
   weekly run skips it. **PEB-C2: Pointing budget scope C: relative and mean errors.** About 4
   hours. After: PEB-C1. Goal: The relative (RPE, over the requirement's
   window length) and mean (MPE) performance errors from the same series.
@@ -1337,6 +1323,12 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **PEB-C1: Pointing budget scope C: spike and the absolute error from a
+  run.** Done on `feat/peb-scope-c` (2026-12-07, decisions PE-27 to
+  PE-33). `pointing_budget.measured_indices` gives each performance
+  requirement its absolute error from the run's attitude error angle,
+  beside the budget's value. Only the Mission Plan and comms pointing
+  record that angle (PE-27).
 - **PROJ-03: Project file: command line and ICD.** Done on `develop` at
   `06c989a` (2026-12-07, decisions PROJ-12 and PROJ-13).
   `spacemissionstudio project export` and `project import`; the ICD's
