@@ -1,11 +1,11 @@
 # SpaceMissionStudio: Software Release Document (SRelD)
 
 DRD: ECSS-E-ST-40C Annex G
-Document: SMS-SRelD, issue 65, 2026-12-06. Remediation R14.
+Document: SMS-SRelD, issue 66, 2026-12-07. Remediation R14.
 
-**Status:** release **2.20.0**, prepared 2026-12-06, not yet
-published. It is to be tagged with the tag workflow after its release
-pull request is merged. 2.20.0 is a minor release: it adds features.
+**Status:** release **2.20.0**, published 2026-12-07 (00:51 UTC),
+tagged 2026-12-07 (00:01 UTC). 2.20.0 is a minor release: it adds
+features.
 The scenario file stays at schema version 8, and a spacecraft's budgets
 section stays at its own version 3. The record of this release is in
 section 8, with those of the earlier releases. The change record lists
@@ -18,7 +18,7 @@ has the record of each.
 
 | Release | Published |
 |---|---|
-| 2.20.0 | Not yet (prepared 2026-12-06) |
+| 2.20.0 | 2026-12-07 (00:51 UTC) |
 | 2.19.0 | 2026-12-01 (19:18 UTC) |
 | 2.18.0 | 2026-11-30 (11:57 UTC) |
 | 2.17.0 | 2026-11-30 (02:52 UTC) |
@@ -78,7 +78,7 @@ be wrong, and how to use it.
 | Item | Value |
 |---|---|
 | Configuration item | SpaceMissionStudio (`SpaceMissionStudio/` in the repository) |
-| Baseline | `develop` after the 2.20.0 release pull request (the changes since the 2.19.0 tag: #357 to #362 and #364 to #367, from `develop` at `d1616d5`, the merge of #367, and the release's records), to be tagged `spacemissionstudio-v2.20.0` with the tag workflow. |
+| Baseline | `develop` after the 2.20.0 release pull request (the changes since the 2.19.0 tag: #357 to #362 and #364 to #367, from `develop` at `d1616d5`, the merge of #367, and the release's records), tagged `spacemissionstudio-v2.20.0` on `4917acb` (`4917acb435358dbb8bc02d395dc9f734e1044956`), the merge of #368, by the tag workflow on 2026-12-07. |
 |  | Previous release: 2.19.0, commit `15e3dc7` (`15e3dc756362f72b6e88ebb79c551ade9002ad2a`), tagged `spacemissionstudio-v2.19.0`. |
 | Reused software baseline | Basilisk 2.12.0 (PyPI), numpy, sgp4, pyerfa, PySide6, plotly (RD3); the tested versions are pinned in `packaging/constraints.txt`. |
 |  | Bundled with the GUI as files, not packages: Inter 4.1 and JetBrains Mono 2.304 (SIL OFL 1.1), 47 Lucide icons from lucide-static 1.52.0 (ISC), and for the 3D View three.js 0.187.0 (MIT, one bundle built from the pinned npm packages) and resized copies of NASA's Blue Marble (also under the 2D map and in the app icon) and Deep Star Maps 2020 (public domain), with versions, sources and checksums in `docs/THIRD_PARTY_ASSETS.md`. |
@@ -88,7 +88,7 @@ be wrong, and how to use it.
 | Documentation | SUM and `USER_MANUAL.md`; the documents in `compliance/docs/` |
 | Basilisk framework | No Basilisk source, module or test changed. |
 |  | Since 2.19.0 only the front-page `README.md` changed outside `SpaceMissionStudio/` (`git diff --name-only 15e3dc7`): the record of the 2.19.0 publication (#365) set its version badge and Version line to 2.19.0. |
-|  | The 2.20.0 release pull request changes no file outside `SpaceMissionStudio/`. The record of the publication sets the front-page `README.md`'s version badge and Version line to 2.20.0, which the owner allows. |
+|  | The 2.20.0 release pull request changed no file outside `SpaceMissionStudio/`. The record of the publication sets the front-page `README.md`'s version badge and Version line to 2.20.0, which the owner allows. |
 |  | 2.20.0 adds no Basilisk interface that changes a run. The lineage reads Basilisk 2.12.0's connection graph once per run, after the run (`SimBaseClass.GetMessageConnectionGraph(includeRecorders=False)`, in `engine/pipeline.py`; TR-16). |
 |  | The trace of an orbital element calls the same Basilisk functions as the run, `orbitalMotion.rv2elem` and `orbitalMotion.clMeanOscMap` (`engine/point_trace.py`; TR-18). |
 |  | 2.20.0 gives each sun-sensor copy of the Sun-heading estimate its sensor's seed through `seeds.link_seeds`, as 2.19.0 did for a faulted sensor (SF-5). |
@@ -230,8 +230,16 @@ does not accept.
 - The test files that read the changed documents passed on the final
   files, `tests/test_pdf_docs.py` among them.
 - The full suite ran on the release's code while CI ran on the release
-  pull request. The record of the publication gives its result. CI is
-  the reference.
+  pull request (`pytest tests -q -n 3 -p no:cacheprovider -o
+  faulthandler_timeout=300`, 6891 tests). 6871 passed, 19 skipped and 1
+  failed, in 40 min 1 s. The failure is
+  `tests/gui/test_shell_chrome.py::test_a_reported_path_is_not_clipped_in_the_status_bar`,
+  which fails only in this container, on `develop` too. CI is the
+  reference.
+
+CI on the tagged commit `4917acb` (run 47709207669) passed at the first
+attempt. The release workflow's tests (run 47719650406) passed at the
+first attempt, on the Windows runner too.
 
 Coverage was not measured again for this release.
 
@@ -576,9 +584,9 @@ The record of each release, newest first: what it holds, and how it was tagged a
 
 ### Release 2.20.0
 
-Prepared 2026-12-06, not yet published. It is to be tagged with the tag
-workflow after its release pull request is merged. 2.20.0 is a minor
-release: it adds features. It holds the pull requests merged into
+Published 2026-12-07 (00:51 UTC), tagged 2026-12-07 (00:01 UTC). 2.20.0
+is a minor release: it adds features. It holds the pull requests merged
+into
 `develop` since the 2.19.0 tag, #357 to #362 and #364 to #367:
 - **Trace every number, the first slices** (#357 to #361, TR-1 to
   TR-23).
@@ -633,9 +641,69 @@ filelock 4.3.0 in `packaging/constraints-dev.txt`. pip-audit found 30
 advisories against 4.2.4 on the release pull request's CI (section
 5.1).
 
-The release pull request changes no file outside `SpaceMissionStudio/`.
-The record of the publication sets the front-page `README.md` to 2.20.0
-(section 4).
+The release pull request changed no file outside
+`SpaceMissionStudio/`. The record of the publication sets the
+front-page `README.md` to 2.20.0 (section 4).
+
+#### How 2.20.0 was tagged and published
+
+- The release pull request #368 was merged at 22:17:46 UTC on
+  2026-12-06 as `4917acb`. On its first head (`bcfddfd`), CI's `test`
+  job passed every test and then failed at pip-audit (job
+  146233250532). 30 advisories against the development tool filelock
+  4.2.4 were published that day. The pull request pinned filelock 4.3.0 in
+  `packaging/constraints-dev.txt` and rebuilt the PDFs (section 5.1).
+- On its last head (`c220eca`), only CI's "Windows (MAX Python)" job was
+  red. Its log (job 146247109366) shows only the framework test of K-45
+  failed, 1 test of 842.
+- CI ("SpaceMissionStudio") on `develop`'s head `4917acb`, the merge of
+  #368 ([run 47709207669](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/47709207669)), ran from
+  22:17:48 to 23:24:29 UTC and passed at the first attempt.
+- The CHANGELOG heading is dated 2026-12-07, so the tag workflow was
+  started after midnight UTC. `develop`'s head was still `4917acb` when
+  it was started at 00:00:27 UTC on 2026-12-07. The tag workflow
+  ([run 47719543524](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/47719543524)) ran from 00:00:28 to
+  00:01:28 UTC. It ran the release check on `4917acb` and passed.
+- The tag workflow (github-actions) tagged `spacemissionstudio-v2.20.0`
+  (annotated, not signed, D-13; tag object `c01e7d1`,
+  `c01e7d18d5d934f465aad9f2a2c0d4ad2e86b2de`) on commit `4917acb`
+  (`4917acb435358dbb8bc02d395dc9f734e1044956`) at 00:01:21 UTC on
+  2026-12-07, the day of the CHANGELOG heading.
+- The release workflow ([run 47719650406](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/47719650406))
+  ran from 00:01:25 to 00:51:25 UTC on 2026-12-07 and passed at the
+  first attempt. Every job passed, the Windows tests too. It built,
+  installed, checked and attached the eleven files. Then it published
+  the GitHub release "SpaceMissionStudio 2.20.0" at 00:51:22 UTC, not as
+  a draft and not as a pre-release
+  (<https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.20.0>). The release was never
+  public without its files. Its notes are the CHANGELOG's 2.20.0
+  section.
+- GitHub's SHA-256 digests:
+
+  | File | Size (bytes) | SHA-256 |
+  |---|---|---|
+  | `.deb` `spacemissionstudio_2.20.0_amd64.deb` | 441 232 780 | `c4b98c42...f76f` |
+  | setup program `spacemissionstudio-2.20.0-setup.exe` | 387 382 759 | `fb235f96...8a7b` |
+  | wheel `spacemissionstudio-2.20.0-py3-none-any.whl` | 9 240 349 | `c654909e...c465` |
+  | sdist `spacemissionstudio-2.20.0.tar.gz` | 9 597 775 | `fe1ff937...5252` |
+  | the `.deb`'s bill of materials `spacemissionstudio_2.20.0_amd64.cdx.json` | 35 359 | `6469fb72...6cab` |
+  | the setup program's `spacemissionstudio-2.20.0-setup.cdx.json` | 36 459 | `1c173c50...2784` |
+  | `SHA256SUMS-linux` | 417 | `304a6ce6...a74d` |
+  | `SHA256SUMS-windows` | 209 | `16e843a2...7cac` |
+  | the LGPL sources, the same as 2.19.0's: `qt-everywhere-src-6.11.2.tar.xz` | 1 019 661 552 | `6dcfbca2...6f33` |
+  | `pyside-setup-everywhere-src-6.11.2.tar.xz` | 18 053 248 | `cba47efb...fdf8` |
+  | `SHA256SUMS-sources` | 206 | `1301daba...e6f6` |
+
+- All eleven files were downloaded from the release. Each size equals
+  the size that GitHub gives, and each SHA-256 equals GitHub's digest.
+  `sha256sum -c` passed for `SHA256SUMS-linux`, `SHA256SUMS-windows` and
+  `SHA256SUMS-sources` (eight files OK). The release notes do not name
+  the 3D vendor.
+- Nothing was merged into `develop` between the tag and the
+  publication.
+- The record of the publication also sets the front-page `README.md`'s
+  version badge and Version line to 2.20.0. The owner allows this
+  change outside `SpaceMissionStudio/`.
 
 ### Release 2.19.0
 

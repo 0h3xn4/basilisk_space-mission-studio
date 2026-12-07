@@ -948,6 +948,23 @@ UTC, and the release check wants the tag's day. By the owner's decision
 (SRelD K-45), the release pull request may be merged with CI's "Windows
 (MAX Python)" job red, for the Basilisk framework test
 `LambertInputValidation` only.
+It was published on 2026-12-07 at 00:51 UTC (SRelD issue 66). On the
+first head of #368, CI's pip-audit found 30 advisories against the
+development tool filelock 4.2.4, published that day; the pull request
+pinned filelock 4.3.0 in `packaging/constraints-dev.txt` and rebuilt the
+PDFs. #368 was merged at 22:17 UTC on 2026-12-06 as `4917acb`. On its
+head only "Windows (MAX Python)" was red, for that framework test (1 of
+842). CI on `4917acb`
+([run 47709207669](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/47709207669)) passed at the first
+attempt, at 23:24. The tag workflow was started after midnight UTC, at
+00:00:27, for the CHANGELOG's day
+([run 47719543524](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/47719543524)); it passed the release
+check and tagged `4917acb` at 00:01:21 on 2026-12-07. The release
+workflow ([run 47719650406](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/47719650406)) passed at the
+first attempt, the Windows tests too. It built, installed and checked
+every file, attached the eleven and published the release 50 minutes
+after the tag. It was never a public release without files. The record
+of the publication sets the front-page `README.md` to 2.20.0.
 
 <!-- check-writing: on -->
 
