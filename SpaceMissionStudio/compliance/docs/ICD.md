@@ -252,7 +252,7 @@ parameters:
   propellant_budget.cam_count_factor: 5.0  # [-]
 ```
 
-##### 5.3.1.4 Project file (`.smsproj`)
+##### 5.3.1.4 Project file (.smsproj)
 
 | Item | Definition |
 |---|---|

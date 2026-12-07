@@ -3244,3 +3244,19 @@ value (76.5 sfu) and the mean observed Ap (12.82) do not change. The
 docstring of `test_noaa_fills_only_the_months_before_msfc_starts` names
 the new file and its last day of the daily forecast (2027-01-20); its
 assertions do not change. No test changed how it reaches a widget.
+
+## Release 2.21.0: two failures of the local PDF tests (2026-12-07)
+
+CI skips the tests of `tests/test_pdf_docs.py` that build a PDF, because
+it has no pandoc. On the release's code, two of them failed locally, on
+`develop` too. One test helper changed; no assertion changed.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `test_pdf_docs.py::test_the_pdf_edition[user-manual]` (via the helper `_pdf_objects`) | each compressed stream decompressed as the pattern found it | a stream that does not decompress is tried again with a last byte 0x0A | qpdf writes `endstream` right after the data. When the compressed data ends with 0x0A, the pattern's optional line break took that byte, so two object streams of the User Manual did not decompress, and 92 of its bookmarks were not found. The check of each bookmark is unchanged |
+
+The other failure, `test_every_section_of_the_icd_is_in_the_pdf`, is
+fixed in the ICD, not in the test. Its heading "5.3.1.4 Project file
+(`.smsproj`)" printed as "Project file ( .smsproj )", because a code
+span has padding. The heading is now "5.3.1.4 Project file (.smsproj)".
+No test changed how it reaches a widget.

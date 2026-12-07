@@ -230,7 +230,11 @@ spacemissionstudio-v2.20.0` (the tag, on `4917acb`):
   that pin the file's lines and the labels fixture read the new file
   (`docs/ui/TEST_CHANGES.md`).
 - The test files that read the changed documents passed on the final
-  files, `tests/test_pdf_docs.py` among them.
+  files, `tests/test_pdf_docs.py` among them (71 tests). Two of its
+  tests, which CI skips, first failed on `develop` too. The ICD's
+  heading 5.3.1.4 now has no code span, and a test helper reads the
+  object streams that end with the byte 0x0A
+  (`docs/ui/TEST_CHANGES.md`).
 - The full suite runs on the release's code while CI runs on the
   release pull request. The record of the publication gives its result.
   CI is the reference.

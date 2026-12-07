@@ -24139,3 +24139,18 @@ compliance generators and `build_matrix.py` changed nothing, and
 The 22 PDF editions in `docs/pdf/` were rebuilt from the commit of these
 records (`python scripts/build_pdf_docs.py --all --out docs/pdf`), and
 each cover shows 2.21.0 (decision PDF-22).
+
+Two tests of `tests/test_pdf_docs.py` that build a PDF failed on the
+release's code, and on `develop` too. CI skips them, because it has no
+pandoc. First, the ICD's new heading "5.3.1.4 Project file
+(`.smsproj`)" printed as "Project file ( .smsproj )": a code span has
+padding. The heading is now plain text, "Project file (.smsproj)".
+Second, 92 of the User Manual's 121 bookmarks were not found. The
+helper `_pdf_objects` found each stream with a pattern that takes an
+optional line break before `endstream`, but qpdf writes `endstream`
+right after the data. Two object streams of the User Manual end with
+the byte 0x0A, so the pattern took that byte and the streams did not
+decompress. The helper now tries such a stream again with that byte.
+No assertion changed (`docs/ui/TEST_CHANGES.md`). The whole file then
+passed (71 tests), and the PDFs were built again from the commit of the
+fix.
