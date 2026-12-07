@@ -1209,7 +1209,7 @@ owner has answered the plan's open questions.
   lineage) to a `.json` file in a worker; Back is at the top of the
   panel.
 - **MC-C5b: Monte Carlo phase C: other sampling, schema and app.** Done
-  on `feat/mc-phase-c` at `COMMIT` (2026-12-07, decision MC-52).
+  on `feat/mc-phase-c` at `7dae585` (2026-12-07, decision MC-52).
   `monte_carlo.sampling` (schema 9, saved only when set), Sampling on
   the Monte Carlo page. Phase C done. Golden files unchanged.
 - **MC-C5a: Monte Carlo phase C: other sampling, spike and engine.**
