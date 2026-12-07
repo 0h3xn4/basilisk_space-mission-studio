@@ -62,6 +62,13 @@ fixes bugs.
   It holds the same record that **Copy JSON** copies, and for a value
   of a series, how the series was made. **Back** now sits at the top of
   the panel, next to where the number came from.
+- **`spacemissionstudio project export` and `project import`**
+  (PROJ-03). `project export FOLDER` writes the scenarios of a folder to
+  `FOLDER/<name>.smsproj` (`--out` for another file, `--results` for
+  the last runs). `project import FILE FOLDER` checks the file and reads
+  it into a folder; it prints each note of the report. A refused folder
+  or file ends with exit status 1 and writes nothing. The ICD describes
+  the file and its manifest (5.3.1.4).
 
 ## 2.20.0 (2026-12-07)
 
