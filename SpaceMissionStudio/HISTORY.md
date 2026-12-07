@@ -23913,3 +23913,25 @@ against 1000); the quantile's rank rule; the plan's series before the
 comms pointing's; every "not measured" and "TBD" case with its note; a
 spacecraft's two requirements with their budget values beside the
 measured ones. No golden file changes.
+
+## Pointing budget, scope C, PEB-C2: the mean and relative errors from a run (2026-12-07)
+
+The backlog item PEB-C2, on branch `feat/peb-scope-c`.
+
+- `engine/pointing_budget.py`: `windows` cuts the series into
+  consecutive full windows from its first sample (PE-34). `measure`
+  gives the mean error as the sample quantile of the window means and
+  the relative error as the sample quantile of each sample's distance
+  from its window's mean, with the stability time when it is given
+  (PE-35). The note of a relative value says that the angle can hide a
+  change of direction (PE-36).
+- Records: decisions PE-34 to PE-36, the CHANGELOG.
+
+**How it was checked.** `tests/test_pointing_budget.py`: ten 10 s windows
+with means 5 to 14 arcsec give an MPE of 13 arcsec at 0.9; ten windows
+with amplitudes 1 to 10 arcsec give an RPE of 10 arcsec at 0.95 and 9 at
+0.85; the stability time sets the relative window; 20 s windows give
+9.5 arcsec, computed by hand; part windows, a TBD window and a run
+shorter than one window. A first hand value for the 20 s windows was
+wrong (the test said "larger"); the exact value is smaller, and the test
+now states it.

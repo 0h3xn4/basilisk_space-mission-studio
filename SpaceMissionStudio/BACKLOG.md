@@ -20,15 +20,6 @@ The owner asked for it on 2026-11-29 and confirmed its defaults on 2026-11-30: t
 The absolute, relative and mean performance errors measured from a run's attitude error series over each requirement's windows, next to the budget's value (`docs/developer/pointing-error-budget-design.md` section 4; about 14 hours in all). Scope D stays in "Later".
 
 - **In progress** (branch feat/peb-scope-c, 2026-12-07) — the
-  weekly run skips it. **PEB-C2: Pointing budget scope C: relative and mean errors.** About 4
-  hours. After: PEB-C1. Goal: The relative (RPE, over the requirement's
-  window length) and mean (MPE) performance errors from the same series.
-  Files: `engine/pointing_budget.py`. Tests:
-  `tests/test_pointing_budget.py`: known RPE and MPE of a synthetic
-  series. Done when: the tests above pass; the checks of `CLAUDE.md`
-  pass; golden files unchanged; CHANGELOG and decisions updated.
-
-- **In progress** (branch feat/peb-scope-c, 2026-12-07) — the
   weekly run skips it. **PEB-C3: Pointing budget scope C: in the app and the records.** About
   4 hours. After: PEB-C2. Goal: The measured indices next to the
   budget's value on the pointing page and in `budgets --pointing` (text
@@ -1323,6 +1314,10 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **PEB-C2: Pointing budget scope C: relative and mean errors.** Done on
+  `feat/peb-scope-c` (2026-12-07, decisions PE-34 to PE-36). The mean
+  and relative errors from consecutive full windows of the run's
+  attitude error angle; the relative one is not a bound (PE-36).
 - **PEB-C1: Pointing budget scope C: spike and the absolute error from a
   run.** Done on `feat/peb-scope-c` (2026-12-07, decisions PE-27 to
   PE-33). `pointing_budget.measured_indices` gives each performance

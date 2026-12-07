@@ -21,6 +21,14 @@ fixes bugs.
   measured value is an upper bound for one axis or a half-cone, and the
   note says so. A spacecraft that records no error series gets "not
   measured" rather than a made-up number.
+- **The mean and relative errors of a run, too** (PEB-C2). The
+  measured indices now include the mean error, taken over consecutive
+  windows of the requirement's observation period, and the relative
+  error, each sample against the mean of its window (the stability time
+  when one is given). Only full windows count. The mean is an upper
+  bound like the absolute error. The relative error is not: an error
+  that only turns in direction does not show in the angle, and its note
+  tells you so.
 - **The PDF editions come with each release** (REL-PDF-01). The release
   workflow now attaches the 22 PDFs of `docs/pdf/` of the tagged commit
   to the GitHub release, with their checksums in `SHA256SUMS-linux` and

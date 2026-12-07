@@ -8904,3 +8904,34 @@ golden file changes.
   The budget's sum does not change. **Why:** the design shows the
   measured indices "next to the budget's value"; the two answer
   different questions (what the contributors allow, what one run did).
+
+## Pointing budget, scope C, PEB-C2: the mean and relative errors from a run (2026-12-07)
+
+The backlog item PEB-C2. It adds the mean (MPE) and relative (RPE)
+performance errors to the indices measured from a run (PE-27 to PE-33).
+No run, no template result and no golden file changes.
+
+- **Decision PE-34: the windows.** The windows are consecutive, from the
+  first sample, each of the requirement's window length. Each sample
+  stands for the series' typical step (the median time between samples),
+  so 100 samples 1 s apart cover 100 s. Only full windows count; a last
+  part window is left out. A run shorter than one window gives "not
+  measured" with a note; a window that is TBD gives "TBD". **Why:** a
+  requirement has no start time (PE-28); consecutive windows use each
+  sample once, and a part window would give a mean of fewer samples than
+  the requirement means.
+- **Decision PE-35: the values at the probability.** MPE: the sample
+  quantile (PE-30) of the window means. RPE: the sample quantile of the
+  distances of all samples from the mean of their window. The relative
+  window is the stability time when it is given, else the observation
+  period, as in the budget (`Requirement.window_for`). **Why:** the
+  design's definitions (mean: the average over the observation period;
+  relative: the error minus the mean of its window), at the
+  requirement's probability over time.
+- **Decision PE-36: what the angle allows.** The mean of the angle is at
+  least the angle of the mean error, so the measured MPE is an upper
+  bound, as the APE (PE-29). The relative error from the angle is not a
+  bound: an error that turns in direction at the same angle shows no
+  relative error. The note of a measured RPE says so. **Why:** a number
+  shown beside a budget must not claim more than it is; a per-axis series
+  needs the owner (PE-27).

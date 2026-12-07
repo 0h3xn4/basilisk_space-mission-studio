@@ -81,13 +81,17 @@ contributor needs, or a probability not known makes every value that
 needs it None ("TBD"), never zero. The statistical interpretation is
 recorded and shown; the sum is the same for each (PE-14).
 
-**Measured from a run** (scope C, decisions PE-27 to PE-33): the
+**Measured from a run** (scope C, decisions PE-27 to PE-36): the
 performance indices of a requirement measured from the attitude error
 series that a run recorded, next to the budget's value.
 :func:`error_series` reads the series (an angle [deg], turned into
 radians: the boundary of the run's side); :func:`measure` gives the index
 at the requirement's probability. The absolute error (APE) is the
 smallest recorded error that at least ``P`` of the samples do not exceed.
+The mean error (MPE) is the same over the means of the consecutive
+windows of the observation period; the relative error (RPE) over each
+sample's distance from the mean of its window (the stability time, else
+the observation period). Only full windows count (:func:`windows`).
 
 Pure Python and NumPy: no Basilisk, no Qt.
 """
@@ -675,7 +679,7 @@ def sensor_contributors(sc, pointing) -> list:
 #: then the comms pointing. Each is the angle of the flight software's attitude error [deg] (PE-27).
 ERROR_SERIES = ("plan.pointing_error_deg", "comms_pointing.pointing_error_deg")
 #: The indices measured from a run.
-MEASURED_INDICES = ("absolute",)
+MEASURED_INDICES = ("absolute", "mean", "relative")
 #: The status of a requirement that a run does not measure.
 NOT_MEASURED = "not measured"
 
@@ -720,6 +724,34 @@ def sample_quantile(values: np.ndarray, probability: float) -> float:
     return float(ordered[min(max(rank, 1), len(ordered)) - 1])
 
 
+def windows(series: ErrorSeries, length_s: float) -> list[np.ndarray]:
+    """The consecutive windows of ``length_s`` [s] over ``series``, from its
+    first sample: the samples of each as an array of their errors [rad].
+    Each sample stands for the series' typical step (the median time
+    between samples), so ``n`` samples a step apart cover ``n`` steps. A
+    last window that the series does not cover in full is left out
+    (PE-34). The samples are in time order, as a run records them."""
+    if length_s <= 0.0:
+        raise ValueError("the window must be longer than zero")
+    time_s = series.time_s
+    if not len(time_s):
+        return []
+    step = float(np.median(np.diff(time_s))) if len(time_s) > 1 else 0.0  # [s]
+    span = float(time_s[-1] - time_s[0]) + step  # [s] the time the samples cover
+    count = int(math.floor(span / length_s + 1e-9))  # [-] full windows
+    index = np.floor((time_s - time_s[0]) / length_s + 1e-9)  # [-] each sample's window, in time order
+    bounds = np.searchsorted(index, np.arange(count + 1), side="left")
+    return [series.error_rad[a:b] for a, b in zip(bounds[:-1], bounds[1:]) if b > a]
+
+
+def _window_values(index: str, parts: list) -> np.ndarray:
+    """The values whose sample quantile is the index: the window means
+    (mean), or each sample's distance from its window's mean (relative)."""
+    if index == "mean":
+        return np.array([float(np.mean(part)) for part in parts])
+    return np.concatenate([np.abs(part - np.mean(part)) for part in parts])
+
+
 @dataclass(frozen=True)
 class Measured:
     """One requirement's index measured from a run [rad] (None: "TBD" or
@@ -743,13 +775,15 @@ class Measured:
 
 def measure(requirement: Requirement, series: ErrorSeries | None, budget_rad: float | None = None) -> Measured:
     """The index of ``requirement`` measured from ``series`` (PE-27 to
-    PE-33): the absolute error at the requirement's probability over every
-    sample. A knowledge requirement, an index a run does not measure, a
-    missing series or a probability that is TBD gives no value, with a
-    note that says why."""
+    PE-36): the absolute error at the requirement's probability over every
+    sample, the mean error over the window means, the relative error over
+    the samples' distances from their window's mean. A knowledge
+    requirement, an index a run does not measure, a missing series or
+    window, a run shorter than one window or a probability that is TBD
+    gives no value, with a note that says why."""
     notes: list = []
     value = None
-    samples = windows = 0
+    samples = windows_ = 0
     probability = requirement.probability
     if requirement.kind != "performance" or requirement.index not in MEASURED_INDICES:
         notes.append(f"a run does not measure the {requirement.kind} {requirement.index} index")
@@ -761,14 +795,32 @@ def measure(requirement: Requirement, series: ErrorSeries | None, budget_rad: fl
     elif not len(series.error_rad):
         notes.append(f"{series.name} has no finite sample")
         status = NOT_MEASURED
+    elif requirement.index != "absolute" and requirement.window_for(requirement.index) is None:
+        what = "stability time or observation period" if requirement.index == "relative" else "observation period"
+        notes.append(f"the {what} of {requirement.name} is TBD")
+        status = TBD
     elif probability is None:
         notes.append(f"the probability of {requirement.name} is TBD")
         status = TBD
-    else:
+    elif requirement.index == "absolute":
         samples = len(series.error_rad)
         value = sample_quantile(series.error_rad, probability)
         status = TBD
-    if value is not None:
+    else:
+        length = requirement.window_for(requirement.index)
+        parts = windows(series, length)
+        if not parts:
+            notes.append(f"the run is shorter than one window of {length:g} s")
+            status = NOT_MEASURED
+        else:
+            samples = sum(len(part) for part in parts)
+            windows_ = len(parts)
+            value = sample_quantile(_window_values(requirement.index, parts), probability)
+            status = TBD
+    if value is not None and requirement.index == "relative":
+        notes.append("the series is the angle of the error, not its direction: a change of direction at the same "
+                     "angle does not show, so the true relative error can be larger")
+    elif value is not None:
         notes.append("the series is the angle of the whole attitude error: about one axis or across the line "
                      "of sight the error is at most this angle")
         if requirement.interpretation != "temporal":
@@ -781,7 +833,7 @@ def measure(requirement: Requirement, series: ErrorSeries | None, budget_rad: fl
     if margin is not None:
         status = MET if margin >= 0.0 else NOT_MET
     return Measured(requirement.name, requirement.index, requirement.kind, requirement.axis, probability,
-                    series.name if series is not None else "", samples, windows, value, limit, margin, budget_rad,
+                    series.name if series is not None else "", samples, windows_, value, limit, margin, budget_rad,
                     status, tuple(dict.fromkeys(notes)))
 
 
