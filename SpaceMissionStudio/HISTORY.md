@@ -24030,3 +24030,21 @@ not know, labelled "(custom outcome)", and a test checks the round trip.
 On template 07, a two-run batch with two custom outcomes keeps both per
 run; each equals the same reduction of the case run again, and a
 requirement on the wheel speed is judged in rad/s.
+
+## Monte Carlo phase C: custom outcomes on the Monte Carlo page (2026-12-07)
+
+On branch `feat/mc-phase-c`, after the merge of `develop`. Decision
+MC-48, revised.
+
+CI found what the slice had left: the field tests ask every field of the
+scenario file for a widget or a reason, and `monte_carlo.outcomes` had
+neither. Worse, the Monte Carlo page wrote its settings without the
+outcomes. An edit on the page dropped the outcomes that the JSON page
+had written. The page now has a **Custom outcomes** list beside the
+requirements, with the same Add, Remove and form. The requirement form
+offers each custom outcome by name. The series is typed: the series of
+a run are known only when the run is built.
+
+The writing check also failed on the User Manual and the Monte Carlo
+plan (long sentences and paragraphs from the C1 and C2 spikes). They are
+split; the content is the same.

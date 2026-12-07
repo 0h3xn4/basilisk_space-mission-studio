@@ -157,8 +157,17 @@ the **Problems** panel names the missing field.
 ## Add your own outcome
 
 A custom outcome reduces one recorded series of a spacecraft to one
-number per run. Write it in the scenario file, under `monte_carlo`
-(the **JSON** page of the scenario):
+number per run. Under the dispersions on the **Monte Carlo** page,
+**Custom outcomes** lists them:
+
+1. Click **Add outcome**.
+   The app adds the largest body rate of the first spacecraft and opens
+   its form.
+2. Set the name, the spacecraft, the series, the reduction and, if
+   necessary, the column.
+
+In the scenario file (the **JSON** page), the outcomes are under
+`monte_carlo`:
 
 ```json
 "outcomes": [

@@ -496,7 +496,9 @@ design. Decisions: MC-42 to MC-44.
 **How the Mission Sequence burns** (`engine/mission_engine.py`). A
 `maneuver` reads the hub's position and velocity state objects. It turns
 `delta_v_m_s` into the inertial frame (from inertial, VNB or RTN). Then
-it adds that delta-V to the velocity state. A `lambert_transfer` solves
+it adds that delta-V to the velocity state.
+
+A `lambert_transfer` solves
 the delta-V from the true state in a small separate simulation
 (`lambertPlanner`, `lambertSolver`, `lambertValidator`). It sets the
 velocity the same way. Both burn at once, between two
@@ -508,9 +510,13 @@ execute a different number of burns.
 `RNGSeed` of each model in a task that has one
 (`random.randint(0, 2**32 - 1)`). Then it draws each dispersion
 (`generateString`) in the order they were added. It writes all draws to
-`run<N>.json`. It sets each one on the simulation object through a path
+`run<N>.json`.
+
+It sets each one on the simulation object through a path
 of attributes, indices and zero-argument calls (`applyModification`).
-It sets the values once, before the execution function starts. A command of the Mission Sequence
+It sets the values once, before the execution function starts.
+
+A command of the Mission Sequence
 is not on that path, and the number of burns is not known before the
 run.
 
@@ -559,9 +565,9 @@ the factory at build time.
 
 **The Basilisk 2.12.0 path.** The effector keeps `thrusterData`, a
 vector of `shared_ptr<THRSimConfig>`: the factory's own objects, not
-copies. So `get_thrusters_<name>().thrusterData[i].MaxThrust` and
-`.thrDir_B`, set by the Controller before the run, are the values that
-fly (checked: a value set through the Controller's path reads back from
+copies. The Controller sets
+`get_thrusters_<name>().thrusterData[i].MaxThrust` and `.thrDir_B`
+before the run. So these are the values that fly (checked: a value set through the Controller's path reads back from
 the effector and from the factory). In `ComputeForceTorque` the force of
 thruster i is `MaxThrust * ThrustFactor * thrustBlowDownFactor * (1 +
 thrusterMagDisp)` along `thrDir_B`; the mass flow of the fuel tank
@@ -602,12 +608,16 @@ flies (checked by a script, as for the thrusters). The flight software's
 `RWArrayConfigMsg` holds no friction.
 
 **The bias path.** `RWConfigPayload` has no bias on the motor torque. A
-small Python module, `engine/wheel_torque_bias.py` (priority 21, just
-before the wheel effector at 20), reads the command and writes a copy
-with a constant torque added per wheel; the effector reads the copy. The
-effector runs before the flight software in a step, so it read the
-previous step's command before and reads the previous step's command
-plus the bias now: the timing does not change. A first version changed
+small Python module, `engine/wheel_torque_bias.py`, runs at priority 21,
+immediately before the wheel effector at 20. It reads the command and
+writes a copy with a constant torque added per wheel. The effector reads
+the copy.
+
+In a step, the effector runs before the flight software. So it
+read the command of the previous step before, and it reads that command
+plus the bias now: the timing does not change.
+
+A first version changed
 the reader's payload in place: the reader returns the command message's
 own payload, so the flight software's command itself became biased. The
 module now writes a new payload; a test checks that the command stays
@@ -622,15 +632,17 @@ two are zero in every template.
 The fifth and last item of C1 (MC-36), backlog item MC-C1d. Decision:
 MC-47.
 
-**The tank's mass.** The app builds Basilisk's `fuelTank.FuelTank` only
-for a spacecraft with a `fuel_tank` whose thrusters fly
-(`engine/fsw.py` `build_fuel_tank`), with a `FuelTankModelUniformBurn`
-whose `propMassInit` is the configured load. The tank registers its mass
-state from `propMassInit` when the run starts, so a value set by the
-Controller before the run is the starting load. `FuelTank` has no
-accessor for its model, and a SWIG proxy takes no new attribute, so
-`build_fuel_tank` hands the model to the caller (`models=`), and the
-service keeps it on the spacecraft's handle. The station-keeping and
+**The tank's mass.** `engine/fsw.py` `build_fuel_tank` builds
+Basilisk's `fuelTank.FuelTank` only for a spacecraft with a `fuel_tank`
+whose thrusters fly. Its `FuelTankModelUniformBurn` has the configured
+load as `propMassInit`. The tank registers its mass state from
+`propMassInit` when the run starts. So a value that the Controller sets
+before the run is the starting load. `FuelTank` has no accessor for its
+model, and a SWIG proxy takes no new attribute.
+
+So `build_fuel_tank`
+gives the model to the caller (`models=`), and the service keeps it on
+the handle of the spacecraft. The station-keeping and
 constant-thrust propellant is a number in the app's own controllers
 (`engine/orbit_maintenance`), not a Basilisk tank; it is not dispersed.
 
@@ -657,9 +669,11 @@ outcome table.
 `"<spacecraft>.<name>"` like the built-in ones, with the unit of its
 series. The per-run outcome table, the Runs table, the summary, the
 statistics and the requirements then carry it without a change of
-format. A requirement takes the unit of a custom outcome from the
-batch's `outcome_units`. The series are only known when a run is built,
-so the schema checks the form of an outcome, and a run without the
+format.
+
+A requirement takes the unit of a custom outcome from the
+batch's `outcome_units`. The app knows the series only when it builds a
+run. So the schema checks only the form of an outcome. A run without the
 series has no value (logged, and "not evaluated" for a requirement).
 
 ## 7. File format changes, per phase

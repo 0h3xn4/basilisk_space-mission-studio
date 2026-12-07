@@ -2882,13 +2882,17 @@ requirement or the **Node limits** tab.
 **Requirements** lists limits on one outcome of each run. An example is
 "the lowest altitude of sat-1 at least 400 km".
 
-**Custom outcomes.** The scenario file's `monte_carlo.outcomes` adds
-outcomes of your own: a recorded series of a spacecraft (for example
-`rw_speeds`) reduced to one number per run by `minimum`, `maximum`,
-`mean`, `final` (each of one `column`) or `maximum_magnitude` (the
-length of the vector). Each has a `name`, which the Runs table and a
-requirement use. The form lists a requirement's custom outcome as
-"(custom outcome)". See `docs/user-manual/monte-carlo.md`.
+**Custom outcomes.** Under the dispersions, **Custom outcomes** lists
+outcomes of your own. Each one reduces a recorded series of a spacecraft
+(for example `rw_speeds`) to one number per run. Click **Add outcome**.
+Then set the name, the spacecraft, the series and the reduction. Set
+the column if the series has several.
+
+The reductions are the
+minimum, the maximum, the mean, the final value (each of one column)
+and the largest length of the vector (all columns). The Runs table
+shows each outcome by its name. A requirement's **Outcome** list shows
+it as "(custom outcome)". See `docs/user-manual/monte-carlo.md`.
 
 1. Click **Add requirement**.
    The app adds a requirement and opens its form.

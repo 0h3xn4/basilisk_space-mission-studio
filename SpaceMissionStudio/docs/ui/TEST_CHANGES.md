@@ -3282,3 +3282,12 @@ No existing test changed. New tests:
   spacecraft's outcome is refused.
 - `tests/gui/test_monte_carlo_editor.py`:
   `test_a_requirement_on_a_custom_outcome_keeps_it`.
+
+## Monte Carlo phase C: custom outcomes on the Monte Carlo page (2026-12-07)
+
+- `tests/gui/test_field_editability.py`: the `monte_carlo` page also
+  claims `MonteCarloOutcomeConfig`, the record of its new Custom
+  outcomes list. A claim added; no check weakened.
+- New tests in `tests/gui/test_monte_carlo_editor.py`:
+  `test_the_group_keeps_the_custom_outcomes_and_offers_them_to_a_requirement`
+  and `test_a_custom_outcome_is_added_edited_and_removed_through_its_form`.

@@ -17,6 +17,8 @@ fixes bugs.
   minimum, maximum, mean, final value, or the largest length of the
   vector. Name it, and it shows up in the Runs table and can carry a
   requirement, for example "the peak wheel speed stays under 600 rad/s".
+  The Monte Carlo page has a **Custom outcomes** list to add, edit and
+  remove them, and a requirement's Outcome list offers each one.
 - **The propellant load and the centre of mass can vary in a Monte Carlo
   batch** (MC-C1d). `propellant_mass_kg` draws the fuel tank's starting
   load between empty and full, and `center_of_mass_b_m` moves the hub's

@@ -655,3 +655,50 @@ def test_a_requirement_on_a_custom_outcome_keeps_it(qtbot):
     qtbot.addWidget(dialog)
     assert dialog.outcome_combo.currentText() == "peak_wheel_speed (custom outcome)"
     assert dialog.to_dataclass() == saved
+
+
+def test_the_group_keeps_the_custom_outcomes_and_offers_them_to_a_requirement(qtbot):
+    """The Monte Carlo page saves the scenario's custom outcomes unchanged
+    (it dropped them before), and a requirement's Outcome list offers
+    each of them beside the built-in outcomes."""
+    from spacemissionstudio.gui.monte_carlo_editor import MonteCarloGroupWidget, _RequirementEditorDialog
+    from spacemissionstudio.schema.scenario import (MonteCarloConfig, MonteCarloOutcomeConfig,
+                                                    MonteCarloRequirementConfig)
+
+    outcome = MonteCarloOutcomeConfig("peak_wheel_speed", "sat-1", "rw_speeds", "maximum_magnitude")
+    widget = MonteCarloGroupWidget()
+    qtbot.addWidget(widget)
+    widget.set_spacecraft_names(["sat-1"])
+    widget.from_dataclass(MonteCarloConfig(enabled=True, outcomes=[outcome]))
+    assert widget.to_dataclass().outcomes == [outcome]
+    requirement = MonteCarloRequirementConfig("R-1", "sat-1", "lowest_altitude")
+    dialog = _RequirementEditorDialog(["sat-1"], requirement, custom_outcomes=tuple(widget.outcome_list.names()))
+    qtbot.addWidget(dialog)
+    assert dialog.outcome_combo.findData("peak_wheel_speed") >= 0
+
+
+def test_a_custom_outcome_is_added_edited_and_removed_through_its_form(qtbot):
+    """Add makes a valid outcome of the first spacecraft; its form sets the
+    series, the reduction and a column; Remove takes it away again."""
+    from spacemissionstudio.gui.monte_carlo_editor import OutcomeListWidget, _OutcomeEditorDialog
+    from spacemissionstudio.schema.scenario import MonteCarloOutcomeConfig
+
+    widget = OutcomeListWidget()
+    qtbot.addWidget(widget)
+    widget.set_spacecraft_names(["sat-1", "sat-2"])
+    widget._on_add()
+    added = widget.to_list()
+    assert [item.name for item in added] == ["outcome_1"]
+    added[0].validate()
+
+    saved = MonteCarloOutcomeConfig("final_x", "sat-2", "attitude_sigma_BN", "final", column="x")
+    dialog = _OutcomeEditorDialog(["sat-1", "sat-2"], saved)
+    qtbot.addWidget(dialog)
+    assert dialog.to_dataclass() == saved
+    dialog.reduction_combo.setCurrentIndex(dialog.reduction_combo.findData("minimum"))
+    dialog.column_edit.setText("")
+    assert dialog.to_dataclass() == MonteCarloOutcomeConfig("final_x", "sat-2", "attitude_sigma_BN", "minimum")
+
+    widget.list_widget.setCurrentRow(0)
+    widget._on_remove()
+    assert widget.to_list() == []

@@ -78,9 +78,11 @@ from ..schema.scenario import (
     MONTE_CARLO_OUTCOME_TITLES,
     MONTE_CARLO_OUTCOME_UNITS,
     MONTE_CARLO_OUTCOMES,
+    MONTE_CARLO_REDUCTIONS,
     ORBIT_ELEMENT_SPREAD_KEYS,
     DispersionConfig,
     MonteCarloConfig,
+    MonteCarloOutcomeConfig,
     MonteCarloRequirementConfig,
 )
 from . import units
@@ -569,7 +571,8 @@ _LIMIT_KINDS = (("at_least", "At least"), ("at_most", "At most"))
 class _RequirementEditorDialog(QDialog):
     """One requirement's form (shown under the list, :class:`InlineForm`)."""
 
-    def __init__(self, spacecraft_names: list, item: MonteCarloRequirementConfig, parent: QWidget | None = None):
+    def __init__(self, spacecraft_names: list, item: MonteCarloRequirementConfig, parent: QWidget | None = None,
+                 custom_outcomes: tuple = ()):
         super().__init__(parent)
         self.setWindowTitle("Edit requirement")
         layout = QVBoxLayout(self)
@@ -594,6 +597,9 @@ class _RequirementEditorDialog(QDialog):
         for key in MONTE_CARLO_OUTCOMES:
             unit = MONTE_CARLO_OUTCOME_UNITS[key]
             self.outcome_combo.addItem(f"{MONTE_CARLO_OUTCOME_TITLES[key]} [{unit}]", userData=key)
+        for name in custom_outcomes:  # the scenario's own outcomes (Custom outcomes on this page, decision MC-48)
+            if self.outcome_combo.findData(name) < 0:
+                self.outcome_combo.addItem(f"{name} (custom outcome)", userData=name)
         self.outcome_combo.setToolTip("The run's figure the requirement limits: the same as Results › Overview "
                                       "shows for one run. A run that does not record it is not evaluated.")
         if self.outcome_combo.findData(item.outcome) < 0:
@@ -704,6 +710,7 @@ class RequirementListWidget(QWidget):
         super().__init__(parent)
         self._items: list = []
         self._spacecraft_names: list = []
+        self._custom_outcomes: list = []
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -770,8 +777,18 @@ class RequirementListWidget(QWidget):
         if self.inline.form is not None:
             self.inline.form.limit_spin.setFocus()
 
+    def set_custom_outcomes(self, names: list) -> None:
+        """The custom outcomes a requirement can limit, besides the built-in ones."""
+        if list(names) == self._custom_outcomes:
+            return
+        self.inline.flush()
+        self._custom_outcomes = list(names)
+        if self.inline.form is not None:
+            self.inline.show_row(self.inline.row)
+
     def _form_for(self, row: int) -> _RequirementEditorDialog:
-        return _RequirementEditorDialog(self._spacecraft_names, self._items[row], parent=self)
+        return _RequirementEditorDialog(self._spacecraft_names, self._items[row], parent=self,
+                                        custom_outcomes=tuple(self._custom_outcomes))
 
     def _on_applied(self, row: int, item) -> None:
         if not 0 <= row < len(self._items) or item == self._items[row]:
@@ -789,6 +806,184 @@ class RequirementListWidget(QWidget):
         self._refresh_list()
         show_toast(self.window(), f"Removed requirement {item.name}", kind="info")
         self.changed.emit()
+
+    def to_list(self) -> list:
+        return list(self._items)
+
+    def from_list(self, items: list) -> None:
+        self.inline.discard()
+        self._items = list(items)
+        self._refresh_list()
+
+
+_REDUCTION_TITLES = {"minimum": "Minimum", "maximum": "Maximum", "mean": "Mean", "final": "Final value",
+                     "maximum_magnitude": "Largest length of the vector"}
+
+
+class _OutcomeEditorDialog(QDialog):
+    """One custom outcome's form (shown under the list, :class:`InlineForm`)."""
+
+    def __init__(self, spacecraft_names: list, item: MonteCarloOutcomeConfig, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.setWindowTitle("Edit outcome")
+        layout = QVBoxLayout(self)
+        form = QFormLayout()
+
+        self.name_edit = QLineEdit(item.name)
+        self.name_edit.setToolTip("The outcome's name in the Runs table and in a requirement: a letter, then "
+                                  "letters, digits and \"_\". Not the name of a built-in outcome.")
+        form.addRow("Name", self.name_edit)
+
+        self.spacecraft_combo = ComboBox()
+        for name in spacecraft_names:
+            self.spacecraft_combo.addItem(name, userData=name)
+        index = self.spacecraft_combo.findData(item.spacecraft)
+        if index < 0:  # renamed or removed since: kept, and shown so (as a requirement's)
+            self.spacecraft_combo.addItem(f"{item.spacecraft} (not found in this scenario)", userData=item.spacecraft)
+            index = self.spacecraft_combo.count() - 1
+        self.spacecraft_combo.setCurrentIndex(index)
+        form.addRow("Spacecraft", self.spacecraft_combo)
+
+        self.series_edit = QLineEdit(item.series)
+        self.series_edit.setToolTip("The recorded series, by its name after the spacecraft's name in Results: "
+                                    "for example rw_speeds, attitude_sigma_BN or body_rate_omega_BN_B. A run "
+                                    "that does not record it has no value.")
+        form.addRow("Series", self.series_edit)
+
+        self.reduction_combo = ComboBox()
+        for key in MONTE_CARLO_REDUCTIONS:
+            self.reduction_combo.addItem(_REDUCTION_TITLES.get(key, key), userData=key)
+        self.reduction_combo.setCurrentIndex(max(0, self.reduction_combo.findData(item.reduction)))
+        self.reduction_combo.setToolTip("How the run's samples become one number. \"Largest length of the "
+                                        "vector\" takes all columns; the others take one column.")
+        form.addRow("Reduction", self.reduction_combo)
+
+        self.column_edit = QLineEdit(item.column or "")
+        self.column_edit.setPlaceholderText(_NOT_SET)
+        self.column_edit.setToolTip("One column of the series, for example x. Needed when the series has several "
+                                    "columns; leave it empty for \"Largest length of the vector\".")
+        form.addRow("Column", self.column_edit)
+        layout.addLayout(form)
+        finish_form(self)
+        self.resize(self.sizeHint())
+
+    def to_dataclass(self) -> MonteCarloOutcomeConfig:
+        """The outcome in the form. The scenario's check refuses a name or
+        a column that does not fit, naming the field."""
+        name = self.name_edit.text().strip()
+        if not name:
+            raise ValueError("an outcome needs a name")
+        column = self.column_edit.text().strip()
+        return MonteCarloOutcomeConfig(name=name, spacecraft=self.spacecraft_combo.currentData(),
+                                       series=self.series_edit.text().strip(),
+                                       reduction=self.reduction_combo.currentData(), column=column or None)
+
+
+def outcome_text(item: MonteCarloOutcomeConfig) -> str:
+    """A custom outcome's line in the list: its name and what it reduces."""
+    how = _REDUCTION_TITLES.get(item.reduction, item.reduction).lower()
+    column = f" (column {item.column})" if item.column else ""
+    return f"{item.name}: {how} of {item.spacecraft}.{item.series}{column}"
+
+
+class OutcomeListWidget(QWidget):
+    """A list of :class:`MonteCarloOutcomeConfig` (the scenario's custom
+    outcomes, decision MC-48), with Add and Remove and the selected
+    outcome's form under it, or its empty state with Add while there is
+    none (as the requirements')."""
+
+    changed = Signal()
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self._items: list = []
+        self._spacecraft_names: list = []
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        self.list_widget = QListWidget()
+        self.empty_state = EmptyState("No custom outcomes", "A custom outcome reduces a recorded series of a "
+                                      "spacecraft to one number per run (its maximum, its final value, ...). The "
+                                      "Runs table shows it, and a requirement can limit it.", "Add outcome",
+                                      compact=True)
+        self.empty_state.button.clicked.connect(self._on_add)
+        self.list_stack = EmptyStack(self.list_widget, self.empty_state, fit_rows=True)
+        layout.addWidget(self.list_stack)
+        button_row = QHBoxLayout()
+        self.add_button = QPushButton("Add")
+        self.add_button.setToolTip("Add a custom outcome of the first spacecraft: its form opens below.")
+        self.remove_button = QPushButton("Remove")
+        button_row.addWidget(self.add_button)
+        button_row.addWidget(self.remove_button)
+        button_row.addStretch(1)
+        layout.addLayout(button_row)
+        self.inline = InlineForm(self.list_widget, self._form_for, lambda form, _row: form.to_dataclass())
+        self.inline.applied.connect(self._on_applied)
+        layout.addWidget(self.inline)
+        self.add_button.clicked.connect(self._on_add)
+        self.remove_button.clicked.connect(self._on_remove)
+        self.list_stack.hide_while_empty(self.add_button, self.remove_button)
+
+    def set_spacecraft_names(self, names: list) -> None:
+        if list(names) == self._spacecraft_names:
+            return
+        self.inline.flush()
+        self._spacecraft_names = list(names)
+        if self.inline.form is not None:
+            self.inline.show_row(self.inline.row)
+
+    def _refresh_list(self) -> None:
+        blocked = self.list_widget.blockSignals(True)
+        try:
+            self.list_widget.clear()
+            for item in self._items:
+                self.list_widget.addItem(QListWidgetItem(outcome_text(item)))
+        finally:
+            self.list_widget.blockSignals(blocked)
+
+    def _on_add(self) -> None:
+        """The largest body rate of the first spacecraft (every run records
+        it); its form opens."""
+        self.inline.flush()
+        if not self._spacecraft_names:
+            report(self, "Not added: this scenario has no spacecraft yet – add one first", kind="warning")
+            return
+        names = {item.name for item in self._items}
+        number = len(self._items) + 1
+        while f"outcome_{number}" in names:
+            number += 1
+        item = MonteCarloOutcomeConfig(name=f"outcome_{number}", spacecraft=self._spacecraft_names[0],
+                                       series="body_rate_omega_BN_B", reduction="maximum_magnitude")
+        self._items.append(item)
+        self._refresh_list()
+        self.list_widget.setCurrentRow(len(self._items) - 1)
+        show_toast(self.window(), f"Added outcome {item.name}: set its series and reduction")
+        self.changed.emit()
+        if self.inline.form is not None:
+            self.inline.form.series_edit.setFocus()
+
+    def _form_for(self, row: int) -> _OutcomeEditorDialog:
+        return _OutcomeEditorDialog(self._spacecraft_names, self._items[row], parent=self)
+
+    def _on_applied(self, row: int, item) -> None:
+        if not 0 <= row < len(self._items) or item == self._items[row]:
+            return
+        self._items[row] = item
+        self.list_widget.item(row).setText(outcome_text(item))
+        self.changed.emit()
+
+    def _on_remove(self) -> None:
+        row = self.list_widget.currentRow()
+        if row < 0:
+            return
+        self.inline.discard()
+        item = self._items.pop(row)
+        self._refresh_list()
+        show_toast(self.window(), f"Removed outcome {item.name}", kind="info")
+        self.changed.emit()
+
+    def names(self) -> list:
+        return [item.name for item in self._items]
 
     def to_list(self) -> list:
         return list(self._items)
@@ -873,6 +1068,10 @@ class MonteCarloGroupWidget(QGroupBox):
         self.dispersion_list = DispersionListWidget()
         self.dispersion_list.changed.connect(self.changed)
         body.addWidget(self.dispersion_list)
+        body.addWidget(QLabel("Custom outcomes"))
+        self.outcome_list = OutcomeListWidget()
+        self.outcome_list.changed.connect(self._on_outcomes_changed)
+        body.addWidget(self.outcome_list)
         body.addWidget(QLabel("Requirements"))
         self.requirement_list = RequirementListWidget()
         self.requirement_list.changed.connect(self.changed)
@@ -880,6 +1079,10 @@ class MonteCarloGroupWidget(QGroupBox):
         self.enabled_check.toggled.connect(self._show_enabled)
         self._show_enabled(self.enabled_check.isChecked())
         finish_form(self)  # units in the fields, optional groups collapse (M4a)
+
+    def _on_outcomes_changed(self) -> None:
+        self.requirement_list.set_custom_outcomes(self.outcome_list.names())
+        self.changed.emit()
 
     def _show_enabled(self, enabled: bool) -> None:
         self.body.setVisible(enabled)
@@ -902,6 +1105,7 @@ class MonteCarloGroupWidget(QGroupBox):
         return labelled(message, self.field_title)
     def set_spacecraft_names(self, names: list, nominals: dict | None = None) -> None:
         self.dispersion_list.set_spacecraft_names(names, nominals)
+        self.outcome_list.set_spacecraft_names(names)
         self.requirement_list.set_spacecraft_names(names)
 
     def to_dataclass(self) -> MonteCarloConfig:
@@ -915,6 +1119,7 @@ class MonteCarloGroupWidget(QGroupBox):
             verbose=self.verbose_check.isChecked(),
             dispersions=self.dispersion_list.to_list(),
             requirements=self.requirement_list.to_list(),
+            outcomes=self.outcome_list.to_list(),
             seed=None if self.seed_spin.value() < 0 else self.seed_spin.value(),
         )
         config.validate_settings()
@@ -927,4 +1132,6 @@ class MonteCarloGroupWidget(QGroupBox):
         self.verbose_check.setChecked(config.verbose)
         self.seed_spin.setValue(-1 if config.seed is None else config.seed)
         self.dispersion_list.from_list(config.dispersions)
+        self.outcome_list.from_list(config.outcomes)
+        self.requirement_list.set_custom_outcomes(self.outcome_list.names())
         self.requirement_list.from_list(config.requirements)

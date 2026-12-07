@@ -9205,8 +9205,13 @@ work ran without questions. The scenario file stays at version 9
     the batch's unit of that outcome. A run without the value is "not
     evaluated", as for a built-in outcome.
   - GUI: the requirement form keeps a custom outcome, shown as "(custom
-    outcome)", and never replaces it by the first built-in outcome. A
-    custom outcome is written on the JSON page; a form to add one is in
-    "Later" of `BACKLOG.md`. **Why:** the slice names the engine and the
-    schema; the JSON page already edits every field with completion and
-    help.
+    outcome)", and never replaces it by the first built-in outcome.
+    Revised before release (2026-12-07): the Monte Carlo page has a
+    **Custom outcomes** list (Add, Remove and the form under it, as the
+    requirements'), and the requirement form offers each custom outcome
+    of the scenario. **Why:** the page wrote its `MonteCarloConfig`
+    without `outcomes`, so an edit on it dropped the outcomes written on
+    the JSON page; the field tests ask for a widget for each field. The
+    series is typed, not picked from a list: the series of a run are
+    known only when the run is built. A new outcome is the largest body
+    rate of the first spacecraft, a series that every run records.

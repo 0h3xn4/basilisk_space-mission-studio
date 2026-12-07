@@ -458,7 +458,7 @@ PAGES: dict[str, tuple] = {
     "sequence": ("editor", "46", ("sequence",), None,
          ("Scenario.mission_sequence", "Command")),
     "monte_carlo": ("editor", "37", ("monte_carlo",), _second_spacecraft,
-         ("MonteCarloConfig", "DispersionConfig", "MonteCarloRequirementConfig")),
+         ("MonteCarloConfig", "DispersionConfig", "MonteCarloRequirementConfig", "MonteCarloOutcomeConfig")),
     "operations": ("editor", "35", ("operations",), _locks_and_what_ifs,
          ("Scenario.operations", "HorizonConfig", "GeometryConfig", "OperationsConfig.targets",
           "OperationsConfig.activity_types", "OperationsConfig.requests", "OperationsConfig.stations",
