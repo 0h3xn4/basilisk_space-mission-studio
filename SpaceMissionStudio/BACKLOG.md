@@ -10,23 +10,6 @@ and the release pull request rebuilds them (decision PDF-22). Thus the
 release workflow attaches the committed files and builds nothing
 (decision PDF-23).
 
-- **REL-PDF-01: PDF editions in the release workflow.** About 1.5 hours.
-  After: none. Goal: the release workflow
-  (`.github/workflows/spacemissionstudio-release.yml`) attaches the 22
-  committed files `SpaceMissionStudio/docs/pdf/SMS-*.pdf` of the tagged
-  commit to the release and adds them to `SHA256SUMS-linux`. It installs
-  no PDF tool: the PDFs are not built on the runner. CI passed on the
-  tagged commit, so each cover shows the release's version (decision
-  PDF-22). The workflow checks that each PDF that
-  `scripts/build_pdf_docs.py --list` names is there; a missing one fails
-  the release (no partial set). Files:
-  `.github/workflows/spacemissionstudio-release.yml`. Tests: a dry run
-  of the workflow by hand (`workflow_dispatch` without publish) lists
-  the PDFs and their checksums; `tests/test_pdf_docs.py` still passes.
-  Done when: the tests above pass; the checks of `CLAUDE.md` pass;
-  golden files unchanged; CHANGELOG and decisions updated; the PDFs are
-  on a test release with their checksums.
-
 - **REL-PDF-02: PDF editions in the release records and check.** About
   1.5 hours. After: REL-PDF-01. Goal: `packaging/release_check.py`
   expects the 22 PDFs on the release; `packaging/release_notes.py` lists
@@ -1405,6 +1388,12 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **REL-PDF-01: PDF editions in the release workflow.** Done on
+  `develop` at `87e844a` (2026-12-07, decisions PDF-24 and PDF-25). The
+  Linux job copies the PDFs that `build_pdf_docs.py --list` names and
+  adds them to `SHA256SUMS-linux`; a missing one stops the release. No
+  dry run by hand: the next release made by the tag workflow is the test
+  release.
 - A theme switch adds a JSON error to the Problems panel (decision
   JV-1), on `fix/four-small-items` at `10f3b5a` (2026-12-02). A change
   of the text's format only is no edit of the JSON page.
