@@ -526,3 +526,68 @@ def test_the_time_between_attitude_fixes_goes_into_the_scenario_and_gives_a_gyro
     page.fix_source_edit.setText("")
     page.fix_source_edit.editingFinished.emit()
     assert _pointing(unopened).attitude_fix_interval_s is None
+
+
+# -- the errors measured from a run (scope C, PE-27 to PE-37) ---------------------------------------------------
+
+def _run_with_errors(spacecraft: str, errors_arcsec):
+    """A run with an attitude error series of ``errors_arcsec`` [arcsec], 1 s apart."""
+    import numpy as np
+
+    from spacemissionstudio.engine.results import ResultSet, TimeSeries
+
+    errors = np.asarray(errors_arcsec, dtype=float)
+    result = ResultSet("synthetic")
+    result.add(TimeSeries(f"{spacecraft}.plan.pointing_error_deg", np.arange(len(errors), dtype=float),
+                          ("pointing_error",), (errors / 3600.0)[:, None], "deg"))
+    return result
+
+
+def test_the_errors_measured_from_the_last_run_stand_beside_the_budget(window, qtbot):
+    """Before a run: the empty state says what records the error. After a
+    run with errors 1 to 100 arcsec: one row per requirement with the
+    budget's value (29.6 and 34.48 arcsec) and the measured absolute
+    error at 0.95 (95 arcsec), not met against 30 and 20; each status is
+    an icon and a word, its notes in the tooltip; it takes well under
+    50 ms on the GUI thread. A run without the series: "not measured"."""
+    from PySide6.QtCore import Qt
+
+    page = _page(window)
+    _settled(qtbot, window)
+    table = page.measured_table
+    assert table.stack.currentWidget() is table.empty and "No run yet" in table.empty_label.text()
+    assert page.measured_label.text() == "Measured from the last run"
+
+    sc = window.scenario_editor.draft_scenario().spacecraft[0].name
+    started = time.perf_counter()
+    page.set_last_run(_run_with_errors(sc, range(1, 101)), "Run 4")
+    page._compute()
+    assert time.perf_counter() - started < 0.05  # [s] design rule 6
+    assert page.measured_label.text() == f"Measured from Run 4 ({sc}.plan.pointing_error_deg)"
+    texts = [[table.model.text(r, c) for c in range(table.column_count())] for r in range(table.row_count())]
+    assert [row[0] for row in texts] == ["APE x", "APE cone"]
+    assert texts[0][6:] == ["29.6", "95", "30", "-65", "not met"]
+    assert texts[1][2] == "line of sight" and texts[1][6:] == ["34.48", "95", "20", "-75", "not met"]
+    assert table.model.index(0, 10).data(Qt.ItemDataRole.DecorationRole) is not None
+    assert "at most this angle" in table.model.index(0, 10).data(Qt.ItemDataRole.ToolTipRole)
+    assert table.view.accessibleName() == "Pointing errors measured from the last run"
+
+    page.set_last_run(_run_with_errors("another", [1.0]), "Run 5")
+    page._compute()
+    texts = [[table.model.text(r, c) for c in range(table.column_count())] for r in range(table.row_count())]
+    assert [row[10] for row in texts] == ["not measured", "not measured"] and texts[0][7] == ""
+    assert page.measured_label.text() == "Measured from Run 5"
+
+
+def test_a_finished_run_reaches_the_pointing_page(window, qtbot, monkeypatch):
+    """The window hands each finished run to Budgets › Pointing."""
+    page = _page(window)
+    seen = []
+    monkeypatch.setattr(page, "set_last_run", lambda result, label: seen.append((result, label)))
+    sc = window.scenario_editor.draft_scenario().spacecraft[0].name
+    result = _run_with_errors(sc, [1.0, 2.0])
+    window._last_run_scenario = window.scenario_editor.draft_scenario()
+    window._last_run_epoch_utc = window._last_run_scenario.epoch_utc
+    window._on_run_finished(result)
+    qtbot.waitUntil(lambda: bool(seen), timeout=5000)
+    assert seen[0][0] is result and seen[0][1].startswith("Run ")
