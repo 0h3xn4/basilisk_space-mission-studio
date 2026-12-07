@@ -267,14 +267,6 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
 About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR-3).
 
 - **In progress** (branch tr-r1b/budget-traces, 2026-12-07) — the
-  weekly run skips it. **TR-R1b-02: Power budget traces.** About 6 hours. After: TR-R1a-02.
-  Goal: The same for the power budget. Files:
-  `analyses/power_budget.py`, `engine/equations.py`. Tests:
-  `tests/test_power_budget_reference.py`: each figure recomputes from
-  its trace. Done when: the tests above pass; the checks of `CLAUDE.md`
-  pass; golden files unchanged; CHANGELOG and decisions updated.
-
-- **In progress** (branch tr-r1b/budget-traces, 2026-12-07) — the
   weekly run skips it. **TR-R1b-03: Pointing budget traces.** About 6 hours. After:
   TR-R1a-02. Goal: The same for the pointing error budget (each
   contributor and each requirement's total). Files:
@@ -1227,6 +1219,11 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R1b-02: Power budget traces.** Done on `tr-r1b/budget-traces` at
+  `ebc7e523e` (2026-12-07, decision TR-51). Each known figure of each system
+  mode (items, subsystems, buses, totals, the duty-cycle average) has a
+  trace in `PowerBudget.traces`; the test computes each figure again
+  from its trace.
 - **TR-R1b-01: Mass budget traces.** Done on `tr-r1b/budget-traces` at
   `e4eb8bb` (2026-12-07, decision TR-50). Each line's growth allowance
   (percent and kilograms) and each total have a trace in
