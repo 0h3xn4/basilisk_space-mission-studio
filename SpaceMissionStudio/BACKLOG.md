@@ -155,39 +155,6 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   tag.
 
 - **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
-  weekly run skips it. **TR-R1a-20: Inspector: unit, default, allowed
-  values, help.** About 8 hours. After: TR-R1a-18. Goal: For a tagged
-  field the Inspector shows a `ValueSheet`: value, unit, default,
-  allowed values or range, the help of `field_help.json`, the docs page.
-  Files: `gui/workspace_panels.py` (`InspectorWidget`),
-  `schema/fields.py`. Tests: `tests/gui/test_inspector.py`: a
-  spacecraft's `dry_mass_kg` shows its unit, default and help. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated.
-
-- **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
-  weekly run skips it. **TR-R1a-21: Inspector: source chain.** About 8
-  hours. After: TR-R1a-20. Goal: The source of the value: template,
-  preset, import, edit (the change-history entry), computed or
-  overridden (value mark), project parameter; the parameter or model it
-  belongs to. Files: `gui/workspace_panels.py`, `history.py`,
-  `schema/scenario.py` (value marks). Tests:
-  `tests/gui/test_inspector.py`: an edited field names its history
-  entry; a computed SSO inclination names its value mark. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
-
-- **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
-  weekly run skips it. **TR-R1a-22: Inspector follows the selection.**
-  About 6 hours. After: TR-R1a-21, TR-R1a-14. Goal: A number with a
-  trace in Results shows a short trace in the Inspector (value,
-  equation, inputs); the Trace panel stays the full view. Files:
-  `gui/workspace_panels.py`, `gui/trace_affordance.py`. Tests:
-  `tests/gui/test_inspector.py`: a focused card shows its trace. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated.
-
-- **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
   weekly run skips it. **TR-R1a-23: trace.json in the run folder.**
   About 8 hours. After: TR-R1a-05, TR-R1a-02. Goal:
   `engine/trace_export.py`: `trace.json` (format 1) with the run
@@ -1232,6 +1199,18 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R1a-22: Inspector follows the selection.** Done on
+  `tr-r1a/inspector-and-report` at `751c5fc` (2026-12-07, decision
+  TR-36). A selected number shows its value, equation and inputs;
+  Ctrl+Shift+I opens the full trace.
+- **TR-R1a-21: Inspector: source chain.** Done on
+  `tr-r1a/inspector-and-report` at `45b5109` (2026-12-07, decision
+  TR-35). Origin (preset, import or file), the newest history entry, the
+  value mark and the owner; no project-parameter step.
+- **TR-R1a-20: Inspector: unit, default, allowed values, help.** Done on
+  `tr-r1a/inspector-and-report` at `e32baba` (2026-12-07, decision
+  TR-34). A tagged field's sheet: value, unit, default, allowed values,
+  help and the field reference's section.
 - **TR-R1a-19: Field paths: the other forms.** Done on
   `tr-r1a/inspector-and-report` at `18435f3` (2026-12-07, decision
   TR-33). The Scenario editor's forms carry full paths; the 3D model
