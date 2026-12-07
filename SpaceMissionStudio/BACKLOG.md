@@ -142,7 +142,8 @@ of the owner. A slice runs only when each slice in its "After:" is in
 
 Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 to TR-8). About 208 hours.
 
-- **TR-R1a-18: Field paths: the generic forms.**
+- **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
+  weekly run skips it. **TR-R1a-18: Field paths: the generic forms.**
   About 8 hours. After: none. Goal: `gui/field_paths.py: tag(widget,
   path)` and `path_of(widget)`. The form builders `inline_form.py` and
   `param_form.py` tag each widget with its scenario path. Files:
@@ -152,7 +153,8 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   tests above pass; the checks of `CLAUDE.md` pass; golden files
   unchanged; CHANGELOG and decisions updated.
 
-- **TR-R1a-19: Field paths: the other forms.**
+- **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
+  weekly run skips it. **TR-R1a-19: Field paths: the other forms.**
   About 8 hours. After: TR-R1a-18. Goal: Tag the widgets of
   `spacecraft_editor.py`, `orbit_ic_widget.py`,
   `propagation_setup_dialog.py` and the other hand-made forms. Files:
@@ -162,7 +164,8 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   decisions updated; every field that `test_field_editability.py`
   reaches has a tag.
 
-- **TR-R1a-20: Inspector: unit, default, allowed
+- **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
+  weekly run skips it. **TR-R1a-20: Inspector: unit, default, allowed
   values, help.** About 8 hours. After: TR-R1a-18. Goal: For a tagged
   field the Inspector shows a `ValueSheet`: value, unit, default,
   allowed values or range, the help of `field_help.json`, the docs page.
@@ -172,7 +175,8 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   when: the tests above pass; the checks of `CLAUDE.md` pass; golden
   files unchanged; CHANGELOG and decisions updated.
 
-- **TR-R1a-21: Inspector: source chain.** About 8
+- **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
+  weekly run skips it. **TR-R1a-21: Inspector: source chain.** About 8
   hours. After: TR-R1a-20. Goal: The source of the value: template,
   preset, import, edit (the change-history entry), computed or
   overridden (value mark), project parameter; the parameter or model it
@@ -183,7 +187,8 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   tests above pass; the checks of `CLAUDE.md` pass; golden files
   unchanged; CHANGELOG and decisions updated.
 
-- **TR-R1a-22: Inspector follows the selection.**
+- **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
+  weekly run skips it. **TR-R1a-22: Inspector follows the selection.**
   About 6 hours. After: TR-R1a-21, TR-R1a-14. Goal: A number with a
   trace in Results shows a short trace in the Inspector (value,
   equation, inputs); the Trace panel stays the full view. Files:
@@ -192,7 +197,8 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   when: the tests above pass; the checks of `CLAUDE.md` pass; golden
   files unchanged; CHANGELOG and decisions updated.
 
-- **TR-R1a-23: trace.json in the run folder.**
+- **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
+  weekly run skips it. **TR-R1a-23: trace.json in the run folder.**
   About 8 hours. After: TR-R1a-05, TR-R1a-02. Goal:
   `engine/trace_export.py`: `trace.json` (format 1) with the run
   summary's traces, every series' lineage and the catalogue entries
@@ -206,7 +212,8 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   unchanged; CHANGELOG and decisions updated; ICD-03 describes the file;
   golden files unchanged.
 
-- **TR-R1a-24: trace.json from the app.** About 4
+- **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
+  weekly run skips it. **TR-R1a-24: trace.json from the app.** About 4
   hours. After: TR-R1a-23. Goal: The app's run save and **Export all**
   write `trace.json`; a run opened from disk shows its lineage. Files:
   `gui/exports_page.py`, `gui/run_worker.py`. Tests:
@@ -214,7 +221,8 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   tests above pass; the checks of `CLAUDE.md` pass; golden files
   unchanged; CHANGELOG and decisions updated.
 
-- **TR-R1a-25: Calculation report.** About 8 hours.
+- **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
+  weekly run skips it. **TR-R1a-25: Calculation report.** About 8 hours.
   After: TR-R1a-23. Goal: `engine/trace_report.py`: a Markdown and an
   HTML file (offline, no script) with each figure of the run, its trace
   and the lineage table of the series. Reports › Exports › **Calculation
@@ -225,7 +233,8 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
   decisions updated; User Manual names the export.
 
-- **TR-R1a-26: Discoverability: names, keys, help
+- **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
+  weekly run skips it. **TR-R1a-26: Discoverability: names, keys, help
   page.** About 8 hours. After: TR-R1a-14. Goal: Ctrl+K finds the action
   with "why", "trace", "how computed", "equation", "source",
   "provenance"; Help › **How SpaceMissionStudio computes** (a help page:
@@ -240,7 +249,8 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   Calculation and the dock to Trace, with the four GUI tests that reach
   it by name logged in `docs/ui/TEST_CHANGES.md`.
 
-- **TR-R1a-27: Discoverability: first use.** About
+- **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
+  weekly run skips it. **TR-R1a-27: Discoverability: first use.** About
   6 hours. After: TR-R1a-26. Goal: The Mission guide lists Trace and
   names one number of the open template to trace; after the first run,
   one toast "Click any number or plot point to see how it was computed
@@ -251,7 +261,8 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
   Done when: the tests above pass; the checks of `CLAUDE.md` pass;
   golden files unchanged; CHANGELOG and decisions updated.
 
-- **TR-R1a-28: Documents of R1a.** About 8 hours.
+- **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
+  weekly run skips it. **TR-R1a-28: Documents of R1a.** About 8 hours.
   After: TR-R1a-22, TR-R1a-25, TR-R1a-27. Goal:
   `docs/user-manual/trace-a-number.md` (a how-to), the User Manual
   section, the feature-access page, `docs/models` anchors for the
