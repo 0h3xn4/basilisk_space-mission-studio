@@ -647,6 +647,9 @@ def cmd_monte_carlo(args: argparse.Namespace) -> int:
                   f"monte_carlo.{key} {getattr(scenario.monte_carlo, key)} and is not changed)")
     if mc_config.seed is not None:  # without one, Basilisk's own seeding, as before (decision MC-20)
         print(f"Batch seed: {mc_config.seed} (monte_carlo.seed)")
+    if mc_config.sampling != "random":  # decision MC-52
+        print(f"Sampling: {mc_config.sampling} (monte_carlo.sampling): one run in each stratum of each "
+              "one-number uniform or normal dispersion")
     try:
         failures = run_monte_carlo(scenario, mc_config, args.archive_dir,
                                    allow_scripts=args.allow_scripts, overwrite=args.overwrite,

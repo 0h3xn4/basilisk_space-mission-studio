@@ -53,15 +53,6 @@ The absolute, relative and mean performance errors measured from a run's attitud
 
 More dispersions and outcomes (`docs/developer/monte-carlo-plan.md` section 6; about 47 hours with the spikes), in the owner's order (MC-36). Each slice starts with its spike; the atmospheric density is done.
 
-- **MC-C5b: Monte Carlo phase C: other sampling, schema and app.** About
-  4 hours. After: MC-C5a. Goal: The sampling design in the scenario
-  (schema step) and on the Monte Carlo page; the docs. Files:
-  `schema/scenario.py`, `gui/monte_carlo_*`,
-  `docs/models/monte-carlo-statistics.md`. Tests:
-  `tests/test_migrations.py`; field editability. Done when: the tests
-  above pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated; phase C done.
-
 The transparency slices below come after every item above. They
 follow `docs/developer/transparency-design.md`; no slice needs a choice
 of the owner. A slice runs only when each slice in its "After:" is in
@@ -1217,6 +1208,10 @@ owner has answered the plan's open questions.
   **Export...** writes the Copy JSON record (the trace and the series'
   lineage) to a `.json` file in a worker; Back is at the top of the
   panel.
+- **MC-C5b: Monte Carlo phase C: other sampling, schema and app.** Done
+  on `feat/mc-phase-c` at `COMMIT` (2026-12-07, decision MC-52).
+  `monte_carlo.sampling` (schema 9, saved only when set), Sampling on
+  the Monte Carlo page. Phase C done. Golden files unchanged.
 - **MC-C5a: Monte Carlo phase C: other sampling, spike and engine.**
   Done on `feat/mc-phase-c` at `5f128a4` (2026-12-07, decision MC-51).
   A Latin hypercube gives the one-number uniform and normal dispersions

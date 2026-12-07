@@ -875,7 +875,7 @@ is provisional any more.
 | Phase B | published in 2.15.0 (2026-11-24, tag `spacemissionstudio-v2.15.0` on `5ebbd3b`, SRelD issue 56): B-1, B-2 and B-3 merged into `develop` (#313, #314, #316); release prepared 2026-11-23 (`release/2.15.0`, #318). MC-27 and MC-34, and the answers to Q1 to Q8, were provisional; the owner confirmed them on 2026-11-24. |
 | C order of the dispersions | decided (the owner's answer to Q6, 2026-11-24; DECISIONS MC-36): density, maneuver execution errors, thrusters, reaction wheels, propellant load and centre of mass, each with a spike first |
 | C-1 Atmospheric density dispersion | done (`feature/monte-carlo-density`, 2026-11-24; spike §6.1; DECISIONS MC-37 to MC-40; schema 8; MC-37 confirmed by the owner, Q9) |
-| C, other items | later |
+| C, other items | done on `feat/mc-phase-c` (PR #374, 2026-12-07): C1 maneuver, thruster, wheel, propellant and centre-of-mass errors, C2 custom outcomes, C3 convergence and added cases, C4 envelopes, C5 Latin hypercube sampling; spikes §6.2 to §6.9; DECISIONS MC-42 to MC-52 |
 
 ---
 

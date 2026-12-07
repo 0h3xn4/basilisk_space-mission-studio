@@ -79,6 +79,7 @@ from ..schema.scenario import (
     MONTE_CARLO_OUTCOME_UNITS,
     MONTE_CARLO_OUTCOMES,
     MONTE_CARLO_REDUCTIONS,
+    MONTE_CARLO_SAMPLING,
     ORBIT_ELEMENT_SPREAD_KEYS,
     DispersionConfig,
     MonteCarloConfig,
@@ -816,6 +817,7 @@ class RequirementListWidget(QWidget):
         self._refresh_list()
 
 
+_SAMPLING_TITLES = {"random": "Random", "latin_hypercube": "Latin hypercube"}
 _REDUCTION_TITLES = {"minimum": "Minimum", "maximum": "Maximum", "mean": "Mean", "final": "Final value",
                      "maximum_magnitude": "Largest length of the vector"}
 
@@ -1059,6 +1061,17 @@ class MonteCarloGroupWidget(QGroupBox):
         self.seed_spin.valueChanged.connect(self.changed)
         form.addRow("Batch seed", self.seed_spin)
 
+        self.sampling_combo = ComboBox()
+        for key in MONTE_CARLO_SAMPLING:
+            self.sampling_combo.addItem(_SAMPLING_TITLES.get(key, key), userData=key)
+        self.sampling_combo.setToolTip(
+            "Random: each run draws each value at random, as Basilisk does. Latin hypercube: the runs share the "
+            "range of each one-number uniform or normal dispersion (dry mass, coefficients, density scale, "
+            "propellant load), one run in each equal part, so a small batch covers each range evenly. The other "
+            "dispersions stay random. Cases cannot be added to a Latin hypercube batch.")
+        self.sampling_combo.currentIndexChanged.connect(lambda _index: self.changed.emit())
+        form.addRow("Sampling", self.sampling_combo)
+
         self.verbose_check = QCheckBox("Verbose")
         self.verbose_check.toggled.connect(self.changed)
         form.addRow(self.verbose_check)
@@ -1092,7 +1105,7 @@ class MonteCarloGroupWidget(QGroupBox):
     # Where a MonteCarloConfig field's widget is (a message's field).
     _FIELD_WIDGETS = {"monte_carlo.enabled": "enabled_check", "monte_carlo.num_runs": "num_runs_spin",
                       "monte_carlo.thread_count": "thread_count_spin", "monte_carlo.verbose": "verbose_check",
-                      "monte_carlo.seed": "seed_spin"}
+                      "monte_carlo.seed": "seed_spin", "monte_carlo.sampling": "sampling_combo"}
 
     def field_title(self, code: str) -> str:
         """The form's title for the field ``code`` names ("Monte Carlo:
@@ -1120,6 +1133,7 @@ class MonteCarloGroupWidget(QGroupBox):
             dispersions=self.dispersion_list.to_list(),
             requirements=self.requirement_list.to_list(),
             outcomes=self.outcome_list.to_list(),
+            sampling=self.sampling_combo.currentData(),
             seed=None if self.seed_spin.value() < 0 else self.seed_spin.value(),
         )
         config.validate_settings()
@@ -1131,6 +1145,7 @@ class MonteCarloGroupWidget(QGroupBox):
         self.thread_count_spin.setValue(config.thread_count)
         self.verbose_check.setChecked(config.verbose)
         self.seed_spin.setValue(-1 if config.seed is None else config.seed)
+        self.sampling_combo.setCurrentIndex(max(0, self.sampling_combo.findData(config.sampling)))
         self.dispersion_list.from_list(config.dispersions)
         self.outcome_list.from_list(config.outcomes)
         self.requirement_list.set_custom_outcomes(self.outcome_list.names())

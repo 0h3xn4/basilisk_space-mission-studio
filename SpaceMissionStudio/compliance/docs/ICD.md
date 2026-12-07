@@ -208,7 +208,7 @@ The scenario file's `schema_version` is currently 9.
 | 6 | The optional `monte_carlo.requirements` | 2.13.1 or earlier |
 | 7 | The optional `monte_carlo.seed` and a thermal Monte Carlo's optional `confidence` | 2.14.2 or earlier |
 | 8 | The Monte Carlo dispersion quantity `density_scale`: a scale with no unit on the atmospheric density that drag reads, whose `spacecraft` is empty | 2.15.0 or earlier |
-| 9 | The Monte Carlo dispersion quantities `burn_magnitude_error` [%] and `burn_direction_error` [deg]: the execution errors of a spacecraft's burns in the Mission Sequence, drawn again for each burn; `thruster_force_error` [%] and `thruster_misalignment` [deg]: the errors of each thruster of a spacecraft; `wheel_coulomb_friction` and `wheel_torque_bias` [N*m]: the errors of each reaction wheel of a spacecraft; `propellant_mass_kg` [kg] and `center_of_mass_b_m` [m]: a spacecraft's propellant load and centre of mass. The optional `monte_carlo.outcomes` (custom outcomes: `name`, `spacecraft`, `series`, `reduction`, `column`); a requirement's `outcome` may name one of its spacecraft | 2.20.0 or earlier |
+| 9 | The Monte Carlo dispersion quantities `burn_magnitude_error` [%] and `burn_direction_error` [deg]: the execution errors of a spacecraft's burns in the Mission Sequence, drawn again for each burn; `thruster_force_error` [%] and `thruster_misalignment` [deg]: the errors of each thruster of a spacecraft; `wheel_coulomb_friction` and `wheel_torque_bias` [N*m]: the errors of each reaction wheel of a spacecraft; `propellant_mass_kg` [kg] and `center_of_mass_b_m` [m]: a spacecraft's propellant load and centre of mass. The optional `monte_carlo.outcomes` (custom outcomes: `name`, `spacecraft`, `series`, `reduction`, `column`); a requirement's `outcome` may name one of its spacecraft. The optional `monte_carlo.sampling` (`random`, the default, or `latin_hypercube`) | 2.20.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 3.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1 or 2
@@ -591,7 +591,7 @@ A Monte Carlo folder holds `archive.provenance.json`:
 | `seed` | The batch seed. |
 | `dispersions` | As the scenario file writes them. |
 | `overrides` | Each value that `monte-carlo --runs` or `--processes` changed, as `{"scenario": ..., "batch": ...}`. Empty without one. |
-| `sampling` | `random` (Basilisk's draws) or `latin_hypercube` (decision MC-51). Absent in a batch made before it. |
+| `sampling` | `random` (Basilisk's draws) or `latin_hypercube` (decisions MC-51 and MC-52), from `monte_carlo.sampling`. Absent in a batch made before it. |
 
 `monte-carlo --case N` reads `scenario_sha256` and `run<N>.json` (JSON
 only, never the pickled run files). It refuses the case when the

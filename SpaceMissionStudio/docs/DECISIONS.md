@@ -9317,3 +9317,25 @@ are byte-identical.
     records it. The scenario field and the form come with MC-C5b.
   - `add_cases` refuses a designed batch. **Why:** the strata are for N
     runs; an added case would not be in one.
+
+## Monte Carlo phase C, other sampling: schema and app, MC-C5b (2026-12-07)
+
+Item C5 of phase C, second half: the backlog item MC-C5b. Phase C is
+done with it. The work ran without questions. The golden files are
+byte-identical.
+
+- **Decision MC-52: `monte_carlo.sampling` in the scenario, on the page
+  and on the command line.**
+  - `MonteCarloConfig.sampling`: `random` (the default) or
+    `latin_hypercube` (`MONTE_CARLO_SAMPLING`). Saved only when not
+    `random`. **Why:** schema 9 is not released yet (2.20.0 reads 8), so
+    the field joins it without a step, as `monte_carlo.outcomes` did
+    (MC-48). A file without the key opens as before, with the same hash.
+  - `run_monte_carlo` takes the batch's sampling when no `sampling` is
+    given; the provenance records it.
+  - The Monte Carlo page has **Sampling** (Random, Latin hypercube) under
+    the batch seed. `monte-carlo` prints the sampling when it is not
+    random.
+  - The statistics treat the runs as independent draws. **Why:** the
+    bounds of a requirement for a stratified design need other methods;
+    the model page says so.

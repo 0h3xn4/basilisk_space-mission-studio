@@ -14,6 +14,9 @@ apart the results go.
    With **Not set**, two batches of the scenario draw the same values.
    With a seed, another seed gives other draws, and the same seed gives
    the same batch.
+   Optional: set **Sampling** to **Latin hypercube**. Then the runs
+   share the range of each one-number dispersion, one run in each equal
+   part.
 5. Under **Dispersions**, click **Add**, and set the dispersion: the
    **Quantity**, the **Spacecraft** and the spread.
    A new dispersion starts at the value of the spacecraft (dry mass, or

@@ -3323,3 +3323,14 @@ No existing test changed. New tests in `tests/test_monte_carlo.py`:
 `test_a_latin_hypercube_batch_covers_each_stratum_once` (with and
 without a batch seed) and
 `test_a_designed_normal_dispersion_falls_once_in_each_fifth_of_its_distribution`.
+
+## Monte Carlo phase C, MC-C5b: other sampling, schema and app (2026-12-07)
+
+No existing test changed. New tests:
+- `tests/test_migrations.py`:
+  `test_monte_carlo_sampling_is_random_in_an_older_file_and_kept_when_set`.
+- `tests/test_monte_carlo.py`: `test_the_scenarios_sampling_is_the_batchs`.
+- `tests/gui/test_monte_carlo_editor.py`:
+  `test_the_sampling_is_chosen_on_the_page_and_kept`.
+The field editability test covers the new field through the page's
+claim of `MonteCarloConfig`.

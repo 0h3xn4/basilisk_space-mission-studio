@@ -3314,6 +3314,9 @@ class MonteCarloRequirementConfig:
 
 # How a custom outcome reduces a recorded series to one number per run (decision MC-48).
 MONTE_CARLO_REDUCTIONS = ("minimum", "maximum", "maximum_magnitude", "final", "mean")
+# How a batch gives its one-number uniform and normal dispersions their values (schema 9, decision MC-52):
+# Basilisk's random draws, or a Latin hypercube design of the batch's runs (engine.monte_carlo.latin_hypercube).
+MONTE_CARLO_SAMPLING = ("random", "latin_hypercube")
 _OUTCOME_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
 
 
@@ -3374,6 +3377,9 @@ class MonteCarloConfig:
     seed: int | None = None
     # Custom outcomes: recorded series reduced to one number per run (schema 9, decision MC-48).
     outcomes: list = field(default_factory=list)  # list[MonteCarloOutcomeConfig]
+    # One of MONTE_CARLO_SAMPLING (schema 9, decision MC-52): "random" (Basilisk's draws, as before) or
+    # "latin_hypercube" (one run in each stratum of each one-number uniform or normal dispersion).
+    sampling: str = "random"
 
     def validate(self) -> None:
         self.validate_settings()
@@ -3410,6 +3416,8 @@ class MonteCarloConfig:
                                        and 0 <= self.seed <= MAX_MONTE_CARLO_SEED),
                  f"monte_carlo.seed must be empty or a whole number from 0 to {MAX_MONTE_CARLO_SEED}, "
                  f"got {self.seed!r}")
+        _require(self.sampling in MONTE_CARLO_SAMPLING,
+                 f"monte_carlo.sampling must be one of {MONTE_CARLO_SAMPLING}, got {self.sampling!r}")
         for dispersion in self.dispersions:
             dispersion.validate()
 
@@ -4439,6 +4447,8 @@ class Scenario:
             del data["monte_carlo"]["seed"]
         if not data["monte_carlo"]["outcomes"]:  # the same (schema 9, decision MC-48)
             del data["monte_carlo"]["outcomes"]
+        if data["monte_carlo"]["sampling"] == "random":  # the same (schema 9, decision MC-52)
+            del data["monte_carlo"]["sampling"]
         if not data["value_marks"]:  # the same
             del data["value_marks"]
         if not data["presets"]:  # the same

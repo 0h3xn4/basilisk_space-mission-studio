@@ -24106,3 +24106,16 @@ The design comes from the batch seed alone, so each worker process
 computes the same one. A test runs five cases with a uniform dry mass:
 one case falls in each fifth of the range. Cases cannot be added to a
 designed batch, because its strata are for its own number of runs.
+
+## Monte Carlo phase C, MC-C5b: other sampling, schema and app (2026-12-07)
+
+On branch `feat/mc-phase-c`. Decision MC-52. Phase C is done with it.
+
+`monte_carlo.sampling` puts the Latin hypercube of MC-C5a in the
+scenario, on the Monte Carlo page and in the command line's output. The
+backlog item asked for a schema step. But version 9 is not released yet,
+so the field joins it, as the custom outcomes did. A file without the key
+opens as before and keeps its hash, and a migration test checks it.
+
+The model page now says what the design does not change: the bounds of
+a requirement still treat the runs as independent draws.

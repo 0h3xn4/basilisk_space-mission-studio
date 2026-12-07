@@ -287,7 +287,7 @@ from Basilisk.utilities.MonteCarlo.RetentionPolicy import RetentionPolicy
 from .. import output_provenance
 from ..config import models, registry
 from ..schema.command import runs_sequence, script_blocks
-from ..schema.scenario import (BURN_DISPERSION_QUANTITIES, MAX_MONTE_CARLO_RUNS, MIN_BURN_MAGNITUDE_ERROR_PCT, THRUSTER_DISPERSION_QUANTITIES,
+from ..schema.scenario import (BURN_DISPERSION_QUANTITIES, MAX_MONTE_CARLO_RUNS, MONTE_CARLO_SAMPLING, MIN_BURN_MAGNITUDE_ERROR_PCT, THRUSTER_DISPERSION_QUANTITIES,
                                WHEEL_DISPERSION_QUANTITIES, DispersionConfig, MonteCarloConfig, Scenario, SimSettings,
                                burn_error_refusal, density_scale_refusal, propellant_refusal, thruster_error_refusal,
                                usable_thread_count, wheel_error_refusal)
@@ -793,7 +793,7 @@ def _build_dispersion(dispersion: DispersionConfig, scenario: Scenario):
 # -- Other sampling: a Latin hypercube design (Monte Carlo plan C5, decision MC-51) ------------------------
 
 # The sampling designs of a batch: "random" (Basilisk's own draws, as before) or "latin_hypercube".
-SAMPLING_DESIGNS = ("random", "latin_hypercube")
+SAMPLING_DESIGNS = MONTE_CARLO_SAMPLING
 # The spawn key that separates the design's stream from the runs' streams of the same batch seed (_seed_words).
 _DESIGN_STREAM = 0x4C48  # "LH"
 # Where _create_sim notes the case index for the designed dispersions (only for a designed batch).

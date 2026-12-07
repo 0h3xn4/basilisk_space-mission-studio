@@ -260,6 +260,7 @@
   "dispersions": "list[DispersionConfig]",
   "outcomes": "list[MonteCarloOutcomeConfig]",
   "requirements": "list[MonteCarloRequirementConfig]",
+  "sampling": "One of MONTE_CARLO_SAMPLING (schema 9, decision MC-52): \"random\" (Basilisk's draws, as before) or \"latin_hypercube\" (one run in each stratum of each one-number uniform or normal dispersion).",
   "seed": "Optional, 0 to 2147483647: the batch seed (schema 7, decision MC-20). Empty: each run draws what Basilisk's own seeding gives it, as before; a number: each run's draws come from it and the run's index, so another seed gives other draws (engine.monte_carlo._reseed)."
  },
  "MonteCarloOutcomeConfig": {

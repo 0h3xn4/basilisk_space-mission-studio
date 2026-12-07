@@ -133,6 +133,7 @@ CHOICES = {
     ("DispersionConfig", "quantity"): "DISPERSION_QUANTITIES",
     ("MonteCarloRequirementConfig", "outcome"): "MONTE_CARLO_OUTCOMES",
     ("MonteCarloOutcomeConfig", "reduction"): "MONTE_CARLO_REDUCTIONS",
+    ("MonteCarloConfig", "sampling"): "MONTE_CARLO_SAMPLING",
     ("ValueMark", "state"): "VALUE_MARK_STATES",
     ("ImportRecord", "target"): "IMPORT_TARGETS",
     ("ImportRecord", "format"): "IMPORT_FORMATS",

@@ -416,6 +416,27 @@ parameters:
   runs at each sample. The series is `<node>.envelope` (thermal) or
   `<profile>.envelope` (operations). An orbit batch has none yet.
 
+## Sampling: `monte_carlo.sampling`
+
+`random` (the default): Basilisk draws each value. `latin_hypercube`
+(plan C5, decisions MC-51 and MC-52;
+`engine.monte_carlo.latin_hypercube`): a Latin hypercube of the N runs
+(M. D. McKay, R. J. Beckman and W. J. Conover, Technometrics 21(2),
+1979, pp. 239-245) gives each one-number uniform or normal dispersion
+its values. On each dispersion, run k falls in stratum pi(k) of N equal
+strata, at a uniform place in it:
+
+    u = (pi(k) + v) / N,  v uniform in [0, 1)
+
+A uniform value is low + (high - low) u. A normal value is mean +
+sigma Phi^-1(u), clipped to its bounds as Basilisk clips its draw. The
+design comes from the batch seed (0 without one). The vector and
+per-device dispersions stay random.
+
+A design spreads the values more evenly than random draws. The
+statistics of this page still treat the runs as independent draws: the
+bounds of a requirement do not take the design into account.
+
 ## Not covered
 
 - No confidence interval on the spread, on a percentile or on a

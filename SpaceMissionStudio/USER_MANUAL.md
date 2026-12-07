@@ -2762,6 +2762,18 @@ The summary of the batch and its provenance (`archive.provenance.json`,
 `monte_carlo_seed`) record the seed. The line under the title of the
 **Monte Carlo** view names it.
 
+**Sampling.**
+
+| Sampling | Values |
+|---|---|
+| **Random** | Each run draws each value at random, as Basilisk does |
+| **Latin hypercube** | The runs share the range of each one-number uniform or normal dispersion: one run in each equal part. A small batch then covers each range evenly. The dry mass, the coefficients, the density scale and the propellant load use it. The other dispersions stay random |
+
+The batch seed also sets the Latin hypercube. Cases cannot be added to
+a Latin hypercube batch (`--add-cases`): its parts are for its own
+number of runs. The provenance records the sampling
+(`monte_carlo_settings`).
+
 A Monte Carlo run saves each run in the archive folder on the **Run**
 page of the **Run** area. Set the folder with **Browse...**. The app
 remembers it for each scenario. If you leave it empty, **Run** asks for

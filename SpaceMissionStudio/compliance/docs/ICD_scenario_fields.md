@@ -445,6 +445,7 @@ Batch execution settings -- see ``engine/monte_carlo.py``. ``thread_count`` > 1 
 | `requirements` | list | `[]` | list[MonteCarloRequirementConfig] |
 | `seed` | int / None | `None` |  |
 | `outcomes` | list | `[]` | list[MonteCarloOutcomeConfig] |
+| `sampling` | str | `'random'` |  |
 
 ## MonteCarloOutcomeConfig
 

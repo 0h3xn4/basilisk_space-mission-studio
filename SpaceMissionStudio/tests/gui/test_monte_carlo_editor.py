@@ -702,3 +702,21 @@ def test_a_custom_outcome_is_added_edited_and_removed_through_its_form(qtbot):
     widget.list_widget.setCurrentRow(0)
     widget._on_remove()
     assert widget.to_list() == []
+
+
+def test_the_sampling_is_chosen_on_the_page_and_kept(qtbot):
+    """The Monte Carlo page's Sampling (decision MC-52) offers Random and
+    Latin hypercube; it starts at the scenario's and saves what is chosen."""
+    from spacemissionstudio.gui.monte_carlo_editor import MonteCarloGroupWidget
+    from spacemissionstudio.schema.scenario import MonteCarloConfig
+
+    widget = MonteCarloGroupWidget()
+    qtbot.addWidget(widget)
+    assert [widget.sampling_combo.itemText(i) for i in range(widget.sampling_combo.count())] == [
+        "Random", "Latin hypercube"]
+    assert widget.to_dataclass().sampling == "random"
+    widget.from_dataclass(MonteCarloConfig(enabled=True, sampling="latin_hypercube"))
+    assert widget.sampling_combo.currentText() == "Latin hypercube"
+    with qtbot.waitSignal(widget.changed):
+        widget.sampling_combo.setCurrentIndex(0)
+    assert widget.to_dataclass().sampling == "random"

@@ -2089,3 +2089,23 @@ def test_a_designed_normal_dispersion_falls_once_in_each_fifth_of_its_distributi
     assert all(note.endswith(" sigma") for note in designed.magnitude)
     with pytest.raises(Exception, match="no case of its design"):
         designed.generate(SimpleNamespace())
+
+
+def test_the_scenarios_sampling_is_the_batchs(tmp_path):
+    """monte_carlo.sampling (decision MC-52) is what a batch runs with when
+    no sampling is given: a Latin hypercube scenario gives one run per
+    stratum and records it."""
+    import json
+
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+    from spacemissionstudio.engine.monte_carlo import run_monte_carlo
+
+    scenario = _mass_batch(5)
+    scenario.monte_carlo.num_runs = 4
+    scenario.monte_carlo.sampling = "latin_hypercube"
+    scenario.validate()
+    assert run_monte_carlo(scenario, scenario.monte_carlo, tmp_path) == []
+    masses = [row["sat-1 dry mass [kg]"] for row in mcr.load(tmp_path).drawn]
+    assert sorted(int((m - 90.0) // 5.0) for m in masses) == [0, 1, 2, 3]  # [kg] 5 kg strata
+    assert json.loads((tmp_path / "archive.provenance.json").read_text())[
+        "monte_carlo_settings"]["sampling"] == "latin_hypercube"

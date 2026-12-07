@@ -428,3 +428,27 @@ def test_a_version_9_file_is_refused_by_a_build_that_reads_version_8(monkeypatch
     with pytest.raises(ScenarioValidationError, match="dispersion.quantity 'burn_direction_error' must be one of"):
         DispersionConfig(spacecraft="sat-1", quantity="burn_direction_error", kind="normal",
                          std_deviation=1.0).validate()
+
+
+def test_monte_carlo_sampling_is_random_in_an_older_file_and_kept_when_set(tmp_path):
+    """monte_carlo.sampling (schema 9, decision MC-52): a version 8 file
+    opens with "random", Basilisk's draws as before, and saves no key, so
+    its hash does not change; "latin_hypercube" saves and opens again; any
+    other value is refused, naming the field."""
+    templates = _TESTS.parent / "spacemissionstudio" / "scenarios" / "templates"
+    data = json.loads((templates / "44_monte_carlo_attitude_inertia_rate_srp_density.json").read_text(
+        encoding="utf-8"))
+    data["schema_version"] = 8
+    old = tmp_path / "v8.json"
+    old.write_text(json.dumps(data), encoding="utf-8")
+    scenario = load_scenario(old)
+    assert scenario.monte_carlo.sampling == "random"
+    assert "sampling" not in scenario.to_dict()["monte_carlo"]
+    scenario.monte_carlo.sampling = "latin_hypercube"
+    saved = tmp_path / "lhs.json"
+    saved.write_text(json.dumps(scenario.to_dict()), encoding="utf-8")
+    assert load_scenario(saved).monte_carlo.sampling == "latin_hypercube"
+    data["monte_carlo"]["sampling"] = "sobol"
+    old.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(Exception, match="monte_carlo.sampling must be one of"):
+        load_scenario(old)

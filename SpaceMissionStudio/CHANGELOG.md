@@ -16,8 +16,9 @@ fixes bugs.
   batch can now spread its one-number dispersions (dry mass,
   coefficients, density scale, propellant load) over a Latin hypercube
   instead of drawing them at random, so even a small batch covers each
-  range evenly. The engine and the provenance have it now; the scenario
-  setting and the form follow with MC-C5b.
+  range evenly. Pick **Sampling › Latin hypercube** on the Monte Carlo
+  page, or set `monte_carlo.sampling` to `latin_hypercube` (MC-C5b).
+  Files without the setting keep random draws and their hash.
 - **Percentile envelopes for thermal and operations batches** (MC-C4).
   Next to the mean and its band, Results › Monte Carlo now plots an
   envelope for each node or profile: the runs' P1, P5, P50, P95 and P99
