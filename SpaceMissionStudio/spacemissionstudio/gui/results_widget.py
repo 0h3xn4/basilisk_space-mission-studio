@@ -1933,7 +1933,7 @@ class ResultsWidget(QWidget):
         where = (f"{made.module_class} ({made.model_tag}), {made.message}.{made.field}" if made is not None
                  and made.message else made.function if made is not None and made.function else "not recorded")
         trace = Trace(self._chip_label(name), name, f"{time.size} samples", "[-]", f"{name} = {where}",
-                      "SpaceMissionStudio's own", kind="series",
+                      "SpaceMissionStudio's own", kind="series", equation_id="point.series",
                       inputs=(Quantity("first sample", "t_0", float(time[0]) if time.size else None, "[s]",
                                        f"last run: {name}", Ref("series", name, 0, 0)),
                               Quantity("last sample", "t_end", float(time[-1]) if time.size else None, "[s]",
