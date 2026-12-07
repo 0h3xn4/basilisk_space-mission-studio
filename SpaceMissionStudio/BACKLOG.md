@@ -1349,16 +1349,6 @@ owner has answered the plan's open questions.
   `project_file.export_project` writes the scenarios of one folder,
   their files and histories, and `manifest.json`; the last runs on
   request.
-- **REL-PDF-02: PDF editions in the release records and check.** Done on
-  `develop` at `eb3e70e` (2026-12-07, decisions PDF-26 to PDF-28). The
-  release check refuses a commit whose `docs/pdf/` lacks a PDF; the
-  notes list the PDFs in one download row; a release has 33 files.
-- **REL-PDF-01: PDF editions in the release workflow.** Done on
-  `develop` at `87e844a` (2026-12-07, decisions PDF-24 and PDF-25). The
-  Linux job copies the PDFs that `build_pdf_docs.py --list` names and
-  adds them to `SHA256SUMS-linux`; a missing one stops the release. No
-  dry run by hand: the next release made by the tag workflow is the test
-  release.
 - A theme switch adds a JSON error to the Problems panel (decision
   JV-1), on `fix/four-small-items` at `10f3b5a` (2026-12-02). A change
   of the text's format only is no edit of the JSON page.
@@ -1653,6 +1643,13 @@ owner has answered the plan's open questions.
 
 ## Needs human
 
+- **REL-PDF-01 and REL-PDF-02: PDF editions with each release.** The
+  code is on `develop` (`87e844a`, `eb3e70e`, 2026-12-07; decisions
+  PDF-24 to PDF-28), all checks and CI pass. Needs a person: the "Done
+  when" asks for the PDFs on a test release and on the next release. A
+  dry run needs an existing tag and replaces that release's files, so
+  the unattended run made none. Check the files of the next release,
+  then move both items to Done.
 - The rest of SRelD K-44 (fix/k44-thread-crashes, 2026-11-20). The
   access violation in `_SpaceWeatherWarmUp` and the export test's
   segmentation fault had one cause, now fixed: a garbage collection in a
