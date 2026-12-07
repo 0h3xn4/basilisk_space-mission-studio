@@ -27,8 +27,9 @@ is not applied: the banner above the form says why (a name is also marked
 at its field as it is typed).
 
 The form of row ``n`` is a scope of :mod:`gui.field_paths` at
-``path[n]`` (``path`` is the list's field, e.g. ``sensors``), so the
-fields that the form tags have their full path (slice TR-R1a-18).
+``path[n]``, so the fields that the form tags have their full path
+(slice TR-R1a-18). ``path`` is "" when the list's owner is the scope of
+the list (a spacecraft's ``sensors``).
 """
 
 from __future__ import annotations

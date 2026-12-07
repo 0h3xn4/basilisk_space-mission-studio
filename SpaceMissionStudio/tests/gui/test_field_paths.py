@@ -27,6 +27,7 @@ with the path that the widget is tagged with.
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -51,9 +52,10 @@ def test_join_puts_a_dot_between_keys_and_none_before_an_index():
 
 @pytest.mark.requires_gui
 def test_path_of_joins_the_scopes_above_a_field(qapp):
-    """A field's path is its ancestors' scopes and its own tag; a child of a
-    field (the line edit of a spin box) gives the field's path; a widget
-    outside any field gives none."""
+    """A field's path is its ancestors' scopes and its own tag (a field
+    above it is not part of it); a child of a field (the line edit of a
+    spin box) gives the field's path; a scope gives the record's path; a
+    widget outside any field gives none."""
     from PySide6.QtWidgets import QDoubleSpinBox, QLabel, QLineEdit, QWidget
 
     from spacemissionstudio.gui.field_paths import find, path_of, scope, tag, tagged
@@ -62,12 +64,13 @@ def test_path_of_joins_the_scopes_above_a_field(qapp):
     form = scope(QWidget(page), "params")
     box = tag(QDoubleSpinBox(form), "noise_std")
     holder = tag(QWidget(form), "boresight")
-    component = tag(QDoubleSpinBox(holder), "[1]")
+    component = tag(QDoubleSpinBox(holder), "boresight[1]")
     label = QLabel(form)
     assert path_of(box) == "spacecraft[0].params.noise_std"
     assert path_of(box.findChild(QLineEdit)) == "spacecraft[0].params.noise_std"
     assert path_of(component) == "spacecraft[0].params.boresight[1]"
-    assert path_of(label) == "" and path_of(form) == "" and path_of(None) == ""
+    assert path_of(label) == "" and path_of(None) == ""
+    assert path_of(form) == "spacecraft[0].params"  # a scope's own path: the record it holds
     assert find(page, "spacecraft[0].params.boresight[1]") is component
     assert find(page, "params.noise_std") is box
     assert len(tagged(page)) == 3
@@ -177,17 +180,6 @@ def probe(page, qapp) -> list:
     return found
 
 
-def disagreements(found: list) -> list:
-    """(label, path, changed leaves) of each tagged widget whose change is
-    not its field."""
-    bad = []
-    for result, path, _in_params in found:
-        changed = leaves(result.changes)
-        if path and changed and not all(agrees(path, leaf) for leaf in changed):
-            bad.append((result.label, path, changed))
-    return bad
-
-
 # The generic forms (slice TR-R1a-18): a spacecraft's device forms and its
 # pointing and control parameters. Name: (template, pages, mutate).
 GENERIC: dict[str, tuple] = {
@@ -199,13 +191,77 @@ GENERIC: dict[str, tuple] = {
 @pytest.mark.parametrize("name", sorted(GENERIC))
 def test_each_tag_of_a_generic_form_is_the_field_its_widget_changes(name, qapp, monkeypatch):
     """Each tagged widget of the generic forms changes its tagged field and
-    nothing else; each widget of a ``ParamForm`` that changes a field has a
+    nothing outside its record (:func:`mismatches`); each widget of a ``ParamForm`` that changes a field has a
     tag; and the forms tag at least one widget that changes a field."""
     fe._answer_dialogs(monkeypatch)
     template, pages, mutate = GENERIC[name]
     page = GenericFormsPage(name, fe._scenario(fe._template(template), mutate), pages)
     found = probe(page, qapp)
-    assert disagreements(found) == []
+    assert [bad for bad in mismatches(found) if bad[1]] == []
     untagged = [r.label for r, path, in_params in found if in_params and leaves(r.changes) and not path]
     assert untagged == []
     assert any(path and leaves(r.changes) for r, path, _ in found)
+
+
+# -- every form (slice TR-R1a-19) -----------------------------------------------------------------
+
+# Leaves that an edit changes besides its field: the records the app
+# writes when a value is edited (a computed value's mark).
+_WRITTEN = ("value_marks",)
+# Fields that another field's widget sets too: a pattern of the widget's
+# path, then (a pattern of the other leaves it may change, the reason).
+COUPLED: dict[str, tuple] = {
+    r"\.actuators\[\d+\]\.kind$": (r"\.magnetic_momentum_management\.wheel_speed_biases_rad_s$",
+                                    "a reaction wheel added or taken away adds or takes away its bias row"),
+    r"^operations\.activity_types\[\d+\]\.name$": (r"^operations\.(targets|locked)\[\d+\]\.activity$",
+                                                  "a renamed activity type is renamed where it is named"),
+}
+
+
+def mismatches(found: list) -> list:
+    """(label, path, changed leaves) of each tagged widget that does not
+    change its field, or changes a field outside its field's record (a
+    kind's choice may set the other fields of its record), or untagged
+    with a change: the path must be the full path."""
+    bad = []
+    for result, path, _in_params in found:
+        coupled = [other for key, (other, _why) in COUPLED.items() if re.search(key, path)]
+        changed = [leaf for leaf in leaves(result.changes)
+                   if not leaf.startswith(_WRITTEN) and not any(re.search(other, leaf) for other in coupled)]
+        if not changed:
+            continue
+        parent = path.rpartition(".")[0]
+
+        def inside(leaf, field):
+            return not field or leaf == field or leaf.startswith((field + ".", field + "["))
+
+        # A leaf that holds the field: its optional record, added or taken away with the field's tick.
+        if not path or not any(inside(leaf, path) or path.startswith(leaf + ".") for leaf in changed) \
+                or not all(inside(leaf, parent) for leaf in changed):
+            bad.append((result.label, path, changed))
+    return bad
+
+
+# The pages whose forms are tagged later, with the backlog slice.
+LATER: dict[str, str] = {
+    **{name: "TR-R1a-19b: the 3D model editor" for name in ("model_28", "model_32", "model_43", "model_mesh",
+                                                             "model_antenna")},
+    **{name: "TR-R1a-19b: the Budgets area" for name in ("budgets_equipment", "budgets_pointing", "budgets_add",
+                                                          "budgets_add_pointing")},
+    "sequence": "TR-R1a-19b: the mission sequence editor",
+}
+
+
+def test_each_later_page_is_a_page_of_the_editability_test():
+    """:data:`LATER` names pages that ``test_field_editability.py`` has."""
+    assert set(LATER) <= set(fe.PAGES)
+
+
+@pytest.mark.requires_gui
+@pytest.mark.parametrize("name", sorted(name for name, page in fe.PAGES.items() if page[4] and name not in LATER))
+def test_every_field_a_form_reaches_has_its_path(name, qapp, monkeypatch):
+    """Each widget that ``test_field_editability.py`` finds changes a field
+    has a tag; the tag is the full path of a field it changes, and the
+    other fields it changes are of the same record."""
+    fe._answer_dialogs(monkeypatch)
+    assert mismatches(probe(fe.make_page(name), qapp)) == []

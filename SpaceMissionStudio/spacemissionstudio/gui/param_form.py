@@ -36,7 +36,7 @@ A spec is any object with ``key``, ``required``, ``example`` and
 
 The form is a scope of :mod:`gui.field_paths` at ``path`` (the dict's
 field, e.g. ``params``): each row's widgets are tagged with their key, a
-vector's boxes with ``[0]`` to ``[2]`` under it, and the Advanced box with
+vector's boxes with ``key[0]`` to ``key[2]``, and the Advanced box with
 the dict itself (slice TR-R1a-18).
 """
 
@@ -229,7 +229,7 @@ class ParamForm(QWidget):
             row = QHBoxLayout(holder)
             row.setContentsMargins(0, 0, 0, 0)
             for index, (axis, box) in enumerate(zip("xyz", boxes)):
-                tag(box, f"[{index}]")
+                tag(box, f"{spec.key}[{index}]")
                 box.setPrefix(f"{axis}  ")
                 box.valueChanged.connect(self.changed)
                 style_number(box, max_width=VECTOR_FIELD_MAX_WIDTH_PX)

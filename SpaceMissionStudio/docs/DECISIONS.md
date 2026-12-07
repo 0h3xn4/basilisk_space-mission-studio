@@ -8960,6 +8960,33 @@ Design `docs/developer/transparency-design.md` sections 5.4 and 7.
   TR-R1a-19; until then a generic form's path is relative to its list,
   and `tests/gui/test_field_paths.py` matches it to the end of the
   changed field.
+- **Decision TR-33: the Scenario editor's forms first; three areas in
+  TR-R1a-19b.** Each hand-made form has a table of its widget
+  attributes and their fields (`_FIELD_PATHS` of the spacecraft form;
+  the existing `_FIELD_WIDGETS` and `_FIELDS` tables of the station,
+  environment, scenario, Monte Carlo and propellant budget forms) and
+  `field_paths.tag_fields` applies it; the spacecraft form applies it
+  again after each section it builds. A widget whose field depends on
+  another choice is tagged again on that choice (the anomaly's box, a
+  requirement's limit). The Scenario editor makes each spacecraft and
+  station page the scope `spacecraft[i]` or `ground_stations[i]`; a
+  device or Monte Carlo list is the scope of its list, its Add and
+  Remove are tagged with the list itself, and `InlineForm` adds `[n]`.
+  The generic `RecordForm` of Operations tags each row with its key, and
+  each thermal `RecordTable` is tagged with its list. Two rules make
+  this fit: only scopes make a path's prefix (a checkable group is the
+  optional record's field and holds that record's fields), and a scope
+  asked for its own path gives the record's path. The test accepts a
+  change to other fields of the same record (a kind resets its
+  parameters), the record itself (an optional field's tick adds it), and
+  two couplings by name (a reaction wheel's bias row; a renamed
+  activity type). The 3D model editor, the Budgets area and the mission
+  sequence editor hold about 150 more fields; they are slice
+  TR-R1a-19b, and `LATER` in `tests/gui/test_field_paths.py` names
+  their nine pages. **Why:** the Inspector of TR-R1a-20 needs the
+  spacecraft's fields first, and the three areas are separate windows
+  or pages with their own builders; one slice would have held them all
+  for about twice its estimate.
 
 ## The project file, PROJ-03: the command line and the ICD (2026-12-07)
 

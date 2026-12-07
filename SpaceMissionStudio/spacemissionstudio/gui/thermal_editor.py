@@ -67,6 +67,7 @@ from PySide6.QtWidgets import (
 
 from ..schema import thermal as thermal_schema
 from .data_table import fit_widths
+from .field_paths import tag
 from .theme import ROW_HEIGHT, SPACE, numeric_font, set_role
 from .widgets import ComboBox, EmptyStack, EmptyState, TabWidget
 
@@ -538,6 +539,8 @@ class ThermalGroup(QGroupBox):
             remove.setToolTip("Remove the selected row.")
             remove.clicked.connect(lambda _checked=False, t=table: t.remove_current())
             page_layout.addWidget(self._listed(key, table, title, add, remove))
+            for widget in (table, add, remove):  # the list's field (gui.field_paths; the group is "thermal")
+                tag(widget, key)
             row = QHBoxLayout()
             row.addWidget(add)
             row.addWidget(remove)
@@ -573,6 +576,9 @@ class ThermalGroup(QGroupBox):
         row.addWidget(remove)
         row.addStretch(1)
         cases.addLayout(row)
+        for widget in (self.monte_carlo_table, add, remove):  # a dispersion may add the Monte Carlo record
+            tag(widget, "monte_carlo")
+        tag(self.dispersion_table, "monte_carlo.dispersions")
         solver = self.pages["Solver"].layout()
         solver.addWidget(_section("Environment"))
         solver.addWidget(_note("Blank: the run's own, by the central body and the orbit's inclination band."))
@@ -583,6 +589,8 @@ class ThermalGroup(QGroupBox):
         solver.addWidget(_note("Start 'periodic' (repeats orbits until they repeat) or 'fixed' (from the initial "
                                "temperatures)."))
         self.solver_table = RecordTable(thermal_schema.ThermalSolverConfig, _SOLVER, [c.solver], fixed_rows=True)
+        tag(self.environment_table, "environment")
+        tag(self.solver_table, "solver")
         solver.addWidget(self.solver_table)
         for page in self.pages.values():
             page.layout().addStretch(1)
@@ -782,6 +790,7 @@ class ThermalGroup(QGroupBox):
         """``table``, or its empty state with Add while it has no row."""
         empty = EmptyState(f"No {title.lower()}", "", action=f"Add {_ROW_NOUNS[key]}", compact=True)
         empty.button.clicked.connect(add.click)
+        tag(empty.button, key)  # adds to the list "key" (the dispersions: to the Monte Carlo record)
         stack = EmptyStack(table, empty, fit_rows=True)
         if key not in ("conductors",):
             stack.hide_while_empty(add, remove)

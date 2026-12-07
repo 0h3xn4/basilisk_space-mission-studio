@@ -109,6 +109,7 @@ from ..schema.scenario import (
     SpaceWeatherConfig,
 )
 from .field_text import body_label, field_title, labelled
+from .field_paths import tag
 from .feedback import ProblemBanner, bring_into_view, clear_field_error, clear_on_edit, show_field_error
 from .problem_location import PROPAGATION, locate
 from .space_weather_file import SpaceWeatherFileView
@@ -183,6 +184,12 @@ class PropagationSetupDialog(QDialog):
         buttons.accepted.connect(self._on_accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+        # Each widget's scenario field (gui.field_paths, TR-R1a-19).
+        for path, name in {**self._FIELD_WIDGETS, "gravity.central_body_degree": "enable_harmonics_check",
+                           "gravity.polyhedral_gravity": "polyhedral_gravity_check",
+                           "gravity.albedo": "albedo_check"}.items():
+            tag(getattr(self, name), path)
+        tag(self.central_body_degree_spin, "gravity.central_body_degree")
         if embedded:  # a page's form takes the page's size: measuring the content for a window took 8 ms per open
             finish_form(self)  # units in the fields, optional groups collapse (M4a)
             return

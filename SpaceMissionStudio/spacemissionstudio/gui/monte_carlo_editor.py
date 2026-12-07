@@ -87,6 +87,7 @@ from . import units
 from .feedback import report, show_dialog_error, show_toast
 from .field_text import field_title, labelled
 from .theme import set_role
+from .field_paths import scope, tag, tag_fields
 from .inline_form import InlineForm
 from .widgets import ComboBox, EmptyStack, EmptyState, PreciseDoubleSpinBox, SpinBox, finish_form, layout_widgets
 
@@ -426,10 +427,11 @@ class DispersionListWidget(QWidget):
         button_row.addWidget(self.remove_button)
         button_row.addStretch(1)  # buttons at their own width, not a third of a wide page each
         layout.addLayout(button_row)
-        self.inline = InlineForm(self.list_widget, self._form_for, lambda form, _row: form.to_dataclass(),
-                                 path="dispersions")
+        self.inline = InlineForm(self.list_widget, self._form_for, lambda form, _row: form.to_dataclass())
         self.inline.applied.connect(self._on_applied)
         layout.addWidget(self.inline)
+        for widget in (self.list_widget, self.add_button, self.remove_button):  # the list itself (gui.field_paths)
+            tag(widget, "")
 
         self.add_button.clicked.connect(self._on_add)
         self.remove_button.clicked.connect(self._on_remove)
@@ -485,7 +487,13 @@ class DispersionListWidget(QWidget):
         self._focus_form()
 
     def _form_for(self, row: int) -> _DispersionEditorDialog:
-        return _DispersionEditorDialog(self._spacecraft_names, item=self._items[row], parent=self)
+        form = _DispersionEditorDialog(self._spacecraft_names, item=self._items[row], parent=self)
+        tag_fields(form, {"spacecraft_combo": "spacecraft", "quantity_combo": "quantity", "kind_combo": "kind",
+                          "bounds_lo_spin": "bounds[0]", "bounds_hi_spin": "bounds[1]", "mean_spin": "mean",
+                          "std_spin": "std_deviation", "angle_std_spin": "angle_std_deg"})
+        for key, spin in form.element_spins.items():
+            tag(spin, f"element_spread.{key}")
+        return form
 
     def _on_applied(self, row: int, item) -> None:
         if not 0 <= row < len(self._items) or item == self._items[row]:
@@ -666,6 +674,7 @@ class RequirementListWidget(QWidget):
                                       "that do not meet it and bounds the probability.", "Add requirement",
                                       compact=True)
         self.empty_state.button.clicked.connect(self._on_add)
+        tag(self.empty_state.button, "")  # adds to the list (gui.field_paths)
         self.list_stack = EmptyStack(self.list_widget, self.empty_state, fit_rows=True)
         layout.addWidget(self.list_stack)
         button_row = QHBoxLayout()
@@ -677,10 +686,11 @@ class RequirementListWidget(QWidget):
         button_row.addWidget(self.remove_button)
         button_row.addStretch(1)
         layout.addLayout(button_row)
-        self.inline = InlineForm(self.list_widget, self._form_for, lambda form, _row: form.to_dataclass(),
-                                 path="requirements")
+        self.inline = InlineForm(self.list_widget, self._form_for, lambda form, _row: form.to_dataclass())
         self.inline.applied.connect(self._on_applied)
         layout.addWidget(self.inline)
+        for widget in (self.list_widget, self.add_button, self.remove_button):  # the list itself (gui.field_paths)
+            tag(widget, "")
         self.add_button.clicked.connect(self._on_add)
         self.remove_button.clicked.connect(self._on_remove)
         # The empty state's Add stands in for these while there is no requirement (one Add on the page, UI-05).
@@ -725,7 +735,17 @@ class RequirementListWidget(QWidget):
             self.inline.form.limit_spin.setFocus()
 
     def _form_for(self, row: int) -> _RequirementEditorDialog:
-        return _RequirementEditorDialog(self._spacecraft_names, self._items[row], parent=self)
+        form = _RequirementEditorDialog(self._spacecraft_names, self._items[row], parent=self)
+        tag_fields(form, {"name_edit": "name", "spacecraft_combo": "spacecraft", "outcome_combo": "outcome",
+                          "confidence_spin": "confidence", "allowed_check": "max_probability",
+                          "allowed_spin": "max_probability"})
+        def retag(*_args) -> None:  # the limit is the bound its kind names
+            for widget in (form.limit_spin, form.limit_kind_combo):
+                tag(widget, form.limit_kind_combo.currentData() or "at_most")
+
+        retag()
+        form.limit_kind_combo.currentIndexChanged.connect(retag)
+        return form
 
     def _on_applied(self, row: int, item) -> None:
         if not 0 <= row < len(self._items) or item == self._items[row]:
@@ -831,6 +851,11 @@ class MonteCarloGroupWidget(QGroupBox):
         self.requirement_list = RequirementListWidget()
         self.requirement_list.changed.connect(self.changed)
         body.addWidget(self.requirement_list)
+        # Each widget's scenario field (gui.field_paths, TR-R1a-19).
+        for path, attribute in self._FIELD_WIDGETS.items():
+            tag(getattr(self, attribute), path)
+        scope(self.dispersion_list, "monte_carlo.dispersions")
+        scope(self.requirement_list, "monte_carlo.requirements")
         self.enabled_check.toggled.connect(self._show_enabled)
         self._show_enabled(self.enabled_check.isChecked())
         finish_form(self)  # units in the fields, optional groups collapse (M4a)

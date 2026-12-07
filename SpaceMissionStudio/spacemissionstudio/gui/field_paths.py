@@ -29,9 +29,15 @@ The forms tag their widgets in two ways:
   dict (``spacecraft[0]``, ``sensors[1]``, ``params``).
 
 :func:`path_of` gives a widget's full path: the scopes of its ancestors,
-then its own tag. A widget without a tag gives the tag of the nearest
-ancestor below the first scope (the line edit inside a spin box gives the
-spin box's path), else "". A form that does not know where it sits (a
+then its own tag. Only scopes make the prefix: a checkable group box can
+be the field of an optional record (``station_keeping``) and hold the
+fields of that record (``station_keeping.thrust_n``). A widget without a
+tag gives the path of the nearest tagged ancestor below the first scope
+(the line edit inside a spin box gives the spin box's path), else "".
+A scope asked for its own path gives the record's path: the tick of a
+checkable group that holds an optional record adds or removes it.
+:func:`tag_fields` tags the widgets of a form from a table of its
+attributes. A form that does not know where it sits (a
 dialog not yet in a page) gives a path relative to its top scope.
 
 The tags are dynamic properties, so a widget needs no subclass, and a form
@@ -100,15 +106,28 @@ def path_of(widget: QWidget | None) -> str:
     a widget that edits no tagged field."""
     field = field_widget(widget)
     if field is None:
+        field = widget if widget is not None and is_scope(widget) else None
+    if field is None:
         return ""
     parts = [own_tag(field)]
     node = field.parentWidget()
     while node is not None:
-        tagged = own_tag(node)
-        if tagged is not None:
-            parts.append(tagged)
+        if is_scope(node):
+            parts.append(own_tag(node))
         node = node.parentWidget()
     return join(*reversed(parts))
+
+
+def tag_fields(owner, fields: dict[str, str], scopes: dict[str, str] | None = None) -> None:
+    """Tag ``owner``'s widget attributes: ``fields`` maps an attribute's
+    name to the field it edits, ``scopes`` to the record or dict it holds.
+    An attribute that is not built yet (a section built when first shown)
+    is left out; call it again once it is."""
+    for table, mark in ((fields, tag), (scopes or {}, scope)):
+        for name, path in table.items():
+            widget = getattr(owner, name, None)
+            if isinstance(widget, QWidget):
+                mark(widget, path)
 
 
 def tagged(root: QWidget) -> list[tuple[QWidget, str]]:

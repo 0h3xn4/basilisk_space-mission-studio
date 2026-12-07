@@ -96,6 +96,15 @@ fixes bugs.
   default, help and where its value came from. A test changes each
   tagged widget as you would and checks that the field it names is the
   one that changed.
+- **The Scenario editor's forms know their fields too** (TR-R1a-19).
+  Every widget on the scenario's pages that changes a value now carries
+  the full path of that value, such as `spacecraft[0].orbit.raan_deg`,
+  `ground_stations[1].min_elevation_deg` or
+  `operations.requests[2].priority`. That covers the scenario and
+  environment pages, the spacecraft and station forms (orbit, devices,
+  pointing, power, links, navigation, thermal model, propellant budget,
+  model analyses), Monte Carlo and Operations. The 3D model editor, the
+  Budgets area and the mission sequence follow in a later step.
 - **`spacemissionstudio project export` and `project import`**
   (PROJ-03). `project export FOLDER` writes the scenarios of a folder to
   `FOLDER/<name>.smsproj` (`--out` for another file, `--results` for

@@ -70,6 +70,7 @@ from ..schema.scenario import (
     value_mark_status,
 )
 from .feedback import bring_into_view, clear_field_error, show_field_error, show_toast
+from .field_paths import scope, tag
 from .json_view import ScenarioJsonView
 from . import mission_guide
 from .mission_guide import MissionGuide
@@ -223,6 +224,9 @@ class ScenarioEditorWidget(QWidget):
         self._label_forms: dict = {}  # area -> its titles (problem_display): SpacecraftLabels, a station form
 
         self.scenario_page = _page(self._build_identity_group(), top=True)
+        for path, (name, _title) in self._FIELDS.items():  # each widget's field (gui.field_paths, TR-R1a-19)
+            if isinstance(getattr(self, name, None), QWidget):
+                tag(getattr(self, name), path)
         self.environment_page = self._build_propagation_group()
         self.spacecraft_page = _page(self._build_spacecraft_group())
         self.ground_station_page = _page(self._build_ground_station_group())
@@ -519,9 +523,11 @@ class ScenarioEditorWidget(QWidget):
             self.page_tree.remove(node.item)
         nodes.clear()
         tabs = tab_titles(self.simulation_mode_combo.currentData()) if kind == "spacecraft" else []
-        for config in configs:
+        for index, config in enumerate(configs):
             holder = QWidget()
             QVBoxLayout(holder).setContentsMargins(0, 0, 0, 0)
+            # Its form's fields are of this item of the list (gui.field_paths, TR-R1a-19).
+            scope(holder, f"{'spacecraft' if kind == 'spacecraft' else 'ground_stations'}[{index}]")
             holder.setProperty("formKind", kind)
             holder.setProperty(INSET_INSIDE, True)  # its form scrolls itself and insets its content inside
             node = _FormNode(self.page_tree.add_page(config.name, holder, parent_item), holder, config)
