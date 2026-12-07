@@ -2,53 +2,6 @@
 
 ## Next release
 
-### The project file (.smsproj)
-
-The owner asked for it on 2026-11-29 and confirmed its defaults on 2026-11-30: the extension `.smsproj`; the results off by default (a checkbox at export); several scenarios per project (the scenarios of one folder). The installed reference data stays out; its SHA-256 goes in the manifest. Save As already copies a scenario's own files (`scenario_files.py`, SAF-1 to SAF-6): the export uses its list and its copy rules.
-
-- **PROJ-04: Project file: in the app.** About 8 hours. After: PROJ-03.
-  Goal: File › **Export Project...** (a checkbox for the results) and
-  File › **Import Project...** (a folder chosen), in workers, also in
-  the command palette; the import's report as a `NoteList`. Files:
-  `gui/main_window.py`. Tests: `tests/gui/test_project_file_gui.py`;
-  reachability. Done when: the tests above pass; the checks of
-  `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated; User Manual, a how-to page and the feature-access page.
-
-### Pointing error budget, scope C
-
-The absolute, relative and mean performance errors measured from a run's attitude error series over each requirement's windows, next to the budget's value (`docs/developer/pointing-error-budget-design.md` section 4; about 14 hours in all). Scope D stays in "Later".
-
-- **PEB-C1: Pointing budget scope C: spike and the absolute error from a
-  run.** About 6 hours. After: none. Goal: Spike first (1 h): read which
-  attitude error series a run records and how a requirement's windows
-  are given (design `docs/developer/pointing-error-budget-design.md`
-  sections 3 and 4). Then compute the absolute performance error (APE)
-  of each requirement from the run's attitude error series over its
-  windows, at the requirement's probability, in
-  `engine/pointing_budget.py`. Files: `engine/pointing_budget.py`.
-  Tests: `tests/test_pointing_budget.py`: a synthetic series with a
-  known APE. Done when: the tests above pass; the checks of `CLAUDE.md`
-  pass; golden files unchanged; CHANGELOG and decisions updated;
-  decisions entry for the spike's findings.
-
-- **PEB-C2: Pointing budget scope C: relative and mean errors.** About 4
-  hours. After: PEB-C1. Goal: The relative (RPE, over the requirement's
-  window length) and mean (MPE) performance errors from the same series.
-  Files: `engine/pointing_budget.py`. Tests:
-  `tests/test_pointing_budget.py`: known RPE and MPE of a synthetic
-  series. Done when: the tests above pass; the checks of `CLAUDE.md`
-  pass; golden files unchanged; CHANGELOG and decisions updated.
-
-- **PEB-C3: Pointing budget scope C: in the app and the records.** About
-  4 hours. After: PEB-C2. Goal: The measured indices next to the
-  budget's value on the pointing page and in `budgets --pointing` (text
-  and CSV); the User Manual and the model page. Files: `gui/` pointing
-  page, `cli.py`, `docs/models/`. Tests: `tests/gui/` pointing page
-  test; `tests/test_budgets_import_and_cli.py`. Done when: the tests
-  above pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated; scope C done; scope D stays in Later.
-
 ### Monte Carlo phase C
 
 More dispersions and outcomes (`docs/developer/monte-carlo-plan.md` section 6; about 47 hours with the spikes), in the owner's order (MC-36). Each slice starts with its spike; the atmospheric density is done.
@@ -1108,7 +1061,7 @@ owner has answered the plan's open questions.
 - A pointing error budget, scope D: scope C's indices over a Monte Carlo
   batch, the index at the requirement's probability over the runs
   (`docs/developer/pointing-error-budget-design.md` section 4). After
-  scope C (slices PEB-C1 to PEB-C3 in "Next release").
+  scope C (done: PEB-C1 to PEB-C3, decisions PE-27 to PE-37).
 
 - PDF editions: the owner's questions (decision PDF-14). Does the
   release attach the PDFs (today they are built on request into
@@ -1168,6 +1121,29 @@ owner has answered the plan's open questions.
   `tr-r1a/inspector-and-report` at `20da07f` (2026-12-07, decision
   TR-32). `ParamForm` and `InlineForm` tag each widget with its path;
   the spacecraft's scope and the hand-made forms come with TR-R1a-19.
+- **PROJ-04: Project file: in the app.** Done on
+  `feat/proj-04-in-app` at `76cebc5` (2026-12-07, decisions PROJ-14 to
+  PROJ-17). File › Export Project... (a check box for the last runs, off
+  by default) and File › Import Project..., in a worker with the
+  progress strip, also in the command palette; the import's report is a
+  `NoteList` in the window **Project imported**. The how-to page
+  `docs/user-manual/project-file.md`; the feature-access page has no
+  Backlog rows now.
+- **PEB-C3: Pointing budget scope C: in the app and the records.** Done
+  on `feat/peb-scope-c` (2026-12-07, decision PE-37). Budgets ›
+  Pointing has **Measured from Run N**; `budgets --pointing --run N`
+  (text and CSV); SRS-F-32, the User Manual and the model page. Scope C
+  is done; scope D stays in "Later".
+- **PEB-C2: Pointing budget scope C: relative and mean errors.** Done on
+  `feat/peb-scope-c` (2026-12-07, decisions PE-34 to PE-36). The mean
+  and relative errors from consecutive full windows of the run's
+  attitude error angle; the relative one is not a bound (PE-36).
+- **PEB-C1: Pointing budget scope C: spike and the absolute error from a
+  run.** Done on `feat/peb-scope-c` (2026-12-07, decisions PE-27 to
+  PE-33). `pointing_budget.measured_indices` gives each performance
+  requirement its absolute error from the run's attitude error angle,
+  beside the budget's value. Only the Mission Plan and comms pointing
+  record that angle (PE-27).
 - **TR-R1a-17: Coverage test of the action.** Done on
   `tr-r1a/action-everywhere` at `2589407` (2026-12-07, decision TR-31).
   `CLAIMS` holds the six pages of R1a's scope; the test finds each

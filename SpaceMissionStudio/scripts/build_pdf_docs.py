@@ -211,7 +211,7 @@ DOCUMENTS = {
         chapters=(Chapter("docs/user-manual/README.md", "Find your task", numbered=False),)
         + tuple(Chapter(f"docs/user-manual/{name}.md") for name in (
             "run-a-template", "customize-a-template", "build-your-own-scenario", "read-the-results",
-            "command-line", "project-configuration", "change-history", "plugins", "mission-sequence",
+            "command-line", "project-configuration", "change-history", "project-file", "plugins", "mission-sequence",
             "orbit-keeping-and-formations", "roe-formation", "optical-navigation", "small-body-navigation",
             "attitude-and-hardware", "3d-model", "idm-cic", "model-analyses", "power-link-and-data", "budgets",
             "thermal", "operations", "monte-carlo", "lifetime-and-budget", "3d-view", "flight-software-and-sil",

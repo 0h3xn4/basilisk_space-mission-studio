@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 192 |
+| OK | 196 |
 | Fixed | 19 |
-| Backlog | 2 |
+| Backlog | 0 |
 | CLI only | 0 |
-| All | 213 |
+| All | 215 |
 
 The audit fixed these items:
 
@@ -85,9 +85,9 @@ their path in the app (decisions FA-11 to FA-14):
 - `link-budget`: **Tools › Link Budget at a Geometry...**;
 - `reproduce`: **Reports › Reproduce a Bundle...**.
 
-"Backlog" has two rows: `project export` and `project import` (PROJ-03)
-get **File › Export Project...** and **Import Project...** with the
-backlog item PROJ-04. The operations section has its form,
+"Backlog" has no rows: `project export` and `project import` (PROJ-03)
+got **File › Export Project...** and **Import Project...** with the
+backlog item PROJ-04 (decisions PROJ-14 to PROJ-17). The operations section has its form,
 **Scenario › Operations** (decisions FA-17 to FA-24). The form imports
 targets from a CSV or GeoJSON file.
 
@@ -279,6 +279,8 @@ targets from a CSV or GeoJSON file.
 | Events, mission output | **Timeline** › Export CSV...; **Results › Output** › Export CSV... | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_export_files.py` | OK |
 | Flight software project | Tools › Flight Software (`tools.flight_software`) › Export... | [§6](../../USER_MANUAL.md#exporting-the-flight-software) | `tests/gui/test_fsw_workbench_widget.py` | OK |
 | A run comparison as JSON | File › Export Run Comparison... (`file.export_comparison`); **Results › Compare** › Export JSON...; Reports › Exports › Run comparison | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_cli_features_gui.py::test_compare_export_writes_what_compare_out_writes` | OK |
+| A project file (.smsproj): the scenarios of a folder, their files and histories, the last runs on request | File › Export Project... (`file.export_project`) | [Send or receive a project](../user-manual/project-file.md#export-a-project) | `tests/gui/test_project_file_gui.py::test_export_project_writes_the_file_project_export_writes` | OK |
+| Read a project file into a folder, with its report | File › Import Project... (`file.import_project`) | [Send or receive a project](../user-manual/project-file.md#import-a-project) | `tests/gui/test_project_file_gui.py::test_import_project_reads_the_file_and_shows_its_report_as_a_note_list` | OK |
 | Run a reproduction bundle again and compare | File › Reproduce a Bundle... (`file.reproduce_bundle`); **Reports** › Reproduce a Bundle...; the report and both runs in **Results › Compare** | [§7](../../USER_MANUAL.md#reproduce-a-bundle) | `tests/gui/test_cli_features_gui.py::test_reproduce_a_bundle_prints_reproduces_lines_and_compares_the_runs` | OK |
 
 ## Settings
@@ -345,7 +347,7 @@ result in another way. No command is CLI only (FA-15).
 | `lifetime` | `--spacecraft` `--deorbit-perigee-km` `--max-years` `--forecast-percentile` `--drag-coeff` `--out` `--explain` | **Run › End of Life**: its fields, Export JSON..., Show calculation | `tests/test_lifetime.py` | OK |
 | `model` | `--spacecraft` `--apply` `--export-obj` | Tools › 3D Model...; Apply the model; Export .obj... | `tests/test_model3d.py` | OK |
 | `check-design` | `--spacecraft` `--samples` `--explain` `--out` `--tables` | **Run › Design Checks**: Check, Save...; each finding's rule; the samples are the parameter in **Scenario › Assumptions** | `tests/test_design_checks.py` | OK |
-| `budgets` | `--spacecraft` `--csv` `--explain` `--pointing` | **Budgets › Power**, **Mass**, **Pointing**; Copy as CSV; the findings with their rules | `tests/test_budgets_import_and_cli.py` | OK |
+| `budgets` | `--spacecraft` `--csv` `--explain` `--pointing` `--run` `--store` | **Budgets › Power**, **Mass**, **Pointing**; Copy as CSV; the findings with their rules; **Measured from Run N** (the last run; `--run` reads a saved run, `--store` the run store) | `tests/test_budgets_import_and_cli.py` | OK |
 | `model-analyses` | `--spacecraft` `--out` `--tables` | **Results › Model Analyses** › Save... | `tests/test_run_analyses.py` | OK |
 | `thermal` | `--spacecraft` `--case` `--no-sizing` `--out` `--tables` `--generate` `--replace` `--sweep` `--sensitivity` `--relative` `--monte-carlo` | **Run › Thermal**: the case, Size the heaters, Save..., Studies; Thermal model › Generate from the 3D model | `tests/test_thermal_studies.py` | OK |
 | `plan opportunities` | `--geometry` `--from-run` `--csv` | **Run › Plan** › Plan (Geometry from the last run); the windows on the Timeline and in Export... | `tests/test_operations_opportunities.py` | OK |
@@ -363,8 +365,8 @@ result in another way. No command is CLI only (FA-15).
 | `earth-orientation` | `--fetch` `--import` `--rollback` | Tools › Reference Data... › Download..., Import..., Roll back | `tests/gui/test_data_panel_widget.py` | OK |
 | `plugins` | none | **Scenario › Assumptions** (the plugins loaded) | `tests/test_plugins.py` | OK |
 | `history` | `--spacecraft` `--field` | File › Change History... (its spacecraft and field filters) | `tests/test_history.py` | OK |
-| `project export` | `--out` `--results` | none yet: File › Export Project... comes with PROJ-04 | `tests/test_cli.py`, `tests/test_project_file.py` | Backlog: PROJ-04 adds File › Export Project... |
-| `project import` | none | none yet: File › Import Project... comes with PROJ-04 | `tests/test_cli.py`, `tests/test_project_file.py` | Backlog: PROJ-04 adds File › Import Project... |
+| `project export` | `--out` `--results` | File › Export Project...: Scenarios in, Project file (`--out`), Include the last run of each scenario (`--results`) | `tests/test_cli.py`, `tests/gui/test_project_file_gui.py::test_export_project_writes_the_file_project_export_writes` | OK |
+| `project import` | none | File › Import Project...: the file, the folder, then the report window | `tests/test_cli.py`, `tests/gui/test_project_file_gui.py::test_import_project_reads_the_file_and_shows_its_report_as_a_note_list` | OK |
 | `small-bodies` | `--fetch` `--import` | Tools › Reference Data... › Download..., Import... | `tests/gui/test_data_panel_widget.py` | OK |
 | `gaseous-attenuation` | `--fetch` `--import` | Tools › Reference Data... › Download..., Import... | `tests/test_gaseous_attenuation.py` | OK |
 | `ccsds-validate` | none | Tools › Check a CCSDS File... | `tests/test_ccsds_files.py` | OK |

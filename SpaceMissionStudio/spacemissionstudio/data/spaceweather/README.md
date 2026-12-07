@@ -35,19 +35,21 @@ A newer copy replaces this one automatically
 from the card **Fetch or update reference data?** on **Home**, or from
 the **Reference data** window.
 
-## `nov2026f10-prd.txt`
+## `dec2026f10-prd.txt`
 
 The solar cycle prediction of NASA Marshall Space Flight Center (MSFC),
-November 2026. Its title is "Table 3: estimates of 13-month smoothed
+December 2026. Its title is "Table 3: estimates of 13-month smoothed
 solar activity for the balance of cycle 25, with a mean cycle for cycle
 26".
 
 | | |
 |---|---|
-| Source | <https://www.nasa.gov/solar-cycle-progression-and-forecast/> (this issue: `wp-content/uploads/2026/11/nov2026f10-prd.txt`) |
-| Downloaded | 2026-11-16 |
-| Contents | Monthly F10.7 and Ap at the 95th, 50th and 5th percentiles, from 2026-05 to 2041-10 |
-| Replaces | The October 2026 issue (`oct2026f10-prd.txt`), in the app from 2.0.0 to 2.8.0 |
+| Source | <https://www.nasa.gov/solar-cycle-progression-and-forecast/> (this issue: <https://www.nasa.gov/wp-content/uploads/2026/12/dec2026f10-prd.txt>) |
+| Downloaded | 2026-12-07 |
+| SHA-256 as published | `bec570473ccaea767c32d9ac1b069d8034107513033c8641b79911583049b050` (14 403 bytes, CRLF line endings) |
+| SHA-256 in this folder | `313b942c1c708c8a7b032ea8d18539c4c5b67aa467e82cb5423f090ef4b3f911` (after the changes below) |
+| Contents | Monthly F10.7 and Ap at the 95th, 50th and 5th percentiles, from 2026-06 to 2041-10 |
+| Replaces | The November 2026 issue (`nov2026f10-prd.txt`), in the app from 2.9.0 to 2.20.0. Before it, the October 2026 issue (`oct2026f10-prd.txt`), from 2.0.0 to 2.8.0 |
 | Terms | A NASA work, so not subject to copyright in the US |
 
 ESA's guideline EOP-FM/2024-07-177 (AD10), Sec. 5.9, specifies MSFC's
@@ -68,6 +70,6 @@ whitespace that the pre-commit hooks of this repository remove:
 
 - the line endings are LF, not CRLF;
 - two header lines have no trailing spaces: one comment line of
-  `SW-All.txt`, and the percentile header of `nov2026f10-prd.txt`.
+  `SW-All.txt`, and the percentile header of `dec2026f10-prd.txt`.
 
 No value changed.

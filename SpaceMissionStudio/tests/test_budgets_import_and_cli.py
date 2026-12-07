@@ -293,3 +293,73 @@ def test_the_user_manual_page_s_example_is_valid_and_prints_as_shown(tmp_path, c
     shown = re.search(r"```console\n\$ spacemissionstudio budgets scenario.json\n(.*?)```", page, re.S).group(1)
     assert cli.main(["budgets", str(path)]) == 0
     assert capsys.readouterr().out == shown
+
+
+def _pointing_run(tmp_path, errors_arcsec):
+    """A scenario with a pointing budget (APE x and MPE x, 10 s windows)
+    and the run store at ``tmp_path / "runs"`` with run 1: a synthetic
+    attitude error series of ``errors_arcsec`` [arcsec], 1 s apart."""
+    from datetime import datetime
+
+    import numpy as np
+
+    from spacemissionstudio.engine import run_store
+    from spacemissionstudio.engine.results import ResultSet, TimeSeries
+
+    data = fx.section()
+    data["pointing"] = {"requirements": [
+        {"name": "APE x", "limit_arcsec": fx.sourced(100.0, "MR-12"), "probability": fx.sourced(0.95, "MR-12")},
+        {"name": "MPE x", "index": "mean", "limit_arcsec": fx.sourced(40.0, "MR-14"),
+         "probability": fx.sourced(0.9, "MR-14"), "window_s": fx.sourced(10.0, "MR-14")},
+    ], "contributors": [{"name": "star tracker", "spread_arcsec": {"x": fx.sourced(8.0)}}]}
+    scenario = fx.scenario(data)
+    path = tmp_path / "pointing.json"
+    scenario.save(path)
+    errors = np.asarray(errors_arcsec, dtype=float)
+    result = ResultSet(scenario.name)
+    sc = scenario.spacecraft[0].name
+    result.add(TimeSeries(f"{sc}.plan.pointing_error_deg", np.arange(len(errors), dtype=float), ("pointing_error",),
+                          (errors / 3600.0)[:, None], "deg"))
+    run_store.save(tmp_path / "runs", 1, scenario.to_dict(), result, scenario.epoch_utc, datetime(2026, 12, 7, 12))
+    return path, tmp_path / "runs"
+
+
+def test_the_budgets_command_prints_the_pointing_errors_measured_from_a_run(tmp_path, capsys):
+    """``budgets --pointing --run 1``: after the budget, the errors
+    measured from run 1 beside the budget's values. Errors 1 to 100 arcsec:
+    APE at 0.95 is 95 (met against 100); the ten 10 s window means are
+    5.5 to 95.5, so the MPE at 0.9 is 85.5 (not met against 40). With
+    --csv the measured rows follow the budget after a blank row."""
+    path, store = _pointing_run(tmp_path, range(1, 101))
+    assert cli.main(["budgets", str(path), "--pointing", "--run", "1", "--store", str(store)]) == 0
+    out = capsys.readouterr().out
+    lines = out.splitlines()
+    start = next(k for k, line in enumerate(lines) if line.startswith("Measured from run 1 ("))
+    assert ".plan.pointing_error_deg): 2 requirement(s)" in lines[start]
+    ape = lines[start + 2].split()
+    assert ape[:2] == ["APE", "x"] and ape[-4:] == ["95", "100", "5", "met"]
+    mpe = lines[start + 3].split()
+    assert mpe[:3] == ["MPE", "x", "mean"] and mpe[-5:] == ["85.5", "40", "-45.5", "not", "met"]
+    assert "MPE x: the series is the angle of the whole attitude error" in out
+
+    assert cli.main(["budgets", str(path), "--pointing", "--run", "1", "--store", str(store), "--csv"]) == 0
+    text = capsys.readouterr().out
+    measured = text.split("\n\nrequirement,index,kind,axis,probability,series,")[1]
+    rows = list(csv.DictReader(io.StringIO("requirement,index,kind,axis,probability,series," + measured)))
+    assert [r["requirement"] for r in rows] == ["APE x", "MPE x"]
+    assert float(rows[0]["measured_arcsec"]) == pytest.approx(95.0, rel=1e-12)
+    assert float(rows[1]["measured_arcsec"]) == pytest.approx(85.5, rel=1e-12) and rows[1]["windows"] == "10"
+    assert rows[1]["status"] == "not met"
+
+
+def test_the_budgets_command_refuses_a_run_it_cannot_read(tmp_path, capsys):
+    """--run without --pointing, and a run that is not in the store: an
+    error and exit status 1. Without --run the output has no measured
+    part."""
+    path, store = _pointing_run(tmp_path, [1.0, 2.0])
+    assert cli.main(["budgets", str(path), "--run", "1", "--store", str(store)]) == 1
+    assert "--run needs --pointing" in capsys.readouterr().err
+    assert cli.main(["budgets", str(path), "--pointing", "--run", "7", "--store", str(store)]) == 1
+    assert "no saved run 7 in" in capsys.readouterr().err
+    assert cli.main(["budgets", str(path), "--pointing"]) == 0
+    assert "Measured from" not in capsys.readouterr().out

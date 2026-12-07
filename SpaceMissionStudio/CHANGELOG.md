@@ -12,6 +12,31 @@ fixes bugs.
 
 ### Added
 
+- **The pointing budget measures the absolute error of a run**
+  (PEB-C1). `engine.pointing_budget.measured_indices` reads the attitude
+  error angle that a run records (the Mission Plan's executor or comms
+  pointing) and gives each performance requirement its absolute error at
+  the requirement's probability, with a margin against the limit, next
+  to the budget's own value. The angle covers the whole error, so the
+  measured value is an upper bound for one axis or a half-cone, and the
+  note says so. A spacecraft that records no error series gets "not
+  measured" rather than a made-up number.
+- **The mean and relative errors of a run, too** (PEB-C2). The
+  measured indices now include the mean error, taken over consecutive
+  windows of the requirement's observation period, and the relative
+  error, each sample against the mean of its window (the stability time
+  when one is given). Only full windows count. The mean is an upper
+  bound like the absolute error. The relative error is not: an error
+  that only turns in direction does not show in the angle, and its note
+  tells you so.
+- **Measured pointing errors in the app and on the command line**
+  (PEB-C3). Budgets › Pointing now has a "Measured from Run N" table
+  under the result: after each run it puts the absolute, mean and
+  relative errors the run really had beside the budget's values, with
+  their margins and a status you can read without colour. On the command
+  line, `budgets --pointing --run N` does the same for a saved run, as
+  text or, with `--csv`, as CSV. This completes scope C of the pointing
+  budget; the Monte Carlo view (scope D) comes later.
 - **The PDF editions come with each release** (REL-PDF-01). The release
   workflow now attaches the 22 PDFs of `docs/pdf/` of the tagged commit
   to the GitHub release, with their checksums in `SHA256SUMS-linux` and
@@ -174,6 +199,39 @@ fixes bugs.
   it into a folder; it prints each note of the report. A refused folder
   or file ends with exit status 1 and writes nothing. The ICD describes
   the file and its manifest (5.3.1.4).
+- **Export Project... and Import Project... in the File menu** (PROJ-04).
+  You no longer need the command line to send a project: File › Export
+  Project... picks the folder and the file, with a check box for the
+  last runs (off by default), and writes the `.smsproj` in the
+  background. Esc cancels it and leaves no file behind. File › Import
+  Project... asks for the file and the folder, checks everything, then
+  opens a "Project imported" window that lists the scenarios and what
+  needs a look: older scenarios, missing plugins, different reference
+  data, missing files and script blocks. Both are in the command
+  palette, and a new how-to page, "Send or receive a project", walks
+  through them.
+
+### Changed
+
+- **NASA MSFC's December 2026 solar-cycle prediction replaces
+  November's.** Drag beyond CelesTrak's daily forecast now comes from
+  `dec2026f10-prd.txt`, which starts in June 2026 and still runs to
+  October 2041. It predicts a slightly quieter Sun for the next few
+  years (January 2030 at the 50th percentile: F10.7 74.0 sfu and Ap
+  10.8, were 74.1 and 11.3); from December 2031 on the two issues agree.
+  So orbits decay a little more slowly. Runs in 2030 move by a third of
+  a metre of semi-major axis at most. Lifetimes move more: after a
+  year, perigee ends up 1 m to 0.5 km higher in most templates
+  and 1.9 km higher in LEO station keeping, whose satellite, with its
+  own drag coefficient, now re-enters after 331.0 days instead of 327.6.
+  Template 22's satellite re-enters a day later (2047-04-09). The
+  formation follower with three times its chief's drag area now needs
+  30 burns instead of 36 to hold its tolerance, and in template 37's
+  batch only 1 of 30 runs now loses more than 19 m (was 2). Template
+  45's description names the new issue. Every change is listed in
+  [`docs/changes.md`](docs/changes.md). A study that set its own file
+  under **MSFC prediction** is not affected. This closes known limit
+  K-55.
 
 ## 2.20.0 (2026-12-07)
 
