@@ -143,17 +143,6 @@ of the owner. A slice runs only when each slice in its "After:" is in
 Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 to TR-8). About 208 hours.
 
 - **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
-  weekly run skips it. **TR-R1a-18: Field paths: the generic forms.**
-  About 8 hours. After: none. Goal: `gui/field_paths.py: tag(widget,
-  path)` and `path_of(widget)`. The form builders `inline_form.py` and
-  `param_form.py` tag each widget with its scenario path. Files:
-  `gui/field_paths.py`, `gui/inline_form.py`, `gui/param_form.py`.
-  Tests: `tests/gui/test_field_paths.py`: each tag agrees with the field
-  that `tests/field_probe.py` finds the widget changes. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
-
-- **In progress** (branch tr-r1a/inspector-and-report, 2026-12-07) — the
   weekly run skips it. **TR-R1a-19: Field paths: the other forms.**
   About 8 hours. After: TR-R1a-18. Goal: Tag the widgets of
   `spacecraft_editor.py`, `orbit_ic_widget.py`,
@@ -1242,6 +1231,10 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R1a-18: Field paths: the generic forms.** Done on
+  `tr-r1a/inspector-and-report` at `20da07f` (2026-12-07, decision
+  TR-32). `ParamForm` and `InlineForm` tag each widget with its path;
+  the spacecraft's scope and the hand-made forms come with TR-R1a-19.
 - **TR-R1a-17: Coverage test of the action.** Done on
   `tr-r1a/action-everywhere` at `2589407` (2026-12-07, decision TR-31).
   `CLAIMS` holds the six pages of R1a's scope; the test finds each
