@@ -214,6 +214,7 @@ the app and shows the same report
 | `spaceweather-resolve scenario.json` | The space-weather file that a run uses. In the app: **Scenario › Environment** |
 | `assumptions [scenario.json]` | The named parameters: value, unit and source, and which ones the configuration file of the scenario changes. Options: `--changed`, `--area`, `--yaml` (the file of defaults). See [Change a parameter](project-configuration.md) |
 | `history scenario.json` | The change history of the scenario, newest first: who changed what, when and why. Options: `--spacecraft`, `--field`. It only reads. See [The change history](change-history.md) |
+| `project export folder`, `project import file.smsproj folder` | All the scenarios of a folder, with the files they name, in one project file, and back. Options of `export`: `--out`, `--results` (the last run of each scenario). See [Send or receive a project](project-file.md) |
 | `plugins` | The plugins installed: the parameters, rules and models of each one, and the plugins that could not load (exit status 5). See [Add your own models and rules](plugins.md) |
 
 ```console

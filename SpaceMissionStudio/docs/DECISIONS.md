@@ -8842,3 +8842,40 @@ The backlog item PROJ-03.
   record gets its row with the release. **Why:** a project file holds
   scenario files and their configuration; a new interface would need a
   new SRS requirement that no one asked for.
+
+## The project file, PROJ-04: in the app (2026-12-07)
+
+The backlog item PROJ-04. File › Export Project... and File › Import
+Project... (`gui/project_file_dialogs.py`, `gui/main_window.py`).
+
+- **Decision PROJ-14: a small dialog for the export, two file dialogs
+  for the import.** Export Project... opens one dialog with the folder,
+  the project file and the check box **Include the last run of each
+  scenario** (off, as the owner chose on 2026-11-30). The file follows
+  the folder (`<folder>/<folder name>.smsproj`, as `project export`)
+  until the user chooses one. Import Project... asks for the file, then
+  for the folder; no dialog of its own. Both start at the open
+  scenario's folder, else the home folder. Neither has a shortcut: they
+  are not frequent. **Why:** the fewest windows that give every choice
+  of the command line.
+- **Decision PROJ-15: the progress strip, and Cancel for the export
+  only.** Both run in a worker (`ProjectJob`) with the run's progress
+  strip, so no run starts during them, and the window does not close
+  during them. The export reports each scenario and stops before the
+  next one on Cancel (`Esc`); the engine then writes no file (its
+  archive is written only at the end, PROJ-6). The import is not
+  cancelled: it checks every file before it moves them in one step
+  (PROJ-8), and a stop during the move would leave half a project.
+  **Why:** a cancel must leave the disk as it was.
+- **Decision PROJ-16: the import's report is a window, not modal.**
+  **Project imported** shows the file, the folder and the counts as a
+  value sheet, the scenarios, then **Needs a look** as a `NoteList`
+  (`ImportReport.notes()`, the lines `project import` prints as NOTE)
+  and the files from outside the folder that now sit in it. **Open
+  Scenario...** starts the Open dialog in the folder. A toast says the
+  count. **Why:** the notes are findings to read and keep in view; a
+  toast is too short and a modal box blocks the window.
+- **Decision PROJ-17: an export's left-out files go to the Log.** The
+  toast gives the counts and how many files were left out (a warning
+  then); the Log names each one, as the command line's WARNING lines
+  do. **Why:** a toast holds one line.
