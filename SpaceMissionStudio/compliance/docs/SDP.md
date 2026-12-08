@@ -68,7 +68,7 @@ The objectives, in order:
 
 No project master schedule exists. Development is continuous and driven by
 the user's requests. Releases are made when the user decides, tagged, not
-signed (decision 11). The current release is 2.21.0, prepared on 2026-12-07.
+signed (decision 11). The current release is 2.21.0, published on 2026-12-08.
 The table gives each release with its date, newest first.
 
 | Release | Date | Contents |

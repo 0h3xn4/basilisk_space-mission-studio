@@ -24155,6 +24155,74 @@ No assertion changed (`docs/ui/TEST_CHANGES.md`). The whole file then
 passed (71 tests), and the PDFs were built again from the commit of the
 fix.
 
+### Release 2.21.0 published (2026-12-08)
+
+The first head of the release pull request #383 (`d9a6c10`) got no CI:
+its workflows stayed queued, and the licences run ended in a startup
+failure. Two more commits fixed the two local PDF test failures and
+rebuilt the PDFs (see "Release 2.21.0 prepared"). On the last head
+`6a47614`, CI's "SpaceMissionStudio" workflow (run 47902722134) passed:
+`changes`, `test` and `platforms (windows-latest)`. The "SpaceMissionStudio
+licences" and "Canary Build" runs ended in a startup failure with no
+job, which GitHub does not run again. Basilisk's "Pull Request" run
+(47900797961) stayed queued with no job from 19:29 UTC, and GitHub
+refused to cancel it. Thus no "Windows (MAX Python)" check ran, and
+every check on the head was green. #383 was merged at 21:47:16 UTC on
+2026-12-07 as `4f8a493`.
+
+CI ("SpaceMissionStudio") on `develop`'s head `4f8a493` (run
+47926820479, 21:47:20 to 22:35:00 UTC) passed at the first attempt.
+
+The CHANGELOG heading is dated 2026-12-08, so the tag workflow was
+started after midnight UTC. `develop`'s head was still `4f8a493` when
+the tag workflow was started at 00:36:03 UTC on 2026-12-08. The tag
+workflow (run 47955190402, 00:36:04 to 00:37:23 UTC) ran the release
+check on `4f8a493`. The check passed, and the workflow tagged
+`spacemissionstudio-v2.21.0` at 00:37:14 UTC, on the day of the
+CHANGELOG heading. The tag is annotated and not signed (tag object
+`1538ffc`). The release workflow (run 47955381270, 00:37:19 to
+01:42:53 UTC) passed at the first attempt. Every job passed, the
+Windows tests too. It built, installed and checked every file. It
+attached the 33 files and published "SpaceMissionStudio 2.21.0" at
+01:42:49 UTC. The release is not a draft and not a pre-release. It was
+never public without its files.
+
+The release and its files were checked after the publication:
+- The release notes are the CHANGELOG's 2.21.0 section, with the 22
+  PDFs in the downloads table. They do not name the 3D vendor.
+- All 33 files were downloaded from the release into an empty folder.
+  Each size equals GitHub's, and each SHA-256 equals GitHub's digest.
+  `sha256sum -c` passed for `SHA256SUMS-linux` (26 files, the 22 PDFs
+  among them), `SHA256SUMS-windows` (2) and `SHA256SUMS-sources` (2).
+  The folder was then removed.
+- The 22 PDFs are byte for byte the files of `docs/pdf/` at the tag,
+  and each cover shows 2.21.0. GitHub has a build provenance for them.
+  The "Done when" of REL-PDF-01 and REL-PDF-02 is met, so `BACKLOG.md`
+  moves both from "Needs human" to "Done".
+- The LGPL sources are the same files as 2.20.0's.
+
+#382 was merged into `develop` at 00:38:52 UTC, after the tag and before
+the publication. It is not in 2.21.0, and its CHANGELOG entries stay
+under "Unreleased".
+
+The full suite ran on the release's code while CI ran on #383 (Linux,
+Python 3.14, `pytest tests -q -n 3 -p no:cacheprovider -o
+faulthandler_timeout=300`, from 19:29 to 20:03 UTC): 6954 passed, 19
+skipped and 2 failed of 6975, in 33 min 57 s. One failure is
+`test_shell_chrome.py::test_a_reported_path_is_not_clipped_in_the_status_bar`,
+which fails only in this container and on `develop` too. In the other,
+the test worker stopped during
+`test_theme.py::test_the_style_sheet_parses_without_qt_warnings` under
+the load of the full run; the file passed three times when run again
+alone.
+
+SRelD issue 68, the SDP, H05 and `releasing.md` record the tag, the runs
+and the files' digests. H05 keeps the entries of the earlier releases.
+The front-page `README.md`'s SpaceMissionStudio part names 2.21.0 now
+(its badge and Version line), which the owner allows outside
+`SpaceMissionStudio/`. The CHANGELOG is unchanged. The PDFs are not
+rebuilt; they match the release.
+
 ## Deep trace, slices TR-R1b-14 and TR-R1b-15: the run again to a sample (2026-12-07)
 
 The deep trace is the last step of "Trace every number" for a series
