@@ -10,6 +10,33 @@ fixes bugs.
 
 ## Unreleased
 
+### Added
+
+- **Deep trace: run it again up to one sample** (TR-R1b-14). For a
+  series that a Basilisk module writes, `engine/deep_trace.py` rebuilds
+  the run from the scenario as run and the recorded seeds. It records
+  every message that feeds that module up to the sample's time, then
+  checks the new sample (within 1e-6 of the series' scale). The hub's
+  drag and solar-pressure effectors count as part of it, so the
+  atmosphere and the Sun are inputs of a spacecraft's state. A series
+  computed after the run, a Mission Sequence or a Monte Carlo case is
+  refused with the reason.
+- **Deep trace: every input message, field by field** (TR-R1b-15). The
+  deep trace now reads each message that feeds the module, one field at
+  a time. The drag template's atmosphere gives its density and
+  temperature, and the Sun its position and name. A field of an unusual
+  type shows as text, with a note saying so. In a run longer than 90
+  days, only samples of the first segment can be traced; a later sample
+  is refused with the reason, because each later segment starts from a
+  carried state rather than from the scenario.
+- **Trace inputs at this time** (TR-R1b-16). Open the trace of a
+  recorded sample, for example with **Why this value?** on a point of a
+  plot. A new button under "How the series was made" runs the scenario
+  again up to that sample, in the background, with **Cancel** at hand.
+  You see whether it gives the same sample and, field by field,
+  every message that fed the module at that moment (**Copy JSON** and
+  **Export...** include them).
+
 ## 2.21.0 (2026-12-08)
 
 SpaceMissionStudio 2.21.0 lets you ask almost any number of a run how it

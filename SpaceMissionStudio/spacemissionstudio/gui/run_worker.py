@@ -56,6 +56,12 @@ and a cancelled run reports the ``cancelled`` signal with whatever
 partial ``ResultSet``/``CommandSummary`` had been produced so far,
 rather than silently discarding it.
 
+:class:`DeepTraceWorker` runs a deep trace (``engine.deep_trace``, slice
+TR-R1b-16): the run again to one sample, for the Trace panel's **Trace
+inputs at this time**. It reports ``fraction`` as it goes, stops at the
+next of its parts on :meth:`DeepTraceWorker.request_cancel`, and ends
+with ``finished_ok(DeepTrace)``, ``failed(reason)`` or ``cancelled``.
+
 The non-mission_sequence path now ALWAYS runs through
 ``SimulationService.run_live()`` (never the plain, non-chunked
 ``run()``), specifically so it's always cancellable regardless of the
@@ -313,3 +319,46 @@ class MonteCarloWorker(QThread):
             self.failed.emit(failure_text(exc))
             return
         self.finished_ok.emit(failures)
+
+
+class DeepTraceWorker(QThread):
+    """A deep trace on a background thread (module docstring)."""
+
+    finished_ok = Signal(object)  # engine.deep_trace.DeepTrace
+    failed = Signal(str)  # why it was refused or failed
+    cancelled = Signal()
+    fraction = Signal(float)  # how far the run again is, in [0, 1]
+
+    def __init__(self, scenario: Scenario, provenance, series, time_s: float, model_base_dir=None, parent=None):
+        super().__init__(parent)
+        self.scenario, self.provenance, self.series = scenario, provenance, series
+        self.time_s = float(time_s)  # [s]
+        self.model_base_dir = model_base_dir
+        self._cancel_requested = threading.Event()
+
+    def request_cancel(self) -> None:
+        """Thread-safe: the run stops at the next of its parts."""
+        self._cancel_requested.set()
+
+    def run(self) -> None:
+        try:
+            with FIRST_IMPORTS:  # not with a start-up warm-up's imports (SRelD K-44)
+                from ..engine import deep_trace, service  # noqa: F401 - Basilisk is imported here, held
+        except ImportError as exc:
+            self.failed.emit(f"a deep trace needs Basilisk ({exc})")
+            return
+        try:
+            found = deep_trace.inputs_at(self.scenario, self.provenance, self.series, self.time_s,
+                                         model_base_dir=self.model_base_dir, on_progress=self.fraction.emit,
+                                         should_cancel=self._cancel_requested.is_set)
+        except deep_trace.DeepTraceCancelled:
+            self.cancelled.emit()
+            return
+        except deep_trace.DeepTraceError as exc:
+            self.failed.emit(str(exc))
+            return
+        except Exception as exc:  # noqa: BLE001 - a Basilisk or build error is reported, never raised into Qt
+            _logger.exception("The deep trace failed")
+            self.failed.emit(str(exc) or type(exc).__name__)
+            return
+        self.finished_ok.emit(found)

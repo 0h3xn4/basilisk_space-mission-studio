@@ -9191,3 +9191,85 @@ The owner changed the release rule of the unattended backlog run on
   holds 144 items, 135 of them slices of the transparency work (decision
   TR-8), and a weekly run does only a few of them. With the old rule no weekly run
   could release before all of them were done.
+
+## Trace every number, slices TR-R1b-14 to TR-R1b-17: the deep trace (2026-12-07)
+
+Design `docs/developer/transparency-design.md` sections 5.3 item 6 and
+9.1. The numbers TR-60 to TR-69 are kept for these slices: the slices
+of R1a and R1b in other branches take the numbers after TR-31.
+
+- **Decision TR-60: what the deep trace runs again, and what it
+  refuses.** `engine/deep_trace.py: inputs_at(scenario_as_run,
+  provenance, series, t_s)` takes the recorded `TimeSeries` itself: it
+  holds the sample to compare. The time goes to the nearest sample.
+  The run is built with `build(initialize=False)`.
+  - Each output message that the snapshot connects to the series'
+    module gets a recorder (every task step, in the module's task).
+  - Each model gets the seed of the provenance's `rng_seeds`, under the
+    key that `seeds.assign_rng_seeds` gives it.
+  - A hub's drag and SRP effectors are modules of the task with their
+    own inputs. They count as part of the hub. So the atmosphere, the
+    wind, the eclipse and the Sun are inputs of the state.
+  - The run goes to the sample in 20 parts through `_execute_until`, as
+    the run did, with progress and cancel.
+  - The sample agrees when each column is within 1e-6 of the series'
+    largest magnitude (TR-3, as `reproduction.compare_series`).
+  - A series that no Basilisk module writes is refused with the reason.
+    A series computed after the run has its point trace. A series that a
+    SpaceMissionStudio module logs gets its decision log in R5.
+  - A Mission Sequence is refused: its commands change the simulation
+    while it runs. A Monte Carlo case is refused: its dispersed values
+    are set on the built simulation, not in the scenario as run.
+
+  **Why:** the series and the provenance are what the app holds for a
+  run. The recorded seeds make a noisy sensor's sample agree: a test
+  changes one seed, and the sample no longer agrees. Templates 01, 07
+  and 22 agree to 0.0 on this computer.
+- **Decision TR-61: payloads field by field, and the first segment of a
+  long run.**
+  - The fields of a payload are the attributes of the SWIG object that
+    `read()` gives, in alphabetical order. `this`, `thisown` and the
+    methods are left out.
+  - A field's value comes from the recorder at the sample: the recorder
+    has an attribute per field. The run stopped at the sample. So a
+    field that the recorder does not give is read from the message, with
+    a note.
+  - A value that is not a number, a text or a nested list of numbers is
+    its `repr`, with a note that names its type.
+  - A payload field has no unit in Basilisk's message definitions. The
+    deep trace gives none and does not guess one.
+  - A long run (`engine.long_run`) is a chain of simulations. A sample
+    in its first segment is traced on that segment, built as
+    `run_segmented` builds it, with a note. A sample past the end of the
+    first segment is refused with the reason (design 9.1). A later
+    segment starts from the state carried from the one before, not from
+    a build of the scenario as run.
+
+  **Why:** the payload as Basilisk holds it, with no conversion. The
+  first segment is the only one that a build of the scenario as run
+  gives again.
+- **Decision TR-62: Trace inputs at this time, in the Calculation
+  panel.** The button is under the lineage of a trace of one recorded
+  sample (`point.recorded_sample`) of a Basilisk series. It shows only
+  for the run that the window last ran (`CalculationPanel.set_run`,
+  with the scenario as run). The sample's value must equal the value in
+  that run, else another run is shown and the button stays hidden.
+  - `run_worker.DeepTraceWorker` runs the deep trace. A progress bar and
+    **Cancel** show beside the button while it runs.
+  - The result is a value sheet of the sample: module, time, recorded,
+    run again, difference and agreement, in words. Each upstream message
+    is a value sheet titled with its name. Its first row is the payload
+    type, with the inputs it feeds on the line under it; each field
+    follows. A vector
+    shows one element per line, a matrix row after row, so that the
+    sheet fits the 320 px dock. A field's note is the line under it.
+  - A sample that does not agree gets a warning in a `NoteList`. A
+    refusal or a cancel is one line of text under the button.
+  - **Copy JSON** and **Export...** hold the deep trace under
+    `deep_trace`. Another trace shown cancels a deep trace that runs,
+    and its result is not shown.
+
+  **Why:** a run opened from disk has no scenario as run in the window
+  yet, and a deep trace of the wrong run would mislead. The value check
+  costs nothing. A payload has no units, so each field's unit column
+  stays empty.

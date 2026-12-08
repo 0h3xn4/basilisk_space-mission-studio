@@ -24154,3 +24154,71 @@ decompress. The helper now tries such a stream again with that byte.
 No assertion changed (`docs/ui/TEST_CHANGES.md`). The whole file then
 passed (71 tests), and the PDFs were built again from the commit of the
 fix.
+
+## Deep trace, slices TR-R1b-14 and TR-R1b-15: the run again to a sample (2026-12-07)
+
+The deep trace is the last step of "Trace every number" for a series
+that a Basilisk module writes. The lineage names the module and its
+message; the deep trace shows what the module read at one sample.
+
+`engine/deep_trace.py: inputs_at` builds the run again from the
+scenario as run, with `build(initialize=False)`. It adds a recorder on
+each output message that feeds the series' module in the snapshot of
+the connection graph. It gives each model its recorded seed. Then it
+initialises and runs to the sample's time in 20 parts. The new sample is compared with
+the recorded one within 1e-6 of the series' scale (TR-3).
+
+Two findings shaped it:
+- The hub of template 01 has one input: the Earth's state for its
+  gravity (`midStepOrientation_earth.planetOutMsg`). The drag of
+  template 22 is not an input of the hub. The drag effector is a module
+  of its own, attached to the hub; it reads the atmosphere and the wind. The hub's drag and SRP effectors therefore count as part of the
+  hub (TR-60). Template 22's state then has six inputs, the atmosphere's
+  among them.
+- After the engine's imports, `EclipseMsg.read()` gives a SWIG proxy of
+  `EclipseMsgPayload` with `shadowFactor` only; a bare
+  `messaging.EclipseMsg` gives `illuminationFactor` too. The deep trace
+  shows the fields of the payload it reads, with no special case.
+
+The recorded seeds matter: template 07's gyro has noise. With the run's
+seeds its sample agrees to 0.0; with one changed seed it does not
+(`test_the_recorded_seeds_are_used`). Templates 01, 07 and 22 agree to
+0.0 on this computer (Linux, Python 3.14, Basilisk 2.12.0); a run again
+takes 0.03 s to 0.33 s for the short runs of the tests.
+
+A sample past the first segment of a long run is refused (design 9.1,
+TR-61). A sample in the first segment is traced on that segment, built
+as `long_run.run_segmented` builds it. The merged provenance keeps the
+first segment's seeds under their own keys, so the seeds apply there
+too. A Mission Sequence and a Monte Carlo case are refused as well.
+
+The support data (SPICE kernels) was not installed in this container;
+`spacemissionstudio kernels-status` installed it before the tests ran.
+
+## Deep trace, slice TR-R1b-16: Trace inputs at this time (2026-12-07)
+
+The Calculation panel offers **Trace inputs at this time** under the
+lineage of one recorded sample of a Basilisk series (decision TR-62).
+The main window gives the panel the scenario as run and the result of
+its last run (`CalculationPanel.set_run`). A run opened from disk has no
+scenario as run in the window, so the button does not show for it. The
+sample's value must equal the value of the run the panel holds; else
+another run is shown.
+
+`run_worker.DeepTraceWorker` runs the deep trace off the GUI thread. It
+imports the engine with `FIRST_IMPORTS` held, as the run worker does.
+The panel shows a progress bar and **Cancel** beside the button. The
+result is a value sheet of the sample and one value sheet per upstream
+message, field by field, at the dock's 320 px width.
+
+A first grab of the panel was 450 px wide: a 3 x 3 matrix and a vector
+stayed on one line each. A vector now shows one element per line and
+a matrix row after row. The inputs a message feeds are the line under
+its payload row. The sheets of a deep trace now need 319 px at most.
+The lineage sheet above them needs 358 px on `develop` already.
+
+`tests/gui/test_deep_trace_gui.py` checks when the button shows, the
+sheets of a deep trace, a real run of template 01 in the worker, and
+cancel and refusal. Slice TR-R1b-17 waits: its how-to page,
+`docs/user-manual/trace-a-number.md`, comes with TR-R1a-28, which is not
+on `develop` yet.
