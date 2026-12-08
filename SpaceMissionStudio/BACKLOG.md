@@ -947,6 +947,19 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **REL-PDF-02: PDF editions in the release records and check.** Done on
+  `develop` at `eb3e70e` (2026-12-07, decisions PDF-26 to PDF-28). The
+  release check refuses a commit whose `docs/pdf/` lacks a PDF; the
+  notes list the PDFs in one download row; a release has 33 files.
+  Checked on release 2.21.0 (2026-12-08, SRelD issue 68): 33 files, the
+  22 PDFs in `SHA256SUMS-linux`, each the file of `docs/pdf/` at the
+  tag, with its build provenance.
+- **REL-PDF-01: PDF editions in the release workflow.** Done on
+  `develop` at `87e844a` (2026-12-07, decisions PDF-24 and PDF-25). The
+  Linux job copies the PDFs that `build_pdf_docs.py --list` names and
+  adds them to `SHA256SUMS-linux`; a missing one stops the release. The
+  release made by the tag workflow is the test release: 2.21.0 has the
+  22 PDFs with their checksums (see REL-PDF-02).
 - **TR-R1b-16: Deep trace in the app.** Done on
   `tr-r1b/deep-trace-app` (2026-12-07, decision TR-62). **Trace inputs
   at this time** is under the lineage of a recorded sample of the run
@@ -1446,13 +1459,6 @@ owner has answered the plan's open questions.
 
 ## Needs human
 
-- **REL-PDF-01 and REL-PDF-02: PDF editions with each release.** The
-  code is on `develop` (`87e844a`, `eb3e70e`, 2026-12-07; decisions
-  PDF-24 to PDF-28), all checks and CI pass. Needs a person: the "Done
-  when" asks for the PDFs on a test release and on the next release. A
-  dry run needs an existing tag and replaces that release's files, so
-  the unattended run made none. Check the files of the next release,
-  then move both items to Done.
 - The rest of SRelD K-44 (fix/k44-thread-crashes, 2026-11-20). The
   access violation in `_SpaceWeatherWarmUp` and the export test's
   segmentation fault had one cause, now fixed: a garbage collection in a
