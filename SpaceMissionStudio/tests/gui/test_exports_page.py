@@ -111,3 +111,69 @@ def test_the_calculation_report_is_written_from_the_exports_page(qtbot, tmp_path
     assert (tmp_path / "calculation_report.md").read_text(encoding="utf-8").startswith("# Calculation report: Run 1")
     assert (tmp_path / "calculation_report.html").is_file()
     assert logged == [("calculation_report", str(tmp_path))]
+
+
+def _slow_report(monkeypatch, before_s: float = 0.0, after_s: float = 0.0) -> list:  # [s]
+    """The report worker's run(), slowed before it starts or after its
+    last emit, as on a loaded CI runner; the list gets each worker."""
+    import time
+
+    from spacemissionstudio.gui import exports_page
+
+    original, workers = exports_page._ReportWorker.run, []
+
+    def run(self):
+        workers.append(self)
+        time.sleep(before_s)
+        original(self)
+        time.sleep(after_s)
+
+    monkeypatch.setattr(exports_page._ReportWorker, "run", run)
+    return workers
+
+
+def test_the_page_can_go_while_the_report_worker_returns(qtbot, tmp_path, monkeypatch):
+    """The page is deleted right after the report is written, while the
+    worker thread still returns from run() (it emitted from its last
+    line). A QThread destroyed while it runs aborts the process; it
+    crashed CI's test workers ("worker 'gw0' crashed", SRelD K-44)."""
+    from shiboken6 import delete
+    from test_plot_workspace import _result
+
+    from spacemissionstudio.gui import export_log, exports_page, feedback
+
+    workers = _slow_report(monkeypatch, after_s=0.5)
+    monkeypatch.setattr(feedback, "show_toast", lambda *a, **k: None)
+    monkeypatch.setattr(export_log, "record", lambda key, path: None)
+    page = exports_page.ExportsPage()
+    page.set_run(_result(), "Run 1")
+    with qtbot.waitSignal(page.report_written, timeout=30000):
+        assert page.write_report(tmp_path)
+    delete(page)  # as when its window closes
+    assert all(worker.wait(30000) for worker in workers)
+    qtbot.waitUntil(lambda: not exports_page._REPORTS, timeout=30000)
+    assert (tmp_path / "calculation_report.md").is_file()
+
+
+def test_the_page_can_go_while_the_report_is_written(qtbot, tmp_path, monkeypatch):
+    """The page is deleted while the worker writes: the worker is no child
+    of the page, ends and writes the report; no slot of the deleted page
+    runs."""
+    from shiboken6 import delete
+    from test_plot_workspace import _result
+
+    from spacemissionstudio.gui import export_log, exports_page, feedback
+
+    workers = _slow_report(monkeypatch, before_s=0.5)
+    monkeypatch.setattr(feedback, "show_toast", lambda *a, **k: None)
+    logged = []
+    monkeypatch.setattr(export_log, "record", lambda key, path: logged.append(key))
+    page = exports_page.ExportsPage()
+    page.set_run(_result(), "Run 1")
+    assert page.write_report(tmp_path)
+    qtbot.waitUntil(lambda: bool(workers), timeout=30000)
+    delete(page)  # as when its window closes
+    assert all(worker.wait(30000) for worker in workers)
+    qtbot.waitUntil(lambda: not exports_page._REPORTS, timeout=30000)
+    assert (tmp_path / "calculation_report.md").is_file()
+    assert logged == []

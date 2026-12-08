@@ -10210,3 +10210,44 @@ slices of R1b take the numbers between.
   columns. The compare and robustness tables keep no action: their
   figures are the summary's figures of two plans, or statistics over
   draws, which a later slice can trace.
+
+## The calculation report's worker is no child of the Exports page (2026-12-08)
+
+CI's test processes crashed now and then while running
+`test_exports_page.py::test_the_calculation_report_is_written_from_the_exports_page`
+(Linux `test`, #388 at `28b55fc`, job 147292878612; #381 at `0693253`,
+job 147387217537). Faulthandler showed the `_ReportWorker` thread still
+in its `run()` and the GUI thread aborting while the test function's
+locals were freed; the core's native stack was `QWidget::~QWidget` ›
+`QObjectPrivate::deleteChildren` › `QMessageLogger::fatal` › `abort`.
+The worker was a Qt child of the page. It emits its result from its
+last line; the test returns when that result arrives, pytest-qt keeps
+only a weak reference to the page, and the page and its still running
+child were destroyed: "QThread: Destroyed while thread '' is still
+running" (SRelD K-44). A test that holds the thread 0.5 s after its last
+emit reproduces it every time; so does deleting the page while the
+report is written, as a window that closes does.
+
+- **Decision: the report worker has no parent; the module keeps it in
+  `_REPORTS` until its `finished`, and the page's result slot waits for
+  the thread to return before it lets go of it.** **Why:** the pattern
+  the Trace panel's and Compare's export workers already use; a page
+  deleted at any moment no longer destroys a running thread, and the
+  wait is microseconds (the thread is on its last line).
+- **Decision: closing the window waits for a report being written**
+  (`ExportsPage.wait_for_report`, as for the other exports). **Why:** a
+  report is not cut off, and no report thread runs when the application
+  ends.
+- **Decision: the existing test is unchanged; two new tests delete the
+  page right after the report and while it is written,** with the
+  worker slowed by `monkeypatch`. Both crash the test process without
+  the fix. **Why:** they make the race certain instead of rare.
+- **Not this cause: the Windows crashes** in
+  `test_theme.py::test_every_command_button_has_an_icon` (#381 at
+  `0693253`, job 147387243792) and
+  `test_workspace.py::test_the_layout_is_kept_and_reset` (#373 at
+  `66c86ca`, job 146596270151; #381 at `ea4d147`, job 147013991482).
+  The report worker did not exist at the last two commits, and those
+  tests do not write a report. The Windows jobs print no faulthandler
+  output and keep no crash dump, so their cause is not known; they stay
+  under K-44.

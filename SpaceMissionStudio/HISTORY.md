@@ -24932,3 +24932,49 @@ lowest state of charge and the data figures are the planner's own
 results on its grid; their traces say so and name the capacities. The
 status's values interpolate between two samples of the plan, as the
 page already did with `np.interp`, and their traces give both samples.
+
+## R1b-04 to -10 merged together; a crash of the Exports page fixed (2026-12-08)
+
+Branch `integ/2.23-batch1` merges `tr-r1b/check-and-analysis-traces`
+(#388, TR-R1b-07 to -10) and `tr-r1b/budget-pages` (#381, TR-R1b-04 to
+-06) into `develop`, each with a merge commit. The records keep both
+sides. In BACKLOG's "Next release" each branch had removed its own
+slices and still listed the other's, so neither list stays and the R1b
+section is empty, like R1a's. `engine/equations.py` keeps both blocks of
+equations. The generated compliance documents were built again.
+
+Both branches' CI had crashed test processes ("worker 'gw0' crashed
+while running ...") that passed in other runs of the same commit. On
+Linux it was `test_exports_page.py::test_the_calculation_report_is_written_from_the_exports_page`
+(#388 at `28b55fc`, job 147292878612; #381 at `0693253`, job
+147387217537). Faulthandler printed the `_ReportWorker` thread still in
+its `run()` while the GUI thread aborted, and the core dump gave the
+native stack: the test function's locals freed, `QWidget::~QWidget`,
+`QObjectPrivate::deleteChildren`, `QMessageLogger::fatal`, `abort`. The
+report worker was a child of the Exports page and emits its result from
+its last line. The test ended when the result arrived, pytest-qt holds
+the page by a weak reference only, and the page was destroyed with its
+thread still returning: Qt aborts on "QThread: Destroyed while thread ''
+is still running". The same happens when the window closes while a
+report is written. A probe that holds the thread 0.5 s after its last
+emit aborted every time, with the same stack, and so did one that
+deletes the page while the report is written.
+
+The worker has no parent now. The module keeps it in `_REPORTS` until
+it ends, the page's result slot waits for it to return (it is on its
+last line) before it lets go of it, a thread that ends without a result
+(an error it did not expect) frees the page too, and closing the window
+waits for a report being written, as for the other exports. This is the pattern of
+the Trace panel's and Compare's export workers. The existing test is
+unchanged; two new tests delete the page right after the report and
+while it is written, with the worker slowed. Without the fix both crash
+the test process; with it they pass. The test file passed 40 times in
+a row with three processes.
+
+The Windows crashes (`test_theme.py::test_every_command_button_has_an_icon`
+on #381 at `0693253`; `test_workspace.py::test_the_layout_is_kept_and_reset`
+on #373 at `66c86ca` and #381 at `ea4d147`) have another cause: the
+report worker did not exist at the last two commits, and those tests
+write no report. The Windows jobs print no faulthandler output and keep
+no dump, and both test files passed 6 times in a row on Linux with
+three processes, so the cause is not known (SRelD K-44).

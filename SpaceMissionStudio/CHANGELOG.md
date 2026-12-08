@@ -96,6 +96,18 @@ fixes bugs.
   or a heater's power, opens the row's main figure, whose trace names
   the input and its field.
 
+### Fixed
+
+- **No crash when the Exports page goes while a calculation report
+  ends.** Reports › Exports › **Calculation report...** writes the
+  report in a background thread that belonged to the page. When the
+  page was deleted while that thread was still running, for example
+  when the window closed during a report or just as one ended, the
+  whole app stopped at once. Now the thread no longer belongs to the
+  page: it finishes on its own, and closing the window waits for a
+  report being written. CI showed the crash as a test process that
+  stopped.
+
 ## 2.22.0 (2026-12-08)
 
 SpaceMissionStudio 2.22.0 makes Monte Carlo batches much closer to a
