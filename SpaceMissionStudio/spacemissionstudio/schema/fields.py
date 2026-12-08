@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import re
 import typing
 from dataclasses import dataclass
 from functools import cache
@@ -225,9 +226,10 @@ def field_record(cls, name: str) -> type | None:
     return _record_type(hint) if hint is not None else None
 
 
-def record_at(path) -> type | None:
-    """The record class of the object at ``path`` (module docstring)."""
-    cls = _scenario.Scenario
+def record_at(path, root: type | None = None) -> type | None:
+    """The record class of the object at ``path`` (module docstring), from
+    ``root`` (the scenario when None)."""
+    cls = root or _scenario.Scenario
     i = 0
     path = tuple(path)
     while i < len(path):
@@ -426,3 +428,97 @@ def command_params(kind) -> tuple[FieldInfo, ...] | None:
     """What a mission step of ``kind`` holds in its ``params``, or None
     for a kind there is not."""
     return COMMAND_PARAMS.get(kind)
+
+
+# -- a form widget's field (gui.field_paths, the Inspector; slice TR-R1a-20) ---------------------------
+
+#: The unit a field's name ends in, for a field whose help has no "[unit]"
+#: (the longest ending first).
+NAME_UNITS = (
+    ("_km_s", "km/s"), ("_m_s2", "m/s²"), ("_mps2_per_sqrt_hz", "m/s^1.5"), ("_mps", "m/s"), ("_m_s", "m/s"),
+    ("_rad_s", "rad/s"), ("_deg_s2", "deg/s²"), ("_deg_s", "deg/s"), ("_kg_m2", "kg·m²"), ("_kg_m3", "kg/m³"),
+    ("_j_kg_k", "J/(kg·K)"), ("_j_kg", "J/kg"), ("_w_m2_k", "W/(m²·K)"), ("_w_m_k", "W/(m·K)"), ("_w_m2", "W/m²"),
+    ("_w_k", "W/K"), ("_j_k", "J/K"), ("_a_m2", "A·m²"), ("_cm3_atom", "cm³/atom"), ("_m2", "m²"), ("_km", "km"),
+    ("_mm", "mm"), ("_um", "µm"), ("_m", "m"), ("_deg", "deg"), ("_rad", "rad"), ("_arcsec", "arcsec"),
+    ("_kg", "kg"), ("_s", "s"), ("_days", "day"), ("_years", "year"), ("_hz", "Hz"), ("_bps", "bit/s"),
+    ("_gbit", "Gbit"), ("_dbi", "dBi"), ("_db", "dB"), ("_wh", "Wh"), ("_w", "W"), ("_n", "N"), ("_k", "K"),
+    ("_c", "°C"), ("_px", "px"), ("_percent", "%"),
+)
+#: The fields that hold free keys (a dict), whose keys a form edits one by one.
+DICT_FIELDS = ("params", "fsw_params", "control_params")
+#: Where the fields of each record are written down: the generated field
+#: reference of the ICD (a section per record).
+FIELD_DOCS = "compliance/docs/ICD_scenario_fields.md"
+
+
+def parse_path(text: str) -> tuple:
+    """A path as :func:`record_at` takes it: ``"spacecraft[0].orbit.raan_deg"``
+    gives ``("spacecraft", 0, "orbit", "raan_deg")``."""
+    parts: list = []
+    for key, index in re.findall(r"([^.\[\]]+)|\[(\d+)\]", text or ""):
+        parts.append(int(index) if index else key)
+    return tuple(parts)
+
+
+def unit_of(name: str, help_text: str = "") -> str:
+    """A field's unit: the "[unit]" its help starts with, else the unit its
+    name ends in, else ""; "-" for a value without a unit."""
+    match = re.match(r"\s*\[([^\[\],]+)\]", help_text or "")
+    if match:
+        return match.group(1).strip()
+    return next((unit for ending, unit in NAME_UNITS if name.endswith(ending)), "")
+
+
+@dataclass(frozen=True)
+class FieldAt:
+    """The field at a scenario path: the ``record`` class name that holds
+    it, its :class:`FieldInfo` (None for a key of a dict field that the
+    schema does not list), the dict ``key`` (a device's ``params`` key, ""
+    for none), the ``index`` of a vector's component (None for none) and
+    the ``unit``."""
+
+    path: str
+    record: str
+    info: FieldInfo | None
+    key: str = ""
+    index: int | None = None
+    unit: str = ""
+
+    @property
+    def name(self) -> str:
+        """The field's name, as the file writes it (``params.noise_std``)."""
+        base = self.info.name if self.info is not None else ""
+        return ".".join(part for part in (base, self.key) if part)
+
+    @property
+    def docs(self) -> str:
+        """Where the record's fields are written down."""
+        return f"{FIELD_DOCS}#{self.record.lower()}"
+
+
+def field_at(text: str, root: str = "Scenario") -> FieldAt | None:
+    """The field that the scenario path ``text`` names, or None when the
+    path names no field of a record (a whole list, an unknown key).
+    ``root`` names the record the path starts at: a form outside the
+    Scenario editor (a spacecraft's dialog) gives paths from its record."""
+    base = record(root)
+    if base is None:
+        return None
+    parts = list(parse_path(text))
+    index = None
+    if parts and isinstance(parts[-1], int):
+        index = parts.pop()
+    if not parts or not isinstance(parts[-1], str):
+        return None
+    name, key = parts[-1], ""
+    owner = record_at(parts[:-1], base) if len(parts) > 1 else base
+    if owner is None and len(parts) >= 2 and parts[-2] in DICT_FIELDS:
+        name, key = parts[-2], parts[-1]
+        owner = record_at(parts[:-2], base) if len(parts) > 2 else base
+    if owner is None:
+        return None
+    info = field(owner, name)
+    if info is None:
+        return None
+    help_text = "" if key else info.help
+    return FieldAt(text, owner.__name__, info, key, index, unit_of(key or name, help_text))

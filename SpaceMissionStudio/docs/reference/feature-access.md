@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 191 |
+| OK | 196 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 210 |
+| All | 215 |
 
 The audit fixed these items:
 
@@ -117,7 +117,11 @@ targets from a CSV or GeoJSON file.
 | What the scenario does | View › Explain (`view.explain`); **Scenario › Overview** | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_scenario_explainer_widget.py` | OK |
 | Problems of the scenario | View › Problems (`view.problems`, `Ctrl+J`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_panels.py` | OK |
 | The field in focus: value, range, help | View › Inspector (`view.inspector`, `Ctrl+I`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_workspace.py` | OK |
-| How a number was computed | View › Calculation (`view.calculation`) | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_calculation_panel.py` | OK |
+| How a number was computed | View › Trace (`view.calculation`) | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_calculation_panel.py` | OK |
+| A scenario field's unit, default, allowed values, help and docs page | Click into the field: the **Inspector**'s Scenario field sheet | [Trace a number](../user-manual/trace-a-number.md#see-where-an-input-value-came-from) | `tests/gui/test_inspector.py::test_a_spacecrafts_dry_mass_shows_its_unit_default_and_help` | OK |
+| Where a scenario field's value came from | Click into the field: the **Inspector**'s Source sheet (origin, last change, value mark) | [Trace a number](../user-manual/trace-a-number.md#see-where-an-input-value-came-from) | `tests/gui/test_inspector.py::test_an_edited_field_names_its_history_entry` | OK |
+| A run's calculation report (Markdown and HTML) | **Reports › Exports › Calculation report...**; `run --out-dir DIR --explain` | [Trace a number](../user-manual/trace-a-number.md#keep-the-traces-of-a-run) | `tests/test_trace_report.py`; `tests/gui/test_exports_page.py` | OK |
+| A run's traces and series' lineage as a file (`trace.json`) | Written with every run folder, saved run and **Export all** | [Trace a number](../user-manual/trace-a-number.md#keep-the-traces-of-a-run) | `tests/test_trace_export.py` | OK |
 | How the focused number was computed; why a plotted value is what it is | View › How Was This Computed? (`view.how_computed`, `Ctrl+Shift+I`); the context menu's How was this computed? (Overview cards) and Why this value? (the readout of **Results › Plots**) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_trace_affordance.py` | OK |
 | Operations section: horizon, geometry, activity types, targets, requests, station and spacecraft planning, scheduler, what-if events, verification | **Scenario › Operations** and its pages, while the scenario has the section; the table pages have Add, Duplicate and Remove | [Operations](../user-manual/operations.md#edit-the-operations-section) | `tests/gui/test_operations_form.py::test_every_page_of_an_operations_template_saves_it_byte_for_byte` | OK |
 | Add or remove the operations section | Tools › Scenario › Add Operations Section (`scenario.add_operations`); **Run › Plan**: the empty state's Add Operations Section; **Scenario › Operations** › Remove Operations Section | [Operations](../user-manual/operations.md#edit-the-operations-section) | `tests/gui/test_operations_form.py::test_a_scenario_without_the_section_has_no_node_and_run_plan_adds_one` | OK |
@@ -300,6 +304,7 @@ targets from a CSV or GeoJSON file.
 | Feature | GUI path | Manual | Test | Status |
 |---|---|---|---|---|
 | The User Manual, offline | Help › User Manual (`help.manual`, `F1`); the rail's Help | [§13](../../USER_MANUAL.md#13-where-to-go-next) | `tests/gui/test_help.py` | OK |
+| How the app computes, from scenario to number | Help › How SpaceMissionStudio Computes (`help.how_computes`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_help.py::test_how_spacemissionstudio_computes_opens_its_page_with_links_to_the_models` | OK |
 | Keyboard shortcuts | Help › Keyboard Shortcuts (`help.shortcuts`, `Ctrl+/`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_settings_page.py::test_the_keyboard_table_fills_the_width` | OK |
 | The command palette | View › Command Palette... (`help.palette`, `Ctrl+K`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_command_palette.py` | OK |
 | About | Help › About SpaceMissionStudio (`help.about`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_feature_access_gui.py::test_every_command_is_in_the_palette_and_runs_from_it` | OK |

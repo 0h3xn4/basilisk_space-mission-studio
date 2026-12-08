@@ -375,7 +375,7 @@ def test_export_all_writes_every_plot_its_data_and_the_provenance(widget, qtbot,
     qtbot.waitUntil(lambda: (tmp_path / "provenance.json").exists() and widget._export_worker is None, timeout=30000)
     names = sorted(path.name for path in tmp_path.iterdir())
     assert names == ["01_sat-1.position_N.svg", "02_sat-1.velocity_N.svg", "provenance.json",
-                     "sat-1.position_N.csv", "sat-1.velocity_N.csv"]
+                     "sat-1.position_N.csv", "sat-1.velocity_N.csv", "trace.json"]  # trace.json: TR-R1a-24
     assert "<svg" in (tmp_path / "01_sat-1.position_N.svg").read_text(encoding="utf-8")
     assert json.loads((tmp_path / "provenance.json").read_text())["basilisk_version"] == "2.12.0"
 

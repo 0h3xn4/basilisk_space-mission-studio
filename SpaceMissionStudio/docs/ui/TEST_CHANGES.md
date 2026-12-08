@@ -3177,6 +3177,32 @@ thing as before.
 
 No test changed how it reaches a widget.
 
+## The Calculation panel is the Trace panel (2026-12-07)
+
+Two existing tests reach the panel by its name, and the name changed
+(slice TR-R1a-26, decisions TR-22 and TR-40): View › Calculation is
+View › Trace, and the dock's title is "Trace". Each checks the same
+thing as before.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `tests/gui/test_shell_chrome.py` (the dock title bars' buttons) | `(window.calculation_dock, "Calculation", "")` | `(window.calculation_dock, "Trace", "")` | The dock's new title, in its buttons' names |
+| `tests/gui/test_workspace.py::test_the_view_analyses_and_tools_commands` | the View commands list "Calculation"; `trigger("View", "Calculation")` | "Trace"; `trigger("View", "Trace")` | The command's new label |
+
+## trace.json and the calculation report from the app (2026-12-07)
+
+Two existing tests list one more item (slices TR-R1a-24 and -25,
+decisions TR-38 and TR-39): **Export all** writes `trace.json` too, and
+Reports › Exports lists the calculation report. Each test checks every
+item it checked before, and the new one.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `tests/gui/test_plot_workspace.py::test_export_all_writes_every_plot_its_data_and_the_provenance` | the folder holds the two images, the two CSV files and `provenance.json` | the same files and `trace.json` | Export all writes how the run's numbers were computed (ICD 5.3.3.11) |
+| `tests/gui/test_reports_and_settings.py::test_every_export_is_listed_never_written_at_first` | 24 exports listed | 25, with "Calculation report" (slice TR-R1a-25, decision TR-39) | The new export is listed in Reports › Exports; every column of every row is still checked |
+
+No test changed how it reaches a widget.
+
 ## Release 2.20.0: the space weather refreshed (2026-12-06)
 
 The bundled CelesTrak file of 2026-12-06 has observations to 2026-12-05.
@@ -3405,3 +3431,21 @@ claim of `MonteCarloConfig`.
   classes also builds `monte_carlo_editor._OutcomeEditorDialog`, the
   form of the Custom outcomes list (commit `04e85b7`). An entry added;
   the check is the same for it as for every other dialog.
+
+## Transparency R1a done: the backlog tests and a help key (2026-12-07)
+
+All slices of R1a are in "Done", so "Next release" holds no R1a slice.
+Two tests of `tests/test_transparency_records.py` took an R1a slice as
+given; they now take the first release that still has slices.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `test_transparency_records.py::test_every_release_is_in_the_backlog_as_slices_of_at_most_8_hours` | the releases under "Next release" were R1a to R6 | they are the last releases of R1a to R6, in order; a release with all slices done leaves the list | R1a is done; the order and the slice checks stay |
+| `test_transparency_records.py::test_the_transparency_slices_come_after_every_other_item` | found the first `TR-R1a-` slice | finds the first `TR-R…` slice still to do | Same reason; every other check stays |
+
+`MainWindow.HOW_COMPUTES` was the repository path
+`docs/models/how-spacemissionstudio-computes.md`, which
+`test_value_rows.py::test_the_window_names_the_manual_not_a_file_of_the_repository`
+(UI-43) refuses in window code. The path is now
+`engine.equations.HOW_COMPUTES_DOCS`, beside the catalogue's other model
+pages, and the window imports it; the test is unchanged.

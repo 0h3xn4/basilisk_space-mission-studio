@@ -8940,6 +8940,207 @@ Design `docs/developer/transparency-design.md` sections 5.4 and 7.
   and the Timeline's count of events. **Why:** a number added to a page
   later fails the test until it has the action or a reason, as
   `test_field_editability.py` does for the fields.
+- **Decision TR-32: field paths are tags with scopes.**
+  `gui/field_paths.py` keeps a widget's path in a dynamic property.
+  `tag(widget, path)` marks a widget that edits a field;
+  `scope(widget, path)` marks a container that holds one record or dict
+  (`spacecraft[0]`, `sensors[1]`, `params`). `path_of(widget)` joins the
+  scopes of the ancestors and the widget's own tag; the line edit of a
+  spin box gives the spin box's path. A path is written as the JSON is
+  read: keys with dots, list indices in brackets, the keys of a
+  `params` dict as keys (`sensors[0].params.nHat_B[2]`). `ParamForm`
+  is a scope at the dict that it edits (`params`, `fsw_params`,
+  `control_params`), tags each row's value and its tick with the key,
+  the boxes of a vector with `[0]` to `[2]`, and the Advanced box with
+  the dict itself. `InlineForm` makes the form of row `n` a scope at
+  `<list>[n]`. **Why:** a form that is built again for another row or
+  another kind gets the right paths without a register to update, and
+  a form placed in a page later gets the page's scope for free. The
+  scope of a spacecraft and of the other hand-made forms comes with
+  TR-R1a-19; until then a generic form's path is relative to its list,
+  and `tests/gui/test_field_paths.py` matches it to the end of the
+  changed field.
+- **Decision TR-33: the Scenario editor's forms first; three areas in
+  TR-R1a-19b.** Each hand-made form has a table of its widget
+  attributes and their fields (`_FIELD_PATHS` of the spacecraft form;
+  the existing `_FIELD_WIDGETS` and `_FIELDS` tables of the station,
+  environment, scenario, Monte Carlo and propellant budget forms) and
+  `field_paths.tag_fields` applies it; the spacecraft form applies it
+  again after each section it builds. A widget whose field depends on
+  another choice is tagged again on that choice (the anomaly's box, a
+  requirement's limit). The Scenario editor makes each spacecraft and
+  station page the scope `spacecraft[i]` or `ground_stations[i]`; a
+  device or Monte Carlo list is the scope of its list, its Add and
+  Remove are tagged with the list itself, and `InlineForm` adds `[n]`.
+  The generic `RecordForm` of Operations tags each row with its key, and
+  each thermal `RecordTable` is tagged with its list. Two rules make
+  this fit: only scopes make a path's prefix (a checkable group is the
+  optional record's field and holds that record's fields), and a scope
+  asked for its own path gives the record's path. The test accepts a
+  change to other fields of the same record (a kind resets its
+  parameters), the record itself (an optional field's tick adds it), and
+  two couplings by name (a reaction wheel's bias row; a renamed
+  activity type). The 3D model editor, the Budgets area and the mission
+  sequence editor hold about 150 more fields; they are slice
+  TR-R1a-19b, and `LATER` in `tests/gui/test_field_paths.py` names
+  their nine pages. **Why:** the Inspector of TR-R1a-20 needs the
+  spacecraft's fields first, and the three areas are separate windows
+  or pages with their own builders; one slice would have held them all
+  for about twice its estimate.
+- **Decision TR-34: the Inspector's field sheet.** `schema/fields.py`
+  gets `parse_path` and `field_at(path, root)`: the record class that
+  holds the field, its `FieldInfo`, a `params` key, a vector's index and
+  the unit (`unit_of`: the "[unit]" of the help, else the field name's
+  ending, as `tests/field_probe.py` reads it). For a widget with a path,
+  the Inspector shows a `ValueSheet` "Scenario field" with Field, Value,
+  Default, Allowed, Help and Docs, units in their column; it hides its
+  own Value, Allowed and Help rows, and keeps the Field row. The value
+  is the box's text without its suffix. A `params` key has no default in
+  the schema; its help is the form's tooltip. The docs page is the
+  record's section of the generated field reference
+  (`compliance/docs/ICD_scenario_fields.md`), named as text. A path
+  that the scenario does not resolve is tried from a spacecraft: a
+  spacecraft dialog outside the Scenario editor gives paths from its
+  record. **Why:** `field_help.json` and the field reference already hold
+  the facts; the sheet follows design rule 4 (a value per row with its
+  unit), and the Help viewer bundles the User Manual and the model pages
+  but not the ICD, so a link would open nothing.
+- **Decision TR-35: the Inspector's source chain.**
+  `history.source_chain(scenario, path, entries)` gives (step, text)
+  rows, oldest first: Origin (the `PresetRecord` that holds the value,
+  else the `ImportRecord`, else the scenario file), Edited (the newest
+  `edit` or `override` entry of the change history for the value), Computed
+  or Overridden (its `ValueMark`) and Part of (the spacecraft or
+  station). `schema.scenario.named_value_path` turns a form's path (items
+  by index) into the marks' and the history's path (items by name). The
+  window gives the Inspector the scenario as edited and the history of
+  its file through a provider that holds the window by a weak reference;
+  the Inspector reads it after the focus event, not inside it. A project
+  parameter is not a source of a scenario field (the parameters are the
+  models' own, on Scenario › Assumptions), so the chain has no such
+  step, and a template is "the scenario file": a scenario does not
+  record the template it came from. **Why:** each source is already a
+  record of the scenario or of its history; a strong reference to the
+  window from its own panel kept a closed window alive and crashed
+  `tests/gui/test_workspace.py`.
+- **Decision TR-36: the Inspector's short trace.** For a selected
+  widget that is not a form field, the Inspector asks the nearest widget
+  with the action (`trace_affordance.owner_of`) for its explanation. With
+  one, it shows a value sheet titled with the quantity: Value (with the
+  unit), Equation, then the inputs as the Trace panel's rows
+  (`calculation_panel.quantity_row`), and a note naming `Ctrl+Shift+I`
+  for the full trace. Without one, it keeps its empty state. **Why:** the
+  provider of the action is the one source of a number's trace; the
+  sources, lineage, intermediates and notes stay in the Trace panel, the
+  full view.
+- **Decision TR-37: trace.json, format 1.** `engine/trace_export.py`
+  writes one JSON object: `trace_format` 1, the run summary's `figures`
+  (key, label, unit, value, the trace record of version 2 and the
+  related traces), the `lineage` of every series by name, and the
+  catalogue entries that the traces name (`equations.used`). Its JSON
+  schema is the module's `SCHEMA`; `problems` checks a record against
+  the keywords the schema uses, so no validator package is added. A
+  non-finite number is written as null. `run --out-dir` writes it after
+  the events (it counts as a file of this run); `reproduction.export_bundle`
+  writes it as the app's bundle; `run_store.save` writes it in the run's
+  folder (a failure there is logged and the run is saved without it),
+  and `load_result` sets the result's lineage from it. A folder without
+  the file gives no lineage: the views make it again from the series'
+  names, as before, else say "not recorded". The golden files are not
+  changed: they hold the engine's outputs, not the run folder's file
+  list. A project file with results takes every file of the run's
+  folder, so it holds `trace.json` too; `tests/test_project_file.py`
+  lists it among the run's files (ICD 5.3.1.4 says so). **Why:** the
+  design's section 5.5; one record of the figures, the series and the
+  equations lets a reader check a run without the app.
+- **Decision TR-38: trace.json from the app.** **Export all** writes
+  `trace.json` in its worker, after the CSV files and before
+  `provenance.json` (which stays the last file, as a test waits for
+  it), with the run's events, as `run --out-dir` does. The app's run
+  save is the run store's (`run_history` calls `run_store.save`, which
+  writes it since TR-R1a-23) and the bundle is
+  `reproduction.export_bundle`'s, so `gui/run_worker.py` does not
+  change. The Exports page's rows of Export all and the bundle name the
+  file. `tests/gui/test_plot_workspace.py`'s Export all test lists one
+  more file (`docs/ui/TEST_CHANGES.md`). **Why:** one writer for the
+  file; the app's exports hold what the command line's run folder holds.
+- **Decision TR-39: the calculation report.** `engine/trace_report.py`
+  turns the `trace.json` record (`trace_export.build`) into a list of
+  blocks (headings, paragraphs, the equation as code, tables) and
+  renders it twice: Markdown, and one HTML page with an inline style
+  sheet, no script and no reference to fetch. It holds the run's
+  versions, then per figure the value, the equation, its catalogue entry
+  and model page, the reference, the model, the inputs and
+  intermediates (name, symbol, value, unit, source) and the notes, then
+  the lineage table. `run --out-dir DIR --explain` writes both files
+  (the `--explain` text is printed as before); the Exports page has a
+  **Calculation report...** button for the run the window shows, which
+  writes in a worker and logs the export (a new row of the table). The
+  report is not a PDF: the app has no PDF writer, and the HTML prints.
+  **Why:** one source (the record) for the file and the report keeps
+  them equal; Markdown suits a repository, HTML a reviewer.
+- **Decision TR-40: discoverability, names and the help page.** The
+  dock's title and the View command's label are "Trace" (decision
+  TR-22); the command id `view.calculation` and the dock's object name
+  `calculationDock` stay, so a saved layout and the shortcuts keep
+  working. View › Trace takes the palette words "calculation", "why",
+  "equation", "source" and "provenance"; How Was This Computed? had
+  them (TR-21). The help page is a model page,
+  `docs/models/how-spacemissionstudio-computes.md`, so `sync_help.py`
+  bundles it with the others and the Help window opens it as it opens a
+  model page; **Help › How SpaceMissionStudio Computes**
+  (`help.how_computes`) opens it with its own title. The User Manual,
+  the model pages and the feature-access page say "Trace panel". Two
+  GUI tests reach the panel by its new name (`docs/ui/TEST_CHANGES.md`).
+  **Why:** one place for help pages; the panel's name says what it
+  shows.
+- **Decision TR-41: first use of the trace.** The Mission guide's
+  steps end with "6. Trace" (badge "After a run"); its text names the
+  Run length card of Results › Overview, which every run has, with the
+  open scenario's own duration in hours, so the step changes with the
+  scenario and no template's description changes (design section 9:
+  their hashes stay). Each label stays within 160 characters. After a
+  run the window shows one toast with the design's words, once per user:
+  `tips/trace_tip_shown` in `~/.spacemissionstudio/settings.ini`
+  (`settings_page.trace_tip_shown`). Settings › Appearance has a
+  **Tips** check box that shows it again after the next run. **Why:**
+  the run length is the one number every run shows; a setting per user,
+  not per scenario, as the design asks.
+- **Decision TR-42: the documents of R1a.** The how-to is
+  `docs/user-manual/trace-a-number.md`, listed in the how-to index and
+  in `tests/test_writing_style.py` (with the help page of TR-R1a-26).
+  The User Manual's section 7 ends with "Trace a number", which links to
+  it. The feature-access page has four more rows (the field sheet, the
+  source sheet, the calculation report, `trace.json`). The definition of
+  done's walkthrough says how R1a opens each output and has three more
+  rows (a plot point, a scenario field, the whole run). The catalogue's
+  model-page anchors needed no change: R1a-18 to -28 add no catalogue
+  entry, and `tests/test_equations.py` passes. The timing with testers
+  of design section 5.6 is human action H14 in
+  `compliance/human_actions.md`. With TR-R1a-28, R1a is done except
+  TR-R1a-19b (decision TR-33). **Why:** one task page for the user; the
+  records that list features and checks say what R1a added.
+- **Decision TR-43: field paths of the model editor, the Budgets area
+  and the sequence.** The mission sequence's step form has a table
+  (`_STEP_FIELDS`: `kind`, `label` and the `params` keys of each kind);
+  the form shown is the scope of its step's path
+  (`mission_sequence[2].children[0]`), and the step tree and its buttons
+  edit `mission_sequence`. The Budgets area is the scope
+  `spacecraft[i].budgets` of the spacecraft it shows; each
+  `EditableTable` is tagged with its list (the power settings with the
+  section itself, as they mix its own fields), and each empty state's
+  button with what it adds. The 3D model editor's paths are the
+  spacecraft's, as its OK applies them (`model.parts[0].mass_kg`,
+  `sensors[1].mount.part`, `rf_link.antenna_mount.part`): the part form
+  is tagged from its `part_widgets`, the equipment form is the scope of
+  the row's record with its mount's fields under `mount` (or
+  `antenna_mount`), the material form the scope of the material picked.
+  The test remembers each widget's path when it finds it, as a form
+  that its edit rebuilds (a part's name) loses the widget, and accepts
+  two more couplings by name (a renamed material, a renamed part).
+  `LATER` is empty: every field that `test_field_editability.py`
+  reaches has a tag. **Why:** the same rules as TR-33, so one test covers
+  every form.
 
 ## The project file, PROJ-03: the command line and the ICD (2026-12-07)
 

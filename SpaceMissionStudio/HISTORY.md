@@ -24458,3 +24458,46 @@ opens as before and keeps its hash, and a migration test checks it.
 
 The model page now says what the design does not change: the bounds of
 a requirement still treat the runs as independent draws.
+
+## Transparency R1a: field paths, the Inspector, trace.json, the report (2026-12-07)
+
+Slices TR-R1a-18 to TR-R1a-28, on branches `tr-r1a/inspector-and-report`
+(PR #376: -18 to -23) and `tr-r1a/report-and-docs` (-24 to -28).
+Decisions TR-32 to TR-42.
+
+- **Field paths (-18, -19).** `gui/field_paths.py` tags a form widget
+  with the scenario path that it edits. `tests/gui/test_field_paths.py`
+  changes each widget with `tests/field_probe.py` and checks that the
+  tag names the field that really changed. The first survey found about
+  3,000 untagged probes over 600 fields. A one-off script read each
+  form's `to_dataclass` to make the attribute tables, which the forms
+  now hold as code. The 3D model editor, the Budgets area and the
+  mission sequence editor (about 150 fields) were split off as
+  TR-R1a-19b. Two bugs were found on the way. Only scopes may make a
+  path's prefix: a checkable group is a field and holds fields. And
+  `getattr` on the spacecraft form builds every section, which made
+  `test_tree_sections.py` fail; `tag_fields` reads the instance's own
+  attributes now.
+- **The Inspector (-20 to -22).** A tagged field shows its unit,
+  default, allowed values, help and the field reference's section, then
+  where its value came from (preset, import, the change history, the
+  value mark). A first version held the window in a lambda of its own
+  panel; the closed window stayed alive and a later test of
+  `test_workspace.py` crashed in a background thread. A weak reference
+  fixed it. A selected number shows its trace in short.
+- **trace.json and the report (-23 to -25).** `engine/trace_export.py`
+  writes format 1 with a JSON schema, checked without a validator
+  package; `engine/trace_report.py` renders the same record as Markdown
+  and offline HTML. The golden files did not change: they hold engine
+  outputs, not the run folder.
+- **Discoverability and documents (-26 to -28).** The Calculation panel
+  is the Trace panel; Help has "How SpaceMissionStudio computes"; the
+  Mission guide has a Trace step and one toast after the first run; a
+  how-to page, the manual, the feature-access page and the definition of
+  done follow. Timing with testers is human action H14.
+
+Checks per slice: ruff, pre-commit, the writing test, the compliance
+generators and `check_drds.py`, the golden outputs (54 passed each
+time), and the tests of each module touched. In this container
+`test_a_reported_path_is_not_clipped_in_the_status_bar` fails and a GUI
+worker can segfault under `-n 3` at the base commit too.

@@ -25,6 +25,11 @@ Select a row and its form shows; an edit is read from the form
 written into the list once it validates. A value that does not validate
 is not applied: the banner above the form says why (a name is also marked
 at its field as it is typed).
+
+The form of row ``n`` is a scope of :mod:`gui.field_paths` at
+``path[n]``, so the fields that the form tags have their full path
+(slice TR-R1a-18). ``path`` is "" when the list's owner is the scope of
+the list (a spacecraft's ``sensors``).
 """
 
 from __future__ import annotations
@@ -35,6 +40,7 @@ from PySide6.QtCore import QTimer, Signal
 from PySide6.QtWidgets import QDialog, QListWidget, QVBoxLayout, QWidget
 
 from .feedback import ProblemBanner
+from .field_paths import scope
 from .page_tree import embed_dialog, watch_edits
 
 SETTLE_MS = 300  # [ms] after the last edit, as a spacecraft's or ground station's page
@@ -45,14 +51,16 @@ class InlineForm(QWidget):
     """The form of ``list_widget``'s current row: ``build(row)`` makes it
     (an editor dialog, shown embedded) and ``read(form, row)`` reads the
     item from it, raising ``ValueError`` for a value that does not
-    validate. ``applied`` carries the row and the item read."""
+    validate. ``applied`` carries the row and the item read. ``path`` is
+    the list's field in the scenario (:mod:`gui.field_paths`)."""
 
     applied = Signal(int, object)
 
     def __init__(self, list_widget: QListWidget, build: Callable[[int], QDialog],
-                 read: Callable[[QDialog, int], object], parent: QWidget | None = None) -> None:
+                 read: Callable[[QDialog, int], object], parent: QWidget | None = None, path: str = "") -> None:
         super().__init__(parent)
         self._list, self._build, self._read = list_widget, build, read
+        self.path = path
         self.form: QDialog | None = None
         self.row = -1
         layout = QVBoxLayout(self)
@@ -84,6 +92,7 @@ class InlineForm(QWidget):
             self.hide()
             return
         form = self._build(row)
+        scope(form, f"{self.path}[{row}]")
         embed_dialog(form)
         watch_edits(form, self._poke, mark=_WATCHED)
         self.layout().addWidget(form)

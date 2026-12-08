@@ -108,6 +108,7 @@ from .roe_formation_editor import RoeTargetTableWidget
 from .facet_editor import FacetTableWidget
 from .solar_array_editor import SolarArrayTableWidget
 from .field_text import field_title, labelled, mode_label
+from .field_paths import tag, tag_fields
 from .feedback import (ProblemBanner, bring_into_view, clear_field_error, clear_invalid, clear_on_edit,
                        mark_invalid, report, show_dialog_error, show_field_error, show_toast)
 from .number_list import NumberListEditor
@@ -358,6 +359,168 @@ class ModelSummary(QWidget):
         return "\n".join(part for part in (self.state_label.text(), self.sheet.text(), self.problems.text()) if part)
 
 
+# The scenario field each widget edits, relative to the spacecraft (the
+# Scenario editor's page is the scope ``spacecraft[i]``; gui.field_paths,
+# slice TR-R1a-19). A table or list edits its whole list; a checkable
+# group its optional record.
+_FIELD_PATHS = {
+    "name_edit": "name",
+    "ixx": "inertia_kg_m2[0]",
+    "iyy": "inertia_kg_m2[4]",
+    "izz": "inertia_kg_m2[8]",
+    "fsw_mode_combo": "fsw_mode",
+    "cp_ground_station_combo": "comms_pointing.target_ground_station",
+    "cp_sun_axis_default_check": "comms_pointing.sun_pointing_axis_b",
+    "cp_sun_axis_x": "comms_pointing.sun_pointing_axis_b[0]",
+    "cp_sun_axis_y": "comms_pointing.sun_pointing_axis_b[1]",
+    "cp_sun_axis_z": "comms_pointing.sun_pointing_axis_b[2]",
+    "frequency_ghz": "rf_link.frequency_hz",
+    "data_rate_mbps": "rf_link.data_rate_bps",
+    "rf_beamwidth_check": "rf_link.antenna_beamwidth_deg",
+    "rf_gain_table": "rf_link.antenna_gain_table",
+    "rf_boresight_check": "rf_link.antenna_boresight_b",
+    "rf_boresight_x": "rf_link.antenna_boresight_b[0]",
+    "rf_boresight_y": "rf_link.antenna_boresight_b[1]",
+    "rf_boresight_z": "rf_link.antenna_boresight_b[2]",
+    "dh_instruments": "data_handling.instruments",
+    "mmm_wheel_speed_biases": "magnetic_momentum_management.wheel_speed_biases_rad_s",
+    "nav_seed": "navigation_error.seed",
+    "facet_table": "facets",
+    "remove_model_button": "model",
+    "solar_array_table": "solar_arrays",
+    "dry_mass_kg": "dry_mass_kg",
+    "com_x": "center_of_mass_b_m[0]",
+    "com_y": "center_of_mass_b_m[1]",
+    "com_z": "center_of_mass_b_m[2]",
+    "sigma1": "sigma_bn_init[0]",
+    "sigma2": "sigma_bn_init[1]",
+    "sigma3": "sigma_bn_init[2]",
+    "omega1": "omega_bn_b_init_rad_s[0]",
+    "omega2": "omega_bn_b_init_rad_s[1]",
+    "omega3": "omega_bn_b_init_rad_s[2]",
+    "rf_link_group": "rf_link",
+    "tx_power_w": "rf_link.tx_power_w",
+    "tx_antenna_gain_dbi": "rf_link.tx_antenna_gain_dbi",
+    "rf_implementation_loss_db": "rf_link.implementation_loss_db",
+    "required_ebno_db": "rf_link.required_ebno_db",
+    "rf_beamwidth_deg": "rf_link.antenna_beamwidth_deg",
+    "rf_pattern_combo": "rf_link.antenna_pattern",
+    "rf_front_to_back_db": "rf_link.antenna_front_to_back_db",
+    "data_handling_group": "data_handling",
+    "dh_capacity_gbit": "data_handling.storage_capacity_gbit",
+    "dh_transmitter_power_w": "data_handling.transmitter_power_w",
+    "station_keeping_group": "station_keeping",
+    "sk_target_altitude_km": "station_keeping.target_altitude_km",
+    "sk_deadband_km": "station_keeping.deadband_km",
+    "sk_thrust_n": "station_keeping.thrust_n",
+    "sk_isp_s": "station_keeping.isp_s",
+    "sk_propellant_kg": "station_keeping.propellant_kg",
+    "sk_eclipse_sunlit_threshold": "station_keeping.eclipse_sunlit_threshold",
+    "sk_min_on_time_s": "station_keeping.min_on_time_s",
+    "sk_eccentricity_neutral_check": "station_keeping.eccentricity_neutral_burns",
+    "geo_station_keeping_group": "geo_station_keeping",
+    "geo_longitude_deg": "geo_station_keeping.target_longitude_deg",
+    "geo_deadband_deg": "geo_station_keeping.longitude_deadband_deg",
+    "geo_inclination_max_deg": "geo_station_keeping.inclination_max_deg",
+    "geo_thrust_n": "geo_station_keeping.thrust_n",
+    "geo_isp_s": "geo_station_keeping.isp_s",
+    "geo_propellant_kg": "geo_station_keeping.propellant_kg",
+    "phasing_keeping_group": "phasing_keeping",
+    "pk_reconfiguration_interval_days": "phasing_keeping.reconfiguration_interval_days",
+    "pk_tolerance_fraction": "phasing_keeping.tolerance_fraction",
+    "pk_restore_tolerance_fraction": "phasing_keeping.restore_tolerance_fraction",
+    "pk_correction_window_days": "phasing_keeping.correction_window_days",
+    "pk_max_drift_days": "phasing_keeping.max_drift_days",
+    "pk_max_delta_sma_km": "phasing_keeping.max_delta_semi_major_axis_km",
+    "pk_control_law_combo": "phasing_keeping.control_law",
+    "pk_mean_oe_gain": "phasing_keeping.mean_oe_gain",
+    "pk_hill_position_gain": "phasing_keeping.hill_position_gain",
+    "pk_hill_velocity_gain": "phasing_keeping.hill_velocity_gain",
+    "roe_formation_group": "roe_formation",
+    "roe_control_law_combo": "roe_formation.control_law",
+    "roe_correction_window_days": "roe_formation.correction_window_days",
+    "roe_max_drift_m": "roe_formation.max_drift_m",
+    "roe_max_burn_fraction_of_orbit": "roe_formation.max_burn_fraction_of_orbit",
+    "roe_differential_drag": "roe_formation.differential_drag",
+    "roe_drag_estimate_window_days": "roe_formation.drag_estimate_window_days",
+    "roe_continuous_gain": "roe_formation.continuous_gain",
+    "roe_target_refresh_s": "roe_formation.target_refresh_s",
+    "optical_navigation_group": "optical_navigation",
+    "on_field_of_view_deg": "optical_navigation.field_of_view_deg",
+    "on_measurement_interval_s": "optical_navigation.measurement_interval_s",
+    "on_center_noise_px": "optical_navigation.center_noise_px",
+    "on_radius_noise_px": "optical_navigation.radius_noise_px",
+    "on_min_radius_px": "optical_navigation.min_radius_px",
+    "on_max_phase_angle_deg": "optical_navigation.max_phase_angle_deg",
+    "on_initial_position_sigma_m": "optical_navigation.initial_position_sigma_m",
+    "on_initial_velocity_sigma_mps": "optical_navigation.initial_velocity_sigma_mps",
+    "on_process_noise_position_m": "optical_navigation.process_noise_position_m",
+    "on_process_noise_velocity_mps": "optical_navigation.process_noise_velocity_mps",
+    "on_seed": "optical_navigation.seed",
+    "landmark_navigation_group": "landmark_navigation",
+    "ln_landmark_count": "landmark_navigation.landmark_count",
+    "ln_field_of_view_deg": "landmark_navigation.field_of_view_deg",
+    "ln_measurement_interval_s": "landmark_navigation.measurement_interval_s",
+    "ln_pixel_noise_px": "landmark_navigation.pixel_noise_px",
+    "ln_min_sun_elevation_deg": "landmark_navigation.min_sun_elevation_deg",
+    "ln_initial_position_sigma_m": "landmark_navigation.initial_position_sigma_m",
+    "ln_initial_velocity_sigma_mps": "landmark_navigation.initial_velocity_sigma_mps",
+    "ln_process_noise_mps2_per_sqrt_hz": "landmark_navigation.process_noise_mps2_per_sqrt_hz",
+    "ln_seed": "landmark_navigation.seed",
+    "constant_thrust_group": "constant_thrust",
+    "ct_frame_combo": "constant_thrust.frame",
+    "ct_dir_x": "constant_thrust.direction[0]",
+    "ct_dir_y": "constant_thrust.direction[1]",
+    "ct_dir_z": "constant_thrust.direction[2]",
+    "ct_thrust_n": "constant_thrust.thrust_n",
+    "ct_isp_s": "constant_thrust.isp_s",
+    "ct_propellant_kg": "constant_thrust.propellant_kg",
+    "momentum_dumping_group": "momentum_dumping",
+    "md_hs_max": "momentum_dumping.hs_max",
+    "md_thr_min_fire_time": "momentum_dumping.thr_min_fire_time",
+    "md_max_counter_value": "momentum_dumping.max_counter_value",
+    "magnetic_momentum_management_group": "magnetic_momentum_management",
+    "mmm_c_gain": "magnetic_momentum_management.c_gain",
+    "navigation_error_group": "navigation_error",
+    "fuel_tank_group": "fuel_tank",
+    "ft_propellant_mass": "fuel_tank.propellant_mass_kg",
+    "ft_max_propellant_mass": "fuel_tank.max_propellant_mass_kg",
+    "ft_tank_pos_x": "fuel_tank.tank_position_b_m[0]",
+    "ft_tank_pos_y": "fuel_tank.tank_position_b_m[1]",
+    "ft_tank_pos_z": "fuel_tank.tank_position_b_m[2]",
+    "enable_drag_check": "enable_drag",
+    "drag_coeff": "drag_coeff",
+    "drag_area_m2": "drag_area_m2",
+    "enable_srp_check": "enable_srp",
+    "srp_coeff": "srp_coeff",
+    "srp_area_m2": "srp_area_m2",
+    "gravity_gradient_check": "enable_gravity_gradient",
+    "power_group": "power",
+    "panel_area_m2": "power.panel_area_m2",
+    "panel_efficiency": "power.panel_efficiency",
+    "panel_normal_x": "power.panel_normal_b[0]",
+    "panel_normal_y": "power.panel_normal_b[1]",
+    "panel_normal_z": "power.panel_normal_b[2]",
+    "bus_idle_power_w": "power.bus_idle_power_w",
+    "battery_capacity_wh": "power.battery_capacity_wh",
+    "battery_initial_soc": "power.battery_initial_soc",
+    "comms_pointing_group": "comms_pointing",
+    "cp_boresight_x": "comms_pointing.antenna_boresight_b[0]",
+    "cp_boresight_y": "comms_pointing.antenna_boresight_b[1]",
+    "cp_boresight_z": "comms_pointing.antenna_boresight_b[2]",
+    "cp_comms_power_w": "comms_pointing.comms_power_w",
+}
+# The widgets that hold a record of their own, tagged inside.
+_FIELD_SCOPES = {
+    "sensor_list": "sensors",
+    "actuator_list": "actuators",
+    "orbit_widget": "orbit",
+    "budget_group": "propellant_budget",
+    "model_analyses_group": "model_analyses",
+    "thermal_group": "thermal",
+}
+
+
 class SpacecraftEditorDialog(QDialog):
     """Edits one :class:`SpacecraftConfig` in place. Construct with an
     existing config to edit it, or ``None`` for a fresh default.
@@ -482,6 +645,7 @@ class SpacecraftEditorDialog(QDialog):
         # tab's own QScrollArea is deliberately there so a busy tab
         # scrolls independently rather than forcing every other tab's
         # dialog that tall (see _scrollable()'s own docstring).
+        self._tag_fields()  # the widgets built before the sections
         if embedded:  # a page's form takes the page's size: measuring every tab took 90 ms (M9)
             self.build_sections("Orbit / mass")
             connect_while_alive(tabs.currentChanged, self._on_section_shown)  # sent when a page is deleted (K-44)
@@ -763,7 +927,7 @@ class SpacecraftEditorDialog(QDialog):
         self.fsw_reset_template_button.clicked.connect(self._on_fsw_reset_template)
         fsw_params_header.addWidget(self.fsw_reset_template_button)
         fsw_params_layout.addLayout(fsw_params_header)
-        self.fsw_param_form = ParamForm()
+        self.fsw_param_form = ParamForm(path="fsw_params")
         fsw_params_layout.addWidget(self.fsw_param_form)
         fsw_layout.addWidget(self.fsw_params_group)
         self._current_fsw_mode = self.fsw_mode_combo.currentData()
@@ -781,7 +945,7 @@ class SpacecraftEditorDialog(QDialog):
             f"The reference gains (K {control_gains.DEFAULT_MRP_GAINS['K']:g}, P {control_gains.DEFAULT_MRP_GAINS['P']:g}"
             f", tuned for a {reference:g} kg·m² spacecraft) times this spacecraft's mean inertia / {reference:g} kg·m².")
         control_layout.addWidget(self.control_legend)
-        self.control_param_form = ParamForm()
+        self.control_param_form = ParamForm(path="control_params")
         self.control_param_form.set_specs(_CONTROL_PARAM_SPECS, dict(config.control_params) if config else {})
         control_layout.addWidget(self.control_param_form)
         for box in (self.ixx, self.iyy, self.izz):
@@ -1827,6 +1991,15 @@ class SpacecraftEditorDialog(QDialog):
                 if hide:
                     built[name].setVisible(False)
 
+    def _tag_fields(self) -> None:
+        """Tag the widgets built so far with their scenario field
+        (gui.field_paths)."""
+        tag_fields(self, _FIELD_PATHS, _FIELD_SCOPES)
+        for channel, unit in ((row[0], row[2]) for row in self._NAV_ROWS):
+            suffix = unit.replace("/", "_")
+            for spin, part in zip(self.__dict__.get("nav_spins", {}).get(channel, ()), ("step", "bound")):
+                tag(spin, f"navigation_error.{channel}_{part}_{suffix}")
+
     def build_sections(self, through: str | None = None) -> None:
         """Build the sections not built yet, in the order the form always
         built them, up to and including ``through`` (None: all of them)."""
@@ -1844,6 +2017,7 @@ class SpacecraftEditorDialog(QDialog):
                 if page.layout() is not None:  # the page's content at the page inset (UI audit UI-16)
                     page.layout().setContentsMargins(PAGE_INSET, PAGE_INSET, PAGE_INSET, PAGE_INSET)
                 finish_form(page)  # units in the fields, optional groups collapse (M4a)
+            self._tag_fields()
             self.section_built.emit(page)
             if title == through:
                 break
@@ -3285,6 +3459,8 @@ class SpacecraftListWidget(QWidget):
         self.generate_constellation_button = QPushButton("Generate Walker constellation...")
         self.generate_phasing_formation_button = QPushButton("Generate phasing formation...")
         self.generate_roe_formation_button = QPushButton("Generate ROE formation...")
+        for widget in (self.list_widget, self.add_button, self.remove_button, self.empty_state.button):
+            tag(widget, "spacecraft")  # the scenario's list (gui.field_paths)
         self.generate_roe_formation_button.setToolTip(
             "Adds a follower flying in formation with a chosen spacecraft, set by relative orbital elements "
             "(for example a passively safe helix), held by impulsive burns or Basilisk's mean-element feedback.")

@@ -50,6 +50,7 @@ from ..schema.scenario import SUPPORTED_DISPOSALS, PropellantBudgetConfig
 from .calculation_panel import Explanation
 from .chained_inputs_panel import ChainedInputsPanel
 from .data_table import DataTable, Row
+from .field_paths import tag
 from .theme import SPACE, set_role
 from .value_sheet import NoteList, ValueSheet
 from .widgets import ComboBox, PreciseDoubleSpinBox
@@ -183,6 +184,8 @@ class BudgetInputsGroup(QGroupBox):
         eol.addRow("Controlled re-entry: earlier burns", self.controlled_dv)
         eol.addRow("Controlled re-entry: last burn", self.controlled_last)
         layout.addWidget(_titled("End of life", eol))
+        for name, attribute in self._FIELD_WIDGETS.items():  # their fields (gui.field_paths)
+            tag(getattr(self, attribute), name)
 
     # Where a PropellantBudgetConfig field's widget is (a message's field).
     _FIELD_WIDGETS = {"mission_years": "mission_years", "dry_mass_includes_margin": "dry_includes_margin",

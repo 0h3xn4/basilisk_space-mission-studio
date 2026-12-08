@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..schema.scenario import ModelAnalysesConfig, ObserverSiteConfig
+from .field_paths import tag
 from .widgets import NumberField, SpinBox, set_table_look, style_number
 
 _SWITCHES = (("sensor_blinding", "Sensor blinding by the Sun, Earth and Moon"),
@@ -96,6 +97,15 @@ class ModelAnalysesGroup(QGroupBox):
                                if self.observers.currentRow() >= 0 else None)
         buttons.addWidget(add)
         buttons.addWidget(remove)
+        # Each widget's field (gui.field_paths); the spacecraft form makes
+        # the group the scope model_analyses.
+        for name, box in self.switches.items():
+            tag(box, name)
+        for index, field in enumerate(self.dipole):
+            tag(field, f"residual_dipole_a_m2[{index}]")
+        for widget, name in ((self.samples, "samples"), (self.observers, "observers"), (add, "observers"),
+                             (remove, "observers")):
+            tag(widget, name)
         buttons.addStretch(1)
         layout.addLayout(buttons)
 

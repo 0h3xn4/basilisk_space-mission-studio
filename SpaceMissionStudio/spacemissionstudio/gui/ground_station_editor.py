@@ -46,6 +46,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..schema.scenario import GroundStationConfig, ScenarioValidationError
+from .field_paths import tag
 from .field_text import field_title, labelled
 from .feedback import (ProblemBanner, bring_into_view, clear_field_error, clear_invalid, clear_on_edit,
                        mark_invalid, report, show_field_error, show_toast)
@@ -141,6 +142,8 @@ class GroundStationEditorDialog(QDialog):
         # needed: Qt can size a freshly-constructed QDialog smaller than
         # its own sizeHint() on first show() on a real desktop, a gap
         # this project's own offscreen test rendering doesn't reproduce.
+        for path, name in self._FIELD_WIDGETS.items():  # each widget's field (gui.field_paths, TR-R1a-19)
+            tag(getattr(self, name), path)
         finish_form(self)  # units in the fields, optional groups collapse (M4a)
         self.resize(self.sizeHint())
 
@@ -271,6 +274,8 @@ class GroundStationListWidget(QWidget):
         self.list_widget.currentRowChanged.connect(lambda _row: self._update_buttons())
         self.list_stack.hide_while_empty(self.add_button, self.edit_button, self.remove_button)
         self._update_buttons()
+        for widget in (self.list_widget, self.add_button, self.remove_button, self.empty_state.button):
+            tag(widget, "ground_stations")  # the scenario's list (gui.field_paths)
 
     def _update_buttons(self) -> None:
         """Edit and Remove only with a station selected (UI audit UI-05)."""

@@ -23,6 +23,10 @@ destination, the provenance written with it and when this machine last
 wrote one (:mod:`gui.export_log`). Enter or a double-click opens the view
 that makes it; the exports themselves stay on their views' buttons.
 
+One export is made here: **Calculation report...** writes the shown
+run's figures with their traces and the series' lineage as Markdown and
+HTML (``engine.trace_report``, slice TR-R1a-25), in a worker.
+
 The table fits the page (UI audit UI-27): at 1280 px, with the Inspector
 open or closed, it does not scroll sideways; the longest texts are elided
 and whole on hover, and no heading is cut.
@@ -30,10 +34,11 @@ and whole on hover, and no heading is cut.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import NamedTuple
 
-from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import QThread, Signal
+from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from . import export_log
 from .data_table import DataTable, Row
@@ -58,11 +63,12 @@ EXPORTS = (
     Export("plot_svg", "Plot image", "SVG", "Results › Plots › Save SVG...", "<series>.svg", "In the file",
            "In the image, as SVG metadata"),
     Export("plots_all", "Every shown plot", "PNG or SVG, CSV", "Results › Plots › Export all...", "Folder chosen",
-           "In each image; provenance.json", "In each image, and provenance.json in the folder"),
+           "In each image; provenance.json, trace.json", "In each image, and provenance.json in the folder, with "
+           "trace.json: how the run's numbers were computed and what made each series"),
     Export("bundle", "Reproduction bundle", "CSV, JSON and the files referred to",
            "Results › Plots › Export all... › Reproduction bundle...", "Empty folder chosen",
-           "provenance.json, bundle.json", "provenance.json, and bundle.json listing each file copied with its "
-           "SHA-256"),
+           "provenance.json, bundle.json, trace.json", "provenance.json, trace.json (how the run's numbers were "
+           "computed), and bundle.json listing each file copied with its SHA-256"),
     Export("events_csv", "Events", "CSV", "Timeline › Export CSV...", "events.csv", "<file>.provenance.json",
            "<file>.provenance.json beside it"),
     Export("output_csv", "Mission output", "CSV", "Results › Output › Export CSV...", "File chosen",
@@ -110,6 +116,10 @@ EXPORTS = (
     Export("ccsds_oem", "Ephemeris", "CCSDS OEM, a file a spacecraft",
            "Results › Plots › Export all... › CCSDS ephemeris (OEM)...", "Folder chosen", "In the file",
            "COMMENT lines: the run's provenance"),
+    Export("calculation_report", "Calculation report", "Markdown and HTML",
+           "Reports › Exports › Calculation report...", "Folder chosen", "In the report",
+           "In the report: the run's versions, start time and scenario SHA-256; each figure's trace and the series' "
+           "lineage, as in trace.json"),
     Export("model_obj", "3D model", "OBJ and MTL", "Tools › 3D Model... › Export .obj...", "<spacecraft>.obj",
            "None"),
 )
@@ -118,11 +128,33 @@ _LAST = 1  # the column of the time last written
 _WRAPPED = (0, 2, 3, 4, 5)  # the columns of text, which wrap; the time stays on one line
 
 
+class _ReportWorker(QThread):
+    """The calculation report written off the GUI thread."""
+
+    finished_ok = Signal(str)  # the folder written
+    failed = Signal(str)
+
+    def __init__(self, folder: Path, result, title: str, parent=None) -> None:
+        super().__init__(parent)
+        self._folder, self._result, self._title = Path(folder), result, title
+
+    def run(self) -> None:
+        from ..engine import events, trace_report
+
+        try:
+            trace_report.write(self._folder, self._result, events.extract_events(self._result), title=self._title)
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            self.failed.emit(str(exc))
+            return
+        self.finished_ok.emit(str(self._folder))
+
+
 class ExportsPage(QWidget):
     """The table of exports; ``open_requested`` carries the key of the one
     whose view should open."""
 
     open_requested = Signal(str)
+    report_written = Signal(str)  # the folder of a calculation report
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -133,6 +165,16 @@ class ExportsPage(QWidget):
                                "a double-click opens the view that makes one."), tone="secondary")
         note.setWordWrap(True)
         layout.addWidget(note)
+        row = QHBoxLayout()
+        self.report_button = QPushButton("Calculation report...")
+        self.report_button.setToolTip("The shown run's figures, how each was computed, and what made each series, "
+                                      "as Markdown and HTML files in a folder you choose")
+        self.report_button.clicked.connect(self._on_report)
+        row.addWidget(self.report_button)
+        row.addStretch(1)
+        layout.addLayout(row)
+        self._result, self._title, self._worker = None, "", None
+        self.set_run(None)
         self.table = DataTable("No exports.")
         # No sideways scroll at 1280 px (UI-27); the text columns wrap, so every entry reads whole (UI audit B12).
         self.table.set_fit_width(wrap=_WRAPPED)
@@ -141,6 +183,51 @@ class ExportsPage(QWidget):
         export_log.signals.changed.connect(self._on_logged)
         self._stale = False
         self.refresh()
+
+    def set_run(self, result, title: str = "") -> None:
+        """The run whose calculation report the page writes (None: none)."""
+        self._result, self._title = result, title
+        self.report_button.setEnabled(result is not None)
+        self.report_button.setStatusTip("" if result is not None else "Off: no run is shown. Run the scenario first.")
+
+    def _on_report(self) -> None:
+        folder = QFileDialog.getExistingDirectory(self, "Calculation report: the folder")
+        if folder:
+            self.write_report(Path(folder))
+
+    def write_report(self, folder: Path) -> bool:
+        """Write the calculation report of the shown run into ``folder``, in
+        a worker; False when no run is shown or one is being written."""
+        if self._result is None or self._worker is not None:
+            return False
+        worker = _ReportWorker(folder, self._result, self._title, self)
+        worker.finished_ok.connect(self._on_report_written)
+        worker.failed.connect(self._on_report_failed)
+        worker.finished.connect(self._on_worker_finished)
+        self._worker = worker
+        self.report_button.setEnabled(False)
+        worker.start()
+        return True
+
+    def wait_for_report(self, timeout_ms: int = 30000) -> None:  # [ms]
+        if self._worker is not None:
+            self._worker.wait(timeout_ms)
+
+    def _on_worker_finished(self) -> None:
+        self._worker = None
+        self.report_button.setEnabled(self._result is not None)
+
+    def _on_report_written(self, folder: str) -> None:
+        from .feedback import show_toast
+
+        export_log.record("calculation_report", folder)
+        show_toast(self.window(), f"Calculation report written to {folder}")
+        self.report_written.emit(folder)
+
+    def _on_report_failed(self, message: str) -> None:
+        from .feedback import show_toast
+
+        show_toast(self.window(), f"Calculation report not written: {message}", kind="error")
 
     def refresh(self) -> None:
         """The table again, with the times of the export log."""

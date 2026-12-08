@@ -217,6 +217,92 @@ that 2.21.0 saves.
   page of results that this work covers and checks that every number on
   it offers **How was this computed?**, or is on a short list with the
   reason why not. A number added later without the action fails it.
+- **Every form widget knows its field** (TR-R1a-18). The generic forms,
+  that is the parameter rows of a device, of the pointing mode and of
+  the control gains, and the form under a device list, now tag each
+  widget with the scenario field it edits, such as
+  `sensors[0].params.noise_std`. Nothing changes on screen yet: the
+  Inspector reads these tags in the next steps, to show a field's unit,
+  default, help and where its value came from. A test changes each
+  tagged widget as you would and checks that the field it names is the
+  one that changed.
+- **The Scenario editor's forms know their fields too** (TR-R1a-19).
+  Every widget on the scenario's pages that changes a value now carries
+  the full path of that value, such as `spacecraft[0].orbit.raan_deg`,
+  `ground_stations[1].min_elevation_deg` or
+  `operations.requests[2].priority`. That covers the scenario and
+  environment pages, the spacecraft and station forms (orbit, devices,
+  pointing, power, links, navigation, thermal model, propellant budget,
+  model analyses), Monte Carlo and Operations. The 3D model editor, the
+  Budgets area and the mission sequence follow in a later step.
+- **The Inspector explains the field you are on** (TR-R1a-20). Click
+  into a value of a scenario form, say a spacecraft's dry mass, and the
+  Inspector adds a sheet for that scenario field: its name as the file
+  writes it, its value and default with the unit, the allowed values or
+  range, the help text from the schema, and the page of the field
+  reference that lists the record. A field outside the scenario still
+  shows its label, value, range and tooltip as before.
+- **The Inspector says where a value came from** (TR-R1a-21). Under the
+  field's sheet, a Source sheet tells its story: whether it came from a
+  preset, a CCSDS or IDM-CIC file or the scenario file, the last saved
+  change to it (when, who, old and new value, and the reason), whether
+  the app computed it (the Sun-synchronous inclination, for one) or you
+  overrode a computed value, and which spacecraft or station it belongs
+  to.
+- **The Inspector follows the number you select** (TR-R1a-22). Select a
+  card on a run's Overview, or any other number that can tell how it
+  was computed, and the Inspector shows that calculation in short: the
+  value with its unit, the equation and the inputs. Press
+  `Ctrl+Shift+I` for the full trace in the Trace panel.
+- **Every run folder says how its numbers were computed** (TR-R1a-23).
+  `spacemissionstudio run --out-dir` now writes `trace.json` next to
+  `provenance.json`: each headline figure with its full trace, what made
+  every series (the Basilisk module, message and field, the task and
+  the rate), and the equations used. Reproduction bundles and the app's
+  saved runs hold it too, and a saved run reads its series' lineage back
+  from it. Older run folders still open; where they lack the file, the
+  lineage is worked out again from the series' names. ICD section
+  5.3.3.11 describes the file and its JSON schema.
+- **The app saves trace.json too** (TR-R1a-24). Results › Plots ›
+  **Export all** now puts `trace.json` beside the plots, their CSV files
+  and `provenance.json`, and the Exports page says so for Export all and
+  the reproduction bundle. The app's saved runs keep it, so a run you
+  open again from Run history shows the lineage it recorded.
+- **A calculation report for a whole run** (TR-R1a-25). **Reports ›
+  Exports › Calculation report...** writes the shown run's figures, each
+  with its equation, inputs and where they came from, plus how every
+  series was made, as `calculation_report.md` and an offline
+  `calculation_report.html` you can open in any browser or attach to a
+  review. `spacemissionstudio run --out-dir DIR --explain` writes the
+  same two files into `DIR`.
+- **The Calculation panel is now the Trace panel, and Help explains the
+  whole chain** (TR-R1a-26). View › Calculation is now **View ›
+  Trace**. Typing "why", "trace", "how computed", "equation", "source"
+  or "provenance" in `Ctrl+K` finds **How was this computed?**. The new
+  page **Help › How SpaceMissionStudio Computes** walks from the
+  scenario through the build and the run to the results, with a link to
+  the model page of each step.
+- **A first nudge towards traces** (TR-R1a-27). The Mission guide on
+  the Scenario page has a sixth step, **Trace**, which explains
+  `Ctrl+Shift+I` and points at one number of the open scenario to try it
+  on: its run length on Results › Overview. After your first run, one
+  toast says "Click any number or plot point to see how it was computed
+  (Ctrl+Shift+I)". It shows once per user; Settings › Appearance › Tips
+  brings it back.
+- **Documents for tracing a number** (TR-R1a-28). A new how-to, [Trace
+  a number](docs/user-manual/trace-a-number.md), walks through tracing a
+  figure, a plot point and a scenario field, and keeping a run's traces.
+  The User Manual has a short "Trace a number" section, the
+  feature-access page lists the Inspector's field and source sheets, the
+  calculation report and `trace.json`, and the definition of done's
+  walkthrough names the new ways in. Timing the walkthrough with five
+  testers is now human action H14.
+- **Every form now knows its fields** (TR-R1a-19b). The 3D model
+  editor (parts, materials, equipment and mounts, stowed poses, the mass
+  budget and the launcher), the Budgets area and the mission sequence
+  editor now tag their widgets with the scenario field they edit, like
+  the Scenario editor's forms already did. So the Inspector can explain
+  a field wherever you edit it.
 - **`spacemissionstudio project export` and `project import`**
   (PROJ-03). `project export FOLDER` writes the scenarios of a folder to
   `FOLDER/<name>.smsproj` (`--out` for another file, `--results` for

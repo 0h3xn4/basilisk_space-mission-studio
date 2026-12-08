@@ -56,6 +56,7 @@ from ..schema import fields as schema_fields
 from ..schema import operations as schema
 from .data_table import DataTable, Row
 from .feedback import bring_into_view, clear_field_error, show_field_error, show_toast
+from .field_paths import scope, tag
 from .field_text import labelled
 from .operations_inputs import FieldError, RecordForm
 from .operations_specs import LISTS, OVERVIEW, SCHEDULER, VERIFICATION, ListKind
@@ -277,6 +278,7 @@ class _SettingsPage(_Page):
             self.form.deleteLater()
         self.form = RecordForm(self.specs, section, self.owner.names, _help_for(schema.OperationsConfig),
                                _MAKERS)
+        scope(self.form, "operations")  # gui.field_paths
         self.form.edited.connect(self._poke)
         self.layout.insertWidget(1, self.form)
         self._shown = copy.deepcopy(section)
@@ -367,6 +369,9 @@ class _ListPage(_Page):
         self.table.set_single_pick()
         self.table.row_chosen.connect(self._on_row_chosen)
         self.table.view.setAccessibleName(kind.title)
+        for widget in (self.empty_state.button, self.add_button, self.duplicate_button, self.remove_button,
+                       self.table):
+            tag(widget, f"operations.{kind.group}")  # the list itself (gui.field_paths)
         self.layout.addWidget(self.table)
         self.details_title = set_role(QLabel(""), role="section-title")
         self.layout.addWidget(self.details_title)
@@ -469,6 +474,7 @@ class _ListPage(_Page):
                 self._refreshing = False
             item = self.items[self.row]
             self.form = RecordForm(self.kind.specs, item, self.owner.names, _help_for(self.kind.record), _MAKERS)
+            scope(self.form, f"operations.{self.kind.group}[{self.row}]")  # gui.field_paths
             self.form.edited.connect(self._poke)
             self.form_holder.layout().addWidget(self.form)
         self._show_details_title()
@@ -774,6 +780,7 @@ class OperationsEditor(QObject):
         self.remove_section_button.setToolTip("Remove the scenario's operations section and its pages (Undo "
                                               "brings it back).")
         self.remove_section_button.clicked.connect(self.remove_section)
+        tag(self.remove_section_button, "operations")
         row.addWidget(self.remove_section_button)
         row.addStretch(1)
         holder = QWidget()

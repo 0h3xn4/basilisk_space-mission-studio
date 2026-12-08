@@ -33,6 +33,11 @@ each known parameter gets its own row:
 A spec is any object with ``key``, ``required``, ``example`` and
 ``help_text`` attributes. It may also have ``normalizable`` (bool) and
 ``label`` (str) attributes.
+
+The form is a scope of :mod:`gui.field_paths` at ``path`` (the dict's
+field, e.g. ``params``): each row's widgets are tagged with their key, a
+vector's boxes with ``key[0]`` to ``key[2]``, and the Advanced box with
+the dict itself (slice TR-R1a-18).
 """
 
 from __future__ import annotations
@@ -55,6 +60,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .field_paths import scope, tag
 from .theme import set_role
 from . import units
 from .widgets import VECTOR_FIELD_MAX_WIDTH_PX, ComboBox, PreciseDoubleSpinBox, style_number
@@ -103,8 +109,9 @@ class ParamForm(QWidget):
 
     changed = Signal()
 
-    def __init__(self, parent: QWidget | None = None, show_advanced: bool = True):
+    def __init__(self, parent: QWidget | None = None, show_advanced: bool = True, path: str = ""):
         super().__init__(parent)
+        scope(self, path)  # the dict this form edits (gui.field_paths)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(6)
@@ -129,6 +136,7 @@ class ParamForm(QWidget):
         self.params_edit.setFixedHeight(90)
         self.params_edit.setVisible(False)
         self.params_edit.textChanged.connect(self.changed)
+        tag(self.params_edit, "")  # its keys are the dict's own
         layout.addWidget(self.params_edit)
 
         self.fields: dict = {}  # key -> (spec, include checkbox or None, widget)
@@ -177,12 +185,14 @@ class ParamForm(QWidget):
         widget = self._make_widget(spec, unit, option)
         self._set_value(spec, widget, params.get(spec.key, spec.example))
         widget.setToolTip(tooltip)
+        tag(widget, spec.key)
         if spec.required:
             label = QLabel(text)
             label.setToolTip(tooltip)
             include = None
         else:
             label = include = QCheckBox(text)
+            tag(include, spec.key)  # unticked leaves the key out
             include.setToolTip(f"{tooltip}\n\nUnticked: the default is used.")
             include.setChecked(spec.key in params)
             widget.setEnabled(spec.key in params)
@@ -218,7 +228,8 @@ class ParamForm(QWidget):
             holder.setObjectName("vectorRow")
             row = QHBoxLayout(holder)
             row.setContentsMargins(0, 0, 0, 0)
-            for axis, box in zip("xyz", boxes):
+            for index, (axis, box) in enumerate(zip("xyz", boxes)):
+                tag(box, f"{spec.key}[{index}]")
                 box.setPrefix(f"{axis}  ")
                 box.valueChanged.connect(self.changed)
                 style_number(box, max_width=VECTOR_FIELD_MAX_WIDTH_PX)

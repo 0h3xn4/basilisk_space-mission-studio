@@ -42,6 +42,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QFormLayout, QHBoxLayout
 
 from ..config import materials as library
 from ..schema.scenario import EQUIPMENT_KINDS, MountConfig, MountedEquipmentConfig, PartPoseConfig, name_error
+from .field_paths import scope, tag
 from .theme import set_role
 from .widgets import ComboBox, EmptyState, NumberField
 
@@ -159,6 +160,8 @@ class EquipmentTab(QWidget):
         self.mount_button = QPushButton("Mount on the model")
         self.mount_button.setToolTip("Give this device a place on the model, or take it away")
         self.mount_button.clicked.connect(self._on_toggle_mount)
+        for widget in (self.list, self.add_button, self.delete_button):
+            tag(widget, "model.equipment")  # the model's own equipment list (gui.field_paths)
         for button in (self.add_button, self.delete_button, self.mount_button):
             buttons.addWidget(button)
         left.addLayout(buttons)
@@ -232,6 +235,7 @@ class EquipmentTab(QWidget):
         self.empty_state = EmptyState("No equipment", "Add puts an item of equipment on the model: a camera, a "
                                       "nozzle, solar cells or a unit with a mass.", "Add equipment")
         self.empty_state.button.setMenu(menu)
+        tag(self.empty_state.button, "model.equipment")
         layout.addWidget(self.empty_state, 2)
         self.refresh()
 
@@ -348,8 +352,38 @@ class EquipmentTab(QWidget):
         finally:
             self._loading = False
 
+    # The mount's fields (MountConfig) and the equipment item's own (MountedEquipmentConfig), by widget.
+    _MOUNT_FIELDS = {"part_combo": "part", "position": "position_m", "boresight": "boresight",
+                     "fov": "field_of_view_deg", "atmosphere": "earth_atmosphere_km", "plume": "plume_half_angle_deg"}
+    _ITEM_FIELDS = {"name_edit": "name", "kind_combo": "kind", "mass": "mass_kg", "thrust": "thrust_n",
+                    "maturity": "maturity", "subsystem": "subsystem"}
+
+    def _tag_row(self, row) -> None:
+        """The form is the scope of the row's record (an equipment item, a
+        device, the RF link), its mount fields under its mount's field
+        (gui.field_paths, TR-R1a-19b); the paths are the spacecraft's."""
+        if row is None:
+            return
+        source, key = row
+        if source == "equipment":
+            record, mount = f"model.equipment[{key}]", "mount"
+        elif source == _RF:
+            record, mount = "rf_link", "antenna_mount"
+        else:
+            names = [device.name for device in getattr(self._devices, source)]
+            record, mount = f"{source}[{names.index(key)}]", "mount"
+        scope(self.form_widget, record)
+        for name, field in self._MOUNT_FIELDS.items():
+            tag(getattr(self, name), f"{mount}.{field}")
+        for name, box in self.exclusions.items():
+            tag(box, f"{mount}.exclusion_{name}_deg")
+        for name, field in self._ITEM_FIELDS.items():
+            tag(getattr(self, name), field)
+        tag(self.mount_button, f"{record}.{mount}")
+
     def _show_row(self) -> None:
         row = self._row()
+        self._tag_row(row)
         mount = self._mount(row) if row is not None else None
         equipment = row is not None and row[0] == "equipment"
         self.delete_button.setEnabled(equipment)
@@ -509,6 +543,11 @@ class StowedTab(QWidget):
         self.rotation.set_value(pose.rotation_deg if pose else (part.rotation_deg if part else None))
         for vector in (self.position, self.rotation):
             vector.setEnabled(pose is not None)
+        # Their fields (gui.field_paths, TR-R1a-19b): the tick adds or removes the part's pose in the list.
+        tag(self.pose_check, "model.stowed")
+        where = f"model.stowed[{self._model.stowed.index(pose)}]" if pose is not None else "model.stowed"
+        tag(self.position, f"{where}.position_b_m" if pose is not None else where)
+        tag(self.rotation, f"{where}.rotation_deg" if pose is not None else where)
         self._loading = False
         posed = [p.part for p in self._model.stowed]
         self.summary.setText(("Stowed poses: " + ", ".join(posed) + ". " if posed else "No part has a stowed pose: "

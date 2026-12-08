@@ -110,7 +110,7 @@ See SRS section 4 for the software overview.
 |---|---|---|
 | ICD-01 | Scenario files are UTF-8 JSON with the fields of RD1. Files of an older `schema_version` are migrated on load. An unknown field is refused with an error naming it. | SRS-I-01 |
 | ICD-02 | The command-line interface is `spacemissionstudio <command> [arguments]`. Commands and arguments are those of RD5. The exit status is 0 on success, 1 on an input or validation error, 2 when a required component is missing or on a usage error, 3 when a run or analysis fails, 4 on an internal error, and 5 when the command ran and its check did not pass. Section 5.3.2 defines each exit status. | SRS-I-02 |
-| ICD-03 | Each result series is one CSV file. The first column is `time_s`. Columns are named `<column>_<unit>`. A run writes a `provenance.json` alongside its results, and `run` also writes the scenario as run (`scenario_as_run.json`). | SRS-I-03 |
+| ICD-03 | Each result series is one CSV file. The first column is `time_s`. Columns are named `<column>_<unit>`. A run writes a `provenance.json` alongside its results, and `run` also writes the scenario as run (`scenario_as_run.json`) and how its numbers were computed (`trace.json`). | SRS-I-03 |
 | ICD-04 | CCSDS OPM, OMM and OEM are read and written in KVN per AD2. The items supported are those in RD3. | SRS-I-04 |
 | ICD-05 | Space weather is read from CelesTrak SW-All files (CSV or legacy text, RD4) and from NASA MSFC prediction tables. Files are validated for coverage before use. | SRS-I-05 |
 | ICD-06 | SPICE kernels come from Basilisk's data fetcher. IERS-based NAIF Earth PCKs come from the user directory or the installation directory. | SRS-I-06 |
@@ -259,7 +259,7 @@ parameters:
 |---|---|
 | Service | The scenarios of one folder, with every file they need, in one file to pass on. `project export` writes it, `project import` reads it into a folder (ICD-02). Module `spacemissionstudio.project_file`. |
 | File | A ZIP archive (deflate), extension `.smsproj`. `manifest.json` is its first entry. |
-| Entries | Each scenario of the folder (each `*.json` file there that opens as a scenario), byte for byte, at its name; its change history `<name>.history.jsonl`; each file that a scenario names relative to its folder, at the same relative path (a built-in template's own file under the folder, and the scenario written again with that path); every other file that a scenario names under `external/<n>/<name>`; on request, the last saved run of each scenario under `results/<scenario>/` (`run.json`, `series.npz`). |
+| Entries | Each scenario of the folder (each `*.json` file there that opens as a scenario), byte for byte, at its name; its change history `<name>.history.jsonl`; each file that a scenario names relative to its folder, at the same relative path (a built-in template's own file under the folder, and the scenario written again with that path); every other file that a scenario names under `external/<n>/<name>`; on request, the last saved run of each scenario under `results/<scenario>/` (`run.json`, `series.npz`, and `trace.json` for a run saved by a version that writes it). |
 | Not in it | The installed reference data (its SHA-256 is in the manifest) and the app's own **Settings** (theme, author, window). |
 | Limits on import | 4 GiB file; 20 000 entries; 2 GiB per entry and 8 GiB in all, uncompressed; an entry over 1 MiB expands at most 1000 times; a 50 MiB manifest. An entry name is a plain relative path: no absolute path, drive, `\`, `.` or `..` part, no link, no two names that differ only in case. |
 | Checks on import | Every entry is listed in the manifest and every listed file is in the archive, with its size and SHA-256; a newer `schema_version` is refused; a different file of the project already in the target folder is refused; each scenario opens. Any refusal writes nothing. A `script_block` does not run. |
@@ -339,6 +339,8 @@ A run, an analysis and a Monte Carlo batch write the files below.
 | Monte Carlo report (JSON or Markdown) | `monte-carlo --report FILE`; **Export report...** | 5.3.3.8 |
 | Monte Carlo Runs table CSV | `monte-carlo --csv FILE`; **Export table CSV...** | 5.3.3.9 |
 | SIL report (JSON) | `sil --report` | 5.3.3.10 |
+| `trace.json` | `run --out-dir`; a reproduction bundle; the app's saved runs | 5.3.3.11 |
+| Calculation report (`calculation_report.md`, `calculation_report.html`) | `run --out-dir DIR --explain`; **Reports › Exports › Calculation report...** | 5.3.3.11 |
 
 ##### 5.3.3.1 Series CSV files
 
@@ -688,6 +690,43 @@ The `sil --report` JSON (`sil.report.SilReport`) carries `provenance`:
   or Monte Carlo.
 
 `provenance` is empty in a report written by 1.3.1 or earlier.
+
+##### 5.3.3.11 trace.json
+
+How a run's numbers were computed, beside its `provenance.json`
+(`engine.trace_export`, decision TR-37). One JSON object, format 1; its
+JSON schema (draft 2020-12) is `engine.trace_export.SCHEMA`. Its keys:
+
+| Key | Type | Unit | Meaning |
+|---|---|---|---|
+| `trace_format` | integer | - | 1. |
+| `figures` | array | - | The run's headline figures (`engine.run_summary.summarize`), one object each (table below). |
+| `lineage` | object | - | What made each series, by the series' name: `producer` (`basilisk_message`, `python_post` or `sms_module`), `module_class`, `model_tag`, `message`, `field`, `task`, `priority`, `task_period_s` (s), `recorder_interval_s` (s), `frame`, `units`, `configured_by`, `derived_from`, `function`, `docs`, `note`. |
+| `equations` | object | - | The equation catalogue's entries (`engine.equations`) that the traces name, by their id. |
+
+A figure's keys:
+
+| Key | Type | Unit | Meaning |
+|---|---|---|---|
+| `key` | string | - | The figure's key, for example `sat-1.delta_v`. |
+| `label` | string | - | Its label, for example `sat-1: Delta-V`. |
+| `unit` | string | - | Its unit. |
+| `value` | number | `unit` | Its value. |
+| `trace` | object or null | - | How it was computed: a trace record of version 2 (`engine.trace.Trace.to_dict`). |
+| `related` | array | - | The trace records that its trace opens. |
+
+The calculation report (`engine.trace_report`, decision TR-39) is made
+from the same record, for people. `calculation_report.md` is Markdown.
+`calculation_report.html` is one HTML page with its style sheet: no
+script, nothing fetched. It lists the run's versions and each figure with
+its equation, catalogue entry, inputs, sources, intermediates and
+notes. A table of the series' lineage ends it.
+
+A number that JSON cannot hold (NaN, infinite) is `null`. Traces of
+single samples are not stored: the app makes them when asked. A run
+folder without `trace.json` (one of 2.20.0 or earlier) opens; its series'
+lineage is made again from their names where a rule knows them, else it
+is "not recorded".
 
 #### 5.3.4 CCSDS orbit data messages (ICD-04)
 

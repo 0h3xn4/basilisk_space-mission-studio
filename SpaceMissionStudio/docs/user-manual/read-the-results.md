@@ -31,7 +31,7 @@ cursor and the exported files.
 | **Reports › Exports** | Every export of the app, where the app makes it, and when this computer last wrote one | No |
 | **Reports › Flight Software** | Export the flight software, or fly it in the loop | No |
 | **Inspector** (at the right, `Ctrl+I`) | The field that you are in: its value, its allowed range and its help | No |
-| **Calculation** panel (at the right) | How a number was computed: its equation, and its inputs with units and sources. **Show calculation** opens it | No |
+| **Trace** panel (at the right) | How a number was computed: its equation, and its inputs with units and sources. **Show calculation** opens it | No |
 | **Scenario › Overview** | What the scenario does, and the warnings before you run | No |
 | **Scenario › Assumptions** | Every named parameter with its value, unit and source ([Change a parameter](project-configuration.md)) | No |
 | **Problems** panel (at the bottom, `Ctrl+J`) | What does not validate or looks wrong, by severity, field and object. Double-click a problem to go to its field | No |

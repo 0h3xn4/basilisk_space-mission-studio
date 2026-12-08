@@ -3613,6 +3613,27 @@ class ValueMark:
                 raise ScenarioValidationError(f"{where}.time_utc {self.time_utc!r} is not an ISO 8601 time") from None
 
 
+def named_value_path(scenario, path: str) -> str:
+    """``path`` as a form tags it (list items by index:
+    ``spacecraft[0].orbit.inclination_deg``, gui.field_paths) as the value
+    marks and the change history name it (items by their ``name``:
+    ``spacecraft[sat-1].orbit.inclination_deg``). An item without a name,
+    and a list of numbers, keep the index. "" when ``path`` does not
+    resolve in ``scenario``."""
+    value, out = scenario, ""
+    for key, index in re.findall(r"([^.\[\]]+)|\[(\d+)\]", path or ""):
+        if key:
+            value = value.get(key) if isinstance(value, dict) else getattr(value, key, None)
+            out = f"{out}.{key}" if out else key
+            continue
+        if not isinstance(value, list) or int(index) >= len(value):
+            return ""
+        value = value[int(index)]
+        name = getattr(value, "name", None)
+        out += f"[{name}]" if isinstance(name, str) and name else f"[{index}]"
+    return out
+
+
 def number_fields(record, prefix: str = "") -> dict:
     """``{path: number}`` of every finite number in ``record`` (a dataclass),
     by field names: a list item by its ``name`` or index, a dictionary

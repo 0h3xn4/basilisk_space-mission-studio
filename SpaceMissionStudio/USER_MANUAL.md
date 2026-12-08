@@ -351,11 +351,11 @@ download later in **Settings › Reference data**. Home looks like this:
   |---|---|
   | **File** | **New Scenario**, **Open...**, **Open Recent** (the recent scenarios of Home), **Save**, **Save As...**, **Change History...**, **Export Orbits as CCSDS...**, **Export Ephemeris as CCSDS OEM...** and **Export Reproduction Bundle...** (of the run shown, as **Results › Plots › Export all...** does), **Export Run Comparison...** (the **Export JSON...** of **Results › Compare**), **Reproduce a Bundle...** ([Reproduce a bundle](#reproduce-a-bundle)) and **Quit** |
   | **Edit** | **Undo**, **Redo** and **Settings...** (`Ctrl+,`) |
-  | **View** | The **Inspector**, **Calculation** and **Problems** panels, **How Was This Computed?**, **Explain**, **Own Windows** (a view in a window of its own, below), **3D View** (**Show Globe**, **Show Map**, **Show Globe and Map**), **Menu Bar**, **Status Bar: All Details**, **Navigation: Icons Only**, the three themes, **Reset Layout** and **Command Palette...** |
+  | **View** | The **Inspector**, **Trace** and **Problems** panels, **How Was This Computed?**, **Explain**, **Own Windows** (a view in a window of its own, below), **3D View** (**Show Globe**, **Show Map**, **Show Globe and Map**), **Menu Bar**, **Status Bar: All Details**, **Navigation: Icons Only**, the three themes, **Reset Layout** and **Command Palette...** |
   | **Go** | The seven areas (`Ctrl+1` to `Ctrl+7`) and the **Time Cursor** commands of the **Results** area |
   | **Run** | **Run**, **Cancel Run**, **Run Mode**, **Live plot**, **End of Life**, **Budget**, **Design Checks**, **Thermal**, **Plan**, **Open Monte Carlo Results...** and **Run This Case** (`Ctrl+Shift+R`, [section 10](#10-monte-carlo-running-many-variations-at-once)) |
   | **Tools** | **3D Model...**, **Flight Software**, three submenus (below), **Link Budget at a Geometry...** ([Data handling and the downlink](#data-handling-and-the-downlink)), **Check a CCSDS File...**, **Reference Data...**, **Check Reference Data** and **Space-Weather File of the Run** ([section 6](#6-a-tour-of-the-scenario-editor), Environment) |
-  | **Help** | **User Manual**, **Keyboard Shortcuts**, **Third-Party Licences...** and **About SpaceMissionStudio** (a small window with the version, the Basilisk version, the licence, and buttons for the third-party licences and this manual) |
+  | **Help** | **User Manual**, **How SpaceMissionStudio Computes** (the way from a scenario to a number), **Keyboard Shortcuts**, **Third-Party Licences...** and **About SpaceMissionStudio** (a small window with the version, the Basilisk version, the licence, and buttons for the third-party licences and this manual) |
 
   The submenus of **Tools**:
 
@@ -443,7 +443,7 @@ download later in **Settings › Reference data**. Home looks like this:
   the same way. Examples are a run longer than 10 years, more than 1000
   spacecraft, or a name longer than 64 characters
   ([The scenario file's limits](docs/models/scenario-limits.md)).
-* The **Calculation** panel, a tab beside the **Inspector**, shows how
+* The **Trace** panel, a tab beside the **Inspector**, shows how
   the app computed a number. These open it:
   * **Show calculation** on the **Propellant** and **End of Life**
     pages;
@@ -519,6 +519,15 @@ download later in **Settings › Reference data**. Home looks like this:
   **Copy JSON** puts the trace record on the clipboard. For a value of a
   series, the record also tells how the series was made. **Export...**
   saves the same record as a `.json` file.
+
+  For a whole run, **Reports › Exports › Calculation report...** writes
+  two files into a folder that you choose: `calculation_report.md` and
+  `calculation_report.html`. They hold each figure of the run with its
+  calculation, and how each series was made. The HTML file opens in any
+  browser, offline. On the command line, `spacemissionstudio run
+  --out-dir DIR --explain` writes the same two files into `DIR`. Each
+  run folder, saved run and **Export all** also holds `trace.json`, the
+  same facts for a program to read.
 * `Ctrl+I` and `Ctrl+J` show and hide their panel. A panel that they
   show gets the keyboard focus. The title bar of each panel has two
   buttons:
@@ -2118,7 +2127,7 @@ The app judges a run by the values that it ran with.
 app reads each figure.
 
 Click a card, or put the focus on it and press `Enter`. The
-**Calculation** panel then shows how the app computed its figure. It
+**Trace** panel then shows how the app computed its figure. It
 shows the series that it read, the time, and the parameters and
 constants that it used.
 
@@ -2407,7 +2416,7 @@ the run has an epoch. Ten thousand events (a year of passes) filter and
 sort without a delay.
 
 **Show calculation** opens how the app found the event of the selected
-row, in the **Calculation** panel. It shows these items:
+row, in the **Trace** panel. It shows these items:
 
 - the series and the rule that says that the event is on
   (`has_access != 0`, `illumination_factor < 1`, ...);
@@ -2519,6 +2528,23 @@ Explain also checks the scenario before you run it:
   These are only warnings, and the run still works. Hold the pointer on
   one to see its rule, as in the **Problems** panel
   ([Pre-run checks](docs/models/pre-run-checks.md)).
+
+### Trace a number
+
+Every number of a run can tell how it was computed. Select it and press
+`Ctrl+Shift+I`, click its calculator icon, or right-click it and choose
+**How was this computed?**. On a plot, click a point, then right-click
+and choose **Why this value?**. The **Trace** panel shows the equation,
+each input with its unit and source, and how the series was made. The
+**Inspector** shows the same in short.
+
+For a field of the scenario, the **Inspector** shows its unit, default,
+allowed values, help and where its value came from.
+**Reports › Exports › Calculation report...** writes the traces of the
+whole run as a Markdown file and an HTML file. The how-to
+[Trace a number](docs/user-manual/trace-a-number.md) gives each step,
+and **Help › How SpaceMissionStudio Computes** the way from a scenario
+to a number.
 
 ## 8. Saving your work
 
@@ -3189,7 +3215,7 @@ The options:
   AD10. The templates fly at 3.0, its operations value.
 
 **Show calculation** opens how the app computed the lifetime in the
-**Calculation** panel. It gives the orbit, the mass, the ballistic
+**Trace** panel. It gives the orbit, the mass, the ballistic
 coefficient, the burn and each rule. **Export JSON...** writes the estimate, with its
 options, rules, traces, decay curve and provenance, as
 `spacemissionstudio lifetime --out` does.
@@ -3214,7 +3240,7 @@ More commands and facts:
 
 - **Copy as CSV** puts the table on the clipboard.
 - **Show calculation** opens how the app computed the delta-V of the
-  selected row in the **Calculation** panel. With no row selected, it
+  selected row in the **Trace** panel. With no row selected, it
   shows the propellant total.
 - Without a run, the app estimates the orbit control of a LEO station
   keeper from the drag on its orbit. Full runs used approximately 5 %
