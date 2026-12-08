@@ -39,7 +39,7 @@ from . import analysis_traces, export_log, trace_affordance
 from .data_table import DataTable, Row
 from .theme import set_role
 from .value_sheet import NoteList, ValueSheet, ValueTable
-from .widgets import ComboBox
+from .widgets import ComboBox, layout_item_widget
 
 _TABLES = (("disturbance_torques", "Disturbance torques"), ("blinding", "Sensor blinding"),
            ("antenna_obstruction", "Antenna obstruction during passes"), ("array_shading", "Array shading"),
@@ -201,10 +201,10 @@ class ModelAnalysesWidget(QWidget):
         momentum (their labels are made again with each spacecraft)."""
         for row, kind in enumerate(("needed", "wheels"), start=1):
             for column, axis in enumerate("xyz", start=1):
-                item = self.momentum_table.grid.itemAtPosition(row, column)
-                if item is not None and item.widget() is not None:
+                cell = layout_item_widget(self.momentum_table.grid, row, column)
+                if cell is not None:
                     key = f"momentum/{kind}/{axis}"
-                    trace_affordance.install(item.widget(),
+                    trace_affordance.install(cell,
                                              lambda key=key: analysis_traces.explanation(self._trace_title(),
                                                                                          self._traces(), [key]),
                                              self.calculation_requested.emit, icon_shown=False)

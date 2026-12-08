@@ -141,6 +141,8 @@ def test_a_model_analysis_cell_opens_the_trace_of_its_figure(qtbot):
     blinding's minutes, a face's sun hours); a cell of the momentum table
     opens the momentum needed or held about its axis; the largest momentum
     opens its own."""
+    from spacemissionstudio.gui.widgets import layout_item_widget
+
     page = _model_analyses_page(qtbot)
     traces = page.report.traces
     table = page.tables["disturbance_torques"]
@@ -157,9 +159,9 @@ def test_a_model_analysis_cell_opens_the_trace_of_its_figure(qtbot):
     row = next(r for r in range(exposure.row_count()) if exposure.model.text(r, 0) == "bus: +x")
     _at(exposure, row, 2)
     assert _asks(qtbot, exposure.view, page).traces[0] is traces["exposure/bus: +x/sun_hours"]
-    cell = page.momentum_table.grid.itemAtPosition(1, 3).widget()
+    cell = layout_item_widget(page.momentum_table.grid, 1, 3)
     assert _asks(qtbot, cell, page).traces[0] is traces["momentum/needed/z"]
-    cell = page.momentum_table.grid.itemAtPosition(2, 1).widget()
+    cell = layout_item_widget(page.momentum_table.grid, 2, 1)
     assert _asks(qtbot, cell, page).traces[0] is traces["momentum/wheels/x"]
     largest = page.momentum_sheet.value_label("Largest over the run")
     assert _asks(qtbot, largest, page).traces[0] is traces["momentum/max"]
