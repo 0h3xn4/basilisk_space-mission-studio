@@ -44,28 +44,16 @@ About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR
   tests above pass; the checks of `CLAUDE.md` pass; golden files
   unchanged; CHANGELOG and decisions updated.
 
-- **TR-R1b-07: Design check traces.** About 6 hours. After: TR-R1a-14.
-  Goal: Each design check's figure gets a trace and the action. Files:
-  `analyses/design_checks.py`, `gui/design_checks_widget.py`. Tests:
-  `tests/test_design_checks.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R1b-08: Model analysis traces.** About 6 hours. After: TR-R1a-14.
-  Goal: The same for the model analyses. Files:
-  `analyses/run_analyses.py`, `gui/model_analyses_widget.py`. Tests:
-  `tests/test_run_analyses.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R1b-09: Re-entry traces.** About 8 hours. After: TR-R1a-14. Goal:
+- **In progress** (branch tr-r1b/check-and-analysis-traces, 2026-12-08) — the
+  weekly run skips it. **TR-R1b-09: Re-entry traces.** About 8 hours. After: TR-R1a-14. Goal:
   The re-entry figures (casualty area, surviving fragments, risk) get
   traces and the action. Files: `analyses/reentry.py`,
   `gui/reentry_section.py`. Tests: `tests/test_reentry.py`. Done when:
   the tests above pass; the checks of `CLAUDE.md` pass; golden files
   unchanged; CHANGELOG and decisions updated.
 
-- **TR-R1b-10: Operations plan resource traces.** About 8 hours. After:
+- **In progress** (branch tr-r1b/check-and-analysis-traces, 2026-12-08) — the
+  weekly run skips it. **TR-R1b-10: Operations plan resource traces.** About 8 hours. After:
   TR-R1a-14. Goal: The plan's resource figures (data, power, contacts)
   get traces and the action. Files: `operations/`, `gui/plan_widget.py`.
   Tests: `tests/test_operations_*`. Done when: the tests above pass; the
@@ -947,6 +935,16 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R1b-08: Model analysis traces.** Done on
+  `tr-r1b/check-and-analysis-traces` at `8813d68` (2026-12-08, decision
+  TR-82). Each figure of Results › Model Analyses has a trace in
+  `RunReport.traces` that names its series; the test computes each
+  figure again from its trace and checks each sample it names.
+- **TR-R1b-07: Design check traces.** Done on
+  `tr-r1b/check-and-analysis-traces` at `8813d68` (2026-12-08, decisions
+  TR-80 and TR-81). Each figure of Run › Design checks has a trace in
+  `DesignReport.traces` and the action on its cell or row; the test
+  computes each figure again from its trace, for every template too.
 - **REL-PDF-02: PDF editions in the release records and check.** Done on
   `develop` at `eb3e70e` (2026-12-07, decisions PDF-26 to PDF-28). The
   release check refuses a commit whose `docs/pdf/` lacks a PDF; the
