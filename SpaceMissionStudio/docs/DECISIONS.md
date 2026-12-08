@@ -9972,3 +9972,30 @@ page's width are the same on `develop` and on the integration branch.
   (whose `restored_theme` fixture leaves the app's style) it fails on
   `develop`'s code too (511 px for 509 px). It has not failed in CI; it
   is noted here, not fixed.
+
+## The sweep's headings in three lines (2.22.0, 2026-12-08)
+
+On `ac9b9ca` the Windows runner (#384, job 147203400365) passed the two
+tests above and failed only the new one that runs the sweep test in the
+app's look: the sweep table still scrolled sideways beside the
+Inspector at 1280 x 720. On Linux, in the app's look, its headings need
+947 px at least (1028 px whole) and the view has 1005 px (the Inspector
+161 px, the page 1039 px). The heading "min [°C]" or "max [°C]" (51 to
+54 px of text) was the widest line of nearly every column. Text on
+Windows is wider: 2.13.1 measured that Budgets › Power needed more than
+879 px there for 821 px on Linux (7 % or more). The job printed no
+widths.
+
+- **Decision: a sweep's heading is the node's name over its extreme
+  over its unit** ("radiator" over "min" over "[°C]"). **Why:** a
+  column is now as wide as the node's name: on Linux the headings need
+  859 px at least (was 947) and 931 px whole (was 1028), so the whole
+  table fits the 1005 px with 74 px to spare, and its least width fits
+  with 146 px, more than Windows' wider text takes (9 % of 947 px is
+  85 px). The values (34 to 42 px) are narrower than every heading. The
+  table keeps a column per node and extreme, as 2.13.1 chose. A
+  narrower Inspector was not chosen: at 1280 px it has its least width
+  already (161 px for 135 px least).
+- **Decision: the sweep test names the widths it measured when it
+  fails** (`_sweep_widths`). **Why:** the Windows job gave no number to
+  reason from; the check itself is the same (`docs/ui/TEST_CHANGES.md`).

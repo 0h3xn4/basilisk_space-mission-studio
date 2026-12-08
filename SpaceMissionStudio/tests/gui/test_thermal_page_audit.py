@@ -260,7 +260,7 @@ def test_studies_choose_a_parameter_by_its_label(qtbot, solved):
     widget.run_sweep()
     qtbot.waitUntil(lambda: widget._study_worker is None and not widget.study_table.isHidden(), timeout=120000)
     assert widget.study_table.row_count() == 2
-    assert widget.study_table.header_text(1) == "bus\nmin [°C]"  # the user's name as it is
+    assert widget.study_table.header_text(1) == "bus\nmin\n[°C]"  # the user's name as it is
     assert widget.study_label.text().startswith("Sweep of Face radiator: emissivity in the nominal case")
 
 
@@ -465,14 +465,31 @@ def test_the_heaters_table_writes_the_energy_in_wh(qtbot, solved):
     assert "Energy\n[Wh]" in headings and not [h for h in headings if "W·h" in h], headings
 
 
+def _sweep_widths(window, page) -> str:
+    """[px] what decides whether the sweep table fits: its columns' least
+    and natural widths, its room, the page, the Inspector and the window."""
+    table = page.study_table
+    view, header = table.view, table.view.horizontalHeader()
+    central = window.centralWidget()
+    columns = [(table.header_text(c).replace("\n", " "), table._floors[c], table._natural[c], header.sectionSize(c),
+                header.sectionSizeHint(c)) for c in range(table.column_count())]
+    return (f"headings need {sum(min(f, n) for _h, f, n, _s, _hint in columns)} (least) to "
+            f"{sum(n for _h, _f, n, _s, _hint in columns)} (whole), the view has {view.viewport().width()}, "
+            f"scroll bar maximum {view.horizontalScrollBar().maximum()}; page {page.width()} (least "
+            f"{page.minimumSizeHint().width()}), central {central.width()} (least {central.minimumSizeHint().width()}), "
+            f"Inspector {window.side_dock.width()} (least {window.side_dock.minimumSizeHint().width()}, shown "
+            f"{window.side_dock.isVisible()}), window {window.width()}; columns (heading, least, whole, width, "
+            f"style hint): {columns}")
+
+
 @pytest.mark.requires_basilisk
 @pytest.mark.parametrize("inspector", [True, False], ids=["inspector", "no-inspector"])
 def test_the_sweep_table_fits_the_page_at_1280(qtbot, monkeypatch, solved, inspector):
     """Studies: the sweep's table (a column for each node's minimum and
     maximum) scrolled sideways at 1280 x 720. Each heading is now the
-    node's name over "min [°C]" or "max [°C]": the table fits the page
+    node's name over "min" or "max" over "[°C]": the table fits the page
     with the Inspector open or closed, no heading is cut and every value
-    is whole."""
+    is whole. A failure prints the widths measured."""
     window, page = _window(qtbot, monkeypatch, solved)
     window.side_dock.setVisible(inspector)
     page.choose_parameter("faces[radiator].emissivity")
@@ -483,7 +500,10 @@ def test_the_sweep_table_fits_the_page_at_1280(qtbot, monkeypatch, solved, inspe
     table = page.study_table
     view = table.view
     assert table.row_count() == 2 and view.isVisible()
-    qtbot.waitUntil(lambda: view.horizontalScrollBar().maximum() == 0, timeout=3000)
+    try:
+        qtbot.waitUntil(lambda: view.horizontalScrollBar().maximum() == 0, timeout=3000)
+    except qtbot.TimeoutError:  # say what was measured, so a failure on a CI runner explains itself
+        pytest.fail(f"the sweep table scrolls sideways: {_sweep_widths(window, page)}")
     header = view.horizontalHeader()
     assert [table.header_text(c) for c in range(table.column_count())
             if header.sectionSize(c) < header.sectionSizeHint(c)] == []

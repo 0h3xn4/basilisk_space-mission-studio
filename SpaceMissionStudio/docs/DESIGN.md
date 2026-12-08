@@ -650,9 +650,10 @@ The app shell (`gui/shell.py`, `gui/app_shell.py`; M2a) has a menu bar
     rest (at least 160 px).
   - A study's parameter is chosen by its label and unit, with its path on
     hover. "Other parameter, by its path" chooses any other.
-  - A sweep's headings are the node's name over its extreme and unit
-    ("radiator" over "min [°C]"). Thus template 33's sweep fits at
-    1280 px with the Inspector open (2.13.1).
+  - A sweep's headings are the node's name over its extreme over its
+    unit ("radiator" over "min" over "[°C]"). Thus template 33's sweep
+    fits at 1280 px with the Inspector open, on Windows too (2.13.1,
+    three lines since 2.22.0).
 - **A heading in two lines:** a table heading may put its unit on a
   second line ("Conduction\n[W]"), so a table of many numbers fits;
   `units.label` keeps it there. Budgets › Power's table of the items

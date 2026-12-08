@@ -211,6 +211,10 @@ fixes bugs.
   smaller than the theme's (Run › Thermal › Heat flows at 1000 x 640:
   229 px on Windows). Now each plot view, which is never lower than
   160 px, gets a picture of its own size.
+- **A thermal sweep fits beside the Inspector on Windows too.** Each
+  heading is now the node's name over "min" or "max" over "[°C]", so a
+  column is as wide as the node's name. With "min [°C]" on one line,
+  the table scrolled sideways at 1280 px with Windows' wider text.
 
 ## 2.21.0 (2026-12-08)
 

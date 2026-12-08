@@ -24656,3 +24656,18 @@ bar test of `test_shell_chrome.py` also depends on the look left by an
 earlier test (it fails after a test whose fixture keeps the app's style,
 on `develop`'s code too); it is recorded in `docs/DECISIONS.md`, not
 fixed.
+
+## Run › Thermal: the sweep's headings in three lines (2026-12-08)
+
+With the fixes above, the Windows runner passed both tests that had
+failed, and failed only the new test that runs the sweep test in the
+app's look: in that look the sweep table still scrolled sideways beside
+the Inspector at 1280 x 720. The job printed no widths, so the test now
+prints them when it fails. On Linux, in the app's look, the headings
+needed 947 px at least for a view of 1005 px: a margin of 6 %, and text
+on Windows is at least 7 % wider (2.13.1 measured that on Budgets ›
+Power). Each column's widest line was "min [°C]" or "max [°C]". The
+heading is now three lines, the node's name over its extreme over its
+unit, so each column is as wide as the node's name: 859 px at least,
+931 px whole. The sweep test's expected heading text changed with it
+(`docs/ui/TEST_CHANGES.md`).

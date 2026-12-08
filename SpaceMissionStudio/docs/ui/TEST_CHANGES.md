@@ -3449,3 +3449,17 @@ given; they now take the first release that still has slices.
 (UI-43) refuses in window code. The path is now
 `engine.equations.HOW_COMPUTES_DOCS`, beside the catalogue's other model
 pages, and the window imports it; the test is unchanged.
+
+## Run › Thermal's sweep headings in three lines (2.22.0, 2026-12-08)
+
+The sweep table still scrolled sideways beside the Inspector at 1280 px
+in the app's look on Windows CI (#384, job 147203400365): its headings
+need about 9 % more width there than on Linux. Each heading is now the
+node's name over its extreme over its unit, so a column is as wide as
+the node's name (`docs/DECISIONS.md`, "The sweep's headings in three
+lines").
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `test_thermal_page_audit.py::test_studies_choose_a_parameter_by_its_label` | the sweep's heading 1 is `"bus\nmin [°C]"` | it is `"bus\nmin\n[°C]"` | the new heading; the user's name is still as it is |
+| `test_thermal_page_audit.py::test_the_sweep_table_fits_the_page_at_1280` | the wait for no sideways scroll ended in pytest-qt's `TimeoutError` | it ends in a failure that names the widths measured (`_sweep_widths`: the columns' least and whole widths, the view's room, the page, the Inspector, the window) | a failure on a CI runner explains itself; the check, its condition and its 3 s are the same |
