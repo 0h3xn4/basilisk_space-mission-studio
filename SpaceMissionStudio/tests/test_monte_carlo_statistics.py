@@ -346,3 +346,74 @@ def test_no_template_has_a_false_finding():
         assert _findings(scenario) == [], path.name
         scenario.monte_carlo.enabled = True
         assert _findings(scenario) == [], path.name
+
+
+# -- convergence and the runs to show a requirement met (C3, decision MC-49) ---------------------------------
+
+
+def _judged_batch(lowest_km, failed, requirement):
+    """A batch whose successful cases are the keys of ``lowest_km`` (None:
+    the case did not record its altitude) and whose crashed cases are
+    ``failed``, with one requirement."""
+    runs = sorted(lowest_km)
+    t = np.linspace(0.0, 60.0, 3)  # [s]
+    u = _N_RAD_S * t[None, :] + 1e-4 * np.arange(len(runs))[:, None]
+    r = np.stack([_R_M * np.cos(u), _R_M * np.sin(u), np.zeros_like(u)], axis=-1)
+    v = np.stack([-_R_M * _N_RAD_S * np.sin(u), _R_M * _N_RAD_S * np.cos(u), np.zeros_like(u)], axis=-1)
+    outcomes = [{} if lowest_km[run] is None else {"sat-1.lowest_altitude": lowest_km[run]} for run in runs]
+    return mcr.MonteCarloBatch("synthetic", "earth", t, runs, list(failed), {"sat-1": r}, {"sat-1": v},
+                               [{} for _ in runs], "2030-01-01T00:00:00", outcomes=outcomes,
+                               outcome_units={"sat-1.lowest_altitude": "km"}, requirements=[requirement])
+
+
+_ALTITUDE = {"name": "R-ALT", "spacecraft": "sat-1", "outcome": "lowest_altitude", "at_least": 400.0,  # [km]
+             "at_most": None, "confidence": 0.9, "max_probability": 0.5}
+
+
+def test_the_running_estimate_and_bound_follow_the_cases_in_order():
+    """Case by case: a crashed case counts as not met, a case without the
+    outcome is not evaluated, and the last point is what the batch's own
+    requirement result says."""
+    from spacemissionstudio.engine import monte_carlo_requirements as req
+
+    batch = _judged_batch({0: 410.0, 1: 390.0, 3: None, 4: 420.0}, [2], _ALTITUDE)  # [km]
+    points = mcs.requirement_convergence(batch, _ALTITUDE)
+    assert [(p.runs, p.evaluated, p.not_met) for p in points] == [(1, 1, 0), (2, 2, 1), (3, 3, 2), (4, 3, 2),
+                                                                  (5, 4, 2)]
+    assert [p.estimate for p in points] == pytest.approx([0.0, 0.5, 2 / 3, 2 / 3, 0.5])
+    assert points[0].upper_bound == pytest.approx(1.0 - 0.1 ** (1 / 1))  # [-] k = 0: 1 - (1 - c)^(1/N)
+    result = req.evaluate(batch)[0]
+    assert (points[-1].evaluated, points[-1].not_met) == (result.evaluated, result.not_met)
+    assert points[-1].upper_bound == pytest.approx(result.upper_bound)
+    assert mcs.convergence(batch) == {"R-ALT": points}
+    assert mcs.requirement_convergence(_judged_batch({0: None}, [], _ALTITUDE), _ALTITUDE)[0].upper_bound is None
+
+
+def test_the_runs_to_show_a_requirement_met_are_the_fewest_with_the_bound_below():
+    """Without a failure, the closed form ceil(ln(1 - c) / ln(1 - p)):
+    299 runs for 0.95 and 0.01 (the "rule of three"), 22 for 0.9 and 0.1.
+    With k failures, the fewest N whose exact bound is at or below p."""
+    from spacemissionstudio.engine.monte_carlo_requirements import clopper_pearson_upper
+
+    assert mcs.runs_to_show(0.01, 0.95) == 299
+    assert mcs.runs_to_show(0.1, 0.9) == 22
+    for k in (0, 1, 3):
+        n = mcs.runs_to_show(0.05, 0.9, k)
+        assert clopper_pearson_upper(k, n, 0.9) <= 0.05 < clopper_pearson_upper(k, n - 1, 0.9)
+    assert mcs.runs_to_show(0.05, 0.9, 1) > mcs.runs_to_show(0.05, 0.9, 0)
+    for bad in ((0.0, 0.9, 0), (0.05, 1.0, 0), (0.05, 0.9, -1)):
+        with pytest.raises(ValueError):
+            mcs.runs_to_show(*bad)
+
+
+def test_the_convergence_table_gives_quarters_and_the_runs_needed():
+    """A quarter, a half, three quarters and all of the cases, and on the
+    last row the runs needed to show the requirement met; "—" without an
+    allowed probability."""
+    batch = _judged_batch({run: 410.0 for run in range(8)}, [], _ALTITUDE)  # [km]
+    headers, rows = mcs.convergence_table(batch)
+    assert headers[0] == "Requirement" and headers[-1] == "Runs to show met"
+    assert [row[1] for row in rows] == ["2", "4", "6", "8"]
+    assert [row[-1] for row in rows] == ["", "", "", str(mcs.runs_to_show(0.5, 0.9))]
+    no_limit = dict(_ALTITUDE, max_probability=None)
+    assert mcs.convergence_table(_judged_batch({0: 410.0}, [], no_limit))[1][-1][-1] == mcs.NO_VALUE

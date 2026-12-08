@@ -984,7 +984,8 @@ def build_thrusters(scSim, task_name: str, tag: str, sc_object, actuator_configs
     return thr_factory, thruster_effector, thr_config_msg
 
 
-def build_fuel_tank(scSim, task_name: str, tag: str, sc_object, thruster_effector, fuel_tank_config):
+def build_fuel_tank(scSim, task_name: str, tag: str, sc_object, thruster_effector, fuel_tank_config,
+                    models: list | None = None):
     """Real propellant depletion for ``thruster_effector`` -- Basilisk's
     ``fuelTank`` state effector (``FuelTankModelUniformBurn``, the
     "fuel mass depletes directly, no slosh/CoM-within-tank modeling"
@@ -1028,6 +1029,8 @@ def build_fuel_tank(scSim, task_name: str, tag: str, sc_object, thruster_effecto
 
     sc_object.addStateEffector(tank)
     scSim.AddModelToTask(task_name, tank, 20)
+    if models is not None:  # the caller keeps the tank model (a Monte Carlo propellant dispersion's target, MC-47)
+        models.append(tank_model)
     return tank
 
 

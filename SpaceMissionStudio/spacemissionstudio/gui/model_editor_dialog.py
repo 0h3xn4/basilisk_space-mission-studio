@@ -74,6 +74,7 @@ from ..schema.scenario import (MESH_UNITS, MODEL_SHAPE_DIMENSIONS, MODEL_SHAPE_F
                                ModelMeshConfig, ModelPartConfig, ScenarioValidationError, SpacecraftModelConfig,
                                name_error)
 from .feedback import report, show_dialog_error
+from .field_paths import tag
 from .load_scenario_widget import TEMPLATES_DIR
 from .model_equipment_tabs import EquipmentTab, StowedTab
 from .model_property_tabs import BudgetLauncherTab, FacePropertiesTable, MaterialsTab, fill_material_combo
@@ -305,7 +306,27 @@ class ModelEditorDialog(QDialog):
         else:
             self._show_part_form(None)
         self.recompute_now()
+        self._tag_fields()
         finish_form(self)  # units in the fields, optional groups collapse (M4a)
+
+    # The index in inertia_kg_m2 (row-major 3 x 3) of each typed moment and product.
+    _INERTIA_INDEX = {"Ixx": 0, "Iyy": 4, "Izz": 8, "Ixy": 1, "Ixz": 2, "Iyz": 5}
+
+    def _tag_fields(self) -> None:
+        """The dialog's own widgets' fields of the spacecraft (gui.field_paths,
+        TR-R1a-19b): the parts list, the mass properties and their source,
+        the model's flags."""
+        for widget in (self.parts_list, self.add_button, self.duplicate_button, self.delete_button):
+            tag(widget, "model.parts")
+        for button in self.source_buttons.values():
+            tag(button, "model.mass_properties_source")
+        tag(self.typed_mass, "model.mass_properties.mass_kg")
+        for index, box in enumerate(self.typed_com):
+            tag(box, f"model.mass_properties.center_of_mass_b_m[{index}]")
+        for key, box in self.typed_inertia.items():
+            tag(box, f"model.mass_properties.inertia_kg_m2[{self._INERTIA_INDEX[key]}]")
+        tag(self.apply_mass_check, "model.apply_mass_properties")
+        tag(self.apply_facets_check, "model.apply_facets")
 
     # -- the window --------------------------------------------------------------------------------------------
 
@@ -794,8 +815,28 @@ class ModelEditorDialog(QDialog):
         w["subsystem"].editingFinished.connect(lambda: self._set("subsystem", w["subsystem"].text().strip()))
         budget_form.addRow("Subsystem", w["subsystem"])
         form.addRow(budget_group)
+        self._tag_part_form(part)
         self._form_area.setWidget(form_widget)
         self._loading_form = False
+
+    def _tag_part_form(self, part: ModelPartConfig) -> None:
+        """Each part widget's field of the spacecraft (gui.field_paths,
+        TR-R1a-19b): ``model.parts[i]`` and the field, a dimension's key, a
+        vector's component; a face's tick edits ``excluded_faces``, the
+        per-face table the model's ``face_properties``."""
+        where = f"model.parts[{self._model.parts.index(part)}]"
+        for key, widget in self.part_widgets.items():
+            if isinstance(widget, list):
+                for index, box in enumerate(widget):
+                    tag(box, f"{where}.{key}[{index}]")
+            elif key.startswith("dim:"):
+                tag(widget, f"{where}.dimensions_m.{key[4:]}")
+            elif key.startswith("face:"):
+                tag(widget, f"{where}.excluded_faces")
+            elif key == "face_properties":
+                tag(widget, "model.face_properties")
+            else:
+                tag(widget, f"{where}.{key}")
 
     def _policy(self):
         from ..config import materials as library

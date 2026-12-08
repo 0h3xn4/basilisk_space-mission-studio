@@ -48,6 +48,31 @@ from .theme import (CONTENT_MAX_WIDTH_PX, ROW_HEIGHT, SPACE, UI_SCALES, reduce_m
 from .value_sheet import ValueTable
 from .widgets import ActionButton, ActionCheckBox, ComboBox, SegmentedControl, finish_form
 
+
+# The tip after the first run (slice TR-R1a-27): shown once per user, kept in the settings file.
+TRACE_TIP = "Click any number or plot point to see how it was computed (Ctrl+Shift+I)"
+_TRACE_TIP_KEY = "tips/trace_tip_shown"
+
+
+def _tips_settings():
+    from pathlib import Path
+
+    from PySide6.QtCore import QSettings
+
+    return QSettings(str(Path.home() / ".spacemissionstudio" / "settings.ini"), QSettings.Format.IniFormat)
+
+
+def trace_tip_shown() -> bool:
+    """Whether this user has seen the tip on traces."""
+    return str(_tips_settings().value(_TRACE_TIP_KEY, "false")).lower() == "true"
+
+
+def set_trace_tip_shown(shown: bool) -> None:
+    settings = _tips_settings()
+    settings.setValue(_TRACE_TIP_KEY, "true" if shown else "false")
+    settings.sync()
+
+
 # (key, title, what it is for)
 _SECTIONS: tuple[tuple[str, str, str], ...] = (
     ("appearance", "Appearance", "The theme applies at once, to every open view; the UI scale at the next "
@@ -234,6 +259,11 @@ class SettingsPage(QScrollArea):
         self.reduce_motion.setChecked(reduce_motion())
         self.reduce_motion.toggled.connect(set_reduce_motion)
         form.addRow("Motion", self.reduce_motion)
+        self.trace_tip = QCheckBox("After the next run, the tip on how a number was computed")
+        self.trace_tip.setToolTip(f"Once per user: \"{TRACE_TIP}\"")
+        self.trace_tip.setChecked(not trace_tip_shown())
+        self.trace_tip.toggled.connect(lambda on: set_trace_tip_shown(not on))
+        form.addRow("Tips", self.trace_tip)
         self.plot_units = ComboBox()
         for value, text in units.PLOT_UNITS:
             self.plot_units.addItem(text, value)

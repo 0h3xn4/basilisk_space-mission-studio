@@ -47,6 +47,7 @@ from ..engine import orbit_conversion, tle
 from ..engine.orbit_design import DEFAULT_LTAN_HOUR, raan_for_ltan_deg, sun_synchronous_inclination_deg
 from ..schema.scenario import ANOMALY_TYPES, ORBIT_IC_TYPES, OrbitIC
 from .feedback import report
+from .field_paths import tag, tag_fields
 from .theme import SPACE, set_role
 from .value_mark_note import ValueMarkNote
 from .value_sheet import ValueSheet
@@ -82,6 +83,27 @@ def _frame_label(kind: str) -> QLabel:
     label.setToolTip(f"The {kind} are given in the inertial frame N: Earth mean equator and equinox of "
                      "J2000 (SPICE J2000), centred on the scenario's central body, at the scenario epoch.")
     return label
+
+
+# The field of the orbit (OrbitIC) each widget edits (gui.field_paths,
+# slice TR-R1a-19). The anomaly's box is tagged by its type.
+_FIELD_PATHS = {
+    "type_combo": "type",
+    "anomaly_type_combo": "anomaly_type",
+    "tle_line1": "tle_line1",
+    "tle_line2": "tle_line2",
+    "sma_km": "semi_major_axis_km",
+    "ecc": "eccentricity",
+    "inc_deg": "inclination_deg",
+    "raan_deg": "raan_deg",
+    "aop_deg": "arg_periapsis_deg",
+    "pos_x_km": "position_km[0]",
+    "pos_y_km": "position_km[1]",
+    "pos_z_km": "position_km[2]",
+    "vel_x_km_s": "velocity_km_s[0]",
+    "vel_y_km_s": "velocity_km_s[1]",
+    "vel_z_km_s": "velocity_km_s[2]",
+}
 
 
 class OrbitIcWidget(QWidget):
@@ -174,7 +196,18 @@ class OrbitIcWidget(QWidget):
         self.type_combo.currentIndexChanged.connect(self._sync_type_buttons)
         self.type_combo.currentIndexChanged.connect(self.changed)
         self._sync_type_buttons()
+        self.anomaly_type_combo.currentIndexChanged.connect(self._tag_fields)
+        self._tag_fields()
         finish_form(self)  # units in the fields, optional groups collapse (M4a)
+
+    def _tag_fields(self, *_args) -> None:
+        """Tag each widget with its field of the orbit (gui.field_paths);
+        the anomaly's box edits the anomaly its type names."""
+        tag_fields(self, _FIELD_PATHS)
+        for button in self.type_buttons.values():
+            tag(button, "type")
+        anomaly = self.anomaly_type_combo.currentData() or "true"
+        tag(self.anomaly_deg, f"{anomaly}_anomaly_deg")
 
     def set_central_body_provider(self, provider) -> None:
         """``provider`` returns the scenario's central body, for converting

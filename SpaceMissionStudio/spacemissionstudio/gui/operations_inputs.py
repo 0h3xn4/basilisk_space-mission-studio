@@ -53,6 +53,7 @@ from PySide6.QtWidgets import (QCheckBox, QFormLayout, QHBoxLayout, QLabel, QLin
                                QPlainTextEdit, QWidget)
 
 from . import units
+from .field_paths import tag
 from .theme import FIELD_WIDTH, ROW_HEIGHT, SPACE, set_role
 from .widgets import (ComboBox, PreciseDoubleSpinBox, RowHeightDelegate, SpinBox, exact_number_text, finish_form,
                       set_off_reason)
@@ -538,6 +539,7 @@ class RecordForm(QWidget):
             label = QLabel(spec.label)
             label.setToolTip(spec.tip)
             self.form.addRow(label, field.widget)
+            tag(field.widget, spec.key)  # its key in the record; the owner scopes the form (gui.field_paths)
             field.edited.connect(self._on_edit)
             self.inputs[spec.key] = field
             if title is not None:

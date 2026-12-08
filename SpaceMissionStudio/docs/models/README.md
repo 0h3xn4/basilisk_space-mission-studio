@@ -35,6 +35,7 @@ Each rule is a named parameter.
 | The material library the 3D model's parts and faces name, each value with its source | [The material library](materials.md) | none (a library: `config/materials.py`) |
 | The scenario file's limits: run length, step, counts, sizes, names | [The scenario file's limits](scenario-limits.md) | none (constants) |
 | Computed and overridden values: what is marked, its status, where it is recorded | [Computed and overridden values](value-marks.md) | none |
+| How the app goes from a scenario to a number: the scenario, the build, the run, the results | [How SpaceMissionStudio computes](how-spacemissionstudio-computes.md) | none |
 
 ## How a number was computed
 
@@ -55,7 +56,7 @@ the clause of the standard.
 `link-budget --explain`, and `run --explain` for the headline figures of a
 run.
 
-**In the app**, the **Calculation** panel shows the trace:
+**In the app**, the **Trace** panel shows the trace (up to 2.20.0 its name was **Calculation**):
 
 | Where | What to do |
 |---|---|

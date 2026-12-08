@@ -388,6 +388,24 @@ def test_how_was_this_computed_is_in_the_view_menu_the_palette_and_on_its_key(wi
         assert "View > How Was This Computed?" in [e.label for e in matches(words, window.palette_entries())]
 
 
+def test_each_word_for_a_trace_finds_the_action_and_the_trace_panel_and_its_help(window):
+    """TR-R1a-26: Ctrl+K finds How Was This Computed? with each of "why",
+    "trace", "how computed", "equation", "source" and "provenance"; the
+    panel is View › Trace (decision TR-22), and Help › How
+    SpaceMissionStudio Computes is in the Help menu and the palette."""
+    from spacemissionstudio.gui.command_palette import matches
+
+    _command(window, "view.calculation", "help.how_computes")
+    assert window.commands["view.calculation"].label == "Trace" and window.calculation_dock.windowTitle() == "Trace"
+    for words in ("why", "trace", "how computed", "equation", "source", "provenance"):
+        found = [e.label for e in matches(words, window.palette_entries())]
+        assert "View > How Was This Computed?" in found, words
+        assert "Help > How SpaceMissionStudio Computes" in found, words
+    assert "View > Trace" in [e.label for e in matches("calculation", window.palette_entries())]
+    help_menu = next(a.menu() for a in window.menuBar().actions() if a.text().replace("&", "") == "Help")
+    assert window.commands["help.how_computes"].action in help_menu.actions()
+
+
 def test_the_menu_bar_holds_the_commands_and_every_command_is_on_the_window(window):
     """The menu bar's menus, and no toolbar: every command's action is the
     window's own (so its shortcut works in every area, the menu bar hidden

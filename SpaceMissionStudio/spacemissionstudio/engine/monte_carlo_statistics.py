@@ -377,3 +377,112 @@ def sensitivity_table(insight: Insight, limit: int | None = None) -> tuple[list[
     pairs = insight.sensitivity if limit is None else insight.sensitivity[:limit]
     return (["Drawn value", "Outcome", f"{title} [-]", "N"],
             [(pair.input_label, pair.outcome_label, number_text(pair.value), str(pair.n)) for pair in pairs])
+
+
+# -- convergence: the estimate and the bound against the number of runs (plan C3, decision MC-49) ------------
+
+
+@dataclass(frozen=True)
+class ConvergencePoint:
+    """A requirement judged on the first ``runs`` cases of a batch, in case
+    order (successful and crashed): N, k, the estimate k/N and the upper
+    bound at the requirement's confidence (None while N = 0)."""
+
+    runs: int
+    evaluated: int
+    not_met: int
+    estimate: float | None
+    upper_bound: float | None
+
+
+def requirement_convergence(batch, requirement: dict) -> list[ConvergencePoint]:
+    """One point per case of ``batch``, in case order, for ``requirement``
+    (a ``batch.requirements`` entry): what
+    ``monte_carlo_requirements.evaluate`` gives for the cases up to that
+    one. The last point is the batch's own result. A crashed case counts
+    as not meeting the requirement; a successful case without the outcome
+    is not evaluated (as in ``evaluate``)."""
+    from . import monte_carlo_requirements as mcreq
+    from ..schema.scenario import monte_carlo_outcome_key
+
+    bound = mcreq._BOUNDS[getattr(batch, "probability_bound", "clopper_pearson")]
+    confidence = float(requirement["confidence"])
+    key = monte_carlo_outcome_key(requirement["spacecraft"], requirement["outcome"])
+    values = {int(run): (batch.outcomes[k] if k < len(batch.outcomes) else {}).get(key)
+              for k, run in enumerate(batch.runs)}
+    crashed = {int(run) for run in batch.failed}
+    points, evaluated, not_met = [], 0, 0
+    for count, case in enumerate(sorted(set(values) | crashed), start=1):
+        if case in crashed:
+            evaluated, not_met = evaluated + 1, not_met + 1
+        else:
+            value = values[case]
+            if value is not None and math.isfinite(value):
+                evaluated += 1
+                not_met += 0 if mcreq._meets(requirement, value) else 1
+        points.append(ConvergencePoint(count, evaluated, not_met, not_met / evaluated if evaluated else None,
+                                       bound(not_met, evaluated, confidence) if evaluated else None))
+    return points
+
+
+def convergence(batch) -> dict[str, list[ConvergencePoint]]:
+    """:func:`requirement_convergence` of each of the batch's requirements, by name."""
+    return {str(requirement["name"]): requirement_convergence(batch, requirement)
+            for requirement in batch.requirements}
+
+
+def runs_to_show(max_probability: float, confidence: float, not_met: int = 0) -> int:
+    """The fewest evaluated runs whose exact upper bound (Clopper-Pearson),
+    with ``not_met`` runs not meeting the requirement, is at or below
+    ``max_probability`` at ``confidence``: how many runs a batch needs to
+    show a requirement met. Without a failure this is
+    ceil(ln(1 - confidence) / ln(1 - max_probability)), the "rule of
+    three" for confidence 0.95 and a small probability."""
+    from .monte_carlo_requirements import clopper_pearson_upper
+
+    if not 0.0 < max_probability < 1.0:
+        raise ValueError(f"the allowed probability must be between 0 and 1 (both excluded), got {max_probability!r}")
+    if not 0.0 < confidence < 1.0:
+        raise ValueError(f"the confidence must be between 0 and 1 (both excluded), got {confidence!r}")
+    if not (isinstance(not_met, int) and not_met >= 0):
+        raise ValueError(f"not_met must be a whole number of runs, at least 0, got {not_met!r}")
+    if not_met == 0:
+        guess = math.ceil(math.log(1.0 - confidence) / math.log(1.0 - max_probability))
+        # The closed form and the bisected bound can differ in the last bit: settle on the bound itself.
+        while guess > 1 and clopper_pearson_upper(0, guess - 1, confidence) <= max_probability:
+            guess -= 1
+        while clopper_pearson_upper(0, guess, confidence) > max_probability:
+            guess += 1
+        return guess
+    low, high = not_met + 1, not_met + 1  # the bound falls as n grows with k fixed
+    while clopper_pearson_upper(not_met, high, confidence) > max_probability:
+        low, high = high, high * 2
+    while low < high:
+        middle = (low + high) // 2
+        if clopper_pearson_upper(not_met, middle, confidence) <= max_probability:
+            high = middle
+        else:
+            low = middle + 1
+    return high
+
+
+def convergence_table(batch) -> tuple[list[str], list[tuple[str, ...]]]:
+    """(headings, rows) of each requirement's estimate and bound after a
+    quarter, half, three quarters and all of the batch's cases, and the
+    runs needed to show it met (with its allowed probability and the k it
+    has now; "—" without one)."""
+    rows = []
+    for requirement in batch.requirements:
+        points = requirement_convergence(batch, requirement)
+        if not points:
+            continue
+        marks = sorted({max(1, round(len(points) * share)) for share in (0.25, 0.5, 0.75, 1.0)})
+        allowed = requirement.get("max_probability")
+        needed = (str(runs_to_show(float(allowed), float(requirement["confidence"]), points[-1].not_met))
+                  if allowed is not None and 0.0 < float(allowed) < 1.0 else NO_VALUE)
+        for mark in marks:
+            point = points[mark - 1]
+            rows.append((str(requirement["name"]), str(point.runs), str(point.evaluated), str(point.not_met),
+                         number_text(point.estimate), number_text(point.upper_bound),
+                         needed if mark == len(points) else ""))
+    return (["Requirement", "Cases", "N", "k", "Estimate k/N [-]", "Upper bound [-]", "Runs to show met"], rows)

@@ -12,6 +12,77 @@ fixes bugs.
 
 ### Added
 
+- **Ask the Budgets area how it got its numbers** (TR-R1b-04).
+  Right-click a figure on the Power, Mass or Pointing page, or select it
+  and press `Ctrl+Shift+I`, and choose **How was this computed?**: the
+  Calculation panel opens the trace of that very cell, whether it is a
+  bus's source power, a line's growth allowance or a requirement's
+  margin. The mass totals under the table answer too. The data totals
+  of a run now carry stable ids in their traces as well.
+- **The thermal summary explains itself** (TR-R1b-05). For every case
+  of a thermal analysis, each node's lowest, highest and mean
+  temperature, its cold and hot margins and whether it stayed within
+  its limits now carry a trace, as do its orbit-average heat flows,
+  each heater's duty, energy, orbit-average and sized power, and each
+  radiator's emitted, absorbed and rejected heat. An extreme points at
+  the very sample of the solve where it happened.
+- **Ask the Thermal page how it got its numbers** (TR-R1b-06).
+  Right-click a cell of the Summary, the Heat flows, or the Heaters and
+  radiators tables, or select it and press `Ctrl+Shift+I`, and choose
+  **How was this computed?**: the Calculation panel opens that value's
+  trace for its case. A cell with an input, such as an operating range
+  or a heater's power, opens the row's main figure, whose trace names
+  the input and its field.
+
+## 2.22.0 (2026-12-08)
+
+SpaceMissionStudio 2.22.0 makes Monte Carlo batches much closer to a
+real mission. Burns can miss in size and direction, thrusters can be
+stronger, weaker or crooked, reaction wheels get friction and a torque
+bias, and the propellant load and the centre of mass can vary. You can
+turn any recorded series into an outcome of your own and put a
+requirement on it, grow a batch case by case until a requirement is
+shown met, spread the draws over a Latin hypercube so that a small batch
+covers each range evenly, and see percentile envelopes of a thermal or
+operations batch over time.
+
+The traces reach further, too. The mass, power and pointing budgets
+explain every figure, and the Inspector now tells you, for the field you
+are on, its unit, default, range and help, and where its value came
+from. Every run folder carries a `trace.json`, and a calculation report
+for a whole run is one click away, as Markdown and as an offline HTML
+page. For a series that a Basilisk module writes, **Trace inputs at this
+time** runs the scenario again up to the sample and shows every message
+that fed the module at that moment. The scenario file moves to schema
+version 9: 2.22.0 opens every older file, but 2.21.0 and earlier cannot
+open the files that 2.22.0 saves.
+
+### Added
+
+- **Deep trace: run it again up to one sample** (TR-R1b-14). For a
+  series that a Basilisk module writes, `engine/deep_trace.py` rebuilds
+  the run from the scenario as run and the recorded seeds. It records
+  every message that feeds that module up to the sample's time, then
+  checks the new sample (within 1e-6 of the series' scale). The hub's
+  drag and solar-pressure effectors count as part of it, so the
+  atmosphere and the Sun are inputs of a spacecraft's state. A series
+  computed after the run, a Mission Sequence or a Monte Carlo case is
+  refused with the reason.
+- **Deep trace: every input message, field by field** (TR-R1b-15). The
+  deep trace now reads each message that feeds the module, one field at
+  a time. The drag template's atmosphere gives its density and
+  temperature, and the Sun its position and name. A field of an unusual
+  type shows as text, with a note saying so. In a run longer than 90
+  days, only samples of the first segment can be traced; a later sample
+  is refused with the reason, because each later segment starts from a
+  carried state rather than from the scenario.
+- **Trace inputs at this time** (TR-R1b-16). Open the trace of a
+  recorded sample, for example with **Why this value?** on a point of a
+  plot. A new button under "How the series was made" runs the scenario
+  again up to that sample, in the background, with **Cancel** at hand.
+  You see whether it gives the same sample and, field by field,
+  every message that fed the module at that moment (**Copy JSON** and
+  **Export...** include them).
 - **The mass budget explains its figures** (TR-R1b-01). Every figure
   of a spacecraft's mass budget now carries its calculation trace: each
   line's growth allowance, in percent and in kilograms, and each total,
@@ -34,27 +105,231 @@ fixes bugs.
   trace, in arcsec as the page shows them. A periodic contributor's
   share shows the window rule with its period and window; a correlated
   group shows its own sum before the root-sum-square.
-- **Ask the Budgets area how it got its numbers** (TR-R1b-04).
-  Right-click a figure on the Power, Mass or Pointing page, or select it
-  and press `Ctrl+Shift+I`, and choose **How was this computed?**: the
-  Calculation panel opens the trace of that very cell, whether it is a
-  bus's source power, a line's growth allowance or a requirement's
-  margin. The mass totals under the table answer too. The data totals
-  of a run now carry stable ids in their traces as well.
-- **The thermal summary explains itself** (TR-R1b-05). For every case
-  of a thermal analysis, each node's lowest, highest and mean
-  temperature, its cold and hot margins and whether it stayed within
-  its limits now carry a trace, as do its orbit-average heat flows,
-  each heater's duty, energy, orbit-average and sized power, and each
-  radiator's emitted, absorbed and rejected heat. An extreme points at
-  the very sample of the solve where it happened.
-- **Ask the Thermal page how it got its numbers** (TR-R1b-06).
-  Right-click a cell of the Summary, the Heat flows, or the Heaters and
-  radiators tables, or select it and press `Ctrl+Shift+I`, and choose
-  **How was this computed?**: the Calculation panel opens that value's
-  trace for its case. A cell with an input, such as an operating range
-  or a heater's power, opens the row's main figure, whose trace names
-  the input and its field.
+- **Latin hypercube sampling in the Monte Carlo engine** (MC-C5a). A
+  batch can now spread its one-number dispersions (dry mass,
+  coefficients, density scale, propellant load) over a Latin hypercube
+  instead of drawing them at random, so even a small batch covers each
+  range evenly. Pick **Sampling › Latin hypercube** on the Monte Carlo
+  page, or set `monte_carlo.sampling` to `latin_hypercube` (MC-C5b).
+  Files without the setting keep random draws and their hash.
+- **Percentile envelopes for thermal and operations batches** (MC-C4).
+  Next to the mean and its band, Results › Monte Carlo now plots an
+  envelope for each node or profile: the runs' P1, P5, P50, P95 and P99
+  at every step (whatever percentiles the batch shows). It tells you at
+  a glance how the hottest five percent of runs evolve over an orbit.
+- **Grow a Monte Carlo batch, and watch it converge** (MC-C3).
+  `monte-carlo SCENARIO --archive-dir DIR --add-cases 50` adds 50 cases
+  to an existing batch. Each new case draws exactly what it would have
+  drawn in one bigger batch, so you can start small and add runs until
+  a requirement is shown met. The command also prints how each
+  requirement's estimate and bound settle as cases are added, and how
+  many runs it would take to show the requirement met.
+- **Your own Monte Carlo outcomes** (MC-C2). `monte_carlo.outcomes`
+  turns any recorded series of a spacecraft into a per-run number: its
+  minimum, maximum, mean, final value, or the largest length of the
+  vector. Name it, and it shows up in the Runs table and can carry a
+  requirement, for example "the peak wheel speed stays under 600 rad/s".
+  The Monte Carlo page has a **Custom outcomes** list to add, edit and
+  remove them, and a requirement's Outcome list offers each one.
+- **The propellant load and the centre of mass can vary in a Monte Carlo
+  batch** (MC-C1d). `propellant_mass_kg` draws the fuel tank's starting
+  load between empty and full, and `center_of_mass_b_m` moves the hub's
+  centre of mass around its configured place. A new propellant
+  dispersion starts at the tank's own load, so it never empties the tank
+  by surprise.
+- **Reaction wheels get friction and a torque bias in a Monte Carlo
+  batch** (MC-C1c). `wheel_coulomb_friction` sets each wheel's Coulomb
+  friction and `wheel_torque_bias` adds a steady torque to each wheel's
+  command, every wheel with its own draw. The flight software never sees
+  the bias; the wheels feel it and still respect their torque limit.
+- **Thrusters can be stronger, weaker or crooked in a Monte Carlo
+  batch** (MC-C1b). `thruster_force_error` and `thruster_misalignment`
+  give each thruster of a spacecraft its own error, once per run. The
+  force error scales the thrust and the propellant flow together, and the
+  flight software keeps flying on the nominal values, as it would in
+  orbit. The Runs table has a column per thruster.
+- **Burns can miss in a Monte Carlo batch** (MC-C1a). Two new
+  dispersions, `burn_magnitude_error` (a percentage of the commanded
+  delta-V) and `burn_direction_error` (a pointing error in degrees), give
+  every maneuver and Lambert transfer of a spacecraft its own execution
+  error, drawn afresh for each burn the run flies, loops included. The
+  Runs table lists each burn's error, the batch seed reproduces them,
+  and Run This Case flies a case with exactly the errors it had. The
+  scenario file moves to schema version 9; older files open unchanged,
+  and the templates change only in their version line.
+- **Every form widget knows its field** (TR-R1a-18). The generic forms,
+  that is the parameter rows of a device, of the pointing mode and of
+  the control gains, and the form under a device list, now tag each
+  widget with the scenario field it edits, such as
+  `sensors[0].params.noise_std`. Nothing changes on screen yet: the
+  Inspector reads these tags in the next steps, to show a field's unit,
+  default, help and where its value came from. A test changes each
+  tagged widget as you would and checks that the field it names is the
+  one that changed.
+- **The Scenario editor's forms know their fields too** (TR-R1a-19).
+  Every widget on the scenario's pages that changes a value now carries
+  the full path of that value, such as `spacecraft[0].orbit.raan_deg`,
+  `ground_stations[1].min_elevation_deg` or
+  `operations.requests[2].priority`. That covers the scenario and
+  environment pages, the spacecraft and station forms (orbit, devices,
+  pointing, power, links, navigation, thermal model, propellant budget,
+  model analyses), Monte Carlo and Operations. The 3D model editor, the
+  Budgets area and the mission sequence follow in a later step.
+- **The Inspector explains the field you are on** (TR-R1a-20). Click
+  into a value of a scenario form, say a spacecraft's dry mass, and the
+  Inspector adds a sheet for that scenario field: its name as the file
+  writes it, its value and default with the unit, the allowed values or
+  range, the help text from the schema, and the page of the field
+  reference that lists the record. A field outside the scenario still
+  shows its label, value, range and tooltip as before.
+- **The Inspector says where a value came from** (TR-R1a-21). Under the
+  field's sheet, a Source sheet tells its story: whether it came from a
+  preset, a CCSDS or IDM-CIC file or the scenario file, the last saved
+  change to it (when, who, old and new value, and the reason), whether
+  the app computed it (the Sun-synchronous inclination, for one) or you
+  overrode a computed value, and which spacecraft or station it belongs
+  to.
+- **The Inspector follows the number you select** (TR-R1a-22). Select a
+  card on a run's Overview, or any other number that can tell how it
+  was computed, and the Inspector shows that calculation in short: the
+  value with its unit, the equation and the inputs. Press
+  `Ctrl+Shift+I` for the full trace in the Trace panel.
+- **Every run folder says how its numbers were computed** (TR-R1a-23).
+  `spacemissionstudio run --out-dir` now writes `trace.json` next to
+  `provenance.json`: each headline figure with its full trace, what made
+  every series (the Basilisk module, message and field, the task and
+  the rate), and the equations used. Reproduction bundles and the app's
+  saved runs hold it too, and a saved run reads its series' lineage back
+  from it. Older run folders still open; where they lack the file, the
+  lineage is worked out again from the series' names. ICD section
+  5.3.3.11 describes the file and its JSON schema.
+- **The app saves trace.json too** (TR-R1a-24). Results › Plots ›
+  **Export all** now puts `trace.json` beside the plots, their CSV files
+  and `provenance.json`, and the Exports page says so for Export all and
+  the reproduction bundle. The app's saved runs keep it, so a run you
+  open again from Run history shows the lineage it recorded.
+- **A calculation report for a whole run** (TR-R1a-25). **Reports ›
+  Exports › Calculation report...** writes the shown run's figures, each
+  with its equation, inputs and where they came from, plus how every
+  series was made, as `calculation_report.md` and an offline
+  `calculation_report.html` you can open in any browser or attach to a
+  review. `spacemissionstudio run --out-dir DIR --explain` writes the
+  same two files into `DIR`.
+- **The Calculation panel is now the Trace panel, and Help explains the
+  whole chain** (TR-R1a-26). View › Calculation is now **View ›
+  Trace**. Typing "why", "trace", "how computed", "equation", "source"
+  or "provenance" in `Ctrl+K` finds **How was this computed?**. The new
+  page **Help › How SpaceMissionStudio Computes** walks from the
+  scenario through the build and the run to the results, with a link to
+  the model page of each step.
+- **A first nudge towards traces** (TR-R1a-27). The Mission guide on
+  the Scenario page has a sixth step, **Trace**, which explains
+  `Ctrl+Shift+I` and points at one number of the open scenario to try it
+  on: its run length on Results › Overview. After your first run, one
+  toast says "Click any number or plot point to see how it was computed
+  (Ctrl+Shift+I)". It shows once per user; Settings › Appearance › Tips
+  brings it back.
+- **Documents for tracing a number** (TR-R1a-28). A new how-to, [Trace
+  a number](docs/user-manual/trace-a-number.md), walks through tracing a
+  figure, a plot point and a scenario field, and keeping a run's traces.
+  The User Manual has a short "Trace a number" section, the
+  feature-access page lists the Inspector's field and source sheets, the
+  calculation report and `trace.json`, and the definition of done's
+  walkthrough names the new ways in. Timing the walkthrough with five
+  testers is now human action H14.
+- **Every form now knows its fields** (TR-R1a-19b). The 3D model
+  editor (parts, materials, equipment and mounts, stowed poses, the mass
+  budget and the launcher), the Budgets area and the mission sequence
+  editor now tag their widgets with the scenario field they edit, like
+  the Scenario editor's forms already did. So the Inspector can explain
+  a field wherever you edit it.
+
+### Fixed
+
+- **The Inspector beside Run › Thermal has its width at once.** When a
+  thermal analysis has limit events, the Timeline shows its "Thermal
+  limits" filter and its page becomes wider, also while it is hidden.
+  The window took that width only when some other change came, at a
+  random moment, so the Inspector got narrower later and the sweep
+  table could scroll sideways until then. Now the window lays out on
+  the next event.
+- **A plot is drawn at its own height down to 160 px.** A plot view
+  lower than 240 px got a 240 px picture drawn smaller, so its text was
+  smaller than the theme's (Run › Thermal › Heat flows at 1000 x 640:
+  229 px on Windows). Now each plot view, which is never lower than
+  160 px, gets a picture of its own size.
+- **A thermal sweep fits beside the Inspector on Windows too.** Each
+  heading is now the node's name over "min" or "max" over "[°C]", so a
+  column is as wide as the node's name. With "min [°C]" on one line,
+  the table scrolled sideways at 1280 px with Windows' wider text.
+
+### Who should update
+
+- **Anyone who runs Monte Carlo batches:** burn execution errors,
+  thruster force and misalignment errors, wheel friction and torque
+  bias, the propellant load and the centre of mass are new dispersions.
+  Custom outcomes, `monte-carlo --add-cases`, Latin hypercube sampling
+  and the percentile envelopes help you show a requirement met with
+  fewer runs.
+- **Anyone who has to explain a number:** the mass, power and pointing
+  budgets now trace every figure, the Inspector explains the field you
+  are on and where its value came from, and Reports › Exports ›
+  Calculation report... writes a report of a whole run for a review.
+- **Anyone who checks a run against Basilisk itself:** **Trace inputs at
+  this time** runs the scenario again up to a sample and lists every
+  input message, field by field.
+- **Anyone on Windows who uses Run › Thermal:** the page now has its
+  width at once, its plots are drawn at their own height, and a sweep
+  fits beside the Inspector.
+- **Compatibility:** the scenario file moves to schema version 9. 2.22.0
+  opens every file of 2.21.0 and earlier, but 2.21.0 and earlier refuse
+  each file that 2.22.0 saves, by its version, so a team should update
+  together. The 47 templates change only in their version line, and
+  their stored outputs stay the same, byte for byte. A spacecraft's
+  budgets section stays at its own version 3. The batch summary keeps
+  format 1, and the project file's manifest stays at version 1.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.22.0_amd64.deb` replaces 2.21.0; on Windows, run
+  the 2.22.0 setup over 2.21.0. Check each against `SHA256SUMS-linux` or
+  `SHA256SUMS-windows`, or its signed provenance with `gh attestation
+  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`.
+
+### Known limits
+
+- **Not every number has its trace yet.** The data budget, the thermal
+  summary, the design checks, the model analyses, re-entry, the
+  operations plan's resources and the Monte Carlo statistics are still
+  to come in the next steps of "Trace every number".
+- **The deep trace covers one plain run.** It traces a series that a
+  Basilisk module writes. A series computed after the run, a Mission
+  Sequence and a Monte Carlo case are refused with the reason, and in a
+  run longer than 90 days only samples of the first segment can be
+  traced.
+- **Latin hypercube sampling covers the one-number dispersions.** The
+  others, such as the centre of mass or the error of each thruster,
+  wheel or burn, are still drawn at random. You cannot add cases to a
+  Latin hypercube batch, and a requirement's bound still treats the
+  runs as independent draws.
+- **The pointing budget measures one run at a time.** It does not yet
+  give the errors over a Monte Carlo batch.
+- **A project file does not carry the installed reference data or your
+  Settings.** It records the SHA-256 of the reference data, and the
+  import tells you when yours differ.
+- **The bundled space weather is 2.21.0's,** with observations to
+  2026-12-06: CelesTrak did not answer when this release was prepared.
+  Fetch the current file before a drag study (Settings › Reference
+  data, or `spacemissionstudio spaceweather-download`).
+- **One CI check of the Basilisk framework is still red on Windows,** as
+  in 2.21.0. The framework test
+  `LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling`
+  fails in the "Windows (MAX Python)" job with the MSVC 19.52 compiler.
+  It belongs to the framework, which SpaceMissionStudio never changes,
+  and the installers carry Basilisk 2.12.0 from PyPI.
+- **pillow stays at 12.2.0,** the highest the qualified Basilisk allows;
+  its accepted advisories are listed, with the reason, in
+  `packaging/audit-exceptions.txt`.
+- **The PDF editions match this release.** Between releases, the
+  Markdown files are the current text.
 
 ## 2.21.0 (2026-12-08)
 

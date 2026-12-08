@@ -90,7 +90,7 @@ propellant_budget:
 
    ```console
    $ spacemissionstudio validate scenario.json
-   OK: 'my mission' -- 1 spacecraft, schema version 8, epoch 2030-01-01T00:00:00
+   OK: 'my mission' -- 1 spacecraft, schema version 9, epoch 2030-01-01T00:00:00
    CONFIG: project.yaml changes 1 parameter(s); ...
    $ spacemissionstudio assumptions scenario.json --changed
    Configuration: project.yaml (SHA-256 ...)

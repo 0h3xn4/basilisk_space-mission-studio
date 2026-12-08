@@ -98,3 +98,33 @@ def test_help_offers_the_manual_on_f1_and_the_shortcuts(qtbot):
     table = window.settings_page.shortcuts_table
     shortcuts = {table.cell(r, 2) for r in range(table.row_count())}
     assert "Ctrl+R" in shortcuts and "F1" in shortcuts
+
+
+def test_how_spacemissionstudio_computes_opens_its_page_with_links_to_the_models(qtbot, monkeypatch, tmp_path):
+    """Help › How SpaceMissionStudio Computes (TR-R1a-26) opens its help
+    page: the scenario, the build, the run and the results, each with
+    links to the model pages, every link to a page that is bundled."""
+    import re
+
+    from PySide6.QtWidgets import QMessageBox
+
+    from spacemissionstudio.gui import autosave
+    from spacemissionstudio.gui.help_dialog import model_page
+    from spacemissionstudio.gui.main_window import MainWindow
+
+    monkeypatch.setattr(autosave, "_AUTOSAVE_DIR", tmp_path / "autosave")
+    monkeypatch.setattr(autosave, "_RECOVERY_FILE", tmp_path / "autosave" / "recovery.json")
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.StandardButton.Discard))
+    window = MainWindow(prompt_startup_fetch=False, check_autosave_recovery=False)
+    qtbot.addWidget(window)
+    window.commands["help.how_computes"].action.trigger()
+    dialog = window._model_dialog
+    assert dialog is not None and dialog.windowTitle() == "How SpaceMissionStudio computes"
+    from spacemissionstudio.engine.equations import HOW_COMPUTES_DOCS
+
+    path, _anchor = model_page(HOW_COMPUTES_DOCS)
+    text = path.read_text(encoding="utf-8")
+    for heading in ("## 1. The scenario", "## 2. The build", "## 3. The run", "## 4. The results"):
+        assert heading in text
+    links = re.findall(r"\]\(([\w-]+\.md)\)", text)
+    assert len(links) >= 10 and all(model_page(f"docs/models/{link}") is not None for link in links)

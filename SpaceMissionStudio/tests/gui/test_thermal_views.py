@@ -166,6 +166,28 @@ def test_the_screen_plot_is_made_at_the_view_s_size_in_the_theme_by_a_worker(qtb
     assert "Heat flows into battery" in widget.flow_plot.svg()
 
 
+def test_a_view_at_its_least_height_gets_a_picture_of_its_own_height():
+    """A view in a layout is never lower than MIN_HEIGHT_PX; a picture of
+    480 x 240 px at least was drawn smaller into a lower view (the
+    heat-flow plot: 229 px high on Windows at 1000 x 640, its text 95 %
+    of the theme's)."""
+    from spacemissionstudio.gui.svg_plot import MIN_HEIGHT_PX, render_size
+
+    assert render_size(QSize(978, 229)) == QSize(978, 229)
+    assert render_size(QSize(978, MIN_HEIGHT_PX)) == QSize(978, MIN_HEIGHT_PX)
+    assert render_size(QSize(300, 100)) == QSize(480, MIN_HEIGHT_PX)  # smaller than a layout gives: drawn smaller
+
+
+@pytest.mark.requires_basilisk
+def test_the_screen_plots_are_made_at_the_view_s_size_in_the_app_s_look(qtbot, solved, monkeypatch, app_look):
+    """The test above in the look the app shows (its theme's style and
+    fonts): there the heat-flow plot at 1000 x 640 is lower than 240 px
+    (239 px on Linux, 229 px on Windows), and its picture was 240 px high.
+    The test above measured whatever look earlier tests in its worker had
+    left, so it failed only when one of them had applied the theme."""
+    test_the_screen_plot_is_made_at_the_view_s_size_in_the_theme_by_a_worker(qtbot, solved, monkeypatch)
+
+
 @pytest.mark.requires_basilisk
 def test_a_theme_switch_redraws_the_plot_in_the_new_theme(qtbot, solved, restored_theme):
     from spacemissionstudio.gui.theme import apply_theme, tokens

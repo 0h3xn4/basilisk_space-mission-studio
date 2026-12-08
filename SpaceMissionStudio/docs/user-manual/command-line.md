@@ -37,13 +37,14 @@ reason.
 | `monte-carlo scenario.json --archive-dir mc` | Runs the Monte Carlo batch of the scenario and writes its provenance, `archive.provenance.json`. `--archive-dir` must be empty or hold an earlier batch; `--overwrite` replaces it. `--allow-scripts` runs the `script_block` commands of the Mission Sequence in each run |
 | `monte-carlo scenario.json --archive-dir mc --case 7 --out-dir case7` | Runs case 7 of the batch in `mc` again, with the same draws and seeds. Writes what `run --out-dir` writes. `provenance.json` names the batch and the case (`monte_carlo_case`). Refused (status 1) when the scenario or a reference data file changed after the batch; the message gives both SHA-256 hashes |
 | `monte-carlo scenario.json --archive-dir mc --runs 200 --processes 8 --report mc.md --csv runs.csv` | Runs 200 cases on 8 processes for this batch only. The scenario file does not change; `archive.provenance.json` records both values (`monte_carlo_settings`). Then writes the batch report (Markdown for `.md`, JSON for `.json`) and the **Runs** table, with `runs.csv.provenance.json` beside it |
+| `monte-carlo scenario.json --archive-dir mc --add-cases 50` | Adds 50 cases to the batch in `mc`: cases N to N + 49, each with the draws that a batch of N + 50 cases gives it. The batch must be of the same scenario, unchanged (status 1 if not). Then prints the bigger batch, with the convergence of each requirement. `archive.provenance.json` lists each addition (`added_cases`) |
 | `monte-carlo --summarize mc --csv runs.csv --report mc.json` | Runs nothing. Prints the batch in `mc` (summary, requirements, outcome statistics, the strongest correlations). Writes its **Runs** table (default `monte_carlo_runs.csv`) and, with `--report`, its report |
 | `reproduce out --out-dir again` | Runs a reproduction bundle again and compares the results ([Reproduce a result](#reproduce-a-result)) |
 | `gui` | Starts the app |
 
 ```console
 $ spacemissionstudio validate spacemissionstudio/scenarios/templates/22_starter_first_leo_satellite.json
-OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 8, epoch 2030-01-01T08:30:00
+OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 9, epoch 2030-01-01T08:30:00
 ```
 
 The options of `run`:
@@ -110,7 +111,7 @@ run records them (`scenario_file_migrations`):
 
 ```console
 $ spacemissionstudio validate old.json
-OK: 'old' -- 1 spacecraft, schema version 8, epoch 2030-01-01T00:00:00
+OK: 'old' -- 1 spacecraft, schema version 9, epoch 2030-01-01T00:00:00
 MIGRATED: schema 1 -> 2: space_weather.source 'celestrak' -> 'synthetic'
 MIGRATED: schema 2 -> 3: space_weather.source 'synthetic' -> 'bundled'
 ```

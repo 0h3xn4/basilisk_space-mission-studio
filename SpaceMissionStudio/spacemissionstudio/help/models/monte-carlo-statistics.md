@@ -399,6 +399,43 @@ parameters:
   references).
 - **The command line** (`monte-carlo`, and `--summarize`) prints the
   statistics table and the ten strongest correlations.
+- **Convergence** (plan C3, decision MC-49;
+  `monte_carlo_statistics.requirement_convergence`). Each requirement
+  is judged on the first n cases, in case order, for each n up to the
+  number of cases. The
+  rules are those of `evaluate`: a crashed case counts as not met, and
+  a case without the outcome is not evaluated. The command line prints
+  the points at a quarter, a half, three quarters and all of the cases.
+  `runs_to_show(p, c, k)` is the fewest evaluated runs whose exact
+  bound with k runs not met is at or below p. Without a failure it is
+  ceil(ln(1 - c) / ln(1 - p)): 299 runs for c = 0.95 and p = 0.01.
+
+- **Envelopes over time** (plan C4, decision MC-50;
+  `monte_carlo_results.percentile_envelope`). For a thermal node or an
+  operations profile, the same percentiles by the same method, over the
+  runs at each sample. The series is `<node>.envelope` (thermal) or
+  `<profile>.envelope` (operations). An orbit batch has none yet.
+
+## Sampling: `monte_carlo.sampling`
+
+`random` (the default): Basilisk draws each value. `latin_hypercube`
+(plan C5, decisions MC-51 and MC-52;
+`engine.monte_carlo.latin_hypercube`): a Latin hypercube of the N runs
+(M. D. McKay, R. J. Beckman and W. J. Conover, Technometrics 21(2),
+1979, pp. 239-245) gives each one-number uniform or normal dispersion
+its values. On each dispersion, run k falls in stratum pi(k) of N equal
+strata, at a uniform place in it:
+
+    u = (pi(k) + v) / N,  v uniform in [0, 1)
+
+A uniform value is low + (high - low) u. A normal value is mean +
+sigma Phi^-1(u), clipped to its bounds as Basilisk clips its draw. The
+design comes from the batch seed (0 without one). The vector and
+per-device dispersions stay random.
+
+A design spreads the values more evenly than random draws. The
+statistics of this page still treat the runs as independent draws: the
+bounds of a requirement do not take the design into account.
 
 ## Not covered
 

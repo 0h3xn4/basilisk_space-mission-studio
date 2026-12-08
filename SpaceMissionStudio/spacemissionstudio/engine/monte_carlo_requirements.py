@@ -199,7 +199,8 @@ def evaluate(batch) -> list[RequirementResult]:
         allowed = requirement.get("max_probability")
         results.append(RequirementResult(
             str(requirement["name"]), str(requirement["spacecraft"]), str(requirement["outcome"]),
-            MONTE_CARLO_OUTCOME_UNITS.get(requirement["outcome"], "-"),
+            MONTE_CARLO_OUTCOME_UNITS.get(requirement["outcome"])
+            or (getattr(batch, "outcome_units", None) or {}).get(key, "-"),  # a custom outcome's (MC-48)
             None if requirement.get("at_least") is None else float(requirement["at_least"]),
             None if requirement.get("at_most") is None else float(requirement["at_most"]),
             confidence, None if allowed is None else float(allowed), n, not_met, len(crashed), skipped,

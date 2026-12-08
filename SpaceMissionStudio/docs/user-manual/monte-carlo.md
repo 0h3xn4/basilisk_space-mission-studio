@@ -14,6 +14,9 @@ apart the results go.
    With **Not set**, two batches of the scenario draw the same values.
    With a seed, another seed gives other draws, and the same seed gives
    the same batch.
+   Optional: set **Sampling** to **Latin hypercube**. Then the runs
+   share the range of each one-number dispersion, one run in each equal
+   part.
 5. Under **Dispersions**, click **Add**, and set the dispersion: the
    **Quantity**, the **Spacecraft** and the spread.
    A new dispersion starts at the value of the spacecraft (dry mass, or
@@ -42,6 +45,14 @@ runs stay in the folder, and **Results › Monte Carlo** opens on them.
 | `angular_rate_bn_b` | Start body rate [deg/s] | normal, uniform |
 | `drag_coeff`, `srp_coeff` | The drag or solar-pressure coefficient | uniform, normal |
 | `density_scale` | A scale on the atmospheric density that drag reads [-]. 1 is the density of the atmosphere model | uniform, normal |
+| `burn_magnitude_error` | The size of each burn of the spacecraft [%], added to the commanded delta-V | normal, uniform |
+| `burn_direction_error` | The direction of each burn of the spacecraft: 1-sigma turn about each axis across it [deg] | normal |
+| `thruster_force_error` | The maximum thrust of each thruster of the spacecraft [%], added to it | normal, uniform |
+| `thruster_misalignment` | The direction of each thruster of the spacecraft: 1-sigma turn about each axis across it [deg] | normal |
+| `wheel_coulomb_friction` | The Coulomb friction of each reaction wheel of the spacecraft [N m] | normal, uniform |
+| `wheel_torque_bias` | A constant torque added to each reaction wheel's command [N m] | normal, uniform |
+| `propellant_mass_kg` | The propellant in the fuel tank at the start [kg] | uniform, normal |
+| `center_of_mass_b_m` | The centre of mass of the hub, each axis [m], added to the configured one | normal, uniform |
 
 The inertia and the body rate need **Full attitude**. The coefficients
 need drag or solar pressure on.
@@ -59,6 +70,70 @@ scale.
   uniform from 0.7 to 1.3.
 - The **Runs** table shows the drawn scale as "atmospheric density
   scale [-]".
+
+**The burn errors** are the execution errors of a spacecraft's burns in
+the Mission Sequence: each `maneuver` and each `lambert_transfer` of that
+spacecraft. The run draws new errors for each burn that it executes.
+
+- The magnitude error is a percentage of the commanded delta-V. For
+  example, normal with mean 0 % and 1-sigma 1 %. It cannot be below
+  -100 % (no burn).
+- The direction error turns the burn about the two axes across it. Each
+  angle has a normal draw with mean 0 and the 1-sigma that you give in
+  degrees.
+- A Lambert transfer is solved from the true state, then flown with the
+  error, as a real thruster would fly it.
+- It needs an enabled burn of the spacecraft in the Mission Sequence. A
+  spacecraft has one error of each kind at most.
+- A new one starts at no error. Make it wider.
+- The **Runs** table shows each burn's drawn error, numbered in the order
+  of the run, for example "sat-1 burn 2 direction error [deg]".
+- The batch seed draws the same errors again, and **Run This Case**
+  flies the case with its errors.
+
+**The thruster errors** are the force and the direction errors of each
+thruster of a spacecraft. Each thruster draws its own errors, once per
+run.
+
+- The force error is a percentage of the thruster's maximum thrust. The
+  force and the propellant flow change together, so the specific impulse
+  stays the same.
+- The misalignment turns the thruster's direction about the two axes
+  across it, with a normal draw for each angle (1-sigma in degrees).
+- The flight software keeps the nominal thrust and direction, as on a
+  real spacecraft.
+- The thrusters must fly: thruster actuators with a flight software
+  mode, and momentum dumping when the spacecraft also has reaction
+  wheels.
+- A thruster with `thrBlowDownCoeff` cannot take a force error: its
+  thrust follows the tank pressure.
+- The **Runs** table shows one value per thruster, for example "sat-1
+  thruster thr-3 misalignment [deg]".
+
+**The wheel errors** are the friction and a torque bias of each reaction
+wheel of a spacecraft. Each wheel draws its own values, once per run.
+
+- The friction is the wheel's Coulomb friction torque in N m. The draw
+  replaces the value of the wheel's settings. It cannot be below 0.
+- The torque bias is added to the torque that the flight software
+  commands. The wheel still applies its own torque limit.
+- The wheels must fly: reaction wheel actuators with a flight software
+  mode.
+- The **Runs** table shows one value per wheel, for example "sat-1 wheel
+  rw-2 torque bias [N*m]".
+
+**The propellant load** is the propellant in the spacecraft's fuel tank
+at the start of the run.
+
+- It needs a fuel tank whose thrusters fly.
+- It stays from 0 to the tank's capacity.
+- A new one starts at the tank's own load, with no spread.
+- The propellant of station keeping and constant thrust does not vary.
+
+**The centre of mass** varies on each axis around the hub's configured
+centre of mass. It needs **Full attitude**. The flight software does not
+use the centre of mass, so it does not change. The **Runs** table shows "sat-1 centre of mass
+x [m]" and the y and z axes.
 
 ## State a requirement
 
@@ -81,6 +156,41 @@ each run.
 
 The limit and the confidence start at **Not set**. Until you set both,
 the **Problems** panel names the missing field.
+
+## Add your own outcome
+
+A custom outcome reduces one recorded series of a spacecraft to one
+number per run. Under the dispersions on the **Monte Carlo** page,
+**Custom outcomes** lists them:
+
+1. Click **Add outcome**.
+   The app adds the largest body rate of the first spacecraft and opens
+   its form.
+2. Set the name, the spacecraft, the series, the reduction and, if
+   necessary, the column.
+
+In the scenario file (the **JSON** page), the outcomes are under
+`monte_carlo`:
+
+```json
+"outcomes": [
+  {"name": "peak_wheel_speed", "spacecraft": "sat-1",
+   "series": "rw_speeds", "reduction": "maximum_magnitude"}
+]
+```
+
+- `series` is the name of the series after the spacecraft's name, as
+  **Results** shows it. Examples: `rw_speeds`, `attitude_sigma_BN`,
+  `body_rate_omega_BN_B`.
+- `reduction` is one of `minimum`, `maximum`, `mean`, `final` and
+  `maximum_magnitude`. The first four take one `column` (for example
+  `"column": "x"`) when the series has several. `maximum_magnitude`
+  takes the largest length of the vector of all columns.
+- The **Runs** table shows the outcome, with the unit of the series.
+- A requirement can limit it: its **Outcome** list shows it as "(custom
+  outcome)" when the scenario has it.
+- A run that does not record the series has no value. A requirement
+  counts that run as not evaluated, and the run log says why.
 
 ## Read the batch
 
@@ -165,13 +275,22 @@ its data files, so the app does not check them for its cases.
 spacemissionstudio monte-carlo spacemissionstudio/scenarios/templates/25_monte_carlo_orbit_and_drag_dispersions.json --archive-dir mc
 spacemissionstudio monte-carlo spacemissionstudio/scenarios/templates/25_monte_carlo_orbit_and_drag_dispersions.json --archive-dir mc --case 7 --out-dir case7
 spacemissionstudio monte-carlo spacemissionstudio/scenarios/templates/37_monte_carlo_requirements_and_sensitivity.json --archive-dir mc37 --runs 60 --processes 4 --report mc37.md
+spacemissionstudio monte-carlo spacemissionstudio/scenarios/templates/37_monte_carlo_requirements_and_sensitivity.json --archive-dir mc37 --add-cases 40
 spacemissionstudio monte-carlo --summarize mc37 --csv runs.csv --report mc37.json
 python3 examples/monte_carlo_spread.py --runs 20 --archive mc_out
 ```
 
 `monte-carlo` prints the batch seed (when one is set), the range of each
 outcome, the requirements, the outcome statistics and the ten strongest
-correlations. [Use the command line](command-line.md#check-and-run)
+correlations. Under the requirements, **Convergence** gives each
+requirement's estimate and bound after a quarter, a half, three
+quarters and all of the cases. Its last column gives the runs needed to
+show the requirement met, if no more runs fail.
+
+Too few runs to show a requirement met? `--add-cases M` adds M cases to
+the batch in `--archive-dir`. Each new case draws what a bigger batch
+draws for it, so the result is the same as one batch of all the cases.
+The scenario must be unchanged since the batch. [Use the command line](command-line.md#check-and-run)
 gives each option. It exits with status 3 when a run failed, else 5 when
 a requirement with an allowed probability is not shown met
 ([Exit codes](command-line.md#exit-codes)).

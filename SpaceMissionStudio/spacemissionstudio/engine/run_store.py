@@ -26,6 +26,8 @@ Each run is one folder under the store's root (by default
                      whether it was cancelled, the provenance, the
                      warnings and each series' name, columns and units
         series.npz   each series' time and data arrays (numpy, no pickle)
+        trace.json   the figures' traces and the series' lineage (engine.trace_export;
+                     a run saved by 2.21.0 or earlier has none)
 
 A run is written to a temporary folder and renamed into place, so a crash
 mid-write leaves no half run. :func:`load_index` reads only the
@@ -55,6 +57,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import trace_export
 from .findings import RULES, Finding
 from .results import ResultsError, ResultSet, RunProvenance, TimeSeries
 
@@ -148,6 +151,10 @@ def save(root: str | Path, number: int, scenario: dict, result: ResultSet, epoch
         (temporary / _RUN_JSON).write_text(json.dumps(record), encoding="utf-8")
         with open(temporary / _SERIES_NPZ, "wb") as handle:
             np.savez(handle, **arrays)
+        try:  # the traces and the series' lineage (TR-R1a-23); without them the run reads as an older one
+            trace_export.write(temporary, result)
+        except Exception as exc:  # noqa: BLE001 -- a trace that cannot be written never loses the run
+            logger.warning("Run %s is saved without trace.json: %s", number, exc)
         if final.exists():
             shutil.rmtree(final)
         temporary.rename(final)
@@ -248,6 +255,12 @@ def load_result(root: str | Path, saved: SavedRun) -> ResultSet:
                                       arrays[f"d{index}"], entry["units"]))
     except (OSError, EOFError, KeyError, ValueError, zipfile.BadZipFile, ResultsError) as exc:
         raise RunStoreError(f"{saved.run_id}: {exc}") from exc
+    # The series' lineage as the run recorded it. A run saved before trace.json has none: the views
+    # make it again from the series' names, else say "not recorded" (TR-R1a-23).
+    try:
+        result.lineage = trace_export.lineage_of(trace_export.read(folder))
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        logger.warning("The traces of %s do not read back: %s", saved.run_id, exc)
     return result
 
 

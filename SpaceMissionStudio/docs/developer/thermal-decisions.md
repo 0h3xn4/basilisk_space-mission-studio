@@ -621,7 +621,10 @@ theme.
   picture arrives after a resize, the old one is drawn smaller or larger,
   never skewed. A view smaller than 480 x 240 px gets a 480 x 240 picture,
   drawn smaller, so the text stays readable. A view needs 160 px of
-  height at least, so the window still fits a short screen.
+  height at least, so the window still fits a short screen. Since 2.22.0
+  the least picture is 480 x 160 px, the view's least height. So a view in
+  a layout gets a picture of its own height (`docs/DECISIONS.md`, "Run ›
+  Thermal on Windows CI").
 
 The content is the same in both copies: the cases, nodes, lines (with the
 same decimation), bands, axis titles with units and legend.

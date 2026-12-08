@@ -63,7 +63,7 @@ def test_every_export_is_listed_never_written_at_first(qtbot):
     page = ExportsPage()
     qtbot.addWidget(page)
     table = page.table
-    assert table.row_count() == len(EXPORTS) == 24
+    assert table.row_count() == len(EXPORTS) == 25
     assert [table.header_text(c) for c in range(table.column_count())] == [
         "Export", "Last written\n[UTC]", "Format", "Made in", "Default destination", "Provenance"]
     names = {table.cell(r, 0) for r in range(table.row_count())}
@@ -72,7 +72,7 @@ def test_every_export_is_listed_never_written_at_first(qtbot):
                      "Monte Carlo runs", "Monte Carlo report", "Lifetime estimate", "Budget", "Design checks", "Model analyses",
                      "Re-entry estimate", "Thermal analysis", "Operations plan", "Operations products",
                      "Plan robustness batch", "Flight software", "SIL report",
-                     "Starting orbits", "Ephemeris", "3D model"}
+                     "Starting orbits", "Ephemeris", "3D model", "Calculation report"}
     assert all(table.cell(r, 1) == "never" for r in range(table.row_count()))
     assert all(table.cell(r, c) for r in range(table.row_count()) for c in range(6))
 

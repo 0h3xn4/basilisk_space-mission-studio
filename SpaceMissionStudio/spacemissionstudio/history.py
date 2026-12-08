@@ -233,3 +233,57 @@ def describe(changed: list[tuple[str, object, object]]) -> tuple[str, str]:
                 f"{path}: {shorten(old, 40)} -> {shorten(new, 40)}")
     names = ", ".join(path for path, _old, _new in changed[:3]) + (", ..." if len(changed) > 3 else "")
     return f"{len(changed)} changes", f"{len(changed)} changes: {names}"
+
+
+def source_chain(scenario, path: str, entries: list[dict] = ()) -> list[tuple[str, str]]:
+    """Where the value at ``path`` (a form's path, list items by index;
+    gui.field_paths) comes from, as ``(step, text)`` rows, oldest first
+    (the Inspector, slice TR-R1a-21; design section 5.4):
+
+    - "Origin": the preset that gave it (a :class:`PresetRecord`), else the
+      file it was imported from (an :class:`ImportRecord`), else the
+      scenario file;
+    - "Edited": the newest change of ``entries`` (:func:`read`'s) to it:
+      when, who, the old and the new value, the reason;
+    - "Computed" or "Overridden": its value mark;
+    - "Part of": the spacecraft or station it belongs to.
+
+    Empty when ``path`` names no value of ``scenario``."""
+    from pathlib import PurePath
+
+    from .engine.scenario_diff import short as shorten
+    from .schema.scenario import named_value_path
+
+    named = named_value_path(scenario, path)
+    if not named:
+        return []
+    owner = spacecraft_of(named)
+    local = named[named.index("]") + 2:] if owner is not None and "]." in named else ""
+    rows: list[tuple[str, str]] = []
+    preset = next((r for r in getattr(scenario, "presets", []) if r.spacecraft == owner and local in r.values),
+                  None)
+    imported = next((r for r in getattr(scenario, "imports", []) if r.spacecraft == owner and local in r.values),
+                    None)
+    if preset is not None:
+        rows.append(("Origin", f"preset {preset.preset}" + (f", {preset.time_utc}" if preset.time_utc else "")))
+    elif imported is not None:
+        rows.append(("Origin", f"{imported.format} file {PurePath(imported.source).name}, SHA-256 "
+                               f"{imported.sha256[:12]}" + (f", {imported.time_utc}" if imported.time_utc else "")))
+    else:
+        rows.append(("Origin", "the scenario file"))
+    edit = next((e for e in reversed(list(entries)) if e.get("path") == named and e.get("kind") in ("edit", "override")),
+                None)
+    if edit is not None:
+        text = (f"{edit.get('time_utc', '')} by {edit.get('author', '?')}: {shorten(edit.get('old'), 30)} -> "
+                f"{shorten(edit.get('new'), 30)}")
+        rows.append(("Edited", text + (f" ({edit['reason']})" if edit.get("reason") else "")))
+    mark = next((m for m in getattr(scenario, "value_marks", []) if m.path == named), None)
+    if mark is not None and mark.state == "computed":
+        rows.append(("Computed", f"{mark.value:g} by {mark.source}"))
+    elif mark is not None:
+        rows.append(("Overridden", f"computed {mark.value:g} by {mark.source}; {mark.reason}"))
+    if owner is not None:
+        rows.append(("Part of", f"spacecraft {owner}"))
+    elif named.startswith("ground_stations["):
+        rows.append(("Part of", f"ground station {named[len('ground_stations['):named.index(']')]}"))
+    return rows

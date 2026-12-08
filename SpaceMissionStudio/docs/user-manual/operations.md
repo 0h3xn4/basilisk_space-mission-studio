@@ -277,7 +277,8 @@ The group **Robustness** draws random conditions for each run:
    - the data lost, and the data in the memory at the end.
 4. To keep the draws, click **Save batch...**.
    The **Results › Monte Carlo** view then shows their state of charge and
-   memory over time.
+   memory over time. Its **envelope** plot gives the percentiles of the
+   runs at each time.
 
 The same seed gives the same draws.
 

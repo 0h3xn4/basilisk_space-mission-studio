@@ -247,7 +247,7 @@ def test_the_view_analyses_and_tools_commands(window):
     Analyses and Tools commands open their pages; Tools > Reference Data
     opens the dialog."""
     view = [command.label for command in window.commands if command.category == "View"]
-    assert view == ["Inspector", "Explain", "Calculation", "How Was This Computed?", "Problems", "Menu Bar",
+    assert view == ["Inspector", "Explain", "Trace", "How Was This Computed?", "Problems", "Menu Bar",
                     "Status Bar: All Details", "Reset Layout", "Navigation: Icons Only", "Theme: System", "Theme: Light", "Theme: Dark"]
 
     def trigger(category, label):
@@ -264,7 +264,7 @@ def test_the_view_analyses_and_tools_commands(window):
     trigger("View", "Problems")
     assert window.problems_dock.isVisibleTo(window)
     window.calculation_dock.hide()
-    trigger("View", "Calculation")
+    trigger("View", "Trace")
     assert window.calculation_dock.isVisibleTo(window)
 
 

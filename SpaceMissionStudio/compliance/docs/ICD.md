@@ -4,7 +4,7 @@ DRD: ECSS-E-ST-40C Annex E
 Document: SMS-ICD, issue 1 (draft), 2026-10-08. Remediation R14.
 
 **Status:** draft, derived from the implemented interfaces of version
-2.21.0. It has not been reviewed (H01), and no IRD exists (waived, D-11).
+2.22.0. It has not been reviewed (H01), and no IRD exists (waived, D-11).
 The change record below lists the interface changes of each release.
 `CHANGELOG.md` lists every change of each release.
 
@@ -40,6 +40,7 @@ list, RD5 the command list (section 2).
 | 2.19.0 | The `--out` of `ccsds-import`, `idm-import`, `generate-constellation`, `generate-phasing-formation` and `generate-roe-formation` copies the files that the scenario names relative to its folder into the new folder, and prints `copied <from> -> <to>` for each. When a different file of the same name is in the way, the command stops with exit status 1 and saves nothing (5.3.1.3). The scenario file stays at `schema_version` 8, and the `budgets` section at its own version 3. The other commands, their options and the API are as in 2.18.0. Opens every older file, and 2.18.0 opens every file that it saves. The batch summary is still format 1. |
 | 2.20.0 | The analysis records of `--out` write their traces at record version 2 (5.3.3.5). Each trace adds `trace_version`, `id`, `kind`, `equation_id`, `model`, `data_files` and `code`, and each input and intermediate adds a `ref`. Every key of version 1 stays, and `--explain` prints the same text. The API adds `result.lineage` and `point_trace.at`. The scenario file stays at `schema_version` 8, and the `budgets` section at its own version 3. The commands and their options are as in 2.19.0. Opens every older file, and 2.19.0 opens every file that it saves. The batch summary is still format 1. |
 | 2.21.0 | Adds the project file `.smsproj` (5.3.1.4), a ZIP with `manifest.json` at its own `schema_version` 1, and the command `project` with `project export FOLDER` (`--out`, `--results`) and `project import FILE FOLDER` (RD5). A refused folder or file ends with exit status 1 and writes nothing. Adds `--run N` and `--store` to `budgets --pointing`: the absolute, mean and relative errors measured from a saved run, as text or with `--csv`. The Calculation panel's **Export...** writes the trace record that **Copy JSON** copies (version 2, 5.3.3.5). The notes that name the bundled MSFC prediction name `dec2026f10-prd.txt`. The scenario file stays at `schema_version` 8, and the `budgets` section at its own version 3. The other commands and their options are as in 2.20.0. Opens every older file, and 2.20.0 opens every file that it saves. The batch summary is still format 1. |
+| 2.22.0 | Moves the scenario file to `schema_version` 9 (5.3.1.2): the Monte Carlo dispersion quantities `burn_magnitude_error`, `burn_direction_error`, `thruster_force_error`, `thruster_misalignment`, `wheel_coulomb_friction`, `wheel_torque_bias`, `propellant_mass_kg` and `center_of_mass_b_m`, and the optional `monte_carlo.outcomes` and `monte_carlo.sampling`. Opens every older file. 2.21.0 and earlier refuse every file that it saves, by its version. `run --out-dir` writes `trace.json` (5.3.3.11), and with `--explain` also the calculation report. `monte-carlo` adds `--add-cases M` and prints how each requirement converges. The batch summary stays format 1: it adds the optional `added_cases` and `sampling`, and its drawn values and outcomes add the labels of the new errors and of the custom outcomes. The `budgets` section stays at its own version 3, and the project file's manifest at its version 1. The other commands, their options and the API are as in 2.21.0. |
 
 ## 1 Introduction (E.2.1<1>)
 
@@ -110,7 +111,7 @@ See SRS section 4 for the software overview.
 |---|---|---|
 | ICD-01 | Scenario files are UTF-8 JSON with the fields of RD1. Files of an older `schema_version` are migrated on load. An unknown field is refused with an error naming it. | SRS-I-01 |
 | ICD-02 | The command-line interface is `spacemissionstudio <command> [arguments]`. Commands and arguments are those of RD5. The exit status is 0 on success, 1 on an input or validation error, 2 when a required component is missing or on a usage error, 3 when a run or analysis fails, 4 on an internal error, and 5 when the command ran and its check did not pass. Section 5.3.2 defines each exit status. | SRS-I-02 |
-| ICD-03 | Each result series is one CSV file. The first column is `time_s`. Columns are named `<column>_<unit>`. A run writes a `provenance.json` alongside its results, and `run` also writes the scenario as run (`scenario_as_run.json`). | SRS-I-03 |
+| ICD-03 | Each result series is one CSV file. The first column is `time_s`. Columns are named `<column>_<unit>`. A run writes a `provenance.json` alongside its results, and `run` also writes the scenario as run (`scenario_as_run.json`) and how its numbers were computed (`trace.json`). | SRS-I-03 |
 | ICD-04 | CCSDS OPM, OMM and OEM are read and written in KVN per AD2. The items supported are those in RD3. | SRS-I-04 |
 | ICD-05 | Space weather is read from CelesTrak SW-All files (CSV or legacy text, RD4) and from NASA MSFC prediction tables. Files are validated for coverage before use. | SRS-I-05 |
 | ICD-06 | SPICE kernels come from Basilisk's data fetcher. IERS-based NAIF Earth PCKs come from the user directory or the installation directory. | SRS-I-06 |
@@ -139,7 +140,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 8 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 9 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -178,7 +179,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 8,
+  "schema_version": 9,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -200,7 +201,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 
 ##### 5.3.1.2 Versioning
 
-The scenario file's `schema_version` is currently 8.
+The scenario file's `schema_version` is currently 9.
 `schema/migrations.py` upgrades older files on load.
 
 | `schema_version` | Adds | Does not open in |
@@ -209,6 +210,7 @@ The scenario file's `schema_version` is currently 8.
 | 6 | The optional `monte_carlo.requirements` | 2.13.1 or earlier |
 | 7 | The optional `monte_carlo.seed` and a thermal Monte Carlo's optional `confidence` | 2.14.2 or earlier |
 | 8 | The Monte Carlo dispersion quantity `density_scale`: a scale with no unit on the atmospheric density that drag reads, whose `spacecraft` is empty | 2.15.0 or earlier |
+| 9 | The Monte Carlo dispersion quantities `burn_magnitude_error` [%] and `burn_direction_error` [deg]: the execution errors of a spacecraft's burns in the Mission Sequence, drawn again for each burn; `thruster_force_error` [%] and `thruster_misalignment` [deg]: the errors of each thruster of a spacecraft; `wheel_coulomb_friction` and `wheel_torque_bias` [N*m]: the errors of each reaction wheel of a spacecraft; `propellant_mass_kg` [kg] and `center_of_mass_b_m` [m]: a spacecraft's propellant load and centre of mass. The optional `monte_carlo.outcomes` (custom outcomes: `name`, `spacecraft`, `series`, `reduction`, `column`); a requirement's `outcome` may name one of its spacecraft. The optional `monte_carlo.sampling` (`random`, the default, or `latin_hypercube`) | 2.21.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 3.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1 or 2
@@ -258,7 +260,7 @@ parameters:
 |---|---|
 | Service | The scenarios of one folder, with every file they need, in one file to pass on. `project export` writes it, `project import` reads it into a folder (ICD-02). Module `spacemissionstudio.project_file`. |
 | File | A ZIP archive (deflate), extension `.smsproj`. `manifest.json` is its first entry. |
-| Entries | Each scenario of the folder (each `*.json` file there that opens as a scenario), byte for byte, at its name; its change history `<name>.history.jsonl`; each file that a scenario names relative to its folder, at the same relative path (a built-in template's own file under the folder, and the scenario written again with that path); every other file that a scenario names under `external/<n>/<name>`; on request, the last saved run of each scenario under `results/<scenario>/` (`run.json`, `series.npz`). |
+| Entries | Each scenario of the folder (each `*.json` file there that opens as a scenario), byte for byte, at its name; its change history `<name>.history.jsonl`; each file that a scenario names relative to its folder, at the same relative path (a built-in template's own file under the folder, and the scenario written again with that path); every other file that a scenario names under `external/<n>/<name>`; on request, the last saved run of each scenario under `results/<scenario>/` (`run.json`, `series.npz`, and `trace.json` for a run saved by a version that writes it). |
 | Not in it | The installed reference data (its SHA-256 is in the manifest) and the app's own **Settings** (theme, author, window). |
 | Limits on import | 4 GiB file; 20 000 entries; 2 GiB per entry and 8 GiB in all, uncompressed; an entry over 1 MiB expands at most 1000 times; a 50 MiB manifest. An entry name is a plain relative path: no absolute path, drive, `\`, `.` or `..` part, no link, no two names that differ only in case. |
 | Checks on import | Every entry is listed in the manifest and every listed file is in the archive, with its size and SHA-256; a newer `schema_version` is refused; a different file of the project already in the target folder is refused; each scenario opens. Any refusal writes nothing. A `script_block` does not run. |
@@ -271,7 +273,7 @@ The manifest, `schema_version` 1:
 | `format` | string | `spacemissionstudio-project` |
 | `schema_version` | integer | 1 |
 | `app_version` | string | The app that wrote it. |
-| `scenario_schema_version` | integer | The scenario file version of that app (8). |
+| `scenario_schema_version` | integer | The scenario file version of that app (9). |
 | `created_utc` | string | ISO 8601, UTC, with `Z`. |
 | `folder` | string | The exported folder's name. |
 | `scenarios` | list | Per scenario: `file`, `name`, `schema_version` of the file, optional `history` (its entry) and `results` (`run`, `number`, `finished`, `files`, `format_version`). |
@@ -338,6 +340,8 @@ A run, an analysis and a Monte Carlo batch write the files below.
 | Monte Carlo report (JSON or Markdown) | `monte-carlo --report FILE`; **Export report...** | 5.3.3.8 |
 | Monte Carlo Runs table CSV | `monte-carlo --csv FILE`; **Export table CSV...** | 5.3.3.9 |
 | SIL report (JSON) | `sil --report` | 5.3.3.10 |
+| `trace.json` | `run --out-dir`; a reproduction bundle; the app's saved runs | 5.3.3.11 |
+| Calculation report (`calculation_report.md`, `calculation_report.html`) | `run --out-dir DIR --explain`; **Reports › Exports › Calculation report...** | 5.3.3.11 |
 
 ##### 5.3.3.1 Series CSV files
 
@@ -580,6 +584,7 @@ A Monte Carlo folder holds `archive.provenance.json`:
 | `rng_seeds` | A note that each run's seeds are in its `run<N>.json`. With a batch seed, the note also says that the batch reseeded each run first. |
 | `monte_carlo_seed` | The batch seed (`monte_carlo.seed`). Null for Basilisk's own seeding. |
 | `monte_carlo_settings` | What the batch ran with (table below). Absent in a batch made by 2.14.1 or earlier. |
+| `added_cases` | Optional. One entry per `monte-carlo --add-cases`: `first_case`, `count` and `added_utc`. `monte_carlo_settings` then gives the batch as it is now; `created_utc` stays the time of the first batch. Absent in a batch without an addition. |
 
 `monte_carlo_settings`:
 
@@ -590,6 +595,7 @@ A Monte Carlo folder holds `archive.provenance.json`:
 | `seed` | The batch seed. |
 | `dispersions` | As the scenario file writes them. |
 | `overrides` | Each value that `monte-carlo --runs` or `--processes` changed, as `{"scenario": ..., "batch": ...}`. Empty without one. |
+| `sampling` | `random` (Basilisk's draws) or `latin_hypercube` (decisions MC-51 and MC-52), from `monte_carlo.sampling`. Absent in a batch made before it. |
 
 `monte-carlo --case N` reads `scenario_sha256` and `run<N>.json` (JSON
 only, never the pickled run files). It refuses the case when the
@@ -606,9 +612,9 @@ The keys of `batch_results.json`:
 | Key | Presence | Meaning |
 |---|---|---|
 | `scenario_name`, `central_body`, `epoch_utc`, `spacecraft`, `runs`, `failed` | Always | The batch. |
-| `drawn` | Always | Per run, the values drawn by readable label, with the unit in the label. A density scale is `atmospheric density scale [-]`, with no spacecraft. |
+| `drawn` | Always | Per run, the values drawn by readable label, with the unit in the label. A density scale is `atmospheric density scale [-]`, with no spacecraft. A burn error is `<spacecraft> burn <n> magnitude error [%]` or `<spacecraft> burn <n> direction error [deg]`, for each burn the run executed (n from 1). A thruster error is `<spacecraft> thruster <thruster> force error [%]` or `<spacecraft> thruster <thruster> misalignment [deg]`. A wheel error is `<spacecraft> wheel <wheel> Coulomb friction [N*m]` or `<spacecraft> wheel <wheel> torque bias [N*m]`. A propellant load is `<spacecraft> propellant mass [kg]`; a centre of mass is `<spacecraft> centre of mass x [m]` (and y, z). |
 | `spread_statistic` | Always | The spread statistic. |
-| `outcomes`, `outcome_units` | Optional | Per successful run, its Overview figures by `<spacecraft>.<outcome>` or `run_length`, and their units. |
+| `outcomes`, `outcome_units` | Optional | Per successful run, its Overview figures by `<spacecraft>.<outcome>` or `run_length`, and their units; also the custom outcomes of `monte_carlo.outcomes` by `<spacecraft>.<name>`, with the unit of their series. |
 | `failed_drawn` | Optional | Per crashed run, its drawn values. |
 | `requirements`, `probability_bound` | Optional | `requirements`: the scenario's `monte_carlo.requirements`. `probability_bound`: its model. |
 | `data_files` | Optional | Per successful run, its reference data files by kind, with path and SHA-256. |
@@ -685,6 +691,43 @@ The `sil --report` JSON (`sil.report.SilReport`) carries `provenance`:
   or Monte Carlo.
 
 `provenance` is empty in a report written by 1.3.1 or earlier.
+
+##### 5.3.3.11 trace.json
+
+How a run's numbers were computed, beside its `provenance.json`
+(`engine.trace_export`, decision TR-37). One JSON object, format 1; its
+JSON schema (draft 2020-12) is `engine.trace_export.SCHEMA`. Its keys:
+
+| Key | Type | Unit | Meaning |
+|---|---|---|---|
+| `trace_format` | integer | - | 1. |
+| `figures` | array | - | The run's headline figures (`engine.run_summary.summarize`), one object each (table below). |
+| `lineage` | object | - | What made each series, by the series' name: `producer` (`basilisk_message`, `python_post` or `sms_module`), `module_class`, `model_tag`, `message`, `field`, `task`, `priority`, `task_period_s` (s), `recorder_interval_s` (s), `frame`, `units`, `configured_by`, `derived_from`, `function`, `docs`, `note`. |
+| `equations` | object | - | The equation catalogue's entries (`engine.equations`) that the traces name, by their id. |
+
+A figure's keys:
+
+| Key | Type | Unit | Meaning |
+|---|---|---|---|
+| `key` | string | - | The figure's key, for example `sat-1.delta_v`. |
+| `label` | string | - | Its label, for example `sat-1: Delta-V`. |
+| `unit` | string | - | Its unit. |
+| `value` | number | `unit` | Its value. |
+| `trace` | object or null | - | How it was computed: a trace record of version 2 (`engine.trace.Trace.to_dict`). |
+| `related` | array | - | The trace records that its trace opens. |
+
+The calculation report (`engine.trace_report`, decision TR-39) is made
+from the same record, for people. `calculation_report.md` is Markdown.
+`calculation_report.html` is one HTML page with its style sheet: no
+script, nothing fetched. It lists the run's versions and each figure with
+its equation, catalogue entry, inputs, sources, intermediates and
+notes. A table of the series' lineage ends it.
+
+A number that JSON cannot hold (NaN, infinite) is `null`. Traces of
+single samples are not stored: the app makes them when asked. A run
+folder without `trace.json` (one of 2.21.0 or earlier) opens; its series'
+lineage is made again from their names where a rule knows them, else it
+is "not recorded".
 
 #### 5.3.4 CCSDS orbit data messages (ICD-04)
 

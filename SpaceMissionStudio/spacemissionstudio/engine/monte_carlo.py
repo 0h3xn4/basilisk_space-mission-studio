@@ -112,6 +112,49 @@ there, and every run failed (:class:`_UniformDispersion`):
   atmosphere model and every drag effector, only for a batch that disperses
   the density. A normal draw without bounds is held at 0 or above (bounds
   [0, inf]): a scale on the density cannot be negative.
+* ``burn_magnitude_error``/``burn_direction_error`` (decision MC-42): the
+  execution errors of a spacecraft's burns. The Controller cannot reach a
+  command of the Mission Sequence, so it draws one seed per run and
+  quantity (:class:`_BurnErrorSeed`, from ``random`` as Basilisk draws a
+  model's ``RNGSeed``) on ``sim.get_burn_errors_<name>()``, an
+  ``engine.burn_errors.BurnErrors`` that the Mission Sequence draws each
+  executed burn's errors from. The seeds are in ``run<N>.json``, so a batch
+  seed draws them again and a case run again flies the same errors; the
+  errors each run drew are retained with its outcomes and are its drawn
+  values (``"<name> burn <n> magnitude error [%]"``,
+  ``"<name> burn <n> direction error [deg]"``).
+* ``thruster_force_error``/``thruster_misalignment`` (decision MC-45): one
+  draw per thruster of the spacecraft, on its ``THRSimConfig`` in the
+  ``ThrusterDynamicEffector`` (``sim.get_thrusters_<name>().thrusterData[i]``;
+  the effector holds the factory's own objects, so the value set is the one
+  it flies). The force error sets ``MaxThrust`` to the nominal times
+  ``1 + e / 100`` (:class:`_ThrusterForceError`): the force and the mass
+  flow change together, the specific impulse is kept. The misalignment sets
+  ``thrDir_B`` to the nominal direction turned about the two axes across it
+  (:class:`_ThrusterMisalignment`). The flight software keeps the nominal
+  values: its configuration message is built from the factory before the
+  draw. Labels: ``"<name> thruster <thruster> force error [%]"`` and
+  ``"<name> thruster <thruster> misalignment [deg]"``.
+* ``wheel_coulomb_friction``/``wheel_torque_bias`` (decision MC-46): one
+  draw per reaction wheel of the spacecraft. The friction is the wheel's
+  ``fCoulomb`` [N*m] in the ``ReactionWheelStateEffector``
+  (``sim.get_wheels_<name>().ReactionWheelData[i]``, the factory's own
+  objects, as for the thrusters), held at 0 or above. The bias is the
+  torque [N*m] that ``engine.wheel_torque_bias`` adds to the wheel's
+  commanded torque (``sim.get_wheel_bias_<name>().wheels[i].torque``); the
+  service builds that module only for a batch with the bias. Labels:
+  ``"<name> wheel <wheel> Coulomb friction [N*m]"`` and
+  ``"<name> wheel <wheel> torque bias [N*m]"``.
+* ``propellant_mass_kg`` (decision MC-47): ``UniformDispersion``/
+  ``NormalDispersion`` on ``propMassInit`` of the spacecraft's
+  ``FuelTankModelUniformBurn`` (``sim.get_fuel_tank_<name>()``; the tank
+  has no accessor for it, so the service keeps it on the handle). A normal
+  draw without bounds is held from 0 to the tank's capacity. Label:
+  ``"<name> propellant mass [kg]"``.
+* ``center_of_mass_b_m`` (decision MC-47): a spread on each axis of
+  ``hub.r_BcB_B`` added to the configured centre of mass, with the same
+  classes as the body rate (no unit change). Labels:
+  ``"<name> centre of mass x [m]"`` (and y, z).
 
 Dispersion path resolution
 ---------------------------
@@ -219,6 +262,8 @@ import logging
 import pickle  # noqa: S403 -- reads back only the archive this same call wrote (security analysis S-04)
 import random
 import re
+import shutil
+import statistics
 from pathlib import Path
 
 import math
@@ -232,6 +277,7 @@ from Basilisk.utilities.MonteCarlo.Dispersions import (
     NormalDispersion,
     NormalVectorCartDispersion,
     OrbitalElementDispersion,
+    SingleVariableDispersion,
     UniformDispersion,
     UniformEulerAngleMRPDispersion,
     UniformVectorCartDispersion,
@@ -241,9 +287,11 @@ from Basilisk.utilities.MonteCarlo.RetentionPolicy import RetentionPolicy
 from .. import output_provenance
 from ..config import models, registry
 from ..schema.command import runs_sequence, script_blocks
-from ..schema.scenario import (DispersionConfig, MonteCarloConfig, Scenario, SimSettings, density_scale_refusal,
-                               usable_thread_count)
-from . import monte_carlo_case, monte_carlo_results, monte_carlo_statistics
+from ..schema.scenario import (BURN_DISPERSION_QUANTITIES, MAX_MONTE_CARLO_RUNS, MONTE_CARLO_SAMPLING, MIN_BURN_MAGNITUDE_ERROR_PCT, THRUSTER_DISPERSION_QUANTITIES,
+                               WHEEL_DISPERSION_QUANTITIES, DispersionConfig, MonteCarloConfig, Scenario, SimSettings,
+                               burn_error_refusal, density_scale_refusal, propellant_refusal, thruster_error_refusal,
+                               usable_thread_count, wheel_error_refusal)
+from . import burn_errors, monte_carlo_case, monte_carlo_results, monte_carlo_statistics
 from .solar_arrays import hub_mass_offset_kg
 from .service import SimulationService, _orbit_ic_to_rv
 
@@ -260,6 +308,7 @@ _QUANTITY_PATHS = {
     # rooted after the drag/SRP effector accessor instead (_EFFECTOR_ACCESSORS)
     "drag_coeff": "coreParams.dragCoeff",
     "srp_coeff": "coefficientReflection",
+    "center_of_mass_b_m": "hub.r_BcB_B",
 }
 # Effector accessor prefix for the coefficient quantities (see _create_sim).
 _EFFECTOR_ACCESSORS = {"drag_coeff": "get_drag_", "srp_coeff": "get_srp_"}
@@ -450,6 +499,171 @@ class _UniformDensityScale(_UniformDispersion):
     at [1, 1], so it takes equal bounds as :class:`_UniformDispersion` does."""
 
 
+# The largest seed of a burn error stream: as a model's RNGSeed (Controller.disperseSeeds).
+_MAX_BURN_SEED = (1 << 32) - 1
+
+
+class _BurnErrorSeed(SingleVariableDispersion):
+    """The seed of one burn error stream of a run (decision MC-42): one
+    number from ``random``, as Basilisk's Controller draws a model's
+    ``RNGSeed``. The Mission Sequence draws each burn's error from it
+    (``engine.burn_errors``)."""
+
+    def __init__(self, varName):
+        super().__init__(varName, bounds=None)
+
+    def generate(self, sim=None):
+        value = random.randint(0, _MAX_BURN_SEED)  # noqa: S311 -- a simulation seed, not a secret
+        self.magnitude.append("seed")
+        return value
+
+
+def _burn_accessor_name(spacecraft_name: str) -> str:
+    """``sim.get_burn_errors_<...>()`` of a spacecraft (as :func:`_accessor_name`)."""
+    return _accessor_name(spacecraft_name).replace("get_spacecraft_", burn_errors.ACCESSOR_PREFIX, 1)
+
+
+THRUSTERS_ACCESSOR_PREFIX = "get_thrusters_"
+
+
+def _thrusters_accessor_name(spacecraft_name: str) -> str:
+    """``sim.get_thrusters_<...>()`` of a spacecraft: its ``ThrusterDynamicEffector`` (decision MC-45)."""
+    return _accessor_name(spacecraft_name).replace("get_spacecraft_", THRUSTERS_ACCESSOR_PREFIX, 1)
+
+
+def _thrusters_of(sc_config) -> list:
+    """The spacecraft's thruster actuators, in the order the run builds them (``thrusterData[i]``)."""
+    return [actuator for actuator in sc_config.actuators if actuator.kind == "thruster"]
+
+
+def _percent_error(config: DispersionConfig) -> float:
+    """[%] one draw of a percentage error (``random``, as Basilisk's own
+    classes draw): uniform in the bounds, or normal, clipped to the bounds or
+    else held at -100 % or above."""
+    if config.kind == "uniform":
+        low, high = config.bounds
+        return random.uniform(low, high)  # noqa: S311 -- a simulation draw, not a secret
+    value = random.gauss(config.mean, config.std_deviation)  # noqa: S311 -- a simulation draw
+    low, high = config.bounds if config.bounds is not None else (MIN_BURN_MAGNITUDE_ERROR_PCT, math.inf)
+    return min(max(value, low), high)
+
+
+class _ThrusterForceError(SingleVariableDispersion):
+    """One thruster's ``MaxThrust`` [N]: the nominal times ``1 + e / 100``,
+    ``e`` [%] drawn from the scenario's ``thruster_force_error`` (decision MC-45)."""
+
+    def __init__(self, varName, nominal_n: float, config: DispersionConfig):
+        super().__init__(varName, bounds=None)
+        self._nominal_n = float(nominal_n)  # [N]
+        self._config = config
+
+    def generate(self, sim=None):
+        error_pct = _percent_error(self._config)
+        self.magnitude.append(f"{error_pct:.4g} %")
+        return self._nominal_n * (1.0 + error_pct / 100.0)
+
+
+class _ThrusterMisalignment(SingleVariableDispersion):
+    """One thruster's ``thrDir_B``: the nominal direction turned about the two
+    axes across it, each angle normal with mean 0 and the scenario's 1-sigma
+    [deg] (``thruster_misalignment``, decision MC-45). Basilisk's
+    ``NormalThrusterUnitDirectionVectorDispersion`` is not used: it takes its
+    turn axis from a random vector of the positive octant only, so the turn
+    does not point in every direction around the thruster."""
+
+    def __init__(self, varName, nominal_b, std_deg: float):
+        super().__init__(varName, bounds=None)
+        self._nominal = np.asarray(nominal_b, dtype=float)
+        self._std_rad = math.radians(std_deg)  # [rad]
+
+    def generate(self, sim=None):
+        size = float(np.linalg.norm(self._nominal))
+        first, second = burn_errors.across(self._nominal / size)
+        angles = [random.gauss(0.0, self._std_rad) for _ in range(2)]  # noqa: S311 -- [rad] a simulation draw
+        turned = burn_errors.rotate(self._nominal, angles[0] * first + angles[1] * second)
+        self.magnitude.append(f"{math.degrees(math.hypot(*angles)):.4g} deg")
+        return [float(value) for value in turned]
+
+
+def _thruster_dispersions(dispersion: DispersionConfig, scenario: Scenario) -> list:
+    """One dispersion per thruster of ``dispersion.spacecraft`` (decision MC-45)."""
+    refusal = thruster_error_refusal(scenario, dispersion)
+    if refusal:
+        raise MonteCarloError(f"monte_carlo dispersion on {dispersion.spacecraft}.{dispersion.quantity}: {refusal}")
+    sc_config = next(sc for sc in scenario.spacecraft if sc.name == dispersion.spacecraft)
+    accessor = _thrusters_accessor_name(sc_config.name)
+    built = []
+    for index, thruster in enumerate(_thrusters_of(sc_config)):
+        root = f"{accessor}().thrusterData[{index}]"
+        if dispersion.quantity == "thruster_force_error":
+            built.append(_ThrusterForceError(f"{root}.MaxThrust", float(thruster.params["MaxThrust"]), dispersion))
+        else:
+            built.append(_ThrusterMisalignment(f"{root}.thrDir_B", [float(v) for v in thruster.params["tHat_B"]],
+                                               dispersion.std_deviation))
+    return built
+
+
+WHEELS_ACCESSOR_PREFIX = "get_wheels_"
+FUEL_TANK_ACCESSOR_PREFIX = "get_fuel_tank_"
+WHEEL_BIAS_ACCESSOR_PREFIX = "get_wheel_bias_"
+
+
+def _wheels_of(sc_config) -> list:
+    """The spacecraft's reaction wheels, in the order the run builds them (``ReactionWheelData[i]``)."""
+    return [actuator for actuator in sc_config.actuators if actuator.kind == "reaction_wheel"]
+
+
+class _WheelValue(SingleVariableDispersion):
+    """One wheel's friction or torque bias [N*m] (decision MC-46): uniform in
+    the bounds, or normal clipped to the bounds; a friction without bounds is
+    held at 0 or above."""
+
+    def __init__(self, varName, config: DispersionConfig):
+        super().__init__(varName, bounds=None)
+        self._config = config
+
+    def generate(self, sim=None):
+        config = self._config
+        if config.kind == "uniform":
+            value = random.uniform(*config.bounds)  # noqa: S311 -- a simulation draw, not a secret
+        else:
+            value = random.gauss(config.mean, config.std_deviation)  # noqa: S311 -- a simulation draw
+            floor = 0.0 if config.quantity == "wheel_coulomb_friction" else -math.inf
+            low, high = config.bounds if config.bounds is not None else (floor, math.inf)
+            value = min(max(value, low), high)
+        self.magnitude.append(f"{value:.4g} N*m")
+        return value
+
+
+def _wheel_dispersions(dispersion: DispersionConfig, scenario: Scenario) -> list:
+    """One dispersion per reaction wheel of ``dispersion.spacecraft`` (decision MC-46)."""
+    refusal = wheel_error_refusal(scenario, dispersion)
+    if refusal:
+        raise MonteCarloError(f"monte_carlo dispersion on {dispersion.spacecraft}.{dispersion.quantity}: {refusal}")
+    sc_config = next(sc for sc in scenario.spacecraft if sc.name == dispersion.spacecraft)
+    base = _accessor_name(sc_config.name)
+    if dispersion.quantity == "wheel_coulomb_friction":
+        root = base.replace("get_spacecraft_", WHEELS_ACCESSOR_PREFIX, 1) + "().ReactionWheelData[{}].fCoulomb"
+    else:
+        root = base.replace("get_spacecraft_", WHEEL_BIAS_ACCESSOR_PREFIX, 1) + "().wheels[{}].torque"
+    return [_WheelValue(root.format(index), dispersion) for index in range(len(_wheels_of(sc_config)))]
+
+
+def _build_dispersions(dispersion: DispersionConfig, scenario: Scenario) -> list:
+    """The Basilisk dispersions of one scenario dispersion: one per thruster
+    or wheel for their quantities, else the one of :func:`_build_dispersion`."""
+    if dispersion.quantity in THRUSTER_DISPERSION_QUANTITIES:
+        return _thruster_dispersions(dispersion, scenario)
+    if dispersion.quantity in WHEEL_DISPERSION_QUANTITIES:
+        return _wheel_dispersions(dispersion, scenario)
+    return [_build_dispersion(dispersion, scenario)]
+
+
+def _wheel_biased(scenario: Scenario) -> tuple:
+    """The spacecraft whose wheels the scenario's batch gives a torque bias (decision MC-46)."""
+    return tuple(d.spacecraft for d in scenario.monte_carlo.dispersions if d.quantity == "wheel_torque_bias")
+
+
 def _central_body_mu(scenario: Scenario) -> float:
     """[m^3/s^2] the central body's mu, from the same gravity factory the
     service builds the run with."""
@@ -499,6 +713,12 @@ def _build_dispersion(dispersion: DispersionConfig, scenario: Scenario):
         bounds = dispersion.bounds if dispersion.bounds is not None else [0.0, math.inf]
         return NormalDispersion(DENSITY_SCALE_PATH, mean=dispersion.mean, stdDeviation=dispersion.std_deviation,
                                 bounds=bounds)
+    if dispersion.quantity in BURN_DISPERSION_QUANTITIES:
+        refusal = burn_error_refusal(scenario, dispersion)
+        if refusal:
+            raise MonteCarloError(f"monte_carlo dispersion on {dispersion.spacecraft}.{dispersion.quantity}: {refusal}")
+        return _BurnErrorSeed(f"{_burn_accessor_name(dispersion.spacecraft)}()."
+                              f"{burn_errors.SEED_ATTRIBUTES[dispersion.quantity]}")
     accessor = _accessor_name(dispersion.spacecraft)
     sc_config = next((sc for sc in scenario.spacecraft if sc.name == dispersion.spacecraft), None)
     if dispersion.quantity in _EFFECTOR_ACCESSORS:
@@ -508,7 +728,17 @@ def _build_dispersion(dispersion: DispersionConfig, scenario: Scenario):
             return _UniformDispersion(path, bounds=dispersion.bounds)
         return NormalDispersion(path, mean=dispersion.mean, stdDeviation=dispersion.std_deviation,
                                 bounds=dispersion.bounds)
-    if dispersion.quantity in ("orbit_elements", "angular_rate_bn_b") and sc_config is None:
+    if dispersion.quantity == "propellant_mass_kg":  # decision MC-47
+        refusal = propellant_refusal(scenario, dispersion)
+        if refusal:
+            raise MonteCarloError(f"monte_carlo dispersion on {dispersion.spacecraft}.propellant_mass_kg: {refusal}")
+        path = f"{accessor.replace('get_spacecraft_', FUEL_TANK_ACCESSOR_PREFIX, 1)}().propMassInit"
+        if dispersion.kind == "uniform":
+            return _UniformDispersion(path, bounds=dispersion.bounds)
+        bounds = dispersion.bounds if dispersion.bounds is not None else [0.0,
+                                                                          sc_config.fuel_tank.max_propellant_mass_kg]
+        return NormalDispersion(path, mean=dispersion.mean, stdDeviation=dispersion.std_deviation, bounds=bounds)
+    if dispersion.quantity in ("orbit_elements", "angular_rate_bn_b", "center_of_mass_b_m") and sc_config is None:
         raise MonteCarloError(
             f"dispersion.spacecraft {dispersion.spacecraft!r} is not one of this scenario's spacecraft")
     if dispersion.quantity == "orbit_elements":
@@ -518,6 +748,11 @@ def _build_dispersion(dispersion: DispersionConfig, scenario: Scenario):
         bounds = dispersion.bounds if dispersion.bounds is not None else [-math.inf, math.inf]
         return InertiaTensorDispersion(path, stdDiag=dispersion.std_deviation, boundsDiag=bounds,
                                        stdAngle=math.radians(dispersion.angle_std_deg or 0.0))
+    if dispersion.quantity == "center_of_mass_b_m":  # decision MC-47: an offset [m] on each axis
+        nominal = sc_config.center_of_mass_b_m  # [m]
+        if dispersion.kind == "normal":
+            return _AddedToNominalNormalRate(path, dispersion.std_deviation, nominal)
+        return _AddedToNominalUniformRate(path, list(dispersion.bounds), nominal)
     if dispersion.quantity == "angular_rate_bn_b":
         nominal = sc_config.omega_bn_b_init_rad_s  # [rad/s]
         if dispersion.kind == "normal":
@@ -553,6 +788,106 @@ def _build_dispersion(dispersion: DispersionConfig, scenario: Scenario):
         f"no engine.monte_carlo builder for dispersion kind {dispersion.kind!r} on quantity "
         f"{dispersion.quantity!r} (spacecraft {dispersion.spacecraft!r})"
     )
+
+
+# -- Other sampling: a Latin hypercube design (Monte Carlo plan C5, decision MC-51) ------------------------
+
+# The sampling designs of a batch: "random" (Basilisk's own draws, as before) or "latin_hypercube".
+SAMPLING_DESIGNS = MONTE_CARLO_SAMPLING
+# The spawn key that separates the design's stream from the runs' streams of the same batch seed (_seed_words).
+_DESIGN_STREAM = 0x4C48  # "LH"
+# Where _create_sim notes the case index for the designed dispersions (only for a designed batch).
+CASE_INDEX_ATTRIBUTE = "_spacemissionstudio_case_index"
+
+
+@functools.lru_cache(maxsize=8)
+def latin_hypercube(runs: int, dimensions: int, seed: int | None) -> np.ndarray:
+    """A Latin hypercube design of ``runs`` points in ``dimensions``
+    dimensions, shape (runs, dimensions), each value in [0, 1) (McKay,
+    Beckman and Conover, Technometrics 21(2), 1979). On each dimension the
+    runs fall one in each of the ``runs`` equal strata: run k's value on
+    dimension j is (pi_j(k) + v_kj) / runs, with pi_j a random permutation
+    and v_kj uniform in [0, 1). The design comes from the batch ``seed``
+    (0 without one) alone, so every worker process computes the same one."""
+    if runs < 1 or dimensions < 0:
+        raise ValueError(f"a design needs at least one run and no negative dimension, got {runs}, {dimensions}")
+    rng = np.random.default_rng(np.random.SeedSequence(entropy=int(seed or 0), spawn_key=(_DESIGN_STREAM,)))
+    design = np.empty((runs, dimensions))
+    for j in range(dimensions):
+        design[:, j] = (rng.permutation(runs) + rng.random(runs)) / runs
+    design.setflags(write=False)
+    return design
+
+
+def designable(dispersion) -> bool:
+    """Whether a built dispersion draws one number, uniform or normal, so
+    a design can give it its value (:class:`_DesignedDispersion`): the
+    dry mass, the drag and SRP coefficients, the density scale and the
+    propellant load. The others keep Basilisk's draws."""
+    return type(dispersion) in _DESIGNABLE
+
+
+# The dispersion classes a design gives values to: exactly these (a subclass draws in its own way).
+_DESIGNABLE = {_UniformDispersion, _DryMassPlusPropellantUniformDispersion, _UniformDensityScale,
+               NormalDispersion, _DryMassPlusPropellantNormalDispersion}
+
+
+class _DesignedDispersion(SingleVariableDispersion):
+    """A uniform or normal one-number dispersion whose value comes from
+    the batch's design (decision MC-51): for case k, the design's value u
+    on this dispersion's dimension, through the inverse of the
+    distribution: low + (high - low) u for a uniform one, mean + sigma
+    Phi^-1(u) clipped to the bounds for a normal one (as Basilisk clips
+    its own draw). A dry mass keeps its propellant offset. The note of
+    the draw's place is Basilisk's ("12.5 %", "-0.42 sigma")."""
+
+    def __init__(self, inner, dimension: int, dimensions: int, runs: int, seed: int | None):
+        super().__init__(inner.varName, getattr(inner, "bounds", None))
+        self.inner, self.dimension, self.dimensions, self.runs, self.seed = inner, dimension, dimensions, runs, seed
+
+    def generate(self, sim):
+        index = getattr(sim, CASE_INDEX_ATTRIBUTE, None)
+        if index is None or not 0 <= index < self.runs:
+            raise MonteCarloError(f"the designed dispersion of {self.varName} has no case of its design "
+                                  f"(case {index!r} of {self.runs})")
+        u = float(latin_hypercube(self.runs, self.dimensions, self.seed)[index, self.dimension])
+        u = min(max(u, 1e-12), 1.0 - 1e-12)  # the normal's inverse needs 0 < u < 1
+        inner = self.inner
+        if isinstance(inner, UniformDispersion):
+            low, high = inner.bounds
+            value = low + (high - low) * u
+            half = (high - low) / 2.0
+            self.magnitude.append("0.0 %" if half == 0 else f"{round((value - (low + half)) / half * 100, 2)} %")
+        else:
+            value = inner.mean + inner.stdDeviation * statistics.NormalDist().inv_cdf(u)
+            value = inner.checkBounds(value) if inner.bounds is not None else value
+            if inner.stdDeviation != 0:
+                self.magnitude.append(f"{round((value - inner.mean) / inner.stdDeviation, 2)} sigma")
+        return value + getattr(inner, "_propellant_offset_kg", 0.0)
+
+
+def _designed(built: list, runs: int, seed: int | None) -> list:
+    """``built`` with each designable dispersion (:func:`designable`)
+    wrapped to take its value from a Latin hypercube of ``runs`` points,
+    one dimension each, in the order of the list."""
+    count = sum(1 for dispersion in built if designable(dispersion))
+    found, dimension = [], 0
+    for dispersion in built:
+        if designable(dispersion):
+            found.append(_DesignedDispersion(dispersion, dimension, count, runs, seed))
+            dimension += 1
+        else:
+            found.append(dispersion)
+    return found
+
+
+def _built_dispersions(scenario: Scenario, mc_config: MonteCarloConfig, sampling: str) -> list:
+    """Every dispersion of the batch as the Controller takes it, designed
+    for a Latin hypercube batch."""
+    built = [b for dispersion in mc_config.dispersions for b in _build_dispersions(dispersion, scenario)]
+    if sampling == "latin_hypercube":
+        return _designed(built, mc_config.num_runs, mc_config.seed)
+    return built
 
 
 # NumPy's legacy MT19937 state right after ``numpy.random.seed(<int>)``:
@@ -598,7 +933,8 @@ def _reseed(seed: int) -> int:
     return index
 
 
-def _create_sim(scenario: Scenario, folders: dict[str, str] | None = None, seed: int | None = None):
+def _create_sim(scenario: Scenario, folders: dict[str, str] | None = None, seed: int | None = None,
+                designed: bool = False):
     """Monte Carlo creation function (see module docstring for why
     ``initialize=False``). Module-level + ``functools.partial``-bound
     (never a closure) so it stays picklable for ``thread_count > 1``.
@@ -607,10 +943,10 @@ def _create_sim(scenario: Scenario, folders: dict[str, str] | None = None, seed:
     With the batch ``seed`` (``monte_carlo.seed``), the global generators
     are reseeded first (:func:`_reseed`); a case run again passes none.
     """
-    if seed is not None:
-        _reseed(seed)
+    index = _reseed(seed) if seed is not None else (basilisk_run_index() if designed else None)
     apply_data_folders(folders)
-    service = SimulationService(scenario, density_scale=disperses_density(scenario))
+    service = SimulationService(scenario, density_scale=disperses_density(scenario),
+                                wheel_torque_bias=_wheel_biased(scenario))
     service.build(initialize=False)
     sim = service.scSim
     if service.density_scale is not None:  # the density dispersion's target (decision MC-37)
@@ -629,8 +965,43 @@ def _create_sim(scenario: Scenario, folders: dict[str, str] | None = None, seed:
             if effector is not None:
                 setattr(sim, accessor.replace("get_spacecraft_", prefix, 1), (lambda effector=effector: effector))
 
+    # The burn errors the Mission Sequence draws (decision MC-42); the Controller sets their seeds.
+    service.burn_errors = burn_errors.from_scenario(scenario)
+    for name, errors in service.burn_errors.items():
+        if name not in service.spacecraft_handles:
+            raise MonteCarloError(f"monte_carlo dispersion of the burns of {name!r}: no such spacecraft in the run")
+        setattr(sim, _burn_accessor_name(name), (lambda errors=errors: errors))
+    # The thruster dispersions' target (decision MC-45).
+    for dispersion in scenario.monte_carlo.dispersions:
+        if dispersion.quantity in THRUSTER_DISPERSION_QUANTITIES:
+            handle = service.spacecraft_handles.get(dispersion.spacecraft)
+            if handle is None or handle.thruster_effector is None:
+                raise MonteCarloError(f"monte_carlo dispersion on {dispersion.spacecraft}.{dispersion.quantity}: "
+                                      "this run builds no thrusters for it")
+            setattr(sim, _thrusters_accessor_name(dispersion.spacecraft),
+                    (lambda effector=handle.thruster_effector: effector))
+        if dispersion.quantity == "propellant_mass_kg":  # decision MC-47
+            handle = service.spacecraft_handles.get(dispersion.spacecraft)
+            if handle is None or not handle.fuel_tank_models:
+                raise MonteCarloError(f"monte_carlo dispersion on {dispersion.spacecraft}.propellant_mass_kg: this run "
+                                      "builds no fuel tank for it")
+            setattr(sim, _accessor_name(dispersion.spacecraft).replace("get_spacecraft_", FUEL_TANK_ACCESSOR_PREFIX, 1),
+                    (lambda model=handle.fuel_tank_models[0]: model))
+        if dispersion.quantity in WHEEL_DISPERSION_QUANTITIES:  # decision MC-46
+            handle = service.spacecraft_handles.get(dispersion.spacecraft)
+            friction = dispersion.quantity == "wheel_coulomb_friction"
+            target = None if handle is None else (handle.rw_state_effector if friction else handle.wheel_torque_bias)
+            if target is None:
+                raise MonteCarloError(f"monte_carlo dispersion on {dispersion.spacecraft}.{dispersion.quantity}: "
+                                      "this run builds no reaction wheels for it")
+            prefix = WHEELS_ACCESSOR_PREFIX if friction else WHEEL_BIAS_ACCESSOR_PREFIX
+            setattr(sim, _accessor_name(dispersion.spacecraft).replace("get_spacecraft_", prefix, 1),
+                    (lambda target=target: target))
+
     sim.msgRecList = {f"{name}.scState": handle.recorder for name, handle in service.spacecraft_handles.items()}
     sim._spacemissionstudio_service = service  # stashed for _execute_sim to finish init/configure/execute
+    if designed:  # the designed dispersions read their case of the design (decision MC-51)
+        setattr(sim, CASE_INDEX_ATTRIBUTE, index)
     return sim
 
 
@@ -648,7 +1019,7 @@ def _execute_sim(sim, allow_scripts: bool = False) -> None:
     sim._spacemissionstudio_data_files = data_file_hashes(getattr(service, "_data_files", {}))
     service.initialize()
     result, _summary = _fly(service, allow_scripts)
-    sim._spacemissionstudio_outcomes = _outcomes_or_none(result)
+    sim._spacemissionstudio_outcomes = _outcomes_or_none(result, service.scenario.monte_carlo.outcomes)
 
 
 def _fly(service, allow_scripts: bool = False) -> tuple:
@@ -668,6 +1039,18 @@ OUTCOMES_KEY = "spacemissionstudio_outcomes"
 OUTCOME_UNITS_KEY = "spacemissionstudio_outcome_units"
 # ... and of its reference data files (decision MC-19).
 DATA_FILES_KEY = "spacemissionstudio_data_files"
+# ... and of the burn errors the Mission Sequence drew, by label (decision MC-42).
+BURN_ERRORS_KEY = "spacemissionstudio_burn_errors"
+
+
+def _burn_errors_drawn(sim) -> dict[str, float]:
+    """The burn errors each spacecraft's executed burns drew in the run, by
+    label (``engine.burn_errors.BurnErrors.drawn``); empty without them."""
+    service = getattr(sim, "_spacemissionstudio_service", None)
+    drawn: dict[str, float] = {}
+    for errors in (getattr(service, "burn_errors", None) or {}).values():
+        drawn.update(errors.drawn())
+    return drawn
 
 
 def data_file_hashes(data_files: dict) -> dict[str, dict[str, str]]:
@@ -685,13 +1068,15 @@ def data_file_hashes(data_files: dict) -> dict[str, dict[str, str]]:
     return hashes
 
 
-def run_outcomes(result) -> tuple[dict[str, float], dict[str, str]]:
+def run_outcomes(result, outcomes=()) -> tuple[dict[str, float], dict[str, str]]:
     """A run's outcomes and their units (decision MC-2): the figures of
     ``engine.run_summary.overview_figures`` by key, ``"<spacecraft>.<outcome>"``
     (``schema.scenario.MONTE_CARLO_OUTCOMES``) or ``"run_length"``. A run
     whose altitude does not vary has one figure, the altitude; it is kept
     as both the lowest and the highest altitude, so every run has the same
-    keys."""
+    keys. With ``outcomes`` (``monte_carlo.outcomes``, decision MC-48), each
+    custom outcome the run can give is added under ``"<spacecraft>.<name>"``
+    (``monte_carlo_results.custom_outcomes``); one it cannot give is logged."""
     from . import run_summary
 
     values: dict[str, float] = {}
@@ -702,17 +1087,22 @@ def run_outcomes(result) -> tuple[dict[str, float], dict[str, str]]:
         for key in keys:
             values[key] = float(figure.value)
             units[key] = figure.unit
+    custom, custom_units, problems = monte_carlo_results.custom_outcomes(result, outcomes)
+    for problem in problems:
+        _logger.warning("Monte Carlo run: %s", problem)
+    values.update(custom)
+    units.update(custom_units)
     return values, units
 
 
-def _outcomes_or_none(result) -> tuple[dict, dict]:
+def _outcomes_or_none(result, outcomes=()) -> tuple[dict, dict]:
     """:func:`run_outcomes` of ``result``; none (logged) when it cannot be
     read: the run itself succeeded, and a requirement then counts it "not
     evaluated" rather than losing the run."""
     if result is None:
         return {}, {}
     try:
-        return run_outcomes(result)
+        return run_outcomes(result, outcomes)
     except Exception:  # noqa: BLE001 -- a figure that cannot be read must not fail a run that succeeded
         _logger.exception("Monte Carlo run finished, but its outcomes could not be read")
         return {}, {}
@@ -720,12 +1110,17 @@ def _outcomes_or_none(result) -> tuple[dict, dict]:
 
 def _retained_outcomes(sim) -> dict:
     """The retention function (``RetentionPolicy.addRetentionFunction``):
-    the outcomes :func:`_execute_sim` stored on ``sim``, and the run's data
-    files (:func:`data_file_hashes`, decision MC-19). Module-level, so it
+    the outcomes :func:`_execute_sim` stored on ``sim``, the run's data
+    files (:func:`data_file_hashes`, decision MC-19) and the burn errors it
+    drew (:func:`_burn_errors_drawn`, decision MC-42). Module-level, so it
     pickles for ``thread_count > 1``."""
     values, units = getattr(sim, "_spacemissionstudio_outcomes", ({}, {}))
     files = getattr(sim, "_spacemissionstudio_data_files", {})
-    return {OUTCOMES_KEY: dict(values), OUTCOME_UNITS_KEY: dict(units), DATA_FILES_KEY: dict(files)}
+    retained = {OUTCOMES_KEY: dict(values), OUTCOME_UNITS_KEY: dict(units), DATA_FILES_KEY: dict(files)}
+    if getattr(getattr(sim, "_spacemissionstudio_service", None), "burn_errors", None):
+        # Only a batch with burn errors: the data writer makes a file of each key (MC-44).
+        retained[BURN_ERRORS_KEY] = _burn_errors_drawn(sim)
+    return retained
 
 
 def _default_retention_policy(scenario: Scenario) -> RetentionPolicy:
@@ -748,7 +1143,7 @@ def _check_script_consent(scenario: Scenario, allow_scripts: bool) -> None:
 
 def run_monte_carlo(scenario: Scenario, mc_config: MonteCarloConfig, archive_dir: str | Path,
                     allow_scripts: bool = False, overwrite: bool = False,
-                    scenario_file: dict | None = None) -> list[int]:
+                    scenario_file: dict | None = None, sampling: str | None = None) -> list[int]:
     """Runs ``mc_config.num_runs`` dispersed executions of ``scenario`` via
     ``Basilisk.utilities.MonteCarlo.Controller``, archiving retained
     position/velocity data (JSON per-run parameter files plus the
@@ -765,6 +1160,12 @@ def run_monte_carlo(scenario: Scenario, mc_config: MonteCarloConfig, archive_dir
     ``scenario_file``: the record of the file the scenario was loaded from
     (``output_provenance.scenario_file_record``), when it is that file
     unchanged.
+
+    ``sampling`` (one of :data:`SAMPLING_DESIGNS`; by default the batch's
+    own, ``mc_config.sampling``, else ``"random"``) chooses how the
+    one-number uniform and normal dispersions get their values: Basilisk's
+    random draws, or a Latin hypercube design of the batch's runs
+    (:func:`latin_hypercube`, decision MC-51).
 
     ``scenario`` must already be valid (``scenario.validate()`` -- this
     function does not re-validate it, since :func:`SimulationService.build`
@@ -788,6 +1189,9 @@ def run_monte_carlo(scenario: Scenario, mc_config: MonteCarloConfig, archive_dir
                               "(sim_settings.duration_days) -- shorten the run")
 
     _check_script_consent(scenario, allow_scripts)
+    sampling = sampling or getattr(mc_config, "sampling", "random")
+    if sampling not in SAMPLING_DESIGNS:
+        raise MonteCarloError(f"the sampling design must be one of {SAMPLING_DESIGNS}, got {sampling!r}")
 
     archive_dir = Path(archive_dir)
     if archive_dir.exists() and not archive_dir.is_dir():
@@ -816,10 +1220,49 @@ def run_monte_carlo(scenario: Scenario, mc_config: MonteCarloConfig, archive_dir
         # module's usual "ERROR: ..." + specific exit code convention.
         raise MonteCarloError(f"could not create Monte Carlo archive directory {archive_dir}: {exc}") from exc
 
-    controller = Controller()
-    controller.setSimulationFunction(functools.partial(_create_sim, scenario, data_folders(), mc_config.seed))
+    failures = _execute_batch(scenario, mc_config, archive_dir, mc_config.num_runs, allow_scripts,
+                              sampling=sampling)
+    try:
+        batch = collect_batch(scenario, archive_dir, mc_config.num_runs, failures, mc_config.seed)
+        if batch.runs:
+            monte_carlo_results.save(batch, archive_dir)
+    except Exception:  # noqa: BLE001 -- the batch itself ran; a summary problem must not lose that
+        _logger.exception("Monte Carlo batch finished, but its summary could not be written")
+    record = archive_record(scenario, scenario_file, mc_config.seed, mc_config)
+    record["monte_carlo_settings"]["sampling"] = sampling  # decision MC-51
+    try:
+        output_provenance.write_sidecar(archive_dir / "archive", record)
+    except OSError as exc:
+        raise MonteCarloError(f"could not write the batch's provenance in {archive_dir}: {exc}") from exc
+    return failures
+
+
+class _CaseOffsetController(Controller):
+    """Basilisk's Controller, numbering its cases from ``first_case``
+    instead of 0 (Monte Carlo plan C3, decision MC-49). Basilisk 2.12.0
+    gives each case its index in ``generateSims``; the worker seeds the
+    case's generators from that index alone (``SimulationExecutor``:
+    ``np.random.seed(index * 10)``, and :func:`_reseed` with a batch seed),
+    and names its files ``run<index>``. So cases N to N + M - 1 run here
+    draw exactly what a batch of N + M cases draws for them."""
+
+    first_case = 0
+
+    def generateSims(self, simNumList):  # noqa: N802 -- Basilisk's name
+        return super().generateSims([int(i) + self.first_case for i in simNumList])
+
+
+def _execute_batch(scenario: Scenario, mc_config: MonteCarloConfig, archive_dir: Path, count: int,
+                   allow_scripts: bool, first_case: int = 0, sampling: str = "random") -> list[int]:
+    """Run cases ``first_case`` to ``first_case + count - 1`` of the batch
+    with Basilisk's Controller into ``archive_dir`` (which the Controller
+    empties first). Returns the failed cases by their case number."""
+    controller = _CaseOffsetController()
+    controller.first_case = first_case
+    controller.setSimulationFunction(functools.partial(_create_sim, scenario, data_folders(), mc_config.seed,
+                                                       designed=sampling == "latin_hypercube"))
     controller.setExecutionFunction(functools.partial(_execute_sim, allow_scripts=allow_scripts))
-    controller.setExecutionCount(mc_config.num_runs)
+    controller.setExecutionCount(count)
     controller.setShouldDisperseSeeds(True)
     threads = usable_thread_count(mc_config.thread_count)
     if threads < mc_config.thread_count:
@@ -828,8 +1271,8 @@ def run_monte_carlo(scenario: Scenario, mc_config: MonteCarloConfig, archive_dir
     controller.setVerbose(mc_config.verbose)
     controller.setArchiveDir(str(archive_dir))
 
-    for dispersion in mc_config.dispersions:
-        controller.addDispersion(_build_dispersion(dispersion, scenario))
+    for built in _built_dispersions(scenario, mc_config, sampling):
+        controller.addDispersion(built)
 
     controller.addRetentionPolicy(_default_retention_policy(scenario))
 
@@ -843,15 +1286,120 @@ def run_monte_carlo(scenario: Scenario, mc_config: MonteCarloConfig, archive_dir
         failures = controller.executeSimulations()
     except Exception as exc:  # noqa: BLE001 -- report ANY batch-level failure with a specific message
         raise MonteCarloError(f"Monte Carlo batch execution failed: {exc}") from exc
+    if not first_case:
+        return list(failures)
+    # Basilisk 2.12.0 reports a failed case by its loop position when it runs
+    # the cases one by one, and by the case's index from a pool of processes
+    # (except when the pool itself fails: then by position). Both as case numbers:
+    if controller.numProcess == 1:
+        return sorted({int(f) + first_case for f in failures})
+    return sorted({int(f) if int(f) >= first_case else int(f) + first_case for f in failures})
+
+
+# The folder, inside the batch folder, that the added cases run in: the
+# Controller empties its archive folder first, so it cannot run in the
+# batch folder itself. Hidden, so an interrupted addition leaves the folder
+# a batch (monte_carlo_results.folder_state ignores hidden entries).
+ADDING_FOLDER = ".adding-cases"
+# The provenance key that lists each addition (decision MC-49).
+ADDED_CASES_KEY = "added_cases"
+
+
+def _merge_message_file(old: Path, new: Path) -> None:
+    """Join the added cases' columns of a message file of Basilisk's data
+    writer (a pandas DataFrame, columns (runNum, varIdx)) to the batch's
+    file. Both are this tool's own output (security analysis S-04)."""
+    import pandas as pd
+
+    joined = pd.concat([pd.read_pickle(old), pd.read_pickle(new)], axis=1)  # noqa: S301 -- see docstring
+    joined = joined.loc[:, ~joined.columns.duplicated(keep="last")].sort_index(axis=1)
+    joined.to_pickle(old)
+
+
+def batch_case_count(archive_dir: str | Path) -> int:
+    """How many cases the batch in ``archive_dir`` has: the number of runs
+    its provenance records (``monte_carlo_settings``). Raises
+    :class:`MonteCarloError` when the folder holds no batch with one."""
+    archive_dir = Path(archive_dir)
+    sidecar = archive_dir / "archive.provenance.json"
+    if monte_carlo_results.folder_state(archive_dir) != "batch" or not sidecar.is_file():
+        raise MonteCarloError(f"{archive_dir} holds no Monte Carlo batch of this version to add cases to")
     try:
-        batch = collect_batch(scenario, archive_dir, mc_config.num_runs, failures, mc_config.seed)
+        record = json.loads(sidecar.read_text(encoding="utf-8"))
+        return int(record["monte_carlo_settings"]["num_runs"])
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise MonteCarloError(f"could not read the number of cases from {sidecar}: {exc}") from exc
+
+
+def add_cases(scenario: Scenario, archive_dir: str | Path, count: int, allow_scripts: bool = False,
+              scenario_file: dict | None = None, thread_count: int | None = None) -> list[int]:
+    """Add ``count`` cases to the batch of ``scenario`` in ``archive_dir``
+    (Monte Carlo plan C3, decision MC-49): cases N to N + ``count`` - 1,
+    where N is the batch's number of cases. Each draws what a batch of
+    N + ``count`` cases draws for it (:class:`_CaseOffsetController`), so
+    the bigger batch is the same as one run in one go, its seed (or
+    Basilisk's own seeding) included.
+
+    The batch must be of this scenario, unchanged: its provenance's
+    ``scenario_sha256`` is the scenario's. The cases run in
+    :data:`ADDING_FOLDER`; their run files move into the batch folder, the
+    message files are joined, and the summary and provenance are written
+    again for N + ``count`` cases. The provenance lists each addition
+    (:data:`ADDED_CASES_KEY`). Returns the failed cases of the whole batch.
+    """
+    if not (isinstance(count, int) and count >= 1):
+        raise MonteCarloError(f"the number of cases to add must be at least 1, got {count!r}")
+    archive_dir = Path(archive_dir)
+    first = batch_case_count(archive_dir)
+    if first + count > MAX_MONTE_CARLO_RUNS:
+        raise MonteCarloError(f"the batch would have {first + count} cases; at most {MAX_MONTE_CARLO_RUNS} are "
+                              "allowed")
+    record = json.loads((archive_dir / "archive.provenance.json").read_text(encoding="utf-8"))
+    if (record.get("monte_carlo_settings") or {}).get("sampling", "random") != "random":
+        raise MonteCarloError(f"the batch in {archive_dir} has a Latin hypercube design of its own number of runs: "
+                              "a case added would fall outside its strata; run a new batch with more runs")
+    if record.get("scenario_sha256") != output_provenance.scenario_sha256(scenario):
+        raise MonteCarloError(f"the batch in {archive_dir} was run from another scenario, or from this one before "
+                              "a change: cases can be added only to a batch of the scenario as it is")
+    _check_script_consent(scenario, allow_scripts)
+    mc_config = dataclasses.replace(scenario.monte_carlo, num_runs=first + count,
+                                    thread_count=thread_count or scenario.monte_carlo.thread_count)
+    old_failed = []
+    if monte_carlo_results.has_summary(archive_dir):
+        try:
+            old_failed = [int(run) for run in monte_carlo_results.load(archive_dir).failed]
+        except monte_carlo_results.MonteCarloResultsError:
+            old_failed = []  # the runs without their file count as failed in collect_batch
+    adding = archive_dir / ADDING_FOLDER
+    try:
+        if adding.exists():
+            shutil.rmtree(adding)
+        new_failed = _execute_batch(scenario, mc_config, adding, count, allow_scripts, first_case=first)
+        for path in sorted(adding.iterdir()):
+            if path.name == "MonteCarlo.data" or not path.is_file():
+                continue  # the batch keeps its own archived Controller
+            target = archive_dir / path.name
+            if re.fullmatch(r"run\d+\.(data|json)", path.name) or not target.exists():
+                path.replace(target)
+            elif path.suffix == ".data":
+                _merge_message_file(target, path)
+        shutil.rmtree(adding, ignore_errors=True)
+    except OSError as exc:
+        raise MonteCarloError(f"could not add the cases to {archive_dir}: {exc}") from exc
+    failures = sorted(set(old_failed) | set(new_failed))
+    try:
+        batch = collect_batch(scenario, archive_dir, first + count, failures, mc_config.seed)
         if batch.runs:
             monte_carlo_results.save(batch, archive_dir)
-    except Exception:  # noqa: BLE001 -- the batch itself ran; a summary problem must not lose that
-        _logger.exception("Monte Carlo batch finished, but its summary could not be written")
+    except Exception:  # noqa: BLE001 -- the cases ran; a summary problem must not lose that
+        _logger.exception("Monte Carlo cases added, but the summary could not be written")
+    new_record = archive_record(scenario, scenario_file, mc_config.seed, mc_config)
+    new_record["monte_carlo_settings"]["sampling"] = "random"
+    new_record[ADDED_CASES_KEY] = [*record.get(ADDED_CASES_KEY, []),
+                                   {"first_case": first, "count": count, "added_utc": new_record["created_utc"]}]
+    new_record["created_utc"] = record.get("created_utc", new_record["created_utc"])
     try:
-        output_provenance.write_sidecar(archive_dir / "archive", archive_record(scenario, scenario_file,
-                                                                             mc_config.seed, mc_config))
+        output_provenance.write_sidecar(archive_dir / "archive", new_record)
     except OSError as exc:
         raise MonteCarloError(f"could not write the batch's provenance in {archive_dir}: {exc}") from exc
     return failures
@@ -963,6 +1511,26 @@ def _drawn_values(params: dict[str, str], scenario: Scenario, mu: float) -> dict
             drawn[DENSITY_SCALE_LABEL] = float(json.loads(text))
             continue
         accessor, _, path = key.partition("().")
+        wheel_prefix = next((p for p in (WHEEL_BIAS_ACCESSOR_PREFIX, WHEELS_ACCESSOR_PREFIX)
+                             if accessor.startswith(p)), None)
+        if wheel_prefix is not None:
+            sc = by_accessor.get(accessor.replace(wheel_prefix, "get_spacecraft_", 1))
+            match = re.match(r"(?:ReactionWheelData|wheels)\[(\d+)\]\.", path)
+            wheels = _wheels_of(sc) if sc is not None else []
+            if match is not None and int(match.group(1)) < len(wheels):
+                what = "torque bias" if wheel_prefix == WHEEL_BIAS_ACCESSOR_PREFIX else "Coulomb friction"
+                drawn[f"{sc.name} wheel {wheels[int(match.group(1))].name} {what} [N*m]"] = float(json.loads(text))
+            continue
+        if accessor.startswith(FUEL_TANK_ACCESSOR_PREFIX):
+            sc = by_accessor.get(accessor.replace(FUEL_TANK_ACCESSOR_PREFIX, "get_spacecraft_", 1))
+            if sc is not None:
+                drawn[f"{sc.name} propellant mass [kg]"] = float(json.loads(text))
+            continue
+        if accessor.startswith(THRUSTERS_ACCESSOR_PREFIX):
+            sc = by_accessor.get(accessor.replace(THRUSTERS_ACCESSOR_PREFIX, "get_spacecraft_", 1))
+            if sc is not None:
+                drawn.update(_thruster_drawn(sc, path, np.asarray(json.loads(text), dtype=float)))
+            continue
         for prefix in _EFFECTOR_ACCESSORS.values():
             if accessor.startswith(prefix):
                 accessor = accessor.replace(prefix, "get_spacecraft_", 1)
@@ -982,6 +1550,9 @@ def _drawn_values(params: dict[str, str], scenario: Scenario, mu: float) -> dict
         elif path == "hub.omega_BN_BInit":
             for axis, rate in zip("xyz", value.ravel()):
                 drawn[f"{sc.name} rate {axis} [deg/s]"] = math.degrees(float(rate))
+        elif path == "hub.r_BcB_B":
+            for axis, offset in zip("xyz", value.ravel()):
+                drawn[f"{sc.name} centre of mass {axis} [m]"] = float(offset)
         elif path == "hub.sigma_BNInit":
             for index, component in enumerate(value.ravel(), start=1):
                 drawn[f"{sc.name} attitude MRP {index} [-]"] = float(component)
@@ -998,6 +1569,26 @@ def _drawn_values(params: dict[str, str], scenario: Scenario, mu: float) -> dict
                     drawn_value = nominal[element] + (drawn_value - nominal[element] + 180.0) % 360.0 - 180.0
                 drawn[f"{sc.name} {_ELEMENT_LABELS[element]}"] = float(drawn_value)
     return drawn
+
+
+_THRUSTER_PATH = re.compile(r"thrusterData\[(\d+)\]\.(MaxThrust|thrDir_B)$")
+
+
+def _thruster_drawn(sc, path: str, value: np.ndarray) -> dict[str, float]:
+    """The drawn value of one thruster (decision MC-45): its force error [%]
+    from the drawn ``MaxThrust``, or its misalignment [deg], the angle
+    between the drawn and the nominal direction."""
+    match = _THRUSTER_PATH.match(path)
+    thrusters = _thrusters_of(sc)
+    if match is None or int(match.group(1)) >= len(thrusters):
+        return {}
+    thruster = thrusters[int(match.group(1))]
+    if match.group(2) == "MaxThrust":
+        nominal = float(thruster.params["MaxThrust"])  # [N]
+        return {f"{sc.name} thruster {thruster.name} force error [%]": (float(value) / nominal - 1.0) * 100.0}
+    nominal_b = np.asarray(thruster.params["tHat_B"], dtype=float)
+    cosine = float(np.dot(value.ravel(), nominal_b) / np.linalg.norm(value) / np.linalg.norm(nominal_b))
+    return {f"{sc.name} thruster {thruster.name} misalignment [deg]": math.degrees(math.acos(min(1.0, cosine)))}
 
 
 def _run_params(archive_dir: Path, run: int) -> dict:
@@ -1040,8 +1631,9 @@ def collect_batch(scenario: Scenario, archive_dir: str | Path, num_runs: int,
             continue  # cut short by a cancelled batch (audit G3): counted as not finished
         raw.append({name: (np.asarray(messages[f"{name}.scState.r_BN_N"], dtype=float),
                            np.asarray(messages[f"{name}.scState.v_BN_N"], dtype=float)) for name in names})
-        drawn.append(_drawn_values(_run_params(archive_dir, run), scenario, mu))
         custom = retained.get("custom") or {}
+        drawn.append({**_drawn_values(_run_params(archive_dir, run), scenario, mu),
+                      **{str(key): float(value) for key, value in (custom.get(BURN_ERRORS_KEY) or {}).items()}})
         outcomes.append({str(key): float(value) for key, value in (custom.get(OUTCOMES_KEY) or {}).items()})
         units.update({str(key): str(unit) for key, unit in (custom.get(OUTCOME_UNITS_KEY) or {}).items()})
         data_files.append(data_file_hashes(custom.get(DATA_FILES_KEY) or {}))

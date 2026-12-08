@@ -200,5 +200,5 @@
   "mission_sequence": [],
   "fsw_exports": [],
   "description": "Velocity pointing with navigation errors. A 150 kg microsatellite on wheels keeps its body y axis along the velocity and z along the orbit normal; it has a star tracker, a gyro and a magnetometer.\n\nWhat to look at:\n- It starts tipped; the wheels turn it onto the velocity within about 10 minutes.\n- Navigation Error plots: each error random-walks within its bound (attitude 0.02 deg, rate 0.001 deg/s per axis).\n- The attitude plots show the truth: within about 0.07 deg of the velocity frame, more from the rate error than the attitude error.\n- The controller damps a rate that is not there: a rate error of w turns it by about 4 x P/K x w.\n- mag-1 (the MM200 of the device catalogue) reads the Earth's field, 19 to 50 uT over the orbit.\n\nTry changing:\n- Untick Navigation error: the pointing error drops below 0.01 deg.\n- Rate step 0.0005 and bound 0.005 deg/s: the pointing error grows to about 0.25 deg.\n- Eccentricity 0.05: velocity pointing then leaves the local vertical by the flight-path angle.\n\nNote:\n- The errors are illustrative, of the order a star tracker, a gyro and a GNSS receiver give; seed 41 repeats them.",
-  "schema_version": 8
+  "schema_version": 9
 }

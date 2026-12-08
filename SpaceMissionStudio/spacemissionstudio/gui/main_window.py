@@ -480,12 +480,17 @@ class MainWindow(QMainWindow):
         # focused field. Explain (what the scenario does) is the Scenario
         # tree's first node, Overview (M4b).
         self.inspector_widget = InspectorWidget()
+        window = weakref.ref(self)  # not the window itself: a closed window must not stay alive through its panel
+        self.inspector_widget.source_provider = lambda: (window()._inspector_sources() if window() is not None
+                                                         else (None, []))
         self.side_dock = self._make_dock("Inspector", "inspectorDock", self.inspector_widget)
         # How a computed number was reached (transparency plan, Phase 4b): a
         # tab beside the Inspector, hidden until a page's Show calculation.
         self.calculation_panel = CalculationPanel()
         self._trace_panel_used = False  # the first "How was this computed?" shows the Inspector too
-        self.calculation_dock = self._make_dock("Calculation", "calculationDock", self.calculation_panel)
+        # The Trace panel (decision TR-22, slice TR-R1a-26): the Calculation panel's new name; its object name stays,
+        # so a saved layout still places it.
+        self.calculation_dock = self._make_dock("Trace", "calculationDock", self.calculation_panel)
         self.tabifyDockWidget(self.side_dock, self.calculation_dock)
         for page in (self.budget_widget, self.lifetime_widget, self.mission_dashboard_widget, self.results_overview,
                      self.event_timeline_widget, self.results_widget, self.budgets_views, self.thermal_widget):
@@ -947,14 +952,15 @@ class MainWindow(QMainWindow):
                 self._on_dock_toggled)
         add("view.explain", "E&xplain", self._on_page_action, category="View", area="global",
             tip="What the scenario does: Scenario › Overview.").setData(self.scenario_explainer_widget)
-        add("view.calculation", "&Calculation", None, category="View", area="global",
-            action=self.calculation_dock.toggleViewAction(), keywords=("how computed", "trace"),
-            tip="Show or hide the Calculation panel: how a computed number was reached.").triggered.connect(
+        add("view.calculation", "&Trace", None, category="View", area="global",
+            action=self.calculation_dock.toggleViewAction(),
+            keywords=("how computed", "calculation", "why", "equation", "source", "provenance"),
+            tip="Show or hide the Trace panel: how a computed number was reached.").triggered.connect(
                 self._on_dock_toggled)
         add("view.how_computed", "How Was This &Computed?", self.explain_focused, category="View", area="global",
             shortcut=trace_affordance.SHORTCUT,
             keywords=("why", "trace", "how computed", "equation", "source", "provenance", "calculation"),
-            tip="How the focused number was computed: its trace in the Calculation panel.")
+            tip="How the focused number was computed: its trace in the Trace panel.")
         add("view.problems", "&Problems", None, category="View", area="global",
             action=self.problems_dock.toggleViewAction(), shortcut="Ctrl+J",
             tip="Show or hide the Problems panel: what does not validate.").triggered.connect(
@@ -1020,6 +1026,9 @@ class MainWindow(QMainWindow):
             shortcut=[QKeySequence("F1")] + [k for k in QKeySequence.keyBindings(
                 QKeySequence.StandardKey.HelpContents) if k.toString() != "F1"],
             tip="Opens the user manual shipped with the app (works offline).")
+        add("help.how_computes", "How SpaceMissionStudio &Computes", self.on_how_computes, category="Help",
+            area="help", keywords=("why", "trace", "how computed", "equation", "source", "provenance", "model"),
+            tip="The way from a scenario to a number: the scenario, the build, the run, the results (a help page).")
         self.shortcuts_action = add("help.shortcuts", "&Keyboard Shortcuts", self.on_keyboard_shortcuts,
                                     category="Help", area="settings", shortcut="Ctrl+/",
                                     tip="Lists the keyboard shortcuts (Settings › Keyboard).")
@@ -1366,6 +1375,26 @@ class MainWindow(QMainWindow):
             if not self.data_panel_widget.select_file(ref.name):
                 self.statusBar().showMessage(f"Reference data file: {ref.name}")
 
+    def _offer_trace_tip(self) -> bool:
+        """After a run, the tip on traces: once per user (Settings ›
+        Appearance › Tips brings it back; slice TR-R1a-27)."""
+        from .settings_page import TRACE_TIP, set_trace_tip_shown, trace_tip_shown
+
+        if trace_tip_shown():
+            return False
+        set_trace_tip_shown(True)
+        show_toast(self, TRACE_TIP, kind="info", duration_ms=6000)
+        return True
+
+    def _inspector_sources(self) -> tuple:
+        """The Inspector's source chain needs (TR-R1a-21): the scenario as
+        edited, and the change history of its file (none for a new one)."""
+        from .. import history
+
+        scenario = self.scenario_editor.draft_scenario()
+        entries = history.read(self._current_path)[0] if self._current_path else []
+        return scenario, entries
+
     def _open_field(self, path: str) -> None:
         """A trace's field: its page in the Scenario area, its widget shown
         and focused. A field that a trace names from its spacecraft
@@ -1396,6 +1425,16 @@ class MainWindow(QMainWindow):
         text = " ".join([explanation.title] + ([trace.quantity, trace.id] if trace is not None else []))
         return next((name for name in spacecraft
                      if re.search(rf"(?<![\w.-]){re.escape(name)}(?![\w-])", text)), "")
+
+    def on_how_computes(self) -> bool:
+        """Help › How SpaceMissionStudio Computes (slice TR-R1a-26): the help
+        page from scenario to number, in a Help window."""
+        from ..engine.equations import HOW_COMPUTES_DOCS
+
+        shown = self.open_model_page(HOW_COMPUTES_DOCS)
+        if shown:
+            self._model_dialog.setWindowTitle("How SpaceMissionStudio computes")
+        return shown
 
     def open_model_page(self, docs: str) -> bool:
         """Open model page (gui.calculation_panel): the bundled model page
@@ -1672,6 +1711,9 @@ class MainWindow(QMainWindow):
             return
         if key == "ccsds_orbits":
             self.on_export_ccsds_orbits()
+            return
+        if key == "calculation_report":  # made on the Exports page itself
+            self.exports_page.report_button.setFocus()
             return
         if key in ("monte_carlo_csv", "monte_carlo_report") and \
                 self.results_views.indexOf(self.monte_carlo_results_widget) < 0:
@@ -2788,6 +2830,7 @@ class MainWindow(QMainWindow):
         self.stale_results_banner.hide()
         self.results_widget.set_result(None)
         self.results_overview.set_run(None)
+        self.exports_page.set_run(None)
         self.mission_dashboard_widget.set_result(None)
         self.mission_output_widget.clear()
         self.event_timeline_widget.set_result(None)
@@ -2808,6 +2851,8 @@ class MainWindow(QMainWindow):
         self.results_overview.set_run(result, record.name,
                                       result.provenance.to_dict() if result.provenance is not None else None,
                                       record.scenario)
+        self.exports_page.set_run(result, record.name)  # its calculation report (TR-R1a-25)
+        self._offer_trace_tip()
         self._refresh_compare_tab()
         case = getattr(self, "_last_run_case", None)
         mode = ("SIL" if getattr(self, "_last_run_sil", False) else f"Monte Carlo case {case[1]}" if case is not None
@@ -3687,6 +3732,8 @@ class MainWindow(QMainWindow):
             self._set_model_analyses_tab(self._last_run_scenario, result)
             self.thermal_widget.set_run(self._last_run_scenario, result, self._scenario_dir())
             self.plan_widget.set_run(self._last_run_scenario, result, self._scenario_dir())
+            # Trace inputs at this time (TR-R1b-16): the run again needs the scenario as run.
+            self.calculation_panel.set_run(self._last_run_scenario, result, self._scenario_dir())
 
         def shown() -> None:
             if stay_in_3d:

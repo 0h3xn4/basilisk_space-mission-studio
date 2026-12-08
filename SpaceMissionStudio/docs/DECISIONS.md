@@ -8940,6 +8940,207 @@ Design `docs/developer/transparency-design.md` sections 5.4 and 7.
   and the Timeline's count of events. **Why:** a number added to a page
   later fails the test until it has the action or a reason, as
   `test_field_editability.py` does for the fields.
+- **Decision TR-32: field paths are tags with scopes.**
+  `gui/field_paths.py` keeps a widget's path in a dynamic property.
+  `tag(widget, path)` marks a widget that edits a field;
+  `scope(widget, path)` marks a container that holds one record or dict
+  (`spacecraft[0]`, `sensors[1]`, `params`). `path_of(widget)` joins the
+  scopes of the ancestors and the widget's own tag; the line edit of a
+  spin box gives the spin box's path. A path is written as the JSON is
+  read: keys with dots, list indices in brackets, the keys of a
+  `params` dict as keys (`sensors[0].params.nHat_B[2]`). `ParamForm`
+  is a scope at the dict that it edits (`params`, `fsw_params`,
+  `control_params`), tags each row's value and its tick with the key,
+  the boxes of a vector with `[0]` to `[2]`, and the Advanced box with
+  the dict itself. `InlineForm` makes the form of row `n` a scope at
+  `<list>[n]`. **Why:** a form that is built again for another row or
+  another kind gets the right paths without a register to update, and
+  a form placed in a page later gets the page's scope for free. The
+  scope of a spacecraft and of the other hand-made forms comes with
+  TR-R1a-19; until then a generic form's path is relative to its list,
+  and `tests/gui/test_field_paths.py` matches it to the end of the
+  changed field.
+- **Decision TR-33: the Scenario editor's forms first; three areas in
+  TR-R1a-19b.** Each hand-made form has a table of its widget
+  attributes and their fields (`_FIELD_PATHS` of the spacecraft form;
+  the existing `_FIELD_WIDGETS` and `_FIELDS` tables of the station,
+  environment, scenario, Monte Carlo and propellant budget forms) and
+  `field_paths.tag_fields` applies it; the spacecraft form applies it
+  again after each section it builds. A widget whose field depends on
+  another choice is tagged again on that choice (the anomaly's box, a
+  requirement's limit). The Scenario editor makes each spacecraft and
+  station page the scope `spacecraft[i]` or `ground_stations[i]`; a
+  device or Monte Carlo list is the scope of its list, its Add and
+  Remove are tagged with the list itself, and `InlineForm` adds `[n]`.
+  The generic `RecordForm` of Operations tags each row with its key, and
+  each thermal `RecordTable` is tagged with its list. Two rules make
+  this fit: only scopes make a path's prefix (a checkable group is the
+  optional record's field and holds that record's fields), and a scope
+  asked for its own path gives the record's path. The test accepts a
+  change to other fields of the same record (a kind resets its
+  parameters), the record itself (an optional field's tick adds it), and
+  two couplings by name (a reaction wheel's bias row; a renamed
+  activity type). The 3D model editor, the Budgets area and the mission
+  sequence editor hold about 150 more fields; they are slice
+  TR-R1a-19b, and `LATER` in `tests/gui/test_field_paths.py` names
+  their nine pages. **Why:** the Inspector of TR-R1a-20 needs the
+  spacecraft's fields first, and the three areas are separate windows
+  or pages with their own builders; one slice would have held them all
+  for about twice its estimate.
+- **Decision TR-34: the Inspector's field sheet.** `schema/fields.py`
+  gets `parse_path` and `field_at(path, root)`: the record class that
+  holds the field, its `FieldInfo`, a `params` key, a vector's index and
+  the unit (`unit_of`: the "[unit]" of the help, else the field name's
+  ending, as `tests/field_probe.py` reads it). For a widget with a path,
+  the Inspector shows a `ValueSheet` "Scenario field" with Field, Value,
+  Default, Allowed, Help and Docs, units in their column; it hides its
+  own Value, Allowed and Help rows, and keeps the Field row. The value
+  is the box's text without its suffix. A `params` key has no default in
+  the schema; its help is the form's tooltip. The docs page is the
+  record's section of the generated field reference
+  (`compliance/docs/ICD_scenario_fields.md`), named as text. A path
+  that the scenario does not resolve is tried from a spacecraft: a
+  spacecraft dialog outside the Scenario editor gives paths from its
+  record. **Why:** `field_help.json` and the field reference already hold
+  the facts; the sheet follows design rule 4 (a value per row with its
+  unit), and the Help viewer bundles the User Manual and the model pages
+  but not the ICD, so a link would open nothing.
+- **Decision TR-35: the Inspector's source chain.**
+  `history.source_chain(scenario, path, entries)` gives (step, text)
+  rows, oldest first: Origin (the `PresetRecord` that holds the value,
+  else the `ImportRecord`, else the scenario file), Edited (the newest
+  `edit` or `override` entry of the change history for the value), Computed
+  or Overridden (its `ValueMark`) and Part of (the spacecraft or
+  station). `schema.scenario.named_value_path` turns a form's path (items
+  by index) into the marks' and the history's path (items by name). The
+  window gives the Inspector the scenario as edited and the history of
+  its file through a provider that holds the window by a weak reference;
+  the Inspector reads it after the focus event, not inside it. A project
+  parameter is not a source of a scenario field (the parameters are the
+  models' own, on Scenario › Assumptions), so the chain has no such
+  step, and a template is "the scenario file": a scenario does not
+  record the template it came from. **Why:** each source is already a
+  record of the scenario or of its history; a strong reference to the
+  window from its own panel kept a closed window alive and crashed
+  `tests/gui/test_workspace.py`.
+- **Decision TR-36: the Inspector's short trace.** For a selected
+  widget that is not a form field, the Inspector asks the nearest widget
+  with the action (`trace_affordance.owner_of`) for its explanation. With
+  one, it shows a value sheet titled with the quantity: Value (with the
+  unit), Equation, then the inputs as the Trace panel's rows
+  (`calculation_panel.quantity_row`), and a note naming `Ctrl+Shift+I`
+  for the full trace. Without one, it keeps its empty state. **Why:** the
+  provider of the action is the one source of a number's trace; the
+  sources, lineage, intermediates and notes stay in the Trace panel, the
+  full view.
+- **Decision TR-37: trace.json, format 1.** `engine/trace_export.py`
+  writes one JSON object: `trace_format` 1, the run summary's `figures`
+  (key, label, unit, value, the trace record of version 2 and the
+  related traces), the `lineage` of every series by name, and the
+  catalogue entries that the traces name (`equations.used`). Its JSON
+  schema is the module's `SCHEMA`; `problems` checks a record against
+  the keywords the schema uses, so no validator package is added. A
+  non-finite number is written as null. `run --out-dir` writes it after
+  the events (it counts as a file of this run); `reproduction.export_bundle`
+  writes it as the app's bundle; `run_store.save` writes it in the run's
+  folder (a failure there is logged and the run is saved without it),
+  and `load_result` sets the result's lineage from it. A folder without
+  the file gives no lineage: the views make it again from the series'
+  names, as before, else say "not recorded". The golden files are not
+  changed: they hold the engine's outputs, not the run folder's file
+  list. A project file with results takes every file of the run's
+  folder, so it holds `trace.json` too; `tests/test_project_file.py`
+  lists it among the run's files (ICD 5.3.1.4 says so). **Why:** the
+  design's section 5.5; one record of the figures, the series and the
+  equations lets a reader check a run without the app.
+- **Decision TR-38: trace.json from the app.** **Export all** writes
+  `trace.json` in its worker, after the CSV files and before
+  `provenance.json` (which stays the last file, as a test waits for
+  it), with the run's events, as `run --out-dir` does. The app's run
+  save is the run store's (`run_history` calls `run_store.save`, which
+  writes it since TR-R1a-23) and the bundle is
+  `reproduction.export_bundle`'s, so `gui/run_worker.py` does not
+  change. The Exports page's rows of Export all and the bundle name the
+  file. `tests/gui/test_plot_workspace.py`'s Export all test lists one
+  more file (`docs/ui/TEST_CHANGES.md`). **Why:** one writer for the
+  file; the app's exports hold what the command line's run folder holds.
+- **Decision TR-39: the calculation report.** `engine/trace_report.py`
+  turns the `trace.json` record (`trace_export.build`) into a list of
+  blocks (headings, paragraphs, the equation as code, tables) and
+  renders it twice: Markdown, and one HTML page with an inline style
+  sheet, no script and no reference to fetch. It holds the run's
+  versions, then per figure the value, the equation, its catalogue entry
+  and model page, the reference, the model, the inputs and
+  intermediates (name, symbol, value, unit, source) and the notes, then
+  the lineage table. `run --out-dir DIR --explain` writes both files
+  (the `--explain` text is printed as before); the Exports page has a
+  **Calculation report...** button for the run the window shows, which
+  writes in a worker and logs the export (a new row of the table). The
+  report is not a PDF: the app has no PDF writer, and the HTML prints.
+  **Why:** one source (the record) for the file and the report keeps
+  them equal; Markdown suits a repository, HTML a reviewer.
+- **Decision TR-40: discoverability, names and the help page.** The
+  dock's title and the View command's label are "Trace" (decision
+  TR-22); the command id `view.calculation` and the dock's object name
+  `calculationDock` stay, so a saved layout and the shortcuts keep
+  working. View › Trace takes the palette words "calculation", "why",
+  "equation", "source" and "provenance"; How Was This Computed? had
+  them (TR-21). The help page is a model page,
+  `docs/models/how-spacemissionstudio-computes.md`, so `sync_help.py`
+  bundles it with the others and the Help window opens it as it opens a
+  model page; **Help › How SpaceMissionStudio Computes**
+  (`help.how_computes`) opens it with its own title. The User Manual,
+  the model pages and the feature-access page say "Trace panel". Two
+  GUI tests reach the panel by its new name (`docs/ui/TEST_CHANGES.md`).
+  **Why:** one place for help pages; the panel's name says what it
+  shows.
+- **Decision TR-41: first use of the trace.** The Mission guide's
+  steps end with "6. Trace" (badge "After a run"); its text names the
+  Run length card of Results › Overview, which every run has, with the
+  open scenario's own duration in hours, so the step changes with the
+  scenario and no template's description changes (design section 9:
+  their hashes stay). Each label stays within 160 characters. After a
+  run the window shows one toast with the design's words, once per user:
+  `tips/trace_tip_shown` in `~/.spacemissionstudio/settings.ini`
+  (`settings_page.trace_tip_shown`). Settings › Appearance has a
+  **Tips** check box that shows it again after the next run. **Why:**
+  the run length is the one number every run shows; a setting per user,
+  not per scenario, as the design asks.
+- **Decision TR-42: the documents of R1a.** The how-to is
+  `docs/user-manual/trace-a-number.md`, listed in the how-to index and
+  in `tests/test_writing_style.py` (with the help page of TR-R1a-26).
+  The User Manual's section 7 ends with "Trace a number", which links to
+  it. The feature-access page has four more rows (the field sheet, the
+  source sheet, the calculation report, `trace.json`). The definition of
+  done's walkthrough says how R1a opens each output and has three more
+  rows (a plot point, a scenario field, the whole run). The catalogue's
+  model-page anchors needed no change: R1a-18 to -28 add no catalogue
+  entry, and `tests/test_equations.py` passes. The timing with testers
+  of design section 5.6 is human action H14 in
+  `compliance/human_actions.md`. With TR-R1a-28, R1a is done except
+  TR-R1a-19b (decision TR-33). **Why:** one task page for the user; the
+  records that list features and checks say what R1a added.
+- **Decision TR-43: field paths of the model editor, the Budgets area
+  and the sequence.** The mission sequence's step form has a table
+  (`_STEP_FIELDS`: `kind`, `label` and the `params` keys of each kind);
+  the form shown is the scope of its step's path
+  (`mission_sequence[2].children[0]`), and the step tree and its buttons
+  edit `mission_sequence`. The Budgets area is the scope
+  `spacecraft[i].budgets` of the spacecraft it shows; each
+  `EditableTable` is tagged with its list (the power settings with the
+  section itself, as they mix its own fields), and each empty state's
+  button with what it adds. The 3D model editor's paths are the
+  spacecraft's, as its OK applies them (`model.parts[0].mass_kg`,
+  `sensors[1].mount.part`, `rf_link.antenna_mount.part`): the part form
+  is tagged from its `part_widgets`, the equipment form is the scope of
+  the row's record with its mount's fields under `mount` (or
+  `antenna_mount`), the material form the scope of the material picked.
+  The test remembers each widget's path when it finds it, as a form
+  that its edit rebuilds (a part's name) loses the widget, and accepts
+  two more couplings by name (a renamed material, a renamed part).
+  `LATER` is empty: every field that `test_field_editability.py`
+  reaches has a tag. **Why:** the same rules as TR-33, so one test covers
+  every form.
 
 ## The project file, PROJ-03: the command line and the ICD (2026-12-07)
 
@@ -9192,6 +9393,464 @@ The owner changed the release rule of the unattended backlog run on
   TR-8), and a weekly run does only a few of them. With the old rule no weekly run
   could release before all of them were done.
 
+## Trace every number, slices TR-R1b-14 to TR-R1b-17: the deep trace (2026-12-07)
+
+Design `docs/developer/transparency-design.md` sections 5.3 item 6 and
+9.1. The numbers TR-60 to TR-69 are kept for these slices: the slices
+of R1a and R1b in other branches take the numbers after TR-31.
+
+- **Decision TR-60: what the deep trace runs again, and what it
+  refuses.** `engine/deep_trace.py: inputs_at(scenario_as_run,
+  provenance, series, t_s)` takes the recorded `TimeSeries` itself: it
+  holds the sample to compare. The time goes to the nearest sample.
+  The run is built with `build(initialize=False)`.
+  - Each output message that the snapshot connects to the series'
+    module gets a recorder (every task step, in the module's task).
+  - Each model gets the seed of the provenance's `rng_seeds`, under the
+    key that `seeds.assign_rng_seeds` gives it.
+  - A hub's drag and SRP effectors are modules of the task with their
+    own inputs. They count as part of the hub. So the atmosphere, the
+    wind, the eclipse and the Sun are inputs of the state.
+  - The run goes to the sample in 20 parts through `_execute_until`, as
+    the run did, with progress and cancel.
+  - The sample agrees when each column is within 1e-6 of the series'
+    largest magnitude (TR-3, as `reproduction.compare_series`).
+  - A series that no Basilisk module writes is refused with the reason.
+    A series computed after the run has its point trace. A series that a
+    SpaceMissionStudio module logs gets its decision log in R5.
+  - A Mission Sequence is refused: its commands change the simulation
+    while it runs. A Monte Carlo case is refused: its dispersed values
+    are set on the built simulation, not in the scenario as run.
+
+  **Why:** the series and the provenance are what the app holds for a
+  run. The recorded seeds make a noisy sensor's sample agree: a test
+  changes one seed, and the sample no longer agrees. Templates 01, 07
+  and 22 agree to 0.0 on this computer.
+- **Decision TR-61: payloads field by field, and the first segment of a
+  long run.**
+  - The fields of a payload are the attributes of the SWIG object that
+    `read()` gives, in alphabetical order. `this`, `thisown` and the
+    methods are left out.
+  - A field's value comes from the recorder at the sample: the recorder
+    has an attribute per field. The run stopped at the sample. So a
+    field that the recorder does not give is read from the message, with
+    a note.
+  - A value that is not a number, a text or a nested list of numbers is
+    its `repr`, with a note that names its type.
+  - A payload field has no unit in Basilisk's message definitions. The
+    deep trace gives none and does not guess one.
+  - A long run (`engine.long_run`) is a chain of simulations. A sample
+    in its first segment is traced on that segment, built as
+    `run_segmented` builds it, with a note. A sample past the end of the
+    first segment is refused with the reason (design 9.1). A later
+    segment starts from the state carried from the one before, not from
+    a build of the scenario as run.
+
+  **Why:** the payload as Basilisk holds it, with no conversion. The
+  first segment is the only one that a build of the scenario as run
+  gives again.
+- **Decision TR-62: Trace inputs at this time, in the Calculation
+  panel.** The button is under the lineage of a trace of one recorded
+  sample (`point.recorded_sample`) of a Basilisk series. It shows only
+  for the run that the window last ran (`CalculationPanel.set_run`,
+  with the scenario as run). The sample's value must equal the value in
+  that run, else another run is shown and the button stays hidden.
+  - `run_worker.DeepTraceWorker` runs the deep trace. A progress bar and
+    **Cancel** show beside the button while it runs.
+  - The result is a value sheet of the sample: module, time, recorded,
+    run again, difference and agreement, in words. Each upstream message
+    is a value sheet titled with its name. Its first row is the payload
+    type, with the inputs it feeds on the line under it; each field
+    follows. A vector
+    shows one element per line, a matrix row after row, so that the
+    sheet fits the 320 px dock. A field's note is the line under it.
+  - A sample that does not agree gets a warning in a `NoteList`. A
+    refusal or a cancel is one line of text under the button.
+  - **Copy JSON** and **Export...** hold the deep trace under
+    `deep_trace`. Another trace shown cancels a deep trace that runs,
+    and its result is not shown.
+
+  **Why:** a run opened from disk has no scenario as run in the window
+  yet, and a deep trace of the wrong run would mislead. The value check
+  costs nothing. A payload has no units, so each field's unit column
+  stays empty.
+
+## Monte Carlo phase C, item 2: maneuver execution errors, MC-C1a (2026-12-07)
+
+The second dispersion of C1 by the owner's order (MC-36), the backlog
+item MC-C1a. The spike is §6.2 of
+[`developer/monte-carlo-plan.md`](developer/monte-carlo-plan.md). The
+work ran without questions. Schema step 8 to 9. The golden files are
+byte-identical.
+
+- **Decision MC-42: the Mission Sequence draws each burn's errors from
+  a seed that the batch draws.**
+  - Two quantities per spacecraft: `burn_magnitude_error` [%], added to
+    the size of the commanded delta-V (`normal`: mean, 1-sigma,
+    optional bounds; `uniform`: bounds); `burn_direction_error` [deg],
+    the 1-sigma of a normal turn about each of the two axes across the
+    commanded direction (`normal` only, spread only, mean 0). They act
+    on every executed `maneuver` and `lambert_transfer` of the
+    spacecraft. **Why:** the two classic execution errors of an
+    impulsive burn (size and pointing); a percentage holds for burns of
+    any size. A uniform direction error is not offered: a uniform angle
+    about each axis has no physical reason, and a uniform cone needs a
+    second parameter.
+  - The Controller draws one seed per run and quantity
+    (`engine.monte_carlo._BurnErrorSeed`, one `random.randint(0,
+    2**32 - 1)`, as Basilisk draws a model's `RNGSeed`) on
+    `sim.get_burn_errors_<name>()`. The Mission Sequence draws the
+    errors of each burn it executes from NumPy's `default_rng` of that
+    seed, in the order of execution (`engine.burn_errors`). **Why:** the
+    Controller sets values before the run and cannot reach a command; a
+    burn in a `while` runs a number of times that is not known before
+    the run. The seed is in `run<N>.json`, so the batch seed draws it
+    again and a case run again flies the same errors (tests in
+    `tests/test_monte_carlo.py`). Magnitude and direction have their own
+    streams: adding a direction error does not change the magnitude
+    errors.
+  - A Lambert transfer is solved from the true state, then flown with
+    the errors. **Why:** the error is of the execution, not of the
+    guidance; a guidance error is a navigation error, not built here.
+  - A normal magnitude error without bounds is held at -100 % or above.
+    Bounds below -100 % and a mean at or below -100 % are refused.
+    **Why:** below -100 % the burn turns round, which no thruster does.
+  - A burn of zero delta-V stays zero but takes its draws. **Why:** the
+    burns after it keep their errors when a burn is set to zero.
+  - A plain run, and a batch without a burn error, fly every burn as
+    before: `MissionEngine` changes a burn only when
+    `service.burn_errors` names its spacecraft. The golden files do not
+    change.
+- **Decision MC-43: the schema and its checks** (schema 9).
+  - Refused, never drawn and ignored (`Scenario.validate`,
+    `schema.scenario.burn_error_refusal`; the engine checks again when
+    it builds the dispersion): a spacecraft without an enabled burn in
+    the Mission Sequence (a burn inside an enabled `if` or `while`
+    counts); two errors of one quantity for one spacecraft.
+  - Schema step 8 to 9, version only, as the steps to 6, 7 and 8. The 47
+    templates change only on their `schema_version` line;
+    `tests/data/scenario_hashes.json` is recorded again (94 values);
+    `docs/changes.md` says why. A version 9 file does not open in 2.20.0;
+    a build at version 8 also refuses the quantities by name. The later
+    dispersions of phase C (MC-C1b to MC-C1d) go into the same version 9
+    while it is not released. **Why:** one step per release is enough
+    for "an older version refuses an unknown quantity"; no file at
+    version 9 exists outside this branch.
+- **Decision MC-44: where the errors show.**
+  - The drawn values of each run are the errors of each burn it
+    executed: `<name> burn <n> magnitude error [%]` and `<name> burn <n>
+    direction error [deg]` (the angle between the commanded and the
+    executed direction), n from 1 in the order of the run. They come
+    from the run's retained data (`spacemissionstudio_burn_errors`), not
+    from `run<N>.json`, which holds only the seeds. Only a batch with a
+    burn error retains the key: Basilisk's data writer makes one file of
+    each key, `spacemissionstudio_burn_errors.data`, which is a batch file
+    now (`monte_carlo_results.BATCH_FILE_PATTERNS`). A batch without one
+    writes the files it wrote before. They reach the batch
+    summary, the Runs table and its CSV, the statistics, the sensitivity
+    and the report like every drawn value. A run that executed fewer
+    burns has no value for the others; a crashed run has none.
+    **Why:** a seed means nothing to an engineer; the errors do.
+  - GUI (Scenario › Monte Carlo): the two quantities are in the list,
+    with their units (% and deg) and help; a burn error the user picks
+    starts at no error. The command line and the API list no quantities,
+    so they do not change.
+  - No template gets the dispersion. **Why:** every golden file stays
+    byte-identical. A template can show it later.
+
+## Monte Carlo phase C, item 3: thruster force and misalignment, MC-C1b (2026-12-07)
+
+The third dispersion of C1 (MC-36), the backlog item MC-C1b. The spike
+is §6.3 of [`developer/monte-carlo-plan.md`](developer/monte-carlo-plan.md).
+The work ran without questions. The scenario file stays at version 9
+(MC-43). The golden files are byte-identical.
+
+- **Decision MC-45: one force error and one misalignment per thruster.**
+  - `thruster_force_error` [%] (`normal`: mean, 1-sigma, optional
+    bounds; `uniform`: bounds) and `thruster_misalignment` [deg]
+    (`normal`, spread only) on a spacecraft. Each thruster of the
+    spacecraft draws its own value once per run: one Basilisk dispersion
+    per thruster. **Why:** the errors of a real thruster set are
+    independent from thruster to thruster and fixed during a run.
+  - The force error sets `MaxThrust` of the thruster's `THRSimConfig` to
+    the nominal times `1 + e / 100`. **Why:** the force and the fuel
+    tank's mass flow then change together and the specific impulse is
+    kept. Basilisk's `thrusterMagDisp` scales the force only, so a
+    stronger thruster would burn no more propellant.
+  - The misalignment turns `thrDir_B` about the two axes across the
+    nominal direction, each angle normal with mean 0. **Why:** the same
+    model as the burn direction error (MC-42). Basilisk's
+    `NormalThrusterUnitDirectionVectorDispersion` takes its turn axis
+    from the positive octant only.
+  - The draws come from `random`, in the Controller's order, so the
+    batch seed reproduces them. The drawn values are in `run<N>.json`
+    and are the labels `<name> thruster <thruster> force error [%]` and
+    `<name> thruster <thruster> misalignment [deg]` (the angle to the
+    nominal direction).
+  - The flight software keeps the nominal values: its
+    `THRArrayConfigMsg` was copied from the factory before the draw.
+    **Why:** a real flight software does not know the error of its
+    thrusters.
+  - Refused, never drawn and ignored (`schema.scenario.thruster_error_refusal`,
+    and again in the engine): a spacecraft whose run builds no thrusters
+    (`thrusters_built`: thruster actuators and an `fsw_mode`, and
+    `momentum_dumping` with reaction wheels); two errors of one kind; a
+    force error on a thruster with `thrBlowDownCoeff`, whose thrust
+    follows the tank pressure, not `MaxThrust`.
+  - The service keeps the effector on the spacecraft's handle
+    (`thruster_effector`); nothing else in a run changes.
+
+## Monte Carlo phase C, item 4: reaction-wheel friction and bias, MC-C1c (2026-12-07)
+
+The fourth dispersion of C1 (MC-36), the backlog item MC-C1c. The spike
+is §6.4 of [`developer/monte-carlo-plan.md`](developer/monte-carlo-plan.md).
+The work ran without questions. The scenario file stays at version 9
+(MC-43). The golden files are byte-identical.
+
+- **Decision MC-46: a Coulomb friction and a torque bias per wheel.**
+  - `wheel_coulomb_friction` [N*m] and `wheel_torque_bias` [N*m]
+    (`normal`: mean, 1-sigma, optional bounds; `uniform`: bounds) on a
+    spacecraft. Each wheel draws its own value once per run, from
+    `random` in the Controller's order (one Basilisk dispersion per
+    wheel), so the batch seed reproduces them.
+  - The friction is the drawn value itself: it replaces the wheel's
+    configured `fCoulomb` in its `RWConfigPayload`
+    (`ReactionWheelData[i]`, the factory's own object). It cannot be
+    below 0: bounds and a mean below 0 are refused, and a normal draw
+    without bounds is held at 0 or above. **Why:** the drawn value is the
+    one the Runs table shows; a friction is a magnitude. The static and
+    the viscous friction are not dispersed: no template has them.
+  - The bias is a constant torque added to the wheel's commanded torque
+    by `engine.wheel_torque_bias.WheelTorqueBias` (priority 21), between
+    the command (`rwMotorTorque`, or the magnetic momentum management)
+    and the wheel effector. **Why:** Basilisk 2.12.0 has no motor torque
+    bias; the command message is the one place every control path of the
+    wheels shares. The wheels still clip the biased torque to `u_max`.
+    The module writes a new payload, so the flight software's own command
+    (and every recorder of it) stays unbiased.
+  - The service builds the bias module only for a batch with the bias
+    (`SimulationService(wheel_torque_bias=(...))`), and so does a case
+    run again. A plain run, and a batch without the bias, build the
+    wheels as before.
+  - Refused, never drawn and ignored (`schema.scenario.wheel_error_refusal`,
+    and again in the engine): a spacecraft without reaction wheels that
+    fly (`reaction_wheel` actuators and an `fsw_mode`); two errors of one
+    kind.
+  - Labels: `<name> wheel <wheel> Coulomb friction [N*m]` and `<name>
+    wheel <wheel> torque bias [N*m]`, from `run<N>.json`.
+
+## Monte Carlo phase C, item 5: propellant load and centre of mass, MC-C1d (2026-12-07)
+
+The last dispersion of C1 (MC-36), the backlog item MC-C1d. The spike is
+§6.5 of [`developer/monte-carlo-plan.md`](developer/monte-carlo-plan.md).
+The work ran without questions. The scenario file stays at version 9
+(MC-43). The golden files are byte-identical. Item C1 of phase C is
+complete.
+
+- **Decision MC-47: the fuel tank's starting load and an offset of the
+  hub's centre of mass.**
+  - `propellant_mass_kg` [kg] (`uniform`: bounds; `normal`: mean,
+    1-sigma, optional bounds) is the drawn starting load itself, on the
+    `propMassInit` of the spacecraft's `FuelTankModelUniformBurn`
+    (Basilisk's `UniformDispersion`/`NormalDispersion`). Bounds and a
+    mean outside 0 to the tank's capacity are refused; a normal draw
+    without bounds is held there. **Why:** the same meaning as
+    `dry_mass_kg` (the drawn value, not an offset); a load outside the
+    tank has no meaning.
+  - It needs a `fuel_tank` that the run builds (thrusters that fly). The
+    station-keeping and constant-thrust propellant is not dispersed.
+    **Why:** that propellant is a number in the app's own controllers,
+    shared with the dry mass dispersion's bookkeeping (`hub.mHub`); a
+    change there is a separate piece of work. The backlog item names the
+    tank's mass.
+  - `fsw.build_fuel_tank` takes an optional `models` list and adds the
+    tank model to it; the service keeps it on the spacecraft's handle
+    (`fuel_tank_models`). **Why:** `FuelTank` has no accessor for its
+    model and a SWIG proxy takes no new attribute; the optional argument
+    leaves every existing caller as it was.
+  - `center_of_mass_b_m` [m] (`normal`: 1-sigma per axis, spread only;
+    `uniform`: bounds per axis) is an offset added to the configured
+    centre of mass on `hub.r_BcB_B`, with the classes of the body rate
+    (`_AddedToNominal...`). It needs full attitude, as the inertia does.
+    **Why:** an uncertainty around the configured value, as for the
+    body rate.
+  - The form starts a new propellant load at the spacecraft's own load
+    with no spread (`dispersion_nominals`), and a centre of mass at no
+    offset. **Why:** a start at 0 kg would empty the tank in every run.
+  - Labels: `<name> propellant mass [kg]` and `<name> centre of mass x
+    [m]` (y, z).
+
+## Monte Carlo phase C, custom outcomes, MC-C2 (2026-12-07)
+
+Item C2 of phase C, the backlog item MC-C2. The spike is §6.6 of
+[`developer/monte-carlo-plan.md`](developer/monte-carlo-plan.md). The
+work ran without questions. The scenario file stays at version 9
+(MC-43). The golden files are byte-identical.
+
+- **Decision MC-48: a custom outcome is a recorded series reduced to one
+  number.**
+  - `monte_carlo.outcomes` (optional, saved only when set): each entry
+    has a `name` (a letter, then letters, digits and `_`; not a built-in
+    outcome; unique), a `spacecraft`, a `series` (its name after
+    `"<spacecraft>."`), a `reduction` and an optional `column`.
+    Reductions: `minimum`, `maximum`, `mean` (the arithmetic mean of
+    the samples), `final` (the last finite sample) of one column, and
+    `maximum_magnitude` (the largest length of the row vector, all
+    columns). **Why:** the owner's list in the plan (minimum, maximum,
+    maximum of the magnitude, final, mean). The arithmetic mean is the
+    mean of what the run recorded; the samples are at the record
+    interval.
+  - Non-finite samples are left out; a series with no finite sample
+    gives no value. A series of several columns needs a `column` for
+    the four one-column reductions. **Why:** a quaternion or MRP
+    component, or one wheel, is a choice the user makes, not one the app
+    guesses.
+  - Each run computes its custom outcomes beside the built-in ones
+    (`monte_carlo_results.custom_outcomes`), keyed
+    `"<spacecraft>.<name>"`, with the unit of the series. A series the
+    run did not record, or a column it does not have, gives no value; the
+    run's log says why. **Why:** the schema cannot know a run's series;
+    a run that succeeded must not fail for an outcome.
+  - A requirement may limit a custom outcome of its own spacecraft, by
+    name (`MonteCarloRequirementConfig.validate(custom)`); its unit is
+    the batch's unit of that outcome. A run without the value is "not
+    evaluated", as for a built-in outcome.
+  - GUI: the requirement form keeps a custom outcome, shown as "(custom
+    outcome)", and never replaces it by the first built-in outcome.
+    Revised before release (2026-12-07): the Monte Carlo page has a
+    **Custom outcomes** list (Add, Remove and the form under it, as the
+    requirements'), and the requirement form offers each custom outcome
+    of the scenario. **Why:** the page wrote its `MonteCarloConfig`
+    without `outcomes`, so an edit on it dropped the outcomes written on
+    the JSON page; the field tests ask for a widget for each field. The
+    series is typed, not picked from a list: the series of a run are
+    known only when the run is built. A new outcome is the largest body
+    rate of the first spacecraft, a series that every run records.
+
+## Monte Carlo phase C, convergence and more cases, MC-C3 (2026-12-07)
+
+Item C3 of phase C, the backlog item MC-C3. The spike is §6.7 of
+[`developer/monte-carlo-plan.md`](developer/monte-carlo-plan.md). The
+work ran without questions. The scenario file does not change. The
+golden files are byte-identical.
+
+- **Decision MC-49: cases are added with their own index; the
+  convergence is per requirement.**
+  - `engine.monte_carlo.add_cases` runs cases N to N + M - 1 of a batch
+    with a Controller whose `generateSims` adds N to each index. **Why:**
+    Basilisk seeds a case from its index alone, so each added case
+    draws what a batch of N + M cases draws for it, with or without a
+    batch seed. A test compares two plus two cases with four.
+  - The batch must be of the scenario as it is: the SHA-256 in its
+    `archive.provenance.json` is the scenario's. N is the provenance's
+    `monte_carlo_settings.num_runs`. **Why:** cases drawn from another
+    scenario are not the same batch.
+  - The cases run in `.adding-cases` inside the batch folder, then move
+    in; the message files are joined with pandas. **Why:** the
+    Controller empties its archive folder first. A hidden folder keeps
+    an interrupted addition from making the batch folder "other".
+  - The provenance is written again for N + M cases. `added_cases`
+    lists each addition; `created_utc` stays the first batch's.
+  - The command line has `monte-carlo SCENARIO --archive-dir DIR
+    --add-cases M` (not with `--runs`, `--case` or `--overwrite`;
+    `--processes` applies). The window has no command to add cases.
+    **Why:** the slice names the engine and the statistics; a GUI
+    command and a convergence plot are in "Later".
+  - `monte_carlo_statistics.requirement_convergence` gives, for each
+    case in case order, the N, k, estimate and bound of a requirement on
+    the cases up to it, with the rules of `evaluate`. The command line
+    prints the points at a quarter, a half, three quarters and all of
+    the cases (`convergence_table`).
+  - `runs_to_show(p, c, k)`: the fewest evaluated runs with the exact
+    bound at or below p, with k runs not met. **Why:** this is the
+    number a user needs to choose M. It assumes that no more runs fail,
+    and the table says so in its title.
+
+## Monte Carlo phase C, envelopes over time, MC-C4 (2026-12-07)
+
+Item C4 of phase C, the backlog item MC-C4. The spike is §6.8 of
+[`developer/monte-carlo-plan.md`](developer/monte-carlo-plan.md). The
+work ran without questions. No file format changes. The golden files
+are byte-identical.
+
+- **Decision MC-50: an envelope is the runs' percentiles at each
+  sample, for the thermal and operations batches.**
+  - `monte_carlo_results.percentile_envelope(values, percentiles,
+    method)`: `numpy.percentile` over the runs at each sample, one
+    column per percentile in ascending order ("P5", ...). **Why:** the
+    same function and model as the outcome statistics
+    (`monte_carlo.percentile_method`), so a P95 means the same on every
+    page.
+  - The percentiles are the batch's own `percentiles` (P1, P5, P50, P95
+    and P99 by default). **Why:** a second list would be a second
+    setting for the same thing.
+  - `to_result_set` adds `thermal_monte_carlo.<node>.envelope` and
+    `operations_monte_carlo.<profile>.envelope`, computed when the
+    batch is read. **Why:** the summary keeps every run's series
+    already; no format step.
+  - The view offers the envelope between the band and the runs. The
+    band of MC-27 stays. **Why:** a user who reads the band keeps it;
+    the envelope adds what the band cannot say.
+  - The envelope describes these runs only, not a bound on another
+    run. The model record of `monte_carlo.percentile_method` lists it.
+  - An orbit batch has no envelope yet ("Later"). **Why:** the slice
+    names the thermal and operations batches first.
+
+## Monte Carlo phase C, other sampling: spike and engine, MC-C5a (2026-12-07)
+
+Item C5 of phase C, first half: the backlog item MC-C5a. The spike is
+§6.9 of [`developer/monte-carlo-plan.md`](developer/monte-carlo-plan.md).
+The work ran without questions. No file format changes, except the
+optional `sampling` key of `archive.provenance.json`. The golden files
+are byte-identical.
+
+- **Decision MC-51: a Latin hypercube gives the one-number dispersions
+  their values; Basilisk still applies them.**
+  - `engine.monte_carlo.latin_hypercube(N, d, seed)`: on each
+    dimension, one run in each of N equal strata, at a uniform place in
+    it. From the batch seed alone (0 without one), on its own stream.
+    **Why:** every worker process must compute the same design without
+    a file.
+  - `_create_sim` notes the case index on the simulation; a wrapper
+    (`_DesignedDispersion`) takes that case's value from the design.
+    **Why:** the spike found that Basilisk passes the simulation to each
+    dispersion after the creation function. `run<N>.json` and `--case`
+    stay as they are; no `runInitialConditions`.
+  - Designed: the uniform and normal dispersions of one number (dry
+    mass, drag and SRP coefficients, density scale, propellant load).
+    The vector and per-device dispersions keep Basilisk's draws.
+    **Why:** each of those draws several numbers in its own way; a
+    design for them is a later step.
+  - A normal value is mean + sigma Phi^-1(u), clipped to its bounds as
+    Basilisk clips its draw. The note of the draw is Basilisk's.
+  - `run_monte_carlo(..., sampling=...)` takes `random` (the default)
+    or `latin_hypercube`; the provenance's `monte_carlo_settings`
+    records it. The scenario field and the form come with MC-C5b.
+  - `add_cases` refuses a designed batch. **Why:** the strata are for N
+    runs; an added case would not be in one.
+
+## Monte Carlo phase C, other sampling: schema and app, MC-C5b (2026-12-07)
+
+Item C5 of phase C, second half: the backlog item MC-C5b. Phase C is
+done with it. The work ran without questions. The golden files are
+byte-identical.
+
+- **Decision MC-52: `monte_carlo.sampling` in the scenario, on the page
+  and on the command line.**
+  - `MonteCarloConfig.sampling`: `random` (the default) or
+    `latin_hypercube` (`MONTE_CARLO_SAMPLING`). Saved only when not
+    `random`. **Why:** schema 9 is not released yet (2.20.0 reads 8), so
+    the field joins it without a step, as `monte_carlo.outcomes` did
+    (MC-48). A file without the key opens as before, with the same hash.
+  - `run_monte_carlo` takes the batch's sampling when no `sampling` is
+    given; the provenance records it.
+  - The Monte Carlo page has **Sampling** (Random, Latin hypercube) under
+    the batch seed. `monte-carlo` prints the sampling when it is not
+    random.
+  - The statistics treat the runs as independent draws. **Why:** the
+    bounds of a requirement for a stratified design need other methods;
+    the model page says so.
+
 ## Trace every number, slices TR-R1b-01 to TR-R1b-06: the budgets and the thermal summary (2026-12-07)
 
 Design `docs/developer/transparency-design.md` section 5.3, item 7. The
@@ -9305,3 +9964,95 @@ numbers after them.
   are the solve's own and have no lineage yet; the count of findings.
   **Why:** the numbers that the page computes have their trace; the
   others are named here with their reason.
+
+
+## Run › Thermal on Windows CI: the look, a hidden page and a plot's height (2.22.0, 2026-12-08)
+
+PR #384 (job 147116614588) and #378's head `e72e6c2` (job
+146923236714; its next run passed) failed on Windows, twice with the same
+numbers and both times on worker `gw0`:
+`test_the_sweep_table_fits_the_page_at_1280[inspector]` (the sweep table
+scrolled sideways for 3 s) and
+`test_the_screen_plot_is_made_at_the_view_s_size_in_the_theme_by_a_worker`
+(`(978, 240) == (978, 229)`: the heat-flow plot's picture 11 px higher
+than its view). R1a's Inspector is not the cause: with the theme, the
+Inspector's least width (88 px, the dock 135 px), the dock's width and the
+page's width are the same on `develop` and on the integration branch.
+
+- **Why the failures came and went: the look.** Neither test applies the
+  app's theme. They measure the look that earlier tests in their xdist
+  worker left: Qt's own when none applied the theme, the app's when one
+  did (many apply it and restore it only in part). Which tests a worker
+  runs first depends on the distribution, so adding tests (#374, #378,
+  #379) changed it. The 978 px width of the failing plot is the width it
+  has in the app's look (974 px in Qt's own). On Linux, in the app's
+  look, the plot test fails each time (`(978, 240) == (978, 239)`), on
+  `develop` too.
+- **Decision: a plot view gets a picture of its own height down to its
+  least height in a layout** (`svg_plot.MIN_RENDER_SIZE` 480 x 160 px,
+  was 480 x 240 px). **Why:** a view is never lower than
+  `MIN_HEIGHT_PX` (160 px), but a view lower than 240 px got a 240 px
+  picture drawn smaller: in the app's look the heat-flow plot is 229 px
+  high on Windows at 1000 x 640 (239 px on Linux), because UI-21 gives
+  the table its rows first, so its text was drawn at 95 % of the theme's
+  sizes. A heat-flow plot made at 978 x 160 px keeps its title, axis
+  titles, ticks and legend readable at the theme's sizes. T-40's
+  "drawn smaller" now applies only below what a layout gives. UI-21
+  (the table first, the plot down to 160 px) stays: giving the plot
+  240 px would take rows from the table at 1280 x 560.
+- **Decision: a part shown or hidden on a hidden page lays the window
+  out at once** (`widgets.least_size_changed`, called by the Timeline
+  when its model-analyses, thermal-limits or planned-activities filter
+  shows or hides). **Why:** Qt does not count a widget shown on a hidden
+  page in the page's least size (the layouts keep their old sizes,
+  nested layouts too) and ignores `updateGeometry()` from it. The
+  Timeline page with the "Thermal limits" filter needs 1039 px instead
+  of 923 px (Linux, app's look), which leaves the Inspector 161 px
+  instead of 277 to 320 px and gives the sweep table the 1005 px its
+  947 px of headings need. The window took that width only when another
+  change laid it out; 2.14.2's `AreaPage.event` passes on only a
+  request Qt sends, and Qt sends none in this case. Measured with a
+  window of an area stack and a 420 px dock: without the call the stack
+  stayed 854 px wide with the filter shown (its least width still read
+  812 px) after 300 ms; with it the least width is 922 px at once and
+  the stack 922 px after one event. The helper drops the kept sizes of
+  the layouts from the widget up to its first shown parent and calls
+  `updateGeometry()` on each; it does not lay out the hidden page and
+  does not ask it a height for a width (K-40).
+- **Decision: the two tests stay as they are; new tests run them in the
+  app's look** (`app_look` fixture in `tests/gui/conftest.py`, which
+  restores the style too). **Why:** no test is weakened; the new tests
+  fail without the fixes, whatever ran before them in the worker.
+- **Not changed:** `test_shell_chrome.py::test_a_reported_path_is_not_clipped_in_the_status_bar`
+  also depends on the look earlier tests leave: after
+  `test_thermal_views.py::test_a_theme_switch_redraws_the_plot_in_the_new_theme`
+  (whose `restored_theme` fixture leaves the app's style) it fails on
+  `develop`'s code too (511 px for 509 px). It has not failed in CI; it
+  is noted here, not fixed.
+
+## The sweep's headings in three lines (2.22.0, 2026-12-08)
+
+On `ac9b9ca` the Windows runner (#384, job 147203400365) passed the two
+tests above and failed only the new one that runs the sweep test in the
+app's look: the sweep table still scrolled sideways beside the
+Inspector at 1280 x 720. On Linux, in the app's look, its headings need
+947 px at least (1028 px whole) and the view has 1005 px (the Inspector
+161 px, the page 1039 px). The heading "min [°C]" or "max [°C]" (51 to
+54 px of text) was the widest line of nearly every column. Text on
+Windows is wider: 2.13.1 measured that Budgets › Power needed more than
+879 px there for 821 px on Linux (7 % or more). The job printed no
+widths.
+
+- **Decision: a sweep's heading is the node's name over its extreme
+  over its unit** ("radiator" over "min" over "[°C]"). **Why:** a
+  column is now as wide as the node's name: on Linux the headings need
+  859 px at least (was 947) and 931 px whole (was 1028), so the whole
+  table fits the 1005 px with 74 px to spare, and its least width fits
+  with 146 px, more than Windows' wider text takes (9 % of 947 px is
+  85 px). The values (34 to 42 px) are narrower than every heading. The
+  table keeps a column per node and extreme, as 2.13.1 chose. A
+  narrower Inspector was not chosen: at 1280 px it has its least width
+  already (161 px for 135 px least).
+- **Decision: the sweep test names the widths it measured when it
+  fails** (`_sweep_widths`). **Why:** the Windows job gave no number to
+  reason from; the check itself is the same (`docs/ui/TEST_CHANGES.md`).

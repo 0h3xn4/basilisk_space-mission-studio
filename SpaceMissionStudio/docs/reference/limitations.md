@@ -192,6 +192,9 @@ item was checked against Basilisk's own source.
     exports the table that it shows.
   * `--summarize` reads only the batch folder. It does not compare the
     batch with a scenario.
+  * `--add-cases` is on the command line only. The window shows the
+    bigger batch, but has no command to add cases, and no plot of the
+    convergence.
 * **The check that a dispersion contains the value of its spacecraft**
   works only while Monte Carlo is on. It covers only the dry mass and
   the drag and SRP coefficients. It does not check the starting attitude. The
@@ -200,9 +203,10 @@ item was checked against Basilisk's own source.
   have none, so the app does not compare them.
 * **Monte Carlo keeps a fixed set of data for each run.** These are the
   position and velocity of each spacecraft, and the Overview figures of
-  the run as its outcomes. The schema has no selection of the data to keep for
-  each run. An outcome cannot come from a different series (a pointing
-  error, a wheel speed).
+  the run as its outcomes. The schema has no selection of the series to
+  keep for each run. A custom outcome (`monte_carlo.outcomes`, decision
+  MC-48) keeps one number of another recorded series (for example the
+  largest wheel speed), not the series.
 * **A Monte Carlo requirement limits one outcome** (at least or at most
   a value). Its bound is one-sided: an upper bound on the probability of
   not meeting it. It assumes independent runs, each with one probability

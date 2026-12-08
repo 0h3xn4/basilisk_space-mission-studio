@@ -408,7 +408,7 @@ Where to see the traces:
 - `--explain` prints the traces, and `--out` writes them. Basilisk is not
   necessary.
 - In the app, click **Show calculation** on **Results › Dashboard**. The
-  **Calculation** panel shows the same traces, the margin first, at the
+  **Trace** panel shows the same traces, the margin first, at the
   time cursor. The range, the pointing error and the elevation are then
   the run's values (`last run:`).
 - `tests/test_trace.py` computes every figure again from its trace.

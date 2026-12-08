@@ -138,10 +138,10 @@ def write_bundle(out_dir, scenario, result, base_dir=None) -> Path:
 def export_bundle(out_dir, scenario, result, base_dir=None, epoch_utc: str | None = None, progress=None) -> Path:
     """A bundle written from a run held in memory (the GUI's): the series
     CSVs and ``provenance.json`` (``ResultSet.export_csv``, with
-    ``progress``), ``events.csv``, the scenario as run, then
+    ``progress``), ``events.csv``, ``trace.json``, the scenario as run, then
     :func:`write_bundle`. ``out_dir`` should be empty: a file an earlier
     export left there would be compared too. Returns the manifest's path."""
-    from .engine import events
+    from .engine import events, trace_export
     from .engine.results import output_path
     from .schema.scenario import scenario_text
 
@@ -150,6 +150,7 @@ def export_bundle(out_dir, scenario, result, base_dir=None, epoch_utc: str | Non
     found = events.extract_events(result)
     if found:
         events.write_csv(found, out_dir / "events.csv", epoch_utc or scenario.epoch_utc)
+    trace_export.write(out_dir, result, found, scenario)  # as run --out-dir writes it (TR-R1a-23)
     output_path(out_dir, SCENARIO_AS_RUN).write_text(scenario_text(scenario), encoding="utf-8")
     return write_bundle(out_dir, scenario, result, base_dir)
 

@@ -37,16 +37,23 @@ from collections import deque
 from dataclasses import dataclass
 from collections.abc import Sequence
 
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, QObject, QSortFilterProxyModel, Qt, QUrl, Signal
+from PySide6.QtCore import (QAbstractTableModel, QModelIndex, QObject, QSortFilterProxyModel, Qt, QTimer, QUrl,
+                            Signal)
 from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QDoubleSpinBox,
                                QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
                                QSpinBox, QTabBar, QTableView, QTextEdit, QVBoxLayout, QWidget)
 
 from ..engine.findings import explanation_lines
+from ..schema.fields import FieldAt, field_at
+from . import units
 from .feedback import row_label
+from . import trace_affordance
+from .calculation_panel import value_text, quantity_row
+from .field_paths import path_of
 from .problem_location import JSON_VIEW, MISSION_SEQUENCE, PROPAGATION, SCENARIO, SPACECRAFT, locate
 from .theme import SPACE, TOKENS, icon, mono_font
+from .value_sheet import ValueSheet
 from .widgets import ComboBox, EmptyState, set_table_look
 
 
@@ -120,8 +127,44 @@ def field_range(widget: QWidget) -> str:
     return ""
 
 
+def _clean_value(widget: QWidget) -> str:
+    """The value a widget shows, without its unit (a spin box's suffix)."""
+    if isinstance(widget, QAbstractSpinBox) and widget.specialValueText() and widget.text() == \
+            widget.specialValueText():
+        return widget.text()
+    if isinstance(widget, QAbstractSpinBox):
+        return widget.cleanText().strip()
+    return field_value(widget)
+
+
+def scenario_field_rows(found: FieldAt, widget: QWidget) -> list[tuple[str, str, str]]:
+    """The Inspector's sheet of a tagged field (slice TR-R1a-20): the field,
+    its value, default and allowed values with the unit, the help of
+    ``field_help.json`` (else the widget's tooltip) and the page that
+    describes the record's fields."""
+    unit = units.display(found.unit) or found.unit if found.unit not in ("", "-") else ""
+    info = found.info
+    default = "-"
+    if info is not None and not found.key:
+        default = "required" if info.required else info.default or "-"
+    allowed = ", ".join(info.choices) if info is not None and info.choices and not found.key else ""
+    allowed = allowed or field_range(widget)
+    if allowed and widget is not None and isinstance(widget, (QSpinBox, QDoubleSpinBox)):
+        allowed = f"{widget.minimum():g} to {widget.maximum():g}"  # the unit is in its column
+    help_text = (info.help if info is not None and not found.key else "") or _plain(widget.toolTip())
+    component = f" [{found.index}]" if found.index is not None else ""
+    return [("Field", f"{found.record}.{found.name}{component}", ""),
+            ("Value", _clean_value(widget) or "-", unit),
+            ("Default", default, unit if default not in ("-", "required") else ""),
+            ("Allowed", allowed or "-", unit if allowed and not (info and info.choices) else ""),
+            ("Help", help_text or "-", ""),
+            ("Docs", found.docs, "")]
+
+
 class InspectorWidget(QWidget):
-    """The focused field's details: label, value, allowed range and help."""
+    """The focused field's details: label, value, allowed range and help;
+    for a widget tagged with its scenario field (gui.field_paths), a sheet
+    with the field's unit, default, allowed values, help and docs page."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -145,17 +188,37 @@ class InspectorWidget(QWidget):
         form.addRow("Allowed", self.range_label)
         form.addRow("Help", self.help_label)
         layout.addWidget(self.form)
+        self.field_sheet = ValueSheet("Scenario field", wrap=True)
+        self.field_sheet.setVisible(False)
+        layout.addWidget(self.field_sheet)
+        # Where the value comes from (TR-R1a-21): the window gives the scenario as edited and its history.
+        self.source_sheet = ValueSheet("Source", wrap=True)
+        self.source_sheet.setVisible(False)
+        layout.addWidget(self.source_sheet)
+        self.source_provider = None  # () -> (scenario, history entries), or None
+        # A number with a trace, selected (TR-R1a-22): its value, equation and inputs; the Trace panel has the rest.
+        self.trace_sheet = ValueSheet(wrap=True, note=f"The full trace: {trace_affordance.SHORTCUT}")
+        self.trace_sheet.setVisible(False)
+        layout.addWidget(self.trace_sheet)
+        self._traced: QWidget | None = None
+        self.trace = None  # the trace shown, or None
         layout.addStretch(1)
         self.form.setVisible(False)
+        self.path = ""  # the inspected widget's scenario path ("" for none)
         self._widget: QWidget | None = None
 
     def inspect(self, widget: QWidget | None) -> None:
         """Show ``widget``'s details when it is a field, else the empty
         state (G8: a button or tab bar showed "Value -, Allowed -, Help -")."""
         self._widget = inspected_field(widget)
+        self._traced = trace_affordance.owner_of(widget) if self._widget is None else None
         self.refresh()
 
     def refresh(self) -> None:
+        self.trace_sheet.setVisible(False)
+        self.trace = None
+        if self._widget is None and self._show_trace():
+            return
         widget = self._widget
         try:
             alive = widget is not None and widget.isVisible() is not None
@@ -163,8 +226,11 @@ class InspectorWidget(QWidget):
             alive = False
         if not alive:
             self._widget = None
+            self.path = ""
             self.empty_label.setVisible(True)
             self.form.setVisible(False)
+            self.field_sheet.setVisible(False)
+            self.source_sheet.setVisible(False)
             return
         name = field_label(widget) or _plain(widget.toolTip()).split("\n")[0] or _shown_name(widget)
         self.name_label.setText(name)
@@ -172,8 +238,71 @@ class InspectorWidget(QWidget):
         allowed = field_range(widget)
         self.range_label.setText(allowed or "-")
         self.help_label.setText(_plain(widget.toolTip()) or _plain(widget.whatsThis()) or "-")
+        self.path = path_of(widget)
+        # A path from the scenario, else from a spacecraft (its dialog outside the Scenario editor).
+        found = (field_at(self.path) or field_at(self.path, "SpacecraftConfig")) if self.path else None
+        if found is not None:
+            self.field_sheet.set_rows(scenario_field_rows(found, widget))
+        form = self.form.layout()
+        for label in (self.value_label, self.range_label, self.help_label):  # the sheet shows them, with units
+            form.setRowVisible(label, found is None)
+        self.field_sheet.setVisible(found is not None)
+        # The chain reads the whole scenario: after this event, never inside the focus change (it crashed
+        # a window's teardown), and only for a field of the scenario.
+        self.source_sheet.setVisible(False)
+        if found is not None and field_at(self.path) is not None and self.source_provider is not None:
+            QTimer.singleShot(0, self, self._show_source)
         self.empty_label.setVisible(False)
         self.form.setVisible(True)
+
+
+    def _show_trace(self) -> bool:
+        """The selected number's short trace (value, equation, inputs);
+        False when it has none."""
+        traced = self._traced
+        try:
+            explanation = trace_affordance.explanation_for(traced) if traced is not None else None
+        except RuntimeError:  # its C++ object was deleted
+            explanation = None
+        if explanation is None or not explanation.traces:
+            return False
+        trace = explanation.traces[0]
+        self.trace = trace
+        self.trace_sheet.title_label.setText(trace.quantity)
+        self.trace_sheet.title_label.setVisible(True)
+        rows = [("Value", value_text(trace.value), trace.unit), ("Equation", trace.equation or "-", "")]
+        self.trace_sheet.set_rows(rows + [quantity_row(quantity) for quantity in trace.inputs])
+        self.path = ""
+        for hidden in (self.empty_label, self.form, self.field_sheet, self.source_sheet):
+            hidden.setVisible(False)
+        self.trace_sheet.setVisible(True)
+        return True
+
+    def _show_source(self) -> None:
+        """The Source sheet of the field inspected now (none when it left)."""
+        widget = self._widget
+        try:
+            alive = widget is not None and widget.isVisible() is not None
+        except RuntimeError:
+            alive = False
+        if not alive or not self.path or path_of(widget) != self.path:
+            return
+        chain = self._source_chain()
+        self.source_sheet.set_rows([(step, text, "") for step, text in chain])
+        self.source_sheet.setVisible(bool(chain))
+
+    def _source_chain(self) -> list[tuple[str, str]]:
+        """The inspected field's source chain (``history.source_chain``),
+        or none without a scenario."""
+        from .. import history
+
+        if self.source_provider is None:
+            return []
+        try:
+            scenario, entries = self.source_provider()
+        except Exception:  # noqa: BLE001 -- a form that does not read yet: no chain, the Inspector stays
+            return []
+        return history.source_chain(scenario, self.path, entries) if scenario is not None else []
 
 
 def _shown_name(widget: QWidget) -> str:
