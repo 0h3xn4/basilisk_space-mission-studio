@@ -44,22 +44,6 @@ About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR
   tests above pass; the checks of `CLAUDE.md` pass; golden files
   unchanged; CHANGELOG and decisions updated.
 
-- **In progress** (branch tr-r1b/check-and-analysis-traces, 2026-12-08) — the
-  weekly run skips it. **TR-R1b-09: Re-entry traces.** About 8 hours. After: TR-R1a-14. Goal:
-  The re-entry figures (casualty area, surviving fragments, risk) get
-  traces and the action. Files: `analyses/reentry.py`,
-  `gui/reentry_section.py`. Tests: `tests/test_reentry.py`. Done when:
-  the tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
-
-- **In progress** (branch tr-r1b/check-and-analysis-traces, 2026-12-08) — the
-  weekly run skips it. **TR-R1b-10: Operations plan resource traces.** About 8 hours. After:
-  TR-R1a-14. Goal: The plan's resource figures (data, power, contacts)
-  get traces and the action. Files: `operations/`, `gui/plan_widget.py`.
-  Tests: `tests/test_operations_*`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
 - **TR-R1b-11: Monte Carlo statistic trace.** About 8 hours. After:
   TR-R1a-02. Goal: A statistic's trace: the statistic model, the runs
   used and left out (failed runs by number), each run's value, and a
@@ -935,6 +919,17 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R1b-10: Operations plan resource traces.** Done on
+  `tr-r1b/check-and-analysis-traces` at `9259a5c` (2026-12-08, decisions
+  TR-84 and TR-85). `operations/traces.py` traces each spacecraft's
+  counts, contact time, lowest state of charge and data figures, and the
+  status at a time; Run › Plan has "Resources over the horizon" with the
+  action.
+- **TR-R1b-09: Re-entry traces.** Done on
+  `tr-r1b/check-and-analysis-traces` at `9259a5c` (2026-12-08, decision
+  TR-83). Each fragment's figures in both bounds, the casualty areas, the
+  risk and the verdict have traces in `ReentryEstimate.traces` and the
+  action; the test computes each figure again from its trace.
 - **TR-R1b-08: Model analysis traces.** Done on
   `tr-r1b/check-and-analysis-traces` at `8813d68` (2026-12-08, decision
   TR-82). Each figure of Results › Model Analyses has a trace in
