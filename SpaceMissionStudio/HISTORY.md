@@ -24991,6 +24991,157 @@ again for the existing tag `spacemissionstudio-v2.22.0` ("Run workflow"
 with the tag, as its header describes): it builds and tests the tag's
 own commit, with the workflow files of develop.
 
+## The status bar's room for a message (2026-12-08)
+
+`test_shell_chrome.py::test_a_reported_path_is_not_clipped_in_the_status_bar`
+failed in a full local run and passed alone. "Run › Thermal on Windows
+CI" in `docs/DECISIONS.md` had put this on the look that earlier tests
+leave. A probe in the test showed the same style, font and sheet in both
+orders; the status bar's entries were different. The window shows an
+entry that needs attention (here "Reference data: 10 of 18 need
+attention" and "Earth orientation: none (IAU_EARTH)") only when its
+first read of the reference data is shown. A worker does that read for
+the first window of a process, and the test ended before it did. A later
+window shows the read at once, so after
+`test_dark_theme.py::test_a_live_switch_restyles_every_open_view` the
+entries were there. With them, the message ran under the first entry:
+`feedback.show_status` counted each thin rule between two entries at
+3 px, its size hint, but the rule is 9 px wide.
+
+`show_status` now counts each entry at its size hint or its least
+width, whichever is larger. The test waits for the window's read of the
+reference data before it measures, and a new test shows every entry
+(View › Status Bar: All Details). The `app_look` fixture was tried
+first; it did not change the result, because the look was not the
+cause.
+
+Evidence, with `-n 0`: the test as it was, after the dark-theme test,
+failed (`511 < 509`) and passed alone. With the wait and without the
+fix both tests fail alone (`511 < 509`, `168 < 148`). With the fix both
+pass, alone and after the dark-theme test.
+
+On Windows CI (#393) the new test still failed: 183 px of text and
+183 px to the first entry. The layout there gives the entries more than
+they ask for, so the sum of their sizes was too small. `QStatusBar`
+draws a message from x = 6 to 2 px left of its first permanent entry.
+`show_status` now also stops the text 8 px before the first laid-out
+entry, and both tests check that limit. Without this second fix the
+new check fails locally too (`502 <= 509 - 8`); with it both tests pass.
+
+## Release 2.23.0 prepared (2026-12-08)
+
+A minor release: it adds features. Contents since 2.22.0 (`git log
+spacemissionstudio-v2.22.0..develop`):
+- #387: the Monte Carlo statistics' traces and the way from a
+  statistic to its run, Explain's tiles, and the deep trace on the ADCS
+  template with the how-to (TR-R1b-11 to -13 and -17);
+- #389, one merge for two pull requests and a crash fix:
+  - #381: the Budgets area's pages, the Thermal page and the thermal
+    summary's traces (TR-R1b-04 to -06);
+  - #388: the traces of the design checks, the model analyses,
+    re-entry and the plan's resources (TR-R1b-07 to -10);
+  - the calculation report's thread no longer belongs to the Exports
+    page, so deleting the page while a report ends does not stop the
+    app;
+- #390: the Windows suite may take 150 minutes;
+- the status bar's room for a message (UI-09), in the release pull
+  request (see "The status bar's room for a message");
+- #391: the rules of autonomous sessions (`CLAUDE.md`,
+  `.claude/settings.json`).
+
+With these, all 17 slices of R1b are done, and every figure the app
+computes has its trace.
+
+Prepared by `docs/developer/releasing.md` sections 1 to 4, on branch
+`claude/funny-feynman-ar876l`. The version is 2.23.0 in
+`pyproject.toml`, `__init__.py` and the Inno Setup script. The
+CHANGELOG's Unreleased entries are under 2.23.0, with an introduction,
+Who should update and Known limits, and an empty Unreleased section
+stays above it. One entry is new: the space weather, under Changed.
+SRelD issue 70 records the release: 2.23.0 is prepared, not yet
+published; K-13, K-44 and K-45 are extended. The SDP, SRS, ICD (a
+change record row), CSD (a change record row), SUM, `releasing.md` and
+`SpaceMissionStudio/README.md` name 2.23.0.
+
+The same pull request records the publication of 2.22.0 (see "Release
+2.22.0 published"). A separate records pull request would have cost one
+more CI cycle of about 90 minutes; the owner asked for speed.
+
+The space weather is refreshed, as `releasing.md` section 1 asks.
+CelesTrak answered the first connection, at 15:57 UTC: its file was
+updated at 15:34 UTC on 2026-12-08, with observations to 2026-12-07
+and the daily forecast to 2027-01-21. CelesTrak revised its values from
+2026-10-28 and NOAA's monthly forecast to 2027-04. The downloaded file
+has CRLF line ends and trailing spaces on one comment line; git
+stores it with LF and without them, as before (the space weather
+README, "Changes to the files"). The golden
+outputs ran on the CRLF copy, the space weather and the labels again on
+the LF file (the parser reads both the same way). Two tests of `tests/test_spaceweather.py` and the
+inventory fixture of `tests/gui/test_labels.py` read the new lines
+(`docs/ui/TEST_CHANGES.md`). With the new file, the golden outputs and
+the template claims passed (95 passed, 3 skipped), and so did the space
+weather and the labels (61 passed). The golden files do not record the
+file's hash.
+
+The file format was checked on the code with `git diff
+spacemissionstudio-v2.22.0`: `spacemissionstudio/schema/`, the 47
+templates, `tests/data/scenario_hashes.json`, the 47 golden files and
+`packaging/constraints*.txt` are unchanged, and `packaging/` changed
+only in the Inno Setup script's version line. `trace.json` is built from
+the run summary's own traces, so the new trace ids of the data budget do
+not reach it.
+
+CI's "Windows (MAX Python)" job still fails the Basilisk framework test
+`LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling`
+(K-45). By the owner's decision, the release pull request may be merged
+with that check red, for that framework test only.
+
+The 22 PDF editions in `docs/pdf/` were rebuilt from the commit of these
+records (`python scripts/build_pdf_docs.py --all --out docs/pdf`), and
+each cover shows 2.23.0 (decision PDF-22).
+
+## Release 2.22.0 published (2026-12-08)
+
+2.22.0 is published:
+<https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.22.0>.
+
+- The release pull request #386 was merged at 08:34:37 UTC as
+  `c7b5111`. On its head, the only red check was "Windows (MAX
+  Python)", for `LambertInputValidation` (K-45). CI on `c7b5111` (run
+  48020903223) passed at the first attempt, at 10:03 UTC.
+- The tag workflow (run 48037309008) passed the release check and
+  tagged `spacemissionstudio-v2.22.0` on `c7b5111` at 10:13:29 UTC. The
+  tag is annotated and not signed (tag object `c9e4c53`).
+- The first release run (run 48037477048) built both packages and
+  passed the Linux tests. The Windows tests reached the job's limit of
+  90 minutes, and GitHub cancelled the job at 11:44 UTC with no test
+  failed. The run attached and published nothing. See "The Windows
+  suite's time limit".
+- After #390 (merged at 15:39 UTC as `8307f47`), the release workflow
+  was started again for the tag (run 48096261280). It built the tag's
+  commit with `develop`'s workflow files. Every job passed. The Windows
+  tests took 89 minutes 46 seconds. The run attached the 33 files and
+  published the release at 17:15:52 UTC. It was never public without
+  its files.
+
+The release was checked after the publication:
+- All 33 files were downloaded into an empty folder. Each size and
+  SHA-256 equals GitHub's. `sha256sum -c` passed for
+  `SHA256SUMS-linux` (26 files), `SHA256SUMS-windows` (2) and
+  `SHA256SUMS-sources` (2).
+- The 22 PDFs are byte for byte the files of `docs/pdf/` at the tag,
+  and each cover shows 2.22.0.
+- The notes are the CHANGELOG's 2.22.0 section. They do not name the 3D
+  vendor.
+
+#389 was merged at 17:14:09 UTC as `891bc00`, after the tag. It is not
+in 2.22.0; it is in 2.23.0.
+
+The records: SRelD issue 70 ("How 2.22.0 was tagged and published", the
+change record), `compliance/human_actions.md` H05, `releasing.md` and
+the front-page `README.md` (2.22.0). They are in the 2.23.0 release pull
+request, to save one CI cycle.
+
 ## Evidence of a crashed test worker on Windows CI (2026-12-08)
 
 The Windows job's test workers crash now and then in native code, each
@@ -25020,3 +25171,9 @@ Locally, 144 tests (`test_shell_chrome.py`, `test_config.py`,
 `test_dark_theme.py`, `-n 2`) gave the same results with and without the
 plugin (the same one test failed in both; it depends on test order and
 is fixed on another branch), and each process wrote its two files.
+
+On the first CI run of #392, the Windows self-check wrote "no dump
+written": the hosted runner kept no dump of the deliberate crash. The
+per-process files were written. The step now turns Windows Error
+Reporting on and logs the state of its service (decision K44-3). The
+cause is not confirmed.

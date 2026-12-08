@@ -10252,6 +10252,48 @@ report is written, as a window that closes does.
   output and keep no crash dump, so their cause is not known; they stay
   under K-44.
 
+## The status bar's room for a message, and when its entries show (2026-12-08)
+
+`test_shell_chrome.py::test_a_reported_path_is_not_clipped_in_the_status_bar`
+failed or passed by the order of the tests in a process. "Run › Thermal
+on Windows CI" above put this on the look. That is not the cause: in
+both orders the test measured with the same style (the app's), font
+(Inter 13 px, the bar 12 px) and sheet. What changed was the entries in
+the status bar. The window shows an entry that needs attention
+("Reference data: 10 of 18 need attention", "Earth orientation: none
+(IAU_EARTH)" on a machine without the kernels) only when its first read
+of the reference data is shown. For the first window of a process a
+worker reads the files, which takes longer than the test; a later window
+shows that read at once (`DataPanelWidget.refresh_in_background`). So
+the test saw the entries only after an earlier test had opened a
+window, for example
+`test_dark_theme.py::test_a_live_switch_restyles_every_open_view`.
+With the entries shown, the message ran 2 px under the first entry
+(`511 < 509`): `feedback.show_status` counted each thin rule between two
+entries at its size hint, 3 px, but the rule has a fixed width of 9 px.
+
+- **Decision: `show_status` counts each entry at its size hint or its
+  least width, whichever is larger.** **Why:** a fixed-width entry (the
+  rules) takes its least width in the layout; with every entry shown
+  (View › Status Bar: All Details) the message ran 20 px under the
+  first entry (`168 < 148`). An entry that the layout gives less than
+  its size hint (an elided label) only leaves more room.
+- **Decision: the two status-bar tests wait for the window's first read
+  of the reference data** (`_wait_for_the_status_entries`), and a new
+  test shows every entry. **Why:** the test then measures the same bar
+  whatever ran before it in the process. The `app_look` fixture does not
+  help here: the module's window already applies the app's theme, and
+  the look was the same in both orders.
+- **Decision: once the bar is laid out, the message also stops 8 px
+  before the first entry's left edge.** `QStatusBar` draws a message
+  from x = 6 to 2 px left of its first permanent entry, and the layout
+  can give the entries more than they ask for. On Windows CI (#393) the
+  new test measured 183 px of text and 183 px to the first entry. The
+  tests now check the text against that edge less 8 px; the old code
+  failed this locally too (`502 <= 509 - 8`). **Why:** the edge of the
+  laid-out entries is what Qt clips at; the sum of the size hints stays
+  as the limit before the first layout.
+
 ## Evidence of a crashed test worker on Windows CI (SRelD K-44, 2026-12-08)
 
 On the Windows CI job (`platforms`), pytest-xdist workers crash in native

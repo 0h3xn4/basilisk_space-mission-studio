@@ -10,6 +10,23 @@ fixes bugs.
 
 ## Unreleased
 
+## 2.23.0 (2026-12-08)
+
+SpaceMissionStudio 2.23.0 completes "Trace every number": every figure
+the app computes can now tell you how it was computed. The design
+checks, the model analyses, the re-entry estimate, the operations
+plan's resources, the Budgets area, the thermal summary, the Monte
+Carlo statistics and the tiles of Scenario › Overview all answer **How
+was this computed?** with the formula, the inputs and where each input
+came from, down to the run, the field or the sample. From a Monte Carlo
+statistic you can go straight to the run behind it.
+
+It also fixes a crash: the app no longer stops when the Exports page
+goes away while a calculation report is being written. A long message
+in the status bar is no longer cut off at its first entry. The bundled space
+weather is current again. The scenario file stays at schema version 9,
+so 2.22.0 opens every file that 2.23.0 saves.
+
 ### Added
 
 - **Monte Carlo statistics explain themselves** (TR-R1b-11). Each
@@ -96,6 +113,14 @@ fixes bugs.
   or a heater's power, opens the row's main figure, whose trace names
   the input and its field.
 
+### Changed
+
+- **The bundled space weather is current again.** It is CelesTrak's
+  file of 2026-12-08, with observations to 2026-12-07 and the daily
+  forecast to 2027-01-21. CelesTrak revised its values from 2026-10-28,
+  so drag on dates from then to the end of April 2027 can change a
+  little. The golden outputs of the 47 templates do not change.
+
 ### Fixed
 
 - **No crash when the Exports page goes while a calculation report
@@ -107,6 +132,64 @@ fixes bugs.
   page: it finishes on its own, and closing the window waits for a
   report being written. CI showed the crash as a test process that
   stopped.
+- **A long message in the status bar is no longer cut off at its
+  first entry.** A message with a path is shortened in the middle so
+  its file name stays in view. When the status bar showed several
+  entries, for example "Reference data: ... need attention" and Earth
+  orientation, the message still ran up to 20 px under the first entry.
+  The thin rules between the entries are wider than they ask for, and
+  the room is now measured with their real width.
+
+### Who should update
+
+- **Anyone who has to explain a number:** every figure now has its
+  calculation, on the analysis pages, in the Budgets area, on the
+  Thermal page, on the Monte Carlo page and on the overview's tiles.
+- **Anyone who writes calculation reports:** closing the window or the
+  Exports page while a report is written no longer stops the app.
+- **Anyone who studies drag:** the bundled space weather has CelesTrak's
+  values to 2026-12-07.
+- **Compatibility:** the scenario file stays at schema version 9 and a
+  spacecraft's budgets section at its own version 3. 2.22.0 and 2.23.0
+  open each other's files. The 47 templates and their stored outputs
+  are unchanged, byte for byte.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.23.0_amd64.deb` replaces 2.22.0; on Windows, run
+  the 2.23.0 setup over 2.22.0. Check each against `SHA256SUMS-linux` or
+  `SHA256SUMS-windows`, or its signed provenance with `gh attestation
+  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`.
+
+### Known limits
+
+- **The deep trace covers one plain run.** It traces a series that a
+  Basilisk module writes. A series computed after the run, a Mission
+  Sequence and a Monte Carlo case are refused with the reason, and in a
+  run longer than 90 days only samples of the first segment can be
+  traced.
+- **A trace explains one figure.** You cannot yet see the whole
+  pipeline of a run: which Basilisk modules ran, with which messages
+  and task rates. That is the next step of the transparency plan.
+- **Latin hypercube sampling covers the one-number dispersions.** The
+  others, such as the centre of mass or the error of each thruster,
+  wheel or burn, are still drawn at random. You cannot add cases to a
+  Latin hypercube batch, and a requirement's bound still treats the
+  runs as independent draws.
+- **The pointing budget measures one run at a time.** It does not yet
+  give the errors over a Monte Carlo batch.
+- **A project file does not carry the installed reference data or your
+  Settings.** It records the SHA-256 of the reference data, and the
+  import tells you when yours differ.
+- **One CI check of the Basilisk framework is still red on Windows,** as
+  in 2.22.0. The framework test
+  `LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling`
+  fails in the "Windows (MAX Python)" job with the MSVC 19.52 compiler.
+  It belongs to the framework, which SpaceMissionStudio never changes,
+  and the installers carry Basilisk 2.12.0 from PyPI.
+- **pillow stays at 12.2.0,** the highest the qualified Basilisk allows;
+  its accepted advisories are listed, with the reason, in
+  `packaging/audit-exceptions.txt`.
+- **The PDF editions match this release.** Between releases, the
+  Markdown files are the current text.
 
 ## 2.22.0 (2026-12-08)
 
