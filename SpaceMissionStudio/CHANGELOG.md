@@ -212,6 +212,14 @@ fixes bugs.
   is one click away; the status bar names its `run<N>.json`. A batch
   of many runs lists the first 100 in the panel and says how many more
   there are; Copy, Copy JSON and Export... still hold every run.
+- **Explain's tiles show their working** (TR-R1b-13). On Scenario ›
+  Overview, every tile now answers **How was this computed?**: the
+  number of spacecraft, how long the run lasts (also when a Mission
+  Sequence decides it), the gravity model, and for a single spacecraft
+  its inclination, its altitude and why its orbit is or is not called
+  Sun-synchronous. The altitude trace makes clear that it is the
+  semi-major axis minus the equatorial radius, and each input links
+  back to the field it comes from.
 
 ### Fixed
 

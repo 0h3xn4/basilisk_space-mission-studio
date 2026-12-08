@@ -51,6 +51,37 @@ marks. It has no rule of its own.
   is more than `camera_axis_tolerance_deg` (1 deg) from the boresight of
   the camera.
 
+## How each tile was computed
+
+Each tile of Explain has a trace (slice TR-R1b-13, decision TR-72).
+**How was this computed?** on a tile opens it in the Trace panel.
+`scenario_explainer.tile_traces` makes the traces in the same worker as
+the explanation.
+
+- **Spacecraft** (`explain.count`): the number of spacecraft. Each
+  spacecraft is an input.
+- **Duration** (`explain.run_length`): the Duration, in days. With a
+  Mission Sequence, the sum of its propagate steps with a duration. A
+  step until an epoch ends at that epoch, if it is later. A note counts
+  the steps that stop at an event or a condition: they are not in the
+  sum.
+- **Gravity** and **Mode** (`explain.setting`): the values as set, with
+  their fields.
+- **Orbit** (`explain.sso_test`): the rule of the Sun-synchronous label
+  above. The inputs are i, a, e, the degree of the gravity model and
+  the tolerance; the intermediate is the Sun-synchronous inclination at
+  a and e. A note says when no inclination is Sun-synchronous there,
+  or when the gravity has no J2.
+- **Inclination** and **From the centre** (`explain.setting`): the
+  values as set.
+- **Altitude** (`explain.altitude`): h = a - R, with R the equatorial
+  radius of the central body (`CENTRAL_BODY_EQUATORIAL_RADIUS_KM`).
+  It is the height of a circle of radius a, not of the perigee.
+
+The table of several spacecraft has no traces: its orbit column is a
+short text. The test computes each tile again from its trace, for each
+template (`tests/test_scenario_explainer.py`).
+
 ## Rules and parameters
 
 Each rule is a named parameter, `explain.<name>`.

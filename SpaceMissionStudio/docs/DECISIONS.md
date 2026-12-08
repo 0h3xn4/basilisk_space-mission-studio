@@ -10045,3 +10045,19 @@ after them, and TR-60 to TR-62 are the deep trace's.
   36 ms at 10 000 runs and 0.36 s at 100 000 runs on the GUI thread,
   above the design's 50 ms. A worker would need an asynchronous
   provider in `gui.trace_affordance`; it is left for a later slice.
+- **Decision TR-72: Explain's tiles have traces by their label, made in
+  the explanation's worker.** `scenario_explainer.tile_traces(scenario)`
+  gives Spacecraft, Duration, Gravity, Mode and, for one spacecraft,
+  Orbit, Inclination and Altitude (or From the centre); ids
+  `explain/<label>`. A tile that shows a setting (Gravity, Mode,
+  Inclination, From the centre) is a trace of kind `input` with its
+  fields; the others are analysis figures. Orbit's trace has the value
+  "SSO" or "Classical" and the rule's inputs, so the label is
+  explained, not only the numbers. The fields of the orbit are named
+  from the spacecraft (`orbit.inclination_deg`), and the explanation's
+  title names the spacecraft, so Go to opens its form. The table of
+  several spacecraft gets no traces: its orbit column is a short text
+  of the same rule, and its rows can group spacecraft. **Why:** the
+  worker already reads the scenario off the GUI thread; a trace per
+  tile label needs no new place in `ScenarioExplanation`, whose shape
+  other code reads.

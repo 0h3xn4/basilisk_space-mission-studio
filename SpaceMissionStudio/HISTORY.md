@@ -24706,3 +24706,14 @@ more. Building one trace for 100 000 runs still takes 0.36 s on the GUI
 thread; that is recorded in TR-71, not hidden. The window test of Run
 This Case needs Basilisk's support data, which this container did not
 have; CI runs it.
+
+**TR-R1b-13, Explain's tiles.** The tiles of Scenario › Overview were
+strings made by `explain()`, and the orbit tile was split into rows by
+`orbit_rows`. `tile_traces` now builds a trace per tile label from the
+same functions (`_is_sun_synchronous`, `sequence_span`,
+`_gravity_summary`), and the widget's worker returns it with the
+explanation, so nothing new runs on the GUI thread. The first test run
+over every template failed for templates 02, 03 and 30: no inclination
+is Sun-synchronous at a GEO or a Mars orbit, and the formula raises. The
+trace already left out the intermediate there; the test now expects
+that, and the trace says it in a note.

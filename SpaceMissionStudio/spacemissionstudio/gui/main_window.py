@@ -496,6 +496,7 @@ class MainWindow(QMainWindow):
                      self.event_timeline_widget, self.results_widget):
             page.calculation_requested.connect(self.show_calculation)
         self.monte_carlo_results_widget.calculation_requested.connect(self.show_calculation)
+        self.scenario_explainer_widget.calculation_requested.connect(self.show_calculation)
         self.calculation_panel.source_requested.connect(self.open_source)
         self.calculation_panel.model_page_requested.connect(self.open_model_page)
         self.scenario_explainer_widget.setMaximumWidth(CONTENT_MAX_WIDTH_PX)

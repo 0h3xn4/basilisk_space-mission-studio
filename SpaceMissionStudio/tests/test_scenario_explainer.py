@@ -532,3 +532,94 @@ def test_missing_eros_files_are_checked_before_running():
     except ImportError:
         shape_missing = False
     assert any("shape model of 433 Eros" in w for w in warnings) == shape_missing
+
+
+# -- the tiles' traces (slice TR-R1b-13, decision TR-72) ------------------------------------------------
+
+
+def _recompute(trace, scenario):
+    """A tile's figure computed again from its trace's inputs."""
+    from spacemissionstudio.engine.orbit_design import sun_synchronous_inclination_deg
+
+    if trace.equation_id == "explain.count":
+        return len(trace.inputs)
+    if trace.equation_id == "explain.altitude":
+        return trace.input("a") - trace.input("R")
+    if trace.equation_id == "explain.sso_test":
+        if not trace.intermediates:  # no inclination is Sun-synchronous at this a and e (GEO, Mars)
+            with pytest.raises(ValueError):
+                sun_synchronous_inclination_deg(trace.input("a"), trace.input("e"))
+            return "Classical"
+        target = sun_synchronous_inclination_deg(trace.input("a"), trace.input("e"))
+        assert trace.input("i_SSO") == target
+        j2 = scenario.gravity.central_body == "earth" and trace.input("n") >= 2
+        return "SSO" if j2 and abs(trace.input("i") - target) <= trace.input("tol") else "Classical"
+    if trace.equation_id == "explain.run_length":
+        if len(trace.inputs) == 1 and trace.inputs[0].source == "scenario: sim_settings.duration_days":
+            return trace.inputs[0].value
+        total = 0.0
+        for q in trace.inputs:
+            total = max(total, q.value) if q.symbol.startswith("t_") else total + q.value
+        return total
+    assert trace.equation_id == "explain.setting" and trace.kind == "input"
+    return trace.value
+
+
+@pytest.mark.parametrize("inclination, verdict", [(97.40, "SSO"), (51.6, "Classical")])
+def test_each_tile_has_a_trace_that_gives_its_figure(inclination, verdict):
+    """TR-R1b-13: Spacecraft, Duration, Gravity, Orbit, Inclination and
+    Altitude each have a trace; each computes again from its inputs; each
+    input of the scenario names a field the app can open."""
+    from spacemissionstudio.engine.scenario_explainer import orbit_rows, tile_traces
+    from spacemissionstudio.engine.trace import Trace
+
+    scenario = _single_spacecraft_scenario(semi_major_axis_km=6878.1366, inclination_deg=inclination)
+    scenario.gravity = GravityConfig(central_body="earth", central_body_degree=2)
+    traces = tile_traces(scenario)
+    labels = [t.label for t in explain(scenario).stat_tiles if t.label != "Orbit"] + \
+        [label for label, _v, _u in orbit_rows(scenario)]
+    assert set(labels) == set(traces)
+    for label, trace in traces.items():
+        assert trace.value == _recompute(trace, scenario), label
+        assert Trace.from_dict(trace.to_dict()) == trace
+        for q in trace.inputs:
+            if q.source.startswith("scenario:"):
+                assert q.link is not None and q.link.kind == "field", (label, q.source)
+    assert traces["Orbit"].value == verdict
+    shown = dict((label, value) for label, value, _unit in orbit_rows(scenario))
+    assert f"{traces['Altitude'].value:.0f}" == shown["Altitude"]
+    assert traces["Inclination"].value == inclination and traces["Spacecraft"].value == 1
+    assert traces["Altitude"].inputs[1].link.kind == "constant"
+    assert traces["Orbit"].inputs[4].link.kind == "parameter"
+
+
+def test_without_j2_no_orbit_is_sun_synchronous_and_the_trace_says_why():
+    """A point-mass Earth: the label is Classical, with a note."""
+    from spacemissionstudio.engine.scenario_explainer import tile_traces
+
+    scenario = _single_spacecraft_scenario(semi_major_axis_km=6878.1366, inclination_deg=97.40)
+    trace = tile_traces(scenario)["Orbit"]
+    assert trace.value == "Classical" and trace.value == _recompute(trace, scenario)
+    assert "no J2" in trace.notes[0]
+
+
+@pytest.mark.parametrize("path", _TEMPLATE_PATHS, ids=lambda p: p.name)
+def test_every_templates_tiles_recompute_from_their_traces(path):
+    """Every bundled template: each tile's trace gives its figure again,
+    the Duration with a Mission Sequence too."""
+    from spacemissionstudio.engine.scenario_explainer import tile_traces
+
+    scenario = load_scenario(path)
+    traces = tile_traces(scenario)
+    assert {"Spacecraft", "Duration", "Gravity"} <= set(traces)
+    for label, trace in traces.items():
+        assert trace.value == pytest.approx(_recompute(trace, scenario), rel=1e-12) \
+            if isinstance(trace.value, float) else trace.value == _recompute(trace, scenario), (path.name, label)
+
+
+def test_a_broken_scenario_gives_the_traces_it_can():
+    """tile_traces never raises: as explain(), a half-edited scenario gives
+    what it can."""
+    from spacemissionstudio.engine.scenario_explainer import tile_traces
+
+    assert tile_traces(object()) == {}

@@ -50,6 +50,7 @@ _SBS = "System Budget Studio's static power budget (its decision D-040)"
 _POINTING = "docs/models/model-analyses.md#how-each-pointing-budget-figure-was-computed"
 _PE = "ECSS control performance concepts, this project's own arithmetic"
 _MASS = "docs/models/model-analyses.md#how-each-mass-budget-figure-was-computed"
+_EXPLAIN = "docs/models/explain.md#how-each-tile-was-computed"
 _MONTE_CARLO = "docs/models/monte-carlo-statistics.md#how-each-statistic-was-computed"
 #: The table of physical constants: where a trace's constant (``constants.py``) is explained.
 CONSTANTS_DOCS = "docs/models/constants.md#the-set"
@@ -293,6 +294,15 @@ _ENTRIES = (
     Equation("mean_elements.first_order_j2", "Mean orbital elements",
              "mean = osculating with J2's short-period terms removed (clMeanOscMap)", "mean", "[-]",
              "Brouwer, first order in J2 (Basilisk orbitalMotion)", _FIGURES),
+    # Explain's tiles (engine.scenario_explainer.tile_traces).
+    Equation("explain.setting", "A value the scenario sets", "x = the value as set", "x", "[-]", "the scenario",
+             _EXPLAIN),
+    Equation("explain.count", "Number of spacecraft", "N = the number of spacecraft", "N", "[-]", _OWN, _EXPLAIN),
+    Equation("explain.run_length", "How long the run lasts",
+             "T = the Duration, or the sum of the Mission Sequence's fixed steps", "T", "[d]", _OWN, _EXPLAIN),
+    Equation("explain.altitude", "Altitude of the semi-major axis", "h = a - R", "h", "[km]", _OWN, _EXPLAIN),
+    Equation("explain.sso_test", "The Sun-synchronous label",
+             "SSO when the gravity has the Earth's J2 and |i - i_SSO(a, e)| <= tol", "orbit", "[-]", _OWN, _EXPLAIN),
     # A Monte Carlo batch's statistics (engine.monte_carlo_statistics, engine.monte_carlo_results).
     Equation("monte_carlo.count", "Runs that recorded an outcome", "N = the number of runs with a value of x", "N",
              "[-]", _OWN, _MONTE_CARLO),

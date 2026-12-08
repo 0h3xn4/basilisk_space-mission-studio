@@ -784,3 +784,143 @@ def _explain(scenario) -> ScenarioExplanation:
         formation_diagrams=_formation_diagrams(scenario),
         roe_diagrams=_roe_diagrams(scenario),
     )
+
+
+# -- traces of the tiles (slice TR-R1b-13, decision TR-72) ------------------------------------------------
+
+
+def _setting_trace(label: str, value, unit: str, inputs, equation: str = "the value as set"):
+    """A tile that shows what the scenario sets (kind "input")."""
+    from .trace import Trace
+
+    return Trace(label, label.lower().replace(" ", "_"), value, unit, equation, "the scenario", tuple(inputs),
+                 equation_id="explain.setting", id=f"explain/{label.lower().replace(' ', '_')}", kind="input")
+
+
+def _run_length_trace(scenario):
+    """The Duration tile: the Duration, or what the Mission Sequence's
+    steps fix (``scenario_checks.sequence_span``), in days."""
+    from .trace import Quantity, Trace
+
+    span = sequence_span(scenario)
+    if span is None:
+        days = float(scenario.sim_settings.duration_days)
+        return Trace("Duration", "T", days, "[d]", "T = the Duration", "the scenario",
+                     (Quantity("Duration", "T_set", days, "[d]", "scenario: sim_settings.duration_days"),),
+                     notes=(f"Shown as {_duration_label(days)}.",), equation_id="explain.run_length",
+                     id="explain/duration")
+    start = parse_epoch_utc(scenario.epoch_utc)
+    inputs, notes = [], []
+    for index, command in enumerate(scenario.mission_sequence):
+        if not command.enabled or command.kind != "propagate":
+            continue
+        stop = command.params.get("stop_condition", "duration")
+        if stop == "duration":
+            inputs.append(Quantity(f"step {index + 1}: propagate for", f"dT_{index + 1}",
+                                   float(command.params["duration_days"]), "[d]",
+                                   f"scenario: mission_sequence[{index}] (its duration_days)"))
+        elif stop == "epoch":
+            target_d = (parse_epoch_utc(command.params["stop_epoch_utc"]) - start).total_seconds() / 86400.0
+            inputs.append(Quantity(f"step {index + 1}: propagate until, from the epoch", f"t_{index + 1}",
+                                   target_d, "[d]", f"scenario: mission_sequence[{index}] (its stop_epoch_utc)"))
+    if span.open_steps:
+        notes.append(f"{span.open_steps} step(s) stop at an event or a condition: their length is known only "
+                     "when they run, so they are not in T.")
+    notes.append(f"Shown as {sequence_length_text(span)} (sequence).")
+    return Trace("Duration", "T", span.fixed_s / 86400.0, "[d]",
+                 "T = sum of the steps' durations; a step until an epoch ends at max(T, t)", _OWN_RULE,
+                 tuple(inputs), notes=tuple(notes), equation_id="explain.run_length", id="explain/duration")
+
+
+_OWN_RULE = "SpaceMissionStudio's own"
+
+
+def _orbit_traces(scenario) -> dict:
+    """The orbit's tiles of a scenario of one spacecraft: its kind (and the
+    Sun-synchronous test), its inclination, and its altitude (or its
+    distance from the centre of a small body)."""
+    from .trace import Quantity, Trace
+
+    sc = scenario.spacecraft[0]
+    orbit, gravity = sc.orbit, scenario.gravity
+    if getattr(orbit, "type", None) != "classical_elements" or orbit.semi_major_axis_km is None \
+            or orbit.inclination_deg is None:
+        return {"Orbit": _setting_trace("Orbit", _orbit_summary(orbit, gravity, scenario), "[-]",
+                                        [Quantity("orbit type", "type", getattr(orbit, "type", ""), "[-]",
+                                                  "scenario: orbit.type")])}
+    sma, inc, ecc = float(orbit.semi_major_axis_km), float(orbit.inclination_deg), float(orbit.eccentricity or 0.0)
+    a = Quantity("semi-major axis", "a", sma, "[km]", "scenario: orbit.semi_major_axis_km")
+    i = Quantity("inclination", "i", inc, "[deg]", "scenario: orbit.inclination_deg")
+    body = getattr(gravity, "central_body", "earth")
+    traces = {"Inclination": _setting_trace("Inclination", inc, "[deg]", [i])}
+    if small_bodies.body(body) is not None:
+        traces["From the centre"] = _setting_trace("From the centre", sma, "[km]", [a])
+    else:
+        radius = _BODY_RADIUS_KM.get(body, _EARTH_REQUATOR_KM)
+        traces["Altitude"] = Trace(
+            "Altitude", "h", sma - radius, "[km]", "h = a - R", _OWN_RULE,
+            (a, Quantity(f"equatorial radius of {body}", "R", radius, "[km]",
+                         "constant: CENTRAL_BODY_EQUATORIAL_RADIUS_KM")),
+            notes=("The altitude of a circle of radius a above the equator: not the altitude of the "
+                   "perigee or the apogee.",), equation_id="explain.altitude", id="explain/altitude")
+    j2 = _models_oblateness(gravity)
+    tolerance = float(rule("sso_tolerance_deg", scenario))
+    inputs = (i, a, Quantity("eccentricity", "e", ecc, "[-]", "scenario: orbit.eccentricity"),
+              Quantity("gravity degree of the central body", "n", int(getattr(gravity, "central_body_degree", 0)
+                                                                      or 0), "[-]",
+                       "scenario: gravity.central_body_degree"),
+              Quantity("tolerance", "tol", tolerance, "[deg]", "parameter: explain.sso_tolerance_deg"))
+    notes = []
+    intermediates = ()
+    try:
+        target = sun_synchronous_inclination_deg(sma, ecc) if sma > 0 else None
+    except (ValueError, ArithmeticError, ZeroDivisionError):
+        target = None
+    if target is not None:
+        intermediates = (Quantity("Sun-synchronous inclination at a and e", "i_SSO", target, "[deg]",
+                                  "computed: orbit_design.sun_synchronous_inclination_deg (J2, rounded to 0.01)"),)
+    if target is None:
+        notes.append("No inclination is Sun-synchronous at this semi-major axis and eccentricity.")
+    if not j2:
+        notes.append("The gravity model has no J2 of the Earth (degree below 2, or another body): no orbit is "
+                     "Sun-synchronous in it.")
+    verdict = "SSO" if _is_sun_synchronous(orbit, gravity, scenario) else "Classical"
+    traces["Orbit"] = Trace("Orbit", "orbit", verdict, "[-]",
+                            "SSO when the gravity has the Earth's J2 and |i - i_SSO(a, e)| <= tol", _OWN_RULE,
+                            inputs, intermediates, tuple(notes), equation_id="explain.sso_test", id="explain/orbit")
+    return traces
+
+
+def tile_traces(scenario) -> dict:
+    """The trace of each tile of Explain, by the tile's label: Spacecraft,
+    Duration, Gravity, Mode and, for one spacecraft, Orbit, Inclination
+    and Altitude (or From the centre). Never raises: a half-edited
+    scenario gives the traces it can ({} at worst)."""
+    from .trace import Quantity, Trace
+
+    traces: dict = {}
+    try:
+        names = [sc.name for sc in scenario.spacecraft]
+        traces["Spacecraft"] = Trace(
+            "Spacecraft", "N", len(names), "[-]", "N = the number of spacecraft", _OWN_RULE,
+            tuple(Quantity(f"spacecraft {k + 1}", f"sc_{k + 1}", name, "[-]", f"scenario: spacecraft[{name}]")
+                  for k, name in enumerate(names)), equation_id="explain.count", id="explain/spacecraft")
+        traces["Duration"] = _run_length_trace(scenario)
+        gravity = scenario.gravity
+        traces["Gravity"] = _setting_trace("Gravity", _gravity_summary(gravity), "[-]", [
+            Quantity("central body", "body", gravity.central_body, "[-]", "scenario: gravity.central_body"),
+            Quantity("degree of the central body", "n", int(gravity.central_body_degree or 0), "[-]",
+                     "scenario: gravity.central_body_degree"),
+            Quantity("shape model", "poly", bool(getattr(gravity, "polyhedral_gravity", False)), "[-]",
+                     "scenario: gravity.polyhedral_gravity"),
+            Quantity("third bodies", "third", ", ".join(gravity.third_body_perturbers) or "none", "[-]",
+                     "scenario: gravity.third_body_perturbers")],
+            "the gravity model as set: point mass at degree 0")
+        if scenario.simulation_mode != "full_attitude":
+            traces["Mode"] = _setting_trace("Mode", "Orbit only", "[-]", [
+                Quantity("simulation mode", "mode", scenario.simulation_mode, "[-]", "scenario: simulation_mode")])
+        if len(scenario.spacecraft) == 1:
+            traces.update(_orbit_traces(scenario))
+    except Exception:  # noqa: BLE001 -- as explain(): a half-edited scenario gives the traces it can
+        _logger.debug("Explain tab: a tile's trace could not be made", exc_info=True)
+    return traces

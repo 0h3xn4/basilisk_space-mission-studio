@@ -205,3 +205,38 @@ def test_table_is_not_cut_off_in_a_narrow_pane(qtbot):
     visible = table.viewport().height()
     assert visible >= rows_height, (visible, rows_height)
     assert not table.verticalScrollBar().isVisible()
+
+
+def test_each_tile_has_how_was_this_computed(qtbot):
+    """TR-R1b-13: each tile of Explain (the orbit's three too) has the
+    action; its explanation starts with the tile's trace and names the
+    spacecraft; the traces are made in the worker with the explanation."""
+    from spacemissionstudio.engine.scenario_explainer import tile_traces
+    from spacemissionstudio.gui import trace_affordance
+    from spacemissionstudio.gui.scenario_explainer_widget import ScenarioExplainerWidget
+    from spacemissionstudio.schema.scenario import GravityConfig, OrbitIC, Scenario, SpacecraftConfig
+
+    scenario = Scenario(name="Traced", epoch_utc="2030-01-01T00:00:00",
+                        spacecraft=[SpacecraftConfig(name="sat-1", orbit=OrbitIC(
+                            type="classical_elements", semi_major_axis_km=6878.1366, eccentricity=0.0,
+                            inclination_deg=97.4))],
+                        gravity=GravityConfig(central_body="earth", central_body_degree=2))
+    widget = ScenarioExplainerWidget()
+    qtbot.addWidget(widget)
+    asked = []
+    widget.calculation_requested.connect(asked.append)
+    with qtbot.waitSignal(widget.explained, timeout=10000):
+        widget.request(scenario)
+    labels = [label for label, _value, _unit in widget.tiles]
+    assert labels == ["Spacecraft", "Duration", "Gravity", "Orbit", "Inclination", "Altitude"]
+    assert set(widget.tile_traces) == set(tile_traces(scenario))
+    for (label, _value, _unit), frame in zip(widget.tiles, widget.tile_frames):
+        assert trace_affordance.has_action(frame) and trace_affordance.icon_of(frame) is not None, label
+        explanation = trace_affordance.explanation_for(frame)
+        assert explanation.traces[0].quantity == label and explanation.title == "Explain: Traced, sat-1"
+    altitude = widget.tile_frames[labels.index("Altitude")]
+    assert trace_affordance.request(altitude)
+    assert asked[-1].traces[0].id == "explain/altitude"
+    assert asked[-1].traces[0].value == pytest.approx(500.0, abs=0.01)
+    widget.set_scenario(None)
+    assert widget.tile_traces == {} and widget.tile_explanation("Altitude") is None

@@ -53,13 +53,13 @@ from PySide6.QtWidgets import (
 )
 
 from ..engine.findings import explanation_lines
-from ..engine.scenario_explainer import ScenarioExplanation, explain, orbit_rows
+from ..engine.scenario_explainer import ScenarioExplanation, explain, orbit_rows, tile_traces
 from ..schema.scenario import Scenario
 from .flow_layout import FlowLayout
 from .badges import ACCENT, DANGER, MUTED, SUCCESS, WARNING, set_badge
 from .formation_diagram_widget import FormationDiagramWidget
 from .roe_diagram_widget import RoeDiagramWidget
-from . import units
+from . import trace_affordance, units
 from .shell import INSET_INSIDE
 from .theme import PAGE_INSET, SPACE, set_role
 from .widgets import set_table_look
@@ -147,7 +147,7 @@ class _ExplainWorker(QThread):
 
     def run(self) -> None:
         try:
-            explanation = (explain(self._scenario), orbit_rows(self._scenario))
+            explanation = (explain(self._scenario), orbit_rows(self._scenario), tile_traces(self._scenario))
         except Exception:  # noqa: BLE001 -- the page shows its placeholder, never a crashed thread
             _LOG.exception("explaining the scenario failed")
             explanation = None
@@ -164,6 +164,8 @@ class ScenarioExplainerWidget(QWidget):
     """
 
     model_requested = Signal(str)  # a 3D model badge was clicked: the spacecraft's name
+    #: "How was this computed?" on a tile (gui.calculation_panel.Explanation; slice TR-R1b-13).
+    calculation_requested = Signal(object)
     explained = Signal()  # what request() asked for is shown (its explanation or the placeholder)
 
     def __init__(self, parent: QWidget | None = None):
@@ -181,6 +183,7 @@ class ScenarioExplainerWidget(QWidget):
         self.model_buttons: list = []  # the 3D model badges, as buttons
         self.tiles: list[tuple[str, str, str]] = []  # the tiles shown: (label, value, unit as shown)
         self.tile_frames: list[QFrame] = []
+        self.tile_traces: dict = {}  # the trace of each tile, by its label (engine.scenario_explainer.tile_traces)
         outer_layout = QVBoxLayout(self)
         outer_layout.setContentsMargins(0, 0, 0, 0)
 
@@ -257,7 +260,7 @@ class ScenarioExplainerWidget(QWidget):
         self.warning_count = 0  # pre-run warnings shown (see engine.scenario_checks)
         if scenario is None:
             self.model_buttons = []
-            self.tiles, self.tile_frames = [], []
+            self.tiles, self.tile_frames, self.tile_traces = [], [], {}
             self._placeholder_label.setVisible(True)
             self._headline_label.setVisible(False)
             _clear_layout(self._tiles_row)
@@ -267,7 +270,7 @@ class ScenarioExplainerWidget(QWidget):
             self._table.setColumnCount(0)
             return
 
-        self._show_explanation(explain(scenario), orbit_rows(scenario))
+        self._show_explanation(explain(scenario), orbit_rows(scenario), tile_traces(scenario))
 
     # -- asked for after an edit, computed in a worker ---------------------------------
     def request(self, scenario: Scenario | None) -> None:
@@ -333,12 +336,31 @@ class ScenarioExplainerWidget(QWidget):
             # a closing window may not run again: let it go now.
             self._on_worker_finished()
 
-    def _show_explanation(self, explanation: ScenarioExplanation, orbit: list | None = None) -> None:
+    def _show_explanation(self, explanation: ScenarioExplanation, orbit: list | None = None,
+                          traces: dict | None = None) -> None:
         """``orbit``: the orbit tile as rows (``scenario_explainer.orbit_rows``),
-        shown in its place, one tile per value."""
+        shown in its place, one tile per value; ``traces``: each tile's
+        trace by its label (``scenario_explainer.tile_traces``)."""
         self._placeholder_label.setVisible(False)
         self._headline_label.setVisible(True)
+        self.tile_traces = dict(traces or {})
         self._render(explanation, orbit or [])
+
+    def tile_explanation(self, label: str):
+        """The explanation of the tile ``label``: its trace, with the other
+        tiles' after it; None for a tile without one. The title names the
+        spacecraft of a scenario of one, so a field of its orbit opens in
+        its form."""
+        from .calculation_panel import Explanation
+
+        trace = self.tile_traces.get(label)
+        if trace is None:
+            return None
+        title = f"Explain: {self._headline_label.text()}"
+        count = self.tile_traces.get("Spacecraft")
+        if count is not None and len(count.inputs) == 1:
+            title += f", {count.inputs[0].value}"
+        return Explanation(title, [trace] + [other for other in self.tile_traces.values() if other is not trace])
 
     def _on_model_badge(self) -> None:
         self.model_requested.emit(self.sender().property("spacecraft"))
@@ -356,7 +378,11 @@ class ScenarioExplainerWidget(QWidget):
             else:
                 self.tiles.append((tile.label, tile.value, ""))
         self.tile_frames = [_stat_tile(*tile) for tile in self.tiles]
-        for frame in self.tile_frames:
+        for (label, _value, _unit), frame in zip(self.tiles, self.tile_frames):
+            if label in self.tile_traces:  # How was this computed? (TR-R1b-13)
+                frame.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+                trace_affordance.install(frame, lambda label=label: self.tile_explanation(label),
+                                         self.calculation_requested.emit)
             self._tiles_row.addWidget(frame)
 
         _clear_layout(self._sections_layout)
