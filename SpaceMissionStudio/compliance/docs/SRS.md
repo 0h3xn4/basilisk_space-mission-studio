@@ -6,7 +6,7 @@ Document: SMS-SRS, issue 1 (draft), 2026-10-08; Python 3.14 only from 2026-10-27
 **Status:** draft, written by the supplier, not reviewed.
 - No customer requirements baseline (SSS, IRD) exists for this tool.
   Thus this SRS is derived from the software as implemented (version
-  2.21.0) and from the user's recorded decisions
+  2.22.0) and from the user's recorded decisions
   (`compliance/PROGRESS.md`).
 - No requirements baseline will be written: the user waived it
   (decision 9, deviation D-11), and reviews are waived too (D-08). The SRS

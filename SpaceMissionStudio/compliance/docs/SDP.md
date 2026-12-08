@@ -68,11 +68,12 @@ The objectives, in order:
 
 No project master schedule exists. Development is continuous and driven by
 the user's requests. Releases are made when the user decides, tagged, not
-signed (decision 11). The current release is 2.21.0, published on 2026-12-08.
+signed (decision 11). The current release is 2.22.0, prepared on 2026-12-08.
 The table gives each release with its date, newest first.
 
 | Release | Date | Contents |
 |---|---|---|
+| 2.22.0 | 2026-12-08 | Monte Carlo phase C: the errors of burns, thrusters and reaction wheels, the propellant load and the centre of mass, custom outcomes, cases added to a batch with the convergence of each requirement, percentile envelopes and Latin hypercube sampling. Trace every number: the field paths of every form, the Inspector's field and source sheets, `trace.json` in each run folder, the calculation report, the mass, power and pointing budgets' traces and the deep trace of a sample. The thermal page's fixes on Windows. The scenario file moves to schema version 9. |
 | 2.21.0 | 2026-12-08 | Trace every number, the Trace panel: "How was this computed?" on the results pages, the plots and the Dashboard, sources that open, a trace saved as a file, and a test that keeps every number explained. The project file (`.smsproj`) on the command line and in the app. The pointing budget's errors measured from a run (scope C). The PDF editions attached to each release. NASA MSFC's December 2026 prediction, and the bundled space weather refreshed. The scenario file is still at schema version 8. |
 | 2.20.0 | 2026-12-07 | Trace every number, first part: trace record version 2 with the equation catalogue, the lineage of every series, the trace of a plot point, "How was this computed?" and "Why this value?" in the Calculation panel. The 22 PDF editions in `docs/pdf`, with the fifteen other ECSS documents. The bundled space weather refreshed. The scenario file is still at schema version 8. |
 | 2.19.0 | 2026-12-01 | Sensor faults that reach the flight software. Save As that copies a scenario's own files. The strict field test with its fixes. The documents as PDF editions. The scenario file is still at schema version 8. |
@@ -182,7 +183,7 @@ Incremental development on the `develop` line.
 - **Versioning:** semantic version (`MAJOR.MINOR.PATCH`) in
   `spacemissionstudio/__init__.py`, `pyproject.toml` and the Inno Setup
   script, set at release (`docs/developer/releasing.md`); the current
-  release is 2.21.0, and the code is at 2.21.0.
+  release is 2.22.0, and the code is at 2.22.0.
 - **Processes covered:**
   - requirements: SRS;
   - design: SDD;

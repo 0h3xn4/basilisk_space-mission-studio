@@ -1015,6 +1015,29 @@ published the release 65 minutes after the tag. It was never a public
 release without files. The record of the publication sets the
 front-page `README.md` to 2.21.0.
 
+2.22.0 was prepared on 2026-12-08 by this checklist, on
+`release/2.22.0` from `develop` at `9c618af` (the merge of #384): the
+work since the 2.21.0 tag, #380 and #382 (the deep trace), #385 (the
+2.21.0 publication record) and #384, which merged #374 (Monte Carlo
+phase C), #378 (Transparency R1a, with the closed #376 and #377) and
+#379 (the budget traces) with the thermal page's fixes for Windows; a
+minor release because it adds features and a scenario schema step. The
+scenario file moves to schema version 9, so 2.21.0 and earlier refuse
+every file 2.22.0 saves, by its version (checked with 2.21.0's code,
+the tag on `4f8a493`, on the 47 templates as 2.22.0 saves them: all
+refused); 2.22.0 opens the files 2.21.0 saves. `git diff
+spacemissionstudio-v2.21.0` shows the step in `schema/`, the 94
+scenario hashes recorded again and the 47 templates changed only on
+their version line; the 47 golden files are byte-identical. The space
+weather was not refreshed: CelesTrak reset all three connections, so
+2.22.0 carries 2.21.0's file (observations to 2026-12-06). The
+CHANGELOG heading carries 2026-12-08, the UTC day of the preparation
+(it began at 06:48 UTC), because the release check wants the tag's
+day; if the tag is made on a later day, the heading moves to that day
+first. By the owner's decision (SRelD K-45), the release pull request
+may be merged with CI's "Windows (MAX Python)" job red, for the
+Basilisk framework test `LambertInputValidation` only.
+
 <!-- check-writing: on -->
 
 ---
