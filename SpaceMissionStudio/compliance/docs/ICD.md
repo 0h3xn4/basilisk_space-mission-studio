@@ -4,7 +4,7 @@ DRD: ECSS-E-ST-40C Annex E
 Document: SMS-ICD, issue 1 (draft), 2026-10-08. Remediation R14.
 
 **Status:** draft, derived from the implemented interfaces of version
-2.21.0. It has not been reviewed (H01), and no IRD exists (waived, D-11).
+2.22.0. It has not been reviewed (H01), and no IRD exists (waived, D-11).
 The change record below lists the interface changes of each release.
 `CHANGELOG.md` lists every change of each release.
 
@@ -40,6 +40,7 @@ list, RD5 the command list (section 2).
 | 2.19.0 | The `--out` of `ccsds-import`, `idm-import`, `generate-constellation`, `generate-phasing-formation` and `generate-roe-formation` copies the files that the scenario names relative to its folder into the new folder, and prints `copied <from> -> <to>` for each. When a different file of the same name is in the way, the command stops with exit status 1 and saves nothing (5.3.1.3). The scenario file stays at `schema_version` 8, and the `budgets` section at its own version 3. The other commands, their options and the API are as in 2.18.0. Opens every older file, and 2.18.0 opens every file that it saves. The batch summary is still format 1. |
 | 2.20.0 | The analysis records of `--out` write their traces at record version 2 (5.3.3.5). Each trace adds `trace_version`, `id`, `kind`, `equation_id`, `model`, `data_files` and `code`, and each input and intermediate adds a `ref`. Every key of version 1 stays, and `--explain` prints the same text. The API adds `result.lineage` and `point_trace.at`. The scenario file stays at `schema_version` 8, and the `budgets` section at its own version 3. The commands and their options are as in 2.19.0. Opens every older file, and 2.19.0 opens every file that it saves. The batch summary is still format 1. |
 | 2.21.0 | Adds the project file `.smsproj` (5.3.1.4), a ZIP with `manifest.json` at its own `schema_version` 1, and the command `project` with `project export FOLDER` (`--out`, `--results`) and `project import FILE FOLDER` (RD5). A refused folder or file ends with exit status 1 and writes nothing. Adds `--run N` and `--store` to `budgets --pointing`: the absolute, mean and relative errors measured from a saved run, as text or with `--csv`. The Calculation panel's **Export...** writes the trace record that **Copy JSON** copies (version 2, 5.3.3.5). The notes that name the bundled MSFC prediction name `dec2026f10-prd.txt`. The scenario file stays at `schema_version` 8, and the `budgets` section at its own version 3. The other commands and their options are as in 2.20.0. Opens every older file, and 2.20.0 opens every file that it saves. The batch summary is still format 1. |
+| 2.22.0 | Moves the scenario file to `schema_version` 9 (5.3.1.2): the Monte Carlo dispersion quantities `burn_magnitude_error`, `burn_direction_error`, `thruster_force_error`, `thruster_misalignment`, `wheel_coulomb_friction`, `wheel_torque_bias`, `propellant_mass_kg` and `center_of_mass_b_m`, and the optional `monte_carlo.outcomes` and `monte_carlo.sampling`. Opens every older file. 2.21.0 and earlier refuse every file that it saves, by its version. `run --out-dir` writes `trace.json` (5.3.3.11), and with `--explain` also the calculation report. `monte-carlo` adds `--add-cases M` and prints how each requirement converges. The batch summary stays format 1: it adds the optional `added_cases` and `sampling`, and its drawn values and outcomes add the labels of the new errors and of the custom outcomes. The `budgets` section stays at its own version 3, and the project file's manifest at its version 1. The other commands, their options and the API are as in 2.21.0. |
 
 ## 1 Introduction (E.2.1<1>)
 
@@ -209,7 +210,7 @@ The scenario file's `schema_version` is currently 9.
 | 6 | The optional `monte_carlo.requirements` | 2.13.1 or earlier |
 | 7 | The optional `monte_carlo.seed` and a thermal Monte Carlo's optional `confidence` | 2.14.2 or earlier |
 | 8 | The Monte Carlo dispersion quantity `density_scale`: a scale with no unit on the atmospheric density that drag reads, whose `spacecraft` is empty | 2.15.0 or earlier |
-| 9 | The Monte Carlo dispersion quantities `burn_magnitude_error` [%] and `burn_direction_error` [deg]: the execution errors of a spacecraft's burns in the Mission Sequence, drawn again for each burn; `thruster_force_error` [%] and `thruster_misalignment` [deg]: the errors of each thruster of a spacecraft; `wheel_coulomb_friction` and `wheel_torque_bias` [N*m]: the errors of each reaction wheel of a spacecraft; `propellant_mass_kg` [kg] and `center_of_mass_b_m` [m]: a spacecraft's propellant load and centre of mass. The optional `monte_carlo.outcomes` (custom outcomes: `name`, `spacecraft`, `series`, `reduction`, `column`); a requirement's `outcome` may name one of its spacecraft. The optional `monte_carlo.sampling` (`random`, the default, or `latin_hypercube`) | 2.20.0 or earlier |
+| 9 | The Monte Carlo dispersion quantities `burn_magnitude_error` [%] and `burn_direction_error` [deg]: the execution errors of a spacecraft's burns in the Mission Sequence, drawn again for each burn; `thruster_force_error` [%] and `thruster_misalignment` [deg]: the errors of each thruster of a spacecraft; `wheel_coulomb_friction` and `wheel_torque_bias` [N*m]: the errors of each reaction wheel of a spacecraft; `propellant_mass_kg` [kg] and `center_of_mass_b_m` [m]: a spacecraft's propellant load and centre of mass. The optional `monte_carlo.outcomes` (custom outcomes: `name`, `spacecraft`, `series`, `reduction`, `column`); a requirement's `outcome` may name one of its spacecraft. The optional `monte_carlo.sampling` (`random`, the default, or `latin_hypercube`) | 2.21.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 3.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1 or 2
@@ -724,7 +725,7 @@ notes. A table of the series' lineage ends it.
 
 A number that JSON cannot hold (NaN, infinite) is `null`. Traces of
 single samples are not stored: the app makes them when asked. A run
-folder without `trace.json` (one of 2.20.0 or earlier) opens; its series'
+folder without `trace.json` (one of 2.21.0 or earlier) opens; its series'
 lineage is made again from their names where a rule knows them, else it
 is "not recorded".
 

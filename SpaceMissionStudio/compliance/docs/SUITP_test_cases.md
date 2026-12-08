@@ -4258,7 +4258,7 @@ Levels: *unit* runs without Basilisk or Qt; *integration* runs a Basilisk simula
 | `test_the_step_from_7_to_8_only_sets_the_version` | Version 8 adds the Monte Carlo dispersion ``density_scale``, a scale on the atmospheric density (decision MC-37). | - | unit |
 | `test_a_version_8_file_is_refused_by_a_build_that_reads_version_7` | A file at version 8 does not open in a build whose newest version is 7 (2.15.0 and earlier): the message names both versions. | - | unit |
 | `test_the_step_from_8_to_9_only_sets_the_version` | Version 9 adds the Monte Carlo dispersions ``burn_magnitude_error`` and ``burn_direction_error``, the execution errors of a spacecraft's burns (decision MC-42). | - | unit |
-| `test_a_version_9_file_is_refused_by_a_build_that_reads_version_8` | A file at version 9 does not open in a build whose newest version is 8 (2.20.0 and earlier): the message names both versions. | - | unit |
+| `test_a_version_9_file_is_refused_by_a_build_that_reads_version_8` | A file at version 9 does not open in a build whose newest version is 8 (2.21.0 and earlier): the message names both versions. | - | unit |
 | `test_monte_carlo_sampling_is_random_in_an_older_file_and_kept_when_set` | monte_carlo.sampling (schema 9, decision MC-52): a version 8 file opens with "random", Basilisk's draws as before, and saves no key, so its hash does not change; "latin_hypercube" saves and opens again; any other value i | - | unit |
 
 ### `tests/test_mission_engine.py`

@@ -36,7 +36,7 @@ Traces of single samples are made when asked, not stored. A number that
 JSON cannot hold (NaN, infinite) is written as null. :data:`SCHEMA`
 is the file's JSON schema (draft 2020-12); :func:`problems` checks a
 record against it without a third-party validator. :func:`read` gives
-None for a run folder without the file (a run of 2.20.0 or earlier): its
+None for a run folder without the file (a run of 2.21.0 or earlier): its
 lineage is then "not recorded".
 """
 
