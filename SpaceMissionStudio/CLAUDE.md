@@ -124,6 +124,177 @@ very few lines, colour only where it means something.
   milestone, with the differences noted;
 - CHANGELOG "Unreleased" and `docs/DECISIONS.md` updated.
 
+## Autonomous workflow
+
+Every session follows this section and the two after it, except the
+unattended backlog run: that run keeps its own procedure ("Backlog and
+release procedure"), which pushes to the default branch and opens no
+pull request. The hard rules above still apply.
+
+**The real values.**
+- Repository: `0h3xn4/basilisk_space-mission-studio`. Default branch:
+  `develop` (check with `git symbolic-ref refs/remotes/origin/HEAD`).
+- Install (once per container; skip it when `/opt/sms-venv` exists):
+  `uv venv -p 3.14 /opt/sms-venv`, then from `SpaceMissionStudio/`
+  `uv pip install -p /opt/sms-venv/bin/python -c packaging/constraints.txt bsk==2.12.0 -e ".[dev,gui]" pre-commit`.
+  The GUI tests also need the Qt runtime libraries that
+  `.github/workflows/spacemissionstudio.yml` installs with `apt-get`.
+- Lint (from `SpaceMissionStudio/`):
+  `/opt/sms-venv/bin/python -m ruff check spacemissionstudio tests scripts compliance/tools`
+- Test (from `SpaceMissionStudio/`):
+  `QT_QPA_PLATFORM=offscreen /opt/sms-venv/bin/python -m pytest tests -q -n auto -p no:cacheprovider`
+  (about 35 minutes; run the affected test files first, then the suite).
+- Build (from `SpaceMissionStudio/`): `packaging/build_wheel.sh dist`
+  (the wheel and the sdist); the release workflow builds the rest.
+- The checks on a pull request: "SpaceMissionStudio" (`changes`,
+  `test`, `platforms (windows-latest)`, `docs`), "SpaceMissionStudio
+  sign-off", "Canary Build" (`Linux Latest Dependencies (3.15)`) and
+  Basilisk's "Pull Request" (`pre-commit`, `C/C++ formatting`,
+  `Linux (MAX Python)`, `Windows (MAX Python)`, `docs`). Some others
+  run only when their paths change (licences, Windows installer,
+  release).
+
+**Work until the task is complete.** Do not stop to ask about routine
+work: commits, pulls, rebases, pushes, pull requests, CI fixes, merges,
+version steps, tags and releases. Choose the most reasonable option,
+record it in the pull request description, and continue.
+
+**Git flow.**
+1. Branch from an up-to-date `develop`:
+   `git fetch origin develop && git switch -c <branch> origin/develop`.
+2. Make small commits with conventional messages (`feat: ...`,
+   `fix: ...`, `docs: ...`, `chore: ...`), signed off with
+   `git commit -s` (the sign-off check needs it). Write the body as the
+   hard rules and the backlog procedure say (about 80 % ASD-STE100).
+3. Run `git pull --rebase origin develop` and resolve the conflicts
+   yourself. Run the lint and the tests and fix the failures.
+4. Push with `git push -u origin <branch>`.
+
+**GitHub through REST only.** `gh pr` and `gh issue` do not work here,
+because the GitHub proxy blocks GraphQL. Use the built-in GitHub tools
+or REST through `gh api`. Write each call with the path first and the
+method after it:
+- open a pull request:
+  `gh api repos/0h3xn4/basilisk_space-mission-studio/pulls -f title=... -f head=<branch> -f base=develop -f body=...`
+- the checks of a commit (give the full 40-character hash):
+  `gh api repos/0h3xn4/basilisk_space-mission-studio/commits/<sha>/check-runs -X GET -f per_page=100`
+- the jobs and logs of a CI run:
+  `gh api repos/0h3xn4/basilisk_space-mission-studio/actions/runs/<id>/jobs`,
+  then `gh api repos/0h3xn4/basilisk_space-mission-studio/actions/jobs/<job id>/logs`
+- merge:
+  `gh api repos/0h3xn4/basilisk_space-mission-studio/pulls/<n>/merge -X PUT -f merge_method=squash -f sha=<head sha>`
+
+**Merge.** When all checks pass, merge the pull request yourself with a
+squash merge. Then check out `develop` and pull. Do not delete branches:
+the proxy blocks it, and GitHub deletes a branch after its merge. Two
+project exceptions:
+- K-45: "Windows (MAX Python)" may be red when its only failure is the
+  Basilisk framework test
+  `LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling`.
+  Read the job log to make sure, post one short comment on the pull
+  request that says so
+  (`gh api repos/0h3xn4/basilisk_space-mission-studio/issues/<n>/comments -f body=...`), and merge.
+- An integration pull request, which merges the branches of other open
+  pull requests, uses `merge_method=merge`, so that those pull requests
+  show as merged.
+
+**CI failures.** If CI fails, read the logs, fix the cause, and push.
+Do this up to 3 times, then stop and report. A job whose only failure is
+a crashed pytest-xdist worker ("worker 'gwN' crashed") gets one re-run
+(`gh api repos/0h3xn4/basilisk_space-mission-studio/actions/jobs/<job id>/rerun -X POST`),
+said once on the pull request; a second crash is a real failure (SRelD
+K-44). Never skip, quarantine or weaken a test.
+
+## Releases
+
+**The release tool.** This repository has its own release tool, the
+two workflows `spacemissionstudio-tag-release.yml` (checks the commit,
+tags it, starts the release) and `spacemissionstudio-release.yml`
+(builds, installs, checks, attaches the 33 files and publishes). No
+release-please, semantic-release, changesets or goreleaser. Follow its
+flow, `docs/developer/releasing.md` sections 1 to 6, and do not create
+tags by hand.
+- Tag format: `spacemissionstudio-vX.Y.Z`, all lower case. The latest
+  is in
+  `git ls-remote --tags --refs origin 'spacemissionstudio-v*' | sed 's|.*/spacemissionstudio-v||' | sort -V | tail -1`.
+- **Never create a `v*` tag or release.** `vX.Y.Z` belongs to Basilisk
+  upstream: a `v*` tag starts `publish-container.yml` and
+  `publish-wheels.yml`, which publish Basilisk.
+- The version is in `pyproject.toml`, `spacemissionstudio/__init__.py`
+  and `packaging/windows/spacemissionstudio.iss` (all in
+  `SpaceMissionStudio/`).
+- `CHANGELOG.md` (in `SpaceMissionStudio/`) has `## Unreleased` on top,
+  then `## X.Y.Z (YYYY-MM-DD)` per release, newest first, each with a
+  one-paragraph summary first (the release notes use it). A released
+  section never changes.
+
+**When to release.** After each merge to `develop`, read the commits
+since the latest tag (`git log spacemissionstudio-v<latest>..origin/develop`)
+and the CHANGELOG's Unreleased section. Publish a release if they hold
+a `feat`, `fix` or `perf` change or a breaking change, or (for older
+commits without a conventional type) an Unreleased entry that users
+notice. Skip the release if they hold only `docs`, `chore`, `test`,
+`ci` or `style` changes.
+
+**The version.** Semver from the conventional commits: a breaking
+change is a major step (a minor step while the version is 0.x), `feat`
+a minor step, `fix` or `perf` a patch. A scenario schema step is a
+minor step (it adds a feature and a migration). The new version must
+not exist as a tag.
+
+**The release pull request.** Name it `chore(release): X.Y.Z`. Make it
+by `releasing.md` sections 1 to 4: set the version in the three files,
+move the Unreleased entries under `## X.Y.Z (YYYY-MM-DD)` (today in
+UTC; the release check wants the tag's day), update the records
+(HISTORY, SRelD and the others section 3 names), rebuild the PDF
+editions, and run `python packaging/release_check.py --commit
+"$(git rev-parse HEAD)" --tags "$(git ls-remote --tags origin)"`.
+Merge it when CI passes. Merge nothing else into `develop` between
+that merge and the tag.
+
+**Tag and publish.** The proxy rejects tag pushes: never run `git push`
+with a tag. When CI on the merge commit has passed, and that commit
+is still the head of `develop`, start the tag workflow:
+`gh api repos/0h3xn4/basilisk_space-mission-studio/actions/workflows/spacemissionstudio-tag-release.yml/dispatches -X POST -f ref=develop -f 'inputs[version]=X.Y.Z' -f 'inputs[ref]=develop' -F 'inputs[publish]=true'`.
+It checks the commit again (CI passed, pip-audit, the CHANGELOG), tags
+it and starts the release workflow. Do not create the release with
+`POST repos/0h3xn4/basilisk_space-mission-studio/releases`: the release workflow creates it, attaches the files
+and then publishes it, so it is never public without its files.
+
+**Verify.**
+- `gh api repos/0h3xn4/basilisk_space-mission-studio/actions/workflows/spacemissionstudio-tag-release.yml/runs -X GET -f per_page=3`
+  and `gh api repos/0h3xn4/basilisk_space-mission-studio/actions/workflows/spacemissionstudio-release.yml/runs -X GET -f per_page=3`:
+  both runs succeed. If one fails, read its logs and report the cause.
+  If the cause is a missing secret, tell the owner: a session cannot
+  add secrets. If a job only hit its time limit before any test failed,
+  start the release workflow again for the existing tag
+  (`gh api repos/0h3xn4/basilisk_space-mission-studio/actions/workflows/spacemissionstudio-release.yml/dispatches -X POST -f ref=develop -f 'inputs[tag]=spacemissionstudio-vX.Y.Z' -F 'inputs[publish]=true'`),
+  but only while that release is not yet published.
+- `gh api repos/0h3xn4/basilisk_space-mission-studio/releases/tags/spacemissionstudio-vX.Y.Z`: published, not a
+  draft, 33 files. Download them into an empty folder, compare each size
+  and SHA-256 with GitHub's, and run `sha256sum -c` on each
+  `SHA256SUMS-*` file.
+- Then open the records pull request of the publication
+  (`releasing.md` section 6: SRelD, SDP, H05, HISTORY, the root
+  `README.md` badge and Version line).
+
+**Never delete, move or overwrite a published tag or release.** If a
+release is wrong, fix the problem and publish a new patch version.
+
+## Rules for autonomous work
+
+- If the permission system blocks an action, do not get around the
+  block with another command. Use a different legitimate approach if one
+  exists. If none exists, finish the rest of the work and list the
+  blocked action in the final report.
+- Stop and ask only when the requirements contradict each other, a
+  secret is missing, data could be lost, or the only fix is a force push
+  or a history rewrite.
+- Never force push. Never use `--no-verify`. Never commit secrets.
+- **Final report:** what changed, the pull request links, the merge
+  commits, the version and the release link, the decisions you made,
+  and anything that was blocked.
+
 ## Backlog and release procedure
 
 An unattended run (a scheduled task) follows this procedure. Paths are
