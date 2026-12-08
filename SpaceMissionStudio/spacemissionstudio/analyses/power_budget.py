@@ -43,6 +43,13 @@ power. An item that a system mode does not list has an unknown power in
 that mode (decision B-09); an item with no power mode is in the mass
 budget only (B-16). Modes, rows, subsystems and buses keep the file's
 order (B-10). No run uses the budget yet (B-14).
+
+Each known figure carries its trace (``engine.trace``,
+:attr:`PowerBudget.traces`, the pattern of ``engine.propellant_budget``;
+slice TR-R1b-02): each item's effective and margined power, each
+subsystem's and bus's sums and flows, each mode's totals and the
+duty-cycle average, built from the values the budget computes with. An
+unknown figure has no trace: the findings say why it is unknown.
 """
 
 from __future__ import annotations
@@ -52,6 +59,15 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from ..engine.findings import Finding
+from ..engine.trace import Quantity, Trace, helper
+
+_REFERENCE = "System Budget Studio's static power budget (its decision D-040), re-implemented"
+_FLOW_NAMES = ("load_w", "unit_margined_w", "system_margined_w", "source_w", "source_margined_w")
+#: Each flow's key in a trace id and its words.
+_FLOW_WORDS = {"load_w": ("load", "load"), "unit_margined_w": ("unit_margined", "load with the unit margins"),
+               "system_margined_w": ("system_margined", "load with the system margin"),
+               "source_w": ("source", "source power"),
+               "source_margined_w": ("source_margined", "source power with the margins")}
 
 #: Duty cycles that add up to 1 within this give a time-weighted average
 #: (as ``idm.power.duty_cycle_average``).
@@ -188,6 +204,11 @@ class PowerBudget:
     modes: list = field(default_factory=list)  # list[ModePower], the file's order
     inputs: list = field(default_factory=list)  # list[BudgetInput], the numbers used
     findings: list = field(default_factory=list)  # list[Finding] (engine.findings)
+    #: How each known figure was computed (module docstring), by key: ``<mode>/item/<item>/<figure>``,
+    #: ``<mode>/subsystem/<subsystem>/<figure>``, ``<mode>/bus/<bus>/<average|peak>/<flow>``,
+    #: ``<mode>/<average|peak>/<flow>`` and ``duty_average/<flow>``; each trace's id is
+    #: ``power/<spacecraft>/<key>``.
+    traces: dict = field(default_factory=dict, compare=False, repr=False)
 
     def mode(self, name: str) -> ModePower:
         return next(m for m in self.modes if m.mode == name)
@@ -275,8 +296,10 @@ def power_budget(sc) -> PowerBudget:
     efficiency = {bus.name: _known(bus.converter_efficiency) for bus in section.buses}
     margins = {m.maturity: m.percent.known for m in section.power_margins}
     items = [item for item in section.equipment if powered(item)]
+    traces: dict = {}
     for system_mode in section.modes:
         rows = []
+        modes_used = {}
         for item in items:
             mode = item.mode(system_mode.units.get(item.name, ""))
             margin = margins.get(item.maturity) if item.maturity else None
@@ -287,6 +310,7 @@ def power_budget(sc) -> PowerBudget:
             rows.append(ItemPower(item.name, item.subsystem, item.bus, item.maturity, mode.name if mode else "",
                                   average, duty, effective, peak, margin, with_margin_w(effective, margin),
                                   with_margin_w(peak, margin)))
+            modes_used[item.name] = mode
         subsystems = tuple(
             SubsystemPower(name, _sum_opt(r.effective_w for r in rows if r.subsystem == name),
                            _sum_opt(r.margined_w for r in rows if r.subsystem == name),
@@ -305,6 +329,9 @@ def power_budget(sc) -> PowerBudget:
         budget.modes.append(ModePower(system_mode.name, system_mode.duty_cycle, tuple(rows), subsystems,
                                       tuple(buses), _combine([b.average for b in buses]),
                                       _combine([b.peak for b in buses])))
+        traces.update(_mode_traces(sc.name, budget.modes[-1], modes_used, system_margin, loss))
+    traces.update(_duty_average_traces(sc.name, budget))
+    budget.traces = traces
     budget.inputs = _inputs(section, items)
     budget.findings = findings(sc, budget.inputs)
     return budget
@@ -337,6 +364,171 @@ def _inputs(section, items) -> list:
         found.append(_input(f"converter efficiency, bus {name}", f"budgets.buses[{name}].converter_efficiency",
                             buses[name].converter_efficiency, "-"))
     return found
+
+
+# -- the traces (TR-R1b-02) ---------------------------------------------------------------------------------------
+
+def _w(name: str, symbol: str, value, source: str) -> Quantity:
+    return Quantity(name, symbol, value, "[W]", source)
+
+
+@helper
+def _power_trace(prefix: str, key: str, quantity: str, symbol: str, value, equation: str, inputs: tuple,
+                 equation_id: str, notes: tuple = (), unit: str = "[W]") -> tuple:
+    return key, Trace(quantity, symbol, value, unit, equation, _REFERENCE, inputs=inputs, notes=notes,
+                      equation_id=equation_id, id=prefix + key)
+
+
+@helper
+def _power_sum(prefix: str, key: str, quantity: str, symbol: str, value, parts: list) -> tuple:
+    """A sum of ``parts`` ``(name, value, source)`` [W]."""
+    inputs = tuple(_w(name, f"{symbol}_{i + 1}", part, source) for i, (name, part, source) in enumerate(parts))
+    return _power_trace(prefix, key, quantity, symbol, value, f"{symbol} = sum of the {len(parts)} term(s)", inputs,
+                        equation_id="power_budget.sum")
+
+
+def _row_traces(prefix: str, mode_name: str, row: ItemPower, mode) -> list:
+    """The traces of one item in one system mode: its effective power, and
+    its average and peak with the unit margin."""
+    found = []
+    key = f"{mode_name}/item/{row.item}/"
+    where = f"budgets.equipment[{row.item}].power_modes[{row.power_mode}]"
+    chosen = (f"system mode {mode_name} runs {row.item} in its power mode {row.power_mode} "
+              f"(budgets.modes[{mode_name}].units)",)
+    margin_source = f"scenario: budgets.power_margins[{row.maturity}].percent"
+    if row.effective_w is not None:
+        found.append(_power_trace(
+            prefix, key + "effective", f"Effective power of {row.item} in {mode_name}", "P_eff", row.effective_w,
+            "P_eff = P_avg * d",
+            (_w("average power while on", "P_avg", row.average_w, f"scenario: {where}.average_w"),
+             Quantity("duty cycle", "d", row.duty_cycle, "[-]", f"scenario: {where}.duty_cycle")),
+            equation_id="power_budget.effective", notes=chosen))
+    if row.margined_w is not None:
+        found.append(_power_trace(
+            prefix, key + "margined", f"Effective power of {row.item} in {mode_name}, with margin", "P_m",
+            row.margined_w, "P_m = P_eff * (1 + p / 100)",
+            (_w("effective power", "P_eff", row.effective_w, f"trace: {prefix}{key}effective"),
+             Quantity(f"power margin, maturity {row.maturity}", "p", row.margin_percent, "[%]", margin_source)),
+            equation_id="power_budget.margin", notes=chosen))
+    if row.margined_peak_w is not None:
+        peak_field = "peak_w" if mode.peak_w is not None else "average_w"
+        notes = chosen + (() if mode.peak_w is not None else ("no peak_w: the peak is the average",))
+        found.append(_power_trace(
+            prefix, key + "margined_peak", f"Peak power of {row.item} in {mode_name}, with margin", "P_pk,m",
+            row.margined_peak_w, "P_pk,m = P_pk * (1 + p / 100)",
+            (_w("peak power", "P_pk", row.peak_w, f"scenario: {where}.{peak_field}"),
+             Quantity(f"power margin, maturity {row.maturity}", "p", row.margin_percent, "[%]", margin_source)),
+            equation_id="power_budget.margin", notes=notes))
+    return found
+
+
+def _flow_traces(prefix: str, key: str, what: str, flow: Flow, parts: dict, system_margin, efficiency,
+                 loss, eta_source: str) -> list:
+    """The traces of one flow of a bus (``parts``: the terms of its load
+    and of its unit-margined load, ``(name, value, source)``), or of a
+    mode or the duty-cycle average (``efficiency`` None: each figure is
+    a sum of ``parts[flow name]``)."""
+    found = []
+    for name in _FLOW_NAMES:
+        value = getattr(flow, name)
+        if value is None:
+            continue
+        word, words = _FLOW_WORDS[name]
+        quantity = f"{what}: {words}"
+        if name in parts:
+            found.append(_power_sum(prefix, key + word, quantity, "P", value, parts[name]))
+            continue
+        if name == "system_margined_w":
+            found.append(_power_trace(
+                prefix, key + word, quantity, "P_sys", value, "P_sys = P_um * (1 + p_sys / 100)",
+                (_w("load with the unit margins", "P_um", flow.unit_margined_w, f"trace: {prefix}{key}unit_margined"),
+                 Quantity("system power margin", "p_sys", system_margin, "[%]",
+                          "scenario: budgets.system_power_margin_percent")),
+                equation_id="power_budget.system_margin"))
+            continue
+        load, load_key = ((flow.load_w, "load") if name == "source_w" else (flow.system_margined_w, "system_margined"))
+        found.append(_power_trace(
+            prefix, key + word, quantity, "P_src", value, "P_src = P / (eta * (1 - l))",
+            (_w(_FLOW_WORDS["load_w" if load_key == "load" else "system_margined_w"][1], "P", load,
+                f"trace: {prefix}{key}{load_key}"),
+             Quantity("converter efficiency", "eta", efficiency, "[-]", eta_source),
+             Quantity("distribution loss", "l", loss, "[-]", "scenario: budgets.distribution_loss")),
+            equation_id="power_budget.source"))
+    return found
+
+
+def _mode_traces(spacecraft: str, mode: ModePower, modes_used: dict, system_margin, loss) -> dict:
+    """Every known figure of system mode ``mode``: its items, subsystems,
+    buses and totals."""
+    prefix = f"power/{spacecraft}/"
+    name = mode.mode
+    found = []
+    for row in mode.rows:
+        found += _row_traces(prefix, name, row, modes_used[row.item])
+    figures = (("effective_w", "effective", "effective power", "effective"),
+               ("margined_w", "margined", "effective power with margin", "margined"),
+               ("peak_w", "peak", "peak power", None), ("margined_peak_w", "margined_peak", "peak power with margin",
+                                                        "margined_peak"))
+
+    def term(row, attribute, row_key):
+        if row_key is None:  # the peak is the scenario's
+            entry = modes_used[row.item]
+            if entry is None:  # not listed in the mode: its power, and so the sum, is unknown
+                return (f"peak power of {row.item}", None, "")
+            peak_field = "peak_w" if entry.peak_w is not None else "average_w"
+            return (f"peak power of {row.item}", row.peak_w,
+                    f"scenario: budgets.equipment[{row.item}].power_modes[{row.power_mode}].{peak_field}")
+        return (f"{row.item}", getattr(row, attribute), f"trace: {prefix}{name}/item/{row.item}/{row_key}")
+
+    for subsystem in mode.subsystems:
+        members = [r for r in mode.rows if r.subsystem == subsystem.subsystem]
+        for attribute, key, words, row_key in figures:
+            value = getattr(subsystem, attribute)
+            if value is not None:
+                found.append(_power_sum(prefix, f"{name}/subsystem/{subsystem.subsystem}/{key}",
+                                        f"{subsystem.subsystem or '(none)'} in {name}: {words}", "P", value,
+                                        [term(r, attribute, row_key) for r in members]))
+    for bus in mode.buses:
+        members = [r for r in mode.rows if r.bus == bus.bus]
+        eta_source = f"scenario: budgets.buses[{bus.bus}].converter_efficiency"
+        for flow_name, flow, load_attr, margined_attr in (("average", bus.average, "effective_w", "margined_w"),
+                                                          ("peak", bus.peak, "peak_w", "margined_peak_w")):
+            load_key = "effective" if flow_name == "average" else None
+            margined_key = "margined" if flow_name == "average" else "margined_peak"
+            parts = {"load_w": [term(r, load_attr, load_key) for r in members],
+                     "unit_margined_w": [term(r, margined_attr, margined_key) for r in members]}
+            found += _flow_traces(prefix, f"{name}/bus/{bus.bus}/{flow_name}/", f"bus {bus.bus} in {name}, {flow_name}",
+                                  flow, parts, system_margin, bus.converter_efficiency, loss, eta_source)
+    for flow_name, flow in (("average", mode.average), ("peak", mode.peak)):
+        parts = {attribute: [(f"bus {bus.bus}", getattr(getattr(bus, flow_name), attribute),
+                              f"trace: {prefix}{name}/bus/{bus.bus}/{flow_name}/{_FLOW_WORDS[attribute][0]}")
+                             for bus in mode.buses] for attribute in _FLOW_NAMES}
+        found += _flow_traces(prefix, f"{name}/{flow_name}/", f"{name}, {flow_name}", flow, parts, None, None, None,
+                              "")
+    return dict(found)
+
+
+def _duty_average_traces(spacecraft: str, budget: PowerBudget) -> dict:
+    """The traces of the duty-cycle average, when it is computed."""
+    average = budget.duty_cycle_average()
+    if average is None:
+        return {}
+    prefix = f"power/{spacecraft}/"
+    found = []
+    for attribute in _FLOW_NAMES:
+        value = getattr(average, attribute)
+        if value is None:
+            continue
+        word, words = _FLOW_WORDS[attribute]
+        inputs = []
+        for i, mode in enumerate(budget.modes):
+            inputs.append(Quantity(f"duty cycle of {mode.mode}", f"d_{i + 1}", mode.duty_cycle, "[-]",
+                                   f"scenario: budgets.modes[{mode.mode}].duty_cycle"))
+            inputs.append(_w(f"{mode.mode}: {words}", f"P_{i + 1}", getattr(mode.average, attribute),
+                             f"trace: {prefix}{mode.mode}/average/{word}"))
+        found.append(_power_trace(prefix, f"duty_average/{word}", f"Duty-cycle average: {words}", "P", value,
+                                  "P = sum_k d_k * P_k", tuple(inputs), equation_id="power_budget.duty_average"))
+    return dict(found)
 
 
 # -- findings ----------------------------------------------------------------------------------------------------

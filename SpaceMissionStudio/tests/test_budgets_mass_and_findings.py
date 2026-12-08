@@ -200,3 +200,100 @@ def test_the_design_record_names_the_unknown_masses():
     plain = load_scenario(fx.STARTER)
     totals = records.design_record(plain, design_checks.design_checks(plain.spacecraft[0]))["results"]
     assert "unknown_items" not in totals["mass_budget_totals"]
+
+
+# -- the traces (TR-R1b-01) ---------------------------------------------------------------------------------------
+
+def _mass_recomputed(trace):
+    """A mass figure from its trace's inputs alone, by its catalogue entry."""
+    import math
+
+    from spacemissionstudio.engine import equations
+
+    entry = trace.equation_id
+    assert entry in equations.EQUATIONS, trace.quantity
+    if entry == "mass.growth_percent":
+        return trace.input("p_table")
+    if entry == "mass.no_category":
+        return 0.0
+    if entry == "mass.line_growth":
+        return trace.input("m") * trace.input("p") / 100.0
+    if entry == "mass.sum":
+        return math.fsum(q.value for q in trace.inputs)
+    if entry == "mass.system_margin":
+        return (trace.input("m_b") + trace.input("m_g")) * trace.input("p_sys") / 100.0
+    if entry == "mass.launch_mass":
+        return trace.input("m_b") + trace.input("m_g") + trace.input("m_sm") + trace.input("m_p")
+    if entry == "mass.headroom":
+        return trace.input("m_lim") - trace.input("m_L")
+    raise AssertionError(f"{trace.quantity}: no check for {entry}")
+
+
+def _mass_budgets():
+    """Budgets that reach each kind of line and each total: the starter
+    (one line of the dry mass), the design note's list (a line of unknown
+    mass), template 32 (parts and units with categories) with the listed
+    items, a system margin and a mass limit, and every template."""
+    yield "starter", mass_budget.mass_budget(load_scenario(fx.STARTER).spacecraft[0])
+    yield "listed", mass_budget.mass_budget(fx.scenario().spacecraft[0])
+    scenario = fx.scenario(template=fx.MODEL_TEMPLATE)
+    sc = scenario.spacecraft[0]
+    sc.model.mass_budget = MassBudgetConfig(system_margin_percent=20.0, mass_limit_kg=80.0,
+                                            limit_source="a test limit")  # [%], [kg]
+    yield "model", mass_budget.mass_budget(sc)
+    for path in sorted(fx.TEMPLATES.glob("*.json")):
+        for each in load_scenario(path).spacecraft:
+            yield path.stem, mass_budget.mass_budget(each)
+
+
+def test_every_mass_figure_is_recomputed_from_its_trace():
+    """TR-R1b-01: each line's growth allowance (percent and kilograms) and
+    each total (basic dry mass, growth, propellant, system margin, launch
+    mass, headroom) has a trace whose value is the figure, and the trace's
+    equation gives the value again from the trace's inputs alone."""
+    reached = set()
+    for name, budget in _mass_budgets():
+        traces = budget.traces
+        figures = {"basic_dry": budget.basic_dry_kg, "growth": budget.growth_kg, "propellant": budget.propellant_kg,
+                   "system_margin": budget.system_margin_kg, "launch_mass": budget.launch_mass_kg}
+        if budget.mass_limit_kg is not None:
+            figures["headroom"] = budget.headroom_kg
+        else:
+            assert "headroom" not in traces, name
+        for index, line in enumerate(budget.lines):
+            if line.mass_kg is None:
+                assert f"line/{index}/growth_kg" not in traces, (name, line.item)
+                continue
+            figures[f"line/{index}/growth_percent"] = line.margin_percent
+            figures[f"line/{index}/growth_kg"] = line.margin_kg
+        assert set(traces) == set(figures), name
+        for key, value in figures.items():
+            trace = traces[key]
+            assert trace.value == value, (name, key)
+            assert trace.id == f"mass/{budget.spacecraft}/{key}", (name, key)
+            assert trace.value == pytest.approx(_mass_recomputed(trace), rel=1e-12, abs=1e-12), (name, key)
+            assert trace.code.module == "spacemissionstudio.analyses.mass_budget", (name, key)
+            reached.add(trace.equation_id)
+    assert reached == {"mass.growth_percent", "mass.no_category", "mass.line_growth", "mass.sum",
+                       "mass.system_margin", "mass.launch_mass", "mass.headroom"}
+
+
+def test_the_mass_traces_name_the_fields_and_traces_they_use():
+    """Each line's mass names its field of the spacecraft, which the app can
+    open; a total names the traces it adds, which the same budget holds;
+    the unknown mass is named in a note."""
+    budget = mass_budget.mass_budget(fx.scenario().spacecraft[0])
+    ids = {trace.id for trace in budget.traces.values()}
+    obc = budget.traces["line/0/growth_kg"]
+    assert obc.inputs[0].source == "scenario: budgets.equipment[OBC].mass_kg"
+    assert obc.inputs[0].link.kind == "field" and obc.inputs[0].link.name == "budgets.equipment[OBC].mass_kg"
+    assert budget.traces["line/0/growth_percent"].inputs[0].source == "scenario: budgets.equipment[OBC].maturity"
+    for trace in budget.traces.values():
+        for quantity in trace.inputs:
+            if quantity.source.startswith("trace: "):
+                assert quantity.source[len("trace: "):] in ids, (trace.id, quantity.source)
+    assert any("harness" in note for note in budget.traces["basic_dry"].notes)
+    starter = mass_budget.mass_budget(load_scenario(fx.STARTER).spacecraft[0])
+    assert starter.traces["basic_dry"].inputs[0].source == "scenario: dry_mass_kg"
+    assert [q.source for q in starter.traces["propellant"].inputs] == [
+        f"scenario: {path}" for _, path, _ in starter.propellant_sources]

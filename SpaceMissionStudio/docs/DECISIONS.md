@@ -9850,3 +9850,61 @@ byte-identical.
   - The statistics treat the runs as independent draws. **Why:** the
     bounds of a requirement for a stratified design need other methods;
     the model page says so.
+
+## Trace every number, slices TR-R1b-01 to TR-R1b-06: the budgets and the thermal summary (2026-12-07)
+
+Design `docs/developer/transparency-design.md` section 5.3, item 7. The
+numbers start at TR-50: the open pull requests of R1a use TR-32 to
+TR-42, and the branch of the deep trace (TR-R1b-14 to -17) takes the
+numbers after them.
+
+- **Decision TR-50: the mass budget's traces are in `MassBudget.traces`,
+  with ids `mass/<spacecraft>/<key>`.** The keys are
+  `line/<n>/growth_percent` and `line/<n>/growth_kg` for each line `n`
+  of known mass, and `basic_dry`, `growth`, `propellant`,
+  `system_margin`, `launch_mass` and, with a limit, `headroom`. A line
+  of unknown mass has no trace: it has no figure. The sums name it in a
+  note. A total names the traces it adds by their ids
+  (`trace: mass/<spacecraft>/...`), so the Trace panel opens them. The
+  percent's trace takes the table's value as its input: the policy's
+  table is a constant of `config/materials.py`, not a parameter. The
+  catalogue entries are `mass.*`. Their page is a new section of
+  `docs/models/model-analyses.md`, where the mass budget is described;
+  a new model page would also need a new chapter of the PDF edition.
+  **Why:** the pattern of `engine.propellant_budget`; a key per figure
+  that the page shows.
+- **Decision TR-51: the power budget traces each known figure, with ids
+  `power/<spacecraft>/<key>`.** The keys:
+  `<mode>/item/<item>/effective|margined|margined_peak`,
+  `<mode>/subsystem/<subsystem>/effective|margined|peak|margined_peak`,
+  `<mode>/bus/<bus>/average|peak/<flow>`, `<mode>/average|peak/<flow>`
+  and `duty_average/<flow>`; a flow is `load`, `unit_margined`,
+  `system_margined`, `source` or `source_margined`. These are the
+  numbers that the Power page computes; an item's average power, peak
+  and duty cycle are inputs, not figures. An unknown figure has no trace:
+  the findings already say which number is missing. The traces are
+  made with the budget, on the GUI thread as before: the SBS example
+  of five modes takes about 3 ms more and has 560 traces. The
+  catalogue entries are `power_budget.*`, not `power.*`, which are the
+  run's battery and degradation. Their page is a new subsection of the
+  link, data and power page's "How each figure was computed". **Why:**
+  every number of the page traced, at a cost far below the 50 ms of
+  design rule 6.
+- **Decision TR-52: the pointing budget's traces are in arcsec, with ids
+  `pointing/<spacecraft>/<key>`.** The engine computes in radians; the
+  traces take the rows' side of the boundary, so that a trace's value is
+  the number on the page. The keys per requirement:
+  `term/<contributor>/share` (one share per contributor, the same about
+  each axis), `term/<contributor>/<axis>/mean|std`,
+  `axis/<axis>/mean|std`, `axis/<axis>/group/<group>` (a correlated
+  group's sum, a step of the root-sum-square) and
+  `factor|mean|std|value|margin|status`. A TBD figure has no trace; the
+  result's notes say why. The traces are made in `pointing_budget`
+  from the requirements, the contributors and the results, so
+  `evaluate` keeps its signature. The catalogue entries are
+  `pointing.*`; their page is a subsection of
+  `docs/models/model-analyses.md`, beside the mass budget's (there is
+  no model page of the pointing budget; its rules are in the design
+  note and the User Manual). **Why:** the page's numbers traced; the
+  budget of the design note's example takes under 1 ms with its traces,
+  so the GUI thread keeps PE-20.

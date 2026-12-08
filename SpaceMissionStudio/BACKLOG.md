@@ -19,31 +19,8 @@ Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 
 
 About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR-3).
 
-- **TR-R1b-01: Mass budget traces.** About 6 hours. After: TR-R1a-02.
-  Goal: Each figure of the mass budget builds a `Trace` from the values
-  it uses (the pattern of `propellant_budget.py`), with catalogue
-  entries. Files: `analyses/mass_budget.py`, `engine/equations.py`.
-  Tests: `tests/test_budgets_mass_and_findings.py`: each figure
-  recomputes from its trace. Done when: the tests above pass; the checks
-  of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-
-- **TR-R1b-02: Power budget traces.** About 6 hours. After: TR-R1a-02.
-  Goal: The same for the power budget. Files:
-  `analyses/power_budget.py`, `engine/equations.py`. Tests:
-  `tests/test_power_budget_reference.py`: each figure recomputes from
-  its trace. Done when: the tests above pass; the checks of `CLAUDE.md`
-  pass; golden files unchanged; CHANGELOG and decisions updated.
-
-- **TR-R1b-03: Pointing budget traces.** About 6 hours. After:
-  TR-R1a-02. Goal: The same for the pointing error budget (each
-  contributor and each requirement's total). Files:
-  `engine/pointing_budget.py`, `engine/equations.py`. Tests:
-  `tests/test_pointing_budget.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R1b-04: Data budget page and the Budgets area.** About 6 hours.
+- **In progress** (branch tr-r1b/budget-traces, 2026-12-07) — the
+  weekly run skips it. **TR-R1b-04: Data budget page and the Budgets area.** About 6 hours.
   After: TR-R1b-01, TR-R1b-02, TR-R1b-03, TR-R1a-14. Goal: The data
   budget page's figures get traces; every number of the Budgets area has
   the action. Files: `engine/data_budget.py`, `gui/budgets_area.py`.
@@ -51,14 +28,16 @@ About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR
   Done when: the tests above pass; the checks of `CLAUDE.md` pass;
   golden files unchanged; CHANGELOG and decisions updated.
 
-- **TR-R1b-05: Thermal summary traces.** About 6 hours. After:
+- **In progress** (branch tr-r1b/budget-traces, 2026-12-07) — the
+  weekly run skips it. **TR-R1b-05: Thermal summary traces.** About 6 hours. After:
   TR-R1a-02. Goal: The thermal summary values (node limits met, extreme
   temperatures, heater power) get traces. Files: `thermal/`. Tests:
   `tests/test_thermal_analysis.py`. Done when: the tests above pass; the
   checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
   decisions updated.
 
-- **TR-R1b-06: Thermal page action.** About 6 hours. After: TR-R1b-05,
+- **In progress** (branch tr-r1b/budget-traces, 2026-12-07) — the
+  weekly run skips it. **TR-R1b-06: Thermal page action.** About 6 hours. After: TR-R1b-05,
   TR-R1a-14. Goal: Every number of the Thermal page has the action.
   Files: `gui/thermal_widget.py`. Tests:
   `tests/gui/test_trace_affordance.py` claims the page. Done when: the
@@ -1035,6 +1014,21 @@ owner has answered the plan's open questions.
   `tr-r1a/inspector-and-report` at `20da07f` (2026-12-07, decision
   TR-32). `ParamForm` and `InlineForm` tag each widget with its path;
   the spacecraft's scope and the hand-made forms come with TR-R1a-19.
+- **TR-R1b-03: Pointing budget traces.** Done on `tr-r1b/budget-traces`
+  at `48b332172` (2026-12-07, decision TR-52). Each contributor's share, each
+  term, each axis's sums and each requirement's total have a trace in
+  `PointingBudget.traces`, in arcsec; the test computes each figure
+  again from its trace.
+- **TR-R1b-02: Power budget traces.** Done on `tr-r1b/budget-traces` at
+  `ebc7e523e` (2026-12-07, decision TR-51). Each known figure of each system
+  mode (items, subsystems, buses, totals, the duty-cycle average) has a
+  trace in `PowerBudget.traces`; the test computes each figure again
+  from its trace.
+- **TR-R1b-01: Mass budget traces.** Done on `tr-r1b/budget-traces` at
+  `e4eb8bb` (2026-12-07, decision TR-50). Each line's growth allowance
+  (percent and kilograms) and each total have a trace in
+  `MassBudget.traces`; the test computes each figure again from its
+  trace.
 - **PROJ-04: Project file: in the app.** Done on
   `feat/proj-04-in-app` at `76cebc5` (2026-12-07, decisions PROJ-14 to
   PROJ-17). File › Export Project... (a check box for the last runs, off

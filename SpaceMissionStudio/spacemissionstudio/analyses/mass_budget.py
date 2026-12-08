@@ -38,6 +38,12 @@ the policy's column. Without a 3D model those items replace the one line of
 item whose mass is a placeholder has a line with no mass: the totals leave
 it out and are incomplete (:attr:`MassBudget.unknown`). A spacecraft
 without a section has the lines it always had.
+
+Each figure carries its trace (``engine.trace``, :attr:`MassBudget.traces`,
+the pattern of ``engine.propellant_budget``; slice TR-R1b-01): each line's
+growth allowance in percent and in kilograms, and each total, built from
+the values the budget computes with. A line's trace names its field of the
+spacecraft; a total names the lines or the totals it adds.
 """
 
 from __future__ import annotations
@@ -45,6 +51,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from ..config import materials as library
+from ..engine.trace import Quantity, Trace, helper
+
+_POLICY_REFERENCE = "the mass margin policy in force (model.mass_budget.policy)"
+_OWN = "SpaceMissionStudio's own"
 
 
 @dataclass
@@ -56,6 +66,8 @@ class MassLine:
     mass_kg: float | None  # [kg] basic; None: unknown (a placeholder of the equipment list)
     margin_percent: float  # [%]
     column: str  # the policy's column used
+    path: str = field(default="", compare=False)  # its mass field, relative to the spacecraft
+    maturity_key: str = field(default="", compare=False)  # the category's key in the policy
 
     @property
     def margin_kg(self) -> float | None:
@@ -73,6 +85,11 @@ class MassBudget:
     mass_limit_kg: float | None = None  # [kg]
     limit_source: str = ""
     notes: list = field(default_factory=list)
+    #: How each figure was computed (module docstring): ``line/<n>/growth_percent``,
+    #: ``line/<n>/growth_kg`` for line ``n`` with a known mass, and ``basic_dry``, ``growth``,
+    #: ``system_margin``, ``propellant``, ``launch_mass`` and, with a limit, ``headroom``.
+    traces: dict = field(default_factory=dict, compare=False, repr=False)
+    propellant_sources: list = field(default_factory=list, compare=False, repr=False)  # [(name, path, kg)]
 
     @property
     def unknown(self) -> list[str]:
@@ -137,7 +154,7 @@ def mass_budget(sc) -> MassBudget:
         budget.mass_limit_kg = settings.mass_limit_kg
         budget.limit_source = settings.limit_source
 
-    def line(item, kind, subsystem, maturity, mass):
+    def line(item, kind, subsystem, maturity, mass, path=""):
         if maturity and mass is None and subsystem == "electronics":  # the bracket needs the mass
             margins = policy.categories[maturity][1]
             margin = max(v for k, v in margins.items() if k.startswith("electronics"))
@@ -148,7 +165,7 @@ def mass_budget(sc) -> MassBudget:
         else:
             margin, column, label = 0.0, "no maturity category", ""
         budget.lines.append(MassLine(item, kind, subsystem, label, None if mass is None else float(mass),
-                                     float(margin), column))
+                                     float(margin), column, path, maturity or ""))
 
     section = getattr(sc, "budgets", None)
     listed = [item for item in section.equipment if not item.mass_in_model] if section is not None else []
@@ -156,27 +173,34 @@ def mass_budget(sc) -> MassBudget:
     if sc.model is not None:
         for part in sc.model.parts:
             if part.counts_toward_mass and part.mass_kg > 0.0:
-                line(part.name, "part", part.subsystem, part.maturity, part.mass_kg)
+                line(part.name, "part", part.subsystem, part.maturity, part.mass_kg,
+                     f"model.parts[{part.name}].mass_kg")
         for item in sc.model.equipment:
             if item.mass_kg > 0.0:
-                line(item.name, "equipment", item.subsystem, item.maturity, item.mass_kg)
+                line(item.name, "equipment", item.subsystem, item.maturity, item.mass_kg,
+                     f"model.equipment[{item.name}].mass_kg")
         if sc.model.mass_properties_source != "computed":
             budget.notes.append(f"the model's mass properties are {sc.model.mass_properties_source}: the budget is "
                                 "of its parts, which the run does not use")
     elif not listed:
-        line(sc.name, "spacecraft", "", "", sc.dry_mass_kg)
+        line(sc.name, "spacecraft", "", "", sc.dry_mass_kg, "dry_mass_kg")
         budget.notes.append("no 3D model: the budget is the spacecraft's dry mass as one line")
     for item in listed:
-        line(item.name, "equipment list", item.mass_column, item.maturity, item.mass_kg.known)
+        line(item.name, "equipment list", item.mass_column, item.maturity, item.mass_kg.known,
+             f"budgets.equipment[{item.name}].mass_kg")
     for array in sc.solar_arrays:
-        line(array.name, "solar array", "solar_array", "", array.mass_kg)
-    for name, holder in (("fuel tank", sc.fuel_tank), ("station keeping", sc.station_keeping),
-                         ("GEO station keeping", sc.geo_station_keeping), ("constant thrust", sc.constant_thrust)):
-        mass = getattr(holder, "propellant_mass_kg", None) if holder is not None else None
+        line(array.name, "solar array", "solar_array", "", array.mass_kg, f"solar_arrays[{array.name}].mass_kg")
+    for name, key in (("fuel tank", "fuel_tank"), ("station keeping", "station_keeping"),
+                      ("GEO station keeping", "geo_station_keeping"), ("constant thrust", "constant_thrust")):
+        holder = getattr(sc, key)
+        attribute = "propellant_mass_kg"
+        mass = getattr(holder, attribute, None) if holder is not None else None
         if mass is None and holder is not None:
-            mass = getattr(holder, "propellant_kg", None)
+            attribute = "propellant_kg"
+            mass = getattr(holder, attribute, None)
         if mass:
             budget.propellant_kg += float(mass)
+            budget.propellant_sources.append((name, f"{key}.{attribute}", float(mass)))
             budget.notes.append(f"propellant: {mass:g} kg in {name}")
     if listed and sc.model is None:
         budget.notes.append(f"no 3D model: the budget is the equipment list, basic dry mass {budget.basic_dry_kg:g} "
@@ -192,4 +216,98 @@ def mass_budget(sc) -> MassBudget:
     if unclassified:
         budget.notes.append(f"{len(unclassified)} line(s) without a maturity category carry no growth allowance: "
                             + ", ".join(unclassified[:6]) + ("..." if len(unclassified) > 6 else ""))
+    budget.traces = _traces(budget, policy, settings is not None)
     return budget
+
+
+# -- the traces (TR-R1b-01) -------------------------------------------------------------------------------------
+
+@helper
+def _line_traces(prefix: str, index: int, entry: MassLine, policy) -> dict:
+    """The two traces of a line with a known mass: its growth allowance in
+    percent (the policy's table) and in kilograms."""
+    where = f"line {index + 1}, {entry.item}"
+    key = f"line/{index}/"
+    field_source = f"scenario: {entry.path}" if entry.path else ""
+    if entry.maturity:
+        record = entry.path.rsplit(".", 1)[0]
+        percent = Trace(
+            f"Growth allowance of {entry.item}", "p", entry.margin_percent, "[%]",
+            "p = the policy's allowance for the line's maturity and column", policy.source,
+            inputs=(Quantity(f"maturity category ({entry.maturity})", "cat", entry.maturity_key, "[-]",
+                             f"scenario: {record}.maturity"),
+                    Quantity("the policy's column", "col", entry.column, "[-]",
+                             "computed: the line's subsystem; an electronics unit by its mass bracket"),
+                    Quantity("allowance in the table", "p_table", entry.margin_percent, "[%]",
+                             f"constant: the {policy.name} table, category {entry.maturity_key}")),
+            notes=(where,), equation_id="mass.growth_percent", id=prefix + key + "growth_percent")
+    else:
+        percent = Trace(f"Growth allowance of {entry.item}", "p", entry.margin_percent, "[%]",
+                        "p = 0: no maturity category", _OWN,
+                        notes=(f"{where}: no maturity category, so no growth allowance",),
+                        equation_id="mass.no_category", id=prefix + key + "growth_percent")
+    kg = Trace(f"Growth allowance of {entry.item}, mass", "m_g", entry.margin_kg, "[kg]", "m_g = m * p / 100",
+               _POLICY_REFERENCE,
+               inputs=(Quantity(f"basic mass of {entry.item}", "m", entry.mass_kg, "[kg]", field_source),
+                       Quantity("growth allowance", "p", entry.margin_percent, "[%]",
+                                f"trace: {prefix}{key}growth_percent")),
+               notes=(where,), equation_id="mass.line_growth", id=prefix + key + "growth_kg")
+    return {key + "growth_percent": percent, key + "growth_kg": kg}
+
+
+@helper
+def _sum_trace(quantity: str, symbol: str, value: float, parts: list, equation_id: str, trace_id: str,
+               notes=()) -> Trace:
+    """A total as the sum of ``parts``: ``(name, value, source)`` each [kg]."""
+    inputs = tuple(Quantity(name, f"{symbol}_{i + 1}", part, "[kg]", source)
+                   for i, (name, part, source) in enumerate(parts))
+    return Trace(quantity, symbol, value, "[kg]", f"{symbol} = sum of the {len(parts)} term(s)", _OWN,
+                 inputs=inputs, notes=tuple(notes), equation_id=equation_id, id=trace_id)
+
+
+def _traces(budget: MassBudget, policy, has_settings: bool) -> dict:
+    """Every figure's trace (:attr:`MassBudget.traces`), its id
+    ``mass/<spacecraft>/<key>``."""
+    prefix = f"mass/{budget.spacecraft}/"
+    traces: dict = {}
+    known = [(i, entry) for i, entry in enumerate(budget.lines) if entry.mass_kg is not None]
+    for index, entry in known:
+        traces.update(_line_traces(prefix, index, entry, policy))
+    left_out = (f"left out, mass unknown: {', '.join(budget.unknown)}",) if budget.unknown else ()
+    traces["basic_dry"] = _sum_trace(
+        "Basic dry mass", "m_b", budget.basic_dry_kg,
+        [(f"basic mass of {e.item}", e.mass_kg, f"scenario: {e.path}" if e.path else "") for _, e in known],
+        equation_id="mass.sum", trace_id=prefix + "basic_dry", notes=left_out)
+    traces["growth"] = _sum_trace(
+        "Growth allowance", "m_g", budget.growth_kg,
+        [(f"growth allowance of {e.item}", e.margin_kg, f"trace: {prefix}line/{i}/growth_kg") for i, e in known],
+        equation_id="mass.sum", trace_id=prefix + "growth", notes=left_out)
+    traces["propellant"] = _sum_trace(
+        "Propellant", "m_p", budget.propellant_kg,
+        [(f"propellant in {name}", kg, f"scenario: {path}") for name, path, kg in budget.propellant_sources],
+        equation_id="mass.sum", trace_id=prefix + "propellant")
+    margin_source = ("scenario: model.mass_budget.system_margin_percent" if has_settings
+                     else "computed: no model.mass_budget, so no system margin")
+    traces["system_margin"] = Trace(
+        "System margin", "m_sm", budget.system_margin_kg, "[kg]", "m_sm = (m_b + m_g) * p_sys / 100",
+        _POLICY_REFERENCE,
+        inputs=(Quantity("basic dry mass", "m_b", budget.basic_dry_kg, "[kg]", f"trace: {prefix}basic_dry"),
+                Quantity("growth allowance", "m_g", budget.growth_kg, "[kg]", f"trace: {prefix}growth"),
+                Quantity("system margin", "p_sys", budget.system_margin_percent, "[%]", margin_source)),
+        equation_id="mass.system_margin", id=prefix + "system_margin")
+    traces["launch_mass"] = Trace(
+        "Launch mass", "m_L", budget.launch_mass_kg, "[kg]", "m_L = m_b + m_g + m_sm + m_p", _OWN,
+        inputs=(Quantity("basic dry mass", "m_b", budget.basic_dry_kg, "[kg]", f"trace: {prefix}basic_dry"),
+                Quantity("growth allowance", "m_g", budget.growth_kg, "[kg]", f"trace: {prefix}growth"),
+                Quantity("system margin", "m_sm", budget.system_margin_kg, "[kg]", f"trace: {prefix}system_margin"),
+                Quantity("propellant", "m_p", budget.propellant_kg, "[kg]", f"trace: {prefix}propellant")),
+        notes=left_out, equation_id="mass.launch_mass", id=prefix + "launch_mass")
+    if budget.mass_limit_kg is not None:
+        traces["headroom"] = Trace(
+            "Headroom", "H", budget.headroom_kg, "[kg]", "H = m_lim - m_L", _OWN,
+            inputs=(Quantity("launch mass limit", "m_lim", budget.mass_limit_kg, "[kg]",
+                             "scenario: model.mass_budget.mass_limit_kg"),
+                    Quantity("launch mass", "m_L", budget.launch_mass_kg, "[kg]", f"trace: {prefix}launch_mass")),
+            notes=(f"the limit's source: {budget.limit_source}",) if budget.limit_source else (),
+            equation_id="mass.headroom", id=prefix + "headroom")
+    return traces

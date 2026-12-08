@@ -24501,3 +24501,48 @@ generators and `check_drds.py`, the golden outputs (54 passed each
 time), and the tests of each module touched. In this container
 `test_a_reported_path_is_not_clipped_in_the_status_bar` fails and a GUI
 worker can segfault under `-n 3` at the base commit too.
+
+## Trace every number, R1b: the budgets and the thermal summary (2026-12-07)
+
+Branch `tr-r1b/budget-traces`, slices TR-R1b-01 to TR-R1b-06 of the
+backlog (decisions TR-50 onward).
+
+**TR-R1b-01, the mass budget.** `analyses.mass_budget` had no trace. Its
+totals were properties of `MassBudget`, computed at each read. The
+function now makes one trace per figure after the lines and the
+propellant are known, from the same values: the line's mass and
+percent, and the totals. Each line remembers the field its mass came
+from, and the propellant keeps the field of each tank. The traces of
+the totals name the traces they add by id, so the Trace panel can open
+them. A line of unknown mass (a placeholder of the equipment list) has
+no figure and no trace; the sums say in a note that they leave it out.
+The test computes each figure again from its trace's inputs alone, for
+the starter, the design note's list, template 32 with a margin and a
+limit, and each spacecraft of every template. The golden files do not
+hold a mass budget's traces.
+
+**TR-R1b-02, the power budget.** `analyses.power_budget` keeps its
+arithmetic. After each system mode is built, `_mode_traces` makes a
+trace for each known figure of its rows, subsystems, buses and totals,
+from the values in the result; `_duty_average_traces` adds the
+duty-cycle average. An item's peak names `peak_w` when the scenario
+gives one, else `average_w`, with a note. The first run of the new test
+failed on an item that a system mode does not list: the sum's terms
+were built before the check that the sum is known, and such an item has
+no power mode. The term now has no value and no source; the sum is
+unknown and has no trace. The test computes each figure again from its
+trace for four sections: the three-item case, the same without
+settings, the design note's example and the SBS example.
+
+**TR-R1b-03, the pointing error budget.** `engine.pointing_budget`
+computes in radians and turns the results to arcsec only for the rows.
+The traces take the arcsec side, so that each trace shows the number of
+the page; the equations are linear in the angles, so they hold in
+either unit. `pointing_budget` builds them after `evaluate`, from the
+requirement, the contributors and the result. A periodic contributor's
+share names the window rule with its period and window, and `r = t / T`
+as an intermediate. The root-sum-square of an axis takes each
+correlated group's sum as one term, and each group has its own trace.
+The first run of the new test failed on a hand value: the section with
+the added contributors no longer gives the hand case's 29.6 arcsec, so
+the test reads that value from the plain section.

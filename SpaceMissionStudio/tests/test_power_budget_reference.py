@@ -407,3 +407,106 @@ def test_the_export_rows():
 def test_no_section_is_an_empty_budget():
     sc = SimpleNamespace(name="x", budgets=None)
     assert power_budget(sc).modes == [] and power_budget(sc).findings == []
+
+
+# ---- the traces (TR-R1b-02) ------------------------------------------------------------------------------------
+
+def _power_recomputed(trace) -> float:
+    """A power figure from its trace's inputs alone, by its catalogue entry."""
+    import math
+
+    from spacemissionstudio.engine import equations
+
+    entry = trace.equation_id
+    assert entry in equations.EQUATIONS, trace.quantity
+    if entry == "power_budget.effective":
+        return trace.input("P_avg") * trace.input("d")
+    if entry == "power_budget.margin":
+        symbol = "P_eff" if any(q.symbol == "P_eff" for q in trace.inputs) else "P_pk"
+        return trace.input(symbol) * (1.0 + trace.input("p") / 100.0)
+    if entry == "power_budget.sum":
+        return math.fsum(q.value for q in trace.inputs)
+    if entry == "power_budget.system_margin":
+        return trace.input("P_um") * (1.0 + trace.input("p_sys") / 100.0)
+    if entry == "power_budget.source":
+        return trace.input("P") / (trace.input("eta") * (1.0 - trace.input("l")))
+    if entry == "power_budget.duty_average":
+        values = [q.value for q in trace.inputs]
+        return math.fsum(d * p for d, p in zip(values[::2], values[1::2]))
+    raise AssertionError(f"{trace.quantity}: no check for {entry}")
+
+
+def _figures(result) -> dict:
+    """Every number the Power page shows that the budget computes, by its
+    trace key (None: unknown)."""
+    figures = {}
+    flows = ("load_w", "unit_margined_w", "system_margined_w", "source_w", "source_margined_w")
+    words = ("load", "unit_margined", "system_margined", "source", "source_margined")
+    for m in result.modes:
+        for r in m.rows:
+            for key, value in (("effective", r.effective_w), ("margined", r.margined_w),
+                               ("margined_peak", r.margined_peak_w)):
+                figures[f"{m.mode}/item/{r.item}/{key}"] = value
+        for sub in m.subsystems:
+            for key, value in (("effective", sub.effective_w), ("margined", sub.margined_w), ("peak", sub.peak_w),
+                               ("margined_peak", sub.margined_peak_w)):
+                figures[f"{m.mode}/subsystem/{sub.subsystem}/{key}"] = value
+        for b in m.buses:
+            for kind in ("average", "peak"):
+                for flow, word in zip(flows, words):
+                    figures[f"{m.mode}/bus/{b.bus}/{kind}/{word}"] = getattr(getattr(b, kind), flow)
+        for kind in ("average", "peak"):
+            for flow, word in zip(flows, words):
+                figures[f"{m.mode}/{kind}/{word}"] = getattr(getattr(m, kind), flow)
+    average = result.duty_cycle_average()
+    if average is not None:
+        for flow, word in zip(flows, words):
+            figures[f"duty_average/{word}"] = getattr(average, flow)
+    return figures
+
+
+def _power_budgets():
+    yield "three", power_budget(spacecraft(THREE, margins={"m1": 10.0, "m2": 20.0}, system=5.0,
+                                           eta={"main": 0.9, "aux": 0.8}, loss=0.02))
+    yield "no settings", power_budget(spacecraft(THREE, settings=False))
+    yield "design note", power_budget(fx.scenario().spacecraft[0])
+    yield "SBS clean", power_budget(fx.scenario(fx.sbs_clean_section()).spacecraft[0])
+
+
+@pytest.mark.parametrize("name", ["three", "no settings", "design note", "SBS clean"])
+def test_every_power_figure_is_recomputed_from_its_trace(name):
+    """TR-R1b-02: each known figure (an item's effective and margined
+    power, a subsystem's sums, a bus's and a mode's flows, the duty-cycle
+    average) has a trace whose value is the figure, and the trace's
+    equation gives it again from the trace's inputs alone. An unknown
+    figure has no trace."""
+    result = dict(_power_budgets())[name]
+    figures = _figures(result)
+    known = {key: value for key, value in figures.items() if value is not None}
+    assert known, name
+    assert set(result.traces) == set(known), (name, set(result.traces) ^ set(known))
+    for key, value in known.items():
+        trace = result.traces[key]
+        assert trace.value == value, (name, key)
+        assert trace.id == f"power/{result.spacecraft}/{key}"
+        assert trace.value == pytest.approx(_power_recomputed(trace), rel=REL, abs=1e-12), (name, key)
+        assert trace.code.module == "spacemissionstudio.analyses.power_budget", (name, key)
+
+
+def test_the_power_traces_name_their_fields_and_traces():
+    """An item's power names its field of the section, which the app can
+    open; a trace source names a trace of the same budget; every entry of
+    the catalogue for the power budget is reached."""
+    reached = set()
+    for name in ("SBS clean", "design note"):
+        result = dict(_power_budgets())[name]
+        ids = {trace.id for trace in result.traces.values()}
+        for trace in result.traces.values():
+            reached.add(trace.equation_id)
+            for quantity in trace.inputs:
+                if quantity.source.startswith("trace: "):
+                    assert quantity.source[len("trace: "):] in ids, (trace.id, quantity.source)
+                else:
+                    assert quantity.link is not None and quantity.link.kind == "field", (trace.id, quantity.source)
+    assert reached == {"power_budget.effective", "power_budget.margin", "power_budget.sum",
+                       "power_budget.system_margin", "power_budget.source", "power_budget.duty_average"}
