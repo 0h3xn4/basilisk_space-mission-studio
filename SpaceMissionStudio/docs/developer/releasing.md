@@ -1038,6 +1038,37 @@ first. By the owner's decision (SRelD K-45), the release pull request
 may be merged with CI's "Windows (MAX Python)" job red, for the
 Basilisk framework test `LambertInputValidation` only.
 
+2.22.0 was published on 2026-12-08. Its release pull request #386 was
+merged at 08:34:37 UTC as `c7b5111`. CI on `c7b5111`
+([run 48020903223](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/48020903223)) passed at the first
+attempt, at 10:03. The tag workflow
+([run 48037309008](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/48037309008)) passed the release
+check and tagged `c7b5111` at 10:13:29. The first release workflow run
+([run 48037477048](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/48037477048)) was cancelled when
+the Windows tests reached their limit of 90 minutes, with no test
+failed; it attached nothing and published nothing. #390 raised the limit
+to 150 minutes. The release workflow was then started again for the
+existing tag, from `develop`
+([run 48096261280](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/48096261280)). It built the tag's
+commit, passed, attached the 33 files and published the release at
+17:15:52, 7 hours after the tag. It was never a public release without
+files. The record of the publication sets the front-page `README.md` to
+2.22.0; it is in the 2.23.0 release pull request.
+
+2.23.0 was prepared on 2026-12-08 by this checklist, on
+`claude/funny-feynman-ar876l` from `develop` after #389: the work since
+the 2.22.0 tag, #387 and #389 (the rest of R1b, with #388 and #381, and
+the Exports page's crash fix), #390 (the Windows suite's time limit)
+and #391 (the rules of autonomous sessions); a minor release because it
+adds features. The scenario file stays at schema version 9, and the 47
+templates, their hashes and the 47 golden files are unchanged. The space
+weather is refreshed (CelesTrak's file of 2026-12-08, observations to
+2026-12-07). The release pull request also records the 2.22.0
+publication, to save one CI cycle. By the owner's decision (SRelD
+K-45), the release pull request may be merged with CI's "Windows (MAX
+Python)" job red, for the Basilisk framework test `LambertInputValidation`
+only.
+
 <!-- check-writing: on -->
 
 ---

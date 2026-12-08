@@ -3463,3 +3463,47 @@ lines").
 |---|---|---|---|
 | `test_thermal_page_audit.py::test_studies_choose_a_parameter_by_its_label` | the sweep's heading 1 is `"bus\nmin [°C]"` | it is `"bus\nmin\n[°C]"` | the new heading; the user's name is still as it is |
 | `test_thermal_page_audit.py::test_the_sweep_table_fits_the_page_at_1280` | the wait for no sideways scroll ended in pytest-qt's `TimeoutError` | it ends in a failure that names the widths measured (`_sweep_widths`: the columns' least and whole widths, the view's room, the page, the Inspector, the window) | a failure on a CI runner explains itself; the check, its condition and its 3 s are the same |
+
+## The status bar's room for a message (2026-12-08)
+
+The UI-09 test passed or failed by the order of the tests in a process:
+the status bar shows its entries that need attention only once the
+window's first read of the reference data is shown, and for the first
+window of a process a worker does that read (`docs/DECISIONS.md`, "The
+status bar's room for a message, and when its entries show").
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `test_shell_chrome.py::test_a_reported_path_is_not_clipped_in_the_status_bar` | measured the bar as it was when the test started | waits first until the window shows its read of the reference data (`_wait_for_the_status_entries`) | the bar has the same entries whatever ran before; every assertion is the same |
+
+New: `test_a_reported_path_is_not_clipped_with_every_status_entry_shown`
+(View › Status Bar: All Details, so the rules between entries show on
+every machine).
+
+Both tests check the text against the first entry's left edge less
+8 px (`<= room - _MESSAGE_INSET`), not against the edge (`< room`).
+`QStatusBar` draws a message from x = 6 to 2 px left of that entry. This
+checks more, not less. On Windows CI (#393) the new test failed even
+`< room`, by a tie (183 px of text, 183 px of room). Without the second
+fix the new check fails locally too (`502 <= 509 - 8`).
+
+## Release 2.23.0: the space weather refreshed (2026-12-08)
+
+The bundled CelesTrak file of 2026-12-08 has observations to 2026-12-07.
+One existing GUI test changed, as at the 2.21.0 refresh. Its inventory
+fixture names the bundled space-weather file with the date range of the
+real file, because the Reference data window shows the bundled file's
+own range in that row.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `test_labels.py::test_the_reference_data_window_has_no_sideways_scroll_at_1280_by_720` (via the `_INVENTORY` fixture) | the space-weather row covers "1957-10-01 to 2041-10-31 (observed to 2026-12-06)" | "... (observed to 2026-12-07)" | The last observed day of the refreshed file; the assertion is unchanged |
+
+Two tests in `tests/test_spaceweather.py` read the new lines of the
+shipped file. They pin its raw lines, as at the 2.21.0 refresh: the
+update time, the last observed day (2026-12-07: Ap 8, F10.7 124.8 sfu)
+and the first day of the daily forecast (2026-12-08). The January 2030
+value (76.5 sfu) and the mean observed Ap (12.82) do not change. The
+docstring of `test_noaa_fills_only_the_months_before_msfc_starts` names
+the new file and its last day of the daily forecast (2027-01-21); its
+assertions do not change. No test changed how it reaches a widget.
