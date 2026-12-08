@@ -9999,3 +9999,78 @@ widths.
 - **Decision: the sweep test names the widths it measured when it
   fails** (`_sweep_widths`). **Why:** the Windows job gave no number to
   reason from; the check itself is the same (`docs/ui/TEST_CHANGES.md`).
+
+## Trace every number, slices TR-R1b-11 to TR-R1b-13 and TR-R1b-17: Monte Carlo, Explain and the documents (2026-12-08)
+
+Design `docs/developer/transparency-design.md` section 5.3, item 8. The
+numbers start at TR-70: TR-53 to TR-55 are on the branch of the budget
+pages (#381), the session of TR-R1b-07 to TR-R1b-10 takes the numbers
+after them, and TR-60 to TR-62 are the deep trace's.
+
+- **Decision TR-70: a Monte Carlo statistic's trace has one input per
+  run, with a `run_input` ref `Ref("run_input", "run<N>.json",
+  index=N)`.** `monte_carlo_statistics.statistic_trace(batch, label,
+  statistic)` explains N, the minimum, the maximum or a percentile of
+  an outcome column; `monte_carlo_results.spread_trace(batch, item,
+  key)` explains a 1-sigma tile. The ids are
+  `monte_carlo/<label>/<n|minimum|maximum|p<P>>` and
+  `monte_carlo/<item>/spread/<key>`. The runs left out are notes, by
+  number: a successful run without the outcome, and each failed run. A
+  percentile has p and N as intermediates and names
+  `monte_carlo.percentile_method` as its model; a spread names
+  `monte_carlo.spread_statistic` and has N, ddof and the mean. A
+  spread's input of an orbit batch is the run's final offset from the
+  batch mean in metres (the tile shows km); a thermal spread is in
+  kelvin, its inputs in degC. The value comes from the same NumPy call
+  as the Statistics tab and the tiles. Four catalogue entries
+  `monte_carlo.*`, explained in a new section of
+  `docs/models/monte-carlo-statistics.md`. **Why:** the design's record
+  names the run; the ref's index is the case number, so the app opens
+  `run<N>.json` and Run This Case without parsing the name. A trace is
+  made when asked, not stored: a batch can hold 100 000 runs.
+- **Decision TR-71: the Monte Carlo page's action is on the Statistics
+  table's current cell and on the 1-sigma and extreme tiles; Go to on a
+  `run_input` picks the run's row of the Runs tab.** The column gives
+  the statistic (N, the minimum, a percentile, the maximum); the
+  outcome's name and unit give N. The tiles "Runs", "Failed",
+  "Altitude, end" and "Requirements met" get no action: they are counts
+  of the batch or a range, not a statistic of an outcome. The Runs
+  row is what the run drew, and Run This Case acts on the picked row,
+  so the existing command needs nothing new; the status bar names
+  `run<N>.json`, which holds the seeds too. The Trace panel lists at
+  most 100 inputs (`MAX_INPUT_ROWS`) and says how many more; Copy,
+  Copy JSON and Export... hold them all. **Why:** a statistic of a
+  batch of 100 000 runs has 100 000 inputs; the panel drew 100 of them
+  in 76 ms. **Measured, not met:** one trace takes 15 ms at 1 000 runs,
+  36 ms at 10 000 runs and 0.36 s at 100 000 runs on the GUI thread,
+  above the design's 50 ms. A worker would need an asynchronous
+  provider in `gui.trace_affordance`; it is left for a later slice.
+- **Decision TR-72: Explain's tiles have traces by their label, made in
+  the explanation's worker.** `scenario_explainer.tile_traces(scenario)`
+  gives Spacecraft, Duration, Gravity, Mode and, for one spacecraft,
+  Orbit, Inclination and Altitude (or From the centre); ids
+  `explain/<label>`. A tile that shows a setting (Gravity, Mode,
+  Inclination, From the centre) is a trace of kind `input` with its
+  fields; the others are analysis figures. Orbit's trace has the value
+  "SSO" or "Classical" and the rule's inputs, so the label is
+  explained, not only the numbers. The fields of the orbit are named
+  from the spacecraft (`orbit.inclination_deg`), and the explanation's
+  title names the spacecraft, so Go to opens its form. The table of
+  several spacecraft gets no traces: its orbit column is a short text
+  of the same rule, and its rows can group spacecraft. **Why:** the
+  worker already reads the scenario off the GUI thread; a trace per
+  tile label needs no new place in `ScenarioExplanation`, whose shape
+  other code reads.
+- **Decision TR-73: the third template of the deep trace is 07, at its
+  control torque.** Template 07 (ADCS hardware) was used only for the
+  seeds (its gyro). Its control torque, from `mrpFeedback`, has the
+  inputs that tell how the loop works: the guidance error and the
+  wheels' speeds. The wheels' speeds in turn come from the motor torque
+  command. Both agree to 0.0 at t = 300 s. The how-to page
+  `docs/user-manual/trace-a-number.md` gets three sections (the inputs
+  of a sample, a Monte Carlo statistic, a tile of the overview) and the
+  User Manual's "Trace a number" one paragraph. **Why:** the attitude
+  loop is the template's subject; a torque that agrees shows that the
+  run again rebuilds the flight software too, not only the dynamics.
+  R1b is done on this branch's side; TR-R1b-04 to -10 are on other
+  branches.

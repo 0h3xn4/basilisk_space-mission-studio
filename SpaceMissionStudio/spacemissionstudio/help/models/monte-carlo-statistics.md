@@ -437,6 +437,36 @@ A design spreads the values more evenly than random draws. The
 statistics of this page still treat the runs as independent draws: the
 bounds of a requirement do not take the design into account.
 
+## How each statistic was computed
+
+Each statistic of **Results › Monte Carlo** has a trace (slice
+TR-R1b-11, decision TR-70): **How was this computed?** on a cell of the
+Statistics tab, or on a 1-sigma tile, opens it in the Trace panel.
+
+- **The inputs** are the value of each run, one row per successful run
+  that recorded the outcome, in the order of the runs. Each row names
+  its run and links to the run's `run<N>.json`: the values it drew and
+  the seeds that Basilisk gave it. **Go to** on the row opens those
+  values and offers **Run This Case**.
+- **The runs left out** are named by number in the notes: a successful
+  run without the outcome, and each failed run.
+- **N** (`monte_carlo.count`): the number of runs with a value.
+- **Minimum and maximum** (`monte_carlo.extreme`): the lowest and the
+  highest of those values.
+- **A percentile** (`monte_carlo.percentile`): p and the model of
+  `percentile_method`, as the batch was run, are in the trace. The
+  value is `numpy.percentile(x, p, method)`, the same call as the
+  Statistics tab.
+- **A 1-sigma tile** (`monte_carlo.spread`): the standard deviation of
+  the values over the runs, with the divisor N - ddof of
+  `spread_statistic`. In an orbit batch, the values are each run's
+  final offset from the batch mean, in metres. In a thermal or
+  operations batch, they are each run's lowest or highest value of a
+  node or a profile. Below two runs the spread is 0.
+
+The test computes each statistic again from its trace's inputs alone
+(`tests/test_monte_carlo_statistics.py`).
+
 ## Not covered
 
 - No confidence interval on the spread, on a percentile or on a

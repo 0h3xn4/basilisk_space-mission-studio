@@ -72,40 +72,6 @@ About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR
   checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
   decisions updated.
 
-- **TR-R1b-11: Monte Carlo statistic trace.** About 8 hours. After:
-  TR-R1a-02. Goal: A statistic's trace: the statistic model, the runs
-  used and left out (failed runs by number), each run's value, and a
-  `run_input` ref to `run<N>.json` (drawn values, seeds). Files:
-  `engine/monte_carlo_statistics.py`, `engine/monte_carlo_results.py`.
-  Tests: `tests/test_monte_carlo_statistics.py`: the statistic
-  recomputes from its trace. Done when: the tests above pass; the checks
-  of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-
-- **TR-R1b-12: Monte Carlo page: from a statistic to a run.** About 8
-  hours. After: TR-R1b-11, TR-R1a-12. Goal: The Monte Carlo page's
-  statistics have the action; a `run_input` source opens the run's drawn
-  values and offers **Run This Case**. Files:
-  `gui/monte_carlo_results_widget.py`, `gui/calculation_panel.py`.
-  Tests: `tests/gui/test_monte_carlo_*`. Done when: the tests above
-  pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated.
-
-- **TR-R1b-13: Explain tiles.** About 8 hours. After: TR-R1a-14. Goal:
-  Explain's stat tiles and derived orbit values get traces and the
-  action. Files: `engine/scenario_explainer.py`,
-  `gui/scenario_explainer_widget.py`. Tests:
-  `tests/test_scenario_explainer.py`. Done when: the tests above pass;
-  the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R1b-17: Deep trace on three templates, and documents.** About 6
-  hours. After: TR-R1b-16, TR-R1a-28. Goal: The ADCS template too; the how-to page
-  and the User Manual. Files: `tests/test_deep_trace.py`,
-  `docs/user-manual/trace-a-number.md`. Tests: the tests. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated; R1b done.
-
 ### Transparency R2: see the pipeline
 
 About 192 hours. Before R3 (TR-2).
@@ -946,6 +912,31 @@ owner has answered the plan's open questions.
   (decisions PDF-20 to PDF-23).
 
 ## Done
+
+- **TR-R1b-17: Deep trace on three templates, and documents.** Done on
+  `tr-r1b/mc-traces-and-tiles` at `551776c` (2026-12-08, decision
+  TR-73). Template 07's control torque runs again to t = 300 s and
+  agrees to 0.0; its inputs are the guidance error and the wheel
+  speeds. The how-to page "Trace a number" and the User Manual explain
+  the deep trace, Monte Carlo statistics and the overview's tiles. This
+  branch's R1b slices are done; TR-R1b-04 to -10 are on other branches.
+- **TR-R1b-13: Explain tiles.** Done on `tr-r1b/mc-traces-and-tiles`
+  at `66b001a` (2026-12-08, decision TR-72). `tile_traces` gives each
+  tile of Scenario › Overview its trace, made in the explanation's
+  worker; each tile has the action; the test computes each tile again
+  for every template.
+
+- **TR-R1b-12: Monte Carlo page: from a statistic to a run.** Done on
+  `tr-r1b/mc-traces-and-tiles` at `e57ad6f` (2026-12-08, decision
+  TR-71). Each cell of the Statistics tab and the 1-sigma and extreme
+  tiles have the action. **Go to** on a run of the trace picks its row
+  of the Runs tab, with Run This Case ready. The Trace panel lists 100
+  inputs and says how many more.
+- **TR-R1b-11: Monte Carlo statistic trace.** Done on
+  `tr-r1b/mc-traces-and-tiles` at `dec6961` (2026-12-08, decision
+  TR-70). `statistic_trace` and `spread_trace`: one input per run with
+  a `run_input` ref to `run<N>.json`, the runs left out by number; the
+  test computes each statistic again from its trace.
 
 - **REL-PDF-02: PDF editions in the release records and check.** Done on
   `develop` at `eb3e70e` (2026-12-07, decisions PDF-26 to PDF-28). The

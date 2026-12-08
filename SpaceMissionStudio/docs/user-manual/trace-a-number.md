@@ -35,6 +35,50 @@ The **Trace** panel shows that sample of the series and how the series
 was made. The calculator button in the plot's row of buttons shows how
 the whole series was made.
 
+## Trace the inputs of a sample
+
+A series that a Basilisk module writes can go back one step further.
+
+1. Trace a point of a plot (above).
+2. Under **How the series was made**, click **Trace inputs at this
+   time**.
+
+The app runs the scenario again up to that sample, with the run's own
+seeds, in the background. **Cancel** stops it. The panel then shows:
+
+- the sample as recorded, as run again, and whether the two agree;
+- each message that fed the module at that time, field by field.
+
+For example, in the template "07 - Attitude pointing with real ADCS
+hardware", the control torque comes from the attitude guidance error
+and the wheels' speeds. **Copy JSON** and **Export...** include the result.
+
+A series computed after the run, a Mission Sequence and a Monte Carlo
+case cannot be traced this way; the panel says why.
+
+## Trace a Monte Carlo statistic
+
+1. Open **Results › Monte Carlo** and its **Statistics** tab.
+2. Select a cell, for example a percentile, and press `Ctrl+Shift+I`.
+   The spread and extreme tiles above the tabs work too.
+
+The **Trace** panel lists the value of each run that counted and names
+the runs left out. A percentile shows its p and the method.
+
+**Go to**
+on a run opens the **Runs** tab with that run picked. Its row shows
+what it drew. **Run This Case** runs it again with its seeds. Its
+`run<N>.json` in the batch's folder holds the drawn values and the
+seeds. A large batch lists its first 100 runs; **Copy JSON** holds all.
+
+## Trace a tile of the overview
+
+The tiles of **Scenario › Overview** have the action too. They show
+the number of spacecraft, the run's length and the gravity model. For
+one spacecraft, they also show its orbit, inclination and altitude. The orbit tile's trace
+says why the orbit is or is not called Sun-synchronous. **Go to** on
+an input opens its field.
+
 ## See where an input value came from
 
 Click into a field of the scenario. The **Inspector** shows:
@@ -62,6 +106,9 @@ Click into a field of the scenario. The **Inspector** shows:
   the way from a scenario to a number.
 - [Reading a run's results](../models/reading-results.md#how-each-figure-was-computed):
   how each headline figure is computed.
+- [Monte Carlo statistics](../models/monte-carlo-statistics.md#how-each-statistic-was-computed)
+  and [Explain](../models/explain.md#how-each-tile-was-computed): how
+  each statistic and each tile is computed.
 - [Read the results](read-the-results.md).
 
 **Next:** [Read the results](read-the-results.md) ·

@@ -39,6 +39,15 @@ Filled after a run in Monte Carlo mode, or from a folder an earlier batch
 saved (**Open results...**). **Run This Case** (the Runs table's button and
 right-click menu) asks for the case picked to run again as a plain run
 (Monte Carlo plan A3); the main window runs it.
+
+**How was this computed?** (slice TR-R1b-12, decision TR-71) is on each
+cell of the Statistics tab and on the 1-sigma and extreme tiles: the
+statistic's trace (``engine.monte_carlo_statistics.statistic_trace``,
+``engine.monte_carlo_results.spread_trace``) opens in the Trace panel
+(``calculation_requested``). Each input is one run with a ``run_input``
+source; **Go to** on it calls :meth:`MonteCarloResultsWidget.show_run`,
+which picks the run's row in the Runs table (what it drew), with **Run
+This Case** ready.
 """
 
 from __future__ import annotations
@@ -51,7 +60,7 @@ from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QMenu, QPushButton, QSplitter, QToolButton,
                                QVBoxLayout, QWidget)
 
-from . import export_log
+from . import export_log, trace_affordance
 from ..config import models
 from ..engine import monte_carlo_requirements as mcreq
 from ..engine import monte_carlo_results as mcr
@@ -136,6 +145,8 @@ class MonteCarloResultsWidget(QWidget):
     case_changed = Signal()
     #: problem_rows() changed: a case was refused, or that is no longer current.
     problems_changed = Signal()
+    #: "How was this computed?" on a statistic (gui.calculation_panel.Explanation; TR-R1b-12).
+    calculation_requested = Signal(object)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -215,6 +226,7 @@ class MonteCarloResultsWidget(QWidget):
         export_row.addWidget(self.export_button)
         runs_layout.addLayout(export_row)
         self.views.addTab(runs_page, "Runs")
+        self._runs_page = runs_page
         # Statistics (plan B3) and Sensitivity (B2): worked out when one of the two is first shown.
         self.insight: mcs.Insight | None = None
         self._insight_batch = None  # the batch self.insight is of
@@ -235,6 +247,8 @@ class MonteCarloResultsWidget(QWidget):
                               (self.sensitivity_table, self._on_pair_chosen)):
             table.set_single_pick()
             table.row_chosen.connect(chosen)
+        trace_affordance.install(self.statistics_table.view, self.statistic_explanation,
+                                 self.calculation_requested.emit, icon_shown=False)
         connect_while_alive(self.views.currentChanged, self._on_view_changed)
         requirements_page = QWidget()
         requirements_layout = QVBoxLayout(requirements_page)
@@ -384,7 +398,8 @@ class MonteCarloResultsWidget(QWidget):
                 ("Lowest", f"{spread.coldest_c:.3g} {unit}"),
                 ("Highest", f"{spread.hottest_c:.3g} {unit}"),
                 ("Lowest, 1-sigma", f"{spread.sigma_min_k:.3g} {unit}"),
-            ])
+            ], self._node_traces(spacecraft, f"lowest [{unit}]", f"highest [{unit}]",
+                                 {"Lowest": "minimum", "Highest": "maximum"}, {"Lowest, 1-sigma": "minimum"}))
             self.plots.set_featured_series([f"operations_monte_carlo.{spacecraft}.{field}"
                                             for field in ("spread", "envelope", "value")])
             self.plots.show_series(f"operations_monte_carlo.{spacecraft}.spread")
@@ -399,7 +414,9 @@ class MonteCarloResultsWidget(QWidget):
                 ("Hottest", f"{spread.hottest_c:.1f} °C"),
                 ("Minimum, 1-sigma", f"{spread.sigma_min_k:.2f} K"),
                 ("Maximum, 1-sigma", f"{spread.sigma_max_k:.2f} K"),
-            ])
+            ], self._node_traces(spacecraft, "min [degC]", "max [degC]",
+                                 {"Coldest": "minimum", "Hottest": "maximum"},
+                                 {"Minimum, 1-sigma": "minimum", "Maximum, 1-sigma": "maximum"}))
             self.plots.set_featured_series([f"thermal_monte_carlo.{spacecraft}.{field}"
                                             for field in ("spread", "envelope", "temperature")])
             self.plots.show_series(f"thermal_monte_carlo.{spacecraft}.spread")
@@ -408,6 +425,9 @@ class MonteCarloResultsWidget(QWidget):
         spread = mcr.final_spread(batch, spacecraft)
         judged = [result for result in results if result.max_probability is not None]
         met = sum(1 for result in judged if result.verdict == mcreq.MET)
+        traces = {f"{name.capitalize()} spread, end": lambda key=key: mcr.spread_trace(batch, spacecraft, key)
+                  for name, key in (("along-track", "along_track"), ("radial", "radial"),
+                                    ("cross-track", "cross_track"))}
         self._set_tiles([
             ("Runs", f"{len(batch.runs)} of {requested}"),
             self._failed_tile(),
@@ -415,7 +435,7 @@ class MonteCarloResultsWidget(QWidget):
             ("Radial spread, end", _km(spread.radial_m)),
             ("Cross-track spread, end", _km(spread.cross_track_m)),
             ("Altitude, end", f"{spread.altitude_min_m / 1e3:.0f}-{spread.altitude_max_m / 1e3:.0f} km"),
-        ] + ([("Requirements met", f"{met} of {len(judged)}")] if judged else []))
+        ] + ([("Requirements met", f"{met} of {len(judged)}")] if judged else []), traces)
         self.plots.set_featured_series([f"{spacecraft}.monte_carlo.{field}" for field in
                                         ("spread", "along_track_offset", "altitude", "radial_offset")])
         self.plots.show_series(f"{spacecraft}.monte_carlo.spread")
@@ -436,7 +456,11 @@ class MonteCarloResultsWidget(QWidget):
                  "not list them.")
         return "Failed", str(len(failed)), f"Failed runs: {', '.join(str(run) for run in failed)}.\n{where}"
 
-    def _set_tiles(self, tiles) -> None:
+    def _set_tiles(self, tiles, traces=None) -> None:
+        """The tiles ``(label, value[, tip])``; a tile whose label is in
+        ``traces`` (label: a function that gives its trace) has the action."""
+        traces = traces or {}
+        self.tiles = {}
         while self.tiles_row.count():
             item = self.tiles_row.takeAt(0)
             if item.widget() is not None:
@@ -445,7 +469,87 @@ class MonteCarloResultsWidget(QWidget):
             tile = _stat_tile(label, value)
             if tip:
                 tile.setToolTip(tip[0])
+            if label in traces:
+                tile.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # Ctrl+Shift+I reaches it from the keyboard
+                trace_affordance.install(tile, lambda make=traces[label], label=label: self._explain(label, make()),
+                                         self.calculation_requested.emit)
+            self.tiles[label] = tile
             self.tiles_row.addWidget(tile, 1)  # equal widths
+
+    # -- "How was this computed?" (TR-R1b-12) ------------------------------------
+
+    def _node_traces(self, item: str, low: str, high: str, extremes: dict, spreads: dict) -> dict:
+        """A thermal node's or an operations profile's tiles and their
+        traces: an extreme is the lowest of the runs' lows (the outcome
+        column "<item> <low>") or the highest of their highs; a 1-sigma
+        tile is ``spread_trace``'s."""
+        batch = self.batch
+        traces = {label: (lambda statistic=statistic: mcs.statistic_trace(
+            batch, f"{item} {low if statistic == 'minimum' else high}", statistic))
+            for label, statistic in extremes.items()}
+        traces.update({label: (lambda key=key: mcr.spread_trace(batch, item, key)) for label, key in spreads.items()})
+        return traces
+
+    def _explain(self, title: str, trace):
+        """An explanation of ``trace``, asked from ``title`` on this page."""
+        from .calculation_panel import Explanation
+
+        if trace is None or self.batch is None:
+            return None
+        return Explanation(f"Monte Carlo: {self.batch.scenario_name}, {title}", [trace])
+
+    def _statistic_of_column(self, column: int | None):
+        """The statistic of a column of the Statistics tab: N, the minimum, a
+        percentile [%] or the maximum; N for the outcome's name and unit."""
+        percentiles = list(self.insight.percentiles)
+        if column is None or column <= 2:
+            return "n"
+        if column == 3:
+            return "minimum"
+        if column - 4 < len(percentiles):
+            return percentiles[column - 4]
+        return "maximum"
+
+    def statistic_explanation(self):
+        """The trace of the current cell of the Statistics tab (its row's
+        outcome, its column's statistic), or None before the statistics are
+        worked out."""
+        insight = self.insight
+        if insight is None or self.batch is None or self._insight_batch is not self.batch:
+            return None
+        table = self.statistics_table
+        index = table.view.currentIndex()
+        if index.isValid():
+            source = table.proxy.mapToSource(index)
+            row, column = source.row(), source.column()
+        else:
+            row, column = table.chosen_row(), None
+        if row is None or not 0 <= row < len(insight.statistics):
+            return None
+        stat = insight.statistics[row]
+        statistic = self._statistic_of_column(column)
+        trace = mcs.statistic_trace(self.batch, stat.label, statistic, insight.outcomes.get(stat.label))
+        return self._explain(f"Statistics, {self._short(stat.name)}", trace)
+
+    def show_run(self, run: int) -> bool:
+        """A trace's ``run_input`` (Go to on a run): the Runs tab with run
+        ``run``'s row picked and in view (what it drew; Run This Case acts on
+        it). False when the batch shown has no such run."""
+        if self.batch is None or not self.batch.runs:
+            return False
+        model = self.table.model
+        found = next((k for k in range(model.rowCount()) if model.text(k, 0) == str(int(run))), None)
+        if found is None:
+            return False
+        self.views.setCurrentIndex(self.views.indexOf(self._runs_page))
+        view = self.table.view
+        index = self.table.proxy.mapFromSource(model.index(found, 0))
+        view.clearSelection()
+        view.selectRow(index.row())
+        view.setCurrentIndex(index)
+        view.scrollTo(index)
+        self._refresh_case_action()
+        return True
 
     def _fill_table(self, spacecraft: str) -> None:
         labels, rows = mcr.run_table(self.batch, spacecraft, outcomes=self.batch.kind in ("orbit", "thermal"))

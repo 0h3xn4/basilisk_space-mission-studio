@@ -24769,3 +24769,62 @@ only by the tag workflow. The five compliance generators and
 The 22 PDF editions in `docs/pdf/` were rebuilt from the commit of these
 records (`python scripts/build_pdf_docs.py --all --out docs/pdf`), and
 each cover shows 2.22.0 (decision PDF-22).
+
+## Trace every number, R1b: Monte Carlo statistics, Explain and the documents (2026-12-08)
+
+Branch `tr-r1b/mc-traces-and-tiles`, slices TR-R1b-11, -12, -13 and -17
+of the backlog (decisions TR-70 onward).
+
+**TR-R1b-11, the Monte Carlo statistic trace.** The design (section
+3.7) noted that no trace went from a statistic to its runs. The
+Statistics tab's numbers came from `outcome_statistics`, which kept
+only the results. `statistic_trace` now builds the trace of one cell
+from the column the tab uses: one input per run that recorded the
+outcome, each with a `run_input` ref to its `run<N>.json`, and a note
+that names the runs left out. The value comes from the same
+`numpy.percentile` call, so the trace and the tab cannot disagree. The
+1-sigma tiles of the page got the same with `spread_trace`, from the
+values `final_spread` and `node_spread` use. The test computes each
+statistic again from its trace's inputs alone, with a run that has no
+outcome and two failed runs, and checks the refs. Only one percentile
+method exists (`linear`), so the test varies the percentiles instead.
+The golden files do not hold Monte Carlo traces.
+
+**TR-R1b-12, from a statistic to a run.** The Statistics table and the
+1-sigma and extreme tiles got `trace_affordance.install`, as the budget
+pages did (the table's current cell, no hover icon on a table). The
+Trace panel knew `run_input` as a ref kind but could not open it
+(TR-R1a-12 left it for R1b). It is now a **Go to**, and the window's
+`open_source` asks the Monte Carlo page to pick that run's row on the
+Runs tab. The Runs row is the run's draws, and Run This Case already
+acts on the picked row, so no new command was needed. A first
+measurement showed the panel would draw every input of a statistic:
+100 000 rows for a large batch. It now lists 100 and says how many
+more. Building one trace for 100 000 runs still takes 0.36 s on the GUI
+thread; that is recorded in TR-71, not hidden. The window test of Run
+This Case needs Basilisk's support data, which this container did not
+have; CI runs it.
+
+**TR-R1b-13, Explain's tiles.** The tiles of Scenario › Overview were
+strings made by `explain()`, and the orbit tile was split into rows by
+`orbit_rows`. `tile_traces` now builds a trace per tile label from the
+same functions (`_is_sun_synchronous`, `sequence_span`,
+`_gravity_summary`), and the widget's worker returns it with the
+explanation, so nothing new runs on the GUI thread. The first test run
+over every template failed for templates 02, 03 and 30: no inclination
+is Sun-synchronous at a GEO or a Mars orbit, and the formula raises. The
+trace already left out the intermediate there; the test now expects
+that, and the trace says it in a note.
+
+**TR-R1b-17, the third template and the documents.** The deep trace
+had tests on templates 01 (two-body), 07 (its seeds only) and 22
+(drag). The slice asked for the ADCS template too. A first look at
+template 07's series showed that its attitude comes from `simpleNav`,
+whose only inputs are the spacecraft's state and the Sun: not the ADCS.
+The control torque comes from `mrpFeedback`, with the guidance error and
+the wheel speeds as inputs; the wheel speeds come from the motor torque
+command. Both run again to t = 300 s and agree to 0.0. The how-to page
+"Trace a number" waited for TR-R1a-28 (see the deep trace's entry
+above); it is on `develop` now and gets three sections, and the User
+Manual one paragraph. The writing test found two long sentences and a
+paragraph of seven sentences; they were split.

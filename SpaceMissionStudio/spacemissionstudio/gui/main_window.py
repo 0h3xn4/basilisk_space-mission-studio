@@ -495,6 +495,8 @@ class MainWindow(QMainWindow):
         for page in (self.budget_widget, self.lifetime_widget, self.mission_dashboard_widget, self.results_overview,
                      self.event_timeline_widget, self.results_widget):
             page.calculation_requested.connect(self.show_calculation)
+        self.monte_carlo_results_widget.calculation_requested.connect(self.show_calculation)
+        self.scenario_explainer_widget.calculation_requested.connect(self.show_calculation)
         self.calculation_panel.source_requested.connect(self.open_source)
         self.calculation_panel.model_page_requested.connect(self.open_model_page)
         self.scenario_explainer_widget.setMaximumWidth(CONTENT_MAX_WIDTH_PX)
@@ -1351,8 +1353,9 @@ class MainWindow(QMainWindow):
         slice TR-R1a-12): a parameter's row on Scenario › Assumptions, a
         series' plot with the time cursor on the sample, a field's widget in
         the Scenario area (else its page), a constant's table on its model
-        page, a data file's row in the Reference data window. A trace opens
-        in the panel itself."""
+        page, a data file's row in the Reference data window, a Monte Carlo
+        run's row in Results › Monte Carlo › Runs (its drawn values, with Run
+        This Case; slice TR-R1b-12). A trace opens in the panel itself."""
         if ref.kind == "parameter":
             page = self.scenario_editor.assumptions_page
             self.show_view(page)
@@ -1374,6 +1377,18 @@ class MainWindow(QMainWindow):
             self._show_data_panel()
             if not self.data_panel_widget.select_file(ref.name):
                 self.statusBar().showMessage(f"Reference data file: {ref.name}")
+        elif ref.kind == "run_input":
+            widget = self.monte_carlo_results_widget
+            if ref.index is not None and widget.show_run(ref.index):
+                self._set_monte_carlo_tab(True)
+                self.show_view(widget)
+                folder = f" in {widget.folder}" if widget.folder is not None else ""
+                self.statusBar().showMessage(f"Monte Carlo run {ref.index}: its row holds its drawn values; "
+                                             f"{ref.name}{folder} holds them with its seeds. Run This Case "
+                                             "(Ctrl+Shift+R) runs it again.")
+            else:
+                self.statusBar().showMessage(f"Monte Carlo run {ref.index}: the batch shown has no such run. Open "
+                                             "the batch of this trace with Open results...")
 
     def _offer_trace_tip(self) -> bool:
         """After a run, the tip on traces: once per user (Settings ›

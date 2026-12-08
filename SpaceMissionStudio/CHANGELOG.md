@@ -10,6 +10,39 @@ fixes bugs.
 
 ## Unreleased
 
+### Added
+
+- **Monte Carlo statistics explain themselves** (TR-R1b-11). Each
+  statistic of a batch (the number of runs, the minimum, every
+  percentile, the maximum) and each 1-sigma spread now has a trace. It
+  lists the value of every run that counted, each one linked to the
+  run's `run<N>.json` with its drawn values and seeds, and it names by
+  number the runs that were left out: those without the outcome and
+  those that failed. A percentile also shows which percentile and which
+  method the batch used, so you can redo the number by hand.
+- **From a Monte Carlo statistic to the run behind it** (TR-R1b-12).
+  On Results › Monte Carlo, **How was this computed?** now works on
+  every cell of the Statistics tab and on the spread and extreme tiles.
+  In the Trace panel, **Go to** on one of the runs takes you to its row
+  on the Runs tab, picked, so you see what it drew and **Run This Case**
+  is one click away; the status bar names its `run<N>.json`. A batch
+  of many runs lists the first 100 in the panel and says how many more
+  there are; Copy, Copy JSON and Export... still hold every run.
+- **Explain's tiles show their working** (TR-R1b-13). On Scenario ›
+  Overview, every tile now answers **How was this computed?**: the
+  number of spacecraft, how long the run lasts (also when a Mission
+  Sequence decides it), the gravity model, and for a single spacecraft
+  its inclination, its altitude and why its orbit is or is not called
+  Sun-synchronous. The altitude trace makes clear that it is the
+  semi-major axis minus the equatorial radius, and each input links
+  back to the field it comes from.
+- **The deep trace on an attitude control loop, and the how-to**
+  (TR-R1b-17). The deep trace is now tested on the ADCS template too:
+  its control torque, run again to one sample, agrees exactly and shows
+  the guidance error and the wheel speeds that produced it. The how-to
+  page "Trace a number" and the User Manual now explain **Trace inputs
+  at this time**, Monte Carlo statistics and the overview's tiles.
+
 ## 2.22.0 (2026-12-08)
 
 SpaceMissionStudio 2.22.0 makes Monte Carlo batches much closer to a
