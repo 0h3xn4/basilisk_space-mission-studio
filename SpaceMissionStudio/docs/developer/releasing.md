@@ -997,6 +997,23 @@ and the release check wants the tag's day. By the owner's decision
 (SRelD K-45), the release pull request may be merged with CI's "Windows
 (MAX Python)" job red, for the Basilisk framework test
 `LambertInputValidation` only.
+It was published on 2026-12-08 at 01:42 UTC (SRelD issue 68). On the
+last head of #383, CI's "SpaceMissionStudio" workflow passed; the
+licences and Canary runs ended in a startup failure with no job, and
+Basilisk's "Pull Request" run stayed queued with no job, so no
+"Windows (MAX Python)" check ran. #383 was merged at 21:47 UTC on
+2026-12-07 as `4f8a493`. CI on `4f8a493`
+([run 47926820479](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/47926820479)) passed at the first
+attempt, at 22:35. The tag workflow was started after midnight UTC, at
+00:36:03, for the CHANGELOG's day
+([run 47955190402](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/47955190402)); it passed the release
+check and tagged `4f8a493` at 00:37:14 on 2026-12-08. The release
+workflow ([run 47955381270](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/47955381270)) passed at the
+first attempt, the Windows tests too. It built, installed and checked
+every file, attached the 33, the 22 PDF editions among them, and
+published the release 65 minutes after the tag. It was never a public
+release without files. The record of the publication sets the
+front-page `README.md` to 2.21.0.
 
 <!-- check-writing: on -->
 
