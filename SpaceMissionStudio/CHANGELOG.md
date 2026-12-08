@@ -107,6 +107,13 @@ fixes bugs.
   page: it finishes on its own, and closing the window waits for a
   report being written. CI showed the crash as a test process that
   stopped.
+- **A long message in the status bar is no longer cut off at its
+  first entry.** A message with a path is shortened in the middle so
+  its file name stays in view. When the status bar showed several
+  entries, for example "Reference data: ... need attention" and Earth
+  orientation, the message still ran up to 20 px under the first entry.
+  The thin rules between the entries are wider than they ask for, and
+  the room is now measured with their real width.
 
 ## 2.22.0 (2026-12-08)
 

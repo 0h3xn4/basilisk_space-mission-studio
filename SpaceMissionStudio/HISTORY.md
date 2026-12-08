@@ -24990,3 +24990,33 @@ Windows. The limit is now 150 minutes. The release workflow is then run
 again for the existing tag `spacemissionstudio-v2.22.0` ("Run workflow"
 with the tag, as its header describes): it builds and tests the tag's
 own commit, with the workflow files of develop.
+
+## The status bar's room for a message (2026-12-08)
+
+`test_shell_chrome.py::test_a_reported_path_is_not_clipped_in_the_status_bar`
+failed in a full local run and passed alone. "Run › Thermal on Windows
+CI" in `docs/DECISIONS.md` had put this on the look that earlier tests
+leave. A probe in the test showed the same style, font and sheet in both
+orders; the status bar's entries were different. The window shows an
+entry that needs attention (here "Reference data: 10 of 18 need
+attention" and "Earth orientation: none (IAU_EARTH)") only when its
+first read of the reference data is shown. A worker does that read for
+the first window of a process, and the test ended before it did. A later
+window shows the read at once, so after
+`test_dark_theme.py::test_a_live_switch_restyles_every_open_view` the
+entries were there. With them, the message ran under the first entry:
+`feedback.show_status` counted each thin rule between two entries at
+3 px, its size hint, but the rule is 9 px wide.
+
+`show_status` now counts each entry at its size hint or its least
+width, whichever is larger. The test waits for the window's read of the
+reference data before it measures, and a new test shows every entry
+(View › Status Bar: All Details). The `app_look` fixture was tried
+first; it did not change the result, because the look was not the
+cause.
+
+Evidence, with `-n 0`: the test as it was, after the dark-theme test,
+failed (`511 < 509`) and passed alone. With the wait and without the
+fix both tests fail alone (`511 < 509`, `168 < 148`). With the fix both
+pass, alone and after the dark-theme test.
+

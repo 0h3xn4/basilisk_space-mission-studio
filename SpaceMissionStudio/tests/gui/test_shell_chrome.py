@@ -111,6 +111,16 @@ def _settle(qtbot, ms: int = 30) -> None:
         qtbot.wait(ms)
 
 
+def _wait_for_the_status_entries(window, qtbot) -> None:
+    """Until the window's first read of the reference data is shown. The
+    status bar shows the entries that need attention only then. A worker
+    reads the files for the first window of the process, so without the
+    wait a test saw the entries only when an earlier test had opened a
+    window."""
+    qtbot.waitUntil(lambda: bool(window.data_panel_widget.files), timeout=60000)  # [ms]
+    _settle(qtbot)
+
+
 def _rect(widget, window):
     """``widget``'s rectangle in ``window``'s coordinates."""
     from PySide6.QtCore import QPoint, QRect
@@ -236,6 +246,7 @@ def test_a_reported_path_is_not_clipped_in_the_status_bar(window, qtbot, tmp_pat
 
     from spacemissionstudio.gui.feedback import report
 
+    _wait_for_the_status_entries(window, qtbot)
     bar = window.statusBar()
     path = tmp_path.joinpath(*(["a-folder-with-a-long-name"] * 12), "output.csv")
     text = f"Exported the mission output to {path}"
@@ -248,6 +259,32 @@ def test_a_reported_path_is_not_clipped_in_the_status_bar(window, qtbot, tmp_pat
     assert bar.toolTip() == text
     bar.showMessage("Ready.")
     assert bar.toolTip() == ""
+
+
+def test_a_reported_path_is_not_clipped_with_every_status_entry_shown(window, qtbot, tmp_path):
+    """With View > Status Bar: All Details, every entry shows, with a thin
+    rule between two. A rule is 9 px wide but asks for 3 px, so a report
+    elided to the room the entries ask for ran under the first entry."""
+    from PySide6.QtWidgets import QWidget
+
+    from spacemissionstudio.gui.feedback import report
+
+    _wait_for_the_status_entries(window, qtbot)
+    window.status_details_action.setChecked(True)
+    try:
+        _settle(qtbot)
+        bar = window.statusBar()
+        entries = [w for w in bar.findChildren(QWidget) if w.parent() is bar and w.isVisible()]
+        assert any(w.objectName() == "statusSeparator" for w in entries)
+        path = tmp_path.joinpath(*(["a-folder-with-a-long-name"] * 12), "output.csv")
+        report(window, f"Exported the mission output to {path}", kind="success")
+        shown = bar.currentMessage()
+        assert shown.endswith("output.csv") and "…" in shown, shown
+        room = min(_rect(w, bar).left() for w in entries)  # [px] the first entry's left edge
+        assert bar.fontMetrics().horizontalAdvance(shown) < room
+    finally:
+        window.status_details_action.setChecked(False)
+        _settle(qtbot)
 
 
 def test_the_footer_is_gone_and_a_file_message_names_the_file(window, qtbot):

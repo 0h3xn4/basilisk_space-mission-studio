@@ -227,7 +227,10 @@ def show_status(window: QMainWindow, text: str, tooltip: str = "") -> str:
     shown = text
     if bar.isVisible():  # a hidden bar is not laid out: its width says nothing
         entries = [w for w in bar.findChildren(QWidget) if w.parent() is bar and w.isVisible()]
-        room = bar.width() - sum(w.sizeHint().width() + SPACE["xs"] for w in entries) - SPACE["md"]  # [px]
+        # An entry is at least its least width: the rules between entries
+        # are 9 px wide and ask for 3 px (their size hint).
+        room = bar.width() - sum(max(w.sizeHint().width(), w.minimumWidth()) + SPACE["xs"]
+                                 for w in entries) - SPACE["md"]  # [px]
         shown = bar.fontMetrics().elidedText(text, Qt.TextElideMode.ElideMiddle, max(room, 0))
     if bar.findChild(_StatusTips) is None:
         _StatusTips(bar)

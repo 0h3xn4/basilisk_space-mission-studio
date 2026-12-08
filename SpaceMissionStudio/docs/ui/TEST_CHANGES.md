@@ -3463,3 +3463,20 @@ lines").
 |---|---|---|---|
 | `test_thermal_page_audit.py::test_studies_choose_a_parameter_by_its_label` | the sweep's heading 1 is `"bus\nmin [°C]"` | it is `"bus\nmin\n[°C]"` | the new heading; the user's name is still as it is |
 | `test_thermal_page_audit.py::test_the_sweep_table_fits_the_page_at_1280` | the wait for no sideways scroll ended in pytest-qt's `TimeoutError` | it ends in a failure that names the widths measured (`_sweep_widths`: the columns' least and whole widths, the view's room, the page, the Inspector, the window) | a failure on a CI runner explains itself; the check, its condition and its 3 s are the same |
+
+## The status bar's room for a message (2026-12-08)
+
+The UI-09 test passed or failed by the order of the tests in a process:
+the status bar shows its entries that need attention only once the
+window's first read of the reference data is shown, and for the first
+window of a process a worker does that read (`docs/DECISIONS.md`, "The
+status bar's room for a message, and when its entries show").
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `test_shell_chrome.py::test_a_reported_path_is_not_clipped_in_the_status_bar` | measured the bar as it was when the test started | waits first until the window shows its read of the reference data (`_wait_for_the_status_entries`) | the bar has the same entries whatever ran before; every assertion is the same |
+
+New: `test_a_reported_path_is_not_clipped_with_every_status_entry_shown`
+(View › Status Bar: All Details, so the rules between entries show on
+every machine).
+
