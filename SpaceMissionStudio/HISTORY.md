@@ -24828,3 +24828,15 @@ command. Both run again to t = 300 s and agree to 0.0. The how-to page
 above); it is on `develop` now and gets three sections, and the User
 Manual one paragraph. The writing test found two long sentences and a
 paragraph of seven sentences; they were split.
+
+## The Windows suite's time limit (2026-12-08)
+
+The release run of 2.22.0 (run 48037477048) stopped at the Windows test
+job's limit: `platforms (windows-latest)` in
+`.github/workflows/spacemissionstudio.yml` was cancelled after exactly
+90 minutes, with no test failed until then. The suite has grown to about
+7,100 tests, and pull requests already needed 85 to 90 minutes on
+Windows. The limit is now 150 minutes. The release workflow is then run
+again for the existing tag `spacemissionstudio-v2.22.0` ("Run workflow"
+with the tag, as its header describes): it builds and tests the tag's
+own commit, with the workflow files of develop.
