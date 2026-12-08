@@ -280,7 +280,10 @@ jobs:
       matrix:
         os: [windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    # The Windows suite took 85 to 90 minutes in December 2026 (7,100
+    # tests); at 90 the 2.22.0 release run was cancelled at its limit
+    # (run 48037477048). 150 leaves room as the suite grows.
+    timeout-minutes: 150
     defaults:
       run:
         working-directory: SpaceMissionStudio
