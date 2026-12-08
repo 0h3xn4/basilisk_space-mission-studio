@@ -38,6 +38,7 @@ import os
 import shutil
 import sys
 
+import crash_evidence
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -57,6 +58,9 @@ C_TOOLCHAIN_AVAILABLE = shutil.which("cmake") is not None and any(
 
 
 def pytest_configure(config):
+    # Evidence of a crashed test process, when SMS_CRASH_EVIDENCE_DIR names
+    # a folder (the Windows CI job; SRelD K-44).
+    crash_evidence.register(config)
     config.addinivalue_line(
         "markers", "requires_basilisk: test needs a built Basilisk Python package (auto-skipped without one)"
     )
