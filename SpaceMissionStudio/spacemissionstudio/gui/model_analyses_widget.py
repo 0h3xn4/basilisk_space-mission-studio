@@ -21,15 +21,21 @@ disturbance-torque budget with the momentum and the sizing, the blinding,
 antenna obstruction, array shading, exposure and brightness tables, and
 the findings. The series themselves are in Results › Plots and the
 events on the Timeline. Save... writes the record and the tables with
-their provenance."""
+their provenance.
+
+Each figure has **How was this computed?** (slice TR-R1b-08): a table's
+current cell, a cell of the momentum table or the largest momentum opens
+its trace (``RunReport.traces``) in the Trace panel
+(``calculation_requested``)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QFileDialog, QGroupBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from . import export_log
+from . import analysis_traces, export_log, trace_affordance
 from .data_table import DataTable, Row
 from .theme import set_role
 from .value_sheet import NoteList, ValueSheet, ValueTable
@@ -41,6 +47,20 @@ _TABLES = (("disturbance_torques", "Disturbance torques"), ("blinding", "Sensor 
            ("brightness", "Brightness from the ground"))
 
 
+#: Per table, the column of each figure and the key of its trace under ``<table key>/<row's name>/``
+#: (TR-R1b-08); the first column names the row.
+_FIGURES = {
+    "disturbance_torques": ("disturbance", {"max_n_m": "max", "mean_n_m": "mean", "orbit_average_n_m": "orbit_average",
+                                            "analytic_worst_n_m": "analytic_worst"}),
+    "blinding": ("blinding", {"blinded_percent": "percent", "blinded_minutes": "minutes"}),
+    "antenna_obstruction": ("obstruction", {"pass_minutes": "pass_minutes", "obstructed_minutes": "obstructed_minutes"}),
+    "array_shading": ("shading", {"mean_shaded_percent": "mean", "max_shaded_percent": "max"}),
+    "surface_exposure": ("exposure", {"ao_fluence_cm2": "ao_fluence", "sun_hours": "sun_hours",
+                                      "erosion_um": "erosion"}),
+    "brightness": ("brightness", {"visible_minutes": "visible_minutes", "brightest_mag": "brightest"}),
+}
+
+
 def _text(value) -> str:
     if value is None:
         return ""
@@ -50,7 +70,10 @@ def _text(value) -> str:
 
 
 class ModelAnalysesWidget(QWidget):
-    """The Model Analyses tab of Results."""
+    """The Model Analyses tab of Results. ``calculation_requested(Explanation)``:
+    How was this computed? on a figure."""
+
+    calculation_requested = Signal(object)  # a gui.calculation_panel.Explanation
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -89,6 +112,9 @@ class ModelAnalysesWidget(QWidget):
             QVBoxLayout(group).addWidget(table)
             layout.addWidget(group)
             self.tables[key], self.groups[key] = table, group
+            analysis_traces.install_table(table, self._trace_title, self._traces,
+                                          lambda row, column, key=key: self._keys(key, row, column),
+                                          self.calculation_requested.emit)
         self.notes_label = NoteList("note")
         layout.addWidget(self.notes_label)
         layout.addStretch(1)
@@ -141,6 +167,7 @@ class ModelAnalysesWidget(QWidget):
                 rows.append(["The wheels hold"] + [f"{v:.4g}" for v in budget.wheel_capacity_n_m_s])
             self.momentum_table.set_rows(rows)
             self.momentum_sheet.set_rows([("Largest over the run", f"{budget.momentum_max_n_m_s:.4g}", "N·m·s")])
+            self._install_momentum(budget)
             self.momentum_table.setVisible(True)
             self.summary_label.setText("From the disturbance torques of the run, in the body frame.")
         else:
@@ -150,6 +177,39 @@ class ModelAnalysesWidget(QWidget):
         self.findings_label.set_notes(findings)
         notes = list(self.report.notes) + (list(budget.notes) if budget is not None else [])
         self.notes_label.set_notes(notes)
+
+    # -- How was this computed? (TR-R1b-08) --
+
+    def _trace_title(self) -> str:
+        return f"Model analyses: {self.report.spacecraft}" if self.report is not None else "Model analyses"
+
+    def _traces(self) -> dict:
+        return self.report.traces if self.report is not None else {}
+
+    def _keys(self, table: str, row: int, column: int | None) -> list:
+        rows = self.report.tables().get(table, []) if self.report is not None else []
+        if not 0 <= row < len(rows):
+            return []
+        area, figures = _FIGURES[table]
+        columns = list(rows[0])
+        name = list(self.report.disturbances.sources)[row] if table == "disturbance_torques" else rows[row][columns[0]]
+        chosen = figures.get(columns[column]) if column is not None and 0 <= column < len(columns) else None
+        return [f"{area}/{name}/{figure}" for figure in ([chosen] if chosen else []) + list(figures.values())]
+
+    def _install_momentum(self, budget) -> None:
+        """The action on each cell of the momentum table and on the largest
+        momentum (their labels are made again with each spacecraft)."""
+        for row, kind in enumerate(("needed", "wheels"), start=1):
+            for column, axis in enumerate("xyz", start=1):
+                item = self.momentum_table.grid.itemAtPosition(row, column)
+                if item is not None and item.widget() is not None:
+                    key = f"momentum/{kind}/{axis}"
+                    trace_affordance.install(item.widget(),
+                                             lambda key=key: analysis_traces.explanation(self._trace_title(),
+                                                                                         self._traces(), [key]),
+                                             self.calculation_requested.emit, icon_shown=False)
+        analysis_traces.install_sheet(self.momentum_sheet, self._trace_title, self._traces,
+                                      {"Largest over the run": "momentum/max"}, self.calculation_requested.emit)
 
     def _save_clicked(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, "Save the model analyses to a folder")

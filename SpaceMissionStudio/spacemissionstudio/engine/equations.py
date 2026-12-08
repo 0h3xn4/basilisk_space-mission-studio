@@ -55,6 +55,9 @@ CONSTANTS_DOCS = "docs/models/constants.md#the-set"
 HOW_COMPUTES_DOCS = "docs/models/how-spacemissionstudio-computes.md"  # Help › How SpaceMissionStudio Computes (TR-R1a-26)
 _AD10 = "ESA AD10 (ESSB-HB-E-009)"
 _OWN = "SpaceMissionStudio's own"
+_DESIGN = "docs/models/model-analyses.md#how-each-design-check-figure-was-computed"
+_RAYS = "ray casting against the model's parts (model3d.raycast)"
+_RUN_ANALYSES = "docs/models/model-analyses.md#how-each-model-analysis-figure-was-computed"
 
 
 @dataclass(frozen=True)
@@ -292,6 +295,66 @@ _ENTRIES = (
     Equation("mean_elements.first_order_j2", "Mean orbital elements",
              "mean = osculating with J2's short-period terms removed (clMeanOscMap)", "mean", "[-]",
              "Brouwer, first order in J2 (Basilisk orbitalMotion)", _FIGURES),
+    # The design checks (analyses.design_checks, TR-R1b-07).
+    Equation("design.blocked_share", "Blocked share of a cone", "B = 100 n_b / n", "B", "[%]", _RAYS, _DESIGN),
+    Equation("design.standard_error", "Standard error of a blocked share", "sigma = 100 sqrt(b (1 - b) / n)",
+             "sigma", "[%]", "the binomial standard error", _DESIGN),
+    Equation("design.part_share", "Share of a cone that one part blocks", "B_k = 100 n_k / n", "B_k", "[%]", _RAYS,
+             _DESIGN),
+    Equation("design.com_full", "Centre of mass with the fuel tank full",
+             "c_bol = (m_dry c_dry + m_p r_tank) / (m_dry + m_p)", "c_bol", "[m]", _OWN, _DESIGN),
+    Equation("design.com_empty", "Centre of mass without propellant", "c = c_dry", "c", "[m]", _OWN, _DESIGN),
+    Equation("design.torque", "Torque of a thruster at full thrust", "tau = F (r - c) x t", "tau", "[N*m]", _OWN,
+             _DESIGN),
+    Equation("design.arm_change", "Movement of a thruster's torque arm", "d = 1000 |a_eol - a_bol|", "d", "[mm]",
+             _OWN, _DESIGN),
+    Equation("design.rank", "Rank of the thrusters' force and torque matrix",
+             "r = number of singular values over the tolerance", "r", "[-]", "numpy.linalg.matrix_rank (SVD)",
+             _DESIGN),
+    Equation("design.protrusion", "Distance of a part outside the launcher envelope", "d = 1000 (x - x_lim)", "d",
+             "[mm]", _OWN, _DESIGN),
+    Equation("design.count", "Parts outside the launcher envelope", "N = number of parts with d > 0", "N", "[-]",
+             _OWN, _DESIGN),
+    Equation("design.faceting_error", "Largest faceting error of the envelope check", "e = 1000 r (1 - cos(pi / n))",
+             "e", "[mm]", _OWN, _DESIGN),
+    Equation("design.launcher_mass", "Launch mass checked against the launcher", "m = m_stowed + m_p", "m", "[kg]",
+             _OWN, _DESIGN),
+    Equation("design.com_height", "Centre of mass above the separation plane", "h = (c - o) . u", "h", "[m]", _OWN,
+             _DESIGN),
+    Equation("design.com_lateral", "Centre of mass off the envelope axis", "rho = |(c - o) - u ((c - o) . u)|", "rho",
+             "[m]", _OWN, _DESIGN),
+    # The model analyses of a run (analyses.run_analyses, TR-R1b-08).
+    Equation("analyses.largest_magnitude", "Largest magnitude of a vector series", "x_max = |x_k|, the largest sample",
+             "x_max", "[-]", _OWN, _RUN_ANALYSES),
+    Equation("analyses.time_average", "Time average of a magnitude", "x_mean = J / T", "x_mean", "[-]", _OWN,
+             _RUN_ANALYSES),
+    Equation("analyses.sample_mean", "Mean of the samples", "x_mean = S / n", "x_mean", "[-]", _OWN, _RUN_ANALYSES),
+    Equation("analyses.window_average", "Average of a vector over a window", "x_avg = J / (t_1 - t_0)", "x_avg", "[-]",
+             _OWN, _RUN_ANALYSES),
+    Equation("analyses.gravity_gradient_worst", "Gravity gradient torque, worst case",
+             "T_gg = 3 mu / (2 r^3) (I_max - I_min)", "T_gg", "[N*m]", "NASA SP-8024", _RUN_ANALYSES),
+    Equation("analyses.srp_worst", "Solar radiation pressure torque, worst case", "T_srp = P A (1 + q) L", "T_srp",
+             "[N*m]", "NASA TP-3289", _RUN_ANALYSES),
+    Equation("analyses.aero_worst", "Aerodynamic torque, worst case", "T_aero = F L", "T_aero", "[N*m]", _OWN,
+             _RUN_ANALYSES),
+    Equation("analyses.dipole_worst", "Residual dipole torque, worst case", "T_m = m B", "T_m", "[N*m]", _OWN,
+             _RUN_ANALYSES),
+    Equation("analyses.momentum_per_orbit", "Momentum needed per orbit about an axis",
+             "H_req = |H(t_k) - H(t_0)|, the largest over any whole orbit", "H_req", "[N*m*s]", _OWN, _RUN_ANALYSES),
+    Equation("analyses.momentum_over_run", "Momentum needed about an axis over a short run",
+             "H_req = |H(t_k)|, the largest over the run", "H_req", "[N*m*s]", _OWN, _RUN_ANALYSES),
+    Equation("analyses.wheel_capacity", "Momentum the wheels hold about an axis", "H_w = sum h_j |g_j . e|", "H_w",
+             "[N*m*s]", _OWN, _RUN_ANALYSES),
+    Equation("analyses.share_on", "Share of the samples on", "p = 100 n_on / n", "p", "[%]", _OWN, _RUN_ANALYSES),
+    Equation("analyses.time_on", "Time on", "T = T_on / 60", "T", "[min]", _OWN, _RUN_ANALYSES),
+    Equation("analyses.mean_percent", "Mean of a fraction, in percent", "s_mean = 100 S / n", "s_mean", "[%]", _OWN,
+             _RUN_ANALYSES),
+    Equation("analyses.largest_percent", "Largest sample of a fraction, in percent", "s_max = 100 s_k", "s_max", "[%]",
+             _OWN, _RUN_ANALYSES),
+    Equation("analyses.integral", "Integral of a series over the run", "x = J / k", "x", "[-]", _OWN, _RUN_ANALYSES),
+    Equation("analyses.erosion", "Erosion depth by atomic oxygen", "d = F Y 1e4", "d", "[um]", _OWN, _RUN_ANALYSES),
+    Equation("analyses.smallest_sample", "Smallest sample of a series", "x_min = x_k, the smallest sample", "x_min",
+             "[-]", _OWN, _RUN_ANALYSES),
 )
 
 #: The catalogue: ``equation_id`` to its entry.

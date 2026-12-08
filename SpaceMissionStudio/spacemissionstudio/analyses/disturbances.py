@@ -78,6 +78,8 @@ class SourceSummary:
     orbit_average_n_m: np.ndarray  # [N*m] body frame
     analytic_worst_n_m: float | None = None  # [N*m]
     analytic_note: str = ""
+    #: The analytical worst case's inputs, for its trace (TR-R1b-08): ``(name, symbol, value, unit, source)``.
+    analytic_inputs: tuple = field(default=(), compare=False, repr=False)
 
 
 @dataclass
@@ -94,6 +96,10 @@ class DisturbanceBudget:
     dipole_available_a_m2: np.ndarray | None = None  # [A*m^2] per body axis
     dipole_needed_a_m2: np.ndarray | None = None  # [A*m^2] per body axis, a lower bound
     notes: list = field(default_factory=list)
+    # What the traces need (TR-R1b-08): the start of the orbit with the largest momentum along each axis, and
+    # each wheel's term of the capacity, (name, h_max [N*m*s], unit axis, source of h_max).
+    worst_orbit_start_s: np.ndarray | None = field(default=None, compare=False, repr=False)  # [s]
+    wheel_terms: list = field(default_factory=list, compare=False, repr=False)
 
     @property
     def momentum_end_n_m_s(self) -> float:
@@ -204,18 +210,31 @@ def facet_geometry(sc) -> tuple[float, float, float]:
     return float(totals.max()), distance, float((areas * reflect).sum() / areas.sum())
 
 
-def _wheel_capacity(sc) -> np.ndarray | None:
-    wheels = [a for a in sc.actuators if a.kind == "reaction_wheel"]
-    if not wheels:
-        return None
-    capacity = np.zeros(3)
-    for wheel in wheels:
+def wheel_terms(sc) -> list:
+    """Each wheel's term of the capacity: ``(name, h_max [N*m*s], unit
+    spin axis, where h_max came from)``."""
+    terms = []
+    for wheel in (a for a in sc.actuators if a.kind == "reaction_wheel"):
         params = wheel.params or {}
         h_max = params.get("maxMomentum")
+        source = f"scenario: actuators[{wheel.name}].params"
         if h_max is None or params.get("rw_type", "custom") != "custom":
-            h_max = _factory_momentum(params) or h_max
+            factory = _factory_momentum(params)
+            if factory:
+                h_max = factory
+                source = f"computed: Basilisk's rwFactory, type {params.get('rw_type', 'custom')}"
         axis = np.asarray(params["gsHat_B"], dtype=float)
-        capacity += float(h_max or 0.0) * np.abs(axis / np.linalg.norm(axis))
+        terms.append((wheel.name, float(h_max or 0.0), axis / np.linalg.norm(axis), source))
+    return terms
+
+
+def _wheel_capacity(sc, terms=None) -> np.ndarray | None:
+    terms = wheel_terms(sc) if terms is None else terms
+    if not terms:
+        return None
+    capacity = np.zeros(3)
+    for _name, h_max, axis, _source in terms:
+        capacity += h_max * np.abs(axis)
     return capacity
 
 
@@ -278,13 +297,17 @@ def disturbance_budget(result, sc) -> DisturbanceBudget | None:
         starts = np.arange(t[0], t[-1] - period * (1.0 - _PERIOD_TOLERANCE), period)
         budget.whole_orbits = len(starts)
         worst = np.zeros(3)
+        budget.worst_orbit_start_s = np.full(3, float(starts[0]) if len(starts) else 0.0)
         for start in starts:
             inside = (t >= start - 1e-9) & (t <= start + period * (1.0 + _PERIOD_TOLERANCE))
             span = budget.momentum_n_m_s[inside] - budget.momentum_n_m_s[inside][0]
-            worst = np.maximum(worst, np.abs(span).max(axis=0))
+            largest = np.abs(span).max(axis=0)
+            budget.worst_orbit_start_s = np.where(largest > worst, float(start), budget.worst_orbit_start_s)
+            worst = np.maximum(worst, largest)
         budget.momentum_per_orbit_n_m_s = worst
     _analytic(budget, result, sc, mu, field_b)
-    budget.wheel_capacity_n_m_s = _wheel_capacity(sc)
+    budget.wheel_terms = wheel_terms(sc)
+    budget.wheel_capacity_n_m_s = _wheel_capacity(sc, budget.wheel_terms)
     budget.dipole_available_a_m2 = _dipole_available(sc)
     field_mean = float(np.linalg.norm(field_b, axis=1).mean()) if len(field_b) else 0.0
     if budget.dipole_available_a_m2 is not None and field_mean > 0.0:
@@ -307,16 +330,36 @@ def _analytic(budget, result, sc, mu, field_b) -> None:
     budget.sources["gravity_gradient"].analytic_worst_n_m = gg
     budget.sources["gravity_gradient"].analytic_note = (f"3 mu / (2 r^3) |I_max - I_min| at r = "
                                                         f"{radius / 1000.0:.1f} km")
+    budget.sources["gravity_gradient"].analytic_inputs = (
+        ("gravitational parameter", "mu", mu, "[m^3/s^2]", "computed: the run's central body"),
+        ("smallest orbit radius of the run", "r", radius, "[m]", f"last run: {sc.name}.position_N"),
+        ("largest principal moment of inertia", "I_max", float(moments[-1]), "[kg*m^2]", "scenario: inertia_kg_m2"),
+        ("smallest principal moment of inertia", "I_min", float(moments[0]), "[kg*m^2]", "scenario: inertia_kg_m2"))
     area, distance, q = facet_geometry(sc)
     if sc.facets:
         pressure = SOLAR_FLUX_1AU_W_M2 / SPEED_OF_LIGHT_M_S  # [N/m^2]
         budget.sources["srp"].analytic_worst_n_m = pressure * area * (1.0 + q) * distance
         budget.sources["srp"].analytic_note = (f"P A (1 + q) L, A = {area:.3g} m^2, q = {q:.2f}, L = {distance:.3g} m"
                                                " (NASA TP-3289)")
+        lever = ("largest centre-of-pressure distance", "L", distance, "[m]",
+                 f"computed: the facets, {_DIRECTIONS} directions on a sphere")
+        budget.sources["srp"].analytic_inputs = (
+            ("solar radiation pressure at 1 AU", "P", pressure, "[N/m^2]",
+             "constant: SOLAR_FLUX_1AU_W_M2 / SPEED_OF_LIGHT_M_S"),
+            ("largest projected area of the facets", "A", area, "[m^2]", "computed: the facets (scenario: facets)"),
+            ("area-weighted reflectance", "q", q, "[-]", "computed: the facets' specular and diffuse coefficients"),
+            lever)
         force = float(np.linalg.norm(result.series[f"{sc.name}.disturbance.aero_force"].data, axis=1).max())
         budget.sources["aero"].analytic_worst_n_m = force * distance
         budget.sources["aero"].analytic_note = f"largest force {force:.3g} N times L = {distance:.3g} m"
+        budget.sources["aero"].analytic_inputs = (
+            ("largest aerodynamic force of the run", "F", force, "[N]", f"last run: {sc.name}.disturbance.aero_force"),
+            lever)
     dipole = float(np.linalg.norm(sc.model_analyses.residual_dipole_a_m2))
     field_max = float(np.linalg.norm(field_b, axis=1).max()) if len(field_b) else 0.0
     budget.sources["magnetic"].analytic_worst_n_m = dipole * field_max
     budget.sources["magnetic"].analytic_note = f"|m| max |B| = {dipole:g} A*m^2 x {field_max:.3g} T"
+    budget.sources["magnetic"].analytic_inputs = (
+        ("residual dipole, magnitude", "m", dipole, "[A*m^2]", "scenario: model_analyses.residual_dipole_a_m2"),
+        ("largest field magnitude of the run", "B", field_max, "[T]",
+         f"last run: {sc.name}.disturbance.magnetic_field_body"))

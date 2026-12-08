@@ -9999,3 +9999,53 @@ widths.
 - **Decision: the sweep test names the widths it measured when it
   fails** (`_sweep_widths`). **Why:** the Windows job gave no number to
   reason from; the check itself is the same (`docs/ui/TEST_CHANGES.md`).
+
+## Trace every number, slices TR-R1b-07 to TR-R1b-10: the design checks, the model analyses, the re-entry and the plan (2026-12-08)
+
+Design `docs/developer/transparency-design.md` section 5.3, item 7. The
+numbers TR-80 to TR-89 are kept for these slices: the budgets' branch
+uses TR-50 to TR-55, the deep trace TR-60 to TR-69, and the other open
+slices of R1b take the numbers between.
+
+- **Decision TR-80: the design checks' traces are in
+  `DesignReport.traces`, with ids `design/<spacecraft>/<key>`.** The
+  keys: `fov/<item>/<configuration>/blocked|standard_error|part/<part>`,
+  `plume/<thruster>/...` the same, `thrusters/com_bol|com_eol|rank_bol|rank_eol`,
+  `thruster/<name>/torque_bol|torque_eol|arm_change`,
+  `launcher/part/<part>/outside`, `launcher/parts_outside|faceting_error|mass|com_height|com_lateral`.
+  The mass budget's traces are in the same dict under `mass/<key>` and
+  keep their ids. A blocked share is a count of rays (`n_b / n`), as
+  the ray caster computes it. A vector is a text value with six
+  significant figures and its components as intermediates; the units
+  are those of the page (percent, millimetres). The catalogue entries
+  are `design.*`; their page is a new section of
+  `docs/models/model-analyses.md`. **Why:** the pattern of the mass
+  budget; every number of the page with its own trace, and no second
+  computation.
+- **Decision TR-81: the analysis pages of these slices share
+  `gui/analysis_traces.py`.** A table's current cell (its model row and
+  column) names the keys of its figure; the first key with a trace
+  opens first, and every other trace of the analysis follows it, so a
+  `trace:` source opens in the Trace panel. A value sheet's rows name
+  their key. The pages' coverage test is
+  `tests/gui/test_analysis_traces.py`, not the table of claims in
+  `tests/gui/test_trace_affordance.py`. **Why:** one way for four
+  pages; the budgets' branch edits that table at the same time.
+- **Decision TR-82: the model analyses' traces are in
+  `RunReport.traces`, with ids `analyses/<spacecraft>/<key>`.** The
+  keys: `disturbance/<source>/max|mean|orbit_average|analytic_worst`,
+  `momentum/needed|wheels/<axis>`, `momentum/max`,
+  `blinding/<item>/percent|minutes`,
+  `obstruction/<station>/pass_minutes|obstructed_minutes`,
+  `shading/<cells>/mean|max`, `exposure/<face>/ao_fluence|sun_hours|erosion`
+  and `brightness/<site>/visible_minutes|brightest`. A figure that one
+  sample decides (a largest, a smallest) names that sample with a
+  `series` ref and its index; a sum or an integral over the run is an
+  input with the series' ref and no index, and the test computes it
+  again from the series. The catalogue entries are `analyses.*`; their
+  page is a new section of `docs/models/model-analyses.md`. The traces
+  are made with the report, on the GUI thread as the report was:
+  measured on a synthetic run of 2001 samples with every table, the
+  report takes 2.6 ms, of which its 36 traces take 1.2 ms.
+  **Why:** every number of the page traced from the arrays it was read
+  from, with no copy of the series in the trace.

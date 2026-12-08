@@ -196,6 +196,24 @@ fixes bugs.
   editor now tag their widgets with the scenario field they edit, like
   the Scenario editor's forms already did. So the Inspector can explain
   a field wherever you edit it.
+- **The design checks explain their figures** (TR-R1b-07). On Run ›
+  Design checks, every figure now opens its calculation with **How was
+  this computed?** (right-click, or `Ctrl+Shift+I` on the current cell):
+  how much of a field of view or a plume cone is blocked, counted in
+  rays, with its standard error and each part's share; each thruster's
+  torque at the beginning and end of life and how far its arm moves; the
+  matrix's rank; how far a part sticks out of the launcher envelope, and
+  the launcher's mass and centre of mass. The mass budget under the
+  table opens its own traces. Each input points at the field, the
+  constant or the figure it came from.
+- **The model analyses explain their figures** (TR-R1b-08). On Results
+  › Model Analyses, each figure opens its calculation too: a torque's
+  largest and mean magnitude, its orbit average and its analytical worst
+  case; the momentum the disturbances build up about each axis and what
+  the wheels hold; and every figure of the blinding, obstruction,
+  shading, exposure and brightness tables. Each trace names the series
+  of the run it was read from, down to the sample where one sample
+  decides it, so **Go to** opens that plot at that point.
 
 ### Fixed
 
