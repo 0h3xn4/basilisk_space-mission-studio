@@ -25064,7 +25064,9 @@ CelesTrak answered the first connection, at 15:57 UTC: its file was
 updated at 15:34 UTC on 2026-12-08, with observations to 2026-12-07
 and the daily forecast to 2027-01-21. CelesTrak revised its values from
 2026-10-28 and NOAA's monthly forecast to 2027-04. The downloaded file
-has CRLF line ends; git stores it with LF, as before. The golden
+has CRLF line ends and trailing spaces on one comment line; git
+stores it with LF and without them, as before (the space weather
+README, "Changes to the files"). The golden
 outputs ran on the CRLF copy, the space weather and the labels again on
 the LF file (the parser reads both the same way). Two tests of `tests/test_spaceweather.py` and the
 inventory fixture of `tests/gui/test_labels.py` read the new lines
