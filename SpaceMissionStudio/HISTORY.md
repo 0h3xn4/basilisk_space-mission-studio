@@ -24672,6 +24672,104 @@ unit, so each column is as wide as the node's name: 859 px at least,
 931 px whole. The sweep test's expected heading text changed with it
 (`docs/ui/TEST_CHANGES.md`).
 
+## Release 2.22.0 prepared (2026-12-08)
+
+A minor release: it adds features and a scenario schema step. Contents
+since 2.21.0 (`git log spacemissionstudio-v2.21.0..develop`, `develop`
+at `9c618af`, the merge of #384):
+- #380, merged with #382: the deep trace, the run again to a sample,
+  its input messages field by field, and **Trace inputs at this time**
+  (TR-R1b-14 to -16; TR-60 to TR-62);
+- #385: the record of the 2.21.0 publication;
+- #384, one merge for three pull requests and the thermal page's fixes:
+  - #374: Monte Carlo phase C (MC-C1a to MC-C5b; MC-42 to MC-52);
+  - #378, which holds the closed #376 and #377: Transparency R1a, the
+    rest (TR-R1a-18 to -28 and -19b; TR-32 to TR-43);
+  - #379: the traces of the mass, power and pointing budgets
+    (TR-R1b-01 to -03; TR-50 to TR-52);
+  - Run › Thermal on Windows: `least_size_changed`, the plot's render
+    height and the sweep's headings in three lines.
+
+Prepared by `docs/developer/releasing.md` sections 1 to 4, on branch
+`release/2.22.0` from `develop` at `9c618af`. The version is 2.22.0 in
+`pyproject.toml`, `__init__.py` and the Inno Setup script. The
+CHANGELOG's Unreleased entries are under 2.22.0, with an introduction,
+Who should update and Known limits, and an empty Unreleased section
+stays above it. No entry is new. SRelD issue 69 records the release:
+2.22.0 is prepared, not yet published; K-13 and K-45 are extended, and
+K-56 is new (the schema step and the limits of phase C and the deep
+trace). The SDP, SRS, ICD (a change record row), CSD (a change record
+row), SUM, `releasing.md` and `SpaceMissionStudio/README.md` name
+2.22.0.
+
+Seven texts said that a version 9 file, or a run folder without
+`trace.json`, belongs to "2.20.0 or earlier". They were written before
+2.21.0 was released, and 2.21.0 reads only version 8 and writes no
+`trace.json`. They now say "2.21.0 or earlier": the ICD (the version
+table and 5.3.3.11), `docs/changes.md`, the docstrings of
+`schema/migrations.py`, `engine/run_store.py`, `engine/trace_export.py`
+and one test of `tests/test_migrations.py` (no code changed, and the
+SUITP is generated again). The examples of `validate` in the User
+Manual's command-line and project-configuration pages print "schema
+version 9", as `validate` does now. In the known limitations, the
+Monte Carlo data of each run name the custom outcomes (MC-48).
+
+The release pull request changes no file outside `SpaceMissionStudio/`.
+The record of the publication will set the front-page `README.md`'s
+version badge and Version line to 2.22.0, which the owner allows.
+
+The CHANGELOG heading is dated 2026-12-08, the UTC day of the
+preparation (it began at 06:48 UTC). The release check wants the
+heading's date to equal the tag's UTC day; if the tag is made on a
+later day, the heading moves to that day first.
+
+The space weather was not refreshed. Three downloads of CelesTrak's
+`SW-All.txt` were tried on 2026-12-08 at 06:49:46, 06:50:01 and
+06:50:12 UTC, as `releasing.md` section 1 asks, and CelesTrak reset
+each connection (`curl` error 35). 2.22.0 carries 2.21.0's file: CelesTrak's file of
+2026-12-07, with observations to 2026-12-06. NASA MSFC's December 2026
+prediction is bundled since 2.21.0.
+
+The file format was checked on the code with `git diff
+spacemissionstudio-v2.21.0` (the tag, on `4f8a493`):
+- `spacemissionstudio/schema/` has the step from 8 to 9, which only
+  sets the version (decision MC-43), and the new fields of phase C.
+  The budgets section stays at its own version 3.
+- `tests/data/scenario_hashes.json`: the 94 hashes of the 47 templates
+  are recorded again (`docs/changes.md`, "Scenario schema version 9").
+- The 47 templates changed only on their `schema_version` line. The 47
+  golden files are byte-identical to those at the tag.
+- `packaging/` changed only in the Inno Setup script's version line.
+  `constraints.txt` and `constraints-dev.txt` are unchanged.
+
+Compatibility was checked with 2.21.0's code (`git archive
+spacemissionstudio-v2.21.0`). It refuses all 47 templates as 2.22.0
+saves them, each with "scenario file is schema_version 9, but this
+build of SpaceMissionStudio only understands up to version 8 -- upgrade
+SpaceMissionStudio to open it, or use the version that wrote it." 2.22.0
+opens all 47 as 2.21.0 saves them, and saves each of its own 47 byte for
+byte as the file it ships.
+
+CI's "Windows (MAX Python)" job still fails the Basilisk framework test
+`LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling`
+(K-45). By the owner's decision, the release pull request may be merged
+with that check red, for that framework test only.
+
+Tests on the release's code, Linux, Python 3.14: the test files that
+read the changed documents, the migrations and the help passed on the
+final files, `tests/test_pdf_docs.py` with the rebuilt PDFs among them.
+The full suite was not run locally; CI runs it on the release pull
+request and on `develop`, on Linux and Windows. The release check
+(`packaging/release_check.py`, with the commit and `git ls-remote --tags
+origin`) passed. pip-audit and CI's result for the commit are checked
+only by the tag workflow. The five compliance generators and
+`build_matrix.py` changed only the SUITP's line of the test above, and
+`check_drds.py` found 0 problems. ruff passed.
+
+The 22 PDF editions in `docs/pdf/` were rebuilt from the commit of these
+records (`python scripts/build_pdf_docs.py --all --out docs/pdf`), and
+each cover shows 2.22.0 (decision PDF-22).
+
 ## Trace every number, R1b: Monte Carlo statistics, Explain and the documents (2026-12-08)
 
 Branch `tr-r1b/mc-traces-and-tiles`, slices TR-R1b-11, -12, -13 and -17

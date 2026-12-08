@@ -164,7 +164,7 @@ change. They hold no schema version. A run or a batch without a burn
 error flies its burns as before (`scripts/update_golden_outputs.py`
 reports no difference).
 
-A file saved at version 9 does not open in SpaceMissionStudio 2.20.0 or
+A file saved at version 9 does not open in SpaceMissionStudio 2.21.0 or
 earlier. Every older file still opens.
 
 ## 2026-12-02: the sun-sensor copies draw their sensors' noise; template 43's note (decisions SF-5 and SAF-7)

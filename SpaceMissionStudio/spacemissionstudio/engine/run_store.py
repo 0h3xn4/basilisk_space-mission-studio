@@ -27,7 +27,7 @@ Each run is one folder under the store's root (by default
                      warnings and each series' name, columns and units
         series.npz   each series' time and data arrays (numpy, no pickle)
         trace.json   the figures' traces and the series' lineage (engine.trace_export;
-                     a run saved by 2.20.0 or earlier has none)
+                     a run saved by 2.21.0 or earlier has none)
 
 A run is written to a temporary folder and renamed into place, so a crash
 mid-write leaves no half run. :func:`load_index` reads only the
