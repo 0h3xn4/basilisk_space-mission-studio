@@ -417,3 +417,101 @@ def test_the_convergence_table_gives_quarters_and_the_runs_needed():
     assert [row[-1] for row in rows] == ["", "", "", str(mcs.runs_to_show(0.5, 0.9))]
     no_limit = dict(_ALTITUDE, max_probability=None)
     assert mcs.convergence_table(_judged_batch({0: 410.0}, [], no_limit))[1][-1][-1] == mcs.NO_VALUE
+
+
+# -- the trace of a statistic (slice TR-R1b-11, decision TR-70) -----------------------------------------
+
+
+def _recompute(trace):
+    """A statistic computed again from its trace alone: the runs' values
+    (its inputs), the percentile p and the model it names."""
+    values = np.array([q.value for q in trace.inputs], dtype=float)
+    if trace.equation_id == "monte_carlo.count":
+        return len(trace.inputs)
+    if trace.equation_id == "monte_carlo.extreme":
+        return float(values.min() if trace.id.endswith("/minimum") else values.max())
+    if trace.equation_id == "monte_carlo.spread":
+        return float(values.std(ddof=trace.input("ddof"))) if values.size > 1 else 0.0
+    assert trace.equation_id == "monte_carlo.percentile"
+    assert trace.model.name == mcs.PERCENTILE_CHOICE
+    return float(np.percentile(values, trace.input("p"), method=trace.model.choice))
+
+
+@pytest.mark.parametrize("percentiles", [[5.0, 50.0, 95.0], [1.0, 25.0, 99.0]])
+def test_each_statistic_recomputes_from_its_trace(percentiles):
+    """TR-R1b-11: each cell of the Statistics tab (N, the minimum, each
+    percentile, the maximum) has a trace whose value is the cell's. The
+    test computes each again from the trace's inputs alone (one per run
+    used, with its run_input ref to run<N>.json) and its percentile and
+    model. The runs left out are named by number: a run without the
+    outcome, and the failed runs."""
+    from spacemissionstudio.engine.trace import Ref, Trace
+
+    drawn = [{"sat-1 drag coefficient [-]": 2.0 + 0.1 * k} for k in range(7)]
+    outcomes = [{"sat-1.final_altitude": 400.0 + 3.0 * k ** 1.5} for k in range(7)]
+    del outcomes[4]["sat-1.final_altitude"]
+    batch = _batch(drawn, outcomes, {"sat-1.final_altitude": "km"}, failed=[7, 9])
+    method = batch.percentile_method  # "linear", the one model of monte_carlo.percentile_method
+    batch.percentiles = percentiles
+    found = mcs.insight(batch)
+    for stat in found.statistics:
+        traces = mcs.statistics_traces(batch, stat.label)
+        assert [t.value for t in traces] == [stat.n, stat.minimum, *stat.values, stat.maximum]
+        for trace in traces:
+            assert trace.value == _recompute(trace), trace.id
+            assert trace.id.startswith(f"monte_carlo/{stat.label}/")
+            assert Trace.from_dict(trace.to_dict()) == trace
+            for q in trace.inputs:
+                run = int(q.name.rsplit(" ", 1)[1])
+                assert q.link == Ref("run_input", f"run{run}.json", index=run)
+                assert q.unit == f"[{stat.unit}]"
+    altitude = next(s for s in found.statistics if s.label == "sat-1 final altitude [km]")
+    p50 = mcs.statistic_trace(batch, altitude.label, 50.0)  # a percentile that the batch need not show
+    assert [q.name for q in p50.inputs] == [f"sat-1 final altitude, run {k}" for k in (0, 1, 2, 3, 5, 6)]
+    assert p50.input("p") == 50.0 and p50.input("N") == 6 and p50.model.choice == method
+    assert any("run(s) 4: no value" in note for note in p50.notes)
+    assert any("run(s) 7, 9 failed" in note for note in p50.notes)
+
+
+def test_a_statistic_without_values_and_the_ids():
+    """No run with the outcome: N is 0 and the others have no value, with a
+    note. A statistic that is not one of the tab's is refused."""
+    batch = _batch([{"x [-]": 1.0}, {"x [-]": 2.0}], [{}, {}], {})
+    column = mcs.Column("sat-1 none [km]", np.array([np.nan, np.nan]))
+    assert mcs.statistic_trace(batch, column.label, "n", column).value == 0
+    empty = mcs.statistic_trace(batch, column.label, 95.0, column)
+    assert empty.value is None and empty.inputs == () and "No run recorded" in empty.notes[-1]
+    assert mcs.statistic_key(5.0) == "p5" and mcs.statistic_key("minimum") == "minimum"
+    with pytest.raises(ValueError, match="no statistic 'mean'"):
+        mcs.statistic_key("mean")
+    with pytest.raises(ValueError, match="no outcome"):
+        mcs.statistic_trace(batch, "nothing [-]", "n")
+
+
+def test_each_spread_tile_recomputes_from_its_trace():
+    """TR-R1b-11: the page's 1-sigma tiles (an orbit batch's final offsets,
+    a thermal node's and an operations profile's minimum and maximum) have
+    traces whose values are the tiles' (final_spread, node_spread), by the
+    batch's statistic; the test computes each again from the trace."""
+    for statistic in ("population", "sample"):
+        batch = _batch([{} for _ in range(5)], failed=[5])
+        batch.spread_statistic = statistic
+        spread = mcr.final_spread(batch, "sat-1")
+        for key, value in (("radial", spread.radial_m), ("along_track", spread.along_track_m),
+                           ("cross_track", spread.cross_track_m)):
+            trace = mcr.spread_trace(batch, "sat-1", key)
+            assert trace.value == pytest.approx(value, rel=1e-12, abs=1e-9)
+            assert trace.value == _recompute(trace) and trace.unit == "[m]"
+            assert trace.model.choice == statistic and len(trace.inputs) == 5
+            assert any("5 failed" in note for note in trace.notes)
+    temperatures = np.array([[10.0, 20.0], [12.0, 25.0], [9.0, 30.0]])
+    thermal = mcr.MonteCarloBatch("t", "earth", np.array([0.0, 1.0]), [0, 1, 2], [], {}, {}, [{}, {}, {}],
+                                  kind="thermal", temperatures_c={"radiator": temperatures})
+    nodes = mcr.node_spread(thermal, "radiator")
+    low, high = mcr.spread_trace(thermal, "radiator", "minimum"), mcr.spread_trace(thermal, "radiator", "maximum")
+    assert (low.value, high.value) == (nodes.sigma_min_k, nodes.sigma_max_k)
+    assert low.unit == "[K]" and low.inputs[0].unit == "[degC]" and _recompute(high) == high.value
+    with pytest.raises(mcr.MonteCarloResultsError, match="orbit batch's spreads"):
+        mcr.spread_trace(_batch([{}, {}]), "sat-1", "minimum")
+    single = mcr.spread_trace(_batch([{}]), "sat-1", "radial")
+    assert single.value == 0.0 and "Fewer than two runs" in single.notes[-1]

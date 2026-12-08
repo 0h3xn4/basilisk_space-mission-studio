@@ -196,6 +196,14 @@ fixes bugs.
   editor now tag their widgets with the scenario field they edit, like
   the Scenario editor's forms already did. So the Inspector can explain
   a field wherever you edit it.
+- **Monte Carlo statistics explain themselves** (TR-R1b-11). Each
+  statistic of a batch (the number of runs, the minimum, every
+  percentile, the maximum) and each 1-sigma spread now has a trace. It
+  lists the value of every run that counted, each one linked to the
+  run's `run<N>.json` with its drawn values and seeds, and it names by
+  number the runs that were left out: those without the outcome and
+  those that failed. A percentile also shows which percentile and which
+  method the batch used, so you can redo the number by hand.
 
 ### Fixed
 

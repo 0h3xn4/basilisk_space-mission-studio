@@ -9999,3 +9999,32 @@ widths.
 - **Decision: the sweep test names the widths it measured when it
   fails** (`_sweep_widths`). **Why:** the Windows job gave no number to
   reason from; the check itself is the same (`docs/ui/TEST_CHANGES.md`).
+
+## Trace every number, slices TR-R1b-11 to TR-R1b-13 and TR-R1b-17: Monte Carlo, Explain and the documents (2026-12-08)
+
+Design `docs/developer/transparency-design.md` section 5.3, item 8. The
+numbers start at TR-70: TR-53 to TR-55 are on the branch of the budget
+pages (#381), the session of TR-R1b-07 to TR-R1b-10 takes the numbers
+after them, and TR-60 to TR-62 are the deep trace's.
+
+- **Decision TR-70: a Monte Carlo statistic's trace has one input per
+  run, with a `run_input` ref `Ref("run_input", "run<N>.json",
+  index=N)`.** `monte_carlo_statistics.statistic_trace(batch, label,
+  statistic)` explains N, the minimum, the maximum or a percentile of
+  an outcome column; `monte_carlo_results.spread_trace(batch, item,
+  key)` explains a 1-sigma tile. The ids are
+  `monte_carlo/<label>/<n|minimum|maximum|p<P>>` and
+  `monte_carlo/<item>/spread/<key>`. The runs left out are notes, by
+  number: a successful run without the outcome, and each failed run. A
+  percentile has p and N as intermediates and names
+  `monte_carlo.percentile_method` as its model; a spread names
+  `monte_carlo.spread_statistic` and has N, ddof and the mean. A
+  spread's input of an orbit batch is the run's final offset from the
+  batch mean in metres (the tile shows km); a thermal spread is in
+  kelvin, its inputs in degC. The value comes from the same NumPy call
+  as the Statistics tab and the tiles. Four catalogue entries
+  `monte_carlo.*`, explained in a new section of
+  `docs/models/monte-carlo-statistics.md`. **Why:** the design's record
+  names the run; the ref's index is the case number, so the app opens
+  `run<N>.json` and Run This Case without parsing the name. A trace is
+  made when asked, not stored: a batch can hold 100 000 runs.

@@ -40,6 +40,12 @@ pair. A column that does not vary, or a pair with fewer than
 :data:`MIN_PAIRS` runs, has no correlation (None, shown as "—"), never
 NaN.
 
+**Traces** (slice TR-R1b-11, decision TR-70). :func:`statistic_trace`
+explains one statistic: each run's value as an input with a
+``run_input`` ref to its ``run<N>.json``, the runs left out by number,
+and the percentile and its model. The test computes each statistic again
+from its trace.
+
 The batch keeps the choices it was run with (the summary's
 ``sensitivity_measure``, ``percentile_method`` and ``percentiles``), as it
 keeps its spread statistic, so an opened batch reads the same later.
@@ -226,6 +232,104 @@ def ecdf(values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     fraction = np.cumsum(counts) / values.size
     fraction[-1] = 1.0  # exactly: the sum of the counts is the size
     return distinct, fraction
+
+
+# -- the trace of a statistic (slice TR-R1b-11, decision TR-70) -----------------------------------
+
+#: The statistics of a row of the Statistics tab that :func:`statistic_trace` explains, beside the
+#: percentiles (a number [%]).
+STATISTIC_KEYS = ("n", "minimum", "maximum")
+
+
+def statistic_key(statistic) -> str:
+    """The key of ``statistic`` in a trace's id: "n", "minimum", "maximum",
+    or "p5" for the 5th percentile."""
+    if isinstance(statistic, str):
+        if statistic not in STATISTIC_KEYS:
+            raise ValueError(f"no statistic {statistic!r}; the statistics are {', '.join(STATISTIC_KEYS)} and a "
+                             "percentile")
+        return statistic
+    return f"p{float(statistic):g}"
+
+
+def statistic_value(values, statistic, method: str = "linear") -> float | int | None:
+    """``statistic`` of the finite ``values``, as :func:`outcome_statistics`
+    computes it; None (N for "n": 0) when there is none."""
+    values = np.asarray(values, dtype=float)
+    values = values[np.isfinite(values)]
+    if statistic == "n":
+        return int(values.size)
+    if values.size == 0:
+        return None
+    if statistic == "minimum":
+        return float(values.min())
+    if statistic == "maximum":
+        return float(values.max())
+    return float(np.percentile(values, [float(statistic)], method=method)[0])
+
+
+def statistic_trace(batch, label: str, statistic, column: Column | None = None):
+    """The trace of one statistic of the outcome ``label`` (a column of
+    :func:`outcome_columns`, with its unit): ``statistic`` is "n",
+    "minimum", "maximum" or a percentile [%]. Its inputs are each run's
+    value, one per successful run that recorded it, each with a
+    ``run_input`` ref to its ``run<N>.json`` (its drawn values and seeds);
+    its notes name the runs left out, by number (a run without the
+    outcome, a failed run). A percentile names the model of
+    ``monte_carlo.percentile_method`` as the batch was run, and the
+    percentile p. Its id is ``monte_carlo/<label>/<key>``
+    (:func:`statistic_key`). The value is the Statistics tab's."""
+    from ..config import models
+    from . import monte_carlo_results as mcr
+    from .trace import ModelChoice, Quantity, Trace
+
+    key = statistic_key(statistic)
+    if column is None:
+        column = next((c for c in outcome_columns(batch) if c.label == label), None)
+        if column is None:
+            raise ValueError(f"the batch has no outcome {label!r}")
+    inputs, notes = mcr.run_quantities(batch, column.values, column.name, column.unit)
+    method = batch.percentile_method
+    value = statistic_value([q.value for q in inputs], statistic if key in STATISTIC_KEYS else float(statistic),
+                            method)
+    unit = f"[{column.unit}]"
+    count = Quantity("runs used", "N", len(inputs), "[-]", "computed: the runs that recorded the outcome")
+    model = None
+    if key == "n":
+        quantity, symbol, unit = f"{column.name}: runs", "N", "[-]"
+        equation = "N = the number of runs with a value of x"
+        intermediates = ()
+    elif key in ("minimum", "maximum"):
+        quantity, symbol = f"{column.name}: {key}", f"x_{key[:3]}"
+        equation = f"x_{key[:3]} = {key[:3]}(x_1 ... x_N)"
+        intermediates = (count,)
+    else:
+        percentile = float(statistic)
+        found = models.model(PERCENTILE_CHOICE, method)
+        quantity, symbol = f"{column.name}: {percentile_title(percentile)}", f"x_{percentile:g}"
+        equation = f"x_p = the {percentile:g}th percentile of x_1 ... x_N ({found.title.lower()})"
+        model = ModelChoice(PERCENTILE_CHOICE, method)
+        intermediates = (Quantity("percentile", "p", percentile, "[%]",
+                                  f"parameter: {PERCENTILES} (as the batch was run)"), count)
+    if value is None:
+        notes.append("No run recorded the outcome, so the statistic has no value.")
+    equation_id = {"n": "monte_carlo.count", "minimum": "monte_carlo.extreme",
+                   "maximum": "monte_carlo.extreme"}.get(key, "monte_carlo.percentile")
+    reference = found.references[0] if model is not None else "SpaceMissionStudio's own"
+    return Trace(quantity, symbol, value, unit, equation, reference, tuple(inputs), intermediates, tuple(notes),
+                 equation_id=equation_id, id=f"monte_carlo/{column.label}/{key}", model=model)
+
+
+def statistics_traces(batch, label: str, percentiles=None, column: Column | None = None) -> list:
+    """The traces of every statistic of the outcome ``label`` that the
+    Statistics tab shows: N, the minimum, each percentile (``percentiles``,
+    else the batch's), the maximum."""
+    if column is None:
+        column = next((c for c in outcome_columns(batch) if c.label == label), None)
+        if column is None:
+            raise ValueError(f"the batch has no outcome {label!r}")
+    shown = shown_percentiles(batch.percentiles if percentiles is None else percentiles)
+    return [statistic_trace(batch, label, statistic, column) for statistic in ("n", "minimum", *shown, "maximum")]
 
 
 # -- sensitivity (B2) ----------------------------------------------------------------------------

@@ -24671,3 +24671,23 @@ heading is now three lines, the node's name over its extreme over its
 unit, so each column is as wide as the node's name: 859 px at least,
 931 px whole. The sweep test's expected heading text changed with it
 (`docs/ui/TEST_CHANGES.md`).
+
+## Trace every number, R1b: Monte Carlo statistics, Explain and the documents (2026-12-08)
+
+Branch `tr-r1b/mc-traces-and-tiles`, slices TR-R1b-11, -12, -13 and -17
+of the backlog (decisions TR-70 onward).
+
+**TR-R1b-11, the Monte Carlo statistic trace.** The design (section
+3.7) noted that no trace went from a statistic to its runs. The
+Statistics tab's numbers came from `outcome_statistics`, which kept
+only the results. `statistic_trace` now builds the trace of one cell
+from the column the tab uses: one input per run that recorded the
+outcome, each with a `run_input` ref to its `run<N>.json`, and a note
+that names the runs left out. The value comes from the same
+`numpy.percentile` call, so the trace and the tab cannot disagree. The
+1-sigma tiles of the page got the same with `spread_trace`, from the
+values `final_spread` and `node_spread` use. The test computes each
+statistic again from its trace's inputs alone, with a run that has no
+outcome and two failed runs, and checks the refs. Only one percentile
+method exists (`linear`), so the test varies the percentiles instead.
+The golden files do not hold Monte Carlo traces.

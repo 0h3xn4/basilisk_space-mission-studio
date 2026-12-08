@@ -824,3 +824,97 @@ def summary_lines(batch: MonteCarloBatch) -> list[str]:
         lines.append(f"{name}: 1-sigma at the end -- along-track {format_km(s.along_track_m)}, "
                      f"radial {format_km(s.radial_m)}, cross-track {format_km(s.cross_track_m)}")
     return lines
+
+
+# -- traces: a figure of the batch from its runs (slice TR-R1b-11, decision TR-70) ------------------------
+
+
+def case_file(run: int) -> str:
+    """The parameter file of case ``run`` in the batch's folder: the values
+    it drew and the seeds it was given (Basilisk's ``run<N>.json``)."""
+    return f"run{int(run)}.json"
+
+
+def run_quantities(batch: MonteCarloBatch, values, name: str, unit: str) -> tuple[list, list[str]]:
+    """(the inputs, the notes) of a trace over the runs of ``batch``:
+
+    * one ``engine.trace.Quantity`` per successful run with a finite value
+      in ``values`` (``batch.runs`` order), named "<name>, run N", with a
+      ``run_input`` ref to ``run<N>.json`` (index N), so the app opens the
+      run's drawn values and offers Run This Case;
+    * a note that names, by number, the successful runs without a value and
+      the runs that failed; both are left out.
+
+    ``unit`` is the values' unit without brackets ("km", "-")."""
+    from .trace import Quantity, Ref
+
+    values = np.asarray(values, dtype=float)
+    inputs, missing = [], []
+    for run, value in zip(batch.runs, values):
+        run = int(run)
+        if not np.isfinite(value):
+            missing.append(run)
+            continue
+        inputs.append(Quantity(f"{name}, run {run}", f"x_{run}", float(value), f"[{unit}]",
+                               f"Monte Carlo run {run}: {case_file(run)} holds its drawn values and seeds",
+                               Ref("run_input", case_file(run), index=run)))
+    notes = []
+    if missing:
+        notes.append(f"Left out: run(s) {', '.join(str(run) for run in missing)}: no value of {name}.")
+    failed = sorted(int(run) for run in batch.failed)
+    if failed:
+        notes.append(f"Left out: run(s) {', '.join(str(run) for run in failed)} failed, so they have no value.")
+    return inputs, notes
+
+
+#: The 1-sigma figures that :func:`spread_trace` explains: an orbit batch's final offsets, a thermal node's or an
+#: operations profile's run minima and maxima.
+SPREAD_KEYS = OFFSET_COMPONENTS + ("minimum", "maximum")
+
+
+def spread_values(batch: MonteCarloBatch, item: str, key: str) -> tuple[np.ndarray, str, str]:
+    """(each successful run's value, its name, its unit) that the 1-sigma
+    ``key`` of ``item`` (a spacecraft, a node or a profile) is taken over:
+    as :func:`final_spread` and :func:`node_spread` take them."""
+    if key not in SPREAD_KEYS:
+        raise MonteCarloResultsError(f"no spread {key!r}; the spreads are {', '.join(SPREAD_KEYS)}")
+    if batch.kind == "orbit":
+        _require(key in OFFSET_COMPONENTS, f"an orbit batch's spreads are {', '.join(OFFSET_COMPONENTS)}")
+        final = offsets(batch.positions[item], batch.velocities[item])[:, -1, OFFSET_COMPONENTS.index(key)]
+        return final, f"{item} final {key.replace('_', '-')} offset from the batch mean", "m"
+    _require(key in ("minimum", "maximum"), f"a {batch.kind} batch's spreads are minimum and maximum")
+    profile = batch.profiles[item] if batch.kind == "operations" else batch.temperatures_c[item]
+    unit = batch.profile_units.get(item, "-") if batch.kind == "operations" else "degC"
+    values = profile.min(axis=1) if key == "minimum" else profile.max(axis=1)
+    return np.asarray(values, dtype=float), f"{item} {'lowest' if key == 'minimum' else 'highest'} value of the run", unit
+
+
+def spread_trace(batch: MonteCarloBatch, item: str, key: str):
+    """The trace of a 1-sigma figure of the batch (the page's tiles): the
+    standard deviation over the runs of each run's value
+    (:func:`spread_values`), by the batch's spread statistic, as
+    :func:`final_spread` and :func:`node_spread` compute it. The inputs are
+    the runs' values, each with a ``run_input`` ref; the intermediates are
+    N, the divisor's ddof and the mean. Its id is
+    ``monte_carlo/<item>/spread/<key>``."""
+    from .trace import ModelChoice, Quantity, Trace
+
+    values, name, unit = spread_values(batch, item, key)
+    inputs, notes = run_quantities(batch, values, name, unit)
+    used = np.array([q.value for q in inputs], dtype=float)
+    ddof = SPREAD_DDOF[batch.spread_statistic]
+    sigma = float(used.std(ddof=ddof)) if used.size > 1 else 0.0
+    if used.size < 2:
+        notes.append("Fewer than two runs: the spread is 0 by definition.")
+    # A temperature's spread is a difference: kelvin, as the page shows it.
+    sigma_unit = "K" if unit == "degC" else unit
+    return Trace(f"{name}, 1-sigma over the runs", "sigma", sigma, f"[{sigma_unit}]",
+                 f"sigma = sqrt(sum_k (x_k - mean)^2 / (N - {ddof}))", spread_model(batch).references[0],
+                 tuple(inputs),
+                 (Quantity("runs used", "N", int(used.size), "[-]", "computed: the runs with a value"),
+                  Quantity("divisor offset", "ddof", ddof, "[-]",
+                           f"parameter: {SPREAD_CHOICE} ({batch.spread_statistic}, as the batch was run)"),
+                  Quantity("mean over the runs", "mean", float(used.mean()) if used.size else None, f"[{unit}]",
+                           "computed: sum_k x_k / N")),
+                 tuple(notes), equation_id="monte_carlo.spread", id=f"monte_carlo/{item}/spread/{key}",
+                 model=ModelChoice(SPREAD_CHOICE, batch.spread_statistic))
