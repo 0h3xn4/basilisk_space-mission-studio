@@ -1,12 +1,12 @@
 # SpaceMissionStudio: Software Release Document (SRelD)
 
 DRD: ECSS-E-ST-40C Annex G
-Document: SMS-SRelD, issue 69, 2026-12-08. Remediation R14.
+Document: SMS-SRelD, issue 70, 2026-12-08. Remediation R14.
 
-**Status:** release **2.22.0**, prepared 2026-12-08, not yet
+**Status:** release **2.23.0**, prepared 2026-12-08, not yet
 published. It is to be tagged with the tag workflow after its release
-pull request is merged. 2.22.0 is a minor release: it adds features.
-The scenario file moves to schema version 9, and a spacecraft's budgets
+pull request is merged. 2.23.0 is a minor release: it adds features.
+The scenario file stays at schema version 9, and a spacecraft's budgets
 section stays at its own version 3. The record of this release is in
 section 8, with those of the earlier releases. The change record lists
 every release.
@@ -18,7 +18,8 @@ has the record of each.
 
 | Release | Published |
 |---|---|
-| 2.22.0 | Not yet (prepared 2026-12-08) |
+| 2.23.0 | Not yet (prepared 2026-12-08) |
+| 2.22.0 | 2026-12-08 (17:15 UTC) |
 | 2.21.0 | 2026-12-08 (01:42 UTC) |
 | 2.20.0 | 2026-12-07 (00:51 UTC) |
 | 2.19.0 | 2026-12-01 (19:18 UTC) |
@@ -53,9 +54,9 @@ has the record of each.
 
 ## 1 Introduction (G.2.1<1>)
 
-This SRelD describes release 2.22.0 of SpaceMissionStudio in
+This SRelD describes release 2.23.0 of SpaceMissionStudio in
 `0h3xn4/basilisk_space-mission-studio`. It says what the release
-contains, what changed since 2.21.0 (commit `4f8a493`), what is known to
+contains, what changed since 2.22.0 (commit `c7b5111`), what is known to
 be wrong, and how to use it.
 
 ## 2 Applicable and reference documents (G.2.1<2>)
@@ -80,17 +81,18 @@ be wrong, and how to use it.
 | Item | Value |
 |---|---|
 | Configuration item | SpaceMissionStudio (`SpaceMissionStudio/` in the repository) |
-| Baseline | `develop` after the 2.22.0 release pull request (the changes since the 2.21.0 tag: #382 with #380, the deep trace; #384, which merged #374, #378 and #379 and the thermal page's fixes for Windows; and #385, the record of the 2.21.0 publication; from `develop` at `9c618af`, the merge of #384, and the release's records), to be tagged `spacemissionstudio-v2.22.0` with the tag workflow. |
-|  | Previous release: 2.21.0, commit `4f8a493` (`4f8a4938fcf79d92d1f7882bfa0bc912a69397c7`), tagged `spacemissionstudio-v2.21.0`. |
+| Baseline | `develop` after the 2.23.0 release pull request (the changes since the 2.22.0 tag: #387, the Monte Carlo statistics, Explain's tiles and the deep trace on the ADCS template; #389, which merged #388 and #381 and fixed a crash of the Exports page; #390, the Windows suite's time limit; #391, the setup of autonomous sessions; and the release's records, with the record of the 2.22.0 publication), to be tagged `spacemissionstudio-v2.23.0` with the tag workflow. |
+|  | Previous release: 2.22.0, commit `c7b5111` (`c7b511137a9949c2811a2988dd43e60e9d782d1d`), tagged `spacemissionstudio-v2.22.0`. |
 | Reused software baseline | Basilisk 2.12.0 (PyPI), numpy, sgp4, pyerfa, PySide6, plotly (RD3); the tested versions are pinned in `packaging/constraints.txt`. |
 |  | Bundled with the GUI as files, not packages: Inter 4.1 and JetBrains Mono 2.304 (SIL OFL 1.1), 47 Lucide icons from lucide-static 1.52.0 (ISC), and for the 3D View three.js 0.187.0 (MIT, one bundle built from the pinned npm packages) and resized copies of NASA's Blue Marble (also under the 2D map and in the app icon) and Deep Star Maps 2020 (public domain), with versions, sources and checksums in `docs/THIRD_PARTY_ASSETS.md`. |
 |  | The installers also carry CPython 3.14.8 (python-build-standalone 20261013, SHA-256 pinned) with every installed package and the reference data; each build lists them in its `SPACEMISSIONSTUDIO_RUNTIME.json`, and `docs/THIRD_PARTY_ASSETS.md` ("In the installers") gives their licences |
 | Platform | The installers: Linux x86_64 with glibc 2.34 or newer (`.deb`), Windows 10/11 x64; no Python needed. From source: Python 3.14 (3.11 to 3.13 are no longer supported; Basilisk 2.12.0 and PySide6 6.11 do not install on 3.15 yet) |
-| Delivery | Attached to the GitHub release by the release workflow (`.github/workflows/spacemissionstudio-release.yml`): the wheel and sdist, the Debian package `spacemissionstudio_2.22.0_amd64.deb`, the Windows setup program `spacemissionstudio-2.22.0-setup.exe` (not signed, D-13), each installer's bill of materials (`spacemissionstudio_2.22.0_amd64.cdx.json`, `spacemissionstudio-2.22.0-setup.cdx.json`, CycloneDX 1.6), `SHA256SUMS-linux` and `SHA256SUMS-windows`; since 2.7.0, the complete source of the LGPL-3.0 Qt libraries the installers carry (`qt-everywhere-src-6.11.2.tar.xz`, `pyside-setup-everywhere-src-6.11.2.tar.xz`, checked against the size and SHA-256 Qt publishes, `packaging/legal/qt-sources.json`) with `SHA256SUMS-sources`, and a Sigstore-signed build provenance of every built file (`gh attestation verify`); since 2.21.0, the 22 PDF editions of `docs/pdf/` (`SMS-*.pdf`, in `SHA256SUMS-linux`, with a signed provenance; decisions PDF-23 to PDF-25), 33 files in all |
+| Delivery | Attached to the GitHub release by the release workflow (`.github/workflows/spacemissionstudio-release.yml`): the wheel and sdist, the Debian package `spacemissionstudio_2.23.0_amd64.deb`, the Windows setup program `spacemissionstudio-2.23.0-setup.exe` (not signed, D-13), each installer's bill of materials (`spacemissionstudio_2.23.0_amd64.cdx.json`, `spacemissionstudio-2.23.0-setup.cdx.json`, CycloneDX 1.6), `SHA256SUMS-linux` and `SHA256SUMS-windows`; since 2.7.0, the complete source of the LGPL-3.0 Qt libraries the installers carry (`qt-everywhere-src-6.11.2.tar.xz`, `pyside-setup-everywhere-src-6.11.2.tar.xz`, checked against the size and SHA-256 Qt publishes, `packaging/legal/qt-sources.json`) with `SHA256SUMS-sources`, and a Sigstore-signed build provenance of every built file (`gh attestation verify`); since 2.21.0, the 22 PDF editions of `docs/pdf/` (`SMS-*.pdf`, in `SHA256SUMS-linux`, with a signed provenance; decisions PDF-23 to PDF-25), 33 files in all |
 | Documentation | SUM and `USER_MANUAL.md`; the documents in `compliance/docs/` |
 | Basilisk framework | No Basilisk source, module or test changed. |
-|  | Since 2.21.0 one file changed outside `SpaceMissionStudio/` (`git diff --name-only 4f8a493`): the front-page `README.md`, whose version badge and Version line the record of the 2.21.0 publication (#385) set to 2.21.0. |
-|  | The 2.22.0 release pull request changes no file outside `SpaceMissionStudio/`. The record of the publication sets the front-page `README.md`'s version badge and Version line to 2.22.0, which the owner allows. |
+|  | Since 2.22.0 these files changed outside `SpaceMissionStudio/` (`git diff --name-only c7b5111`): `.github/workflows/spacemissionstudio.yml`, whose Windows suite may now take 150 minutes (#390); `.claude/settings.json`, the permission rules of the autonomous sessions (#391, which the owner authorized); and the front-page `README.md`, whose version badge and Version line the record of the 2.22.0 publication, in the 2.23.0 release pull request, sets to 2.22.0. |
+|  | The 2.23.0 release pull request changes no other file outside `SpaceMissionStudio/`. The record of the 2.23.0 publication sets the front-page `README.md`'s version badge and Version line to 2.23.0, which the owner allows. |
+|  | 2.23.0 adds no Basilisk interface. Its traces read values that the run or the analyses already computed. |
 |  | 2.22.0 sets the drawn Monte Carlo errors on Basilisk 2.12.0's own attributes, with one Basilisk dispersion per device: a thruster's `MaxThrust` and `thrDir_B` in its `THRSimConfig` (MC-45), a wheel's `fCoulomb` in its `RWConfigPayload` (MC-46), the fuel tank model's `propMassInit` and the hub's `r_BcB_B` (MC-47). |
 |  | Its own modules do the rest: the Mission Sequence flies each burn with its drawn errors (`engine/burn_errors.py`, MC-42), and `engine/wheel_torque_bias.py` adds a wheel's torque bias to its commanded torque, because Basilisk 2.12.0 has no motor torque bias (MC-46). A Latin hypercube gives a one-number dispersion its value through a wrapper of Basilisk's dispersion, which Basilisk calls with the simulation after the creation function (MC-51). |
 |  | The deep trace builds the run again and adds Basilisk recorders on the output messages that feed the module, from the snapshot of the connection graph that the lineage reads (`engine/deep_trace.py`, TR-60). |
@@ -113,138 +115,87 @@ be wrong, and how to use it.
 
 ### 5.1 Evolution since previous version (G.2.1<5.1>)
 
-`CHANGELOG.md` 2.22.0 lists the changes since 2.21.0 (commit `4f8a493`).
-RD1 has the full story. It runs from "Release 2.21.0 published" to
-"Release 2.22.0 prepared". The pull requests #382, #384 and #385 have
-no entry of their own; their descriptions, the entries of the work
-that they merged and `docs/DECISIONS.md` hold their story. In summary:
+`CHANGELOG.md` 2.23.0 lists the changes since 2.22.0 (commit `c7b5111`).
+RD1 has the full story. It runs from "Release 2.22.0 prepared" to
+"Release 2.23.0 prepared". The pull requests #390 and #391 change no
+code of the app; #391 has no entry of its own, and its description
+holds its story. In summary:
 
-- **The deep trace** (#380, merged with #382; TR-R1b-14 to -16; TR-60
-  to TR-62; `engine/deep_trace.py`, `gui/run_worker.py`,
-  `gui/calculation_panel.py`):
-  - For a series that a Basilisk module writes, the run is built again
-    from the scenario as run and the recorded seeds. Recorders on each
-    output message that feeds the module record every input, up to the
-    sample's time. The new sample must agree with the recorded one
-    within 1e-6 of the series' scale (TR-3).
-  - The hub's drag and solar-pressure effectors count as part of the
-    hub. Each input message shows field by field.
-  - **Trace inputs at this time** in the Trace panel runs it in a
-    worker, with **Cancel**.
-  - Refused, with the reason: a series computed after the run, a
-    Mission Sequence and a Monte Carlo case. In a run longer than 90
-    days, a sample after the first segment is refused too.
-- **Monte Carlo phase C** (#374, in #384; MC-C1a to MC-C5b; MC-42 to
-  MC-52; `engine/monte_carlo.py`, `engine/burn_errors.py`,
-  `engine/wheel_torque_bias.py`, `engine/monte_carlo_results.py`,
-  `gui/monte_carlo_editor.py`):
-  - New dispersions of a spacecraft: the size and direction errors of
-    each burn, and each thruster's force error and misalignment. Also
-    each wheel's Coulomb friction and torque bias, the fuel tank's
-    starting load and an offset of the hub's centre of mass. The flight
-    software keeps the nominal values.
-  - Custom outcomes (`monte_carlo.outcomes`): a recorded series reduced
-    to one number per run. A requirement may limit one.
-  - `monte-carlo --add-cases M` adds cases that draw what a bigger
-    batch draws for them, and prints the convergence of each
-    requirement.
-  - Percentile envelopes over time for thermal and operations batches.
-  - Latin hypercube sampling (`monte_carlo.sampling`) of the
-    one-number dispersions.
-- **Trace every number, R1a, the rest** (#378 with #376 and #377, in
-  #384; TR-R1a-18 to -28 and -19b; TR-32 to TR-43):
-  - Each widget of every form carries the path of the scenario field
-    that it edits. A test changes each one and checks the field.
-  - The Inspector shows the field's sheet (name, value, default, unit,
-    range, help, reference page) and its source (preset, import, file,
-    last change, computed or overridden). It follows a selected number
-    with its trace in short.
-  - `run --out-dir`, the reproduction bundle, Export all and the app's
-    saved runs write `trace.json` (ICD 5.3.3.11). The calculation
-    report (`calculation_report.md`, `.html`) comes from Reports ›
-    Exports › Calculation report... and `run --explain` with
-    `--out-dir`.
-  - View › Trace, the command palette's words, Help › How
-    SpaceMissionStudio Computes, the Mission guide's Trace step, a
-    first-run tip and the how-to "Trace a number". H14 is new: time the
-    trace of a number with five testers.
-- **Trace every number, R1b, the budgets** (#379, in #384; TR-R1b-01 to
-  -03; TR-50 to TR-52): every figure of the mass, power and pointing
-  budgets has its trace, with the field or figure that each input
-  comes from.
-- **Run › Thermal on Windows** (in #384):
-  - The window lays out again on the next event when the page's least
-    size changes.
-  - A plot view gets a picture of its own height, down to 160 px.
-  - A sweep's headings have three lines.
-- **Records:** the 2.21.0 publication (#385).
+- **Trace every number, R1b, the rest** (#387, #388 and #381, the last
+  two merged with #389; TR-R1b-04 to -13 and -17; decisions TR-53 to
+  TR-55, TR-70 to TR-73 and TR-80 to TR-85):
+  - The Budgets area's pages and the Thermal page answer **How was this
+    computed?** on each figure; the thermal summary, heat flows,
+    heaters and radiators have traces (TR-R1b-04 to -06).
+  - The design checks, the model analyses, the re-entry estimate and
+    the operations plan's resources trace each figure; the Plan page
+    has a table "Resources over the horizon" (TR-R1b-07 to -10).
+  - Each Monte Carlo statistic and spread has a trace that lists the
+    runs that counted; **Go to** opens the run on the Runs tab
+    (TR-R1b-11, -12).
+  - The tiles of Scenario › Overview have traces (TR-R1b-13).
+  - The deep trace is tested on the ADCS template; the how-to "Trace a
+    number" and the User Manual explain the new traces (TR-R1b-17).
+- **A crash of the Exports page fixed** (#389; K-44). The calculation
+  report's thread was a child of the page. Qt stopped the process when
+  the page was deleted while the thread still ran. The thread now has
+  no parent, and closing the window waits for it.
+- **The status bar's room for a message** (UI-09; `gui/feedback.py`).
+  `show_status` counts each entry at its size hint or its least width,
+  whichever is larger. Thus a long message is not cut off under the
+  first entry. The test of UI-09 waits for the window's read of the reference
+  data before it measures; it failed or passed by test order.
+- **The space weather refreshed:** CelesTrak's file of 2026-12-08, with
+  observations to 2026-12-07 (K-13).
+- **CI and process:** the Windows suite may take 150 minutes (#390); the
+  rules of autonomous sessions (`CLAUDE.md`, `.claude/settings.json`,
+  #391).
+- **Records:** the 2.22.0 publication, in the release pull request.
 
-**Unchanged:** every command and option but those added, and every
-scenario field but those added in version 9. What runs compute is
-unchanged: a run without the new dispersions flies as before, and the
-golden outputs of the 47 templates pass unchanged. A batch without the
-new settings draws as before. The batch summary is still format 1.
+**Unchanged:** every command and option, every scenario field, and what
+runs compute. The golden outputs of the 47 templates pass unchanged
+with the new space weather. The batch summary is still format 1, and
+`trace.json` keeps its format.
 
-**Changed in the interface** (ICD):
-- The scenario file moves to `schema_version` 9 (ICD 5.3.1.2), with
-  the eight new dispersion quantities, `monte_carlo.outcomes` and
-  `monte_carlo.sampling`. The budgets section stays at its own version
-  3.
-- `trace.json` in a run folder (ICD 5.3.3.11), and the calculation
-  report with `run --explain --out-dir`.
-- `monte-carlo --add-cases M`. The batch summary adds the optional
-  `added_cases` and `sampling`, and the labels of the new drawn values
-  and of the custom outcomes.
+**Changed in the interface** (ICD): none. The new traces are shown in
+the app. The design checks' record and CSV tables do not change.
 
 **File format,** checked on the code with `git diff
-spacemissionstudio-v2.21.0` (the tag, on `4f8a493`):
-- `spacemissionstudio/schema/` has the step from 8 to 9
-  (`migrations._migrate_8_to_9`), which only sets the version, and the
-  new fields.
-- `tests/data/scenario_hashes.json` has the 94 hashes of the 47
-  templates recorded again (`docs/changes.md`, "Scenario schema version
-  9").
-- The 47 templates changed only on their `schema_version` line. The 47
-  golden files are byte-identical to those at the tag.
+spacemissionstudio-v2.22.0` (the tag, on `c7b5111`):
+- `spacemissionstudio/schema/`, the 47 templates,
+  `tests/data/scenario_hashes.json` and the 47 golden files are
+  unchanged.
 - `packaging/` changed only in the Inno Setup script's version line.
   `packaging/constraints.txt` and `packaging/constraints-dev.txt` are
-  unchanged, so the installers carry the same packages as 2.21.0.
+  unchanged, so the installers carry the same packages as 2.22.0.
 
-**Compatibility,** checked with 2.21.0's code (the tag, `4f8a493`):
-- 2.21.0 refuses each of the 47 templates as 2.22.0 saves them, by its
-  version (K-56).
-- 2.22.0 opens the 47 templates as 2.21.0 saves them, and saves each of
-  its own 47 byte for byte as the file it ships.
+**Compatibility:** the scenario file stays at schema version 9, so
+2.22.0 and 2.23.0 open each other's files.
 
 **Tests** on the release's code, Linux, Python 3.14:
-- The test files that read the changed documents and the migrations
-  passed on the final files, `tests/test_pdf_docs.py` among them.
-- The full suite was not run locally for this release. CI runs it on
-  the release pull request and on `develop`, on Linux and Windows, and
-  it is the reference.
+- With the new space-weather file: the golden outputs and the template
+  claims (95 passed, 3 skipped), the space weather and the labels (61
+  passed).
+- The test files that read the changed documents passed on the final
+  files, `tests/test_pdf_docs.py` among them.
+- CI runs the full suite on the release pull request and on `develop`,
+  on Linux and Windows, and it is the reference.
 
 Coverage was not measured again for this release.
 
 **Still open:** K-19 (about 0.4 s), K-22, K-23 (smaller), K-24 (fixed
 when a seed is set). Also K-25 to K-28, K-30, K-31 and K-34 to K-39.
-Also K-41 to K-45 (K-44 partly fixed) and K-47 to K-51. K-56 is new.
+Also K-41 to K-45 (K-44 partly fixed), K-47 to K-51 and K-56.
 
 **Changes users notice:**
-- new Monte Carlo dispersions for burns, thrusters, wheels, the
-  propellant load and the centre of mass;
-- custom outcomes on the Monte Carlo page, and requirements on them;
-- `monte-carlo --add-cases` with the convergence of each requirement;
-- percentile envelopes for thermal and operations batches;
-- **Sampling › Latin hypercube** on the Monte Carlo page;
-- the Inspector's field and source sheets, and its short trace of a
-  selected number;
-- the traces of the mass, power and pointing budgets;
-- `trace.json` in each run folder, and the calculation report;
-- View › Trace, Help › How SpaceMissionStudio Computes and the Mission
-  guide's Trace step;
-- **Trace inputs at this time** in the Trace panel;
-- Run › Thermal fits beside the Inspector on Windows;
-- 2.21.0 and earlier do not open the files that 2.22.0 saves.
+- **How was this computed?** on the Budgets area, the Thermal page, the
+  design checks, the model analyses, re-entry, the Plan page, the Monte
+  Carlo statistics and the overview's tiles;
+- the Plan page's table "Resources over the horizon";
+- from a Monte Carlo statistic to its run on the Runs tab;
+- no crash when the Exports page goes while a report is written;
+- a long status-bar message is not cut off at the first entry;
+- the bundled space weather has observations to 2026-12-07.
 
 ### 5.2 Known problems and limitations (G.2.1<5.2>)
 
@@ -298,6 +249,7 @@ Also K-41 to K-45 (K-44 partly fixed) and K-47 to K-51. K-56 is new.
 |  | Refreshed for 2.21.0 on 2026-12-07: observations to 2026-12-06, daily forecast to 2027-01-20, updated 2026-12-07 18:35 UTC (CelesTrak answered the first connection, at 18:57 UTC; it revised its values from 2026-10-27 and the 81-day means of its monthly forecast for February to April 2027; the file has no row from 2027-01-21 to 2027-01-31, which NASA MSFC's prediction covers); drag on dates from 2026-10-27 to 2027-04-30 changes, no template does (the golden outputs pass unchanged). |  |  |
 |  | NASA MSFC's December 2026 prediction is bundled from 2.21.0 (K-55, closed). |  |  |
 |  | Not refreshed for 2.22.0: on 2026-12-08 from 06:49 to 06:50 UTC CelesTrak reset all three connections from this environment (`curl` error 35), so 2.22.0 carries 2.21.0's file. |  |  |
+|  | Refreshed for 2.23.0 on 2026-12-08: observations to 2026-12-07, daily forecast to 2027-01-21, updated 2026-12-08 15:34 UTC (CelesTrak answered the first connection, at 15:57 UTC; it revised its values from 2026-10-28 and the monthly forecast to 2027-04); the golden outputs of the 47 templates pass unchanged. |  |  |
 |  | Users fetch the current one in the app (Home's reference-data card, **Settings › Reference data**) or with `spacemissionstudio spaceweather-download` |  |  |
 | K-14 | Addressed, under watch: platform test failures. | Windows: an altitude trade with several workers may have failed with an unexplained error; a recurrence now names the error. macOS: the wide-screen layout was not checked in CI until PR #73 | PR #64 and #65 comments |
 |  | On Windows, two tests fail intermittently in CI (PR #64, 2026-10-14; each passed on the same commit in another run). |  |  |
@@ -452,6 +404,8 @@ Also K-41 to K-45 (K-44 partly fixed) and K-47 to K-51. K-56 is new.
 |  | Reproduced in a fresh interpreter for a list in `EmptyStack` and for a window with view tabs; the CI run of the `MainWindow` message has no log, so that run itself is not proven. |  |  |
 |  | These signals now reach their owner through `widgets.connect_while_alive` (a weak reference). **Still open:** the Windows 0xC0000005 of the warm-up check's child process (`test_the_figure_warm_up_loads_what_the_first_plot_needs`, #297; it has no Python worker thread and its stdout was empty); not reproduced. |  |  |
 |  | The same child-process access violation was seen again on 2026-11-30 in the "platforms (windows-latest)" job of #346 (commit `bbe1afc`, run 46352809570, job 141630346439): `test_the_figure_warm_up_loads_what_the_first_plot_needs` got exit status 3221225477 (0xC0000005) from the child, and 1 test of 6603 failed; the re-run of the job (attempt 2, job 141649196642) passed; not reproduced. |  |  |
+|  | **Cause found and fixed for 2.23.0** (#389): the Linux crash of a test worker in `test_exports_page.py::test_the_calculation_report_is_written_from_the_exports_page` (#388 at `28b55fc`, job 147292878612; #381 at `0693253`, job 147387217537). The report's `QThread` was a child of the Exports page; the page was destroyed while the thread still returned, and Qt aborts on "QThread: Destroyed while thread is still running". The worker now has no parent and lives in a module-level set until it ends; closing the window waits for it. Two new tests delete the page during and right after a report. |  |  |
+|  | **Still open:** native crashes of a Windows test worker in GUI tests that write no report: `test_theme.py::test_every_command_button_has_an_icon` (#381 at `0693253`), `test_workspace.py::test_the_layout_is_kept_and_reset` (#373 at `66c86ca`, #381 at `ea4d147`) and `test_wheel_in_dialogs.py::test_mouse_wheel_changes_nothing[main-window]` (#390, job 147444611898; the one re-run passed). The Windows jobs keep no faulthandler output and no dump, so the cause is not known. |  |  |
 |  | **Also seen** on 2026-11-24: a Windows crash of a test worker in the "platforms (windows-latest)" job, in `test_an_older_saved_layout_opens_without_error` (#327, commit `d42ba29`, job 138464892731); the one re-run passed; not reproduced. |  |  |
 |  | **Fixed for 2.18.0** (#346), of the same kind: on CI of #344 (job 141605485512) the inner pytest run of `test_dialogs_fail_the_test_instead_of_hanging_the_suite` crashed with a segmentation fault, "Garbage-collecting": Python's collector ran in the space-weather warm-up thread while the figure warm-up thread worked. |  |  |
 |  | The copied `tests/gui/conftest.py` collects garbage on the GUI thread only for a test marked `requires_gui`, and the inner tests had no mark. |  |  |
@@ -462,7 +416,7 @@ Also K-41 to K-45 (K-44 partly fixed) and K-47 to K-51. K-56 is new.
 | K-45 | Owner decision (2026-11-19): CI's "Windows (MAX Python)" job, in Basilisk's own "Pull Request" workflow, fails the Basilisk framework test `LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling` on GitHub's runner image 20261111 (MSVC 19.52.37029); it passed on image 20261103 (MSVC 19.51). | None on SpaceMissionStudio's results: the installers carry Basilisk 2.12.0 from PyPI, not a build of this repository's framework | HISTORY.md, "Release 2.13.0 prepared", "Release 2.14.0 prepared", "Release 2.14.1 prepared", "Release 2.15.0 prepared", "Release 2.16.0 prepared", "Release 2.17.0 prepared", "Release 2.18.0 prepared", "Release 2.19.0 prepared", "Release 2.20.0 prepared", "Release 2.21.0 prepared" and "Release 2.22.0 prepared"; the audit report's owner decision |
 |  | It fails on every branch, also without a change of SpaceMissionStudio. |  |  |
 |  | The owner chose to merge SpaceMissionStudio's pull requests (B10 to B12 and the 2.13.0 release) with this one check red, and never to change the framework. |  |  |
-|  | The decision also covers the 2.13.1, 2.14.0, 2.14.1, 2.15.0, 2.16.0, 2.17.0, 2.18.0, 2.19.0, 2.20.0, 2.21.0 and 2.22.0 release pull requests, for this framework test only. |  |  |
+|  | The decision also covers the 2.13.1, 2.14.0, 2.14.1, 2.15.0, 2.16.0, 2.17.0, 2.18.0, 2.19.0, 2.20.0, 2.21.0, 2.22.0 and 2.23.0 release pull requests, for this framework test only. |  |  |
 |  | The "SpaceMissionStudio" workflow, which the release check and the release workflow need, is a separate check |  |  |
 | K-46 | Closed: fixed for 2.13.1 (2026-11-20, #300 and #301). | – (was small: how the window shows values, not the values) | `CHANGELOG.md` 2.13.1, Fixed; `CHANGELOG.md` 2.13.0, Known limits |
 |  | Limitation (2026-11-19): what the UI audit left for later, as users see it. |  |  |
@@ -550,7 +504,7 @@ are not (decision 14, H08).
 - **Re-run propellant budgets made with 1.x** (E2) and lifetimes at the
   critical inclinations (E1).
 - **Fetch the current space weather before a drag study** (K-13). The
-  bundled file's observations end on 2026-12-06. Its MSFC prediction is
+  bundled file's observations end on 2026-12-07. Its MSFC prediction is
   December 2026's (K-55, closed).
 - **Update a team together** (K-26, K-27, K-30, K-31, K-34, K-36, K-38,
   K-47, K-56).
@@ -579,11 +533,48 @@ once a qualified Basilisk release fixes F-01 and F-07 (H10).
 
 The record of each release, newest first: what it holds, and how it was tagged and published.
 
-### Release 2.22.0
+### Release 2.23.0
 
 Prepared 2026-12-08, not yet published. It is to be tagged with the tag
-workflow after its release pull request is merged. 2.22.0 is a minor
-release: it adds features and a scenario schema step. It holds the work
+workflow after its release pull request is merged. 2.23.0 is a minor
+release: it adds features. It holds the work merged into `develop` since
+the 2.22.0 tag. This is the pull requests #387, #389 (with #388 and
+#381), #390 and #391, and the release pull request's own records:
+- **Trace every number, R1b, the rest** (#387, #388, #381; TR-R1b-04
+  to -13 and -17). The traces of the Budgets area's pages, the thermal
+  summary, the design checks, the model analyses and re-entry. Also
+  those of the plan's resources, the Monte Carlo statistics and the
+  overview's tiles, and the deep trace on the ADCS template.
+- **A crash of the Exports page fixed** (#389; K-44).
+- **The status bar's room for a message** (UI-09).
+- **The space weather refreshed** (K-13).
+- **CI and process:** the Windows suite's time limit (#390) and the
+  rules of autonomous sessions (#391).
+- **The record of the 2.22.0 publication** (in the release pull
+  request).
+
+The file format does not change:
+- `spacemissionstudio/schema/`, the 47 templates, their 94 hashes and
+  the 47 golden files are unchanged since the 2.22.0 tag.
+- The golden outputs pass unchanged with the new space weather.
+
+By the owner's decision of 2026-11-19, the release pull request may be
+merged with CI's "Windows (MAX Python)" job red. This applies only to
+the Basilisk framework test `LambertInputValidation` (K-45). Basilisk is
+unchanged, and the dependency versions do not change:
+`packaging/constraints.txt` and `packaging/constraints-dev.txt` are
+unchanged.
+
+Since 2.22.0, three files changed outside `SpaceMissionStudio/`:
+`.github/workflows/spacemissionstudio.yml` (#390), `.claude/settings.json`
+(#391) and the front-page `README.md`, which the record of the 2.22.0
+publication sets to 2.22.0. The record of this publication sets it to
+2.23.0 (section 4).
+
+### Release 2.22.0
+
+Published 2026-12-08 (17:15 UTC), tagged 2026-12-08 (10:13 UTC). 2.22.0
+is a minor release: it adds features and a scenario schema step. It holds the work
 merged into `develop` since the 2.21.0 tag. This is the pull requests
 #382 (with #380), #384 (with #374, #378 and #379) and #385:
 - **The deep trace** (#380, #382; TR-R1b-14 to -16, TR-60 to TR-62).
@@ -629,6 +620,102 @@ The release pull request changes no file outside `SpaceMissionStudio/`.
 Since 2.21.0, only the front-page `README.md` changed outside it: the
 record of the 2.21.0 publication set it to 2.21.0. The record of this
 publication sets it to 2.22.0 (section 4).
+
+#### How 2.22.0 was tagged and published
+
+- The release pull request #386 was merged at 08:34:37 UTC on
+  2026-12-08 as `c7b5111`. On its last head (`31d996d`), CI
+  ("SpaceMissionStudio") passed: `changes`, `test` and `platforms
+  (windows-latest)`. Basilisk's "Pull Request" workflow (run
+  48007386114) failed only in "Windows (MAX Python)", for the Basilisk
+  framework test `LambertInputValidation` (K-45). The owner's decision
+  allows this. Every other check passed.
+- CI ("SpaceMissionStudio") on `develop`'s head `c7b5111`, the merge of
+  #386 ([run 48020903223](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/48020903223)), ran from
+  08:34:40 to 10:03:02 UTC and passed at the first attempt. The
+  licences, installer and merge workflows on `c7b5111` passed too.
+- The tag workflow ([run 48037309008](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/48037309008)) ran from
+  10:12:35 to 10:13:36 UTC. It ran the release check on `c7b5111` and
+  passed.
+- The tag workflow (github-actions) tagged `spacemissionstudio-v2.22.0`
+  (annotated, not signed, D-13; tag object `c9e4c53`,
+  `c9e4c53ff1f5894db7e544440d7d9e1cfad76af6`) on commit `c7b5111`
+  (`c7b511137a9949c2811a2988dd43e60e9d782d1d`) at 10:13:29 UTC on
+  2026-12-08, the day of the CHANGELOG heading.
+- The first release workflow run ([run 48037477048](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/48037477048))
+  ran from 10:13:33 to 11:44:36 UTC. The Linux and Windows builds and
+  the Linux tests passed. The Windows tests reached their limit of 90
+  minutes, and GitHub cancelled the job at 11:44:35 UTC. No test had
+  failed: the suite of about 7,100 tests had outgrown the limit. Thus
+  the run attached no file and published nothing.
+- #390 raised the Windows tests' limit to 150 minutes. It was merged at
+  15:39:28 UTC as `8307f47`. It changes only the workflow and
+  `HISTORY.md`, not the code of the tag.
+- The release workflow was started again at 15:39 UTC
+  ([run 48096261280](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/48096261280)), with
+  `inputs[tag]=spacemissionstudio-v2.22.0`. It used the workflow files
+  of `develop` (`8307f47`) and built the tag's commit `c7b5111`. It ran
+  from 15:39:35 to 17:15:56 UTC and passed. Every job passed. The
+  Windows tests took 89 minutes 46 seconds (15:40:36 to 17:10:22), 14
+  seconds under the old limit.
+- The run built, installed, checked and attached the 33 files. Then it
+  published the GitHub release "SpaceMissionStudio 2.22.0" at 17:15:52
+  UTC, not as a draft and not as a pre-release
+  (<https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.22.0>). The release was never
+  public without its files. Its notes are the CHANGELOG's 2.22.0
+  section, with the PDFs in the downloads table.
+- GitHub's SHA-256 digests:
+
+  | File | Size (bytes) | SHA-256 |
+  |---|---|---|
+  | `.deb` `spacemissionstudio_2.22.0_amd64.deb` | 441 532 016 | `6d9197a1...e2c1` |
+  | setup program `spacemissionstudio-2.22.0-setup.exe` | 387 570 601 | `1af18a49...43c5` |
+  | wheel `spacemissionstudio-2.22.0-py3-none-any.whl` | 9 436 749 | `2e42c499...e99b` |
+  | sdist `spacemissionstudio-2.22.0.tar.gz` | 9 806 985 | `e2f41039...8eb9` |
+  | the `.deb`'s bill of materials `spacemissionstudio_2.22.0_amd64.cdx.json` | 35 359 | `701f3f0c...52f3` |
+  | the setup program's `spacemissionstudio-2.22.0-setup.cdx.json` | 36 459 | `7141cdde...76cc` |
+  | `SHA256SUMS-linux` | 2 145 | `da90db57...2f9e` |
+  | `SHA256SUMS-windows` | 209 | `306d3ea5...7848` |
+  | the LGPL sources, the same as 2.21.0's: `qt-everywhere-src-6.11.2.tar.xz` | 1 019 661 552 | `6dcfbca2...6f33` |
+  | `pyside-setup-everywhere-src-6.11.2.tar.xz` | 18 053 248 | `cba47efb...fdf8` |
+  | `SHA256SUMS-sources` | 206 | `1301daba...e6f6` |
+  | PDF edition `SMS-CSD.pdf` | 236 081 | `34326968...4dfa` |
+  | PDF edition `SMS-DEV.pdf` | 5 089 596 | `150f8647...b1da` |
+  | PDF edition `SMS-HOWTO.pdf` | 3 985 451 | `ab9a4371...842f` |
+  | PDF edition `SMS-ICD.pdf` | 1 953 070 | `6ee30fb8...434e` |
+  | PDF edition `SMS-IOF.pdf` | 173 576 | `16421918...c50e` |
+  | PDF edition `SMS-MMR.pdf` | 2 942 362 | `455fca18...4a03` |
+  | PDF edition `SMS-REF.pdf` | 1 760 663 | `c1f70e47...53c2` |
+  | PDF edition `SMS-SDD.pdf` | 1 817 100 | `521621b7...8dec` |
+  | PDF edition `SMS-SDP.pdf` | 245 367 | `0cc048ac...e558` |
+  | PDF edition `SMS-SMP.pdf` | 210 317 | `ac6b565d...6680` |
+  | PDF edition `SMS-SPAMR.pdf` | 155 136 | `40c3c161...852f` |
+  | PDF edition `SMS-SPAP.pdf` | 197 266 | `1344ecfb...01e5` |
+  | PDF edition `SMS-SRF.pdf` | 252 521 | `d583226d...1d8f` |
+  | PDF edition `SMS-SRS.pdf` | 444 710 | `2e566b38...2dff` |
+  | PDF edition `SMS-SRelD.pdf` | 1 734 322 | `122528e6...c152` |
+  | PDF edition `SMS-SUITP.pdf` | 8 001 651 | `d00fbccc...ce50` |
+  | PDF edition `SMS-SUM.pdf` | 325 075 | `e5636167...ee49` |
+  | PDF edition `SMS-SVR.pdf` | 212 572 | `978271fd...3cb8` |
+  | PDF edition `SMS-SVS.pdf` | 319 179 | `708b3702...bbc8` |
+  | PDF edition `SMS-SValP.pdf` | 193 534 | `874154b1...be3d` |
+  | PDF edition `SMS-SVerP.pdf` | 183 417 | `f333719c...21c2` |
+  | PDF edition `SMS-UM.pdf` | 3 085 743 | `2bdb1c2b...8d7e` |
+
+- All 33 files were downloaded from the release into an empty folder.
+  Each size equals the size that GitHub gives, and each SHA-256 equals
+  GitHub's digest. `sha256sum -c` passed for `SHA256SUMS-linux` (26
+  files, the 22 PDFs among them), `SHA256SUMS-windows` (2) and
+  `SHA256SUMS-sources` (2). The release notes do not name the 3D vendor.
+- The 22 PDFs of the release are byte for byte the files of `docs/pdf/`
+  at the tag, and each cover shows 2.22.0.
+- #389 was merged into `develop` at 17:14:09 UTC as `891bc00`, after
+  the tag and before the publication. It is not in 2.22.0; it is in
+  2.23.0.
+- The record of the publication also sets the front-page `README.md`'s
+  version badge and Version line to 2.22.0. The owner allows this
+  change outside `SpaceMissionStudio/`. This record is in the 2.23.0
+  release pull request.
 
 ### Release 2.21.0
 

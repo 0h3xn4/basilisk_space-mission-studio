@@ -3480,3 +3480,23 @@ New: `test_a_reported_path_is_not_clipped_with_every_status_entry_shown`
 (View › Status Bar: All Details, so the rules between entries show on
 every machine).
 
+## Release 2.23.0: the space weather refreshed (2026-12-08)
+
+The bundled CelesTrak file of 2026-12-08 has observations to 2026-12-07.
+One existing GUI test changed, as at the 2.21.0 refresh. Its inventory
+fixture names the bundled space-weather file with the date range of the
+real file, because the Reference data window shows the bundled file's
+own range in that row.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `test_labels.py::test_the_reference_data_window_has_no_sideways_scroll_at_1280_by_720` (via the `_INVENTORY` fixture) | the space-weather row covers "1957-10-01 to 2041-10-31 (observed to 2026-12-06)" | "... (observed to 2026-12-07)" | The last observed day of the refreshed file; the assertion is unchanged |
+
+Two tests in `tests/test_spaceweather.py` read the new lines of the
+shipped file. They pin its raw lines, as at the 2.21.0 refresh: the
+update time, the last observed day (2026-12-07: Ap 8, F10.7 124.8 sfu)
+and the first day of the daily forecast (2026-12-08). The January 2030
+value (76.5 sfu) and the mean observed Ap (12.82) do not change. The
+docstring of `test_noaa_fills_only_the_months_before_msfc_starts` names
+the new file and its last day of the daily forecast (2027-01-21); its
+assertions do not change. No test changed how it reaches a widget.
