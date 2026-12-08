@@ -995,3 +995,24 @@ def test_a_page_the_web_view_still_holds_is_deleted_a_little_later(qtbot, monkey
     page = Path(plot._shown_page)
     qtbot.waitUntil(lambda: sorted(page.parent.glob("monte_carlo_insight_*.html")) == [page], timeout=5000)
     assert plot._stale == []
+
+
+def test_a_thermal_batch_offers_the_runs_percentile_envelope(qtbot, tmp_path):
+    """Monte Carlo plan C4 (decision MC-50): a thermal node's plots offer
+    its envelope (the runs' percentiles at each sample) beside the band
+    and the runs; the plotted result holds it, by the batch's percentiles."""
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+    from spacemissionstudio.gui.monte_carlo_results_widget import MonteCarloResultsWidget
+
+    t = np.linspace(0.0, 100.0, 5)  # [s]
+    temperatures = np.outer(np.array([20.0, 31.0, 25.0, 35.0]), np.linspace(0.5, 1.0, t.size))  # [degC]
+    batch = mcr.MonteCarloBatch("Thermal", "earth", t, [0, 1, 2, 3], [], {}, {}, [{} for _ in range(4)],
+                                kind="thermal", temperatures_c={"battery": temperatures}, case="hot")
+    mcr.save(batch, tmp_path / "thermal")
+    widget = MonteCarloResultsWidget()
+    qtbot.addWidget(widget)
+    widget.load_folder(tmp_path / "thermal")
+    assert widget.plots._featured == [f"thermal_monte_carlo.battery.{field}"
+                                      for field in ("spread", "envelope", "temperature")]
+    envelope = widget.plots.result.series["thermal_monte_carlo.battery.envelope"]
+    assert list(envelope.columns) == ["P1", "P5", "P50", "P95", "P99"]

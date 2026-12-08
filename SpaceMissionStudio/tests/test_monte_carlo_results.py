@@ -278,3 +278,103 @@ def test_a_thermal_run_table_lists_its_failed_runs_with_their_status():
     assert labels[-1] == mcr.STATUS_LABEL and [row[0] for row in rows] == [0.0, 1.0, 2.0]
     assert rows[1][1] == 0.2 and math.isnan(rows[1][2]) and rows[1][-1] == mcr.FAILED
     assert rows[0][-1] == rows[2][-1] == mcr.SUCCEEDED
+
+
+# -- Custom outcomes (Monte Carlo plan C2, decision MC-48) --------------------------------------------
+
+
+def _series(name="sat-1.rw_speeds", columns=("rw-1", "rw-2"), data=None, units="rad/s"):
+    from spacemissionstudio.engine.results import TimeSeries
+
+    data = np.array([[1.0, -2.0], [3.0, 4.0], [-5.0, 0.5], [2.0, np.nan]]) if data is None else np.asarray(data)
+    return TimeSeries(name, np.arange(len(data), dtype=float), columns, data, units=units)
+
+
+@pytest.mark.parametrize("reduction, column, expected", [
+    ("minimum", "rw-1", -5.0),
+    ("maximum", "rw-2", 4.0),
+    ("mean", "rw-1", 0.25),
+    ("final", "rw-2", 0.5),  # the last finite sample: the NaN of the last row is skipped
+    ("maximum_magnitude", None, 5.0),  # |(3, 4)| = 5 and |(-5, 0.5)| = 5.02...: the row with a NaN is left out
+])
+def test_a_series_reduces_to_the_known_number(reduction, column, expected):
+    """Each reduction of a small series gives its value by hand."""
+    if reduction == "maximum_magnitude":
+        expected = math.hypot(-5.0, 0.5)
+    assert mcr.reduce_series(_series(), reduction, column) == pytest.approx(expected, rel=1e-12)
+
+
+def test_a_series_that_cannot_reduce_says_why():
+    """A series of several columns without a column, an unknown column, or a
+    series without a finite sample: a clear error or no value."""
+    with pytest.raises(mcr.MonteCarloResultsError, match="has the columns"):
+        mcr.reduce_series(_series(), "maximum")
+    with pytest.raises(mcr.MonteCarloResultsError, match="has no column 'rw-3'"):
+        mcr.reduce_series(_series(), "maximum", "rw-3")
+    assert mcr.reduce_series(_series(columns=("a",), data=[[1.0], [7.0]]), "maximum") == 7.0  # one column: none named
+    assert mcr.reduce_series(_series(columns=("a",), data=[[np.nan]]), "mean") is None
+
+
+def test_a_runs_custom_outcomes_are_its_series_reduced_and_reach_the_table_and_requirements():
+    """custom_outcomes reduces each configured series of a run, keyed
+    "<spacecraft>.<name>" with the series' unit; a series the run did not
+    record has no value and a problem. The Runs table lists the custom
+    outcome after the built-in ones, and a requirement on it is judged with
+    its unit."""
+    from spacemissionstudio.engine import monte_carlo_requirements as requirements
+    from spacemissionstudio.engine.results import ResultSet
+    from spacemissionstudio.schema.scenario import MonteCarloOutcomeConfig
+
+    result = ResultSet("test")
+    result.add(_series())
+    outcomes = [MonteCarloOutcomeConfig("peak_wheel_speed", "sat-1", "rw_speeds", "maximum_magnitude"),
+                MonteCarloOutcomeConfig("last_rate", "sat-1", "body_rate_omega_BN_B", "final", "x")]
+    values, units, problems = mcr.custom_outcomes(result, outcomes)
+    assert values == {"sat-1.peak_wheel_speed": pytest.approx(math.hypot(-5.0, 0.5))}
+    assert units == {"sat-1.peak_wheel_speed": "rad/s"}
+    assert problems == ["monte_carlo.outcomes 'last_rate': the run recorded no series sat-1.body_rate_omega_BN_B"]
+
+    batch = _circular_batch([0.0, 0.1])
+    batch.outcomes = [{"sat-1.delta_v": 1.0, "sat-1.peak_wheel_speed": 3.0},
+                      {"sat-1.delta_v": 2.0, "sat-1.peak_wheel_speed": 6.0}]
+    batch.outcome_units = {"sat-1.delta_v": "m/s", "sat-1.peak_wheel_speed": "rad/s"}
+    labels, rows = mcr.run_table(batch, outcomes=True)
+    assert labels.index("sat-1 peak wheel speed [rad/s]") > labels.index("sat-1 delta-V [m/s]")
+    batch.requirements = [{"name": "R-1", "spacecraft": "sat-1", "outcome": "peak_wheel_speed", "at_most": 5.0,
+                           "confidence": 0.9}]
+    [judged] = requirements.evaluate(batch)
+    assert (judged.unit, judged.evaluated, judged.not_met, judged.not_met_runs) == ("rad/s", 2, 1, (batch.runs[1],))
+
+
+# -- envelopes over time (plan C4, decision MC-50) --------------------------------------------------------
+
+
+def test_the_envelope_is_the_runs_percentiles_at_each_sample(tmp_path):
+    """A thermal batch's node and an operations batch's profile get an
+    ``.envelope`` series: at each sample, the runs' percentiles that the
+    batch shows (in ascending order), by its percentile method, the same
+    as numpy.percentile over the runs. It survives the summary's round
+    trip; the orbit batch's series are as before."""
+    rng = np.random.default_rng(3)
+    t = np.linspace(0.0, 600.0, 7)  # [s]
+    temps = 20.0 + rng.normal(0.0, 2.0, (11, 7))  # [degC]
+    thermal = mcr.MonteCarloBatch("Thermal", "earth", t, list(range(11)), [], {}, {}, [{} for _ in range(11)],
+                                  kind="thermal", temperatures_c={"battery": temps},
+                                  percentiles=[95.0, 5.0, 50.0], percentile_method="linear")
+    mcr.save(thermal, tmp_path / "thermal")
+    series = mcr.to_result_set(mcr.load(tmp_path / "thermal")).series["thermal_monte_carlo.battery.envelope"]
+    assert list(series.columns) == ["P5", "P50", "P95"] and series.units == "degC"
+    expected = np.percentile(temps, [5.0, 50.0, 95.0], axis=0, method="linear").T
+    np.testing.assert_allclose(series.data, expected)
+    assert np.all(series.data[:, 0] <= series.data[:, 1]) and np.all(series.data[:, 1] <= series.data[:, 2])
+    assert np.all(series.data[:, 0] >= temps.min(axis=0)) and np.all(series.data[:, 2] <= temps.max(axis=0))
+
+    soc = np.linspace(0.6, 0.9, 5)[:, None] - np.linspace(0.0, 0.2, 7)[None, :]  # [-] five runs
+    operations = mcr.MonteCarloBatch("Ops", "earth", t, list(range(5)), [], {}, {}, [{} for _ in range(5)],
+                                     kind="operations", profiles={"eo-sat state of charge": soc},
+                                     profile_units={"eo-sat state of charge": "-"})
+    series = mcr.to_result_set(operations).series["operations_monte_carlo.eo-sat state of charge.envelope"]
+    assert list(series.columns) == ["P1", "P5", "P50", "P95", "P99"] and series.units == "-"
+    np.testing.assert_allclose(series.data[:, 2], np.median(soc, axis=0))
+    labels, data = mcr.percentile_envelope(soc, [], "linear")
+    assert labels == [] and data.shape == (7, 0)

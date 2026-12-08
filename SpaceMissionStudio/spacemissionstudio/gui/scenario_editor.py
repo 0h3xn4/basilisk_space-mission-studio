@@ -77,7 +77,7 @@ from .assumptions_page import AssumptionsPage
 from .page_tree import PageTree, embed_dialog, watch_edits
 from .ground_station_editor import GroundStationListWidget
 from .mission_sequence_editor import MissionSequenceEditorWidget
-from .monte_carlo_editor import SCALAR_DISPERSION_QUANTITIES, MonteCarloGroupWidget
+from .monte_carlo_editor import MonteCarloGroupWidget, dispersion_nominals
 from .operations_editor import OperationsEditor, default_section
 from .problem_location import (GROUND_STATION, JSON_VIEW, MISSION_SEQUENCE, OPERATIONS, PROPAGATION, SCENARIO,
                                SPACECRAFT, locate)
@@ -503,7 +503,7 @@ class ScenarioEditorWidget(QWidget):
         spacecraft = self.spacecraft_list.to_list()
         self.monte_carlo_group.set_spacecraft_names(
             [sc.name for sc in spacecraft],
-            {sc.name: {q: getattr(sc, q) for q in SCALAR_DISPERSION_QUANTITIES} for sc in spacecraft})
+            {sc.name: dispersion_nominals(sc) for sc in spacecraft})
 
     # -- the tree's spacecraft and ground station nodes ---------------------
     def _rebuild_nodes(self, nodes: list, configs: list, parent_item, kind: str) -> None:

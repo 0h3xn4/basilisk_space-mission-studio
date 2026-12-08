@@ -3260,3 +3260,148 @@ fixed in the ICD, not in the test. Its heading "5.3.1.4 Project file
 (`.smsproj`)" printed as "Project file ( .smsproj )", because a code
 span has padding. The heading is now "5.3.1.4 Project file (.smsproj)".
 No test changed how it reaches a widget.
+
+## Monte Carlo phase C, MC-C1a: maneuver execution errors (2026-12-07)
+
+No GUI test reaches a widget another way. Four tests pin the schema
+version; their pins moved with the step 8 to 9 (decision MC-43), as at
+the step 7 to 8 (MC-40):
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `tests/test_scenario_schema.py::test_a_density_scale_has_no_spacecraft_validates_with_each_atmosphere_model_and_round_trips` | `CURRENT_SCHEMA_VERSION == 8` | `== 9` | the schema is at version 9 |
+| `tests/test_scenario_schema.py::test_a_requirement_has_its_fields_and_round_trips` | `CURRENT_SCHEMA_VERSION == 8` | `== 9` | the same |
+| `tests/test_scenario_schema.py::test_the_batch_seed_is_optional_and_saved_only_when_set` | a saved seed at `schema_version` 8 | at 9 | the same |
+| `tests/test_migrations.py::test_the_step_from_7_to_8_only_sets_the_version` | the migrated file ends at `8 == CURRENT_SCHEMA_VERSION` | ends at `CURRENT_SCHEMA_VERSION` | as the steps from 5 and 6 already do; the step itself is still checked to give 8 |
+
+New tests:
+- `tests/gui/test_monte_carlo_editor.py`:
+  `test_a_burn_error_names_its_spacecraft_starts_at_no_error_and_shows_its_unit`.
+- `tests/test_monte_carlo.py`:
+  `test_the_burn_errors_turn_and_scale_the_commanded_delta_v`,
+  `test_a_normal_magnitude_error_does_not_turn_a_burn_round`,
+  `test_a_drawn_magnitude_error_reaches_the_burn_of_the_run` (+10 % flies
+  as an 11 m/s burn),
+  `test_the_burn_errors_reach_a_lambert_transfer`,
+  `test_a_seeded_batch_draws_the_same_burn_errors_again_and_its_cases_run_again`
+  (the batch seed, the Runs table, the report, Run This Case) and
+  `test_a_burn_error_without_a_burn_is_refused_by_the_engine_too`.
+- `tests/test_scenario_schema.py`: a burn error validates and
+  round-trips; a badly formed one is refused naming the field; one that
+  would change nothing is refused.
+- `tests/test_migrations.py`: `test_the_step_from_8_to_9_only_sets_the_version`
+  and `test_a_version_9_file_is_refused_by_a_build_that_reads_version_8`.
+
+## Monte Carlo phase C, MC-C1b: thruster force and misalignment (2026-12-07)
+
+No existing test changed. New tests:
+- `tests/test_monte_carlo.py`:
+  `test_the_drawn_thruster_errors_reach_the_thrusters_that_fly`,
+  `test_a_seeded_batch_draws_the_same_thruster_errors_again_and_they_change_the_attitude`
+  and `test_a_thruster_error_without_thrusters_that_fly_is_refused_by_the_engine_too`.
+- `tests/test_scenario_schema.py`: a thruster error validates and
+  round-trips; a badly formed one is refused naming the field; one that
+  would change nothing is refused.
+- `tests/gui/test_monte_carlo_editor.py`:
+  `test_a_thruster_error_starts_at_no_error_and_shows_its_unit`.
+
+## Monte Carlo phase C, MC-C1c: reaction-wheel friction and torque bias (2026-12-07)
+
+No existing test changed. New tests:
+- `tests/test_monte_carlo.py`:
+  `test_the_drawn_wheel_friction_and_bias_reach_the_wheels`,
+  `test_a_seeded_batch_draws_the_same_wheel_errors_again_and_they_change_the_wheels`
+  and `test_a_batch_without_a_wheel_bias_builds_no_bias_module`.
+- `tests/test_scenario_schema.py`: a wheel error validates and
+  round-trips; a badly formed one, or one that would change nothing, is
+  refused.
+- `tests/gui/test_monte_carlo_editor.py`:
+  `test_a_wheel_error_starts_at_no_error_and_shows_its_unit`.
+
+## Monte Carlo phase C, MC-C1d: propellant load and centre of mass (2026-12-07)
+
+No existing test changed. New tests:
+- `tests/test_monte_carlo.py`:
+  `test_a_drawn_propellant_load_is_the_tanks_starting_mass`,
+  `test_a_drawn_centre_of_mass_is_added_to_the_configured_one_and_changes_the_attitude`
+  and `test_a_propellant_draw_without_a_tank_is_refused_by_the_engine_too`.
+- `tests/test_scenario_schema.py`: a propellant load validates and
+  round-trips, one outside the tank or without a tank that flies is
+  refused; a centre-of-mass spread validates, round-trips and needs
+  attitude.
+- `tests/gui/test_monte_carlo_editor.py`:
+  `test_a_propellant_load_starts_at_the_tanks_own_load`.
+
+## Monte Carlo phase C, MC-C2: custom outcomes (2026-12-07)
+
+No existing test changed. New tests:
+- `tests/test_monte_carlo_results.py`:
+  `test_a_series_reduces_to_the_known_number` (five reductions),
+  `test_a_series_that_cannot_reduce_says_why` and
+  `test_a_runs_custom_outcomes_are_its_series_reduced_and_reach_the_table_and_requirements`.
+- `tests/test_monte_carlo.py`:
+  `test_a_batch_keeps_its_custom_outcomes_and_judges_a_requirement_on_them`.
+- `tests/test_scenario_schema.py`: a custom outcome validates and
+  round-trips, a badly formed one is refused, a requirement on another
+  spacecraft's outcome is refused.
+- `tests/gui/test_monte_carlo_editor.py`:
+  `test_a_requirement_on_a_custom_outcome_keeps_it`.
+
+## Monte Carlo phase C: custom outcomes on the Monte Carlo page (2026-12-07)
+
+- `tests/gui/test_field_editability.py`: the `monte_carlo` page also
+  claims `MonteCarloOutcomeConfig`, the record of its new Custom
+  outcomes list. A claim added; no check weakened.
+- New tests in `tests/gui/test_monte_carlo_editor.py`:
+  `test_the_group_keeps_the_custom_outcomes_and_offers_them_to_a_requirement`
+  and `test_a_custom_outcome_is_added_edited_and_removed_through_its_form`.
+
+## Monte Carlo phase C, MC-C3: convergence and more cases (2026-12-07)
+
+No existing test changed. New tests:
+- `tests/test_monte_carlo_statistics.py`:
+  `test_the_running_estimate_and_bound_follow_the_cases_in_order`,
+  `test_the_runs_to_show_a_requirement_met_are_the_fewest_with_the_bound_below`
+  and `test_the_convergence_table_gives_quarters_and_the_runs_needed`.
+- `tests/test_monte_carlo.py`:
+  `test_added_cases_draw_what_a_bigger_batch_draws` (with and without a
+  batch seed) and
+  `test_cases_are_added_only_to_a_batch_of_the_same_scenario`.
+- `tests/test_cli.py`:
+  `test_add_cases_with_flags_that_do_not_go_with_it_is_a_usage_error`
+  and `test_add_cases_grows_the_batch_and_prints_the_convergence`.
+
+## Monte Carlo phase C, MC-C4: envelopes over time (2026-12-07)
+
+No existing test changed. New tests:
+- `tests/test_monte_carlo_results.py`:
+  `test_the_envelope_is_the_runs_percentiles_at_each_sample`.
+- `tests/gui/test_monte_carlo_results_widget.py`:
+  `test_a_thermal_batch_offers_the_runs_percentile_envelope`.
+
+## Monte Carlo phase C, MC-C5a: other sampling, engine (2026-12-07)
+
+No existing test changed. New tests in `tests/test_monte_carlo.py`:
+`test_a_latin_hypercube_puts_one_run_in_each_stratum_of_each_dimension`,
+`test_only_one_number_uniform_and_normal_dispersions_are_designed`,
+`test_a_latin_hypercube_batch_covers_each_stratum_once` (with and
+without a batch seed) and
+`test_a_designed_normal_dispersion_falls_once_in_each_fifth_of_its_distribution`.
+
+## Monte Carlo phase C, MC-C5b: other sampling, schema and app (2026-12-07)
+
+No existing test changed. New tests:
+- `tests/test_migrations.py`:
+  `test_monte_carlo_sampling_is_random_in_an_older_file_and_kept_when_set`.
+- `tests/test_monte_carlo.py`: `test_the_scenarios_sampling_is_the_batchs`.
+- `tests/gui/test_monte_carlo_editor.py`:
+  `test_the_sampling_is_chosen_on_the_page_and_kept`.
+The field editability test covers the new field through the page's
+claim of `MonteCarloConfig`.
+
+## Custom outcomes form: the dialog screen check (2026-12-07)
+
+- `tests/gui/test_dialogs_fit_the_screen.py`: the registry of dialog
+  classes also builds `monte_carlo_editor._OutcomeEditorDialog`, the
+  form of the Custom outcomes list (commit `04e85b7`). An entry added;
+  the check is the same for it as for every other dialog.

@@ -9273,3 +9273,379 @@ of R1a and R1b in other branches take the numbers after TR-31.
   yet, and a deep trace of the wrong run would mislead. The value check
   costs nothing. A payload has no units, so each field's unit column
   stays empty.
+
+## Monte Carlo phase C, item 2: maneuver execution errors, MC-C1a (2026-12-07)
+
+The second dispersion of C1 by the owner's order (MC-36), the backlog
+item MC-C1a. The spike is §6.2 of
+[`developer/monte-carlo-plan.md`](developer/monte-carlo-plan.md). The
+work ran without questions. Schema step 8 to 9. The golden files are
+byte-identical.
+
+- **Decision MC-42: the Mission Sequence draws each burn's errors from
+  a seed that the batch draws.**
+  - Two quantities per spacecraft: `burn_magnitude_error` [%], added to
+    the size of the commanded delta-V (`normal`: mean, 1-sigma,
+    optional bounds; `uniform`: bounds); `burn_direction_error` [deg],
+    the 1-sigma of a normal turn about each of the two axes across the
+    commanded direction (`normal` only, spread only, mean 0). They act
+    on every executed `maneuver` and `lambert_transfer` of the
+    spacecraft. **Why:** the two classic execution errors of an
+    impulsive burn (size and pointing); a percentage holds for burns of
+    any size. A uniform direction error is not offered: a uniform angle
+    about each axis has no physical reason, and a uniform cone needs a
+    second parameter.
+  - The Controller draws one seed per run and quantity
+    (`engine.monte_carlo._BurnErrorSeed`, one `random.randint(0,
+    2**32 - 1)`, as Basilisk draws a model's `RNGSeed`) on
+    `sim.get_burn_errors_<name>()`. The Mission Sequence draws the
+    errors of each burn it executes from NumPy's `default_rng` of that
+    seed, in the order of execution (`engine.burn_errors`). **Why:** the
+    Controller sets values before the run and cannot reach a command; a
+    burn in a `while` runs a number of times that is not known before
+    the run. The seed is in `run<N>.json`, so the batch seed draws it
+    again and a case run again flies the same errors (tests in
+    `tests/test_monte_carlo.py`). Magnitude and direction have their own
+    streams: adding a direction error does not change the magnitude
+    errors.
+  - A Lambert transfer is solved from the true state, then flown with
+    the errors. **Why:** the error is of the execution, not of the
+    guidance; a guidance error is a navigation error, not built here.
+  - A normal magnitude error without bounds is held at -100 % or above.
+    Bounds below -100 % and a mean at or below -100 % are refused.
+    **Why:** below -100 % the burn turns round, which no thruster does.
+  - A burn of zero delta-V stays zero but takes its draws. **Why:** the
+    burns after it keep their errors when a burn is set to zero.
+  - A plain run, and a batch without a burn error, fly every burn as
+    before: `MissionEngine` changes a burn only when
+    `service.burn_errors` names its spacecraft. The golden files do not
+    change.
+- **Decision MC-43: the schema and its checks** (schema 9).
+  - Refused, never drawn and ignored (`Scenario.validate`,
+    `schema.scenario.burn_error_refusal`; the engine checks again when
+    it builds the dispersion): a spacecraft without an enabled burn in
+    the Mission Sequence (a burn inside an enabled `if` or `while`
+    counts); two errors of one quantity for one spacecraft.
+  - Schema step 8 to 9, version only, as the steps to 6, 7 and 8. The 47
+    templates change only on their `schema_version` line;
+    `tests/data/scenario_hashes.json` is recorded again (94 values);
+    `docs/changes.md` says why. A version 9 file does not open in 2.20.0;
+    a build at version 8 also refuses the quantities by name. The later
+    dispersions of phase C (MC-C1b to MC-C1d) go into the same version 9
+    while it is not released. **Why:** one step per release is enough
+    for "an older version refuses an unknown quantity"; no file at
+    version 9 exists outside this branch.
+- **Decision MC-44: where the errors show.**
+  - The drawn values of each run are the errors of each burn it
+    executed: `<name> burn <n> magnitude error [%]` and `<name> burn <n>
+    direction error [deg]` (the angle between the commanded and the
+    executed direction), n from 1 in the order of the run. They come
+    from the run's retained data (`spacemissionstudio_burn_errors`), not
+    from `run<N>.json`, which holds only the seeds. Only a batch with a
+    burn error retains the key: Basilisk's data writer makes one file of
+    each key, `spacemissionstudio_burn_errors.data`, which is a batch file
+    now (`monte_carlo_results.BATCH_FILE_PATTERNS`). A batch without one
+    writes the files it wrote before. They reach the batch
+    summary, the Runs table and its CSV, the statistics, the sensitivity
+    and the report like every drawn value. A run that executed fewer
+    burns has no value for the others; a crashed run has none.
+    **Why:** a seed means nothing to an engineer; the errors do.
+  - GUI (Scenario › Monte Carlo): the two quantities are in the list,
+    with their units (% and deg) and help; a burn error the user picks
+    starts at no error. The command line and the API list no quantities,
+    so they do not change.
+  - No template gets the dispersion. **Why:** every golden file stays
+    byte-identical. A template can show it later.
+
+## Monte Carlo phase C, item 3: thruster force and misalignment, MC-C1b (2026-12-07)
+
+The third dispersion of C1 (MC-36), the backlog item MC-C1b. The spike
+is §6.3 of [`developer/monte-carlo-plan.md`](developer/monte-carlo-plan.md).
+The work ran without questions. The scenario file stays at version 9
+(MC-43). The golden files are byte-identical.
+
+- **Decision MC-45: one force error and one misalignment per thruster.**
+  - `thruster_force_error` [%] (`normal`: mean, 1-sigma, optional
+    bounds; `uniform`: bounds) and `thruster_misalignment` [deg]
+    (`normal`, spread only) on a spacecraft. Each thruster of the
+    spacecraft draws its own value once per run: one Basilisk dispersion
+    per thruster. **Why:** the errors of a real thruster set are
+    independent from thruster to thruster and fixed during a run.
+  - The force error sets `MaxThrust` of the thruster's `THRSimConfig` to
+    the nominal times `1 + e / 100`. **Why:** the force and the fuel
+    tank's mass flow then change together and the specific impulse is
+    kept. Basilisk's `thrusterMagDisp` scales the force only, so a
+    stronger thruster would burn no more propellant.
+  - The misalignment turns `thrDir_B` about the two axes across the
+    nominal direction, each angle normal with mean 0. **Why:** the same
+    model as the burn direction error (MC-42). Basilisk's
+    `NormalThrusterUnitDirectionVectorDispersion` takes its turn axis
+    from the positive octant only.
+  - The draws come from `random`, in the Controller's order, so the
+    batch seed reproduces them. The drawn values are in `run<N>.json`
+    and are the labels `<name> thruster <thruster> force error [%]` and
+    `<name> thruster <thruster> misalignment [deg]` (the angle to the
+    nominal direction).
+  - The flight software keeps the nominal values: its
+    `THRArrayConfigMsg` was copied from the factory before the draw.
+    **Why:** a real flight software does not know the error of its
+    thrusters.
+  - Refused, never drawn and ignored (`schema.scenario.thruster_error_refusal`,
+    and again in the engine): a spacecraft whose run builds no thrusters
+    (`thrusters_built`: thruster actuators and an `fsw_mode`, and
+    `momentum_dumping` with reaction wheels); two errors of one kind; a
+    force error on a thruster with `thrBlowDownCoeff`, whose thrust
+    follows the tank pressure, not `MaxThrust`.
+  - The service keeps the effector on the spacecraft's handle
+    (`thruster_effector`); nothing else in a run changes.
+
+## Monte Carlo phase C, item 4: reaction-wheel friction and bias, MC-C1c (2026-12-07)
+
+The fourth dispersion of C1 (MC-36), the backlog item MC-C1c. The spike
+is §6.4 of [`developer/monte-carlo-plan.md`](developer/monte-carlo-plan.md).
+The work ran without questions. The scenario file stays at version 9
+(MC-43). The golden files are byte-identical.
+
+- **Decision MC-46: a Coulomb friction and a torque bias per wheel.**
+  - `wheel_coulomb_friction` [N*m] and `wheel_torque_bias` [N*m]
+    (`normal`: mean, 1-sigma, optional bounds; `uniform`: bounds) on a
+    spacecraft. Each wheel draws its own value once per run, from
+    `random` in the Controller's order (one Basilisk dispersion per
+    wheel), so the batch seed reproduces them.
+  - The friction is the drawn value itself: it replaces the wheel's
+    configured `fCoulomb` in its `RWConfigPayload`
+    (`ReactionWheelData[i]`, the factory's own object). It cannot be
+    below 0: bounds and a mean below 0 are refused, and a normal draw
+    without bounds is held at 0 or above. **Why:** the drawn value is the
+    one the Runs table shows; a friction is a magnitude. The static and
+    the viscous friction are not dispersed: no template has them.
+  - The bias is a constant torque added to the wheel's commanded torque
+    by `engine.wheel_torque_bias.WheelTorqueBias` (priority 21), between
+    the command (`rwMotorTorque`, or the magnetic momentum management)
+    and the wheel effector. **Why:** Basilisk 2.12.0 has no motor torque
+    bias; the command message is the one place every control path of the
+    wheels shares. The wheels still clip the biased torque to `u_max`.
+    The module writes a new payload, so the flight software's own command
+    (and every recorder of it) stays unbiased.
+  - The service builds the bias module only for a batch with the bias
+    (`SimulationService(wheel_torque_bias=(...))`), and so does a case
+    run again. A plain run, and a batch without the bias, build the
+    wheels as before.
+  - Refused, never drawn and ignored (`schema.scenario.wheel_error_refusal`,
+    and again in the engine): a spacecraft without reaction wheels that
+    fly (`reaction_wheel` actuators and an `fsw_mode`); two errors of one
+    kind.
+  - Labels: `<name> wheel <wheel> Coulomb friction [N*m]` and `<name>
+    wheel <wheel> torque bias [N*m]`, from `run<N>.json`.
+
+## Monte Carlo phase C, item 5: propellant load and centre of mass, MC-C1d (2026-12-07)
+
+The last dispersion of C1 (MC-36), the backlog item MC-C1d. The spike is
+§6.5 of [`developer/monte-carlo-plan.md`](developer/monte-carlo-plan.md).
+The work ran without questions. The scenario file stays at version 9
+(MC-43). The golden files are byte-identical. Item C1 of phase C is
+complete.
+
+- **Decision MC-47: the fuel tank's starting load and an offset of the
+  hub's centre of mass.**
+  - `propellant_mass_kg` [kg] (`uniform`: bounds; `normal`: mean,
+    1-sigma, optional bounds) is the drawn starting load itself, on the
+    `propMassInit` of the spacecraft's `FuelTankModelUniformBurn`
+    (Basilisk's `UniformDispersion`/`NormalDispersion`). Bounds and a
+    mean outside 0 to the tank's capacity are refused; a normal draw
+    without bounds is held there. **Why:** the same meaning as
+    `dry_mass_kg` (the drawn value, not an offset); a load outside the
+    tank has no meaning.
+  - It needs a `fuel_tank` that the run builds (thrusters that fly). The
+    station-keeping and constant-thrust propellant is not dispersed.
+    **Why:** that propellant is a number in the app's own controllers,
+    shared with the dry mass dispersion's bookkeeping (`hub.mHub`); a
+    change there is a separate piece of work. The backlog item names the
+    tank's mass.
+  - `fsw.build_fuel_tank` takes an optional `models` list and adds the
+    tank model to it; the service keeps it on the spacecraft's handle
+    (`fuel_tank_models`). **Why:** `FuelTank` has no accessor for its
+    model and a SWIG proxy takes no new attribute; the optional argument
+    leaves every existing caller as it was.
+  - `center_of_mass_b_m` [m] (`normal`: 1-sigma per axis, spread only;
+    `uniform`: bounds per axis) is an offset added to the configured
+    centre of mass on `hub.r_BcB_B`, with the classes of the body rate
+    (`_AddedToNominal...`). It needs full attitude, as the inertia does.
+    **Why:** an uncertainty around the configured value, as for the
+    body rate.
+  - The form starts a new propellant load at the spacecraft's own load
+    with no spread (`dispersion_nominals`), and a centre of mass at no
+    offset. **Why:** a start at 0 kg would empty the tank in every run.
+  - Labels: `<name> propellant mass [kg]` and `<name> centre of mass x
+    [m]` (y, z).
+
+## Monte Carlo phase C, custom outcomes, MC-C2 (2026-12-07)
+
+Item C2 of phase C, the backlog item MC-C2. The spike is §6.6 of
+[`developer/monte-carlo-plan.md`](developer/monte-carlo-plan.md). The
+work ran without questions. The scenario file stays at version 9
+(MC-43). The golden files are byte-identical.
+
+- **Decision MC-48: a custom outcome is a recorded series reduced to one
+  number.**
+  - `monte_carlo.outcomes` (optional, saved only when set): each entry
+    has a `name` (a letter, then letters, digits and `_`; not a built-in
+    outcome; unique), a `spacecraft`, a `series` (its name after
+    `"<spacecraft>."`), a `reduction` and an optional `column`.
+    Reductions: `minimum`, `maximum`, `mean` (the arithmetic mean of
+    the samples), `final` (the last finite sample) of one column, and
+    `maximum_magnitude` (the largest length of the row vector, all
+    columns). **Why:** the owner's list in the plan (minimum, maximum,
+    maximum of the magnitude, final, mean). The arithmetic mean is the
+    mean of what the run recorded; the samples are at the record
+    interval.
+  - Non-finite samples are left out; a series with no finite sample
+    gives no value. A series of several columns needs a `column` for
+    the four one-column reductions. **Why:** a quaternion or MRP
+    component, or one wheel, is a choice the user makes, not one the app
+    guesses.
+  - Each run computes its custom outcomes beside the built-in ones
+    (`monte_carlo_results.custom_outcomes`), keyed
+    `"<spacecraft>.<name>"`, with the unit of the series. A series the
+    run did not record, or a column it does not have, gives no value; the
+    run's log says why. **Why:** the schema cannot know a run's series;
+    a run that succeeded must not fail for an outcome.
+  - A requirement may limit a custom outcome of its own spacecraft, by
+    name (`MonteCarloRequirementConfig.validate(custom)`); its unit is
+    the batch's unit of that outcome. A run without the value is "not
+    evaluated", as for a built-in outcome.
+  - GUI: the requirement form keeps a custom outcome, shown as "(custom
+    outcome)", and never replaces it by the first built-in outcome.
+    Revised before release (2026-12-07): the Monte Carlo page has a
+    **Custom outcomes** list (Add, Remove and the form under it, as the
+    requirements'), and the requirement form offers each custom outcome
+    of the scenario. **Why:** the page wrote its `MonteCarloConfig`
+    without `outcomes`, so an edit on it dropped the outcomes written on
+    the JSON page; the field tests ask for a widget for each field. The
+    series is typed, not picked from a list: the series of a run are
+    known only when the run is built. A new outcome is the largest body
+    rate of the first spacecraft, a series that every run records.
+
+## Monte Carlo phase C, convergence and more cases, MC-C3 (2026-12-07)
+
+Item C3 of phase C, the backlog item MC-C3. The spike is §6.7 of
+[`developer/monte-carlo-plan.md`](developer/monte-carlo-plan.md). The
+work ran without questions. The scenario file does not change. The
+golden files are byte-identical.
+
+- **Decision MC-49: cases are added with their own index; the
+  convergence is per requirement.**
+  - `engine.monte_carlo.add_cases` runs cases N to N + M - 1 of a batch
+    with a Controller whose `generateSims` adds N to each index. **Why:**
+    Basilisk seeds a case from its index alone, so each added case
+    draws what a batch of N + M cases draws for it, with or without a
+    batch seed. A test compares two plus two cases with four.
+  - The batch must be of the scenario as it is: the SHA-256 in its
+    `archive.provenance.json` is the scenario's. N is the provenance's
+    `monte_carlo_settings.num_runs`. **Why:** cases drawn from another
+    scenario are not the same batch.
+  - The cases run in `.adding-cases` inside the batch folder, then move
+    in; the message files are joined with pandas. **Why:** the
+    Controller empties its archive folder first. A hidden folder keeps
+    an interrupted addition from making the batch folder "other".
+  - The provenance is written again for N + M cases. `added_cases`
+    lists each addition; `created_utc` stays the first batch's.
+  - The command line has `monte-carlo SCENARIO --archive-dir DIR
+    --add-cases M` (not with `--runs`, `--case` or `--overwrite`;
+    `--processes` applies). The window has no command to add cases.
+    **Why:** the slice names the engine and the statistics; a GUI
+    command and a convergence plot are in "Later".
+  - `monte_carlo_statistics.requirement_convergence` gives, for each
+    case in case order, the N, k, estimate and bound of a requirement on
+    the cases up to it, with the rules of `evaluate`. The command line
+    prints the points at a quarter, a half, three quarters and all of
+    the cases (`convergence_table`).
+  - `runs_to_show(p, c, k)`: the fewest evaluated runs with the exact
+    bound at or below p, with k runs not met. **Why:** this is the
+    number a user needs to choose M. It assumes that no more runs fail,
+    and the table says so in its title.
+
+## Monte Carlo phase C, envelopes over time, MC-C4 (2026-12-07)
+
+Item C4 of phase C, the backlog item MC-C4. The spike is §6.8 of
+[`developer/monte-carlo-plan.md`](developer/monte-carlo-plan.md). The
+work ran without questions. No file format changes. The golden files
+are byte-identical.
+
+- **Decision MC-50: an envelope is the runs' percentiles at each
+  sample, for the thermal and operations batches.**
+  - `monte_carlo_results.percentile_envelope(values, percentiles,
+    method)`: `numpy.percentile` over the runs at each sample, one
+    column per percentile in ascending order ("P5", ...). **Why:** the
+    same function and model as the outcome statistics
+    (`monte_carlo.percentile_method`), so a P95 means the same on every
+    page.
+  - The percentiles are the batch's own `percentiles` (P1, P5, P50, P95
+    and P99 by default). **Why:** a second list would be a second
+    setting for the same thing.
+  - `to_result_set` adds `thermal_monte_carlo.<node>.envelope` and
+    `operations_monte_carlo.<profile>.envelope`, computed when the
+    batch is read. **Why:** the summary keeps every run's series
+    already; no format step.
+  - The view offers the envelope between the band and the runs. The
+    band of MC-27 stays. **Why:** a user who reads the band keeps it;
+    the envelope adds what the band cannot say.
+  - The envelope describes these runs only, not a bound on another
+    run. The model record of `monte_carlo.percentile_method` lists it.
+  - An orbit batch has no envelope yet ("Later"). **Why:** the slice
+    names the thermal and operations batches first.
+
+## Monte Carlo phase C, other sampling: spike and engine, MC-C5a (2026-12-07)
+
+Item C5 of phase C, first half: the backlog item MC-C5a. The spike is
+§6.9 of [`developer/monte-carlo-plan.md`](developer/monte-carlo-plan.md).
+The work ran without questions. No file format changes, except the
+optional `sampling` key of `archive.provenance.json`. The golden files
+are byte-identical.
+
+- **Decision MC-51: a Latin hypercube gives the one-number dispersions
+  their values; Basilisk still applies them.**
+  - `engine.monte_carlo.latin_hypercube(N, d, seed)`: on each
+    dimension, one run in each of N equal strata, at a uniform place in
+    it. From the batch seed alone (0 without one), on its own stream.
+    **Why:** every worker process must compute the same design without
+    a file.
+  - `_create_sim` notes the case index on the simulation; a wrapper
+    (`_DesignedDispersion`) takes that case's value from the design.
+    **Why:** the spike found that Basilisk passes the simulation to each
+    dispersion after the creation function. `run<N>.json` and `--case`
+    stay as they are; no `runInitialConditions`.
+  - Designed: the uniform and normal dispersions of one number (dry
+    mass, drag and SRP coefficients, density scale, propellant load).
+    The vector and per-device dispersions keep Basilisk's draws.
+    **Why:** each of those draws several numbers in its own way; a
+    design for them is a later step.
+  - A normal value is mean + sigma Phi^-1(u), clipped to its bounds as
+    Basilisk clips its draw. The note of the draw is Basilisk's.
+  - `run_monte_carlo(..., sampling=...)` takes `random` (the default)
+    or `latin_hypercube`; the provenance's `monte_carlo_settings`
+    records it. The scenario field and the form come with MC-C5b.
+  - `add_cases` refuses a designed batch. **Why:** the strata are for N
+    runs; an added case would not be in one.
+
+## Monte Carlo phase C, other sampling: schema and app, MC-C5b (2026-12-07)
+
+Item C5 of phase C, second half: the backlog item MC-C5b. Phase C is
+done with it. The work ran without questions. The golden files are
+byte-identical.
+
+- **Decision MC-52: `monte_carlo.sampling` in the scenario, on the page
+  and on the command line.**
+  - `MonteCarloConfig.sampling`: `random` (the default) or
+    `latin_hypercube` (`MONTE_CARLO_SAMPLING`). Saved only when not
+    `random`. **Why:** schema 9 is not released yet (2.20.0 reads 8), so
+    the field joins it without a step, as `monte_carlo.outcomes` did
+    (MC-48). A file without the key opens as before, with the same hash.
+  - `run_monte_carlo` takes the batch's sampling when no `sampling` is
+    given; the provenance records it.
+  - The Monte Carlo page has **Sampling** (Random, Latin hypercube) under
+    the batch seed. `monte-carlo` prints the sampling when it is not
+    random.
+  - The statistics treat the runs as independent draws. **Why:** the
+    bounds of a requirement for a stratified design need other methods;
+    the model page says so.

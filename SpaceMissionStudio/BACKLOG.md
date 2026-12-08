@@ -6,86 +6,6 @@
 
 More dispersions and outcomes (`docs/developer/monte-carlo-plan.md` section 6; about 47 hours with the spikes), in the owner's order (MC-36). Each slice starts with its spike; the atmospheric density is done.
 
-- **MC-C1a: Monte Carlo phase C: maneuver execution errors.** About 8
-  hours. After: none. Goal: Spike first (2 h): how the Mission Sequence
-  draws a burn's magnitude and direction error (the Controller cannot
-  reach a command; `docs/developer/monte-carlo-plan.md` section 6, C1).
-  Then the dispersion quantities for impulsive and Lambert burns, with a
-  schema step and migration. Files: `engine/mission_engine.py`,
-  `engine/monte_carlo.py`, `schema/scenario.py`, `schema/migrations.py`.
-  Tests: `tests/test_monte_carlo.py`: drawn errors reach the burn; a
-  batch reproduces with its seed. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated; decisions entries for the spike.
-
-- **MC-C1b: Monte Carlo phase C: thruster force and misalignment.**
-  About 6 hours. After: MC-C1a. Goal: Spike first (1 h): the Basilisk
-  2.12.0 path for each thruster's force and direction. Then the
-  dispersions. Files: `engine/monte_carlo.py`, `schema/scenario.py`.
-  Tests: `tests/test_monte_carlo.py`. Done when: the tests above pass;
-  the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **MC-C1c: Monte Carlo phase C: reaction-wheel friction and bias.**
-  About 6 hours. After: MC-C1b. Goal: Spike first (1 h): the wheel
-  friction and bias paths. Then the dispersions. Files:
-  `engine/monte_carlo.py`, `schema/scenario.py`. Tests:
-  `tests/test_monte_carlo.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **MC-C1d: Monte Carlo phase C: propellant load and centre of mass.**
-  About 6 hours. After: MC-C1c. Goal: Spike first (1 h): the tank's mass
-  and the hub's centre-of-mass paths. Then the dispersions. Files:
-  `engine/monte_carlo.py`, `schema/scenario.py`. Tests:
-  `tests/test_monte_carlo.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **MC-C2: Monte Carlo phase C: custom outcomes.** About 4 hours. After:
-  MC-C1d. Goal: Spike first (30 min). `monte_carlo.outcomes`: any
-  recorded series of a spacecraft with a reduction (minimum, maximum,
-  maximum of the magnitude, final, mean), usable in requirements. Files:
-  `engine/monte_carlo_results.py`, `schema/scenario.py`. Tests:
-  `tests/test_monte_carlo_results.py`. Done when: the tests above pass;
-  the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **MC-C3: Monte Carlo phase C: convergence and more cases.** About 4
-  hours. After: MC-C2. Goal: Spike first (1 h): adding cases when
-  Basilisk numbers cases from 0 (`runInitialConditions`, or a second
-  batch merged by case number). The running estimate and bound against
-  the number of runs; "add M cases". Files: `engine/monte_carlo.py`,
-  `engine/monte_carlo_statistics.py`. Tests:
-  `tests/test_monte_carlo_statistics.py`. Done when: the tests above
-  pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated.
-
-- **MC-C4: Monte Carlo phase C: envelopes over time.** About 3 hours.
-  After: MC-C3. Goal: Spike first (30 min). Percentile bands of a
-  retained series over time (the thermal and operations batches first).
-  Files: `engine/monte_carlo_results.py`, `gui/monte_carlo_*`. Tests:
-  `tests/test_monte_carlo_results.py`. Done when: the tests above pass;
-  the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **MC-C5a: Monte Carlo phase C: other sampling, spike and engine.**
-  About 6 hours. After: MC-C4. Goal: Spike first (2 h): the app draws
-  the values (Latin hypercube) and gives them to Basilisk as initial
-  conditions. Then the engine. Files: `engine/monte_carlo.py`. Tests:
-  `tests/test_monte_carlo.py`: a stratified design covers each stratum
-  once. Done when: the tests above pass; the checks of `CLAUDE.md` pass;
-  golden files unchanged; CHANGELOG and decisions updated.
-
-- **MC-C5b: Monte Carlo phase C: other sampling, schema and app.** About
-  4 hours. After: MC-C5a. Goal: The sampling design in the scenario
-  (schema step) and on the Monte Carlo page; the docs. Files:
-  `schema/scenario.py`, `gui/monte_carlo_*`,
-  `docs/models/monte-carlo-statistics.md`. Tests:
-  `tests/test_migrations.py`; field editability. Done when: the tests
-  above pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated; phase C done.
-
 The transparency slices below come after every item above. They
 follow `docs/developer/transparency-design.md`; no slice needs a choice
 of the owner. A slice runs only when each slice in its "After:" is in
@@ -1134,6 +1054,19 @@ About 176 hours. Python overrides only from installed plugins (TR-5).
 
 ## Later
 
+- **Monte Carlo: an envelope for an orbit batch.** MC-C4 (decision
+  MC-50) gives the thermal and operations batches an envelope. The same
+  for an orbit batch's altitude and offsets.
+- **Monte Carlo: add cases and see the convergence in the window.**
+  MC-C3 (decision MC-49) adds `monte-carlo --add-cases` and the
+  convergence on the command line. An "Add cases..." command on Results ›
+  Monte Carlo and a plot of each requirement's estimate and bound
+  against the number of cases.
+- **Monte Carlo custom outcomes: the series from a list.** The Monte
+  Carlo page's Custom outcomes form takes a typed series name (decision
+  MC-48). A list of the series that the spacecraft records, to pick
+  from.
+
 Not for an unattended run: these wait until phase A is done and the
 owner has answered the plan's open questions.
 
@@ -1240,6 +1173,47 @@ owner has answered the plan's open questions.
   **Export...** writes the Copy JSON record (the trace and the series'
   lineage) to a `.json` file in a worker; Back is at the top of the
   panel.
+- **MC-C5b: Monte Carlo phase C: other sampling, schema and app.** Done
+  on `feat/mc-phase-c` at `7dae585` (2026-12-07, decision MC-52).
+  `monte_carlo.sampling` (schema 9, saved only when set), Sampling on
+  the Monte Carlo page. Phase C done. Golden files unchanged.
+- **MC-C5a: Monte Carlo phase C: other sampling, spike and engine.**
+  Done on `feat/mc-phase-c` at `5f128a4` (2026-12-07, decision MC-51).
+  A Latin hypercube gives the one-number uniform and normal dispersions
+  their values (`run_monte_carlo(..., sampling="latin_hypercube")`).
+  Golden files unchanged.
+- **MC-C4: Monte Carlo phase C: envelopes over time.** Done on
+  `feat/mc-phase-c` at `6c025ea` (2026-12-07, decision MC-50). A
+  thermal node and an operations profile have an `.envelope` series:
+  the runs' percentiles at each sample. Golden files unchanged.
+- **MC-C3: Monte Carlo phase C: convergence and more cases.** Done on
+  `feat/mc-phase-c` at `b404b6d` (2026-12-07, decision MC-49).
+  `monte-carlo --add-cases M` adds cases N to N + M - 1, each with its
+  own draws; the command line prints each requirement's convergence and
+  the runs to show it met. Golden files unchanged.
+- **MC-C1d: Monte Carlo phase C: propellant load and centre of mass.**
+  Done on `feat/mc-phase-c` at `ec45813` (2026-12-07, decision MC-47).
+  `propellant_mass_kg` sets the fuel tank's starting load;
+  `center_of_mass_b_m` offsets the hub's centre of mass. Golden files
+  unchanged.
+- **MC-C2: Monte Carlo phase C: custom outcomes.** Done on
+  `feat/mc-phase-c` at `ec45813` (2026-12-07, decision MC-48).
+  `monte_carlo.outcomes` reduces a recorded series to a per-run number,
+  usable in requirements. Golden files unchanged.
+- **MC-C1c: Monte Carlo phase C: reaction-wheel friction and bias.** Done
+  on `feat/mc-phase-c` at `c1541ad` (2026-12-07, decision MC-46).
+  `wheel_coulomb_friction` sets each wheel's `fCoulomb`;
+  `wheel_torque_bias` adds a torque to its command
+  (`engine/wheel_torque_bias.py`). Golden files unchanged.
+- **MC-C1b: Monte Carlo phase C: thruster force and misalignment.** Done
+  on `feat/mc-phase-c` at `118c895` (2026-12-07, decision MC-45).
+  `thruster_force_error` scales each thruster's `MaxThrust`;
+  `thruster_misalignment` turns its direction. Golden files unchanged.
+- **MC-C1a: Monte Carlo phase C: maneuver execution errors.** Done on
+  `feat/mc-phase-c` at `712de8b` (2026-12-07, decisions MC-42 to MC-44).
+  `burn_magnitude_error` and `burn_direction_error` act on each executed
+  maneuver and Lambert transfer; the Mission Sequence draws them from a
+  seed per run. Schema 9; golden files unchanged.
 - **PROJ-03: Project file: command line and ICD.** Done on `develop` at
   `06c989a` (2026-12-07, decisions PROJ-12 and PROJ-13).
   `spacemissionstudio project export` and `project import`; the ICD's

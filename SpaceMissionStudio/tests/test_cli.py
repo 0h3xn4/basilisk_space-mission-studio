@@ -1550,3 +1550,47 @@ def test_project_refusals_exit_with_1_and_write_nothing(tmp_path, capsys):
     assert cli.main(["project", "import", str(changed), str(target)]) == 1
     assert "does not match its SHA-256" in capsys.readouterr().err
     assert list(target.iterdir()) == []
+
+
+@pytest.mark.parametrize("argv, message", [
+    (["--summarize", "mc", "--add-cases", "2"], "--add-cases cannot go with it"),
+    (["scenario.json", "--add-cases", "2", "--runs", "4"], "--runs cannot go with it"),
+    (["scenario.json", "--add-cases", "2", "--case", "0"], "--case cannot go with it"),
+    (["scenario.json", "--add-cases", "2", "--overwrite"], "--overwrite cannot go with it"),
+])
+def test_add_cases_with_flags_that_do_not_go_with_it_is_a_usage_error(tmp_path, capsys, monkeypatch, argv, message):
+    """--add-cases (decision MC-49) adds to the batch in --archive-dir: a
+    batch size or one case is a usage error (2), said before anything is read."""
+    work = tmp_path / "work"
+    work.mkdir()
+    monkeypatch.chdir(work)
+    assert cli.main(["monte-carlo"] + argv) == 2
+    assert message in capsys.readouterr().err
+    assert not any(work.iterdir())
+
+
+@pytest.mark.requires_basilisk
+def test_add_cases_grows_the_batch_and_prints_the_convergence(tmp_path, capsys):
+    """Monte Carlo plan C3 (decision MC-49): --add-cases 2 runs cases 2 and 3
+    of the two-case batch in --archive-dir, prints the bigger batch with
+    the convergence of its requirement (now shown met), and leaves the scenario file as it
+    was. A folder without a batch is refused (1)."""
+    from spacemissionstudio.engine import monte_carlo_results
+
+    path = tmp_path / "scenario.json"
+    _write_monte_carlo_scenario(path, [{"name": "R-ALT", "spacecraft": "sat-1", "outcome": "lowest_altitude",
+                                        "at_least": 0.0, "confidence": 0.9, "max_probability": 0.5}])  # [km]
+    before = path.read_bytes()
+    archive = tmp_path / "mc"
+    # Two cases bound the probability at 0.68 (> 0.5, exit 5); four at 0.44: shown met.
+    assert cli.main(["monte-carlo", str(path), "--archive-dir", str(archive)]) == cli.EXIT_CHECK_FAILED
+    capsys.readouterr()
+    rc = cli.main(["monte-carlo", str(path), "--archive-dir", str(archive), "--add-cases", "2"])
+    out, err = capsys.readouterr()
+    assert rc == 0, err
+    assert "Adding 2 case(s) to the batch of 2" in out and "Convergence" in out and "Runs to show met" in out
+    assert "All 4 run(s) succeeded." in out
+    assert monte_carlo_results.load(archive).runs == [0, 1, 2, 3]
+    assert path.read_bytes() == before
+    assert cli.main(["monte-carlo", str(path), "--archive-dir", str(tmp_path / "none"), "--add-cases", "1"]) == 1
+    assert "no Monte Carlo batch" in capsys.readouterr().err

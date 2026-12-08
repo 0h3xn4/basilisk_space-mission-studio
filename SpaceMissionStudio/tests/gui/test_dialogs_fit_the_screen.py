@@ -157,6 +157,10 @@ _FACTORIES = {
         "spacemissionstudio.gui.monte_carlo_editor")._RequirementEditorDialog(
             ["sat-1"], importlib.import_module("spacemissionstudio.schema").MonteCarloRequirementConfig(
                 "R-1", "sat-1", "lowest_altitude")),
+    "monte_carlo_editor._OutcomeEditorDialog": lambda _p: importlib.import_module(
+        "spacemissionstudio.gui.monte_carlo_editor")._OutcomeEditorDialog(
+            ["sat-1"], importlib.import_module("spacemissionstudio.schema.scenario").MonteCarloOutcomeConfig(
+                "peak_rate", "sat-1", "body_rate_omega_BN_B", "maximum_magnitude")),
     "startup_fetch_dialog.StartupFetchDialog": _simple("startup_fetch_dialog", "StartupFetchDialog"),
     "sensor_actuator_editor._ItemEditorDialog": _sensor_dialog,
     "facet_editor.BoxFacetDialog": _simple("facet_editor", "BoxFacetDialog"),

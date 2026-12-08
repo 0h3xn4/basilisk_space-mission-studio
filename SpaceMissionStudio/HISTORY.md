@@ -24222,3 +24222,239 @@ sheets of a deep trace, a real run of template 01 in the worker, and
 cancel and refusal. Slice TR-R1b-17 waits: its how-to page,
 `docs/user-manual/trace-a-number.md`, comes with TR-R1a-28, which is not
 on `develop` yet.
+
+## Monte Carlo phase C, MC-C1a: maneuver execution errors (2026-12-07)
+
+On branch `feat/mc-phase-c` from `develop` at `b266037`. The second
+dispersion of phase C by the owner's order (MC-36): the execution
+errors of the Mission Sequence's impulsive and Lambert burns. The work
+ran without questions; `docs/DECISIONS.md` records each choice as MC-42
+to MC-44.
+
+**The spike** (plan §6.2). Basilisk's Monte Carlo Controller sets each
+drawn value on the simulation object once, before the run, through a
+path of attributes and calls. A burn is a command of the Mission
+Sequence: the Controller cannot reach it, and a burn inside a `while`
+runs a number of times that nobody knows before the run. So the
+Controller now draws one seed per run and quantity, as it draws a
+model's `RNGSeed`, and the Mission Sequence draws each executed burn's
+errors from that seed (`engine/burn_errors.py`). The seed sits in
+`run<N>.json` with the other draws, so the batch seed and Run This Case
+give the same errors again.
+
+**What was built.** Two quantities per spacecraft:
+`burn_magnitude_error` (a percentage of the commanded delta-V, normal or
+uniform) and `burn_direction_error` (a normal turn about each of the two
+axes across the burn, 1-sigma in degrees). Both act on every executed
+`maneuver` and `lambert_transfer` of the spacecraft; a Lambert transfer
+is solved from the true state and then flown with the error. The drawn
+values a run shows are the errors of each burn it executed ("sat-1 burn
+2 direction error [deg]"), taken from the run's retained data, not the
+seeds. A scenario whose spacecraft has no enabled burn, or that has two
+errors of one kind for one spacecraft, is refused with the reason. A
+normal magnitude error is held at -100 % or above, so no burn turns
+round. A plain run, and a batch without a burn error, fly every burn as
+before; no golden file changed.
+
+**A trap avoided.** The existing Lambert test drives
+`MissionEngine._run_lambert_transfer` with a stand-in engine object that
+has only a `service`. A first version called a new method on the engine
+and would have broken it; the hook is now a module function,
+`executed_delta_v(service, ...)`, which reads `service.burn_errors` when
+it is there.
+
+**Schema 9.** The migration from 8 only sets the version. The 47
+templates change only on their `schema_version` line; the 94 hashes in
+`tests/data/scenario_hashes.json` were recorded again, and each template
+at version 9 with the version set back to 8 gives its recorded version 8
+hashes. `docs/changes.md` says why. The later items of phase C go into
+the same version while it is not released (MC-43).
+
+**Measured.** A one-run batch whose magnitude error can only be +10 %
+flies what a plain run with an 11 m/s burn in place of 10 m/s flies, to
+1e-6 m at every kept sample; without the error the runs are 59.8 m apart
+a minute after the burn. A seeded batch of three runs with two burns
+each gives the same twelve errors and positions twice, other errors
+with another seed, and each case runs again to 1e-6 m.
+
+## Monte Carlo phase C, MC-C1b: thruster force and misalignment (2026-12-07)
+
+On branch `feat/mc-phase-c`. Decision MC-45; the spike is §6.3 of the
+Monte Carlo plan.
+
+The spike read the Basilisk source first. Basilisk's thruster
+effector holds shared pointers to the factory's own `THRSimConfig`
+objects, so the Controller can set `thrusterData[i].MaxThrust` and
+`thrDir_B` before a run and the run flies those values. A short script
+set them through the Controller's own `applyModification` and read them
+back from the effector and the factory.
+
+Two traps shaped the design. Basilisk's `thrusterMagDisp`, the field made
+for thrust dispersions, scales the force but not the mass flow of the
+fuel tank, so a 10 % stronger thruster would get 10 % more impulse from
+the same propellant. The app scales `MaxThrust` instead. And Basilisk's
+thruster direction dispersion takes its turn axis from a random vector
+of the positive octant, so its misalignments lean one way. The app turns
+the direction about the two axes across it, as for the burn errors.
+
+Each thruster draws its own errors once per run. The flight software
+keeps the nominal values. A spacecraft whose thrusters do not fly, and a
+force error on blow-down thrusters, are refused. On template 11 a
+seeded batch of two cases with eight thrusters gives the same sixteen
+drawn values twice, flies the same, and each case runs again to 1e-6 m.
+
+## Monte Carlo phase C, MC-C1c: reaction-wheel friction and torque bias (2026-12-07)
+
+On branch `feat/mc-phase-c`. Decision MC-46; the spike is §6.4 of the
+Monte Carlo plan.
+
+The friction went the same way as the thrusters: the wheel effector
+holds the factory's own wheel objects, so the Controller sets each
+wheel's `fCoulomb` and the run flies it.
+
+The bias was the harder half. Basilisk's wheel has no torque bias, so the
+app now puts a small module between the wheel command and the wheels, as
+it did for the density. Its first version had a quiet bug, which its own
+test found: a Basilisk message reader in Python hands back the source
+message's own payload, so adding the bias to it changed the flight
+software's command too, and the bias came out as zero in the comparison.
+The module now writes a fresh payload, and the test checks that the
+command stays as the flight software wrote it while the wheels apply the
+command plus the bias.
+
+On template 07, a seeded batch of two cases with three wheels gives the
+same six drawn values twice, each case runs again to 1e-6 m, and the
+wheel speeds of a case differ from the nominal run's.
+
+## Monte Carlo phase C, MC-C1d: propellant load and centre of mass (2026-12-07)
+
+On branch `feat/mc-phase-c`. Decision MC-47; the spike is §6.5 of the
+Monte Carlo plan. This completes item C1: five kinds of dispersion in
+five slices.
+
+The centre of mass was a one-line path: the service already sets
+`hub.r_BcB_B` from the scenario, so the Controller sets the same
+attribute with an offset drawn around it. The propellant took a small
+detour. Basilisk's `FuelTank` keeps its tank model where Python cannot
+reach it, and a SWIG proxy refuses new attributes, so the model is now
+handed back through an optional argument of `build_fuel_tank` and kept
+on the spacecraft's handle. Existing callers, tests included, did not
+change.
+
+On template 17, a batch whose load can only be 0.8 kg starts its run
+with 0.8 kg in the tank (the configured load is 0.5 kg), and the tank
+drains from there. On template 11, the drawn offset is added to the
+configured centre of mass, a seeded batch draws it again, and the
+attitude of a case differs from the nominal run.
+
+## Monte Carlo phase C, MC-C2: custom outcomes (2026-12-07)
+
+On branch `feat/mc-phase-c`. Decision MC-48; the spike is §6.6 of the
+Monte Carlo plan.
+
+A batch used to judge its runs only on the figures of the Overview. Now
+`monte_carlo.outcomes` turns any recorded series of a spacecraft into an
+outcome: the largest wheel speed vector, the final body rate about x,
+the mean of a temperature. The reduction runs where the built-in
+outcomes are computed, so the new values travel through the summary,
+the Runs table, the statistics and the requirements without a change of
+format.
+
+One trap was in the GUI. The requirement form filled its outcome list
+with the built-in outcomes and selected the saved one by index, falling
+back to the first. A requirement on a custom outcome would have opened as
+"run length" and been saved so. The form now keeps an outcome it does
+not know, labelled "(custom outcome)", and a test checks the round trip.
+
+On template 07, a two-run batch with two custom outcomes keeps both per
+run; each equals the same reduction of the case run again, and a
+requirement on the wheel speed is judged in rad/s.
+
+## Monte Carlo phase C: custom outcomes on the Monte Carlo page (2026-12-07)
+
+On branch `feat/mc-phase-c`, after the merge of `develop`. Decision
+MC-48, revised.
+
+CI found what the slice had left: the field tests ask every field of the
+scenario file for a widget or a reason, and `monte_carlo.outcomes` had
+neither. Worse, the Monte Carlo page wrote its settings without the
+outcomes. An edit on the page dropped the outcomes that the JSON page
+had written. The page now has a **Custom outcomes** list beside the
+requirements, with the same Add, Remove and form. The requirement form
+offers each custom outcome by name. The series is typed: the series of
+a run are known only when the run is built.
+
+The writing check also failed on the User Manual and the Monte Carlo
+plan (long sentences and paragraphs from the C1 and C2 spikes). They are
+split; the content is the same.
+
+## Monte Carlo phase C, MC-C3: convergence and more cases (2026-12-07)
+
+On branch `feat/mc-phase-c`. Decision MC-49; the spike is §6.7 of the
+Monte Carlo plan.
+
+A batch that was too small to show a requirement met had to run again
+from the start, with more cases. Now `monte-carlo --add-cases M` grows
+it. The spike found that Basilisk seeds each case from its index alone.
+So a Controller that numbers its cases from N draws, for case N + i,
+exactly what a bigger batch draws for it. A test runs two cases, adds
+two, and compares the four with a batch of four in one go: the same
+draws, the same summary, with Basilisk's seeding and with a batch seed.
+
+One trap was in Basilisk: `executeSimulations` empties its archive
+folder before it starts. The added cases therefore run in a hidden
+folder inside the batch folder and move in afterwards. Another: the
+Controller reports a failed case by its loop position when it runs the
+cases one by one, but by the case index from a pool of processes.
+
+The command line now prints the convergence of each requirement: the
+estimate and the bound after a quarter, a half, three quarters and all
+of the cases, and the runs needed to show it met.
+
+## Monte Carlo phase C, MC-C4: envelopes over time (2026-12-07)
+
+On branch `feat/mc-phase-c`. Decision MC-50; the spike is §6.8 of the
+Monte Carlo plan.
+
+The thermal and operations batches plotted every run and a band of the
+mean plus and minus three standard deviations. The band assumes
+nothing, so it says nothing about how many runs are where. The new
+envelope does: at each sample, the runs' percentiles, with the same
+percentiles and the same method as the Statistics tab.
+
+The spike found that the summary already keeps every run's series on
+one time grid. So the envelope is computed when the batch is read, and
+the summary format does not change. The orbit batch waits: its series
+list is fixed by a test, and the slice names the thermal and operations
+batches first.
+
+## Monte Carlo phase C, MC-C5a: other sampling, spike and engine (2026-12-07)
+
+On branch `feat/mc-phase-c`. Decision MC-51; the spike is §6.9 of the
+Monte Carlo plan.
+
+The backlog item planned that the app would draw the values and hand
+them to Basilisk as initial conditions. The spike found a simpler way.
+Basilisk calls the creation function first and passes the simulation to
+each dispersion after that. So the creation function notes the case
+index, and a wrapper dispersion takes the case's value from a Latin
+hypercube design. The Controller, the `run<N>.json` files and running
+one case again stay as they are.
+
+The design comes from the batch seed alone, so each worker process
+computes the same one. A test runs five cases with a uniform dry mass:
+one case falls in each fifth of the range. Cases cannot be added to a
+designed batch, because its strata are for its own number of runs.
+
+## Monte Carlo phase C, MC-C5b: other sampling, schema and app (2026-12-07)
+
+On branch `feat/mc-phase-c`. Decision MC-52. Phase C is done with it.
+
+`monte_carlo.sampling` puts the Latin hypercube of MC-C5a in the
+scenario, on the Monte Carlo page and in the command line's output. The
+backlog item asked for a schema step. But version 9 is not released yet,
+so the field joins it, as the custom outcomes did. A file without the key
+opens as before and keeps its hash, and a migration test checks it.
+
+The model page now says what the design does not change: the bounds of
+a requirement still treat the runs as independent draws.

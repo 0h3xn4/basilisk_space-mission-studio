@@ -252,14 +252,16 @@ register(
           ("Each successful run's value of one outcome, in its unit (a run without it is left out)",
            "The percentiles to show, monte_carlo.percentiles [%]"),
           ("The Statistics table of Results > Monte Carlo: each outcome's percentiles, in its unit",
-           "The batch report's outcome statistics and the command line's table"),
+           "The batch report's outcome statistics and the command line's table",
+           "A thermal or operations batch's envelope series: the runs' percentiles at each sample"),
           ("The runs are all that is described: a percentile of these N runs, not a bound on the distribution "
            "they were drawn from. With few runs a 1st or 99th percentile is the minimum or maximum, or "
            "between the two most extreme runs.",),
           ("R. J. Hyndman and Y. Fan, Sample quantiles in statistical packages, The American Statistician 50(4), "
            "1996, pp. 361-365, definition 7.", "NumPy reference, numpy.percentile: the method argument."),
           ("tests/test_monte_carlo_statistics.py::test_the_percentiles_are_numpys_by_the_method",
-           "tests/test_monte_carlo_statistics.py::test_a_batch_reads_with_the_choices_it_was_run_with"),
+           "tests/test_monte_carlo_statistics.py::test_a_batch_reads_with_the_choices_it_was_run_with",
+           "tests/test_monte_carlo_results.py::test_the_envelope_is_the_runs_percentiles_at_each_sample"),
           "monte_carlo"),
 )
 

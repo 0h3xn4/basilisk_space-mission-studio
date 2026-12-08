@@ -2804,6 +2804,18 @@ The summary of the batch and its provenance (`archive.provenance.json`,
 `monte_carlo_seed`) record the seed. The line under the title of the
 **Monte Carlo** view names it.
 
+**Sampling.**
+
+| Sampling | Values |
+|---|---|
+| **Random** | Each run draws each value at random, as Basilisk does |
+| **Latin hypercube** | The runs share the range of each one-number uniform or normal dispersion: one run in each equal part. A small batch then covers each range evenly. The dry mass, the coefficients, the density scale and the propellant load use it. The other dispersions stay random |
+
+The batch seed also sets the Latin hypercube. Cases cannot be added to
+a Latin hypercube batch (`--add-cases`): its parts are for its own
+number of runs. The provenance records the sampling
+(`monte_carlo_settings`).
+
 A Monte Carlo run saves each run in the archive folder on the **Run**
 page of the **Run** area. Set the folder with **Browse...**. The app
 remembers it for each scenario. If you leave it empty, **Run** asks for
@@ -2904,6 +2916,12 @@ bound)". The band uses no distribution, so it tells nothing about the
 probability of a value. For a probability, use the **Statistics** tab, a
 requirement or the **Node limits** tab.
 
+The **envelope** plot of a node or a profile gives the percentiles of
+the runs at each step. These are the percentiles of the **Statistics**
+tab: P1, P5, P50, P95 and P99 by default. P5 at a time is the value
+that 5 % of the runs were at or below then. The envelope tells what
+these runs did, not what another run will do.
+
 **Checks that the batch is the one you mean.**
 
 - A dispersion of the dry mass, the drag coefficient or the SRP
@@ -2923,6 +2941,18 @@ requirement or the **Node limits** tab.
 **Requirements.** Under the dispersions on the **Monte Carlo** page,
 **Requirements** lists limits on one outcome of each run. An example is
 "the lowest altitude of sat-1 at least 400 km".
+
+**Custom outcomes.** Under the dispersions, **Custom outcomes** lists
+outcomes of your own. Each one reduces a recorded series of a spacecraft
+(for example `rw_speeds`) to one number per run. Click **Add outcome**.
+Then set the name, the spacecraft, the series and the reduction. Set
+the column if the series has several.
+
+The reductions are the
+minimum, the maximum, the mean, the final value (each of one column)
+and the largest length of the vector (all columns). The Runs table
+shows each outcome by its name. A requirement's **Outcome** list shows
+it as "(custom outcome)". See `docs/user-manual/monte-carlo.md`.
 
 1. Click **Add requirement**.
    The app adds a requirement and opens its form.
@@ -2975,6 +3005,7 @@ not shown met. Status 3, a failed run, comes first.
 | Add `--report report.md` (or `.json`) | Writes the report |
 | Add `--csv runs.csv` | Writes the Runs table of the first spacecraft, with `runs.csv.provenance.json` beside it |
 | Add `--runs 200` and `--processes 8` | Changes the number of runs and of processes for this batch only. The scenario file does not change. The `archive.provenance.json` of the batch records the value of the file and the value used (`monte_carlo_settings`) |
+| Add `--add-cases 50` | Adds 50 cases to the batch in `--archive-dir`. The batch must be of the same scenario, unchanged. Each new case draws what a bigger batch draws for it, so the result is the batch that one run of all the cases gives. `archive.provenance.json` lists each addition (`added_cases`). Not with `--runs`, `--case` or `--overwrite` |
 | `spacemissionstudio monte-carlo --summarize mc_results` | Runs nothing. It prints an earlier batch as above, and writes its Runs table to `monte_carlo_runs.csv` (or the `--csv` file). With `--report`, it writes its report. Nothing in the folder changes. It exits with 5 when a requirement is not shown met, as after the batch, and with 1 for a folder without a batch |
 
 **Run one case again.**
@@ -3029,6 +3060,14 @@ full atmosphere):
 | `angular_rate_bn_b` | starting body rate, each axis [°/s], on top of the configured rate | normal, uniform |
 | `drag_coeff`, `srp_coeff` | the drag or radiation-pressure coefficient | uniform, normal |
 | `density_scale` | a scale on the atmospheric density that drag reads (no unit; 1 is the model's own density): one draw per run, for every spacecraft with drag | uniform, normal |
+| `burn_magnitude_error` | the size of each burn of the spacecraft in the Mission Sequence (`maneuver`, `lambert_transfer`), as % of the commanded delta-V, added to it: drawn again for each burn | normal, uniform |
+| `burn_direction_error` | the direction of each burn of the spacecraft: a turn about each of the two axes across the commanded direction, 1-sigma [°]: drawn again for each burn | normal (1-sigma) |
+| `thruster_force_error` | the maximum thrust of each thruster of the spacecraft, as % added to it: each thruster draws its own, once per run | normal, uniform |
+| `thruster_misalignment` | the direction of each thruster of the spacecraft: a turn about each of the two axes across it, 1-sigma [°]: each thruster draws its own, once per run | normal (1-sigma) |
+| `wheel_coulomb_friction` | the Coulomb friction torque of each reaction wheel of the spacecraft [N·m], in place of its configured `fCoulomb`: each wheel draws its own, once per run | normal, uniform |
+| `wheel_torque_bias` | a constant torque [N·m] added to each reaction wheel's commanded torque: each wheel draws its own, once per run | normal, uniform |
+| `propellant_mass_kg` | the propellant in the spacecraft's fuel tank at the start [kg], from 0 to the tank's capacity | uniform, normal |
+| `center_of_mass_b_m` | the hub's centre of mass, each axis [m], on top of the configured one | normal, uniform |
 
 The rules:
 
@@ -3045,6 +3084,33 @@ The rules:
   model and with facets. It needs at least one spacecraft with drag. A
   scenario has one density scale at most.
 - A scale cannot be below 0. A normal draw stays at 0 or above.
+- A burn error needs an enabled `maneuver` or `lambert_transfer` of its
+  spacecraft in the Mission Sequence. A spacecraft has one error of each
+  kind at most. A magnitude error cannot be below -100 % (no burn); a
+  normal draw stays at -100 % or above. A Lambert transfer is solved
+  from the true state, then flown with the error.
+- A thruster error needs thrusters that fly: thruster actuators with a
+  flight software mode, and momentum dumping when the spacecraft also
+  has reaction wheels. The flight software keeps the nominal values, as
+  it would on a real spacecraft. A force error changes the force and the
+  propellant flow together. A thruster with `thrBlowDownCoeff` cannot
+  take a force error. The Runs table shows "sat-1 thruster thr-1 force
+  error [%]" and "sat-1 thruster thr-1 misalignment [deg]".
+- A wheel error needs reaction wheels that fly (reaction wheel
+  actuators with a flight software mode). A friction cannot be below 0;
+  a bias can. The wheels still apply their own torque limit to the
+  biased command. The Runs table shows "sat-1 wheel rw-1 Coulomb
+  friction [N*m]" and "sat-1 wheel rw-1 torque bias [N*m]".
+- The propellant load needs a fuel tank whose thrusters fly. It stays
+  from 0 to the tank's capacity; a normal draw without bounds is held
+  there. The station-keeping and constant-thrust propellant does not
+  vary. A new one starts at the tank's own load.
+- The centre of mass needs full attitude simulation. The flight software
+  does not use it, so it does not change.
+- The Runs table shows the error of each executed burn. The burns have
+  numbers in the order of the run: "sat-1 burn 1 magnitude error [%]",
+  "sat-1 burn 1 direction error [deg]". A run that fails before a burn
+  has no value for it.
 
 ## 11. Common questions and problems
 

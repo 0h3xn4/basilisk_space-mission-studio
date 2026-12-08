@@ -159,6 +159,17 @@ _ASSIGNMENT_ATTRIBUTES = {"thrust_n": "thrustN", "isp_s": "ispS"}
 # 1e-13 m/s there; one dynamics step changes it by of order 1 m/s in LEO.
 _APSIS_AT_START_M_S = 1.0e-6  # [m/s]
 
+def executed_delta_v(service, spacecraft_name: str, delta_v_n, path: str) -> np.ndarray:
+    """[m/s] the delta-V a burn executes for the commanded ``delta_v_n``
+    [m/s] (inertial frame): with the spacecraft's execution errors when a
+    Monte Carlo run disperses them (``service.burn_errors``, set by
+    ``engine.monte_carlo``; decision MC-42), else as commanded."""
+    errors = getattr(service, "burn_errors", None) or {}
+    if spacecraft_name not in errors:
+        return np.asarray(delta_v_n, dtype=float)
+    return errors[spacecraft_name].apply(delta_v_n, path)
+
+
 class MissionEngineError(Exception):
     """Raised when a mission_sequence command fails to build or execute --
     always names the specific command (its path within mission_sequence,
@@ -608,7 +619,7 @@ class MissionEngine:
             axis1, axis2, axis3 = basis(r_bn_n, v_bn_n)
             delta_v_n = delta_v_m_s[0] * axis1 + delta_v_m_s[1] * axis2 + delta_v_m_s[2] * axis3
 
-        vel_ref.setState(v_bn_n + delta_v_n)
+        vel_ref.setState(v_bn_n + executed_delta_v(self.service, spacecraft_name, delta_v_n, path))
 
     # -- lambert_transfer ----------------------------------------------------
 
@@ -728,7 +739,7 @@ class MissionEngine:
             )
 
         delta_v_n = np.array(dv_rec.dvInrtlCmd)[-1]
-        vel_ref.setState(v_bn_n + delta_v_n)
+        vel_ref.setState(v_bn_n + executed_delta_v(self.service, spacecraft_name, delta_v_n, path))
 
     # -- assignment ----------------------------------------------------------
 

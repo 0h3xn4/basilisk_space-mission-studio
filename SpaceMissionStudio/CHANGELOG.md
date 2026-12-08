@@ -90,6 +90,58 @@ that 2.21.0 saves.
   line, `budgets --pointing --run N` does the same for a saved run, as
   text or, with `--csv`, as CSV. This completes scope C of the pointing
   budget; the Monte Carlo view (scope D) comes later.
+- **Latin hypercube sampling in the Monte Carlo engine** (MC-C5a). A
+  batch can now spread its one-number dispersions (dry mass,
+  coefficients, density scale, propellant load) over a Latin hypercube
+  instead of drawing them at random, so even a small batch covers each
+  range evenly. Pick **Sampling › Latin hypercube** on the Monte Carlo
+  page, or set `monte_carlo.sampling` to `latin_hypercube` (MC-C5b).
+  Files without the setting keep random draws and their hash.
+- **Percentile envelopes for thermal and operations batches** (MC-C4).
+  Next to the mean and its band, Results › Monte Carlo now plots an
+  envelope for each node or profile: the runs' P1, P5, P50, P95 and P99
+  at every step (whatever percentiles the batch shows). It tells you at
+  a glance how the hottest five percent of runs evolve over an orbit.
+- **Grow a Monte Carlo batch, and watch it converge** (MC-C3).
+  `monte-carlo SCENARIO --archive-dir DIR --add-cases 50` adds 50 cases
+  to an existing batch. Each new case draws exactly what it would have
+  drawn in one bigger batch, so you can start small and add runs until
+  a requirement is shown met. The command also prints how each
+  requirement's estimate and bound settle as cases are added, and how
+  many runs it would take to show the requirement met.
+- **Your own Monte Carlo outcomes** (MC-C2). `monte_carlo.outcomes`
+  turns any recorded series of a spacecraft into a per-run number: its
+  minimum, maximum, mean, final value, or the largest length of the
+  vector. Name it, and it shows up in the Runs table and can carry a
+  requirement, for example "the peak wheel speed stays under 600 rad/s".
+  The Monte Carlo page has a **Custom outcomes** list to add, edit and
+  remove them, and a requirement's Outcome list offers each one.
+- **The propellant load and the centre of mass can vary in a Monte Carlo
+  batch** (MC-C1d). `propellant_mass_kg` draws the fuel tank's starting
+  load between empty and full, and `center_of_mass_b_m` moves the hub's
+  centre of mass around its configured place. A new propellant
+  dispersion starts at the tank's own load, so it never empties the tank
+  by surprise.
+- **Reaction wheels get friction and a torque bias in a Monte Carlo
+  batch** (MC-C1c). `wheel_coulomb_friction` sets each wheel's Coulomb
+  friction and `wheel_torque_bias` adds a steady torque to each wheel's
+  command, every wheel with its own draw. The flight software never sees
+  the bias; the wheels feel it and still respect their torque limit.
+- **Thrusters can be stronger, weaker or crooked in a Monte Carlo
+  batch** (MC-C1b). `thruster_force_error` and `thruster_misalignment`
+  give each thruster of a spacecraft its own error, once per run. The
+  force error scales the thrust and the propellant flow together, and the
+  flight software keeps flying on the nominal values, as it would in
+  orbit. The Runs table has a column per thruster.
+- **Burns can miss in a Monte Carlo batch** (MC-C1a). Two new
+  dispersions, `burn_magnitude_error` (a percentage of the commanded
+  delta-V) and `burn_direction_error` (a pointing error in degrees), give
+  every maneuver and Lambert transfer of a spacecraft its own execution
+  error, drawn afresh for each burn the run flies, loops included. The
+  Runs table lists each burn's error, the batch seed reproduces them,
+  and Run This Case flies a case with exactly the errors it had. The
+  scenario file moves to schema version 9; older files open unchanged,
+  and the templates change only in their version line.
 - **The PDF editions come with each release** (REL-PDF-01). The release
   workflow now attaches the 22 PDFs of `docs/pdf/` of the tagged commit
   to the GitHub release, with their checksums in `SHA256SUMS-linux` and

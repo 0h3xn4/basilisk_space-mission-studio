@@ -1377,3 +1377,735 @@ def test_a_batch_with_an_untouched_new_dry_mass_dispersion_runs(tmp_path):
     assert run_monte_carlo(scenario, scenario.monte_carlo, tmp_path) == []
     batch = mcr.load(tmp_path)
     assert batch.drawn[0][f"{name} dry mass [kg]"] == pytest.approx(150.0)
+
+
+# -- Maneuver execution errors (Monte Carlo plan C1, decisions MC-42 to MC-44) --
+
+
+def _with_burns(num_runs=1, burns=1, **monte_carlo):
+    """A 3-minute run of sat-1 with ``burns`` maneuvers of 10 m/s along the
+    velocity, each after a minute of flight, and the given batch settings."""
+    scenario = _short(_scenario(), duration_s=60.0 * (burns + 1), num_runs=num_runs, **monte_carlo)
+    sequence = [Command(kind="propagate", params={"duration_days": 60.0 / 86400.0})]  # [day]
+    for _ in range(burns):
+        sequence += [Command(kind="maneuver", params={"spacecraft": "sat-1", "delta_v_m_s": [10.0, 0.0, 0.0],
+                                                      "frame": "vnb"}),
+                     Command(kind="propagate", params={"duration_days": 60.0 / 86400.0})]  # [day]
+    scenario.mission_sequence = sequence
+    return scenario
+
+
+def test_the_burn_errors_turn_and_scale_the_commanded_delta_v():
+    """engine.burn_errors: a magnitude error of +10 % makes a burn 10 %
+    larger; a direction error turns it by the angle it records and keeps
+    its size; one seed draws the same errors again; a zero burn stays zero
+    and still takes its draws, so the next burn keeps its own."""
+    import numpy as np
+
+    from spacemissionstudio.engine.burn_errors import BurnErrors
+
+    magnitude = DispersionConfig("sat-1", "burn_magnitude_error", "uniform", bounds=[10.0, 10.0])
+    direction = DispersionConfig("sat-1", "burn_direction_error", "normal", std_deviation=2.0)
+
+    def errors(seed):
+        made = BurnErrors("sat-1", magnitude, direction)
+        made.magnitude_seed, made.direction_seed = seed, seed + 1
+        return made
+
+    first = errors(7)
+    commanded = np.array([3.0, -4.0, 12.0])  # [m/s]
+    executed = first.apply(commanded, "mission_sequence[1]")
+    assert np.linalg.norm(executed) == pytest.approx(1.1 * 13.0, rel=1e-12)  # [m/s]
+    angle = math.degrees(math.acos(np.dot(executed, commanded) / np.linalg.norm(executed) / 13.0))
+    entry = first.applied[0]
+    assert entry["direction_error_deg"] == pytest.approx(angle, abs=1e-9) and 0.0 < angle < 10.0
+    assert entry["magnitude_error_pct"] == 10.0 and entry["command"] == "mission_sequence[1]"
+    assert entry["commanded_m_s"] == commanded.tolist() and entry["executed_m_s"] == executed.tolist()
+
+    again = errors(7)
+    assert again.apply(commanded).tolist() == executed.tolist()
+    skipped = errors(7)
+    assert skipped.apply(np.zeros(3)).tolist() == [0.0, 0.0, 0.0]
+    second = first.apply(commanded)
+    assert skipped.apply(commanded).tolist() == second.tolist()  # the second burn's draws are the same
+    assert first.drawn() == {"sat-1 burn 1 magnitude error [%]": 10.0,
+                             "sat-1 burn 1 direction error [deg]": entry["direction_error_deg"],
+                             "sat-1 burn 2 magnitude error [%]": 10.0,
+                             "sat-1 burn 2 direction error [deg]": first.applied[1]["direction_error_deg"]}
+    only_magnitude = BurnErrors("sat-1", magnitude)
+    only_magnitude.magnitude_seed = 3
+    assert only_magnitude.apply(commanded).tolist() == (commanded * 1.1).tolist()
+    assert list(only_magnitude.drawn()) == ["sat-1 burn 1 magnitude error [%]"]
+
+
+def test_a_normal_magnitude_error_does_not_turn_a_burn_round():
+    """Without bounds, a normal magnitude error is held at -100 % or above:
+    a mean of -90 % with a 1-sigma of 50 % would otherwise reverse many
+    burns. With bounds, the draw stays inside them."""
+    import numpy as np
+
+    from spacemissionstudio.engine.burn_errors import BurnErrors
+
+    errors = BurnErrors("sat-1", DispersionConfig("sat-1", "burn_magnitude_error", "normal", mean=-90.0,
+                                                  std_deviation=50.0))
+    errors.magnitude_seed = 11
+    for _ in range(200):
+        assert np.dot(errors.apply([1.0, 0.0, 0.0]), [1.0, 0.0, 0.0]) >= 0.0
+    assert min(entry["magnitude_error_pct"] for entry in errors.applied) == -100.0
+    bounded = BurnErrors("sat-1", DispersionConfig("sat-1", "burn_magnitude_error", "normal", mean=0.0,
+                                                   std_deviation=5.0, bounds=[-1.0, 1.0]))
+    bounded.magnitude_seed = 11
+    for _ in range(50):
+        bounded.apply([1.0, 0.0, 0.0])
+    values = [entry["magnitude_error_pct"] for entry in bounded.applied]
+    assert min(values) == -1.0 and max(values) == 1.0
+
+
+def test_a_drawn_magnitude_error_reaches_the_burn_of_the_run(tmp_path):
+    """The Controller's draw reaches the Mission Sequence's burn: a 1-run
+    batch whose magnitude error can only be +10 % flies what a plain run
+    with an 11 m/s burn flies, to 1e-6 m at every kept sample. The summary
+    keeps the burn's drawn error under its label."""
+    import numpy as np
+
+    from spacemissionstudio.engine import monte_carlo
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+    from spacemissionstudio.engine.mission_engine import MissionEngine
+
+    scenario = _with_burns()
+    scenario.monte_carlo.dispersions = [DispersionConfig("sat-1", "burn_magnitude_error", "uniform",
+                                                         bounds=[10.0, 10.0])]
+    scenario.validate()
+    assert monte_carlo.run_monte_carlo(scenario, scenario.monte_carlo, tmp_path / "batch") == []
+    batch = mcr.load(tmp_path / "batch")
+    assert batch.drawn == [{"sat-1 burn 1 magnitude error [%]": 10.0}]
+
+    plain = _with_burns()
+    plain.mission_sequence[1].params["delta_v_m_s"] = [11.0, 0.0, 0.0]  # [m/s]
+    result, _summary = MissionEngine(plain).run()
+    position = _position_at_kept_samples(result, "sat-1", batch.time_s)
+    assert np.max(np.abs(position - batch.positions["sat-1"][0])) <= 1e-6  # [m]
+    nominal, _summary = MissionEngine(_with_burns()).run()
+    assert np.max(np.abs(_position_at_kept_samples(nominal, "sat-1", batch.time_s) - position)) > 50.0  # [m] 1 m/s for 60 s
+
+
+def test_the_burn_errors_reach_a_lambert_transfer():
+    """A lambert_transfer executes its solved delta-V with the errors: +10 %
+    on its size and turned by the recorded angle. Without errors it
+    executes the solution as before."""
+    from types import SimpleNamespace
+
+    import numpy as np
+    from Basilisk.utilities import orbitalMotion
+
+    from spacemissionstudio.engine.burn_errors import BurnErrors
+    from spacemissionstudio.engine.mission_engine import MissionEngine
+
+    from test_lambert_transfer import _MU, _R_EARTH, _build_spacecraft_with_state
+
+    oe = orbitalMotion.ClassicElements()
+    oe.a, oe.e, oe.i = 10000.0e3, 0.001, math.radians(5.0)  # [m], [-], [rad]
+    oe.Omega, oe.omega, oe.f = math.radians(10.0), math.radians(10.0), math.radians(10.0)  # [rad]
+    r_bn_n, v_bn_n = orbitalMotion.elem2rv(_MU, oe)
+    command = Command(kind="lambert_transfer", params={"spacecraft": "sat-1", "time_of_flight_s": 2490.0,
+                                                       "target_position_m": [-(_R_EARTH + 200.0e3), 0.0, 0.0]})
+
+    def burn(errors):
+        _sim, sc_object = _build_spacecraft_with_state(r_bn_n, v_bn_n)
+        service = SimpleNamespace(mu=_MU, spacecraft_handles={"sat-1": SimpleNamespace(sc_object=sc_object)},
+                                  burn_errors=errors)
+        MissionEngine._run_lambert_transfer(SimpleNamespace(service=service), command, summary=None, path="test")
+        velocity = sc_object.dynManager.getStateObject(sc_object.hub.nameOfHubVelocity).getState()
+        return np.asarray(velocity, dtype=float).ravel() - np.asarray(v_bn_n, dtype=float)
+
+    solved = burn({})
+    errors = BurnErrors("sat-1", DispersionConfig("sat-1", "burn_magnitude_error", "uniform", bounds=[10.0, 10.0]),
+                        DispersionConfig("sat-1", "burn_direction_error", "normal", std_deviation=1.0))
+    errors.magnitude_seed, errors.direction_seed = 1, 2
+    executed = burn({"sat-1": errors})
+    assert errors.applied[0]["commanded_m_s"] == pytest.approx(solved.tolist(), rel=1e-12)
+    assert np.linalg.norm(executed) == pytest.approx(1.1 * np.linalg.norm(solved), rel=1e-9)
+    angle = math.degrees(math.acos(np.dot(executed, solved) / np.linalg.norm(executed) / np.linalg.norm(solved)))
+    assert angle == pytest.approx(errors.applied[0]["direction_error_deg"], abs=1e-6) and angle > 0.0
+
+
+def test_a_seeded_batch_draws_the_same_burn_errors_again_and_its_cases_run_again(tmp_path):
+    """Reproducibility with the batch seed: one seed gives the same burn
+    errors and trajectories twice, another seed other errors; each run draws
+    the errors of each of its two burns; the run<N>.json holds the seeds; and
+    each case, run again, flies as the batch flew it."""
+    import json
+
+    import numpy as np
+
+    from spacemissionstudio.engine import monte_carlo
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+
+    def batch(folder, seed):
+        scenario = _with_burns(num_runs=3, burns=2, seed=seed)
+        scenario.monte_carlo.dispersions = [
+            DispersionConfig("sat-1", "burn_magnitude_error", "normal", mean=0.0, std_deviation=2.0),
+            DispersionConfig("sat-1", "burn_direction_error", "normal", std_deviation=1.0)]
+        scenario.validate()
+        assert monte_carlo.run_monte_carlo(scenario, scenario.monte_carlo, tmp_path / folder) == []
+        return scenario, mcr.load(tmp_path / folder)
+
+    scenario, first = batch("first", 37)
+    _, again = batch("again", 37)
+    _, other = batch("other", 38)
+    assert mcr.folder_state(tmp_path / "first") == "batch"  # the burn errors' file is a batch file
+    labels = [f"sat-1 burn {n} {what}" for n in (1, 2) for what in ("magnitude error [%]", "direction error [deg]")]
+    assert all(sorted(drawn) == sorted(labels) for drawn in first.drawn)
+    values = [[drawn[label] for label in labels] for drawn in first.drawn]
+    assert len({tuple(row) for row in values}) == 3 and all(len(set(row)) == 4 for row in values)
+    assert [[drawn[label] for label in labels] for drawn in again.drawn] == values
+    assert np.array_equal(first.positions["sat-1"], again.positions["sat-1"])
+    assert all(a != b for a, b in zip(values, ([drawn[label] for label in labels] for drawn in other.drawn)))
+    params = json.loads((tmp_path / "first" / "run0.json").read_text())
+    assert {key for key in params if "get_burn_errors_" in key} == {"get_burn_errors_sat_1().magnitude_seed",
+                                                                   "get_burn_errors_sat_1().direction_seed"}
+
+    from spacemissionstudio.engine import monte_carlo_report as report
+
+    columns, rows = mcr.run_table(first, outcomes=True)
+    assert [[row[columns.index(label)] for label in labels] for row in rows] == values
+    record = report.build(first, tmp_path / "first")
+    assert [(d["quantity"], d["unit"]) for d in record["dispersions"]] == [("burn_magnitude_error", "%"),
+                                                                         ("burn_direction_error", "deg")]
+    json.dumps(record, allow_nan=False)
+
+    for k, case in enumerate(first.runs):
+        result, _summary = monte_carlo.replay_case(scenario, tmp_path / "first", case)
+        position = _position_at_kept_samples(result, "sat-1", first.time_s)
+        assert np.max(np.abs(position - first.positions["sat-1"][k])) <= 1e-6  # [m]
+
+
+def test_a_burn_error_without_a_burn_is_refused_by_the_engine_too():
+    """The engine checks again what Scenario.validate refuses: the error of
+    a spacecraft that has no burn in the Mission Sequence."""
+    from spacemissionstudio.engine import monte_carlo
+
+    scenario = _with_burns(burns=0)
+    dispersion = DispersionConfig("sat-1", "burn_direction_error", "normal", std_deviation=1.0)
+    scenario.monte_carlo.dispersions = [dispersion]
+    with pytest.raises(monte_carlo.MonteCarloError, match="has no enabled maneuver or lambert_transfer"):
+        monte_carlo._build_dispersion(dispersion, scenario)
+
+
+# -- Thruster force and misalignment (Monte Carlo plan C1, decision MC-45) ------------------------
+
+
+_TEMPLATE_11 = "11_thruster_attitude_control.json"
+
+
+def _template_11(num_runs=1, duration_s=60.0, **monte_carlo):
+    """Template 11 (eight thrusters control the attitude), shortened."""
+    from pathlib import Path
+
+    from spacemissionstudio.schema import load_scenario
+
+    scenario = load_scenario(Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates"
+                             / _TEMPLATE_11)
+    scenario.sim_settings.duration_days = duration_s / 86400.0  # [day]
+    scenario.monte_carlo = MonteCarloConfig(enabled=True, num_runs=num_runs, **monte_carlo)
+    return scenario
+
+
+def test_the_drawn_thruster_errors_reach_the_thrusters_that_fly():
+    """Each thruster draws its own force error and misalignment; the values
+    the Controller sets reach the ThrusterDynamicEffector of the run: its
+    MaxThrust is the nominal times 1 + e/100 and its direction is turned by
+    the angle the summary shows. The flight software keeps the nominal
+    thrust (its configuration message was built before the draw)."""
+    import json
+
+    import numpy as np
+    from Basilisk.utilities.MonteCarlo.Controller import SimulationExecutor
+
+    from spacemissionstudio.engine import monte_carlo
+
+    scenario = _template_11()
+    force = DispersionConfig("sat-1", "thruster_force_error", "uniform", bounds=[10.0, 10.0])
+    turn = DispersionConfig("sat-1", "thruster_misalignment", "normal", std_deviation=2.0)
+    scenario.monte_carlo.dispersions = [force, turn]
+    scenario.validate()
+    built = [d for dispersion in scenario.monte_carlo.dispersions
+             for d in monte_carlo._build_dispersions(dispersion, scenario)]
+    assert len(built) == 16  # eight thrusters, two quantities
+    sim = monte_carlo._create_sim(scenario)
+    params = {d.getName(): d.generateString(sim) for d in built}
+    for name, value in params.items():
+        SimulationExecutor.applyModification(sim, name, value)
+    effector = sim._spacemissionstudio_service.spacecraft_handles["sat-1"].thruster_effector
+    thrusters = [a for a in scenario.spacecraft[0].actuators if a.kind == "thruster"]
+    drawn = monte_carlo._drawn_values(params, scenario, monte_carlo._central_body_mu(scenario))
+    assert len(drawn) == 16
+    angles = []
+    for index, thruster in enumerate(thrusters):
+        data = effector.thrusterData[index]
+        assert data.MaxThrust == pytest.approx(1.1 * thruster.params["MaxThrust"], rel=1e-12)
+        assert drawn[f"sat-1 thruster {thruster.name} force error [%]"] == pytest.approx(10.0, abs=1e-9)
+        direction = np.asarray(data.thrDir_B, dtype=float).ravel()
+        nominal = np.asarray(thruster.params["tHat_B"], dtype=float)
+        assert np.linalg.norm(direction) == pytest.approx(np.linalg.norm(nominal), rel=1e-12)
+        angle = math.degrees(math.acos(min(1.0, np.dot(direction, nominal) / np.linalg.norm(nominal) ** 2)))
+        assert drawn[f"sat-1 thruster {thruster.name} misalignment [deg]"] == pytest.approx(angle, abs=1e-6)
+        angles.append(angle)
+    assert len(set(angles)) == 8 and 0.0 < max(angles) < 12.0  # each thruster its own draw
+    json.dumps(params)  # run<N>.json holds them
+
+
+def test_a_seeded_batch_draws_the_same_thruster_errors_again_and_they_change_the_attitude(tmp_path):
+    """Two batches of one seed draw the same errors per thruster and fly the
+    same; another seed draws others; a case runs again as the batch flew it;
+    and the attitude of a case with errors is not the nominal attitude."""
+    import numpy as np
+
+    from spacemissionstudio.engine import monte_carlo
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+
+    def batch(folder, seed):
+        scenario = _template_11(num_runs=2, seed=seed)
+        scenario.monte_carlo.dispersions = [
+            DispersionConfig("sat-1", "thruster_force_error", "normal", mean=0.0, std_deviation=20.0),
+            DispersionConfig("sat-1", "thruster_misalignment", "normal", std_deviation=5.0)]
+        scenario.validate()
+        assert monte_carlo.run_monte_carlo(scenario, scenario.monte_carlo, tmp_path / folder) == []
+        return scenario, mcr.load(tmp_path / folder)
+
+    scenario, first = batch("first", 41)
+    _, again = batch("again", 41)
+    _, other = batch("other", 42)
+    assert all(len(drawn) == 16 for drawn in first.drawn) and first.drawn == again.drawn
+    assert np.array_equal(first.positions["sat-1"], again.positions["sat-1"])
+    assert all(a != b for a, b in zip(first.drawn[0].values(), other.drawn[0].values()))
+    assert mcr.folder_state(tmp_path / "first") == "batch"
+
+    replayed, _summary = monte_carlo.replay_case(scenario, tmp_path / "first", 0)
+    position = _position_at_kept_samples(replayed, "sat-1", first.time_s)
+    assert np.max(np.abs(position - first.positions["sat-1"][0])) <= 1e-6  # [m]
+    plain = _template_11()
+    nominal, _summary = monte_carlo._fly(_initialized(plain))
+    sigma = np.asarray(replayed.series["sat-1.attitude_sigma_BN"].data)
+    assert np.max(np.abs(sigma - np.asarray(nominal.series["sat-1.attitude_sigma_BN"].data))) > 1e-6
+
+
+def _initialized(scenario):
+    """An initialized SimulationService of ``scenario``, as a batch's run starts."""
+    from spacemissionstudio.engine.service import SimulationService
+
+    service = SimulationService(scenario)
+    service.build(initialize=False)
+    service.initialize()
+    return service
+
+
+def test_a_thruster_error_without_thrusters_that_fly_is_refused_by_the_engine_too():
+    """The engine checks again what Scenario.validate refuses: a spacecraft
+    whose run builds no thrusters."""
+    from spacemissionstudio.engine import monte_carlo
+
+    scenario = _scenario()
+    dispersion = DispersionConfig("sat-1", "thruster_misalignment", "normal", std_deviation=1.0)
+    scenario.monte_carlo.dispersions = [dispersion]
+    with pytest.raises(monte_carlo.MonteCarloError, match="has no thrusters that the run builds"):
+        monte_carlo._build_dispersions(dispersion, scenario)
+
+
+# -- Reaction-wheel friction and torque bias (Monte Carlo plan C1, decision MC-46) -----------------
+
+
+def _template_07_wheels(num_runs=1, duration_s=120.0, **monte_carlo):
+    """Template 07 (three reaction wheels in Sun-safe pointing), shortened."""
+    from pathlib import Path
+
+    from spacemissionstudio.schema import load_scenario
+
+    scenario = load_scenario(Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates"
+                             / _TEMPLATE_07)
+    scenario.sim_settings.duration_days = duration_s / 86400.0  # [day]
+    scenario.monte_carlo = MonteCarloConfig(enabled=True, num_runs=num_runs, **monte_carlo)
+    return scenario
+
+
+def test_the_drawn_wheel_friction_and_bias_reach_the_wheels():
+    """Each wheel draws its own friction and torque bias. The friction is the
+    fCoulomb the wheel effector flies; the bias is added to each wheel's
+    commanded torque between the flight software and the wheels, and the
+    wheels apply the sum."""
+    import numpy as np
+    from Basilisk.utilities.MonteCarlo.Controller import SimulationExecutor
+
+    from spacemissionstudio.engine import monte_carlo
+
+    scenario = _template_07_wheels()
+    scenario.monte_carlo.dispersions = [
+        DispersionConfig("sat-1", "wheel_coulomb_friction", "uniform", bounds=[0.001, 0.003]),
+        DispersionConfig("sat-1", "wheel_torque_bias", "normal", mean=0.0, std_deviation=0.002)]
+    scenario.validate()
+    built = [d for dispersion in scenario.monte_carlo.dispersions
+             for d in monte_carlo._build_dispersions(dispersion, scenario)]
+    assert len(built) == 6
+    sim = monte_carlo._create_sim(scenario)
+    params = {d.getName(): d.generateString(sim) for d in built}
+    for name, value in params.items():
+        SimulationExecutor.applyModification(sim, name, value)
+    drawn = monte_carlo._drawn_values(params, scenario, monte_carlo._central_body_mu(scenario))
+    handle = sim._spacemissionstudio_service.spacecraft_handles["sat-1"]
+    biases = []
+    for index, wheel in enumerate(("rw-1", "rw-2", "rw-3")):
+        friction = drawn[f"sat-1 wheel {wheel} Coulomb friction [N*m]"]
+        assert 0.001 <= friction <= 0.003
+        assert handle.rw_state_effector.ReactionWheelData[index].fCoulomb == friction
+        biases.append(drawn[f"sat-1 wheel {wheel} torque bias [N*m]"])
+        assert handle.wheel_torque_bias.wheels[index].torque == biases[-1]
+    assert len(set(biases)) == 3
+
+    service = sim._spacemissionstudio_service
+    service.initialize()
+    service.scSim.ConfigureStopTime(int(30e9))  # [ns]
+    service.scSim.ExecuteSimulation()
+    module = handle.wheel_torque_bias
+    # The wheels apply what the module wrote at the start of the last step (biased command).
+    applied = np.asarray(module.cmdOutMsg.read().motorTorque[:3])  # [N*m]
+    u_current = [handle.rw_state_effector.rwOutMsgs[i].read().u_current for i in range(3)]  # [N*m]
+    assert u_current == pytest.approx(applied.tolist(), abs=1e-12)
+    # The flight software has written its next command since; the module adds the bias to it.
+    module.UpdateState(int(31e9))  # [ns]
+    commanded = np.asarray(module.cmdInMsg().motorTorque[:3])  # [N*m]
+    biased = np.asarray(module.cmdOutMsg.read().motorTorque[:3])  # [N*m]
+    assert biased - commanded == pytest.approx(biases, abs=1e-15)
+
+
+def test_a_seeded_batch_draws_the_same_wheel_errors_again_and_they_change_the_wheels(tmp_path):
+    """One seed draws the same six wheel values twice, another seed others; a
+    case runs again as the batch flew it; and its wheel speeds are not the
+    nominal run's."""
+    import numpy as np
+
+    from spacemissionstudio.engine import monte_carlo
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+
+    def batch(folder, seed):
+        scenario = _template_07_wheels(num_runs=2, seed=seed)
+        scenario.monte_carlo.dispersions = [
+            DispersionConfig("sat-1", "wheel_coulomb_friction", "normal", mean=0.002, std_deviation=0.001),
+            DispersionConfig("sat-1", "wheel_torque_bias", "uniform", bounds=[-0.005, 0.005])]
+        scenario.validate()
+        assert monte_carlo.run_monte_carlo(scenario, scenario.monte_carlo, tmp_path / folder) == []
+        return scenario, mcr.load(tmp_path / folder)
+
+    scenario, first = batch("first", 5)
+    _, again = batch("again", 5)
+    _, other = batch("other", 6)
+    assert all(len(drawn) == 6 for drawn in first.drawn) and first.drawn == again.drawn
+    assert all(value >= 0.0 for drawn in first.drawn for label, value in drawn.items() if "friction" in label)
+    assert all(a != b for a, b in zip(first.drawn[0].values(), other.drawn[0].values()))
+    replayed, _summary = monte_carlo.replay_case(scenario, tmp_path / "first", 1)
+    position = _position_at_kept_samples(replayed, "sat-1", first.time_s)
+    assert np.max(np.abs(position - first.positions["sat-1"][1])) <= 1e-6  # [m]
+    nominal, _summary = monte_carlo._fly(_initialized(_template_07_wheels()))
+    speeds = np.asarray(replayed.series["sat-1.rw_speeds"].data)
+    assert np.max(np.abs(speeds - np.asarray(nominal.series["sat-1.rw_speeds"].data))) > 1e-3  # [rad/s]
+
+
+def test_a_batch_without_a_wheel_bias_builds_no_bias_module():
+    """The torque bias module is built only for a batch with the bias: a
+    friction alone, and a plain run, keep the wheels' command as before."""
+    from spacemissionstudio.engine import monte_carlo
+
+    scenario = _template_07_wheels()
+    scenario.monte_carlo.dispersions = [DispersionConfig("sat-1", "wheel_coulomb_friction", "uniform",
+                                                         bounds=[0.001, 0.001])]
+    sim = monte_carlo._create_sim(scenario)
+    assert sim._spacemissionstudio_service.spacecraft_handles["sat-1"].wheel_torque_bias is None
+    assert not hasattr(sim, "get_wheel_bias_sat_1")
+
+
+# -- Propellant load and centre of mass (Monte Carlo plan C1, decision MC-47) ----------------------
+
+
+def _template(name, num_runs=1, duration_s=60.0, **monte_carlo):
+    """A template by file name, shortened, with the given batch settings."""
+    from pathlib import Path
+
+    from spacemissionstudio.schema import load_scenario
+
+    scenario = load_scenario(Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates"
+                             / name)
+    scenario.sim_settings.duration_days = duration_s / 86400.0  # [day]
+    scenario.monte_carlo = MonteCarloConfig(enabled=True, num_runs=num_runs, **monte_carlo)
+    return scenario
+
+
+def test_a_drawn_propellant_load_is_the_tanks_starting_mass(tmp_path):
+    """Template 17 (a fuel tank feeds the attitude thrusters): a batch whose
+    load can only be 0.8 kg starts each run with 0.8 kg in the tank, not the
+    configured 0.5 kg, and the tank drains from there. The summary keeps
+    the drawn load under its label."""
+    from spacemissionstudio.engine import monte_carlo
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+
+    scenario = _template("17_fuel_tank_depletion.json", seed=3)
+    scenario.monte_carlo.dispersions = [DispersionConfig("sat-1", "propellant_mass_kg", "uniform",
+                                                         bounds=[0.8, 0.8])]
+    scenario.validate()
+    assert monte_carlo.run_monte_carlo(scenario, scenario.monte_carlo, tmp_path) == []
+    batch = mcr.load(tmp_path)
+    assert batch.drawn == [{"sat-1 propellant mass [kg]": 0.8}]
+    replayed, _summary = monte_carlo.replay_case(scenario, tmp_path, 0)
+    fuel = replayed.series["sat-1.fuel_mass_remaining"].data
+    assert float(fuel[0][0]) == pytest.approx(0.8, abs=1e-6)  # [kg]
+    assert float(fuel[-1][0]) < 0.8  # [kg] the thrusters burned some
+    nominal, _summary = monte_carlo._fly(_initialized(_template("17_fuel_tank_depletion.json")))
+    assert float(nominal.series["sat-1.fuel_mass_remaining"].data[0][0]) == pytest.approx(0.5, abs=1e-6)
+
+
+def test_a_drawn_centre_of_mass_is_added_to_the_configured_one_and_changes_the_attitude(tmp_path):
+    """Template 11: the drawn offset on each axis is added to the configured
+    centre of mass (here [0, 0, 0]) and reaches the hub; a seeded batch draws
+    it again; its attitude is not the nominal one."""
+    import numpy as np
+    from Basilisk.utilities.MonteCarlo.Controller import SimulationExecutor
+
+    from spacemissionstudio.engine import monte_carlo
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+
+    def scenario_with(**fields):
+        scenario = _template("11_thruster_attitude_control.json", num_runs=2, seed=9)
+        scenario.spacecraft[0].center_of_mass_b_m = [0.01, 0.0, -0.02]  # [m]
+        scenario.monte_carlo.dispersions = [DispersionConfig("sat-1", "center_of_mass_b_m", **fields)]
+        scenario.validate()
+        return scenario
+
+    scenario = scenario_with(kind="uniform", bounds=[0.05, 0.05])
+    dispersion = monte_carlo._build_dispersions(scenario.monte_carlo.dispersions[0], scenario)[0]
+    sim = monte_carlo._create_sim(scenario)
+    SimulationExecutor.applyModification(sim, dispersion.getName(), dispersion.generateString(sim))
+    hub = sim._spacemissionstudio_service.spacecraft_handles["sat-1"].sc_object.hub
+    assert np.asarray(hub.r_BcB_B, dtype=float).ravel() == pytest.approx([0.06, 0.05, 0.03], abs=1e-12)  # [m]
+
+    scenario = scenario_with(kind="normal", std_deviation=0.02)
+    assert monte_carlo.run_monte_carlo(scenario, scenario.monte_carlo, tmp_path / "first") == []
+    assert monte_carlo.run_monte_carlo(scenario, scenario.monte_carlo, tmp_path / "again") == []
+    first, again = mcr.load(tmp_path / "first"), mcr.load(tmp_path / "again")
+    labels = [f"sat-1 centre of mass {axis} [m]" for axis in "xyz"]
+    assert all(sorted(drawn) == labels for drawn in first.drawn) and first.drawn == again.drawn
+    assert first.drawn[0] != first.drawn[1]
+    replayed, _summary = monte_carlo.replay_case(scenario, tmp_path / "first", 0)
+    nominal_scenario = _template("11_thruster_attitude_control.json")
+    nominal_scenario.spacecraft[0].center_of_mass_b_m = [0.01, 0.0, -0.02]  # [m]
+    nominal, _summary = monte_carlo._fly(_initialized(nominal_scenario))
+    sigma = np.asarray(replayed.series["sat-1.attitude_sigma_BN"].data)
+    assert np.max(np.abs(sigma - np.asarray(nominal.series["sat-1.attitude_sigma_BN"].data))) > 1e-9
+
+
+def test_a_propellant_draw_without_a_tank_is_refused_by_the_engine_too():
+    """The engine checks again what Scenario.validate refuses: a spacecraft
+    without a fuel tank that the run builds."""
+    from spacemissionstudio.engine import monte_carlo
+
+    scenario = _scenario()
+    dispersion = DispersionConfig("sat-1", "propellant_mass_kg", "uniform", bounds=[0.1, 0.2])
+    scenario.monte_carlo.dispersions = [dispersion]
+    with pytest.raises(monte_carlo.MonteCarloError, match="has no fuel tank that the run builds"):
+        monte_carlo._build_dispersions(dispersion, scenario)
+
+
+# -- Custom outcomes (Monte Carlo plan C2, decision MC-48) --------------------------------------------
+
+
+def test_a_batch_keeps_its_custom_outcomes_and_judges_a_requirement_on_them(tmp_path):
+    """Template 07 with two custom outcomes (the largest wheel speed vector
+    and the final x body rate) and a requirement on the first: each run keeps
+    both, equal to the same reductions of the case run again, with the
+    series' units; the requirement is judged on them."""
+    import math as _math
+
+    from spacemissionstudio.engine import monte_carlo
+    from spacemissionstudio.engine import monte_carlo_requirements as requirements
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+    from spacemissionstudio.schema.scenario import MonteCarloOutcomeConfig, MonteCarloRequirementConfig
+
+    scenario = _template_07_wheels(num_runs=2, seed=4)
+    scenario.monte_carlo.dispersions = [DispersionConfig("sat-1", "wheel_torque_bias", "normal", mean=0.0,
+                                                         std_deviation=0.002)]
+    scenario.monte_carlo.outcomes = [
+        MonteCarloOutcomeConfig("peak_wheel_speed", "sat-1", "rw_speeds", "maximum_magnitude"),
+        MonteCarloOutcomeConfig("final_rate_x", "sat-1", "body_rate_omega_BN_B", "final", "x")]
+    scenario.monte_carlo.requirements = [MonteCarloRequirementConfig("R-WHEEL", "sat-1", "peak_wheel_speed",
+                                                                     at_most=1.0e6, confidence=0.9)]
+    scenario.validate()
+    assert monte_carlo.run_monte_carlo(scenario, scenario.monte_carlo, tmp_path) == []
+    batch = mcr.load(tmp_path)
+    assert batch.outcome_units["sat-1.peak_wheel_speed"] == "rad/s"
+    for k, case in enumerate(batch.runs):
+        replayed, _summary = monte_carlo.replay_case(scenario, tmp_path, case)
+        values, _units = monte_carlo.run_outcomes(replayed, scenario.monte_carlo.outcomes)
+        for key in ("sat-1.peak_wheel_speed", "sat-1.final_rate_x"):
+            assert _math.isfinite(batch.outcomes[k][key])
+            assert values[key] == pytest.approx(batch.outcomes[k][key], rel=1e-9, abs=1e-15)
+    assert batch.outcomes[0]["sat-1.peak_wheel_speed"] != batch.outcomes[1]["sat-1.peak_wheel_speed"]
+    [judged] = requirements.evaluate(batch)
+    assert (judged.outcome, judged.unit, judged.evaluated, judged.not_met) == ("peak_wheel_speed", "rad/s", 2, 0)
+
+
+def _mass_batch(seed=None):
+    """A short batch of four cases with a dispersed dry mass and the given batch seed."""
+    scenario = _short(_scenario(), num_runs=4, seed=seed)
+    scenario.monte_carlo.dispersions = [DispersionConfig(spacecraft="sat-1", quantity="dry_mass_kg", kind="uniform",
+                                                         bounds=[90.0, 110.0])]  # [kg]
+    return scenario
+
+
+@pytest.mark.parametrize("seed", [None, 7])
+def test_added_cases_draw_what_a_bigger_batch_draws(tmp_path, seed):
+    """Two cases, then two cases added (Monte Carlo plan C3, decision
+    MC-49), give the batch that four cases in one go give: the same draws
+    per case, the same summary, the message files joined; the provenance
+    lists the addition. With Basilisk's own seeding and with a batch seed."""
+    import dataclasses
+    import json
+
+    import pandas as pd
+
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+    from spacemissionstudio.engine.monte_carlo import ADDED_CASES_KEY, add_cases, run_monte_carlo
+
+    scenario = _mass_batch(seed)
+    assert run_monte_carlo(scenario, scenario.monte_carlo, tmp_path / "whole") == []
+    assert run_monte_carlo(scenario, dataclasses.replace(scenario.monte_carlo, num_runs=2), tmp_path / "grown") == []
+    assert add_cases(scenario, tmp_path / "grown", 2) == []
+
+    whole, grown = mcr.load(tmp_path / "whole"), mcr.load(tmp_path / "grown")
+    assert grown.runs == whole.runs == [0, 1, 2, 3]
+    assert grown.drawn == whole.drawn
+    assert len({row["sat-1 dry mass [kg]"] for row in grown.drawn}) == 4
+    for case in range(4):
+        assert (json.loads((tmp_path / "grown" / f"run{case}.json").read_text())
+                == json.loads((tmp_path / "whole" / f"run{case}.json").read_text()))
+    messages = pd.read_pickle(tmp_path / "grown" / "sat-1.scState.r_BN_N.data")  # noqa: S301 -- this test's own
+    assert sorted({int(run) for run, _ in messages.columns}) == [0, 1, 2, 3]
+    record = json.loads((tmp_path / "grown" / "archive.provenance.json").read_text())
+    assert record["monte_carlo_settings"]["num_runs"] == 4
+    assert [(a["first_case"], a["count"]) for a in record[ADDED_CASES_KEY]] == [(2, 2)]
+    assert mcr.folder_state(tmp_path / "grown") == "batch"
+
+
+def test_cases_are_added_only_to_a_batch_of_the_same_scenario(tmp_path):
+    """A changed scenario, a folder without a batch, or no case to add is
+    refused, and nothing is run."""
+    import dataclasses
+
+    from spacemissionstudio.engine.monte_carlo import MonteCarloError, add_cases, run_monte_carlo
+
+    scenario = _mass_batch()
+    with pytest.raises(MonteCarloError, match="no Monte Carlo batch"):
+        add_cases(scenario, tmp_path / "empty", 2)
+    assert run_monte_carlo(scenario, dataclasses.replace(scenario.monte_carlo, num_runs=1), tmp_path / "b") == []
+    with pytest.raises(MonteCarloError, match="at least 1"):
+        add_cases(scenario, tmp_path / "b", 0)
+    changed = _mass_batch()
+    changed.spacecraft[0].dry_mass_kg = 101.0  # [kg]
+    with pytest.raises(MonteCarloError, match="another scenario"):
+        add_cases(changed, tmp_path / "b", 1)
+    assert sorted(p.name for p in (tmp_path / "b").glob("run*.data")) == ["run0.data"]
+
+
+# -- other sampling: a Latin hypercube design (plan C5, decision MC-51) ------------------------------------
+
+
+def test_a_latin_hypercube_puts_one_run_in_each_stratum_of_each_dimension():
+    """Each dimension of the design has one run in each of the N equal
+    strata; the same seed gives the same design, another seed another."""
+    import numpy as np
+
+    from spacemissionstudio.engine.monte_carlo import latin_hypercube
+
+    design = latin_hypercube(20, 3, 7)
+    assert design.shape == (20, 3) and np.all((design >= 0.0) & (design < 1.0))
+    for j in range(3):
+        assert sorted(np.floor(design[:, j] * 20).astype(int)) == list(range(20))
+    assert np.array_equal(latin_hypercube(20, 3, 7), design)
+    assert not np.array_equal(latin_hypercube(20, 3, 8), design)
+    assert latin_hypercube(1, 0, None).shape == (1, 0)
+
+
+def test_only_one_number_uniform_and_normal_dispersions_are_designed():
+    """The dry mass, a coefficient and the density scale take their values
+    from the design; an attitude or a rate keeps Basilisk's draws. The
+    dimensions follow the order of the dispersions."""
+    from spacemissionstudio.engine.monte_carlo import _designed, _DesignedDispersion, _build_dispersions
+
+    scenario = _template_07_with([
+        {"quantity": "drag_coeff", "kind": "uniform", "bounds": [2.0, 3.0]},
+        {"quantity": "angular_rate_bn_b", "kind": "normal", "std_deviation": 0.05},
+        {"quantity": "srp_coeff", "kind": "normal", "mean": 1.3, "std_deviation": 0.05},
+    ])
+    built = [b for d in scenario.monte_carlo.dispersions for b in _build_dispersions(d, scenario)]
+    designed = _designed(built, 5, 1)
+    kinds = [isinstance(d, _DesignedDispersion) for d in designed]
+    assert kinds == [True, False, True]
+    assert [d.dimension for d in designed if isinstance(d, _DesignedDispersion)] == [0, 1]
+
+
+@pytest.mark.parametrize("seed", [None, 11])
+def test_a_latin_hypercube_batch_covers_each_stratum_once(tmp_path, seed):
+    """Five runs with a uniform dry mass in [90, 110] kg: one run in each
+    4 kg stratum.
+    The provenance records the design, and cases cannot be added to it."""
+    import json
+
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+    from spacemissionstudio.engine.monte_carlo import MonteCarloError, add_cases, run_monte_carlo
+
+    scenario = _mass_batch(seed)
+    scenario.monte_carlo.num_runs = 5
+    assert run_monte_carlo(scenario, scenario.monte_carlo, tmp_path, sampling="latin_hypercube") == []
+    masses = [row["sat-1 dry mass [kg]"] for row in mcr.load(tmp_path).drawn]
+    assert sorted(int((m - 90.0) // 4.0) for m in masses) == [0, 1, 2, 3, 4]  # [kg] 4 kg strata
+    record = json.loads((tmp_path / "archive.provenance.json").read_text())
+    assert record["monte_carlo_settings"]["sampling"] == "latin_hypercube"
+    with pytest.raises(MonteCarloError, match="Latin hypercube"):
+        add_cases(scenario, tmp_path, 1)
+
+
+def test_a_designed_normal_dispersion_falls_once_in_each_fifth_of_its_distribution():
+    """The normal value is mean + sigma Phi^-1(u), clipped to the bounds as
+    Basilisk clips: with five runs, one value in each fifth of N(2.2, 0.1),
+    and a note in sigma."""
+    import statistics
+    from types import SimpleNamespace
+
+    from Basilisk.utilities.MonteCarlo.Dispersions import NormalDispersion
+
+    from spacemissionstudio.engine.monte_carlo import CASE_INDEX_ATTRIBUTE, _DesignedDispersion
+
+    inner = NormalDispersion("x", mean=2.2, stdDeviation=0.1, bounds=[0.0, 10.0])
+    designed = _DesignedDispersion(inner, 0, 1, 5, 3)
+    values = [designed.generate(SimpleNamespace(**{CASE_INDEX_ATTRIBUTE: k})) for k in range(5)]
+    fifths = [statistics.NormalDist(2.2, 0.1).inv_cdf(q / 5) for q in range(1, 5)]
+    assert sorted(sum(v > edge for edge in fifths) for v in values) == [0, 1, 2, 3, 4]
+    assert all(note.endswith(" sigma") for note in designed.magnitude)
+    with pytest.raises(Exception, match="no case of its design"):
+        designed.generate(SimpleNamespace())
+
+
+def test_the_scenarios_sampling_is_the_batchs(tmp_path):
+    """monte_carlo.sampling (decision MC-52) is what a batch runs with when
+    no sampling is given: a Latin hypercube scenario gives one run per
+    stratum and records it."""
+    import json
+
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+    from spacemissionstudio.engine.monte_carlo import run_monte_carlo
+
+    scenario = _mass_batch(5)
+    scenario.monte_carlo.num_runs = 4
+    scenario.monte_carlo.sampling = "latin_hypercube"
+    scenario.validate()
+    assert run_monte_carlo(scenario, scenario.monte_carlo, tmp_path) == []
+    masses = [row["sat-1 dry mass [kg]"] for row in mcr.load(tmp_path).drawn]
+    assert sorted(int((m - 90.0) // 5.0) for m in masses) == [0, 1, 2, 3]  # [kg] 5 kg strata
+    assert json.loads((tmp_path / "archive.provenance.json").read_text())[
+        "monte_carlo_settings"]["sampling"] == "latin_hypercube"

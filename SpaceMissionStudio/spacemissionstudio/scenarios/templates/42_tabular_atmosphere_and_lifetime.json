@@ -117,5 +117,5 @@
   "mission_sequence": [],
   "fsw_exports": [],
   "description": "Drag from a tabular atmosphere. A 150 kg satellite at 350 km reads NRLMSISE-00's nominal profile, a table of density by altitude that Basilisk ships: no solar cycle, no day or night. Two days from 1 October 2024.\n\nWhat to look at:\n- Mean semi-major axis: it falls about 0.4 km in two days.\n- The run's provenance names the table's file, with its SHA-256.\n- End of Life: Estimate lifetime reads the same table, re-entry after about 350 days at its default drag coefficient, 2.2.\n- The estimate warns that a table has no solar activity: use NRLMSISE-00 for a lifetime.\n\nTry changing:\n- Atmosphere model NRLMSISE-00: the real space weather of October 2024, near the solar maximum. The orbit falls about seven times as far, and re-entry comes within about two months.\n- Exponential: almost no drag. Its 8.5 km scale height from sea level is far too thin at this height.\n- Atmosphere table Earth-GRAM 2016: it stops at 200 km, so no drag at 350 km, and the run says so.",
-  "schema_version": 8
+  "schema_version": 9
 }

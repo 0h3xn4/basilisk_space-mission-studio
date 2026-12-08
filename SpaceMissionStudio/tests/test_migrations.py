@@ -354,7 +354,7 @@ def test_the_step_from_7_to_8_only_sets_the_version(tmp_path):
         assert MIGRATIONS[7](json.loads(json.dumps(data)))["schema_version"] == 8
         changes: list = []
         migrated = migrate(json.loads(json.dumps(data)), changes)
-        assert changes == [] and migrated["schema_version"] == 8 == CURRENT_SCHEMA_VERSION
+        assert changes == [] and migrated["schema_version"] == CURRENT_SCHEMA_VERSION
         assert {k: v for k, v in migrated.items() if k != "schema_version"} == \
             {k: v for k, v in data.items() if k != "schema_version"}
         path = tmp_path / f"v7_{name}"
@@ -382,3 +382,73 @@ def test_a_version_8_file_is_refused_by_a_build_that_reads_version_7(monkeypatch
                         tuple(q for q in scenario_module.DISPERSION_QUANTITIES if q != "density_scale"))
     with pytest.raises(ScenarioValidationError, match="dispersion.quantity 'density_scale' must be one of"):
         DispersionConfig(spacecraft="", quantity="density_scale", kind="uniform", bounds=[0.8, 1.2]).validate()
+
+
+def test_the_step_from_8_to_9_only_sets_the_version(tmp_path):
+    """Version 9 adds the Monte Carlo dispersions ``burn_magnitude_error``
+    and ``burn_direction_error``, the execution errors of a spacecraft's
+    burns (decision MC-42). A version 8 file opens as it was: the step sets
+    the version and changes nothing else, so the file's record lists no
+    change and its scenario is the template's."""
+    from spacemissionstudio import output_provenance
+
+    templates = _TESTS.parent / "spacemissionstudio" / "scenarios" / "templates"
+    for name in ("08_mission_sequence_orbit_raise.json", "44_monte_carlo_attitude_inertia_rate_srp_density.json"):
+        template = templates / name
+        data = json.loads(template.read_text(encoding="utf-8"))
+        data["schema_version"] = 8
+        assert MIGRATIONS[8](json.loads(json.dumps(data)))["schema_version"] == 9
+        changes: list = []
+        migrated = migrate(json.loads(json.dumps(data)), changes)
+        assert changes == [] and migrated["schema_version"] == CURRENT_SCHEMA_VERSION
+        assert {k: v for k, v in migrated.items() if k != "schema_version"} == \
+            {k: v for k, v in data.items() if k != "schema_version"}
+        path = tmp_path / f"v8_{name}"
+        path.write_text(json.dumps(data), encoding="utf-8")
+        scenario = load_scenario(path)
+        assert scenario.to_dict() == load_scenario(template).to_dict()
+        assert output_provenance.scenario_file_record(path)["scenario_file_migrations"] == []
+
+
+def test_a_version_9_file_is_refused_by_a_build_that_reads_version_8(monkeypatch):
+    """A file at version 9 does not open in a build whose newest version is
+    8 (2.20.0 and earlier): the message names both versions. And such a
+    build, given a burn error under version 8, refuses the quantity it does
+    not know, by name."""
+    from spacemissionstudio.schema import migrations
+    from spacemissionstudio.schema import scenario as scenario_module
+    from spacemissionstudio.schema.scenario import BURN_DISPERSION_QUANTITIES, DispersionConfig
+
+    monkeypatch.setattr(migrations, "CURRENT_SCHEMA_VERSION", 8)
+    with pytest.raises(ScenarioValidationError, match="schema_version 9, but this build of SpaceMissionStudio only "
+                                                      "understands up to version 8"):
+        migrations.migrate({"schema_version": 9})
+    monkeypatch.setattr(scenario_module, "DISPERSION_QUANTITIES",
+                        tuple(q for q in scenario_module.DISPERSION_QUANTITIES if q not in BURN_DISPERSION_QUANTITIES))
+    with pytest.raises(ScenarioValidationError, match="dispersion.quantity 'burn_direction_error' must be one of"):
+        DispersionConfig(spacecraft="sat-1", quantity="burn_direction_error", kind="normal",
+                         std_deviation=1.0).validate()
+
+
+def test_monte_carlo_sampling_is_random_in_an_older_file_and_kept_when_set(tmp_path):
+    """monte_carlo.sampling (schema 9, decision MC-52): a version 8 file
+    opens with "random", Basilisk's draws as before, and saves no key, so
+    its hash does not change; "latin_hypercube" saves and opens again; any
+    other value is refused, naming the field."""
+    templates = _TESTS.parent / "spacemissionstudio" / "scenarios" / "templates"
+    data = json.loads((templates / "44_monte_carlo_attitude_inertia_rate_srp_density.json").read_text(
+        encoding="utf-8"))
+    data["schema_version"] = 8
+    old = tmp_path / "v8.json"
+    old.write_text(json.dumps(data), encoding="utf-8")
+    scenario = load_scenario(old)
+    assert scenario.monte_carlo.sampling == "random"
+    assert "sampling" not in scenario.to_dict()["monte_carlo"]
+    scenario.monte_carlo.sampling = "latin_hypercube"
+    saved = tmp_path / "lhs.json"
+    saved.write_text(json.dumps(scenario.to_dict()), encoding="utf-8")
+    assert load_scenario(saved).monte_carlo.sampling == "latin_hypercube"
+    data["monte_carlo"]["sampling"] = "sobol"
+    old.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(Exception, match="monte_carlo.sampling must be one of"):
+        load_scenario(old)
