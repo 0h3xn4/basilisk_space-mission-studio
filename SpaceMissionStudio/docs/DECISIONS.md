@@ -10286,3 +10286,12 @@ and prints their native stacks; the Windows job had nothing like it.
   what the crash needs. A full dump of a worker is large, hence the cap
   and the short retention. The test command, its options and its
   results are unchanged.
+- **Decision K44-3: the step turns Windows Error Reporting on, and
+  logs the state of its service.** On #392's first run, the self-check
+  wrote "no dump written": the hosted Windows runner kept no dump of
+  the deliberate crash. The per-process files of K44-1 were written. The
+  cause is not confirmed; the runner image may turn Windows Error
+  Reporting off. The step sets `Disabled` to 0 and starts `WerSvc`. The
+  next self-check shows if a dump is then written. **Why:** a dump has
+  the native stack that the per-process files lack. The step stays
+  evidence only (`continue-on-error`), so a failure changes no result.

@@ -352,6 +352,13 @@ jobs:
           # No crash dialog waits for a click on the runner.
           New-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting" -Name DontShowUI `
             -PropertyType DWord -Value 1 -Force | Out-Null
+          # The hosted image may turn Windows Error Reporting off; the first
+          # runs wrote no dump (decision K44-3). Turn it on, and log its state.
+          New-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting" -Name Disabled `
+            -PropertyType DWord -Value 0 -Force | Out-Null
+          Set-Service -Name WerSvc -StartupType Manual -ErrorAction SilentlyContinue
+          Start-Service -Name WerSvc -ErrorAction SilentlyContinue
+          Get-Service -Name WerSvc -ErrorAction SilentlyContinue | Format-Table -AutoSize Name, Status, StartType
           # Self-check: a deliberate access violation must leave a dump.
           python -c "import faulthandler; faulthandler._read_null()"
           $dump = $null
