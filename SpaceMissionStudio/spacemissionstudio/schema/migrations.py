@@ -149,7 +149,7 @@ def _migrate_8_to_9(data: dict) -> dict:
     (Monte Carlo plan C1, decision MC-42). The quantities are new, so a
     version 8 file has none, and nothing else changes: the step only sets the
     version, as the steps to 6, 7 and 8 did. Version 9 marks the files that
-    2.20.0 and earlier cannot read."""
+    2.21.0 and earlier cannot read."""
     data["schema_version"] = 9
     return data
 

@@ -412,7 +412,7 @@ def test_the_step_from_8_to_9_only_sets_the_version(tmp_path):
 
 def test_a_version_9_file_is_refused_by_a_build_that_reads_version_8(monkeypatch):
     """A file at version 9 does not open in a build whose newest version is
-    8 (2.20.0 and earlier): the message names both versions. And such a
+    8 (2.21.0 and earlier): the message names both versions. And such a
     build, given a burn error under version 8, refuses the quantity it does
     not know, by name."""
     from spacemissionstudio.schema import migrations

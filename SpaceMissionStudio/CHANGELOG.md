@@ -10,6 +10,29 @@ fixes bugs.
 
 ## Unreleased
 
+## 2.22.0 (2026-12-08)
+
+SpaceMissionStudio 2.22.0 makes Monte Carlo batches much closer to a
+real mission. Burns can miss in size and direction, thrusters can be
+stronger, weaker or crooked, reaction wheels get friction and a torque
+bias, and the propellant load and the centre of mass can vary. You can
+turn any recorded series into an outcome of your own and put a
+requirement on it, grow a batch case by case until a requirement is
+shown met, spread the draws over a Latin hypercube so that a small batch
+covers each range evenly, and see percentile envelopes of a thermal or
+operations batch over time.
+
+The traces reach further, too. The mass, power and pointing budgets
+explain every figure, and the Inspector now tells you, for the field you
+are on, its unit, default, range and help, and where its value came
+from. Every run folder carries a `trace.json`, and a calculation report
+for a whole run is one click away, as Markdown and as an offline HTML
+page. For a series that a Basilisk module writes, **Trace inputs at this
+time** runs the scenario again up to the sample and shows every message
+that fed the module at that moment. The scenario file moves to schema
+version 9: 2.22.0 opens every older file, but 2.21.0 and earlier cannot
+open the files that 2.22.0 saves.
+
 ### Added
 
 - **Deep trace: run it again up to one sample** (TR-R1b-14). For a
@@ -215,6 +238,74 @@ fixes bugs.
   heading is now the node's name over "min" or "max" over "[°C]", so a
   column is as wide as the node's name. With "min [°C]" on one line,
   the table scrolled sideways at 1280 px with Windows' wider text.
+
+### Who should update
+
+- **Anyone who runs Monte Carlo batches:** burn execution errors,
+  thruster force and misalignment errors, wheel friction and torque
+  bias, the propellant load and the centre of mass are new dispersions.
+  Custom outcomes, `monte-carlo --add-cases`, Latin hypercube sampling
+  and the percentile envelopes help you show a requirement met with
+  fewer runs.
+- **Anyone who has to explain a number:** the mass, power and pointing
+  budgets now trace every figure, the Inspector explains the field you
+  are on and where its value came from, and Reports › Exports ›
+  Calculation report... writes a report of a whole run for a review.
+- **Anyone who checks a run against Basilisk itself:** **Trace inputs at
+  this time** runs the scenario again up to a sample and lists every
+  input message, field by field.
+- **Anyone on Windows who uses Run › Thermal:** the page now has its
+  width at once, its plots are drawn at their own height, and a sweep
+  fits beside the Inspector.
+- **Compatibility:** the scenario file moves to schema version 9. 2.22.0
+  opens every file of 2.21.0 and earlier, but 2.21.0 and earlier refuse
+  each file that 2.22.0 saves, by its version, so a team should update
+  together. The 47 templates change only in their version line, and
+  their stored outputs stay the same, byte for byte. A spacecraft's
+  budgets section stays at its own version 3. The batch summary keeps
+  format 1, and the project file's manifest stays at version 1.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.22.0_amd64.deb` replaces 2.21.0; on Windows, run
+  the 2.22.0 setup over 2.21.0. Check each against `SHA256SUMS-linux` or
+  `SHA256SUMS-windows`, or its signed provenance with `gh attestation
+  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`.
+
+### Known limits
+
+- **Not every number has its trace yet.** The data budget, the thermal
+  summary, the design checks, the model analyses, re-entry, the
+  operations plan's resources and the Monte Carlo statistics are still
+  to come in the next steps of "Trace every number".
+- **The deep trace covers one plain run.** It traces a series that a
+  Basilisk module writes. A series computed after the run, a Mission
+  Sequence and a Monte Carlo case are refused with the reason, and in a
+  run longer than 90 days only samples of the first segment can be
+  traced.
+- **Latin hypercube sampling covers the one-number dispersions.** The
+  others, such as the centre of mass or the error of each thruster,
+  wheel or burn, are still drawn at random. You cannot add cases to a
+  Latin hypercube batch, and a requirement's bound still treats the
+  runs as independent draws.
+- **The pointing budget measures one run at a time.** It does not yet
+  give the errors over a Monte Carlo batch.
+- **A project file does not carry the installed reference data or your
+  Settings.** It records the SHA-256 of the reference data, and the
+  import tells you when yours differ.
+- **The bundled space weather is 2.21.0's,** with observations to
+  2026-12-06: CelesTrak did not answer when this release was prepared.
+  Fetch the current file before a drag study (Settings › Reference
+  data, or `spacemissionstudio spaceweather-download`).
+- **One CI check of the Basilisk framework is still red on Windows,** as
+  in 2.21.0. The framework test
+  `LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling`
+  fails in the "Windows (MAX Python)" job with the MSVC 19.52 compiler.
+  It belongs to the framework, which SpaceMissionStudio never changes,
+  and the installers carry Basilisk 2.12.0 from PyPI.
+- **pillow stays at 12.2.0,** the highest the qualified Basilisk allows;
+  its accepted advisories are listed, with the reason, in
+  `packaging/audit-exceptions.txt`.
+- **The PDF editions match this release.** Between releases, the
+  Markdown files are the current text.
 
 ## 2.21.0 (2026-12-08)
 
