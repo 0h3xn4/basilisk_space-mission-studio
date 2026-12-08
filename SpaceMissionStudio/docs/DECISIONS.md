@@ -10061,3 +10061,16 @@ after them, and TR-60 to TR-62 are the deep trace's.
   worker already reads the scenario off the GUI thread; a trace per
   tile label needs no new place in `ScenarioExplanation`, whose shape
   other code reads.
+- **Decision TR-73: the third template of the deep trace is 07, at its
+  control torque.** Template 07 (ADCS hardware) was used only for the
+  seeds (its gyro). Its control torque, from `mrpFeedback`, has the
+  inputs that tell how the loop works: the guidance error and the
+  wheels' speeds. The wheels' speeds in turn come from the motor torque
+  command. Both agree to 0.0 at t = 300 s. The how-to page
+  `docs/user-manual/trace-a-number.md` gets three sections (the inputs
+  of a sample, a Monte Carlo statistic, a tile of the overview) and the
+  User Manual's "Trace a number" one paragraph. **Why:** the attitude
+  loop is the template's subject; a torque that agrees shows that the
+  run again rebuilds the flight software too, not only the dynamics.
+  R1b is done on this branch's side; TR-R1b-04 to -10 are on other
+  branches.

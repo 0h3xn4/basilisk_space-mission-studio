@@ -195,6 +195,31 @@ def test_a_time_past_the_first_segment_of_a_long_run_is_refused():
 
 
 @pytest.mark.requires_basilisk
+def test_the_adcs_template_traces_its_control_torque_to_the_guidance_and_the_wheels():
+    """TR-R1b-17: template 07 (ADCS hardware) at t = 300 s. The control
+    torque comes from the MRP feedback law; its run again agrees within
+    1e-6 of its scale (it agrees to 0.0), and its inputs are the attitude
+    guidance error (sigma_BR, omega_BR_B) and the wheels' speeds, field by
+    field. The wheels' speeds in turn come from the motor torque command."""
+    scenario = _template("07_")
+    result = _run(scenario)
+    found = deep_trace.inputs_at(scenario, result.provenance, result.series["sat-1.control_torque"], 300.0)
+    assert found.agrees and found.relative_difference <= 1e-6, found.relative_difference
+    assert found.module == "sat-1_mrpFeedback"
+    messages = {message.name: message for message in found.upstream}
+    guidance = next(m for name, m in messages.items() if name.endswith(".attGuidanceOutMsg"))
+    assert guidance.payload_type == "AttGuidMsgPayload" and guidance.readers == ("sat-1_mrpFeedback.guidInMsg",)
+    fields = {f.name: f.value for f in guidance.fields}
+    assert len(fields["sigma_BR"]) == 3 and len(fields["omega_BR_B"]) == 3
+    wheels = messages["sat-1_reactionWheels.rwSpeedOutMsg"]
+    assert wheels.readers == ("sat-1_mrpFeedback.rwSpeedsInMsg",)
+    assert "wheelSpeeds" in {f.name for f in wheels.fields}
+    speeds = deep_trace.inputs_at(scenario, result.provenance, result.series["sat-1.rw_speeds"], 300.0)
+    assert speeds.agrees and speeds.module == "sat-1_reactionWheels"
+    assert [m.name for m in speeds.upstream] == ["sat-1_rwMotorTorque.rwMotorTorqueOutMsg"]
+
+
+@pytest.mark.requires_basilisk
 def test_the_drag_template_returns_the_atmospheres_payload():
     """Template 22 flies with drag: the inputs of its state at t = 900 s
     hold the atmosphere's payload (a density of low Earth orbit), the

@@ -2538,6 +2538,13 @@ and choose **Why this value?**. The **Trace** panel shows the equation,
 each input with its unit and source, and how the series was made. The
 **Inspector** shows the same in short.
 
+A sample of a Basilisk series can go one step deeper. **Trace inputs
+at this time**, under the series' lineage, runs the scenario again up
+to that sample. It then shows each message that fed the module, field
+by field. A Monte Carlo statistic lists the value of each run. **Go
+to** on a run picks it on the **Runs** tab, ready for **Run This Case**.
+The tiles of **Scenario › Overview** have their traces too.
+
 For a field of the scenario, the **Inspector** shows its unit, default,
 allowed values, help and where its value came from.
 **Reports › Exports › Calculation report...** writes the traces of the

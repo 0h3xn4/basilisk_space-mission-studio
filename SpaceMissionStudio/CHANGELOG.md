@@ -220,6 +220,12 @@ fixes bugs.
   Sun-synchronous. The altitude trace makes clear that it is the
   semi-major axis minus the equatorial radius, and each input links
   back to the field it comes from.
+- **The deep trace on an attitude control loop, and the how-to**
+  (TR-R1b-17). The deep trace is now tested on the ADCS template too:
+  its control torque, run again to one sample, agrees exactly and shows
+  the guidance error and the wheel speeds that produced it. The how-to
+  page "Trace a number" and the User Manual now explain **Trace inputs
+  at this time**, Monte Carlo statistics and the overview's tiles.
 
 ### Fixed
 

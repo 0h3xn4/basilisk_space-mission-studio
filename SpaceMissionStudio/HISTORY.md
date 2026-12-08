@@ -24717,3 +24717,16 @@ over every template failed for templates 02, 03 and 30: no inclination
 is Sun-synchronous at a GEO or a Mars orbit, and the formula raises. The
 trace already left out the intermediate there; the test now expects
 that, and the trace says it in a note.
+
+**TR-R1b-17, the third template and the documents.** The deep trace
+had tests on templates 01 (two-body), 07 (its seeds only) and 22
+(drag). The slice asked for the ADCS template too. A first look at
+template 07's series showed that its attitude comes from `simpleNav`,
+whose only inputs are the spacecraft's state and the Sun: not the ADCS.
+The control torque comes from `mrpFeedback`, with the guidance error and
+the wheel speeds as inputs; the wheel speeds come from the motor torque
+command. Both run again to t = 300 s and agree to 0.0. The how-to page
+"Trace a number" waited for TR-R1a-28 (see the deep trace's entry
+above); it is on `develop` now and gets three sections, and the User
+Manual one paragraph. The writing test found two long sentences and a
+paragraph of seven sentences; they were split.
