@@ -49,6 +49,8 @@ _POWER_BUDGET = "docs/models/link-data-and-power.md#how-each-power-budget-figure
 _SBS = "System Budget Studio's static power budget (its decision D-040)"
 _POINTING = "docs/models/model-analyses.md#how-each-pointing-budget-figure-was-computed"
 _PE = "ECSS control performance concepts, this project's own arithmetic"
+_THERMAL = "docs/models/thermal.md#how-each-summary-value-was-computed"
+_TH = "SpaceMissionStudio's thermal model"
 _MASS = "docs/models/model-analyses.md#how-each-mass-budget-figure-was-computed"
 _EXPLAIN = "docs/models/explain.md#how-each-tile-was-computed"
 _MONTE_CARLO = "docs/models/monte-carlo-statistics.md#how-each-statistic-was-computed"
@@ -247,6 +249,26 @@ _ENTRIES = (
              _POINTING),
     Equation("pointing.margin", "Margin of a requirement", "M = L - v", "M", "[arcsec]", _PE, _POINTING),
     Equation("pointing.status", "A requirement met or not", "met when M >= 0", "status", "[-]", _PE, _POINTING),
+    # The thermal summary (thermal.results).
+    Equation("thermal.extreme", "Lowest or highest temperature of a node", "T = min or max of T_k", "T", "[degC]",
+             _TH, _THERMAL),
+    Equation("thermal.mean", "Mean temperature of a node", "T_mean = sum of T_k / N", "T_mean", "[degC]", _TH,
+             _THERMAL),
+    Equation("thermal.cold_margin", "Cold margin of a node", "dT_cold = T_min - T_op,min", "dT_cold", "[K]", _TH,
+             _THERMAL),
+    Equation("thermal.hot_margin", "Hot margin of a node", "dT_hot = T_op,max - T_max", "dT_hot", "[K]", _TH,
+             _THERMAL),
+    Equation("thermal.limit_status", "A node's range against its limits",
+             "below or above survival, then operating; else within", "status", "[-]", _TH, _THERMAL),
+    Equation("thermal.orbit_average", "Orbit average", "Q = J / T_w", "Q", "[W]", _TH, _THERMAL),
+    Equation("thermal.heater_duty", "Duty of a heater", "d = t_on / T_run", "d", "[-]", _TH, _THERMAL),
+    Equation("thermal.heater_energy", "Energy of a heater", "E = t_on * P / 3600", "E", "[W*h]", _TH, _THERMAL),
+    Equation("thermal.heater_sized", "Sized power of a heater",
+             "P = the least constant power that holds the setpoint", "P", "[W]", f"{_TH} (decision T-12)", _THERMAL),
+    Equation("thermal.radiator_absorbed", "Heat absorbed by a radiator", "Q_a = f_vis (Q_sol + Q_alb) + f_ir Q_ir",
+             "Q_a", "[W]", _TH, _THERMAL),
+    Equation("thermal.radiator_rejected", "Heat rejected by a radiator", "Q_r = Q_e - Q_a", "Q_r", "[W]", _TH,
+             _THERMAL),
     # The run's events (engine.events).
     Equation("events.span", "An event's start, end and duration", "T = t_end - t_start", "T", "[s]", _OWN,
              _EVENTS),

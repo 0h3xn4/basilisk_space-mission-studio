@@ -67,6 +67,7 @@ from .. import output_provenance
 from ..schema.budgets import (MASS_COLUMNS, BudgetBusConfig, BudgetEquipmentConfig, BudgetModeConfig,
                               BudgetPowerModeConfig, BudgetsConfig, PowerMarginConfig, SourcedValue, mass_policy_of,
                               powered)
+from . import trace_affordance
 from .badges import DANGER, SUCCESS, WARNING, set_badge
 from .data_table import DataTable, Row, fit_widths, text_elided
 from .feedback import show_toast
@@ -1147,12 +1148,47 @@ def _flow_cells(flow) -> tuple:
             _w(flow.source_margined_w))
 
 
+# -- "How was this computed?" on the pages' numbers (TR-R1b-04) ------------------------------------------------
+
+_FLOW_KEYS = ("load", "unit_margined", "system_margined", "source", "source_margined")  # the flow columns' order
+
+
+def _cell(table: DataTable) -> tuple:
+    """``(row, column)`` of ``table``'s current cell in its model, or the
+    row picked with column None; ``(None, None)`` for neither."""
+    index = table.view.currentIndex()
+    if index.isValid():
+        source = table.proxy.mapToSource(index)
+        return source.row(), source.column()
+    return table.chosen_row(), None
+
+
+def _explanation(title: str, traces: dict, keys: Sequence):
+    """The explanation of the first of ``keys`` that ``traces`` holds,
+    with every other trace of the budget after it (so that its inputs
+    open); None when none of them has a trace (an unknown figure)."""
+    from .calculation_panel import Explanation
+
+    first = next((traces[key] for key in keys if key and key in traces), None)
+    if first is None:
+        return None
+    return Explanation(title, [first] + [trace for trace in traces.values() if trace is not first])
+
+
+def _install_table(table: DataTable, provider: Callable, show: Callable) -> None:
+    """The action on ``table``: the figure of its current cell."""
+    trace_affordance.install(table.view, provider, show, icon_shown=False)
+
+
 class PowerPage(QWidget):
     """The static power budget of one spacecraft per system mode
     (``analyses.power_budget``): the totals of each mode, the duty-cycle
     average when the modes' duty cycles add up to 1, and for the system
     mode picked its items, subsystems and buses. "unknown": a placeholder
-    or a missing number; the status and the notes say which."""
+    or a missing number; the status and the notes say which. Each known
+    figure has "How was this computed?" (its cell's trace, TR-R1b-04)."""
+
+    calculation_requested = Signal(object)  # gui.calculation_panel.Explanation
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -1210,6 +1246,63 @@ class PowerPage(QWidget):
         layout.addStretch(1)
         self.stack.addWidget(_scroll(body))
         self.body = body
+        for table, key in ((self.totals_table, self._totals_keys), (self.items_table, self._items_keys),
+                           (self.subsystems_table, self._subsystems_keys), (self.buses_table, self._buses_keys)):
+            _install_table(table, lambda table=table, key=key: self.explanation(key(*_cell(table))),
+                           self.calculation_requested.emit)
+
+    # -- the traces ---------------------------------------------------------------------------------------------
+    def explanation(self, keys: Sequence = ()):
+        """The explanation of the first of ``keys`` with a trace, else of the
+        first mode's source power with margins; None without a budget."""
+        budget = self.budget
+        if budget is None or not budget.modes:
+            return None
+        fallback = f"{budget.modes[0].mode}/average/source_margined"
+        return _explanation(f"Power budget: {budget.spacecraft}", budget.traces, list(keys) + [fallback])
+
+    def _mode(self):
+        budget = self.budget
+        return next((m for m in budget.modes if m.mode == self.mode_combo.currentText()), None) if budget else None
+
+    def _totals_keys(self, row, column) -> list:
+        """A row of the totals: a system mode, or the duty-cycle average after them."""
+        budget = self.budget
+        if budget is None or row is None:
+            return []
+        name = budget.modes[row].mode if row < len(budget.modes) else "duty_average"
+        prefix = name if name == "duty_average" else f"{name}/average"
+        if column is not None and 2 <= column <= 6:
+            return [f"{prefix}/{_FLOW_KEYS[column - 2]}"]
+        if column == 7:
+            return [f"{name}/peak/load"]
+        if column == 8:
+            return [f"{name}/peak/source_margined"]
+        return [f"{prefix}/source_margined"]
+
+    def _items_keys(self, row, column) -> list:
+        mode = self._mode()
+        if mode is None or row is None or row >= len(mode.rows):
+            return []
+        key = f"{mode.mode}/item/{mode.rows[row].item}/"
+        chosen = {9: "margined", 11: "margined_peak"}.get(column, "effective")
+        return [key + chosen, key + "effective"]
+
+    def _subsystems_keys(self, row, column) -> list:
+        mode = self._mode()
+        if mode is None or row is None or row >= len(mode.subsystems):
+            return []
+        key = f"{mode.mode}/subsystem/{mode.subsystems[row].subsystem}/"
+        return [key + {1: "effective", 3: "peak", 4: "margined_peak"}.get(column, "margined")]
+
+    def _buses_keys(self, row, column) -> list:
+        mode = self._mode()
+        if mode is None or row is None or row >= len(mode.buses):
+            return []
+        key = f"{mode.mode}/bus/{mode.buses[row].bus}/"
+        if column is not None and 2 <= column <= 6:
+            return [f"{key}average/{_FLOW_KEYS[column - 2]}"]
+        return [key + ("peak/source_margined" if column == 7 else "average/source_margined")]
 
     def set_copy_action(self, action: QAction) -> None:
         self.copy_action = action
@@ -1333,7 +1426,12 @@ class MassPage(QWidget):
     """The mass budget of one spacecraft (``analyses.mass_budget``): the
     lines of Run › Design Checks' Mass budget group, with the equipment
     list's lines; a placeholder mass is "unknown" and the totals leave it
-    out."""
+    out. Each figure has "How was this computed?" (TR-R1b-04)."""
+
+    calculation_requested = Signal(object)  # gui.calculation_panel.Explanation
+    #: The totals' rows and their traces (the limit is an input: it has none).
+    TOTAL_TRACES = {"Basic dry mass": "basic_dry", "+ Growth": "growth", "+ System margin": "system_margin",
+                    "+ Propellant": "propellant", "= Launch mass": "launch_mass", "Headroom": "headroom"}
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -1368,6 +1466,8 @@ class MassPage(QWidget):
         layout.addWidget(self.notes)
         layout.addStretch(1)
         self.stack.addWidget(_scroll(body))
+        _install_table(self.table, lambda: self.explanation(self._line_keys(*_cell(self.table))),
+                       self.calculation_requested.emit)
 
     def set_copy_action(self, action: QAction) -> None:
         self.copy_action = action
@@ -1410,7 +1510,26 @@ class MassPage(QWidget):
             rows += [("Launch mass limit", f"{mass.mass_limit_kg:g}", "kg"),
                      ("Headroom", f"{mass.headroom_kg:.2f}", "kg")]
         self.totals_sheet.set_rows(rows)
+        for name, key in self.TOTAL_TRACES.items():
+            label = self.totals_sheet.value_label(name)
+            if label is not None and not trace_affordance.has_action(label):
+                trace_affordance.install(label, lambda key=key: self.explanation([key]),
+                                         self.calculation_requested.emit, icon_shown=False)
         self.notes.set_notes(mass.notes)
+
+    def explanation(self, keys: Sequence = ()):
+        """The explanation of the first of ``keys`` with a trace, else of the
+        launch mass; None without a budget."""
+        if self.budget is None:
+            return None
+        return _explanation(f"Mass budget: {self.budget.spacecraft}", self.budget.traces,
+                            list(keys) + ["launch_mass"])
+
+    def _line_keys(self, row, column) -> list:
+        """A line's growth allowance: in percent in its column, else in kilograms."""
+        if self.budget is None or row is None or row >= len(self.budget.lines):
+            return []
+        return [f"line/{row}/growth_percent" if column == 5 else f"line/{row}/growth_kg"]
 
     def csv_text(self) -> str:
         mass = self.budget
@@ -1473,9 +1592,11 @@ class PointingPage(QWidget):
     the GUI thread, in the event after the tables are filled, so neither
     step takes long (PE-20). After a run (:meth:`set_last_run`), the
     errors measured from it stand beside the budget's values (scope C,
-    PE-27 to PE-37)."""
+    PE-27 to PE-37). Each computed figure of the result and its terms
+    has "How was this computed?" (TR-R1b-04)."""
 
     edited = Signal(object)  # schema.budgets.BudgetsConfig (a copy)
+    calculation_requested = Signal(object)  # gui.calculation_panel.Explanation
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -1595,6 +1716,10 @@ class PointingPage(QWidget):
         self.terms_table.view.setAccessibleName("Contributors that enter the requirement")
         self.terms_table.set_fit_width()
         results_layout.addWidget(self.terms_table, 2)
+        _install_table(self.results_table, lambda: self.explanation(self._result_keys(*_cell(self.results_table))),
+                       self.calculation_requested.emit)
+        _install_table(self.terms_table, lambda: self.explanation(self._term_keys(*_cell(self.terms_table))),
+                       self.calculation_requested.emit)
         self.notes = NoteList("note")
         results_layout.addWidget(self.notes)
         self.measured_label = set_role(QLabel("Measured from the last run"), role="heading")
@@ -1767,6 +1892,36 @@ class PointingPage(QWidget):
                     plain=frozenset({0, 1, 2, 10}), marks={10: _POINTING_MARKS[m.status]}) for m in measured]
         self.measured_table.set_table(tuple(_two_lines(h) for h in MEASURED_HEADER), rows, numeric=range(3, 10),
                                       stretch=0)
+
+    def explanation(self, keys: Sequence = ()):
+        """The explanation of the first of ``keys`` with a trace; None
+        without a result or when every one is TBD."""
+        if self.budget is None:
+            return None
+        return _explanation(f"Pointing budget: {self.budget.spacecraft}", self.budget.traces, keys)
+
+    def _result_keys(self, row, column) -> list:
+        """A requirement's figure in its column, else its value (then its mean and deviation)."""
+        budget = self.budget
+        if budget is None or row is None or row >= len(budget.results):
+            return []
+        name = budget.results[row].requirement
+        chosen = {5: "mean", 6: "std", 9: "margin", 10: "status"}.get(column, "value")
+        return [f"{name}/{key}" for key in (chosen, "value", "mean", "std")]
+
+    def _term_keys(self, row, column) -> list:
+        """A term of the requirement picked: its share, mean or deviation."""
+        budget = self.budget
+        picked = self.results_table.chosen_row()
+        if budget is None or picked is None or picked >= len(budget.results) or row is None:
+            return []
+        result = budget.results[picked]
+        if row >= len(result.terms):
+            return []
+        term = result.terms[row]
+        key = f"{result.requirement}/term/{term.contributor}/"
+        chosen = {4: key + "share", 5: f"{key}{term.axis}/mean"}.get(column, f"{key}{term.axis}/std")
+        return [chosen, f"{key}{term.axis}/std", f"{key}{term.axis}/mean", key + "share"]
 
     def _on_result_chosen(self, row: int) -> None:
         if row != self.requirements_table.current_row():
@@ -2108,6 +2263,7 @@ class BudgetsViews(TabWidget):
 
     budgets_edited = Signal(str, object)
     spacecraft_changed = Signal(str)
+    calculation_requested = Signal(object)  # a page's "How was this computed?" (TR-R1b-04)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -2142,6 +2298,8 @@ class BudgetsViews(TabWidget):
         self.addTab(self.power_page, "Power")
         self.addTab(self.mass_page, "Mass")
         self.addTab(self.pointing_page, "Pointing")  # after Mass (the owner, 2026-11-24; PE-1)
+        for page in (self.power_page, self.mass_page, self.pointing_page):
+            page.calculation_requested.connect(self.calculation_requested)
         # Each table and field's place in the spacecraft's budgets (gui.field_paths, TR-R1a-19b); the area is the
         # scope spacecraft[i].budgets of the spacecraft it shows (refresh). The power settings mix the section's
         # own fields: they are the section itself.

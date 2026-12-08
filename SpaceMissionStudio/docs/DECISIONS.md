@@ -9908,6 +9908,63 @@ numbers after them.
   note and the User Manual). **Why:** the page's numbers traced; the
   budget of the design note's example takes under 1 ms with its traces,
   so the GUI thread keeps PE-20.
+- **Decision TR-53: the Budgets area's action takes the current cell; the
+  data budget has no page.** On the Power, Mass and Pointing pages each
+  table has "How was this computed?" without a hover icon, as the
+  propellant budget's table. The current cell picks the figure: a
+  flow's column its flow, a line's percent or kilograms, a
+  requirement's mean, deviation, value, margin or status, a term's
+  share, mean or deviation. A cell of an input (an average, a duty
+  cycle, a limit, a probability) gives the row's main figure. The mass
+  totals' labels have the action; the limit and the power budget's
+  "Computed with" values are inputs, listed in the coverage test's
+  `NOT_TRACED` with their reason, as is a note that starts with a count.
+  The Equipment page shows inputs only, so the coverage test does not
+  claim it. The app has no data budget page: the data totals are a
+  run's, and the command line prints them. Their traces had no ids; now
+  they are `data/<spacecraft>/<key>`. The "Data lost" source keeps its
+  text, so `run --explain` prints the same. **Why:** the slice's goal
+  read against the code; a new page of run results in a design area is
+  a workflow choice for the owner.
+- **Decision TR-54: the thermal traces are in `CaseResult.traces`, with
+  ids `thermal/<spacecraft>/<case>/<key>`.** The keys:
+  `node/<node>/min_c|max_c|mean_c|cold_margin_k|hot_margin_k|status`,
+  `flow/<node>/<kind>`, `heater/<heater>/duty|energy_wh|
+  orbit_average_w|sized_w` and `radiator/<node>/emitted_w|absorbed_w|
+  rejected_w`: every number of the summary, heat-flow, heater and
+  radiator tables. `summarise` builds them from the solution it reads.
+  An extreme names its sample and time; a temperature sample's source
+  is `computed:`, because the solve's series are not in the run's
+  results, so there is no series that the app could open. An orbit
+  average's inputs are the integral over the last full orbit and its
+  length, the two numbers that `_average` divides. The rule of a node's
+  status moves to `thermal.results.limit_status`, so that the engine
+  owns the verdict that its trace names; `gui.thermal_widget.node_status`
+  calls it. The sized power names the solver's search (T-12) and is not
+  computed again from its trace. The catalogue entries are `thermal.*`,
+  explained in a new subsection of `docs/models/thermal.md`. The
+  equations are this project's own; no other tool's code or rules.
+  **Why:** the slice's three kinds of value, and the other numbers of
+  the same tables, which the next slice gives the action.
+- **Decision TR-55: the Thermal page's action is on its four tables; the
+  Notes tab's checks and the plots have none.** The Summary, Heat
+  flows, Heaters and Radiators tables have "How was this computed?"
+  without a hover icon; the current cell picks the value of the case
+  (the Summary's row names its case, the other tables show the case
+  picked). An input's column (an operating range, a heater's power, a
+  radiator's area, the node's name) gives the row's main figure: the
+  status, the orbit-average power, the rejected heat, the solar flow.
+  The window connects the page's `calculation_requested` to the
+  Calculation panel, as the other pages. The coverage test claims the
+  page with the four tables (it needs a run and a solve:
+  `requires_basilisk`). Not traced: the Notes tab's solver checks (the
+  start, the orbits, the energy residual and throughput, the half-step
+  change), which check the solution and are not results; the beta
+  angle's range, an input of the cases' loads; the plots, whose series
+  are the solve's own and have no lineage yet; the count of findings.
+  **Why:** the numbers that the page computes have their trace; the
+  others are named here with their reason.
+
 
 ## Run › Thermal on Windows CI: the look, a hidden page and a plot's height (2.22.0, 2026-12-08)
 

@@ -710,6 +710,7 @@ def test_each_data_total_is_read_from_the_ledger_at_its_last_sample():
         assert trace.value == trace.inputs[0].value == value == float(series.data[-1, column]), key
         assert trace.inputs[0].source.startswith(f"last run: {name}, its last sample {series.time_s.size - 1} ")
     assert traces["capacity_full"].value == ("yes" if traces["data_lost"].value > 0 else "no") == "no"
+    assert {key: trace.id for key, trace in traces.items()} == {key: f"data/sat/{key}" for key in traces}  # TR-R1b-04
 
 
 def test_the_run_command_explains_the_data_totals(tmp_path, capsys):

@@ -59,7 +59,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import export_log, units
+from . import export_log, trace_affordance, units
 from .badges import StatusBadge
 from .data_table import DataTable, Row
 from .feedback import report
@@ -201,15 +201,11 @@ _STATUS = {
 
 def node_status(node) -> str:
     """A key of :data:`_STATUS` for a ``thermal.results.NodeSummary``: the
-    worst of its range against the survival, then the operating limits."""
-    for limits, kind in ((node.survival_c, "survival"), (node.operating_c, "operating")):
-        if limits is None:
-            continue
-        if node.min_c < limits[0]:
-            return f"below {kind}"
-        if node.max_c > limits[1]:
-            return f"above {kind}"
-    return "none" if node.operating_c is None and node.survival_c is None else "within"
+    worst of its range against the survival, then the operating limits
+    (``thermal.results.limit_status``, which its trace names)."""
+    from ..thermal.results import limit_status
+
+    return limit_status(node)
 
 
 def _range(limits) -> str:
@@ -392,6 +388,7 @@ class ThermalWidget(QWidget):
     problems_changed = Signal()  # problem_rows() changed
     problems_requested = Signal()  # "Show in Problems": the main window shows the Problems panel
     show_in_3d_view = Signal(str)  # a case to show on Results › 3D View
+    calculation_requested = Signal(object)  # "How was this computed?" (gui.calculation_panel.Explanation)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -501,9 +498,82 @@ class ThermalWidget(QWidget):
         self._build_model_view()
         self._build_studies()
         self._build_notes()
+        self._install_traces()
         connect_while_alive(self.tabs.currentChanged, self._on_tab)  # sent when a page is deleted (K-44)
         on_change(self._on_theme_changed)
         self._clear()
+
+    # -- "How was this computed?" (TR-R1b-06) ------------------------------------
+    #: A column of the summary table and the trace of its node; an input's column (the operating range) gives
+    #: the node's status.
+    _SUMMARY_KEYS = {2: "min_c", 3: "max_c", 4: "mean_c", 6: "cold_margin_k", 7: "hot_margin_k", 8: "status"}
+
+    def _install_traces(self) -> None:
+        """The action on the summary, heat-flow, heater and radiator tables:
+        the trace of the current cell's value (thermal.results' traces,
+        TR-R1b-05)."""
+        self.flows_table = self.tables["flows"][1]
+        self.heaters_table = self.tables["heaters"][1]
+        self.radiators_table = self.tables["radiators"][1]
+        self._columns: dict[str, list] = {}  # a case table's column keys, as filled (case left out)
+        trace_affordance.install(self.summary_table.view, self._summary_explanation, self.calculation_requested.emit,
+                                 icon_shown=False)
+        for key in ("flows", "heaters", "radiators"):
+            table = self.tables[key][1]
+            trace_affordance.install(table.view, lambda key=key, table=table: self._case_explanation(key, table),
+                                     self.calculation_requested.emit, icon_shown=False)
+
+    @staticmethod
+    def _cell(table: DataTable) -> tuple:
+        index = table.view.currentIndex()
+        if index.isValid():
+            source = table.proxy.mapToSource(index)
+            return source.row(), source.column()
+        return table.chosen_row(), None
+
+    def explanation(self, case, keys) -> object:
+        """The explanation of the first of ``keys`` that ``case`` traces, with
+        the case's other traces after it; None when none has one."""
+        from .calculation_panel import Explanation
+
+        if self.analysis is None or case is None:
+            return None
+        first = next((case.traces[key] for key in keys if key in case.traces), None)
+        if first is None:
+            return None
+        return Explanation(f"Thermal: {self.analysis.spacecraft}, {case.name}",
+                           [first] + [trace for trace in case.traces.values() if trace is not first])
+
+    def _summary_explanation(self):
+        if self.analysis is None:
+            return None
+        row, column = self._cell(self.summary_table)
+        pairs = [(case, node) for case in self.analysis.cases for node in case.summary]
+        if row is None or row >= len(pairs):
+            return None
+        case, node = pairs[row]
+        base = f"node/{node.name}/"
+        return self.explanation(case, [base + self._SUMMARY_KEYS.get(column, "status"), base + "status"])
+
+    def _case_explanation(self, key: str, table: DataTable):
+        """A cell of the heat-flow, heater or radiator table of the case shown."""
+        case = self._case()
+        columns = self._columns.get(key, [])
+        row, column = self._cell(table)
+        if case is None or row is None or not columns:
+            return None
+        if key == "flows":
+            node = list(case.orbit_average)[row]
+            name = columns[column] if column is not None and 0 < column < len(columns) else ""
+            kind = name[:-2] if name.endswith("_w") else "solar"  # the node's column: its first flow
+            return self.explanation(case, [f"flow/{node}/{kind}", f"flow/{node}/solar"])
+        if key == "heaters":
+            heater = case.heaters[row].name
+            name = columns[column] if column is not None and column < len(columns) else ""
+            return self.explanation(case, [f"heater/{heater}/{name}", f"heater/{heater}/orbit_average_w"])
+        radiator = case.radiators[row].node
+        name = columns[column] if column is not None and column < len(columns) else ""
+        return self.explanation(case, [f"radiator/{radiator}/{name}", f"radiator/{radiator}/rejected_w"])
 
     # -- the tabs -----------------------------------------------------------------
     def add_tool_button(self, button: QWidget) -> None:
@@ -1092,6 +1162,7 @@ class ThermalWidget(QWidget):
             if rows:
                 shown = [{k: v for k, v in r.items() if k != "case"} for r in rows]
                 self._fill(table, shown)
+                self._columns[key] = list(shown[0])
                 if key == "flows":  # a kind of heat no node has in this case is noise: hidden, on the header's menu
                     table.set_hidden_columns([i for i, k in enumerate(shown[0]) if i and all(
                         isinstance(r[k], (int, float)) and r[k] == 0 for r in shown)])

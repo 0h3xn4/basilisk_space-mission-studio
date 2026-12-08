@@ -74,6 +74,27 @@ fixes bugs.
   and the state of charge, memory and time to the next activity in the
   status at the time cursor, opens its calculation. A plan opened from
   its file gets the same traces.
+- **Ask the Budgets area how it got its numbers** (TR-R1b-04).
+  Right-click a figure on the Power, Mass or Pointing page, or select it
+  and press `Ctrl+Shift+I`, and choose **How was this computed?**: the
+  Calculation panel opens the trace of that very cell, whether it is a
+  bus's source power, a line's growth allowance or a requirement's
+  margin. The mass totals under the table answer too. The data totals
+  of a run now carry stable ids in their traces as well.
+- **The thermal summary explains itself** (TR-R1b-05). For every case
+  of a thermal analysis, each node's lowest, highest and mean
+  temperature, its cold and hot margins and whether it stayed within
+  its limits now carry a trace, as do its orbit-average heat flows,
+  each heater's duty, energy, orbit-average and sized power, and each
+  radiator's emitted, absorbed and rejected heat. An extreme points at
+  the very sample of the solve where it happened.
+- **Ask the Thermal page how it got its numbers** (TR-R1b-06).
+  Right-click a cell of the Summary, the Heat flows, or the Heaters and
+  radiators tables, or select it and press `Ctrl+Shift+I`, and choose
+  **How was this computed?**: the Calculation panel opens that value's
+  trace for its case. A cell with an input, such as an operating range
+  or a heater's power, opens the row's main figure, whose trace names
+  the input and its field.
 
 ## 2.22.0 (2026-12-08)
 
