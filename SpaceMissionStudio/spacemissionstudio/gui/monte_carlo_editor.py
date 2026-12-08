@@ -931,6 +931,7 @@ class OutcomeListWidget(QWidget):
                                       "Runs table shows it, and a requirement can limit it.", "Add outcome",
                                       compact=True)
         self.empty_state.button.clicked.connect(self._on_add)
+        tag(self.empty_state.button, "")  # adds to the list (gui.field_paths)
         self.list_stack = EmptyStack(self.list_widget, self.empty_state, fit_rows=True)
         layout.addWidget(self.list_stack)
         button_row = QHBoxLayout()
@@ -944,6 +945,8 @@ class OutcomeListWidget(QWidget):
         self.inline = InlineForm(self.list_widget, self._form_for, lambda form, _row: form.to_dataclass())
         self.inline.applied.connect(self._on_applied)
         layout.addWidget(self.inline)
+        for widget in (self.list_widget, self.add_button, self.remove_button):  # the list itself (gui.field_paths)
+            tag(widget, "")
         self.add_button.clicked.connect(self._on_add)
         self.remove_button.clicked.connect(self._on_remove)
         self.list_stack.hide_while_empty(self.add_button, self.remove_button)
@@ -987,7 +990,10 @@ class OutcomeListWidget(QWidget):
             self.inline.form.series_edit.setFocus()
 
     def _form_for(self, row: int) -> _OutcomeEditorDialog:
-        return _OutcomeEditorDialog(self._spacecraft_names, self._items[row], parent=self)
+        form = _OutcomeEditorDialog(self._spacecraft_names, self._items[row], parent=self)
+        tag_fields(form, {"name_edit": "name", "spacecraft_combo": "spacecraft", "series_edit": "series",
+                          "reduction_combo": "reduction", "column_edit": "column"})
+        return form
 
     def _on_applied(self, row: int, item) -> None:
         if not 0 <= row < len(self._items) or item == self._items[row]:
@@ -1116,6 +1122,7 @@ class MonteCarloGroupWidget(QGroupBox):
             tag(getattr(self, attribute), path)
         scope(self.dispersion_list, "monte_carlo.dispersions")
         scope(self.requirement_list, "monte_carlo.requirements")
+        scope(self.outcome_list, "monte_carlo.outcomes")
         self.enabled_check.toggled.connect(self._show_enabled)
         self._show_enabled(self.enabled_check.isChecked())
         finish_form(self)  # units in the fields, optional groups collapse (M4a)
