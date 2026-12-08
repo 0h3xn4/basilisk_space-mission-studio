@@ -173,3 +173,75 @@ def test_a_mesh_part_s_material_is_found_from_the_scenario_s_folder(tmp_path):
     found = run_analyses._face_materials(sc, tmp_path)
     assert any(name.startswith("plate: ") and material == "kapton_h" for name, (material, _y) in found.items())
     assert run_analyses._face_materials(sc, None) == {}
+
+
+# -- the traces (TR-R1b-09) -------------------------------------------------------------------------------------
+
+def _again(trace):
+    """The figure of ``trace``, computed again from its inputs alone."""
+    kind = trace.equation_id
+    if kind in ("reentry.demise_altitude", "reentry.surviving_mass"):
+        m, c_p, t_m, t_0, h_f, energy = (trace.input(s) for s in ("m", "c_p", "T_m", "T_0", "h_f", "E"))
+        sensible, fusion = m * c_p * (t_m - t_0), m * h_f
+        if kind == "reentry.demise_altitude":
+            assert energy >= sensible + fusion
+            return trace.input("h") / 1000.0
+        return m * (1.0 - min(max(energy - sensible, 0.0), fusion) / fusion)
+    if kind == "reentry.demised":
+        return 0.0
+    if kind == "reentry.no_demise":
+        return trace.input("m")
+    if kind == "reentry.impact_energy":
+        return 0.5 * trace.input("m_s") * trace.input("v") ** 2
+    if kind == "reentry.casualty_area":
+        if trace.input("E_i") > trace.input("E_lim"):
+            return (0.6 + math.sqrt(trace.input("S") / 4.0)) ** 2
+        return 0.0
+    if kind == "reentry.total_area":
+        return sum(q.value for q in trace.inputs)
+    if kind == "reentry.risk":
+        return trace.input("A_c") * trace.input("rho_pop") * 1e-6
+    if kind == "reentry.verdict":
+        return "within" if trace.input("E_c") <= trace.input("E_lim") else "over"
+    raise AssertionError(f"no check for {kind}")
+
+
+def test_each_reentry_figure_computes_again_from_its_trace():
+    """Template 28 with materials, a light aluminium tab that demises and a
+    part without a material: each fragment's figures in both bounds, the
+    two casualty areas, the risk and its verdict have traces; each gives
+    its figure again from its inputs, and each is the figure the estimate
+    reports."""
+    from spacemissionstudio.engine import equations
+
+    scenario = load_scenario(_TEMPLATE)
+    sc = scenario.spacecraft[0]
+    for part in sc.model.parts:
+        part.material = _MATERIALS[part.name]
+    sc.model.parts[-1].material = ""
+    tab = {"length": 1.0, "width": 1.0, "thickness": 0.002}  # [m]
+    sc.model.parts.append(ModelPartConfig("tab", "panel", tab, mass_kg=1.0, material="aluminium_6061_t6"))  # [kg]
+    estimate = reentry.reentry_estimate(sc, _TEMPLATE.parent, population_density_per_km2=25.0)
+    traces = estimate.traces
+    for key, trace in traces.items():
+        assert trace.equation_id in equations.EQUATIONS, key
+        assert trace.id == f"reentry/{sc.name}/{key}", key
+        again = _again(trace)
+        assert again == (trace.value if isinstance(trace.value, str) else pytest.approx(trace.value, rel=1e-12)), key
+    kinds = {trace.equation_id for trace in traces.values()}
+    assert {"reentry.demise_altitude", "reentry.demised", "reentry.surviving_mass", "reentry.no_demise"} <= kinds
+    for bound, fragments in (("fragment", estimate.fragments), ("demise_prone", estimate.demise_prone)):
+        for fragment in fragments:
+            key = f"{bound}/{fragment.part}/"
+            assert traces[key + "surviving_mass"].value == fragment.surviving_mass_kg
+            assert traces[key + "impact_energy"].value == fragment.impact_energy_j
+            assert traces[key + "casualty_area"].value == fragment.casualty_area_m2
+            assert (key + "demise_altitude" in traces) == (fragment.demise_altitude_km is not None)
+    tab = traces["fragment/tab/demise_altitude"]
+    assert tab.inputs[3].source == "constant: the material aluminium_6061_t6 of config/materials.py"
+    assert traces["casualty_area"].value == estimate.casualty_area_m2
+    assert traces["casualty_area_demise_prone"].value == estimate.casualty_area_demise_prone_m2
+    assert traces["risk"].value == estimate.risk
+    assert traces["verdict"].value == ("within" if estimate.compliant else "over")
+    assert traces["verdict"].inputs[1].link.name == "reentry.casualty_risk_limit"
+    assert "risk" not in reentry.reentry_estimate(sc, _TEMPLATE.parent).traces

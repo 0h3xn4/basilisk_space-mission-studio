@@ -24828,3 +24828,73 @@ command. Both run again to t = 300 s and agree to 0.0. The how-to page
 above); it is on `develop` now and gets three sections, and the User
 Manual one paragraph. The writing test found two long sentences and a
 paragraph of seven sentences; they were split.
+
+## Trace every number, R1b: the design checks and the model analyses (2026-12-08)
+
+Branch `tr-r1b/check-and-analysis-traces`, slices TR-R1b-07 to
+TR-R1b-10 of the backlog (decisions TR-80 onward).
+
+**TR-R1b-07, the design checks.** `analyses.design_checks` had no
+trace; only its mass budget had them (TR-R1b-01). The report now makes
+one trace per figure of the page after the checks ran, from the values
+they computed with. Three small additions made that possible without a
+second computation: each obstruction and plume keeps the record of its
+item (`common.item_path`), each thruster column keeps where its thrust
+came from, and the launcher check keeps the coordinate and the limit of
+each protrusion's farthest vertex, the curved part of the faceting
+error, and the frame and mass properties of its centre of mass.
+`launcher._outside` now returns the measured coordinate and the limit,
+and the distance is their difference, as before. The record and the CSV
+tables do not change: the new fields are left out of them. A vector
+figure (a torque, a centre of mass) is a text value of six significant
+figures, with its components as the trace's intermediates. The test
+computes each figure again from its inputs alone, for a case with every
+check, for a box and a profile envelope, and for every template with a
+3D model. The page installs the action on its five tables (the current
+cell picks the figure) and on the rows of its two sheets, through a new
+helper `gui/analysis_traces.py` that the other analysis pages of these
+slices use too. A new GUI test file holds their coverage test, so that
+the budgets' branch and this one do not edit the same table of claims.
+
+**TR-R1b-08, the model analyses.** `analyses.run_analyses.report` read
+its figures from the run's series without a trace. It now builds one
+per figure from the same arrays: the torque's largest sample (its three
+components as inputs, each with the series, column and sample), the
+integral and the run length of the mean, the window of the orbit
+average, the momentum at the start of the worst orbit and at its
+farthest point, each wheel's capacity and spin axis, the counts and the
+time on of a 0/1 series, and the integrals of the exposure. Two values
+that only `disturbances.py` knew are now kept there for the traces: the
+start of the orbit with the largest momentum about each axis, and the
+inputs of each analytical worst case; `wheel_terms` gives each wheel's
+term of the capacity, and `_wheel_capacity` adds them up as before. The
+test builds a synthetic run with every table, computes each figure
+again from its trace, and checks that each input read at one sample is
+that sample of the series it names. The page installs the action on
+its six tables, on each cell of the momentum table and on the largest
+momentum.
+
+**TR-R1b-09, the re-entry estimate.** `analyses.reentry` integrates each
+fragment's descent and kept only its result. `descent` now also returns
+the heat stored above 300 K when the descent ended (`descend` returns
+what it always did), and each fragment keeps it, the impact speed, the
+emissivity and the material's thermal values. The traces then state the
+energy balance that decided the fragment: the heat stored against
+`m c_p (T_m - T_0) + m h_f` for a demise, the melted share for a
+fragment that lands, `m_s v^2 / 2` and the casualty energy limit for its
+area. The test adds a light aluminium tab to template 28 so that both a
+demise and a landing are traced, and computes each figure again from its
+trace. The section's table, sheet and verdict have the action; the
+population density and the limit are inputs and say so in the coverage
+test.
+
+**TR-R1b-10, the plan's resources.** The Plan page showed the state of
+charge and the memory at the time cursor, but no figure over the
+horizon; the plan report had them in its summary. The page now has the
+same summary as a table. `operations/traces.py` builds the traces from
+the plan alone (its activities and its decimated resources), so a plan
+read from its file has them too and the plan file does not change. The
+lowest state of charge and the data figures are the planner's own
+results on its grid; their traces say so and name the capacities. The
+status's values interpolate between two samples of the plan, as the
+page already did with `np.interp`, and their traces give both samples.

@@ -44,34 +44,6 @@ About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR
   tests above pass; the checks of `CLAUDE.md` pass; golden files
   unchanged; CHANGELOG and decisions updated.
 
-- **TR-R1b-07: Design check traces.** About 6 hours. After: TR-R1a-14.
-  Goal: Each design check's figure gets a trace and the action. Files:
-  `analyses/design_checks.py`, `gui/design_checks_widget.py`. Tests:
-  `tests/test_design_checks.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R1b-08: Model analysis traces.** About 6 hours. After: TR-R1a-14.
-  Goal: The same for the model analyses. Files:
-  `analyses/run_analyses.py`, `gui/model_analyses_widget.py`. Tests:
-  `tests/test_run_analyses.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R1b-09: Re-entry traces.** About 8 hours. After: TR-R1a-14. Goal:
-  The re-entry figures (casualty area, surviving fragments, risk) get
-  traces and the action. Files: `analyses/reentry.py`,
-  `gui/reentry_section.py`. Tests: `tests/test_reentry.py`. Done when:
-  the tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
-
-- **TR-R1b-10: Operations plan resource traces.** About 8 hours. After:
-  TR-R1a-14. Goal: The plan's resource figures (data, power, contacts)
-  get traces and the action. Files: `operations/`, `gui/plan_widget.py`.
-  Tests: `tests/test_operations_*`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
 ### Transparency R2: see the pipeline
 
 About 192 hours. Before R3 (TR-2).
@@ -937,6 +909,28 @@ owner has answered the plan's open questions.
   TR-70). `statistic_trace` and `spread_trace`: one input per run with
   a `run_input` ref to `run<N>.json`, the runs left out by number; the
   test computes each statistic again from its trace.
+
+- **TR-R1b-10: Operations plan resource traces.** Done on
+  `tr-r1b/check-and-analysis-traces` at `9259a5c` (2026-12-08, decisions
+  TR-84 and TR-85). `operations/traces.py` traces each spacecraft's
+  counts, contact time, lowest state of charge and data figures, and the
+  status at a time; Run › Plan has "Resources over the horizon" with the
+  action.
+- **TR-R1b-09: Re-entry traces.** Done on
+  `tr-r1b/check-and-analysis-traces` at `9259a5c` (2026-12-08, decision
+  TR-83). Each fragment's figures in both bounds, the casualty areas, the
+  risk and the verdict have traces in `ReentryEstimate.traces` and the
+  action; the test computes each figure again from its trace.
+- **TR-R1b-08: Model analysis traces.** Done on
+  `tr-r1b/check-and-analysis-traces` at `8813d68` (2026-12-08, decision
+  TR-82). Each figure of Results › Model Analyses has a trace in
+  `RunReport.traces` that names its series; the test computes each
+  figure again from its trace and checks each sample it names.
+- **TR-R1b-07: Design check traces.** Done on
+  `tr-r1b/check-and-analysis-traces` at `8813d68` (2026-12-08, decisions
+  TR-80 and TR-81). Each figure of Run › Design checks has a trace in
+  `DesignReport.traces` and the action on its cell or row; the test
+  computes each figure again from its trace, for every template too.
 
 - **REL-PDF-02: PDF editions in the release records and check.** Done on
   `develop` at `eb3e70e` (2026-12-07, decisions PDF-26 to PDF-28). The

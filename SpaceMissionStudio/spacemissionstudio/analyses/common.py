@@ -93,3 +93,10 @@ def scene(sc, configuration: str = "deployed", base_dir=None) -> Scene:
 
 def mounted(sc, configuration: str = "deployed"):
     return equipment_module.mounted_items(sc, configuration)
+
+
+def item_path(item) -> str:
+    """The record of the spacecraft that holds mounted item ``item`` (a
+    ``model3d.equipment.MountedItem``), as a trace's source names it."""
+    return {"sensors": f"sensors[{item.name}]", "actuators": f"actuators[{item.name}]", "rf_link": "rf_link",
+            "equipment": f"model.equipment[{item.name}]"}.get(item.source, "")

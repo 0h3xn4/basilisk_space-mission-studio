@@ -287,3 +287,163 @@ def test_array_shading_casts_no_rays_in_umbra_and_obstruction_takes_the_nearest_
     assert cast == [] and series[0].data[:, 0].tolist() == [0.0, 0.0, 0.0]
     assert nearest_sample(np.array([0.0, 10.0, 20.0]), np.array([0.0, 4.0, 6.0, 14.0, 20.0])).tolist() == [
         0, 0, 1, 1, 2]
+
+
+# -- the traces of Results › Model Analyses (TR-R1b-08) -----------------------------------------------------------
+
+def _analysed_run(orbits: float = 2.0):
+    """The synthetic run of ``test_disturbance_torques`` (a torque about x
+    and z, two wheels) with a blinding, an obstruction and passes, a
+    shaded array, exposure on two faces and a site that sees the
+    spacecraft for part of the run."""
+    from test_disturbance_torques import _synthetic
+
+    from spacemissionstudio.schema.scenario import ActuatorConfig
+
+    period = 6000.0  # [s]
+    result, sc = _synthetic(lambda t: np.column_stack([1e-5 * np.sin(2 * np.pi * t / period), 0 * t,
+                                                       1e-5 + 0 * t]), period, orbits)
+    sc.model = None
+    sc.actuators = [ActuatorConfig("reaction_wheel", "rw-z", {"gsHat_B": [0.0, 0.6, 0.8], "maxMomentum": 0.2}),
+                    ActuatorConfig("reaction_wheel", "rw-x", {"gsHat_B": [1.0, 0.0, 0.0], "maxMomentum": 0.1})]
+    t = result.series["sc.position_N"].time_s
+    n = len(t)
+    phase = (np.arange(n) % 7).astype(float)
+    result.add(TimeSeries("sc.blinding.st", t, ("blinded",), (phase < 2)[:, None].astype(float)))
+    result.add(TimeSeries("gs.access_to_sc.has_access", t, ("has_access",), (phase < 4)[:, None].astype(float)))
+    result.add(TimeSeries("gs.access_to_sc.antenna_obstructed", t, ("obstructed",), (phase == 1)[:, None].astype(float)))
+    result.add(TimeSeries("sc.shading.cells", t, ("shaded",), (phase / 10.0)[:, None]))
+    result.add(TimeSeries("sc.exposure.ao_flux", t, ("bus: +x", "bus: -x"),
+                          np.column_stack([1e13 + 0 * t, 2e12 * phase])))
+    result.add(TimeSeries("sc.exposure.sun_factor", t, ("bus: +x", "bus: -x"), np.column_stack([phase / 6.0, 0 * t])))
+    magnitude = np.where(phase < 3, 4.0 + phase, np.nan)  # [mag]
+    result.add(TimeSeries("site.brightness_of_sc.visual_magnitude", t, ("magnitude",), magnitude[:, None]))
+    return result, sc
+
+
+def _vector(trace, symbol):
+    return np.array([trace.input(f"{symbol}_{axis}") for axis in "xyz"])
+
+
+def _again(trace):
+    """The figure of ``trace``, computed again from its inputs alone."""
+    kind = trace.equation_id
+    if kind == "analyses.largest_magnitude":
+        return float(np.linalg.norm([q.value for q in trace.inputs]))
+    if kind == "analyses.time_average":
+        return trace.input("J") / trace.input("T")
+    if kind == "analyses.window_average":
+        span = trace.input("t_1") - trace.input("t_0")
+        return " ".join(f"{v:.6g}" for v in _vector(trace, "J") / span)
+    if kind == "analyses.gravity_gradient_worst":
+        return 3.0 * trace.input("mu") / (2.0 * trace.input("r") ** 3) * (trace.input("I_max") - trace.input("I_min"))
+    if kind == "analyses.srp_worst":
+        return trace.input("P") * trace.input("A") * (1.0 + trace.input("q")) * trace.input("L")
+    if kind == "analyses.aero_worst":
+        return trace.input("F") * trace.input("L")
+    if kind == "analyses.dipole_worst":
+        return trace.input("m") * trace.input("B")
+    if kind == "analyses.momentum_per_orbit":
+        return abs(trace.input("H_k") - trace.input("H_0"))
+    if kind == "analyses.momentum_over_run":
+        return abs(trace.input("H_k"))
+    if kind == "analyses.wheel_capacity":
+        count = len(trace.inputs) // 2
+        return sum(trace.input(f"h_{j}") * abs(trace.input(f"g_{j}")) for j in range(1, count + 1))
+    if kind == "analyses.share_on":
+        return 100.0 * trace.input("n_on") / trace.input("n")
+    if kind == "analyses.time_on":
+        return trace.inputs[0].value / 60.0
+    if kind == "analyses.mean_percent":
+        return 100.0 * trace.input("S") / trace.input("n")
+    if kind == "analyses.largest_percent":
+        return 100.0 * trace.input("s_k")
+    if kind == "analyses.integral":
+        return trace.input("J") / trace.input("k")
+    if kind == "analyses.erosion":
+        return trace.input("F") * trace.input("Y") * 1e4
+    if kind == "analyses.smallest_sample":
+        return trace.input("m_k")
+    raise AssertionError(f"no check for {kind}")
+
+
+def _check_run_traces(report, result):
+    """Each trace gives its figure again from its inputs, names a
+    catalogue entry, and each input read at one sample is that sample of
+    the series it names."""
+    from spacemissionstudio.engine import equations
+
+    for key, trace in report.traces.items():
+        assert trace.equation_id in equations.EQUATIONS, key
+        assert trace.id == f"analyses/{report.spacecraft}/{key}", key
+        again = _again(trace)
+        if isinstance(trace.value, str):
+            assert again == trace.value, key
+        else:
+            assert again == pytest.approx(trace.value, rel=1e-12, abs=1e-15), key
+        for quantity in trace.inputs:
+            link = quantity.link
+            if link is not None and link.kind == "series" and link.index is not None:
+                data = np.asarray(result.series[link.name].data, dtype=float)
+                assert data[link.index, link.column] == quantity.value, (key, quantity.name)
+
+
+def test_each_model_analysis_figure_computes_again_from_its_trace():
+    """Two orbits with a torque about x and z, two wheels, and every table:
+    each figure of the page has a trace that gives it again from its
+    inputs; the tables' values are the traces' values."""
+    from spacemissionstudio.analyses import run_analyses
+
+    result, sc = _analysed_run()
+    report = run_analyses.report(result, SimpleNamespace(), sc)
+    traces = report.traces
+    _check_run_traces(report, result)
+    budget = report.disturbances
+    for source, summary in budget.sources.items():
+        assert traces[f"disturbance/{source}/max"].value == summary.max_n_m
+        assert traces[f"disturbance/{source}/mean"].value == summary.mean_n_m
+    assert traces["disturbance/gravity_gradient/analytic_worst"].value == \
+        budget.sources["gravity_gradient"].analytic_worst_n_m
+    for i, axis in enumerate("xyz"):
+        assert traces[f"momentum/needed/{axis}"].value == pytest.approx(budget.required_momentum_n_m_s()[i])
+        assert traces[f"momentum/wheels/{axis}"].value == pytest.approx(budget.wheel_capacity_n_m_s[i])
+    assert traces["momentum/needed/z"].value == pytest.approx(0.06, rel=1e-9)
+    assert traces["momentum/max"].value == budget.momentum_max_n_m_s
+    assert traces["blinding/st/percent"].value == report.blinding[0]["blinded_percent"]
+    assert traces["blinding/st/minutes"].value == report.blinding[0]["blinded_minutes"]
+    assert traces["obstruction/gs/pass_minutes"].value == report.obstruction[0]["pass_minutes"]
+    assert traces["obstruction/gs/obstructed_minutes"].value == report.obstruction[0]["obstructed_minutes"]
+    assert traces["shading/cells/mean"].value == pytest.approx(report.shading[0]["mean_shaded_percent"])
+    assert traces["shading/cells/max"].value == pytest.approx(report.shading[0]["max_shaded_percent"])
+    faces = {row["face"]: row for row in report.exposure}
+    assert traces["exposure/bus: -x/ao_fluence"].value == faces["bus: -x"]["ao_fluence_cm2"]
+    assert traces["exposure/bus: +x/sun_hours"].value == faces["bus: +x"]["sun_hours"]
+    assert traces["brightness/site/brightest"].value == report.brightness[0]["brightest_mag"] == 4.0
+    assert traces["brightness/site/visible_minutes"].value == report.brightness[0]["visible_minutes"]
+    shading = traces["shading/cells/max"].inputs[0].link
+    assert (shading.kind, shading.name, shading.column) == ("series", "sc.shading.cells", 0)
+
+
+def test_a_run_shorter_than_an_orbit_traces_the_momentum_over_the_run():
+    """Half an orbit: the momentum needed is the largest over the run, and
+    the orbit average is over the run."""
+    from spacemissionstudio.analyses import run_analyses
+
+    result, sc = _analysed_run(orbits=0.5)
+    report = run_analyses.report(result, SimpleNamespace(), sc)
+    assert report.traces["momentum/needed/z"].equation_id == "analyses.momentum_over_run"
+    _check_run_traces(report, result)
+
+
+def test_an_eroding_face_traces_its_depth_from_its_fluence():
+    """A face whose material has an erosion yield: its depth is the
+    fluence times the yield, and the fluence's trace is named."""
+    from spacemissionstudio.analyses import run_analyses
+
+    result, sc = _analysed_run()
+    report = run_analyses.RunReport("sc", exposure=exposure.totals(result, sc, {"bus: +x": ("kapton", 3.0e-24)}))
+    traces = run_analyses._traces(report, result, sc, {"bus: +x": ("kapton", 3.0e-24)})
+    erosion = traces["exposure/bus: +x/erosion"]
+    assert erosion.value == pytest.approx(report.exposure[0]["erosion_um"]) and erosion.input("Y") == 3.0e-24
+    assert erosion.inputs[0].source == "trace: analyses/sc/exposure/bus: +x/ao_fluence"
+    assert _again(erosion) == pytest.approx(erosion.value)

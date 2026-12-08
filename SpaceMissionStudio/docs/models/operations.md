@@ -112,6 +112,26 @@ instrument is on (always-on instruments all the time).
 Each value is the state at the end of its step. The plan file labels it
 with that time (O-26).
 
+### How each resource figure was computed
+
+`operations.traces` gives the Plan page's resource figures their
+traces. It builds them from the plan itself, so a plan read from its
+file has the same traces.
+
+- **Activities and contacts:** the count of the plan's activities of
+  each kind, each one an input.
+- **Contact time:** the sum of the contacts' durations, in minutes.
+- **Lowest state of charge, most memory, data lost and downlinked:** the
+  values of the energy and memory model above, on the planner's grid.
+  The traces also give the battery's and the storage's capacities.
+- **The state of charge and the memory at a time:**
+  `y = k (y_0 + (t - t_0) / (t_1 - t_0) (y_1 - y_0))` between the plan's
+  two samples around the time.
+- **Time to the next activity:** `dt = (t_a - t) / 60`.
+
+`tests/test_operations_traces.py` computes each figure again from its
+trace.
+
 ## The scheduler
 
 A deterministic, priority-driven constructive pass (O-10; Wolfe and

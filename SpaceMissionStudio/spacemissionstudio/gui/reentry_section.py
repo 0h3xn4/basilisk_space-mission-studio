@@ -18,7 +18,12 @@
 """End of Life › Re-entry casualty (preliminary): the DAS-like estimate of
 ``analyses.reentry`` for one spacecraft, with the population density the
 user gives, computed in a worker thread. Labelled preliminary beside every
-number; Save... writes its record."""
+number; Save... writes its record.
+
+Each figure has **How was this computed?** (slice TR-R1b-09): a cell of
+the table (its fate, mass or casualty areas) or a row of the sheet under
+it opens its trace (``ReentryEstimate.traces``) in the Trace panel
+(``calculation_requested``)."""
 
 from __future__ import annotations
 
@@ -27,7 +32,7 @@ from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import QCheckBox, QFileDialog, QGroupBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
-from . import export_log
+from . import analysis_traces, export_log, trace_affordance
 from .data_table import DataTable, Row
 from .theme import set_role
 from .value_sheet import NoteList, ValueSheet
@@ -55,8 +60,17 @@ class _Worker(QThread):
             self.failed.emit(f"{type(exc).__name__}: {exc}")
 
 
+#: The sheet's rows that show a figure, and the key of its trace (TR-R1b-09).
+_SHEET_ROWS = {"Casualty area, survival-prone bound": "casualty_area",
+               "Casualty area, demise-prone": "casualty_area_demise_prone", "Casualty risk": "risk"}
+
+
 class ReentrySection(QGroupBox):
-    """The re-entry casualty section of the End of Life page."""
+    """The re-entry casualty section of the End of Life page.
+    ``calculation_requested(Explanation)``: How was this computed? on a
+    figure."""
+
+    calculation_requested = Signal(object)  # a gui.calculation_panel.Explanation
 
     def __init__(self, parent=None):
         super().__init__("Re-entry casualty (preliminary)", parent)
@@ -93,8 +107,13 @@ class ReentrySection(QGroupBox):
         self.table = DataTable("Estimate breaks the 3D model's parts up at the break-up altitude and follows each "
                                "to the ground.")
         layout.addWidget(self.table)
+        analysis_traces.install_table(self.table, self._trace_title, self._traces, self._keys,
+                                      self.calculation_requested.emit)
         self.result_label = set_role(QLabel(""), role="strong")  # the verdict, in words
         self.result_label.setWordWrap(True)
+        trace_affordance.install(self.result_label,
+                                 lambda: analysis_traces.explanation(self._trace_title(), self._traces(), ["verdict"]),
+                                 self.calculation_requested.emit, icon_shown=False)
         layout.addWidget(self.result_label)
         self.result_sheet = ValueSheet()  # the numbers behind it, a value per row
         layout.addWidget(self.result_sheet)
@@ -170,10 +189,32 @@ class ReentrySection(QGroupBox):
         else:
             text = "Give a population density for the casualty risk."
         self.result_sheet.set_rows(rows)
+        analysis_traces.install_sheet(self.result_sheet, self._trace_title, self._traces, _SHEET_ROWS,
+                                      self.calculation_requested.emit)
         self.result_label.setText(text)
         set_role(self.result_label, role="strong", tone="critical" if estimate.compliant is False else None)
         self.notes_label.set_notes(estimate.notes)
         set_off_reason(self.save_button, True, "")
+
+    # -- How was this computed? (TR-R1b-09) --
+
+    def _trace_title(self) -> str:
+        return f"Re-entry: {self.estimate.spacecraft}" if self.estimate is not None else "Re-entry"
+
+    def _traces(self) -> dict:
+        return self.estimate.traces if self.estimate is not None else {}
+
+    def _keys(self, row: int, column: int | None) -> list:
+        fragments = self.estimate.fragments if self.estimate is not None else []
+        if not 0 <= row < len(fragments):
+            return []
+        fragment = fragments[row].part
+        key = f"fragment/{fragment}/"
+        if column == 4:
+            return [key + "casualty_area"]
+        if column == 5:
+            return [f"demise_prone/{fragment}/casualty_area"]
+        return [key + "demise_altitude", key + "surviving_mass"]
 
     def _save_clicked(self) -> None:
         path, _filter = QFileDialog.getSaveFileName(self, "Save the re-entry estimate", "reentry.json", "JSON (*.json)")

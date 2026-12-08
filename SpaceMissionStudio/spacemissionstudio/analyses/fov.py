@@ -52,6 +52,7 @@ class Obstruction:
     by_part: dict  # part -> [-] of the field of view
     standard_error: float  # [-]
     samples: int
+    path: str = field(default="", compare=False)  # the item's record of the spacecraft (common.item_path)
 
 
 @dataclass
@@ -97,5 +98,6 @@ def fov_obstruction(sc, configurations=("deployed", "stowed"), samples: int | No
             blockage = scene.cone_blockage(item.position_b_m, item.boresight_b, half, count, exclude)
             report.obstructions.append(Obstruction(sc.name, item.name, item.kind, configuration,
                                                    item.field_of_view_deg, blockage.fraction, blockage.by_part,
-                                                   blockage.standard_error, blockage.samples))
+                                                   blockage.standard_error, blockage.samples,
+                                                   common.item_path(item)))
     return report

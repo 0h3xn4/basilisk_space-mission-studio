@@ -277,3 +277,145 @@ def test_the_editor_s_repeated_checks_of_an_unchanged_spacecraft_cast_no_new_ray
     sc.model.parts[0].mass_kg += 1.0  # [kg]
     design_checks.design_findings(scenario)
     assert len(calls) == 2
+
+
+# -- the traces (TR-R1b-07) -------------------------------------------------------------------------------------
+
+def _vector(trace, symbol):
+    import numpy as np
+
+    return np.array([trace.input(f"{symbol}_{axis}") for axis in "xyz"])
+
+
+def _again(trace) -> object:
+    """The figure of ``trace``, computed again from its inputs alone."""
+    import numpy as np
+
+    from spacemissionstudio.analyses.design_checks import vector_text
+
+    kind = trace.equation_id
+    if kind in ("design.blocked_share",):
+        return 100.0 * trace.input("n_b") / trace.input("n")
+    if kind == "design.part_share":
+        return 100.0 * trace.input("n_k") / trace.input("n")
+    if kind == "design.standard_error":
+        b, n = trace.input("b"), trace.input("n")
+        return 100.0 * math.sqrt(b * (1.0 - b) / n)
+    if kind == "design.com_full":
+        m_dry, m_p = trace.input("m_dry"), trace.input("m_p")
+        return vector_text((m_dry * _vector(trace, "c_dry") + m_p * _vector(trace, "r_tank")) / (m_dry + m_p))
+    if kind == "design.com_empty":
+        return vector_text(_vector(trace, "c_dry"))
+    if kind == "design.torque":
+        arm = _vector(trace, "r") - _vector(trace, "c")
+        return vector_text(trace.input("F") * np.cross(arm, _vector(trace, "t")))
+    if kind == "design.arm_change":
+        return 1000.0 * float(np.linalg.norm(_vector(trace, "a_eol") - _vector(trace, "a_bol")))
+    if kind == "design.rank":
+        values = [q.value for q in trace.intermediates]
+        return sum(1 for v in values if v > trace.input("tol"))
+    if kind == "design.protrusion":
+        return 1000.0 * (trace.input("x") - trace.input("x_lim"))
+    if kind == "design.count":
+        return sum(1 for q in trace.inputs if q.value > 0.0)
+    if kind == "design.faceting_error":
+        return 1000.0 * trace.input("r") * (1.0 - math.cos(math.pi / trace.input("n")))
+    if kind == "design.launcher_mass":
+        return trace.input("m_stowed") + trace.input("m_p")
+    if kind in ("design.com_height", "design.com_lateral"):
+        rel = _vector(trace, "c") - _vector(trace, "o")
+        axis = _vector(trace, "u")
+        height = float(rel @ axis)
+        return height if kind == "design.com_height" else float(np.linalg.norm(rel - axis * height))
+    raise AssertionError(f"no check for {kind}")
+
+
+def _check_traces(report):
+    """Each design trace (not the mass budget's, tested on their own) gives
+    its figure again from its inputs; each names a catalogue entry and has
+    the id of its key."""
+    from spacemissionstudio.engine import equations
+
+    checked = 0
+    for key, trace in report.traces.items():
+        assert trace.equation_id in equations.EQUATIONS, key
+        if key.startswith("mass/"):
+            assert trace.id.startswith(f"mass/{report.spacecraft}/"), key
+            continue
+        assert trace.id == f"design/{report.spacecraft}/{key}", key
+        again = _again(trace)
+        if isinstance(trace.value, str):
+            assert again == trace.value, key
+        else:
+            assert again == pytest.approx(trace.value, rel=1e-12, abs=1e-12), key
+        checked += 1
+    return checked
+
+
+def test_each_design_check_figure_computes_again_from_its_trace():
+    """A camera blocked by a panel, two thrusters with a full fuel tank, a
+    plume on a panel's edge and a launcher envelope that the folded panels
+    leave: each figure the page shows has a trace, and each trace gives its
+    figure again from its inputs. The table's numbers are the traces'
+    values."""
+    _, sc = _spacecraft()
+    sc.model.equipment.append(MountedEquipmentConfig("camera", "camera", MountConfig(
+        position_m=[0.0, 1.7, 1.0], boresight=[0.0, 0.0, -1.0], field_of_view_deg=40.0)))  # [m], [deg]
+    sc.model.equipment.append(MountedEquipmentConfig("orbit thruster", "thruster", MountConfig(
+        position_m=[0.5, 1.7, 0.5], boresight=[0.0, 0.0, 1.0], plume_half_angle_deg=45.0), thrust_n=22.0))
+    sc.fuel_tank = FuelTankConfig(50.0, 60.0, [0.0, 0.0, 0.6])  # [kg], [kg], [m]
+    sc.model.stowed += _FOLDED
+    sc.model.launcher = LauncherConfig(shape="cylinder", diameter_m=2.0, height_m=3.0, origin_b_m=[0.0, 0.0, -0.7],
+                                       source="a test envelope")  # [m]
+    report = design_checks.design_checks(sc, samples=512, base_dir=_TEMPLATE.parent)
+    traces = report.traces
+    assert _check_traces(report) >= 20
+    deployed = next(o for o in report.fov.obstructions if o.item == "camera" and o.configuration == "deployed")
+    blocked = traces["fov/camera/deployed/blocked"]
+    assert blocked.value == 100.0 * deployed.blocked_fraction and blocked.input("n") == 512
+    assert blocked.inputs[2].source == "scenario: model.equipment[camera]"
+    assert blocked.inputs[2].link is not None and blocked.inputs[2].link.name == "model.equipment[camera]"
+    assert traces["fov/camera/deployed/part/panel +y"].value == pytest.approx(100.0)
+    plume = report.plumes[0]
+    assert traces["plume/orbit thruster/blocked"].value == pytest.approx(100.0 * plume.blocked_fraction)
+    row = next(r for r in report.authority.rows() if r["thruster"] == "orbit thruster")
+    torque = traces["thruster/orbit thruster/torque_bol"]
+    assert torque.value == " ".join(f"{v:.6g}" for v in row["torque_bol_n_m"])
+    assert torque.input("F") == 22.0 and torque.inputs[-1].source.endswith("thrusters/com_bol")
+    assert traces["thruster/orbit thruster/arm_change"].value == pytest.approx(1000.0 * row["arm_change_m"])
+    assert traces["thrusters/rank_bol"].value == report.authority.rank("bol")
+    assert traces["thrusters/com_bol"].equation_id == "design.com_full"
+    check = report.launcher
+    assert traces["launcher/parts_outside"].value == len(check.protrusions) == 2
+    outside = traces["launcher/part/panel +y/outside"]
+    assert outside.value == pytest.approx(300.0) and outside.input("x_lim") == 0.0
+    assert traces["launcher/faceting_error"].value == pytest.approx(1000.0 * check.largest_faceting_error_m)
+    assert traces["launcher/com_height"].value == check.com_height_m
+    assert traces["launcher/mass"].value == check.mass_kg
+    assert traces["mass/launch_mass"] is report.mass.traces["launch_mass"]
+
+
+@pytest.mark.parametrize("shape, dims", [("box", {"width_m": 1.5, "depth_m": 3.0, "height_m": 3.0}),
+                                         ("profile", {"profile": [[0.0, 0.5], [0.4, 0.5]]})])
+def test_a_protrusion_of_a_box_or_a_profile_computes_again_from_its_trace(shape, dims):
+    """The width of a box and the radius and the top of a profile: the
+    trace's measured coordinate and limit give the distance outside."""
+    _, sc = _spacecraft()
+    sc.model.launcher = LauncherConfig(shape=shape, origin_b_m=[0.0, 0.0, -1.0], source="a test envelope", **dims)
+    report = design_checks.design_checks(sc, base_dir=_TEMPLATE.parent)
+    assert report.launcher.protrusions
+    for p in report.launcher.protrusions:
+        trace = report.traces[f"launcher/part/{p.part}/outside"]
+        assert trace.value == pytest.approx(1000.0 * p.distance_m)
+    _check_traces(report)
+
+
+def test_every_templates_design_traces_compute_again():
+    """Every bundled template with a 3D model: each design trace gives its
+    figure again from its inputs."""
+    for path in sorted(_TEMPLATE.parent.glob("*.json")):
+        scenario = load_scenario(path)
+        for sc in scenario.spacecraft:
+            if sc.model is None:
+                continue
+            _check_traces(design_checks.design_checks(sc, base_dir=path.parent))
