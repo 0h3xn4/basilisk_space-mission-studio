@@ -9908,6 +9908,63 @@ numbers after them.
   note and the User Manual). **Why:** the page's numbers traced; the
   budget of the design note's example takes under 1 ms with its traces,
   so the GUI thread keeps PE-20.
+- **Decision TR-53: the Budgets area's action takes the current cell; the
+  data budget has no page.** On the Power, Mass and Pointing pages each
+  table has "How was this computed?" without a hover icon, as the
+  propellant budget's table. The current cell picks the figure: a
+  flow's column its flow, a line's percent or kilograms, a
+  requirement's mean, deviation, value, margin or status, a term's
+  share, mean or deviation. A cell of an input (an average, a duty
+  cycle, a limit, a probability) gives the row's main figure. The mass
+  totals' labels have the action; the limit and the power budget's
+  "Computed with" values are inputs, listed in the coverage test's
+  `NOT_TRACED` with their reason, as is a note that starts with a count.
+  The Equipment page shows inputs only, so the coverage test does not
+  claim it. The app has no data budget page: the data totals are a
+  run's, and the command line prints them. Their traces had no ids; now
+  they are `data/<spacecraft>/<key>`. The "Data lost" source keeps its
+  text, so `run --explain` prints the same. **Why:** the slice's goal
+  read against the code; a new page of run results in a design area is
+  a workflow choice for the owner.
+- **Decision TR-54: the thermal traces are in `CaseResult.traces`, with
+  ids `thermal/<spacecraft>/<case>/<key>`.** The keys:
+  `node/<node>/min_c|max_c|mean_c|cold_margin_k|hot_margin_k|status`,
+  `flow/<node>/<kind>`, `heater/<heater>/duty|energy_wh|
+  orbit_average_w|sized_w` and `radiator/<node>/emitted_w|absorbed_w|
+  rejected_w`: every number of the summary, heat-flow, heater and
+  radiator tables. `summarise` builds them from the solution it reads.
+  An extreme names its sample and time; a temperature sample's source
+  is `computed:`, because the solve's series are not in the run's
+  results, so there is no series that the app could open. An orbit
+  average's inputs are the integral over the last full orbit and its
+  length, the two numbers that `_average` divides. The rule of a node's
+  status moves to `thermal.results.limit_status`, so that the engine
+  owns the verdict that its trace names; `gui.thermal_widget.node_status`
+  calls it. The sized power names the solver's search (T-12) and is not
+  computed again from its trace. The catalogue entries are `thermal.*`,
+  explained in a new subsection of `docs/models/thermal.md`. The
+  equations are this project's own; no other tool's code or rules.
+  **Why:** the slice's three kinds of value, and the other numbers of
+  the same tables, which the next slice gives the action.
+- **Decision TR-55: the Thermal page's action is on its four tables; the
+  Notes tab's checks and the plots have none.** The Summary, Heat
+  flows, Heaters and Radiators tables have "How was this computed?"
+  without a hover icon; the current cell picks the value of the case
+  (the Summary's row names its case, the other tables show the case
+  picked). An input's column (an operating range, a heater's power, a
+  radiator's area, the node's name) gives the row's main figure: the
+  status, the orbit-average power, the rejected heat, the solar flow.
+  The window connects the page's `calculation_requested` to the
+  Calculation panel, as the other pages. The coverage test claims the
+  page with the four tables (it needs a run and a solve:
+  `requires_basilisk`). Not traced: the Notes tab's solver checks (the
+  start, the orbits, the energy residual and throughput, the half-step
+  change), which check the solution and are not results; the beta
+  angle's range, an input of the cases' loads; the plots, whose series
+  are the solve's own and have no lineage yet; the count of findings.
+  **Why:** the numbers that the page computes have their trace; the
+  others are named here with their reason.
+
 
 ## Run › Thermal on Windows CI: the look, a hidden page and a plot's height (2.22.0, 2026-12-08)
 
@@ -10074,3 +10131,123 @@ after them, and TR-60 to TR-62 are the deep trace's.
   run again rebuilds the flight software too, not only the dynamics.
   R1b is done on this branch's side; TR-R1b-04 to -10 are on other
   branches.
+
+## Trace every number, slices TR-R1b-07 to TR-R1b-10: the design checks, the model analyses, the re-entry and the plan (2026-12-08)
+
+Design `docs/developer/transparency-design.md` section 5.3, item 7. The
+numbers TR-80 to TR-89 are kept for these slices: the budgets' branch
+uses TR-50 to TR-55, the deep trace TR-60 to TR-69, and the other open
+slices of R1b take the numbers between.
+
+- **Decision TR-80: the design checks' traces are in
+  `DesignReport.traces`, with ids `design/<spacecraft>/<key>`.** The
+  keys: `fov/<item>/<configuration>/blocked|standard_error|part/<part>`,
+  `plume/<thruster>/...` the same, `thrusters/com_bol|com_eol|rank_bol|rank_eol`,
+  `thruster/<name>/torque_bol|torque_eol|arm_change`,
+  `launcher/part/<part>/outside`, `launcher/parts_outside|faceting_error|mass|com_height|com_lateral`.
+  The mass budget's traces are in the same dict under `mass/<key>` and
+  keep their ids. A blocked share is a count of rays (`n_b / n`), as
+  the ray caster computes it. A vector is a text value with six
+  significant figures and its components as intermediates; the units
+  are those of the page (percent, millimetres). The catalogue entries
+  are `design.*`; their page is a new section of
+  `docs/models/model-analyses.md`. **Why:** the pattern of the mass
+  budget; every number of the page with its own trace, and no second
+  computation.
+- **Decision TR-81: the analysis pages of these slices share
+  `gui/analysis_traces.py`.** A table's current cell (its model row and
+  column) names the keys of its figure; the first key with a trace
+  opens first, and every other trace of the analysis follows it, so a
+  `trace:` source opens in the Trace panel. A value sheet's rows name
+  their key. The pages' coverage test is
+  `tests/gui/test_analysis_traces.py`, not the table of claims in
+  `tests/gui/test_trace_affordance.py`. **Why:** one way for four
+  pages; the budgets' branch edits that table at the same time.
+- **Decision TR-82: the model analyses' traces are in
+  `RunReport.traces`, with ids `analyses/<spacecraft>/<key>`.** The
+  keys: `disturbance/<source>/max|mean|orbit_average|analytic_worst`,
+  `momentum/needed|wheels/<axis>`, `momentum/max`,
+  `blinding/<item>/percent|minutes`,
+  `obstruction/<station>/pass_minutes|obstructed_minutes`,
+  `shading/<cells>/mean|max`, `exposure/<face>/ao_fluence|sun_hours|erosion`
+  and `brightness/<site>/visible_minutes|brightest`. A figure that one
+  sample decides (a largest, a smallest) names that sample with a
+  `series` ref and its index; a sum or an integral over the run is an
+  input with the series' ref and no index, and the test computes it
+  again from the series. The catalogue entries are `analyses.*`; their
+  page is a new section of `docs/models/model-analyses.md`. The traces
+  are made with the report, on the GUI thread as the report was:
+  measured on a synthetic run of 2001 samples with every table, the
+  report takes 2.6 ms, of which its 36 traces take 1.2 ms.
+  **Why:** every number of the page traced from the arrays it was read
+  from, with no copy of the series in the trace.
+- **Decision TR-83: the re-entry estimate's traces are in
+  `ReentryEstimate.traces`, with ids `reentry/<spacecraft>/<key>`.** The
+  keys: `fragment/<part>/demise_altitude|surviving_mass|impact_energy|casualty_area`
+  for the reported bound (`eps = 1`), `demise_prone/<part>/...` for the
+  other, and `casualty_area`, `casualty_area_demise_prone`, `risk` and
+  `verdict`. The descent is a numerical integration; its trace does not
+  repeat it. It gives the heat stored when the descent ended and the
+  thresholds, which is the step that decides the figure. A test of the
+  integration itself is in the same file, against the terminal speed.
+  The catalogue entries are `reentry.*`; their page is a new section of
+  `docs/models/reentry.md`. **Why:** the trace shows the decision a user
+  can check by hand; the integration has its own tests.
+- **Decision TR-84: the plan's resource traces come from the plan
+  itself (`operations/traces.py`), with ids `plan/<spacecraft>/<key>`.**
+  The keys: `activities`, `contacts`, `contact_time`, `min_soc`,
+  `max_memory`, `lost`, `downlinked`, and at a time `soc_at`,
+  `memory_at` and `next_in`. A plan read from its file has the same
+  traces, and the plan file does not change. The lowest state of charge
+  and the data figures are the planner's results on its grid: their
+  traces name the model and the capacities, not each step. **Why:** one
+  source for a plan made now and a plan opened later; the file format
+  stays as it is.
+- **Decision TR-85: Run › Plan shows "Resources over the horizon".** A
+  table per spacecraft with the plan report's summary columns. **Why:**
+  the backlog asks for the plan's resource figures with the action, and
+  the page showed none over the horizon; the report already defines the
+  columns. The compare and robustness tables keep no action: their
+  figures are the summary's figures of two plans, or statistics over
+  draws, which a later slice can trace.
+
+## The calculation report's worker is no child of the Exports page (2026-12-08)
+
+CI's test processes crashed now and then while running
+`test_exports_page.py::test_the_calculation_report_is_written_from_the_exports_page`
+(Linux `test`, #388 at `28b55fc`, job 147292878612; #381 at `0693253`,
+job 147387217537). Faulthandler showed the `_ReportWorker` thread still
+in its `run()` and the GUI thread aborting while the test function's
+locals were freed; the core's native stack was `QWidget::~QWidget` ›
+`QObjectPrivate::deleteChildren` › `QMessageLogger::fatal` › `abort`.
+The worker was a Qt child of the page. It emits its result from its
+last line; the test returns when that result arrives, pytest-qt keeps
+only a weak reference to the page, and the page and its still running
+child were destroyed: "QThread: Destroyed while thread '' is still
+running" (SRelD K-44). A test that holds the thread 0.5 s after its last
+emit reproduces it every time; so does deleting the page while the
+report is written, as a window that closes does.
+
+- **Decision: the report worker has no parent; the module keeps it in
+  `_REPORTS` until its `finished`, and the page's result slot waits for
+  the thread to return before it lets go of it.** **Why:** the pattern
+  the Trace panel's and Compare's export workers already use; a page
+  deleted at any moment no longer destroys a running thread, and the
+  wait is microseconds (the thread is on its last line).
+- **Decision: closing the window waits for a report being written**
+  (`ExportsPage.wait_for_report`, as for the other exports). **Why:** a
+  report is not cut off, and no report thread runs when the application
+  ends.
+- **Decision: the existing test is unchanged; two new tests delete the
+  page right after the report and while it is written,** with the
+  worker slowed by `monkeypatch`. Both crash the test process without
+  the fix. **Why:** they make the race certain instead of rare.
+- **Not this cause: the Windows crashes** in
+  `test_theme.py::test_every_command_button_has_an_icon` (#381 at
+  `0693253`, job 147387243792) and
+  `test_workspace.py::test_the_layout_is_kept_and_reset` (#373 at
+  `66c86ca`, job 146596270151; #381 at `ea4d147`, job 147013991482).
+  The report worker did not exist at the last two commits, and those
+  tests do not write a report. The Windows jobs print no faulthandler
+  output and keep no crash dump, so their cause is not known; they stay
+  under K-44.

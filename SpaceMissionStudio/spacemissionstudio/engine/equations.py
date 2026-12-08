@@ -49,6 +49,8 @@ _POWER_BUDGET = "docs/models/link-data-and-power.md#how-each-power-budget-figure
 _SBS = "System Budget Studio's static power budget (its decision D-040)"
 _POINTING = "docs/models/model-analyses.md#how-each-pointing-budget-figure-was-computed"
 _PE = "ECSS control performance concepts, this project's own arithmetic"
+_THERMAL = "docs/models/thermal.md#how-each-summary-value-was-computed"
+_TH = "SpaceMissionStudio's thermal model"
 _MASS = "docs/models/model-analyses.md#how-each-mass-budget-figure-was-computed"
 _EXPLAIN = "docs/models/explain.md#how-each-tile-was-computed"
 _MONTE_CARLO = "docs/models/monte-carlo-statistics.md#how-each-statistic-was-computed"
@@ -57,6 +59,12 @@ CONSTANTS_DOCS = "docs/models/constants.md#the-set"
 HOW_COMPUTES_DOCS = "docs/models/how-spacemissionstudio-computes.md"  # Help › How SpaceMissionStudio Computes (TR-R1a-26)
 _AD10 = "ESA AD10 (ESSB-HB-E-009)"
 _OWN = "SpaceMissionStudio's own"
+_DESIGN = "docs/models/model-analyses.md#how-each-design-check-figure-was-computed"
+_RAYS = "ray casting against the model's parts (model3d.raycast)"
+_RUN_ANALYSES = "docs/models/model-analyses.md#how-each-model-analysis-figure-was-computed"
+_REENTRY = "docs/models/reentry.md#how-each-figure-was-computed"
+_PLAN = "docs/models/operations.md#how-each-resource-figure-was-computed"
+_DAS = "NASA DAS 3.0 User's Guide (NASA/TP-2019-220300), simplified"
 
 
 @dataclass(frozen=True)
@@ -241,6 +249,26 @@ _ENTRIES = (
              _POINTING),
     Equation("pointing.margin", "Margin of a requirement", "M = L - v", "M", "[arcsec]", _PE, _POINTING),
     Equation("pointing.status", "A requirement met or not", "met when M >= 0", "status", "[-]", _PE, _POINTING),
+    # The thermal summary (thermal.results).
+    Equation("thermal.extreme", "Lowest or highest temperature of a node", "T = min or max of T_k", "T", "[degC]",
+             _TH, _THERMAL),
+    Equation("thermal.mean", "Mean temperature of a node", "T_mean = sum of T_k / N", "T_mean", "[degC]", _TH,
+             _THERMAL),
+    Equation("thermal.cold_margin", "Cold margin of a node", "dT_cold = T_min - T_op,min", "dT_cold", "[K]", _TH,
+             _THERMAL),
+    Equation("thermal.hot_margin", "Hot margin of a node", "dT_hot = T_op,max - T_max", "dT_hot", "[K]", _TH,
+             _THERMAL),
+    Equation("thermal.limit_status", "A node's range against its limits",
+             "below or above survival, then operating; else within", "status", "[-]", _TH, _THERMAL),
+    Equation("thermal.orbit_average", "Orbit average", "Q = J / T_w", "Q", "[W]", _TH, _THERMAL),
+    Equation("thermal.heater_duty", "Duty of a heater", "d = t_on / T_run", "d", "[-]", _TH, _THERMAL),
+    Equation("thermal.heater_energy", "Energy of a heater", "E = t_on * P / 3600", "E", "[W*h]", _TH, _THERMAL),
+    Equation("thermal.heater_sized", "Sized power of a heater",
+             "P = the least constant power that holds the setpoint", "P", "[W]", f"{_TH} (decision T-12)", _THERMAL),
+    Equation("thermal.radiator_absorbed", "Heat absorbed by a radiator", "Q_a = f_vis (Q_sol + Q_alb) + f_ir Q_ir",
+             "Q_a", "[W]", _TH, _THERMAL),
+    Equation("thermal.radiator_rejected", "Heat rejected by a radiator", "Q_r = Q_e - Q_a", "Q_r", "[W]", _TH,
+             _THERMAL),
     # The run's events (engine.events).
     Equation("events.span", "An event's start, end and duration", "T = t_end - t_start", "T", "[s]", _OWN,
              _EVENTS),
@@ -314,6 +342,96 @@ _ENTRIES = (
     Equation("monte_carlo.spread", "The 1-sigma spread over the runs",
              "sigma = sqrt(sum_k (x_k - mean)^2 / (N - ddof)), ddof by monte_carlo.spread_statistic", "sigma",
              "[-]", _OWN, _MONTE_CARLO),
+    # The design checks (analyses.design_checks, TR-R1b-07).
+    Equation("design.blocked_share", "Blocked share of a cone", "B = 100 n_b / n", "B", "[%]", _RAYS, _DESIGN),
+    Equation("design.standard_error", "Standard error of a blocked share", "sigma = 100 sqrt(b (1 - b) / n)",
+             "sigma", "[%]", "the binomial standard error", _DESIGN),
+    Equation("design.part_share", "Share of a cone that one part blocks", "B_k = 100 n_k / n", "B_k", "[%]", _RAYS,
+             _DESIGN),
+    Equation("design.com_full", "Centre of mass with the fuel tank full",
+             "c_bol = (m_dry c_dry + m_p r_tank) / (m_dry + m_p)", "c_bol", "[m]", _OWN, _DESIGN),
+    Equation("design.com_empty", "Centre of mass without propellant", "c = c_dry", "c", "[m]", _OWN, _DESIGN),
+    Equation("design.torque", "Torque of a thruster at full thrust", "tau = F (r - c) x t", "tau", "[N*m]", _OWN,
+             _DESIGN),
+    Equation("design.arm_change", "Movement of a thruster's torque arm", "d = 1000 |a_eol - a_bol|", "d", "[mm]",
+             _OWN, _DESIGN),
+    Equation("design.rank", "Rank of the thrusters' force and torque matrix",
+             "r = number of singular values over the tolerance", "r", "[-]", "numpy.linalg.matrix_rank (SVD)",
+             _DESIGN),
+    Equation("design.protrusion", "Distance of a part outside the launcher envelope", "d = 1000 (x - x_lim)", "d",
+             "[mm]", _OWN, _DESIGN),
+    Equation("design.count", "Parts outside the launcher envelope", "N = number of parts with d > 0", "N", "[-]",
+             _OWN, _DESIGN),
+    Equation("design.faceting_error", "Largest faceting error of the envelope check", "e = 1000 r (1 - cos(pi / n))",
+             "e", "[mm]", _OWN, _DESIGN),
+    Equation("design.launcher_mass", "Launch mass checked against the launcher", "m = m_stowed + m_p", "m", "[kg]",
+             _OWN, _DESIGN),
+    Equation("design.com_height", "Centre of mass above the separation plane", "h = (c - o) . u", "h", "[m]", _OWN,
+             _DESIGN),
+    Equation("design.com_lateral", "Centre of mass off the envelope axis", "rho = |(c - o) - u ((c - o) . u)|", "rho",
+             "[m]", _OWN, _DESIGN),
+    # The model analyses of a run (analyses.run_analyses, TR-R1b-08).
+    Equation("analyses.largest_magnitude", "Largest magnitude of a vector series", "x_max = |x_k|, the largest sample",
+             "x_max", "[-]", _OWN, _RUN_ANALYSES),
+    Equation("analyses.time_average", "Time average of a magnitude", "x_mean = J / T", "x_mean", "[-]", _OWN,
+             _RUN_ANALYSES),
+    Equation("analyses.sample_mean", "Mean of the samples", "x_mean = S / n", "x_mean", "[-]", _OWN, _RUN_ANALYSES),
+    Equation("analyses.window_average", "Average of a vector over a window", "x_avg = J / (t_1 - t_0)", "x_avg", "[-]",
+             _OWN, _RUN_ANALYSES),
+    Equation("analyses.gravity_gradient_worst", "Gravity gradient torque, worst case",
+             "T_gg = 3 mu / (2 r^3) (I_max - I_min)", "T_gg", "[N*m]", "NASA SP-8024", _RUN_ANALYSES),
+    Equation("analyses.srp_worst", "Solar radiation pressure torque, worst case", "T_srp = P A (1 + q) L", "T_srp",
+             "[N*m]", "NASA TP-3289", _RUN_ANALYSES),
+    Equation("analyses.aero_worst", "Aerodynamic torque, worst case", "T_aero = F L", "T_aero", "[N*m]", _OWN,
+             _RUN_ANALYSES),
+    Equation("analyses.dipole_worst", "Residual dipole torque, worst case", "T_m = m B", "T_m", "[N*m]", _OWN,
+             _RUN_ANALYSES),
+    Equation("analyses.momentum_per_orbit", "Momentum needed per orbit about an axis",
+             "H_req = |H(t_k) - H(t_0)|, the largest over any whole orbit", "H_req", "[N*m*s]", _OWN, _RUN_ANALYSES),
+    Equation("analyses.momentum_over_run", "Momentum needed about an axis over a short run",
+             "H_req = |H(t_k)|, the largest over the run", "H_req", "[N*m*s]", _OWN, _RUN_ANALYSES),
+    Equation("analyses.wheel_capacity", "Momentum the wheels hold about an axis", "H_w = sum h_j |g_j . e|", "H_w",
+             "[N*m*s]", _OWN, _RUN_ANALYSES),
+    Equation("analyses.share_on", "Share of the samples on", "p = 100 n_on / n", "p", "[%]", _OWN, _RUN_ANALYSES),
+    Equation("analyses.time_on", "Time on", "T = T_on / 60", "T", "[min]", _OWN, _RUN_ANALYSES),
+    Equation("analyses.mean_percent", "Mean of a fraction, in percent", "s_mean = 100 S / n", "s_mean", "[%]", _OWN,
+             _RUN_ANALYSES),
+    Equation("analyses.largest_percent", "Largest sample of a fraction, in percent", "s_max = 100 s_k", "s_max", "[%]",
+             _OWN, _RUN_ANALYSES),
+    Equation("analyses.integral", "Integral of a series over the run", "x = J / k", "x", "[-]", _OWN, _RUN_ANALYSES),
+    Equation("analyses.erosion", "Erosion depth by atomic oxygen", "d = F Y 1e4", "d", "[um]", _OWN, _RUN_ANALYSES),
+    Equation("analyses.smallest_sample", "Smallest sample of a series", "x_min = x_k, the smallest sample", "x_min",
+             "[-]", _OWN, _RUN_ANALYSES),
+    # The preliminary re-entry estimate (analyses.reentry, TR-R1b-09).
+    Equation("reentry.demise_altitude", "Demise altitude of a fragment",
+             "h_d = the altitude where E >= m c_p (T_m - T_0) + m h_f", "h_d", "[km]", _DAS, _REENTRY),
+    Equation("reentry.demised", "Surviving mass of a fragment that demised", "m_s = 0", "m_s", "[kg]", _DAS, _REENTRY),
+    Equation("reentry.surviving_mass", "Surviving mass of a fragment that lands",
+             "m_s = m (1 - min(max(E - m c_p (T_m - T_0), 0), m h_f) / (m h_f))", "m_s", "[kg]", _DAS, _REENTRY),
+    Equation("reentry.no_demise", "Surviving mass of a fragment without thermal values", "m_s = m", "m_s", "[kg]",
+             _DAS, _REENTRY),
+    Equation("reentry.impact_energy", "Impact energy of a fragment", "E_i = m_s v^2 / 2", "E_i", "[J]", _DAS,
+             _REENTRY),
+    Equation("reentry.casualty_area", "Casualty area of a fragment",
+             "A_c = (0.6 + sqrt(S / 4))^2 when E_i > E_lim, else 0", "A_c", "[m^2]", "Kelley, NTRS 20120002794, Eq. 1",
+             _REENTRY),
+    Equation("reentry.total_area", "Casualty area of the spacecraft", "A_c = sum of A_c,i", "A_c", "[m^2]", _DAS,
+             _REENTRY),
+    Equation("reentry.risk", "Casualty risk", "E_c = A_c rho_pop 1e-6", "E_c", "[-]", _DAS, _REENTRY),
+    Equation("reentry.verdict", "Casualty risk against the limit", "within when E_c <= E_lim", "status", "[-]",
+             "NASA-STD-8719.14B Req. 4.7-1a", _REENTRY),
+    # The operations plan's resources (operations.traces, TR-R1b-10).
+    Equation("plan.count", "Activities of a kind in the plan", "N = the number of the plan's activities of this kind",
+             "N", "[-]", _OWN, _PLAN),
+    Equation("plan.contact_time", "Contact time", "T_c = sum of the contacts' durations / 60", "T_c", "[min]", _OWN,
+             _PLAN),
+    Equation("plan.lowest_soc", "Lowest planned state of charge", "SoC_min = 100 s_min", "SoC_min", "[%]",
+             "the planner's energy model (operations.resources)", _PLAN),
+    Equation("plan.data", "Planned data volume", "D_Gbit = D / 1e9", "D_Gbit", "[Gbit]",
+             "the planner's memory model (operations.resources)", _PLAN),
+    Equation("plan.interpolated", "A planned resource at a time",
+             "y = k (y_0 + (t - t_0) / (t_1 - t_0) (y_1 - y_0))", "y", "[-]", _OWN, _PLAN),
+    Equation("plan.time_to_next", "Time to the next activity", "dt = (t_a - t) / 60", "dt", "[min]", _OWN, _PLAN),
 )
 
 #: The catalogue: ``equation_id`` to its entry.

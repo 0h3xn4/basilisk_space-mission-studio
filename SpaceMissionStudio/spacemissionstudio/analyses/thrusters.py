@@ -59,6 +59,8 @@ class ThrusterColumn:
     thrust_known: bool
     arm_bol_m: np.ndarray  # [m] r - r_c at the beginning of life
     arm_eol_m: np.ndarray  # [m] at the end of life
+    path: str = field(default="", compare=False)  # the thruster's record of the spacecraft (common.item_path)
+    thrust_source: str = field(default="", compare=False)  # where the thrust came from, as a trace's source
 
 
 @dataclass
@@ -133,14 +135,18 @@ def thruster_authority(sc) -> ThrusterAuthority:
             result.notes.append(f"{item.name}: no position or direction, left out")
             continue
         thrust = item.thrust_n
+        path = common.item_path(item)
+        source = f"scenario: {path}" if path else ""
         if thrust is None and item.name in params_of:
             thrust = _factory_thrust(params_of[item.name])
+            source = f"computed: Basilisk's thruster factory, type {params_of[item.name].get('thruster_type')}"
         known = thrust is not None
         if not known:
             result.notes.append(f"{item.name}: no thrust value, its column is per newton")
             thrust = 1.0  # [N]
+            source = "computed: no thrust value, the column is per newton"
         result.columns.append(ThrusterColumn(item.name, item.position_b_m, item.boresight_b, float(thrust), known,
-                                             item.position_b_m - c_bol, item.position_b_m - c_eol))
+                                             item.position_b_m - c_bol, item.position_b_m - c_eol, path, source))
     if propellant == 0.0:
         result.notes.append("no fuel tank with propellant: the centre of mass does not move")
     if sc.station_keeping is not None or sc.constant_thrust is not None:
@@ -168,6 +174,7 @@ class PlumeImpingement:
     by_part: dict  # part -> [-]
     standard_error: float  # [-]
     samples: int
+    path: str = field(default="", compare=False)  # the thruster's record of the spacecraft (common.item_path)
 
 
 def plume_impingement(sc, samples: int | None = None, base_dir=None) -> tuple[list, list]:
@@ -189,5 +196,6 @@ def plume_impingement(sc, samples: int | None = None, base_dir=None) -> tuple[li
         blockage = scene.cone_blockage(item.position_b_m, -item.boresight_b, math.radians(item.plume_half_angle_deg),
                                        count, exclude)
         found.append(PlumeImpingement(sc.name, item.name, item.plume_half_angle_deg, blockage.fraction,
-                                      blockage.by_part, blockage.standard_error, blockage.samples))
+                                      blockage.by_part, blockage.standard_error, blockage.samples,
+                                      common.item_path(item)))
     return found, skipped

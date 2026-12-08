@@ -23,6 +23,10 @@ take seconds): fields of view, thrusters and plumes, the mass budget with
 maturity margins, and the launcher envelope, each in its table, with the
 findings above them (the same findings the Problems panel lists). Save...
 writes the record (JSON) and each table (CSV) with its provenance.
+
+Each figure has **How was this computed?** (slice TR-R1b-07): a table's
+current cell, or a row of the sheets under the tables, opens its trace
+(``DesignReport.traces``) in the Trace panel (``calculation_requested``).
 """
 
 from __future__ import annotations
@@ -40,7 +44,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import export_log
+from . import analysis_traces, export_log
 from .data_table import DataTable, Row
 from .theme import set_role
 from .value_sheet import NoteList, ValueSheet
@@ -80,8 +84,19 @@ def _group(title: str, table: DataTable) -> QGroupBox:
     return group
 
 
+#: The sheets' rows that show a figure, and the key of its trace (TR-R1b-07).
+_MASS_ROWS = {"Basic dry mass": "mass/basic_dry", "+ Growth": "mass/growth", "+ System margin": "mass/system_margin",
+              "+ Propellant": "mass/propellant", "= Launch mass": "mass/launch_mass", "Headroom": "mass/headroom"}
+_LAUNCHER_ROWS = {"Parts outside": "launcher/parts_outside", "Faceting error, at most": "launcher/faceting_error",
+                  "Centre of mass above the separation plane": "launcher/com_height",
+                  "Centre of mass off the axis": "launcher/com_lateral"}
+
+
 class DesignChecksWidget(QWidget):
-    """The Design checks page."""
+    """The Design checks page. ``calculation_requested(Explanation)``: How
+    was this computed? on a figure."""
+
+    calculation_requested = Signal(object)  # a gui.calculation_panel.Explanation
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -142,7 +157,54 @@ class DesignChecksWidget(QWidget):
         self.notes_label = NoteList("note", [STIFFNESS_NOTE])
         layout.addWidget(self.notes_label)
         layout.addStretch(1)
+        for table, keys_of in ((self.fov_table, self._fov_keys), (self.thruster_table, self._thruster_keys),
+                               (self.plume_table, self._plume_keys), (self.mass_table, self._mass_keys),
+                               (self.launcher_table, self._launcher_keys)):
+            analysis_traces.install_table(table, self._trace_title, self._traces, keys_of,
+                                          self.calculation_requested.emit)
         self._update_enabled()
+
+    # -- How was this computed? (TR-R1b-07) --
+
+    def _trace_title(self) -> str:
+        return f"Design checks: {self.report.spacecraft}" if self.report is not None else "Design checks"
+
+    def _traces(self) -> dict:
+        return self.report.traces if self.report is not None else {}
+
+    def _fov_keys(self, row: int, column: int | None) -> list:
+        found = self.report.fov.obstructions if self.report is not None and self.report.fov is not None else []
+        if not 0 <= row < len(found):
+            return []
+        o = found[row]
+        key = f"fov/{o.item}/{o.configuration}/"
+        parts = [f"{key}part/{part}" for part in o.by_part] if column == 5 else []
+        return parts + [key + ("standard_error" if column == 4 else "blocked"), key + "blocked"]
+
+    def _thruster_keys(self, row: int, column: int | None) -> list:
+        authority = self.report.authority if self.report is not None else None
+        if authority is None or not 0 <= row < len(authority.columns):
+            return []
+        key = f"thruster/{authority.columns[row].name}/"
+        return [key + {3: "torque_eol", 4: "arm_change"}.get(column, "torque_bol"), key + "torque_bol"]
+
+    def _plume_keys(self, row: int, column: int | None) -> list:
+        plumes = self.report.plumes if self.report is not None else []
+        if not 0 <= row < len(plumes):
+            return []
+        key = f"plume/{plumes[row].thruster}/"
+        parts = [f"{key}part/{part}" for part in plumes[row].by_part] if column == 3 else []
+        return parts + [key + "blocked"]
+
+    def _mass_keys(self, row: int, column: int | None) -> list:
+        chosen = "growth_percent" if column == 4 else "growth_kg"
+        return [f"mass/line/{row}/{chosen}", f"mass/line/{row}/growth_kg"]
+
+    def _launcher_keys(self, row: int, column: int | None) -> list:
+        check = self.report.launcher if self.report is not None else None
+        if check is None or not 0 <= row < len(check.protrusions):
+            return []
+        return [f"launcher/part/{check.protrusions[row].part}/outside"]
 
     def set_scenario(self, scenario, base_dir: Path | None = None) -> None:
         self._scenario, self._base_dir = scenario, base_dir
@@ -231,6 +293,8 @@ class DesignChecksWidget(QWidget):
         if mass.mass_limit_kg is not None:
             rows += [("Launch mass limit", f"{mass.mass_limit_kg:g}", "kg"), ("Headroom", f"{mass.headroom_kg:.2f}", "kg")]
         self.mass_sheet.set_rows(rows)
+        analysis_traces.install_sheet(self.mass_sheet, self._trace_title, self._traces, _MASS_ROWS,
+                                      self.calculation_requested.emit)
         self.mass_sheet.note_label.setText("" if mass.mass_limit_kg is None else
                                            f"Limit from {mass.limit_source or 'no source given'}.")
         self.mass_sheet.note_label.setVisible(mass.mass_limit_kg is not None)
@@ -248,6 +312,8 @@ class DesignChecksWidget(QWidget):
                 rows += [("Centre of mass above the separation plane", f"{check.com_height_m:.3f}", "m"),
                          ("Centre of mass off the axis", f"{check.com_lateral_m:.3f}", "m")]
             self.launcher_sheet.set_rows(rows)
+            analysis_traces.install_sheet(self.launcher_sheet, self._trace_title, self._traces, _LAUNCHER_ROWS,
+                                          self.calculation_requested.emit)
             self.launcher_sheet.note_label.setText(f"Envelope from {check.source or 'no source given'}.")
             self.launcher_sheet.note_label.setVisible(True)
         else:

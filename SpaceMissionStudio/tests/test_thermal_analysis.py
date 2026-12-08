@@ -182,3 +182,133 @@ def test_the_cli_generates_a_model_and_solves_a_case(tmp_path, capsys):
     assert "case cold: periodic after" in printed and "battery:" in printed
     assert json.loads(out.read_text())["results"]["cases"][0]["name"] == "cold"
     assert cli.main(["thermal", str(raw)]) == 1
+
+
+# -- the traces (TR-R1b-05) ---------------------------------------------------------------------------------------
+
+def _thermal_recomputed(trace):
+    """A thermal summary value from its trace's inputs alone (None: a
+    search's result, which the trace names)."""
+    from spacemissionstudio.engine import equations
+
+    entry = trace.equation_id
+    assert entry in equations.EQUATIONS, trace.quantity
+    if entry == "thermal.extreme":
+        return trace.input("T_k")
+    if entry == "thermal.mean":
+        return trace.input("S") / trace.input("N")
+    if entry == "thermal.cold_margin":
+        return trace.input("T_min") - trace.input("T_op,min")
+    if entry == "thermal.hot_margin":
+        return trace.input("T_op,max") - trace.input("T_max")
+    if entry == "thermal.limit_status":
+        symbols = {q.symbol for q in trace.inputs}
+        low, high = trace.input("T_min"), trace.input("T_max")
+        for kind, short in (("survival", "sv"), ("operating", "op")):
+            if f"T_{short},min" not in symbols:
+                continue
+            if low < trace.input(f"T_{short},min"):
+                return f"below {kind}"
+            if high > trace.input(f"T_{short},max"):
+                return f"above {kind}"
+        return "within" if len(symbols) > 2 else "none"
+    if entry == "thermal.orbit_average":
+        return trace.input("J") / trace.input("T_w")
+    if entry == "thermal.heater_duty":
+        return trace.input("t_on") / trace.input("T_run")
+    if entry == "thermal.heater_energy":
+        return trace.input("t_on") * trace.input("P") / 3600.0
+    if entry == "thermal.heater_sized":
+        return None
+    if entry == "thermal.radiator_absorbed":
+        return (trace.input("f_vis") * (trace.input("Q_sol") + trace.input("Q_alb"))
+                + trace.input("f_ir") * trace.input("Q_ir"))
+    if entry == "thermal.radiator_rejected":
+        return trace.input("Q_e") - trace.input("Q_a")
+    raise AssertionError(f"{trace.quantity}: no check for {entry}")
+
+
+def _summary_values(case) -> dict:
+    """Every summary value of ``case``, by its trace key."""
+    from spacemissionstudio.thermal.results import limit_status
+
+    values = {}
+    for node in case.summary:
+        base = f"node/{node.name}/"
+        values.update({base + "min_c": node.min_c, base + "max_c": node.max_c, base + "mean_c": node.mean_c,
+                       base + "status": limit_status(node)})
+        if node.operating_c is not None:
+            values.update({base + "cold_margin_k": node.cold_margin_k, base + "hot_margin_k": node.hot_margin_k})
+        for kind, value in case.orbit_average[node.name].items():
+            values[f"flow/{node.name}/{kind}"] = value
+    for heater in case.heaters:
+        base = f"heater/{heater.name}/"
+        values.update({base + "duty": heater.duty, base + "energy_wh": heater.energy_wh,
+                       base + "orbit_average_w": heater.orbit_average_w})
+        if heater.sized_w is not None:
+            values[base + "sized_w"] = heater.sized_w
+    for radiator in case.radiators:
+        base = f"radiator/{radiator.node}/"
+        values.update({base + "emitted_w": radiator.emitted_w, base + "absorbed_w": radiator.absorbed_w,
+                       base + "rejected_w": radiator.rejected_w})
+    return values
+
+
+def test_every_thermal_summary_value_is_recomputed_from_its_trace(solved):
+    """TR-R1b-05: in each case, each node's extremes, mean, margins and
+    limit status, its orbit-average heat flows, and each heater's duty,
+    energy and orbit-average power have a trace whose value is the value,
+    and the trace's equation gives it again from the trace's inputs
+    alone. The battery is below its operating range, and the trace says
+    so."""
+    _scenario_, _result, analysis = solved
+    reached = set()
+    for case in analysis.cases:
+        values = _summary_values(case)
+        assert set(case.traces) == set(values), case.name
+        for key, value in values.items():
+            trace = case.traces[key]
+            assert trace.value == value, (case.name, key)
+            assert trace.id == f"thermal/{analysis.spacecraft}/{case.name}/{key}"
+            expected = _thermal_recomputed(trace)
+            if isinstance(expected, str):
+                assert trace.value == expected, (case.name, key)
+            elif expected is not None:
+                assert trace.value == pytest.approx(expected, rel=1e-9, abs=1e-9), (case.name, key)
+            assert trace.code.module == "spacemissionstudio.thermal.results", key
+            reached.add(trace.equation_id)
+        battery = case.traces["node/battery/status"]
+        assert battery.value == "below operating"
+        assert {q.source for q in battery.inputs} >= {"scenario: thermal.nodes[battery].operating_c"}
+        heater = case.traces["heater/battery-heater/energy_wh"]
+        assert heater.inputs[1].source == "scenario: thermal.heaters[battery-heater].power_w"
+    assert {"thermal.extreme", "thermal.mean", "thermal.cold_margin", "thermal.hot_margin", "thermal.limit_status",
+            "thermal.orbit_average", "thermal.heater_duty", "thermal.heater_energy"} <= reached
+
+
+def test_a_radiator_and_a_sized_heater_are_traced(solved):
+    """A face marked as a radiator gives its node's emitted, absorbed and
+    rejected heat their traces, each computed again from its inputs; a
+    sized heater's power names the search that found it."""
+    import copy
+
+    from spacemissionstudio.schema.thermal import ThermalCaseConfig
+    from spacemissionstudio.thermal import analysis as thermal_analysis
+
+    scenario, result, _analysis = solved
+    thermal = copy.deepcopy(scenario.spacecraft[0].thermal)
+    face = next(f for f in thermal.faces if f.part == "bus") if any(f.part == "bus" for f in thermal.faces) \
+        else thermal.faces[0]
+    face.radiator = True
+    prepared = thermal_analysis.prepare(scenario, result, "smallsat-1")
+    case = thermal_analysis.solve_case(prepared, ThermalCaseConfig("cold", "cold"), size_heaters=True,
+                                       step_check=False, thermal=thermal)
+    assert case.radiators
+    values = _summary_values(case)
+    assert set(case.traces) == set(values)
+    for radiator in case.radiators:
+        for key in ("emitted_w", "absorbed_w", "rejected_w"):
+            trace = case.traces[f"radiator/{radiator.node}/{key}"]
+            assert trace.value == pytest.approx(_thermal_recomputed(trace), rel=1e-9, abs=1e-9), key
+    sized = case.traces["heater/battery-heater/sized_w"]
+    assert sized.value == case.heaters[0].sized_w and sized.equation_id == "thermal.heater_sized"

@@ -493,13 +493,17 @@ class MainWindow(QMainWindow):
         self.calculation_dock = self._make_dock("Trace", "calculationDock", self.calculation_panel)
         self.tabifyDockWidget(self.side_dock, self.calculation_dock)
         for page in (self.budget_widget, self.lifetime_widget, self.mission_dashboard_widget, self.results_overview,
-                     self.event_timeline_widget, self.results_widget):
+                     self.event_timeline_widget, self.results_widget, self.budgets_views, self.thermal_widget):
             page.calculation_requested.connect(self.show_calculation)
         self.monte_carlo_results_widget.calculation_requested.connect(self.show_calculation)
         self.scenario_explainer_widget.calculation_requested.connect(self.show_calculation)
         self.calculation_panel.source_requested.connect(self.open_source)
         self.calculation_panel.model_page_requested.connect(self.open_model_page)
         self.scenario_explainer_widget.setMaximumWidth(CONTENT_MAX_WIDTH_PX)
+        # The analysis pages of R1b (TR-R1b-07 to TR-R1b-10): their figures open their traces too.
+        for page in (self.design_checks_widget, self.model_analyses_widget, self.lifetime_widget.reentry_section,
+                     self.plan_widget):
+            page.calculation_requested.connect(self.show_calculation)
         self.overview_item = self.scenario_editor.page_tree.add_page("Overview", self.scenario_explainer_widget,
                                                                      index=0)
         self.scenario_explainer_widget.explained.connect(self._on_explained)
@@ -4060,6 +4064,7 @@ class MainWindow(QMainWindow):
             self.flight_software_widget.wait_for_worker()
             self.data_panel_widget.wait_for_reader()  # the start-up read of the reference data files
             self.results_widget.wait_for_export()  # an export's files are finished, not cut off
+            self.exports_page.wait_for_report()  # a calculation report is finished, not cut off
             self.load_scenario_widget.reference_card.wait()  # a download must not be cut off mid-file
             self._save_layout()
             event.accept()

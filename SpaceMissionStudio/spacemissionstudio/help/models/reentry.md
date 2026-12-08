@@ -70,6 +70,28 @@ DRAMA or SESAM. The **Run › End of Life** tab says so beside every number.
    population density `rho_pop` (people per km^2). It has no default
    (decision D-16).
 
+### How each figure was computed
+
+`analyses.reentry.reentry_estimate` gives each figure its trace
+(`ReentryEstimate.traces`), in both bounds (`eps = 1` and `eps = 0`).
+
+- **Demise altitude:** the altitude at which the heat stored `E`
+  reaches `m c_p (T_m - T_0) + m h_f`. The descent finds it by
+  integration. The trace gives `E`, the mass and the material's thermal
+  values.
+- **Surviving mass:** 0 for a fragment that demises;
+  `m (1 - min(max(E - m c_p (T_m - T_0), 0), m h_f) / (m h_f))` for one
+  that lands; `m` for a fragment without thermal values.
+- **Impact energy:** `E_i = m_s v^2 / 2`, with `v` the speed at the
+  ground.
+- **Casualty area of a fragment:** `(0.6 + sqrt(S / 4))^2` when
+  `E_i > E_lim`, else 0.
+- **Casualty area of the spacecraft:** the sum over the fragments.
+- **Risk:** `E_c = A_c rho_pop 1e-6`. The verdict is "within" when
+  `E_c` is not over the limit.
+
+`tests/test_reentry.py` computes each figure again from its trace.
+
 ## What it leaves out
 
 - the heating of the parent body before break-up, and fragments of

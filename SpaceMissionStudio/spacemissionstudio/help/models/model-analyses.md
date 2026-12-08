@@ -47,6 +47,42 @@ view, shadow and fragment, with no message.
 The app does not check stiffness and fundamental frequencies. They need
 a structural model.
 
+### How each design check figure was computed
+
+`analyses.design_checks.design_checks` gives each figure of the Design
+checks page its trace (`DesignReport.traces`). The checks make each
+trace from the values that they compute with.
+
+- **Blocked share of a cone** (a field of view or a plume):
+  `B = 100 n_b / n`. `n_b` is the number of rays that meet a part, `n`
+  the number of rays cast. The part that holds the item is left out.
+- **Its standard error:** `sigma = 100 sqrt(b (1 - b) / n)`, with
+  `b = B / 100`.
+- **A part's share:** `B_k = 100 n_k / n`, with `n_k` the rays that meet
+  that part first.
+- **Centre of mass:** with a full fuel tank,
+  `c_bol = (m_dry c_dry + m_p r_tank) / (m_dry + m_p)`; without
+  propellant, `c = c_dry`.
+- **A thruster's torque at full thrust:** `tau = F (r - c) x t`, at the
+  beginning and the end of life.
+- **The movement of its torque arm:** `d = 1000 |a_eol - a_bol|`, in
+  millimetres.
+- **The rank of the force and torque matrix:** the number of singular
+  values over the tolerance of `numpy.linalg.matrix_rank`.
+- **A part outside the launcher envelope:** `d = 1000 (x - x_lim)`, with
+  `x` the coordinate of the part's farthest vertex and `x_lim` the
+  envelope's limit there.
+- **The faceting error:** `e = 1000 r (1 - cos(pi / n))`, with `r` the
+  radius of the largest curved part and `n = 128` sides.
+- **The launcher's mass and centre of mass:** `m = m_stowed + m_p`,
+  `h = (c - o) . u` and `rho = |(c - o) - u h|`, with `o` the origin of
+  the separation plane and `u` the envelope's axis.
+
+Each input names its field of the spacecraft, a constant or the trace of
+another figure. The mass budget's figures have their own traces (next
+section). `tests/test_design_checks.py` computes each figure again from
+its trace.
+
 ### How each mass budget figure was computed
 
 `analyses.mass_budget.mass_budget` gives each figure its trace
@@ -130,6 +166,38 @@ Wheels and magnetorquers that are smaller than the need are findings
 | Array shading | `<sc>.shading.<item>`, `<sc>.shading.power` | The solar-cell face's light from the Sun, shaded by other parts (0 in umbra, where no ray is cast); its power with the power budget's efficiency |
 | Exposure | `<sc>.exposure.ao_flux`, `<sc>.exposure.sun_factor` | Atomic-oxygen flux `n_O v cos(alpha)` with `n_O = rho / m_O` (an upper bound, D-08); equivalent sun hours |
 | Brightness | `<site>.brightness_of_<sc>.visual_magnitude` | Diffuse (Lambert) reflection of the lit facets toward a dark site, `m_sun = -26.74` |
+
+### How each model analysis figure was computed
+
+`analyses.run_analyses.report` gives each figure of Results › Model
+Analyses its trace (`RunReport.traces`). Each input names the series of
+the run that it was read from, with its column and, for one sample,
+its index.
+
+- **Largest torque or momentum:** the magnitude of the largest sample,
+  `x_max = |x_k|`, with the sample's components as inputs.
+- **Mean torque:** `T_mean = J / T`, with `J` the integral of the
+  magnitude over the run (trapezoidal rule) and `T` the run length.
+- **Orbit average:** `tau_avg = J / (t_1 - t_0)` over the last whole
+  orbit, or over the run when it is shorter.
+- **Analytical worst cases:** `T_gg = 3 mu / (2 r^3) (I_max - I_min)`,
+  `T_srp = P A (1 + q) L`, `T_aero = F L` and `T_m = m B`, with the
+  values of the section above.
+- **Momentum needed about an axis:** `H_req = |H(t_k) - H(t_0)|`, the
+  largest over any whole orbit, with `H` the running integral of the
+  total torque; over the run when it is shorter than an orbit.
+- **Momentum the wheels hold:** `H_w = sum h_j |g_j . e|`.
+- **Blinding, obstruction, passes and visibility:** the share of the
+  samples on, `p = 100 n_on / n`, and the time on, `T = T_on / 60`.
+  `T_on` is the sum of the sample intervals while on. The last sample
+  counts no time.
+- **Shading:** the mean, `100 S / n`, and the largest sample, in percent.
+- **Exposure:** the fluence and the sun hours are integrals of their
+  series; the erosion depth is `d = F Y 1e4`.
+- **Brightest magnitude:** the smallest sample.
+
+`tests/test_run_analyses.py` computes each figure again from its trace
+and from the series that the trace names.
 
 ## Parameters
 

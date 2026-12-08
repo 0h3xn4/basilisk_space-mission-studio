@@ -56,6 +56,8 @@ class Protrusion:
     part: str
     distance_m: float  # [m] outside the envelope
     where: str  # "radius", "top", "below the separation plane", "width", "depth"
+    measured_m: float = field(default=0.0, compare=False)  # [m] the farthest vertex's coordinate of ``where``
+    allowed_m: float = field(default=0.0, compare=False)  # [m] the envelope's limit there
 
 
 @dataclass
@@ -73,6 +75,16 @@ class LauncherCheck:
     com_lateral_m: float | None = None  # [m] from the axis
     com_lateral_limit_m: float | None = None
     notes: list = field(default_factory=list)
+    # What the traces need (TR-R1b-07): the curved part and radius of the faceting error, the stowed mass
+    # properties and the frame of the separation plane.
+    faceting_part: str = field(default="", compare=False)
+    faceting_radius_m: float = field(default=0.0, compare=False)  # [m]
+    stowed_mass_kg: float | None = field(default=None, compare=False)  # [kg] the parts' computed mass
+    propellant_kg: float = field(default=0.0, compare=False)  # [kg] added to it
+    com_b_m: np.ndarray | None = field(default=None, compare=False, repr=False)  # [m] computed, body frame
+    origin_b_m: np.ndarray | None = field(default=None, compare=False, repr=False)  # [m] separation plane
+    axis_b: np.ndarray | None = field(default=None, compare=False, repr=False)  # [-] the envelope's axis, unit
+    shape: str = field(default="", compare=False)  # cylinder, box or profile
     out_of_scope: str = "Stiffness and fundamental frequencies need a structural model: not checked."
 
     @property
@@ -110,25 +122,34 @@ def _part_vertices(part, position, rotation_deg, derived_mesh):
 
 
 def _outside(h, u, v, rho, shape, dims, profile):
-    """Per vertex, ``(distance outside, where)``."""
+    """Per vertex, ``(distance outside, where, measured, allowed)``: the
+    distance is ``measured - allowed`` of the worst limit (a trace's two
+    inputs, TR-R1b-07)."""
     diameter, height, width, depth = dims
-    rows = [(-h, "below the separation plane")]
+    zero = np.zeros_like(h)
+    rows = [(-h, zero, "below the separation plane")]  # the depth below the plane, against 0
     if shape in ("cylinder", "box"):
-        rows.append((h - height, "top"))
+        rows.append((h, zero + height, "top"))
     if shape == "cylinder":
-        rows.append((rho - 0.5 * diameter, "radius"))
+        rows.append((rho, zero + 0.5 * diameter, "radius"))
     elif shape == "box":
-        rows += [(np.abs(u) - 0.5 * width, "width"), (np.abs(v) - 0.5 * depth, "depth")]
+        rows += [(np.abs(u), zero + 0.5 * width, "width"), (np.abs(v), zero + 0.5 * depth, "depth")]
     else:
         heights = np.array([p[0] for p in profile])
         radii = np.array([p[1] for p in profile])
         allowed = np.interp(h, heights, radii)
-        rows.append((np.where((h >= heights[0]) & (h <= heights[-1]), rho - allowed,
-                              np.maximum(heights[0] - h, h - heights[-1])), "radius"))
-        rows.append((h - heights[-1], "top"))
-    distances = np.column_stack([r[0] for r in rows])
+        inside = (h >= heights[0]) & (h <= heights[-1])
+        below = heights[0] - h >= h - heights[-1]
+        # Inside the profile's heights the radius against the profile; outside them the height against the nearer end.
+        rows.append((np.where(inside, rho, np.where(below, -h, h)),
+                     np.where(inside, allowed, np.where(below, -heights[0], heights[-1])), "radius"))
+        rows.append((h, zero + heights[-1], "top"))
+    measured = np.column_stack([r[0] for r in rows])
+    limits = np.column_stack([r[1] for r in rows])
+    distances = measured - limits
     worst = np.argmax(distances, axis=1)
-    return distances[np.arange(len(h)), worst], [rows[k][1] for k in worst]
+    at = np.arange(len(h))
+    return distances[at, worst], [rows[k][2] for k in worst], measured[at, worst], limits[at, worst]
 
 
 def launcher_check(sc, base_dir=None) -> LauncherCheck | None:
@@ -140,6 +161,7 @@ def launcher_check(sc, base_dir=None) -> LauncherCheck | None:
     name, source, shape, diameter, height, width, depth, profile, entry = _envelope(config)
     configuration = "stowed" if sc.model.stowed else "deployed"
     result = LauncherCheck(sc.name, name, source, configuration)
+    result.shape = shape
     if configuration == "deployed":
         result.notes.append("the model has no stowed configuration: the deployed one is checked")
     derived, _scene = common.derived_and_scene(sc, configuration, base_dir)
@@ -154,6 +176,7 @@ def launcher_check(sc, base_dir=None) -> LauncherCheck | None:
     width_axis /= np.linalg.norm(width_axis)
     depth_axis = np.cross(axis, width_axis)
     origin = np.asarray(config.origin_b_m, dtype=float)
+    result.origin_b_m, result.axis_b = origin, axis
     for part in sc.model.parts:
         if part.name not in meshes:
             continue
@@ -162,22 +185,27 @@ def launcher_check(sc, base_dir=None) -> LauncherCheck | None:
         rel = vertices - origin
         h, u, v = rel @ axis, rel @ width_axis, rel @ depth_axis
         rho = np.hypot(u, v)
-        distance, where = _outside(h, u, v, rho, shape, (diameter, height, width, depth), profile)
+        distance, where, measured, allowed = _outside(h, u, v, rho, shape, (diameter, height, width, depth), profile)
         k = int(np.argmax(distance))
         if distance[k] > 0.0:
-            result.protrusions.append(Protrusion(part.name, float(distance[k]), where[k]))
+            result.protrusions.append(Protrusion(part.name, float(distance[k]), where[k], float(measured[k]),
+                                                 float(allowed[k])))
         if part.shape in ("cylinder", "cone", "sphere"):
             radius = 0.5 * float(part.dimensions_m.get("diameter", part.dimensions_m.get("base_diameter", 0.0)))
-            result.largest_faceting_error_m = max(result.largest_faceting_error_m,
-                                                  radius * (1.0 - math.cos(math.pi / CHECK_SEGMENTS)))
+            error = radius * (1.0 - math.cos(math.pi / CHECK_SEGMENTS))
+            if error > result.largest_faceting_error_m:
+                result.largest_faceting_error_m = error
+                result.faceting_part, result.faceting_radius_m = part.name, radius
     result.protrusions.sort(key=lambda p: -p.distance_m)
     # Mass and centre of mass: the stowed configuration's computed properties, with propellant.
     props = derived.computed if derived.computed.mass_kg > 0.0 else None
     if props is not None:
         from .mass_budget import mass_budget
 
-        result.mass_kg = float(props.mass_kg) + mass_budget(sc).propellant_kg
-        com = np.asarray(props.center_of_mass_m, dtype=float) - origin
+        result.stowed_mass_kg, result.propellant_kg = float(props.mass_kg), mass_budget(sc).propellant_kg
+        result.mass_kg = result.stowed_mass_kg + result.propellant_kg
+        result.com_b_m = np.asarray(props.center_of_mass_m, dtype=float)
+        com = result.com_b_m - origin
         result.com_height_m = float(com @ axis)
         result.com_lateral_m = float(np.linalg.norm(com - axis * (com @ axis)))
         result.notes.append("mass and centre of mass: the stowed parts' computed properties, plus the propellant "

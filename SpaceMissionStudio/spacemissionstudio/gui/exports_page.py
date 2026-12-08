@@ -25,7 +25,11 @@ that makes it; the exports themselves stay on their views' buttons.
 
 One export is made here: **Calculation report...** writes the shown
 run's figures with their traces and the series' lineage as Markdown and
-HTML (``engine.trace_report``, slice TR-R1a-25), in a worker.
+HTML (``engine.trace_report``, slice TR-R1a-25), in a worker. The worker
+is no child of the page: a page deleted while the worker ends (a test
+that returns, a window that closes) must not destroy a running QThread,
+which aborts the process (SRelD K-44). It is kept in :data:`_REPORTS`
+until it ends, and the page waits it out before it lets go of it.
 
 The table fits the page (UI audit UI-27): at 1280 px, with the Inspector
 open or closed, it does not scroll sideways; the longest texts are elided
@@ -129,13 +133,14 @@ _WRAPPED = (0, 2, 3, 4, 5)  # the columns of text, which wrap; the time stays on
 
 
 class _ReportWorker(QThread):
-    """The calculation report written off the GUI thread."""
+    """The calculation report written off the GUI thread. It has no
+    parent (see the module's docstring)."""
 
     finished_ok = Signal(str)  # the folder written
     failed = Signal(str)
 
-    def __init__(self, folder: Path, result, title: str, parent=None) -> None:
-        super().__init__(parent)
+    def __init__(self, folder: Path, result, title: str) -> None:
+        super().__init__()
         self._folder, self._result, self._title = Path(folder), result, title
 
     def run(self) -> None:
@@ -147,6 +152,14 @@ class _ReportWorker(QThread):
             self.failed.emit(str(exc))
             return
         self.finished_ok.emit(str(self._folder))
+
+
+# The report threads running, kept until each ends. A worker emits its
+# result from inside run(): when the page's slot runs, the thread can still
+# be returning, and a QThread destroyed then -- the page's child deleted
+# with the page, or its last reference dropped -- aborts the process
+# ("QThread: Destroyed while thread '' is still running", SRelD K-44).
+_REPORTS: set = set()
 
 
 class ExportsPage(QWidget):
@@ -200,9 +213,11 @@ class ExportsPage(QWidget):
         a worker; False when no run is shown or one is being written."""
         if self._result is None or self._worker is not None:
             return False
-        worker = _ReportWorker(folder, self._result, self._title, self)
+        worker = _ReportWorker(folder, self._result, self._title)
         worker.finished_ok.connect(self._on_report_written)
         worker.failed.connect(self._on_report_failed)
+        _REPORTS.add(worker)
+        worker.finished.connect(lambda: _REPORTS.discard(worker))
         worker.finished.connect(self._on_worker_finished)
         self._worker = worker
         self.report_button.setEnabled(False)
@@ -210,16 +225,28 @@ class ExportsPage(QWidget):
         return True
 
     def wait_for_report(self, timeout_ms: int = 30000) -> None:  # [ms]
+        """Wait for a report being written (for tests and the window's close)."""
         if self._worker is not None:
             self._worker.wait(timeout_ms)
 
-    def _on_worker_finished(self) -> None:
-        self._worker = None
+    def _end_report(self) -> None:
+        """The worker's result came: wait for its thread to return (at most
+        microseconds, it emitted from its last line), then let it go."""
+        worker, self._worker = self._worker, None
+        if worker is not None:
+            worker.wait()
         self.report_button.setEnabled(self._result is not None)
+
+    def _on_worker_finished(self) -> None:
+        # The thread ended without a result (an error it did not expect):
+        # the page is free again. After a result this does nothing.
+        if self.sender() is self._worker:
+            self._end_report()
 
     def _on_report_written(self, folder: str) -> None:
         from .feedback import show_toast
 
+        self._end_report()
         export_log.record("calculation_report", folder)
         show_toast(self.window(), f"Calculation report written to {folder}")
         self.report_written.emit(folder)
@@ -227,6 +254,7 @@ class ExportsPage(QWidget):
     def _on_report_failed(self, message: str) -> None:
         from .feedback import show_toast
 
+        self._end_report()
         show_toast(self.window(), f"Calculation report not written: {message}", kind="error")
 
     def refresh(self) -> None:

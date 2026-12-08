@@ -23,6 +23,13 @@ add to its results, for each spacecraft that asks
 Each analysis is its own module (``blinding``, ``shading``, ``exposure``,
 ``brightness``); what one cannot compute is a note in the run's warnings,
 never an error that loses the run.
+
+:func:`report` gives each figure of its tables its trace (``engine.trace``,
+:attr:`RunReport.traces`; slice TR-R1b-08, decision TR-82): the disturbance
+torques' largest and mean magnitudes, orbit averages and analytical worst
+cases, the momentum needed and held per axis and its largest, and each
+row's figures of the blinding, obstruction, shading, exposure and
+brightness tables. Each names the series of the run it was read from.
 """
 
 from __future__ import annotations
@@ -32,8 +39,9 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from ..engine.findings import Finding
 from ..config import registry
+from ..engine.findings import Finding
+from ..engine.trace import Quantity, Ref, Trace, helper
 from . import blinding, brightness, common, exposure, shading
 from .run_geometry import run_geometry
 
@@ -160,6 +168,13 @@ class RunReport:
     exposure: list = field(default_factory=list)
     brightness: list = field(default_factory=list)
     notes: list = field(default_factory=list)
+    #: How each figure was computed (module docstring), by key; each trace's id is
+    #: ``analyses/<spacecraft>/<key>``. The keys: ``disturbance/<source>/max|mean|orbit_average|analytic_worst``,
+    #: ``momentum/needed/<axis>``, ``momentum/wheels/<axis>``, ``momentum/max``,
+    #: ``blinding/<item>/percent|minutes``, ``obstruction/<station>/pass_minutes|obstructed_minutes``,
+    #: ``shading/<cells>/mean|max``, ``exposure/<face>/ao_fluence|sun_hours|erosion`` and
+    #: ``brightness/<site>/visible_minutes|brightest``.
+    traces: dict = field(default_factory=dict, compare=False, repr=False)
 
     def findings(self) -> list:
         return self.disturbances.findings() if self.disturbances is not None else []
@@ -218,9 +233,11 @@ def report(result, scenario, sc, base_dir=None) -> RunReport:
         lost = np.trapezoid(data[:, -2] - data[:, -1], power.time_s) / 3600.0  # [W*h]
         out.notes.append(f"array shading: {lost:.3g} W*h lost over the run "
                          f"({100.0 * lost / max(np.trapezoid(data[:, -2], power.time_s) / 3600.0, 1e-12):.2g} %)")
+    materials = {}
     if f"{sc.name}.exposure.sun_factor" in result.series:
         materials = _face_materials(sc, base_dir if base_dir is not None else getattr(scenario, "_base_dir", None))
         out.exposure = exposure.totals(result, sc, materials)
+    out.traces = _traces(out, result, sc, materials)
     return out
 
 
@@ -260,3 +277,268 @@ def _group(face: str) -> str:
     from ..model3d.model import face_group
 
     return face_group(face)
+
+
+# -- the traces (TR-R1b-08) -------------------------------------------------------------------------------------
+
+_OWN = "SpaceMissionStudio's own"
+_AXES = ("x", "y", "z")
+_TRAPEZOID = "the trapezoidal rule over the samples"
+
+
+def _series_input(name: str, symbol: str, value, unit: str, series: str, column: int | None = None,
+                  index: int | None = None) -> Quantity:
+    """An input read from the run's series ``series`` (at a sample, or a
+    count or sum over it)."""
+    where = f", column {column}" if column is not None else ""
+    at = f", sample {index}" if index is not None else ""
+    return Quantity(name, symbol, value, unit, f"last run: {series}{where}{at}", Ref("series", series, column, index))
+
+
+def _vector_text(vector) -> str:
+    return " ".join(f"{float(v):.6g}" for v in vector)
+
+
+@helper
+def _on_traces(prefix: str, key: str, what: str, series_name: str, series, column: int,
+               minutes: str = "minutes") -> dict:
+    """The share of samples on (``<key>percent``) and the time on
+    (``<key><minutes>``) of a 0/1 column: ``100 n_on / n`` and
+    ``T_on / 60``."""
+    t = np.asarray(series.time_s, dtype=float)
+    on = np.asarray(series.data, dtype=float)[:, column] > 0.5
+    dt = np.diff(t, append=t[-1]) if len(t) else t
+    count = _series_input("samples of the run", "n", len(t), "[-]", series_name, column)
+    return {
+        f"{key}percent": Trace(f"{what}, share of the samples", "p", 100.0 * float(on.mean()) if len(on) else 0.0,
+                               "[%]", "p = 100 n_on / n", _OWN,
+                               inputs=(_series_input("samples on (value over 0.5)", "n_on", int(on.sum()), "[-]",
+                                                     series_name, column), count),
+                               equation_id="analyses.share_on", id=f"{prefix}{key}percent"),
+        f"{key}{minutes}": Trace(f"{what}, time", "T", float(dt[on].sum()) / 60.0, "[min]", "T = T_on / 60", _OWN,
+                               inputs=(_series_input("time on: the sum of t_(k+1) - t_k over the samples k on",
+                                                     "T_on", float(dt[on].sum()), "[s]", series_name, column),
+                                       count),
+                               notes=("the last sample counts no time",), equation_id="analyses.time_on",
+                               id=f"{prefix}{key}{minutes}")}
+
+
+def _disturbance_traces(prefix: str, budget, result, sc) -> dict:
+    from .disturbances import LABELS
+
+    traces = {}
+    t = budget.time_s
+    for source, summary in budget.sources.items():
+        name = f"{sc.name}.disturbance.{source}_torque"
+        torque = np.asarray(result.series[name].data, dtype=float)
+        magnitude = np.linalg.norm(torque, axis=1)
+        label = LABELS[source]
+        key = f"disturbance/{source}/"
+        k = int(np.argmax(magnitude))
+        traces[key + "max"] = Trace(
+            f"Largest {label} torque", "T_max", summary.max_n_m, "[N*m]", "T_max = |tau_k|, the largest sample", _OWN,
+            inputs=tuple(_series_input(f"torque at sample {k}, {axis}", f"tau_{axis}", float(torque[k, i]), "[N*m]",
+                                       name, i, k) for i, axis in enumerate(_AXES)),
+            equation_id="analyses.largest_magnitude", id=prefix + key + "max")
+        if budget.duration_s > 0:
+            integral = float(np.trapezoid(magnitude, t))
+            traces[key + "mean"] = Trace(
+                f"Mean {label} torque", "T_mean", summary.mean_n_m, "[N*m]", "T_mean = J / T", _OWN,
+                inputs=(_series_input("integral of |tau| over the run (" + _TRAPEZOID + ")", "J", integral, "[N*m*s]",
+                                      name),
+                        Quantity("run length", "T", budget.duration_s, "[s]", f"last run: {name}")),
+                equation_id="analyses.time_average", id=prefix + key + "mean")
+        else:
+            traces[key + "mean"] = Trace(
+                f"Mean {label} torque", "T_mean", summary.mean_n_m, "[N*m]", "T_mean = S / n", _OWN,
+                inputs=(_series_input("sum of |tau| over the samples", "S", float(magnitude.sum()), "[N*m]", name),
+                        _series_input("samples", "n", len(magnitude), "[-]", name)),
+                notes=("the run has no length: the mean of the samples",), equation_id="analyses.sample_mean",
+                id=prefix + key + "mean")
+        whole = budget.momentum_per_orbit_n_m_s is not None
+        if len(t) and whole:
+            from .disturbances import _PERIOD_TOLERANCE
+
+            last = t >= t[-1] - budget.period_s * (1.0 + _PERIOD_TOLERANCE)
+        else:
+            last = np.ones(len(t), bool)
+        window = t[last]
+        span = "the last whole orbit" if whole else "the run"
+        if len(window) > 1 and window[-1] > window[0]:
+            integral = np.trapezoid(torque[last], window, axis=0)
+            traces[key + "orbit_average"] = Trace(
+                f"Orbit average of the {label} torque", "tau_avg", _vector_text(summary.orbit_average_n_m), "[N*m]",
+                "tau_avg = J / (t_1 - t_0)", _OWN,
+                inputs=(*(_series_input(f"integral of tau over {span}, {axis}", f"J_{axis}", float(integral[i]),
+                                        "[N*m*s]", name, i) for i, axis in enumerate(_AXES)),
+                        Quantity("window start", "t_0", float(window[0]), "[s]", f"last run: {name}"),
+                        Quantity("window end", "t_1", float(window[-1]), "[s]", f"last run: {name}")),
+                intermediates=tuple(Quantity(f"orbit average, {axis}", f"tau_avg_{axis}", float(v), "[N*m]",
+                                             "computed") for axis, v in zip(_AXES, summary.orbit_average_n_m)),
+                equation_id="analyses.window_average", id=prefix + key + "orbit_average")
+        if summary.analytic_worst_n_m is not None and summary.analytic_inputs:
+            equation, equation_id = {
+                "gravity_gradient": ("T_gg = 3 mu / (2 r^3) (I_max - I_min)", "analyses.gravity_gradient_worst"),
+                "srp": ("T_srp = P A (1 + q) L", "analyses.srp_worst"),
+                "aero": ("T_aero = F L", "analyses.aero_worst"),
+                "magnetic": ("T_m = m B", "analyses.dipole_worst")}[source]
+            traces[key + "analytic_worst"] = Trace(
+                f"Analytical worst case of the {label} torque", "T_w", summary.analytic_worst_n_m, "[N*m]", equation,
+                {"gravity_gradient": "NASA SP-8024", "srp": "NASA TP-3289"}.get(source, _OWN),
+                inputs=tuple(Quantity(*entry) for entry in summary.analytic_inputs),
+                equation_id=equation_id, id=prefix + key + "analytic_worst")
+    return traces
+
+
+def _momentum_traces(prefix: str, budget, sc) -> dict:
+    traces = {}
+    name = f"{sc.name}.disturbance.total_torque"
+    momentum, t = budget.momentum_n_m_s, budget.time_s
+    source = f"computed: the running integral of last run: {name} ({_TRAPEZOID})"
+    needed = budget.required_momentum_n_m_s()
+    for i, axis in enumerate(_AXES):
+        key = f"momentum/needed/{axis}"
+        if budget.momentum_per_orbit_n_m_s is not None:
+            from .disturbances import _PERIOD_TOLERANCE
+
+            start = float(budget.worst_orbit_start_s[i])
+            inside = np.flatnonzero((t >= start - 1e-9) & (t <= start + budget.period_s * (1.0 + _PERIOD_TOLERANCE)))
+            first = int(inside[0])
+            k = int(inside[np.argmax(np.abs(momentum[inside, i] - momentum[first, i]))])
+            traces[key] = Trace(
+                f"Momentum needed per orbit about body {axis}", "H_req", float(needed[i]), "[N*m*s]",
+                "H_req = |H(t_k) - H(t_0)|, the largest over any whole orbit", _OWN,
+                inputs=(Quantity(f"momentum about {axis} at the orbit's start, t_0 = {t[first]:g} s", "H_0",
+                                 float(momentum[first, i]), "[N*m*s]", source),
+                        Quantity(f"momentum about {axis} at its farthest, t_k = {t[k]:g} s", "H_k",
+                                 float(momentum[k, i]), "[N*m*s]", source),
+                        Quantity("orbit period", "P", budget.period_s, "[s]",
+                                 f"computed: the first state of last run: {sc.name}.position_N"),
+                        Quantity("whole orbits", "N", budget.whole_orbits, "[-]", "computed: run length / P")),
+                equation_id="analyses.momentum_per_orbit", id=prefix + key)
+        else:
+            k = int(np.argmax(np.abs(momentum[:, i])))
+            traces[key] = Trace(
+                f"Momentum needed about body {axis} (over the run)", "H_req", float(needed[i]), "[N*m*s]",
+                "H_req = |H(t_k)|, the largest over the run", _OWN,
+                inputs=(Quantity(f"momentum about {axis} at its largest, t_k = {t[k]:g} s", "H_k",
+                                 float(momentum[k, i]), "[N*m*s]", source),),
+                notes=("the run is shorter than an orbit",), equation_id="analyses.momentum_over_run",
+                id=prefix + key)
+        if budget.wheel_capacity_n_m_s is not None:
+            terms = budget.wheel_terms
+            traces[f"momentum/wheels/{axis}"] = Trace(
+                f"Momentum the wheels hold about body {axis}", "H_w", float(budget.wheel_capacity_n_m_s[i]),
+                "[N*m*s]", "H_w = sum h_j |g_j . e|", _OWN,
+                inputs=tuple(q for j, (wheel, h_max, spin, where) in enumerate(terms) for q in (
+                    Quantity(f"capacity of {wheel}", f"h_{j + 1}", h_max, "[N*m*s]", where),
+                    Quantity(f"spin axis of {wheel}, {axis}", f"g_{j + 1}", float(spin[i]), "[-]",
+                             f"scenario: actuators[{wheel}].params"))),
+                equation_id="analyses.wheel_capacity", id=f"{prefix}momentum/wheels/{axis}")
+    norms = np.linalg.norm(momentum, axis=1)
+    k = int(np.argmax(norms)) if len(norms) else 0
+    traces["momentum/max"] = Trace(
+        "Largest momentum over the run", "H_max", budget.momentum_max_n_m_s, "[N*m*s]", "H_max = |H(t_k)|", _OWN,
+        inputs=tuple(Quantity(f"momentum at t_k = {t[k]:g} s, {axis}", f"H_{axis}", float(momentum[k, i]),
+                              "[N*m*s]", source) for i, axis in enumerate(_AXES)) if len(norms) else (),
+        equation_id="analyses.largest_magnitude", id=prefix + "momentum/max")
+    return traces
+
+
+def _table_traces(prefix: str, out: RunReport, result, sc, materials: dict) -> dict:
+    traces = {}
+    for row in out.blinding:
+        name = f"{sc.name}.blinding.{row['item']}"
+        series = result.series[name]
+        traces.update(_on_traces(prefix, f"blinding/{row['item']}/", f"Blinding of {row['item']}", name, series,
+                                 np.asarray(series.data).shape[1] - 1))
+    for row in out.obstruction:
+        station = row["station"]
+        name = f"{station}.access_to_{sc.name}.antenna_obstructed"
+        key = f"obstruction/{station}/"
+        traces[key + "obstructed_minutes"] = _on_traces(
+            prefix, key, f"Antenna obstruction toward {station}", name, result.series[name], 0,
+            "obstructed_minutes")[key + "obstructed_minutes"]
+        access = name.replace(".antenna_obstructed", ".has_access")
+        if access in result.series:
+            traces[key + "pass_minutes"] = _on_traces(prefix, key, f"Passes over {station}", access,
+                                                      result.series[access], 0, "pass_minutes")[key + "pass_minutes"]
+    for row in out.shading:
+        cells = row["cells"]
+        name = f"{sc.name}.shading.{cells}"
+        shaded = np.asarray(result.series[name].data, dtype=float)[:, 0]
+        k = int(np.argmax(shaded))
+        traces[f"shading/{cells}/mean"] = Trace(
+            f"Mean shaded share of {cells}", "s_mean", 100.0 * float(shaded.mean()), "[%]", "s_mean = 100 S / n", _OWN,
+            inputs=(_series_input("sum of the shaded fraction over the samples", "S", float(shaded.sum()), "[-]",
+                                  name, 0),
+                    _series_input("samples", "n", len(shaded), "[-]", name, 0)),
+            equation_id="analyses.mean_percent", id=f"{prefix}shading/{cells}/mean")
+        traces[f"shading/{cells}/max"] = Trace(
+            f"Largest shaded share of {cells}", "s_max", 100.0 * float(shaded.max()), "[%]", "s_max = 100 s_k", _OWN,
+            inputs=(_series_input(f"shaded fraction at sample {k}, the largest", "s_k", float(shaded[k]), "[-]", name,
+                                  0, k),),
+            equation_id="analyses.largest_percent", id=f"{prefix}shading/{cells}/max")
+    for row in out.exposure:
+        face = row["face"]
+        for key, series_key, unit, symbol, scale in (("ao_fluence", "ao_flux", "[1/cm^2]", "F", 1.0),
+                                                     ("sun_hours", "sun_factor", "[h]", "ESH", 3600.0)):
+            column_key = "ao_fluence_cm2" if key == "ao_fluence" else "sun_hours"
+            if column_key not in row:
+                continue
+            name = f"{sc.name}.exposure.{series_key}"
+            series = result.series[name]
+            column = list(series.columns).index(face)
+            integral = float(np.trapezoid(np.asarray(series.data, float)[:, column], series.time_s))
+            unit_in = "[1/cm^2]" if key == "ao_fluence" else "[s]"
+            what = "Atomic-oxygen fluence" if key == "ao_fluence" else "Equivalent sun hours"
+            traces[f"exposure/{face}/{key}"] = Trace(
+                f"{what} of {face}", symbol, row[column_key], unit, f"{symbol} = J / {scale:g}", _OWN,
+                inputs=(_series_input(f"integral over the run ({_TRAPEZOID})", "J", integral, unit_in, name, column),
+                        Quantity("unit factor", "k", scale, "[-]",
+                                 "computed: seconds per hour" if scale != 1.0 else "computed: none")),
+                equation_id="analyses.integral", id=f"{prefix}exposure/{face}/{key}")
+        if "erosion_um" in row:
+            material, erosion_yield = materials[face]
+            traces[f"exposure/{face}/erosion"] = Trace(
+                f"Erosion depth of {face}", "d", row["erosion_um"], "[um]", "d = F Y 1e4", _OWN,
+                inputs=(Quantity("atomic-oxygen fluence", "F", row["ao_fluence_cm2"], "[1/cm^2]",
+                                 f"trace: {prefix}exposure/{face}/ao_fluence"),
+                        Quantity(f"erosion yield of {material}", "Y", erosion_yield, "[cm^3/atom]",
+                                 f"constant: the material {material} (config/materials.py or the model's own)")),
+                notes=("1e4: centimetres to micrometres",), equation_id="analyses.erosion",
+                id=f"{prefix}exposure/{face}/erosion")
+    for row in out.brightness:
+        site = row["site"]
+        name = f"{site}.brightness_of_{sc.name}.visual_magnitude"
+        series = result.series[name]
+        magnitude = np.asarray(series.data, dtype=float)[:, 0]
+        seen = np.isfinite(magnitude)
+        t = np.asarray(series.time_s, dtype=float)
+        dt = np.diff(t, append=t[-1]) if len(t) else t
+        traces[f"brightness/{site}/visible_minutes"] = Trace(
+            f"Time {sc.name} is visible from {site}", "T", float(dt[seen].sum()) / 60.0, "[min]", "T = T_seen / 60",
+            _OWN, inputs=(_series_input("time seen: the sum of t_(k+1) - t_k over the samples with a magnitude",
+                                        "T_seen", float(dt[seen].sum()), "[s]", name, 0),),
+            notes=("the last sample counts no time",), equation_id="analyses.time_on",
+            id=f"{prefix}brightness/{site}/visible_minutes")
+        if seen.any():
+            k = int(np.nanargmin(magnitude))
+            traces[f"brightness/{site}/brightest"] = Trace(
+                f"Brightest visual magnitude of {sc.name} from {site}", "m_min", row["brightest_mag"], "[mag]",
+                "m_min = m_k, the smallest (brightest) sample", _OWN,
+                inputs=(_series_input(f"visual magnitude at sample {k}", "m_k", float(magnitude[k]), "[mag]", name,
+                                      0, k),),
+                equation_id="analyses.smallest_sample", id=f"{prefix}brightness/{site}/brightest")
+    return traces
+
+
+def _traces(out: RunReport, result, sc, materials: dict) -> dict:
+    """Every figure's trace (:attr:`RunReport.traces`)."""
+    prefix = f"analyses/{sc.name}/"
+    traces = {}
+    if out.disturbances is not None:
+        traces.update(_disturbance_traces(prefix, out.disturbances, result, sc))
+        traces.update(_momentum_traces(prefix, out.disturbances, sc))
+    traces.update(_table_traces(prefix, out, result, sc, materials))
+    return traces

@@ -42,6 +42,71 @@ fixes bugs.
   the guidance error and the wheel speeds that produced it. The how-to
   page "Trace a number" and the User Manual now explain **Trace inputs
   at this time**, Monte Carlo statistics and the overview's tiles.
+- **The design checks explain their figures** (TR-R1b-07). On Run ›
+  Design checks, every figure now opens its calculation with **How was
+  this computed?** (right-click, or `Ctrl+Shift+I` on the current cell):
+  how much of a field of view or a plume cone is blocked, counted in
+  rays, with its standard error and each part's share; each thruster's
+  torque at the beginning and end of life and how far its arm moves; the
+  matrix's rank; how far a part sticks out of the launcher envelope, and
+  the launcher's mass and centre of mass. The mass budget under the
+  table opens its own traces. Each input points at the field, the
+  constant or the figure it came from.
+- **The model analyses explain their figures** (TR-R1b-08). On Results
+  › Model Analyses, each figure opens its calculation too: a torque's
+  largest and mean magnitude, its orbit average and its analytical worst
+  case; the momentum the disturbances build up about each axis and what
+  the wheels hold; and every figure of the blinding, obstruction,
+  shading, exposure and brightness tables. Each trace names the series
+  of the run it was read from, down to the sample where one sample
+  decides it, so **Go to** opens that plot at that point.
+- **The re-entry estimate explains its figures** (TR-R1b-09). In End of
+  Life › Re-entry casualty, a fragment's fate, its casualty area in
+  either bound, the two totals, the risk and the verdict each open their
+  calculation. A fragment that demises shows the heat it had stored
+  against the heat it needed to melt; one that lands shows how much of it
+  melted, its impact energy and whether that energy counts.
+- **The operations plan explains its resource figures** (TR-R1b-10).
+  Run › Plan has a new table, **Resources over the horizon**: per
+  spacecraft, the activities, the contacts and their total time, the
+  lowest state of charge, the most memory used, and the data lost and
+  downlinked, as the plan report's summary gives them. Each of those,
+  and the state of charge, memory and time to the next activity in the
+  status at the time cursor, opens its calculation. A plan opened from
+  its file gets the same traces.
+- **Ask the Budgets area how it got its numbers** (TR-R1b-04).
+  Right-click a figure on the Power, Mass or Pointing page, or select it
+  and press `Ctrl+Shift+I`, and choose **How was this computed?**: the
+  Calculation panel opens the trace of that very cell, whether it is a
+  bus's source power, a line's growth allowance or a requirement's
+  margin. The mass totals under the table answer too. The data totals
+  of a run now carry stable ids in their traces as well.
+- **The thermal summary explains itself** (TR-R1b-05). For every case
+  of a thermal analysis, each node's lowest, highest and mean
+  temperature, its cold and hot margins and whether it stayed within
+  its limits now carry a trace, as do its orbit-average heat flows,
+  each heater's duty, energy, orbit-average and sized power, and each
+  radiator's emitted, absorbed and rejected heat. An extreme points at
+  the very sample of the solve where it happened.
+- **Ask the Thermal page how it got its numbers** (TR-R1b-06).
+  Right-click a cell of the Summary, the Heat flows, or the Heaters and
+  radiators tables, or select it and press `Ctrl+Shift+I`, and choose
+  **How was this computed?**: the Calculation panel opens that value's
+  trace for its case. A cell with an input, such as an operating range
+  or a heater's power, opens the row's main figure, whose trace names
+  the input and its field.
+
+### Fixed
+
+- **No crash when the Exports page goes while a calculation report
+  ends.** Reports › Exports › **Calculation report...** writes the
+  report in a background thread that belonged to the page. When the
+  page was deleted while that thread was still running, for example
+  when the window closed during a report or just as one ended, the
+  whole app stopped at once. Now the thread no longer belongs to the
+  page: it finishes on its own, and closing the window waits for a
+  report being written. CI showed the crash as a test process that
+  stopped.
 
 ## 2.22.0 (2026-12-08)
 
