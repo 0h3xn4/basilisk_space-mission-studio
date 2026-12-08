@@ -214,6 +214,20 @@ fixes bugs.
   shading, exposure and brightness tables. Each trace names the series
   of the run it was read from, down to the sample where one sample
   decides it, so **Go to** opens that plot at that point.
+- **The re-entry estimate explains its figures** (TR-R1b-09). In End of
+  Life › Re-entry casualty, a fragment's fate, its casualty area in
+  either bound, the two totals, the risk and the verdict each open their
+  calculation. A fragment that demises shows the heat it had stored
+  against the heat it needed to melt; one that lands shows how much of it
+  melted, its impact energy and whether that energy counts.
+- **The operations plan explains its resource figures** (TR-R1b-10).
+  Run › Plan has a new table, **Resources over the horizon**: per
+  spacecraft, the activities, the contacts and their total time, the
+  lowest state of charge, the most memory used, and the data lost and
+  downlinked, as the plan report's summary gives them. Each of those,
+  and the state of charge, memory and time to the next activity in the
+  status at the time cursor, opens its calculation. A plan opened from
+  its file gets the same traces.
 
 ### Fixed
 

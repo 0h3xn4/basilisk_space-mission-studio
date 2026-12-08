@@ -10049,3 +10049,32 @@ slices of R1b take the numbers between.
   report takes 2.6 ms, of which its 36 traces take 1.2 ms.
   **Why:** every number of the page traced from the arrays it was read
   from, with no copy of the series in the trace.
+- **Decision TR-83: the re-entry estimate's traces are in
+  `ReentryEstimate.traces`, with ids `reentry/<spacecraft>/<key>`.** The
+  keys: `fragment/<part>/demise_altitude|surviving_mass|impact_energy|casualty_area`
+  for the reported bound (`eps = 1`), `demise_prone/<part>/...` for the
+  other, and `casualty_area`, `casualty_area_demise_prone`, `risk` and
+  `verdict`. The descent is a numerical integration; its trace does not
+  repeat it. It gives the heat stored when the descent ended and the
+  thresholds, which is the step that decides the figure. A test of the
+  integration itself is in the same file, against the terminal speed.
+  The catalogue entries are `reentry.*`; their page is a new section of
+  `docs/models/reentry.md`. **Why:** the trace shows the decision a user
+  can check by hand; the integration has its own tests.
+- **Decision TR-84: the plan's resource traces come from the plan
+  itself (`operations/traces.py`), with ids `plan/<spacecraft>/<key>`.**
+  The keys: `activities`, `contacts`, `contact_time`, `min_soc`,
+  `max_memory`, `lost`, `downlinked`, and at a time `soc_at`,
+  `memory_at` and `next_in`. A plan read from its file has the same
+  traces, and the plan file does not change. The lowest state of charge
+  and the data figures are the planner's results on its grid: their
+  traces name the model and the capacities, not each step. **Why:** one
+  source for a plan made now and a plan opened later; the file format
+  stays as it is.
+- **Decision TR-85: Run › Plan shows "Resources over the horizon".** A
+  table per spacecraft with the plan report's summary columns. **Why:**
+  the backlog asks for the plan's resource figures with the action, and
+  the page showed none over the horizon; the report already defines the
+  columns. The compare and robustness tables keep no action: their
+  figures are the summary's figures of two plans, or statistics over
+  draws, which a later slice can trace.

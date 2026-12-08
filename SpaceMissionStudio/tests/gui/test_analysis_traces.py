@@ -165,8 +165,97 @@ def test_a_model_analysis_cell_opens_the_trace_of_its_figure(qtbot):
     assert _asks(qtbot, largest, page).traces[0] is traces["momentum/max"]
 
 
-def test_the_window_shows_a_design_checks_trace(qtbot, monkeypatch, tmp_path):
-    """The window opens the Design checks page's explanation in the Trace
+# -- Re-entry (TR-R1b-09) -----------------------------------------------------------------------------------------
+
+_REENTRY = {}  # the estimate, made once (each fragment's descent is integrated)
+
+
+def _reentry_page(qtbot):
+    """Template 28 with materials and 25 people per km^2, its estimate
+    shown in the End of Life page's re-entry section."""
+    from spacemissionstudio.gui.reentry_section import ReentrySection
+
+    if not _REENTRY:
+        from spacemissionstudio.analyses import reentry
+        from spacemissionstudio.schema import load_scenario
+
+        path = _TEMPLATES / "28_octagonal_bus_3d_model.json"
+        scenario = load_scenario(path)
+        materials = {"bus": "aluminium_6061_t6", "panel +y": "cfrp", "panel -y": "cfrp", "dish": "aluminium",
+                     "star tracker": "titanium_6al_4v", "battery": "stainless_steel"}
+        for part in scenario.spacecraft[0].model.parts:
+            part.material = materials[part.name]
+        _REENTRY["made"] = (scenario, path.parent, reentry.reentry_estimate(
+            scenario.spacecraft[0], path.parent, population_density_per_km2=25.0))  # [1/km^2]
+    scenario, base_dir, estimate = _REENTRY["made"]
+    page = ReentrySection()
+    qtbot.addWidget(page)
+    page.set_scenario(scenario, base_dir)
+    page._show(estimate)
+    return page
+
+
+@pytest.mark.requires_basilisk
+def test_a_reentry_cell_or_sheet_row_opens_the_trace_of_its_figure(qtbot):
+    """A fragment's fate opens its demise altitude or surviving mass, its
+    casualty areas their own; the sheet's casualty areas and risk open
+    theirs."""
+    page = _reentry_page(qtbot)
+    estimate = page.estimate
+    traces = estimate.traces
+    first = estimate.fragments[0]
+    _at(page.table, 0, 3)
+    fate = _asks(qtbot, page.table.view, page).traces[0]
+    expected = "demise_altitude" if first.demise_altitude_km is not None else "surviving_mass"
+    assert fate is traces[f"fragment/{first.part}/{expected}"]
+    _at(page.table, 0, 5)
+    assert _asks(qtbot, page.table.view, page).traces[0] is traces[f"demise_prone/{first.part}/casualty_area"]
+    risk = _asks(qtbot, page.result_sheet.value_label("Casualty risk"), page)
+    assert risk.traces[0] is traces["risk"] and risk.title == f"Re-entry: {estimate.spacecraft}"
+    area = _asks(qtbot, page.result_sheet.value_label("Casualty area, demise-prone"), page)
+    assert area.traces[0] is traces["casualty_area_demise_prone"]
+    assert _asks(qtbot, page.result_label, page).traces[0] is traces["verdict"]
+
+
+# -- Plan (TR-R1b-10) ---------------------------------------------------------------------------------------------
+
+def _plan_page(qtbot):
+    """The plan of ``test_operations_traces`` (two acquisitions, two
+    contacts and profiles) on Run › Plan, the time cursor at 2000 s."""
+    from test_operations_traces import _plan
+
+    from spacemissionstudio.gui.plan_widget import PlanWidget
+
+    page = PlanWidget()
+    qtbot.addWidget(page)
+    page._set_plan(_plan())
+    page.cursor_s = 2000.0  # [s]
+    page._show_status()
+    return page
+
+
+def test_a_plan_resource_cell_opens_the_trace_of_its_figure(qtbot):
+    """The summary's contact time and lowest state of charge, and the
+    status's planned state of charge, memory and time to the next activity
+    open their traces; the status's value is its trace's value."""
+    page = _plan_page(qtbot)
+    _at(page.summary_table, 0, 3)
+    contact = _asks(qtbot, page.summary_table.view, page).traces[0]
+    assert contact.id == "plan/sat/contact_time" and page.summary_table.model.text(0, 3) == f"{contact.value:.1f}"
+    _at(page.summary_table, 0, 4)
+    assert _asks(qtbot, page.summary_table.view, page).traces[0].id == "plan/sat/min_soc"
+    _at(page.status_table, 0, 6)
+    soc = _asks(qtbot, page.status_table.view, page).traces[0]
+    assert soc.id == "plan/sat/soc_at" and soc.input("t") == 2000.0
+    assert page.status_table.model.text(0, 6) == f"{soc.value:.1f}"
+    _at(page.status_table, 0, 7)
+    assert _asks(qtbot, page.status_table.view, page).traces[0].id == "plan/sat/memory_at"
+    _at(page.status_table, 0, 4)
+    assert _asks(qtbot, page.status_table.view, page).traces[0].id == "plan/sat/next_in"
+
+
+def test_the_window_shows_each_analysis_pages_trace(qtbot, monkeypatch, tmp_path):
+    """The window opens each analysis page's explanation in the Trace
     panel."""
     from PySide6.QtWidgets import QMessageBox
 
@@ -181,7 +270,8 @@ def test_the_window_shows_a_design_checks_trace(qtbot, monkeypatch, tmp_path):
     window = MainWindow(prompt_startup_fetch=False, check_autosave_recovery=False)
     qtbot.addWidget(window)
     trace = Trace("Figure", "x", 1.0, "[-]", "x = 1", "SpaceMissionStudio's own")
-    pages = [window.design_checks_widget, window.model_analyses_widget]
+    pages = [window.design_checks_widget, window.model_analyses_widget, window.lifetime_widget.reentry_section,
+             window.plan_widget]
     for page in pages:
         page.calculation_requested.emit(Explanation("A page: Figure", [trace]))
         assert window.calculation_panel.trace is trace
@@ -197,6 +287,8 @@ CLAIMS = {
     "Model analyses": (_model_analyses_page, ("tables.disturbance_torques.view", "tables.blinding.view",
                                               "tables.antenna_obstruction.view", "tables.array_shading.view",
                                               "tables.surface_exposure.view", "tables.brightness.view")),
+    "Re-entry": (_reentry_page, ("table.view",)),
+    "Plan": (_plan_page, ("summary_table.view", "status_table.view")),
 }
 
 #: A number shown without the action, by page and name, with the reason.
@@ -205,6 +297,8 @@ NOT_TRACED = {
                                             "headroom's trace names it",
     ("Design checks", "6 line(s) without a maturity category carry no growth allowance: bus, panel +y, panel -y, "
                       "dish, star tracker, battery"): "a note, not a number: it starts with a count of lines",
+    ("Re-entry", "Population density"): "an input of the page, not computed: the risk's trace names it",
+    ("Re-entry", "Limit"): "a parameter (reentry.casualty_risk_limit), not computed: the verdict's trace names it",
 }
 
 
@@ -222,7 +316,8 @@ def _number_name(page, label) -> str:
     return label.text()
 
 
-@pytest.mark.parametrize("name", list(CLAIMS))
+@pytest.mark.parametrize("name", [pytest.param(name, marks=pytest.mark.requires_basilisk) if name == "Re-entry"
+                                  else name for name in CLAIMS])
 def test_every_number_of_the_analysis_pages_has_the_action_or_a_reason(qtbot, name):
     """On each page, each label that shows a number, and each table that
     :data:`CLAIMS` names, has "How was this computed?" and gives an

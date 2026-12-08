@@ -42,6 +42,13 @@ draws lost passes, link margins, slew times and the initial charge and
 re-checks (or replans) each draw; **Compare with...** sets another plan
 file beside this one. The plan's activities go to the Timeline and its
 unplaced requests and verification flags to Problems.
+
+**Resources over the horizon** gives each spacecraft's activities,
+contacts, contact time, lowest state of charge and data figures. These
+and the status's state of charge, memory and time to the next activity
+have **How was this computed?** (slice TR-R1b-10): the current cell opens
+its trace (``operations.traces``) in the Trace panel
+(``calculation_requested``).
 """
 
 from __future__ import annotations
@@ -64,7 +71,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import export_log
+from . import analysis_traces, export_log
 from .data_table import DataTable, Row
 from .feedback import report
 from .gantt import PlanGantt
@@ -112,6 +119,7 @@ class PlanWidget(QWidget):
     """Run › Plan (module docstring)."""
 
     events_changed = Signal(list)  # the plan's activities as Timeline events (engine.events.Event)
+    calculation_requested = Signal(object)  # How was this computed? on a resource figure (TR-R1b-10)
     operations_changed = Signal(object)  # the scenario's new operations section (a lock or an unlock)
     problems_changed = Signal()  # problem_rows() changed
     monte_carlo_saved = Signal(str)  # the folder a robustness batch was saved in
@@ -211,6 +219,16 @@ class PlanWidget(QWidget):
         self.status_table = DataTable()
         QVBoxLayout(self.status_group).addWidget(self.status_table)
         layout.addWidget(self.status_group)
+        analysis_traces.install_table(self.status_table, lambda: "Plan status", self._status_traces,
+                                      self._status_keys, self.calculation_requested.emit)
+
+        # Each spacecraft's resources over the horizon, as the plan report's summary (TR-R1b-10).
+        self.resources_group = QGroupBox("Resources over the horizon")
+        self.summary_table = DataTable()
+        QVBoxLayout(self.resources_group).addWidget(self.summary_table)
+        layout.addWidget(self.resources_group)
+        analysis_traces.install_table(self.summary_table, lambda: "Plan resources", self._plan_traces,
+                                      self._summary_keys, self.calculation_requested.emit)
 
         self.unscheduled_group = QGroupBox("Requests not placed")
         self.unscheduled_table = DataTable()
@@ -839,7 +857,8 @@ class PlanWidget(QWidget):
     def _show(self) -> None:
         plan = self.plan
         self.chart_group.setVisible(plan is not None)
-        for group in (self.status_group, self.activities_group, self.flight_group, self.replan_group,
+        for group in (self.status_group, self.resources_group, self.activities_group, self.flight_group,
+                      self.replan_group,
                       self.robustness_group):
             group.setVisible(plan is not None)
         self._show_empty()
@@ -868,11 +887,74 @@ class PlanWidget(QWidget):
                                          "Pointing", "Off-nadir [deg]", "Slew [deg]", "Locked"], rows,
                                         numeric=(4, 7, 8), stretch=5)
         self.activities_table.fit_rows()
+        self._show_summary()
         self._show_verification()
         self.compare_table.setVisible(self.other_plan is not None)
         self.robustness_table.setVisible(self.draws is not None)
         self._show_status()
         self._show_buttons()
+
+    # -- resources and their traces (TR-R1b-10) ------------------------------------------------------------------
+
+    #: The summary's columns, and the key of each figure's trace under ``<spacecraft>/``.
+    _SUMMARY = (("Activities", "activities"), ("Contacts", "contacts"), ("Contact time [min]", "contact_time"),
+                ("Lowest SoC [%]", "min_soc"), ("Most memory [Gbit]", "max_memory"), ("Lost [Gbit]", "lost"),
+                ("Downlinked [Gbit]", "downlinked"))
+
+    def _plan_traces(self) -> dict:
+        from ..operations import traces
+
+        return traces.plan_traces(self.plan) if self.plan is not None else {}
+
+    def _summary_names(self) -> list:
+        plan = self.plan
+        return list(dict.fromkeys([a.spacecraft for a in plan.activities] + list(plan.resources))) if plan else []
+
+    def _show_summary(self) -> None:
+        found = self._plan_traces()
+        rows = []
+        for name in self._summary_names():
+            cells = [name]
+            for _title, key in self._SUMMARY:
+                trace = found.get(f"{name}/{key}")
+                digits = {"activities": 0, "contacts": 0, "contact_time": 1, "min_soc": 1}.get(key, 3)
+                cells.append("" if trace is None else _number(trace.value, digits))
+            rows.append(Row(tuple(cells)))
+        self.summary_table.set_table(["Spacecraft"] + [title for title, _key in self._SUMMARY], rows,
+                                     numeric=range(1, len(self._SUMMARY) + 1))
+        self.summary_table.fit_rows()
+
+    def _summary_keys(self, row: int, column: int | None) -> list:
+        names = self._summary_names()
+        if not 0 <= row < len(names):
+            return []
+        keys = [f"{names[row]}/{key}" for _title, key in self._SUMMARY]
+        chosen = keys[column - 1] if column is not None and 1 <= column <= len(keys) else None
+        return ([chosen] if chosen else []) + keys
+
+    def _status_time(self) -> float | None:
+        if self.plan is None:
+            return None
+        return self.cursor_s if self.cursor_s is not None else self.plan.start_s
+
+    def _status_traces(self) -> dict:
+        from ..operations import traces
+
+        t = self._status_time()
+        if t is None:
+            return {}
+        found = {}
+        for row in self.status_rows():
+            found.update(traces.status_traces(self.plan, row["spacecraft"], t))
+        return found
+
+    def _status_keys(self, row: int, column: int | None) -> list:
+        rows = self.status_rows()
+        if not 0 <= row < len(rows):
+            return []
+        name = rows[row]["spacecraft"]
+        chosen = {4: "next_in", 7: "memory_at"}.get(column, "soc_at")
+        return [f"{name}/{chosen}", f"{name}/soc_at", f"{name}/memory_at", f"{name}/next_in"]
 
     def _show_verification(self) -> None:
         verification = self.verification

@@ -24716,3 +24716,28 @@ again from its trace, and checks that each input read at one sample is
 that sample of the series it names. The page installs the action on
 its six tables, on each cell of the momentum table and on the largest
 momentum.
+
+**TR-R1b-09, the re-entry estimate.** `analyses.reentry` integrates each
+fragment's descent and kept only its result. `descent` now also returns
+the heat stored above 300 K when the descent ended (`descend` returns
+what it always did), and each fragment keeps it, the impact speed, the
+emissivity and the material's thermal values. The traces then state the
+energy balance that decided the fragment: the heat stored against
+`m c_p (T_m - T_0) + m h_f` for a demise, the melted share for a
+fragment that lands, `m_s v^2 / 2` and the casualty energy limit for its
+area. The test adds a light aluminium tab to template 28 so that both a
+demise and a landing are traced, and computes each figure again from its
+trace. The section's table, sheet and verdict have the action; the
+population density and the limit are inputs and say so in the coverage
+test.
+
+**TR-R1b-10, the plan's resources.** The Plan page showed the state of
+charge and the memory at the time cursor, but no figure over the
+horizon; the plan report had them in its summary. The page now has the
+same summary as a table. `operations/traces.py` builds the traces from
+the plan alone (its activities and its decimated resources), so a plan
+read from its file has them too and the plan file does not change. The
+lowest state of charge and the data figures are the planner's own
+results on its grid; their traces say so and name the capacities. The
+status's values interpolate between two samples of the plan, as the
+page already did with `np.interp`, and their traces give both samples.

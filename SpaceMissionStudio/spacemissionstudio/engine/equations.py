@@ -58,6 +58,9 @@ _OWN = "SpaceMissionStudio's own"
 _DESIGN = "docs/models/model-analyses.md#how-each-design-check-figure-was-computed"
 _RAYS = "ray casting against the model's parts (model3d.raycast)"
 _RUN_ANALYSES = "docs/models/model-analyses.md#how-each-model-analysis-figure-was-computed"
+_REENTRY = "docs/models/reentry.md#how-each-figure-was-computed"
+_PLAN = "docs/models/operations.md#how-each-resource-figure-was-computed"
+_DAS = "NASA DAS 3.0 User's Guide (NASA/TP-2019-220300), simplified"
 
 
 @dataclass(frozen=True)
@@ -355,6 +358,36 @@ _ENTRIES = (
     Equation("analyses.erosion", "Erosion depth by atomic oxygen", "d = F Y 1e4", "d", "[um]", _OWN, _RUN_ANALYSES),
     Equation("analyses.smallest_sample", "Smallest sample of a series", "x_min = x_k, the smallest sample", "x_min",
              "[-]", _OWN, _RUN_ANALYSES),
+    # The preliminary re-entry estimate (analyses.reentry, TR-R1b-09).
+    Equation("reentry.demise_altitude", "Demise altitude of a fragment",
+             "h_d = the altitude where E >= m c_p (T_m - T_0) + m h_f", "h_d", "[km]", _DAS, _REENTRY),
+    Equation("reentry.demised", "Surviving mass of a fragment that demised", "m_s = 0", "m_s", "[kg]", _DAS, _REENTRY),
+    Equation("reentry.surviving_mass", "Surviving mass of a fragment that lands",
+             "m_s = m (1 - min(max(E - m c_p (T_m - T_0), 0), m h_f) / (m h_f))", "m_s", "[kg]", _DAS, _REENTRY),
+    Equation("reentry.no_demise", "Surviving mass of a fragment without thermal values", "m_s = m", "m_s", "[kg]",
+             _DAS, _REENTRY),
+    Equation("reentry.impact_energy", "Impact energy of a fragment", "E_i = m_s v^2 / 2", "E_i", "[J]", _DAS,
+             _REENTRY),
+    Equation("reentry.casualty_area", "Casualty area of a fragment",
+             "A_c = (0.6 + sqrt(S / 4))^2 when E_i > E_lim, else 0", "A_c", "[m^2]", "Kelley, NTRS 20120002794, Eq. 1",
+             _REENTRY),
+    Equation("reentry.total_area", "Casualty area of the spacecraft", "A_c = sum of A_c,i", "A_c", "[m^2]", _DAS,
+             _REENTRY),
+    Equation("reentry.risk", "Casualty risk", "E_c = A_c rho_pop 1e-6", "E_c", "[-]", _DAS, _REENTRY),
+    Equation("reentry.verdict", "Casualty risk against the limit", "within when E_c <= E_lim", "status", "[-]",
+             "NASA-STD-8719.14B Req. 4.7-1a", _REENTRY),
+    # The operations plan's resources (operations.traces, TR-R1b-10).
+    Equation("plan.count", "Activities of a kind in the plan", "N = the number of the plan's activities of this kind",
+             "N", "[-]", _OWN, _PLAN),
+    Equation("plan.contact_time", "Contact time", "T_c = sum of the contacts' durations / 60", "T_c", "[min]", _OWN,
+             _PLAN),
+    Equation("plan.lowest_soc", "Lowest planned state of charge", "SoC_min = 100 s_min", "SoC_min", "[%]",
+             "the planner's energy model (operations.resources)", _PLAN),
+    Equation("plan.data", "Planned data volume", "D_Gbit = D / 1e9", "D_Gbit", "[Gbit]",
+             "the planner's memory model (operations.resources)", _PLAN),
+    Equation("plan.interpolated", "A planned resource at a time",
+             "y = k (y_0 + (t - t_0) / (t_1 - t_0) (y_1 - y_0))", "y", "[-]", _OWN, _PLAN),
+    Equation("plan.time_to_next", "Time to the next activity", "dt = (t_a - t) / 60", "dt", "[min]", _OWN, _PLAN),
 )
 
 #: The catalogue: ``equation_id`` to its entry.

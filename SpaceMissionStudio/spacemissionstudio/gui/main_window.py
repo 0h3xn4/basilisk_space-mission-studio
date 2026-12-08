@@ -499,7 +499,8 @@ class MainWindow(QMainWindow):
         self.calculation_panel.model_page_requested.connect(self.open_model_page)
         self.scenario_explainer_widget.setMaximumWidth(CONTENT_MAX_WIDTH_PX)
         # The analysis pages of R1b (TR-R1b-07 to TR-R1b-10): their figures open their traces too.
-        for page in (self.design_checks_widget, self.model_analyses_widget):
+        for page in (self.design_checks_widget, self.model_analyses_widget, self.lifetime_widget.reentry_section,
+                     self.plan_widget):
             page.calculation_requested.connect(self.show_calculation)
         self.overview_item = self.scenario_editor.page_tree.add_page("Overview", self.scenario_explainer_widget,
                                                                      index=0)
