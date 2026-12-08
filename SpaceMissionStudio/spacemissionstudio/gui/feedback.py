@@ -217,6 +217,11 @@ def report(widget: QWidget | None, text: str, kind: str = "error") -> None:
 _STATUS_TIP_FOR = "_smsStatusTipFor"  # the status-bar message whose tooltip the bar shows
 
 
+# [px] QStatusBar's message starts 6 px in and ends 2 px before the first
+# permanent entry (QStatusBarPrivate::messageRect).
+_MESSAGE_INSET = 8
+
+
 def show_status(window: QMainWindow, text: str, tooltip: str = "") -> str:
     """Show ``text`` in ``window``'s status bar, elided in the middle to
     the room left of its permanent entries, so its end (a file name) stays
@@ -231,6 +236,12 @@ def show_status(window: QMainWindow, text: str, tooltip: str = "") -> str:
         # are 9 px wide and ask for 3 px (their size hint).
         room = bar.width() - sum(max(w.sizeHint().width(), w.minimumWidth()) + SPACE["xs"]
                                  for w in entries) - SPACE["md"]  # [px]
+        # Once laid out, the entries can have more than they ask for (seen
+        # on Windows CI). QStatusBar draws a message from x = 6 to 2 px
+        # left of its first permanent entry, so that edge is the limit.
+        laid_out = [w.x() for w in entries if w.x() > 0]
+        if laid_out:
+            room = min(room, min(laid_out) - _MESSAGE_INSET)
         shown = bar.fontMetrics().elidedText(text, Qt.TextElideMode.ElideMiddle, max(room, 0))
     if bar.findChild(_StatusTips) is None:
         _StatusTips(bar)

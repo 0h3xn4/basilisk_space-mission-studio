@@ -121,6 +121,11 @@ def _wait_for_the_status_entries(window, qtbot) -> None:
     _settle(qtbot)
 
 
+# [px] QStatusBar draws a message from x = 6 to 2 px left of its first
+# permanent entry, so the text has the entry's left edge less 8 px.
+_MESSAGE_INSET = 8
+
+
 def _rect(widget, window):
     """``widget``'s rectangle in ``window``'s coordinates."""
     from PySide6.QtCore import QPoint, QRect
@@ -255,7 +260,7 @@ def test_a_reported_path_is_not_clipped_in_the_status_bar(window, qtbot, tmp_pat
     assert shown.endswith("output.csv") and "…" in shown, shown
     entries = [w for w in bar.findChildren(QWidget) if w.parent() is bar and w.isVisible()]
     room = min((_rect(w, bar).left() for w in entries), default=bar.width())  # [px] the first entry's left edge
-    assert bar.fontMetrics().horizontalAdvance(shown) < room
+    assert bar.fontMetrics().horizontalAdvance(shown) <= room - _MESSAGE_INSET
     assert bar.toolTip() == text
     bar.showMessage("Ready.")
     assert bar.toolTip() == ""
@@ -281,7 +286,7 @@ def test_a_reported_path_is_not_clipped_with_every_status_entry_shown(window, qt
         shown = bar.currentMessage()
         assert shown.endswith("output.csv") and "…" in shown, shown
         room = min(_rect(w, bar).left() for w in entries)  # [px] the first entry's left edge
-        assert bar.fontMetrics().horizontalAdvance(shown) < room
+        assert bar.fontMetrics().horizontalAdvance(shown) <= room - _MESSAGE_INSET
     finally:
         window.status_details_action.setChecked(False)
         _settle(qtbot)

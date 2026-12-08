@@ -3480,6 +3480,13 @@ New: `test_a_reported_path_is_not_clipped_with_every_status_entry_shown`
 (View › Status Bar: All Details, so the rules between entries show on
 every machine).
 
+Both tests check the text against the first entry's left edge less
+8 px (`<= room - _MESSAGE_INSET`), not against the edge (`< room`).
+`QStatusBar` draws a message from x = 6 to 2 px left of that entry. This
+checks more, not less. On Windows CI (#393) the new test failed even
+`< room`, by a tie (183 px of text, 183 px of room). Without the second
+fix the new check fails locally too (`502 <= 509 - 8`).
+
 ## Release 2.23.0: the space weather refreshed (2026-12-08)
 
 The bundled CelesTrak file of 2026-12-08 has observations to 2026-12-07.

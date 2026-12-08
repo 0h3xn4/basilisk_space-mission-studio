@@ -10284,3 +10284,12 @@ entries at its size hint, 3 px, but the rule has a fixed width of 9 px.
   whatever ran before it in the process. The `app_look` fixture does not
   help here: the module's window already applies the app's theme, and
   the look was the same in both orders.
+- **Decision: once the bar is laid out, the message also stops 8 px
+  before the first entry's left edge.** `QStatusBar` draws a message
+  from x = 6 to 2 px left of its first permanent entry, and the layout
+  can give the entries more than they ask for. On Windows CI (#393) the
+  new test measured 183 px of text and 183 px to the first entry. The
+  tests now check the text against that edge less 8 px; the old code
+  failed this locally too (`502 <= 509 - 8`). **Why:** the edge of the
+  laid-out entries is what Qt clips at; the sum of the size hints stays
+  as the limit before the first layout.

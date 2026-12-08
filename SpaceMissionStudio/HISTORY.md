@@ -25020,6 +25020,14 @@ failed (`511 < 509`) and passed alone. With the wait and without the
 fix both tests fail alone (`511 < 509`, `168 < 148`). With the fix both
 pass, alone and after the dark-theme test.
 
+On Windows CI (#393) the new test still failed: 183 px of text and
+183 px to the first entry. The layout there gives the entries more than
+they ask for, so the sum of their sizes was too small. `QStatusBar`
+draws a message from x = 6 to 2 px left of its first permanent entry.
+`show_status` now also stops the text 8 px before the first laid-out
+entry, and both tests check that limit. Without this second fix the
+new check fails locally too (`502 <= 509 - 8`); with it both tests pass.
+
 ## Release 2.23.0 prepared (2026-12-08)
 
 A minor release: it adds features. Contents since 2.22.0 (`git log
