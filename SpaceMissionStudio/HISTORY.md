@@ -24614,3 +24614,45 @@ correlated group's sum as one term, and each group has its own trace.
 The first run of the new test failed on a hand value: the section with
 the added contributors no longer gives the hand case's 29.6 arcsec, so
 the test reads that value from the plain section.
+
+## Run › Thermal on Windows CI: the look, a hidden page and a plot's height (2026-12-08)
+
+Two GUI tests failed on the Windows runner for PR #384 and for one of two
+runs of #378's head, both times on worker `gw0` and with the same
+numbers: the thermal sweep table scrolled sideways beside the Inspector
+at 1280 x 720, and the heat-flow plot's picture was 240 px high for a
+229 px view. The first guess was R1a's Inspector, which shows more since
+#378. Measured with the theme applied, the Inspector, its dock and the
+thermal page had the same widths on `develop` and on the branch, so it
+was not that.
+
+The plot's width gave the cause away: 978 px is its width in the app's
+look, 974 px in Qt's own. The two tests do not apply the theme; they
+measure whatever look earlier tests in their worker process left, and
+the new tests of #374, #378 and #379 changed which tests `gw0` ran first.
+On Linux, with the theme applied first, the plot test fails every time,
+on `develop` too: the plot is 239 px high there. UI-21 gives the heat-flow
+table its rows first, so at 1000 x 640 the plot is lower than the 240 px
+least height of its picture, and the picture was drawn smaller. A plot
+view is never lower than 160 px in a layout, so the least picture height
+is now 160 px: each view gets a picture of its own size.
+
+The sweep table fits only because the Timeline page, hidden, becomes
+wider when the analysis has limit events ("Thermal limits" filter, 923 to
+1039 px), so the window gives the Inspector less room. A small window of
+an area stack and a dock showed that Qt neither counts a widget shown on
+a hidden page in the page's least width nor lays out the window: after
+300 ms the stack was still 854 px wide and read a least width of 812 px.
+2.14.2's fix only passes on a request that Qt sends, and here it sends
+none; the window took the new width when some other change came. The
+Timeline now calls `widgets.least_size_changed` when a filter shows or
+hides: the layouts drop their kept sizes, nested ones too, and the area
+stack lays the window out on the next event.
+
+New tests run the two failing tests in the app's look (an `app_look`
+fixture that restores the style too) and check the hidden page and the
+picture height directly; three of them fail without the fixes. The status
+bar test of `test_shell_chrome.py` also depends on the look left by an
+earlier test (it fails after a test whose fixture keeps the app's style,
+on `develop`'s code too); it is recorded in `docs/DECISIONS.md`, not
+fixed.

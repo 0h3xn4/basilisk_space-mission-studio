@@ -9908,3 +9908,67 @@ numbers after them.
   note and the User Manual). **Why:** the page's numbers traced; the
   budget of the design note's example takes under 1 ms with its traces,
   so the GUI thread keeps PE-20.
+
+## Run › Thermal on Windows CI: the look, a hidden page and a plot's height (2.22.0, 2026-12-08)
+
+PR #384 (job 147116614588) and #378's head `e72e6c2` (job
+146923236714; its next run passed) failed on Windows, twice with the same
+numbers and both times on worker `gw0`:
+`test_the_sweep_table_fits_the_page_at_1280[inspector]` (the sweep table
+scrolled sideways for 3 s) and
+`test_the_screen_plot_is_made_at_the_view_s_size_in_the_theme_by_a_worker`
+(`(978, 240) == (978, 229)`: the heat-flow plot's picture 11 px higher
+than its view). R1a's Inspector is not the cause: with the theme, the
+Inspector's least width (88 px, the dock 135 px), the dock's width and the
+page's width are the same on `develop` and on the integration branch.
+
+- **Why the failures came and went: the look.** Neither test applies the
+  app's theme. They measure the look that earlier tests in their xdist
+  worker left: Qt's own when none applied the theme, the app's when one
+  did (many apply it and restore it only in part). Which tests a worker
+  runs first depends on the distribution, so adding tests (#374, #378,
+  #379) changed it. The 978 px width of the failing plot is the width it
+  has in the app's look (974 px in Qt's own). On Linux, in the app's
+  look, the plot test fails each time (`(978, 240) == (978, 239)`), on
+  `develop` too.
+- **Decision: a plot view gets a picture of its own height down to its
+  least height in a layout** (`svg_plot.MIN_RENDER_SIZE` 480 x 160 px,
+  was 480 x 240 px). **Why:** a view is never lower than
+  `MIN_HEIGHT_PX` (160 px), but a view lower than 240 px got a 240 px
+  picture drawn smaller: in the app's look the heat-flow plot is 229 px
+  high on Windows at 1000 x 640 (239 px on Linux), because UI-21 gives
+  the table its rows first, so its text was drawn at 95 % of the theme's
+  sizes. A heat-flow plot made at 978 x 160 px keeps its title, axis
+  titles, ticks and legend readable at the theme's sizes. T-40's
+  "drawn smaller" now applies only below what a layout gives. UI-21
+  (the table first, the plot down to 160 px) stays: giving the plot
+  240 px would take rows from the table at 1280 x 560.
+- **Decision: a part shown or hidden on a hidden page lays the window
+  out at once** (`widgets.least_size_changed`, called by the Timeline
+  when its model-analyses, thermal-limits or planned-activities filter
+  shows or hides). **Why:** Qt does not count a widget shown on a hidden
+  page in the page's least size (the layouts keep their old sizes,
+  nested layouts too) and ignores `updateGeometry()` from it. The
+  Timeline page with the "Thermal limits" filter needs 1039 px instead
+  of 923 px (Linux, app's look), which leaves the Inspector 161 px
+  instead of 277 to 320 px and gives the sweep table the 1005 px its
+  947 px of headings need. The window took that width only when another
+  change laid it out; 2.14.2's `AreaPage.event` passes on only a
+  request Qt sends, and Qt sends none in this case. Measured with a
+  window of an area stack and a 420 px dock: without the call the stack
+  stayed 854 px wide with the filter shown (its least width still read
+  812 px) after 300 ms; with it the least width is 922 px at once and
+  the stack 922 px after one event. The helper drops the kept sizes of
+  the layouts from the widget up to its first shown parent and calls
+  `updateGeometry()` on each; it does not lay out the hidden page and
+  does not ask it a height for a width (K-40).
+- **Decision: the two tests stay as they are; new tests run them in the
+  app's look** (`app_look` fixture in `tests/gui/conftest.py`, which
+  restores the style too). **Why:** no test is weakened; the new tests
+  fail without the fixes, whatever ran before them in the worker.
+- **Not changed:** `test_shell_chrome.py::test_a_reported_path_is_not_clipped_in_the_status_bar`
+  also depends on the look earlier tests leave: after
+  `test_thermal_views.py::test_a_theme_switch_redraws_the_plot_in_the_new_theme`
+  (whose `restored_theme` fixture leaves the app's style) it fails on
+  `develop`'s code too (511 px for 509 px). It has not failed in CI; it
+  is noted here, not fixed.

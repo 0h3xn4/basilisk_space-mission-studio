@@ -197,6 +197,21 @@ fixes bugs.
   the Scenario editor's forms already did. So the Inspector can explain
   a field wherever you edit it.
 
+### Fixed
+
+- **The Inspector beside Run › Thermal has its width at once.** When a
+  thermal analysis has limit events, the Timeline shows its "Thermal
+  limits" filter and its page becomes wider, also while it is hidden.
+  The window took that width only when some other change came, at a
+  random moment, so the Inspector got narrower later and the sweep
+  table could scroll sideways until then. Now the window lays out on
+  the next event.
+- **A plot is drawn at its own height down to 160 px.** A plot view
+  lower than 240 px got a 240 px picture drawn smaller, so its text was
+  smaller than the theme's (Run › Thermal › Heat flows at 1000 x 640:
+  229 px on Windows). Now each plot view, which is never lower than
+  160 px, gets a picture of its own size.
+
 ## 2.21.0 (2026-12-08)
 
 SpaceMissionStudio 2.21.0 lets you ask almost any number of a run how it

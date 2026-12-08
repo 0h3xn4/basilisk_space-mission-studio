@@ -490,3 +490,16 @@ def test_the_sweep_table_fits_the_page_at_1280(qtbot, monkeypatch, solved, inspe
     assert [(r, c) for r in range(table.row_count()) for c in range(table.column_count())
             if table.cell_elided(r, c)] == []
     window._mark_clean()
+
+
+@pytest.mark.requires_basilisk
+def test_the_sweep_table_fits_beside_the_inspector_in_the_app_s_look(qtbot, monkeypatch, solved, app_look):
+    """The test above, in the look the app shows. There the Timeline page
+    becomes wider once the analysis has limit events (its "Thermal
+    limits" filter): the window then gives the Inspector less room and
+    the page the room its sweep table needs. The window laid out for it
+    only when some other change came, at a random moment; the table
+    scrolled sideways on Windows CI (PR #384) whenever that came late.
+    Now the window lays out on the next event after the analysis is
+    shown (test_event_timeline_widget.py)."""
+    test_the_sweep_table_fits_the_page_at_1280(qtbot, monkeypatch, solved, True)

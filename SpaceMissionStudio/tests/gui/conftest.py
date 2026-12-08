@@ -264,3 +264,25 @@ def restored_theme(qapp):
     qapp.setStyleSheet(saved[2])
     qapp.setPalette(saved[1])
     qapp.setFont(saved[0])
+
+
+@pytest.fixture
+def app_look(qapp):
+    """The app's own look, as ``gui/app.py`` sets it (the theme's style,
+    font, palette and style sheet), and everything restored afterwards,
+    the style too. A test that measures a layout without it measures the
+    look that earlier tests in its worker process left: Qt's own, or the
+    app's when one of them applied the theme. Under xdist that depends on
+    which tests the worker ran before (Run › Thermal's sweep table and
+    heat-flow plot on Windows CI, PR #384)."""
+    from spacemissionstudio.gui.theme import apply_theme, state
+
+    saved = (qapp.style().name(), qapp.font(), qapp.palette(), qapp.styleSheet())
+    apply_theme(qapp, "light")
+    yield qapp
+    style, font, palette, sheet = saved
+    state.select("light")
+    qapp.setStyleSheet(sheet)
+    qapp.setStyle(style)
+    qapp.setFont(font)
+    qapp.setPalette(palette)
