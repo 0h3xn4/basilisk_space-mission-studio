@@ -80,7 +80,7 @@ from .thermal import ThermalConfig
 from .tle_format import TLEError, check_lines
 from .command import Command, command_dict, report_before_propagate_errors, runs_sequence
 
-CURRENT_SCHEMA_VERSION = 8
+CURRENT_SCHEMA_VERSION = 9
 
 # Limits on what a scenario may ask for (audit R9): far above any template
 # (at most 6 spacecraft, 27 kB) and the editor's own ranges, so that a shared
@@ -290,7 +290,10 @@ _MIN_COSINE_GAIN_DBI = 10.0 * math.log10(2.0) - 1e-9  # [dBi] cos^0 over a hemis
 # Cartesian components; the vector Cartesian classes are used only for the
 # initial body rate, as a spread added to the nominal rate.
 DISPERSION_QUANTITIES = ("dry_mass_kg", "attitude_sigma_bn", "orbit_elements", "inertia_kg_m2",
-                         "angular_rate_bn_b", "drag_coeff", "srp_coeff", "density_scale")
+                         "angular_rate_bn_b", "drag_coeff", "srp_coeff", "density_scale",
+                         "burn_magnitude_error", "burn_direction_error", "thruster_force_error",
+                         "thruster_misalignment", "wheel_coulomb_friction", "wheel_torque_bias",
+                         "propellant_mass_kg", "center_of_mass_b_m")
 DISPERSION_KINDS_BY_QUANTITY = {
     "dry_mass_kg": ("uniform", "normal"),
     "attitude_sigma_bn": ("uniform_euler_mrp",),
@@ -300,7 +303,39 @@ DISPERSION_KINDS_BY_QUANTITY = {
     "drag_coeff": ("uniform", "normal"),
     "srp_coeff": ("uniform", "normal"),
     "density_scale": ("uniform", "normal"),
+    "burn_magnitude_error": ("normal", "uniform"),
+    "burn_direction_error": ("normal",),
+    "thruster_force_error": ("normal", "uniform"),
+    "thruster_misalignment": ("normal",),
+    "wheel_coulomb_friction": ("normal", "uniform"),
+    "wheel_torque_bias": ("normal", "uniform"),
+    "propellant_mass_kg": ("uniform", "normal"),
+    "center_of_mass_b_m": ("normal", "uniform"),
 }
+# Execution errors of a spacecraft's burns (schema 9, decision MC-42): the
+# Mission Sequence draws them for each executed burn (BURN_COMMAND_KINDS) of
+# that spacecraft, from a seed the batch draws per run (engine.burn_errors).
+# burn_magnitude_error: a percentage of the commanded delta-V [%], added to
+# it; burn_direction_error: the 1-sigma [deg] of the angle about each of the
+# two axes across the commanded direction.
+BURN_DISPERSION_QUANTITIES = ("burn_magnitude_error", "burn_direction_error")
+BURN_COMMAND_KINDS = ("maneuver", "lambert_transfer")
+# The lowest magnitude error [%]: -100 % is no burn; below it the burn would turn round.
+MIN_BURN_MAGNITUDE_ERROR_PCT = -100.0  # [%]
+# Errors of each thruster of a spacecraft (schema 9, decision MC-45): each thruster draws its own.
+# thruster_force_error: a percentage of the thruster's MaxThrust [%], added to it (force and mass flow,
+# the specific impulse kept); thruster_misalignment: the 1-sigma [deg] of the turn of its direction
+# about each of the two axes across it.
+THRUSTER_DISPERSION_QUANTITIES = ("thruster_force_error", "thruster_misalignment")
+# Errors of each reaction wheel of a spacecraft (schema 9, decision MC-46): each wheel draws its own,
+# once per run. wheel_coulomb_friction: the wheel's Coulomb friction torque [N*m] (fCoulomb, >= 0);
+# wheel_torque_bias: a constant torque [N*m] added to the wheel's commanded motor torque.
+WHEEL_DISPERSION_QUANTITIES = ("wheel_coulomb_friction", "wheel_torque_bias")
+# The propellant in a spacecraft's fuel tank [kg] at the start (propellant_mass_kg, the drawn value itself,
+# from 0 to the tank's capacity) and the hub's centre of mass [m] (center_of_mass_b_m, an offset on each
+# axis added to the configured one); schema 9, decision MC-47.
+# Quantities whose value is a percentage error that cannot go below -100 % (no burn, no thrust).
+PERCENT_ERROR_QUANTITIES = ("burn_magnitude_error", "thruster_force_error")
 # Quantities of the atmosphere, not of one spacecraft (schema 8, decision MC-37): their
 # DispersionConfig.spacecraft is empty, and one draw per run scales the density that every spacecraft
 # with drag reads (engine.density_scale).
@@ -314,7 +349,8 @@ ORBIT_ELEMENT_SPREAD_KEYS = ("semi_major_axis_km", "eccentricity", "inclination_
                              "arg_periapsis_deg", "true_anomaly_deg")
 # Quantities whose "normal" kind takes a spread only (no mean): the vector
 # and tensor ones, dispersed around their nominal values.
-SPREAD_ONLY_DISPERSION_QUANTITIES = ("orbit_elements", "inertia_kg_m2", "angular_rate_bn_b")
+SPREAD_ONLY_DISPERSION_QUANTITIES = ("orbit_elements", "inertia_kg_m2", "angular_rate_bn_b", "burn_direction_error",
+                                     "thruster_misalignment", "center_of_mass_b_m")
 
 # The outcomes a Monte Carlo run records (decision MC-2): the keys of its
 # Overview figures (engine.run_summary.overview_figures), per spacecraft,
@@ -3000,12 +3036,19 @@ class DispersionConfig:
     kind: str  # one of DISPERSION_KINDS_BY_QUANTITY[quantity]
     # [lo, hi]; required for "uniform"/"uniform_euler_mrp". In the quantity's
     # unit: kg, rad (Euler angles), [-] (coefficients and the density scale),
-    # deg/s added to the nominal rate ("angular_rate_bn_b"); for
-    # "inertia_kg_m2" an optional clip [kg*m^2] on each diagonal offset.
+    # deg/s added to the nominal rate ("angular_rate_bn_b"), % of the
+    # commanded delta-V ("burn_magnitude_error") or of each thruster's
+    # MaxThrust ("thruster_force_error"), N*m ("wheel_coulomb_friction",
+    # "wheel_torque_bias"), kg ("propellant_mass_kg"), m added to each axis
+    # of the centre of mass ("center_of_mass_b_m"); for "inertia_kg_m2" an
+    # optional clip [kg*m^2] on each diagonal offset.
     bounds: list | None = None  # [lo, hi] in the quantity's unit (User Manual section 10)
-    mean: float | None = None  # required for "normal" on dry_mass_kg, drag_coeff, srp_coeff, density_scale
+    mean: float | None = None  # required for "normal" on dry_mass_kg, drag_coeff, srp_coeff, density_scale, burn_magnitude_error, thruster_force_error, wheel_coulomb_friction, wheel_torque_bias, propellant_mass_kg
     # required for "normal": kg, [-], kg*m^2 (each diagonal element of the
-    # inertia), deg/s (each axis of the initial rate)
+    # inertia), deg/s (each axis of the initial rate), % (a burn's magnitude,
+    # a thruster's force), deg (a burn's or a thruster's direction, about
+    # each axis across it), N*m (a wheel's friction or torque bias), m (each
+    # axis of the centre of mass)
     std_deviation: float | None = None  # 1-sigma in the quantity's unit (User Manual section 10)
     # "orbit_elements": {key in ORBIT_ELEMENT_SPREAD_KEYS: spread}, in km,
     # [-] or deg; elements left out are not dispersed
@@ -3063,12 +3106,132 @@ class DispersionConfig:
                      f"{where}: bounds must not be below 0 (the scale multiplies the density), got {self.bounds!r}")
             _require(self.mean is None or self.mean > 0,
                      f"{where}: mean must be above 0 (the scale multiplies the density), got {self.mean!r}")
+        if self.quantity == "wheel_coulomb_friction":
+            # A friction torque magnitude cannot be negative (decision MC-46).
+            _require(self.bounds is None or self.bounds[0] >= 0,
+                     f"{where}: bounds must not be below 0 N*m (a friction magnitude), got {self.bounds!r}")
+            _require(self.mean is None or self.mean >= 0,
+                     f"{where}: mean must not be below 0 N*m (a friction magnitude), got {self.mean!r}")
+        if self.quantity in PERCENT_ERROR_QUANTITIES:
+            # Below -100 % the burn would turn round, the thruster pull (decisions MC-42, MC-45).
+            _require(self.bounds is None or self.bounds[0] >= MIN_BURN_MAGNITUDE_ERROR_PCT,
+                     f"{where}: bounds must not be below {MIN_BURN_MAGNITUDE_ERROR_PCT:g} % (none), "
+                     f"got {self.bounds!r}")
+            _require(self.mean is None or self.mean > MIN_BURN_MAGNITUDE_ERROR_PCT,
+                     f"{where}: mean must be above {MIN_BURN_MAGNITUDE_ERROR_PCT:g} % (none), got {self.mean!r}")
         if self.quantity == "inertia_kg_m2":
             _require(self.bounds is None or len(self.bounds) == 2,
                       f"{where}: bounds, if given, must be a 2-element [lo, hi] list")
             _require(self.angle_std_deg is None or (_is_finite_number(self.angle_std_deg)
                                                     and self.angle_std_deg >= 0),
                       f"{where}: angle_std_deg must be a finite number >= 0")
+
+
+def _burns_of(commands, spacecraft: str) -> int:
+    """The enabled burn commands (:data:`BURN_COMMAND_KINDS`) of ``spacecraft``
+    in ``commands`` and the children of the enabled ones."""
+    count = 0
+    for command in commands:
+        if not command.enabled:
+            continue
+        if command.kind in BURN_COMMAND_KINDS and command.params.get("spacecraft") == spacecraft:
+            count += 1
+        count += _burns_of(command.children, spacecraft)
+    return count
+
+
+def burn_error_refusal(scenario, dispersion) -> str:
+    """Why ``scenario`` cannot disperse the burns of ``dispersion.spacecraft``
+    with ``dispersion`` (decision MC-42), or "" when it can: the Mission
+    Sequence must have an enabled burn of that spacecraft (a ``maneuver`` or a
+    ``lambert_transfer``), and the batch one dispersion of each burn quantity
+    per spacecraft at most (two would draw one error twice)."""
+    count = sum(d.quantity == dispersion.quantity and d.spacecraft == dispersion.spacecraft
+                for d in scenario.monte_carlo.dispersions)
+    if count > 1:
+        return f"the scenario has {count} {dispersion.quantity} dispersions for {dispersion.spacecraft!r}; give one"
+    if not _burns_of(scenario.mission_sequence, dispersion.spacecraft):
+        return (f"the Mission Sequence has no enabled maneuver or lambert_transfer of {dispersion.spacecraft!r}, so "
+                "the error would change nothing; add a burn, or remove the dispersion")
+    return ""
+
+
+def thrusters_built(sc) -> bool:
+    """Whether a run builds the thrusters of the spacecraft ``sc``
+    (``engine.service``): it has ``thruster`` actuators and a flight
+    software mode, and either no reaction wheels (the thrusters control the
+    attitude) or ``momentum_dumping`` (they unload the wheels)."""
+    kinds = [actuator.kind for actuator in sc.actuators]
+    return ("thruster" in kinds and sc.fsw_mode is not None
+            and ("reaction_wheel" not in kinds or sc.momentum_dumping is not None))
+
+
+def thruster_error_refusal(scenario, dispersion) -> str:
+    """Why ``scenario`` cannot disperse the thrusters of
+    ``dispersion.spacecraft`` with ``dispersion`` (decision MC-45), or ""
+    when it can: the run must build its thrusters (:func:`thrusters_built`),
+    a force error needs thrusters without blow-down coefficients (their
+    thrust is absolute, so a scale on ``MaxThrust`` would be undone), and the
+    batch has one dispersion of each thruster quantity per spacecraft."""
+    sc = next((item for item in scenario.spacecraft if item.name == dispersion.spacecraft), None)
+    if sc is None:
+        return f"{dispersion.spacecraft!r} is not one of this scenario's spacecraft"
+    count = sum(d.quantity == dispersion.quantity and d.spacecraft == dispersion.spacecraft
+                for d in scenario.monte_carlo.dispersions)
+    if count > 1:
+        return f"the scenario has {count} {dispersion.quantity} dispersions for {sc.name!r}; give one"
+    if not thrusters_built(sc):
+        return (f"{sc.name!r} has no thrusters that the run builds (thruster actuators with an fsw_mode, and "
+                "momentum_dumping when it has reaction wheels), so the error would change nothing")
+    if dispersion.quantity == "thruster_force_error":
+        blowdown = [a.name for a in sc.actuators if a.kind == "thruster" and a.params.get("thrBlowDownCoeff")]
+        if blowdown:
+            return (f"thrusters {blowdown} have thrBlowDownCoeff: their thrust follows the tank pressure, not "
+                    "MaxThrust, so the force error would be undone")
+    return ""
+
+
+def wheel_error_refusal(scenario, dispersion) -> str:
+    """Why ``scenario`` cannot disperse the reaction wheels of
+    ``dispersion.spacecraft`` with ``dispersion`` (decision MC-46), or ""
+    when it can: the run must build its wheels (``reaction_wheel``
+    actuators and an ``fsw_mode``), and the batch has one dispersion of each
+    wheel quantity per spacecraft."""
+    sc = next((item for item in scenario.spacecraft if item.name == dispersion.spacecraft), None)
+    if sc is None:
+        return f"{dispersion.spacecraft!r} is not one of this scenario's spacecraft"
+    count = sum(d.quantity == dispersion.quantity and d.spacecraft == dispersion.spacecraft
+                for d in scenario.monte_carlo.dispersions)
+    if count > 1:
+        return f"the scenario has {count} {dispersion.quantity} dispersions for {sc.name!r}; give one"
+    if sc.fsw_mode is None or not any(actuator.kind == "reaction_wheel" for actuator in sc.actuators):
+        return (f"{sc.name!r} has no reaction wheels that the run builds (reaction_wheel actuators with an "
+                "fsw_mode), so the error would change nothing")
+    return ""
+
+
+def propellant_refusal(scenario, dispersion) -> str:
+    """Why ``scenario`` cannot disperse the propellant of
+    ``dispersion.spacecraft`` (decision MC-47), or "" when it can: the
+    spacecraft needs a ``fuel_tank`` that the run builds (its thrusters fly,
+    :func:`thrusters_built`), the draw must stay from 0 to the tank's
+    capacity, and the batch has one propellant dispersion per spacecraft."""
+    sc = next((item for item in scenario.spacecraft if item.name == dispersion.spacecraft), None)
+    if sc is None:
+        return f"{dispersion.spacecraft!r} is not one of this scenario's spacecraft"
+    count = sum(d.quantity == dispersion.quantity and d.spacecraft == dispersion.spacecraft
+                for d in scenario.monte_carlo.dispersions)
+    if count > 1:
+        return f"the scenario has {count} {dispersion.quantity} dispersions for {sc.name!r}; give one"
+    if sc.fuel_tank is None or not thrusters_built(sc):
+        return (f"{sc.name!r} has no fuel tank that the run builds (a fuel_tank with thrusters that fly), so the "
+                "draw would change nothing; the station-keeping and constant-thrust propellant is not dispersed")
+    capacity = sc.fuel_tank.max_propellant_mass_kg  # [kg]
+    if dispersion.bounds is not None and not (0.0 <= dispersion.bounds[0] and dispersion.bounds[1] <= capacity):
+        return f"bounds {dispersion.bounds!r} must be from 0 to the tank's capacity, {capacity:g} kg"
+    if dispersion.mean is not None and not 0.0 <= dispersion.mean <= capacity:
+        return f"mean {dispersion.mean!r} must be from 0 to the tank's capacity, {capacity:g} kg"
+    return ""
 
 
 def density_scale_refusal(scenario) -> str:
@@ -3117,19 +3280,23 @@ class MonteCarloRequirementConfig:
 
     name: str  # the requirement's label, unique in the list, e.g. "R-ALT-01"
     spacecraft: str  # must match a SpacecraftConfig.name in this scenario
-    outcome: str  # one of MONTE_CARLO_OUTCOMES
+    outcome: str  # one of MONTE_CARLO_OUTCOMES, or the name of one of monte_carlo.outcomes of this spacecraft
     at_least: float | None = None  # a run meets it with the outcome at or above this, in the outcome's unit
     at_most: float | None = None  # a run meets it with the outcome at or below this, in the outcome's unit
     confidence: float | None = None  # [-] the bound's confidence, in (0, 1); required, no default (decision MC-5)
     max_probability: float | None = None  # [-] optional: the allowed probability of not meeting it, in [0, 1)
 
-    def validate(self) -> None:
+    def validate(self, custom: frozenset = frozenset()) -> None:
+        """``custom``: the (spacecraft, name) of each of ``monte_carlo.outcomes``
+        (decision MC-48), which a requirement may limit as well."""
         where = f"monte_carlo.requirements {self.name!r}"
         _require(isinstance(self.name, str) and bool(self.name.strip()),
                  "monte_carlo.requirements: name must not be empty")
         _require(isinstance(self.spacecraft, str) and bool(self.spacecraft), f"{where}: spacecraft must not be empty")
-        _require(self.outcome in MONTE_CARLO_OUTCOMES,
-                 f"{where}: outcome {self.outcome!r} must be one of {MONTE_CARLO_OUTCOMES}")
+        own = sorted(name for spacecraft, name in custom if spacecraft == self.spacecraft)
+        _require(self.outcome in MONTE_CARLO_OUTCOMES or (self.spacecraft, self.outcome) in custom,
+                 f"{where}: outcome {self.outcome!r} must be one of {MONTE_CARLO_OUTCOMES}"
+                 + (f" or one of this spacecraft's monte_carlo.outcomes {own}" if own else ""))
         limits = [key for key in ("at_least", "at_most") if getattr(self, key) is not None]
         _require(len(limits) == 1, f"{where}: give exactly one of at_least and at_most, got "
                                    f"{' and '.join(limits) if limits else 'neither'}")
@@ -3143,6 +3310,48 @@ class MonteCarloRequirementConfig:
                  or (_is_finite_number(self.max_probability) and 0.0 <= self.max_probability < 1.0),
                  f"{where}: max_probability must be a number from 0 up to (not including) 1, "
                  f"got {self.max_probability!r}")
+
+
+# How a custom outcome reduces a recorded series to one number per run (decision MC-48).
+MONTE_CARLO_REDUCTIONS = ("minimum", "maximum", "maximum_magnitude", "final", "mean")
+# How a batch gives its one-number uniform and normal dispersions their values (schema 9, decision MC-52):
+# Basilisk's random draws, or a Latin hypercube design of the batch's runs (engine.monte_carlo.latin_hypercube).
+MONTE_CARLO_SAMPLING = ("random", "latin_hypercube")
+_OUTCOME_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
+
+
+@dataclass
+class MonteCarloOutcomeConfig:
+    """A custom outcome of every Monte Carlo run (schema 9, decision MC-48):
+    one recorded series of a spacecraft reduced to one number, kept beside
+    the built-in outcomes and usable in requirements under ``name``.
+
+    ``series`` is the series' name after ``"<spacecraft>."`` (for example
+    ``rw_speeds``, ``attitude_sigma_BN``, ``body_rate_omega_BN_B``); a run
+    that does not record it has no value. ``maximum_magnitude`` takes the
+    largest length of the row vector (all columns); the other reductions
+    take one ``column`` (needed when the series has several)."""
+
+    name: str  # unique in the list; letters, digits and "_", starting with a letter; not a built-in outcome
+    spacecraft: str  # must match a SpacecraftConfig.name in this scenario
+    series: str  # a recorded series of the spacecraft, e.g. "rw_speeds"
+    reduction: str  # one of MONTE_CARLO_REDUCTIONS
+    column: str | None = None  # one column of the series; not with "maximum_magnitude"
+
+    def validate(self) -> None:
+        where = f"monte_carlo.outcomes {self.name!r}"
+        _require(isinstance(self.name, str) and bool(_OUTCOME_NAME.fullmatch(self.name or "")),
+                 f"{where}: name must start with a letter and hold only letters, digits and '_'")
+        _require(self.name not in MONTE_CARLO_OUTCOMES,
+                 f"{where}: name is a built-in outcome; choose another name")
+        _require(isinstance(self.spacecraft, str) and bool(self.spacecraft), f"{where}: spacecraft must not be empty")
+        _require(isinstance(self.series, str) and bool(self.series.strip()), f"{where}: series must not be empty")
+        _require(self.reduction in MONTE_CARLO_REDUCTIONS,
+                 f"{where}: reduction {self.reduction!r} must be one of {MONTE_CARLO_REDUCTIONS}")
+        _require(self.column is None or (isinstance(self.column, str) and bool(self.column)),
+                 f"{where}: column must be a column name or empty")
+        _require(not (self.reduction == "maximum_magnitude" and self.column is not None),
+                 f"{where}: maximum_magnitude takes every column (the length of the vector); leave column empty")
 
 
 @dataclass
@@ -3166,12 +3375,23 @@ class MonteCarloConfig:
     # a number: each run's draws come from it and the run's index, so
     # another seed gives other draws (engine.monte_carlo._reseed).
     seed: int | None = None
+    # Custom outcomes: recorded series reduced to one number per run (schema 9, decision MC-48).
+    outcomes: list = field(default_factory=list)  # list[MonteCarloOutcomeConfig]
+    # One of MONTE_CARLO_SAMPLING (schema 9, decision MC-52): "random" (Basilisk's draws, as before) or
+    # "latin_hypercube" (one run in each stratum of each one-number uniform or normal dispersion).
+    sampling: str = "random"
 
     def validate(self) -> None:
         self.validate_settings()
+        for outcome in self.outcomes:
+            outcome.validate()
+        outcome_names = [outcome.name for outcome in self.outcomes]
+        repeated = sorted({name for name in outcome_names if outcome_names.count(name) > 1})
+        _require(not repeated, f"monte_carlo.outcomes: each name must be unique, {repeated} repeat")
+        custom = frozenset((outcome.spacecraft, outcome.name) for outcome in self.outcomes)
         names = [requirement.name for requirement in self.requirements]
         for requirement in self.requirements:
-            requirement.validate()
+            requirement.validate(custom)
         repeated = sorted({name for name in names if names.count(name) > 1})
         _require(not repeated, f"monte_carlo.requirements: each name must be unique, {repeated} repeat")
 
@@ -3196,6 +3416,8 @@ class MonteCarloConfig:
                                        and 0 <= self.seed <= MAX_MONTE_CARLO_SEED),
                  f"monte_carlo.seed must be empty or a whole number from 0 to {MAX_MONTE_CARLO_SEED}, "
                  f"got {self.seed!r}")
+        _require(self.sampling in MONTE_CARLO_SAMPLING,
+                 f"monte_carlo.sampling must be one of {MONTE_CARLO_SAMPLING}, got {self.sampling!r}")
         for dispersion in self.dispersions:
             dispersion.validate()
 
@@ -3389,6 +3611,27 @@ class ValueMark:
                 datetime.fromisoformat(self.time_utc)
             except ValueError:
                 raise ScenarioValidationError(f"{where}.time_utc {self.time_utc!r} is not an ISO 8601 time") from None
+
+
+def named_value_path(scenario, path: str) -> str:
+    """``path`` as a form tags it (list items by index:
+    ``spacecraft[0].orbit.inclination_deg``, gui.field_paths) as the value
+    marks and the change history name it (items by their ``name``:
+    ``spacecraft[sat-1].orbit.inclination_deg``). An item without a name,
+    and a list of numbers, keep the index. "" when ``path`` does not
+    resolve in ``scenario``."""
+    value, out = scenario, ""
+    for key, index in re.findall(r"([^.\[\]]+)|\[(\d+)\]", path or ""):
+        if key:
+            value = value.get(key) if isinstance(value, dict) else getattr(value, key, None)
+            out = f"{out}.{key}" if out else key
+            continue
+        if not isinstance(value, list) or int(index) >= len(value):
+            return ""
+        value = value[int(index)]
+        name = getattr(value, "name", None)
+        out += f"[{name}]" if isinstance(name, str) and name else f"[{index}]"
+    return out
 
 
 def number_fields(record, prefix: str = "") -> dict:
@@ -4114,6 +4357,25 @@ class Scenario:
             if dispersion.quantity == "srp_coeff":
                 _require(sc.enable_srp and not sc.facets,
                           f"{where}: needs enable_srp and no facets (facets carry their own coefficients)")
+            if dispersion.quantity in BURN_DISPERSION_QUANTITIES:
+                refusal = burn_error_refusal(self, dispersion)
+                _require(not refusal, f"{where}: {refusal}")
+            if dispersion.quantity in THRUSTER_DISPERSION_QUANTITIES:
+                refusal = thruster_error_refusal(self, dispersion)
+                _require(not refusal, f"{where}: {refusal}")
+            if dispersion.quantity in WHEEL_DISPERSION_QUANTITIES:
+                refusal = wheel_error_refusal(self, dispersion)
+                _require(not refusal, f"{where}: {refusal}")
+            if dispersion.quantity == "center_of_mass_b_m":
+                _require(self.simulation_mode == "full_attitude",
+                         f"{where}: attitude is not simulated in simulation_mode {self.simulation_mode!r}")
+            if dispersion.quantity == "propellant_mass_kg":
+                refusal = propellant_refusal(self, dispersion)
+                _require(not refusal, f"{where}: {refusal}")
+        for outcome in self.monte_carlo.outcomes:
+            _require(outcome.spacecraft in names,
+                     f"monte_carlo.outcomes {outcome.name!r}: spacecraft {outcome.spacecraft!r} is not one of this "
+                     f"scenario's spacecraft {names}")
         for requirement in self.monte_carlo.requirements:
             _require(requirement.spacecraft in names,
                       f"monte_carlo.requirements {requirement.name!r}: spacecraft {requirement.spacecraft!r} is not "
@@ -4204,6 +4466,10 @@ class Scenario:
             del data["monte_carlo"]["requirements"]
         if data["monte_carlo"]["seed"] is None:  # the same (schema 7, decision MC-20)
             del data["monte_carlo"]["seed"]
+        if not data["monte_carlo"]["outcomes"]:  # the same (schema 9, decision MC-48)
+            del data["monte_carlo"]["outcomes"]
+        if data["monte_carlo"]["sampling"] == "random":  # the same (schema 9, decision MC-52)
+            del data["monte_carlo"]["sampling"]
         if not data["value_marks"]:  # the same
             del data["value_marks"]
         if not data["presets"]:  # the same
@@ -4242,6 +4508,7 @@ class Scenario:
         mc_data["dispersions"] = _records(DispersionConfig, mc_data.pop("dispersions", []), "monte_carlo.dispersions")
         mc_data["requirements"] = _records(MonteCarloRequirementConfig, mc_data.pop("requirements", []),
                                            "monte_carlo.requirements")
+        mc_data["outcomes"] = _records(MonteCarloOutcomeConfig, mc_data.pop("outcomes", []), "monte_carlo.outcomes")
         monte_carlo = _record(MonteCarloConfig, mc_data, "monte_carlo")
 
         spacecraft = []

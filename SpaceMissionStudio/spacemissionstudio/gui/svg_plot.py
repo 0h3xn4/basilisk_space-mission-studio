@@ -37,8 +37,11 @@ from PySide6.QtWidgets import QSizePolicy, QWidget
 from .theme import TOKENS, on_change, ui_font
 
 SETTLE_MS = 250  # [ms] a resize is over when the size holds still this long
-MIN_RENDER_SIZE = QSize(480, 240)  # [px] smaller views get this picture, drawn smaller (text stays readable)
 MIN_HEIGHT_PX = 160  # [px] the view's least height in a layout (the window still fits a short screen)
+# [px] smaller views get this picture, drawn smaller. A view in a layout is never lower than MIN_HEIGHT_PX, so it
+# gets a picture of its own height: with 240 px, the heat-flow plot at 229 px (Windows, 1000 x 640) got a picture
+# drawn at 95 %, its text smaller than the theme's (docs/DECISIONS.md, "Run › Thermal on Windows CI", 2.22.0).
+MIN_RENDER_SIZE = QSize(480, MIN_HEIGHT_PX)
 
 
 def render_image(svg: str, size: QSize, device_pixel_ratio: float, background: str) -> QImage:

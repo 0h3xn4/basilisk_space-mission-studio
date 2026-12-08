@@ -249,7 +249,7 @@ section. Its tooltip tells so.
 
 | Part of the view | What it shows |
 |---|---|
-| Plots | The hottest and the coldest that a run reached, and the curve of each run with the mean and its band. The band is the mean plus and minus 3 standard deviations of the runs, which is not a probability bound |
+| Plots | The hottest and the coldest that a run reached, and the curve of each run with the mean and its band. The band is the mean plus and minus 3 standard deviations of the runs, which is not a probability bound. The **envelope** gives the percentiles of the runs at each time (P1, P5, P50, P95 and P99 by default) |
 | **Statistics**, **Sensitivity** | The lowest and the highest temperature of each node over the runs, and which drawn value goes with them |
 | **Runs** | The drawn values of each run. A run whose draw the model refused shows as "failed" |
 | **Node limits** | For each node with an operating or survival range: the runs evaluated (N), the runs that leave it at a step (k), the rate k/N and, with a confidence, the exact upper bound on the rate. A failed run counts as outside each range |

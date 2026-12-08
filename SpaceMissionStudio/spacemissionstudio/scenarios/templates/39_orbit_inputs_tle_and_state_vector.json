@@ -276,5 +276,5 @@
   "mission_sequence": [],
   "fsw_exports": [],
   "description": "Three ways to give an orbit. Three 150 kg satellites, orbit only and without drag: tle-sat from a TLE, state-sat from a position and a velocity, elements-sat from classical elements (550 km, Sun-synchronous).\n\nWhat to look at:\n- tle-sat's Orbit page: a synthetic TLE, not a real satellite: 51.64 deg, about 420 km, its epoch the scenario's.\n- A TLE holds SGP4 mean elements. The run converts them at the epoch: the mean semi-major axis stays at SGP4's 6795.4 km.\n- state-sat: an illustrative state at the perigee of a 500 x 1500 km orbit, its speed from the vis-viva equation.\n- At 63.4 deg, state-sat's perigee does not drift; its node moves about 2.7 deg a day.\n- Overview names each orbit's type; Results compares the three orbits.\n\nTry changing:\n- A real satellite's TLE: paste both lines. An epoch more than 3 days from the scenario's gets a warning.\n- An orbit's type: Convert and switch keeps the same orbit in the other form.\n- Import CCSDS OPM/OMM... on the Orbit page, or spacemissionstudio ccsds-import file.opm scenario.json --spacecraft state-sat.\n\nNote:\n- The run does not use the TLE's drag term (B*): drag, when on, comes from the spacecraft's own settings.",
-  "schema_version": 8
+  "schema_version": 9
 }

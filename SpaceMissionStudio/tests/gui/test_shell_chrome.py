@@ -281,7 +281,7 @@ def test_each_panel_title_bar_has_float_and_close_buttons(window, qtbot, mode):
         window.problems_dock.show()
         _settle(qtbot)
         for dock, name, keys in ((window.side_dock, "Inspector", "Ctrl+I"), (window.problems_dock, "Problems", "Ctrl+J"),
-                                 (window.calculation_dock, "Calculation", "")):
+                                 (window.calculation_dock, "Trace", "")):
             bar = dock.titleBarWidget()
             assert isinstance(bar, DockTitleBar), name
             for button, verb in ((bar.float_button, "Float"), (bar.close_button, "Close")):

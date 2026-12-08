@@ -537,3 +537,186 @@ def test_a_saved_density_scale_shows_as_saved_and_a_negative_bound_is_refused(qt
     widget.from_list([saved])
     assert widget.list_widget.item(0).text() == "atmosphere: density_scale (normal)"
     assert widget.to_list() == [saved]
+
+
+# -- Maneuver execution errors (Monte Carlo plan C1, decision MC-42) -------------------------------
+
+
+def test_a_burn_error_names_its_spacecraft_starts_at_no_error_and_shows_its_unit(qtbot):
+    """A burn error is a spacecraft's: the form shows the spacecraft row. A
+    burn error the user picks starts at no error, not at the fields of the
+    quantity shown before (a dry mass of 150 kg). The magnitude takes a mean
+    in %; the direction takes a spread in degrees only; a magnitude error
+    below -100 % is refused by the form."""
+    from spacemissionstudio.gui.monte_carlo_editor import _DispersionEditorDialog
+
+    dialog = _DispersionEditorDialog(["sat-1", "sat-2"])
+    qtbot.addWidget(dialog)
+    dialog.show()
+    dialog.quantity_combo.setCurrentText("dry_mass_kg")
+    dialog.start_at(150.0)
+    dialog.spacecraft_combo.setCurrentIndex(1)
+    dialog.quantity_combo.setCurrentText("burn_magnitude_error")
+    assert dialog.spacecraft_combo.isVisible() and "commanded delta-V" in dialog.units_label.text()
+    assert "%" in dialog.mean_spin.suffix()
+    dialog.kind_combo.setCurrentText("normal")
+    config = dialog.to_dataclass()
+    assert (config.spacecraft, config.quantity, config.mean, config.std_deviation) == \
+        ("sat-2", "burn_magnitude_error", 0.0, 0.0)
+    dialog.std_spin.setValue(1.5)
+    assert dialog.to_dataclass().std_deviation == 1.5
+    dialog.mean_spin.setValue(-120.0)
+    with pytest.raises(ValueError, match="mean must be above -100 %"):
+        dialog.to_dataclass()
+
+    dialog.quantity_combo.setCurrentText("burn_direction_error")
+    assert [dialog.kind_combo.itemText(i) for i in range(dialog.kind_combo.count())] == ["normal"]
+    assert dialog.std_spin.isVisible() and not dialog.mean_spin.isVisible() and not dialog.bounds_lo_spin.isVisible()
+    assert "deg" in dialog.std_spin.suffix() or "°" in dialog.std_spin.suffix()
+    dialog.std_spin.setValue(0.5)
+    config = dialog.to_dataclass()
+    assert (config.spacecraft, config.quantity, config.kind, config.mean, config.std_deviation) == \
+        ("sat-2", "burn_direction_error", "normal", None, 0.5)
+
+
+def test_a_thruster_error_starts_at_no_error_and_shows_its_unit(qtbot):
+    """The thruster errors (decision MC-45) start at no error when picked;
+    the force error is in %, the misalignment a spread in degrees only."""
+    from spacemissionstudio.gui.monte_carlo_editor import _DispersionEditorDialog
+
+    dialog = _DispersionEditorDialog(["sat-1"])
+    qtbot.addWidget(dialog)
+    dialog.show()
+    dialog.quantity_combo.setCurrentText("dry_mass_kg")
+    dialog.start_at(150.0)
+    dialog.quantity_combo.setCurrentText("thruster_force_error")
+    dialog.kind_combo.setCurrentText("uniform")
+    assert "maximum thrust" in dialog.units_label.text() and "%" in dialog.bounds_lo_spin.suffix()
+    assert dialog.to_dataclass().bounds == [0.0, 0.0]
+    dialog.quantity_combo.setCurrentText("thruster_misalignment")
+    assert not dialog.mean_spin.isVisible() and dialog.std_spin.isVisible()
+    dialog.std_spin.setValue(0.3)
+    config = dialog.to_dataclass()
+    assert (config.quantity, config.kind, config.mean, config.std_deviation) == \
+        ("thruster_misalignment", "normal", None, 0.3)
+
+
+def test_a_wheel_error_starts_at_no_error_and_shows_its_unit(qtbot):
+    """The wheel errors (decision MC-46) start at zero when picked, in N*m;
+    a negative friction is refused by the form, a negative bias is not."""
+    from spacemissionstudio.gui.monte_carlo_editor import _DispersionEditorDialog
+
+    dialog = _DispersionEditorDialog(["sat-1"])
+    qtbot.addWidget(dialog)
+    dialog.show()
+    dialog.quantity_combo.setCurrentText("dry_mass_kg")
+    dialog.start_at(150.0)
+    dialog.quantity_combo.setCurrentText("wheel_coulomb_friction")
+    dialog.kind_combo.setCurrentText("normal")
+    assert "Coulomb friction" in dialog.units_label.text() and "N" in dialog.mean_spin.suffix()
+    assert (dialog.to_dataclass().mean, dialog.to_dataclass().std_deviation) == (0.0, 0.0)
+    dialog.mean_spin.setValue(-0.001)
+    with pytest.raises(ValueError, match="mean must not be below 0"):
+        dialog.to_dataclass()
+    dialog.quantity_combo.setCurrentText("wheel_torque_bias")
+    dialog.mean_spin.setValue(-0.001)
+    assert dialog.to_dataclass().mean == -0.001
+
+
+def test_a_propellant_load_starts_at_the_tanks_own_load(qtbot):
+    """A propellant load picked in the form starts at that spacecraft's
+    configured load with no spread (decision MC-47), not at 0 kg, which
+    would empty the tank in every run; the centre of mass starts at no
+    offset, in metres."""
+    from spacemissionstudio.gui.monte_carlo_editor import _DispersionEditorDialog
+
+    dialog = _DispersionEditorDialog(["sat-1", "sat-2"], nominals={"sat-2": {"propellant_mass_kg": 0.5}})
+    qtbot.addWidget(dialog)
+    dialog.show()
+    dialog.spacecraft_combo.setCurrentIndex(1)
+    dialog.quantity_combo.setCurrentText("propellant_mass_kg")
+    dialog.kind_combo.setCurrentText("uniform")
+    assert dialog.to_dataclass().bounds == [0.5, 0.5] and "kg" in dialog.bounds_lo_spin.suffix()
+    dialog.quantity_combo.setCurrentText("center_of_mass_b_m")
+    dialog.kind_combo.setCurrentText("normal")
+    assert not dialog.mean_spin.isVisible() and dialog.to_dataclass().std_deviation == 0.0
+    assert "m" in dialog.std_spin.suffix()
+
+
+def test_a_requirement_on_a_custom_outcome_keeps_it(qtbot):
+    """A requirement on a custom outcome (decision MC-48) opens with that
+    outcome shown as custom and saves it unchanged, not as the first
+    built-in outcome."""
+    from spacemissionstudio.gui.monte_carlo_editor import _RequirementEditorDialog
+    from spacemissionstudio.schema.scenario import MonteCarloRequirementConfig
+
+    saved = MonteCarloRequirementConfig("R-1", "sat-1", "peak_wheel_speed", at_most=50.0, confidence=0.9)
+    dialog = _RequirementEditorDialog(["sat-1"], saved)
+    qtbot.addWidget(dialog)
+    assert dialog.outcome_combo.currentText() == "peak_wheel_speed (custom outcome)"
+    assert dialog.to_dataclass() == saved
+
+
+def test_the_group_keeps_the_custom_outcomes_and_offers_them_to_a_requirement(qtbot):
+    """The Monte Carlo page saves the scenario's custom outcomes unchanged
+    (it dropped them before), and a requirement's Outcome list offers
+    each of them beside the built-in outcomes."""
+    from spacemissionstudio.gui.monte_carlo_editor import MonteCarloGroupWidget, _RequirementEditorDialog
+    from spacemissionstudio.schema.scenario import (MonteCarloConfig, MonteCarloOutcomeConfig,
+                                                    MonteCarloRequirementConfig)
+
+    outcome = MonteCarloOutcomeConfig("peak_wheel_speed", "sat-1", "rw_speeds", "maximum_magnitude")
+    widget = MonteCarloGroupWidget()
+    qtbot.addWidget(widget)
+    widget.set_spacecraft_names(["sat-1"])
+    widget.from_dataclass(MonteCarloConfig(enabled=True, outcomes=[outcome]))
+    assert widget.to_dataclass().outcomes == [outcome]
+    requirement = MonteCarloRequirementConfig("R-1", "sat-1", "lowest_altitude")
+    dialog = _RequirementEditorDialog(["sat-1"], requirement, custom_outcomes=tuple(widget.outcome_list.names()))
+    qtbot.addWidget(dialog)
+    assert dialog.outcome_combo.findData("peak_wheel_speed") >= 0
+
+
+def test_a_custom_outcome_is_added_edited_and_removed_through_its_form(qtbot):
+    """Add makes a valid outcome of the first spacecraft; its form sets the
+    series, the reduction and a column; Remove takes it away again."""
+    from spacemissionstudio.gui.monte_carlo_editor import OutcomeListWidget, _OutcomeEditorDialog
+    from spacemissionstudio.schema.scenario import MonteCarloOutcomeConfig
+
+    widget = OutcomeListWidget()
+    qtbot.addWidget(widget)
+    widget.set_spacecraft_names(["sat-1", "sat-2"])
+    widget._on_add()
+    added = widget.to_list()
+    assert [item.name for item in added] == ["outcome_1"]
+    added[0].validate()
+
+    saved = MonteCarloOutcomeConfig("final_x", "sat-2", "attitude_sigma_BN", "final", column="x")
+    dialog = _OutcomeEditorDialog(["sat-1", "sat-2"], saved)
+    qtbot.addWidget(dialog)
+    assert dialog.to_dataclass() == saved
+    dialog.reduction_combo.setCurrentIndex(dialog.reduction_combo.findData("minimum"))
+    dialog.column_edit.setText("")
+    assert dialog.to_dataclass() == MonteCarloOutcomeConfig("final_x", "sat-2", "attitude_sigma_BN", "minimum")
+
+    widget.list_widget.setCurrentRow(0)
+    widget._on_remove()
+    assert widget.to_list() == []
+
+
+def test_the_sampling_is_chosen_on_the_page_and_kept(qtbot):
+    """The Monte Carlo page's Sampling (decision MC-52) offers Random and
+    Latin hypercube; it starts at the scenario's and saves what is chosen."""
+    from spacemissionstudio.gui.monte_carlo_editor import MonteCarloGroupWidget
+    from spacemissionstudio.schema.scenario import MonteCarloConfig
+
+    widget = MonteCarloGroupWidget()
+    qtbot.addWidget(widget)
+    assert [widget.sampling_combo.itemText(i) for i in range(widget.sampling_combo.count())] == [
+        "Random", "Latin hypercube"]
+    assert widget.to_dataclass().sampling == "random"
+    widget.from_dataclass(MonteCarloConfig(enabled=True, sampling="latin_hypercube"))
+    assert widget.sampling_combo.currentText() == "Latin hypercube"
+    with qtbot.waitSignal(widget.changed):
+        widget.sampling_combo.setCurrentIndex(0)
+    assert widget.to_dataclass().sampling == "random"

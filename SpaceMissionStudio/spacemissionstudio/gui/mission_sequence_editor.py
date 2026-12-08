@@ -79,6 +79,7 @@ from ..schema.command import (
 )
 from . import units
 from .feedback import ProblemBanner, show_dialog_error, show_toast
+from .field_paths import scope, tag, tag_fields
 from .icons import step_icon
 from .page_tree import embed_dialog, watch_edits
 from .theme import on_change, set_role
@@ -113,6 +114,28 @@ def _spin_component(value: float = 0.0) -> QDoubleSpinBox:
     box.setMinimumWidth(110)  # [px]
     box.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
     return box
+
+
+# The field of a mission step (schema.command.Command) each widget of its
+# form edits (gui.field_paths, slice TR-R1a-19b). A step's ``params`` hold
+# the keys of its kind; several kinds name the same key.
+_STEP_FIELDS = {
+    "kind_combo": "kind", "label_edit": "label",
+    "stop_condition_combo": "params.stop_condition", "duration_days_spin": "params.duration_days",
+    "stop_epoch_edit": "params.stop_epoch_utc", "event_kind_combo": "params.event_kind",
+    "propagate_event_spacecraft_combo": "params.spacecraft", "propagate_event_station_combo": "params.ground_station",
+    "maneuver_spacecraft_combo": "params.spacecraft", "delta_v_x_spin": "params.delta_v_m_s[0]",
+    "delta_v_y_spin": "params.delta_v_m_s[1]", "delta_v_z_spin": "params.delta_v_m_s[2]",
+    "maneuver_frame_combo": "params.frame", "lambert_spacecraft_combo": "params.spacecraft",
+    "lambert_target_x_spin": "params.target_position_m[0]", "lambert_target_y_spin": "params.target_position_m[1]",
+    "lambert_target_z_spin": "params.target_position_m[2]", "lambert_tof_spin": "params.time_of_flight_s",
+    "lambert_num_rev_spin": "params.num_revolutions", "lambert_max_dist_spin": "params.max_distance_target_m",
+    "lambert_min_radius_spin": "params.min_orbit_radius_m", "assignment_spacecraft_combo": "params.target",
+    "assignment_controller_combo": "params.target", "assignment_parameter_combo": "params.target",
+    "assignment_value_spin": "params.value", "report_series_list": "params.series",
+    "report_clear_button": "params.series", "condition_edit": "params.condition",
+    "script_code_edit": "params.code",
+}
 
 
 class _CommandEditorDialog(QDialog):
@@ -177,6 +200,7 @@ class _CommandEditorDialog(QDialog):
         buttons.accepted.connect(self._on_accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+        tag_fields(self, _STEP_FIELDS)  # each widget's field of the step (gui.field_paths)
 
         # See constellation_dialog.py's identical fix for why this is
         # needed: Qt can size a freshly-constructed QDialog smaller than
@@ -821,6 +845,9 @@ class MissionSequenceEditorWidget(QWidget):
         for button in (self.add_button, self.add_child_button, self.duplicate_button, self.remove_button,
                        self.move_up_button, self.move_down_button):
             edit_row.addWidget(button)
+        for widget in (self.tree, self.empty_state.button, self.add_button, self.add_child_button,
+                       self.duplicate_button, self.remove_button, self.move_up_button, self.move_down_button):
+            tag(widget, "mission_sequence")  # the list of steps itself (gui.field_paths)
         edit_row.addStretch(1)
         steps_layout.addLayout(edit_row)
         # No step: the empty state's Add step is the page's only one; the others need a step.
@@ -1155,6 +1182,7 @@ class MissionSequenceEditorWidget(QWidget):
         form = _CommandEditorDialog(command=self.command_of(item), spacecraft_names=self._spacecraft_names(),
                                     series_names=self._series_names(),
                                     ground_station_names=self._ground_station_names())
+        scope(form, self.path_of(item))  # its fields are this step's (gui.field_paths)
         embed_dialog(form)
         # The kind is fixed once a step exists, and the title above says it.
         form.kind_combo.hide()

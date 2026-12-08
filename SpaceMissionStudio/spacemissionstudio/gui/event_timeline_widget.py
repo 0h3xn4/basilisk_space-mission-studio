@@ -61,7 +61,7 @@ from .feedback import report
 from .theme import PALETTE, SERIES_COLORS, TOKENS, set_role
 from .time_cursor import TimeCursor, describe
 from .value_sheet import NoteList
-from .widgets import EmptyState
+from .widgets import EmptyState, least_size_changed
 
 # Fixed categorical order, one slot per kind (the Results tab's series colours).
 KIND_SLOTS: dict[str, int] = {kind: index for index, kind in enumerate(event_model.KINDS)}
@@ -647,9 +647,15 @@ class EventTimelineWidget(QWidget):
         counts = {kind: sum(e.kind == kind for e in self.events)
                   for kind in event_model.KINDS + event_model.MODEL_KINDS + event_model.THERMAL_KINDS
                   + event_model.PLAN_KINDS}
-        self.kind_boxes[MODEL_ANALYSES_BOX].setVisible(any(counts[kind] for kind in event_model.MODEL_KINDS))
-        self.kind_boxes[THERMAL_BOX].setVisible(any(counts[kind] for kind in event_model.THERMAL_KINDS))
-        self.kind_boxes[PLAN_BOX].setVisible(any(counts[kind] for kind in event_model.PLAN_KINDS))
+        filters = {MODEL_ANALYSES_BOX: event_model.MODEL_KINDS, THERMAL_BOX: event_model.THERMAL_KINDS,
+                   PLAN_BOX: event_model.PLAN_KINDS}
+        changed = False
+        for key, kinds in filters.items():
+            shown = any(counts[kind] for kind in kinds)
+            changed |= self.kind_boxes[key].isHidden() == shown
+            self.kind_boxes[key].setVisible(shown)
+        if changed:  # the row of filters, so the page's least width (on a hidden page too: the window lays out now)
+            least_size_changed(self)
         if result is None:
             self.summary_label.setText("Run a scenario to see its passes, eclipses, burns and mode changes.")
         else:

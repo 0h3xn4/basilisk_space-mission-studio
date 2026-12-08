@@ -124,6 +124,48 @@ script that compares the old and new files leaf by leaf: the lifetimes,
 the runs above, the batch spreads, the file name, nothing else.
 `tests/test_spaceweather.py` and `tests/test_template_claims.py` read
 the new values from the bundled file.
+## 2026-12-07: Scenario schema version 9 (decisions MC-42 and MC-43)
+
+**No computed number changes. The scenario hashes of the templates
+change.** The scenario file is now at schema version 9. Version 9 adds
+the Monte Carlo dispersions `burn_magnitude_error` and
+`burn_direction_error`. They are the execution errors of a spacecraft's
+burns in the Mission Sequence (Monte Carlo plan item C1,
+`docs/developer/monte-carlo-plan.md` §6.2). The migration from 8 to 9
+sets the version and changes nothing else, as the steps to 6, 7 and 8
+did.
+
+The 47 templates are saved at version 9. In each template file, only the
+line `"schema_version": 8` changed to `"schema_version": 9`. No template
+has a burn error. The version is part of the saved text and of the
+scenario's canonical JSON, so both hashes of each template in
+`tests/data/scenario_hashes.json` change (94 values). The file was
+recorded again with the computation of `tests/test_scenario_hashes.py`.
+
+Templates 37 and 45 also have the new description text of the entry
+above (NASA MSFC's December 2026 prediction). Their version 9 hashes
+are those of that text: 37 `75d8bed42d9e...` (saved text) and
+`967d91754806...` (scenario), 45 `048020c034d4...` and
+`a34a073578e9...`. The file was recorded again after the merge of
+`develop` into `feat/mc-phase-c`.
+
+| Template | Hash | Before (version 8) | After (version 9) |
+|---|---|---|---|
+| 01 two-body circular orbit | saved text SHA-256 | `e9a45e2bec35...` | `c9a6fda81376...` |
+| 01 two-body circular orbit | scenario SHA-256 | `6dd3aa840c2a...` | `e6a662218e13...` |
+| 44 Monte Carlo attitude, inertia, rate, SRP and density | saved text SHA-256 | `827106ec87dc...` | `344a95b799a5...` |
+| 44 Monte Carlo attitude, inertia, rate, SRP and density | scenario SHA-256 | `14d3b857590b...` | `be74ccdd94c0...` |
+
+How it was checked: for each of the 47 templates, the version was set
+back to 8 in the saved text at version 9. The text then gives the
+recorded version 8 hash, and so does the canonical JSON. So the version
+is the only difference. The golden output files (`tests/golden/`) do not
+change. They hold no schema version. A run or a batch without a burn
+error flies its burns as before (`scripts/update_golden_outputs.py`
+reports no difference).
+
+A file saved at version 9 does not open in SpaceMissionStudio 2.20.0 or
+earlier. Every older file still opens.
 
 ## 2026-12-02: the sun-sensor copies draw their sensors' noise; template 43's note (decisions SF-5 and SAF-7)
 

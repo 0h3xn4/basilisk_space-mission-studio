@@ -253,3 +253,44 @@ def test_arrow_keys_on_the_table_move_the_cursor_and_ctrl_f_finds(qtbot):
     assert widget.find_shortcut.key().toString() == "Ctrl+F"
     widget.find_shortcut.activated.emit()
     assert widget.focusWidget() is widget.search
+
+
+def test_a_filter_shown_on_the_hidden_timeline_page_lays_the_window_out_at_once(qtbot, qapp):
+    """Run › Thermal's limit events show the "Thermal limits" filter on the
+    Timeline page while that page is hidden. Qt neither counted the filter
+    in the page's least width nor laid the window out again: the window
+    kept the Inspector wide until some other change came, at a random
+    moment (the sweep table scrolled sideways beside the Inspector on
+    Windows CI, PR #384). Now the area stack takes the page's new least
+    width at once and the window lays out on the next event."""
+    from PySide6.QtWidgets import QDockWidget, QLabel, QMainWindow
+
+    from spacemissionstudio.engine.events import THERMAL_LIMIT, Event
+    from spacemissionstudio.gui.event_timeline_widget import THERMAL_BOX
+    from spacemissionstudio.gui.shell import AreaPage, AreaStack
+
+    window = QMainWindow()
+    qtbot.addWidget(window)
+    stack = AreaStack()
+    stack.addWidget(AreaPage("home", "Home", QLabel("Home")))
+    timeline = EventTimelineWidget()
+    stack.addWidget(AreaPage("timeline", "Timeline", timeline))  # hidden: Home is the page shown
+    window.setCentralWidget(stack)
+    dock = QDockWidget("Inspector", window)
+    dock.setWidget(QLabel("Inspector"))
+    window.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
+    window.resize(1280, 720)
+    window.show()
+    qtbot.waitExposed(window)
+    window.resizeDocks([dock], [420], Qt.Orientation.Horizontal)  # [px] the stack a little wider than the page
+    qtbot.wait(20)
+    before = stack.minimumSizeHint().width()
+    assert stack.width() >= before and timeline.kind_boxes[THERMAL_BOX].isHidden()
+
+    timeline.set_extra_events([Event(THERMAL_LIMIT, "sat", 0.0, 60.0, "avionics below its operating range")])
+    box = timeline.kind_boxes[THERMAL_BOX]
+    assert not box.isHidden()
+    assert stack.minimumSizeHint().width() >= before + box.sizeHint().width()  # counted at once, hidden page or not
+    QApplication.processEvents()  # one pass: the window lays out
+    assert stack.width() >= stack.minimumSizeHint().width(), (stack.width(), stack.minimumSizeHint().width())
+    assert dock.width() < 420

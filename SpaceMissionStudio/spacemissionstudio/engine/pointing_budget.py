@@ -81,6 +81,13 @@ contributor needs, or a probability not known makes every value that
 needs it None ("TBD"), never zero. The statistical interpretation is
 recorded and shown; the sum is the same for each (PE-14).
 
+**Traces** (slice TR-R1b-03): :func:`pointing_budget` gives each known
+figure its trace (``engine.trace``, :attr:`PointingBudget.traces`): each
+contributor's share, and each term's mean and standard deviation, each
+axis's sums, and each requirement's factor, mean, deviation, value,
+margin and status. The traces are in arcsec, as the rows: the figures
+the page shows.
+
 **Measured from a run** (scope C, decisions PE-27 to PE-36): the
 performance indices of a requirement measured from the attitude error
 series that a run recorded, next to the budget's value.
@@ -104,6 +111,8 @@ from functools import lru_cache
 from statistics import NormalDist
 
 import numpy as np
+
+from .trace import Quantity, Trace, helper
 
 #: [rad] one arcsecond: pi / (180 * 3600).
 ARCSEC_RAD = math.pi / 648000.0
@@ -471,6 +480,11 @@ class PointingBudget:
     line_of_sight: str = ""
     results: list = field(default_factory=list)  # list[RequirementResult]
     contributors: int = 0  # [-] contributors in the section
+    #: How each known figure was computed (module docstring), by key: ``<requirement>/term/<contributor>/share``,
+    #: ``<requirement>/term/<contributor>/<axis>/mean|std``, ``<requirement>/axis/<axis>/mean|std``,
+    #: ``<requirement>/axis/<axis>/group/<group>`` and ``<requirement>/factor|mean|std|value|margin|status``;
+    #: each trace's id is ``pointing/<spacecraft>/<key>``.
+    traces: dict = field(default_factory=dict, compare=False, repr=False)
 
     @property
     def complete(self) -> bool:
@@ -504,8 +518,199 @@ def pointing_budget(sc) -> PointingBudget:
     if section is None:
         return PointingBudget(sc.name)
     line_of_sight, requirements, contributors = inputs(section)
-    return PointingBudget(sc.name, line_of_sight, [evaluate(r, contributors, line_of_sight) for r in requirements],
-                          len(contributors))
+    budget = PointingBudget(sc.name, line_of_sight, [evaluate(r, contributors, line_of_sight) for r in requirements],
+                            len(contributors))
+    for requirement, result in zip(requirements, budget.results):
+        budget.traces.update(_requirement_traces(f"pointing/{sc.name}/", requirement, result, contributors,
+                                                 line_of_sight))
+    return budget
+
+
+# -- the traces (TR-R1b-03) ----------------------------------------------------------------------------------------
+
+_REFERENCE = "ECSS control performance concepts, in this project's own arithmetic (PE-1 to PE-20)"
+_SECTION = "budgets.pointing"
+
+
+def _as(value):
+    """[arcsec] of [rad], None stays None."""
+    return rad_to_arcsec(value)
+
+
+def _requirement_source(requirement: Requirement, name: str) -> str:
+    return f"scenario: {_SECTION}.requirements[{requirement.name}].{name}"
+
+
+def _contributor_source(contributor: Contributor, name: str) -> str:
+    return f"scenario: {_SECTION}.contributors[{contributor.name}].{name}"
+
+
+@helper
+def _pointing_trace(prefix: str, key: str, quantity: str, symbol: str, value, unit: str, equation: str,
+                    inputs: tuple, equation_id: str, intermediates: tuple = (), notes: tuple = ()) -> tuple:
+    return key, Trace(quantity, symbol, value, unit, equation, _REFERENCE, inputs=inputs,
+                      intermediates=intermediates, notes=notes, equation_id=equation_id, id=prefix + key)
+
+
+def _share_trace(prefix: str, key: str, contributor: Contributor, requirement: Requirement, share: float) -> tuple:
+    """The share of ``contributor`` in ``requirement``'s index: the
+    selection table's, or the periodic window rule's."""
+    quantity = f"Share of {contributor.name} in {requirement.name}"
+    behaviour = Quantity("behaviour", "b", contributor.behaviour, "[-]", _contributor_source(contributor, "behaviour"))
+    table = SELECTION[contributor.behaviour][requirement.index]
+    if table != WINDOW or requirement.index == "absolute":
+        return _pointing_trace(prefix, key, quantity, "s", share, "[-]",
+                               f"s = the selection table's share of a {contributor.behaviour} contributor in the "
+                               f"{requirement.index} index",
+                               (behaviour, Quantity("the table's share", "s_table", 1.0 if table == WINDOW else table,
+                                                    "[-]", "constant: the selection table (PE-7)")),
+                               equation_id="pointing.share_table", notes=(RULES[contributor.behaviour],))
+    window_name = "stability_s" if (requirement.index == "relative" and requirement.stability_s is not None) \
+        else "window_s"
+    window = requirement.window_for(requirement.index)
+    ratio = window / contributor.period_s
+    inputs_ = (behaviour, Quantity("period", "T", contributor.period_s, "[s]", _contributor_source(contributor,
+                                                                                                    "period_s")),
+               Quantity("window", "t", window, "[s]", _requirement_source(requirement, window_name)))
+    intermediates = (Quantity("window in periods", "r", ratio, "[-]", "computed: r = t / T"),)
+    if requirement.index == "mean":
+        equation, entry = "s = min(1, 1 / (pi r)), r = t / T", "pointing.share_mean_window"
+    elif requirement.index == "relative":
+        equation, entry = ("s = the largest distance from the window mean, 1 + |sin(pi r)| / (pi r) from one "
+                           "period on, r = t / T"), "pointing.share_relative_window"
+    else:
+        equation, entry = "s = 2 min(1, 1 / (pi r)), r = t / T", "pointing.share_change_window"
+    return _pointing_trace(prefix, key, quantity, "s", share, "[-]", equation, inputs_, equation_id=entry,
+                           intermediates=intermediates, notes=(RULES[contributor.behaviour],))
+
+
+def _requirement_traces(prefix: str, requirement: Requirement, result: RequirementResult, contributors: list,
+                        line_of_sight: str) -> dict:
+    """Every known figure of one requirement's budget."""
+    found = []
+    req = requirement.name
+    by_name = {c.name: c for c in contributors}
+    shared = set()
+    for term in result.terms:
+        contributor = by_name[term.contributor]
+        base = f"{req}/term/{term.contributor}/"
+        if term.share is not None and term.contributor not in shared:
+            shared.add(term.contributor)
+            found.append(_share_trace(prefix, base + "share", contributor, requirement, term.share))
+        share = Quantity("share", "s", term.share, "[-]", f"trace: {prefix}{base}share")
+        if term.mean_rad is not None:
+            given = term.axis in contributor.mean_rad
+            mean_source = _contributor_source(contributor, f"mean_arcsec[{term.axis}]") if given \
+                else f"computed: {contributor.name} has no mean about {term.axis}"
+            found.append(_pointing_trace(
+                prefix, f"{base}{term.axis}/mean", f"Mean of {term.contributor} about {term.axis} in {req}", "m",
+                _as(term.mean_rad), "[arcsec]", "m = s * mu",
+                (share, Quantity("contributor's mean", "mu", _as(contributor.mean_rad.get(term.axis, 0.0)), "[arcsec]",
+                                 mean_source)), equation_id="pointing.term_mean"))
+        if term.std_rad is not None:
+            given = term.axis in contributor.spread_rad
+            spread_source = _contributor_source(contributor, f"spread_arcsec[{term.axis}]") if given \
+                else f"computed: {contributor.name} has no spread about {term.axis}"
+            found.append(_pointing_trace(
+                prefix, f"{base}{term.axis}/std", f"Standard deviation of {term.contributor} about {term.axis} in {req}",
+                "sigma", _as(term.std_rad), "[arcsec]", "sigma = s * w * f",
+                (share, Quantity("contributor's spread", "w", _as(contributor.spread_rad.get(term.axis, 0.0)),
+                                 "[arcsec]", spread_source),
+                 Quantity(f"standard deviation of a spread of 1, {contributor.distribution}", "f",
+                          STD_OF_SPREAD[contributor.distribution], "[-]",
+                          _contributor_source(contributor, "distribution"))),
+                equation_id="pointing.term_std", notes=(f"PE-13: a {contributor.distribution} spread",)))
+    for axis_sum in result.sums:
+        axis = axis_sum.axis
+        terms = [t for t in result.terms if t.axis == axis]
+        base = f"{req}/axis/{axis}/"
+        if axis_sum.mean_rad is not None:
+            found.append(_pointing_trace(
+                prefix, base + "mean", f"Mean about {axis} in {req}", "m_" + axis, _as(axis_sum.mean_rad), "[arcsec]",
+                f"m_{axis} = sum of the terms' means",
+                tuple(Quantity(f"mean of {t.contributor}", f"m_{i + 1}", _as(t.mean_rad), "[arcsec]",
+                               f"trace: {prefix}{req}/term/{t.contributor}/{axis}/mean") for i, t in enumerate(terms)),
+                equation_id="pointing.sum_means"))
+        if axis_sum.std_rad is not None:
+            rss = []
+            groups = list(dict.fromkeys(t.group for t in terms if t.group))
+            for group in groups:
+                members = [t for t in terms if t.group == group]
+                value = _as(math.fsum(t.std_rad for t in members))
+                found.append(_pointing_trace(
+                    prefix, f"{base}group/{group}", f"Correlated group {group} about {axis} in {req}", "sigma_g",
+                    value, "[arcsec]", "sigma_g = sum of the group's deviations",
+                    tuple(Quantity(f"deviation of {t.contributor}", f"sigma_{i + 1}", _as(t.std_rad), "[arcsec]",
+                                   f"trace: {prefix}{req}/term/{t.contributor}/{axis}/std")
+                          for i, t in enumerate(members)), equation_id="pointing.group_sum"))
+                rss.append((f"group {group}", value, f"trace: {prefix}{base}group/{group}"))
+            rss += [(f"deviation of {t.contributor}", _as(t.std_rad), f"trace: {prefix}{req}/term/{t.contributor}/{axis}/std")
+                    for t in terms if not t.group]
+            found.append(_pointing_trace(
+                prefix, base + "std", f"Standard deviation about {axis} in {req}", "sigma_" + axis,
+                _as(axis_sum.std_rad), "[arcsec]", f"sigma_{axis} = sqrt(sum of the squares)",
+                tuple(Quantity(name, f"x_{i + 1}", value, "[arcsec]", source)
+                      for i, (name, value, source) in enumerate(rss)),
+                equation_id="pointing.root_sum_square", notes=("PE-4: the groups and the independent terms add "
+                                                               "root-sum-square",)))
+    cone = requirement.axis == "line_of_sight"
+    probability = Quantity("probability", "P", result.probability, "[-]",
+                           _requirement_source(requirement, "probability"))
+    if result.factor is not None:
+        if cone:
+            found.append(_pointing_trace(prefix, f"{req}/factor", f"Factor of the probability of {req}", "k",
+                                         result.factor, "[-]", "k = sqrt(-2 ln(1 - P))", (probability,),
+                                         equation_id="pointing.cone_factor",
+                                         notes=("PE-10: the radius that holds P of a circular Gaussian",)))
+        else:
+            found.append(_pointing_trace(prefix, f"{req}/factor", f"Factor of the probability of {req}", "k",
+                                         result.factor, "[-]", "k: P(|X| <= k) = P for a standard normal X",
+                                         (probability,), equation_id="pointing.normal_factor"))
+    axes = [s.axis for s in result.sums]
+    if result.mean_rad is not None:
+        terms_ = tuple(Quantity(f"mean about {a}", f"m_{a}", _as(s.mean_rad), "[arcsec]",
+                                f"trace: {prefix}{req}/axis/{a}/mean") for a, s in zip(axes, result.sums))
+        if cone:
+            found.append(_pointing_trace(prefix, f"{req}/mean", f"Mean of {req}", "m", _as(result.mean_rad),
+                                         "[arcsec]", f"m = sqrt({' + '.join(f'm_{a}^2' for a in axes)})", terms_,
+                                         equation_id="pointing.cone_mean",
+                                         notes=(f"the two axes across the line of sight, body {line_of_sight}",)))
+        else:
+            found.append(_pointing_trace(prefix, f"{req}/mean", f"Mean of {req}", "m", _as(result.mean_rad),
+                                         "[arcsec]", f"m = |m_{axes[0]}|", terms_, equation_id="pointing.axis_mean"))
+    if result.std_rad is not None:
+        terms_ = tuple(Quantity(f"deviation about {a}", f"sigma_{a}", _as(s.std_rad), "[arcsec]",
+                                f"trace: {prefix}{req}/axis/{a}/std") for a, s in zip(axes, result.sums))
+        if cone:
+            found.append(_pointing_trace(prefix, f"{req}/std", f"Standard deviation of {req}", "sigma",
+                                         _as(result.std_rad), "[arcsec]",
+                                         f"sigma = max({', '.join(f'sigma_{a}' for a in axes)})", terms_,
+                                         equation_id="pointing.cone_std"))
+        else:
+            found.append(_pointing_trace(prefix, f"{req}/std", f"Standard deviation of {req}", "sigma",
+                                         _as(result.std_rad), "[arcsec]", f"sigma = sigma_{axes[0]}", terms_,
+                                         equation_id="pointing.axis_std"))
+    if result.value_rad is not None:
+        found.append(_pointing_trace(
+            prefix, f"{req}/value", f"Value of {req} at its probability", "v", _as(result.value_rad), "[arcsec]",
+            "v = m + k * sigma",
+            (Quantity("mean", "m", _as(result.mean_rad), "[arcsec]", f"trace: {prefix}{req}/mean"),
+             Quantity("factor of the probability", "k", result.factor, "[-]", f"trace: {prefix}{req}/factor"),
+             Quantity("standard deviation", "sigma", _as(result.std_rad), "[arcsec]", f"trace: {prefix}{req}/std")),
+            equation_id="pointing.value", notes=(f"interpretation {result.interpretation}: the sum is the same for "
+                                                 "each (PE-14)",)))
+    if result.margin_rad is not None:
+        limit = Quantity("limit", "L", _as(result.limit_rad), "[arcsec]", _requirement_source(requirement,
+                                                                                             "limit_arcsec"))
+        found.append(_pointing_trace(
+            prefix, f"{req}/margin", f"Margin of {req}", "M", _as(result.margin_rad), "[arcsec]", "M = L - v",
+            (limit, Quantity("value", "v", _as(result.value_rad), "[arcsec]", f"trace: {prefix}{req}/value")),
+            equation_id="pointing.margin"))
+        found.append(_pointing_trace(
+            prefix, f"{req}/status", f"Status of {req}", "status", result.status, "[-]", "met when M >= 0",
+            (Quantity("margin", "M", _as(result.margin_rad), "[arcsec]", f"trace: {prefix}{req}/margin"),),
+            equation_id="pointing.status"))
+    return dict(found)
 
 
 # -- text and CSV --------------------------------------------------------------------------------------------------

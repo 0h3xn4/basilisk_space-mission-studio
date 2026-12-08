@@ -24290,3 +24290,384 @@ sheets of a deep trace, a real run of template 01 in the worker, and
 cancel and refusal. Slice TR-R1b-17 waits: its how-to page,
 `docs/user-manual/trace-a-number.md`, comes with TR-R1a-28, which is not
 on `develop` yet.
+
+## Monte Carlo phase C, MC-C1a: maneuver execution errors (2026-12-07)
+
+On branch `feat/mc-phase-c` from `develop` at `b266037`. The second
+dispersion of phase C by the owner's order (MC-36): the execution
+errors of the Mission Sequence's impulsive and Lambert burns. The work
+ran without questions; `docs/DECISIONS.md` records each choice as MC-42
+to MC-44.
+
+**The spike** (plan §6.2). Basilisk's Monte Carlo Controller sets each
+drawn value on the simulation object once, before the run, through a
+path of attributes and calls. A burn is a command of the Mission
+Sequence: the Controller cannot reach it, and a burn inside a `while`
+runs a number of times that nobody knows before the run. So the
+Controller now draws one seed per run and quantity, as it draws a
+model's `RNGSeed`, and the Mission Sequence draws each executed burn's
+errors from that seed (`engine/burn_errors.py`). The seed sits in
+`run<N>.json` with the other draws, so the batch seed and Run This Case
+give the same errors again.
+
+**What was built.** Two quantities per spacecraft:
+`burn_magnitude_error` (a percentage of the commanded delta-V, normal or
+uniform) and `burn_direction_error` (a normal turn about each of the two
+axes across the burn, 1-sigma in degrees). Both act on every executed
+`maneuver` and `lambert_transfer` of the spacecraft; a Lambert transfer
+is solved from the true state and then flown with the error. The drawn
+values a run shows are the errors of each burn it executed ("sat-1 burn
+2 direction error [deg]"), taken from the run's retained data, not the
+seeds. A scenario whose spacecraft has no enabled burn, or that has two
+errors of one kind for one spacecraft, is refused with the reason. A
+normal magnitude error is held at -100 % or above, so no burn turns
+round. A plain run, and a batch without a burn error, fly every burn as
+before; no golden file changed.
+
+**A trap avoided.** The existing Lambert test drives
+`MissionEngine._run_lambert_transfer` with a stand-in engine object that
+has only a `service`. A first version called a new method on the engine
+and would have broken it; the hook is now a module function,
+`executed_delta_v(service, ...)`, which reads `service.burn_errors` when
+it is there.
+
+**Schema 9.** The migration from 8 only sets the version. The 47
+templates change only on their `schema_version` line; the 94 hashes in
+`tests/data/scenario_hashes.json` were recorded again, and each template
+at version 9 with the version set back to 8 gives its recorded version 8
+hashes. `docs/changes.md` says why. The later items of phase C go into
+the same version while it is not released (MC-43).
+
+**Measured.** A one-run batch whose magnitude error can only be +10 %
+flies what a plain run with an 11 m/s burn in place of 10 m/s flies, to
+1e-6 m at every kept sample; without the error the runs are 59.8 m apart
+a minute after the burn. A seeded batch of three runs with two burns
+each gives the same twelve errors and positions twice, other errors
+with another seed, and each case runs again to 1e-6 m.
+
+## Monte Carlo phase C, MC-C1b: thruster force and misalignment (2026-12-07)
+
+On branch `feat/mc-phase-c`. Decision MC-45; the spike is §6.3 of the
+Monte Carlo plan.
+
+The spike read the Basilisk source first. Basilisk's thruster
+effector holds shared pointers to the factory's own `THRSimConfig`
+objects, so the Controller can set `thrusterData[i].MaxThrust` and
+`thrDir_B` before a run and the run flies those values. A short script
+set them through the Controller's own `applyModification` and read them
+back from the effector and the factory.
+
+Two traps shaped the design. Basilisk's `thrusterMagDisp`, the field made
+for thrust dispersions, scales the force but not the mass flow of the
+fuel tank, so a 10 % stronger thruster would get 10 % more impulse from
+the same propellant. The app scales `MaxThrust` instead. And Basilisk's
+thruster direction dispersion takes its turn axis from a random vector
+of the positive octant, so its misalignments lean one way. The app turns
+the direction about the two axes across it, as for the burn errors.
+
+Each thruster draws its own errors once per run. The flight software
+keeps the nominal values. A spacecraft whose thrusters do not fly, and a
+force error on blow-down thrusters, are refused. On template 11 a
+seeded batch of two cases with eight thrusters gives the same sixteen
+drawn values twice, flies the same, and each case runs again to 1e-6 m.
+
+## Monte Carlo phase C, MC-C1c: reaction-wheel friction and torque bias (2026-12-07)
+
+On branch `feat/mc-phase-c`. Decision MC-46; the spike is §6.4 of the
+Monte Carlo plan.
+
+The friction went the same way as the thrusters: the wheel effector
+holds the factory's own wheel objects, so the Controller sets each
+wheel's `fCoulomb` and the run flies it.
+
+The bias was the harder half. Basilisk's wheel has no torque bias, so the
+app now puts a small module between the wheel command and the wheels, as
+it did for the density. Its first version had a quiet bug, which its own
+test found: a Basilisk message reader in Python hands back the source
+message's own payload, so adding the bias to it changed the flight
+software's command too, and the bias came out as zero in the comparison.
+The module now writes a fresh payload, and the test checks that the
+command stays as the flight software wrote it while the wheels apply the
+command plus the bias.
+
+On template 07, a seeded batch of two cases with three wheels gives the
+same six drawn values twice, each case runs again to 1e-6 m, and the
+wheel speeds of a case differ from the nominal run's.
+
+## Monte Carlo phase C, MC-C1d: propellant load and centre of mass (2026-12-07)
+
+On branch `feat/mc-phase-c`. Decision MC-47; the spike is §6.5 of the
+Monte Carlo plan. This completes item C1: five kinds of dispersion in
+five slices.
+
+The centre of mass was a one-line path: the service already sets
+`hub.r_BcB_B` from the scenario, so the Controller sets the same
+attribute with an offset drawn around it. The propellant took a small
+detour. Basilisk's `FuelTank` keeps its tank model where Python cannot
+reach it, and a SWIG proxy refuses new attributes, so the model is now
+handed back through an optional argument of `build_fuel_tank` and kept
+on the spacecraft's handle. Existing callers, tests included, did not
+change.
+
+On template 17, a batch whose load can only be 0.8 kg starts its run
+with 0.8 kg in the tank (the configured load is 0.5 kg), and the tank
+drains from there. On template 11, the drawn offset is added to the
+configured centre of mass, a seeded batch draws it again, and the
+attitude of a case differs from the nominal run.
+
+## Monte Carlo phase C, MC-C2: custom outcomes (2026-12-07)
+
+On branch `feat/mc-phase-c`. Decision MC-48; the spike is §6.6 of the
+Monte Carlo plan.
+
+A batch used to judge its runs only on the figures of the Overview. Now
+`monte_carlo.outcomes` turns any recorded series of a spacecraft into an
+outcome: the largest wheel speed vector, the final body rate about x,
+the mean of a temperature. The reduction runs where the built-in
+outcomes are computed, so the new values travel through the summary,
+the Runs table, the statistics and the requirements without a change of
+format.
+
+One trap was in the GUI. The requirement form filled its outcome list
+with the built-in outcomes and selected the saved one by index, falling
+back to the first. A requirement on a custom outcome would have opened as
+"run length" and been saved so. The form now keeps an outcome it does
+not know, labelled "(custom outcome)", and a test checks the round trip.
+
+On template 07, a two-run batch with two custom outcomes keeps both per
+run; each equals the same reduction of the case run again, and a
+requirement on the wheel speed is judged in rad/s.
+
+## Monte Carlo phase C: custom outcomes on the Monte Carlo page (2026-12-07)
+
+On branch `feat/mc-phase-c`, after the merge of `develop`. Decision
+MC-48, revised.
+
+CI found what the slice had left: the field tests ask every field of the
+scenario file for a widget or a reason, and `monte_carlo.outcomes` had
+neither. Worse, the Monte Carlo page wrote its settings without the
+outcomes. An edit on the page dropped the outcomes that the JSON page
+had written. The page now has a **Custom outcomes** list beside the
+requirements, with the same Add, Remove and form. The requirement form
+offers each custom outcome by name. The series is typed: the series of
+a run are known only when the run is built.
+
+The writing check also failed on the User Manual and the Monte Carlo
+plan (long sentences and paragraphs from the C1 and C2 spikes). They are
+split; the content is the same.
+
+## Monte Carlo phase C, MC-C3: convergence and more cases (2026-12-07)
+
+On branch `feat/mc-phase-c`. Decision MC-49; the spike is §6.7 of the
+Monte Carlo plan.
+
+A batch that was too small to show a requirement met had to run again
+from the start, with more cases. Now `monte-carlo --add-cases M` grows
+it. The spike found that Basilisk seeds each case from its index alone.
+So a Controller that numbers its cases from N draws, for case N + i,
+exactly what a bigger batch draws for it. A test runs two cases, adds
+two, and compares the four with a batch of four in one go: the same
+draws, the same summary, with Basilisk's seeding and with a batch seed.
+
+One trap was in Basilisk: `executeSimulations` empties its archive
+folder before it starts. The added cases therefore run in a hidden
+folder inside the batch folder and move in afterwards. Another: the
+Controller reports a failed case by its loop position when it runs the
+cases one by one, but by the case index from a pool of processes.
+
+The command line now prints the convergence of each requirement: the
+estimate and the bound after a quarter, a half, three quarters and all
+of the cases, and the runs needed to show it met.
+
+## Monte Carlo phase C, MC-C4: envelopes over time (2026-12-07)
+
+On branch `feat/mc-phase-c`. Decision MC-50; the spike is §6.8 of the
+Monte Carlo plan.
+
+The thermal and operations batches plotted every run and a band of the
+mean plus and minus three standard deviations. The band assumes
+nothing, so it says nothing about how many runs are where. The new
+envelope does: at each sample, the runs' percentiles, with the same
+percentiles and the same method as the Statistics tab.
+
+The spike found that the summary already keeps every run's series on
+one time grid. So the envelope is computed when the batch is read, and
+the summary format does not change. The orbit batch waits: its series
+list is fixed by a test, and the slice names the thermal and operations
+batches first.
+
+## Monte Carlo phase C, MC-C5a: other sampling, spike and engine (2026-12-07)
+
+On branch `feat/mc-phase-c`. Decision MC-51; the spike is §6.9 of the
+Monte Carlo plan.
+
+The backlog item planned that the app would draw the values and hand
+them to Basilisk as initial conditions. The spike found a simpler way.
+Basilisk calls the creation function first and passes the simulation to
+each dispersion after that. So the creation function notes the case
+index, and a wrapper dispersion takes the case's value from a Latin
+hypercube design. The Controller, the `run<N>.json` files and running
+one case again stay as they are.
+
+The design comes from the batch seed alone, so each worker process
+computes the same one. A test runs five cases with a uniform dry mass:
+one case falls in each fifth of the range. Cases cannot be added to a
+designed batch, because its strata are for its own number of runs.
+
+## Monte Carlo phase C, MC-C5b: other sampling, schema and app (2026-12-07)
+
+On branch `feat/mc-phase-c`. Decision MC-52. Phase C is done with it.
+
+`monte_carlo.sampling` puts the Latin hypercube of MC-C5a in the
+scenario, on the Monte Carlo page and in the command line's output. The
+backlog item asked for a schema step. But version 9 is not released yet,
+so the field joins it, as the custom outcomes did. A file without the key
+opens as before and keeps its hash, and a migration test checks it.
+
+The model page now says what the design does not change: the bounds of
+a requirement still treat the runs as independent draws.
+
+## Transparency R1a: field paths, the Inspector, trace.json, the report (2026-12-07)
+
+Slices TR-R1a-18 to TR-R1a-28, on branches `tr-r1a/inspector-and-report`
+(PR #376: -18 to -23) and `tr-r1a/report-and-docs` (-24 to -28).
+Decisions TR-32 to TR-42.
+
+- **Field paths (-18, -19).** `gui/field_paths.py` tags a form widget
+  with the scenario path that it edits. `tests/gui/test_field_paths.py`
+  changes each widget with `tests/field_probe.py` and checks that the
+  tag names the field that really changed. The first survey found about
+  3,000 untagged probes over 600 fields. A one-off script read each
+  form's `to_dataclass` to make the attribute tables, which the forms
+  now hold as code. The 3D model editor, the Budgets area and the
+  mission sequence editor (about 150 fields) were split off as
+  TR-R1a-19b. Two bugs were found on the way. Only scopes may make a
+  path's prefix: a checkable group is a field and holds fields. And
+  `getattr` on the spacecraft form builds every section, which made
+  `test_tree_sections.py` fail; `tag_fields` reads the instance's own
+  attributes now.
+- **The Inspector (-20 to -22).** A tagged field shows its unit,
+  default, allowed values, help and the field reference's section, then
+  where its value came from (preset, import, the change history, the
+  value mark). A first version held the window in a lambda of its own
+  panel; the closed window stayed alive and a later test of
+  `test_workspace.py` crashed in a background thread. A weak reference
+  fixed it. A selected number shows its trace in short.
+- **trace.json and the report (-23 to -25).** `engine/trace_export.py`
+  writes format 1 with a JSON schema, checked without a validator
+  package; `engine/trace_report.py` renders the same record as Markdown
+  and offline HTML. The golden files did not change: they hold engine
+  outputs, not the run folder.
+- **Discoverability and documents (-26 to -28).** The Calculation panel
+  is the Trace panel; Help has "How SpaceMissionStudio computes"; the
+  Mission guide has a Trace step and one toast after the first run; a
+  how-to page, the manual, the feature-access page and the definition of
+  done follow. Timing with testers is human action H14.
+
+Checks per slice: ruff, pre-commit, the writing test, the compliance
+generators and `check_drds.py`, the golden outputs (54 passed each
+time), and the tests of each module touched. In this container
+`test_a_reported_path_is_not_clipped_in_the_status_bar` fails and a GUI
+worker can segfault under `-n 3` at the base commit too.
+
+## Trace every number, R1b: the budgets and the thermal summary (2026-12-07)
+
+Branch `tr-r1b/budget-traces`, slices TR-R1b-01 to TR-R1b-06 of the
+backlog (decisions TR-50 onward).
+
+**TR-R1b-01, the mass budget.** `analyses.mass_budget` had no trace. Its
+totals were properties of `MassBudget`, computed at each read. The
+function now makes one trace per figure after the lines and the
+propellant are known, from the same values: the line's mass and
+percent, and the totals. Each line remembers the field its mass came
+from, and the propellant keeps the field of each tank. The traces of
+the totals name the traces they add by id, so the Trace panel can open
+them. A line of unknown mass (a placeholder of the equipment list) has
+no figure and no trace; the sums say in a note that they leave it out.
+The test computes each figure again from its trace's inputs alone, for
+the starter, the design note's list, template 32 with a margin and a
+limit, and each spacecraft of every template. The golden files do not
+hold a mass budget's traces.
+
+**TR-R1b-02, the power budget.** `analyses.power_budget` keeps its
+arithmetic. After each system mode is built, `_mode_traces` makes a
+trace for each known figure of its rows, subsystems, buses and totals,
+from the values in the result; `_duty_average_traces` adds the
+duty-cycle average. An item's peak names `peak_w` when the scenario
+gives one, else `average_w`, with a note. The first run of the new test
+failed on an item that a system mode does not list: the sum's terms
+were built before the check that the sum is known, and such an item has
+no power mode. The term now has no value and no source; the sum is
+unknown and has no trace. The test computes each figure again from its
+trace for four sections: the three-item case, the same without
+settings, the design note's example and the SBS example.
+
+**TR-R1b-03, the pointing error budget.** `engine.pointing_budget`
+computes in radians and turns the results to arcsec only for the rows.
+The traces take the arcsec side, so that each trace shows the number of
+the page; the equations are linear in the angles, so they hold in
+either unit. `pointing_budget` builds them after `evaluate`, from the
+requirement, the contributors and the result. A periodic contributor's
+share names the window rule with its period and window, and `r = t / T`
+as an intermediate. The root-sum-square of an axis takes each
+correlated group's sum as one term, and each group has its own trace.
+The first run of the new test failed on a hand value: the section with
+the added contributors no longer gives the hand case's 29.6 arcsec, so
+the test reads that value from the plain section.
+
+## Run › Thermal on Windows CI: the look, a hidden page and a plot's height (2026-12-08)
+
+Two GUI tests failed on the Windows runner for PR #384 and for one of two
+runs of #378's head, both times on worker `gw0` and with the same
+numbers: the thermal sweep table scrolled sideways beside the Inspector
+at 1280 x 720, and the heat-flow plot's picture was 240 px high for a
+229 px view. The first guess was R1a's Inspector, which shows more since
+#378. Measured with the theme applied, the Inspector, its dock and the
+thermal page had the same widths on `develop` and on the branch, so it
+was not that.
+
+The plot's width gave the cause away: 978 px is its width in the app's
+look, 974 px in Qt's own. The two tests do not apply the theme; they
+measure whatever look earlier tests in their worker process left, and
+the new tests of #374, #378 and #379 changed which tests `gw0` ran first.
+On Linux, with the theme applied first, the plot test fails every time,
+on `develop` too: the plot is 239 px high there. UI-21 gives the heat-flow
+table its rows first, so at 1000 x 640 the plot is lower than the 240 px
+least height of its picture, and the picture was drawn smaller. A plot
+view is never lower than 160 px in a layout, so the least picture height
+is now 160 px: each view gets a picture of its own size.
+
+The sweep table fits only because the Timeline page, hidden, becomes
+wider when the analysis has limit events ("Thermal limits" filter, 923 to
+1039 px), so the window gives the Inspector less room. A small window of
+an area stack and a dock showed that Qt neither counts a widget shown on
+a hidden page in the page's least width nor lays out the window: after
+300 ms the stack was still 854 px wide and read a least width of 812 px.
+2.14.2's fix only passes on a request that Qt sends, and here it sends
+none; the window took the new width when some other change came. The
+Timeline now calls `widgets.least_size_changed` when a filter shows or
+hides: the layouts drop their kept sizes, nested ones too, and the area
+stack lays the window out on the next event.
+
+New tests run the two failing tests in the app's look (an `app_look`
+fixture that restores the style too) and check the hidden page and the
+picture height directly; three of them fail without the fixes. The status
+bar test of `test_shell_chrome.py` also depends on the look left by an
+earlier test (it fails after a test whose fixture keeps the app's style,
+on `develop`'s code too); it is recorded in `docs/DECISIONS.md`, not
+fixed.
+
+## Run › Thermal: the sweep's headings in three lines (2026-12-08)
+
+With the fixes above, the Windows runner passed both tests that had
+failed, and failed only the new test that runs the sweep test in the
+app's look: in that look the sweep table still scrolled sideways beside
+the Inspector at 1280 x 720. The job printed no widths, so the test now
+prints them when it fails. On Linux, in the app's look, the headings
+needed 947 px at least for a view of 1005 px: a margin of 6 %, and text
+on Windows is at least 7 % wider (2.13.1 measured that on Budgets ›
+Power). Each column's widest line was "min [°C]" or "max [°C]". The
+heading is now three lines, the node's name over its extreme over its
+unit, so each column is as wide as the node's name: 859 px at least,
+931 px whole. The sweep test's expected heading text changed with it
+(`docs/ui/TEST_CHANGES.md`).

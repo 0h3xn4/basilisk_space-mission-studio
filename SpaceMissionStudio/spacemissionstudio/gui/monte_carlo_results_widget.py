@@ -386,7 +386,7 @@ class MonteCarloResultsWidget(QWidget):
                 ("Lowest, 1-sigma", f"{spread.sigma_min_k:.3g} {unit}"),
             ])
             self.plots.set_featured_series([f"operations_monte_carlo.{spacecraft}.{field}"
-                                            for field in ("spread", "value")])
+                                            for field in ("spread", "envelope", "value")])
             self.plots.show_series(f"operations_monte_carlo.{spacecraft}.spread")
             self._fill_table(spacecraft)
             return
@@ -401,7 +401,7 @@ class MonteCarloResultsWidget(QWidget):
                 ("Maximum, 1-sigma", f"{spread.sigma_max_k:.2f} K"),
             ])
             self.plots.set_featured_series([f"thermal_monte_carlo.{spacecraft}.{field}"
-                                            for field in ("spread", "temperature")])
+                                            for field in ("spread", "envelope", "temperature")])
             self.plots.show_series(f"thermal_monte_carlo.{spacecraft}.spread")
             self._fill_table(spacecraft)
             return

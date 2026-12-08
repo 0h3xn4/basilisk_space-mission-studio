@@ -239,10 +239,11 @@ def has_summary(folder: str | Path) -> bool:
 # files; its data writer also writes one file per key of the runs' custom
 # data (engine.monte_carlo's outcomes: spacemissionstudio_outcomes.data and
 # spacemissionstudio_outcome_units.data; its data files:
-# spacemissionstudio_data_files.data).
+# spacemissionstudio_data_files.data; the burn errors a batch with them
+# drew, decision MC-44: spacemissionstudio_burn_errors.data).
 BATCH_FILE_PATTERNS = ("MonteCarlo.data", "archive.provenance.json", SUMMARY_JSON, SUMMARY_NPZ,
                        "run*.data", "run*.json", "*.scState.*.data", "spacemissionstudio_outcome*.data",
-                       "spacemissionstudio_data_files.data")
+                       "spacemissionstudio_data_files.data", "spacemissionstudio_burn_errors.data")
 
 
 def batch_files(folder: str | Path) -> list[Path]:
@@ -466,6 +467,23 @@ def _equatorial_radius_m(central_body: str) -> float:
     return CENTRAL_BODY_EQUATORIAL_RADIUS_KM.get(central_body, 0.0) * 1e3
 
 
+def percentile_envelope(values: np.ndarray, percentiles, method: str = "linear") -> tuple[list[str], np.ndarray]:
+    """The runs' percentiles at each sample (Monte Carlo plan C4, decision
+    MC-50): ``values`` of shape (runs, samples) gives (columns, data), one
+    column per percentile [%] in ascending order ("P5", ...) and data of
+    shape (samples, percentiles), by ``numpy.percentile(..., method=method)``
+    over the runs at each sample. Empirical: a band of what the runs did,
+    not a probability bound on what another run would do."""
+    from .monte_carlo_statistics import percentile_title, shown_percentiles
+
+    shown = shown_percentiles(percentiles)
+    values = np.asarray(values, dtype=float)
+    if not shown or values.ndim != 2 or values.shape[0] == 0:
+        return [], np.zeros((values.shape[-1] if values.ndim else 0, 0))
+    data = np.percentile(values, shown, axis=0, method=method).T
+    return [percentile_title(p) for p in shown], data
+
+
 def to_result_set(batch: MonteCarloBatch) -> ResultSet:
     """The batch as plottable series, per spacecraft:
 
@@ -475,6 +493,11 @@ def to_result_set(batch: MonteCarloBatch) -> ResultSet:
       ``.cross_track_offset`` [m]: each run against the batch mean;
     * ``<sc>.monte_carlo.spread`` [m]: the 1-sigma of the three offsets
       over all runs, by the batch's statistic (:func:`spread`).
+
+    A thermal or operations batch has, per node or profile, every run's
+    series, the mean with its band, and ``.envelope``: the runs'
+    percentiles at each sample, the batch's percentiles by its method
+    (:func:`percentile_envelope`, decision MC-50).
 
     Per-run series hold the first :data:`MAX_PLOTTED_RUNS` runs.
     """
@@ -492,6 +515,10 @@ def to_result_set(batch: MonteCarloBatch) -> ResultSet:
                                   ["mean", MEAN_MINUS_3_SD, MEAN_PLUS_3_SD, "lowest run", "highest run"],
                                   np.column_stack([mean, mean - 3 * sigma, mean + 3 * sigma, values.min(axis=0),
                                                    values.max(axis=0)]), unit))
+            labels, envelope = percentile_envelope(values, batch.percentiles, batch.percentile_method)
+            if labels:
+                result.add(TimeSeries(f"operations_monte_carlo.{name}.envelope", batch.time_s, labels, envelope,
+                                      unit))
         return result
     if batch.kind == "thermal":  # each node: every run's temperature, and the runs' mean and spread
         for name, values in batch.temperatures_c.items():
@@ -503,6 +530,10 @@ def to_result_set(batch: MonteCarloBatch) -> ResultSet:
                                   ["mean", MEAN_MINUS_3_SD, MEAN_PLUS_3_SD, "coldest run", "hottest run"],
                                   np.column_stack([mean, mean - 3 * sigma, mean + 3 * sigma, values.min(axis=0),
                                                    values.max(axis=0)]), "degC"))
+            labels, envelope = percentile_envelope(values, batch.percentiles, batch.percentile_method)
+            if labels:
+                result.add(TimeSeries(f"thermal_monte_carlo.{name}.envelope", batch.time_s, labels, envelope,
+                                      "degC"))
         return result
     radius_m = _equatorial_radius_m(batch.central_body)
     for name in batch.spacecraft:
@@ -561,6 +592,74 @@ def final_spread(batch: MonteCarloBatch, spacecraft: str) -> SpreadSummary:
                          float(altitude.min()), float(altitude.max()))
 
 
+def reduce_series(series: TimeSeries, reduction: str, column: str | None = None) -> float | None:
+    """One number from a recorded ``series`` (a custom outcome, decision
+    MC-48), over its finite samples:
+
+    * ``minimum``, ``maximum``, ``mean`` (the arithmetic mean of the
+      samples) or ``final`` (the last finite sample) of one ``column``; a
+      series with one column needs none;
+    * ``maximum_magnitude``: the largest length of the row vector, all
+      columns (for example the largest body rate or wheel speed vector).
+
+    None when the series has no finite sample. Raises
+    :class:`MonteCarloResultsError` for an unknown reduction or column, or a
+    series of several columns without a column."""
+    data = np.asarray(series.data, dtype=float)
+    if data.ndim == 1:
+        data = data[:, None]
+    if reduction == "maximum_magnitude":
+        rows = data[np.all(np.isfinite(data), axis=1)]
+        return float(np.linalg.norm(rows, axis=1).max()) if rows.size else None
+    columns = list(series.columns)
+    if column is None:
+        _require(data.shape[1] == 1, f"series {series.name!r} has the columns {columns}: name one (column)")
+        index = 0
+    else:
+        _require(column in columns, f"series {series.name!r} has no column {column!r}; its columns are {columns}")
+        index = columns.index(column)
+    values = data[:, index]
+    values = values[np.isfinite(values)]
+    if not values.size:
+        return None
+    if reduction == "minimum":
+        return float(values.min())
+    if reduction == "maximum":
+        return float(values.max())
+    if reduction == "mean":
+        return float(values.mean())
+    if reduction == "final":
+        return float(values[-1])
+    raise MonteCarloResultsError(f"unknown reduction {reduction!r}")
+
+
+def custom_outcomes(result: ResultSet, outcomes) -> tuple[dict[str, float], dict[str, str], list[str]]:
+    """(values, units, problems) of the scenario's custom outcomes
+    (``monte_carlo.outcomes``, decision MC-48) for one run's ``result``,
+    keyed ``"<spacecraft>.<name>"``. An outcome whose series the run did not
+    record, or that cannot be reduced, has no value; its problem says why
+    (a requirement on it counts the run "not evaluated")."""
+    values: dict[str, float] = {}
+    units: dict[str, str] = {}
+    problems: list[str] = []
+    for outcome in outcomes:
+        key = f"{outcome.spacecraft}.{outcome.name}"
+        series = result.series.get(f"{outcome.spacecraft}.{outcome.series}")
+        if series is None:
+            problems.append(f"monte_carlo.outcomes {outcome.name!r}: the run recorded no series "
+                            f"{outcome.spacecraft}.{outcome.series}")
+            continue
+        try:
+            value = reduce_series(series, outcome.reduction, outcome.column)
+        except MonteCarloResultsError as exc:
+            problems.append(f"monte_carlo.outcomes {outcome.name!r}: {exc}")
+            continue
+        if value is not None:
+            values[key] = value
+            units[key] = series.units or "-"
+    return values, units, problems
+
+
 def outcome_label(key: str, unit: str) -> str:
     """A run table's column for outcome ``key``: ``"sat-1 lowest altitude
     [km]"`` for ``"sat-1.lowest_altitude"``."""
@@ -581,12 +680,17 @@ FAILED = "failed"  # a thermal run whose draw the model refused (thermal.sweeps.
 
 def _outcome_keys(batch: MonteCarloBatch, spacecraft: str) -> list[str]:
     """The outcome keys of the run's and of ``spacecraft``, in the order
-    of schema.scenario.MONTE_CARLO_OUTCOMES."""
+    of schema.scenario.MONTE_CARLO_OUTCOMES, then the spacecraft's custom
+    outcomes (``monte_carlo.outcomes``, decision MC-48) as the runs first
+    give them."""
     from ..schema.scenario import MONTE_CARLO_OUTCOMES, monte_carlo_outcome_key
 
     found = {key for row in batch.outcomes for key in row}
-    return [key for key in (monte_carlo_outcome_key(spacecraft, outcome) for outcome in MONTE_CARLO_OUTCOMES)
+    keys = [key for key in (monte_carlo_outcome_key(spacecraft, outcome) for outcome in MONTE_CARLO_OUTCOMES)
             if key in found]
+    for row in batch.outcomes:
+        keys += [key for key in row if key.startswith(f"{spacecraft}.") and key not in keys]
+    return keys
 
 
 def run_table(batch: MonteCarloBatch, spacecraft: str | None = None, outcomes: bool = False):

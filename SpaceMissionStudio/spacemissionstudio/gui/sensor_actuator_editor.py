@@ -95,6 +95,7 @@ from ..engine.device_catalog import catalog_entries_for_kind
 from ..schema.scenario import RW_TYPES, THRUSTER_TYPES
 from .field_text import kind_label
 from .feedback import clear_invalid, mark_invalid, show_dialog_error, show_toast
+from .field_paths import tag
 from .inline_form import InlineForm
 from .param_form import ParamForm
 from .theme import on_change, set_role
@@ -577,7 +578,9 @@ class _ItemEditorDialog(QDialog):
         legend.setWordWrap(True)
         set_role(legend, tone="secondary")
         params_column.addWidget(legend)
-        self.param_form = ParamForm()
+        self.param_form = ParamForm(path="params")
+        tag(self.kind_combo, "kind")
+        tag(self.name_edit, "name")
         form_holder = QWidget()
         holder_layout = QVBoxLayout(form_holder)
         holder_layout.setContentsMargins(4, 4, 4, 4)
@@ -799,6 +802,10 @@ class SensorActuatorListWidget(QWidget):
         button_row.addStretch(1)  # buttons at their own width, not a third of a wide page each
         layout.addLayout(button_row)
         self.inline = InlineForm(self.list_widget, self._form_for, self._read_form)
+        # The owner makes this widget the scope of its list (sensors, actuators): Add, Remove and the
+        # list edit the list itself, the form of row n its item [n] (gui.field_paths).
+        for widget in (self.list_widget, self.add_button, self.remove_button):
+            tag(widget, "")
         self.inline.applied.connect(self._on_applied)
         layout.addWidget(self.inline)
 

@@ -940,9 +940,10 @@ class ThermalWidget(QWidget):
         label, unit = parameter_label(path)
         nodes = [n.name for n in points[0].summary]
         # The user's node names as they are ("array +y", not "Array +y"; UI audit B11), each over its
-        # extreme and unit ("min [°C]"), so the table fits the page at 1280 px (2.13.1).
+        # extreme, over its unit: a column is as wide as the node's name, so the table fits beside the
+        # Inspector at 1280 px with Windows' wider text too (2.13.1: "min [°C]" on one line; 2.22.0).
         headers = [units.label(f"Value [{unit}]") if unit else "Value"]
-        headers += [f"{node}\n{end} [°C]" for node in nodes for end in ("min", "max")]
+        headers += [f"{node}\n{end}\n[°C]" for node in nodes for end in ("min", "max")]
         rows = []
         for point in points:
             by_node = {n.name: n for n in point.summary}

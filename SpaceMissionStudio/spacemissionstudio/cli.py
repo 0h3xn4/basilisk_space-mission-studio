@@ -182,7 +182,7 @@ def _write_run_outputs(args, scenario, result, command_summary) -> None:
     and the scenario as run: after loading and migration, as the app saves
     it, so ``spacemissionstudio run`` on it runs the same scenario
     (its hash is the provenance's ``scenario_sha256``)."""
-    from .engine import data_budget, events, run_summary
+    from .engine import data_budget, events, run_summary, trace_export
     from .engine.results import output_path
     from .schema.scenario import scenario_text
 
@@ -211,6 +211,10 @@ def _write_run_outputs(args, scenario, result, command_summary) -> None:
         events_path = events.write_csv(found, args.out_dir / "events.csv", scenario.epoch_utc)
         written.add(Path(events_path).name)
         print(f"  events ({len(found)}): {events_path}")
+    # How each headline number was computed, and what made each series (TR-R1a-23, ICD 5.3.3.11).
+    trace_path = trace_export.write(args.out_dir, result, found, scenario)
+    written.add(trace_path.name)
+    print(f"  traces and lineage: {trace_path}")
 
     # Informational only -- never affects the exit code (see
     # ResultSet.warnings's own docstring: a non-empty list here is a
@@ -226,6 +230,11 @@ def _write_run_outputs(args, scenario, result, command_summary) -> None:
             print(f"  command_summary: {summary_path}")
 
     if getattr(args, "explain", False):
+        from .engine import trace_report
+
+        report_md, report_html = trace_report.write(args.out_dir, result, found, scenario, scenario.name)
+        written.update({report_md.name, report_html.name})
+        print(f"  calculation report: {report_md}, {report_html}")
         print()
         print("Headline figures, and how each was computed:")
         print("\n".join(run_summary.explain_lines(run_summary.summarize(result, found))))
@@ -575,7 +584,8 @@ def _monte_carlo_usage_error(args: argparse.Namespace) -> str:
             return ("--summarize reads the batch in DIR and runs nothing: give no scenario with it (the batch "
                     "records the settings it ran with)")
         named = [flag for flag, value in (("--case", case), ("--out-dir", args.out_dir), ("--runs", args.runs),
-                                          ("--processes", args.processes)) if value is not None]
+                                          ("--processes", args.processes), ("--add-cases", args.add_cases))
+                 if value is not None]
         named += [flag for flag, value in (("--overwrite", args.overwrite), ("--allow-scripts", args.allow_scripts))
                   if value]
         if named:
@@ -584,6 +594,12 @@ def _monte_carlo_usage_error(args: argparse.Namespace) -> str:
         return "give the scenario file, or --summarize DIR to show an earlier batch"
     if case is None and args.out_dir is not None:
         return "--out-dir is where --case writes its run: give --case N with it"
+    if args.add_cases is not None:
+        named = [flag for flag, value in (("--case", case), ("--runs", args.runs)) if value is not None]
+        named += ["--overwrite"] if args.overwrite else []
+        if named:
+            return (f"--add-cases adds cases to the batch in --archive-dir: {', '.join(named)} cannot go with it "
+                    "(the batch has its own number of cases)")
     if case is not None:
         if args.overwrite:
             return "--case runs one case of the batch in --archive-dir and changes nothing there; --overwrite is for a new batch"
@@ -614,6 +630,8 @@ def cmd_monte_carlo(args: argparse.Namespace) -> int:
     if args.case is not None:
         return _monte_carlo_case(args, scenario, file_record)
 
+    if args.add_cases is not None:
+        return _monte_carlo_add_cases(args, scenario, file_record)
     if not scenario.monte_carlo.enabled:
         print("ERROR: scenario.monte_carlo.enabled is false in this scenario file -- "
               "set it true (and configure dispersions) before running Monte Carlo", file=sys.stderr)
@@ -638,6 +656,9 @@ def cmd_monte_carlo(args: argparse.Namespace) -> int:
                   f"monte_carlo.{key} {getattr(scenario.monte_carlo, key)} and is not changed)")
     if mc_config.seed is not None:  # without one, Basilisk's own seeding, as before (decision MC-20)
         print(f"Batch seed: {mc_config.seed} (monte_carlo.seed)")
+    if mc_config.sampling != "random":  # decision MC-52
+        print(f"Sampling: {mc_config.sampling} (monte_carlo.sampling): one run in each stratum of each "
+              "one-number uniform or normal dispersion")
     try:
         failures = run_monte_carlo(scenario, mc_config, args.archive_dir,
                                    allow_scripts=args.allow_scripts, overwrite=args.overwrite,
@@ -663,6 +684,49 @@ def cmd_monte_carlo(args: argparse.Namespace) -> int:
         return 3  # runs failed (ICD-02); 4 in 1.3.1 and earlier, the status of an internal error (audit 3.2)
     print(f"All {mc_config.num_runs} run(s) succeeded.")
     if not_shown:  # the batch ran; its check did not pass (decision MC-10)
+        _print_not_shown(not_shown)
+        return EXIT_CHECK_FAILED
+    return 0
+
+
+def _monte_carlo_add_cases(args: argparse.Namespace, scenario, file_record: dict) -> int:
+    """``monte-carlo SCENARIO --add-cases M``: run M more cases of the batch
+    in ``--archive-dir`` (Monte Carlo plan C3, decision MC-49) and print the
+    bigger batch as after a batch. 1 when the folder holds no batch of this
+    scenario as it is; 3 when the cases cannot run or be written, or runs
+    failed; 5 as after a batch."""
+    try:
+        from .engine.monte_carlo import MonteCarloError, add_cases, batch_case_count
+    except ImportError as exc:
+        print(f"ERROR: Basilisk is not installed/built ({exc}) -- see SpaceMissionStudio/README.md", file=sys.stderr)
+        return 2
+    try:
+        first = batch_case_count(args.archive_dir)
+    except MonteCarloError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    print(f"Adding {args.add_cases} case(s) to the batch of {first} in {args.archive_dir}: cases {first} to "
+          f"{first + args.add_cases - 1}, each with the draws a batch of {first + args.add_cases} gives it...")
+    try:
+        failures = add_cases(scenario, args.archive_dir, args.add_cases, allow_scripts=args.allow_scripts,
+                             scenario_file=file_record, thread_count=args.processes)
+    except MonteCarloError as exc:
+        refused = "another scenario" in str(exc) or "at most" in str(exc)
+        print(f"ERROR: Monte Carlo cases not added: {exc}", file=sys.stderr)
+        return 1 if refused else 3
+    from .engine import monte_carlo_results
+
+    not_shown = []
+    if monte_carlo_results.has_summary(args.archive_dir):
+        batch = monte_carlo_results.load(args.archive_dir)
+        not_shown = _print_batch(batch)
+        if _write_batch_files(args, batch, args.archive_dir, args.csv):
+            return 3
+    if failures:
+        print(f"FAILED runs: {failures}", file=sys.stderr)
+        return 3
+    print(f"All {first + args.add_cases} run(s) succeeded.")
+    if not_shown:
         _print_not_shown(not_shown)
         return EXIT_CHECK_FAILED
     return 0
@@ -852,6 +916,13 @@ def _print_requirements(batch, results) -> None:
           "every requirement):")
     _print_table(monte_carlo_requirements.TABLE_HEADER,
                  monte_carlo_requirements.table_rows(results, len(batch.spacecraft) > 1), left=3)
+    from .engine import monte_carlo_statistics
+
+    headers, rows = monte_carlo_statistics.convergence_table(batch)
+    if rows:  # how the estimate and the bound settle as cases are added (plan C3, decision MC-49)
+        print("  Convergence (the estimate and the bound after part of the cases, in case order; the runs to "
+              "show met assume that no more runs fail):")
+        _print_table(headers, rows, left=1)
 
 
 def _print_node_limits(batch) -> None:
@@ -2820,7 +2891,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--explain", action="store_true",
                        help="after the run, its headline figures (Results > Overview) and its data-handling "
                             "totals, and how each was computed: the series, parameters and constants it came from; "
-                            "each warning is followed by its rule")
+                            "each warning is followed by its rule. With --out-dir, also the calculation report "
+                            "(calculation_report.md and .html) in that folder")
     p_run.add_argument("--save", action="store_true",
                        help="also keep the run in the run store, as the app does, for 'runs' and 'compare'")
     p_run.add_argument("--store", type=Path, default=None,
@@ -2893,6 +2965,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_mc.add_argument("--processes", type=_monte_carlo_processes_arg, default=None, metavar="N",
                       help="use N processes instead of the scenario's monte_carlo.thread_count, for this batch only "
                            "(at most one per CPU is used; the batch's provenance records both)")
+    p_mc.add_argument("--add-cases", type=_monte_carlo_runs_arg, default=None, metavar="M",
+                      help="add M cases to the batch in --archive-dir, which must be of this scenario unchanged: "
+                           "each draws what a batch of the bigger size draws for it (not with --runs, --case or "
+                           "--overwrite)")
     p_mc.add_argument("--summarize", type=Path, default=None, metavar="DIR",
                       help="run nothing: print the batch an earlier run saved in DIR and write its Runs table "
                            "(--csv; default monte_carlo_runs.csv); give no scenario")

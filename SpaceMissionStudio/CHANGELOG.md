@@ -36,6 +36,185 @@ fixes bugs.
   You see whether it gives the same sample and, field by field,
   every message that fed the module at that moment (**Copy JSON** and
   **Export...** include them).
+- **The mass budget explains its figures** (TR-R1b-01). Every figure
+  of a spacecraft's mass budget now carries its calculation trace: each
+  line's growth allowance, in percent and in kilograms, and each total,
+  from the basic dry mass to the launch mass and the headroom to the
+  limit. A line's trace names the field its mass comes from; a total
+  names the figures it adds up, and a line of unknown mass shows up in
+  a note instead of quietly counting as zero.
+- **The power budget explains its figures** (TR-R1b-02). In each system
+  mode, every known figure of the static power budget now has its
+  trace: an item's effective power and its power with the margin, each
+  subsystem's sums, each bus's load through to the power its source
+  must deliver, the mode's totals and the duty-cycle average. Each
+  input points at the field of the `budgets` section it came from or at
+  the figure it was built on. A figure that is unknown still says
+  "unknown" and has no trace; the findings tell you what is missing.
+- **The pointing error budget explains its figures** (TR-R1b-03). For
+  each requirement, the share each contributor enters with, each term's
+  mean and standard deviation, each axis's sums and the requirement's
+  factor, mean, deviation, value, margin and status now carry their
+  trace, in arcsec as the page shows them. A periodic contributor's
+  share shows the window rule with its period and window; a correlated
+  group shows its own sum before the root-sum-square.
+- **Latin hypercube sampling in the Monte Carlo engine** (MC-C5a). A
+  batch can now spread its one-number dispersions (dry mass,
+  coefficients, density scale, propellant load) over a Latin hypercube
+  instead of drawing them at random, so even a small batch covers each
+  range evenly. Pick **Sampling › Latin hypercube** on the Monte Carlo
+  page, or set `monte_carlo.sampling` to `latin_hypercube` (MC-C5b).
+  Files without the setting keep random draws and their hash.
+- **Percentile envelopes for thermal and operations batches** (MC-C4).
+  Next to the mean and its band, Results › Monte Carlo now plots an
+  envelope for each node or profile: the runs' P1, P5, P50, P95 and P99
+  at every step (whatever percentiles the batch shows). It tells you at
+  a glance how the hottest five percent of runs evolve over an orbit.
+- **Grow a Monte Carlo batch, and watch it converge** (MC-C3).
+  `monte-carlo SCENARIO --archive-dir DIR --add-cases 50` adds 50 cases
+  to an existing batch. Each new case draws exactly what it would have
+  drawn in one bigger batch, so you can start small and add runs until
+  a requirement is shown met. The command also prints how each
+  requirement's estimate and bound settle as cases are added, and how
+  many runs it would take to show the requirement met.
+- **Your own Monte Carlo outcomes** (MC-C2). `monte_carlo.outcomes`
+  turns any recorded series of a spacecraft into a per-run number: its
+  minimum, maximum, mean, final value, or the largest length of the
+  vector. Name it, and it shows up in the Runs table and can carry a
+  requirement, for example "the peak wheel speed stays under 600 rad/s".
+  The Monte Carlo page has a **Custom outcomes** list to add, edit and
+  remove them, and a requirement's Outcome list offers each one.
+- **The propellant load and the centre of mass can vary in a Monte Carlo
+  batch** (MC-C1d). `propellant_mass_kg` draws the fuel tank's starting
+  load between empty and full, and `center_of_mass_b_m` moves the hub's
+  centre of mass around its configured place. A new propellant
+  dispersion starts at the tank's own load, so it never empties the tank
+  by surprise.
+- **Reaction wheels get friction and a torque bias in a Monte Carlo
+  batch** (MC-C1c). `wheel_coulomb_friction` sets each wheel's Coulomb
+  friction and `wheel_torque_bias` adds a steady torque to each wheel's
+  command, every wheel with its own draw. The flight software never sees
+  the bias; the wheels feel it and still respect their torque limit.
+- **Thrusters can be stronger, weaker or crooked in a Monte Carlo
+  batch** (MC-C1b). `thruster_force_error` and `thruster_misalignment`
+  give each thruster of a spacecraft its own error, once per run. The
+  force error scales the thrust and the propellant flow together, and the
+  flight software keeps flying on the nominal values, as it would in
+  orbit. The Runs table has a column per thruster.
+- **Burns can miss in a Monte Carlo batch** (MC-C1a). Two new
+  dispersions, `burn_magnitude_error` (a percentage of the commanded
+  delta-V) and `burn_direction_error` (a pointing error in degrees), give
+  every maneuver and Lambert transfer of a spacecraft its own execution
+  error, drawn afresh for each burn the run flies, loops included. The
+  Runs table lists each burn's error, the batch seed reproduces them,
+  and Run This Case flies a case with exactly the errors it had. The
+  scenario file moves to schema version 9; older files open unchanged,
+  and the templates change only in their version line.
+- **Every form widget knows its field** (TR-R1a-18). The generic forms,
+  that is the parameter rows of a device, of the pointing mode and of
+  the control gains, and the form under a device list, now tag each
+  widget with the scenario field it edits, such as
+  `sensors[0].params.noise_std`. Nothing changes on screen yet: the
+  Inspector reads these tags in the next steps, to show a field's unit,
+  default, help and where its value came from. A test changes each
+  tagged widget as you would and checks that the field it names is the
+  one that changed.
+- **The Scenario editor's forms know their fields too** (TR-R1a-19).
+  Every widget on the scenario's pages that changes a value now carries
+  the full path of that value, such as `spacecraft[0].orbit.raan_deg`,
+  `ground_stations[1].min_elevation_deg` or
+  `operations.requests[2].priority`. That covers the scenario and
+  environment pages, the spacecraft and station forms (orbit, devices,
+  pointing, power, links, navigation, thermal model, propellant budget,
+  model analyses), Monte Carlo and Operations. The 3D model editor, the
+  Budgets area and the mission sequence follow in a later step.
+- **The Inspector explains the field you are on** (TR-R1a-20). Click
+  into a value of a scenario form, say a spacecraft's dry mass, and the
+  Inspector adds a sheet for that scenario field: its name as the file
+  writes it, its value and default with the unit, the allowed values or
+  range, the help text from the schema, and the page of the field
+  reference that lists the record. A field outside the scenario still
+  shows its label, value, range and tooltip as before.
+- **The Inspector says where a value came from** (TR-R1a-21). Under the
+  field's sheet, a Source sheet tells its story: whether it came from a
+  preset, a CCSDS or IDM-CIC file or the scenario file, the last saved
+  change to it (when, who, old and new value, and the reason), whether
+  the app computed it (the Sun-synchronous inclination, for one) or you
+  overrode a computed value, and which spacecraft or station it belongs
+  to.
+- **The Inspector follows the number you select** (TR-R1a-22). Select a
+  card on a run's Overview, or any other number that can tell how it
+  was computed, and the Inspector shows that calculation in short: the
+  value with its unit, the equation and the inputs. Press
+  `Ctrl+Shift+I` for the full trace in the Trace panel.
+- **Every run folder says how its numbers were computed** (TR-R1a-23).
+  `spacemissionstudio run --out-dir` now writes `trace.json` next to
+  `provenance.json`: each headline figure with its full trace, what made
+  every series (the Basilisk module, message and field, the task and
+  the rate), and the equations used. Reproduction bundles and the app's
+  saved runs hold it too, and a saved run reads its series' lineage back
+  from it. Older run folders still open; where they lack the file, the
+  lineage is worked out again from the series' names. ICD section
+  5.3.3.11 describes the file and its JSON schema.
+- **The app saves trace.json too** (TR-R1a-24). Results › Plots ›
+  **Export all** now puts `trace.json` beside the plots, their CSV files
+  and `provenance.json`, and the Exports page says so for Export all and
+  the reproduction bundle. The app's saved runs keep it, so a run you
+  open again from Run history shows the lineage it recorded.
+- **A calculation report for a whole run** (TR-R1a-25). **Reports ›
+  Exports › Calculation report...** writes the shown run's figures, each
+  with its equation, inputs and where they came from, plus how every
+  series was made, as `calculation_report.md` and an offline
+  `calculation_report.html` you can open in any browser or attach to a
+  review. `spacemissionstudio run --out-dir DIR --explain` writes the
+  same two files into `DIR`.
+- **The Calculation panel is now the Trace panel, and Help explains the
+  whole chain** (TR-R1a-26). View › Calculation is now **View ›
+  Trace**. Typing "why", "trace", "how computed", "equation", "source"
+  or "provenance" in `Ctrl+K` finds **How was this computed?**. The new
+  page **Help › How SpaceMissionStudio Computes** walks from the
+  scenario through the build and the run to the results, with a link to
+  the model page of each step.
+- **A first nudge towards traces** (TR-R1a-27). The Mission guide on
+  the Scenario page has a sixth step, **Trace**, which explains
+  `Ctrl+Shift+I` and points at one number of the open scenario to try it
+  on: its run length on Results › Overview. After your first run, one
+  toast says "Click any number or plot point to see how it was computed
+  (Ctrl+Shift+I)". It shows once per user; Settings › Appearance › Tips
+  brings it back.
+- **Documents for tracing a number** (TR-R1a-28). A new how-to, [Trace
+  a number](docs/user-manual/trace-a-number.md), walks through tracing a
+  figure, a plot point and a scenario field, and keeping a run's traces.
+  The User Manual has a short "Trace a number" section, the
+  feature-access page lists the Inspector's field and source sheets, the
+  calculation report and `trace.json`, and the definition of done's
+  walkthrough names the new ways in. Timing the walkthrough with five
+  testers is now human action H14.
+- **Every form now knows its fields** (TR-R1a-19b). The 3D model
+  editor (parts, materials, equipment and mounts, stowed poses, the mass
+  budget and the launcher), the Budgets area and the mission sequence
+  editor now tag their widgets with the scenario field they edit, like
+  the Scenario editor's forms already did. So the Inspector can explain
+  a field wherever you edit it.
+
+### Fixed
+
+- **The Inspector beside Run › Thermal has its width at once.** When a
+  thermal analysis has limit events, the Timeline shows its "Thermal
+  limits" filter and its page becomes wider, also while it is hidden.
+  The window took that width only when some other change came, at a
+  random moment, so the Inspector got narrower later and the sweep
+  table could scroll sideways until then. Now the window lays out on
+  the next event.
+- **A plot is drawn at its own height down to 160 px.** A plot view
+  lower than 240 px got a 240 px picture drawn smaller, so its text was
+  smaller than the theme's (Run › Thermal › Heat flows at 1000 x 640:
+  229 px on Windows). Now each plot view, which is never lower than
+  160 px, gets a picture of its own size.
+- **A thermal sweep fits beside the Inspector on Windows too.** Each
+  heading is now the node's name over "min" or "max" over "[°C]", so a
+  column is as wide as the node's name. With "min [°C]" on one line,
+  the table scrolled sideways at 1280 px with Windows' wider text.
 
 ## 2.21.0 (2026-12-08)
 

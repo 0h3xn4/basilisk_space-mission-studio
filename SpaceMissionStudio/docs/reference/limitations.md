@@ -192,6 +192,9 @@ item was checked against Basilisk's own source.
     exports the table that it shows.
   * `--summarize` reads only the batch folder. It does not compare the
     batch with a scenario.
+  * `--add-cases` is on the command line only. The window shows the
+    bigger batch, but has no command to add cases, and no plot of the
+    convergence.
 * **The check that a dispersion contains the value of its spacecraft**
   works only while Monte Carlo is on. It covers only the dry mass and
   the drag and SRP coefficients. It does not check the starting attitude. The

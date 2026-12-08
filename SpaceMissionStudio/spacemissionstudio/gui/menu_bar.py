@@ -84,7 +84,7 @@ MENUS: tuple[tuple[str, tuple[Entry, ...]], ...] = (
                                       "budgets.pointing.add_sensors")), "-",
                 "tools.link_budget", "-", "tools.ccsds_check", "-",
                 "tools.reference_data", "run.check_data", "tools.space_weather_file")),
-    ("&Help", ("help.manual", "help.shortcuts", "-",
+    ("&Help", ("help.manual", "help.how_computes", "help.shortcuts", "-",
                "help.licences", "help.about")),
 )
 

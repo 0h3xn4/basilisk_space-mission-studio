@@ -78,15 +78,19 @@ from ..schema.scenario import (
     MONTE_CARLO_OUTCOME_TITLES,
     MONTE_CARLO_OUTCOME_UNITS,
     MONTE_CARLO_OUTCOMES,
+    MONTE_CARLO_REDUCTIONS,
+    MONTE_CARLO_SAMPLING,
     ORBIT_ELEMENT_SPREAD_KEYS,
     DispersionConfig,
     MonteCarloConfig,
+    MonteCarloOutcomeConfig,
     MonteCarloRequirementConfig,
 )
 from . import units
 from .feedback import report, show_dialog_error, show_toast
 from .field_text import field_title, labelled
 from .theme import set_role
+from .field_paths import scope, tag, tag_fields
 from .inline_form import InlineForm
 from .widgets import ComboBox, EmptyStack, EmptyState, PreciseDoubleSpinBox, SpinBox, finish_form, layout_widgets
 
@@ -111,12 +115,29 @@ _UNITS = {
     "srp_coeff": "radiation-pressure coefficient Cr [-]",
     "density_scale": "a factor on the atmospheric density that every spacecraft's drag reads [-]; 1 is the "
                      "atmosphere model's own density",
+    "burn_magnitude_error": "% of each burn's commanded delta-V, added to it; drawn again for each maneuver and "
+                            "Lambert transfer of the spacecraft",
+    "burn_direction_error": "° of turn about each of the two axes across each burn's commanded direction "
+                            "(1-sigma); drawn again for each maneuver and Lambert transfer of the spacecraft",
+    "thruster_force_error": "% of each thruster's maximum thrust, added to it; each thruster of the spacecraft "
+                            "draws its own, once per run",
+    "thruster_misalignment": "° of turn of each thruster's direction about each of the two axes across it "
+                             "(1-sigma); each thruster of the spacecraft draws its own, once per run",
+    "wheel_coulomb_friction": "N·m of Coulomb friction torque on each reaction wheel (not below 0); each wheel "
+                              "of the spacecraft draws its own, once per run",
+    "wheel_torque_bias": "N·m added to each reaction wheel's commanded torque; each wheel of the spacecraft "
+                         "draws its own, once per run",
+    "propellant_mass_kg": "kg of propellant in the spacecraft's fuel tank at the start, from 0 to the tank's capacity",
+    "center_of_mass_b_m": "m on each axis, added to the hub's configured centre of mass",
 }
 # The unit the mean, standard deviation and bounds fields carry for each
 # quantity (orbit_elements has a field per element, with its own unit).
 _FIELD_UNITS = {
     "dry_mass_kg": "kg", "attitude_sigma_bn": "deg", "inertia_kg_m2": "kg*m^2", "angular_rate_bn_b": "deg/s",
-    "drag_coeff": "-", "srp_coeff": "-", "density_scale": "-",
+    "drag_coeff": "-", "srp_coeff": "-", "density_scale": "-", "burn_magnitude_error": "%",
+    "burn_direction_error": "deg", "thruster_force_error": "%", "thruster_misalignment": "deg",
+    "wheel_coulomb_friction": "N*m", "wheel_torque_bias": "N*m", "propellant_mass_kg": "kg",
+    "center_of_mass_b_m": "m",
 }
 _ELEMENT_LABELS = {
     "semi_major_axis_km": "Semi-major axis [km]",
@@ -138,8 +159,24 @@ DEGREE_BOUND_QUANTITIES = ("attitude_sigma_bn",)
 SCALAR_DISPERSION_QUANTITIES = ("dry_mass_kg", "drag_coeff", "srp_coeff")
 # The atmosphere's density scale starts at the model's own density (decision MC-37).
 NOMINAL_DENSITY_SCALE = 1.0  # [-]
+# What a quantity the user picks starts at, with no spread: the density scale at the model's own
+# density, a burn error at none (decision MC-42).
+START_VALUES = {"density_scale": NOMINAL_DENSITY_SCALE, "burn_magnitude_error": 0.0,  # [-], [%]
+                "burn_direction_error": 0.0, "thruster_force_error": 0.0,  # [deg], [%]
+                "thruster_misalignment": 0.0, "wheel_coulomb_friction": 0.0,  # [deg], [N*m]
+                "wheel_torque_bias": 0.0, "center_of_mass_b_m": 0.0}  # [N*m], [m]
 # What a dispersion of the atmosphere names in place of a spacecraft.
 ATMOSPHERE_OWNER = "atmosphere"
+
+
+def dispersion_nominals(sc) -> dict:
+    """{quantity: the spacecraft's own value} of the quantities a new
+    dispersion starts at: the scalar ones and, with a fuel tank, its load
+    (decision MC-47)."""
+    nominals = {quantity: getattr(sc, quantity) for quantity in SCALAR_DISPERSION_QUANTITIES}
+    if getattr(sc, "fuel_tank", None) is not None:
+        nominals["propellant_mass_kg"] = sc.fuel_tank.propellant_mass_kg  # [kg]
+    return nominals
 
 
 def dispersion_owner(item: DispersionConfig) -> str:
@@ -148,8 +185,11 @@ def dispersion_owner(item: DispersionConfig) -> str:
 
 
 class _DispersionEditorDialog(QDialog):
-    def __init__(self, spacecraft_names: list, item: DispersionConfig | None = None, parent: QWidget | None = None):
+    def __init__(self, spacecraft_names: list, item: DispersionConfig | None = None, parent: QWidget | None = None,
+                 nominals: dict | None = None):
         super().__init__(parent)
+        # {spacecraft: {quantity: its own value}}: what a quantity the user picks starts at (MC-47).
+        self._nominals = dict(nominals or {})
         self.setWindowTitle("Edit dispersion" if item is not None else "New dispersion")
         # (the value shown [deg], the value read [rad]) of each bound read in
         # radians, so a bound not edited is saved exactly as it was read.
@@ -184,8 +224,9 @@ class _DispersionEditorDialog(QDialog):
         self.quantity_combo.setToolTip(
             "Which quantity gets randomized, independently, on each Monte Carlo run – e.g. a "
             "real uncertainty in orbit insertion, mass properties, initial attitude or rate, "
-            "the drag and radiation-pressure coefficients, or the atmospheric density (a scale "
-            "on the density every spacecraft's drag reads, not a spacecraft's own). Every other "
+            "the drag and radiation-pressure coefficients, the atmospheric density (a scale "
+            "on the density every spacecraft's drag reads, not a spacecraft's own), or the "
+            "execution errors of a spacecraft's burns, thrusters and reaction wheels. Every other "
             "dispersion varies independently alongside it. See User Manual, section 10."
         )
         self.quantity_combo.addItems(DISPERSION_QUANTITIES)
@@ -307,9 +348,15 @@ class _DispersionEditorDialog(QDialog):
     def _on_quantity_picked(self, quantity: str) -> None:
         """The density scale, picked by the user, starts at the model's own
         density (1, no spread): the fields of another quantity (a dry mass
-        of 150 kg) would scale the density by 150."""
-        if not self._loading and quantity in ATMOSPHERE_DISPERSION_QUANTITIES:
-            self.start_at(NOMINAL_DENSITY_SCALE)
+        of 150 kg) would scale the density by 150. A burn error starts at no
+        error (:data:`START_VALUES`)."""
+        if self._loading:
+            return
+        own = self._nominals.get(self.spacecraft_combo.currentData(), {}).get(quantity)
+        if quantity == "propellant_mass_kg" and own is not None:  # the tank's own load (decision MC-47)
+            self.start_at(own)
+        elif quantity in START_VALUES:
+            self.start_at(START_VALUES[quantity])
 
     def _refresh_kind_choices(self, quantity: str) -> None:
         current = self.kind_combo.currentText()
@@ -429,6 +476,8 @@ class DispersionListWidget(QWidget):
         self.inline = InlineForm(self.list_widget, self._form_for, lambda form, _row: form.to_dataclass())
         self.inline.applied.connect(self._on_applied)
         layout.addWidget(self.inline)
+        for widget in (self.list_widget, self.add_button, self.remove_button):  # the list itself (gui.field_paths)
+            tag(widget, "")
 
         self.add_button.clicked.connect(self._on_add)
         self.remove_button.clicked.connect(self._on_remove)
@@ -464,7 +513,7 @@ class DispersionListWidget(QWidget):
         """Add a dispersion with the form's defaults and open its form (no
         dialog first, M4b): Remove or Undo take back one not wanted."""
         self.inline.flush()
-        dialog = _DispersionEditorDialog(self._spacecraft_names, parent=self)
+        dialog = _DispersionEditorDialog(self._spacecraft_names, parent=self, nominals=self._nominals)
         nominal = self._nominals.get(dialog.spacecraft_combo.currentData(), {}).get(dialog.quantity_combo.currentText())
         if nominal is not None:
             dialog.start_at(nominal)
@@ -484,7 +533,14 @@ class DispersionListWidget(QWidget):
         self._focus_form()
 
     def _form_for(self, row: int) -> _DispersionEditorDialog:
-        return _DispersionEditorDialog(self._spacecraft_names, item=self._items[row], parent=self)
+        form = _DispersionEditorDialog(self._spacecraft_names, item=self._items[row], parent=self,
+                                       nominals=self._nominals)
+        tag_fields(form, {"spacecraft_combo": "spacecraft", "quantity_combo": "quantity", "kind_combo": "kind",
+                          "bounds_lo_spin": "bounds[0]", "bounds_hi_spin": "bounds[1]", "mean_spin": "mean",
+                          "std_spin": "std_deviation", "angle_std_spin": "angle_std_deg"})
+        for key, spin in form.element_spins.items():
+            tag(spin, f"element_spread.{key}")
+        return form
 
     def _on_applied(self, row: int, item) -> None:
         if not 0 <= row < len(self._items) or item == self._items[row]:
@@ -525,7 +581,8 @@ _LIMIT_KINDS = (("at_least", "At least"), ("at_most", "At most"))
 class _RequirementEditorDialog(QDialog):
     """One requirement's form (shown under the list, :class:`InlineForm`)."""
 
-    def __init__(self, spacecraft_names: list, item: MonteCarloRequirementConfig, parent: QWidget | None = None):
+    def __init__(self, spacecraft_names: list, item: MonteCarloRequirementConfig, parent: QWidget | None = None,
+                 custom_outcomes: tuple = ()):
         super().__init__(parent)
         self.setWindowTitle("Edit requirement")
         layout = QVBoxLayout(self)
@@ -550,8 +607,15 @@ class _RequirementEditorDialog(QDialog):
         for key in MONTE_CARLO_OUTCOMES:
             unit = MONTE_CARLO_OUTCOME_UNITS[key]
             self.outcome_combo.addItem(f"{MONTE_CARLO_OUTCOME_TITLES[key]} [{unit}]", userData=key)
+        for name in custom_outcomes:  # the scenario's own outcomes (Custom outcomes on this page, decision MC-48)
+            if self.outcome_combo.findData(name) < 0:
+                self.outcome_combo.addItem(f"{name} (custom outcome)", userData=name)
         self.outcome_combo.setToolTip("The run's figure the requirement limits: the same as Results › Overview "
                                       "shows for one run. A run that does not record it is not evaluated.")
+        if self.outcome_combo.findData(item.outcome) < 0:
+            # A custom outcome (monte_carlo.outcomes, decision MC-48): kept and shown as such, never replaced by
+            # the first built-in outcome.
+            self.outcome_combo.addItem(f"{item.outcome} (custom outcome)", userData=item.outcome)
         self.outcome_combo.setCurrentIndex(max(0, self.outcome_combo.findData(item.outcome)))
         self.outcome_combo.currentIndexChanged.connect(lambda _index: self._show_unit())
         form.addRow("Outcome", self.outcome_combo)
@@ -656,6 +720,7 @@ class RequirementListWidget(QWidget):
         super().__init__(parent)
         self._items: list = []
         self._spacecraft_names: list = []
+        self._custom_outcomes: list = []
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -665,6 +730,7 @@ class RequirementListWidget(QWidget):
                                       "that do not meet it and bounds the probability.", "Add requirement",
                                       compact=True)
         self.empty_state.button.clicked.connect(self._on_add)
+        tag(self.empty_state.button, "")  # adds to the list (gui.field_paths)
         self.list_stack = EmptyStack(self.list_widget, self.empty_state, fit_rows=True)
         layout.addWidget(self.list_stack)
         button_row = QHBoxLayout()
@@ -679,6 +745,8 @@ class RequirementListWidget(QWidget):
         self.inline = InlineForm(self.list_widget, self._form_for, lambda form, _row: form.to_dataclass())
         self.inline.applied.connect(self._on_applied)
         layout.addWidget(self.inline)
+        for widget in (self.list_widget, self.add_button, self.remove_button):  # the list itself (gui.field_paths)
+            tag(widget, "")
         self.add_button.clicked.connect(self._on_add)
         self.remove_button.clicked.connect(self._on_remove)
         # The empty state's Add stands in for these while there is no requirement (one Add on the page, UI-05).
@@ -722,8 +790,28 @@ class RequirementListWidget(QWidget):
         if self.inline.form is not None:
             self.inline.form.limit_spin.setFocus()
 
+    def set_custom_outcomes(self, names: list) -> None:
+        """The custom outcomes a requirement can limit, besides the built-in ones."""
+        if list(names) == self._custom_outcomes:
+            return
+        self.inline.flush()
+        self._custom_outcomes = list(names)
+        if self.inline.form is not None:
+            self.inline.show_row(self.inline.row)
+
     def _form_for(self, row: int) -> _RequirementEditorDialog:
-        return _RequirementEditorDialog(self._spacecraft_names, self._items[row], parent=self)
+        form = _RequirementEditorDialog(self._spacecraft_names, self._items[row], parent=self,
+                                        custom_outcomes=tuple(self._custom_outcomes))
+        tag_fields(form, {"name_edit": "name", "spacecraft_combo": "spacecraft", "outcome_combo": "outcome",
+                          "confidence_spin": "confidence", "allowed_check": "max_probability",
+                          "allowed_spin": "max_probability"})
+        def retag(*_args) -> None:  # the limit is the bound its kind names
+            for widget in (form.limit_spin, form.limit_kind_combo):
+                tag(widget, form.limit_kind_combo.currentData() or "at_most")
+
+        retag()
+        form.limit_kind_combo.currentIndexChanged.connect(retag)
+        return form
 
     def _on_applied(self, row: int, item) -> None:
         if not 0 <= row < len(self._items) or item == self._items[row]:
@@ -741,6 +829,191 @@ class RequirementListWidget(QWidget):
         self._refresh_list()
         show_toast(self.window(), f"Removed requirement {item.name}", kind="info")
         self.changed.emit()
+
+    def to_list(self) -> list:
+        return list(self._items)
+
+    def from_list(self, items: list) -> None:
+        self.inline.discard()
+        self._items = list(items)
+        self._refresh_list()
+
+
+_SAMPLING_TITLES = {"random": "Random", "latin_hypercube": "Latin hypercube"}
+_REDUCTION_TITLES = {"minimum": "Minimum", "maximum": "Maximum", "mean": "Mean", "final": "Final value",
+                     "maximum_magnitude": "Largest length of the vector"}
+
+
+class _OutcomeEditorDialog(QDialog):
+    """One custom outcome's form (shown under the list, :class:`InlineForm`)."""
+
+    def __init__(self, spacecraft_names: list, item: MonteCarloOutcomeConfig, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.setWindowTitle("Edit outcome")
+        layout = QVBoxLayout(self)
+        form = QFormLayout()
+
+        self.name_edit = QLineEdit(item.name)
+        self.name_edit.setToolTip("The outcome's name in the Runs table and in a requirement: a letter, then "
+                                  "letters, digits and \"_\". Not the name of a built-in outcome.")
+        form.addRow("Name", self.name_edit)
+
+        self.spacecraft_combo = ComboBox()
+        for name in spacecraft_names:
+            self.spacecraft_combo.addItem(name, userData=name)
+        index = self.spacecraft_combo.findData(item.spacecraft)
+        if index < 0:  # renamed or removed since: kept, and shown so (as a requirement's)
+            self.spacecraft_combo.addItem(f"{item.spacecraft} (not found in this scenario)", userData=item.spacecraft)
+            index = self.spacecraft_combo.count() - 1
+        self.spacecraft_combo.setCurrentIndex(index)
+        form.addRow("Spacecraft", self.spacecraft_combo)
+
+        self.series_edit = QLineEdit(item.series)
+        self.series_edit.setToolTip("The recorded series, by its name after the spacecraft's name in Results: "
+                                    "for example rw_speeds, attitude_sigma_BN or body_rate_omega_BN_B. A run "
+                                    "that does not record it has no value.")
+        form.addRow("Series", self.series_edit)
+
+        self.reduction_combo = ComboBox()
+        for key in MONTE_CARLO_REDUCTIONS:
+            self.reduction_combo.addItem(_REDUCTION_TITLES.get(key, key), userData=key)
+        self.reduction_combo.setCurrentIndex(max(0, self.reduction_combo.findData(item.reduction)))
+        self.reduction_combo.setToolTip("How the run's samples become one number. \"Largest length of the "
+                                        "vector\" takes all columns; the others take one column.")
+        form.addRow("Reduction", self.reduction_combo)
+
+        self.column_edit = QLineEdit(item.column or "")
+        self.column_edit.setPlaceholderText(_NOT_SET)
+        self.column_edit.setToolTip("One column of the series, for example x. Needed when the series has several "
+                                    "columns; leave it empty for \"Largest length of the vector\".")
+        form.addRow("Column", self.column_edit)
+        layout.addLayout(form)
+        finish_form(self)
+        self.resize(self.sizeHint())
+
+    def to_dataclass(self) -> MonteCarloOutcomeConfig:
+        """The outcome in the form. The scenario's check refuses a name or
+        a column that does not fit, naming the field."""
+        name = self.name_edit.text().strip()
+        if not name:
+            raise ValueError("an outcome needs a name")
+        column = self.column_edit.text().strip()
+        return MonteCarloOutcomeConfig(name=name, spacecraft=self.spacecraft_combo.currentData(),
+                                       series=self.series_edit.text().strip(),
+                                       reduction=self.reduction_combo.currentData(), column=column or None)
+
+
+def outcome_text(item: MonteCarloOutcomeConfig) -> str:
+    """A custom outcome's line in the list: its name and what it reduces."""
+    how = _REDUCTION_TITLES.get(item.reduction, item.reduction).lower()
+    column = f" (column {item.column})" if item.column else ""
+    return f"{item.name}: {how} of {item.spacecraft}.{item.series}{column}"
+
+
+class OutcomeListWidget(QWidget):
+    """A list of :class:`MonteCarloOutcomeConfig` (the scenario's custom
+    outcomes, decision MC-48), with Add and Remove and the selected
+    outcome's form under it, or its empty state with Add while there is
+    none (as the requirements')."""
+
+    changed = Signal()
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self._items: list = []
+        self._spacecraft_names: list = []
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        self.list_widget = QListWidget()
+        self.empty_state = EmptyState("No custom outcomes", "A custom outcome reduces a recorded series of a "
+                                      "spacecraft to one number per run (its maximum, its final value, ...). The "
+                                      "Runs table shows it, and a requirement can limit it.", "Add outcome",
+                                      compact=True)
+        self.empty_state.button.clicked.connect(self._on_add)
+        tag(self.empty_state.button, "")  # adds to the list (gui.field_paths)
+        self.list_stack = EmptyStack(self.list_widget, self.empty_state, fit_rows=True)
+        layout.addWidget(self.list_stack)
+        button_row = QHBoxLayout()
+        self.add_button = QPushButton("Add")
+        self.add_button.setToolTip("Add a custom outcome of the first spacecraft: its form opens below.")
+        self.remove_button = QPushButton("Remove")
+        button_row.addWidget(self.add_button)
+        button_row.addWidget(self.remove_button)
+        button_row.addStretch(1)
+        layout.addLayout(button_row)
+        self.inline = InlineForm(self.list_widget, self._form_for, lambda form, _row: form.to_dataclass())
+        self.inline.applied.connect(self._on_applied)
+        layout.addWidget(self.inline)
+        for widget in (self.list_widget, self.add_button, self.remove_button):  # the list itself (gui.field_paths)
+            tag(widget, "")
+        self.add_button.clicked.connect(self._on_add)
+        self.remove_button.clicked.connect(self._on_remove)
+        self.list_stack.hide_while_empty(self.add_button, self.remove_button)
+
+    def set_spacecraft_names(self, names: list) -> None:
+        if list(names) == self._spacecraft_names:
+            return
+        self.inline.flush()
+        self._spacecraft_names = list(names)
+        if self.inline.form is not None:
+            self.inline.show_row(self.inline.row)
+
+    def _refresh_list(self) -> None:
+        blocked = self.list_widget.blockSignals(True)
+        try:
+            self.list_widget.clear()
+            for item in self._items:
+                self.list_widget.addItem(QListWidgetItem(outcome_text(item)))
+        finally:
+            self.list_widget.blockSignals(blocked)
+
+    def _on_add(self) -> None:
+        """The largest body rate of the first spacecraft (every run records
+        it); its form opens."""
+        self.inline.flush()
+        if not self._spacecraft_names:
+            report(self, "Not added: this scenario has no spacecraft yet – add one first", kind="warning")
+            return
+        names = {item.name for item in self._items}
+        number = len(self._items) + 1
+        while f"outcome_{number}" in names:
+            number += 1
+        item = MonteCarloOutcomeConfig(name=f"outcome_{number}", spacecraft=self._spacecraft_names[0],
+                                       series="body_rate_omega_BN_B", reduction="maximum_magnitude")
+        self._items.append(item)
+        self._refresh_list()
+        self.list_widget.setCurrentRow(len(self._items) - 1)
+        show_toast(self.window(), f"Added outcome {item.name}: set its series and reduction")
+        self.changed.emit()
+        if self.inline.form is not None:
+            self.inline.form.series_edit.setFocus()
+
+    def _form_for(self, row: int) -> _OutcomeEditorDialog:
+        form = _OutcomeEditorDialog(self._spacecraft_names, self._items[row], parent=self)
+        tag_fields(form, {"name_edit": "name", "spacecraft_combo": "spacecraft", "series_edit": "series",
+                          "reduction_combo": "reduction", "column_edit": "column"})
+        return form
+
+    def _on_applied(self, row: int, item) -> None:
+        if not 0 <= row < len(self._items) or item == self._items[row]:
+            return
+        self._items[row] = item
+        self.list_widget.item(row).setText(outcome_text(item))
+        self.changed.emit()
+
+    def _on_remove(self) -> None:
+        row = self.list_widget.currentRow()
+        if row < 0:
+            return
+        self.inline.discard()
+        item = self._items.pop(row)
+        self._refresh_list()
+        show_toast(self.window(), f"Removed outcome {item.name}", kind="info")
+        self.changed.emit()
+
+    def names(self) -> list:
+        return [item.name for item in self._items]
 
     def to_list(self) -> list:
         return list(self._items)
@@ -816,6 +1089,17 @@ class MonteCarloGroupWidget(QGroupBox):
         self.seed_spin.valueChanged.connect(self.changed)
         form.addRow("Batch seed", self.seed_spin)
 
+        self.sampling_combo = ComboBox()
+        for key in MONTE_CARLO_SAMPLING:
+            self.sampling_combo.addItem(_SAMPLING_TITLES.get(key, key), userData=key)
+        self.sampling_combo.setToolTip(
+            "Random: each run draws each value at random, as Basilisk does. Latin hypercube: the runs share the "
+            "range of each one-number uniform or normal dispersion (dry mass, coefficients, density scale, "
+            "propellant load), one run in each equal part, so a small batch covers each range evenly. The other "
+            "dispersions stay random. Cases cannot be added to a Latin hypercube batch.")
+        self.sampling_combo.currentIndexChanged.connect(lambda _index: self.changed.emit())
+        form.addRow("Sampling", self.sampling_combo)
+
         self.verbose_check = QCheckBox("Verbose")
         self.verbose_check.toggled.connect(self.changed)
         form.addRow(self.verbose_check)
@@ -825,13 +1109,27 @@ class MonteCarloGroupWidget(QGroupBox):
         self.dispersion_list = DispersionListWidget()
         self.dispersion_list.changed.connect(self.changed)
         body.addWidget(self.dispersion_list)
+        body.addWidget(QLabel("Custom outcomes"))
+        self.outcome_list = OutcomeListWidget()
+        self.outcome_list.changed.connect(self._on_outcomes_changed)
+        body.addWidget(self.outcome_list)
         body.addWidget(QLabel("Requirements"))
         self.requirement_list = RequirementListWidget()
         self.requirement_list.changed.connect(self.changed)
         body.addWidget(self.requirement_list)
+        # Each widget's scenario field (gui.field_paths, TR-R1a-19).
+        for path, attribute in self._FIELD_WIDGETS.items():
+            tag(getattr(self, attribute), path)
+        scope(self.dispersion_list, "monte_carlo.dispersions")
+        scope(self.requirement_list, "monte_carlo.requirements")
+        scope(self.outcome_list, "monte_carlo.outcomes")
         self.enabled_check.toggled.connect(self._show_enabled)
         self._show_enabled(self.enabled_check.isChecked())
         finish_form(self)  # units in the fields, optional groups collapse (M4a)
+
+    def _on_outcomes_changed(self) -> None:
+        self.requirement_list.set_custom_outcomes(self.outcome_list.names())
+        self.changed.emit()
 
     def _show_enabled(self, enabled: bool) -> None:
         self.body.setVisible(enabled)
@@ -841,7 +1139,7 @@ class MonteCarloGroupWidget(QGroupBox):
     # Where a MonteCarloConfig field's widget is (a message's field).
     _FIELD_WIDGETS = {"monte_carlo.enabled": "enabled_check", "monte_carlo.num_runs": "num_runs_spin",
                       "monte_carlo.thread_count": "thread_count_spin", "monte_carlo.verbose": "verbose_check",
-                      "monte_carlo.seed": "seed_spin"}
+                      "monte_carlo.seed": "seed_spin", "monte_carlo.sampling": "sampling_combo"}
 
     def field_title(self, code: str) -> str:
         """The form's title for the field ``code`` names ("Monte Carlo:
@@ -854,6 +1152,7 @@ class MonteCarloGroupWidget(QGroupBox):
         return labelled(message, self.field_title)
     def set_spacecraft_names(self, names: list, nominals: dict | None = None) -> None:
         self.dispersion_list.set_spacecraft_names(names, nominals)
+        self.outcome_list.set_spacecraft_names(names)
         self.requirement_list.set_spacecraft_names(names)
 
     def to_dataclass(self) -> MonteCarloConfig:
@@ -867,6 +1166,8 @@ class MonteCarloGroupWidget(QGroupBox):
             verbose=self.verbose_check.isChecked(),
             dispersions=self.dispersion_list.to_list(),
             requirements=self.requirement_list.to_list(),
+            outcomes=self.outcome_list.to_list(),
+            sampling=self.sampling_combo.currentData(),
             seed=None if self.seed_spin.value() < 0 else self.seed_spin.value(),
         )
         config.validate_settings()
@@ -878,5 +1179,8 @@ class MonteCarloGroupWidget(QGroupBox):
         self.thread_count_spin.setValue(config.thread_count)
         self.verbose_check.setChecked(config.verbose)
         self.seed_spin.setValue(-1 if config.seed is None else config.seed)
+        self.sampling_combo.setCurrentIndex(max(0, self.sampling_combo.findData(config.sampling)))
         self.dispersion_list.from_list(config.dispersions)
+        self.outcome_list.from_list(config.outcomes)
+        self.requirement_list.set_custom_outcomes(self.outcome_list.names())
         self.requirement_list.from_list(config.requirements)

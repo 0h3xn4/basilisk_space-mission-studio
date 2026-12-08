@@ -6,86 +6,6 @@
 
 More dispersions and outcomes (`docs/developer/monte-carlo-plan.md` section 6; about 47 hours with the spikes), in the owner's order (MC-36). Each slice starts with its spike; the atmospheric density is done.
 
-- **MC-C1a: Monte Carlo phase C: maneuver execution errors.** About 8
-  hours. After: none. Goal: Spike first (2 h): how the Mission Sequence
-  draws a burn's magnitude and direction error (the Controller cannot
-  reach a command; `docs/developer/monte-carlo-plan.md` section 6, C1).
-  Then the dispersion quantities for impulsive and Lambert burns, with a
-  schema step and migration. Files: `engine/mission_engine.py`,
-  `engine/monte_carlo.py`, `schema/scenario.py`, `schema/migrations.py`.
-  Tests: `tests/test_monte_carlo.py`: drawn errors reach the burn; a
-  batch reproduces with its seed. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated; decisions entries for the spike.
-
-- **MC-C1b: Monte Carlo phase C: thruster force and misalignment.**
-  About 6 hours. After: MC-C1a. Goal: Spike first (1 h): the Basilisk
-  2.12.0 path for each thruster's force and direction. Then the
-  dispersions. Files: `engine/monte_carlo.py`, `schema/scenario.py`.
-  Tests: `tests/test_monte_carlo.py`. Done when: the tests above pass;
-  the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **MC-C1c: Monte Carlo phase C: reaction-wheel friction and bias.**
-  About 6 hours. After: MC-C1b. Goal: Spike first (1 h): the wheel
-  friction and bias paths. Then the dispersions. Files:
-  `engine/monte_carlo.py`, `schema/scenario.py`. Tests:
-  `tests/test_monte_carlo.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **MC-C1d: Monte Carlo phase C: propellant load and centre of mass.**
-  About 6 hours. After: MC-C1c. Goal: Spike first (1 h): the tank's mass
-  and the hub's centre-of-mass paths. Then the dispersions. Files:
-  `engine/monte_carlo.py`, `schema/scenario.py`. Tests:
-  `tests/test_monte_carlo.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **MC-C2: Monte Carlo phase C: custom outcomes.** About 4 hours. After:
-  MC-C1d. Goal: Spike first (30 min). `monte_carlo.outcomes`: any
-  recorded series of a spacecraft with a reduction (minimum, maximum,
-  maximum of the magnitude, final, mean), usable in requirements. Files:
-  `engine/monte_carlo_results.py`, `schema/scenario.py`. Tests:
-  `tests/test_monte_carlo_results.py`. Done when: the tests above pass;
-  the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **MC-C3: Monte Carlo phase C: convergence and more cases.** About 4
-  hours. After: MC-C2. Goal: Spike first (1 h): adding cases when
-  Basilisk numbers cases from 0 (`runInitialConditions`, or a second
-  batch merged by case number). The running estimate and bound against
-  the number of runs; "add M cases". Files: `engine/monte_carlo.py`,
-  `engine/monte_carlo_statistics.py`. Tests:
-  `tests/test_monte_carlo_statistics.py`. Done when: the tests above
-  pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated.
-
-- **MC-C4: Monte Carlo phase C: envelopes over time.** About 3 hours.
-  After: MC-C3. Goal: Spike first (30 min). Percentile bands of a
-  retained series over time (the thermal and operations batches first).
-  Files: `engine/monte_carlo_results.py`, `gui/monte_carlo_*`. Tests:
-  `tests/test_monte_carlo_results.py`. Done when: the tests above pass;
-  the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **MC-C5a: Monte Carlo phase C: other sampling, spike and engine.**
-  About 6 hours. After: MC-C4. Goal: Spike first (2 h): the app draws
-  the values (Latin hypercube) and gives them to Basilisk as initial
-  conditions. Then the engine. Files: `engine/monte_carlo.py`. Tests:
-  `tests/test_monte_carlo.py`: a stratified design covers each stratum
-  once. Done when: the tests above pass; the checks of `CLAUDE.md` pass;
-  golden files unchanged; CHANGELOG and decisions updated.
-
-- **MC-C5b: Monte Carlo phase C: other sampling, schema and app.** About
-  4 hours. After: MC-C5a. Goal: The sampling design in the scenario
-  (schema step) and on the Monte Carlo page; the docs. Files:
-  `schema/scenario.py`, `gui/monte_carlo_*`,
-  `docs/models/monte-carlo-statistics.md`. Tests:
-  `tests/test_migrations.py`; field editability. Done when: the tests
-  above pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated; phase C done.
-
 The transparency slices below come after every item above. They
 follow `docs/developer/transparency-design.md`; no slice needs a choice
 of the owner. A slice runs only when each slice in its "After:" is in
@@ -95,155 +15,12 @@ of the owner. A slice runs only when each slice in its "After:" is in
 
 Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 to TR-8). About 208 hours.
 
-- **TR-R1a-18: Field paths: the generic forms.**
-  About 8 hours. After: none. Goal: `gui/field_paths.py: tag(widget,
-  path)` and `path_of(widget)`. The form builders `inline_form.py` and
-  `param_form.py` tag each widget with its scenario path. Files:
-  `gui/field_paths.py`, `gui/inline_form.py`, `gui/param_form.py`.
-  Tests: `tests/gui/test_field_paths.py`: each tag agrees with the field
-  that `tests/field_probe.py` finds the widget changes. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
-
-- **TR-R1a-19: Field paths: the other forms.**
-  About 8 hours. After: TR-R1a-18. Goal: Tag the widgets of
-  `spacecraft_editor.py`, `orbit_ic_widget.py`,
-  `propagation_setup_dialog.py` and the other hand-made forms. Files:
-  those files. Tests: `tests/gui/test_field_paths.py` over the templates
-  of `test_field_editability.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated; every field that `test_field_editability.py`
-  reaches has a tag.
-
-- **TR-R1a-20: Inspector: unit, default, allowed
-  values, help.** About 8 hours. After: TR-R1a-18. Goal: For a tagged
-  field the Inspector shows a `ValueSheet`: value, unit, default,
-  allowed values or range, the help of `field_help.json`, the docs page.
-  Files: `gui/workspace_panels.py` (`InspectorWidget`),
-  `schema/fields.py`. Tests: `tests/gui/test_inspector.py`: a
-  spacecraft's `dry_mass_kg` shows its unit, default and help. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated.
-
-- **TR-R1a-21: Inspector: source chain.** About 8
-  hours. After: TR-R1a-20. Goal: The source of the value: template,
-  preset, import, edit (the change-history entry), computed or
-  overridden (value mark), project parameter; the parameter or model it
-  belongs to. Files: `gui/workspace_panels.py`, `history.py`,
-  `schema/scenario.py` (value marks). Tests:
-  `tests/gui/test_inspector.py`: an edited field names its history
-  entry; a computed SSO inclination names its value mark. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
-
-- **TR-R1a-22: Inspector follows the selection.**
-  About 6 hours. After: TR-R1a-21, TR-R1a-14. Goal: A number with a
-  trace in Results shows a short trace in the Inspector (value,
-  equation, inputs); the Trace panel stays the full view. Files:
-  `gui/workspace_panels.py`, `gui/trace_affordance.py`. Tests:
-  `tests/gui/test_inspector.py`: a focused card shows its trace. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated.
-
-- **TR-R1a-23: trace.json in the run folder.**
-  About 8 hours. After: TR-R1a-05, TR-R1a-02. Goal:
-  `engine/trace_export.py`: `trace.json` (format 1) with the run
-  summary's traces, every series' lineage and the catalogue entries
-  used, and a JSON schema. `cli.py: _write_run_outputs`, reproduction
-  bundles and `run_store` write and read it; an older run folder without
-  it opens with lineage "not recorded". Files: `engine/trace_export.py`,
-  `cli.py`, `reproduction.py`, `engine/run_store.py`,
-  `compliance/docs/ICD.md`. Tests: `tests/test_trace_export.py`: written
-  by `run --out`, valid against its schema, read back. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated; ICD-03 describes the file;
-  golden files unchanged.
-
-- **TR-R1a-24: trace.json from the app.** About 4
-  hours. After: TR-R1a-23. Goal: The app's run save and **Export all**
-  write `trace.json`; a run opened from disk shows its lineage. Files:
-  `gui/exports_page.py`, `gui/run_worker.py`. Tests:
-  `tests/gui/test_exports_page.py`: Export all writes it. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
-
-- **TR-R1a-25: Calculation report.** About 8 hours.
-  After: TR-R1a-23. Goal: `engine/trace_report.py`: a Markdown and an
-  HTML file (offline, no script) with each figure of the run, its trace
-  and the lineage table of the series. Reports › Exports › **Calculation
-  report**; `spacemissionstudio run --out DIR --explain` writes it too.
-  Files: `engine/trace_report.py`, `gui/exports_page.py`, `cli.py`.
-  Tests: `tests/test_trace_report.py`: every figure of template 01 is in
-  the report with its equation. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated; User Manual names the export.
-
-- **TR-R1a-26: Discoverability: names, keys, help
-  page.** About 8 hours. After: TR-R1a-14. Goal: Ctrl+K finds the action
-  with "why", "trace", "how computed", "equation", "source",
-  "provenance"; Help › **How SpaceMissionStudio computes** (a help page:
-  scenario, build, run, results, with links to `docs/models/`). Files:
-  `gui/main_window.py`, `gui/command_palette.py`, `help/`,
-  `scripts/sync_help.py`. Tests: `tests/gui/test_shell_reachability.py`;
-  `tests/gui/test_help.py`. Done when: the tests above pass; the checks
-  of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-  Built on `feat/trace-panel` (2026-12-01): the palette keywords of View
-  › How Was This Computed?. Added here (decision TR-22): rename View ›
-  Calculation and the dock to Trace, with the four GUI tests that reach
-  it by name logged in `docs/ui/TEST_CHANGES.md`.
-
-- **TR-R1a-27: Discoverability: first use.** About
-  6 hours. After: TR-R1a-26. Goal: The Mission guide lists Trace and
-  names one number of the open template to trace; after the first run,
-  one toast "Click any number or plot point to see how it was computed
-  (Ctrl+Shift+I)", once per user (a setting). The templates'
-  descriptions do not change (design section 9: their hashes stay).
-  Files: `gui/mission_guide.py`, `gui/settings_page.py`. Tests:
-  `tests/gui/test_mission_guide.py`; a toast test that shows it once.
-  Done when: the tests above pass; the checks of `CLAUDE.md` pass;
-  golden files unchanged; CHANGELOG and decisions updated.
-
-- **TR-R1a-28: Documents of R1a.** About 8 hours.
-  After: TR-R1a-22, TR-R1a-25, TR-R1a-27. Goal:
-  `docs/user-manual/trace-a-number.md` (a how-to), the User Manual
-  section, the feature-access page, `docs/models` anchors for the
-  catalogue, the walkthrough of `docs/definition-of-done.md` updated.
-  Files: those documents. Tests: `tests/test_writing_style.py` lists the
-  new page; `tests/gui/test_help.py`. Done when: the tests above pass;
-  the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated; R1a done; the human check of design 5.6 is a human
-  action.
-
 ### Transparency R1b: trace coverage and the deep trace
 
 About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR-3).
 
-- **TR-R1b-01: Mass budget traces.** About 6 hours. After: TR-R1a-02.
-  Goal: Each figure of the mass budget builds a `Trace` from the values
-  it uses (the pattern of `propellant_budget.py`), with catalogue
-  entries. Files: `analyses/mass_budget.py`, `engine/equations.py`.
-  Tests: `tests/test_budgets_mass_and_findings.py`: each figure
-  recomputes from its trace. Done when: the tests above pass; the checks
-  of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-
-- **TR-R1b-02: Power budget traces.** About 6 hours. After: TR-R1a-02.
-  Goal: The same for the power budget. Files:
-  `analyses/power_budget.py`, `engine/equations.py`. Tests:
-  `tests/test_power_budget_reference.py`: each figure recomputes from
-  its trace. Done when: the tests above pass; the checks of `CLAUDE.md`
-  pass; golden files unchanged; CHANGELOG and decisions updated.
-
-- **TR-R1b-03: Pointing budget traces.** About 6 hours. After:
-  TR-R1a-02. Goal: The same for the pointing error budget (each
-  contributor and each requirement's total). Files:
-  `engine/pointing_budget.py`, `engine/equations.py`. Tests:
-  `tests/test_pointing_budget.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R1b-04: Data budget page and the Budgets area.** About 6 hours.
+- **In progress** (branch tr-r1b/budget-traces, 2026-12-07) — the
+  weekly run skips it. **TR-R1b-04: Data budget page and the Budgets area.** About 6 hours.
   After: TR-R1b-01, TR-R1b-02, TR-R1b-03, TR-R1a-14. Goal: The data
   budget page's figures get traces; every number of the Budgets area has
   the action. Files: `engine/data_budget.py`, `gui/budgets_area.py`.
@@ -251,14 +28,16 @@ About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR
   Done when: the tests above pass; the checks of `CLAUDE.md` pass;
   golden files unchanged; CHANGELOG and decisions updated.
 
-- **TR-R1b-05: Thermal summary traces.** About 6 hours. After:
+- **In progress** (branch tr-r1b/budget-traces, 2026-12-07) — the
+  weekly run skips it. **TR-R1b-05: Thermal summary traces.** About 6 hours. After:
   TR-R1a-02. Goal: The thermal summary values (node limits met, extreme
   temperatures, heater power) get traces. Files: `thermal/`. Tests:
   `tests/test_thermal_analysis.py`. Done when: the tests above pass; the
   checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
   decisions updated.
 
-- **TR-R1b-06: Thermal page action.** About 6 hours. After: TR-R1b-05,
+- **In progress** (branch tr-r1b/budget-traces, 2026-12-07) — the
+  weekly run skips it. **TR-R1b-06: Thermal page action.** About 6 hours. After: TR-R1b-05,
   TR-R1a-14. Goal: Every number of the Thermal page has the action.
   Files: `gui/thermal_widget.py`. Tests:
   `tests/gui/test_trace_affordance.py` claims the page. Done when: the
@@ -1134,6 +913,19 @@ About 176 hours. Python overrides only from installed plugins (TR-5).
 
 ## Later
 
+- **Monte Carlo: an envelope for an orbit batch.** MC-C4 (decision
+  MC-50) gives the thermal and operations batches an envelope. The same
+  for an orbit batch's altitude and offsets.
+- **Monte Carlo: add cases and see the convergence in the window.**
+  MC-C3 (decision MC-49) adds `monte-carlo --add-cases` and the
+  convergence on the command line. An "Add cases..." command on Results ›
+  Monte Carlo and a plot of each requirement's estimate and bound
+  against the number of cases.
+- **Monte Carlo custom outcomes: the series from a list.** The Monte
+  Carlo page's Custom outcomes form takes a typed series name (decision
+  MC-48). A list of the series that the spacecraft records, to pick
+  from.
+
 Not for an unattended run: these wait until phase A is done and the
 owner has answered the plan's open questions.
 
@@ -1186,6 +978,70 @@ owner has answered the plan's open questions.
   of a hub's drag and SRP effectors. It stops at the sample and checks
   it within 1e-6 of the series' scale. Templates 01, 07 and 22
   agree to 0.0.
+- **TR-R1a-19b: Field paths: the model editor, Budgets, sequence.** Done
+  on `tr-r1a/field-paths-rest` at `c205a62` (2026-12-07, decision
+  TR-43). The 3D model editor, the Budgets area and the mission sequence
+  carry their paths; LATER is empty. R1a is done.
+- **TR-R1a-28: Documents of R1a.** Done on `tr-r1a/report-and-docs`
+  at `4054ac5` (2026-12-07, decision TR-42). The how-to, the manual
+  section, feature access, the walkthrough; the timing is human action
+  H14. R1a is done except TR-R1a-19b.
+- **TR-R1a-27: Discoverability: first use.** Done on
+  `tr-r1a/report-and-docs` at `e3c2707` (2026-12-07, decision
+  TR-41). The guide's Trace step names the run length; one toast after
+  the first run, once per user.
+- **TR-R1a-26: Discoverability: names, keys, help page.** Done on
+  `tr-r1a/report-and-docs` at `f216935` (2026-12-07, decision
+  TR-40). View > Trace, the palette words, Help > How SpaceMissionStudio
+  Computes.
+- **TR-R1a-25: Calculation report.** Done on
+  `tr-r1a/report-and-docs` at `4bd9599` (2026-12-07, decision
+  TR-39). Markdown and offline HTML; run --explain and Reports > Exports
+  write it.
+- **TR-R1a-24: trace.json from the app.** Done on
+  `tr-r1a/report-and-docs` at `f732fe8` (2026-12-07, decision
+  TR-38). Export all writes it; the Exports page names it; a saved run
+  keeps its lineage.
+- **TR-R1a-23: trace.json in the run folder.** Done on
+  `tr-r1a/inspector-and-report` at `e1e8f82` (2026-12-07, decision
+  TR-37). run --out-dir, the bundle and the run store write it; ICD
+  5.3.3.11 describes it.
+- **TR-R1a-22: Inspector follows the selection.** Done on
+  `tr-r1a/inspector-and-report` at `751c5fc` (2026-12-07, decision
+  TR-36). A selected number shows its value, equation and inputs;
+  Ctrl+Shift+I opens the full trace.
+- **TR-R1a-21: Inspector: source chain.** Done on
+  `tr-r1a/inspector-and-report` at `45b5109` (2026-12-07, decision
+  TR-35). Origin (preset, import or file), the newest history entry, the
+  value mark and the owner; no project-parameter step.
+- **TR-R1a-20: Inspector: unit, default, allowed values, help.** Done on
+  `tr-r1a/inspector-and-report` at `e32baba` (2026-12-07, decision
+  TR-34). A tagged field's sheet: value, unit, default, allowed values,
+  help and the field reference's section.
+- **TR-R1a-19: Field paths: the other forms.** Done on
+  `tr-r1a/inspector-and-report` at `18435f3` (2026-12-07, decision
+  TR-33). The Scenario editor's forms carry full paths; the 3D model
+  editor, the Budgets area and the mission sequence editor moved to
+  TR-R1a-19b.
+- **TR-R1a-18: Field paths: the generic forms.** Done on
+  `tr-r1a/inspector-and-report` at `20da07f` (2026-12-07, decision
+  TR-32). `ParamForm` and `InlineForm` tag each widget with its path;
+  the spacecraft's scope and the hand-made forms come with TR-R1a-19.
+- **TR-R1b-03: Pointing budget traces.** Done on `tr-r1b/budget-traces`
+  at `48b332172` (2026-12-07, decision TR-52). Each contributor's share, each
+  term, each axis's sums and each requirement's total have a trace in
+  `PointingBudget.traces`, in arcsec; the test computes each figure
+  again from its trace.
+- **TR-R1b-02: Power budget traces.** Done on `tr-r1b/budget-traces` at
+  `ebc7e523e` (2026-12-07, decision TR-51). Each known figure of each system
+  mode (items, subsystems, buses, totals, the duty-cycle average) has a
+  trace in `PowerBudget.traces`; the test computes each figure again
+  from its trace.
+- **TR-R1b-01: Mass budget traces.** Done on `tr-r1b/budget-traces` at
+  `e4eb8bb` (2026-12-07, decision TR-50). Each line's growth allowance
+  (percent and kilograms) and each total have a trace in
+  `MassBudget.traces`; the test computes each figure again from its
+  trace.
 - **PROJ-04: Project file: in the app.** Done on
   `feat/proj-04-in-app` at `76cebc5` (2026-12-07, decisions PROJ-14 to
   PROJ-17). File › Export Project... (a check box for the last runs, off
@@ -1253,6 +1109,47 @@ owner has answered the plan's open questions.
   **Export...** writes the Copy JSON record (the trace and the series'
   lineage) to a `.json` file in a worker; Back is at the top of the
   panel.
+- **MC-C5b: Monte Carlo phase C: other sampling, schema and app.** Done
+  on `feat/mc-phase-c` at `7dae585` (2026-12-07, decision MC-52).
+  `monte_carlo.sampling` (schema 9, saved only when set), Sampling on
+  the Monte Carlo page. Phase C done. Golden files unchanged.
+- **MC-C5a: Monte Carlo phase C: other sampling, spike and engine.**
+  Done on `feat/mc-phase-c` at `5f128a4` (2026-12-07, decision MC-51).
+  A Latin hypercube gives the one-number uniform and normal dispersions
+  their values (`run_monte_carlo(..., sampling="latin_hypercube")`).
+  Golden files unchanged.
+- **MC-C4: Monte Carlo phase C: envelopes over time.** Done on
+  `feat/mc-phase-c` at `6c025ea` (2026-12-07, decision MC-50). A
+  thermal node and an operations profile have an `.envelope` series:
+  the runs' percentiles at each sample. Golden files unchanged.
+- **MC-C3: Monte Carlo phase C: convergence and more cases.** Done on
+  `feat/mc-phase-c` at `b404b6d` (2026-12-07, decision MC-49).
+  `monte-carlo --add-cases M` adds cases N to N + M - 1, each with its
+  own draws; the command line prints each requirement's convergence and
+  the runs to show it met. Golden files unchanged.
+- **MC-C1d: Monte Carlo phase C: propellant load and centre of mass.**
+  Done on `feat/mc-phase-c` at `ec45813` (2026-12-07, decision MC-47).
+  `propellant_mass_kg` sets the fuel tank's starting load;
+  `center_of_mass_b_m` offsets the hub's centre of mass. Golden files
+  unchanged.
+- **MC-C2: Monte Carlo phase C: custom outcomes.** Done on
+  `feat/mc-phase-c` at `ec45813` (2026-12-07, decision MC-48).
+  `monte_carlo.outcomes` reduces a recorded series to a per-run number,
+  usable in requirements. Golden files unchanged.
+- **MC-C1c: Monte Carlo phase C: reaction-wheel friction and bias.** Done
+  on `feat/mc-phase-c` at `c1541ad` (2026-12-07, decision MC-46).
+  `wheel_coulomb_friction` sets each wheel's `fCoulomb`;
+  `wheel_torque_bias` adds a torque to its command
+  (`engine/wheel_torque_bias.py`). Golden files unchanged.
+- **MC-C1b: Monte Carlo phase C: thruster force and misalignment.** Done
+  on `feat/mc-phase-c` at `118c895` (2026-12-07, decision MC-45).
+  `thruster_force_error` scales each thruster's `MaxThrust`;
+  `thruster_misalignment` turns its direction. Golden files unchanged.
+- **MC-C1a: Monte Carlo phase C: maneuver execution errors.** Done on
+  `feat/mc-phase-c` at `712de8b` (2026-12-07, decisions MC-42 to MC-44).
+  `burn_magnitude_error` and `burn_direction_error` act on each executed
+  maneuver and Lambert transfer; the Mission Sequence draws them from a
+  seed per run. Schema 9; golden files unchanged.
 - **PROJ-03: Project file: command line and ICD.** Done on `develop` at
   `06c989a` (2026-12-07, decisions PROJ-12 and PROJ-13).
   `spacemissionstudio project export` and `project import`; the ICD's

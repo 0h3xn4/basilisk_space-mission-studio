@@ -30,7 +30,7 @@ run a scenario headlessly and export results to CSV
 | `--oem-interpolation {hermite,lagrange}` | interpolation the OEM suggests, degree 7 (GMAT reads only lagrange) |
 | `--allow-scripts` | run the scenario's script_block commands (unrestricted Python: only for files you trust and have read) |
 | `--bundle` | also make --out-dir a reproduction bundle: copies of the files the scenario refers to and the space-weather files read, listed in bundle.json |
-| `--explain` | after the run, its headline figures (Results > Overview) and its data-handling totals, and how each was computed: the series, parameters and constants it came from; each warning is followed by its rule |
+| `--explain` | after the run, its headline figures (Results > Overview) and its data-handling totals, and how each was computed: the series, parameters and constants it came from; each warning is followed by its rule. With --out-dir, also the calculation report (calculation_report.md and .html) in that folder |
 | `--save` | also keep the run in the run store, as the app does, for 'runs' and 'compare' |
 | `--store` | the run store's folder (default: ~/.spacemissionstudio/runs, the app's) |
 
@@ -89,6 +89,7 @@ run a Monte Carlo batch and archive retained results
 | `--out-dir` | with --case: the directory to write the case's results to, as 'run --out-dir' (default: results) |
 | `--runs` | run N cases instead of the scenario's monte_carlo.num_runs, for this batch only (the file is not changed; the batch's provenance records both) |
 | `--processes` | use N processes instead of the scenario's monte_carlo.thread_count, for this batch only (at most one per CPU is used; the batch's provenance records both) |
+| `--add-cases` | add M cases to the batch in --archive-dir, which must be of this scenario unchanged: each draws what a batch of the bigger size draws for it (not with --runs, --case or --overwrite) |
 | `--summarize` | run nothing: print the batch an earlier run saved in DIR and write its Runs table (--csv; default monte_carlo_runs.csv); give no scenario |
 | `--csv` | write the batch's Runs table (its first spacecraft's) as CSV to FILE, with FILE.provenance.json beside it |
 | `--report` | write the batch report to FILE: JSON for a .json file, Markdown for a .md file (the settings, dispersions, requirements, outcome statistics, sensitivity, crashed runs and provenance) |

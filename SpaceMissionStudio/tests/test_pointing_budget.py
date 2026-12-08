@@ -596,6 +596,144 @@ def test_a_gyroscope_without_a_rate_noise_stays_tbd_with_a_time_between_fixes():
     assert gyro.spread_arcsec["x"].placeholder and "gyro_noise_rad_s is not given" in gyro.spread_arcsec["x"].source
 
 
+# -- the traces (TR-R1b-03) -----------------------------------------------------------------------------------------
+
+def _pointing_recomputed(trace):
+    """A pointing figure from its trace's inputs alone, by its catalogue entry."""
+    from spacemissionstudio.engine import equations
+
+    entry = trace.equation_id
+    assert entry in equations.EQUATIONS, trace.quantity
+    values = [q.value for q in trace.inputs]
+    if entry == "pointing.share_table":
+        return trace.input("s_table")
+    if entry in ("pointing.share_mean_window", "pointing.share_relative_window", "pointing.share_change_window"):
+        ratio = trace.input("t") / trace.input("T")
+        assert trace.input("r") == pytest.approx(ratio, rel=1e-15)
+        if entry == "pointing.share_mean_window":
+            return min(1.0, 1.0 / (math.pi * ratio))
+        if entry == "pointing.share_change_window":
+            return 2.0 * min(1.0, 1.0 / (math.pi * ratio))
+        return pb.relative_share(ratio)
+    if entry == "pointing.term_mean":
+        return trace.input("s") * trace.input("mu")
+    if entry == "pointing.term_std":
+        return trace.input("s") * trace.input("w") * trace.input("f")
+    if entry in ("pointing.sum_means", "pointing.group_sum"):
+        return math.fsum(values)
+    if entry == "pointing.root_sum_square":
+        return math.sqrt(math.fsum(v * v for v in values))
+    if entry == "pointing.normal_factor":
+        return pb.NormalDist().inv_cdf(0.5 + trace.input("P") / 2.0)
+    if entry == "pointing.cone_factor":
+        return math.sqrt(-2.0 * math.log1p(-trace.input("P")))
+    if entry == "pointing.axis_mean":
+        return abs(values[0])
+    if entry == "pointing.cone_mean":
+        return math.hypot(*values)
+    if entry == "pointing.axis_std":
+        return values[0]
+    if entry == "pointing.cone_std":
+        return max(values)
+    if entry == "pointing.value":
+        return trace.input("m") + trace.input("k") * trace.input("sigma")
+    if entry == "pointing.margin":
+        return trace.input("L") - trace.input("v")
+    if entry == "pointing.status":
+        return pb.MET if trace.input("M") >= 0.0 else pb.NOT_MET
+    raise AssertionError(f"{trace.quantity}: no check for {entry}")
+
+
+def _traced_pointing():
+    """A section that reaches every rule: a bias, a random contributor, a
+    periodic one in each index (with a stability time for relative), a
+    correlated group, an axis and a line-of-sight requirement, one not
+    met."""
+    pointing = json.loads(json.dumps(_POINTING))
+    pointing["contributors"] += [
+        {"name": "wheel jitter", "behaviour": "periodic", "distribution": "sinusoidal", "period_s": fx.sourced(100.0),
+         "mean_arcsec": {"x": fx.sourced(1.0)}, "spread_arcsec": {"x": fx.sourced(4.0), "y": fx.sourced(4.0)},
+         "group": "structure"},
+        {"name": "thermal bending", "behaviour": "drift", "distribution": "uniform",
+         "spread_arcsec": {"x": fx.sourced(3.0), "y": fx.sourced(2.0)}, "group": "structure"},
+    ]
+    for index in ("mean", "relative", "drift", "reproducibility"):
+        pointing["requirements"].append(
+            {"name": f"{index} x", "index": index, "limit_arcsec": fx.sourced(5.0), "probability": fx.sourced(0.99),
+             "window_s": fx.sourced(50.0), **({"stability_s": fx.sourced(20.0)} if index == "relative" else {})})
+    return pb.pointing_budget(_section_with_pointing(pointing).spacecraft[0])
+
+
+def _pointing_figures(budget) -> dict:
+    """Every figure the page shows (and the sums it is built from), by key; None: TBD."""
+    figures = {}
+    for r in budget.results:
+        for t in r.terms:
+            figures[f"{r.requirement}/term/{t.contributor}/share"] = t.share
+            figures[f"{r.requirement}/term/{t.contributor}/{t.axis}/mean"] = _arcsec(t.mean_rad)
+            figures[f"{r.requirement}/term/{t.contributor}/{t.axis}/std"] = _arcsec(t.std_rad)
+        for s in r.sums:
+            figures[f"{r.requirement}/axis/{s.axis}/mean"] = _arcsec(s.mean_rad)
+            figures[f"{r.requirement}/axis/{s.axis}/std"] = _arcsec(s.std_rad)
+        for key, value in (("factor", r.factor), ("mean", _arcsec(r.mean_rad)), ("std", _arcsec(r.std_rad)),
+                           ("value", _arcsec(r.value_rad)), ("margin", _arcsec(r.margin_rad))):
+            figures[f"{r.requirement}/{key}"] = value
+        figures[f"{r.requirement}/status"] = r.status if r.margin_rad is not None else None
+    return figures
+
+
+def test_every_pointing_figure_is_recomputed_from_its_trace():
+    """TR-R1b-03: each contributor's share, each term's mean and standard
+    deviation, each axis's sums and each requirement's factor, mean,
+    deviation, value, margin and status have a trace whose value is the
+    figure (in arcsec, as the rows), and the trace's equation gives it
+    again from the trace's inputs alone. A TBD figure has no trace."""
+    budget = _traced_pointing()
+    figures = {key: value for key, value in _pointing_figures(budget).items() if value is not None}
+    traces = budget.traces
+    groups = {key for key in traces if "/group/" in key}
+    assert groups  # the correlated group's sums, the steps of the root-sum-square
+    assert set(traces) - groups == set(figures)
+    assert {r["status"] for r in budget.rows()} >= {pb.MET, pb.NOT_MET}
+    reached = set()
+    for key, trace in traces.items():
+        assert trace.id == f"pointing/{budget.spacecraft}/{key}"
+        if key in figures:
+            assert trace.value == figures[key], key
+        expected = _pointing_recomputed(trace)
+        if isinstance(expected, str):
+            assert trace.value == expected, key
+        else:
+            assert trace.value == pytest.approx(expected, rel=1e-12, abs=1e-12), key
+        assert trace.code.module == "spacemissionstudio.engine.pointing_budget", key
+        reached.add(trace.equation_id)
+    from spacemissionstudio.engine import equations
+
+    assert reached == {entry for entry in equations.EQUATIONS if entry.startswith("pointing.")}
+
+
+def test_the_pointing_traces_name_their_fields_and_traces():
+    """An input names its field of ``budgets.pointing`` (which the app can
+    open) or another trace of the budget; a TBD figure has no trace."""
+    budget = _traced_pointing()
+    ids = {trace.id for trace in budget.traces.values()}
+    for trace in budget.traces.values():
+        for quantity in trace.inputs:
+            if quantity.source.startswith("trace: "):
+                assert quantity.source[len("trace: "):] in ids, (trace.id, quantity.source)
+            elif not quantity.source.startswith("constant: ") and not quantity.source.startswith("computed: "):
+                assert quantity.link is not None and quantity.link.kind == "field", (trace.id, quantity.source)
+    plain = pb.pointing_budget(_section_with_pointing(json.loads(json.dumps(_POINTING))).spacecraft[0])
+    value = plain.traces["APE x/value"]
+    assert [q.symbol for q in value.inputs] == ["m", "k", "sigma"]
+    assert value.value == pytest.approx(29.59963985, rel=1e-9)  # the hand value above
+    assert plain.traces["APE x/margin"].inputs[0].source == \
+        "scenario: budgets.pointing.requirements[APE x].limit_arcsec"
+    pointing = json.loads(json.dumps(_POINTING))
+    pointing["requirements"][0]["limit_arcsec"] = fx.sourced(None, "TBD")
+    tbd = pb.pointing_budget(_section_with_pointing(pointing).spacecraft[0])
+    assert "APE x/value" in tbd.traces and "APE x/margin" not in tbd.traces and "APE x/status" not in tbd.traces
+
 # -- the indices measured from a run (scope C, PE-27 to PE-33) -------------------------------------------------
 
 def _run(errors_arcsec, spacecraft="sc", suffix="plan.pointing_error_deg", step_s=1.0):

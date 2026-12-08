@@ -234,7 +234,7 @@ Where to see the traces:
 - `budget --explain` prints every trace, and `budget --out` writes them.
 - In the app, select a row on **Budgets › Propellant** and click **Show
   calculation**. With no row selected, it shows the total.
-- The **Calculation** panel shows the trace, with **Open** to each number
+- The **Trace** panel shows the trace, with **Open** to each number
   that it is built from.
 - `tests/test_trace.py` computes every number again from the inputs of
   its trace alone. The exceptions are the re-entry burn and the drag

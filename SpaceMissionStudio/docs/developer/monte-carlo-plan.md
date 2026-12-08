@@ -487,13 +487,299 @@ Controller's path is `get_density_scale().scale`. No change to Basilisk.
   and third of three runs each; the first includes the start-up. A batch without
   the quantity does not build the module.
 
+### 6.2 C1 maneuver execution error spike (2026-12-07)
+
+The second item of C1 by the owner's order (MC-36). The spike read the
+code of the app and of the installed Basilisk 2.12.0 wheel before any
+design. Decisions: MC-42 to MC-44.
+
+**How the Mission Sequence burns** (`engine/mission_engine.py`). A
+`maneuver` reads the hub's position and velocity state objects. It turns
+`delta_v_m_s` into the inertial frame (from inertial, VNB or RTN). Then
+it adds that delta-V to the velocity state.
+
+A `lambert_transfer` solves
+the delta-V from the true state in a small separate simulation
+(`lambertPlanner`, `lambertSolver`, `lambertValidator`). It sets the
+velocity the same way. Both burn at once, between two
+`propagate` commands. A burn can be in an `if` or a `while`, so a run can
+execute a different number of burns.
+
+**What the Controller can reach.** `Controller.SimulationExecutor`
+(Basilisk 2.12.0) first calls the creation function. Then it draws the
+`RNGSeed` of each model in a task that has one
+(`random.randint(0, 2**32 - 1)`). Then it draws each dispersion
+(`generateString`) in the order they were added. It writes all draws to
+`run<N>.json`.
+
+It sets each one on the simulation object through a path
+of attributes, indices and zero-argument calls (`applyModification`).
+It sets the values once, before the execution function starts.
+
+A command of the Mission Sequence
+is not on that path, and the number of burns is not known before the
+run.
+
+**The options.**
+
+| Option | Per burn | Loops | In `run<N>.json` | Verdict |
+|---|---|---|---|---|
+| The Controller draws one error per spacecraft, the same for each burn | no | yes | yes | a fixed bias only, not an execution error |
+| The Controller draws an error for each burn command of the file | yes | no: a burn in a `while` runs several times | yes | breaks on loops |
+| The Controller draws a seed per run; the Mission Sequence draws each executed burn's error from it | yes | yes | the seed | **chosen** (MC-42) |
+| A model with `RNGSeed` in a task, seeded by `setShouldDisperseSeeds` | yes | yes | the seed | one more seed among the models' seeds moves the seeds of the models drawn after it, so adding the error would change the other draws of the batch |
+
+**The chosen design.** `engine/burn_errors.py`: one `BurnErrors` per
+spacecraft with a burn error, attached as `sim.get_burn_errors_<name>()`
+and as `service.burn_errors`. The Controller draws `magnitude_seed` and
+`direction_seed` with `_BurnErrorSeed` (one `random.randint`, as a
+model's `RNGSeed`). `MissionEngine` passes each burn's inertial delta-V
+through `executed_delta_v`, which asks the spacecraft's `BurnErrors`, when
+there is one, for the next draw. Each executed burn is recorded; the
+retention function keeps the drawn errors with the outcomes, and the
+batch summary shows them as drawn values. No change to Basilisk.
+
+**Measured here** (Linux container, tests in `tests/test_monte_carlo.py`).
+- The magnitude error of one batch can only be +10 %. Its run agrees
+  with a plain run with an 11 m/s burn in place of 10 m/s to 1e-6 m at
+  every kept sample. Without the error the two runs are 59.8 m apart
+  after a minute.
+- A Lambert transfer with +10 % and a direction error executes 1.1 times
+  the solved delta-V, turned by the recorded angle.
+- The same batch seed gives the same errors and positions; another seed
+  gives other errors; each case runs again to 1e-6 m.
+
+### 6.3 C1 thruster force and misalignment spike (2026-12-07)
+
+The third item of C1 (MC-36), backlog item MC-C1b. Decision: MC-45.
+
+**How the app builds thrusters** (`engine/service.py`, `engine/fsw.py`
+`build_thrusters`). A spacecraft with `thruster` actuators and a flight
+software mode gets one `ThrusterDynamicEffector`. Without reaction
+wheels, the thrusters control the attitude (`thrForceMapping`,
+`thrFiringSchmitt`); with wheels, they fly only with `momentum_dumping`.
+`simIncludeThruster.thrusterFactory` makes one `THRSimConfig` per
+actuator, in actuator order, and `addToSpacecraft` adds them to the
+effector. The flight software's `THRArrayConfigMsg` is a copy, made from
+the factory at build time.
+
+**The Basilisk 2.12.0 path.** The effector keeps `thrusterData`, a
+vector of `shared_ptr<THRSimConfig>`: the factory's own objects, not
+copies. The Controller sets
+`get_thrusters_<name>().thrusterData[i].MaxThrust` and `.thrDir_B`
+before the run. So these are the values that fly (checked: a value set through the Controller's path reads back from
+the effector and from the factory). In `ComputeForceTorque` the force of
+thruster i is `MaxThrust * ThrustFactor * thrustBlowDownFactor * (1 +
+thrusterMagDisp)` along `thrDir_B`; the mass flow of the fuel tank
+(`computeStateContribution`) is `MaxThrust * ... / (g0 * steadyIsp)`,
+without `thrusterMagDisp`.
+
+**The options.**
+
+| Option | Force | Mass flow | Verdict |
+|---|---|---|---|
+| `thrusterMagDisp` (Basilisk's own field) | scaled | not scaled: the specific impulse changes with the error | rejected: a thrust error with a free gain of propellant |
+| `MaxThrust` times `1 + e / 100` | scaled | scaled: the specific impulse is kept | **chosen** |
+| `NormalThrusterUnitDirectionVectorDispersion` for the direction | turned | — | rejected: its turn axis comes from `np.random.random(3)`, the positive octant only |
+| The nominal direction turned about the two axes across it | turned | — | **chosen**, as the burn direction error (MC-42) |
+
+A thruster with `thrBlowDownCoeff` has a thrust from the tank pressure:
+`thrustBlowDownFactor` is that thrust over `MaxThrust`, so a scaled
+`MaxThrust` cancels out. Such a thruster is refused for a force error.
+
+### 6.4 C1 reaction-wheel friction and bias spike (2026-12-07)
+
+The fourth item of C1 (MC-36), backlog item MC-C1c. Decision: MC-46.
+
+**How the app builds wheels** (`engine/fsw.py` `build_reaction_wheels`).
+A spacecraft with `reaction_wheel` actuators and a flight software mode
+gets one `ReactionWheelStateEffector`, built by
+`simIncludeRW.rwFactory`, wheels in actuator order. `rwMotorTorque` turns
+the control torque into one torque per wheel (`ArrayMotorTorqueMsg`) and
+the effector reads it at `rwMotorCmdInMsg`; with magnetic momentum
+management, `mtbMomentumManagement` writes that command instead.
+
+**The friction path.** `RWConfigPayload` has `fCoulomb` [N*m],
+`fStatic`, `betaStatic` and `cViscous`. The effector keeps
+`ReactionWheelData`, a vector of `shared_ptr<RWConfigPayload>`: the
+factory's own objects. The Controller's path
+`get_wheels_<name>().ReactionWheelData[i].fCoulomb` sets the value that
+flies (checked by a script, as for the thrusters). The flight software's
+`RWArrayConfigMsg` holds no friction.
+
+**The bias path.** `RWConfigPayload` has no bias on the motor torque. A
+small Python module, `engine/wheel_torque_bias.py`, runs at priority 21,
+immediately before the wheel effector at 20. It reads the command and
+writes a copy with a constant torque added per wheel. The effector reads
+the copy.
+
+In a step, the effector runs before the flight software. So it
+read the command of the previous step before, and it reads that command
+plus the bias now: the timing does not change.
+
+A first version changed
+the reader's payload in place: the reader returns the command message's
+own payload, so the flight software's command itself became biased. The
+module now writes a new payload; a test checks that the command stays
+unbiased.
+
+**What is not dispersed.** The static (Stribeck) and the viscous
+friction: the Coulomb friction is the term every wheel has, and the other
+two are zero in every template.
+
+### 6.5 C1 propellant load and centre of mass spike (2026-12-07)
+
+The fifth and last item of C1 (MC-36), backlog item MC-C1d. Decision:
+MC-47.
+
+**The tank's mass.** `engine/fsw.py` `build_fuel_tank` builds
+Basilisk's `fuelTank.FuelTank` only for a spacecraft with a `fuel_tank`
+whose thrusters fly. Its `FuelTankModelUniformBurn` has the configured
+load as `propMassInit`. The tank registers its mass state from
+`propMassInit` when the run starts. So a value that the Controller sets
+before the run is the starting load. `FuelTank` has no accessor for its
+model, and a SWIG proxy takes no new attribute.
+
+So `build_fuel_tank`
+gives the model to the caller (`models=`), and the service keeps it on
+the handle of the spacecraft. The station-keeping and
+constant-thrust propellant is a number in the app's own controllers
+(`engine/orbit_maintenance`), not a Basilisk tank; it is not dispersed.
+
+**The hub's centre of mass.** The service sets `hub.r_BcB_B` from
+`center_of_mass_b_m`. The Controller sets the same attribute before the
+run. The flight software's vehicle configuration (`VehicleConfigMsg`)
+holds only the inertia, so the flight software does not change.
+
+### 6.6 C2 custom outcomes spike (2026-12-07)
+
+Backlog item MC-C2. Decision: MC-48.
+
+**What a run records.** A run's `ResultSet` holds every series the run
+recorded, named `"<spacecraft>.<series>"` with its columns and unit (for
+example `sat-1.rw_speeds`, columns per wheel, rad/s). The batch keeps,
+per run, only the outcomes: `_execute_sim` computes them from the
+`ResultSet` (`run_outcomes`), and the retention function hands them to
+the Controller. A requirement is judged on those per-run numbers
+(`engine/monte_carlo_requirements.py`), with the unit from the built-in
+outcome table.
+
+**The design.** `monte_carlo.outcomes` names a series and a reduction;
+`run_outcomes` adds each custom outcome the run can give, keyed
+`"<spacecraft>.<name>"` like the built-in ones, with the unit of its
+series. The per-run outcome table, the Runs table, the summary, the
+statistics and the requirements then carry it without a change of
+format.
+
+A requirement takes the unit of a custom outcome from the
+batch's `outcome_units`. The app knows the series only when it builds a
+run. So the schema checks only the form of an outcome. A run without the
+series has no value (logged, and "not evaluated" for a requirement).
+
+### 6.7 C3 convergence and more cases spike (2026-12-07)
+
+Backlog item MC-C3. Decision: MC-49.
+
+**How Basilisk numbers and seeds a case.** In Basilisk 2.12.0,
+`Controller.generateSims` gives each case its index and its file name
+`run<index>`. `SimulationExecutor` seeds NumPy and `random` with the
+index times 10 before it builds the case. With a batch seed,
+`engine/monte_carlo.py` `_reseed` reads that index back and reseeds from
+the batch seed and the index. So the draws of a case depend only on its
+index, not on the size of the batch.
+
+**Why not `runInitialConditions`.** It runs cases again from their
+`run<N>.json`: it can repeat a case, not draw a new one.
+
+**Why not a second batch merged by case number.** A second batch
+numbers its cases from 0 again. Its case 0 draws what case 0 of the
+first batch drew.
+
+**The design.** A subclass of the Controller adds an offset to the case
+indices in `generateSims`. It runs cases N to N + M - 1 in a hidden
+folder inside the batch folder, because `executeSimulations` empties its
+archive folder first. Then the run files move into the batch folder.
+
+The message files of the data writer (pandas tables by run and
+component) are joined. The summary and `archive.provenance.json` are
+written again for N + M cases. The provenance lists the addition
+(`added_cases`).
+
+**The failed cases.** Run one by one, the Controller reports a failed
+case by its loop position. From a pool of processes, it reports the
+index of the case. `_execute_batch` turns both into case numbers.
+
+**Convergence.** `monte_carlo_statistics.requirement_convergence` judges
+a requirement on the first n cases for each n, with the rules of
+`monte_carlo_requirements.evaluate`. `runs_to_show` gives the fewest
+runs whose exact bound is at or below the allowed probability.
+
+### 6.8 C4 envelopes over time spike (2026-12-07)
+
+Backlog item MC-C4. Decision: MC-50.
+
+**What a batch keeps over time.** The summary of a thermal batch keeps
+each node's temperature per run and sample (`temperatures_c`, shape
+runs by samples). An operations batch keeps each profile the same way
+(`profiles`). An orbit batch keeps the positions and velocities, from
+which the app computes the altitude and the offsets. All runs share one
+time grid (`collect_batch` strides them to the same samples).
+
+**What the view plots now.** For a node or a profile,
+`monte_carlo_results.to_result_set` gives every run's curve and the
+`.spread` series. That series holds the mean, the mean plus and minus 3
+standard deviations (decision MC-27), and the lowest and highest run.
+
+**The design.** A new `.envelope` series per node or profile. It holds
+the runs' percentiles at each sample, by `numpy.percentile` over the
+runs. The percentiles and the method are the batch's own
+(`percentiles`, `percentile_method`), the same as the **Statistics**
+tab. So the summary format does not change: the envelope is computed
+when the batch is read. The view offers it beside the band.
+
+**What is left.** An orbit batch has no envelope yet. Its altitude and
+offsets would need their own series, and a test fixes the series list
+of an orbit batch. It is in "Later".
+
+### 6.9 C5 other sampling spike (2026-12-07)
+
+Backlog item MC-C5a. Decision: MC-51.
+
+**Where a value comes from.** In Basilisk 2.12.0,
+`SimulationExecutor` calls the creation function first. Then it calls
+`generateString(sim)` of each dispersion, with the simulation that the
+creation function returned. `UniformDispersion` draws with
+`random.uniform`; `NormalDispersion` draws with `random.gauss` and clips
+the value to its bounds. The Controller writes each value to
+`run<N>.json`, and `--case` takes the values from that file again.
+
+**How the app gives its own values.** `_create_sim` notes the case index
+on the simulation (`basilisk_run_index`). A wrapper dispersion reads the
+index and takes the value of that case from a design. So the Controller,
+`run<N>.json` and `--case` stay as they are. The app makes no initial
+conditions file and does not use `runInitialConditions`.
+
+**The design.** A Latin hypercube of N points (McKay, Beckman and
+Conover, 1979), one dimension per one-number uniform or normal
+dispersion. The design comes from the batch seed alone, so each worker
+process computes the same design. A uniform value is low + (high - low)
+u. A normal value is mean + sigma times the inverse normal of u,
+clipped as Basilisk clips.
+
+**What stays random.** The vector dispersions (orbit elements,
+attitude, inertia, rate, centre of mass) and the per-thruster and
+per-wheel errors. Each draws several numbers in its own way.
+
+**Adding cases.** A design is for N runs. A case added after it would
+fall outside its strata, so `add_cases` refuses a designed batch.
+
 ## 7. File format changes, per phase
 
 | Phase | Scenario file | Batch summary | Other outputs | CLI and API |
 |---|---|---|---|---|
 | A | Schema 6: `monte_carlo.requirements` (optional). Version-only migration. | Format 1 kept; optional keys `outcomes`, `outcome_units`, `requirements`, `failed_drawn`. | Runs CSV: outcome and status columns. Run record: `monte_carlo_case`. | `monte-carlo --case`, `--out-dir`; exit code 5; `api.monte_carlo_case`. |
 | B | Schema 7 (or 6, Q2): `monte_carlo.seed`; thermal Monte Carlo `confidence`. | Optional `seed`; thermal limit counts. | The batch report (JSON, Markdown). | `--summarize`, `--report`, `--runs`, `--processes`. |
-| C | New dispersion quantities; `monte_carlo.outcomes`. Schema 8 (C-1): the dispersion `density_scale`, with an empty `spacecraft`. Version-only migration. | Reduced series per run. C-1: the drawn label `atmospheric density scale [-]`. | — | as needed. |
+| C | New dispersion quantities; `monte_carlo.outcomes`. Schema 8 (C-1): the dispersion `density_scale`, with an empty `spacecraft`. Version-only migration. Schema 9 (C-2, C-3): the dispersions `burn_magnitude_error`, `burn_direction_error`, `thruster_force_error`, `thruster_misalignment`, `wheel_coulomb_friction`, `wheel_torque_bias`, `propellant_mass_kg` and `center_of_mass_b_m`. Version-only migration. The optional `monte_carlo.outcomes` (C2), saved only when set. | Reduced series per run. C-1: the drawn label `atmospheric density scale [-]`. C-2: the drawn labels `<name> burn <n> magnitude error [%]` and `<name> burn <n> direction error [deg]`. C-3: `<name> thruster <thruster> force error [%]` and `<name> thruster <thruster> misalignment [deg]`. C-4: `<name> wheel <wheel> Coulomb friction [N*m]` and `<name> wheel <wheel> torque bias [N*m]`. C-5: `<name> propellant mass [kg]` and `<name> centre of mass x [m]` (y, z). | — | as needed. |
 
 **Why each change.** A requirement belongs to the scenario, so it is
 shared and kept with the dispersions it is judged against. A version
@@ -589,7 +875,7 @@ is provisional any more.
 | Phase B | published in 2.15.0 (2026-11-24, tag `spacemissionstudio-v2.15.0` on `5ebbd3b`, SRelD issue 56): B-1, B-2 and B-3 merged into `develop` (#313, #314, #316); release prepared 2026-11-23 (`release/2.15.0`, #318). MC-27 and MC-34, and the answers to Q1 to Q8, were provisional; the owner confirmed them on 2026-11-24. |
 | C order of the dispersions | decided (the owner's answer to Q6, 2026-11-24; DECISIONS MC-36): density, maneuver execution errors, thrusters, reaction wheels, propellant load and centre of mass, each with a spike first |
 | C-1 Atmospheric density dispersion | done (`feature/monte-carlo-density`, 2026-11-24; spike §6.1; DECISIONS MC-37 to MC-40; schema 8; MC-37 confirmed by the owner, Q9) |
-| C, other items | later |
+| C, other items | done on `feat/mc-phase-c` (PR #374, 2026-12-07): C1 maneuver, thruster, wheel, propellant and centre-of-mass errors, C2 custom outcomes, C3 convergence and added cases, C4 envelopes, C5 Latin hypercube sampling; spikes §6.2 to §6.9; DECISIONS MC-42 to MC-52 |
 
 ---
 

@@ -132,7 +132,7 @@ does not choose them.
   - how many samples were in each band, and how many had no closed orbit.
 
   To see the trace in the app, click the card of the mean semi-major axis
-  change on **Results › Overview**. In the **Calculation** panel, click
+  change on **Results › Overview**. In the **Trace** panel, click
   **Open** beside its source. `run --explain` prints the trace.
 - **The magnetic field model (WMM) is valid for 5 years** from its epoch,
   by its release rule. After that, a run gives a warning.

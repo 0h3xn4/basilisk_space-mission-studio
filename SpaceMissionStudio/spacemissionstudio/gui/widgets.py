@@ -431,6 +431,41 @@ def layout_widgets(layout: QLayout) -> list:
     return widgets
 
 
+def least_size_changed(widget: QWidget) -> None:
+    """``widget`` showed or hid a part of itself, so its least size may
+    have changed: its layout and its parents' layouts drop the sizes they
+    keep, up to the first parent that is shown, which then lays out again.
+
+    Qt does neither for a widget on a hidden page (an area that is not
+    shown, a tab that is not current). A part shown there does not count
+    in the page's least size, and ``updateGeometry()`` from a hidden widget
+    does nothing, until some other change lays the window out again. The
+    Timeline's "Thermal limits" filter (its page 1039 px instead of 923 px
+    wide, Linux) so reached the window at a random moment, and only then
+    the Inspector beside Run › Thermal became narrower (docs/DECISIONS.md,
+    "Run › Thermal on Windows CI", 2.22.0)."""
+    current = widget
+    while current is not None:
+        layout = current.layout()
+        if layout is not None:
+            _drop_kept_sizes(layout)
+        current.updateGeometry()  # its parent's layout item forgets its sizes, hidden or not
+        if current.isVisible() or current.isWindow():
+            return
+        current = current.parentWidget()
+
+
+def _drop_kept_sizes(layout: QLayout) -> None:
+    """``layout`` and its nested layouts forget the sizes they keep
+    (``QLayout.invalidate()`` drops only the layout's own: a row of
+    filters in it kept its old width)."""
+    for index in range(layout.count()):
+        nested = read_layout_item(layout, lambda item: item.layout(), index)
+        if nested is not None:
+            _drop_kept_sizes(nested)
+    layout.invalidate()
+
+
 def form_rows(form: QFormLayout) -> dict:
     """``{row: {role: widget or layout}}`` of ``form``'s rows."""
     rows: dict = {}
