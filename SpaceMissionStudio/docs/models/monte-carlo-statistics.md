@@ -459,9 +459,10 @@ Statistics tab, or on a 1-sigma tile, opens it in the Trace panel.
   Statistics tab.
 - **A 1-sigma tile** (`monte_carlo.spread`): the standard deviation of
   the values over the runs, with the divisor N - ddof of
-  `spread_statistic`. The values are each run's final offset from the
-  batch mean (an orbit batch, in metres) or each run's lowest or highest
-  value of a node or a profile. Below two runs the spread is 0.
+  `spread_statistic`. In an orbit batch, the values are each run's
+  final offset from the batch mean, in metres. In a thermal or
+  operations batch, they are each run's lowest or highest value of a
+  node or a profile. Below two runs the spread is 0.
 
 The test computes each statistic again from its trace's inputs alone
 (`tests/test_monte_carlo_statistics.py`).

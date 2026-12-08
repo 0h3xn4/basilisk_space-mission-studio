@@ -53,10 +53,12 @@ hold it too, under ``deep_trace``.
 
 An input that is another number of the same explanation (source
 ``trace: ...``) has **Open** to that number's trace; **Back** returns. An
-input whose source names a scenario field, a parameter, a constant or a
-series, and each data file, has **Go to**: the panel emits
-``source_requested(Ref)`` and the window opens what it names (slice
-TR-R1a-12). **Copy** puts the text on the clipboard, as ``--explain``
+input whose source names a scenario field, a parameter, a constant, a
+series or a Monte Carlo run (``run_input``, slice TR-R1b-12), and each
+data file, has **Go to**: the panel emits ``source_requested(Ref)`` and
+the window opens what it names (slice TR-R1a-12). The panel lists at
+most :data:`MAX_INPUT_ROWS` inputs (a statistic of a large batch has one
+per run) and says how many more there are. **Copy** puts the text on the clipboard, as ``--explain``
 prints it; **Copy JSON** the trace record; **Export...** writes the same
 record to a ``.json`` file, in a worker (slice TR-R1a-13).
 """
@@ -81,11 +83,15 @@ from .value_sheet import NoteList, ValueSheet
 from .widgets import EmptyState
 
 #: The ref kinds the window can open (``MainWindow.open_source``); a trace opens in the panel itself.
-NAVIGABLE = ("field", "parameter", "constant", "series", "data_file")
+NAVIGABLE = ("field", "parameter", "constant", "series", "data_file", "run_input")
 
 #: How a tooltip names each kind of ref.
 _REF_TEXT = {"field": "scenario field", "parameter": "parameter", "constant": "constant", "series": "series",
-             "data_file": "reference data file"}
+             "data_file": "reference data file", "run_input": "drawn values and seeds of the Monte Carlo run in"}
+
+#: The panel lists at most this many inputs (a Monte Carlo statistic has one per run, up to 100 000; decision
+#: TR-71). A line under the list says how many more there are; Copy, Copy JSON and Export... hold them all.
+MAX_INPUT_ROWS = 100
 
 #: What each kind of trace (``engine.trace.TRACE_KINDS``) is, as the header says it.
 KIND_TEXT = {"analysis": "analysis figure", "input": "input value", "series": "series of the run",
@@ -309,6 +315,8 @@ class CalculationPanel(QWidget):
         # What it was computed from.
         self.inputs_sheet = ValueSheet("Inputs")
         column.addWidget(self.inputs_sheet)
+        self.more_inputs_label = _label(tone="secondary")
+        column.addWidget(self.more_inputs_label)
         self.intermediates_sheet = ValueSheet("Intermediates")
         column.addWidget(self.intermediates_sheet)
         self.data_files_sheet = ValueSheet("Data files", wrap=True)
@@ -640,7 +648,12 @@ class CalculationPanel(QWidget):
                                               f"in Help, at its section {anchor}")
             self.model_page_button.setAccessibleName("Open model page")
         self.source_labels, self.open_buttons, self.go_buttons = [], {}, []
-        for sheet, quantities in ((self.inputs_sheet, trace.inputs), (self.intermediates_sheet, trace.intermediates)):
+        listed = trace.inputs[:MAX_INPUT_ROWS]
+        more = len(trace.inputs) - len(listed)
+        self.more_inputs_label.setText(f"{more} more inputs, not listed here: Copy, Copy JSON and Export... hold "
+                                       f"all {len(trace.inputs)}." if more else "")
+        self.more_inputs_label.setVisible(bool(more))
+        for sheet, quantities in ((self.inputs_sheet, listed), (self.intermediates_sheet, trace.intermediates)):
             sheet.set_rows([quantity_row(q) for q in quantities],
                            sources=[q.source or "(source not recorded)" for q in quantities],
                            actions=[self._link(q) for q in quantities])

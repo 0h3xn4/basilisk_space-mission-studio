@@ -10028,3 +10028,20 @@ after them, and TR-60 to TR-62 are the deep trace's.
   names the run; the ref's index is the case number, so the app opens
   `run<N>.json` and Run This Case without parsing the name. A trace is
   made when asked, not stored: a batch can hold 100 000 runs.
+- **Decision TR-71: the Monte Carlo page's action is on the Statistics
+  table's current cell and on the 1-sigma and extreme tiles; Go to on a
+  `run_input` picks the run's row of the Runs tab.** The column gives
+  the statistic (N, the minimum, a percentile, the maximum); the
+  outcome's name and unit give N. The tiles "Runs", "Failed",
+  "Altitude, end" and "Requirements met" get no action: they are counts
+  of the batch or a range, not a statistic of an outcome. The Runs
+  row is what the run drew, and Run This Case acts on the picked row,
+  so the existing command needs nothing new; the status bar names
+  `run<N>.json`, which holds the seeds too. The Trace panel lists at
+  most 100 inputs (`MAX_INPUT_ROWS`) and says how many more; Copy,
+  Copy JSON and Export... hold them all. **Why:** a statistic of a
+  batch of 100 000 runs has 100 000 inputs; the panel drew 100 of them
+  in 76 ms. **Measured, not met:** one trace takes 15 ms at 1 000 runs,
+  36 ms at 10 000 runs and 0.36 s at 100 000 runs on the GUI thread,
+  above the design's 50 ms. A worker would need an asynchronous
+  provider in `gui.trace_affordance`; it is left for a later slice.

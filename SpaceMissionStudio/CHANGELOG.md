@@ -204,6 +204,14 @@ fixes bugs.
   number the runs that were left out: those without the outcome and
   those that failed. A percentile also shows which percentile and which
   method the batch used, so you can redo the number by hand.
+- **From a Monte Carlo statistic to the run behind it** (TR-R1b-12).
+  On Results › Monte Carlo, **How was this computed?** now works on
+  every cell of the Statistics tab and on the spread and extreme tiles.
+  In the Trace panel, **Go to** on one of the runs takes you to its row
+  on the Runs tab, picked, so you see what it drew and **Run This Case**
+  is one click away; the status bar names its `run<N>.json`. A batch
+  of many runs lists the first 100 in the panel and says how many more
+  there are; Copy, Copy JSON and Export... still hold every run.
 
 ### Fixed
 

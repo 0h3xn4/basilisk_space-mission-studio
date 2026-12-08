@@ -24691,3 +24691,18 @@ statistic again from its trace's inputs alone, with a run that has no
 outcome and two failed runs, and checks the refs. Only one percentile
 method exists (`linear`), so the test varies the percentiles instead.
 The golden files do not hold Monte Carlo traces.
+
+**TR-R1b-12, from a statistic to a run.** The Statistics table and the
+1-sigma and extreme tiles got `trace_affordance.install`, as the budget
+pages did (the table's current cell, no hover icon on a table). The
+Trace panel knew `run_input` as a ref kind but could not open it
+(TR-R1a-12 left it for R1b). It is now a **Go to**, and the window's
+`open_source` asks the Monte Carlo page to pick that run's row on the
+Runs tab. The Runs row is the run's draws, and Run This Case already
+acts on the picked row, so no new command was needed. A first
+measurement showed the panel would draw every input of a statistic:
+100 000 rows for a large batch. It now lists 100 and says how many
+more. Building one trace for 100 000 runs still takes 0.36 s on the GUI
+thread; that is recorded in TR-71, not hidden. The window test of Run
+This Case needs Basilisk's support data, which this container did not
+have; CI runs it.

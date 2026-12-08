@@ -1016,3 +1016,132 @@ def test_a_thermal_batch_offers_the_runs_percentile_envelope(qtbot, tmp_path):
                                       for field in ("spread", "envelope", "temperature")]
     envelope = widget.plots.result.series["thermal_monte_carlo.battery.envelope"]
     assert list(envelope.columns) == ["P1", "P5", "P50", "P95", "P99"]
+
+
+# -- TR-R1b-12: from a statistic to a run (decision TR-71) --------------------------------------------
+
+
+def _current_cell(table, outcome, column):
+    """Make the cell of ``outcome``'s row and ``column`` of ``table`` current."""
+    row = [table.cell(r, 0) for r in range(table.row_count())].index(outcome)
+    table.view.setCurrentIndex(table.view.model().index(row, column))
+
+
+def test_each_statistic_and_spread_tile_has_the_action_and_names_its_runs(qtbot, tmp_path):
+    """TR-R1b-12: a cell of the Statistics tab gives the trace of its
+    statistic (the cell's value), one input per run with a run_input ref
+    to run<N>.json, the crashed run left out by number; each 1-sigma tile
+    of an orbit batch gives its spread's trace."""
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+    from spacemissionstudio.engine.trace import Ref
+    from spacemissionstudio.gui import trace_affordance
+    from spacemissionstudio.gui.monte_carlo_results_widget import MonteCarloResultsWidget
+
+    batch = _save_batch_with_outcomes(tmp_path)
+    widget = MonteCarloResultsWidget()
+    qtbot.addWidget(widget)
+    asked = []
+    widget.calculation_requested.connect(asked.append)
+    widget.load_folder(tmp_path)
+    view = widget.statistics_table.view
+    assert trace_affordance.has_action(view)
+    assert widget.statistic_explanation() is None  # not worked out yet
+    _show_tab(qtbot, widget, widget._statistics_index)
+    table = widget.statistics_table
+    headers = [table.header_text(c) for c in range(table.column_count())]
+    for column in range(2, len(headers)):
+        _current_cell(table, "lowest altitude", column)
+        trace = trace_affordance.explanation_for(view).traces[0]
+        row = [table.cell(r, 0) for r in range(table.row_count())].index("lowest altitude")
+        shown = table.cell(row, column)
+        assert (str(trace.value) if column == 2 else f"{trace.value:.6g}") == shown, headers[column]
+    _current_cell(table, "lowest altitude", headers.index("P50"))
+    assert trace_affordance.request(view)
+    (explanation,) = asked
+    trace = explanation.traces[0]
+    assert explanation.title == "Monte Carlo: Synthetic batch, Statistics, lowest altitude"
+    assert trace.id == "monte_carlo/sat-1 lowest altitude [km]/p50" and trace.value == 405.0
+    assert [q.link for q in trace.inputs] == [Ref("run_input", f"run{k}.json", index=k) for k in range(5)]
+    assert any("run(s) 5 failed" in note for note in trace.notes)
+    spread = mcr.final_spread(batch, "sat-1")
+    tile = widget.tiles["Along-track spread, end"]
+    assert trace_affordance.has_action(tile) and trace_affordance.icon_of(tile) is not None
+    along = trace_affordance.explanation_for(tile).traces[0]
+    assert along.value == pytest.approx(spread.along_track_m, rel=1e-12) and len(along.inputs) == 5
+    assert not trace_affordance.has_action(widget.tiles["Runs"])  # a count of the batch, not a statistic
+
+
+def test_a_thermal_batchs_tiles_have_their_traces(qtbot, tmp_path):
+    """The coldest and hottest tiles are the extremes of the runs' lows and
+    highs; the 1-sigma tiles are their spreads, in kelvin."""
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+    from spacemissionstudio.gui import trace_affordance
+    from spacemissionstudio.gui.monte_carlo_results_widget import MonteCarloResultsWidget
+
+    temperatures = np.array([[10.0, 20.0], [12.0, 25.0], [9.0, 30.0]])
+    batch = mcr.MonteCarloBatch("Thermal batch", "earth", np.array([0.0, 60.0]), [0, 1, 2], [], {}, {},
+                                [{"absorptance [-]": a} for a in (0.2, 0.3, 0.4)], kind="thermal", case="hot",
+                                temperatures_c={"radiator": temperatures})
+    mcr.save(batch, tmp_path)
+    widget = MonteCarloResultsWidget()
+    qtbot.addWidget(widget)
+    widget.load_folder(tmp_path)
+    found = {label: trace_affordance.explanation_for(widget.tiles[label]).traces[0]
+             for label in ("Coldest", "Hottest", "Minimum, 1-sigma", "Maximum, 1-sigma")}
+    spread = mcr.node_spread(batch, "radiator")
+    assert (found["Coldest"].value, found["Hottest"].value) == (spread.coldest_c, spread.hottest_c)
+    assert found["Minimum, 1-sigma"].value == spread.sigma_min_k and found["Maximum, 1-sigma"].unit == "[K]"
+
+
+def test_a_run_input_opens_the_runs_row_with_run_this_case(qtbot, tmp_path):
+    """TR-R1b-12: Go to on a run of a statistic's trace (Trace panel) sends
+    its run_input ref; the window shows Results › Monte Carlo › Runs with
+    that run picked, so Run This Case acts on it, and names run<N>.json in
+    the status bar. A run the batch shown does not have is said so."""
+    from spacemissionstudio.engine.trace import Ref
+    from spacemissionstudio.gui import trace_affordance
+    from spacemissionstudio.gui.main_window import MainWindow
+
+    _save_batch_with_outcomes(tmp_path)
+    window = MainWindow(prompt_startup_fetch=False, check_autosave_recovery=False)
+    qtbot.addWidget(window)
+    widget = window.monte_carlo_results_widget
+    assert widget.load_folder(tmp_path)
+    window._show_monte_carlo_tab()
+    _show_tab(qtbot, widget, widget._statistics_index)
+    _current_cell(widget.statistics_table, "lowest altitude", 3)
+    assert trace_affordance.request(widget.statistics_table.view)
+    panel = window.calculation_panel
+    assert panel.trace.id == "monte_carlo/sat-1 lowest altitude [km]/minimum"
+    assert [b.accessibleName() for b in panel.go_buttons] == [f"Go to run{k}.json" for k in range(5)]
+    sent = []
+    panel.source_requested.connect(sent.append)
+    panel.go_buttons[3].click()
+    assert sent == [Ref("run_input", "run3.json", index=3)]
+    assert window.current_view() is widget and widget.views.currentWidget() is widget._runs_page
+    # The page's Run This Case can act on it (the window adds its own check: here no scenario is open).
+    assert widget.picked_case() == 3 and widget.case_unavailable() == ""
+    assert "run3.json" in window.statusBar().currentMessage()
+    window.open_source(Ref("run_input", "run42.json", index=42))
+    assert "has no such run" in window.statusBar().currentMessage() and widget.picked_case() == 3
+
+
+def test_the_trace_panel_lists_at_most_100_inputs_and_says_how_many_more(qtbot):
+    """A statistic of a large batch has an input per run: the panel lists
+    the first 100 and says how many more there are; Copy JSON holds all."""
+    from spacemissionstudio.engine.trace import Quantity, Trace
+    from spacemissionstudio.gui.calculation_panel import MAX_INPUT_ROWS, CalculationPanel, Explanation
+
+    inputs = tuple(Quantity(f"x, run {k}", f"x_{k}", float(k), "[-]") for k in range(250))
+    trace = Trace("x: runs", "N", 250, "[-]", "N = the number of runs with a value of x", "own", inputs,
+                  equation_id="monte_carlo.count")
+    panel = CalculationPanel()
+    qtbot.addWidget(panel)
+    panel.explain(Explanation("Monte Carlo", [trace]))
+    assert MAX_INPUT_ROWS == 100 and len(panel.inputs_sheet.rows) == 100
+    assert not panel.more_inputs_label.isHidden()
+    assert panel.more_inputs_label.text().startswith("150 more inputs") and "all 250" in panel.more_inputs_label.text()
+    assert len(panel.record()["inputs"]) == 250
+    panel.explain(Explanation("Monte Carlo", [Trace("y", "y", 1.0, "[-]", "y = 1", "own", inputs[:3],
+                                                    equation_id="monte_carlo.count")]))
+    assert panel.more_inputs_label.isHidden() and len(panel.inputs_sheet.rows) == 3
