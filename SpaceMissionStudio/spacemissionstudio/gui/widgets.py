@@ -460,7 +460,7 @@ def _drop_kept_sizes(layout: QLayout) -> None:
     (``QLayout.invalidate()`` drops only the layout's own: a row of
     filters in it kept its old width)."""
     for index in range(layout.count()):
-        nested = layout.itemAt(index).layout()
+        nested = read_layout_item(layout, lambda item: item.layout(), index)
         if nested is not None:
             _drop_kept_sizes(nested)
     layout.invalidate()
