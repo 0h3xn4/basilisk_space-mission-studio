@@ -248,7 +248,8 @@ def test_the_journal_of_a_build_configures_every_series(prefix):
     resolve and each one is the source of an entry of that journal; each
     series of a module with a field or parameter entry has some. The hub's
     state names its spacecraft's mass, its gravity bodies and the
-    dynamics task's rate."""
+    dynamics task's rate; the eclipse names the parameter
+    ``dynamics.shadowing_bodies``."""
     from spacemissionstudio.engine.service import SimulationService
 
     scenario = load_scenario(next(p for p in _TEMPLATES if p.name.startswith(prefix)))
@@ -273,6 +274,10 @@ def test_the_journal_of_a_build_configures_every_series(prefix):
             Ref("field", "sim_settings.dynamics_task_rate_s")} <= set(hub.configured_by)
     if scenario.gravity.central_body_degree > 0:
         assert Ref("field", "gravity.central_body_degree") in hub.configured_by  # from the body, a part of the hub
+    eclipse = f"{sc}.eclipse.illumination_factor"
+    if eclipse in expected_series_names(scenario):  # the parameter that picks the shadowing bodies
+        found = lineage.lineage_of(eclipse, scenario, journal=journal)
+        assert Ref("parameter", "dynamics.shadowing_bodies") in found.configured_by
 
 
 @pytest.mark.requires_basilisk
