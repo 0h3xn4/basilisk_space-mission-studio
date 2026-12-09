@@ -23,14 +23,6 @@ About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR
 
 About 192 hours. Before R3 (TR-2).
 
-- **TR-R2-09: Journal coverage.** About 8 hours. After: TR-R2-08. Goal:
-  A test reports for each template the share of attributes with a known
-  source; target 100 % for scenario-driven attributes; fix the gaps.
-  Files: `tests/test_build_journal.py` (slow). Tests: the test. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated; coverage recorded in
-  the decisions entry.
-
 - **TR-R2-12: `spacemissionstudio pipeline`.** About 8 hours. After:
   TR-R2-02, TR-R2-09. Goal: A command that prints the pipeline as text,
   JSON or DOT; `pipeline.json` in the run folder; a build summary at
@@ -781,6 +773,11 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R2-09: Journal coverage.** Done on `feat/r2-batch-3`
+  (2026-12-09, decision TR-96). A slow test requires a journal entry
+  for each attribute that a template's build sets: 3311 of 3311 in the
+  46 templates that build (83.4 % before); the gaps are recorded in the
+  engine; template 31 is reported, not asserted.
 - **TR-R2-08: Journal: sensors, actuators, orbit control.** Done on
   `feat/r2-batch-3` (2026-12-09, decision TR-95). The journal records
   sensors (noise, bias, faults, seeds), wheels, thrusters, torque rods,

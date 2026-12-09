@@ -38,6 +38,13 @@ fixes bugs.
   formation and ROE controllers are now in the journal, each with its
   source and unit. Each random model's seed names where it comes from.
   No computed value changes.
+- **The build journal is complete** (TR-R2-09, for developers). Each
+  attribute that a template's build sets now has a journal entry: 3311
+  of 3311 in the 46 templates that build, up from 83.4 %. This adds
+  optical navigation, the link gate, the ROE configuration, the
+  disturbance recorder, SPICE's data path, the gravity bodies' names and
+  the record intervals. A slow test reports the share per template and
+  keeps it at 100 %. No computed value changes.
 
 ## 2.24.0 (2026-12-09)
 

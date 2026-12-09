@@ -10459,7 +10459,7 @@ Design `docs/developer/transparency-design.md` section R2.
   the headers, and the export's checked sources stay the only source of
   the C declarations.
 
-## See the pipeline, slices TR-R2-05 to TR-R2-08: the journal of the environment, power, flight software, sensors and actuators (2026-12-09)
+## See the pipeline, slices TR-R2-05 to TR-R2-09: the journal of the environment, power, flight software, sensors and actuators, and its coverage (2026-12-09)
 
 Design `docs/developer/transparency-design.md` section R2.
 
@@ -10526,3 +10526,34 @@ Design `docs/developer/transparency-design.md` section R2.
   the run are not build settings and are not recorded. **Why:** a
   reader can reproduce each seed; the factory, not the engine, chooses
   those values.
+- **Decision TR-96: the journal's coverage is measured and held at
+  100 %.** A slow test (`tests/test_build_journal.py`) builds each
+  template that builds and requires a journal entry, of any source
+  kind, for each attribute that the build sets. An attribute is a
+  public data value of a module in the message graph, read as
+  `pipeline.read_attributes` reads it. The build sets it when its value
+  after `build(initialize=False)` is the same in two builds and differs
+  from a fresh instance of its class; `RNGSeed` is read after
+  `initialize()`, for the noisy models only (TR-95). Values with no
+  stable default, values behind a pointer, per-step values
+  (`_RUN_VALUES`, each with its reason) and copies of message payloads
+  do not count; a Python module counts its own attributes that are not
+  empty. An entry covers an attribute when it names its path, an object
+  above it or an item below it. Each FIELD detail path must be a field
+  of the scenario. The reads run in a child process that restarts
+  after a crash (a read through an unset Basilisk pointer can end the
+  process). Coverage of the 46 templates that build here (847 modules,
+  3311 attributes set): 2762 of 3311 (83.4 %) before this slice,
+  3311 of 3311 (100 %) after, in each template; sources FIELD 2154,
+  PARAMETER 55, ENGINE_DEFAULT 372, BASILISK_DEFAULT 730. The gaps
+  were the gravity bodies' display names, the wheel axes, SPICE's data
+  path, the geodetic proxy, the facet count, the WMM file, the record
+  intervals, the link gate, the ROE configuration, the disturbance
+  recorder and optical navigation (template 30 was at 35.6 %); the
+  engine now records them, and `build_optical_navigation` gets the
+  keywords `sc_index` and `sun_link`. Template 31 (Eros) is reported
+  but not asserted, because landmark navigation is not in the journal
+  (TR-94); its coverage was not measured here, where the Eros files are
+  not installed. **Why:** the journal is useful only if it is complete.
+  A measured share shows a new unrecorded setting at once, and the
+  definition leaves out values that the build does not choose.
