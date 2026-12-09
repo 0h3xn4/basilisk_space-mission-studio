@@ -1069,6 +1069,19 @@ K-45), the release pull request may be merged with CI's "Windows (MAX
 Python)" job red, for the Basilisk framework test `LambertInputValidation`
 only.
 
+2.23.0 was published on 2026-12-08. Its release pull request #393 was
+merged at 20:27:48 UTC as `995e703`, without a new run after one
+Windows test worker crashed (K-44), so that the tag had the date of the
+CHANGELOG heading. CI on `995e703`
+([run 48154045682](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/48154045682)) passed at the first
+attempt, at 21:32. The tag workflow
+([run 48166431369](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/48166431369)) passed the release
+check and tagged `995e703` at 21:33:40. The release workflow
+([run 48166589313](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/48166589313)) passed at the first
+attempt, attached the 33 files and published the release at 23:08:13.
+The Windows tests took 92 minutes, under the limit of 150 minutes. The
+record of the publication sets the front-page `README.md` to 2.23.0.
+
 <!-- check-writing: on -->
 
 ---

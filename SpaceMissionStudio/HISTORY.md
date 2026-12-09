@@ -25141,3 +25141,45 @@ The records: SRelD issue 70 ("How 2.22.0 was tagged and published", the
 change record), `compliance/human_actions.md` H05, `releasing.md` and
 the front-page `README.md` (2.22.0). They are in the 2.23.0 release pull
 request, to save one CI cycle.
+
+## Release 2.23.0 published (2026-12-08)
+
+2.23.0 is published:
+<https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.23.0>.
+
+- The release pull request #393 was merged at 20:27:48 UTC as
+  `995e703`. On its head `a8ea4bd`, the push run of CI (run
+  48135973634) passed, Windows too.
+- The pull request's own run (run 48135984880) failed on Windows: one
+  test worker stopped with an access violation in the teardown of
+  `restored_theme`, after the theme's style-sheet test (K-44). 7167
+  tests passed. The pull request does not change that code. Basilisk's
+  "Pull Request" workflow failed only in "Windows (MAX Python)", for
+  `LambertInputValidation` (K-45).
+- A new run would have taken about 90 minutes, and the tag then risked
+  a later day than the CHANGELOG heading. Thus #393 was merged without
+  it. The tag workflow tags only a commit on which CI passed. A comment
+  on #393 gives the results.
+- CI on `995e703` (run 48154045682) passed at the first attempt, at
+  21:32 UTC.
+- The tag workflow (run 48166431369) passed the release check and
+  tagged `spacemissionstudio-v2.23.0` on `995e703` at 21:33:40 UTC. The
+  tag is annotated and not signed (tag object `10bdf87`).
+- The release workflow (run 48166589313) passed at the first attempt.
+  The Windows tests took 92 minutes 11 seconds. The run attached the 33
+  files and published the release at 23:08:13 UTC. It was never public
+  without its files.
+
+The release was checked after the publication:
+- All 33 files were downloaded into an empty folder. Each size and
+  SHA-256 equals GitHub's. `sha256sum -c` passed for
+  `SHA256SUMS-linux` (26 files), `SHA256SUMS-windows` (2) and
+  `SHA256SUMS-sources` (2).
+- The 22 PDFs are byte for byte the files of `docs/pdf/` at the tag,
+  and each cover shows 2.23.0.
+- The notes are the CHANGELOG's 2.23.0 section. They do not name the 3D
+  vendor.
+
+The records: SRelD issue 71 ("How 2.23.0 was tagged and published", the
+change record), `compliance/human_actions.md` H05, the SDP,
+`releasing.md` and the front-page `README.md` (2.23.0).
