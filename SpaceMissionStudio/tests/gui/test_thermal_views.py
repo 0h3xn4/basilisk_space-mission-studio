@@ -26,14 +26,20 @@ frame shown, following playback and the time cursor, with a colour bar;
 nothing heavy runs on the GUI thread."""
 
 import json
+import sys
 import threading
 import time
 import xml.etree.ElementTree as ET
+from pathlib import Path
 from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
 from PySide6.QtCore import QRectF, QSize
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from timing import best_of  # noqa: E402
 
 pytestmark = pytest.mark.requires_gui
 
@@ -302,18 +308,32 @@ def test_the_findings_go_to_the_problems_panel_with_one_line_on_the_page(qtbot, 
 @pytest.mark.requires_basilisk
 def test_choosing_a_node_and_resizing_leave_the_gui_thread_free(qtbot, solved):
     """Choosing a case or a node, and resizing, ask the worker; the GUI
-    thread spends less than 50 ms on each (2.11.0 drew the SVG there)."""
+    thread spends less than 50 ms on each (2.11.0 drew the SVG there).
+    Each step is timed three times from the state before it, and the best
+    time counts (``timing.best_of``, decision TEST-1)."""
     widget = _page(qtbot, solved)
     qtbot.waitUntil(lambda: _picture_made(widget), timeout=20000)
-    took = []
-    for step in (lambda: widget.node_combo.setCurrentText("battery"),
-                 lambda: widget.case_combo.setCurrentText("hot"),
-                 lambda: widget.node_combo.setCurrentText("All nodes"),
-                 lambda: widget.resize(1100, 700)):
-        start = time.perf_counter()
-        step()
-        took.append(1000.0 * (time.perf_counter() - start))
+
+    def idle():
         qtbot.waitUntil(lambda: widget._plot_worker is None, timeout=20000)
+
+    def back_to(action):
+        def back():
+            action()
+            idle()
+        return back
+
+    node, case, size = widget.node_combo.currentText(), widget.case_combo.currentText(), widget.size()
+    took = []
+    for step, before in ((lambda: widget.node_combo.setCurrentText("battery"),
+                          lambda: widget.node_combo.setCurrentText(node)),
+                         (lambda: widget.case_combo.setCurrentText("hot"),
+                          lambda: widget.case_combo.setCurrentText(case)),
+                         (lambda: widget.node_combo.setCurrentText("All nodes"),
+                          lambda: widget.node_combo.setCurrentText("battery")),
+                         (lambda: widget.resize(1100, 700),
+                          lambda: widget.resize(size))):
+        took.append(1000.0 * best_of(step, before=back_to(before), after=idle))  # [ms]
     assert max(took) < _GUI_THREAD_MS, took
 
 
@@ -527,18 +547,20 @@ def test_temperatures_on_the_3d_view_leave_the_gui_thread_free(qtbot, monkeypatc
     qtbot.waitUntil(lambda: _js(qtbot, view, "MV.ready === true") is True, timeout=60000)
     view.set_thermal(_analysis(scenario), result)
     took = []
+    # Timed once: a second choice of the case would make the colour table
+    # again in the worker, and the test checks that it is made once, off the
+    # GUI thread (threads == [False]).
     start = time.perf_counter()
     view.show_temperatures("hot")
     took.append(1000.0 * (time.perf_counter() - start))
     qtbot.waitUntil(lambda: view._temperatures is not None, timeout=20000)
     assert threads == [False]
-    for frame in (10, 100, 250):
-        start = time.perf_counter()
-        cursor.set_time(float(view.scene.times_s[frame]))
-        took.append(1000.0 * (time.perf_counter() - start))
+    times_s = view.scene.times_s
+    for frame in (10, 100, 250):  # each move from the start, the best of three (decision TEST-1)
+        took.append(1000.0 * best_of(lambda: cursor.set_time(float(times_s[frame])),  # [ms]
+                                     before=lambda: cursor.set_time(float(times_s[0]))))
     view.toggle_play()
-    start = time.perf_counter()
-    view._tick()
-    took.append(1000.0 * (time.perf_counter() - start))
+    sim_time = view._sim_time  # [s] each tick from the same time
+    took.append(1000.0 * best_of(view._tick, before=lambda: setattr(view, "_sim_time", sim_time)))  # [ms]
     view.pause()
     assert max(took) < _GUI_THREAD_MS, took

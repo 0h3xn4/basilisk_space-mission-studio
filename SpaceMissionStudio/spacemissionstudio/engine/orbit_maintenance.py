@@ -129,6 +129,7 @@ from Basilisk.utilities import macros, orbitalMotion
 from .. import constants
 from ..config import registry
 from ..schema.scenario import ConstantThrustConfig, PhasingKeepingConfig, StationKeepingConfig
+from . import build_journal
 from .constellation import SeparationSchedule
 from .propellant_bookkeeping import apply_propellant_burn
 
@@ -674,7 +675,8 @@ class StationKeepingController(sysModel.SysModel):
 
 def build_station_keeping(scSim, task_name: str, tag: str, sc_object, mu: float, r_planet_m: float,
                            dry_mass_kg: float, config: StationKeepingConfig,
-                           eclipse_out_msg=None, scenario=None) -> StationKeepingController:
+                           eclipse_out_msg=None, scenario=None, sc_index: int = 0,
+                           links: dict | None = None) -> StationKeepingController:
     """Builds and wires one spacecraft's :class:`StationKeepingController`:
     a dedicated ``extForceTorque`` effector for the reboost force, the
     controller itself subscribed to the spacecraft's own state (and, if
@@ -688,6 +690,9 @@ def build_station_keeping(scSim, task_name: str, tag: str, sc_object, mu: float,
     ``dry_mass_kg + config.propellant_kg`` before calling this, so the
     initial simulated mass matches what this controller believes it is
     depleting from).
+
+    ``sc_index`` and ``links`` (the name of ``eclipse_out_msg``,
+    ``"eclipse"``) are for the build journal only.
     """
     controller = StationKeepingController(
         name=f"{tag}StationKeeping",
@@ -715,6 +720,9 @@ def build_station_keeping(scSim, task_name: str, tag: str, sc_object, mu: float,
     controller.scStateInMsg.subscribeTo(sc_object.scStateOutMsg)
     if eclipse_out_msg is not None:
         controller.eclipseInMsg.subscribeTo(eclipse_out_msg)
+    if build_journal.enabled():
+        _journal_station_keeping(controller, sc_object, sc_index,
+                                 (links or {}).get("eclipse") if eclipse_out_msg is not None else None)
     scSim.AddModelToTask(task_name, controller)
     return controller
 
@@ -1411,7 +1419,8 @@ def build_phasing_keeping(scSim, task_name: str, tag: str, mu: float, chief_sc_o
                            follower_eclipse_out_msg, chief_semi_major_axis_km: float,
                            config: PhasingKeepingConfig,
                            chief_station_keeping_controller: StationKeepingController | None = None,
-                           scenario=None) -> PhasingKeepingController:
+                           scenario=None, sc_index: int = 0, chief_index: int = 0,
+                           links: dict | None = None) -> PhasingKeepingController:
     """Builds and wires one follower spacecraft's :class:`PhasingKeepingController`.
 
     Also switches ``follower_station_keeping_controller`` into formation
@@ -1425,6 +1434,11 @@ def build_phasing_keeping(scSim, task_name: str, tag: str, mu: float, chief_sc_o
     thruster) and reads ``thrust_n``/``isp_s``/``dry_mass_kg``/
     ``eclipse_sunlit_threshold`` off it rather than off ``config``, which
     has no such fields of its own.
+
+    ``sc_index``, ``chief_index`` (the follower's and the chief's places
+    in the scenario) and ``links`` (the name of
+    ``follower_eclipse_out_msg``, ``"eclipse"``) are for the build journal
+    only.
     """
     nominal_a_m = chief_semi_major_axis_km * 1000.0
     schedule = SeparationSchedule(
@@ -1461,6 +1475,11 @@ def build_phasing_keeping(scSim, task_name: str, tag: str, mu: float, chief_sc_o
     controller.thruster = follower_station_keeping_controller.thruster  # one physical thruster
     follower_station_keeping_controller.formationFollower = True
     follower_station_keeping_controller.formationReference = chief_station_keeping_controller
+    if build_journal.enabled():
+        _journal_phasing(controller, follower_station_keeping_controller, chief_station_keeping_controller,
+                         chief_sc_object, follower_sc_object,
+                         (links or {}).get("eclipse") if follower_eclipse_out_msg is not None else None,
+                         sc_index, chief_index)
     scSim.AddModelToTask(task_name, controller)
     return controller
 
@@ -1621,7 +1640,7 @@ class ConstantFrameThrustController(sysModel.SysModel):
 
 
 def build_constant_thrust(scSim, task_name: str, tag: str, sc_object, dry_mass_kg: float,
-                           config: ConstantThrustConfig) -> ConstantFrameThrustController:
+                           config: ConstantThrustConfig, sc_index: int = 0) -> ConstantFrameThrustController:
     """Builds and wires one spacecraft's :class:`ConstantFrameThrustController`:
     a DEDICATED ``extForceTorque`` effector -- independent of
     station-keeping's own effector, if also configured on this spacecraft
@@ -1640,6 +1659,8 @@ def build_constant_thrust(scSim, task_name: str, tag: str, sc_object, dry_mass_k
     "Shared mass bookkeeping" docstring note for how each controller's
     ``UpdateState`` now preserves that initial total correctly tick over
     tick, instead of each one recomputing (and clobbering) its own.
+
+    ``sc_index`` is for the build journal only.
     """
     controller = ConstantFrameThrustController(
         name=f"{tag}ConstantThrust",
@@ -1659,5 +1680,194 @@ def build_constant_thrust(scSim, task_name: str, tag: str, sc_object, dry_mass_k
     controller.extForceEffector = thruster
     controller.scObject = sc_object
     controller.scStateInMsg.subscribeTo(sc_object.scStateOutMsg)
+    if build_journal.enabled():
+        _journal_constant_thrust(controller, sc_object, sc_index)
     scSim.AddModelToTask(task_name, controller)
     return controller
+
+
+# -- Build journal (slice TR-R2-08) -------------------------------------------
+#
+# The orbit controllers are Python models: their settings are attributes
+# that the build sets once. Helpers that only make entries run only when
+# the journal is on (build_journal.enabled()).
+
+MU_DETAIL = "gravity.central_body (the gravity body's mu)"
+RADIUS_DETAIL = "gravity.central_body (its equatorial radius)"
+G0_NOTE = "engine.constants.STANDARD_GRAVITY_M_S2, for the rocket equation"
+
+
+def _journal_thruster_model(owner, thruster: ThrusterOnTimeModel, block: str) -> None:
+    """Record the firing model ``thruster`` of the station keeping at
+    ``block`` on its controller ``owner``."""
+    record = build_journal.record
+    record(owner, "thruster.minOnTimeS", thruster.minOnTimeS, build_journal.FIELD, f"{block}.min_on_time_s", "s")
+    record(owner, "thruster.eccentricityNeutral", thruster.eccentricityNeutral, build_journal.FIELD,
+           f"{block}.eccentricity_neutral_burns")
+    record(owner, "thruster.gateFactor", thruster.gateFactor, build_journal.PARAMETER,
+           "orbit_control.eccentricity_gate_factor")
+    record(owner, "thruster.skipFraction", thruster.skipFraction, build_journal.PARAMETER,
+           "orbit_control.min_impulse_skip_fraction")
+
+
+def journal_shared_thruster(controller, station_keeping, at: str) -> None:
+    """Record the hardware that a follower's controller (phasing, a
+    formation law, ROE) takes from the station keeping of the spacecraft
+    at ``at``: one thruster, one tank."""
+    record, field_kind = build_journal.record, build_journal.FIELD
+    block = f"{at}.station_keeping"
+    record(controller, "thrustN", controller.thrustN, field_kind, f"{block}.thrust_n (the station keeping's thruster)",
+           "N")
+    record(controller, "ispS", controller.ispS, field_kind, f"{block}.isp_s (the station keeping's thruster)", "s")
+    record(controller, "g0", controller.g0, build_journal.ENGINE_DEFAULT, G0_NOTE, "m/s^2")
+    record(controller, "dryMass", controller.dryMass, field_kind, f"{at}.dry_mass_kg", "kg")
+    record(controller, "sunlitThreshold", controller.sunlitThreshold, field_kind, f"{block}.eclipse_sunlit_threshold")
+    record(controller, "extForceEffectorB", station_keeping.extForceEffector.ModelTag, build_journal.ENGINE_DEFAULT,
+           "engine: the station keeping's thruster force (one thruster)")
+    record(controller, "altitudeControllerB", station_keeping.ModelTag, build_journal.ENGINE_DEFAULT,
+           "engine: the station keeping, for its tank and to give way to its reboosts")
+    record(controller, "thruster", f"{station_keeping.ModelTag}.thruster", build_journal.ENGINE_DEFAULT,
+           "engine: the station keeping's firing model (one thruster)")
+
+
+def journal_follower_links(controller, chief_sc_object, follower_sc_object, eclipse_link: str | None) -> None:
+    """Record the inputs of a follower's controller: the chief's and the
+    follower's states and the follower's shadow."""
+    record = build_journal.record
+    record(controller, "scStateInMsgA", f"{chief_sc_object.ModelTag}.scStateOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine: the chief's true state")
+    record(controller, "scStateInMsgB", f"{follower_sc_object.ModelTag}.scStateOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine: the follower's true state")
+    if eclipse_link is not None:
+        record(controller, "eclipseInMsgB", eclipse_link, build_journal.ENGINE_DEFAULT,
+               "engine.service: the follower's shadow, for the sunlit gate")
+
+
+def journal_formation_follower(station_keeping, at: str, reference, note: str) -> None:
+    """Record that a follower's station keeping follows ``reference`` (a
+    chief's station keeping, or None) and no longer holds its own
+    altitude."""
+    build_journal.record(station_keeping, "formationFollower", True, build_journal.FIELD, f"{at} ({note})")
+    build_journal.record(station_keeping, "formationReference", None if reference is None else reference.ModelTag,
+                         build_journal.FIELD, f"{at} ({note})")
+
+
+def journal_schedule(controller, block: str, chief_at: str) -> None:
+    """Record the separation schedule of a phasing or formation
+    controller: the target angles from the distances at ``block``."""
+    schedule = controller.separationSchedule
+    build_journal.record(controller, "separationSchedule.targetsRad", list(schedule.targetsRad), build_journal.FIELD,
+                         f"{block}.target_separation_km, {chief_at}.orbit.semi_major_axis_km (along-track arc to "
+                         "angle: distance / a)", "rad")
+    build_journal.record(controller, "separationSchedule.intervalS", schedule.intervalS, build_journal.FIELD,
+                         f"{block}.reconfiguration_interval_days (day to s)", "s")
+
+
+def _journal_station_keeping(controller, sc_object, sc_index: int, eclipse_link: str | None) -> None:
+    """Record what :func:`build_station_keeping` set on ``controller``."""
+    record, field_kind = build_journal.record, build_journal.FIELD
+    at = f"spacecraft[{sc_index}]"
+    block = f"{at}.station_keeping"
+    record(controller, "mu", controller.mu, field_kind, MU_DETAIL, "m^3/s^2")
+    record(controller, "nominalAlt", controller.nominalAlt, field_kind, f"{block}.target_altitude_km (km to m)", "m")
+    record(controller, "deadband", controller.deadband, field_kind, f"{block}.deadband_km (km to m)", "m")
+    record(controller, "rPlanet", controller.rPlanet, field_kind, RADIUS_DETAIL, "m")
+    record(controller, "thrustN", controller.thrustN, field_kind, f"{block}.thrust_n", "N")
+    record(controller, "ispS", controller.ispS, field_kind, f"{block}.isp_s", "s")
+    record(controller, "g0", controller.g0, build_journal.ENGINE_DEFAULT, G0_NOTE, "m/s^2")
+    record(controller, "dryMass", controller.dryMass, field_kind, f"{at}.dry_mass_kg", "kg")
+    record(controller, "propellant", controller.propellant, field_kind, f"{block}.propellant_kg", "kg")
+    record(controller, "smoothingWindowS", controller.smoothingWindowS, field_kind,
+           f"{block}.target_altitude_km, gravity.central_body (one orbit period at the target altitude)", "s")
+    record(controller, "sunlitThreshold", controller.sunlitThreshold, field_kind, f"{block}.eclipse_sunlit_threshold")
+    _journal_thruster_model(controller, controller.thruster, block)
+    record(controller, "extForceEffector", controller.extForceEffector.ModelTag, build_journal.ENGINE_DEFAULT,
+           "engine.orbit_maintenance: its own extForceTorque, an inertial force")
+    record(controller, "scStateInMsg", f"{sc_object.ModelTag}.scStateOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.orbit_maintenance: the spacecraft's true state")
+    if eclipse_link is not None:
+        record(controller, "eclipseInMsg", eclipse_link, build_journal.ENGINE_DEFAULT,
+               "engine.service: the spacecraft's shadow, for the sunlit gate")
+
+
+def _journal_phasing(controller, station_keeping, chief_station_keeping, chief_sc_object, follower_sc_object,
+                     eclipse_link: str | None, sc_index: int, chief_index: int) -> None:
+    """Record what :func:`build_phasing_keeping` set on ``controller`` and
+    on the follower's station keeping."""
+    record, field_kind = build_journal.record, build_journal.FIELD
+    at, chief_at = f"spacecraft[{sc_index}]", f"spacecraft[{chief_index}]"
+    block = f"{at}.phasing_keeping"
+    record(controller, "mu", controller.mu, field_kind, MU_DETAIL, "m^3/s^2")
+    record(controller, "aNom", controller.aNom, field_kind, f"{chief_at}.orbit.semi_major_axis_km (km to m)", "m")
+    journal_schedule(controller, block, chief_at)
+    record(controller, "toleranceFraction", controller.toleranceFraction, field_kind, f"{block}.tolerance_fraction")
+    record(controller, "restoreToleranceFraction", controller.restoreToleranceFraction, field_kind,
+           f"{block}.restore_tolerance_fraction")
+    record(controller, "correctionWindowS", controller.correctionWindowS, field_kind,
+           f"{block}.correction_window_days (day to s)", "s")
+    record(controller, "maxDriftS", controller.maxDriftS, field_kind, f"{block}.max_drift_days (day to s)", "s")
+    record(controller, "maxDeltaA", controller.maxDeltaA, field_kind,
+           f"{block}.max_delta_semi_major_axis_km (km to m)", "m")
+    record(controller, "smoothingWindowS", controller.smoothingWindowS, field_kind,
+           f"{chief_at}.orbit.semi_major_axis_km, gravity.central_body (one orbit period)", "s")
+    record(controller, "maxNonConvergentCycles", controller.maxNonConvergentCycles, build_journal.PARAMETER,
+           "orbit_control.phasing_non_convergent_cycles")
+    record(controller, "relativeSmaTrimM", controller.relativeSmaTrimM, build_journal.PARAMETER,
+           "orbit_control.relative_sma_trim_m", "m")
+    journal_shared_thruster(controller, station_keeping, at)
+    journal_follower_links(controller, chief_sc_object, follower_sc_object, eclipse_link)
+    journal_formation_follower(station_keeping, block, chief_station_keeping,
+                               "it follows the chief's reboosts, with a floor of its deadband")
+
+
+def _journal_constant_thrust(controller, sc_object, sc_index: int) -> None:
+    """Record what :func:`build_constant_thrust` set on ``controller``."""
+    record, field_kind = build_journal.record, build_journal.FIELD
+    at = f"spacecraft[{sc_index}]"
+    block = f"{at}.constant_thrust"
+    record(controller, "frame", controller.frame, field_kind, f"{block}.frame")
+    record(controller, "direction", [float(v) for v in controller.direction], field_kind,
+           f"{block}.direction (the unit vector in the frame)")
+    record(controller, "thrustN", controller.thrustN, field_kind, f"{block}.thrust_n", "N")
+    record(controller, "ispS", controller.ispS, field_kind, f"{block}.isp_s", "s")
+    record(controller, "g0", controller.g0, build_journal.ENGINE_DEFAULT, G0_NOTE, "m/s^2")
+    record(controller, "dryMass", controller.dryMass, field_kind, f"{at}.dry_mass_kg", "kg")
+    record(controller, "propellant", controller.propellant, field_kind, f"{block}.propellant_kg", "kg")
+    record(controller, "extForceEffector", controller.extForceEffector.ModelTag, build_journal.ENGINE_DEFAULT,
+           "engine.orbit_maintenance: its own extForceTorque, an inertial force")
+    record(controller, "scStateInMsg", f"{sc_object.ModelTag}.scStateOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.orbit_maintenance: the spacecraft's true state")
+
+
+def journal_formation_navs(navs: list, sc_objects: list) -> None:
+    """Record the truth navigation (``simpleNav``, no error) of a chief and
+    a follower that a formation law reads (``engine.formation_control``,
+    ``engine.roe_formation``)."""
+    record = build_journal.record
+    for nav, sc_object in zip(navs, sc_objects):
+        record(nav, "scStateInMsg", f"{sc_object.ModelTag}.scStateOutMsg", build_journal.ENGINE_DEFAULT,
+               "engine: the spacecraft's true state, for the formation law")
+        note = "simpleNav: zero, no error (the formation law reads the true state)"
+        record(nav, "PMatrix", [[float(v) for v in row] for row in nav.PMatrix], build_journal.BASILISK_DEFAULT,
+               note)
+        record(nav, "walkBounds", [float(row[0]) for row in nav.walkBounds], build_journal.BASILISK_DEFAULT, note)
+
+
+def journal_mean_oe_law(law, navs: list, gain_path: str, at: str) -> None:
+    """Record what a formation builder set on the ``meanOEFeedback``
+    ``law`` of the follower at ``at``: K is the gain at ``gain_path``
+    times the follower's mass at the start, on the diagonal."""
+    record, field_kind = build_journal.record, build_journal.FIELD
+    record(law, "chiefTransInMsg", f"{navs[0].ModelTag}.transOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine: the chief's truth navigation")
+    record(law, "deputyTransInMsg", f"{navs[1].ModelTag}.transOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine: the follower's truth navigation")
+    record(law, "K", [float(v) for v in law.K], field_kind,
+           f"{gain_path}, {at}.dry_mass_kg, {at}.station_keeping.propellant_kg (6 x 6 by rows: the gain times the "
+           "mass at the start, on the diagonal)", "N*m/s")
+    record(law, "oeType", int(law.oeType), build_journal.ENGINE_DEFAULT,
+           "engine: 1, equinoctial elements, no singularity at e = 0")
+    record(law, "mu", law.mu, field_kind, MU_DETAIL, "m^3/s^2")
+    record(law, "req", law.req, field_kind, RADIUS_DETAIL, "m")
+    record(law, "J2", law.J2, build_journal.ENGINE_DEFAULT,
+           "engine.service: orbitalMotion.J2_EARTH, the J2 of the mean elements (Earth only)")

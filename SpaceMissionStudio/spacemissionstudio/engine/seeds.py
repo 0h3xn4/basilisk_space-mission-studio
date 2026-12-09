@@ -100,3 +100,62 @@ def link_seeds(links, seeds: dict[str, int]) -> None:
         name = model_key(getattr(copy, "ModelTag", ""))
         if name in seeds:
             seeds[name] = copy.RNGSeed
+
+
+# The models that draw random numbers in a run: sensor noise, navigation
+# error and sensor faults. The build journal records their seeds.
+NOISY_CLASSES = ("SimpleNav", "StarTracker", "ImuSensor", "CoarseSunSensor", "Magnetometer", "TempMeasurement")
+
+
+def journal(sim, seeds: dict[str, int], base: int, links) -> None:
+    """Record in the build journal (``engine.build_journal``) the RNGSeed
+    of each model of :data:`NOISY_CLASSES`, in ``sim``'s tasks and in
+    ``links`` (the flight software's copies of the sensors), with its
+    source: derived from ``sim_settings.seed`` (``base``) and the model's
+    name, the seed of a sensor (:func:`link_seeds`), or a seed set before
+    :func:`assign_rng_seeds` (a navigation error's own seed, recorded by
+    ``engine.fsw``; a Monte Carlo run's or a replayed run's). Call it after
+    :func:`link_seeds`."""
+    from . import build_journal
+
+    copies = {id(copy): sensor for copy, sensor in links}
+    models, used = [], set()
+    for i, task in enumerate(sim.TaskList):
+        for j, model in enumerate(task.TaskModels):
+            if type(model).__name__ in NOISY_CLASSES:
+                models.append((model, model_key(getattr(model, "ModelTag", "")) or f"TaskList[{i}].TaskModels[{j}]"))
+    in_tasks = {id(model) for model, _ in models}
+    models += [(copy, model_key(copy.ModelTag)) for copy, _ in links
+               if type(copy).__name__ in NOISY_CLASSES and id(copy) not in in_tasks]
+    for model, key in models:
+        seed = int(model.RNGSeed)
+        sensor = copies.get(id(model))
+        if sensor is not None:
+            build_journal.record(model, "RNGSeed", seed, build_journal.ENGINE_DEFAULT,
+                                 f"engine.seeds.link_seeds: the seed of {sensor.ModelTag}, so the flight software's "
+                                 "copy draws the same noise and faults")
+            continue
+        name = _derived_name(key, seed, seeds, base, used)
+        if name is not None:
+            build_journal.record(model, "RNGSeed", seed, build_journal.FIELD,
+                                 f"sim_settings.seed (SHA-256 of the seed and the name {name!r}; "
+                                 "engine.seeds.assign_rng_seeds)")
+        elif build_journal.active().last(str(getattr(model, "ModelTag", "")), "RNGSeed") is None:
+            build_journal.record(model, "RNGSeed", seed, build_journal.ENGINE_DEFAULT,
+                                 "set before engine.seeds.assign_rng_seeds: a Monte Carlo run's seed or a replayed "
+                                 "run's recorded seed")
+
+
+def _derived_name(key: str, seed: int, seeds: dict[str, int], base: int, used: set) -> str | None:
+    """The name (``key``, or ``key#n`` for the n-th model with that name)
+    that :func:`assign_rng_seeds` derived ``seed`` from; None when the
+    seed is not derived."""
+    count = 1
+    while True:
+        name = key if count == 1 else f"{key}#{count}"
+        if name not in seeds:
+            return None
+        if name not in used and seeds[name] == seed == derived_seed(base, name):
+            used.add(name)
+            return name
+        count += 1

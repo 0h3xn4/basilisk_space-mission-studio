@@ -117,6 +117,7 @@ estimated decay of ``a da`` and the part of it the guidance compensates
 from __future__ import annotations
 
 import copy
+import dataclasses
 import math
 
 import numpy as np
@@ -129,13 +130,20 @@ from Basilisk.utilities import macros, orbitalMotion
 from .. import constants
 from ..config import registry
 from ..schema.scenario import OrbitIC, RoeFormationConfig, RoeTargetConfig, ScenarioValidationError, SpacecraftConfig
-from . import roe
+from . import build_journal, roe
 from .orbit_maintenance import (
+    MU_DETAIL,
+    RADIUS_DETAIL,
     LogThinner,
     PhasingKeepingController,
     StationKeepingController,
     _eclipse_illumination_fraction,
     _log_sunlit_transition,
+    journal_follower_links,
+    journal_formation_follower,
+    journal_formation_navs,
+    journal_mean_oe_law,
+    journal_shared_thruster,
 )
 from .propellant_bookkeeping import apply_propellant_burn
 from .results import TimeSeries
@@ -742,12 +750,15 @@ class RoeFormationController(sysModel.SysModel):
 def build_roe_formation(scSim, task_name: str, tag: str, mu: float, chief_sc_object, follower_sc_object,
                         follower_station_keeping_controller: StationKeepingController, follower_eclipse_out_msg,
                         config: RoeFormationConfig, central_radius_m: float, j2: float,
-                        scenario=None) -> RoeFormationController:
+                        scenario=None, sc_index: int = 0, links: dict | None = None) -> RoeFormationController:
     """Builds one follower's :class:`RoeFormationController` on
     ``task_name``; for the continuous law, ``meanOEFeedback`` with truth
     navigation of both spacecraft (``simpleNav``, no noise) before it, so
-    the controller reads this tick's request."""
+    the controller reads this tick's request. ``sc_index`` and ``links``
+    (the name of ``follower_eclipse_out_msg``, ``"eclipse"``) are for the
+    build journal only."""
     station_keeping = follower_station_keeping_controller
+    law, navs = None, []
     controller = RoeFormationController(
         name=f"{tag}RoeFormation", config=config, mu=mu, req=central_radius_m, j2=j2,
         thrust_n=station_keeping.thrustN, isp_s=station_keeping.ispS, dry_mass_kg=station_keeping.dryMass,
@@ -790,6 +801,9 @@ def build_roe_formation(scSim, task_name: str, tag: str, mu: float, chief_sc_obj
     # own (formation follower with nothing to follow).
     station_keeping.formationFollower = True
     station_keeping.formationReference = None
+    if build_journal.enabled():
+        _journal(controller, law, navs, station_keeping, chief_sc_object, follower_sc_object, config,
+                 (links or {}).get("eclipse") if follower_eclipse_out_msg is not None else None, sc_index)
     scSim.AddModelToTask(task_name, controller)
     return controller
 
@@ -823,3 +837,73 @@ def result_series(name: str, controller: RoeFormationController) -> list[TimeSer
                                  np.column_stack([controller.commandedForceLog, controller.appliedForceLog])
                                  .reshape(-1, 2), units="N"))
     return series
+
+
+# The guidance's rules on the controller: (attribute, rule, unit).
+_RULES = (
+    ("holdingCheckFraction", "holding_check_fraction", "orbit"),
+    ("glideOrbits", "glide_orbits", "orbit"),
+    ("directDlFactor", "direct_dl_factor", ""),
+    ("eclipseRetries", "eclipse_retries", ""),
+    ("dragMinOrbits", "drag_min_orbits", "orbit"),
+    ("dragJumpM", "drag_jump_m", "m"),
+    ("dragHoldFraction", "drag_hold_fraction", ""),
+    ("dragLookaheadOrbits", "drag_lookahead_orbits", "orbit"),
+    ("dragTriggerFraction", "drag_trigger_fraction", ""),
+    ("dragSignificanceFraction", "drag_significance_fraction", ""),
+    ("slowDriftFraction", "slow_drift_fraction", ""),
+    ("stopBandFactor", "stop_band_factor", ""),
+    ("cutbackBandFactor", "cutback_band_factor", ""),
+    ("stopReachedFraction", "stop_reached_fraction", ""),
+    ("minCheckS", "min_check_s", "s"),
+    ("replanShiftFraction", "replan_shift_fraction", ""),
+)
+
+# The settings of each law that the controller reads from its config: (field, unit).
+_LAW_FIELDS = {
+    "impulsive": (("tolerance_m", "m"), ("correction_window_days", "day"), ("max_drift_m", "m"),
+                  ("max_burn_fraction_of_orbit", ""), ("differential_drag", ""), ("drag_estimate_window_days", "day")),
+    "continuous": (("continuous_gain", "m^2/s^3"), ("target_refresh_s", "s")),
+}
+
+
+def _journal(controller, law, navs: list, station_keeping, chief_sc_object, follower_sc_object, config,
+             eclipse_link: str | None, sc_index: int) -> None:
+    """Record what :func:`build_roe_formation` set on the controller, the
+    continuous law and its truth navigation, and the follower's station
+    keeping (build journal, slice TR-R2-08)."""
+    record, field_kind = build_journal.record, build_journal.FIELD
+    at = f"spacecraft[{sc_index}]"
+    block = f"{at}.roe_formation"
+    record(controller, "controlLaw", controller.controlLaw, field_kind, f"{block}.control_law")
+    schedule = controller.schedule
+    record(controller, "schedule.starts_s", list(schedule.starts_s), field_kind,
+           f"{block}.targets (each target's start_day, day to s)", "s")
+    record(controller, "schedule.targets_m", [[float(v) for v in target] for target in schedule.targets_m],
+           field_kind, f"{block}.targets (each target's roe_m: a times da, dlambda, dex, dey, dix, diy)", "m")
+    record(controller, "config", dataclasses.asdict(config), field_kind,
+           f"{block} (the controller keeps the block and reads it at each step)")
+    for name, unit in _LAW_FIELDS[config.control_law]:
+        record(controller, f"config.{name}", getattr(config, name), field_kind, f"{block}.{name}", unit)
+    record(controller, "estimateDrag", controller.estimateDrag, field_kind,
+           f"{block}.control_law, {block}.differential_drag (impulsive with differential drag)")
+    record(controller, "mu", controller.mu, field_kind, MU_DETAIL, "m^3/s^2")
+    record(controller, "req", controller.req, field_kind, RADIUS_DETAIL, "m")
+    record(controller, "j2", controller.j2, build_journal.ENGINE_DEFAULT,
+           "engine.service: orbitalMotion.J2_EARTH, the J2 of the mean elements (Earth only)")
+    for attribute, name, unit in _RULES:
+        record(controller, attribute, getattr(controller, attribute), build_journal.PARAMETER,
+               f"roe_formation.{name}", unit)
+    journal_shared_thruster(controller, station_keeping, at)
+    journal_follower_links(controller, chief_sc_object, follower_sc_object, eclipse_link)
+    journal_formation_follower(station_keeping, block, None,
+                               "the ROE controller holds the relative semi-major axis; it does not hold its own "
+                               "altitude")
+    if law is None:
+        return
+    record(controller, "forceInMsg", f"{law.ModelTag}.forceOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.roe_formation: the law's force request")
+    journal_formation_navs(navs, [chief_sc_object, follower_sc_object])
+    journal_mean_oe_law(law, navs, f"{block}.continuous_gain", at)
+    record(law, "targetDiffOeMean", [float(v) for v in law.targetDiffOeMean], build_journal.ENGINE_DEFAULT,
+           f"engine.roe_formation: 0 at the build; the controller sets it from {block}.targets on the first step")
