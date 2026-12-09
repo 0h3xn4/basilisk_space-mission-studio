@@ -10458,3 +10458,23 @@ Design `docs/developer/transparency-design.md` section R2.
   **Why:** one rule for top-level and nested objects, no second copy of
   the headers, and the export's checked sources stay the only source of
   the C declarations.
+
+## CI: one run per commit of a branch (CI audit F1, 2026-12-09)
+
+- **Decision CI-1: the SpaceMissionStudio workflows run on push only
+  for `develop`.** `spacemissionstudio.yml` and
+  `spacemissionstudio-licences.yml` keep their path filters, their
+  `pull_request`, `workflow_dispatch` and `workflow_call` triggers, and
+  get `push: branches: [develop]`. A branch with a pull request is
+  checked by the `pull_request` run; a branch without one gets no run;
+  a tag push starts none. The Basilisk workflows (`pull-request.yml`,
+  `canary.yml`, `merge.yml`, `nightly-wheels.yml` and the others from
+  upstream) do not change (the owner, 2026-12-09). **Why:** in the 90
+  days to 2026-12-08, 630 of the 886 push runs on other branches ran
+  again as a `pull_request` run on the same commit, about 84 runner
+  minutes each since 2026-12-01, so about 4,100 runner minutes a week.
+  The two runs did not cancel each other, because their concurrency
+  groups differ (`refs/heads/<branch>`, `refs/pull/<n>/merge`). The
+  release check needs a successful run on the head of `develop`
+  (`spacemissionstudio-release-check.yml`), and push runs on `develop`
+  stay.

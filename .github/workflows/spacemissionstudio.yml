@@ -6,7 +6,12 @@
 name: "SpaceMissionStudio"
 
 on:
+  # Push runs only on develop: a branch with a pull request gets the
+  # pull_request run on the same commit, and the release check needs a
+  # run on develop's head (CI audit F1, decision CI-1). A tag push starts
+  # no run.
   push:
+    branches: [develop]
     paths:
       - "SpaceMissionStudio/**"
       - ".github/workflows/spacemissionstudio.yml"

@@ -254,8 +254,8 @@ Both ran for a `v3.0.0` tag of the earlier numbering. PyPI refused the
 upload (no trusted publisher for the fork). The container run was
 cancelled after its arm64 image had been pushed. A
 `spacemissionstudio-v*` tag starts neither. The SpaceMissionStudio
-workflow also runs on a tag push, on the commit that `develop` already
-passed.
+workflow does not run on a tag push (decision CI-1): the tag is on the
+commit that `develop` already passed.
 
 **Releases.** The record of each release follows, as it was written at
 the time. It is a historical record (`packaging/release_check.py` and

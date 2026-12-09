@@ -225,8 +225,9 @@ checks; check `USER_MANUAL.md` itself.
 
 ## 6. What CI runs
 
-`.github/workflows/spacemissionstudio.yml`, on every push and pull
-request that touches `SpaceMissionStudio/`:
+`.github/workflows/spacemissionstudio.yml`, on each pull request and
+each push to `develop` that touches `SpaceMissionStudio/`. A push to
+another branch starts no run (decision CI-1). The jobs:
 
 | Job | Runs on | What |
 |---|---|---|
