@@ -741,6 +741,7 @@ class ModuleInspector(QWidget):
         top = QHBoxLayout()
         top.setSpacing(SPACE["sm"])
         self.tag_label = set_role(QLabel(""), role="section-title")
+        self.tag_label.setFont(theme.mono_font("body", "semibold"))
         self.tag_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         top.addWidget(self.tag_label, 1)
         self.close_button = set_role(QPushButton(""), variant="ghost")
@@ -773,10 +774,9 @@ class ModuleInspector(QWidget):
         """Show ``module`` of the ``pipeline.json`` record ``record``."""
         self.module = module
         self.tag_label.setText(module["tag"])
-        self.tag_label.setFont(theme.mono_font("body", "semibold"))
         self.class_label.setText(f"{module['class'] or 'Unknown class'} · {pipeline_export.owner_text(module)}")
         set_off_reason(self.model_page_button, model_page_of(module) is not None, NO_MODEL_PAGE)
-        self.facts.set_rows(module_facts(module))
+        self.facts.update_values(module_facts(module))  # the same nine rows: only their values change
         parameters = parameter_rows(record, module)
         if parameters:
             self.parameters.set_table(PARAMETER_HEADERS, [Row(cells, tooltips={1: cells[1], 4: cells[4]})
