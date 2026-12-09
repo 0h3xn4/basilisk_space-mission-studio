@@ -25,6 +25,8 @@ never shadows. ``central_body`` (the default) keeps that one module with
 the bodies it always had. ``tracked_bodies`` gives each other tracked body
 its own module, one body each, and :class:`CombinedEclipse` multiplies
 the sunlight they leave into the one message every consumer reads.
+:func:`journal_spacecraft` records in the build journal the spacecraft
+that the build adds to these modules.
 
 :func:`occulters` is Basilisk-free; :class:`CombinedEclipse` is a
 Basilisk module.
@@ -107,5 +109,24 @@ def CombinedEclipse(name: str):  # noqa: N802 -- a Basilisk module's constructor
 
 
 _COMBINED = None
+
+
+def journal_spacecraft(shared, own_modules, combined, sc_object, index: int) -> None:
+    """Record in the build journal (``engine.build_journal``) the
+    spacecraft ``sc_object`` that the build added, as the ``index``-th, to
+    the ``shared`` eclipse module and to each of ``own_modules``, and the
+    messages that its :class:`CombinedEclipse` ``combined`` (None when
+    there is none) multiplies."""
+    from . import build_journal
+
+    detail = ("engine.service: each spacecraft while the Sun is tracked (the eclipse events), and each that "
+              "needs its shadow")
+    state = f"{sc_object.ModelTag}.scStateOutMsg"
+    for module in (shared, *own_modules):
+        build_journal.record(module, f"positionInMsgs[{index}]", state, build_journal.ENGINE_DEFAULT, detail)
+    if combined is not None:
+        build_journal.record(combined, "eclipseInMsgs",
+                             [f"{module.ModelTag}.eclipseOutMsgs[{index}]" for module in (shared, *own_modules)],
+                             build_journal.PARAMETER, f"{CHOICE} (the product of each body's sunlight)")
 # Its priority in the dynamics task: after the eclipse modules (370), before every module that reads it.
 PRIORITY = 369

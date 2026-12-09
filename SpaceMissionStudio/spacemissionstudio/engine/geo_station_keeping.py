@@ -75,7 +75,8 @@ from Basilisk.utilities import macros
 from .. import constants
 from ..config import registry
 from ..schema.scenario import GeoStationKeepingConfig
-from .orbit_maintenance import LogThinner
+from . import build_journal
+from .orbit_maintenance import G0_NOTE, MU_DETAIL, RADIUS_DETAIL, LogThinner
 from .propellant_bookkeeping import apply_propellant_burn
 
 _OMEGA_EARTH = constants.EARTH_ROTATION_RAD_S  # [rad/s] the one set's (7.2921159e-5 until 2026-10-30)
@@ -343,10 +344,13 @@ class GeoStationKeepingController(sysModel.SysModel):
 
 def build_geo_station_keeping(scSim, task_name: str, tag: str, sc_object, mu: float, r_equator_m: float,
                               dry_mass_kg: float, config: GeoStationKeepingConfig,
-                              planet_state_out_msg, scenario=None) -> GeoStationKeepingController:
+                              planet_state_out_msg, scenario=None, sc_index: int = 0,
+                              links: dict | None = None) -> GeoStationKeepingController:
     """One spacecraft's controller, its own ``extForceTorque`` effector, and
     their wiring. The caller has already added ``config.propellant_kg`` to
-    the hub mass."""
+    the hub mass. ``sc_index`` and ``links`` (the name of
+    ``planet_state_out_msg``, ``"planet"``) are for the build journal
+    only."""
     controller = GeoStationKeepingController(f"{tag}GeoStationKeeping", mu, r_equator_m, config, dry_mass_kg,
                                              scenario=scenario)
     effector = extForceTorque.ExtForceTorque()
@@ -356,6 +360,48 @@ def build_geo_station_keeping(scSim, task_name: str, tag: str, sc_object, mu: fl
     controller.planetStateInMsg.subscribeTo(planet_state_out_msg)
     controller.extForceEffector = effector
     controller.scObject = sc_object
+    if build_journal.enabled():
+        _journal(controller, sc_object, sc_index, (links or {}).get("planet", ""))
     scSim.AddModelToTask(task_name, effector)
     scSim.AddModelToTask(task_name, controller)
     return controller
+
+
+# The planning rules on the controller: (attribute, rule, unit, note).
+_RULES = (
+    ("maxHalfArc", "max_half_arc_deg", "rad", "deg to rad"),
+    ("inclinationResetFraction", "inclination_reset_fraction", "", ""),
+    ("fitIntervalS", "fit_interval_s", "s", ""),
+    ("driftStopFraction", "drift_stop_fraction", "", ""),
+    ("nsCompletionFraction", "ns_completion_fraction", "", ""),
+)
+
+
+def _journal(controller, sc_object, sc_index: int, planet_link: str) -> None:
+    """Record what :func:`build_geo_station_keeping` set on
+    ``controller`` (build journal, slice TR-R2-08)."""
+    record, field_kind = build_journal.record, build_journal.FIELD
+    at = f"spacecraft[{sc_index}]"
+    block = f"{at}.geo_station_keeping"
+    record(controller, "mu", controller.mu, field_kind, MU_DETAIL, "m^3/s^2")
+    record(controller, "rEquator", controller.rEquator, field_kind, RADIUS_DETAIL, "m")
+    record(controller, "targetLon", controller.targetLon, field_kind, f"{block}.target_longitude_deg (deg to rad)",
+           "rad")
+    record(controller, "deadband", controller.deadband, field_kind, f"{block}.longitude_deadband_deg (deg to rad)",
+           "rad")
+    record(controller, "inclinationMax", controller.inclinationMax, field_kind,
+           f"{block}.inclination_max_deg (deg to rad)", "rad")
+    record(controller, "thrustN", controller.thrustN, field_kind, f"{block}.thrust_n", "N")
+    record(controller, "ispS", controller.ispS, field_kind, f"{block}.isp_s", "s")
+    record(controller, "g0", controller.g0, build_journal.ENGINE_DEFAULT, G0_NOTE, "m/s^2")
+    record(controller, "dryMass", controller.dryMass, field_kind, f"{at}.dry_mass_kg", "kg")
+    record(controller, "propellant", controller.propellant, field_kind, f"{block}.propellant_kg", "kg")
+    for attribute, name, unit, note in _RULES:
+        record(controller, attribute, getattr(controller, attribute), build_journal.PARAMETER,
+               f"geo_station_keeping.{name}" + (f" ({note})" if note else ""), unit)
+    record(controller, "extForceEffector", controller.extForceEffector.ModelTag, build_journal.ENGINE_DEFAULT,
+           "engine.geo_station_keeping: its own extForceTorque, an inertial force")
+    record(controller, "scStateInMsg", f"{sc_object.ModelTag}.scStateOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.geo_station_keeping: the spacecraft's true state")
+    record(controller, "planetStateInMsg", planet_link, build_journal.ENGINE_DEFAULT,
+           "engine.service: the central body's SPICE state, for its rotating frame")

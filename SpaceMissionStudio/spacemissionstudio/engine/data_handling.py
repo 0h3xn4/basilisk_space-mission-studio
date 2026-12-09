@@ -60,12 +60,16 @@ step's access, and the transmitter reads the storage status of the
 previous step, as in the Basilisk example. The power sinks run before the
 battery (engine.service), so the transmitter's draw the ledger sets takes
 effect one step later.
+
+**Build journal.** :func:`build_link_gate` and :func:`build_data_handling`
+record in the build journal (``engine.build_journal``) what they set on
+each module, and each power sink that they give the battery.
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 
 import numpy as np
 from Basilisk.architecture import messaging, sysModel
@@ -75,7 +79,7 @@ from Basilisk.utilities import macros
 
 from ..config import registry
 from ..schema.scenario import DataHandlingConfig, GroundStationConfig, RFLinkConfig
-from . import link_budget
+from . import build_journal, link_budget
 from .orbit_maintenance import LogThinner
 
 BITS_PER_GBIT = 1.0e9  # [bit/Gbit]
@@ -253,11 +257,15 @@ class DataHandlingHandle:
 def build_link_gate(scSim, task_name: str, tag: str, sc_config, sc_object, stations: list[GroundStationConfig],
                     access_out_msgs: dict[str, object], ground_state_msgs: dict[str, object],
                     record_interval_s: float, scenario=None,
-                    station_latitudes: dict[str, tuple] | None = None) -> _DownlinkGate:
+                    station_latitudes: dict[str, tuple] | None = None, sc_index: int = 0,
+                    access_links: dict[str, str] | None = None) -> _DownlinkGate:
     """The live link gate of one spacecraft (see ``engine.link_budget.needs_link_gate``);
     ``scenario`` gives the link parameters (config.parameters), ``station_latitudes``
     each station's (geocentric, geodetic) latitude [rad], for the elevation
-    the gases' attenuation takes (``link_budget.access_elevation_deg``)."""
+    the gases' attenuation takes (``link_budget.access_elevation_deg``).
+    ``sc_index`` (the spacecraft's place in the scenario) and
+    ``access_links`` (the journal's name of each station's access message)
+    are for the build journal only."""
     latitudes = [station_latitudes.get(station.name) for station in stations] if station_latitudes else None
     gate = _DownlinkGate(sc_config.rf_link, stations, antenna_boresight_b(sc_config), record_interval_s, scenario,
                          latitudes)
@@ -266,6 +274,8 @@ def build_link_gate(scSim, task_name: str, tag: str, sc_config, sc_object, stati
     for index, station in enumerate(stations):
         gate.accessInMsgs[index].subscribeTo(access_out_msgs[station.name])
         gate.groundStateInMsgs[index].subscribeTo(ground_state_msgs[station.name])
+    if build_journal.enabled():
+        _journal_gate(gate, sc_config, sc_index, stations, access_links or {})
     scSim.AddModelToTask(task_name, gate)
     return gate
 
@@ -273,7 +283,7 @@ def build_link_gate(scSim, task_name: str, tag: str, sc_config, sc_object, stati
 def build_data_handling(scSim, task_name: str, tag: str, config: DataHandlingConfig,
                         gate: _DownlinkGate | None, downlink_rate_bps: float, battery,
                         record, record_interval_s: float, scenario=None,
-                        device_status: dict | None = None) -> DataHandlingHandle:
+                        device_status: dict | None = None, sc_index: int = 0) -> DataHandlingHandle:
     """Builds one spacecraft's instruments, storage and (with ``gate``)
     transmitter. ``battery`` (or None) receives the instruments' and the
     transmitter's power sinks; ``record(msg)`` makes a recorder;
@@ -281,7 +291,9 @@ def build_data_handling(scSim, task_name: str, tag: str, config: DataHandlingCon
     ``device_status``: a flown plan's ``(DeviceCmdMsg, DeviceStatusMsg)``
     per instrument name and ``"transmitter"`` (operations.execution,
     decision O-15): the data nodes read the command, their power sinks the
-    status; those devices are on only when the plan says so."""
+    status; those devices are on only when the plan says so.
+    ``sc_index`` (the spacecraft's place in the scenario) is for the build
+    journal only."""
     device_status = device_status or {}
     handle = DataHandlingHandle(instrument_names=[i.name for i in config.instruments])
     nodes = {}
@@ -362,6 +374,9 @@ def build_data_handling(scSim, task_name: str, tag: str, config: DataHandlingCon
     if transmitter is not None:
         ledger.transmitterInMsg.subscribeTo(transmitter.nodeDataOutMsg)
     scSim.AddModelToTask(task_name, ledger)
+    if build_journal.enabled():
+        _journal_data_handling(f"spacecraft[{sc_index}]", config, storage, nodes, transmitter, gate, ledger,
+                               battery, tag, device_status, handle.keep_alive)
 
     handle.storage = storage
     handle.ledger = ledger
@@ -369,6 +384,136 @@ def build_data_handling(scSim, task_name: str, tag: str, config: DataHandlingCon
     handle.storage_recorder = record(storage.storageUnitDataOutMsg)
     scSim.AddModelToTask(task_name, handle.storage_recorder)
     return handle
+
+
+def _journal_gate(gate, sc_config, sc_index: int, stations, access_links: dict) -> None:
+    """Record in the build journal what :func:`build_link_gate` set on the
+    link gate of the ``sc_index``-th spacecraft."""
+    record = build_journal.record
+    at = f"spacecraft[{sc_index}]"
+    station_paths = ", ".join(f"ground_stations[{k}]" for k in range(len(stations)))
+    record(gate, "stations", [station.name for station in stations], build_journal.FIELD, station_paths)
+    record(gate, "marginAtOneMetreDb", list(gate.marginAtOneMetreDb), build_journal.FIELD,
+           f"{at}.rf_link, {station_paths} (engine.link_budget.margin_at_one_metre_db)", unit="dB")
+    record(gate, "requiredMarginDb", gate.requiredMarginDb, build_journal.PARAMETER, "link.required_margin_db",
+           unit="dB")
+    record(gate, "atmosphericLoss", None if gate.atmosphericLoss is None else "ITU-R P.676 or a plugin's model",
+           build_journal.PARAMETER, "link.atmospheric_loss")
+    record(gate, "rfLink", None if gate.rfLink is None else asdict(gate.rfLink), build_journal.FIELD,
+           f"{at}.rf_link (the gate takes the pointing loss from the antenna in the run)")
+    if any(latitude is not None for latitude in gate.stationLatitudes):
+        record(gate, "stationLatitudes", [None if latitude is None else [float(v) for v in latitude]
+                                          for latitude in gate.stationLatitudes], build_journal.FIELD,
+               ", ".join(f"ground_stations[{k}].latitude_deg, ground_stations[{k}].altitude_m"
+                         for k in range(len(stations))) + " (geocentric and geodetic latitude of each station)",
+               unit="rad")
+    record(gate, "logThinner.intervalS", gate.logThinner.intervalS, build_journal.FIELD,
+           "sim_settings.record_interval_s (0: every step)", unit="s")
+    if gate.boresightB is None:
+        record(gate, "boresightB", None, build_journal.ENGINE_DEFAULT, "engine.data_handling: perfect pointing")
+    else:
+        rf_link = sc_config.rf_link
+        path = (f"{at}.rf_link.antenna_boresight_b" if rf_link is not None and rf_link.antenna_boresight_b is not None
+                else f"{at}.comms_pointing.antenna_boresight_b")
+        record(gate, "boresightB", [float(v) for v in gate.boresightB], build_journal.FIELD, f"{path} (a unit vector)")
+    record(gate, "scStateInMsg", f"{sc_config.name}.scStateOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.data_handling: the spacecraft's state")
+    for index, station in enumerate(stations):
+        if station.name in access_links:
+            record(gate, f"accessInMsgs[{index}]", access_links[station.name], build_journal.ENGINE_DEFAULT,
+                   "engine.service: the station's access to this spacecraft")
+        record(gate, f"groundStateInMsgs[{index}]", f"groundStation_{station.name}.currentGroundStateOutMsg",
+               build_journal.ENGINE_DEFAULT, "engine.service: the station's position")
+
+
+def _journal_data_handling(at: str, config: DataHandlingConfig, storage, nodes: dict, transmitter, gate, ledger,
+                           battery, tag: str, device_status: dict, built: list) -> None:
+    """Record in the build journal what :func:`build_data_handling` set on
+    the instruments, the storage, the transmitter, the power sinks and the
+    ledger of the spacecraft at the scenario path ``at``. ``built`` holds
+    the modules that the build made (the power sinks among them)."""
+    record, field_kind = build_journal.record, build_journal.FIELD
+    block = f"{at}.data_handling"
+    for k, instrument in enumerate(config.instruments):
+        node = nodes[instrument.name]
+        record(node, "nodeBaudRate", node.nodeBaudRate, field_kind, f"{block}.instruments[{k}].data_rate_bps",
+               unit="bit/s")
+        record(node, "nodeDataName", node.nodeDataName, field_kind, f"{block}.instruments[{k}].name")
+        if instrument.name in device_status:
+            record(node, "nodeStatusInMsg", f"the plan's command of {instrument.name}", build_journal.ENGINE_DEFAULT,
+                   "operations.execution: the flown plan switches it")
+        record(storage, "addDataNodeToModel", f"{node.ModelTag}.nodeDataOutMsg", field_kind,
+               f"{block}.instruments[{k}]")
+    record(storage, "storageCapacity", storage.storageCapacity, field_kind,
+           f"{block}.storage_capacity_gbit (Gbit to bit)", unit="bit")
+    names = [instrument.name for instrument in config.instruments]
+    record(storage, "addPartition", names, field_kind,
+           ", ".join(f"{block}.instruments[{k}].name" for k in range(len(names))))
+    initial = [int(round(i.initial_data_gbit * BITS_PER_GBIT)) for i in config.instruments]  # [bit]
+    if any(initial):
+        record(storage, "setDataBuffer", initial, field_kind,
+               ", ".join(f"{block}.instruments[{k}].initial_data_gbit" for k in range(len(names))) + " (Gbit to bit)",
+               unit="bit")
+    if transmitter is not None:
+        record(transmitter, "nodeBaudRate", transmitter.nodeBaudRate, field_kind,
+               f"{at}.rf_link.data_rate_bps (negative: it removes data)", unit="bit/s")
+        record(transmitter, "packetSize", transmitter.packetSize, build_journal.PARAMETER,
+               "data_handling.packet_size_bits (negative: it removes data)", unit="bit")
+        record(transmitter, "numBuffers", transmitter.numBuffers, field_kind,
+               f"{block}.instruments (their count: a partition each)")
+        record(transmitter, "groundLocationAccessInMsgs",
+               [f"{gate.ModelTag}.accessOutMsgs[{k}]" for k in range(len(gate.accessOutMsgs))],
+               build_journal.ENGINE_DEFAULT, "engine.data_handling: the link gate's access, one per station")
+        record(transmitter, "storageUnitInMsgs", [f"{storage.ModelTag}.storageUnitDataOutMsg"],
+               build_journal.ENGINE_DEFAULT, "engine.data_handling: the spacecraft's storage")
+        record(storage, "addDataNodeToModel", f"{transmitter.ModelTag}.nodeDataOutMsg", build_journal.ENGINE_DEFAULT,
+               "engine.data_handling: the transmitter, last (it removes data after the instruments add it)")
+    if battery is not None:
+        _journal_sinks(at, config, battery, tag, device_status, transmitter is not None,
+                       {getattr(module, "ModelTag", ""): module for module in built})
+    record(ledger, "capacityBits", ledger.capacityBits, field_kind, f"{block}.storage_capacity_gbit (Gbit to bit)",
+           unit="bit")
+    record(ledger, "rates", list(ledger.rates), field_kind,
+           ", ".join(f"{block}.instruments[{k}].data_rate_bps" for k in range(len(names))), unit="bit/s")
+    record(ledger, "transmitterPowerW", ledger.transmitterPowerW, field_kind, f"{block}.transmitter_power_w",
+           unit="W")
+    record(ledger, "logThinner.intervalS", ledger.logThinner.intervalS, field_kind,
+           "sim_settings.record_interval_s (0: every step)", unit="s")
+
+
+def _journal_sinks(at: str, config: DataHandlingConfig, battery, tag: str, device_status: dict,
+                   with_transmitter: bool, by_tag: dict) -> None:
+    """Record in the build journal the power sinks that
+    :func:`build_data_handling` made (``by_tag``: the modules by their
+    tags), and the battery inputs that they feed (one
+    ``addPowerNodeToModel`` entry each)."""
+
+    def record(name, *args, **kwargs):
+        build_journal.record(by_tag.get(name, name), *args, **kwargs)
+
+    block = f"{at}.data_handling"
+    sinks = []
+    for k, instrument in enumerate(config.instruments):
+        if instrument.name in device_status and instrument.power_w > 0:
+            name = f"{tag}InstrumentPowerSink_{instrument.name}"
+            record(name, "nodePowerOut", -instrument.power_w, build_journal.FIELD,
+                   f"{block}.instruments[{k}].power_w (a load: negative; while the plan has it on)", unit="W")
+            sinks.append((name, f"{block}.instruments[{k}].power_w"))
+    constant = [k for k, instrument in enumerate(config.instruments) if instrument.name not in device_status]
+    instruments_w = sum(config.instruments[k].power_w for k in constant)  # [W]
+    if instruments_w > 0:
+        paths = ", ".join(f"{block}.instruments[{k}].power_w" for k in constant)
+        record(f"{tag}InstrumentsPowerSink", "nodePowerOut", -instruments_w, build_journal.FIELD,
+               f"{paths} (their sum, a load: negative)", unit="W")
+        sinks.append((f"{tag}InstrumentsPowerSink", paths))
+    if with_transmitter and config.transmitter_power_w > 0:
+        name = f"{tag}TransmitterPowerSink"
+        record(name, "nodePowerOut", 0.0, build_journal.ENGINE_DEFAULT,
+               f"engine.data_handling: 0 W; the ledger sets -{block}.transmitter_power_w while it transmits",
+               unit="W")
+        sinks.append((name, f"{block}.transmitter_power_w"))
+    for name, paths in sinks:
+        build_journal.record(battery, "addPowerNodeToModel", f"{name}.nodePowerOutMsg", build_journal.FIELD, paths)
 
 
 def stored_bits_by_instrument(storage, names: list[str]) -> dict[str, int]:
