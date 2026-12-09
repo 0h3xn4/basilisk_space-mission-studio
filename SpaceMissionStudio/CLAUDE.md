@@ -147,12 +147,12 @@ pull request. The hard rules above still apply.
 - Build (from `SpaceMissionStudio/`): `packaging/build_wheel.sh dist`
   (the wheel and the sdist); the release workflow builds the rest.
 - The checks on a pull request: "SpaceMissionStudio" (`changes`,
-  `test`, `platforms (windows-latest)`, `docs`), "SpaceMissionStudio
-  sign-off", "Canary Build" (`Linux Latest Dependencies (3.15)`) and
-  Basilisk's "Pull Request" (`pre-commit`, `C/C++ formatting`,
-  `Linux (MAX Python)`, `Windows (MAX Python)`, `docs`). Some others
-  run only when their paths change (licences, Windows installer,
-  release).
+  `pre-commit`, `test`, `platforms (windows-latest)`, `docs`),
+  "SpaceMissionStudio sign-off" and "Canary Build" (`Linux Latest
+  Dependencies (3.15)`). Some others run only when their paths change
+  (licences, Windows installer, release). Basilisk's "Pull Request" and
+  "Nightly Wheels" workflows are turned off in the repository settings,
+  not in their files (decision CI-2).
 
 **Work until the task is complete.** Do not stop to ask about routine
 work: commits, pulls, rebases, pushes, pull requests, CI fixes, merges,
@@ -193,7 +193,8 @@ instead (`merge_method=merge`), as #383, #386, #392 and #393 did. Then
 check out `develop` and pull. Do not delete branches:
 the proxy blocks it, and GitHub deletes a branch after its merge. Two
 project exceptions:
-- K-45: "Windows (MAX Python)" may be red when its only failure is the
+- K-45 (only while Basilisk's "Pull Request" is turned on again):
+  "Windows (MAX Python)" may be red when its only failure is the
   Basilisk framework test
   `LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling`.
   Read the job log to make sure, post one short comment on the pull

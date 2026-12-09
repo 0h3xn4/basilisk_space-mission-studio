@@ -10478,3 +10478,24 @@ Design `docs/developer/transparency-design.md` section R2.
   release check needs a successful run on the head of `develop`
   (`spacemissionstudio-release-check.yml`), and push runs on `develop`
   stay.
+- **Decision CI-2: two Basilisk workflows are turned off in the
+  repository settings, and SpaceMissionStudio runs the pre-commit hooks
+  itself.** Basilisk's "Pull Request" (`pull-request.yml`) and "Nightly
+  Wheels" (`nightly-wheels.yml`) are disabled through the GitHub API
+  (`actions/workflows/<id>/disable`), after the merge of this change.
+  Their files do not change, so a sync with upstream stays clean;
+  `.../enable` turns each one on again. Before that, the
+  SpaceMissionStudio workflow gets a `pre-commit` job: the hooks of
+  `.pre-commit-config.yaml` on the files a pull request or a push to
+  `develop` changes, as Basilisk's `pre-commit` job ran them. It
+  replaces the two hooks of the `docs` job. "Canary Build" and "Merge
+  to develop" stay on. **Why:** the owner asked not to change the CI
+  files that come from Basilisk (2026-12-09). SpaceMissionStudio
+  installs `bsk==2.12.0` from PyPI and does not use the framework that
+  "Pull Request" builds: 641 of its 656 runs in 90 days were for
+  SpaceMissionStudio-only pull requests, about 3,900 runner minutes a
+  week, and its Windows job failed on each one (K-45). Nothing in
+  SpaceMissionStudio installs the nightly wheels, whose failure alert
+  has no secret (about 530 runner minutes a week). A pull request that
+  changes the Basilisk framework gets no framework build until "Pull
+  Request" is turned on again.

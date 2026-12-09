@@ -79,6 +79,39 @@ jobs:
           echo "base=$base" >> "$GITHUB_OUTPUT"
           echo "Full test path: $code"
 
+  # The repository's pre-commit hooks (.pre-commit-config.yaml) on the
+  # changed files, for every change. Basilisk's "Pull Request" workflow ran
+  # them before it was turned off in this fork (decision CI-2). A manual
+  # run or a release has no base commit and checks nothing here.
+  pre-commit:
+    needs: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - name: Install pre-commit
+        run: python -m pip install -c SpaceMissionStudio/packaging/constraints-dev.txt pre-commit
+      - name: The hooks on the changed files
+        env:
+          BASE: ${{ needs.changes.outputs.base }}
+        run: |
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "No base commit: nothing to check."
+            exit 0
+          fi
+          mapfile -t files < <(git diff --name-only --diff-filter=d "$BASE" HEAD)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No changed files."
+            exit 0
+          fi
+          pre-commit run --show-diff-on-failure --files "${files[@]}"
+
   docs:
     needs: changes
     if: needs.changes.outputs.code == 'false'
@@ -107,14 +140,7 @@ jobs:
         working-directory: SpaceMissionStudio
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt -e ".[dev,gui]" pre-commit
-      - name: Whitespace and end-of-file hooks on the changed files
-        env:
-          BASE: ${{ needs.changes.outputs.base }}
-        run: |
-          git diff --name-only --diff-filter=d "$BASE" HEAD > changed.txt
-          pre-commit run trailing-whitespace --files $(cat changed.txt)
-          pre-commit run end-of-file-fixer --files $(cat changed.txt)
+          python -m pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt -e ".[dev,gui]"
       - name: Documents complete against their DRDs and generated parts current (R14)
         working-directory: SpaceMissionStudio
         run: |
