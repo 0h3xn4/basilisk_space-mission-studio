@@ -91,13 +91,13 @@
  },
  "DispersionConfig": {
   "angle_std_deg": "[deg] \"inertia_kg_m2\": 1-sigma rotation that mixes in off-diagonal terms",
-  "bounds": "[lo, hi] in the quantity's unit (User Manual section 10)",
+  "bounds": "[lo, hi] in the quantity's unit (User Manual chapter 11)",
   "element_spread": "\"orbit_elements\": {element key: spread}",
   "kind": "one of DISPERSION_KINDS_BY_QUANTITY[quantity]",
   "mean": "required for \"normal\" on dry_mass_kg, drag_coeff, srp_coeff, density_scale, burn_magnitude_error, thruster_force_error, wheel_coulomb_friction, wheel_torque_bias, propellant_mass_kg required for \"normal\": kg, [-], kg*m^2 (each diagonal element of the inertia), deg/s (each axis of the initial rate), % (a burn's magnitude, a thruster's force), deg (a burn's or a thruster's direction, about each axis across it), N*m (a wheel's friction or torque bias), m (each axis of the centre of mass)",
   "quantity": "one of DISPERSION_QUANTITIES",
   "spacecraft": "must match a SpacecraftConfig.name in this scenario; empty for density_scale (the atmosphere's)",
-  "std_deviation": "1-sigma in the quantity's unit (User Manual section 10)"
+  "std_deviation": "1-sigma in the quantity's unit (User Manual chapter 11)"
  },
  "FacePropertyConfig": {
   "diffuse_coeff": "[-]",
@@ -248,7 +248,7 @@
   "segments": "cylinder, cone, sphere: sides they are drawn and faceted with",
   "shape": "one of MODEL_SHAPES",
   "sides": "prism only: an octagon by default",
-  "source_id": "Where the part was imported from (written only when set): the source object's identifier, e.g. an IDM-CIC shape occurrence's fullId, which a re-import matches on (the user manual, section 6, \"A 3D model of the spacecraft\").",
+  "source_id": "Where the part was imported from (written only when set): the source object's identifier, e.g. an IDM-CIC shape occurrence's fullId, which a re-import matches on (the user manual, chapter 15, \"A 3D model of the spacecraft\").",
   "specular_coeff": "[-]"
  },
  "MomentumDumpingConfig": {
@@ -477,7 +477,7 @@
   "ground_stations": "list[GroundStationConfig]",
   "imports": "list[ImportRecord]",
   "mission_sequence": "list[Command]",
-  "operations": "The operations planner's inputs (schema.operations.OperationsConfig; the user manual, section 6, \"Operations planning\"); None, as every scenario before it, and then not written.",
+  "operations": "The operations planner's inputs (schema.operations.OperationsConfig; the user manual, chapter 14, \"Operations planning\"); None, as every scenario before it, and then not written.",
   "presets": "list[PresetRecord]",
   "simulation_mode": "Chosen up front (the GUI's scenario editor puts it at the top of the form, \"before starting with anything else\" per the feature request this responds to): \"full_attitude\" (the default, and everything this schema always supported) simulates attitude/sensors/actuators/FSW/ power normally. \"orbit_only\" is a beginner-friendly, deliberately STRICTER mode for pure orbit-propagation questions (delta-V budgets, orbit lifetime, station-keeping cadence, ...) where attitude doesn't matter and modeling it is only friction: no spacecraft may set fsw_mode/sensors/actuators/power in this mode (Scenario.validate() rejects it with a specific error naming the offending spacecraft and field, same \"don't let something look configured that isn't\" honesty as everywhere else in this schema) -- the spacecraft is simulated as a cannonball with SpacecraftConfig.drag_area_m2/srp_area_m2 as its average cross-section. station_keeping/phasing_keeping/ constant_thrust remain available in EITHER mode: none of them need attitude knowledge (their thrust directions are prograde or orbit-frame-relative, not a commanded body axis).",
   "spacecraft": "list[SpacecraftConfig], >= 1 required",
