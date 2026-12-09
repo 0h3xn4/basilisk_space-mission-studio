@@ -8,7 +8,8 @@ no production code, no schema change and no dependency. Phase 2 starts
 only after the owner approves this design in writing.
 
 **Status:** waiting for the owner's decision (section 14). Two findings
-stop the plan as the brief wrote it. Read section 0 first.
+stop the plan as the brief wrote it. Read section 0 first. Section 0.1
+records three owner decisions that came after the brief (2026-12-09).
 
 **Contents**
 
@@ -68,8 +69,9 @@ the plan until the owner decides:
 
 **What works (prototypes, Linux x86_64).**
 
-- NEPTUNE builds at the tag `v2026-06-30` with gfortran 13.3. It also
-  cross-compiles for Windows x86_64 with mingw-w64 gfortran 13.2.
+- NEPTUNE builds from the owner's fork at `9c4b4ca` (OD-3) and at the
+  tag `v2026-06-30` with gfortran 13.3. Both cross-compile for Windows
+  x86_64 (mingw-w64), and the fork also for Linux aarch64.
 - A 200-line Fortran wrapper (`bind(C)`) and Python `ctypes` drive it.
 - **Two-body:** 1.5 cm from the analytical Kepler solution after 1 day
   at the recommended tolerances.
@@ -91,29 +93,55 @@ to 0.4 %, the along-track residual of 1 day does not (10.6 m against
 13.6 m). Both differences need attribution in M2 before a cross-check
 can be released (section 11.4).
 
+### 0.1 Owner decisions added after the brief (2026-12-09)
+
+The coordinating session relayed these decisions during Phase 1. They
+add to brief sections 3 and 6.6. The plan follows them.
+
+| # | Decision | Where in this plan |
+|---|---|---|
+| OD-1 | NEPTUNE ships **precompiled and fully integrated**. Users never compile. CI builds NEPTUNE from the pinned source once per platform. The compiled library, the Fortran runtime libraries and the data files go into every distribution. No compiled binary is committed to the repository. | 10.5, 10.6, 12 |
+| OD-2 | The pip wheel includes NEPTUNE. SMS moves from one wheel for all platforms to **platform wheels**: at least Linux x86_64 and Windows x86_64. Linux aarch64 is evaluated. A source install without the library still works, with NEPTUNE disabled and a reason. | 10.6, 12 |
+| OD-3 | NEPTUNE comes from the owner's fork `https://github.com/0h3xn4/neptune_forked` at commit **`9c4b4cae0bc82c038c2a8a6c0259f3c2b8a760cc`**, unmodified. This is upstream's head after the tag `v2026-06-30`; it adds the Moon reference system. The owner chose this commit. | 1, 2, 10.1 |
+
+**The effect of OD-3 on the measurements.** Phase 1 first measured at
+the tag `ecc0328`. After OD-3, NEPTUNE was built again from the fork at
+`9c4b4ca` (with libslam `f3d0484`), and the prototypes ran again. Every
+two-body, Basilisk, covariance, Monte Carlo and crash number of section
+11 is the same at `9c4b4ca` to the last printed digit (1 mm).
+
+The wrapper needed no change. Only the fidelity test against `neptune-sa`
+(11.1) was measured at the tag only: the input file format of
+`neptune-sa` changed at `9c4b4ca` (section 10.1). M1 measures it again.
+
 ## 1. What was read, built and measured
 
 | Item | Value |
 |---|---|
 | SMS commit read | `develop` at `03b1b99` (2.24.0); the branch of this plan starts at `8202f2f` |
-| NEPTUNE head | `9c4b4ca` (2026-07-01), CHANGELOG 1.2.0 |
-| NEPTUNE tag used | `v2026-06-30` = `ecc03287b10bb3a4a5d8b22f8e9113473e519ca1` |
+| NEPTUNE source | the owner's fork `0h3xn4/neptune_forked` (OD-3); upstream `Space-Systems/neptune` for the comparison |
+| NEPTUNE pinned commit | `9c4b4cae0bc82c038c2a8a6c0259f3c2b8a760cc` (2026-07-01, version `1.2.0-release`) |
+| NEPTUNE release tag (measured first) | `v2026-06-30` = `ecc03287b10bb3a4a5d8b22f8e9113473e519ca1` (upstream only; the fork has no tags) |
+| libslam at `9c4b4ca` | `f3d0484bede85ec12457b457bc1c6dce4e3cef36` (upstream `Space-Systems/libslam`) |
 | libslam at the tag | `d72897534332ad8e45968de3c251bd654e9c92d6` |
-| OPI at the tag | `72f9a63bd89bb27ef75f3fc823341611c7d0a474` (tag `OPI-2015`) |
+| OPI at both | `72f9a63bd89bb27ef75f3fc823341611c7d0a474` (tag `OPI-2015`); not used |
+| pFUnit at `9c4b4ca` | `26ac761630dd3012081d67ce03ee99bff2dbe8d9`; not used, not fetched |
 | Linux toolchain | gfortran 13.3.0 (Ubuntu 24.04), CMake 3.28.3 |
 | Windows toolchain (cross) | mingw-w64 gfortran 13.2.0 (posix threads) |
+| Linux aarch64 toolchain (cross) | aarch64-linux-gnu gfortran 13; runs with `qemu-aarch64` |
 | Python | 3.14 with Basilisk 2.12.0 (`/opt/sms-venv`) |
 | Build and work folder | `/tmp/neptune-build` (outside the repository) |
 | Prototype code | branch `scratch/neptune-prototype` (scratch, never merged) |
 
-The clone of NEPTUNE and of its submodules libslam and OPI worked. No
-fetch was refused. pFUnit was not fetched (tests only).
+The clones of upstream NEPTUNE, of the owner's fork, and of the
+submodules libslam and OPI worked. No fetch was refused. pFUnit was not
+fetched (tests only).
 
 ## 2. The brief's facts, checked
 
 | Brief (section 5) | Found |
 |---|---|
-| Head `9c4b4ca`, CHANGELOG 1.2.0, latest tag `v2026-06-30` | True. The tag's own CHANGELOG has no 1.2.0 entry, but the tag commit is "Update version number to v1.2.0" and the version module says `1.2.0-release :: 30-Jun-2026`. The 29 commits after the tag add the Moon-centred frame and a lunar field (out of scope). |
+| Head `9c4b4ca`, CHANGELOG 1.2.0, latest tag `v2026-06-30` | True. But the tag commit `ecc0328` is **not an ancestor** of `9c4b4ca`. Both start from `5c11eaf`. The tag commit only changes the version date in `version.f90`. `9c4b4ca` also says `1.2.0-release` (dated 02-Jun-2026). Its 29 commits are listed in 10.1. |
 | Fixed-step Gauss-Jackson calls `stop` | True (`numint.f90:534`). |
 | Covariance with the STM, RK4 by default | True. `P(t) = Φ P₀ Φᵀ` with the cumulative Φ (`neptune.f90`, `propagate_set`). Taylor, RK4 and RK8 exist. |
 | Fortran API on `Neptune_class` | True. The names are `init_neptune` and `propagate` (module `libneptune`), and `setNeptuneVar`, `getNeptuneData`, `getNeptuneCovarianceData` on the class. |
@@ -147,7 +175,8 @@ Basilisk path keeps its code unchanged.
 
 | Part | Place | Contents |
 |---|---|---|
-| Native source | `SpaceMissionStudio/native/neptune/` | `build.py` (fetch by pinned commit, build with CMake), `pins.json`, `CMakeLists.txt` of SMS, `sms_neptune_c.f90` (the wrapper) |
+| Native source | `SpaceMissionStudio/native/neptune/` | `build.py` (fetch by pinned commit, build with CMake), `pins.json`, `CMakeLists.txt` of SMS, `sms_neptune_c.f90` (the wrapper). No compiled file is committed (OD-1). |
+| Compiled files in the package | `spacemissionstudio/_neptune/` (made by CI, not in git) | `lib/` (wrapper, `libneptune`, `libslam-Fortran`; the Fortran runtime is vendored, 10.6) and `data/` |
 | Binding | `spacemissionstudio/engine/neptune/binding.py` | `ctypes` calls to the wrapper. No Basilisk, no Qt. Runs only inside the worker. |
 | Worker | `spacemissionstudio/engine/neptune/worker.py` | The process entry point and the message protocol (section 4.2) |
 | Mapping | `spacemissionstudio/engine/neptune/mapping.py` | Scenario fields to NEPTUNE keys, units, frames, time (section 5) |
@@ -348,14 +377,16 @@ M1 makes a table of all error codes in `neptuneErrorHandling.f90` and
 `libslam-Fortran` and the data folder. It looks in this order:
 
 1. the folder in the environment variable `SMS_NEPTUNE_HOME`;
-2. the installer's folder `sys.prefix/share/spacemissionstudio/neptune`;
+2. the package's own folder `spacemissionstudio/_neptune/` (every wheel
+   and both installers, OD-1);
 3. the folder that `native/neptune/build.py` fills in a source checkout.
 
 It loads the library in a short-lived worker and asks its version. When
 a part is missing, the propagator choice is disabled. The reason shows
 next to it, with a link to the build instructions
-(`docs/developer/neptune-build.md`, M1). Linux aarch64 and a plain wheel
-install have no library, so NEPTUNE shows as unavailable there.
+(`docs/developer/neptune-build.md`, M1). An install from the sdist, and a
+platform without a wheel, have no library. NEPTUNE shows as unavailable
+there.
 
 ## 5. Mapping of settings and conventions
 
@@ -759,14 +790,62 @@ two propagators differ by …" and lists the differences.
 
 | Component | Commit | Reason |
 |---|---|---|
-| NEPTUNE | `ecc03287b10bb3a4a5d8b22f8e9113473e519ca1` (`v2026-06-30`) | The latest release tag. The commits after it add the Moon frame only. |
-| libslam | `d72897534332ad8e45968de3c251bd654e9c92d6` | The commit the tag records |
-| OPI | not used | Section 4.1 |
-| pFUnit | not used | Tests only |
+| Component | Source | Commit | Reason |
+|---|---|---|---|
+| NEPTUNE | `https://github.com/0h3xn4/neptune_forked` | `9c4b4cae0bc82c038c2a8a6c0259f3c2b8a760cc` | The owner's decision OD-3 |
+| libslam | `https://github.com/Space-Systems/libslam` | `f3d0484bede85ec12457b457bc1c6dce4e3cef36` | The commit that `9c4b4ca` records |
+| OPI | `https://github.com/Space-Systems/OPI` | `72f9a63bd89bb27ef75f3fc823341611c7d0a474` | Recorded, not fetched: not used (4.1) |
+| pFUnit | `https://github.com/Goddard-Fortran-Ecosystem/pFUnit` | `26ac761630dd3012081d67ce03ee99bff2dbe8d9` | Recorded, not fetched: tests only |
 
-`native/neptune/build.py` fetches each commit by hash (`git fetch
---depth 1 origin <hash>`), checks the hash, and builds. No git
-submodule and no `.gitmodules` in the repository root.
+`native/neptune/build.py` fetches each commit by its full SHA (`git
+fetch --depth 1 origin <sha>`), checks the SHA, and builds. No git
+submodule and no `.gitmodules` in the repository root. The fork's
+`.gitmodules` still names the upstream libslam, OPI and pFUnit. The
+build script does not use it; it reads `pins.json`.
+
+**Recommendation (Q16): fork libslam too.** Then every source that SMS
+compiles is under the owner's control. OPI and pFUnit are not compiled,
+so they need no fork.
+
+**The commits from the tag to `9c4b4ca`** (newest first). `ecc0328`
+(the tag) is not in this line; it only changes the version date.
+
+| Commit | Date | Subject | Matters for this design |
+|---|---|---|---|
+| `9c4b4ca` | 2026-07-01 | Merge pull request #59 (add-moon-reference-system) | The pinned commit |
+| `11ad8d6` | 2026-07-01 | Merge branch 'master' into add-moon-reference-system | No |
+| `a883063` | 2026-07-01 | Reflect the renaming of the function names (inertial to gcrf) | Names in libslam; the wrapper does not call them |
+| `6baae7d` | 2026-07-01 | Automate setup of work directory for lro validation | No (validation) |
+| `0ef8549` | 2026-06-30 | Initialize the lunar gravity model | Only with lunar harmonics (a Moon degree above 1); SMS keeps the Moon a point mass |
+| `606182f` | 2026-06-30 | Merge pull request #60 (dla/align2) | No |
+| `46fa311` | 2026-06-30 | Add lunar gravity potential unit test | No |
+| `54ef293` | 2026-06-30 | Write lunar gravity acceleration to file when harmonics are used | **Yes:** a file write in the library. Only with lunar harmonics; the worker folder contains it. |
+| `5fc1456` | 2026-06-30 | Disable distinct harmonics feature by default for lunar gravity | No |
+| `c32fc84` | 2026-06-30 | Reduce the covariance dimension back to 6 | **Yes:** the covariance is 6 × 6, as the wrapper expects |
+| `ab1a058` | 2026-06-26 | Updated libslam branch | **Yes:** the libslam pin `f3d0484` |
+| `56afb21` | 2026-06-26 | Add gravity constant keyword support in model file headers | Checked: it adds a keyword for the lunar field; the Earth μ stays 398 600.4415 km³/s² |
+| `538f942` | 2026-06-26 | Add missing moon harmonics file in data folder | `AIUB-GRL350A.gfc` (5.6 MB); not bundled |
+| `b3eab5b` | 2026-06-26 | Remove pFunit test for Moon reductions | No |
+| `22ad5f7` | 2026-06-26 | Always check the altitude above the Moon surface when Moon perturbations are on | A new refusal path; the error table of 4.6 gets it |
+| `5236c42` | 2026-06-26 | Moving python deps into requirements.txt | No |
+| `7a42f3e` | 2026-06-03 | Update README.md (propagation around Moon) | No |
+| `2530112` | 2026-06-02 | Fix radiation ctest | No |
+| `4b53970` | 2026-06-02 | Disable OPI in the GitHub workflow | No |
+| `28b4211` | 2026-06-02 | Fix build issue in workflow on GitHub | No |
+| `7a2b087` | 2026-06-02 | Refactor CMake workflow | Checked: the CMake build with OPI off works |
+| `da6a321` | 2026-06-02 | Enable pFUnit support in CMake configuration | No (`ENABLE_PFUNIT=OFF`) |
+| `af50e41` | 2026-06-02 | Update CMake workflow for the branch | No |
+| `c8c106c` | 2026-06-02 | Update changelog and versioning for NEPTUNE 1.2.0 release | The version string |
+| `31dd961` | 2026-06-02 | Fix issues when using the new lunar gravity perturbation | Only with lunar harmonics |
+| `57f8594` | 2026-05-21 | Add MCRF validation script | No |
+| `41db5c4` | 2026-05-21 | Add support for moon reference systems | **Yes:** input types 6 and 7 (Moon-centred). Out of scope; makes Moon-centred propagation cheaper later (3.3). |
+| `f4a0f22` | 2026-05-21 | Add checkIn and checkOut for neptune-sa | No |
+| `f4862f1` | 2026-05-21 | Reference libslam with moon reference systems | The libslam pin |
+
+At `9c4b4ca` the input file of `neptune-sa` has a breaking change: the
+Moon line encodes the lunar harmonic degree. The wrapper does not read
+input files, so it is not affected. The fidelity test of M1 uses the
+new input format.
 
 ### 10.2 Linux
 
@@ -780,7 +859,8 @@ submodule and no `.gitmodules` in the repository root.
 ### 10.3 Windows
 
 - **Measured:** libslam, NEPTUNE (`libneptune.dll`, `neptune-sa.exe`)
-  and the wrapper cross-compile on Linux with mingw-w64 gfortran 13.2.
+  and the wrapper cross-compile on Linux with mingw-w64 gfortran 13.2,
+  at the tag and at `9c4b4ca`.
   The DLLs need `libgfortran-5.dll`, `libquadmath-0.dll`,
   `libgcc_s_seh-1.dll` and `libwinpthread-1.dll`.
 - **Not measured:** a run on Windows. This environment has no Windows
@@ -835,6 +915,11 @@ forward.
 
 ### 10.5 Bundling and sizes
 
+Every distribution carries the same compiled files in the package
+folder `spacemissionstudio/_neptune/` (OD-1). The installers install the
+platform wheel into their bundled Python, so they get NEPTUNE through
+the wheel. Sizes, measured on the Phase 1 builds:
+
 | Part | Linux `.deb` | Windows setup |
 |---|---|---|
 | Libraries (stripped): wrapper, `libneptune`, `libslam-Fortran` | 1.6 MB | 1.6 MB |
@@ -848,29 +933,110 @@ The JPL SPICE kernels of `work/data` (60 MB), the ESA files, the MSIS 2.0
 file and NEPTUNE's sample EOP and activity files are not bundled. The
 JB2008 files come only if their licence allows (Q3).
 
-- **Installers:** `bundle_python.py` copies the build output to
-  `share/spacemissionstudio/neptune/{lib,data}`. The licence gate
+- **Installers:** `bundle_python.py` installs the platform wheel, as it
+  installs the wheel today. The licence gate
   (`packaging/legal/components.json`) gets one component per row of
   10.4. The SBOM lists them.
-- **Wheel:** stays `py3-none-any` with no native code. A wheel install
-  shows NEPTUNE as unavailable, with the build instructions. A platform
-  wheel would change the release file set; it is not proposed.
-- **Release checks:** the release keeps its 33 files. The smoke test of
-  each installed package adds one run of the NEPTUNE template. A check
-  then reads the bundled `libneptune` in its provenance. The smoke tests
-  are in `spacemissionstudio-release.yml` (Linux lines 136-180, Windows
-  lines 287-332).
+- **Release checks:** section 10.6.
 - **No run-time fetch:** NEPTUNE reads only bundled files and the files
   SMS gives it. The EOP update is a new `earth_orientation`-style
   download with consent (`network.PURPOSES` gets `neptune_eop` for
   `celestrak.org`).
+
+### 10.6 Platform wheels (OD-2)
+
+**The tag.** SMS loads NEPTUNE with `ctypes`. It has no CPython
+extension module, so the wheel does not depend on the Python ABI. The
+tag is `py3-none-<platform>`; `abi3` is not needed. `requires-python`
+stays `>=3.14`.
+
+| Platform | Wheel tag | Built on | Runtime vendored by |
+|---|---|---|---|
+| Linux x86_64 | `py3-none-manylinux_2_28_x86_64` | the `quay.io/pypa/manylinux_2_28_x86_64` image (gfortran of its GCC toolset) on `ubuntu-24.04` | `auditwheel repair` |
+| Windows x86_64 | `py3-none-win_amd64` | MSYS2 MinGW64 on `windows-latest` | the build script copies the MinGW runtime DLLs next to the wrapper |
+| Linux aarch64 (evaluated) | `py3-none-manylinux_2_28_aarch64` | the `manylinux_2_28_aarch64` image on `ubuntu-24.04-arm` | `auditwheel repair` |
+
+- **How the wheel is made.** `setuptools` builds the package with
+  `spacemissionstudio/_neptune/` as package data. The wheel is then
+  retagged from `py3-none-any` to the platform (`wheel tags
+  --platform-tag`) and repaired.
+- **Measured: `auditwheel` with `ctypes` libraries.** A probe wheel with
+  the wrapper, `libneptune` and `libslam-Fortran` (RPATH `$ORIGIN`) was
+  repaired on Ubuntu 24.04. `auditwheel` copied `libgfortran` into
+  `<package>.libs/` under a hashed name and set the RPATH. The wrapper
+  loaded through `ctypes` from the repaired wheel. On Ubuntu 24.04 the
+  tag was `manylinux_2_38`; the `manylinux_2_28` image gives
+  `manylinux_2_28`. SMS needs glibc 2.34 anyway (Basilisk).
+- **Windows.** `delvewheel` repairs the dependencies of extension
+  modules. SMS has none, so the build script copies
+  `libgfortran-5.dll`, `libquadmath-0.dll`, `libgcc_s_seh-1.dll` and
+  `libwinpthread-1.dll` next to the wrapper. The binding calls
+  `os.add_dll_directory` on that folder. M1 tests the load on a Windows
+  runner without MSYS2 on `PATH`. Static linking of the runtime
+  (`-static-libgfortran -static-libgcc`) is the fallback.
+- **The sdist** stays pure Python. A build from the sdist (or a source
+  checkout without `native/neptune/build.py`) gives SMS without NEPTUNE.
+  NEPTUNE then shows as unavailable, with the reason (brief 6.5).
+- **PyPI-style installs.** `pip install spacemissionstudio` picks the
+  platform wheel on Linux x86_64 and Windows x86_64, so NEPTUNE works at
+  once. On another platform (macOS, aarch64 without its wheel) pip falls
+  back to the sdist: SMS installs and runs, without NEPTUNE. The
+  release publishes no `py3-none-any` wheel any more; the sdist takes
+  that role.
+
+**Sizes** (zip deflate, measured):
+
+| File | Today | With NEPTUNE |
+|---|---|---|
+| Wheel, Linux x86_64 | 9.5 MB (`py3-none-any`) | about 21 MB (+ 9.8 MB data, + 1.8 MB libraries) |
+| Wheel, Windows x86_64 | the same any-wheel | about 21 MB (+ 9.8 MB data, + 1.9 MB libraries) |
+| Wheel, Linux aarch64 | none | about 21 MB |
+| `.deb` | about 450 MB | about 462 MB (+ about 12 MB) |
+| Windows setup | about 395 MB (1.1.0) | about 407 MB (+ about 12 MB) |
+| Installed size, each installer | about 1.65 GB | + about 37 MB |
+
+**The release file set.** Today the release has 33 files, with one
+wheel. The changes:
+
+| Item | Today | With platform wheels |
+|---|---|---|
+| Wheels | 1 (`py3-none-any`, built on Linux) | 2: Linux x86_64 (in `SHA256SUMS-linux`) and Windows x86_64 (in `SHA256SUMS-windows`); 3 with aarch64 |
+| Files in all | 33 | 34; 35 with aarch64 |
+| `packages=(...)`; `test "${#packages[@]}" = 4` (`spacemissionstudio-release.yml:422-423`) | 4 | 5; 6 with aarch64 |
+| The Windows job | installs the Linux wheel (`:246`) | builds and installs its own wheel |
+| The wheel name check (`:107`, `:208`) | `py3-none-any` | the platform names |
+| Smoke tests (Linux `:136-180`, Windows `:287-332`) | template 01 | template 01 and the NEPTUNE template; the provenance names the vendored `libneptune` |
+| New smoke test | none | `pip install` of each wheel into a clean venv, offline, then one NEPTUNE run |
+| Records that say "33 files" | `CLAUDE.md`, `docs/developer/releasing.md`, `packaging/README.md` ("eleven files", already out of date), `release_notes.py` | updated in M6 |
+
+**Linux aarch64: the cost.**
+
+- **Measured:** libslam, NEPTUNE and the wrapper cross-compile for
+  aarch64 (gfortran 13). NEPTUNE's own `neptune-sa` ran under
+  `qemu-aarch64` on its stock 14-day case. Against the x86_64 build of
+  the same source and input: 4.9 cm after 1 day, 31.4 m after 14 days.
+  This case has conical-shadow SRP without the boundary correction, so
+  the step sensitivity of 11.1 applies.
+- **CI:** GitHub's `ubuntu-24.04-arm` runners are free for public
+  repositories; this repository is public. One build job (about the
+  time of the x86_64 build) and one test job per release and per pull
+  request that touches `native/`.
+- **New work:** today SMS runs no test on aarch64 at all (only "from
+  source"). An aarch64 wheel would need its own test job (Basilisk has
+  an aarch64 wheel, `bsk-2.12.0-cp39-abi3-manylinux_2_28_aarch64`), one
+  more release file, and the reproduction tolerance of 11.7.
+- **Recommendation (Q17):** add the aarch64 wheel in M6, with a test
+  job on `ubuntu-24.04-arm`. Leave it out if that test job cannot run
+  the GUI tests there. The x86_64 wheels do not depend on it.
 
 ## 11. Test plan and the first measured numbers
 
 Every number below comes from the prototype on Linux x86_64. Unless a
 row says otherwise, the case is a circular orbit at 500 km altitude and
 51.6° inclination. The epoch is 2025-01-15T00:00:00Z, the output step
-60 s, the span 1 day. The scripts are on the scratch branch.
+60 s, the span 1 day. The scripts are on the scratch branch. The
+numbers were measured at the tag `ecc0328` and again at the pinned
+`9c4b4ca`, with the same result (section 0.1), except 11.1.
 
 ### 11.1 Wrapper fidelity (NEPTUNE called from SMS against `neptune-sa`)
 
@@ -987,12 +1153,12 @@ first. Every milestone merges into the integration branch
 | Milestone | Scope | Pull requests | Acceptance | Size |
 |---|---|---|---|---|
 | M0 Decisions | The answers to Q1 to Q15; the licence pages read | none (this plan updated) | Every "cannot determine" row of 10.4 decided | owner |
-| M1 Build and binding | `native/neptune/` (pins, build script, SMS CMake file, wrapper); CI build on Linux and Windows (MSYS2); `binding.py`, `worker.py`, `availability.py`; the hazards of 4.3 (data link, boundary correction, epoch path); error table; the decisions file `docs/developer/neptune-decisions.md` | 3: build and CI; binding and worker; fidelity tests | Fidelity (11.1), two-body (11.2), forced `stop` and crash tests on Linux and Windows; NEPTUNE absent → SMS works | L |
+| M1 Build, binding and wheels | `native/neptune/` (pins of 10.1, build script, SMS CMake file, wrapper); CI build from the pinned source on Linux x86_64 (manylinux image) and Windows x86_64 (MSYS2), no binary in git; the platform wheels with the vendored runtime (10.6) as CI artefacts; `binding.py`, `worker.py`, `availability.py`; the hazards of 4.3 (data link, boundary correction, epoch path); error table; the decisions file `docs/developer/neptune-decisions.md` | 4: build and CI; platform wheels; binding and worker; fidelity tests | Fidelity (11.1, new input format), two-body (11.2), forced `stop` and crash tests on Linux and Windows; each wheel installs in a clean venv and loads NEPTUNE; the sdist installs without it and SMS works | XL |
 | M2 Orbit-only runs | Schema 10 and migration; `NeptuneService`; mapping (5); refusals (7.3); coverage check; EOP reference data; series (6); provenance and model registry; CLI and API; templates | 3: schema and refusals; service and mapping; reference data and provenance | The tests of 11.7 for M2; drag and SRP differences explained and recorded | XL |
 | M3 Covariance | Inputs, checks, engine, series, OEM and OPM covariance blocks, a template with covariance | 2 | 11.5 as tests; CCSDS round trip | M |
 | M4 Cross-check | `cross_check.py`, CLI, API, report, list of differences | 1 | One test per force; the report text | M |
 | M5 GUI | Propagator choice, NEPTUNE block, covariance input (`ValueTable`), covariance plots, cross-check in **Results › Compare**, "Not used by NEPTUNE" labels, availability reason; screenshot harness | 2 | GUI tests; design-rule tests; screenshots | L |
-| M6 Packaging and records | Installers, licence gate, notices, release smoke tests, user manual, models page, compliance documents, README wording ("Basilisk computes every number"), CHANGELOG | 2 | Release workflow dry run on both platforms; `check_drds.py`; offline install test | L |
+| M6 Packaging and records | Installers from the platform wheels; the release workflow changes of 10.6 (wheels per platform, file counts, smoke tests); the aarch64 wheel if Q17 says yes; licence gate, notices, user manual, models page, compliance documents, README wording ("Basilisk computes every number"), CHANGELOG, "33 files" in the records | 3 | Release workflow dry run on all platforms; `check_drds.py`; offline install test of each installer and each wheel | L |
 
 Sizes: M about 1 000 lines with tests, L about 2 000 to 3 000, XL more.
 
@@ -1024,10 +1190,12 @@ Sizes: M about 1 000 lines with tests, L about 2 000 to 3 000, XL more.
 | Q9 | Monte Carlo with NEPTUNE: refuse in the first version? | **Refuse;** cheap to add later (4.4). |
 | Q10 | Eclipse and station access in NEPTUNE runs: (a) absent, (b) new Basilisk-free code, (c) a Basilisk replay (6)? | **(a) now, (c) later.** |
 | Q11 | Refuse NEPTUNE when `drag_area_m2` ≠ `srp_area_m2` with both forces on? | **Yes;** never pick one area silently. |
-| Q12 | Pin the tag `v2026-06-30`, not head `9c4b4ca`? | **The tag.** Head adds only the out-of-scope Moon frame. |
+| Q12 | (Decided by the owner, OD-3: the fork at `9c4b4ca`.) | - |
 | Q13 | Cross-check as a run option (CLI flag, API call, GUI action), not a scenario field? | **Run option.** The scenario stays the same for both. |
-| Q14 | The wheel stays pure Python; NEPTUNE only in the installers and in source builds? | **Yes.** |
+| Q14 | (Decided by the owner, OD-2: platform wheels with NEPTUNE.) | - |
 | Q15 | M0 before M1 (the licence decisions first)? | **Yes.** |
+| Q16 | Fork libslam into the owner's account too, so that every compiled source is under the owner's control (10.1)? OPI and pFUnit are not compiled. | **Yes,** libslam only. |
+| Q17 | Ship a Linux aarch64 wheel (10.6)? | **Yes, in M6,** with a test job on `ubuntu-24.04-arm`; otherwise leave it out. |
 
 ## 15. Decisions taken without asking
 
@@ -1050,6 +1218,12 @@ These follow the brief or the simplest option. Phase 2 records them in
   and `spacemissionstudio/engine/neptune/`.
 - **N-9:** The covariance input units are m and m/s; the exports use the
   CCSDS units (km).
+- **N-10:** The compiled files live inside the package
+  (`spacemissionstudio/_neptune/`), so the wheel and both installers
+  carry them the same way (OD-1, OD-2).
+- **N-11:** The wheel tag is `py3-none-<platform>` (no extension
+  module); `auditwheel` vendors the Linux runtime, the build script
+  copies the Windows runtime (10.6).
 
 Phase 1 used none of the owner's authorisations of brief section 4: it
 added no dependency and changed no workflow.
@@ -1068,3 +1242,9 @@ added no dependency and changed no workflow.
 - **The time-variable gravity terms** with `ggm03s` over long spans
   (5.4).
 - **The GUI.** Nothing was built for it in Phase 1.
+- **The Windows wheel.** Loading the vendored MinGW runtime from a wheel
+  on a clean Windows machine (10.6).
+- **A native aarch64 run.** The aarch64 build ran only under
+  `qemu-aarch64`, and only as `neptune-sa`, not through the wrapper.
+- **Wrapper fidelity at `9c4b4ca`.** The `neptune-sa` input format
+  changed there; 11.1 was measured at the tag.
