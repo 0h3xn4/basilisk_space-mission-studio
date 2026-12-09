@@ -623,10 +623,11 @@ def test_each_model_page_of_a_module_class_is_bundled_and_names_it():
     import re
 
     from spacemissionstudio.gui.help_dialog import heading_slug, model_page
-    from spacemissionstudio.gui.pipeline_view import MODEL_PAGES
+    from spacemissionstudio.gui.pipeline_view import MODEL_PAGES, model_page_docs
 
     aliases = {"MsisAtmosphere": "NRLMSISE-00", "SpaceWeatherData": "F10.7 and Ap"}
-    for name, docs in MODEL_PAGES.items():
+    for name, entry in MODEL_PAGES.items():
+        docs = model_page_docs(*entry)
         found = model_page(docs)
         assert found is not None, docs
         path, anchor = found
@@ -643,7 +644,7 @@ def test_a_module_chosen_in_the_graph_shows_in_the_inspector(view, qtbot):
     tag, class and owner, its sheet, its parameters as built and its
     messages; Open model page asks for its page; a module without a page
     has the button off and says why; Close hides the inspector."""
-    from spacemissionstudio.gui.pipeline_view import MODEL_PAGES, NO_MODEL_PAGE
+    from spacemissionstudio.gui.pipeline_view import MODEL_PAGES, NO_MODEL_PAGE, model_page_docs
 
     view.set_record(_inspected_record())
     view.show_graph()
@@ -661,7 +662,7 @@ def test_a_module_chosen_in_the_graph_shows_in_the_inspector(view, qtbot):
     assert inspector.module["key"] == "eclipse" and inspector.model_page_button.isEnabled()
     with qtbot.waitSignal(view.model_page_requested, timeout=1000) as asked:
         inspector.model_page_button.click()
-    assert asked.args == [MODEL_PAGES["Eclipse"]]
+    assert asked.args == [model_page_docs(*MODEL_PAGES["Eclipse"])]
     view.graph.select("sat-2_ctrl")
     assert inspector.module["key"] == "sat-2_ctrl"
     assert inspector.parameters.row_count() == 0
@@ -736,7 +737,7 @@ def test_open_model_page_of_the_inspector_opens_help(window):
     """The inspector's Open model page (TR-R2-16) opens the module's model
     page in a Help window at its section, as the Trace panel's does."""
     from spacemissionstudio.gui.help_dialog import heading_slug
-    from spacemissionstudio.gui.pipeline_view import MODEL_PAGES
+    from spacemissionstudio.gui.pipeline_view import MODEL_PAGES, model_page_docs
 
     page = window.pipeline_view
     page.set_record(_inspected_record())
@@ -745,7 +746,7 @@ def test_open_model_page_of_the_inspector_opens_help(window):
     dialog = window._model_dialog
     assert dialog is not None and dialog.isVisible()
     assert dialog.windowTitle() == "Model page: dynamics-run-control"
-    assert heading_slug(dialog.browser.textCursor().block().text()) == MODEL_PAGES["Eclipse"].partition("#")[2]
+    assert heading_slug(dialog.browser.textCursor().block().text()) == model_page_docs(*MODEL_PAGES["Eclipse"]).partition("#")[2]
     dialog.close()
 
 
