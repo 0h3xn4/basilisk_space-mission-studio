@@ -133,6 +133,7 @@ GROUP_5 = (
     "docs/DESIGN.md",
     "docs/developer/README.md",
     "docs/developer/architecture.md",
+    "docs/developer/firmware-in-the-loop-design.md",
     "docs/developer/idm-cic-integration.md",
     "docs/developer/json-editor.md",
     "docs/developer/model-analyses-decisions.md",
