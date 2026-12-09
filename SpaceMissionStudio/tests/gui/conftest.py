@@ -109,6 +109,37 @@ def _closed_widgets_deleted_after_the_test():
 
 
 @pytest.fixture(autouse=True)
+def _no_modifier_key_held_after_the_test():
+    """Releases a modifier key that a test's key click leaves held.
+
+    ``qtbot.keyClick(view, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)``
+    leaves ``QApplication.keyboardModifiers()`` at Ctrl after the click, on
+    the offscreen platform too. Qt reads it in ``setCurrentIndex``, so in
+    the next test of the same process a row picked in code was toggled
+    instead of picked: ``test_field_editability.py`` then found Remove
+    disabled for ``RoeFormationConfig.targets`` after
+    ``test_event_timeline_widget.py``'s Ctrl+C test (decision CI-3, the
+    test shards put the two in one process).
+    """
+    yield
+    try:
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        from PySide6.QtWidgets import QApplication, QWidget
+    except ImportError:  # no PySide6: these tests are skipped via requires_gui anyway
+        return
+    if QApplication.instance() is None or QApplication.keyboardModifiers() == Qt.KeyboardModifier.NoModifier:
+        return
+    receiver = QWidget()
+    try:
+        # The same way as the click (QTest), so that Qt takes the new state.
+        QTest.keyRelease(receiver, Qt.Key.Key_Control, Qt.KeyboardModifier.NoModifier)
+    finally:
+        receiver.deleteLater()
+    assert QApplication.keyboardModifiers() == Qt.KeyboardModifier.NoModifier
+
+
+@pytest.fixture(autouse=True)
 def _garbage_collected_on_the_gui_thread(request):
     """Collects garbage on the GUI thread only while a window test runs, as
     the app does from its start (``gui.background_threads``, SRelD K-44).
@@ -258,8 +289,17 @@ def restored_theme(qapp):
     and the light tokens selected again, for a test that applies a theme."""
     from spacemissionstudio.gui.theme import state
 
+    from PySide6.QtCore import QCoreApplication, QEvent
+
     saved = (qapp.font(), qapp.palette(), qapp.styleSheet())
     yield qapp
+    # The app-wide restyle below reaches every widget that is still alive.
+    # Delete the closed ones first, as _closed_widgets_deleted_after_the_test
+    # does after the test: that fixture's teardown runs after this one, and a
+    # restyle that reached a closed web view crashed the process (K-44:
+    # test_theme.py's style-sheet test, Windows on 2026-12-08, Linux in
+    # test shard 2 on 2026-12-09).
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     state.select("light")
     qapp.setStyleSheet(saved[2])
     qapp.setPalette(saved[1])
