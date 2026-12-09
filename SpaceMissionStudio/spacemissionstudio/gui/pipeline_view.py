@@ -57,13 +57,14 @@ from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QPushButton, QVBoxLayout, 
 from ..engine import pipeline_export
 from .data_table import DataTable, Row
 from .theme import SPACE
-from .widgets import EmptyState
+from .widgets import EmptyState, set_off_reason
 
 HEADERS = ("#", "Spacecraft", "Class", "Tag", "Task", "Rate [Hz]", "Priority")
 ORDER, SPACECRAFT, CLASS, TAG, TASK, RATE, PRIORITY = range(len(HEADERS))
 _NUMERIC = (ORDER, RATE, PRIORITY)
 _CODE = (CLASS, TAG)  # identifiers: the monospace font
 _FILTERED = (SPACECRAFT, CLASS, TAG, TASK)  # the columns the filter reads
+NO_RECORD = "No pipeline yet: run the scenario to list its modules."  # why the filter and Copy are off (UI-42)
 FILTER_DELAY_MS = 250  # [ms] the pause in typing before the filter applies (CLAUDE.md, design rule 6)
 
 
@@ -151,8 +152,8 @@ class PipelineView(QWidget):
         shown = bool(rows)
         self.table.setVisible(shown)
         self.empty.setVisible(not shown)
-        self.filter_edit.setEnabled(shown)
-        self.copy_button.setEnabled(shown)
+        set_off_reason(self.filter_edit, shown, NO_RECORD)
+        set_off_reason(self.copy_button, shown, NO_RECORD)
         self.apply_filter()
 
     def _on_filter_typed(self, _text: str) -> None:

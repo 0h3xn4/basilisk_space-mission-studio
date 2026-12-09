@@ -108,6 +108,8 @@ def test_the_empty_state_offers_run_before_a_run(view, qtbot):
     assert view.empty.title_label.text() == "No pipeline yet"
     assert view.empty_run_button.text() == "Run" and view.empty_run_button.isVisible()
     assert not view.filter_edit.isEnabled() and not view.copy_button.isEnabled()
+    assert view.filter_edit.toolTip().startswith("No pipeline yet: run the scenario")  # why it is off (UI-42)
+    assert view.copy_button.toolTip().startswith("No pipeline yet: run the scenario")
     with qtbot.waitSignal(view.run_requested, timeout=1000):
         view.empty_run_button.click()
     view.set_record(_record())
@@ -125,6 +127,7 @@ def test_the_table_lists_the_modules_with_numbers_right_aligned(view):
     view.set_record(_record())
     assert view.table.isVisible() and not view.empty.isVisible()
     assert view.filter_edit.isEnabled() and view.copy_button.isEnabled()
+    assert view.copy_button.toolTip().startswith("Copy the selected modules")  # its own tooltip again
     assert _column(view, TAG) == ["eclipse", "sat-1", "sat-1_nav", "sat-2_ctrl"]
     assert view.table.header_text(RATE) == "Rate [Hz]"
     for column in (ORDER, RATE, PRIORITY):
