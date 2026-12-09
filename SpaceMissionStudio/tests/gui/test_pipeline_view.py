@@ -16,10 +16,11 @@
 #
 #
 
-"""Run › Pipeline (slice TR-R2-13, decision TR-100): the modules of the
-last run's ``pipeline.json`` record as a sortable, filterable
-``DataTable`` with an empty state, reachable in the shell, and the same
-rows as the ``pipeline`` command's text table."""
+"""Run › Pipeline (slices TR-R2-13 and TR-R2-14, decisions TR-100 and
+TR-103): the modules of the last run's ``pipeline.json`` record as a
+sortable, filterable ``DataTable`` with an empty state, reachable in the
+shell, and the same rows as the ``pipeline`` command's text table; and as
+a lane graph, one lane per task, in the theme's colours."""
 
 from pathlib import Path
 from types import SimpleNamespace
@@ -189,6 +190,190 @@ def test_a_new_record_keeps_the_filter(view):
     view.apply_filter()
     view.set_record(_record())
     assert _column(view, TAG) == ["eclipse"]
+
+
+# -- the lane graph (TR-R2-14, decision TR-103) ------------------------------------------------
+
+def _graph_record():
+    """A record by hand (no Basilisk) for the lane graph: three modules in
+    a 10 Hz dynamics task, one flight software module in a 0.5 Hz task;
+    two connections from sat-1 to sat-1_nav (one line), one across the
+    tasks, one arc over a module, one to itself and one from an unknown
+    module (both left out)."""
+    record = _record()
+    for module in record["modules"]:
+        module["flight_software"] = module["key"] == "sat-2_ctrl"
+    record["connections"] = [
+        {"source": ["sat-1", "scStateOutMsg"], "target": ["sat-1_nav", "scStateInMsg"], "payload": "SCStatesMsg"},
+        {"source": ["sat-1", "scMassOutMsg"], "target": ["sat-1_nav", "massInMsg"], "payload": "SCMassPropsMsg"},
+        {"source": ["sat-1_nav", "attOutMsg"], "target": ["sat-2_ctrl", "attInMsg"], "payload": "NavAttMsg"},
+        {"source": ["eclipse", "eclipseOutMsg"], "target": ["sat-1_nav", "eclipseInMsg"], "payload": "EclipseMsg"},
+        {"source": ["sat-1", "loopOutMsg"], "target": ["sat-1", "loopInMsg"], "payload": "X"},
+        {"source": ["gone", "outMsg"], "target": ["sat-1", "inMsg"], "payload": "X"}]
+    return record
+
+
+def test_lane_layout_has_a_lane_per_task_and_the_modules_in_order():
+    """One lane per task in execution order, each lane's modules from left
+    to right in execution order; one link per pair of connected modules
+    with each of its messages; a link to the module itself or from an
+    unknown module is left out. Nothing for no record."""
+    from spacemissionstudio.gui.pipeline_view import BOX_GAP, BOX_WIDTH, LANE_HEIGHT, lane_layout
+
+    layout = lane_layout(_graph_record())
+    assert [(lane.name, lane.rate_hz, lane.keys) for lane in layout.lanes] == [
+        ("dynTask", 10.0, ("eclipse", "sat-1", "sat-1_nav")), ("fswTask", 0.5, ("sat-2_ctrl",))]
+    assert [(box.lane, box.slot) for box in layout.boxes.values()] == [(0, 0), (0, 1), (0, 2), (1, 0)]
+    xs = [layout.boxes[key].rect[0] for key in ("eclipse", "sat-1", "sat-1_nav")]
+    assert xs[1] - xs[0] == xs[2] - xs[1] == BOX_WIDTH + BOX_GAP  # [px]
+    assert layout.boxes["sat-2_ctrl"].rect[1] > layout.boxes["eclipse"].rect[1]  # the second lane is lower
+    assert layout.lanes[0].height > LANE_HEIGHT  # room for the arc from eclipse over sat-1
+    assert layout.lanes[1].height == LANE_HEIGHT
+    assert [(link.source, link.target, len(link.messages)) for link in layout.links] == [
+        ("sat-1", "sat-1_nav", 2), ("sat-1_nav", "sat-2_ctrl", 1), ("eclipse", "sat-1_nav", 1)]
+    assert layout.links[0].messages[1] == ("scMassOutMsg", "massInMsg", "SCMassPropsMsg")
+    assert layout.width >= layout.boxes["sat-1_nav"].rect[0] + BOX_WIDTH
+    empty = lane_layout(None)
+    assert empty.lanes == () and empty.boxes == {} and empty.links == () and empty.height == 0
+
+
+def test_lane_layout_keep_is_the_hook_for_one_spacecraft():
+    """``keep`` (the hook for TR-R2-15) leaves out the other modules, the
+    lanes left empty and the links to them."""
+    from spacemissionstudio.gui.pipeline_view import lane_layout
+
+    layout = lane_layout(_graph_record(), keep=lambda module: module["spacecraft"] == "sat-1")
+    assert [lane.keys for lane in layout.lanes] == [("sat-1", "sat-1_nav")]
+    assert [(link.source, link.target) for link in layout.links] == [("sat-1", "sat-1_nav")]
+
+
+def test_link_paths_end_with_an_arrow_at_the_target():
+    """A link starts at the source's output side and ends at the target's
+    input side: next modules of a lane by a straight line, others of a
+    lane by an arc over the lane, modules of two lanes by a curve."""
+    from spacemissionstudio.gui.pipeline_view import lane_layout, link_path
+
+    layout = lane_layout(_graph_record())
+    boxes = layout.boxes
+
+    def ends(source, target):
+        path = link_path(boxes[source], boxes[target])
+        arrow_tip = path.elementAt(path.elementCount() - 2)
+        return path.elementAt(0), arrow_tip
+
+    start, tip = ends("sat-1", "sat-1_nav")  # next in the lane
+    x, y, w, h = boxes["sat-1"].rect
+    assert (start.x, start.y) == (x + w, y + h / 2)
+    assert (tip.x, tip.y) == (boxes["sat-1_nav"].rect[0], y + h / 2)
+    start, tip = ends("eclipse", "sat-1_nav")  # over sat-1: top to top
+    assert start.y == tip.y == boxes["eclipse"].rect[1]
+    start, tip = ends("sat-1_nav", "sat-2_ctrl")  # to the next lane
+    target = boxes["sat-2_ctrl"].rect
+    assert (tip.x, tip.y) == (target[0], target[1] + target[3] / 2)
+
+
+def test_graph_shows_the_lane_graph_in_place_of_the_table(view, qtbot):
+    """Table at first; Graph shows the lane graph (one item per module,
+    a lane per task, a line per link), built only when it shows; the
+    filter and Copy are off in the graph and say why; Table comes back."""
+    from spacemissionstudio.gui.pipeline_view import GRAPH_ONLY_TABLE
+
+    view.set_record(_graph_record())
+    assert view.table_action.isChecked() and view.table.isVisible() and not view.graph.isVisible()
+    assert view.graph.dirty and view.graph.modules == {}  # not built while hidden
+    view.show_graph()
+    assert view.graph.isVisible() and not view.table.isVisible() and not view.empty.isVisible()
+    assert not view.graph.dirty
+    assert list(view.graph.modules) == ["eclipse", "sat-1", "sat-1_nav", "sat-2_ctrl"]
+    assert len(view.graph.lane_items) == 2 and len(view.graph.links) == 3
+    ctrl = view.graph.modules["sat-2_ctrl"]
+    assert ctrl.tag_text.text() == "sat-2_ctrl" and ctrl.class_text.text() == "MrpFeedback · FSW"
+    assert view.graph.modules["sat-1_nav"].class_text.text() == "-"
+    assert "Rate: 0.5 Hz" in ctrl.toolTip() and "Flight software" in ctrl.toolTip()
+    assert view.graph.links[0].toolTip().splitlines() == [
+        "sat-1.scStateOutMsg -> sat-1_nav.scStateInMsg (SCStatesMsg)",
+        "sat-1.scMassOutMsg -> sat-1_nav.massInMsg (SCMassPropsMsg)"]
+    assert view.graph.lane_items[1][2].text() == "0.5 Hz · 1 module"
+    assert not view.filter_edit.isEnabled() and not view.copy_button.isEnabled()
+    assert view.filter_edit.toolTip().startswith(GRAPH_ONLY_TABLE)
+    view.set_record({})  # no record: the empty state, whatever the mode
+    assert view.empty.isVisible() and not view.graph.isVisible()
+    view.set_record(_graph_record())
+    assert view.graph.isVisible() and len(view.graph.modules) == 4  # shown: built at once
+    view.show_graph(False)
+    assert view.table.isVisible() and not view.graph.isVisible() and view.filter_edit.isEnabled()
+
+
+def test_graph_colours_are_theme_tokens_and_follow_a_theme_change(view, restored_theme):
+    """Every colour of the graph is a token of the current theme: the
+    canvas, the lanes, the modules and their text, the lines; after a
+    theme change the graph has the new theme's tokens."""
+    from spacemissionstudio.gui import theme
+
+    view.set_record(_graph_record())
+    view.show_graph()
+    graph = view.graph
+
+    def colours():
+        module, link = graph.modules["sat-1"], graph.links[0]
+        band, title, detail = graph.lane_items[0]
+        return {"bg": graph.backgroundBrush().color().name(), "lane": band.brush().color().name(),
+                "title": title.brush().color().name(), "detail": detail.brush().color().name(),
+                "box": module.brush().color().name(), "border": module.pen().color().name(),
+                "tag": module.tag_text.brush().color().name(), "class": module.class_text.brush().color().name(),
+                "line": link.pen().color().name()}
+
+    def expected():
+        t = {key: value.lower() for key, value in theme.TOKENS.items()}
+        return {"bg": t["bg.canvas"], "lane": t["bg.surface"], "title": t["text.primary"],
+                "detail": t["text.secondary"], "box": t["bg.raised"], "border": t["border.strong"],
+                "tag": t["text.primary"], "class": t["text.secondary"], "line": t["text.muted"]}
+
+    theme.apply_theme(restored_theme, "light")
+    assert colours() == expected()
+    theme.apply_theme(restored_theme, "dark")
+    assert colours() == expected()
+    assert colours()["bg"] == theme.tokens.tokens("dark")["bg.canvas"].lower()
+
+
+def test_a_selected_module_marks_its_connections(view):
+    """A selected module has the focus ring; its links are in the accent,
+    over the others; the other links stay muted."""
+    from spacemissionstudio.gui import theme
+
+    view.set_record(_graph_record())
+    view.show_graph()
+    graph = view.graph
+    graph.select("sat-2_ctrl")
+    accent, muted = theme.TOKENS["accent"].lower(), theme.TOKENS["text.muted"].lower()
+    assert graph.modules["sat-2_ctrl"].isSelected()
+    assert graph.modules["sat-2_ctrl"].pen().color().name() == theme.TOKENS["border.focus"].lower()
+    assert [link.pen().color().name() for link in graph.links] == [muted, accent, muted]
+    assert graph.links[1].zValue() > graph.links[0].zValue()
+    graph.select(None)
+    assert [link.pen().color().name() for link in graph.links] == [muted] * 3
+
+
+def test_graph_zooms_with_the_keys_within_its_range(view, qtbot):
+    """Ctrl++ and Ctrl+- zoom by one step within the zoom range; Ctrl+0
+    fits the graph, never above 1:1."""
+    from PySide6.QtCore import Qt
+
+    from spacemissionstudio.gui.pipeline_view import ZOOM_RANGE, ZOOM_STEP
+
+    view.set_record(_graph_record())
+    view.show_graph()
+    graph = view.graph
+    assert graph.zoom() == pytest.approx(1.0)
+    qtbot.keyClick(graph, Qt.Key.Key_Minus, Qt.KeyboardModifier.ControlModifier)
+    assert graph.zoom() == pytest.approx(1 / ZOOM_STEP)
+    qtbot.keyClick(graph, Qt.Key.Key_Equal, Qt.KeyboardModifier.ControlModifier)
+    assert graph.zoom() == pytest.approx(1.0)
+    for _ in range(40):
+        graph.zoom_by(ZOOM_STEP)
+    assert graph.zoom() == pytest.approx(ZOOM_RANGE[1])
+    qtbot.keyClick(graph, Qt.Key.Key_0, Qt.KeyboardModifier.ControlModifier)
+    assert graph.zoom() <= 1.0
 
 
 # -- in the main window -------------------------------------------------------------------------

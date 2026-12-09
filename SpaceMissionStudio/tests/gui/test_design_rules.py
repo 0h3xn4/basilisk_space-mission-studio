@@ -140,3 +140,20 @@ def test_no_hard_coded_style_outside_the_theme():
             if _CALLS.search(code) and not any(ok in code for ok in _ALLOWED_CALLS.get(name, ())):
                 found.setdefault(name, set()).add(code.strip())
     assert found == {}
+
+
+def test_every_graphics_scene_restyles_on_a_theme_change():
+    """A GUI module that draws a ``QGraphicsScene`` (the Pipeline lane
+    graph, TR-R2-14) paints its colours itself, so it restyles on
+    ``theme.on_change`` (CLAUDE.md, "Live theme switch") and takes its
+    colours from ``theme.TOKENS``."""
+    found = []
+    for path in sorted(_GUI.rglob("*.py")):
+        if path.relative_to(_GUI).parts[0] == "theme":
+            continue
+        source = path.read_text(encoding="utf-8")
+        if "QGraphicsScene(" in source:
+            found.append(path.name)
+            assert "theme.on_change(" in source, path.name
+            assert "theme.TOKENS[" in source, path.name
+    assert "pipeline_view.py" in found

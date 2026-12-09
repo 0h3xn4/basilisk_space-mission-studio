@@ -16,9 +16,9 @@
 #
 #
 
-"""Run › Pipeline (slice TR-R2-13, design section R2, decision TR-100):
-the modules of the last run's simulation in execution order, as a
-``DataTable``.
+"""Run › Pipeline (slices TR-R2-13 and TR-R2-14, design section R2,
+decisions TR-100 and TR-103): the modules of the last run's simulation in
+execution order, as a ``DataTable`` or as a lane graph.
 
 The page shows the record of ``pipeline.json`` (``engine.pipeline_export``,
 decision TR-97) that the run worker made (``ResultSet.pipeline``): the
@@ -46,18 +46,36 @@ modules whose spacecraft, class, tag or task contains its text (case does
 not matter), after a pause in typing. Before a run, and after a run that
 kept no record, the page shows its empty state with **Run**.
 
-:func:`module_rows` gives the rows without Qt, for tests and text.
+**Graph** (slice TR-R2-14, decision TR-103) shows the same record as a
+lane graph (:class:`LaneGraph`, a ``QGraphicsView``): one lane per task in
+execution order, the lane's modules from left to right in execution
+order, and one line per pair of connected modules, from the output side
+of the source to the input side of the target. A module shows its tag,
+its class and ``FSW`` for flight software. A click on a module selects it
+and marks its connections with the accent. Ctrl+wheel, Ctrl++ and Ctrl+-
+zoom; Ctrl+0 fits the graph. All colours come from the theme's tokens;
+the graph restyles on a theme change. It is built only when it shows.
+
+:func:`module_rows` gives the rows and :func:`lane_layout` the graph's
+layout without Qt, for tests and text.
 """
 
 from __future__ import annotations
 
-from PySide6.QtCore import QTimer, Signal
-from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QPushButton, QVBoxLayout, QWidget
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtGui import QAction, QActionGroup, QBrush, QColor, QFontMetrics, QKeySequence, QPainter, QPainterPath, QPen
+from PySide6.QtWidgets import (QGraphicsItem, QGraphicsPathItem, QGraphicsRectItem, QGraphicsScene,
+                               QGraphicsSimpleTextItem, QGraphicsView, QHBoxLayout, QLineEdit, QPushButton, QStyle,
+                               QVBoxLayout, QWidget)
 
 from ..engine import pipeline_export
+from . import theme
 from .data_table import DataTable, Row
-from .theme import SPACE
-from .widgets import EmptyState, set_off_reason
+from .theme import RADIUS, SPACE
+from .widgets import EmptyState, SegmentedControl, set_off_reason
 
 HEADERS = ("#", "Spacecraft", "Class", "Tag", "Task", "Rate [Hz]", "Priority")
 ORDER, SPACECRAFT, CLASS, TAG, TASK, RATE, PRIORITY = range(len(HEADERS))
@@ -90,9 +108,408 @@ def _sort_keys(module: dict, cells: tuple[str, ...]) -> tuple:
             -1.0 if rate is None else float(rate), module["priority"])
 
 
+# -- the lane graph (slice TR-R2-14, decision TR-103) ------------------------------------------
+
+LANE_LABEL_WIDTH = 168  # [px] the lane's title column, left of its first module
+BOX_WIDTH = 184  # [px] a module
+BOX_HEIGHT = 44  # [px] a module: its tag and its class, one line each
+BOX_GAP = SPACE["xxl"]  # [px] between two modules of a lane: room for a connection
+LANE_PAD = SPACE["md"]  # [px] above and below the modules of a lane
+LANE_GAP = SPACE["xs"]  # [px] between two lanes: the canvas shows through
+LANE_HEIGHT = BOX_HEIGHT + 2 * LANE_PAD  # [px]
+TEXT_PAD = SPACE["sm"]  # [px] the text inset in a module and a lane title
+ARC_RISE = (LANE_PAD * 2, 6.0, 96.0)  # [px] an arc's control height in a lane: at a span of 2, per further slot, most
+ARROW = (6.0, 4.0)  # [px] an arrowhead's length and half width
+ZOOM_STEP = 1.15  # [-] one wheel notch or key press
+ZOOM_RANGE = (0.25, 2.0)  # [-] the smallest and largest zoom
+GRAPH_ONLY_TABLE = "The filter and Copy apply to the table: choose Table to use them."  # why they are off (UI-42)
+
+
+@dataclass(frozen=True)
+class Lane:
+    """One task of the record: its name, process and rate (``None`` when
+    the record has none), the keys of its modules in execution order, the
+    top of its band and its height [px] (more than :data:`LANE_HEIGHT`
+    when arcs between its modules need room above them)."""
+
+    name: str
+    process: str
+    rate_hz: float | None
+    keys: tuple[str, ...]
+    top: float
+    height: float
+
+
+@dataclass(frozen=True)
+class Box:
+    """One module: its key, its lane and its place in the lane (both from
+    0), and its rectangle ``(x, y, width, height)`` [px]."""
+
+    key: str
+    lane: int
+    slot: int
+    rect: tuple[float, float, float, float]
+
+
+@dataclass(frozen=True)
+class Link:
+    """The connections from the module ``source`` to the module
+    ``target``, one line in the graph: each ``(output message, input
+    message, payload)``, in the record's order."""
+
+    source: str
+    target: str
+    messages: tuple[tuple[str, str, str], ...]
+
+
+@dataclass(frozen=True)
+class LaneLayout:
+    """Where :class:`LaneGraph` draws each part of a record (see
+    :func:`lane_layout`): its lanes, the box of each module by key, the
+    links, the record's module dicts by key, and the ``width`` and
+    ``height`` [px] of the whole."""
+
+    lanes: tuple[Lane, ...]
+    boxes: dict[str, Box]
+    links: tuple[Link, ...]
+    modules: dict[str, dict]
+    width: float
+    height: float
+
+
+def lane_layout(record: dict | None, keep: Callable[[dict], bool] | None = None) -> LaneLayout:
+    """The lane graph of the ``pipeline.json`` record ``record``, without
+    Qt: one lane per task in the record's order (its execution order), each
+    lane's modules from left to right in execution order, and one
+    :class:`Link` per pair of connected modules. A lane without a module
+    is left out, as is a connection from a module to itself (the table and
+    the command list it).
+
+    ``keep``: the modules to show (a module dict gives True), all when
+    None. A connection shows only when both its modules show. This is the
+    hook for TR-R2-15 (one spacecraft at a time); this slice always passes
+    None."""
+    record = record or {}
+    modules = sorted((m for m in record.get("modules", ()) if keep is None or keep(m)), key=lambda m: m["index"])
+    rates = {(task["process"], task["name"]): task["rate_hz"] for task in record.get("tasks", ())}
+    groups: dict[tuple[str, str], list[dict]] = {key: [] for key in rates}  # the tasks in execution order
+    for module in modules:
+        groups.setdefault((module["process"], module["task"]), []).append(module)
+    groups = {key: members for key, members in groups.items() if members}
+    place = {m["key"]: (lane, slot) for lane, members in enumerate(groups.values()) for slot, m in enumerate(members)}
+    pairs: dict[tuple[str, str], list[tuple[str, str, str]]] = {}
+    for connection in record.get("connections", ()):
+        (source, out_message), (target, in_message) = connection["source"], connection["target"]
+        if source != target and source in place and target in place:
+            pairs.setdefault((source, target), []).append((out_message, in_message, connection["payload"]))
+    links = tuple(Link(source, target, tuple(messages)) for (source, target), messages in pairs.items())
+    room = [0.0] * len(groups)  # per lane: the height of its highest arc
+    for link in links:
+        (lane, slot), (other_lane, other_slot) = place[link.source], place[link.target]
+        if lane == other_lane and abs(other_slot - slot) > 1:
+            room[lane] = max(room[lane], 0.75 * arc_rise(abs(other_slot - slot)))  # a cubic's peak: 3/4 of its rise
+    lanes: list[Lane] = []
+    boxes: dict[str, Box] = {}
+    top = 0.0
+    for number, ((process, task), members) in enumerate(groups.items()):
+        for slot, module in enumerate(members):
+            x = LANE_LABEL_WIDTH + slot * (BOX_WIDTH + BOX_GAP)
+            boxes[module["key"]] = Box(module["key"], number, slot,
+                                       (x, top + room[number] + LANE_PAD, BOX_WIDTH, BOX_HEIGHT))
+        rate = rates.get((process, task), members[0].get("rate_hz"))
+        height = LANE_HEIGHT + room[number]
+        lanes.append(Lane(task, process, rate, tuple(m["key"] for m in members), top, height))
+        top += height + LANE_GAP
+    slots = max((len(lane.keys) for lane in lanes), default=0)
+    width = LANE_LABEL_WIDTH + slots * (BOX_WIDTH + BOX_GAP)  # the last gap: room for a loop back
+    height = top - (LANE_GAP if lanes else 0)
+    return LaneLayout(tuple(lanes), boxes, links, {m["key"]: m for m in modules}, float(width), float(height))
+
+
+def arc_rise(span: int) -> float:
+    """The control height [px] of an arc between two modules ``span``
+    places apart in one lane: higher for a longer arc, so arcs nest."""
+    low, step, high = ARC_RISE
+    return min(high, low + step * (span - 2))
+
+
+def link_path(source: Box, target: Box) -> QPainterPath:
+    """The line of a :class:`Link` from ``source`` to ``target`` with its
+    arrowhead at the target. Next modules of one lane: a straight line;
+    other modules of one lane: an arc over the lane's modules, from top to
+    top; modules of two lanes: a curve from the source's output side (its
+    right) to the target's input side (its left)."""
+    sx, sy, sw, sh = source.rect
+    tx, ty, tw, th = target.rect
+    path = QPainterPath()
+    if source.lane == target.lane and target.slot == source.slot + 1:
+        start, end = QPointF(sx + sw, sy + sh / 2), QPointF(tx, ty + th / 2)
+        path.moveTo(start)
+        path.lineTo(end)
+        before = start
+    elif source.lane == target.lane:
+        start, end = QPointF(sx + sw / 2, sy), QPointF(tx + tw / 2, ty)
+        rise = arc_rise(abs(target.slot - source.slot))
+        path.moveTo(start)
+        before = QPointF(end.x(), end.y() - rise)
+        path.cubicTo(QPointF(start.x(), start.y() - rise), before, end)
+    else:
+        start, end = QPointF(sx + sw, sy + sh / 2), QPointF(tx, ty + th / 2)
+        # Forward: a smooth curve over half the distance; backward: a short loop past the boxes' sides.
+        reach = max(float(BOX_GAP), (end.x() - start.x()) / 2)
+        path.moveTo(start)
+        before = QPointF(end.x() - reach, end.y())
+        path.cubicTo(QPointF(start.x() + reach, start.y()), before, end)
+    dx, dy = end.x() - before.x(), end.y() - before.y()
+    norm = (dx * dx + dy * dy) ** 0.5 or 1.0
+    ux, uy = dx / norm, dy / norm
+    length, half = ARROW
+    path.moveTo(QPointF(end.x() - length * ux - half * uy, end.y() - length * uy + half * ux))
+    path.lineTo(end)
+    path.lineTo(QPointF(end.x() - length * ux + half * uy, end.y() - length * uy - half * ux))
+    return path
+
+
+def _elided(text: str, font, width: float) -> str:
+    return QFontMetrics(font).elidedText(text, Qt.TextElideMode.ElideMiddle, int(width))
+
+
+def _pen(token: str, width: float = 1.0) -> QPen:
+    pen = QPen(QColor(theme.TOKENS[token]))
+    pen.setWidthF(width)
+    pen.setCosmetic(True)  # 1 px at every zoom
+    return pen
+
+
+def _module_tooltip(module: dict) -> str:
+    lines = [module["key"], f"Class: {module['class'] or '-'}"]
+    if module.get("class_module"):
+        lines.append(f"Python module: {module['class_module']}")
+    lines += [f"Spacecraft: {pipeline_export.owner_text(module)}", f"Task: {module['task']}",
+              f"Rate: {_rate_text(module['rate_hz'])} Hz", f"Priority: {module['priority']}",
+              f"Execution index: {module['index']}",
+              f"Inputs: {len(module['inputs'])}, outputs: {len(module['outputs'])}"]
+    if module.get("flight_software"):
+        lines.append("Flight software")
+    return "\n".join(lines)
+
+
+class ModuleItem(QGraphicsPathItem):
+    """A module of the lane graph: a raised box with its tag (monospace)
+    and its class, ``FSW`` after the class for flight software. It can be
+    selected; it shows the hover background under the pointer."""
+
+    def __init__(self, box: Box, module: dict) -> None:
+        super().__init__()
+        self.key = box.key
+        self.module = module
+        x, y, w, h = box.rect
+        shape = QPainterPath()
+        shape.addRoundedRect(QRectF(0, 0, w, h), RADIUS["control"], RADIUS["control"])
+        self.setPath(shape)
+        self.setPos(x, y)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable)
+        self.setAcceptHoverEvents(True)
+        self.setToolTip(_module_tooltip(module))
+        self.hovered = False
+        inner = w - 2 * TEXT_PAD
+        self.tag_text = QGraphicsSimpleTextItem(self)
+        self.tag_text.setFont(theme.mono_font("small", "medium"))
+        self.tag_text.setText(_elided(module["tag"], self.tag_text.font(), inner))
+        self.class_text = QGraphicsSimpleTextItem(self)
+        self.class_text.setFont(theme.ui_font("caption"))
+        kind = module["class"] or "-"
+        self.class_text.setText(_elided(f"{kind} · FSW" if module.get("flight_software") else kind,
+                                        self.class_text.font(), inner))
+        line = h / 2
+        for number, text in enumerate((self.tag_text, self.class_text)):
+            text.setPos(TEXT_PAD, number * line + (line - text.boundingRect().height()) / 2)
+
+    def restyle(self) -> None:
+        """Its colours from the current theme; the focus ring when selected."""
+        self.setBrush(QBrush(QColor(theme.TOKENS["bg.hover" if self.hovered else "bg.raised"])))
+        self.setPen(_pen("border.focus", 2.0) if self.isSelected() else _pen("border.strong"))
+        self.tag_text.setBrush(QBrush(QColor(theme.TOKENS["text.primary"])))
+        self.class_text.setBrush(QBrush(QColor(theme.TOKENS["text.secondary"])))
+
+    def paint(self, painter, option, widget=None) -> None:
+        option.state &= ~QStyle.StateFlag.State_Selected  # the focus ring shows it, not Qt's dashed outline
+        super().paint(painter, option, widget)
+
+    def hoverEnterEvent(self, event) -> None:  # noqa: N802 -- Qt API name
+        self.hovered = True
+        self.restyle()
+        super().hoverEnterEvent(event)
+
+    def hoverLeaveEvent(self, event) -> None:  # noqa: N802 -- Qt API name
+        self.hovered = False
+        self.restyle()
+        super().hoverLeaveEvent(event)
+
+
+class LinkItem(QGraphicsPathItem):
+    """A line from one module to another (:class:`Link`); its tooltip
+    lists each connection as ``output -> input (payload)``."""
+
+    def __init__(self, link: Link, path: QPainterPath) -> None:
+        super().__init__(path)
+        self.link = link
+        self.setZValue(-1)  # under the modules, over the lanes
+        self.setToolTip("\n".join(f"{link.source}.{out} -> {link.target}.{into} ({payload})"
+                                  for out, into, payload in link.messages))
+
+    def restyle(self, marked: bool) -> None:
+        """Muted; the accent when it touches the selected module."""
+        self.setPen(_pen("accent", 2.0) if marked else _pen("text.muted"))
+        self.setZValue(0 if marked else -1)
+
+
+class LaneGraph(QGraphicsView):
+    """The lane graph of a ``pipeline.json`` record (module docstring).
+    :meth:`set_record` keeps the record; the scene is built when the view
+    shows (or by :meth:`rebuild`), so a hidden graph costs nothing.
+    ``keep`` is the hook for TR-R2-15 (one spacecraft at a time): a
+    predicate on a module, passed to :func:`lane_layout`; None (this
+    slice) shows every module."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setScene(QGraphicsScene(self))
+        self.setRenderHint(QPainter.RenderHint.Antialiasing)
+        self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
+        self.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        self.setAccessibleName("Pipeline lane graph")
+        self.record: dict = {}
+        self.keep: Callable[[dict], bool] | None = None
+        self.layout_data = lane_layout(None)
+        self.modules: dict[str, ModuleItem] = {}
+        self.links: list[LinkItem] = []
+        self.lane_items: list[tuple[QGraphicsRectItem, QGraphicsSimpleTextItem, QGraphicsSimpleTextItem]] = []
+        self.dirty = False
+        self.scene().selectionChanged.connect(self.restyle)
+        theme.on_change(self._on_theme)
+
+    def set_record(self, record: dict | None) -> None:
+        """Keep ``record``; draw it now when the view shows, else when it
+        next shows."""
+        self.record = record or {}
+        self.dirty = True
+        if self.isVisible():
+            self.rebuild()
+
+    def showEvent(self, event) -> None:  # noqa: N802 -- Qt API name
+        super().showEvent(event)
+        if self.dirty:
+            self.rebuild()
+
+    def rebuild(self) -> None:
+        """Make the scene's items from the record (:func:`lane_layout`)."""
+        self.dirty = False
+        scene = self.scene()
+        scene.blockSignals(True)  # no selectionChanged for items about to go
+        scene.clear()
+        scene.blockSignals(False)
+        self.modules, self.links, self.lane_items = {}, [], []
+        self.layout_data = data = lane_layout(self.record, self.keep)
+        title_font, rate_font = theme.ui_font("small", "semibold"), theme.ui_font("caption")
+        inner = LANE_LABEL_WIDTH - 2 * TEXT_PAD
+        for lane in data.lanes:
+            band = QGraphicsRectItem(0, lane.top, data.width, lane.height)
+            band.setZValue(-2)
+            band.setPen(QPen(Qt.PenStyle.NoPen))
+            title = QGraphicsSimpleTextItem(_elided(lane.name, title_font, inner), band)
+            title.setFont(title_font)
+            count = len(lane.keys)
+            rate = "-" if lane.rate_hz is None else f"{lane.rate_hz:g}"
+            detail = QGraphicsSimpleTextItem(f"{rate} Hz · {count} module{'s' if count != 1 else ''}", band)
+            detail.setFont(rate_font)
+            mid = lane.top + lane.height - LANE_HEIGHT / 2  # beside the modules
+            title.setPos(TEXT_PAD, mid - title.boundingRect().height())
+            detail.setPos(TEXT_PAD, mid)
+            band.setToolTip(f"Task {lane.name} of process {lane.process}")
+            scene.addItem(band)
+            self.lane_items.append((band, title, detail))
+        for key, box in data.boxes.items():
+            item = ModuleItem(box, data.modules[key])
+            scene.addItem(item)
+            self.modules[key] = item
+        for link in data.links:
+            item = LinkItem(link, link_path(data.boxes[link.source], data.boxes[link.target]))
+            scene.addItem(item)
+            self.links.append(item)
+        scene.setSceneRect(QRectF(0, 0, data.width, data.height))  # the lines stay inside (lane_layout)
+        self.restyle()
+
+    def restyle(self) -> None:
+        """Every colour from the current theme's tokens; the connections of
+        the selected modules in the accent."""
+        self.setBackgroundBrush(QBrush(QColor(theme.TOKENS["bg.canvas"])))
+        for band, title, detail in self.lane_items:
+            band.setBrush(QBrush(QColor(theme.TOKENS["bg.surface"])))
+            title.setBrush(QBrush(QColor(theme.TOKENS["text.primary"])))
+            detail.setBrush(QBrush(QColor(theme.TOKENS["text.secondary"])))
+        selected = {key for key, item in self.modules.items() if item.isSelected()}
+        for item in self.modules.values():
+            item.restyle()
+        for item in self.links:
+            item.restyle(item.link.source in selected or item.link.target in selected)
+
+    def _on_theme(self, _mode: str) -> None:
+        self.restyle()
+
+    def select(self, key: str | None) -> None:
+        """Select the module ``key`` alone (None: none) and show it."""
+        self.scene().clearSelection()
+        item = self.modules.get(key) if key else None
+        if item is not None:
+            item.setSelected(True)
+            self.ensureVisible(item)
+
+    def zoom(self) -> float:
+        """The current zoom [-] (1: one scene pixel per screen pixel)."""
+        return self.transform().m11()
+
+    def zoom_by(self, factor: float) -> None:
+        """Zoom by ``factor`` [-], within :data:`ZOOM_RANGE`."""
+        low, high = ZOOM_RANGE
+        target = min(high, max(low, self.zoom() * factor))
+        self.scale(target / self.zoom(), target / self.zoom())
+
+    def fit(self) -> None:
+        """Show the whole graph, never above 1:1."""
+        self.resetTransform()
+        rect = self.scene().sceneRect()
+        if rect.isEmpty():
+            return
+        view = self.viewport().rect()
+        share = min(view.width() / rect.width(), view.height() / rect.height(), 1.0)
+        self.zoom_by(share)
+
+    def wheelEvent(self, event) -> None:  # noqa: N802 -- Qt API name
+        if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            notches = event.angleDelta().y() / 120
+            if notches:
+                self.zoom_by(ZOOM_STEP ** notches)
+            event.accept()
+            return
+        super().wheelEvent(event)
+
+    def keyPressEvent(self, event) -> None:  # noqa: N802 -- Qt API name
+        control = event.modifiers() & Qt.KeyboardModifier.ControlModifier
+        if event.matches(QKeySequence.StandardKey.ZoomIn) or (control and event.key() == Qt.Key.Key_Equal):
+            self.zoom_by(ZOOM_STEP)
+        elif event.matches(QKeySequence.StandardKey.ZoomOut):
+            self.zoom_by(1 / ZOOM_STEP)
+        elif control and event.key() == Qt.Key.Key_0:
+            self.fit()
+        else:
+            super().keyPressEvent(event)
+
+
 class PipelineView(QWidget):
     """Run › Pipeline (see the module docstring). ``run_requested``: the
-    empty state's Run."""
+    empty state's Run. The segments Table and Graph choose the table or
+    the lane graph (:attr:`graph`); Table at first."""
 
     run_requested = Signal()
 
@@ -104,6 +521,18 @@ class PipelineView(QWidget):
         layout.setSpacing(SPACE["sm"])
         bar = QHBoxLayout()
         bar.setSpacing(SPACE["sm"])
+        # Table or Graph: local commands of this page (one choice of two, as Form · JSON).
+        self.view_control = SegmentedControl("Pipeline view")
+        group = QActionGroup(self)
+        self.table_action = QAction("Table", group, checkable=True, checked=True)
+        self.table_action.setToolTip("Show the modules as a table that you can sort and filter")
+        self.graph_action = QAction("Graph", group, checkable=True)
+        self.graph_action.setToolTip("Show the modules as a lane graph, one lane per task, with their connections "
+                                     "(Ctrl+wheel to zoom, Ctrl+0 to fit)")
+        for action in (self.table_action, self.graph_action):
+            self.view_control.add_action(action, action.text())
+            action.toggled.connect(self._show_mode)
+        bar.addWidget(self.view_control)
         self.filter_edit = QLineEdit()
         self.filter_edit.setPlaceholderText("Filter: a spacecraft, class, tag or task")
         self.filter_edit.setClearButtonEnabled(True)
@@ -127,6 +556,9 @@ class PipelineView(QWidget):
         self.copy_button.clicked.connect(self.table.copy)
         layout.addWidget(self.table, 1)
 
+        self.graph = LaneGraph()
+        layout.addWidget(self.graph, 1)
+
         self._filter_timer = QTimer(self)
         self._filter_timer.setSingleShot(True)
         self._filter_timer.setInterval(FILTER_DELAY_MS)
@@ -149,12 +581,25 @@ class PipelineView(QWidget):
             self.table.sort_by(ORDER)
         else:
             self.table.clear()
-        shown = bool(rows)
-        self.table.setVisible(shown)
-        self.empty.setVisible(not shown)
-        set_off_reason(self.filter_edit, shown, NO_RECORD)
-        set_off_reason(self.copy_button, shown, NO_RECORD)
+        self.graph.set_record(self.record if rows else None)
+        self._show_mode()
         self.apply_filter()
+
+    def show_graph(self, graph: bool = True) -> None:
+        """Choose Graph (``graph``) or Table, as a click on its segment."""
+        (self.graph_action if graph else self.table_action).setChecked(True)
+
+    def _show_mode(self, _checked: bool = True) -> None:
+        """Show the empty state, the table or the graph; the filter and
+        Copy are on for the table only, each saying why when off."""
+        shown = bool(self.record.get("modules"))
+        graph = self.graph_action.isChecked()
+        self.table.setVisible(shown and not graph)
+        self.graph.setVisible(shown and graph)
+        self.empty.setVisible(not shown)
+        reason = NO_RECORD if not shown else GRAPH_ONLY_TABLE
+        set_off_reason(self.filter_edit, shown and not graph, reason)
+        set_off_reason(self.copy_button, shown and not graph, reason)
 
     def _on_filter_typed(self, _text: str) -> None:
         self._filter_timer.start()  # applied after a pause in typing
