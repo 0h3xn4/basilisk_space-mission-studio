@@ -264,8 +264,9 @@ def dot(record: dict) -> str:
             lines.append("  }")
     for connection in record["connections"]:
         (source, out_message), (target, in_message) = connection["source"], connection["target"]
+        tooltip = f"{out_message} -> {in_message} ({connection['payload']})"
         lines.append(f"  {_quote(source)} -> {_quote(target)} [label={_quote(out_message)}, "
-                     f"tooltip={_quote(f'{out_message} -> {in_message} ({connection['payload']})')}];")
+                     f"tooltip={_quote(tooltip)}];")
     if record["unresolved"]:
         lines.append('  "(no module)" [shape=plaintext];')
         for key, message in record["unresolved"]:
