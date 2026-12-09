@@ -17,7 +17,8 @@
 #
 """The simulation's modules and their connections, as plain data
 (``docs/developer/transparency-design.md`` section 5.3 item 2; slices
-TR-R1a-06, TR-R2-01 and TR-R2-02, decisions TR-16, TR-86 and TR-87).
+TR-R1a-06, TR-R2-01, TR-R2-02 and TR-R2-10, decisions TR-16, TR-86,
+TR-87 and TR-89).
 
 :func:`snapshot` reads Basilisk's own ``GetMessageConnectionGraph`` (public
 API since Basilisk 2.11; the framework is not changed) once and keeps, for
@@ -28,7 +29,9 @@ The series lineage (``engine.lineage``) takes the task and priority of a
 series' module from it; release R2's pipeline page reads the same data.
 :func:`in_order` gives the modules in execution order. :func:`with_owners`
 adds each module's spacecraft and device, and marks flight software;
-:func:`by_spacecraft` groups the modules.
+:func:`by_spacecraft` groups the modules. :func:`read_attributes` and
+:func:`read_payload` give a module's attributes and a message's payload as
+plain data, and do not change the simulation.
 
 The cost is a few milliseconds for the templates (about 15 ms for 38
 modules); the service makes it once per run, when the results are first

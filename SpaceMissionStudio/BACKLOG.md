@@ -23,23 +23,6 @@ About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR
 
 About 192 hours. Before R3 (TR-2).
 
-- **TR-R2-02: Modules by spacecraft and device.** About 8 hours. After:
-  TR-R2-01. Goal: Map each ModelTag to its spacecraft and device (the
-  tags' prefixes; a table for the exceptions); mark flight software
-  modules. Files: `engine/pipeline.py`. Tests: `tests/test_pipeline.py`:
-  every module of templates 01, 14 and 22 has an owner or is listed as
-  shared. Done when: the tests above pass; the checks of `CLAUDE.md`
-  pass; golden files unchanged; CHANGELOG and decisions updated.
-
-- **TR-R2-03: Build journal: the recorder.** About 8 hours. After:
-  TR-R2-01. Goal: `engine/build_journal.py`: `record(module, attribute,
-  value, source)` with source kinds field, parameter, engine default,
-  Basilisk default; on the service; off-cost when unused. Files:
-  `engine/build_journal.py`, `engine/service.py`. Tests:
-  `tests/test_build_journal.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
 - **TR-R2-04: Journal: dynamics and gravity.** About 8 hours. After:
   TR-R2-03. Goal: The build records each attribute it sets on the
   spacecraft hub, the integrator, gravity bodies and fields. Files:
@@ -87,13 +70,6 @@ About 192 hours. Before R3 (TR-2).
   when: the tests above pass; the checks of `CLAUDE.md` pass; golden
   files unchanged; CHANGELOG and decisions updated; coverage recorded in
   the decisions entry.
-
-- **TR-R2-10: Attribute and payload reader.** About 8 hours. After:
-  TR-R2-01. Goal: Read a module's attributes and a message's payload
-  generically (SWIG); `repr` with a note for an uncommon type. Files:
-  `engine/pipeline.py`. Tests: `tests/test_pipeline.py`. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
 
 - **TR-R2-11: Reader with the vendored headers.** About 8 hours. After:
   TR-R2-10. Goal: Use `fsw_export/cdecl.py` where a header exists, for
@@ -852,6 +828,19 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R2-10: Attribute and payload reader.** Done on `feat/r2-batch-1`
+  (2026-12-09, decision TR-89). `pipeline.read_attributes` and
+  `pipeline.read_payload` give plain entries, with a `repr` and a note
+  for an uncommon type; `tests/test_pipeline.py` checks the rules and
+  template 01's hub mass and start position.
+- **TR-R2-03: Build journal: the recorder.** Done on `feat/r2-batch-1`
+  (2026-12-09, decision TR-88). `build_journal.record` with four source
+  kinds; `SimulationService(journal=True)` holds it, off by default at
+  about 70 ns a call; `tests/test_build_journal.py`.
+- **TR-R2-02: Modules by spacecraft and device.** Done on `feat/r2-batch-1`
+  (2026-12-09, decision TR-87). `pipeline.with_owners` gives each module
+  its spacecraft and device and marks flight software; every module of
+  templates 01, 04, 05, 14 and 22 has an owner or is shared.
 - **TR-R2-01: Pipeline model.** Done on `feat/pipeline-model`
   (2026-12-09, decision TR-86). Each module of the snapshot has its
   class, rate, priorities, input and output messages with payload types;
