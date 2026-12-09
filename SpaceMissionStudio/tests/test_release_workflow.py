@@ -16,12 +16,14 @@
 #
 #
 """The release workflow (.github/workflows/spacemissionstudio-release.yml)
-attaches the PDF editions committed in docs/pdf/ of the tagged commit
-(decision PDF-23): the Linux job copies each PDF that
-scripts/build_pdf_docs.py --list names, a missing one stops the release,
-SHA256SUMS-linux lists them, and the attach job checks, attests, attaches
-and counts them. The runner builds no PDF and installs no PDF tool."""
+and the installers' PDF editions (decision PDF-29, the owner 2026-12-09):
+the release attaches no PDF; the .deb and the Windows setup carry each PDF
+that scripts/build_pdf_docs.py --list names, the workflow checks both
+installers hold them all, byte for byte, and the attach job refuses a PDF
+among the release files. The runner builds no PDF and installs no PDF
+tool (decision PDF-23)."""
 
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -33,7 +35,22 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT.parent / ".github" / "workflows" / "spacemissionstudio-release.yml"
-PDF_STEP = "The PDF editions of the tagged commit"
+WINDOWS_WORKFLOW = ROOT.parent / ".github" / "workflows" / "spacemissionstudio-windows-installer.yml"
+DEB_STEP = "The .deb carries every PDF edition"
+SETUP_STEP = "The installed setup holds every PDF edition"
+CHECK_STEP = "Check every file against its checksum"
+ATTACH_STEP = "Attach to the release (a missing release is created as a draft)"
+PUBLISH_STEP = "Publish the release (when asked)"
+
+
+def _load(name: str):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "packaging" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+pdf_editions = _load("pdf_editions")
 
 
 def _jobs() -> dict:
@@ -52,65 +69,197 @@ def _listed_pdfs() -> list[str]:
     return [line.rsplit(" -> ", 1)[1] for line in out.splitlines() if " -> " in line]
 
 
-def _run_pdf_step(tmp_path: Path, leave_out: str | None = None) -> subprocess.CompletedProcess:
-    """Run the Linux job's PDF step with bash in a copy of the folders it
-    reads: scripts/ and docs/pdf/ (less the PDF ``leave_out``)."""
-    work = tmp_path / "SpaceMissionStudio"
-    (work / "docs" / "pdf").mkdir(parents=True)
-    os.symlink(ROOT / "scripts", work / "scripts")
-    for pdf in (ROOT / "docs" / "pdf").glob("SMS-*.pdf"):
-        if pdf.name != leave_out:
-            os.symlink(pdf, work / "docs" / "pdf" / pdf.name)
-    env = dict(os.environ, PATH=str(Path(sys.executable).parent) + os.pathsep + os.environ.get("PATH", ""))
-    return subprocess.run(["bash", "-eo", "pipefail", "-c", _step("linux", PDF_STEP)["run"]],
-                          cwd=work, env=env, capture_output=True, text=True)
-
-
 needs_bash = pytest.mark.skipif(os.name == "nt" or shutil.which("bash") is None,
                                 reason="the step is a bash script of the Linux job")
 
 
+# -- packaging/pdf_editions.py: one list, copied and checked ----------------------------------------------------
+
+def test_the_list_is_the_one_build_pdf_docs_names():
+    """pdf_editions.py reads the names from build_pdf_docs.py, in its
+    order: the 22 PDFs committed in docs/pdf/."""
+    assert pdf_editions.names() == _listed_pdfs()
+    assert len(pdf_editions.names()) == 22
+    assert pdf_editions.missing(ROOT / "docs" / "pdf", pdf_editions.names()) == []
+
+
+def test_copy_puts_every_pdf_into_the_folder_byte_for_byte(tmp_path):
+    """build_deb.sh's step: every listed PDF, as committed, and then the
+    check of that folder passes."""
+    dest = tmp_path / "usr" / "share" / "doc" / "spacemissionstudio" / "pdf"
+    assert pdf_editions.copy(dest) == []
+    assert sorted(p.name for p in dest.iterdir()) == sorted(_listed_pdfs())
+    for name in _listed_pdfs():
+        assert (dest / name).read_bytes() == (ROOT / "docs" / "pdf" / name).read_bytes()
+    assert pdf_editions.check(dest) == []
+
+
+def test_copy_stops_on_a_missing_pdf_and_copies_nothing(tmp_path):
+    """No installer with a partial set: one missing or empty PDF stops the
+    copy, names it, and nothing is copied."""
+    source = tmp_path / "pdf"
+    source.mkdir()
+    names = pdf_editions.names()
+    for name in names:
+        os.symlink(ROOT / "docs" / "pdf" / name, source / name) if os.name != "nt" else \
+            shutil.copyfile(ROOT / "docs" / "pdf" / name, source / name)
+    (source / "SMS-SRelD.pdf").unlink()
+    (source / "SMS-UM.pdf").unlink()
+    (source / "SMS-UM.pdf").write_bytes(b"")
+    dest = tmp_path / "out"
+    problems = pdf_editions.copy(dest, source, names)
+    assert len(problems) == 1 and "lacks 2 of the 22 PDF editions" in problems[0]
+    assert "SMS-UM.pdf" in problems[0] and "SMS-SRelD.pdf" in problems[0]
+    assert not dest.exists()
+
+
+def test_check_names_a_missing_and_a_changed_pdf(tmp_path):
+    """The release workflow's check of an installer: a PDF that is not
+    there, and one that differs from docs/pdf/, each fail it."""
+    folder = tmp_path / "docs"
+    assert pdf_editions.copy(folder) == []
+    (folder / "SMS-ICD.pdf").unlink()
+    (folder / "SMS-UM.pdf").write_bytes(b"%PDF-1.7 another file\n")
+    problems = pdf_editions.check(folder)
+    assert any("lacks 1 of the 22 PDF editions: SMS-ICD.pdf" in problem for problem in problems)
+    assert any("SMS-UM.pdf differ from" in problem for problem in problems)
+
+
+def test_the_command_line_exits_1_on_a_problem(tmp_path, capsys):
+    """``check`` and ``copy`` exit with 1 and say why; 0 when all is well."""
+    assert pdf_editions.main(["check", str(tmp_path)]) == 1
+    assert "lacks 22 of the 22 PDF editions" in capsys.readouterr().err
+    assert pdf_editions.main(["copy", str(tmp_path / "out")]) == 0
+    assert pdf_editions.main(["check", str(tmp_path / "out")]) == 0
+    assert "22 PDF editions checked" in capsys.readouterr().out
+
+
+# -- the installers' build scripts include the PDFs ---------------------------------------------------------------
+
+def test_build_deb_copies_the_pdfs_into_usr_share_doc():
+    """build_deb.sh copies the PDFs with pdf_editions.py (which stops on a
+    missing one) into /usr/share/doc/spacemissionstudio/pdf of the
+    staging tree, before the package is built."""
+    script = (ROOT / "packaging" / "build_deb.sh").read_text(encoding="utf-8")
+    line = 'python3 "$script_dir/pdf_editions.py" copy "$staging/usr/share/doc/spacemissionstudio/pdf"'
+    assert line in script
+    assert script.index(line) < script.index("dpkg-deb --build")
+    assert "set -euo pipefail" in script  # a failed copy stops the build
+
+
+def test_the_windows_setup_installs_the_pdfs_with_a_start_menu_shortcut():
+    """spacemissionstudio.iss takes every SMS-*.pdf of docs/pdf/ into
+    {app}\\docs, removes an older set first and puts a Start Menu
+    shortcut to that folder."""
+    iss = (ROOT / "packaging" / "windows" / "spacemissionstudio.iss").read_text(encoding="utf-8")
+    assert '#define PdfDir "..\\..\\docs\\pdf"' in iss
+    assert (ROOT / "packaging" / "windows" / "..\\..\\docs\\pdf".replace("\\", "/")).resolve() == \
+        (ROOT / "docs" / "pdf").resolve()
+    files = iss[iss.index("[Files]"):iss.index("[InstallDelete]")]
+    assert 'Source: "{#PdfDir}\\SMS-*.pdf"; DestDir: "{app}\\docs"' in files
+    assert "skipifsourcedoesntexist" not in files  # no PDF, no setup
+    install_delete = iss[iss.index("[InstallDelete]"):iss.index("[Icons]")]
+    assert 'Type: filesandordirs; Name: "{app}\\docs"' in install_delete
+    icons = iss[iss.index("[Icons]"):iss.index("[Run]")]
+    assert 'Name: "{group}\\SpaceMissionStudio Documents (PDF)"; Filename: "{app}\\docs"' in icons
+
+
 @needs_bash
-def test_the_linux_job_copies_every_listed_pdf_edition(tmp_path):
-    """Each PDF that build_pdf_docs.py --list names is copied to dist/ and
-    its checksum printed, byte for byte the committed file."""
-    result = _run_pdf_step(tmp_path)
+@pytest.mark.skipif(shutil.which("dpkg-deb") is None, reason="dpkg-deb is missing")
+def test_the_linux_job_checks_the_pdfs_of_the_deb(tmp_path):
+    """The Linux job's step, run with bash on a small .deb: it passes when
+    the .deb holds every PDF and fails, naming it, when one is missing."""
+    work = tmp_path / "SpaceMissionStudio"
+    (work / "dist").mkdir(parents=True)
+    os.symlink(ROOT / "scripts", work / "scripts")
+    os.symlink(ROOT / "packaging", work / "packaging")
+    os.symlink(ROOT / "docs", work / "docs")
+    (tmp_path / "runner").mkdir()  # RUNNER_TEMP exists on a runner
+    run = _step("linux", DEB_STEP)["run"]
+
+    def build(leave_out=None):
+        tree = tmp_path / "tree"
+        shutil.rmtree(tree, ignore_errors=True)
+        assert pdf_editions.copy(tree / "usr" / "share" / "doc" / "spacemissionstudio" / "pdf") == []
+        if leave_out:
+            (tree / "usr" / "share" / "doc" / "spacemissionstudio" / "pdf" / leave_out).unlink()
+        (tree / "DEBIAN").mkdir()
+        (tree / "DEBIAN" / "control").write_text("Package: spacemissionstudio\nVersion: 9.9.9\nArchitecture: amd64\n"
+                                                 "Maintainer: test <test@example.invalid>\nDescription: test\n")
+        subprocess.run(["dpkg-deb", "--build", "-Znone", str(tree), str(work / "dist" / "spacemissionstudio_9.9.9_amd64.deb")],
+                       check=True, capture_output=True)
+        env = dict(os.environ, VERSION="9.9.9", RUNNER_TEMP=str(tmp_path / "runner"),
+                   PATH=str(Path(sys.executable).parent) + os.pathsep + os.environ.get("PATH", ""))
+        return subprocess.run(["bash", "-eo", "pipefail", "-c", run], cwd=work, env=env, capture_output=True, text=True)
+
+    result = build()
     assert result.returncode == 0, result.stdout + result.stderr
-    listed = _listed_pdfs()
-    assert len(listed) == 22
-    dist = tmp_path / "SpaceMissionStudio" / "dist"
-    assert sorted(p.name for p in dist.iterdir()) == sorted(listed)
-    for name in listed:
-        assert (dist / name).read_bytes() == (ROOT / "docs" / "pdf" / name).read_bytes()
-        assert name in result.stdout
-    assert f"{len(listed)} PDF editions:" in result.stdout
+    assert "22 PDF editions checked" in result.stdout
+    result = build(leave_out="SMS-SRelD.pdf")
+    assert result.returncode != 0
+    assert "SMS-SRelD.pdf" in result.stderr
+
+
+def test_both_installers_are_checked_in_the_workflows():
+    """The Linux job checks the .deb after it is built; the Windows job
+    checks the installed setup's docs folder; the Windows installer
+    workflow does the same."""
+    linux = [step.get("name") for step in _jobs()["linux"]["steps"]]
+    assert linux.index("Build the wheel, the sdist and the .deb") < linux.index(DEB_STEP)
+    assert "packaging/pdf_editions.py check" in _step("linux", DEB_STEP)["run"]
+    assert "usr/share/doc/spacemissionstudio/pdf" in _step("linux", DEB_STEP)["run"]
+    windows = [step.get("name") for step in _jobs()["windows"]["steps"]]
+    assert windows.index("Install it silently, as a user would") < windows.index(SETUP_STEP)
+    assert windows.index(SETUP_STEP) < windows.index("Run the installed tool")
+    setup = _step("windows", SETUP_STEP)["run"]
+    assert "packaging\\pdf_editions.py check" in setup and '"docs"' in setup and "LASTEXITCODE" in setup
+    assert "packaging\\pdf_editions.py check" in WINDOWS_WORKFLOW.read_text(encoding="utf-8")
+
+
+# -- the release attaches no PDF ------------------------------------------------------------------------------------
+
+def test_the_release_attaches_no_pdf():
+    """Decision PDF-29: no PDF in SHA256SUMS-linux, the Linux artifact, the
+    attestation, the attached files or the publish count; the attach job
+    fails when a PDF is among the release files."""
+    sums = _step("linux", "The .deb's bill of materials, and SHA256SUMS-linux")["run"]
+    assert "pdf" not in sums.lower()
+    upload = [step for step in _jobs()["linux"]["steps"] if step.get("uses", "").startswith("actions/upload-artifact")][0]
+    assert "pdf" not in upload["with"]["path"].lower()
+    attest = [step for step in _jobs()["attach"]["steps"] if step.get("uses", "").startswith("actions/attest")][0]
+    assert "pdf" not in attest["with"]["subject-path"].lower()
+    assert "pdf" not in _step("attach", ATTACH_STEP)["run"].lower()
+    assert "pdf" not in _step("attach", PUBLISH_STEP)["run"].lower()
+    check = _step("attach", CHECK_STEP)["run"]
+    assert 'pdfs=(./*.pdf)' in check and 'test "${#pdfs[@]}" = 0' in check
 
 
 @needs_bash
-def test_a_missing_pdf_edition_stops_the_release(tmp_path):
-    """No partial set: without one listed PDF the step fails and names it."""
-    result = _run_pdf_step(tmp_path, leave_out="SMS-SRelD.pdf")
+def test_the_attach_check_refuses_a_pdf_among_the_release_files(tmp_path):
+    """The attach job's count, run with bash on the eleven files: it
+    passes, and one PDF more fails it."""
+    release = tmp_path / "release"
+    work = tmp_path / "SpaceMissionStudio"
+    release.mkdir()
+    work.mkdir()
+    names = ["spacemissionstudio-9.9.9-py3-none-any.whl", "spacemissionstudio-9.9.9.tar.gz",
+             "spacemissionstudio_9.9.9_amd64.deb", "spacemissionstudio-9.9.9-setup.exe",
+             "spacemissionstudio_9.9.9_amd64.cdx.json", "spacemissionstudio-9.9.9-setup.cdx.json"]
+    for name in names:
+        (release / name).write_bytes(name.encode())
+
+    def run():
+        for which, files in (("linux", names[:3] + names[4:5]), ("windows", [names[3], names[5]])):
+            subprocess.run(f"cd {release} && sha256sum {' '.join(files)} > SHA256SUMS-{which}", shell=True, check=True)
+        return subprocess.run(["bash", "-eo", "pipefail", "-c", _step("attach", CHECK_STEP)["run"]],
+                              cwd=work, capture_output=True, text=True)
+
+    result = run()
+    assert result.returncode == 0, result.stdout + result.stderr
+    (release / "SMS-UM.pdf").write_bytes(b"%PDF-1.7\n")
+    result = run()
     assert result.returncode != 0
-    assert "docs/pdf/SMS-SRelD.pdf is missing" in result.stdout
-    assert not (tmp_path / "SpaceMissionStudio" / "dist" / "SMS-UM.pdf").exists()
-
-
-def test_the_pdf_editions_are_summed_uploaded_and_attached():
-    """SHA256SUMS-linux, the Linux artifact, the attach job's check, the
-    attestation, the attached files and the publish count include them."""
-    linux = _jobs()["linux"]["steps"]
-    names = [step.get("name") for step in linux]
-    sums = _step("linux", "The .deb's bill of materials, and SHA256SUMS-linux")["run"]
-    assert names.index(PDF_STEP) < names.index("The .deb's bill of materials, and SHA256SUMS-linux")
-    assert "SMS-*.pdf > SHA256SUMS-linux" in sums
-    upload = [step for step in linux if step.get("uses", "").startswith("actions/upload-artifact")][0]
-    assert "SpaceMissionStudio/dist/SMS-*.pdf" in upload["with"]["path"]
-    check = _step("attach", "Check every file against its checksum")["run"]
-    assert "build_pdf_docs.py --list" in check and "pdfs=(./SMS-*.pdf)" in check
-    attest = [step for step in _jobs()["attach"]["steps"] if step.get("uses", "").startswith("actions/attest")][0]
-    assert "release/SMS-*.pdf" in attest["with"]["subject-path"]
-    assert "../release/SMS-*.pdf" in _step("attach", "Attach to the release (a missing release is created as a draft)")["run"]
-    assert "../release/SMS-*.pdf" in _step("attach", "Publish the release (when asked)")["run"]
+    assert "the release attaches none" in result.stdout
 
 
 def test_the_runner_builds_no_pdf():

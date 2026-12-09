@@ -46,6 +46,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import posixpath
 import re
 import shutil
@@ -203,10 +204,13 @@ def sbom_files(files: Path, version: str) -> list[str]:
     return [name for name in names if (files / name).is_file()]
 
 
-def pdf_files(files: Path) -> list[str]:
-    """The PDF editions the release carries (``SMS-*.pdf`` from
-    ``docs/pdf/`` of the tagged commit, decision PDF-23), sorted by name."""
-    return sorted(path.name for path in files.glob("SMS-*.pdf") if path.is_file())
+def pdf_editions(root: Path = ROOT) -> list[str]:
+    """The PDF editions the installers carry (decision PDF-29): the list of
+    ``packaging/pdf_editions.py``, read from ``scripts/build_pdf_docs.py``."""
+    spec = importlib.util.spec_from_file_location("pdf_editions", root / "packaging" / "pdf_editions.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.names(root)
 
 
 def bundled_versions(root: Path = ROOT) -> dict[str, str]:
@@ -251,7 +255,6 @@ def render(version: str, files: Path, run_url: str, changelog: str, root: Path =
     versions = bundled_versions(root)
     deb, setup = paths["deb"].name, paths["setup"].name
     sboms = sbom_files(files, version)
-    pdfs = pdf_files(files)
 
     out: list[str] = []
     add = out.append
@@ -275,11 +278,7 @@ def render(version: str, files: Path, run_url: str, changelog: str, root: Path =
         f"| {_size(sizes['wheel'])}, {_size(sizes['sdist'])} |")
     if sboms:
         add("| Software bill of materials (CycloneDX 1.6) | " + ", ".join(f"`{name}`" for name in sboms) + " | |")
-    if pdfs:
-        total = sum((files / name).stat().st_size for name in pdfs)
-        add(f"| Documents: {len(pdfs)} PDF editions, from the User Manual to the ECSS documents | "
-            + ", ".join(f"`{name}`" for name in pdfs) + f" | {_size(total)} in all |")
-    add("| Checksums | `SHA256SUMS-linux`" + (" (also the PDFs)" if pdfs else "") + ", `SHA256SUMS-windows` | |")
+    add("| Checksums | `SHA256SUMS-linux`, `SHA256SUMS-windows` | |")
     add("")
 
     add("## Install or upgrade")
@@ -339,6 +338,11 @@ def render(version: str, files: Path, run_url: str, changelog: str, root: Path =
     add("  - the Earth and Mars albedo maps;")
     add("  - the measured Earth orientation files, current on the build day.")
     add(f"- **Bundled space weather:** CelesTrak observations to {space_weather_end(root)}.")
+    pdfs = pdf_editions(root)
+    add(f"- **Documents:** the {len(pdfs)} PDF editions, from the User Manual to the ECSS documents; the "
+        "release has no separate PDF files. Linux: `/usr/share/doc/spacemissionstudio/pdf/`. Windows: the "
+        "`docs` folder of the installation, Start Menu › **SpaceMissionStudio Documents (PDF)**. In the app: "
+        "Help › **PDF Documents**.")
     add("- **Still downloaded on request:** the asteroid Eros files (Reference data, **Small bodies**) and newer "
         "space weather. The app asks before any download.")
     add("")

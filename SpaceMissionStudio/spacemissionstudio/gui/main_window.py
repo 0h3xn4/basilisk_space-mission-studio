@@ -1035,6 +1035,12 @@ class MainWindow(QMainWindow):
         add("help.how_computes", "How SpaceMissionStudio &Computes", self.on_how_computes, category="Help",
             area="help", keywords=("why", "trace", "how computed", "equation", "source", "provenance", "model"),
             tip="The way from a scenario to a number: the scenario, the build, the run, the results (a help page).")
+        # The PDF editions the installers carry (decision PDF-29); off where none are installed.
+        add("help.pdf_documents", "&PDF Documents", self.on_pdf_documents, category="Help", area="help",
+            keywords=("PDF", "print", "manual", "ECSS", "documents folder"),
+            tip="Opens the folder of the PDF editions the installer put on this computer: the User Manual, the "
+                "guides and the ECSS documents.")
+        self._refresh_pdf_documents()
         self.shortcuts_action = add("help.shortcuts", "&Keyboard Shortcuts", self.on_keyboard_shortcuts,
                                     category="Help", area="settings", shortcut="Ctrl+/",
                                     tip="Lists the keyboard shortcuts (Settings › Keyboard).")
@@ -2508,6 +2514,28 @@ class MainWindow(QMainWindow):
             self._about_dialog = AboutDialog(self, self.licences_action, self.manual_action)
             self._about_dialog.adjustSize()  # as tall as its lines at its width
         show_window(self._about_dialog)
+
+    def _refresh_pdf_documents(self):
+        """Enable Help › PDF Documents when the installed folder exists (a
+        few file-system checks, no worker needed); its folder or None."""
+        from ..pdf_documents import NOT_INSTALLED, installed_folder
+
+        folder = installed_folder()
+        self.commands.set_available("help.pdf_documents", "" if folder is not None else NOT_INSTALLED)
+        return folder
+
+    def on_pdf_documents(self) -> bool:
+        """Help › PDF Documents: the installed folder of the PDF editions in
+        the system's file manager; False, with a status message, when it is
+        gone."""
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+
+        folder = self._refresh_pdf_documents()
+        if folder is None:
+            self.statusBar().showMessage("This installation has no PDF documents.")
+            return False
+        return QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
 
     def on_licences(self) -> None:
         """Help > Third-Party Licences: one window, kept when closed."""

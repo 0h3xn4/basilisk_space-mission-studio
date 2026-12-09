@@ -223,14 +223,21 @@ what has been verified where.
   and run the workflow again for the tag.
 - Read the draft on
   <https://github.com/0h3xn4/basilisk_space-mission-studio/releases>.
-  Check the 33 files:
+  Check the 11 files:
   - the wheel and the sdist;
   - each installer and its bill of materials;
   - `SHA256SUMS-linux` and `SHA256SUMS-windows`;
-  - from 2.7.0, the two Qt source archives and `SHA256SUMS-sources`;
-  - from 2.21.0, the 22 PDF editions of `docs/pdf/` (`SMS-*.pdf`, in
-    `SHA256SUMS-linux`; decision PDF-23). `packaging/release_check.py`
-    refuses a commit that lacks one.
+  - from 2.7.0, the two Qt source archives and `SHA256SUMS-sources`.
+
+  No PDF file is attached (decision PDF-29, the owner on 2026-12-09).
+  The 22 PDF editions of `docs/pdf/` are in the installers. The .deb
+  has them in `/usr/share/doc/spacemissionstudio/pdf/`. The Windows
+  setup has them in `{app}\docs`, with a Start Menu shortcut. The release
+  workflow stops when an installer lacks one or holds one that differs
+  from `docs/pdf/` (`packaging/pdf_editions.py check`), and
+  `packaging/release_check.py` refuses a commit that lacks one. The
+  releases 2.21.0 to 2.24.0 attached the PDFs as well, 33 files in all
+  (decision PDF-23); their records stay as they are.
 
   Check the notes. They say which platform has which file, and name the
   workflow run that installed them. Then publish the draft.

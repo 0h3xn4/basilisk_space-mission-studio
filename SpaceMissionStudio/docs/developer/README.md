@@ -167,7 +167,9 @@ python scripts/build_pdf_docs.py --list               # the registered documents
 | `srs`, `csd`, `sdd`, `sum`, `sdp`, `spap`, `smp`, `sverp`, `svalp`, `suitp`, `svs`, `svr`, `srf`, `spamr`, `sreld` | SMS-SRS to SMS-SRelD, the other ECSS documents | `compliance/docs/<name>.md`; annex RD1 of the SDD, the SUITP and the SVS: `SDD_components.md`, `SUITP_test_cases.md`, `SVS_test_cases.md` |
 
 The PDFs of the last release are in the repository, in
-[`docs/pdf/`](../pdf/README.md) (decision PDF-21). Each release rebuilds
+[`docs/pdf/`](../pdf/README.md) (decision PDF-21). The installers carry
+them; the release attaches none (decision PDF-29,
+`packaging/pdf_editions.py`). Each release rebuilds
 them after the version step ([Releasing](releasing.md), section 3):
 
 ```bash

@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 196 |
+| OK | 197 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 215 |
+| All | 216 |
 
 The audit fixed these items:
 
@@ -305,6 +305,7 @@ targets from a CSV or GeoJSON file.
 |---|---|---|---|---|
 | The User Manual, offline | Help › User Manual (`help.manual`, `F1`); the rail's Help | [§13](../../USER_MANUAL.md#13-where-to-go-next) | `tests/gui/test_help.py` | OK |
 | How the app computes, from scenario to number | Help › How SpaceMissionStudio Computes (`help.how_computes`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_help.py::test_how_spacemissionstudio_computes_opens_its_page_with_links_to_the_models` | OK |
+| The PDF editions of the documents (installers only) | Help › PDF Documents (`help.pdf_documents`); off, with the reason, where none are installed | [§13](../../USER_MANUAL.md#13-where-to-go-next) | `tests/gui/test_help.py::test_help_pdf_documents_opens_the_installed_folder_or_says_why_it_is_off` | OK |
 | Keyboard shortcuts | Help › Keyboard Shortcuts (`help.shortcuts`, `Ctrl+/`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_settings_page.py::test_the_keyboard_table_fills_the_width` | OK |
 | The command palette | View › Command Palette... (`help.palette`, `Ctrl+K`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_command_palette.py` | OK |
 | About | Help › About SpaceMissionStudio (`help.about`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_feature_access_gui.py::test_every_command_is_in_the_palette_and_runs_from_it` | OK |

@@ -194,23 +194,20 @@ def test_the_changelog_links_lead_to_the_release_tag(tmp_path):
     assert "/blob/develop/" not in notes
 
 
-def test_the_pdf_editions_are_listed_under_the_downloads(tmp_path):
-    """REL-PDF-02: the release attaches the PDF editions (decision PDF-23);
-    the notes list each one in a download row with their total size, and
-    say that SHA256SUMS-linux holds their checksums."""
+def test_the_notes_list_no_pdf_download_and_say_the_installers_carry_them(tmp_path):
+    """Decision PDF-29: the release attaches no PDF, so the downloads have
+    no documents row, even when a PDF lies in the folder, and the checksum
+    row names only the two files. "What the installers contain" says
+    where the PDF editions are installed, with their count."""
     _files(tmp_path)
-    for name in ("SMS-UM.pdf", "SMS-SRS.pdf", "SMS-HOWTO.pdf"):
-        (tmp_path / name).write_bytes(b"%" * 1_000_000)
+    for name in ("SMS-UM.pdf", "SMS-SRS.pdf"):
+        (tmp_path / name).write_bytes(b"%" * 1_000)
     notes = release_notes.render("2.0.0", tmp_path, "https://example.invalid/runs/7", _CHANGELOG)
     downloads = notes.split("## Downloads", 1)[1].split("\n## ", 1)[0]
-    assert ("| Documents: 3 PDF editions, from the User Manual to the ECSS documents | "
-            "`SMS-HOWTO.pdf`, `SMS-SRS.pdf`, `SMS-UM.pdf` |") in downloads
-    assert "| Checksums | `SHA256SUMS-linux` (also the PDFs), `SHA256SUMS-windows` | |" in downloads
-
-
-def test_a_release_without_pdfs_has_no_documents_row(tmp_path):
-    """The notes of a folder without PDFs keep the old download rows."""
-    _files(tmp_path)
-    notes = release_notes.render("2.0.0", tmp_path, "https://example.invalid/runs/7", _CHANGELOG)
-    assert "PDF editions" not in notes
-    assert "| Checksums | `SHA256SUMS-linux`, `SHA256SUMS-windows` | |" in notes
+    assert "PDF" not in downloads and "SMS-" not in downloads
+    assert "| Checksums | `SHA256SUMS-linux`, `SHA256SUMS-windows` | |" in downloads
+    contents = notes.split("## What the installers contain", 1)[1].split("\n## ", 1)[0]
+    assert len(release_notes.pdf_editions()) == 22
+    assert "- **Documents:** the 22 PDF editions, from the User Manual to the ECSS documents" in contents
+    assert "`/usr/share/doc/spacemissionstudio/pdf/`" in contents
+    assert "SpaceMissionStudio Documents (PDF)" in contents and "Help › **PDF Documents**" in contents

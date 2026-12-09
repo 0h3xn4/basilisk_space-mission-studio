@@ -80,13 +80,19 @@ It attaches nothing before the full test suite passes on the tag.
 
 | Platform | Files | Installed and run in the workflow |
 |---|---|---|
-| Linux (x86_64, `ubuntu-24.04`) | The wheel, the sdist, the `.deb` and its bill of materials, `SHA256SUMS-linux` | The desktop entry, the icons and the AppStream metadata are validated. The `.deb` installs with the network cut off. Then, offline and with an empty support data cache: `--version`, `kernels-status`, each template validated, template 01 run, the Earth orientation files found, the main window opened. |
-| Windows (x64, `windows-latest`) | The setup program and its bill of materials, `SHA256SUMS-windows` | A silent install (`/VERYSILENT /CURRENTUSER`). Then, with an empty support data cache, the same checks with one template. |
+| Linux (x86_64, `ubuntu-24.04`) | The wheel, the sdist, the `.deb` and its bill of materials, `SHA256SUMS-linux` | The desktop entry, the icons and the AppStream metadata are validated. The `.deb` installs with the network cut off. The `.deb` holds every PDF edition of `docs/pdf/` in `/usr/share/doc/spacemissionstudio/pdf/`, byte for byte (`pdf_editions.py check`). Then, offline and with an empty support data cache: `--version`, `kernels-status`, each template validated, template 01 run, the Earth orientation files found, the main window opened. |
+| Windows (x64, `windows-latest`) | The setup program and its bill of materials, `SHA256SUMS-windows` | A silent install (`/VERYSILENT /CURRENTUSER`). The installation's `docs` folder holds every PDF edition of `docs/pdf/`, byte for byte. Then, with an empty support data cache, the same checks with one template. |
 | Sources (the `attach` job) | The two Qt and PySide6 source archives (LGPL-3.0, `legal/qt-sources.json`) and `SHA256SUMS-sources` | Downloaded from download.qt.io and checked against their recorded sizes and SHA-256 |
 
 A release has eleven files. Their checksums are in the `SHA256SUMS-*`
 files of the release. A local build of the same commit gives different
 checksums. macOS is not supported.
+
+The PDF editions are not among the release files (decision PDF-29, the
+owner on 2026-12-09). `build_deb.sh` and `windows/spacemissionstudio.iss`
+put the 22 files of `docs/pdf/` into the installers. `pdf_editions.py`
+(standard library only) lists, copies and checks them by
+`scripts/build_pdf_docs.py --list`.
 
 ## The `.deb` package
 
