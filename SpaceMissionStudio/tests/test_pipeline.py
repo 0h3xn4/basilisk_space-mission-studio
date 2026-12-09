@@ -128,6 +128,66 @@ def test_a_simulation_without_a_task_list_gives_modules_without_a_class():
     assert pipeline.in_order({}) == []
 
 
+def test_a_tag_names_its_spacecraft_and_device():
+    """The hub, ``<name>_<device>``, ``<name><Device>`` and a prefixed
+    device have an owner; the longest name wins; a shared tag has none
+    and says so; any other tag has no owner (decision TR-87)."""
+    names = ["sat-1", "sat-10", "chief-1"]
+    assert pipeline.owner_of("sat-1", names) == {"spacecraft": "sat-1", "device": "hub", "shared": False}
+    assert pipeline.owner_of("sat-10", names)["spacecraft"] == "sat-10"
+    assert pipeline.owner_of("sat-10_css-1", names) == {"spacecraft": "sat-10", "device": "css-1", "shared": False}
+    assert pipeline.owner_of("sat-1_mrpFeedback", names)["device"] == "mrpFeedback"
+    assert pipeline.owner_of("chief-1StationKeepingThruster", names)["device"] == "StationKeepingThruster"
+    assert pipeline.owner_of("geodeticProxy_chief-1", names) == {
+        "spacecraft": "chief-1", "device": "geodeticProxy", "shared": False}
+    for tag in ("SpiceInterfaceData", "eclipse", "midStepOrientation_earth", "groundStation_berlin-gs"):
+        assert pipeline.owner_of(tag, names) == {"spacecraft": "", "device": tag, "shared": True}, tag
+    for tag in ("sat-1x", "sat-1_", "geodeticProxy_other", "somethingElse"):
+        assert pipeline.owner_of(tag, names) == {"spacecraft": "", "device": "", "shared": False}, tag
+
+
+def test_flight_software_is_marked_and_modules_group_by_spacecraft():
+    """``with_owners`` adds the owner and the flight software mark to
+    each module; ``by_spacecraft`` groups them in execution order."""
+    assert pipeline.is_flight_software({"class": "mrpFeedback", "class_module": "Basilisk.fswAlgorithms.mrpFeedback"})
+    assert pipeline.is_flight_software({"class": "StationKeepingController",
+                                        "class_module": "spacemissionstudio.engine.orbit_maintenance"})
+    assert not pipeline.is_flight_software({"class": "Spacecraft", "class_module": "Basilisk.simulation.spacecraft"})
+    assert not pipeline.is_flight_software({})
+    found = pipeline.with_owners(pipeline.snapshot(_Sim()), ["sat"])
+    assert found["modules"]["sat"]["spacecraft"] == "sat" and found["modules"]["sat"]["device"] == "hub"
+    assert found["modules"]["spice"]["shared"] is False  # "spice" is not a shared tag of the app
+    assert {m["flight_software"] for m in found["modules"].values()} == {False}
+    groups = pipeline.by_spacecraft(found)
+    assert [m["key"] for m in groups["sat"]] == ["sat"]
+    assert [m["key"] for m in groups[""]] == ["spice", "twin", "twin#2"]
+    assert "spacecraft" not in pipeline.snapshot(_Sim())["modules"]["sat"]  # the snapshot itself is not changed
+
+
+@pytest.mark.requires_basilisk
+@pytest.mark.parametrize("prefix", ["01_", "04_", "05_", "14_", "22_"])
+def test_every_module_of_a_template_has_an_owner_or_is_shared(prefix):
+    """Every module of templates 01, 04, 05, 14 and 22 belongs to one of
+    the scenario's spacecraft or is listed as shared; each spacecraft has
+    its hub; the flight software modules of template 14 are marked."""
+    from spacemissionstudio.engine.service import SimulationService
+
+    scenario = load_scenario(next(p for p in _TEMPLATES if p.name.startswith(prefix)))
+    service = SimulationService(scenario)
+    service.build()
+    names = [sc.name for sc in scenario.spacecraft]
+    found = pipeline.with_owners(pipeline.snapshot(service.scSim), names)
+    for module in found["modules"].values():
+        assert module["spacecraft"] in names or module["shared"], (prefix, module["tag"])
+    groups = pipeline.by_spacecraft(found)
+    for name in names:
+        assert [m["device"] for m in groups[name]].count("hub") == 1, (prefix, name)
+    flight_software = {m["device"] for m in found["modules"].values() if m["flight_software"]}
+    if prefix == "14_":
+        assert {"mrpFeedback", "rwMotorTorque", "cssWlsEst"} <= flight_software
+    assert not any(m["flight_software"] for m in found["modules"].values() if m["device"] == "hub")
+
+
 @pytest.mark.requires_basilisk
 def test_template_01_modules_in_execution_order():
     """Template 01 builds three modules in one task, in execution order:
