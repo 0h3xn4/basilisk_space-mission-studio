@@ -3729,6 +3729,9 @@ class MainWindow(QMainWindow):
         file_record = self._last_run_file
         if file_record is not None and result.provenance is not None:
             result.provenance = dataclasses.replace(result.provenance, **file_record)
+        # Explain > Simulation takes its tasks and modules from this run's pipeline.json record (TR-101).
+        self.scenario_explainer_widget.set_pipeline(getattr(result, "pipeline", None))
+        self._refresh_scenario_explainer()
         number = self.run_history.next_number
         self._stop_busy(f"Run {number} complete: {len(result.series)} result series.", "done", "Done",
                         run_name=f"Run {number}")

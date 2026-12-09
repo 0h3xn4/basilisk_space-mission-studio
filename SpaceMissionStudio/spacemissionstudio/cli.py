@@ -307,7 +307,8 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     print(f"Running {scenario.name!r} ({len(scenario.spacecraft)} spacecraft, "
           f"{scenario.sim_settings.duration_days} day(s), {scenario.sim_settings.integrator})...")
-    service = SimulationService(scenario, model_base_dir=str(args.scenario.resolve().parent))
+    # With the build journal: trace.json's lineage takes configured_by from it (TR-99).
+    service = SimulationService(scenario, model_base_dir=str(args.scenario.resolve().parent), journal=True)
     command_summary = None
     try:
         if runs_sequence(scenario.mission_sequence):
