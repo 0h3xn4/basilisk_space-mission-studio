@@ -10561,10 +10561,35 @@ Design `docs/developer/transparency-design.md` section R2.
   A measured share shows a new unrecorded setting at once, and the
   definition leaves out values that the build does not choose.
 
-## See the pipeline, slice TR-R2-19: the field-usage map (2026-12-09)
+## See the pipeline, slices TR-R2-12 and TR-R2-19: the pipeline command, pipeline.json, the build summary and the field-usage map (2026-12-09)
 
 Design `docs/developer/transparency-design.md` section R2.
 
+- **Decision TR-97: the pipeline is one record, printed three ways and
+  written once a run.** `engine/pipeline_export.py` makes the record of
+  `pipeline.json` (format 1, schema `pipeline_export.SCHEMA`, ICD
+  5.3.3.12) from `pipeline.snapshot`, `in_order` and `with_owners`: the
+  scenario, the spacecraft, the counts, the tasks in execution order,
+  the modules with their owners, the connections, the unresolved inputs
+  and the journal (null when the build kept none). `spacemissionstudio
+  pipeline` builds with `build(initialize=False)` and the journal on, so
+  it runs nothing and has no seed entries (TR-95). It prints the record
+  as text (one table in execution order with a spacecraft column), as
+  JSON, or as DOT (a cluster per spacecraft, flight software rounded,
+  unresolved inputs as dashed edges from "(no module)"); Graphviz is not
+  needed. `run --out-dir` and `monte-carlo --case --out-dir` write
+  `pipeline.json` from `ResultSet.pipeline`; a long run keeps its first
+  segment's record; the app's saved runs do not keep it yet.
+  `initialize()` logs a one-line build summary at its end, at INFO,
+  from the snapshot the results read later, so the graph is still read
+  once a run; a Monte Carlo case logs it at DEBUG. Basilisk lists the
+  eclipse's `positionInMsgs[0]` link only at the first graph call in a
+  process, not in each simulation (TR-91), so template 14 has 40
+  connections there and 39 later. **Why:** one record keeps the
+  command, the file and the Pipeline page (TR-R2-13) the same; the
+  summary at the end of `initialize()` sees the modules added after
+  `build(initialize=False)`; one line per Monte Carlo case would fill
+  Run › Log.
 - **Decision TR-98: the field-usage map lists the journal's field
   entries by field path, with list indices as `[]`.**
   `scripts/build_field_usage.py` builds and initialises each template

@@ -10,6 +10,18 @@ fixes bugs.
 
 ## Unreleased
 
+### Added
+
+- **See the simulation's pipeline from the command line** (TR-R2-12).
+  `spacemissionstudio pipeline scenario.json` builds the scenario
+  without a run and prints its modules in the order that they run, each
+  with its spacecraft, device, class, task, rate and priority, then the
+  connections and the inputs without a source module. `--format json`
+  gives the record with the build journal, and `--format dot` a
+  Graphviz graph. `run --out-dir` now also writes `pipeline.json`, and
+  the Log shows a one-line summary of each build. No computed value
+  changes.
+
 ### Changed
 
 - **The field-usage map** (TR-R2-19, for developers).
