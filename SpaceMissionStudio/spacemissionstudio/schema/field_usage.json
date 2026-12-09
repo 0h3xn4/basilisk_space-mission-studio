@@ -1,0 +1,718 @@
+{
+ "about": "For each scenario field (list indices as []), the module attributes that it sets in the build of a template, from the build journal's field entries. Written by scripts/build_field_usage.py; decision TR-98.",
+ "left_out": {"31_eros_landmark_navigation": "it needs the Eros files, optional data that not every installation has (spacemissionstudio small-bodies --fetch)"},
+ "templates": ["01_two_body_circular_orbit", "02_elliptical_orbit_with_perturbations", "03_geo_station_keeping", "04_walker_constellation", "05_formation_flying_phasing", "06_attitude_pointing_basic", "07_attitude_pointing_with_adcs_hardware", "08_mission_sequence_orbit_raise", "09_monte_carlo_dispersion_analysis", "10_gravity_gradient_torque", "11_thruster_attitude_control", "12_reaction_wheel_momentum_dumping", "13_magnetic_torque_rod_momentum_management", "14_css_sun_heading_estimation", "15_celestial_body_pointing", "16_lambert_transfer", "17_fuel_tank_depletion", "18_leo_station_keeping", "19_sun_pointing_comms_link", "20_thermal_simulation", "21_disturbance_torques", "22_starter_first_leo_satellite", "23_starter_complete_small_satellite", "24_formation_mean_element_control", "25_monte_carlo_orbit_and_drag_dispersions", "26_earth_observation_data_downlink", "27_flexible_solar_arrays", "28_octagonal_bus_3d_model", "29_roe_formation_helix", "30_mars_optical_navigation", "32_smallsat_design_checks", "33_microsat_thermal", "34_microsat_flexible_thermal", "35_eo_operations_week", "36_constellation_operations", "37_monte_carlo_requirements_and_sensitivity", "38_budgets_equipment_power_mass_propellant", "39_orbit_inputs_tle_and_state_vector", "40_continuous_low_thrust", "41_velocity_pointing_with_navigation_errors", "42_tabular_atmosphere_and_lifetime", "43_3d_model_cylinders_spheres_and_mesh", "44_monte_carlo_attitude_inertia_rate_srp_density", "45_solar_activity_past_104_days", "46_mission_sequence_control_flow", "47_sensor_faults"],
+ "fields": {
+  "epoch_utc": [
+   {"attribute": "epochInMsg", "module": "MagneticFieldWMM", "templates": ["13", "21", "23", "26", "27", "33", "34", "35", "36", "41", "47"], "unit": "", "with": []},
+   {"attribute": "epochInMsg", "module": "MsisAtmosphere", "templates": ["04", "05", "07", "08", "18", "21", "22", "23", "24", "25", "26", "27", "28", "29", "32", "33", "34", "35", "36", "37", "38", "40", "43", "44", "45"], "unit": "", "with": []},
+   {"attribute": "epochInMsg", "module": "SpaceWeatherData", "templates": ["04", "05", "07", "08", "18", "21", "22", "23", "24", "25", "26", "27", "28", "29", "32", "33", "34", "35", "36", "37", "38", "40", "43", "44", "45"], "unit": "", "with": []},
+   {"attribute": "hub.r_CN_NInit", "module": "Spacecraft", "templates": ["39"], "unit": "m", "with": ["spacecraft[].orbit.tle_line1", "spacecraft[].orbit.tle_line2"]},
+   {"attribute": "hub.v_CN_NInit", "module": "Spacecraft", "templates": ["39"], "unit": "m/s", "with": ["spacecraft[].orbit.tle_line1", "spacecraft[].orbit.tle_line2"]},
+   {"attribute": "UTCCalInit", "module": "SpiceInterface", "templates": ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47"], "unit": "", "with": []},
+   {"attribute": "epochInMsg", "module": "SpiceInterface", "templates": ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47"], "unit": "", "with": []}
+  ],
+  "gravity.central_body": [
+   {"attribute": "mu", "module": "DisturbanceRecorderModule", "templates": ["32"], "unit": "m^3/s^2", "with": []},
+   {"attribute": "planetInMsgs", "module": "Eclipse", "templates": ["02", "03", "04", "05", "06", "07", "08", "14", "15", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "47"], "unit": "", "with": []},
+   {"attribute": "mu", "module": "FormationControlBridge", "templates": ["24"], "unit": "m^3/s^2", "with": []},
+   {"attribute": "smoothingWindowS", "module": "FormationControlBridge", "templates": ["24"], "unit": "s", "with": ["spacecraft[].orbit.semi_major_axis_km"]},
+   {"attribute": "mu", "module": "GeoStationKeepingController", "templates": ["03"], "unit": "m^3/s^2", "with": []},
+   {"attribute": "rEquator", "module": "GeoStationKeepingController", "templates": ["03"], "unit": "m", "with": []},
+   {"attribute": "r_LP_P_Init", "module": "GroundLocation", "templates": ["19", "22", "23", "26", "35", "36", "38"], "unit": "m", "with": ["ground_stations[].altitude_m", "ground_stations[].latitude_deg", "ground_stations[].longitude_deg"]},
+   {"attribute": "bodyId", "module": "OpNavCamera", "templates": ["30"], "unit": "", "with": []},
+   {"attribute": "bodyRadiusM", "module": "OpNavCamera", "templates": ["30"], "unit": "m", "with": []},
+   {"attribute": "mu", "module": "PhasingKeepingController", "templates": ["05"], "unit": "m^3/s^2", "with": []},
+   {"attribute": "smoothingWindowS", "module": "PhasingKeepingController", "templates": ["05"], "unit": "s", "with": ["spacecraft[].orbit.semi_major_axis_km"]},
+   {"attribute": "mu", "module": "RoeFormationController", "templates": ["29"], "unit": "m^3/s^2", "with": []},
+   {"attribute": "req", "module": "RoeFormationController", "templates": ["29"], "unit": "m", "with": []},
+   {"attribute": "gravField.gravBodies", "module": "Spacecraft", "templates": ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47"], "unit": "", "with": ["gravity.third_body_perturbers"]},
+   {"attribute": "hub.r_CN_NInit", "module": "Spacecraft", "templates": ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47"], "unit": "m", "with": ["spacecraft[].orbit"]},
+   {"attribute": "hub.v_CN_NInit", "module": "Spacecraft", "templates": ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47"], "unit": "m/s", "with": ["spacecraft[].orbit"]},
+   {"attribute": "planetNames", "module": "SpiceInterface", "templates": ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47"], "unit": "", "with": ["gravity.third_body_perturbers"]},
+   {"attribute": "zeroBase", "module": "SpiceInterface", "templates": ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47"], "unit": "", "with": []},
+   {"attribute": "mu", "module": "StationKeepingController", "templates": ["05", "18", "24", "29", "32", "38"], "unit": "m^3/s^2", "with": []},
+   {"attribute": "rPlanet", "module": "StationKeepingController", "templates": ["05", "18", "24", "29", "32", "38"], "unit": "m", "with": []},
+   {"attribute": "smoothingWindowS", "module": "StationKeepingController", "templates": ["05", "18", "24", "29", "32", "38"], "unit": "s", "with": ["spacecraft[].station_keeping.target_altitude_km"]},
+   {"attribute": "isCentralBody", "module": "gravBody.{body}", "templates": ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47"], "unit": "", "with": []},
+   {"attribute": "planetName", "module": "gravBody.{body}", "templates": ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47"], "unit": "", "with": []},
+   {"attribute": "mu", "module": "meanOEFeedback", "templates": ["24"], "unit": "m^3/s^2", "with": []},
+   {"attribute": "req", "module": "meanOEFeedback", "templates": ["24"], "unit": "m", "with": []},
+   {"attribute": "planetIdInit", "module": "relativeODuKF", "templates": ["30"], "unit": "", "with": []},
+   {"attribute": "stateInit", "module": "relativeODuKF", "templates": ["30"], "unit": "m, m/s", "with": ["spacecraft[].optical_navigation.initial_position_sigma_m", "spacecraft[].optical_navigation.initial_velocity_sigma_mps", "spacecraft[].optical_navigation.seed", "spacecraft[].orbit"]},
+   {"attribute": "mu", "module": "velocityPoint", "templates": ["41"], "unit": "m^3/s^2", "with": []}
+  ],
+  "gravity.central_body_degree": [
+   {"attribute": "gravityModel", "module": "gravBody.{body}", "templates": ["02", "03", "04", "05", "06", "07", "08", "15", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45"], "unit": "", "with": []},
+   {"attribute": "gravityModel.maxDeg", "module": "gravBody.{body}", "templates": ["02", "03", "04", "05", "06", "07", "08", "15", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45"], "unit": "", "with": []}
+  ],
+  "gravity.third_body_perturbers": [
+   {"attribute": "gravField.gravBodies", "module": "Spacecraft", "templates": ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47"], "unit": "", "with": ["gravity.central_body"]},
+   {"attribute": "planetNames", "module": "SpiceInterface", "templates": ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47"], "unit": "", "with": ["gravity.central_body"]}
+  ],
+  "gravity.third_body_perturbers[]": [
+   {"attribute": "planetName", "module": "gravBody.{body}", "templates": ["02", "03", "04", "05", "06", "07", "08", "14", "15", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "47"], "unit": "", "with": []}
+  ],
+  "ground_stations[]": [
+   {"attribute": "marginAtOneMetreDb", "module": "_DownlinkGate", "templates": ["26", "35", "36"], "unit": "dB", "with": ["spacecraft[].rf_link"]},
+   {"attribute": "stations", "module": "_DownlinkGate", "templates": ["26", "35", "36"], "unit": "", "with": []}
+  ],
+  "ground_stations[].altitude_m": [
+   {"attribute": "r_LP_P_Init", "module": "GroundLocation", "templates": ["19", "22", "23", "26", "35", "36", "38"], "unit": "m", "with": ["gravity.central_body", "ground_stations[].latitude_deg", "ground_stations[].longitude_deg"]},
+   {"attribute": "stationLatitudes", "module": "_DownlinkGate", "templates": ["26", "35", "36"], "unit": "rad", "with": ["ground_stations[].latitude_deg"]}
+  ],
+  "ground_stations[].latitude_deg": [
+   {"attribute": "r_LP_P_Init", "module": "GroundLocation", "templates": ["19", "22", "23", "26", "35", "36", "38"], "unit": "m", "with": ["gravity.central_body", "ground_stations[].altitude_m", "ground_stations[].longitude_deg"]},
+   {"attribute": "stationLatitudes", "module": "_DownlinkGate", "templates": ["26", "35", "36"], "unit": "rad", "with": ["ground_stations[].altitude_m"]}
+  ],
+  "ground_stations[].longitude_deg": [
+   {"attribute": "r_LP_P_Init", "module": "GroundLocation", "templates": ["19", "22", "23", "26", "35", "36", "38"], "unit": "m", "with": ["gravity.central_body", "ground_stations[].altitude_m", "ground_stations[].latitude_deg"]}
+  ],
+  "ground_stations[].min_elevation_deg": [
+   {"attribute": "minimumElevation", "module": "GroundLocation", "templates": ["19", "22", "23", "26", "35", "36", "38"], "unit": "rad", "with": []}
+  ],
+  "sim_settings.dynamics_task_rate_s": [
+   {"attribute": "shift_s", "module": "MidStepPlanetOrientation", "templates": ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47"], "unit": "s", "with": []},
+   {"attribute": "TaskData.TaskPeriod", "module": "dynTask", "templates": ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47"], "unit": "ns", "with": []}
+  ],
+  "sim_settings.integrator": [
+   {"attribute": "integrator", "module": "Spacecraft", "templates": ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47"], "unit": "", "with": []}
+  ],
+  "sim_settings.record_interval_s": [
+   {"attribute": "logThinner.intervalS", "module": "ConstantFrameThrustController", "templates": ["40", "46"], "unit": "s", "with": []},
+   {"attribute": "logThinner.intervalS", "module": "DisturbanceRecorderModule", "templates": ["32"], "unit": "s", "with": []},
+   {"attribute": "logThinner.intervalS", "module": "FormationControlBridge", "templates": ["24"], "unit": "s", "with": []},
+   {"attribute": "logThinner.intervalS", "module": "GeoStationKeepingController", "templates": ["03"], "unit": "s", "with": []},
+   {"attribute": "logThinner.intervalS", "module": "PhasingKeepingController", "templates": ["05"], "unit": "s", "with": []},
+   {"attribute": "logThinner.intervalS", "module": "RoeFormationController", "templates": ["29"], "unit": "s", "with": []},
+   {"attribute": "logThinner.intervalS", "module": "StationKeepingController", "templates": ["05", "18", "24", "29", "32", "38"], "unit": "s", "with": []},
+   {"attribute": "logThinner.intervalS", "module": "_CommsPointingArbitrator", "templates": ["19"], "unit": "s", "with": []},
+   {"attribute": "logThinner.intervalS", "module": "_DataLedger", "templates": ["26", "35", "36"], "unit": "s", "with": []},
+   {"attribute": "logThinner.intervalS", "module": "_DownlinkGate", "templates": ["26", "35", "36"], "unit": "s", "with": []}
+  ],
+  "sim_settings.seed": [
+   {"attribute": "RNGSeed", "module": "CoarseSunSensor", "templates": ["07", "14", "20", "21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "47"], "unit": "", "with": []},
+   {"attribute": "RNGSeed", "module": "ImuSensor", "templates": ["07", "20", "23", "26", "27", "28", "32", "33", "34", "35", "36", "41"], "unit": "", "with": []},
+   {"attribute": "RNGSeed", "module": "Magnetometer", "templates": ["13", "21", "23", "26", "27", "33", "34", "35", "36", "41", "47"], "unit": "", "with": []},
+   {"attribute": "RNGSeed", "module": "SimpleNav", "templates": ["06", "07", "11", "12", "13", "14", "15", "17", "19", "20", "21", "23", "24", "26", "27", "28", "32", "33", "34", "35", "36", "41", "44", "47"], "unit": "", "with": []},
+   {"attribute": "RNGSeed", "module": "StarTracker", "templates": ["07", "20", "23", "26", "27", "28", "32", "33", "34", "35", "36", "41"], "unit": "", "with": []},
+   {"attribute": "RNGSeed", "module": "TempMeasurement", "templates": ["20", "47"], "unit": "", "with": []}
+  ],
+  "simulation_mode": [
+   {"attribute": "idealPointing", "module": "OpNavCamera", "templates": ["30"], "unit": "", "with": []}
+  ],
+  "space_weather.atmosphere_model": [
+   {"attribute": "atmoDensInMsg", "module": "DragDynamicEffector", "templates": ["04", "05", "07", "08", "18", "22", "24", "25", "29", "37", "38", "40", "42", "44", "45"], "unit": "", "with": []},
+   {"attribute": "atmoDensInMsg", "module": "FacetDragDynamicEffector", "templates": ["21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "", "with": []}
+  ],
+  "space_weather.atmosphere_table": [
+   {"attribute": "altList", "module": "TabularAtmosphere", "templates": ["42"], "unit": "m", "with": []},
+   {"attribute": "rhoList", "module": "TabularAtmosphere", "templates": ["42"], "unit": "kg/m^3", "with": []},
+   {"attribute": "tempList", "module": "TabularAtmosphere", "templates": ["42"], "unit": "K", "with": []}
+  ],
+  "space_weather.forecast_percentile": [
+   {"attribute": "loadSpaceWeatherFile", "module": "SpaceWeatherData", "templates": ["04", "05", "07", "08", "18", "21", "22", "23", "24", "25", "26", "27", "28", "29", "32", "33", "34", "35", "36", "37", "38", "40", "43", "44", "45"], "unit": "", "with": ["space_weather.source"]}
+  ],
+  "space_weather.source": [
+   {"attribute": "loadSpaceWeatherFile", "module": "SpaceWeatherData", "templates": ["04", "05", "07", "08", "18", "21", "22", "23", "24", "25", "26", "27", "28", "29", "32", "33", "34", "35", "36", "37", "38", "40", "43", "44", "45"], "unit": "", "with": ["space_weather.forecast_percentile"]}
+  ],
+  "spacecraft[].actuators[]": [
+   {"attribute": "mtbParamsInMsg.numMTB", "module": "MtbEffector", "templates": ["13", "21", "23", "26", "27", "33", "34", "35", "36"], "unit": "", "with": []}
+  ],
+  "spacecraft[].actuators[].params.MaxThrust": [
+   {"attribute": "thrusterData[].MaxThrust", "module": "ThrusterDynamicEffector", "templates": ["11", "12", "17"], "unit": "N", "with": []}
+  ],
+  "spacecraft[].actuators[].params.Omega": [
+   {"attribute": "ReactionWheelData[].Omega", "module": "ReactionWheelStateEffector", "templates": ["12"], "unit": "rad/s", "with": []}
+  ],
+  "spacecraft[].actuators[].params.Omega_max": [
+   {"attribute": "ReactionWheelData[].Jg", "module": "ReactionWheelStateEffector", "templates": ["07", "13", "14", "20", "23", "26", "33", "34", "35", "36", "41", "44", "47"], "unit": "kg*m^2", "with": ["spacecraft[].actuators[].params.maxMomentum"]},
+   {"attribute": "ReactionWheelData[].Js", "module": "ReactionWheelStateEffector", "templates": ["07", "13", "14", "20", "23", "26", "33", "34", "35", "36", "41", "44", "47"], "unit": "kg*m^2", "with": ["spacecraft[].actuators[].params.maxMomentum"]},
+   {"attribute": "ReactionWheelData[].Jt", "module": "ReactionWheelStateEffector", "templates": ["07", "13", "14", "20", "23", "26", "33", "34", "35", "36", "41", "44", "47"], "unit": "kg*m^2", "with": ["spacecraft[].actuators[].params.maxMomentum"]},
+   {"attribute": "ReactionWheelData[].Omega_max", "module": "ReactionWheelStateEffector", "templates": ["07", "13", "14", "20", "23", "26", "33", "34", "35", "36", "41", "44", "47"], "unit": "rad/s", "with": []}
+  ],
+  "spacecraft[].actuators[].params.gsHat_B": [
+   {"attribute": "ReactionWheelData[].gsHat_B", "module": "ReactionWheelStateEffector", "templates": ["07", "12", "13", "14", "20", "21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "41", "44", "47"], "unit": "", "with": []},
+   {"attribute": "ReactionWheelData[].w2Hat0_B", "module": "ReactionWheelStateEffector", "templates": ["07", "12", "13", "14", "20", "21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "41", "44", "47"], "unit": "", "with": []},
+   {"attribute": "ReactionWheelData[].w3Hat0_B", "module": "ReactionWheelStateEffector", "templates": ["07", "12", "13", "14", "20", "21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "41", "44", "47"], "unit": "", "with": []}
+  ],
+  "spacecraft[].actuators[].params.gtHat_B": [
+   {"attribute": "mtbParamsInMsg.GtMatrix_B", "module": "MtbEffector", "templates": ["13", "21", "23", "26", "27", "33", "34", "35", "36"], "unit": "", "with": []}
+  ],
+  "spacecraft[].actuators[].params.maxMomentum": [
+   {"attribute": "ReactionWheelData[].Jg", "module": "ReactionWheelStateEffector", "templates": ["07", "12", "13", "14", "20", "21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "41", "44", "47"], "unit": "kg*m^2", "with": ["spacecraft[].actuators[].params.Omega_max"]},
+   {"attribute": "ReactionWheelData[].Js", "module": "ReactionWheelStateEffector", "templates": ["07", "12", "13", "14", "20", "21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "41", "44", "47"], "unit": "kg*m^2", "with": ["spacecraft[].actuators[].params.Omega_max"]},
+   {"attribute": "ReactionWheelData[].Jt", "module": "ReactionWheelStateEffector", "templates": ["07", "12", "13", "14", "20", "21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "41", "44", "47"], "unit": "kg*m^2", "with": ["spacecraft[].actuators[].params.Omega_max"]}
+  ],
+  "spacecraft[].actuators[].params.max_dipole_a_m2": [
+   {"attribute": "mtbParamsInMsg.maxMtbDipoles", "module": "MtbEffector", "templates": ["13", "21", "23", "26", "27", "33", "34", "35", "36"], "unit": "A*m^2", "with": []}
+  ],
+  "spacecraft[].actuators[].params.motor_thermal_ambient_resistance_w_c": [
+   {"attribute": "ambientThermalResistance", "module": "MotorThermal", "templates": ["20"], "unit": "W/C", "with": []}
+  ],
+  "spacecraft[].actuators[].params.motor_thermal_ambient_temp_c": [
+   {"attribute": "ambientTemperature", "module": "MotorThermal", "templates": ["20"], "unit": "C", "with": []}
+  ],
+  "spacecraft[].actuators[].params.motor_thermal_efficiency": [
+   {"attribute": "efficiency", "module": "MotorThermal", "templates": ["20"], "unit": "", "with": []}
+  ],
+  "spacecraft[].actuators[].params.motor_thermal_heat_capacity_j_c": [
+   {"attribute": "motorHeatCapacity", "module": "MotorThermal", "templates": ["20"], "unit": "J/C", "with": []}
+  ],
+  "spacecraft[].actuators[].params.motor_thermal_initial_temp_c": [
+   {"attribute": "currentTemperature", "module": "MotorThermal", "templates": ["20"], "unit": "C", "with": []}
+  ],
+  "spacecraft[].actuators[].params.r_B": [
+   {"attribute": "thrusterData[].thrLoc_B", "module": "ThrusterDynamicEffector", "templates": ["11", "12", "17"], "unit": "m", "with": []}
+  ],
+  "spacecraft[].actuators[].params.rw_type": [
+   {"attribute": "ReactionWheelData[].rw_type", "module": "ReactionWheelStateEffector", "templates": ["07", "12", "13", "14", "20", "21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "41", "44", "47"], "unit": "", "with": []}
+  ],
+  "spacecraft[].actuators[].params.tHat_B": [
+   {"attribute": "thrusterData[].thrDir_B", "module": "ThrusterDynamicEffector", "templates": ["11", "12", "17"], "unit": "", "with": []}
+  ],
+  "spacecraft[].actuators[].params.thruster_type": [
+   {"attribute": "thrusterData[].thruster_type", "module": "ThrusterDynamicEffector", "templates": ["12"], "unit": "", "with": []}
+  ],
+  "spacecraft[].actuators[].params.u_max": [
+   {"attribute": "ReactionWheelData[].u_max", "module": "ReactionWheelStateEffector", "templates": ["07", "13", "14", "20", "23", "26", "33", "34", "35", "36", "41", "44", "47"], "unit": "N*m", "with": []}
+  ],
+  "spacecraft[].center_of_mass_b_m": [
+   {"attribute": "rC", "module": "DisturbanceRecorderModule", "templates": ["32"], "unit": "m", "with": []},
+   {"attribute": "hub.r_BcB_B", "module": "Spacecraft", "templates": ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47"], "unit": "m", "with": []}
+  ],
+  "spacecraft[].comms_pointing.antenna_boresight_b": [
+   {"attribute": "pHat_B", "module": "locationPointing", "templates": ["19"], "unit": "", "with": []}
+  ],
+  "spacecraft[].comms_pointing.comms_power_w": [
+   {"attribute": "addPowerNodeToModel", "module": "SimpleBattery", "templates": ["19"], "unit": "", "with": []},
+   {"attribute": "commsPowerSink", "module": "_CommsPointingArbitrator", "templates": ["19"], "unit": "", "with": []},
+   {"attribute": "commsPowerW", "module": "_CommsPointingArbitrator", "templates": ["19"], "unit": "W", "with": []}
+  ],
+  "spacecraft[].comms_pointing.target_ground_station": [
+   {"attribute": "accessInMsg", "module": "_CommsPointingArbitrator", "templates": ["19"], "unit": "", "with": []},
+   {"attribute": "locationInMsg", "module": "locationPointing", "templates": ["19"], "unit": "", "with": []}
+  ],
+  "spacecraft[].constant_thrust.direction": [
+   {"attribute": "direction", "module": "ConstantFrameThrustController", "templates": ["40", "46"], "unit": "", "with": []}
+  ],
+  "spacecraft[].constant_thrust.frame": [
+   {"attribute": "frame", "module": "ConstantFrameThrustController", "templates": ["40", "46"], "unit": "", "with": []}
+  ],
+  "spacecraft[].constant_thrust.isp_s": [
+   {"attribute": "ispS", "module": "ConstantFrameThrustController", "templates": ["40", "46"], "unit": "s", "with": []}
+  ],
+  "spacecraft[].constant_thrust.propellant_kg": [
+   {"attribute": "propellant", "module": "ConstantFrameThrustController", "templates": ["40", "46"], "unit": "kg", "with": []},
+   {"attribute": "hub.mHub", "module": "Spacecraft", "templates": ["40", "46"], "unit": "kg", "with": ["spacecraft[].dry_mass_kg"]}
+  ],
+  "spacecraft[].constant_thrust.thrust_n": [
+   {"attribute": "thrustN", "module": "ConstantFrameThrustController", "templates": ["40", "46"], "unit": "N", "with": []}
+  ],
+  "spacecraft[].control_params.K": [
+   {"attribute": "K", "module": "mrpFeedback", "templates": ["35", "36"], "unit": "N*m", "with": []}
+  ],
+  "spacecraft[].control_params.P": [
+   {"attribute": "P", "module": "mrpFeedback", "templates": ["35", "36"], "unit": "N*m*s", "with": []}
+  ],
+  "spacecraft[].data_handling.instruments": [
+   {"attribute": "numBuffers", "module": "SpaceToGroundTransmitter", "templates": ["26", "35", "36"], "unit": "", "with": []}
+  ],
+  "spacecraft[].data_handling.instruments[]": [
+   {"attribute": "addDataNodeToModel", "module": "PartitionedStorageUnit", "templates": ["26", "35", "36"], "unit": "", "with": []}
+  ],
+  "spacecraft[].data_handling.instruments[].data_rate_bps": [
+   {"attribute": "nodeBaudRate", "module": "SimpleInstrument", "templates": ["26", "35", "36"], "unit": "bit/s", "with": []},
+   {"attribute": "rates", "module": "_DataLedger", "templates": ["26", "35", "36"], "unit": "bit/s", "with": []}
+  ],
+  "spacecraft[].data_handling.instruments[].name": [
+   {"attribute": "addPartition", "module": "PartitionedStorageUnit", "templates": ["26", "35", "36"], "unit": "", "with": []},
+   {"attribute": "nodeDataName", "module": "SimpleInstrument", "templates": ["26", "35", "36"], "unit": "", "with": []}
+  ],
+  "spacecraft[].data_handling.instruments[].power_w": [
+   {"attribute": "addPowerNodeToModel", "module": "SimpleBattery", "templates": ["26", "35", "36"], "unit": "", "with": []},
+   {"attribute": "nodePowerOut", "module": "SimplePowerSink", "templates": ["26", "35", "36"], "unit": "W", "with": []}
+  ],
+  "spacecraft[].data_handling.storage_capacity_gbit": [
+   {"attribute": "storageCapacity", "module": "PartitionedStorageUnit", "templates": ["26", "35", "36"], "unit": "bit", "with": []},
+   {"attribute": "capacityBits", "module": "_DataLedger", "templates": ["26", "35", "36"], "unit": "bit", "with": []}
+  ],
+  "spacecraft[].data_handling.transmitter_power_w": [
+   {"attribute": "addPowerNodeToModel", "module": "SimpleBattery", "templates": ["26", "35", "36"], "unit": "", "with": []},
+   {"attribute": "transmitterPowerW", "module": "_DataLedger", "templates": ["26", "35", "36"], "unit": "W", "with": []}
+  ],
+  "spacecraft[].drag_area_m2": [
+   {"attribute": "coreParams.projectedArea", "module": "DragDynamicEffector", "templates": ["04", "05", "07", "08", "18", "22", "24", "25", "29", "37", "38", "40", "42", "44", "45"], "unit": "m^2", "with": []}
+  ],
+  "spacecraft[].drag_coeff": [
+   {"attribute": "coreParams.dragCoeff", "module": "DragDynamicEffector", "templates": ["04", "05", "07", "08", "18", "22", "24", "25", "29", "37", "38", "40", "42", "44", "45"], "unit": "", "with": []}
+  ],
+  "spacecraft[].dry_mass_kg": [
+   {"attribute": "dryMass", "module": "ConstantFrameThrustController", "templates": ["40", "46"], "unit": "kg", "with": []},
+   {"attribute": "dryMass", "module": "FormationControlBridge", "templates": ["24"], "unit": "kg", "with": []},
+   {"attribute": "dryMass", "module": "GeoStationKeepingController", "templates": ["03"], "unit": "kg", "with": []},
+   {"attribute": "dryMass", "module": "PhasingKeepingController", "templates": ["05"], "unit": "kg", "with": []},
+   {"attribute": "dryMass", "module": "RoeFormationController", "templates": ["29"], "unit": "kg", "with": []},
+   {"attribute": "hub.mHub", "module": "Spacecraft", "templates": ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47"], "unit": "kg", "with": ["spacecraft[].constant_thrust.propellant_kg", "spacecraft[].geo_station_keeping.propellant_kg", "spacecraft[].solar_arrays[].mass_kg", "spacecraft[].station_keeping.propellant_kg"]},
+   {"attribute": "dryMass", "module": "StationKeepingController", "templates": ["05", "18", "24", "29", "32", "38"], "unit": "kg", "with": []},
+   {"attribute": "K", "module": "meanOEFeedback", "templates": ["24"], "unit": "N*m/s", "with": ["spacecraft[].phasing_keeping.mean_oe_gain", "spacecraft[].station_keeping.propellant_kg"]}
+  ],
+  "spacecraft[].enable_drag": [
+   {"attribute": "scStateInMsgs[]", "module": "MsisAtmosphere", "templates": ["04", "05", "07", "08", "18", "21", "22", "23", "24", "25", "26", "27", "28", "29", "32", "33", "34", "35", "36", "37", "38", "40", "43", "44", "45"], "unit": "", "with": []},
+   {"attribute": "scStateInMsgs[]", "module": "TabularAtmosphere", "templates": ["42"], "unit": "", "with": []},
+   {"attribute": "scStateInMsgs[]", "module": "ZeroWindModel", "templates": ["04", "05", "07", "08", "18", "21", "22", "23", "24", "25", "26", "27", "28", "29", "32", "33", "34", "35", "36", "37", "38", "40", "42", "43", "44", "45"], "unit": "", "with": []}
+  ],
+  "spacecraft[].facets": [
+   {"attribute": "numFacets", "module": "FacetDragDynamicEffector", "templates": ["21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "", "with": []},
+   {"attribute": "numFacets", "module": "FacetSRPDynamicEffector", "templates": ["21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "", "with": []}
+  ],
+  "spacecraft[].facets[].area_m2": [
+   {"attribute": "scGeometry.facetAreas", "module": "FacetDragDynamicEffector", "templates": ["21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "m^2", "with": []},
+   {"attribute": "scGeometry.facetAreaList", "module": "FacetSRPDynamicEffector", "templates": ["21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "m^2", "with": []}
+  ],
+  "spacecraft[].facets[].diffuse_coeff": [
+   {"attribute": "scGeometry.facetDiffuseCoeffList", "module": "FacetSRPDynamicEffector", "templates": ["21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "", "with": []}
+  ],
+  "spacecraft[].facets[].drag_coeff": [
+   {"attribute": "scGeometry.facetCoeffs", "module": "FacetDragDynamicEffector", "templates": ["21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "", "with": []}
+  ],
+  "spacecraft[].facets[].location_b": [
+   {"attribute": "scGeometry.facetLocations_B", "module": "FacetDragDynamicEffector", "templates": ["21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "m", "with": []},
+   {"attribute": "scGeometry.facetR_CopB_BList", "module": "FacetSRPDynamicEffector", "templates": ["21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "m", "with": []}
+  ],
+  "spacecraft[].facets[].normal_b": [
+   {"attribute": "scGeometry.facetNormals_B", "module": "FacetDragDynamicEffector", "templates": ["21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "", "with": []},
+   {"attribute": "scGeometry.facetNHat_FList", "module": "FacetSRPDynamicEffector", "templates": ["21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "", "with": []}
+  ],
+  "spacecraft[].facets[].specular_coeff": [
+   {"attribute": "scGeometry.facetSpecularCoeffList", "module": "FacetSRPDynamicEffector", "templates": ["21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "", "with": []}
+  ],
+  "spacecraft[].fsw_params.pHat_B": [
+   {"attribute": "pHat_B", "module": "locationPointing", "templates": ["15"], "unit": "", "with": []}
+  ],
+  "spacecraft[].fsw_params.sHatBdyCmd": [
+   {"attribute": "sHatBdyCmd", "module": "sunSafePoint", "templates": ["14", "21", "23", "27", "28", "32", "33", "34", "44", "47"], "unit": "", "with": []}
+  ],
+  "spacecraft[].fsw_params.sigma_R0N": [
+   {"attribute": "sigma_R0N", "module": "inertial3D", "templates": ["11", "12", "13", "17"], "unit": "", "with": []}
+  ],
+  "spacecraft[].fsw_params.target_body": [
+   {"attribute": "addSpiceInputMsg", "module": "EphemerisConverter", "templates": ["15"], "unit": "", "with": []},
+   {"attribute": "celBodyInMsg", "module": "locationPointing", "templates": ["15"], "unit": "", "with": []}
+  ],
+  "spacecraft[].fsw_params.use_css_estimation": [
+   {"attribute": "sensorList", "module": "CSSConstellation", "templates": ["14"], "unit": "", "with": ["spacecraft[].sensors[]"]},
+   {"attribute": "sunDirectionInMsg", "module": "sunSafePoint", "templates": ["14"], "unit": "", "with": []}
+  ],
+  "spacecraft[].fuel_tank.max_propellant_mass_kg": [
+   {"attribute": "tankModel.maxFuelMass", "module": "FuelTank", "templates": ["17"], "unit": "kg", "with": []}
+  ],
+  "spacecraft[].fuel_tank.propellant_mass_kg": [
+   {"attribute": "tankModel.propMassInit", "module": "FuelTank", "templates": ["17"], "unit": "kg", "with": []},
+   {"attribute": "fuelMass", "module": "ThrusterDynamicEffector", "templates": ["17"], "unit": "kg", "with": []}
+  ],
+  "spacecraft[].fuel_tank.tank_position_b_m": [
+   {"attribute": "setR_TB_B", "module": "FuelTank", "templates": ["17"], "unit": "m", "with": []}
+  ],
+  "spacecraft[].geo_station_keeping.inclination_max_deg": [
+   {"attribute": "inclinationMax", "module": "GeoStationKeepingController", "templates": ["03"], "unit": "rad", "with": []}
+  ],
+  "spacecraft[].geo_station_keeping.isp_s": [
+   {"attribute": "ispS", "module": "GeoStationKeepingController", "templates": ["03"], "unit": "s", "with": []}
+  ],
+  "spacecraft[].geo_station_keeping.longitude_deadband_deg": [
+   {"attribute": "deadband", "module": "GeoStationKeepingController", "templates": ["03"], "unit": "rad", "with": []}
+  ],
+  "spacecraft[].geo_station_keeping.propellant_kg": [
+   {"attribute": "propellant", "module": "GeoStationKeepingController", "templates": ["03"], "unit": "kg", "with": []},
+   {"attribute": "hub.mHub", "module": "Spacecraft", "templates": ["03"], "unit": "kg", "with": ["spacecraft[].dry_mass_kg"]}
+  ],
+  "spacecraft[].geo_station_keeping.target_longitude_deg": [
+   {"attribute": "targetLon", "module": "GeoStationKeepingController", "templates": ["03"], "unit": "rad", "with": []}
+  ],
+  "spacecraft[].geo_station_keeping.thrust_n": [
+   {"attribute": "thrustN", "module": "GeoStationKeepingController", "templates": ["03"], "unit": "N", "with": []}
+  ],
+  "spacecraft[].inertia_kg_m2": [
+   {"attribute": "inertia", "module": "DisturbanceRecorderModule", "templates": ["32"], "unit": "kg*m^2", "with": []},
+   {"attribute": "hub.IHubPntBc_B", "module": "Spacecraft", "templates": ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47"], "unit": "kg*m^2", "with": []},
+   {"attribute": "vehConfigInMsg.ISCPntB_B", "module": "mrpFeedback", "templates": ["06", "07", "11", "12", "13", "14", "15", "17", "19", "20", "21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "41", "44", "47"], "unit": "kg*m^2", "with": ["spacecraft[].solar_arrays"]}
+  ],
+  "spacecraft[].magnetic_momentum_management": [
+   {"attribute": "scStateInMsgs[]", "module": "MagneticFieldWMM", "templates": ["13", "21", "23", "26", "27", "33", "34", "35", "36"], "unit": "", "with": []},
+   {"attribute": "rwMotorCmdInMsg", "module": "ReactionWheelStateEffector", "templates": ["13", "21", "23", "26", "27", "33", "34", "35", "36"], "unit": "", "with": []}
+  ],
+  "spacecraft[].magnetic_momentum_management.c_gain": [
+   {"attribute": "cGain", "module": "mtbMomentumManagement", "templates": ["13", "21", "23", "26", "27", "33", "34", "35", "36"], "unit": "", "with": []}
+  ],
+  "spacecraft[].magnetic_momentum_management.wheel_speed_biases_rad_s": [
+   {"attribute": "wheelSpeedBiases", "module": "mtbMomentumManagement", "templates": ["13", "21", "23", "26", "27", "33", "34", "35", "36"], "unit": "rad/s", "with": []}
+  ],
+  "spacecraft[].model_analyses.residual_dipole_a_m2": [
+   {"attribute": "dipole", "module": "DisturbanceRecorderModule", "templates": ["32"], "unit": "A*m^2", "with": []}
+  ],
+  "spacecraft[].momentum_dumping.hs_max": [
+   {"attribute": "hs_min", "module": "thrMomentumManagement", "templates": ["12"], "unit": "N*m*s", "with": []}
+  ],
+  "spacecraft[].momentum_dumping.max_counter_value": [
+   {"attribute": "maxCounterValue", "module": "thrMomentumDumping", "templates": ["12"], "unit": "", "with": []}
+  ],
+  "spacecraft[].momentum_dumping.thr_min_fire_time": [
+   {"attribute": "thrMinFireTime", "module": "thrMomentumDumping", "templates": ["12"], "unit": "s", "with": []}
+  ],
+  "spacecraft[].navigation_error.attitude_bound_deg": [
+   {"attribute": "walkBounds", "module": "SimpleNav", "templates": ["41"], "unit": "m, m/s, MRP, rad/s, MRP, m/s (by state, three each)", "with": ["spacecraft[].navigation_error.position_bound_m", "spacecraft[].navigation_error.rate_bound_deg_s", "spacecraft[].navigation_error.sun_bound_deg", "spacecraft[].navigation_error.velocity_bound_m_s"]}
+  ],
+  "spacecraft[].navigation_error.attitude_step_deg": [
+   {"attribute": "PMatrix", "module": "SimpleNav", "templates": ["41"], "unit": "m, m/s, MRP, rad/s, MRP, m/s (by state, three each)", "with": ["spacecraft[].navigation_error.position_step_m", "spacecraft[].navigation_error.rate_step_deg_s", "spacecraft[].navigation_error.sun_step_deg", "spacecraft[].navigation_error.velocity_step_m_s"]}
+  ],
+  "spacecraft[].navigation_error.position_bound_m": [
+   {"attribute": "walkBounds", "module": "SimpleNav", "templates": ["41"], "unit": "m, m/s, MRP, rad/s, MRP, m/s (by state, three each)", "with": ["spacecraft[].navigation_error.attitude_bound_deg", "spacecraft[].navigation_error.rate_bound_deg_s", "spacecraft[].navigation_error.sun_bound_deg", "spacecraft[].navigation_error.velocity_bound_m_s"]}
+  ],
+  "spacecraft[].navigation_error.position_step_m": [
+   {"attribute": "PMatrix", "module": "SimpleNav", "templates": ["41"], "unit": "m, m/s, MRP, rad/s, MRP, m/s (by state, three each)", "with": ["spacecraft[].navigation_error.attitude_step_deg", "spacecraft[].navigation_error.rate_step_deg_s", "spacecraft[].navigation_error.sun_step_deg", "spacecraft[].navigation_error.velocity_step_m_s"]}
+  ],
+  "spacecraft[].navigation_error.rate_bound_deg_s": [
+   {"attribute": "walkBounds", "module": "SimpleNav", "templates": ["41"], "unit": "m, m/s, MRP, rad/s, MRP, m/s (by state, three each)", "with": ["spacecraft[].navigation_error.attitude_bound_deg", "spacecraft[].navigation_error.position_bound_m", "spacecraft[].navigation_error.sun_bound_deg", "spacecraft[].navigation_error.velocity_bound_m_s"]}
+  ],
+  "spacecraft[].navigation_error.rate_step_deg_s": [
+   {"attribute": "PMatrix", "module": "SimpleNav", "templates": ["41"], "unit": "m, m/s, MRP, rad/s, MRP, m/s (by state, three each)", "with": ["spacecraft[].navigation_error.attitude_step_deg", "spacecraft[].navigation_error.position_step_m", "spacecraft[].navigation_error.sun_step_deg", "spacecraft[].navigation_error.velocity_step_m_s"]}
+  ],
+  "spacecraft[].navigation_error.seed": [
+   {"attribute": "RNGSeed", "module": "SimpleNav", "templates": ["41"], "unit": "", "with": []}
+  ],
+  "spacecraft[].navigation_error.sun_bound_deg": [
+   {"attribute": "walkBounds", "module": "SimpleNav", "templates": ["41"], "unit": "m, m/s, MRP, rad/s, MRP, m/s (by state, three each)", "with": ["spacecraft[].navigation_error.attitude_bound_deg", "spacecraft[].navigation_error.position_bound_m", "spacecraft[].navigation_error.rate_bound_deg_s", "spacecraft[].navigation_error.velocity_bound_m_s"]}
+  ],
+  "spacecraft[].navigation_error.sun_step_deg": [
+   {"attribute": "PMatrix", "module": "SimpleNav", "templates": ["41"], "unit": "m, m/s, MRP, rad/s, MRP, m/s (by state, three each)", "with": ["spacecraft[].navigation_error.attitude_step_deg", "spacecraft[].navigation_error.position_step_m", "spacecraft[].navigation_error.rate_step_deg_s", "spacecraft[].navigation_error.velocity_step_m_s"]}
+  ],
+  "spacecraft[].navigation_error.velocity_bound_m_s": [
+   {"attribute": "walkBounds", "module": "SimpleNav", "templates": ["41"], "unit": "m, m/s, MRP, rad/s, MRP, m/s (by state, three each)", "with": ["spacecraft[].navigation_error.attitude_bound_deg", "spacecraft[].navigation_error.position_bound_m", "spacecraft[].navigation_error.rate_bound_deg_s", "spacecraft[].navigation_error.sun_bound_deg"]}
+  ],
+  "spacecraft[].navigation_error.velocity_step_m_s": [
+   {"attribute": "PMatrix", "module": "SimpleNav", "templates": ["41"], "unit": "m, m/s, MRP, rad/s, MRP, m/s (by state, three each)", "with": ["spacecraft[].navigation_error.attitude_step_deg", "spacecraft[].navigation_error.position_step_m", "spacecraft[].navigation_error.rate_step_deg_s", "spacecraft[].navigation_error.sun_step_deg"]}
+  ],
+  "spacecraft[].omega_bn_b_init_rad_s": [
+   {"attribute": "hub.omega_BN_BInit", "module": "Spacecraft", "templates": ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47"], "unit": "rad/s", "with": []}
+  ],
+  "spacecraft[].optical_navigation": [
+   {"attribute": "config", "module": "OpNavCamera", "templates": ["30"], "unit": "", "with": []}
+  ],
+  "spacecraft[].optical_navigation.camera_mrp_cb": [
+   {"attribute": "sigmaCB", "module": "OpNavCamera", "templates": ["30"], "unit": "", "with": []}
+  ],
+  "spacecraft[].optical_navigation.field_of_view_deg": [
+   {"attribute": "fovRad", "module": "OpNavCamera", "templates": ["30"], "unit": "rad", "with": []}
+  ],
+  "spacecraft[].optical_navigation.initial_position_sigma_m": [
+   {"attribute": "covarInit", "module": "relativeODuKF", "templates": ["30"], "unit": "m^2, m^2/s^2", "with": ["spacecraft[].optical_navigation.initial_velocity_sigma_mps"]},
+   {"attribute": "stateInit", "module": "relativeODuKF", "templates": ["30"], "unit": "m, m/s", "with": ["gravity.central_body", "spacecraft[].optical_navigation.initial_velocity_sigma_mps", "spacecraft[].optical_navigation.seed", "spacecraft[].orbit"]}
+  ],
+  "spacecraft[].optical_navigation.initial_velocity_sigma_mps": [
+   {"attribute": "covarInit", "module": "relativeODuKF", "templates": ["30"], "unit": "m^2, m^2/s^2", "with": ["spacecraft[].optical_navigation.initial_position_sigma_m"]},
+   {"attribute": "stateInit", "module": "relativeODuKF", "templates": ["30"], "unit": "m, m/s", "with": ["gravity.central_body", "spacecraft[].optical_navigation.initial_position_sigma_m", "spacecraft[].optical_navigation.seed", "spacecraft[].orbit"]}
+  ],
+  "spacecraft[].optical_navigation.max_phase_angle_deg": [
+   {"attribute": "maxPhaseRad", "module": "OpNavCamera", "templates": ["30"], "unit": "rad", "with": []}
+  ],
+  "spacecraft[].optical_navigation.process_noise_position_m": [
+   {"attribute": "qNoise", "module": "relativeODuKF", "templates": ["30"], "unit": "km^2, km^2/s^2", "with": ["spacecraft[].optical_navigation.process_noise_velocity_mps"]}
+  ],
+  "spacecraft[].optical_navigation.process_noise_velocity_mps": [
+   {"attribute": "qNoise", "module": "relativeODuKF", "templates": ["30"], "unit": "km^2, km^2/s^2", "with": ["spacecraft[].optical_navigation.process_noise_position_m"]}
+  ],
+  "spacecraft[].optical_navigation.resolution_px": [
+   {"attribute": "resolution", "module": "OpNavCamera", "templates": ["30"], "unit": "px", "with": []}
+  ],
+  "spacecraft[].optical_navigation.seed": [
+   {"attribute": "rng", "module": "OpNavCamera", "templates": ["30"], "unit": "", "with": []},
+   {"attribute": "stateInit", "module": "relativeODuKF", "templates": ["30"], "unit": "m, m/s", "with": ["gravity.central_body", "spacecraft[].optical_navigation.initial_position_sigma_m", "spacecraft[].optical_navigation.initial_velocity_sigma_mps", "spacecraft[].orbit"]}
+  ],
+  "spacecraft[].orbit": [
+   {"attribute": "hub.r_CN_NInit", "module": "Spacecraft", "templates": ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47"], "unit": "m", "with": ["gravity.central_body"]},
+   {"attribute": "hub.v_CN_NInit", "module": "Spacecraft", "templates": ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47"], "unit": "m/s", "with": ["gravity.central_body"]},
+   {"attribute": "stateInit", "module": "relativeODuKF", "templates": ["30"], "unit": "m, m/s", "with": ["gravity.central_body", "spacecraft[].optical_navigation.initial_position_sigma_m", "spacecraft[].optical_navigation.initial_velocity_sigma_mps", "spacecraft[].optical_navigation.seed"]}
+  ],
+  "spacecraft[].orbit.position_km": [
+   {"attribute": "hub.r_CN_NInit", "module": "Spacecraft", "templates": ["39"], "unit": "m", "with": []}
+  ],
+  "spacecraft[].orbit.semi_major_axis_km": [
+   {"attribute": "aNom", "module": "FormationControlBridge", "templates": ["24"], "unit": "m", "with": []},
+   {"attribute": "separationSchedule.targetsRad", "module": "FormationControlBridge", "templates": ["24"], "unit": "rad", "with": ["spacecraft[].phasing_keeping.target_separation_km"]},
+   {"attribute": "smoothingWindowS", "module": "FormationControlBridge", "templates": ["24"], "unit": "s", "with": ["gravity.central_body"]},
+   {"attribute": "aNom", "module": "PhasingKeepingController", "templates": ["05"], "unit": "m", "with": []},
+   {"attribute": "separationSchedule.targetsRad", "module": "PhasingKeepingController", "templates": ["05"], "unit": "rad", "with": ["spacecraft[].phasing_keeping.target_separation_km"]},
+   {"attribute": "smoothingWindowS", "module": "PhasingKeepingController", "templates": ["05"], "unit": "s", "with": ["gravity.central_body"]},
+   {"attribute": "targetDiffOeMean", "module": "meanOEFeedback", "templates": ["24"], "unit": "", "with": ["spacecraft[].phasing_keeping.target_separation_km"]}
+  ],
+  "spacecraft[].orbit.tle_line1": [
+   {"attribute": "hub.r_CN_NInit", "module": "Spacecraft", "templates": ["39"], "unit": "m", "with": ["epoch_utc", "spacecraft[].orbit.tle_line2"]},
+   {"attribute": "hub.v_CN_NInit", "module": "Spacecraft", "templates": ["39"], "unit": "m/s", "with": ["epoch_utc", "spacecraft[].orbit.tle_line2"]}
+  ],
+  "spacecraft[].orbit.tle_line2": [
+   {"attribute": "hub.r_CN_NInit", "module": "Spacecraft", "templates": ["39"], "unit": "m", "with": ["epoch_utc", "spacecraft[].orbit.tle_line1"]},
+   {"attribute": "hub.v_CN_NInit", "module": "Spacecraft", "templates": ["39"], "unit": "m/s", "with": ["epoch_utc", "spacecraft[].orbit.tle_line1"]}
+  ],
+  "spacecraft[].orbit.velocity_km_s": [
+   {"attribute": "hub.v_CN_NInit", "module": "Spacecraft", "templates": ["39"], "unit": "m/s", "with": []}
+  ],
+  "spacecraft[].phasing_keeping": [
+   {"attribute": "formationFollower", "module": "StationKeepingController", "templates": ["05", "24"], "unit": "", "with": []},
+   {"attribute": "formationReference", "module": "StationKeepingController", "templates": ["05", "24"], "unit": "", "with": []}
+  ],
+  "spacecraft[].phasing_keeping.control_law": [
+   {"attribute": "controlLaw", "module": "FormationControlBridge", "templates": ["24"], "unit": "", "with": []},
+   {"attribute": "lawModule", "module": "FormationControlBridge", "templates": ["24"], "unit": "", "with": []}
+  ],
+  "spacecraft[].phasing_keeping.correction_window_days": [
+   {"attribute": "correctionWindowS", "module": "PhasingKeepingController", "templates": ["05"], "unit": "s", "with": []}
+  ],
+  "spacecraft[].phasing_keeping.max_delta_semi_major_axis_km": [
+   {"attribute": "maxDeltaA", "module": "PhasingKeepingController", "templates": ["05"], "unit": "m", "with": []}
+  ],
+  "spacecraft[].phasing_keeping.max_drift_days": [
+   {"attribute": "maxDriftS", "module": "PhasingKeepingController", "templates": ["05"], "unit": "s", "with": []}
+  ],
+  "spacecraft[].phasing_keeping.mean_oe_gain": [
+   {"attribute": "K", "module": "meanOEFeedback", "templates": ["24"], "unit": "N*m/s", "with": ["spacecraft[].dry_mass_kg", "spacecraft[].station_keeping.propellant_kg"]}
+  ],
+  "spacecraft[].phasing_keeping.reconfiguration_interval_days": [
+   {"attribute": "separationSchedule.intervalS", "module": "FormationControlBridge", "templates": ["24"], "unit": "s", "with": []},
+   {"attribute": "separationSchedule.intervalS", "module": "PhasingKeepingController", "templates": ["05"], "unit": "s", "with": []}
+  ],
+  "spacecraft[].phasing_keeping.restore_tolerance_fraction": [
+   {"attribute": "restoreToleranceFraction", "module": "PhasingKeepingController", "templates": ["05"], "unit": "", "with": []}
+  ],
+  "spacecraft[].phasing_keeping.target_separation_km": [
+   {"attribute": "separationSchedule.targetsRad", "module": "FormationControlBridge", "templates": ["24"], "unit": "rad", "with": ["spacecraft[].orbit.semi_major_axis_km"]},
+   {"attribute": "separationSchedule.targetsRad", "module": "PhasingKeepingController", "templates": ["05"], "unit": "rad", "with": ["spacecraft[].orbit.semi_major_axis_km"]},
+   {"attribute": "targetDiffOeMean", "module": "meanOEFeedback", "templates": ["24"], "unit": "", "with": ["spacecraft[].orbit.semi_major_axis_km"]}
+  ],
+  "spacecraft[].phasing_keeping.tolerance_fraction": [
+   {"attribute": "toleranceFraction", "module": "PhasingKeepingController", "templates": ["05"], "unit": "", "with": []}
+  ],
+  "spacecraft[].power": [
+   {"attribute": "addPowerNodeToModel", "module": "SimpleBattery", "templates": ["07", "19", "20", "23", "26", "27", "28", "32", "33", "34", "35", "36"], "unit": "", "with": []}
+  ],
+  "spacecraft[].power.battery_capacity_wh": [
+   {"attribute": "storageCapacity", "module": "SimpleBattery", "templates": ["07", "19", "20", "23", "26", "27", "28", "32", "33", "34", "35", "36"], "unit": "W*s", "with": []},
+   {"attribute": "storedCharge_Init", "module": "SimpleBattery", "templates": ["07", "19", "20", "23", "26", "27", "28", "32", "33", "34", "35", "36"], "unit": "W*s", "with": ["spacecraft[].power.battery_initial_soc"]}
+  ],
+  "spacecraft[].power.battery_initial_soc": [
+   {"attribute": "storedCharge_Init", "module": "SimpleBattery", "templates": ["07", "19", "20", "23", "26", "27", "28", "32", "33", "34", "35", "36"], "unit": "W*s", "with": ["spacecraft[].power.battery_capacity_wh"]}
+  ],
+  "spacecraft[].power.bus_idle_power_w": [
+   {"attribute": "nodePowerOut", "module": "SimplePowerSink", "templates": ["07", "19", "20", "23", "26", "27", "28", "32", "33", "34", "35", "36"], "unit": "W", "with": []}
+  ],
+  "spacecraft[].power.panel_area_m2": [
+   {"attribute": "panelArea", "module": "SimpleSolarPanel", "templates": ["07", "19", "20", "23", "26", "27", "28", "32", "33", "34", "35", "36"], "unit": "m^2", "with": []}
+  ],
+  "spacecraft[].power.panel_efficiency": [
+   {"attribute": "panelEfficiency", "module": "SimpleSolarPanel", "templates": ["07", "19", "20", "23", "26", "27", "28", "32", "33", "34", "35", "36"], "unit": "", "with": []}
+  ],
+  "spacecraft[].power.panel_normal_b": [
+   {"attribute": "nHat_B", "module": "SimpleSolarPanel", "templates": ["07", "19", "20", "23", "26", "27", "28", "32", "33", "34", "35", "36"], "unit": "", "with": []},
+   {"attribute": "sHatBdyCmd", "module": "sunSafePoint", "templates": ["19"], "unit": "", "with": []}
+  ],
+  "spacecraft[].rf_link": [
+   {"attribute": "marginAtOneMetreDb", "module": "_DownlinkGate", "templates": ["26", "35", "36"], "unit": "dB", "with": ["ground_stations[]"]},
+   {"attribute": "rfLink", "module": "_DownlinkGate", "templates": ["26", "35", "36"], "unit": "", "with": []}
+  ],
+  "spacecraft[].rf_link.antenna_boresight_b": [
+   {"attribute": "boresightB", "module": "_DownlinkGate", "templates": ["26", "35", "36"], "unit": "", "with": []}
+  ],
+  "spacecraft[].rf_link.data_rate_bps": [
+   {"attribute": "nodeBaudRate", "module": "SpaceToGroundTransmitter", "templates": ["26", "35", "36"], "unit": "bit/s", "with": []}
+  ],
+  "spacecraft[].roe_formation": [
+   {"attribute": "config", "module": "RoeFormationController", "templates": ["29"], "unit": "", "with": []},
+   {"attribute": "formationFollower", "module": "StationKeepingController", "templates": ["29"], "unit": "", "with": []},
+   {"attribute": "formationReference", "module": "StationKeepingController", "templates": ["29"], "unit": "", "with": []}
+  ],
+  "spacecraft[].roe_formation.control_law": [
+   {"attribute": "controlLaw", "module": "RoeFormationController", "templates": ["29"], "unit": "", "with": []},
+   {"attribute": "estimateDrag", "module": "RoeFormationController", "templates": ["29"], "unit": "", "with": ["spacecraft[].roe_formation.differential_drag"]}
+  ],
+  "spacecraft[].roe_formation.correction_window_days": [
+   {"attribute": "config.correction_window_days", "module": "RoeFormationController", "templates": ["29"], "unit": "day", "with": []}
+  ],
+  "spacecraft[].roe_formation.differential_drag": [
+   {"attribute": "config.differential_drag", "module": "RoeFormationController", "templates": ["29"], "unit": "", "with": []},
+   {"attribute": "estimateDrag", "module": "RoeFormationController", "templates": ["29"], "unit": "", "with": ["spacecraft[].roe_formation.control_law"]}
+  ],
+  "spacecraft[].roe_formation.drag_estimate_window_days": [
+   {"attribute": "config.drag_estimate_window_days", "module": "RoeFormationController", "templates": ["29"], "unit": "day", "with": []}
+  ],
+  "spacecraft[].roe_formation.max_burn_fraction_of_orbit": [
+   {"attribute": "config.max_burn_fraction_of_orbit", "module": "RoeFormationController", "templates": ["29"], "unit": "", "with": []}
+  ],
+  "spacecraft[].roe_formation.max_drift_m": [
+   {"attribute": "config.max_drift_m", "module": "RoeFormationController", "templates": ["29"], "unit": "m", "with": []}
+  ],
+  "spacecraft[].roe_formation.targets": [
+   {"attribute": "schedule.starts_s", "module": "RoeFormationController", "templates": ["29"], "unit": "s", "with": []},
+   {"attribute": "schedule.targets_m", "module": "RoeFormationController", "templates": ["29"], "unit": "m", "with": []}
+  ],
+  "spacecraft[].roe_formation.tolerance_m": [
+   {"attribute": "config.tolerance_m", "module": "RoeFormationController", "templates": ["29"], "unit": "m", "with": []}
+  ],
+  "spacecraft[].sensors[]": [
+   {"attribute": "sensorList", "module": "CSSConstellation", "templates": ["14"], "unit": "", "with": ["spacecraft[].fsw_params.use_css_estimation"]},
+   {"attribute": "scStateInMsgs[]", "module": "MagneticFieldWMM", "templates": ["41", "47"], "unit": "", "with": []}
+  ],
+  "spacecraft[].sensors[].params.absorptivity": [
+   {"attribute": "sensorAbsorptivity", "module": "SensorThermal", "templates": ["20", "47"], "unit": "", "with": []}
+  ],
+  "spacecraft[].sensors[].params.area_m2": [
+   {"attribute": "sensorArea", "module": "SensorThermal", "templates": ["20", "47"], "unit": "m^2", "with": []}
+  ],
+  "spacecraft[].sensors[].params.emissivity": [
+   {"attribute": "sensorEmissivity", "module": "SensorThermal", "templates": ["20", "47"], "unit": "", "with": []}
+  ],
+  "spacecraft[].sensors[].params.fault_axis": [
+   {"attribute": "setFaultState", "module": "Magnetometer", "templates": ["47"], "unit": "", "with": ["spacecraft[].sensors[].params.fault_mode"]}
+  ],
+  "spacecraft[].sensors[].params.fault_mode": [
+   {"attribute": "faultState", "module": "CoarseSunSensor", "templates": ["47"], "unit": "", "with": []},
+   {"attribute": "setFaultState", "module": "Magnetometer", "templates": ["47"], "unit": "", "with": ["spacecraft[].sensors[].params.fault_axis"]}
+  ],
+  "spacecraft[].sensors[].params.fov_deg": [
+   {"attribute": "fov", "module": "CoarseSunSensor", "templates": ["14", "47"], "unit": "rad", "with": []}
+  ],
+  "spacecraft[].sensors[].params.gyro_noise_rad_s": [
+   {"attribute": "PMatrixGyro", "module": "ImuSensor", "templates": ["07", "20", "23", "26", "27", "28", "32", "33", "34", "35", "36", "41"], "unit": "rad/s", "with": []}
+  ],
+  "spacecraft[].sensors[].params.initial_temp_c": [
+   {"attribute": "T_0", "module": "SensorThermal", "templates": ["20", "47"], "unit": "C", "with": []}
+  ],
+  "spacecraft[].sensors[].params.mass_kg": [
+   {"attribute": "sensorMass", "module": "SensorThermal", "templates": ["20", "47"], "unit": "kg", "with": []}
+  ],
+  "spacecraft[].sensors[].params.measurement_fault_mode": [
+   {"attribute": "faultState", "module": "TempMeasurement", "templates": ["47"], "unit": "", "with": []}
+  ],
+  "spacecraft[].sensors[].params.measurement_noise_std_c": [
+   {"attribute": "senNoiseStd", "module": "TempMeasurement", "templates": ["20"], "unit": "C", "with": []}
+  ],
+  "spacecraft[].sensors[].params.measurement_stuck_value_c": [
+   {"attribute": "stuckValue", "module": "TempMeasurement", "templates": ["47"], "unit": "C", "with": []}
+  ],
+  "spacecraft[].sensors[].params.nHat_B": [
+   {"attribute": "nHat_B", "module": "CoarseSunSensor", "templates": ["07", "14", "20", "21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "47"], "unit": "", "with": []},
+   {"attribute": "nHat_B", "module": "SensorThermal", "templates": ["20", "47"], "unit": "", "with": []},
+   {"attribute": "cssConfigInMsg.nHat_B", "module": "cssWlsEst", "templates": ["14"], "unit": "", "with": []}
+  ],
+  "spacecraft[].sensors[].params.noise_arcsec": [
+   {"attribute": "PMatrix", "module": "StarTracker", "templates": ["07", "20", "23", "26", "27", "28", "32", "33", "34", "35", "36", "41"], "unit": "rad", "with": []}
+  ],
+  "spacecraft[].sensors[].params.noise_std_tesla": [
+   {"attribute": "senNoiseStd", "module": "Magnetometer", "templates": ["41", "47"], "unit": "T", "with": []}
+  ],
+  "spacecraft[].sensors[].params.power_draw_w": [
+   {"attribute": "sensorPowerDraw", "module": "SensorThermal", "templates": ["20", "47"], "unit": "W", "with": []}
+  ],
+  "spacecraft[].sensors[].params.specific_heat_j_kg_k": [
+   {"attribute": "sensorSpecificHeat", "module": "SensorThermal", "templates": ["20", "47"], "unit": "J/kg/K", "with": []}
+  ],
+  "spacecraft[].sensors[].params.spike_amount": [
+   {"attribute": "spikeAmount", "module": "Magnetometer", "templates": ["47"], "unit": "", "with": []}
+  ],
+  "spacecraft[].sensors[].params.spike_probability": [
+   {"attribute": "spikeProbability", "module": "Magnetometer", "templates": ["47"], "unit": "", "with": []}
+  ],
+  "spacecraft[].sigma_bn_init": [
+   {"attribute": "hub.sigma_BNInit", "module": "Spacecraft", "templates": ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47"], "unit": "", "with": []}
+  ],
+  "spacecraft[].solar_arrays": [
+   {"attribute": "vehConfigInMsg.ISCPntB_B", "module": "mrpFeedback", "templates": ["27", "34"], "unit": "kg*m^2", "with": ["spacecraft[].inertia_kg_m2"]}
+  ],
+  "spacecraft[].solar_arrays[].damping_ratio": [
+   {"attribute": "c", "module": "HingedRigidBodyStateEffector", "templates": ["27", "34"], "unit": "N*m*s/rad", "with": ["spacecraft[].solar_arrays[].first_mode_hz", "spacecraft[].solar_arrays[].mass_kg", "spacecraft[].solar_arrays[].span_m", "spacecraft[].solar_arrays[].width_m"]}
+  ],
+  "spacecraft[].solar_arrays[].deploy_direction_b": [
+   {"attribute": "dcm_HB", "module": "HingedRigidBodyStateEffector", "templates": ["27", "34"], "unit": "", "with": ["spacecraft[].solar_arrays[].normal_b"]}
+  ],
+  "spacecraft[].solar_arrays[].first_mode_hz": [
+   {"attribute": "c", "module": "HingedRigidBodyStateEffector", "templates": ["27", "34"], "unit": "N*m*s/rad", "with": ["spacecraft[].solar_arrays[].damping_ratio", "spacecraft[].solar_arrays[].mass_kg", "spacecraft[].solar_arrays[].span_m", "spacecraft[].solar_arrays[].width_m"]},
+   {"attribute": "k", "module": "HingedRigidBodyStateEffector", "templates": ["27", "34"], "unit": "N*m/rad", "with": ["spacecraft[].solar_arrays[].mass_kg", "spacecraft[].solar_arrays[].span_m", "spacecraft[].solar_arrays[].width_m"]}
+  ],
+  "spacecraft[].solar_arrays[].generates_power": [
+   {"attribute": "addPowerNodeToModel", "module": "SimpleBattery", "templates": ["27"], "unit": "", "with": []}
+  ],
+  "spacecraft[].solar_arrays[].hinge_position_b": [
+   {"attribute": "r_HB_B", "module": "HingedRigidBodyStateEffector", "templates": ["27", "34"], "unit": "m", "with": []}
+  ],
+  "spacecraft[].solar_arrays[].initial_deflection_deg": [
+   {"attribute": "thetaInit", "module": "HingedRigidBodyStateEffector", "templates": ["27", "34"], "unit": "rad", "with": []}
+  ],
+  "spacecraft[].solar_arrays[].initial_rate_deg_s": [
+   {"attribute": "thetaDotInit", "module": "HingedRigidBodyStateEffector", "templates": ["27", "34"], "unit": "rad/s", "with": []}
+  ],
+  "spacecraft[].solar_arrays[].mass_kg": [
+   {"attribute": "IPntS_S", "module": "HingedRigidBodyStateEffector", "templates": ["27", "34"], "unit": "kg*m^2", "with": ["spacecraft[].solar_arrays[].span_m", "spacecraft[].solar_arrays[].width_m"]},
+   {"attribute": "c", "module": "HingedRigidBodyStateEffector", "templates": ["27", "34"], "unit": "N*m*s/rad", "with": ["spacecraft[].solar_arrays[].damping_ratio", "spacecraft[].solar_arrays[].first_mode_hz", "spacecraft[].solar_arrays[].span_m", "spacecraft[].solar_arrays[].width_m"]},
+   {"attribute": "k", "module": "HingedRigidBodyStateEffector", "templates": ["27", "34"], "unit": "N*m/rad", "with": ["spacecraft[].solar_arrays[].first_mode_hz", "spacecraft[].solar_arrays[].span_m", "spacecraft[].solar_arrays[].width_m"]},
+   {"attribute": "mass", "module": "HingedRigidBodyStateEffector", "templates": ["27", "34"], "unit": "kg", "with": []},
+   {"attribute": "hub.mHub", "module": "Spacecraft", "templates": ["27", "34"], "unit": "kg", "with": ["spacecraft[].dry_mass_kg"]}
+  ],
+  "spacecraft[].solar_arrays[].normal_b": [
+   {"attribute": "dcm_HB", "module": "HingedRigidBodyStateEffector", "templates": ["27", "34"], "unit": "", "with": ["spacecraft[].solar_arrays[].deploy_direction_b"]}
+  ],
+  "spacecraft[].solar_arrays[].span_m": [
+   {"attribute": "IPntS_S", "module": "HingedRigidBodyStateEffector", "templates": ["27", "34"], "unit": "kg*m^2", "with": ["spacecraft[].solar_arrays[].mass_kg", "spacecraft[].solar_arrays[].width_m"]},
+   {"attribute": "c", "module": "HingedRigidBodyStateEffector", "templates": ["27", "34"], "unit": "N*m*s/rad", "with": ["spacecraft[].solar_arrays[].damping_ratio", "spacecraft[].solar_arrays[].first_mode_hz", "spacecraft[].solar_arrays[].mass_kg", "spacecraft[].solar_arrays[].width_m"]},
+   {"attribute": "d", "module": "HingedRigidBodyStateEffector", "templates": ["27", "34"], "unit": "m", "with": []},
+   {"attribute": "k", "module": "HingedRigidBodyStateEffector", "templates": ["27", "34"], "unit": "N*m/rad", "with": ["spacecraft[].solar_arrays[].first_mode_hz", "spacecraft[].solar_arrays[].mass_kg", "spacecraft[].solar_arrays[].width_m"]},
+   {"attribute": "panelArea", "module": "SimpleSolarPanel", "templates": ["27"], "unit": "m^2", "with": ["spacecraft[].solar_arrays[].width_m"]}
+  ],
+  "spacecraft[].solar_arrays[].width_m": [
+   {"attribute": "IPntS_S", "module": "HingedRigidBodyStateEffector", "templates": ["27", "34"], "unit": "kg*m^2", "with": ["spacecraft[].solar_arrays[].mass_kg", "spacecraft[].solar_arrays[].span_m"]},
+   {"attribute": "c", "module": "HingedRigidBodyStateEffector", "templates": ["27", "34"], "unit": "N*m*s/rad", "with": ["spacecraft[].solar_arrays[].damping_ratio", "spacecraft[].solar_arrays[].first_mode_hz", "spacecraft[].solar_arrays[].mass_kg", "spacecraft[].solar_arrays[].span_m"]},
+   {"attribute": "k", "module": "HingedRigidBodyStateEffector", "templates": ["27", "34"], "unit": "N*m/rad", "with": ["spacecraft[].solar_arrays[].first_mode_hz", "spacecraft[].solar_arrays[].mass_kg", "spacecraft[].solar_arrays[].span_m"]},
+   {"attribute": "panelArea", "module": "SimpleSolarPanel", "templates": ["27"], "unit": "m^2", "with": ["spacecraft[].solar_arrays[].span_m"]}
+  ],
+  "spacecraft[].srp_area_m2": [
+   {"attribute": "area", "module": "RadiationPressure", "templates": ["03", "04", "05", "07", "08", "22", "24", "29", "38", "44"], "unit": "m^2", "with": []}
+  ],
+  "spacecraft[].srp_coeff": [
+   {"attribute": "coefficientReflection", "module": "RadiationPressure", "templates": ["03", "04", "05", "07", "08", "22", "24", "29", "38", "44"], "unit": "", "with": []}
+  ],
+  "spacecraft[].station_keeping.deadband_km": [
+   {"attribute": "deadband", "module": "StationKeepingController", "templates": ["05", "18", "24", "29", "32", "38"], "unit": "m", "with": []}
+  ],
+  "spacecraft[].station_keeping.eccentricity_neutral_burns": [
+   {"attribute": "thruster.eccentricityNeutral", "module": "StationKeepingController", "templates": ["05", "18", "24", "29", "32", "38"], "unit": "", "with": []}
+  ],
+  "spacecraft[].station_keeping.eclipse_sunlit_threshold": [
+   {"attribute": "sunlitThreshold", "module": "FormationControlBridge", "templates": ["24"], "unit": "", "with": []},
+   {"attribute": "sunlitThreshold", "module": "PhasingKeepingController", "templates": ["05"], "unit": "", "with": []},
+   {"attribute": "sunlitThreshold", "module": "RoeFormationController", "templates": ["29"], "unit": "", "with": []},
+   {"attribute": "sunlitThreshold", "module": "StationKeepingController", "templates": ["05", "18", "24", "29", "32", "38"], "unit": "", "with": []}
+  ],
+  "spacecraft[].station_keeping.isp_s": [
+   {"attribute": "ispS", "module": "FormationControlBridge", "templates": ["24"], "unit": "s", "with": []},
+   {"attribute": "ispS", "module": "PhasingKeepingController", "templates": ["05"], "unit": "s", "with": []},
+   {"attribute": "ispS", "module": "RoeFormationController", "templates": ["29"], "unit": "s", "with": []},
+   {"attribute": "ispS", "module": "StationKeepingController", "templates": ["05", "18", "24", "29", "32", "38"], "unit": "s", "with": []}
+  ],
+  "spacecraft[].station_keeping.min_on_time_s": [
+   {"attribute": "thruster.minOnTimeS", "module": "StationKeepingController", "templates": ["05", "18", "24", "29", "32", "38"], "unit": "s", "with": []}
+  ],
+  "spacecraft[].station_keeping.propellant_kg": [
+   {"attribute": "hub.mHub", "module": "Spacecraft", "templates": ["05", "18", "24", "29", "32", "38"], "unit": "kg", "with": ["spacecraft[].dry_mass_kg"]},
+   {"attribute": "propellant", "module": "StationKeepingController", "templates": ["05", "18", "24", "29", "32", "38"], "unit": "kg", "with": []},
+   {"attribute": "K", "module": "meanOEFeedback", "templates": ["24"], "unit": "N*m/s", "with": ["spacecraft[].dry_mass_kg", "spacecraft[].phasing_keeping.mean_oe_gain"]}
+  ],
+  "spacecraft[].station_keeping.target_altitude_km": [
+   {"attribute": "nominalAlt", "module": "StationKeepingController", "templates": ["05", "18", "24", "29", "32", "38"], "unit": "m", "with": []},
+   {"attribute": "smoothingWindowS", "module": "StationKeepingController", "templates": ["05", "18", "24", "29", "32", "38"], "unit": "s", "with": ["gravity.central_body"]}
+  ],
+  "spacecraft[].station_keeping.thrust_n": [
+   {"attribute": "thrustN", "module": "FormationControlBridge", "templates": ["24"], "unit": "N", "with": []},
+   {"attribute": "thrustN", "module": "PhasingKeepingController", "templates": ["05"], "unit": "N", "with": []},
+   {"attribute": "thrustN", "module": "RoeFormationController", "templates": ["29"], "unit": "N", "with": []},
+   {"attribute": "thrustN", "module": "StationKeepingController", "templates": ["05", "18", "24", "29", "32", "38"], "unit": "N", "with": []}
+  ]
+ }
+}

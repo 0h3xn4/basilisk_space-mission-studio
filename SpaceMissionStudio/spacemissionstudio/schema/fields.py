@@ -35,6 +35,10 @@ type, the default, whether it is required, the source's comment on it
 (``field_help.json``, written by ``scripts/build_field_help.py``), its
 fixed choices (:data:`CHOICES`, the constants the validation checks it
 against) and what kind of name it refers to (:data:`REFERENCES`).
+
+:func:`used_by` gives the module attributes that a field sets in the
+templates' builds (``field_usage.json``, written by
+``scripts/build_field_usage.py`` from the build journal; slice TR-R2-19).
 """
 
 from __future__ import annotations
@@ -55,6 +59,7 @@ from . import scenario as _scenario
 from . import thermal as _thermal
 
 HELP_FILE = Path(__file__).with_name("field_help.json")
+USAGE_FILE = Path(__file__).with_name("field_usage.json")
 
 #: The record class of a list field's items, by (record class, field).
 LIST_ITEMS = {
@@ -522,3 +527,44 @@ def field_at(text: str, root: str = "Scenario") -> FieldAt | None:
         return None
     help_text = "" if key else info.help
     return FieldAt(text, owner.__name__, info, key, index, unit_of(key or name, help_text))
+
+
+# -- the module attributes that a field sets (the field-usage map; slice TR-R2-19) -------------------
+
+
+def usage_path(text: str) -> str:
+    """The key of a path in the field-usage map: each list index is ``[]``
+    (``"spacecraft[1].sensors[0].params.nHat_B"`` gives
+    ``"spacecraft[].sensors[].params.nHat_B"``)."""
+    return re.sub(r"\[\d+\]", "[]", text or "")
+
+
+@cache
+def field_usage() -> dict:
+    """``{usage path: [entry, ...]}`` of ``field_usage.json``; each entry has
+    ``module`` (the module's class, or its tag for a tag given as text),
+    ``attribute``, ``unit``, ``with`` (the other fields that set the
+    attribute with it) and ``templates`` (the numbers of the templates
+    whose build sets it). Empty when the file cannot be read."""
+    try:
+        return json.loads(USAGE_FILE.read_text(encoding="utf-8")).get("fields", {})
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def used_by(text: str) -> list[dict]:
+    """The module attributes that the field at the scenario path ``text``
+    sets, in the templates' builds: the entries of the path itself, then
+    those of each object or list above it (a vector's component gives its
+    vector's; ``spacecraft[0].orbit.raan_deg`` also gives what
+    ``spacecraft[].orbit`` sets). Each entry is a copy with ``field``, the
+    usage path it is listed under. Empty for a field that no template's
+    build uses."""
+    usage = field_usage()
+    parts = parse_path(text)
+    found = []
+    for end in range(len(parts), 0, -1):
+        key = "".join(f"[{part}]" if isinstance(part, int) else f".{part}" for part in parts[:end]).lstrip(".")
+        key = usage_path(key)
+        found += [{**entry, "field": key} for entry in usage.get(key, ())]
+    return found
