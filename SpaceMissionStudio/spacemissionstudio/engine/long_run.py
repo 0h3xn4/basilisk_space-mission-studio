@@ -206,7 +206,8 @@ def _append(merged: ResultSet | None, part: ResultSet, offset_s: float,
     A sample at a segment's t = 0 repeats the previous segment's last one
     and is dropped."""
     if merged is None:
-        merged = ResultSet(scenario_name=part.scenario_name, provenance=part.provenance)
+        # Each segment builds the same modules: the first one's pipeline is the run's (pipeline.json).
+        merged = ResultSet(scenario_name=part.scenario_name, provenance=part.provenance, pipeline=part.pipeline)
     for warning in part.warnings:
         if warning not in merged.warnings:
             merged.warnings.append(warning)
@@ -371,6 +372,6 @@ def _whole_run_provenance(scenario: Scenario, provenances: list, weather):
 def _shallow(result: ResultSet) -> ResultSet:
     """A copy whose series dict can be extended without touching ``result``."""
     copied = ResultSet(scenario_name=result.scenario_name, provenance=result.provenance,
-                       warnings=list(result.warnings))
+                       warnings=list(result.warnings), pipeline=result.pipeline)
     copied.series = dict(result.series)
     return copied

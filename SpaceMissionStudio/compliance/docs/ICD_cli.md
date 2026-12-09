@@ -34,6 +34,15 @@ run a scenario headlessly and export results to CSV
 | `--save` | also keep the run in the run store, as the app does, for 'runs' and 'compare' |
 | `--store` | the run store's folder (default: ~/.spacemissionstudio/runs, the app's) |
 
+## `pipeline`
+
+build a scenario without running it and print its pipeline: the modules in execution order, with spacecraft, task, rate and priority, and their connections
+
+| Argument | Help |
+|---|---|
+| `scenario` |  |
+| `--format {text,json,dot}` | text (a table, the default), json (the record of the run folder's pipeline.json, with the build journal) or dot (a Graphviz digraph) |
+
 ## `runs`
 
 list the runs kept in the run store (the app's, and run --save's)

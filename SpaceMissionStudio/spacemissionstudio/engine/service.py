@@ -87,7 +87,7 @@ from ..config import models as model_registry, registry
 from ..schema.scenario import ALBEDO_MAPS, OrbitIC, Scenario, import_records, preset_records, value_mark_records
 from . import (atmosphere_tables, build_journal, data_handling, disturbance_recorder, earth_orientation, effective_config, environment_models, formation_control, frames, fsw,
                gaseous_attenuation, geodesy, geodetic_atmosphere, gravity_field, kernels, landmark_navigation, lineage, link_budget, long_run,
-               optical_navigation, orbit_maintenance, pipeline, planet_rotation, polyhedron, roe_formation, seeds,
+               optical_navigation, orbit_maintenance, pipeline, pipeline_export, planet_rotation, polyhedron, roe_formation, seeds,
                shadows, small_bodies, solar_arrays, solar_degradation, time_system, tle)
 from .findings import Finding
 from .mean_elements import cl_mean_osc_map
@@ -1027,6 +1027,9 @@ class SimulationService:
         # The build journal (engine.build_journal, decision TR-88): each attribute that build() sets, with its
         # value and source. Only with journal=True; else build_journal.OFF, which keeps nothing.
         self.journal = build_journal.BuildJournal() if journal else build_journal.OFF
+        # The level of the build summary that initialize() logs (engine.pipeline_export.summary_line, slice
+        # TR-R2-12): INFO, so Run > Log shows it; a Monte Carlo case logs it at DEBUG (one line per case).
+        self.build_summary_level = logging.INFO
         # The spacecraft whose wheels get a torque bias between the command and the wheels
         # (engine.wheel_torque_bias): a Monte Carlo run whose scenario disperses it (decision MC-46).
         self.wheel_torque_bias_requested = tuple(wheel_torque_bias)
@@ -2701,6 +2704,22 @@ class SimulationService:
                 desat_control.Reset(priming_time_ns)
         self.check_stop_time(macros.sec2nano(stop_time_s))
         self.scSim.ConfigureStopTime(macros.sec2nano(stop_time_s))
+        self._log_build_summary()
+
+    def _log_build_summary(self) -> None:
+        """Log the build summary (``engine.pipeline_export.summary_line``)
+        at :attr:`build_summary_level`, once the simulation is complete: a
+        caller of ``build(initialize=False)`` adds its modules before
+        :meth:`initialize`. The snapshot is the one that the results read
+        later (:meth:`pipeline_snapshot`), so the graph is read once a run.
+        Nothing when the simulation gives no graph (a test double)."""
+        try:
+            record = pipeline_export.build(self.pipeline_snapshot(), self.scenario)
+        except Exception as error:  # noqa: BLE001 - a summary is a record, it never stops a run
+            _logger.debug("no build summary: %s", error)
+            return
+        if record:
+            _logger.log(self.build_summary_level, "%s", pipeline_export.summary_line(record))
 
     def check_stop_time(self, stop_ns: int, space_weather: bool = True) -> None:
         """Refuse to run past the end of the Earth orientation files'
@@ -3432,12 +3451,15 @@ class SimulationService:
             result.provenance = dataclasses.replace(result.provenance,
                                                     series_frames=frames.series_frames(result.series))
         result.lineage = lineage.for_result(result, self.scenario, self.pipeline_snapshot())
+        # The modules, tasks and connections of this run, for pipeline.json (slice TR-R2-12).
+        result.pipeline = pipeline_export.build(self.pipeline_snapshot(), self.scenario, self.journal)
         return result
 
     def pipeline_snapshot(self) -> dict:
         """The simulation's modules and connections (``engine.pipeline``),
-        read once after the build; ``{}`` before the build, or when the
-        simulation class cannot give its graph (a test double)."""
+        read once after the build (by :meth:`initialize`, or when first
+        asked); ``{}`` before the build, or when the simulation class cannot
+        give its graph (a test double)."""
         found = getattr(self, "_pipeline_snapshot", None)
         if found is None:
             sim = getattr(self, "scSim", None)
