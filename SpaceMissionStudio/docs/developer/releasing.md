@@ -1082,6 +1082,19 @@ attempt, attached the 33 files and published the release at 23:08:13.
 The Windows tests took 92 minutes, under the limit of 150 minutes. The
 record of the publication sets the front-page `README.md` to 2.23.0.
 
+2.24.0 was prepared on 2026-12-09 by this checklist, on
+`claude/funny-feynman-ar876l` from `develop` after #398: the work since
+the 2.23.0 tag, #392 and #395 (the evidence of a crashed Windows test
+worker, K-44), #394 (the record of the 2.23.0 publication) and #396 to
+#398 (the engine base of R2, "See the pipeline": the pipeline model,
+the build journal and the reader); a minor release because it adds
+features, for developers. Users see no change. The scenario file stays
+at schema version 9, and the 47 templates, their hashes and the 47
+golden files are unchanged. The space weather is not refreshed: the
+file of 2.23.0 is one day old. By the owner's decision (SRelD K-45), the
+release pull request may be merged with CI's "Windows (MAX Python)" job
+red, for the Basilisk framework test `LambertInputValidation` only.
+
 <!-- check-writing: on -->
 
 ---

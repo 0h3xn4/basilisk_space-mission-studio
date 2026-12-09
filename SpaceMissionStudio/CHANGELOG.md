@@ -10,6 +10,24 @@ fixes bugs.
 
 ## Unreleased
 
+## 2.24.0 (2026-12-09)
+
+SpaceMissionStudio 2.24.0 lays the engine base for the next step of the
+transparency plan, See the pipeline. It is a release for developers:
+the app looks and works as in 2.23.0, and no result, file or command
+changes. Inside the engine, the model of a run's pipeline now knows each
+Basilisk module's class, rate, inputs, spacecraft and device. A build
+journal, off by default, records where each value of the dynamics and
+the gravity comes from. A reader gives a module's settings and a
+message's contents as plain data, with the C types and units of
+Basilisk's headers.
+
+These parts are the base of the Run › Pipeline page, the
+`spacemissionstudio pipeline` command and the module inspector, which
+later releases add. The scenario file stays at schema version 9, so
+2.23.0 and 2.24.0 open each other's files. The 47 templates and their
+golden outputs are unchanged.
+
 ### Changed
 
 - **The pipeline model knows more about each module** (TR-R2-01, for
@@ -53,6 +71,72 @@ fixes bugs.
   `c_type`, `unit` and `doc` to each entry, from Basilisk's vendored C
   headers (25 payloads, 15 flight software configurations), in the
   order of the header. Other objects keep their order and give "".
+
+### Who should update
+
+- **Developers who build on the engine:** the pipeline model
+  (`engine/pipeline.py`), the build journal (`engine/build_journal.py`)
+  and the reader are the base of release R2. `docs/DECISIONS.md`,
+  decisions TR-86 to TR-91, gives their rules.
+- **Users of the app:** nothing that you see or compute changes. Update
+  to stay on the current version; there is no other reason.
+- **Compatibility:** the scenario file stays at schema version 9 and a
+  spacecraft's budgets section at its own version 3. 2.23.0 and 2.24.0
+  open each other's files. The 47 templates and their stored outputs
+  are unchanged, byte for byte.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.24.0_amd64.deb` replaces 2.23.0; on Windows, run
+  the 2.24.0 setup over 2.23.0. Check each against `SHA256SUMS-linux` or
+  `SHA256SUMS-windows`, or its signed provenance with `gh attestation
+  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`.
+
+### Known limits
+
+- **You cannot see the pipeline yet.** The pipeline model, the journal
+  and the reader have no page, command or file of their own. Run ›
+  Pipeline, the `spacemissionstudio pipeline` command and the module
+  inspector come in later releases of R2.
+- **The build journal covers the dynamics and the gravity only.** The
+  environment, the forces, power, data and communication, the flight
+  software, the sensors and the actuators follow. The segments of a run
+  longer than 90 days and the Monte Carlo dispersions are not in the
+  journal yet. The hub's state has no units in the reader yet, because
+  its payload is not in the vendored headers.
+- **Basilisk's connection graph can differ between two reads.** For
+  template 06, the first call of Basilisk's `GetMessageConnectionGraph`
+  lists the eclipse model's input `positionInMsgs[0]`, and each later
+  call leaves it out. The app reads the graph once per run.
+- **The deep trace covers one plain run.** It traces a series that a
+  Basilisk module writes. A series computed after the run, a Mission
+  Sequence and a Monte Carlo case are refused with the reason, and in a
+  run longer than 90 days only samples of the first segment can be
+  traced.
+- **Latin hypercube sampling covers the one-number dispersions.** The
+  others, such as the centre of mass or the error of each thruster,
+  wheel or burn, are still drawn at random. You cannot add cases to a
+  Latin hypercube batch, and a requirement's bound still treats the
+  runs as independent draws.
+- **The pointing budget measures one run at a time.** It does not yet
+  give the errors over a Monte Carlo batch.
+- **A project file does not carry the installed reference data or your
+  Settings.** It records the SHA-256 of the reference data, and the
+  import tells you when yours differ.
+- **One CI check of the Basilisk framework is still red on Windows,** as
+  in 2.23.0. The framework test
+  `LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling`
+  fails in the "Windows (MAX Python)" job with the MSVC 19.52 compiler.
+  It belongs to the framework, which SpaceMissionStudio never changes,
+  and the installers carry Basilisk 2.12.0 from PyPI.
+- **A crashed test worker on Windows CI leaves no dump yet.** Each test
+  process now writes the order of its tests and faulthandler's output
+  to files of its own. Windows Error Reporting wrote no dump on GitHub's
+  hosted runner, so the native cause of these rare crashes is still
+  open. They were never reported from use of the app.
+- **pillow stays at 12.2.0,** the highest the qualified Basilisk allows;
+  its accepted advisories are listed, with the reason, in
+  `packaging/audit-exceptions.txt`.
+- **The PDF editions match this release.** Between releases, the
+  Markdown files are the current text.
 
 ## 2.23.0 (2026-12-08)
 
