@@ -68,6 +68,7 @@ from ..engine.scenario_explainer import (
     SimulationSummary,
     explain,
     orbit_rows,
+    simulation_summary,
     tile_traces,
 )
 from ..schema.scenario import Scenario
@@ -165,8 +166,8 @@ class _ExplainWorker(QThread):
 
     def run(self) -> None:
         try:
-            explanation = (explain(self._scenario, self._pipeline), orbit_rows(self._scenario),
-                           tile_traces(self._scenario))
+            explanation = (explain(self._scenario), orbit_rows(self._scenario), tile_traces(self._scenario),
+                           simulation_summary(self._scenario, self._pipeline))
         except Exception:  # noqa: BLE001 -- the page shows its placeholder, never a crashed thread
             _LOG.exception("explaining the scenario failed")
             explanation = None
@@ -302,7 +303,8 @@ class ScenarioExplainerWidget(QWidget):
             self._table.setColumnCount(0)
             return
 
-        self._show_explanation(explain(scenario, self._pipeline), orbit_rows(scenario), tile_traces(scenario))
+        self._show_explanation(explain(scenario), orbit_rows(scenario), tile_traces(scenario),
+                               simulation_summary(scenario, self._pipeline))
 
     def set_pipeline(self, record: dict | None) -> None:
         """The record of ``pipeline.json`` of the last run (``ResultSet.pipeline``),
@@ -376,14 +378,17 @@ class ScenarioExplainerWidget(QWidget):
             self._on_worker_finished()
 
     def _show_explanation(self, explanation: ScenarioExplanation, orbit: list | None = None,
-                          traces: dict | None = None) -> None:
+                          traces: dict | None = None, simulation: SimulationSummary | None = None) -> None:
         """``orbit``: the orbit tile as rows (``scenario_explainer.orbit_rows``),
         shown in its place, one tile per value; ``traces``: each tile's
-        trace by its label (``scenario_explainer.tile_traces``)."""
+        trace by its label (``scenario_explainer.tile_traces``);
+        ``simulation``: the Simulation section
+        (``scenario_explainer.simulation_summary``), None for none."""
         self._placeholder_label.setVisible(False)
         self._headline_label.setVisible(True)
         self.tile_traces = dict(traces or {})
         self._render(explanation, orbit or [])
+        self._show_simulation(simulation)
 
     def tile_explanation(self, label: str):
         """The explanation of the tile ``label``: its trace, with the other
@@ -477,8 +482,6 @@ class ScenarioExplainerWidget(QWidget):
                     section_layout.addWidget(RoeDiagramWidget(diagram))
 
             self._sections_layout.addWidget(section_widget)
-
-        self._show_simulation(explanation.simulation)
 
         if explanation.spacecraft_table:
             columns = []

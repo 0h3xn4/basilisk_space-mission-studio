@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pytest
 
-from spacemissionstudio.engine.scenario_explainer import Badge, explain
+from spacemissionstudio.engine.scenario_explainer import Badge, explain, simulation_summary
 from spacemissionstudio.schema import load_scenario
 from spacemissionstudio.schema.scenario import (
     GravityConfig,
@@ -657,7 +657,7 @@ def test_the_simulation_section_gives_the_integrator_step_and_recording():
     from spacemissionstudio.config import registry
 
     scenario = _single_spacecraft_scenario()
-    rows = {name: (value, unit) for name, value, unit in explain(scenario).simulation.settings}
+    rows = {name: (value, unit) for name, value, unit in simulation_summary(scenario).settings}
     assert rows["Integrator"] == ("RKF78", "")
     assert rows["Integration step"] == (f"{scenario.sim_settings.dynamics_task_rate_s:g}", "s")
     assert rows["Relative tolerance"] == (f"{registry.value('dynamics.integrator_relative_tolerance'):g}", "-")
@@ -666,7 +666,7 @@ def test_the_simulation_section_gives_the_integrator_step_and_recording():
     assert rows["Random seed"] == ("0", "")
     scenario.sim_settings.integrator = "euler"
     scenario.sim_settings.record_interval_s = 60.0  # [s]
-    rows = {name: (value, unit) for name, value, unit in explain(scenario).simulation.settings}
+    rows = {name: (value, unit) for name, value, unit in simulation_summary(scenario).settings}
     assert rows["Integrator"] == ("Euler", "") and rows["Recording interval"] == ("60", "s")
     assert "Relative tolerance" not in rows and "Absolute tolerance" not in rows
 
@@ -681,7 +681,7 @@ def test_the_simulation_section_takes_tasks_and_modules_from_the_pipeline_record
 
     scenario = _template_scenario("05")
     record = _pipeline_record(scenario)
-    simulation = explain(scenario, record).simulation
+    simulation = simulation_summary(scenario, record)
     assert [row[0] for row in simulation.tasks] == [task["name"] for task in record["tasks"]] == ["dynTask", "fswTask"]
     assert all(len(row) == len(TASK_HEADERS) for row in simulation.tasks)
     for row, task in zip(simulation.tasks, record["tasks"]):
@@ -704,11 +704,11 @@ def test_the_simulation_section_shows_no_tasks_without_a_record_of_this_scenario
     where they come from."""
     scenario = _template_scenario("05")
     record = _pipeline_record(scenario)
-    without = explain(scenario).simulation
+    without = simulation_summary(scenario)
     assert not without.tasks and not without.modules
     assert any("spacemissionstudio pipeline" in note for note in without.notes)
     for other in (dict(record, scenario="another"), dict(record, spacecraft=list(reversed(record["spacecraft"])))):
-        simulation = explain(scenario, other).simulation
+        simulation = simulation_summary(scenario, other)
         assert not simulation.tasks and not simulation.modules
         assert any("another scenario" in note for note in simulation.notes)
 
@@ -719,19 +719,28 @@ def test_the_simulation_section_lists_what_is_not_modelled():
     off on some spacecraft names them; orbit only says so in place of the
     torques; a full model lists nothing."""
     scenario = _single_spacecraft_scenario()
-    assert explain(scenario).simulation.not_modelled == [
+    assert simulation_summary(scenario).not_modelled == [
         "The gravity harmonics of Earth: its gravity is a point mass", "Third-body gravity (Sun, Moon, planets)",
         "Atmospheric drag", "Solar radiation pressure", "Gravity-gradient torque"]
     scenario.simulation_mode = "orbit_only"
-    assert explain(scenario).simulation.not_modelled[-1] == "Attitude dynamics: orbit only"
+    assert simulation_summary(scenario).not_modelled[-1] == "Attitude dynamics: orbit only"
     pair = _template_scenario("05")
     pair.spacecraft[0].enable_drag, pair.spacecraft[1].enable_drag = True, False
-    assert f"Atmospheric drag: {pair.spacecraft[1].name}" in explain(pair).simulation.not_modelled
+    assert f"Atmospheric drag: {pair.spacecraft[1].name}" in simulation_summary(pair).not_modelled
     full = _single_spacecraft_scenario()
     full.gravity = GravityConfig(central_body="earth", central_body_degree=4, third_body_perturbers=["sun", "moon"])
     sc = full.spacecraft[0]
     sc.enable_drag = sc.enable_srp = sc.enable_gravity_gradient = True
-    assert explain(full).simulation.not_modelled == ["Drag and solar radiation pressure torques (no facets)"]
+    assert simulation_summary(full).not_modelled == ["Drag and solar radiation pressure torques (no facets)"]
+
+
+def test_the_simulation_section_never_raises_and_leaves_explain_as_it_was():
+    """A scenario it cannot read gives None, not an exception; explain()
+    has no Simulation field, so its golden record keeps its shape."""
+    from spacemissionstudio.engine.scenario_explainer import ScenarioExplanation
+
+    assert simulation_summary(object()) is None
+    assert "simulation" not in ScenarioExplanation.__dataclass_fields__
 
 
 @pytest.mark.parametrize("path", _TEMPLATE_PATHS, ids=lambda p: p.name)
@@ -739,7 +748,7 @@ def test_every_template_has_a_simulation_section_of_rows_not_sentences(path):
     """Each template has the section; its values are rows (a number has its
     own cell and unit), and its notes carry no number (design rule 4)."""
     scenario = load_scenario(path)
-    simulation = explain(scenario, _pipeline_record(scenario)).simulation
+    simulation = simulation_summary(scenario, _pipeline_record(scenario))
     assert simulation is not None and simulation.tasks and simulation.modules
     assert all(len(row) == 3 and len(row[0]) <= _MAX_STRING_LEN for row in simulation.settings)
     names = sorted((sc.name for sc in scenario.spacecraft), key=len, reverse=True)

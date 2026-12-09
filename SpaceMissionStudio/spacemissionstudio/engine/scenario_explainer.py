@@ -173,7 +173,6 @@ class ScenarioExplanation:
     spacecraft_table: list[SpacecraftFactRow] = field(default_factory=list)  # empty if < 2 spacecraft
     formation_diagrams: list[FormationDiagram] = field(default_factory=list)  # one per phasing_keeping spacecraft
     roe_diagrams: list[RoeDiagram] = field(default_factory=list)  # one per roe_formation spacecraft
-    simulation: SimulationSummary | None = None  # None only when it could not be made
 
 
 def _models_oblateness(gravity) -> bool:
@@ -831,14 +830,24 @@ def _not_modelled(scenario) -> list[str]:
     return lines
 
 
-def simulation_summary(scenario, pipeline: dict | None = None) -> SimulationSummary:
+def simulation_summary(scenario, pipeline: dict | None = None) -> SimulationSummary | None:
     """The Simulation section of ``scenario`` (:class:`SimulationSummary`).
     ``pipeline``: the record of ``pipeline.json`` of a build of this
     scenario (a run's ``ResultSet.pipeline``), the source of the tasks and
     the modules, so that they agree with ``spacemissionstudio pipeline``;
     a record of another scenario or none gives a note in their place.
-    Without Basilisk; raises on a scenario it cannot read (:func:`explain`
-    leaves the section out then)."""
+    Without Basilisk. Never raises: None for a scenario it cannot read.
+    A function of its own, as :func:`orbit_rows` and :func:`tile_traces`,
+    so that :func:`explain` and the golden files keep their shape
+    (decision TR-101)."""
+    try:
+        return _simulation_summary(scenario, pipeline)
+    except Exception:  # noqa: BLE001 -- as explain(): a half-edited scenario must never break the tab
+        _logger.debug("Explain tab: the Simulation section could not be made", exc_info=True)
+        return None
+
+
+def _simulation_summary(scenario, pipeline: dict | None) -> SimulationSummary:
     summary = SimulationSummary(settings=_simulation_settings(scenario), not_modelled=_not_modelled(scenario))
     if pipeline and pipeline.get("modules") and _pipeline_matches(scenario, pipeline):
         summary.tasks = _task_rows(pipeline)
@@ -852,20 +861,19 @@ def simulation_summary(scenario, pipeline: dict | None = None) -> SimulationSumm
     return summary
 
 
-def explain(scenario, pipeline: dict | None = None) -> ScenarioExplanation:
+def explain(scenario) -> ScenarioExplanation:
     """Never raises -- called on every keystroke in the GUI, often
-    against a mid-edit/invalid scenario. ``pipeline``: the record of
-    ``pipeline.json`` of the last run, for the Simulation section's tasks
-    and modules (:func:`simulation_summary`).
+    against a mid-edit/invalid scenario. The Simulation section is
+    :func:`simulation_summary`.
     """
     try:
-        return _explain(scenario, pipeline)
+        return _explain(scenario)
     except Exception:  # noqa: BLE001 -- see docstring: must never raise
         _logger.debug("Explain tab: the scenario could not be explained", exc_info=True)
         return ScenarioExplanation(headline=getattr(scenario, "name", "") or "(unnamed scenario)")
 
 
-def _explain(scenario, pipeline: dict | None = None) -> ScenarioExplanation:
+def _explain(scenario) -> ScenarioExplanation:
     spacecraft = scenario.spacecraft
 
     stat_tiles = [
@@ -913,12 +921,6 @@ def _explain(scenario, pipeline: dict | None = None) -> ScenarioExplanation:
                 label = ", ".join(names)
             spacecraft_table.append(SpacecraftFactRow(name=label, facts=facts))
 
-    try:
-        simulation = simulation_summary(scenario, pipeline)
-    except Exception:  # noqa: BLE001 -- see explain(): the tab must never break
-        _logger.debug("Explain tab: the Simulation section failed; it is left out", exc_info=True)
-        simulation = None
-
     return ScenarioExplanation(
         headline=scenario.name or "(unnamed scenario)",
         stat_tiles=stat_tiles,
@@ -926,7 +928,6 @@ def _explain(scenario, pipeline: dict | None = None) -> ScenarioExplanation:
         spacecraft_table=spacecraft_table,
         formation_diagrams=_formation_diagrams(scenario),
         roe_diagrams=_roe_diagrams(scenario),
-        simulation=simulation,
     )
 
 
