@@ -3507,3 +3507,13 @@ value (76.5 sfu) and the mean observed Ap (12.82) do not change. The
 docstring of `test_noaa_fills_only_the_months_before_msfc_starts` names
 the new file and its last day of the daily forecast (2027-01-21); its
 assertions do not change. No test changed how it reaches a widget.
+
+## TR-R2-13: Run › Pipeline (2026-12-09)
+
+Run › Pipeline is a new tab of the Run area, after Plan (decision
+TR-100). One existing GUI test names the Run area's tabs in order; it
+now names Pipeline too. Its other assertions do not change.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `test_workspace.py::test_the_areas_and_what_they_hold` | Run's tabs: Run, End of Life, Design Checks, Thermal, Plan, History, Log | Run, End of Life, Design Checks, Thermal, Plan, Pipeline, History, Log | The new page; the test checks one more tab, not less |
