@@ -457,7 +457,9 @@ def _journal_eclipse(eclipse_object, own_eclipses, occulter_names, own_names, sh
                      gravity, small_body) -> None:
     """Record in the build journal the shared eclipse module and the
     modules of the bodies with a shadow of their own
-    (``dynamics.shadowing_bodies``, engine.shadows)."""
+    (``dynamics.shadowing_bodies``, engine.shadows). Each module also gets
+    one ``addPlanetToModel`` entry (the call that adds its bodies): the
+    parameter that picks the bodies, as ``PARAMETER`` (decision TR-99)."""
     record = build_journal.record
     paths = ("gravity.central_body" if occulter_names == [gravity.central_body]
              else "gravity.central_body, gravity.third_body_perturbers")
@@ -468,6 +470,8 @@ def _journal_eclipse(eclipse_object, own_eclipses, occulter_names, own_names, sh
              else _spice_link(body_names, name) for name in occulter_names]
     record(eclipse_object, "sunInMsg", sun_link, build_journal.ENGINE_DEFAULT, "engine.service: the Sun's SPICE state")
     record(eclipse_object, "planetInMsgs", links, build_journal.FIELD, paths + note)
+    record(eclipse_object, "addPlanetToModel", list(occulter_names), build_journal.PARAMETER,
+           f"dynamics.shadowing_bodies (= {shadow_model!r}: the bodies that shadow in this module)")
     if small_body is not None and small_body.name in occulter_names:
         record(eclipse_object, "rEqCustom", eclipse_object.rEqCustom, build_journal.ENGINE_DEFAULT,
                f"engine.small_bodies: the mean radius of {small_body.name} (the planet name \"custom\")", unit="m")
@@ -476,6 +480,8 @@ def _journal_eclipse(eclipse_object, own_eclipses, occulter_names, own_names, sh
         record(own, "sunInMsg", sun_link, build_journal.ENGINE_DEFAULT, "engine.service: the Sun's SPICE state")
         record(own, "planetInMsgs", [_spice_link(body_names, name)], build_journal.FIELD,
                f"{path} (its own shadow: the parameter dynamics.shadowing_bodies = {shadow_model!r})")
+        record(own, "addPlanetToModel", [name], build_journal.PARAMETER,
+               f"dynamics.shadowing_bodies (= {shadow_model!r}: the body has its own shadow module)")
 
 
 def _journal_atmosphere(scenario, atmo_module, wind_model, sw_module, resolved_sw, table, central_link: str) -> None:
@@ -3431,7 +3437,7 @@ class SimulationService:
         if result.provenance is not None:
             result.provenance = dataclasses.replace(result.provenance,
                                                     series_frames=frames.series_frames(result.series))
-        result.lineage = lineage.for_result(result, self.scenario, self.pipeline_snapshot())
+        result.lineage = lineage.for_result(result, self.scenario, self.pipeline_snapshot(), self.journal)
         return result
 
     def pipeline_snapshot(self) -> dict:
