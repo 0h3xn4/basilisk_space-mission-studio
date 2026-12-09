@@ -1276,7 +1276,7 @@ def _coverage_child() -> None:
 
     spec = json.loads(sys.stdin.read())
     skip = {tuple(entry) for entry in spec["skip"]}
-    where = os.open(spec["where"], os.O_WRONLY)
+    where = os.open(spec["where"], os.O_WRONLY | getattr(os, "O_BINARY", 0))  # Windows: no "\r\n"
     # The JSON lines get their own copy of the output; the output itself
     # goes to stderr. Basilisk's C code writes to it too ("swig/python
     # detected a memory leak ..."), through a buffer that can flush in the
@@ -1286,7 +1286,8 @@ def _coverage_child() -> None:
 
     def guard_for(key: str):
         def guard(path: str) -> bool:
-            os.pwrite(where, f"{key}\n{path}\n".ljust(2048).encode(), 0)
+            os.lseek(where, 0, os.SEEK_SET)  # not os.pwrite: Windows does not have it
+            os.write(where, f"{key}\n{path}\n".ljust(2048).encode())
             return (key, path) in skip
         return guard
 
@@ -1373,8 +1374,12 @@ def _in_child(mode: str, spec: dict, tmp_path, skip: list) -> list:
         if child.returncode == 0:
             assert not todo, child.stderr[-3000:]
             return done
-        key, path = where.read_bytes().decode().split("\n")[:2]
-        assert child.returncode < 0 and [key, path] not in skip, (
+        location = where.read_bytes().decode().split("\n")
+        assert len(location) > 2, f"the child stopped before it read a value:\n{child.stderr[-3000:]}"
+        key, path = location[:2]
+        # A crash: a signal on POSIX, an NTSTATUS error code (0xC0000000 and up) on Windows.
+        crashed = child.returncode < 0 or child.returncode >= 0xC0000000
+        assert crashed and [key, path] not in skip, (
             f"the coverage child stopped ({child.returncode}) at {key} {path}:\n{child.stderr[-3000:]}")
         skip.append([key, path])
     raise AssertionError("the coverage child stopped 200 times")
