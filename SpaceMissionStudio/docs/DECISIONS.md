@@ -10293,3 +10293,52 @@ entries at its size hint, 3 px, but the rule has a fixed width of 9 px.
   failed this locally too (`502 <= 509 - 8`). **Why:** the edge of the
   laid-out entries is what Qt clips at; the sum of the size hints stays
   as the limit before the first layout.
+
+## Evidence of a crashed test worker on Windows CI (SRelD K-44, 2026-12-08)
+
+On the Windows CI job (`platforms`), pytest-xdist workers crash in native
+code now and then, each time in another GUI test (`test_workspace`,
+`test_theme`, `test_wheel_in_dialogs`). The job shows only "worker 'gwN'
+crashed while running ...": no faulthandler output (a worker's standard
+error does not reach the log) and no dump. The Linux job keeps core dumps
+and prints their native stacks; the Windows job had nothing like it.
+
+- **Decision K44-1: each pytest process writes the order of its tests
+  and faulthandler's output to files of its own, when
+  `SMS_CRASH_EVIDENCE_DIR` names a folder** (`tests/crash_evidence.py`,
+  registered by `tests/conftest.py`). The files are
+  `<worker>-<pid>.order.log` (a line when each test starts and when it
+  ends) and `<worker>-<pid>.faulthandler.log`. Faulthandler is pointed
+  at the file when the session starts, after pytest's own plugin set it
+  to standard error, and again after pytest turns it off at the end, so
+  a crash while the interpreter exits is kept too. **Why:** a plugin in
+  the suite needs no change to the test command and works the same with
+  and without xdist. The process id in the name matches a Windows dump
+  (`python.exe.<pid>.dmp`). The last `start` line without its `end`
+  names the test that was running. Without the variable nothing is
+  registered, so local runs and the Linux job do not change.
+- **Decision K44-2: the Windows job keeps a full dump of a crashed
+  `python.exe` (Windows Error Reporting LocalDumps, DumpType 2, at most
+  5) in the same folder, and uploads the folder for 7 days.** A
+  deliberate crash before the tests checks that a dump is written, then
+  deletes it, as the Linux job checks its core dumps. The step cannot
+  fail the job (`continue-on-error`), and the upload runs also when the
+  tests fail or the job is cancelled. **Why:** a full dump has every
+  thread's native stack and the Qt objects; a minidump may not hold
+  what the crash needs. A full dump of a worker is large, hence the cap
+  and the short retention. The test command, its options and its
+  results are unchanged.
+- **Decision K44-3: the step turns Windows Error Reporting on, and
+  logs the state of its service.** On #392's first run, the self-check
+  wrote "no dump written": the hosted Windows runner kept no dump of
+  the deliberate crash. The per-process files of K44-1 were written. The
+  step then set `Disabled` to 0 and started `WerSvc`. On the next run
+  the service ran, and still no dump was written. The likely cause is
+  the self-check: `faulthandler._read_null()` sets
+  `SEM_NOGPFAULTERRORBOX` before it crashes, so that Windows Error
+  Reporting does not see the crash. A test worker does not do this. The
+  self-check now crashes with `RaiseFailFastException`, which goes to
+  Windows Error Reporting directly. The service settings stay. **Why:**
+  a dump has the native stack that the per-process files lack. The step
+  stays evidence only (`continue-on-error`), so a failure changes no
+  result.

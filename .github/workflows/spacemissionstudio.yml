@@ -330,6 +330,53 @@ jobs:
         run: python scripts/retry_download.py -- spacemissionstudio small-bodies --fetch
       - name: ITU-R P.676-13 data file Part 1 for the gaseous attenuation (link.atmospheric_loss)
         run: python scripts/retry_download.py -- spacemissionstudio gaseous-attenuation --fetch
+      # Test workers crash here in native code now and then, in different
+      # GUI tests, with no faulthandler output and no dump (SRelD K-44).
+      # From here on each pytest process writes the order of its tests and
+      # faulthandler's output to files of its own (tests/crash_evidence.py,
+      # through SMS_CRASH_EVIDENCE_DIR), and Windows Error Reporting keeps
+      # a full dump of a python.exe that crashes, in the same folder. A
+      # deliberate crash checks that a dump is written, then is deleted.
+      # The step changes no test and no result.
+      - name: Keep crash evidence of test processes (SRelD K-44)
+        continue-on-error: true  # evidence only: never the job's result
+        run: |
+          $evidence = Join-Path (Get-Location) "crash-evidence"
+          New-Item -ItemType Directory -Force -Path $evidence | Out-Null
+          "SMS_CRASH_EVIDENCE_DIR=$evidence" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $key = "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\python.exe"
+          New-Item -Path $key -Force | Out-Null
+          New-ItemProperty -Path $key -Name DumpFolder -PropertyType ExpandString -Value $evidence -Force | Out-Null
+          New-ItemProperty -Path $key -Name DumpType -PropertyType DWord -Value 2 -Force | Out-Null
+          New-ItemProperty -Path $key -Name DumpCount -PropertyType DWord -Value 5 -Force | Out-Null
+          # No crash dialog waits for a click on the runner.
+          New-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting" -Name DontShowUI `
+            -PropertyType DWord -Value 1 -Force | Out-Null
+          # The hosted image may turn Windows Error Reporting off; the first
+          # runs wrote no dump (decision K44-3). Turn it on, and log its state.
+          New-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting" -Name Disabled `
+            -PropertyType DWord -Value 0 -Force | Out-Null
+          Set-Service -Name WerSvc -StartupType Manual -ErrorAction SilentlyContinue
+          Start-Service -Name WerSvc -ErrorAction SilentlyContinue
+          Get-Service -Name WerSvc -ErrorAction SilentlyContinue | Format-Table -AutoSize Name, Status, StartType
+          # Self-check: a deliberate crash must leave a dump. Not with
+          # faulthandler._read_null(): it sets SEM_NOGPFAULTERRORBOX first,
+          # which keeps Windows Error Reporting away (decision K44-3). A
+          # fail-fast exception goes to Windows Error Reporting directly.
+          python -c "import ctypes; ctypes.windll.kernel32.RaiseFailFastException(None, None, 0)"
+          $dump = $null
+          for ($i = 0; $i -lt 30 -and -not $dump; $i++) {
+            Start-Sleep -Seconds 1
+            $dump = Get-ChildItem -Path $evidence -Filter "*.dmp" -ErrorAction SilentlyContinue
+          }
+          if ($dump) {
+            Write-Output "Self-check dump written ($($dump[0].Length) bytes); deleted."
+            Remove-Item -Path (Join-Path $evidence "*.dmp") -Force
+          } else {
+            Write-Output "::warning::no dump written; a crashed test worker would leave no native stack"
+          }
+          # The deliberate crash's exit code is not this step's result.
+          $global:LASTEXITCODE = 0
       - name: Tests
         run: python -m pytest tests -q -n auto -p no:cacheprovider -o faulthandler_timeout=600 --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py --junitxml=test-report-${{ matrix.os }}.xml
       # The 3D View's tests in a process of their own: on this runner
@@ -351,3 +398,12 @@ jobs:
             SpaceMissionStudio/test-report-${{ matrix.os }}.xml
             SpaceMissionStudio/test-report-3d-${{ matrix.os }}.xml
             SpaceMissionStudio/network-audit/report.md
+      # The crash evidence (above), also when the tests failed or the job
+      # was cancelled at its limit. Kept a short time: a full dump is large.
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: spacemissionstudio-crash-evidence-${{ matrix.os }}
+          path: SpaceMissionStudio/crash-evidence/
+          if-no-files-found: ignore
+          retention-days: 7

@@ -25183,3 +25183,42 @@ The release was checked after the publication:
 The records: SRelD issue 71 ("How 2.23.0 was tagged and published", the
 change record), `compliance/human_actions.md` H05, the SDP,
 `releasing.md` and the front-page `README.md` (2.23.0).
+
+## Evidence of a crashed test worker on Windows CI (2026-12-08)
+
+The Windows job's test workers crash now and then in native code, each
+time in another GUI test (`test_workspace`, `test_theme`,
+`test_wheel_in_dialogs`), and the job keeps nothing to read: no
+faulthandler output and no dump (SRelD K-44). The next crash now leaves
+evidence (`docs/DECISIONS.md`, K44-1 and K44-2).
+
+A small plugin, `tests/crash_evidence.py`, is registered by
+`tests/conftest.py` when `SMS_CRASH_EVIDENCE_DIR` names a folder. Each
+pytest process (the xdist controller and each worker) then writes the
+order of its tests and faulthandler's output to two files named by its
+worker id and process id. A new step of the `platforms` job sets the
+variable, turns on Windows Error Reporting's full dumps of `python.exe`
+into the same folder and checks them with a deliberate crash. An upload
+step keeps the folder for 7 days, also when the tests fail. The test
+command and its results are unchanged.
+
+`tests/test_crash_evidence.py` runs pytest in a child process: with the
+variable and two workers, each process writes its files and the result
+is the same as without (3 passed); without it, no file is written; on
+Linux and macOS, a worker that dies of a segmentation fault leaves the
+fault and the test's frame in its faulthandler file, and its order file
+ends with that test's start line. That test is skipped on Windows,
+where its deliberate crash would leave a dump that reads as a real one.
+Locally, 144 tests (`test_shell_chrome.py`, `test_config.py`,
+`test_dark_theme.py`, `-n 2`) gave the same results with and without the
+plugin (the same one test failed in both; it depends on test order and
+is fixed on another branch), and each process wrote its two files.
+
+On the first CI run of #392, the Windows self-check wrote "no dump
+written": the hosted runner kept no dump of the deliberate crash. The
+per-process files were written. The step then turned Windows Error
+Reporting on. On the next run its service ran, and still no dump was
+written. The likely cause is the self-check's own crash:
+`faulthandler._read_null()` sets `SEM_NOGPFAULTERRORBOX` first, which
+keeps Windows Error Reporting away. The self-check now crashes with
+`RaiseFailFastException` (decision K44-3).
