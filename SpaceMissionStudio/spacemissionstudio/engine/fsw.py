@@ -138,6 +138,16 @@ docstring for the full list):
 Verification status: same as ``engine/service.py`` -- cannot be executed in
 this development sandbox (no Basilisk build here), written directly
 against the verified call sequences cited above.
+
+**Build journal.** The builders of navigation, guidance, control and
+momentum management record in the build journal
+(``engine.build_journal``) what they set on each module: the value, its
+source and its unit. A gain that the scenario does not give is
+``ENGINE_DEFAULT``, and its detail names the inputs it comes from. The
+arguments ``sc_index``, ``indices`` and ``links`` of the builders are
+for the journal only: the spacecraft's place in the scenario, the place
+of each sensor or actuator in the spacecraft's list, and the journal's
+names of the input messages.
 """
 
 from __future__ import annotations
@@ -188,7 +198,7 @@ from Basilisk.utilities import macros, simIncludeRW, simIncludeThruster
 
 from ..config import registry
 from ..schema.scenario import SUPPORTED_FSW_MODES
-from . import control_gains, environment_models, geodesy
+from . import build_journal, control_gains, environment_models, geodesy
 from .orbit_maintenance import LogThinner
 
 # The default gains and their inertia scaling live in engine.control_gains,
@@ -249,7 +259,7 @@ def navigation_error_matrices(navigation_error) -> tuple:
 
 
 def build_simple_nav(scSim, task_name: str, tag: str, sc_object, sun_state_out_msg=None, navigation_error=None,
-                     model_tag: str = "simpleNav"):
+                     model_tag: str = "simpleNav", sc_index: int = 0, links: dict | None = None):
     """Always built for any spacecraft with ``fsw_mode`` set -- the
     truth-to-navigation-message bridge every guidance mode reads from (see
     module docstring). ``sun_state_out_msg`` is the central SPICE
@@ -263,6 +273,7 @@ def build_simple_nav(scSim, task_name: str, tag: str, sc_object, sun_state_out_m
     error model on: see :func:`navigation_error_matrices`. Without it the
     messages are the true state. ``model_tag`` names a second, error-free
     instance the service records the truth from when errors are on.
+    ``links`` (build journal): ``"sun"``, the name of ``sun_state_out_msg``.
     """
     nav = simpleNav.SimpleNav()
     nav.ModelTag = f"{tag}_{model_tag}"
@@ -274,22 +285,39 @@ def build_simple_nav(scSim, task_name: str, tag: str, sc_object, sun_state_out_m
             nav.RNGSeed = navigation_error.seed
     if sun_state_out_msg is not None:
         nav.sunStateInMsg.subscribeTo(sun_state_out_msg)
+    if build_journal.enabled():
+        _journal_nav(nav, sc_object, navigation_error, sc_index,
+                     (links or {}).get("sun") if sun_state_out_msg is not None else None)
     scSim.AddModelToTask(task_name, nav)
     return nav
 
 
-def _wrap_with_att_tracking_error(scSim, task_name: str, tag: str, att_ref_out_msg, nav):
+def guidance_link(tag: str, fsw_mode: str) -> str:
+    """The build journal's name of the guidance message that
+    :func:`build_guidance` returns for ``fsw_mode``."""
+    if fsw_mode == "sunSafePoint":
+        return f"{tag}_sunSafePoint.attGuidanceOutMsg"
+    if fsw_mode == "locationPointing":
+        return f"{tag}_locationPointing.attGuidOutMsg"
+    return f"{tag}_attTrackingError.attGuidOutMsg"
+
+
+def _wrap_with_att_tracking_error(scSim, task_name: str, tag: str, att_ref_out_msg, nav, reference=None):
     """``inertial3D``/``hillPoint``/``velocityPoint`` only produce an
     ``AttRefMsg`` (a reference, not yet an error relative to the actual
     spacecraft attitude) -- ``mrpFeedback`` needs an ``AttGuidMsg``, so
     every one of those three modes is routed through this same
     ``attTrackingError`` step. ``sunSafePoint``/``locationPointing``
     produce ``AttGuidMsg`` directly and skip this (see ``build_guidance``).
+    ``reference`` (the module of ``att_ref_out_msg``) names the link in
+    the build journal.
     """
     err = attTrackingError.attTrackingError()
     err.ModelTag = f"{tag}_attTrackingError"
     err.attNavInMsg.subscribeTo(nav.attOutMsg)
     err.attRefInMsg.subscribeTo(att_ref_out_msg)
+    if build_journal.enabled():
+        _journal_tracking_error(err, nav, f"{getattr(reference, 'ModelTag', '')}.attRefOutMsg")
     scSim.AddModelToTask(task_name, err)
     return err.attGuidOutMsg
 
@@ -410,7 +438,8 @@ def _set_magnetometer_fault(mod, params: dict, tag: str, name: str) -> None:
 
 def build_css_sun_estimation(scSim, task_name: str, tag: str, sc_object, css_sensor_configs: list,
                               sun_state_out_msg, sun_eclipse_in_msg=None, albedo_msgs=None,
-                              sensor_models: dict | None = None, seed_links: list | None = None):
+                              sensor_models: dict | None = None, seed_links: list | None = None,
+                              sc_index: int = 0, indices: list[int] | None = None, links: dict | None = None):
     """Real sun-heading ESTIMATION (not truth) from a spacecraft's own
     ``coarse_sun_sensor`` hardware: a dedicated ``CSSConstellation`` (one
     ``CoarseSunSensor`` device per entry in ``css_sensor_configs``, same
@@ -470,6 +499,10 @@ def build_css_sun_estimation(scSim, task_name: str, tag: str, sc_object, css_sen
     alive) against a real Basilisk build.
     The caller must hold this list alive for as long as the simulation
     runs (e.g. as an attribute on a long-lived object).
+
+    Build journal: ``indices`` gives each sensor's place in the
+    spacecraft's ``sensors``; ``links`` the names of ``sun_state_out_msg``
+    and ``sun_eclipse_in_msg`` (``"sun"``, ``"eclipse"``).
     """
     css_devices = []
     for sensor in css_sensor_configs:
@@ -508,12 +541,17 @@ def build_css_sun_estimation(scSim, task_name: str, tag: str, sc_object, css_sen
     estimator.ModelTag = f"{tag}_cssWlsEst"
     estimator.cssDataInMsg.subscribeTo(constellation.constellationOutMsg)
     estimator.cssConfigInMsg.subscribeTo(css_config_msg)
+    if build_journal.enabled():
+        _journal_css_estimation(css_devices, constellation, estimator, css_config_payload, css_sensor_configs,
+                                sc_object, f"spacecraft[{sc_index}]", indices, links or {}, tag,
+                                sun_eclipse_in_msg is not None, bool(albedo_msgs))
     scSim.AddModelToTask(task_name, estimator)
 
     return estimator.navStateOutMsg, css_devices
 
 
-def build_ephemeris_converter(scSim, task_name: str, tag: str, body_name: str, planet_state_msg):
+def build_ephemeris_converter(scSim, task_name: str, tag: str, body_name: str, planet_state_msg,
+                              sc_index: int = 0, links: dict | None = None):
     """Converts a single SPICE-sourced ``SpicePlanetStateMsg`` into the
     ``EphemerisMsg`` ``locationPointing.celBodyInMsg`` needs for direct
     celestial-body pointing (``fsw_params['target_body']``) -- confirmed
@@ -526,17 +564,21 @@ def build_ephemeris_converter(scSim, task_name: str, tag: str, body_name: str, p
     spacecraft/targets).
 
     Returns the single ``EphemerisMsg`` this converter produces.
+    ``links`` (build journal): ``"planet"``, the name of ``planet_state_msg``.
     """
     converter = ephemerisConverter.EphemerisConverter()
     converter.ModelTag = f"{tag}_ephemConverter_{body_name}"
     converter.addSpiceInputMsg(planet_state_msg)
+    if build_journal.enabled():
+        build_journal.record(converter, "addSpiceInputMsg", (links or {}).get("planet", ""), build_journal.FIELD,
+                             f"spacecraft[{sc_index}].fsw_params.target_body (its SPICE state)")
     scSim.AddModelToTask(task_name, converter)
     return converter.ephemOutMsgs[0]
 
 
 def build_guidance(scSim, task_name: str, tag: str, fsw_mode: str, fsw_params: dict, nav, mu: float,
                     ground_locations: dict[str, object], sun_direction_override_msg=None,
-                    target_body_eph_msg=None):
+                    target_body_eph_msg=None, sc_index: int = 0, param_paths: dict | None = None):
     """Builds the guidance mode named by ``fsw_mode`` (one of
     :data:`schema.scenario.SUPPORTED_FSW_MODES`) and returns its
     ``AttGuidMsg``-typed output message, ready for :func:`build_mrp_feedback`.
@@ -561,6 +603,10 @@ def build_guidance(scSim, task_name: str, tag: str, fsw_mode: str, fsw_params: d
             ``celBodyInMsg`` for direct celestial-body pointing, confirmed
             against ``examples/scenarioAsteroidArrival.py``'s own
             ``locationPointing`` + ``ephemerisConverter`` usage.
+        sc_index, param_paths: build journal only. ``param_paths`` maps
+            each key of ``fsw_params`` to its field path (``None``: an
+            engine default), for keys that do not come from
+            ``spacecraft[sc_index].fsw_params``.
     """
     if fsw_mode not in SUPPORTED_FSW_MODES:
         raise FswError(f"fsw_mode {fsw_mode!r} must be one of {SUPPORTED_FSW_MODES}")  # unreachable if validated
@@ -569,23 +615,29 @@ def build_guidance(scSim, task_name: str, tag: str, fsw_mode: str, fsw_params: d
         mod = inertial3D.inertial3D()
         mod.ModelTag = f"{tag}_inertial3D"
         mod.sigma_R0N = list(fsw_params.get("sigma_R0N", [0.0, 0.0, 0.0]))
+        if build_journal.enabled():
+            _journal_guidance(mod, fsw_mode, fsw_params, nav, tag, sc_index, param_paths, sun_direction_override_msg)
         scSim.AddModelToTask(task_name, mod)
-        return _wrap_with_att_tracking_error(scSim, task_name, tag, mod.attRefOutMsg, nav)
+        return _wrap_with_att_tracking_error(scSim, task_name, tag, mod.attRefOutMsg, nav, mod)
 
     if fsw_mode == "hillPoint":
         mod = hillPoint.hillPoint()
         mod.ModelTag = f"{tag}_hillPoint"
         mod.transNavInMsg.subscribeTo(nav.transOutMsg)
+        if build_journal.enabled():
+            _journal_guidance(mod, fsw_mode, fsw_params, nav, tag, sc_index, param_paths, sun_direction_override_msg)
         scSim.AddModelToTask(task_name, mod)
-        return _wrap_with_att_tracking_error(scSim, task_name, tag, mod.attRefOutMsg, nav)
+        return _wrap_with_att_tracking_error(scSim, task_name, tag, mod.attRefOutMsg, nav, mod)
 
     if fsw_mode == "velocityPoint":
         mod = velocityPoint.velocityPoint()
         mod.ModelTag = f"{tag}_velocityPoint"
         mod.mu = mu
         mod.transNavInMsg.subscribeTo(nav.transOutMsg)
+        if build_journal.enabled():
+            _journal_guidance(mod, fsw_mode, fsw_params, nav, tag, sc_index, param_paths, sun_direction_override_msg)
         scSim.AddModelToTask(task_name, mod)
-        return _wrap_with_att_tracking_error(scSim, task_name, tag, mod.attRefOutMsg, nav)
+        return _wrap_with_att_tracking_error(scSim, task_name, tag, mod.attRefOutMsg, nav, mod)
 
     if fsw_mode == "sunSafePoint":
         mod = sunSafePoint.sunSafePoint()
@@ -597,6 +649,8 @@ def build_guidance(scSim, task_name: str, tag: str, fsw_mode: str, fsw_params: d
             sun_direction_override_msg if sun_direction_override_msg is not None else nav.attOutMsg
         )
         mod.imuInMsg.subscribeTo(nav.attOutMsg)  # see module docstring: same NavAttMsgPayload, both fields needed
+        if build_journal.enabled():
+            _journal_guidance(mod, fsw_mode, fsw_params, nav, tag, sc_index, param_paths, sun_direction_override_msg)
         scSim.AddModelToTask(task_name, mod)
         return mod.attGuidanceOutMsg
 
@@ -621,6 +675,8 @@ def build_guidance(scSim, task_name: str, tag: str, fsw_mode: str, fsw_params: d
             if ground_location is None:  # unreachable if Scenario.validate() passed
                 raise FswError(f"locationPointing target_ground_station {target_name!r} has no built GroundLocation")
             mod.locationInMsg.subscribeTo(ground_location.currentGroundStateOutMsg)
+        if build_journal.enabled():
+            _journal_guidance(mod, fsw_mode, fsw_params, nav, tag, sc_index, param_paths, sun_direction_override_msg)
         scSim.AddModelToTask(task_name, mod)
         return mod.attGuidOutMsg
 
@@ -718,7 +774,8 @@ class _CommsPointingArbitrator(sysModel.SysModel):
 
 
 def build_comms_pointing(scSim, task_name: str, tag: str, comms_config, sun_guid_msg, comms_guid_msg,
-                          access_out_msg, comms_power_sink=None) -> _CommsPointingArbitrator:
+                          access_out_msg, comms_power_sink=None, sc_index: int = 0,
+                          links: dict | None = None) -> _CommsPointingArbitrator:
     """Builds and wires one spacecraft's :class:`_CommsPointingArbitrator`.
 
     Args:
@@ -748,6 +805,7 @@ def build_comms_pointing(scSim, task_name: str, tag: str, comms_config, sun_guid
     matching this project's own documented dangling-Python-reference
     gotcha for custom SysModels (see e.g.
     ``build_css_sun_estimation``'s docstring).
+    ``links`` (build journal): ``"access"``, the name of ``access_out_msg``.
     """
     arbitrator = _CommsPointingArbitrator(
         name=f"{tag}_commsPointing", comms_power_w=comms_config.comms_power_w,
@@ -774,6 +832,8 @@ def build_comms_pointing(scSim, task_name: str, tag: str, comms_config, sun_guid
     # negligible one-tick power-accounting lag for reading stale guidance
     # every tick -- a strictly worse bug. See HISTORY.md for this
     # tradeoff's own writeup.
+    if build_journal.enabled():
+        _journal_comms_pointing(arbitrator, comms_config, tag, sc_index, (links or {}).get("access", ""))
     scSim.AddModelToTask(task_name, arbitrator)
     return arbitrator
 
@@ -791,7 +851,8 @@ def build_vehicle_config_msg(inertia_kg_m2: list[float]):
 
 
 def build_mrp_feedback(scSim, task_name: str, tag: str, guid_out_msg, veh_config_msg, control_params: dict,
-                        rw_config_msg=None, rw_speed_out_msg=None, inertia_kg_m2: list[float] | None = None):
+                        rw_config_msg=None, rw_speed_out_msg=None, inertia_kg_m2: list[float] | None = None,
+                        sc_index: int = 0, links: dict | None = None):
     """``mrpFeedback``'s "simple mode" control law (Ki < 0 disables the
     integral feedback term, matching every example's default). RW
     gyroscopic compensation is enabled automatically whenever
@@ -805,6 +866,9 @@ def build_mrp_feedback(scSim, task_name: str, tag: str, guid_out_msg, veh_config
     reliably diverge to NaN on this app's much smaller schema-default
     inertia (confirmed in HISTORY.md). Passing ``control_params={"K":
     ..., "P": ...}`` always overrides this, same as before.
+
+    ``links`` (build journal): ``"guid"``, the name of ``guid_out_msg``,
+    and ``"inertia"``, the field paths of ``inertia_kg_m2``.
     """
     default_gains = _default_mrp_gains_for_inertia(inertia_kg_m2)
     mrp = mrpFeedback.mrpFeedback()
@@ -818,6 +882,9 @@ def build_mrp_feedback(scSim, task_name: str, tag: str, guid_out_msg, veh_config
     if rw_config_msg is not None:
         mrp.rwParamsInMsg.subscribeTo(rw_config_msg)
         mrp.rwSpeedsInMsg.subscribeTo(rw_speed_out_msg)
+    if build_journal.enabled():
+        _journal_mrp_feedback(mrp, control_params, inertia_kg_m2, f"spacecraft[{sc_index}]", links or {}, tag,
+                              rw_config_msg is not None)
     scSim.AddModelToTask(task_name, mrp)
     return mrp
 
@@ -833,6 +900,9 @@ def build_idealized_actuation(scSim, task_name: str, tag: str, sc_object, mrp_fe
     ext = extForceTorque.ExtForceTorque()
     ext.ModelTag = f"{tag}_extForceTorque"
     ext.cmdTorqueInMsg.subscribeTo(mrp_feedback_module.cmdTorqueOutMsg)
+    if build_journal.enabled():
+        build_journal.record(ext, "cmdTorqueInMsg", f"{mrp_feedback_module.ModelTag}.cmdTorqueOutMsg",
+                             build_journal.ENGINE_DEFAULT, "engine.fsw: no actuators, the torque goes to the hub")
     sc_object.addDynamicEffector(ext)
     scSim.AddModelToTask(task_name, ext)
     return ext
@@ -1055,6 +1125,8 @@ def build_thruster_force_mapping(scSim, task_name: str, tag: str, mrp_feedback_m
     force_mapping.cmdTorqueInMsg.subscribeTo(mrp_feedback_module.cmdTorqueOutMsg)
     force_mapping.thrConfigInMsg.subscribeTo(thr_config_msg)
     force_mapping.vehConfigInMsg.subscribeTo(veh_config_msg)
+    if build_journal.enabled():
+        _journal_force_mapping(force_mapping, f"{mrp_feedback_module.ModelTag}.cmdTorqueOutMsg", desaturation=False)
     scSim.AddModelToTask(task_name, force_mapping)
 
     firing_logic = thrFiringSchmitt.thrFiringSchmitt()
@@ -1065,14 +1137,19 @@ def build_thruster_force_mapping(scSim, task_name: str, tag: str, mrp_feedback_m
     firing_logic.level_off = registry.value("flight_software.thruster_level_off", scenario)
     firing_logic.thrConfInMsg.subscribeTo(thr_config_msg)
     firing_logic.thrForceInMsg.subscribeTo(force_mapping.thrForceCmdOutMsg)
+    if build_journal.enabled():
+        _journal_schmitt(firing_logic, force_mapping)
     scSim.AddModelToTask(task_name, firing_logic)
 
     thruster_effector.cmdsInMsg.subscribeTo(firing_logic.onTimeOutMsg)
+    if build_journal.enabled():
+        build_journal.record(thruster_effector, "cmdsInMsg", f"{firing_logic.ModelTag}.onTimeOutMsg",
+                             build_journal.ENGINE_DEFAULT, "engine.fsw: the Schmitt trigger's on-times")
     return force_mapping, firing_logic
 
 
 def build_momentum_dumping(scSim, task_name: str, tag: str, rw_config_msg, rw_speed_out_msg, thr_config_msg,
-                            veh_config_msg, thruster_effector, config):
+                            veh_config_msg, thruster_effector, config, sc_index: int = 0):
     """Reaction-wheel momentum desaturation via thrusters --
     ``thrMomentumManagement`` (how much momentum to dump) ->
     ``thrForceMapping`` (momentum -> per-thruster impulse, ``angErrThresh``
@@ -1100,12 +1177,15 @@ def build_momentum_dumping(scSim, task_name: str, tag: str, rw_config_msg, rw_sp
     ``rwSpeedsInMsg`` reading and desaturation never fires for the entire
     run, with no error of any kind -- see ``engine.service.SimulationService
     .build()``'s own handling of this.
+    ``sc_index`` is for the build journal only.
     """
     desat_control = thrMomentumManagement.thrMomentumManagement()
     desat_control.ModelTag = f"{tag}_thrMomentumManagement"
     desat_control.hs_min = config.hs_max  # [N*m*s] -- Basilisk's own field name, despite the schema's hs_max
     desat_control.rwSpeedsInMsg.subscribeTo(rw_speed_out_msg)
     desat_control.rwConfigDataInMsg.subscribeTo(rw_config_msg)
+    if build_journal.enabled():
+        _journal_momentum_management(desat_control, tag, f"spacecraft[{sc_index}].momentum_dumping")
     scSim.AddModelToTask(task_name, desat_control)
 
     force_mapping = thrForceMapping.thrForceMapping()
@@ -1120,6 +1200,8 @@ def build_momentum_dumping(scSim, task_name: str, tag: str, rw_config_msg, rw_sp
     force_mapping.cmdTorqueInMsg.subscribeTo(desat_control.deltaHOutMsg)
     force_mapping.thrConfigInMsg.subscribeTo(thr_config_msg)
     force_mapping.vehConfigInMsg.subscribeTo(veh_config_msg)
+    if build_journal.enabled():
+        _journal_force_mapping(force_mapping, f"{desat_control.ModelTag}.deltaHOutMsg", desaturation=True)
     scSim.AddModelToTask(task_name, force_mapping)
 
     dumping = thrMomentumDumping.thrMomentumDumping()
@@ -1129,16 +1211,21 @@ def build_momentum_dumping(scSim, task_name: str, tag: str, rw_config_msg, rw_sp
     dumping.thrusterConfInMsg.subscribeTo(thr_config_msg)
     dumping.deltaHInMsg.subscribeTo(desat_control.deltaHOutMsg)
     dumping.thrusterImpulseInMsg.subscribeTo(force_mapping.thrForceCmdOutMsg)
+    if build_journal.enabled():
+        _journal_dumping(dumping, desat_control, force_mapping, f"spacecraft[{sc_index}].momentum_dumping")
     scSim.AddModelToTask(task_name, dumping)
 
     thruster_effector.cmdsInMsg.subscribeTo(dumping.thrusterOnTimeOutMsg)
+    if build_journal.enabled():
+        build_journal.record(thruster_effector, "cmdsInMsg", f"{dumping.ModelTag}.thrusterOnTimeOutMsg",
+                             build_journal.ENGINE_DEFAULT, "engine.fsw: the momentum dump's on-times")
     return desat_control, force_mapping, dumping
 
 
 def build_mtb_desaturation(scSim, task_name: str, tag: str, sc_object, actuator_configs: list,
                             rw_motor_torque_module, rw_config_msg, rw_state_effector, mag_field_model, config,
                             sensor_configs: list = (), sensor_models: dict | None = None,
-                            seed_links: list | None = None):
+                            seed_links: list | None = None, sc_index: int = 0):
     """Continuous reaction-wheel momentum management via magnetic torque
     bars: a dedicated magnetometer ("TAM") + ``tamComm`` (raw sensor-frame
     -> body-frame conversion) feed Basilisk's ``mtbMomentumManagement``,
@@ -1179,6 +1266,7 @@ def build_mtb_desaturation(scSim, task_name: str, tag: str, sc_object, actuator_
     verification note in HISTORY.md): ``mtbMomentumManagement`` is a
     continuous proportional controller, not an event-triggered threshold
     -and-burst system, so it has no equivalent startup requirement.
+    ``sc_index`` is for the build journal only.
     """
     mtb_configs = actuator_configs
     gt_hats = [[float(v) for v in a.params["gtHat_B"]] for a in mtb_configs]
@@ -1213,12 +1301,20 @@ def build_mtb_desaturation(scSim, task_name: str, tag: str, sc_object, actuator_
             seed_links.append((tam, sensor_models[faulted.name]))
     tam.stateInMsg.subscribeTo(sc_object.scStateOutMsg)
     tam.magInMsg.subscribeTo(mag_field_model.envOutMsgs[env_index])
+    if build_journal.enabled():
+        _journal_desat_tam(tam, mag_field_model, env_index, sc_object, f"spacecraft[{sc_index}]", sensor_configs,
+                           faulted)
     scSim.AddModelToTask(task_name, tam)
 
     tam_comm_mod = tamComm.tamComm()
     tam_comm_mod.ModelTag = f"{tag}_tamComm"
     tam_comm_mod.dcm_BS = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
     tam_comm_mod.tamInMsg.subscribeTo(tam.tamDataOutMsg)
+    if build_journal.enabled():
+        build_journal.record(tam_comm_mod, "dcm_BS", list(tam_comm_mod.dcm_BS), build_journal.ENGINE_DEFAULT,
+                             "engine.fsw: identity, the TAM's frame is the body frame")
+        build_journal.record(tam_comm_mod, "tamInMsg", f"{tam.ModelTag}.tamDataOutMsg", build_journal.ENGINE_DEFAULT,
+                             "engine.fsw: the TAM of momentum management")
     scSim.AddModelToTask(task_name, tam_comm_mod)
 
     mtb_management = mtbMomentumManagement.mtbMomentumManagement()
@@ -1230,9 +1326,16 @@ def build_mtb_desaturation(scSim, task_name: str, tag: str, sc_object, actuator_
     mtb_management.tamSensorBodyInMsg.subscribeTo(tam_comm_mod.tamOutMsg)
     mtb_management.rwSpeedsInMsg.subscribeTo(rw_state_effector.rwSpeedOutMsg)
     mtb_management.rwMotorTorqueInMsg.subscribeTo(rw_motor_torque_module.rwMotorTorqueOutMsg)
+    if build_journal.enabled():
+        _journal_mtb_management(mtb_management, config, f"spacecraft[{sc_index}].magnetic_momentum_management",
+                                tam_comm_mod, rw_motor_torque_module, rw_state_effector)
     scSim.AddModelToTask(task_name, mtb_management)
 
     rw_state_effector.rwMotorCmdInMsg.subscribeTo(mtb_management.rwMotorTorqueOutMsg)
+    if build_journal.enabled():
+        build_journal.record(rw_state_effector, "rwMotorCmdInMsg", f"{mtb_management.ModelTag}.rwMotorTorqueOutMsg",
+                             build_journal.FIELD, f"spacecraft[{sc_index}].magnetic_momentum_management (the "
+                             "command with the torque rods' share, after rwMotorTorque)")
 
     mtb_effector.mtbCmdInMsg.subscribeTo(mtb_management.mtbCmdOutMsg)
     mtb_effector.mtbParamsInMsg.subscribeTo(mtb_params_msg)
@@ -1254,6 +1357,8 @@ def build_rw_motor_torque(scSim, task_name: str, tag: str, mrp_feedback_module, 
     mod.vehControlInMsg.subscribeTo(mrp_feedback_module.cmdTorqueOutMsg)
     scSim.AddModelToTask(task_name, mod)
     rw_state_effector.rwMotorCmdInMsg.subscribeTo(mod.rwMotorTorqueOutMsg)
+    if build_journal.enabled():
+        _journal_rw_motor_torque(mod, mrp_feedback_module, rw_state_effector)
     return mod
 
 
@@ -1634,3 +1739,381 @@ def attach_sensors(scSim, task_name: str, tag: str, sc_object, sensor_configs: l
             raise FswError(f"sensor {sensor.name!r} kind {sensor.kind!r} has no engine.fsw builder")
 
     return out_msgs
+
+
+# -- Build journal (slices TR-R2-07 and TR-R2-08) -----------------------------
+#
+# Each helper records what one builder above set, after the builder set it
+# and before the module goes to its task. The builders call them only when
+# the journal is on (build_journal.enabled()). A link is the owner's tag and
+# the message; a message that no module owns (a factory's configuration, a
+# vehicle configuration) is named as such.
+
+RW_CONFIG_LINK = "rwFactory.getConfigMessage()"  # the wheels' stand-alone RWArrayConfigMsg
+THRUSTER_CONFIG_LINK = "thrusterFactory.getConfigMessage()"  # the thrusters' stand-alone THRArrayConfigMsg
+VEHICLE_CONFIG_LINK = "stand-alone VehicleConfigMsg (engine.fsw.build_vehicle_config_msg)"
+
+
+def _setting(module, attribute: str, value, path: str | None, default_note: str, unit: str = "") -> None:
+    """Record ``value`` as FIELD ``path``, or as ENGINE_DEFAULT with
+    ``default_note`` when ``path`` is None (the scenario does not give it)."""
+    if path is None:
+        build_journal.record(module, attribute, value, build_journal.ENGINE_DEFAULT, default_note, unit)
+    else:
+        build_journal.record(module, attribute, value, build_journal.FIELD, path, unit)
+
+
+def _param_path(params: dict, at: str, key: str) -> str | None:
+    """``<at>.params.<key>`` when ``params`` has ``key``, else None."""
+    return f"{at}.params.{key}" if key in params else None
+
+
+def _column(matrix) -> list[float]:
+    """A column vector as Basilisk gives it (``[[x], [y], [z]]``) as a flat list."""
+    return [float(row[0]) for row in matrix]
+
+
+def _journal_nav(nav, sc_object, navigation_error, sc_index: int, sun_link: str | None) -> None:
+    """Record what :func:`build_simple_nav` set on ``nav``. The error
+    matrices are FIELD with a navigation error, else Basilisk's zeros."""
+    record = build_journal.record
+    record(nav, "scStateInMsg", f"{sc_object.ModelTag}.scStateOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the spacecraft's true state")
+    if sun_link is not None:
+        record(nav, "sunStateInMsg", sun_link, build_journal.ENGINE_DEFAULT,
+               "engine.service: the Sun's SPICE state, for the Sun heading")
+    unit = "m, m/s, MRP, rad/s, MRP, m/s (by state, three each)"
+    matrix = [[float(v) for v in row] for row in nav.PMatrix]
+    bounds = _column(nav.walkBounds)
+    if navigation_error is None or not navigation_error.any_error:
+        note = "simpleNav: zero, no error (no navigation_error: the true state)"
+        record(nav, "PMatrix", matrix, build_journal.BASILISK_DEFAULT, note, unit)
+        record(nav, "walkBounds", bounds, build_journal.BASILISK_DEFAULT, note, unit)
+        return
+    block = f"spacecraft[{sc_index}].navigation_error"
+    names = list(vars(navigation_error))
+    steps = [f"{block}.{name}" for prefix in _NAV_STATE_INDEX for name in names if name.startswith(f"{prefix}_step_")]
+    limits = [f"{block}.{name}" for prefix in _NAV_STATE_INDEX for name in names
+              if name.startswith(f"{prefix}_bound_")]
+    conversion = "deg to MRP as tan(angle/4), deg/s to rad/s; engine.fsw.navigation_error_matrices"
+    record(nav, "PMatrix", matrix, build_journal.FIELD,
+           f"{', '.join(steps)} (the diagonal: each channel's step on its three axes; {conversion})", unit)
+    record(nav, "walkBounds", bounds, build_journal.FIELD,
+           f"{', '.join(limits)} (each channel's bound on its three axes; {conversion})", unit)
+    if navigation_error.seed is not None:
+        record(nav, "RNGSeed", int(nav.RNGSeed), build_journal.FIELD, f"{block}.seed")
+
+
+def _journal_tracking_error(err, nav, reference_link: str) -> None:
+    """Record what :func:`_wrap_with_att_tracking_error` set on ``err``."""
+    record = build_journal.record
+    record(err, "attNavInMsg", f"{nav.ModelTag}.attOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the navigation's attitude")
+    record(err, "attRefInMsg", reference_link, build_journal.ENGINE_DEFAULT, "engine.fsw: the guidance's reference")
+    record(err, "sigma_R0R", list(err.sigma_R0R), build_journal.BASILISK_DEFAULT,
+           "attTrackingError: no offset from the reference")
+
+
+def _journal_guidance(mod, fsw_mode: str, fsw_params: dict, nav, tag: str, sc_index: int,
+                      param_paths: dict | None, sun_override) -> None:
+    """Record what :func:`build_guidance` set on the guidance module ``mod``
+    of ``fsw_mode``. A key of ``fsw_params`` is FIELD (its path from
+    ``param_paths`` or ``spacecraft[i].fsw_params``); a key that is not
+    given is ENGINE_DEFAULT."""
+    record = build_journal.record
+
+    def path_of(key: str) -> str | None:
+        if param_paths is not None:
+            return param_paths.get(key)
+        return f"spacecraft[{sc_index}].fsw_params.{key}" if key in fsw_params else None
+
+    attitude, translation = f"{nav.ModelTag}.attOutMsg", f"{nav.ModelTag}.transOutMsg"
+    if fsw_mode == "inertial3D":
+        _setting(mod, "sigma_R0N", list(mod.sigma_R0N), path_of("sigma_R0N"),
+                 "engine.fsw: [0, 0, 0], the inertial frame")
+    elif fsw_mode in ("hillPoint", "velocityPoint"):
+        if fsw_mode == "velocityPoint":
+            record(mod, "mu", mod.mu, build_journal.FIELD, "gravity.central_body (the gravity body's mu)",
+                   unit="m^3/s^2")
+        record(mod, "transNavInMsg", translation, build_journal.ENGINE_DEFAULT,
+               "engine.fsw: the navigation's position and velocity, relative to the central body (no celBodyInMsg)")
+    elif fsw_mode == "sunSafePoint":
+        _setting(mod, "sHatBdyCmd", list(mod.sHatBdyCmd), path_of("sHatBdyCmd"), "engine.fsw: [0, 0, 1]")
+        _setting(mod, "minUnitMag", mod.minUnitMag, path_of("min_unit_mag"), "engine.fsw: 0.1")
+        _setting(mod, "sunAxisSpinRate", mod.sunAxisSpinRate, path_of("sun_axis_spin_rate_rad_s"),
+                 "engine.fsw: 0, no spin about the Sun heading", unit="rad/s")
+        if sun_override is not None:
+            record(mod, "sunDirectionInMsg", f"{tag}_cssWlsEst.navStateOutMsg", build_journal.FIELD,
+                   f"spacecraft[{sc_index}].fsw_params.use_css_estimation (the estimate from the sun sensors)")
+        else:
+            record(mod, "sunDirectionInMsg", attitude, build_journal.ENGINE_DEFAULT,
+                   "engine.fsw: the navigation's Sun heading")
+        record(mod, "imuInMsg", attitude, build_journal.ENGINE_DEFAULT, "engine.fsw: the navigation's body rate")
+    elif fsw_mode == "locationPointing":
+        _setting(mod, "pHat_B", list(mod.pHat_B), path_of("pHat_B"), "engine.fsw: [0, 0, 1]")
+        record(mod, "useBoresightRateDamping", mod.useBoresightRateDamping, build_journal.ENGINE_DEFAULT,
+               "engine.fsw: 1, damp the rate about the boresight")
+        record(mod, "scAttInMsg", attitude, build_journal.ENGINE_DEFAULT, "engine.fsw: the navigation's attitude")
+        record(mod, "scTransInMsg", translation, build_journal.ENGINE_DEFAULT, "engine.fsw: the navigation's position")
+        body = fsw_params.get("target_body")
+        if body:
+            record(mod, "celBodyInMsg", f"{tag}_ephemConverter_{body}.ephemOutMsgs[0]", build_journal.FIELD,
+                   path_of("target_body") or "")
+        else:
+            station = fsw_params.get("target_ground_station")
+            record(mod, "locationInMsg", f"groundStation_{station}.currentGroundStateOutMsg", build_journal.FIELD,
+                   path_of("target_ground_station") or "")
+
+
+def _journal_css_fault(mod, params: dict, at: str) -> None:
+    """Record the fault that :func:`_set_css_fault` set on the sun sensor
+    ``mod`` (``at``: the sensor's scenario path)."""
+    mode = params.get("fault_mode", "none")
+    _setting(mod, "faultState", int(mod.faultState), _param_path(params, at, "fault_mode"),
+             "engine.fsw: NOMINAL, no fault")
+    if "fault_noise_std" in params:
+        build_journal.record(mod, "faultNoiseStd", mod.faultNoiseStd, build_journal.FIELD,
+                             f"{at}.params.fault_noise_std (with fault_mode {mode})")
+
+
+def _journal_css_estimation(devices: list, constellation, estimator, config_payload, sensors: list, sc_object,
+                            at: str, indices: list[int] | None, links: dict, tag: str, with_eclipse: bool,
+                            with_albedo: bool) -> None:
+    """Record what :func:`build_css_sun_estimation` set on the copies of the
+    sun sensors, their constellation and ``cssWlsEst``."""
+    record, field_kind = build_journal.record, build_journal.FIELD
+    paths = [f"{at}.sensors[{indices[k] if indices is not None else k}]" for k in range(len(sensors))]
+    for k, (css, sensor, path) in enumerate(zip(devices, sensors, paths)):
+        params = sensor.params
+        record(css, "nHat_B", _flat(css.nHat_B), field_kind, f"{path}.params.nHat_B")
+        fov_path = f"{path}.params.fov_deg (the full angle, deg to the half angle in rad)"
+        _setting(css, "fov", css.fov, fov_path if "fov_deg" in params else None,
+                 "engine.fsw: 90 deg full angle, 45 deg half angle", "rad")
+        _setting(css, "senNoiseStd", css.senNoiseStd, _param_path(params, path, "noise_std"),
+                 "engine.fsw: 0, no noise")
+        record(css, "sunInMsg", links.get("sun", ""), build_journal.ENGINE_DEFAULT, "engine.service: the Sun's state")
+        record(css, "stateInMsg", f"{sc_object.ModelTag}.scStateOutMsg", build_journal.ENGINE_DEFAULT,
+               "engine.fsw: the spacecraft's true state")
+        if with_eclipse:
+            record(css, "sunEclipseInMsg", links.get("eclipse", ""), build_journal.ENGINE_DEFAULT,
+                   "engine.service: the spacecraft's shadow")
+        if with_albedo:
+            record(css, "albedoInMsg", f"{tag}_albedo.albOutMsgs[{k}]", field_kind,
+                   "gravity.albedo (the light the planet reflects)")
+        if has_fault(sensor):
+            _journal_css_fault(css, params, path)
+    names = [css.ModelTag for css in devices]
+    record(constellation, "sensorList", names, field_kind,
+           ", ".join(paths) + f", {at}.fsw_params.use_css_estimation (a copy of each coarse sun sensor)")
+    record(estimator, "cssDataInMsg", f"{constellation.ModelTag}.constellationOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the copies of the sun sensors")
+    units = config_payload.cssVals[:config_payload.nCSS]  # the payload's array is longer than the sensors
+    record(estimator, "cssConfigInMsg.nHat_B", [_flat(unit.nHat_B) for unit in units], field_kind,
+           ", ".join(f"{path}.params.nHat_B" for path in paths) + " (a stand-alone CSSConfigMsg)")
+    record(estimator, "cssConfigInMsg.CBias", [unit.CBias for unit in units],
+           build_journal.ENGINE_DEFAULT, "engine.fsw: 1, each sensor as calibrated")
+    record(estimator, "useWeights", estimator.useWeights, build_journal.BASILISK_DEFAULT,
+           "cssWlsEst: 0, no weights by signal")
+    record(estimator, "sensorUseThresh", estimator.sensorUseThresh, build_journal.BASILISK_DEFAULT,
+           "cssWlsEst: the signal below which a sensor is not used")
+
+
+def _journal_comms_pointing(arbitrator, comms_config, tag: str, sc_index: int, access_link: str) -> None:
+    """Record what :func:`build_comms_pointing` set on the arbitrator."""
+    record = build_journal.record
+    block = f"spacecraft[{sc_index}].comms_pointing"
+    record(arbitrator, "commsPowerW", arbitrator.commsPowerW, build_journal.FIELD, f"{block}.comms_power_w", unit="W")
+    record(arbitrator, "accessInMsg", access_link, build_journal.FIELD,
+           f"{block}.target_ground_station (its access to this spacecraft)")
+    record(arbitrator, "sunGuidInMsg", f"{tag}_sun_sunSafePoint.attGuidanceOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.service: the Sun-pointing guidance")
+    record(arbitrator, "commsGuidInMsg", f"{tag}_comms_locationPointing.attGuidOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.service: the station-pointing guidance")
+    sink = arbitrator.commsPowerSink
+    if sink is None:
+        record(arbitrator, "commsPowerSink", None, build_journal.FIELD, f"{block}.comms_power_w (0 W: no sink)")
+    else:
+        record(arbitrator, "commsPowerSink", sink.ModelTag, build_journal.FIELD,
+               f"{block}.comms_power_w (the sink it drives while it points at the station)")
+
+
+def _journal_mrp_feedback(mrp, control_params: dict, inertia_kg_m2, at: str, links: dict, tag: str,
+                          with_wheels: bool) -> None:
+    """Record the gains of ``mrpFeedback`` as applied, with their sources:
+    a gain of ``control_params`` is FIELD; else ENGINE_DEFAULT, and the
+    detail names what the default comes from (engine.control_gains)."""
+    record = build_journal.record
+    block = f"{at}.control_params"
+    inertia_paths = links.get("inertia", f"{at}.inertia_kg_m2")
+    mean = control_gains.mean_inertia(inertia_kg_m2)  # [kg*m^2]
+    reference = control_gains.MRP_GAIN_REFERENCE_INERTIA_KG_M2  # [kg*m^2]
+    for name, unit in (("K", "N*m"), ("P", "N*m*s")):
+        gain = control_gains.DEFAULT_MRP_GAINS[name]
+        if mean is None:
+            note = f"engine.control_gains: {name} = {gain:g}, unscaled (no inertia)"
+        else:
+            note = (f"engine.control_gains: {name} = {gain:g} x mean inertia {mean:.6g} kg*m^2 / {reference:g} kg*m^2;"
+                    f" the mean inertia is trace/3 of {inertia_paths}")
+        _setting(mrp, name, mrp.K if name == "K" else mrp.P, f"{block}.{name}" if name in control_params else None,
+                 note, unit)
+    _setting(mrp, "Ki", mrp.Ki, f"{block}.Ki" if "Ki" in control_params else None,
+             "engine.fsw: -1, no integral term", "1/(kg*m^2)")
+    _setting(mrp, "integralLimit", mrp.integralLimit,
+             f"{block}.integral_limit" if "integral_limit" in control_params else None,
+             "engine.fsw: 0, the integral of the MRP error has no limit", "s")
+    record(mrp, "knownTorquePntB_B", list(mrp.knownTorquePntB_B), build_journal.BASILISK_DEFAULT,
+           "mrpFeedback: no known external torque", unit="N*m")
+    record(mrp, "controlLawType", mrp.controlLawType, build_journal.BASILISK_DEFAULT, "mrpFeedback: 0, the first law")
+    record(mrp, "guidInMsg", links.get("guid", ""), build_journal.ENGINE_DEFAULT,
+           "engine.service: the spacecraft's guidance")
+    record(mrp, "vehConfigInMsg", VEHICLE_CONFIG_LINK, build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the inertia of the flight software")
+    if inertia_kg_m2 is not None:
+        record(mrp, "vehConfigInMsg.ISCPntB_B", [float(v) for v in inertia_kg_m2], build_journal.FIELD,
+               f"{inertia_paths} (the hub's inertia and the undeflected arrays', "
+               "engine.solar_arrays.fsw_inertia_kg_m2)", unit="kg*m^2")
+    if with_wheels:
+        record(mrp, "rwParamsInMsg", RW_CONFIG_LINK, build_journal.ENGINE_DEFAULT,
+               "engine.fsw: the wheels, for their gyroscopic torque")
+        record(mrp, "rwSpeedsInMsg", f"{tag}_reactionWheels.rwSpeedOutMsg", build_journal.ENGINE_DEFAULT,
+               "engine.fsw: the wheel speeds")
+
+
+def _journal_rw_motor_torque(mod, mrp, rw_effector) -> None:
+    """Record what :func:`build_rw_motor_torque` set."""
+    record = build_journal.record
+    record(mod, "controlAxes_B", list(mod.controlAxes_B), build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the three body axes")
+    record(mod, "rwParamsInMsg", RW_CONFIG_LINK, build_journal.ENGINE_DEFAULT, "engine.fsw: the wheels")
+    record(mod, "vehControlInMsg", f"{mrp.ModelTag}.cmdTorqueOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the commanded torque")
+    record(rw_effector, "rwMotorCmdInMsg", f"{mod.ModelTag}.rwMotorTorqueOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the motor torques")
+
+
+def _journal_force_mapping(mapping, torque_link: str, desaturation: bool) -> None:
+    """Record what the builders set on a ``thrForceMapping``: for attitude
+    control (:func:`build_thruster_force_mapping`) or for a momentum dump
+    (:func:`build_momentum_dumping`)."""
+    record = build_journal.record
+    record(mapping, "controlAxes_B", list(mapping.controlAxes_B), build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the three body axes")
+    record(mapping, "thrForceSign", mapping.thrForceSign, build_journal.ENGINE_DEFAULT,
+           "engine.fsw: 1, thrusters push only")
+    if desaturation:
+        record(mapping, "angErrThresh", mapping.angErrThresh, build_journal.ENGINE_DEFAULT,
+               "engine.fsw: above pi, no scaling: the input is an impulse (examples/scenarioMomentumDumping.py)",
+               unit="rad")
+    else:
+        record(mapping, "angErrThresh", mapping.angErrThresh, build_journal.BASILISK_DEFAULT,
+               "thrForceMapping: 0, no scaling", unit="rad")
+    record(mapping, "epsilon", mapping.epsilon, build_journal.BASILISK_DEFAULT, "thrForceMapping")
+    record(mapping, "use2ndLoop", mapping.use2ndLoop, build_journal.BASILISK_DEFAULT, "thrForceMapping")
+    record(mapping, "cmdTorqueInMsg", torque_link, build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the momentum to dump" if desaturation else "engine.fsw: the commanded torque")
+    record(mapping, "thrConfigInMsg", THRUSTER_CONFIG_LINK, build_journal.ENGINE_DEFAULT, "engine.fsw: the thrusters")
+    record(mapping, "vehConfigInMsg", VEHICLE_CONFIG_LINK, build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the inertia of the flight software, as mrpFeedback's")
+
+
+def _journal_schmitt(firing, mapping) -> None:
+    """Record what :func:`build_thruster_force_mapping` set on the Schmitt
+    trigger: its three settings are parameters (config.parameters)."""
+    record = build_journal.record
+    record(firing, "thrMinFireTime", firing.thrMinFireTime, build_journal.PARAMETER,
+           "flight_software.thruster_min_fire_time_s", unit="s")
+    record(firing, "level_on", firing.level_on, build_journal.PARAMETER, "flight_software.thruster_level_on")
+    record(firing, "level_off", firing.level_off, build_journal.PARAMETER, "flight_software.thruster_level_off")
+    record(firing, "baseThrustState", firing.baseThrustState, build_journal.BASILISK_DEFAULT,
+           "thrFiringSchmitt: 0, on-pulsing")
+    record(firing, "thrConfInMsg", THRUSTER_CONFIG_LINK, build_journal.ENGINE_DEFAULT, "engine.fsw: the thrusters")
+    record(firing, "thrForceInMsg", f"{mapping.ModelTag}.thrForceCmdOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the thruster forces")
+
+
+def _journal_momentum_management(desat_control, tag: str, block: str) -> None:
+    """Record what :func:`build_momentum_dumping` set on
+    ``thrMomentumManagement``."""
+    record = build_journal.record
+    record(desat_control, "hs_min", desat_control.hs_min, build_journal.FIELD,
+           f"{block}.hs_max (Basilisk's name is hs_min)", unit="N*m*s")
+    record(desat_control, "rwSpeedsInMsg", f"{tag}_reactionWheels.rwSpeedOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the wheel speeds")
+    record(desat_control, "rwConfigDataInMsg", RW_CONFIG_LINK, build_journal.ENGINE_DEFAULT, "engine.fsw: the wheels")
+
+
+def _journal_dumping(dumping, desat_control, mapping, block: str) -> None:
+    """Record what :func:`build_momentum_dumping` set on
+    ``thrMomentumDumping``."""
+    record = build_journal.record
+    record(dumping, "maxCounterValue", dumping.maxCounterValue, build_journal.FIELD, f"{block}.max_counter_value")
+    record(dumping, "thrMinFireTime", dumping.thrMinFireTime, build_journal.FIELD, f"{block}.thr_min_fire_time",
+           unit="s")
+    record(dumping, "thrusterConfInMsg", THRUSTER_CONFIG_LINK, build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the thrusters")
+    record(dumping, "deltaHInMsg", f"{desat_control.ModelTag}.deltaHOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the momentum to dump")
+    record(dumping, "thrusterImpulseInMsg", f"{mapping.ModelTag}.thrForceCmdOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the impulse of each thruster")
+
+
+def _journal_mag_fault(mod, params: dict, at: str) -> None:
+    """Record the fault that :func:`_set_magnetometer_fault` set on the
+    magnetometer ``mod`` (``at``: the sensor's scenario path). A sensor
+    without a fault gets no entry: the build sets nothing."""
+    mode = params.get("fault_mode", "none")
+    if mode == "none":
+        return
+    record = build_journal.record
+    axis = int(params.get("fault_axis", 0))
+    axis_path = f", {at}.params.fault_axis" if "fault_axis" in params else ""
+    axis_note = "" if axis_path else "; axis 0 is engine.fsw's default"
+    record(mod, "setFaultState", [axis, mode], build_journal.FIELD,
+           f"{at}.params.fault_mode{axis_path} (the axis and the state by its name{axis_note})")
+    for attribute, key, unit in (("stuckValue", "stuck_value_tesla", "T"), ("spikeProbability", "spike_probability", ""),
+                                 ("spikeAmount", "spike_amount", "")):
+        if key in params:
+            record(mod, attribute, _column(getattr(mod, attribute)), build_journal.FIELD,
+                   f"{at}.params.{key} (on axis {axis})", unit)
+
+
+def _journal_desat_tam(tam, field_model, env_index: int, sc_object, at: str, sensors, faulted) -> None:
+    """Record what :func:`build_mtb_desaturation` set on its own
+    magnetometer (the TAM) and its input of the WMM model. ``faulted`` is
+    the magnetometer of ``sensors`` whose fault it copies, or None."""
+    record = build_journal.record
+    record(field_model, f"scStateInMsgs[{env_index}]", f"{sc_object.ModelTag}.scStateOutMsg", build_journal.FIELD,
+           f"{at}.magnetic_momentum_management (the field at the spacecraft, for its TAM)")
+    record(tam, "senNoiseStd", _flat(tam.senNoiseStd), build_journal.ENGINE_DEFAULT,
+           "engine.fsw: 0, the control loop's own TAM has no noise", unit="T")
+    if faulted is not None:
+        index = next(k for k, sensor in enumerate(sensors) if sensor is faulted)
+        _journal_mag_fault(tam, faulted.params, f"{at}.sensors[{index}]")
+    record(tam, "stateInMsg", f"{sc_object.ModelTag}.scStateOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the spacecraft's true state")
+    record(tam, "magInMsg", f"{field_model.ModelTag}.envOutMsgs[{env_index}]", build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the field at the spacecraft")
+
+
+def _journal_mtb_management(mtb_management, config, block: str, tam_comm, rw_motor_torque, rw_effector) -> None:
+    """Record what :func:`build_mtb_desaturation` set on
+    ``mtbMomentumManagement``."""
+    record = build_journal.record
+    count = len(config.wheel_speed_biases_rad_s)  # the module's array is longer than the wheels
+    record(mtb_management, "wheelSpeedBiases", _flat(mtb_management.wheelSpeedBiases)[:count], build_journal.FIELD,
+           f"{block}.wheel_speed_biases_rad_s", unit="rad/s")
+    record(mtb_management, "cGain", mtb_management.cGain, build_journal.FIELD, f"{block}.c_gain")
+    record(mtb_management, "rwParamsInMsg", RW_CONFIG_LINK, build_journal.ENGINE_DEFAULT, "engine.fsw: the wheels")
+    record(mtb_management, "mtbParamsInMsg", "stand-alone MTBArrayConfigMsg", build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the torque rods")
+    record(mtb_management, "tamSensorBodyInMsg", f"{tam_comm.ModelTag}.tamOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the field in the body frame")
+    record(mtb_management, "rwSpeedsInMsg", f"{rw_effector.ModelTag}.rwSpeedOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the wheel speeds")
+    record(mtb_management, "rwMotorTorqueInMsg", f"{rw_motor_torque.ModelTag}.rwMotorTorqueOutMsg",
+           build_journal.ENGINE_DEFAULT, "engine.fsw: the motor torques of rwMotorTorque")
+
+
+def _flat(values) -> list[float]:
+    """A vector as a flat list of floats, from a flat or a column list."""
+    return [float(v[0]) if isinstance(v, (list, tuple)) else float(v) for v in values]

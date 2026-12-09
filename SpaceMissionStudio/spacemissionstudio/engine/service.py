@@ -676,6 +676,42 @@ def _access_links(ground_locations: dict, sc_objects: list, sc_object) -> dict[s
     return {name: f"{location.ModelTag}.accessOutMsgs[{index}]" for name, location in ground_locations.items()}
 
 
+def _fsw_links(sc_config, index: int, body_names, eclipse_link: str | None) -> dict:
+    """The journal's names of the inputs of the ``index``-th spacecraft's
+    flight software (``engine.fsw``): the Sun's state, the shadow, the
+    guidance message of ``fsw_mode``, and the field paths of the inertia
+    of the flight software (key ``"inertia"``)."""
+    inertia = f"spacecraft[{index}].inertia_kg_m2"
+    if sc_config.solar_arrays:
+        inertia += f", spacecraft[{index}].solar_arrays"
+    links = {"inertia": inertia, "eclipse": eclipse_link}
+    if "sun" in body_names:
+        links["sun"] = _spice_link(body_names, "sun")
+    if sc_config.fsw_mode is not None:
+        links["guid"] = fsw.guidance_link(sc_config.name, sc_config.fsw_mode)
+    return links
+
+
+def _indices(items, kind: str) -> list[int]:
+    """The places in ``items`` (a spacecraft's sensors or actuators) of
+    those of ``kind``, in order: the builders get only those."""
+    return [index for index, item in enumerate(items) if item.kind == kind]
+
+
+def _comms_sun_paths(sc_config, index: int) -> dict:
+    """The field path of the Sun-pointing axis of comms pointing (as the
+    build chooses it), for the build journal; None: the engine's
+    default."""
+    block = f"spacecraft[{index}]"
+    if sc_config.comms_pointing.sun_pointing_axis_b is not None:
+        path = f"{block}.comms_pointing.sun_pointing_axis_b"
+    elif sc_config.power is not None:
+        path = f"{block}.power.panel_normal_b (comms_pointing.sun_pointing_axis_b is empty)"
+    else:
+        path = None
+    return {"sHatBdyCmd": path}
+
+
 def _journal_magnetic_field(field_model, central_link: str) -> None:
     """Record in the build journal what ``fsw.build_magnetic_field_wmm``
     set on the shared WMM model. The build makes it when a spacecraft has
@@ -2026,6 +2062,8 @@ class SimulationService:
                     "command. Set fsw_mode, or remove the actuator(s)."
                 )
 
+            # The journal's names of the flight software's inputs (engine.fsw).
+            fsw_links = _fsw_links(sc_config, sc_index, body_names, eclipse_link) if build_journal.enabled() else None
             if sc_config.fsw_mode is not None:
                 if sc_config.magnetic_momentum_management is not None and self._mag_field_model is None:
                     raise SimulationServiceError(
@@ -2036,9 +2074,9 @@ class SimulationService:
 
                 nav = fsw.build_simple_nav(
                     self.scSim, dyn_task_name, sc_config.name, sc_object, sun_state_out_msg=self._sun_state_out_msg,
-                    navigation_error=sc_config.navigation_error,
+                    navigation_error=sc_config.navigation_error, sc_index=sc_index, links=fsw_links,
                 )
-                self._build_truth_nav(handle, sc_config, sc_object, nav, dyn_task_name)
+                self._build_truth_nav(handle, sc_config, sc_object, nav, dyn_task_name, fsw_links)
                 veh_config_msg = fsw.build_vehicle_config_msg(fsw_inertia)
 
                 # Real sun-heading ESTIMATION (schema.scenario's
@@ -2062,7 +2100,9 @@ class SimulationService:
                     sun_direction_override_msg, css_devices = fsw.build_css_sun_estimation(
                         self.scSim, dyn_task_name, sc_config.name, sc_object, css_sensors, self._sun_state_out_msg,
                         sun_eclipse_in_msg=sc_eclipse_out_msg, albedo_msgs=handle.albedo_msgs,
-                        sensor_models=sensor_models, seed_links=self._seed_links,
+                        sensor_models=sensor_models, seed_links=self._seed_links, sc_index=sc_index,
+                        indices=_indices(sc_config.sensors, "coarse_sun_sensor") if fsw_links is not None else None,
+                        links=fsw_links,
                     )
                     # Must outlive build() -- see engine.fsw.build_css_sun_estimation's
                     # docstring and self._css_estimation_devices's own comment.
@@ -2078,7 +2118,8 @@ class SimulationService:
                     # .central_body or a third_body_perturbers entry).
                     target_body_eph_msg = fsw.build_ephemeris_converter(
                         self.scSim, dyn_task_name, sc_config.name, target_body_name,
-                        self._planet_state_out_msgs[target_body_name],
+                        self._planet_state_out_msgs[target_body_name], sc_index=sc_index,
+                        links={"planet": _spice_link(body_names, target_body_name)} if fsw_links is not None else None,
                     )
 
                 try:
@@ -2086,7 +2127,7 @@ class SimulationService:
                         self.scSim, dyn_task_name, sc_config.name, sc_config.fsw_mode, sc_config.fsw_params,
                         nav, mu, self._ground_locations,
                         sun_direction_override_msg=sun_direction_override_msg,
-                        target_body_eph_msg=target_body_eph_msg,
+                        target_body_eph_msg=target_body_eph_msg, sc_index=sc_index,
                     )
                 except fsw.FswError as exc:
                     raise SimulationServiceError(str(exc)) from exc
@@ -2097,6 +2138,8 @@ class SimulationService:
                     handle.plan_executor = execution.build(self, dyn_task_name, sc_config, nav, mu, self.plan,
                                                            handle.battery_module)
                     guid_msg = handle.plan_executor.arbitrator.attGuidOutMsg
+                    if fsw_links is not None:
+                        fsw_links["guid"] = f"{handle.plan_executor.arbitrator.ModelTag}.attGuidOutMsg"
 
                 rw_actuators = [a for a in sc_config.actuators if a.kind == "reaction_wheel"]
                 if rw_actuators:
@@ -2111,7 +2154,7 @@ class SimulationService:
                     mrp = fsw.build_mrp_feedback(
                         self.scSim, dyn_task_name, sc_config.name, guid_msg, veh_config_msg, sc_config.control_params,
                         rw_config_msg=rw_config_msg, rw_speed_out_msg=rw_state_effector.rwSpeedOutMsg,
-                        inertia_kg_m2=fsw_inertia,
+                        inertia_kg_m2=fsw_inertia, sc_index=sc_index, links=fsw_links,
                     )
                     rw_motor_torque_mod = fsw.build_rw_motor_torque(
                         self.scSim, dyn_task_name, sc_config.name, mrp, rw_config_msg, rw_state_effector
@@ -2154,7 +2197,7 @@ class SimulationService:
                         desat_control, _, desat_dumping = fsw.build_momentum_dumping(
                             self.scSim, dyn_task_name, sc_config.name, rw_config_msg,
                             rw_state_effector.rwSpeedOutMsg, desat_thr_config_msg, veh_config_msg,
-                            desat_thruster_effector, sc_config.momentum_dumping,
+                            desat_thruster_effector, sc_config.momentum_dumping, sc_index=sc_index,
                         )
                         self._desat_controls.append(desat_control)
                         handle.num_thrusters = len(desat_thruster_actuators)
@@ -2183,7 +2226,7 @@ class SimulationService:
                             self.scSim, dyn_task_name, sc_config.name, sc_object, mtb_actuators,
                             rw_motor_torque_mod, rw_config_msg, rw_state_effector, self._mag_field_model,
                             sc_config.magnetic_momentum_management, sensor_configs=sc_config.sensors,
-                            sensor_models=sensor_models, seed_links=self._seed_links,
+                            sensor_models=sensor_models, seed_links=self._seed_links, sc_index=sc_index,
                         )
                         handle.num_mtb = len(mtb_actuators)
                         handle.mtb_dipole_recorder = self._record(mtb_management.mtbCmdOutMsg)
@@ -2202,7 +2245,7 @@ class SimulationService:
                     if thruster_actuators:
                         mrp = fsw.build_mrp_feedback(
                             self.scSim, dyn_task_name, sc_config.name, guid_msg, veh_config_msg,
-                            sc_config.control_params, inertia_kg_m2=fsw_inertia,
+                            sc_config.control_params, inertia_kg_m2=fsw_inertia, sc_index=sc_index, links=fsw_links,
                         )
                         thr_factory, thruster_effector, thr_config_msg = fsw.build_thrusters(
                             self.scSim, dyn_task_name, sc_config.name, sc_object, thruster_actuators
@@ -2229,7 +2272,7 @@ class SimulationService:
                     else:
                         mrp = fsw.build_mrp_feedback(
                             self.scSim, dyn_task_name, sc_config.name, guid_msg, veh_config_msg,
-                            sc_config.control_params, inertia_kg_m2=fsw_inertia,
+                            sc_config.control_params, inertia_kg_m2=fsw_inertia, sc_index=sc_index, links=fsw_links,
                         )
                         fsw.build_idealized_actuation(self.scSim, dyn_task_name, sc_config.name, sc_object, mrp)
 
@@ -2266,9 +2309,9 @@ class SimulationService:
 
                 nav = fsw.build_simple_nav(
                     self.scSim, dyn_task_name, sc_config.name, sc_object, sun_state_out_msg=self._sun_state_out_msg,
-                    navigation_error=sc_config.navigation_error,
+                    navigation_error=sc_config.navigation_error, sc_index=sc_index, links=fsw_links,
                 )
-                self._build_truth_nav(handle, sc_config, sc_object, nav, dyn_task_name)
+                self._build_truth_nav(handle, sc_config, sc_object, nav, dyn_task_name, fsw_links)
                 veh_config_msg = fsw.build_vehicle_config_msg(fsw_inertia)
 
                 sun_axis_b = comms_config.sun_pointing_axis_b
@@ -2279,12 +2322,17 @@ class SimulationService:
                     sun_guid_msg = fsw.build_guidance(
                         self.scSim, dyn_task_name, f"{sc_config.name}_sun", "sunSafePoint",
                         {"sHatBdyCmd": sun_axis_b}, nav, mu, self._ground_locations,
+                        sc_index=sc_index,
+                        param_paths=_comms_sun_paths(sc_config, sc_index) if fsw_links is not None else None,
                     )
                     station_guid_msg = fsw.build_guidance(
                         self.scSim, dyn_task_name, f"{sc_config.name}_comms", "locationPointing",
                         {"target_ground_station": comms_config.target_ground_station,
                          "pHat_B": comms_config.antenna_boresight_b},
-                        nav, mu, self._ground_locations,
+                        nav, mu, self._ground_locations, sc_index=sc_index,
+                        param_paths={"target_ground_station": f"spacecraft[{sc_index}].comms_pointing.target_ground_station",
+                                     "pHat_B": f"spacecraft[{sc_index}].comms_pointing.antenna_boresight_b"}
+                        if fsw_links is not None else None,
                     )
                 except fsw.FswError as exc:
                     raise SimulationServiceError(str(exc)) from exc
@@ -2435,23 +2483,31 @@ class SimulationService:
         # already exist on the handle (handle.comms_*); this builds the
         # arbitrator that switches between them, plus the mrpFeedback/
         # idealized-actuation chain the arbitrator's own output feeds.
-        for sc_config in scenario.spacecraft:
+        for sc_index, sc_config in enumerate(scenario.spacecraft):
             if sc_config.comms_pointing is None:
                 continue
             handle = self._handles[sc_config.name]
             comms_config = sc_config.comms_pointing
             access_out_msg = self._access_out_msgs[(comms_config.target_ground_station, sc_config.name)]
+            fsw_links = None
+            if build_journal.enabled():
+                fsw_links = _fsw_links(sc_config, sc_index, body_names, None)
+                fsw_links["access"] = _access_links(self._ground_locations, sc_objects_in_order,
+                                                    handle.sc_object)[comms_config.target_ground_station]
+                fsw_links["guid"] = f"{sc_config.name}_commsPointing.attGuidOutMsg"
 
             arbitrator = fsw.build_comms_pointing(
                 self.scSim, dyn_task_name, sc_config.name, comms_config,
                 sun_guid_msg=handle.comms_sun_guid_msg, comms_guid_msg=handle.comms_station_guid_msg,
                 access_out_msg=access_out_msg, comms_power_sink=handle.comms_power_sink,
+                sc_index=sc_index, links=fsw_links,
             )
             handle.comms_pointing_arbitrator = arbitrator
 
             mrp = fsw.build_mrp_feedback(
                 self.scSim, dyn_task_name, sc_config.name, arbitrator.attGuidOutMsg, handle.comms_veh_config_msg,
                 sc_config.control_params, inertia_kg_m2=solar_arrays.fsw_inertia_kg_m2(sc_config),
+                sc_index=sc_index, links=fsw_links,
             )
             fsw.build_idealized_actuation(self.scSim, dyn_task_name, sc_config.name, handle.sc_object, mrp)
             handle.control_torque_recorder = self._record(mrp.cmdTorqueOutMsg)
@@ -2509,15 +2565,18 @@ class SimulationService:
         return (self.plan is not None and section is not None and section.planned(sc_config.name) is not None
                 and sc_config.fsw_mode is not None)
 
-    def _build_truth_nav(self, handle, sc_config, sc_object, nav, dyn_task_name: str) -> None:
+    def _build_truth_nav(self, handle, sc_config, sc_object, nav, dyn_task_name: str,
+                         links: dict | None = None) -> None:
         """With navigation errors on, a second, error-free simpleNav right
         after the first, feeding nothing: the attitude, rate and Sun-heading
         series stay the true ones, and the navigation-error series compare
-        the two."""
+        the two. ``links`` (the journal's names of the inputs) is for the
+        build journal only."""
         if sc_config.navigation_error is None or not sc_config.navigation_error.any_error:
             return
         truth = fsw.build_simple_nav(self.scSim, dyn_task_name, sc_config.name, sc_object,
-                                     sun_state_out_msg=self._sun_state_out_msg, model_tag="simpleNavTruth")
+                                     sun_state_out_msg=self._sun_state_out_msg, model_tag="simpleNavTruth",
+                                     links=links)
         handle.truth_nav = truth
         for attribute, msg in (("truth_nav_recorder", truth.attOutMsg), ("truth_trans_recorder", truth.transOutMsg),
                                ("nav_trans_recorder", nav.transOutMsg)):

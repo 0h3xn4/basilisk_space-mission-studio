@@ -601,3 +601,165 @@ def test_comms_pointing_power_sink_and_solar_degradation_are_recorded():
     assert (rate.detail, rate.unit) == ("power.degradation_per_year", "1/yr")
     assert journal.last(f"{name}PanelDegradation", "degradation.dose_fit_c") is None
     assert journal.last(f"{name}PanelDegradation", "panels").value == [f"{name}SolarPanel"]
+
+
+# -- flight software, guidance and control of the build (slice TR-R2-07) --------------------------------
+
+
+@pytest.mark.requires_basilisk
+def test_template_14_records_the_gains_as_applied_guidance_and_navigation():
+    """Template 14: K and P are the engine's defaults scaled by the
+    inertia, as applied, and the detail names the inertia field; Ki and
+    the integral limit are the engine's; the Sun heading of sunSafePoint
+    is the CSS estimate (FIELD use_css_estimation); each copy of a sun
+    sensor and the estimator name the sensor's fields; simpleNav has no
+    error."""
+    from spacemissionstudio.engine import control_gains, solar_arrays
+
+    service = _built("14_")
+    journal, sc_config = service.journal, service.scenario.spacecraft[0]
+    name = sc_config.name
+    _check_field_paths(journal)
+    assert "K" not in sc_config.control_params and "P" not in sc_config.control_params
+    gains = control_gains.default_mrp_gains_for_inertia(solar_arrays.fsw_inertia_kg_m2(sc_config))
+    for attribute, unit in (("K", "N*m"), ("P", "N*m*s")):
+        gain = journal.last(f"{name}_mrpFeedback", attribute)
+        assert gain.value == pytest.approx(gains[attribute]) and gain.unit == unit
+        assert gain.source == build_journal.ENGINE_DEFAULT and gain.module_class == "mrpFeedback"
+        assert "spacecraft[0].inertia_kg_m2" in gain.detail and "engine.control_gains" in gain.detail
+    integral = journal.last(f"{name}_mrpFeedback", "Ki")
+    assert (integral.value, integral.source) == (-1.0, build_journal.ENGINE_DEFAULT)
+    inertia = journal.last(f"{name}_mrpFeedback", "vehConfigInMsg.ISCPntB_B")
+    assert inertia.value == solar_arrays.fsw_inertia_kg_m2(sc_config) and inertia.unit == "kg*m^2"
+    assert journal.last(f"{name}_mrpFeedback", "guidInMsg").value == f"{name}_sunSafePoint.attGuidanceOutMsg"
+    assert journal.last(f"{name}_rwMotorTorque", "vehControlInMsg").value == f"{name}_mrpFeedback.cmdTorqueOutMsg"
+
+    sun = journal.last(f"{name}_sunSafePoint", "sunDirectionInMsg")
+    assert (sun.value, sun.source) == (f"{name}_cssWlsEst.navStateOutMsg", build_journal.FIELD)
+    assert _paths(sun.detail) == ["spacecraft[0].fsw_params.use_css_estimation"]
+    assert journal.last(f"{name}_sunSafePoint", "imuInMsg").value == f"{name}_simpleNav.attOutMsg"
+    css = [k for k, sensor in enumerate(sc_config.sensors) if sensor.kind == "coarse_sun_sensor"]
+    normals = journal.last(f"{name}_cssWlsEst", "cssConfigInMsg.nHat_B")
+    assert normals.value == [[float(v) for v in sc_config.sensors[k].params["nHat_B"]] for k in css]
+    assert _paths(normals.detail) == [f"spacecraft[0].sensors[{k}].params.nHat_B" for k in css]
+    first = sc_config.sensors[css[0]]
+    fov = journal.last(f"{name}_{first.name}_est", "fov")
+    assert fov.value == pytest.approx(np.radians(first.params["fov_deg"]) / 2.0) and fov.unit == "rad"
+    assert journal.last(f"{name}_cssConstellation_est", "sensorList").value == [
+        f"{name}_{sc_config.sensors[k].name}_est" for k in css]
+    nav = journal.last(f"{name}_simpleNav", "PMatrix")
+    assert nav.source == build_journal.BASILISK_DEFAULT and not np.any(nav.value)
+
+
+@pytest.mark.requires_basilisk
+def test_gains_and_integral_of_the_scenario_are_fields():
+    """Template 14 with ``control_params`` K, P, Ki and integral_limit:
+    each gain as applied is FIELD with its own path."""
+    scenario = _template("14_")
+    scenario.spacecraft[0].control_params = {"K": 0.5, "P": 4.0, "Ki": 0.002, "integral_limit": 0.1}
+    journal = _built_from(scenario).journal
+    _check_field_paths(journal)
+    tag = f"{scenario.spacecraft[0].name}_mrpFeedback"
+    for attribute, key, value in (("K", "K", 0.5), ("P", "P", 4.0), ("Ki", "Ki", 0.002),
+                                  ("integralLimit", "integral_limit", 0.1)):
+        entry = journal.last(tag, attribute)
+        assert (entry.value, entry.source, entry.detail) == (
+            pytest.approx(value), build_journal.FIELD, f"spacecraft[0].control_params.{key}")
+
+
+@pytest.mark.requires_basilisk
+def test_navigation_errors_and_the_velocity_pointing_chain_are_recorded():
+    """Template 41: simpleNav's error matrices are FIELD navigation_error,
+    equal to navigation_error_matrices, with the seed of the scenario; the
+    truth navigation has none; velocityPoint and attTrackingError are
+    linked by name."""
+    from spacemissionstudio.engine import fsw
+
+    service = _built("41_")
+    journal, sc_config = service.journal, service.scenario.spacecraft[0]
+    name = sc_config.name
+    _check_field_paths(journal)
+    matrix, bounds = fsw.navigation_error_matrices(sc_config.navigation_error)
+    entry = journal.last(f"{name}_simpleNav", "PMatrix")
+    assert entry.source == build_journal.FIELD and np.allclose(entry.value, matrix)
+    assert _paths(entry.detail)[0] == "spacecraft[0].navigation_error.position_step_m"
+    assert np.allclose(journal.last(f"{name}_simpleNav", "walkBounds").value, bounds)
+    seed = journal.last(f"{name}_simpleNav", "RNGSeed")
+    assert (seed.value, seed.detail) == (sc_config.navigation_error.seed, "spacecraft[0].navigation_error.seed")
+    assert journal.last(f"{name}_simpleNavTruth", "PMatrix").source == build_journal.BASILISK_DEFAULT
+    mu = journal.last(f"{name}_velocityPoint", "mu")
+    assert (mu.value, mu.unit) == (service.mu, "m^3/s^2")
+    assert journal.last(f"{name}_attTrackingError", "attRefInMsg").value == f"{name}_velocityPoint.attRefOutMsg"
+
+
+@pytest.mark.requires_basilisk
+def test_thruster_mapping_momentum_dumping_and_torque_rod_management_are_recorded():
+    """Template 11: the Schmitt trigger's settings are PARAMETER; template
+    12: the momentum dump's threshold and counter are FIELD; template 13:
+    the torque rods' momentum management and its TAM."""
+    journal = _built("11_").journal
+    _check_field_paths(journal)
+    fire = journal.last("sat-1_thrFiringSchmitt", "thrMinFireTime")
+    assert (fire.source, fire.detail, fire.unit) == (
+        build_journal.PARAMETER, "flight_software.thruster_min_fire_time_s", "s")
+    assert journal.last("sat-1_thrusters", "cmdsInMsg").value == "sat-1_thrFiringSchmitt.onTimeOutMsg"
+
+    service = _built("12_")
+    journal, block = service.journal, service.scenario.spacecraft[0].momentum_dumping
+    _check_field_paths(journal)
+    threshold = journal.last("sat-1_thrMomentumManagement", "hs_min")
+    assert _source(threshold) == (build_journal.FIELD, "spacecraft[0].momentum_dumping.hs_max (Basilisk's name is "
+                                  "hs_min)", "N*m*s") and threshold.value == block.hs_max
+    scaling = journal.last("sat-1_desatThrForceMapping", "angErrThresh")
+    assert (scaling.value, scaling.source) == (3.15, build_journal.ENGINE_DEFAULT)
+    assert journal.last("sat-1_thrMomentumDumping", "maxCounterValue").value == block.max_counter_value
+
+    service = _built("13_")
+    journal, config = service.journal, service.scenario.spacecraft[0].magnetic_momentum_management
+    _check_field_paths(journal)
+    biases = journal.last("sat-1_mtbMomentumManagement", "wheelSpeedBiases")
+    assert biases.value == pytest.approx(config.wheel_speed_biases_rad_s) and biases.unit == "rad/s"
+    assert journal.last("sat-1_mtbMomentumManagement", "cGain").detail.endswith("magnetic_momentum_management.c_gain")
+    command = journal.last("sat-1_reactionWheels", "rwMotorCmdInMsg")
+    assert command.value == "sat-1_mtbMomentumManagement.rwMotorTorqueOutMsg"  # the last of two subscriptions
+
+
+@pytest.mark.requires_basilisk
+def test_comms_pointing_records_its_two_guidance_chains_and_the_arbitrator():
+    """Template 19: the Sun-pointing axis and the boresight name the
+    comms_pointing fields; the arbitrator's power and access are FIELD;
+    mrpFeedback reads the arbitrator."""
+    service = _built("19_")
+    journal, sc_config = service.journal, service.scenario.spacecraft[0]
+    name = sc_config.name
+    _check_field_paths(journal)
+    boresight = journal.last(f"{name}_comms_locationPointing", "pHat_B")
+    assert boresight.detail == "spacecraft[0].comms_pointing.antenna_boresight_b"
+    station = journal.last(f"{name}_comms_locationPointing", "locationInMsg")
+    assert station.value == f"groundStation_{sc_config.comms_pointing.target_ground_station}.currentGroundStateOutMsg"
+    power = journal.last(f"{name}_commsPointing", "commsPowerW")
+    assert (power.value, power.unit) == (sc_config.comms_pointing.comms_power_w, "W")
+    assert power.module_class == "_CommsPointingArbitrator"
+    assert journal.last(f"{name}_commsPointing", "accessInMsg").value.endswith(".accessOutMsgs[0]")
+    assert journal.last(f"{name}_mrpFeedback", "guidInMsg").value == f"{name}_commsPointing.attGuidOutMsg"
+
+
+@pytest.mark.requires_basilisk
+def test_a_build_without_the_journal_makes_no_flight_software_entries(monkeypatch):
+    """Templates 12, 13, 14, 19 and 41 build without calling a helper of
+    the flight software's journal when it is off."""
+    from spacemissionstudio.engine import fsw, service as service_module
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("a journal helper ran with the journal off")
+
+    for name in ("_journal_nav", "_journal_tracking_error", "_journal_guidance", "_journal_css_estimation",
+                 "_journal_comms_pointing", "_journal_mrp_feedback", "_journal_rw_motor_torque",
+                 "_journal_force_mapping", "_journal_schmitt", "_journal_momentum_management", "_journal_dumping",
+                 "_journal_desat_tam", "_journal_mtb_management"):
+        monkeypatch.setattr(fsw, name, refuse)
+    for name in ("_fsw_links", "_comms_sun_paths"):
+        monkeypatch.setattr(service_module, name, refuse)
+    for prefix in ("11_", "12_", "13_", "14_", "19_", "41_"):
+        service = _built(prefix, journal=False)
+        assert service.journal is build_journal.OFF and len(service.journal) == 0
