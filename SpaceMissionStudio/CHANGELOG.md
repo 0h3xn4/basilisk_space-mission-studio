@@ -12,6 +12,13 @@ fixes bugs.
 
 ### Changed
 
+- **The field-usage map** (TR-R2-19, for developers).
+  `scripts/build_field_usage.py` builds each template with the build
+  journal and writes `schema/field_usage.json`: for each scenario field,
+  the module attributes it sets (class, attribute, unit, the fields it
+  sets them with, and the templates). `schema.fields.used_by` reads it
+  for the Inspector. A test keeps the file current. No computed value
+  changes.
 - **The build journal records the environment and the forces**
   (TR-R2-05, for developers). SPICE and its kernels, the mid-step
   orientation, the eclipse, wind, space-weather and atmosphere models,
