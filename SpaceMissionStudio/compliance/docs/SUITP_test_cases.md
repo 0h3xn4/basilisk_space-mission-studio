@@ -3234,7 +3234,7 @@ Levels: *unit* runs without Basilisk or Qt; *integration* runs a Basilisk simula
 | `test_pipeline_dot_has_an_edge_for_each_connection` | ``pipeline_export.dot`` of a record made by hand (no Basilisk): one edge for each connection, one dashed edge for each input without a source module, a cluster only for a spacecraft, and quotes and backslashes in names e | - | unit |
 | `test_pipeline_refuses_an_unknown_format_and_an_invalid_scenario` | ``--format`` takes text, json or dot (usage error, 2); an invalid scenario file exits 1, as ``validate`` and ``run`` do. | - | unit |
 | `test_pipeline_without_basilisk_reports_clear_error` | Without Basilisk, pipeline exits 2 saying Basilisk is not installed. | - | unit |
-| `test_a_run_writes_pipeline_json_and_logs_the_build_summary` | ``run --out-dir`` writes ``pipeline.json`` beside ``trace.json``: the record of ``pipeline --format json`` without the journal (a normal run keeps none, TR-4). | - | integration |
+| `test_a_run_writes_pipeline_json_and_logs_the_build_summary` | ``run --out-dir`` writes ``pipeline.json`` beside ``trace.json``: the record of ``pipeline --format json``. | - | integration |
 
 ### `tests/test_cli_roe.py`
 

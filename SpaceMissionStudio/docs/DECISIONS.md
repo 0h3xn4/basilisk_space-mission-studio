@@ -10579,7 +10579,9 @@ Design `docs/developer/transparency-design.md` section R2.
   unresolved inputs as dashed edges from "(no module)"); Graphviz is not
   needed. `run --out-dir` and `monte-carlo --case --out-dir` write
   `pipeline.json` from `ResultSet.pipeline`; a long run keeps its first
-  segment's record; the app's saved runs do not keep it yet.
+  segment's record; the app's saved runs do not keep it yet. The
+  command-line run and the API run keep the build journal since TR-99
+  (the lineage's `configured_by`), so their `pipeline.json` holds it.
   `initialize()` logs a one-line build summary at its end, at INFO,
   from the snapshot the results read later, so the graph is still read
   once a run; a Monte Carlo case logs it at DEBUG. Basilisk lists the
