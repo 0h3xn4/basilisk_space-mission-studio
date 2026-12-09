@@ -26,7 +26,6 @@ the line of sight, the names a screen reader says, both themes, the
 import copy
 import json
 import sys
-import time
 from pathlib import Path
 
 import pytest
@@ -34,6 +33,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import budgets_fixtures as fx  # noqa: E402
+from timing import best_of  # noqa: E402
 
 pytestmark = pytest.mark.requires_gui
 
@@ -461,8 +461,8 @@ def test_the_page_shows_a_large_budget_in_steps_under_50_ms(window, qtbot):
     time). The tables are filled in one event and the result is computed
     in the next; each takes under 50 ms, the best of five (about 15 and
     12 ms on the development machine), so a busy test machine does not
-    decide it, as for the Monte Carlo plots. On CI's Linux runner the
-    median of five was 52.5 and 54.5 ms twice on 2026-11-24/25, with
+    decide it (``timing.best_of``, decision TEST-1). On CI's Linux runner
+    the median of five was 52.5 and 54.5 ms twice on 2026-11-24/25, with
     single steps from 23 to 61 ms on the same code."""
     from spacemissionstudio.engine import pointing_budget
     from spacemissionstudio.schema.budgets import POINTING_INDICES
@@ -479,22 +479,22 @@ def test_the_page_shows_a_large_budget_in_steps_under_50_ms(window, qtbot):
         for k in range(30)]
     sc = fx.scenario(dict(fx.section(), pointing=pointing)).spacecraft[0]
     page = _page(window)
-    tables, results = [], []
-    for _ in range(5):
+
+    def afresh():
         pointing_budget.relative_share.cache_clear()  # each time from nothing
         page._computed_for = (object(), None, None)
         page.spacecraft_name = ""  # shown afresh: the tables too
-        start = time.perf_counter()
-        page.set_spacecraft(sc, None, False)
-        tables.append(time.perf_counter() - start)
+
+    def computed_next():
         assert page._compute_timer.isActive() and page.budget is None
         page._compute_timer.stop()
-        start = time.perf_counter()
-        page._compute()
-        results.append(time.perf_counter() - start)
+
+    tables = best_of(lambda: page.set_spacecraft(sc, None, False), runs=5, before=afresh,  # [s]
+                     after=computed_next)
+    results = best_of(page._compute, runs=5, before=pointing_budget.relative_share.cache_clear)  # [s]
     assert page.results_table.row_count() == 12 and page.contributors_table.model.rowCount() == 30
-    assert min(tables) < 0.050, tables
-    assert min(results) < 0.050, results
+    assert tables < 0.050, f"the best of 5: {1000.0 * tables:.1f} ms"  # [s] design rule 6
+    assert results < 0.050, f"the best of 5: {1000.0 * results:.1f} ms"  # [s] design rule 6
 
 
 def test_the_time_between_attitude_fixes_goes_into_the_scenario_and_gives_a_gyroscope_its_angle(unopened, tmp_path):
@@ -549,7 +549,9 @@ def test_the_errors_measured_from_the_last_run_stand_beside_the_budget(window, q
     budget's value (29.6 and 34.48 arcsec) and the measured absolute
     error at 0.95 (95 arcsec), not met against 30 and 20; each status is
     an icon and a word, its notes in the tooltip; it takes well under
-    50 ms on the GUI thread. A run without the series: "not measured"."""
+    50 ms on the GUI thread (the best of three, ``timing.best_of``,
+    decision TEST-1: 52.5 ms once on the Windows runner). A run without
+    the series: "not measured"."""
     from PySide6.QtCore import Qt
 
     page = _page(window)
@@ -559,10 +561,12 @@ def test_the_errors_measured_from_the_last_run_stand_beside_the_budget(window, q
     assert page.measured_label.text() == "Measured from the last run"
 
     sc = window.scenario_editor.draft_scenario().spacecraft[0].name
-    started = time.perf_counter()
-    page.set_last_run(_run_with_errors(sc, range(1, 101)), "Run 4")
-    page._compute()
-    assert time.perf_counter() - started < 0.05  # [s] design rule 6
+    def measure():
+        page.set_last_run(_run_with_errors(sc, range(1, 101)), "Run 4")
+        page._compute()
+
+    took = best_of(measure)  # [s] the same run each time
+    assert took < 0.05, f"the best of 3: {1000.0 * took:.1f} ms"  # [s] design rule 6
     assert page.measured_label.text() == f"Measured from Run 4 ({sc}.plan.pointing_error_deg)"
     texts = [[table.model.text(r, c) for c in range(table.column_count())] for r in range(table.row_count())]
     assert [row[0] for row in texts] == ["APE x", "APE cone"]
