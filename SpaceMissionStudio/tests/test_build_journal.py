@@ -1265,6 +1265,35 @@ def _sys_model_class():
     return sysModel.SysModel
 
 
+def _write_where(fd: int, key: str, path: str) -> None:
+    """Write ``key`` and ``path`` at the start of the child's ``where``
+    file (descriptor ``fd``), padded to 2048 bytes. ``os.lseek`` and
+    ``os.write``, not ``os.pwrite``: Windows has no ``os.pwrite``."""
+    import os
+
+    os.lseek(fd, 0, os.SEEK_SET)
+    os.write(fd, f"{key}\n{path}\n".ljust(2048).encode())
+
+
+def _read_where(data: bytes) -> tuple[str, str] | None:
+    """The key and path that :func:`_write_where` wrote; None when the
+    child wrote none (it stopped before its first read)."""
+    lines = data.decode().split("\n")
+    if len(lines) < 2 or not lines[0].strip():
+        return None
+    return lines[0], lines[1]
+
+
+def _crashed(returncode: int, platform: str) -> bool:
+    """True when the child's exit code means a crash, not a Python error
+    (1): a signal on POSIX (a negative code); on Windows an NTSTATUS
+    exception code (0xC0000000 and above, for example 0xC0000005, an
+    access violation) or 3, the code of ``abort()``."""
+    if platform == "win32":
+        return returncode == 3 or returncode >= 0xC0000000
+    return returncode < 0
+
+
 def _coverage_child() -> None:
     """The child process: read the spec (JSON) from stdin and print one
     JSON line per class (mode ``fresh``) or per template (mode
@@ -1276,7 +1305,7 @@ def _coverage_child() -> None:
 
     spec = json.loads(sys.stdin.read())
     skip = {tuple(entry) for entry in spec["skip"]}
-    where = os.open(spec["where"], os.O_WRONLY)
+    where = os.open(spec["where"], os.O_WRONLY | getattr(os, "O_BINARY", 0))  # Windows: no "\n" to "\r\n"
     # The JSON lines get their own copy of the output; the output itself
     # goes to stderr. Basilisk's C code writes to it too ("swig/python
     # detected a memory leak ..."), through a buffer that can flush in the
@@ -1286,7 +1315,7 @@ def _coverage_child() -> None:
 
     def guard_for(key: str):
         def guard(path: str) -> bool:
-            os.pwrite(where, f"{key}\n{path}\n".ljust(2048).encode(), 0)
+            _write_where(where, key, path)
             return (key, path) in skip
         return guard
 
@@ -1373,8 +1402,10 @@ def _in_child(mode: str, spec: dict, tmp_path, skip: list) -> list:
         if child.returncode == 0:
             assert not todo, child.stderr[-3000:]
             return done
-        key, path = where.read_bytes().decode().split("\n")[:2]
-        assert child.returncode < 0 and [key, path] not in skip, (
+        found = _read_where(where.read_bytes())
+        assert found is not None, f"the coverage child failed ({child.returncode}):\n{child.stderr[-3000:]}"
+        key, path = found
+        assert _crashed(child.returncode, sys.platform) and [key, path] not in skip, (
             f"the coverage child stopped ({child.returncode}) at {key} {path}:\n{child.stderr[-3000:]}")
         skip.append([key, path])
     raise AssertionError("the coverage child stopped 200 times")
@@ -1544,3 +1575,27 @@ def test_every_attribute_that_a_template_s_build_sets_has_a_journal_entry(tmp_pa
                if not row["template"].startswith(tuple(_REPORT_ONLY))]
     assert not missing, f"{len(missing)} attribute(s) set without a journal entry:\n" + "\n".join(missing) + (
         "\n\n" + report)
+
+
+def test_the_coverage_child_s_position_and_crash_work_on_each_platform(tmp_path, monkeypatch):
+    """The coverage child writes its position without ``os.pwrite``, which
+    Windows does not have, in binary mode, and the parent reads it back; a
+    blank file reads as None (the child stopped before its first read).
+    A crash is a negative code on POSIX and an NTSTATUS code or 3 on
+    Windows; a Python error (1) is never a crash."""
+    import os
+
+    where = tmp_path / "where.txt"
+    where.write_bytes(b" " * 2048)
+    assert _read_where(where.read_bytes()) is None
+    monkeypatch.delattr(os, "pwrite", raising=False)
+    fd = os.open(where, os.O_WRONLY | getattr(os, "O_BINARY", 0))
+    try:
+        _write_where(fd, "sat-1", "hub.mHub")
+        _write_where(fd, "sat-1", "hub.IHubPntBc_B")  # a later read overwrites the first
+    finally:
+        os.close(fd)
+    assert len(where.read_bytes()) == 2048
+    assert _read_where(where.read_bytes()) == ("sat-1", "hub.IHubPntBc_B")
+    assert _crashed(-11, "linux") and not _crashed(1, "linux") and not _crashed(3, "linux")
+    assert _crashed(0xC0000005, "win32") and _crashed(3, "win32") and not _crashed(1, "win32")
