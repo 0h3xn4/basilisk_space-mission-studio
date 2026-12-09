@@ -7,9 +7,12 @@ pattern of the user-interface overhaul plan
 no production code, no schema change and no dependency. Phase 2 starts
 only after the owner approves this design in writing.
 
-**Status:** waiting for the owner's decision (section 14). Two findings
-stop the plan as the brief wrote it. Read section 0 first. Section 0.1
-records three owner decisions that came after the brief (2026-12-09).
+**Status: parked by the owner on 2026-12-09. Phase 1 finished; Phase 2
+not approved and not started. The questions of section 14 are open.**
+
+Two findings stop the plan as the brief wrote it. Read section 0 first.
+Section 0.1 records three owner decisions that came after the brief
+(2026-12-09).
 
 **Contents**
 
@@ -32,6 +35,10 @@ records three owner decisions that came after the brief (2026-12-09).
 16. [What was not verified](#16-what-was-not-verified)
 
 ## 0. Summary for the gate
+
+**Status: parked by the owner on 2026-12-09.** Phase 1 finished; Phase
+2 not approved and not started. The questions of section 14 are open.
+The backlog keeps the feature under "Later" (`BACKLOG.md`).
 
 **Recommendation.** Add NEPTUNE through a thin Fortran wrapper with C
 bindings, built by SMS against the unmodified NEPTUNE library. Load the

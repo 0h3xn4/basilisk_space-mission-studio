@@ -771,6 +771,22 @@ owner has answered the plan's open questions.
   release"), and the PDFs are in the repository, in `docs/pdf/`
   (decisions PDF-20 to PDF-23).
 
+- **NEPTUNE as a second orbit propagator: parked by the owner on
+  2026-12-09.** Phase 1 is finished; Phase 2 is not approved and not
+  started. The design is in `docs/neptune/NEPTUNE_PLAN.md`: the
+  recommendation, the measurements, the milestones M0 to M6 and the
+  open questions Q1 to Q17. The prototype code is on the branch
+  `scratch/neptune-prototype` (never merged).
+
+  The owner decisions OD-1 to OD-3 are taken. NEPTUNE ships precompiled
+  in every distribution. SMS moves to platform wheels with NEPTUNE
+  inside. The source is the owner's fork at `9c4b4ca`. Two blockers come
+  before any code:
+  - the worker process (Q1): a Fortran `stop` ends the whole process, so
+    NEPTUNE cannot run in the GUI process;
+  - the licences that could not be determined (Q2 to Q4, plan section
+    10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
+
 ## Done
 
 - **TR-R2-09: Journal coverage.** Done on `feat/r2-batch-3`
