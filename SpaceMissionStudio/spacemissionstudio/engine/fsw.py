@@ -2208,6 +2208,8 @@ _RW_JOURNAL = (
     ("mass", (), "kg", ""),
     ("U_s", (), "kg*m", ""),
     ("U_d", (), "kg*m^2", ""),
+    ("w2Hat0_B", ("gsHat_B",), "", "rwFactory: a unit vector normal to gsHat_B"),
+    ("w3Hat0_B", ("gsHat_B",), "", "rwFactory: gsHat_B times w2Hat0_B"),
 )
 
 # rwFactory's switches: (the switch, its default, the value it gives when off).
@@ -2333,6 +2335,8 @@ def _journal_fuel_tank(tank, tank_model, thruster_effector, sc_object, block: st
     # A method that adds more each call: one entry per call (engine.build_journal).
     record(tank, "addThrusterSet", thruster_effector.ModelTag, build_journal.ENGINE_DEFAULT,
            "engine.fsw: the thrusters take their propellant from this tank")
+    record(thruster_effector, "fuelMass", thruster_effector.fuelMass, field_kind,
+           f"{block}.propellant_mass_kg (fuelTank.addThrusterSet gives the thrusters the tank's propellant)", "kg")
     record(tank, "addStateEffector", sc_object.ModelTag, build_journal.ENGINE_DEFAULT,
            "engine.fsw: the tank is part of the spacecraft")
 

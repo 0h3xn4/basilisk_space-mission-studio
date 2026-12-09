@@ -69,7 +69,7 @@ each module, and each power sink that they give the battery.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 
 import numpy as np
 from Basilisk.architecture import messaging, sysModel
@@ -399,6 +399,16 @@ def _journal_gate(gate, sc_config, sc_index: int, stations, access_links: dict) 
            unit="dB")
     record(gate, "atmosphericLoss", None if gate.atmosphericLoss is None else "ITU-R P.676 or a plugin's model",
            build_journal.PARAMETER, "link.atmospheric_loss")
+    record(gate, "rfLink", None if gate.rfLink is None else asdict(gate.rfLink), build_journal.FIELD,
+           f"{at}.rf_link (the gate takes the pointing loss from the antenna in the run)")
+    if any(latitude is not None for latitude in gate.stationLatitudes):
+        record(gate, "stationLatitudes", [None if latitude is None else [float(v) for v in latitude]
+                                          for latitude in gate.stationLatitudes], build_journal.FIELD,
+               ", ".join(f"ground_stations[{k}].latitude_deg, ground_stations[{k}].altitude_m"
+                         for k in range(len(stations))) + " (geocentric and geodetic latitude of each station)",
+               unit="rad")
+    record(gate, "logThinner.intervalS", gate.logThinner.intervalS, build_journal.FIELD,
+           "sim_settings.record_interval_s (0: every step)", unit="s")
     if gate.boresightB is None:
         record(gate, "boresightB", None, build_journal.ENGINE_DEFAULT, "engine.data_handling: perfect pointing")
     else:
@@ -467,6 +477,8 @@ def _journal_data_handling(at: str, config: DataHandlingConfig, storage, nodes: 
            ", ".join(f"{block}.instruments[{k}].data_rate_bps" for k in range(len(names))), unit="bit/s")
     record(ledger, "transmitterPowerW", ledger.transmitterPowerW, field_kind, f"{block}.transmitter_power_w",
            unit="W")
+    record(ledger, "logThinner.intervalS", ledger.logThinner.intervalS, field_kind,
+           "sim_settings.record_interval_s (0: every step)", unit="s")
 
 
 def _journal_sinks(at: str, config: DataHandlingConfig, battery, tag: str, device_status: dict,

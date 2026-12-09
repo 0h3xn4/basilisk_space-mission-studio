@@ -117,6 +117,7 @@ estimated decay of ``a da`` and the part of it the guidance compensates
 from __future__ import annotations
 
 import copy
+import dataclasses
 import math
 
 import numpy as np
@@ -880,6 +881,8 @@ def _journal(controller, law, navs: list, station_keeping, chief_sc_object, foll
            f"{block}.targets (each target's start_day, day to s)", "s")
     record(controller, "schedule.targets_m", [[float(v) for v in target] for target in schedule.targets_m],
            field_kind, f"{block}.targets (each target's roe_m: a times da, dlambda, dex, dey, dix, diy)", "m")
+    record(controller, "config", dataclasses.asdict(config), field_kind,
+           f"{block} (the controller keeps the block and reads it at each step)")
     for name, unit in _LAW_FIELDS[config.control_law]:
         record(controller, f"config.{name}", getattr(config, name), field_kind, f"{block}.{name}", unit)
     record(controller, "estimateDrag", controller.estimateDrag, field_kind,

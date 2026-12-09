@@ -419,6 +419,8 @@ def _journal_gravity_bodies(grav_bodies: dict, gravity, small_body) -> None:
             source, detail = build_journal.BASILISK_DEFAULT, f"simIncludeGravBody.gravBodyFactory: {name}"
         build_journal.record(tag, "mu", body.mu, source, detail, unit="m^3/s^2")
         build_journal.record(tag, "radEquator", body.radEquator, source, detail, unit="m")
+        build_journal.record(tag, "displayName", body.displayName, build_journal.BASILISK_DEFAULT,
+                             f"simIncludeGravBody.gravBodyFactory: {name} (the name in Vizard)")
         if central:
             build_journal.record(tag, "isCentralBody", True, build_journal.FIELD, path)
         else:
@@ -443,6 +445,10 @@ def _journal_spice(spice_object, planet_names, spice_time_string: str) -> None:
            "gravity.central_body, gravity.third_body_perturbers (gravBodyFactory.createSpiceInterface)")
     record(spice_object, "loadSpiceKernel", [getattr(kernel, "value", str(kernel)) for kernel in kernels.DEFAULT_KERNELS],
            build_journal.ENGINE_DEFAULT, "engine.kernels.DEFAULT_KERNELS (from the kernel cache, never downloaded)")
+    record(spice_object, "SPICEDataPath", spice_object.SPICEDataPath, build_journal.ENGINE_DEFAULT,
+           "engine.kernels.build_spice_interface: the folder of the kernel cache")
+    record(spice_object, "SPICELoaded", bool(spice_object.SPICELoaded), build_journal.BASILISK_DEFAULT,
+           "SpiceInterface sets it when loadSpiceKernel loads the kernels")
     record(spice_object, "epochInMsg", "gravBodyFactory.epochMsg", build_journal.FIELD,
            "epoch_utc (the epoch message of gravBodyFactory.createSpiceInterface)")
 
@@ -534,6 +540,7 @@ def _journal_drag(drag_effector, index: int, sc_config, density_link: str, wind_
         def each(name: str) -> str:
             return ", ".join(f"{at}.facets[{k}].{name}" for k in range(len(facets)))
 
+        record(drag_effector, "numFacets", len(facets), build_journal.FIELD, f"{at}.facets (their count, addFacet)")
         record(drag_effector, "scGeometry.facetAreas", [float(facet.area_m2) for facet in facets],
                build_journal.FIELD, each("area_m2"), unit="m^2")
         record(drag_effector, "scGeometry.facetCoeffs", [float(facet.drag_coeff) for facet in facets],
@@ -611,6 +618,31 @@ def _journal_drag_inputs(atmo_module, wind_model, proxy, sc_object, index: int, 
                          "engine.geodetic_atmosphere)")
     build_journal.record(wind_model, f"scStateInMsgs[{drag_index}]", f"{sc_object.ModelTag}.scStateOutMsg",
                          build_journal.FIELD, detail)
+    build_journal.record(proxy, "sphere_radius_m", proxy.sphere_radius_m, build_journal.ENGINE_DEFAULT,
+                         f"engine.service: the planetRadius of {atmo_module.ModelTag} (the sphere of its altitude)",
+                         unit="m")
+
+
+def _journal_disturbance_recorder(recorder, index: int, sc_config) -> None:
+    """Record in the build journal what the build set on the disturbance
+    torque recorder of the ``index``-th spacecraft (model analyses). Its
+    inertia and centre of mass are the hub's: the entries take the hub's
+    sources."""
+    record = build_journal.record
+    at = f"spacecraft[{index}]"
+    record(recorder, "mu", recorder.mu, build_journal.FIELD, orbit_maintenance.MU_DETAIL, unit="m^3/s^2")
+    for attribute, hub_attribute, value, unit in (("inertia", "hub.IHubPntBc_B", recorder.inertia, "kg*m^2"),
+                                                  ("rC", "hub.r_BcB_B", recorder.rC, "m")):
+        hub = build_journal.active().last(sc_config.name, hub_attribute)
+        source, detail = (hub.source, hub.detail) if hub is not None else (build_journal.ENGINE_DEFAULT, "")
+        record(recorder, attribute, value, source, f"{detail} (the hub's {hub_attribute})", unit=unit)
+    record(recorder, "dipole", recorder.dipole, build_journal.FIELD, f"{at}.model_analyses.residual_dipole_a_m2",
+           unit="A*m^2")
+    record(recorder, "effectors", {source: getattr(effector, "ModelTag", None)
+                                   for source, effector in recorder.effectors.items()},
+           build_journal.ENGINE_DEFAULT, "engine.service: the spacecraft's drag and radiation-pressure effectors")
+    record(recorder, "logThinner.intervalS", recorder.logThinner.intervalS, build_journal.FIELD,
+           "sim_settings.record_interval_s (0: every step)", unit="s")
 
 
 def _journal_power(panel, bus_sink, battery, index: int, power_config, sc_object, sun_link: str,
@@ -721,6 +753,8 @@ def _journal_magnetic_field(field_model, central_link: str) -> None:
     model_epoch = environment_models.wmm_model_epoch(path)  # [yr]
     record(field_model, "configureWMMFile", path, build_journal.ENGINE_DEFAULT,
            f"engine.kernels: Basilisk's support file {Path(path).name} (model epoch {model_epoch})")
+    record(field_model, "wmmDataFullPath", path, build_journal.ENGINE_DEFAULT,
+           "engine.fsw.build_magnetic_field_wmm: configureWMMFile sets it")
     record(field_model, "planetRadius", field_model.planetRadius, build_journal.ENGINE_DEFAULT,
            "engine.fsw.build_magnetic_field_wmm: the radEquator of the Earth's gravity body", unit="m")
     record(field_model, "planetPosInMsg", central_link, build_journal.ENGINE_DEFAULT,
@@ -2063,6 +2097,8 @@ class SimulationService:
                     f"{sc_config.name}Disturbances", sc_object, mu, central_body_state_out_msg,
                     handle.drag_effector, handle.srp_effector, field_msg,
                     sc_config.model_analyses.residual_dipole_a_m2, scenario.sim_settings.record_interval_s)
+                if build_journal.enabled():
+                    _journal_disturbance_recorder(handle.disturbance_recorder, sc_index, sc_config)
                 self.scSim.AddModelToTask(dyn_task_name, handle.disturbance_recorder, disturbance_recorder.PRIORITY)
 
             if sc_config.actuators and sc_config.fsw_mode is None:
@@ -2456,14 +2492,15 @@ class SimulationService:
         # Basilisk's pixelLineConverter and relativeODuKF on a task of
         # their own at the measurement interval. Scenario.validate()
         # guarantees a central body those two know and the Sun in the run.
-        for sc_config in scenario.spacecraft:
+        for sc_index, sc_config in enumerate(scenario.spacecraft):
             if sc_config.optical_navigation is None:
                 continue
             handle = self._handles[sc_config.name]
             handle.optical_navigation = optical_navigation.build_optical_navigation(
                 self.scSim, dyn_process, sc_config.name, handle.sc_object, self._sun_state_out_msg,
                 sc_config.optical_navigation, gravity.central_body,
-                ideal_pointing=scenario.simulation_mode == "orbit_only", scenario=scenario)
+                ideal_pointing=scenario.simulation_mode == "orbit_only", scenario=scenario, sc_index=sc_index,
+                sun_link=_spice_link(body_names, "sun") if self._sun_state_out_msg is not None else None)
 
         # Landmark navigation (engine.landmark_navigation): Basilisk's
         # pinholeCamera and the tool's filter on a task of their own.
@@ -2579,6 +2616,10 @@ class SimulationService:
                                handle.plan_executor.arbitrator if handle.plan_executor is not None else None):
                 if controller is not None:
                     controller.logThinner.intervalS = sim_settings.record_interval_s
+                    if build_journal.enabled():
+                        build_journal.record(controller, "logThinner.intervalS", controller.logThinner.intervalS,
+                                             build_journal.FIELD, "sim_settings.record_interval_s (0: every step)",
+                                             unit="s")
 
         self.dyn_task_name = dyn_task_name
         if initialize:
