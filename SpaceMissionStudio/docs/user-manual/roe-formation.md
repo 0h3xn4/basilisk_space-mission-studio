@@ -158,7 +158,7 @@ different from that of its chief.
   corrects the drag by feedback.
 - A follower cannot have both an ROE formation and phasing keeping.
 
-**More detail:** User Manual section 6,
+**More detail:** User Manual chapter 13,
 [Formations in relative orbital elements](../../USER_MANUAL.md#formations-in-relative-orbital-elements).
 
 ---

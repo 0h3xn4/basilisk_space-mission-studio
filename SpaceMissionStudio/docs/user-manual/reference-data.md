@@ -154,8 +154,8 @@ On the command line: `spacemissionstudio earth-orientation --rollback`.
 | ITU-R P.676-13 Part 1 | Downloads and imports: `~/.cache/SpaceMissionStudio/itu_p676/`. The installers do not include it. Get it with **Download...** or `gaseous-attenuation --fetch` |
 | Eros ephemeris | `~/.cache/SpaceMissionStudio/small_bodies/`. The shape model goes in Basilisk's cache, with the support data |
 
-**More detail:** User Manual section 7, the **Reference data** paragraph
-of [Reading the results](../../USER_MANUAL.md#7-reading-the-results).
+**More detail:** User Manual chapter 2,
+[Fetch or update the reference data](../../USER_MANUAL.md#fetch-or-update-the-reference-data).
 
 ---
 

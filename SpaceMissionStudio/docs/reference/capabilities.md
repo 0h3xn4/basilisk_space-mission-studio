@@ -147,7 +147,7 @@ Deployed solar arrays can be flexible (`SpacecraftConfig.solar_arrays`).
 Each array is a panel on a spring-damper hinge
 (`hingedRigidBodyStateEffector`). Its motion acts back on the attitude.
 Its cells feed the power budget at the deflected attitude of the panel.
-See template 27 and the User Manual, section 6.
+See template 27 and the User Manual, chapter 12.
 
 ### 3D spacecraft models
 
@@ -398,7 +398,7 @@ The project has these parts:
 The export of each attitude template builds and reproduces the flight
 software of the simulation exactly (GCC and Clang, Linux). The scenario
 records each export. It flags the export as stale when the
-flight-software settings change. See the User Manual, section 6,
+flight-software settings change. See the User Manual, chapter 16,
 "Exporting the flight software".
 
 ### Software in the loop
@@ -417,7 +417,7 @@ flight-software program in lock-step (`spacemissionstudio.sil`):
 - The exported flight software in the loop reproduces the normal run bit
   for bit.
 
-See the User Manual, section 6, "Running the flight software in the
+See the User Manual, chapter 16, "Running the flight software in the
 loop".
 
 ### Mission planning
@@ -452,7 +452,7 @@ and shows their output.
 - **Onboard data handling:** instruments fill a memory, and a
   transmitter empties it while the link to a station is closed. The gain
   pattern of a patch antenna applies to the real attitude (template 26,
-  User Manual section 6).
+  User Manual chapter 14).
 - **Monte Carlo batches** (`Basilisk.utilities.MonteCarlo`). They
   disperse the dry mass, attitude, orbital elements, inertia, body rate,
   and the drag and SRP coefficients.

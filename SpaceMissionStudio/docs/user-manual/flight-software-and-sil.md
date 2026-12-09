@@ -103,7 +103,7 @@ CI.
 - The link is a Unix-domain socket on Linux, and TCP on 127.0.0.1 on
   Windows.
 
-**More detail:** User Manual section 6,
+**More detail:** User Manual chapter 16,
 [Exporting the flight software](../../USER_MANUAL.md#exporting-the-flight-software) and
 [Running the flight software in the loop](../../USER_MANUAL.md#running-the-flight-software-in-the-loop).
 
