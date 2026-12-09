@@ -1,11 +1,11 @@
 # SpaceMissionStudio: Software Release Document (SRelD)
 
 DRD: ECSS-E-ST-40C Annex G
-Document: SMS-SRelD, issue 72, 2026-12-09. Remediation R14.
+Document: SMS-SRelD, issue 73, 2026-12-09. Remediation R14.
 
-**Status:** release **2.24.0**, prepared 2026-12-09, not yet
-published. It is to be tagged with the tag workflow after its release
-pull request is merged. 2.24.0 is a minor release: it adds features.
+**Status:** release **2.24.0**, published 2026-12-09 (11:34 UTC),
+tagged 2026-12-09 (08:45 UTC). 2.24.0 is a minor release: it adds
+features.
 The scenario file stays at schema version 9, and a spacecraft's budgets
 section stays at its own version 3. The record of this release is in
 section 8, with those of the earlier releases. The change record lists
@@ -18,7 +18,7 @@ has the record of each.
 
 | Release | Published |
 |---|---|
-| 2.24.0 | Not yet (prepared 2026-12-09) |
+| 2.24.0 | 2026-12-09 (11:34 UTC) |
 | 2.23.0 | 2026-12-08 (23:08 UTC) |
 | 2.22.0 | 2026-12-08 (17:15 UTC) |
 | 2.21.0 | 2026-12-08 (01:42 UTC) |
@@ -82,7 +82,7 @@ be wrong, and how to use it.
 | Item | Value |
 |---|---|
 | Configuration item | SpaceMissionStudio (`SpaceMissionStudio/` in the repository) |
-| Baseline | `develop` after the 2.24.0 release pull request (the changes since the 2.23.0 tag: #392, the evidence of a crashed test worker on Windows CI; #394, the record of the 2.23.0 publication; #395, the K-44 result and the merge method; #396, the pipeline model; #397, the owners, the build journal recorder and the reader; #398, the journal of the dynamics and the gravity and the reader's C headers; from `develop` at `3f3fc3a`, the merge of #398, and the release's records), to be tagged `spacemissionstudio-v2.24.0` with the tag workflow. |
+| Baseline | `develop` after the 2.24.0 release pull request (the changes since the 2.23.0 tag: #392, the evidence of a crashed test worker on Windows CI; #394, the record of the 2.23.0 publication; #395, the K-44 result and the merge method; #396, the pipeline model; #397, the owners, the build journal recorder and the reader; #398, the journal of the dynamics and the gravity and the reader's C headers; from `develop` at `3f3fc3a`, the merge of #398, and the release's records), tagged `spacemissionstudio-v2.24.0` on `12cc900` (`12cc9007aaf81ac4bca3b1eebc01f86261b54f94`), the merge of #399, by the tag workflow on 2026-12-09. |
 |  | Previous release: 2.23.0, commit `995e703` (`995e70395d3945aaf4ceabf33611a583eb7a5627`), tagged `spacemissionstudio-v2.23.0`. |
 | Reused software baseline | Basilisk 2.12.0 (PyPI), numpy, sgp4, pyerfa, PySide6, plotly (RD3); the tested versions are pinned in `packaging/constraints.txt`. |
 |  | Bundled with the GUI as files, not packages: Inter 4.1 and JetBrains Mono 2.304 (SIL OFL 1.1), 47 Lucide icons from lucide-static 1.52.0 (ISC), and for the 3D View three.js 0.187.0 (MIT, one bundle built from the pinned npm packages) and resized copies of NASA's Blue Marble (also under the 2D map and in the app icon) and Deep Star Maps 2020 (public domain), with versions, sources and checksums in `docs/THIRD_PARTY_ASSETS.md`. |
@@ -92,7 +92,7 @@ be wrong, and how to use it.
 | Documentation | SUM and `USER_MANUAL.md`; the documents in `compliance/docs/` |
 | Basilisk framework | No Basilisk source, module or test changed. |
 |  | Since 2.23.0 these files changed outside `SpaceMissionStudio/` (`git diff --name-only 995e703`): `.github/workflows/spacemissionstudio.yml`, whose Windows job keeps the order of the tests, faulthandler's output and Windows Error Reporting's dumps of a crashed test worker (#392, decisions K44-1 to K44-3; the step changes no result); and the front-page `README.md`, whose version badge and Version line the record of the 2.23.0 publication (#394) set to 2.23.0. |
-|  | The 2.24.0 release pull request changes no file outside `SpaceMissionStudio/`. The record of the 2.24.0 publication sets the front-page `README.md`'s version badge and Version line to 2.24.0, which the owner allows. |
+|  | The 2.24.0 release pull request changed no file outside `SpaceMissionStudio/`. The record of the 2.24.0 publication sets the front-page `README.md`'s version badge and Version line to 2.24.0, which the owner allows. |
 |  | 2.24.0 adds Basilisk interfaces that only read, and no run changes. The pipeline snapshot, which the service takes once per run when the results are first read, reads more keys of the same connection graph (`GetMessageConnectionGraph`: the process and task priorities, the input messages, each message's payload type, the unresolved inputs). It also gives each module its Python class from the module objects that `AddModelToTask` keeps, in `SimBaseClass.TaskList[...].TaskModels` and `TaskModelPriorities` (`engine/pipeline.py`, TR-86). |
 |  | The reader (`pipeline.read_attributes`, `pipeline.read_payload`; no page of the app calls it yet) reads a module's public attributes. It reads a message's payload with its `read()` only when the message is linked, because a read links an unlinked output and some modules then write it; an input is read only when linked, and a C message through its `payloadPointer` (TR-89). It takes the C types and units from Basilisk's vendored C headers, through `fsw_export/cdecl.py`, which the flight software export already checks (TR-91). |
 |  | The build journal calls no Basilisk function: when it is on (`SimulationService(journal=True)`, off by default), it copies the values that the build sets on the hub, the integrator and the gravity bodies (`engine/build_journal.py`, TR-88, TR-90). |
@@ -182,6 +182,11 @@ spacemissionstudio-v2.23.0` (the tag, on `995e703`):
 - The full suite was not run locally for this release. CI runs it on
   the release pull request and on `develop`, on Linux and Windows, and
   it is the reference.
+
+CI on the tagged commit `12cc900` (run 48254240603) passed at the first
+attempt. The release workflow (run 48263954058) passed at the second
+attempt. At its first attempt, one GUI timing test failed on the Windows
+runner: 52.5 ms against its limit of 50 ms (section 8).
 
 Coverage was not measured again for this release.
 
@@ -531,12 +536,11 @@ The record of each release, newest first: what it holds, and how it was tagged a
 
 ### Release 2.24.0
 
-Prepared 2026-12-09, not yet published. It is to be tagged with the tag
-workflow after its release pull request is merged. 2.24.0 is a minor
-release: it adds features, for developers. It holds the work merged
-into `develop` since the 2.23.0 tag. This is the pull requests #392,
-#394, #395, #396, #397 and #398, and the release pull request's own
-records:
+Published 2026-12-09 (11:34 UTC), tagged 2026-12-09 (08:45 UTC). 2.24.0
+is a minor release: it adds features, for developers. It holds the work
+merged into `develop` since the 2.23.0 tag. This is the pull requests
+#392, #394, #395, #396, #397 and #398, and the release pull request's
+own records (#399):
 - **See the pipeline, the engine base of R2** (#396, #397, #398;
   TR-R2-01 to -04, -10 and -11; TR-86 to TR-91). The pipeline model
   with each module's class, rate, inputs, spacecraft and device; the
@@ -568,6 +572,105 @@ Since 2.23.0, two files changed outside `SpaceMissionStudio/`:
 `.github/workflows/spacemissionstudio.yml` (#392) and the front-page
 `README.md`, which the record of the 2.23.0 publication (#394) set to
 2.23.0. The record of this publication sets it to 2.24.0 (section 4).
+
+#### How 2.24.0 was tagged and published
+
+- The release pull request #399 was merged at 07:42:12 UTC on
+  2026-12-09 as `12cc900`. On its last head (`6627a52`), CI
+  ("SpaceMissionStudio", push, run 48241015900) passed: `changes`,
+  `test` and `platforms (windows-latest)`. The pull request's own run
+  of that workflow (run 48241021549) passed too.
+- Basilisk's "Pull Request" workflow (run 48241021515) failed only in
+  "Windows (MAX Python)", for the Basilisk framework test
+  `LambertInputValidation` (K-45, 1 test of 842). The owner's decision
+  allows this. Every other check passed. A comment on #399 gives this
+  result.
+- CI ("SpaceMissionStudio") on `develop`'s head `12cc900`
+  ([run 48254240603](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/48254240603)), ran from
+  07:42:14 to 08:44:01 UTC and passed at the first attempt. The
+  licences, installer and merge workflows on `12cc900` passed too.
+  Nothing else was merged into `develop` before the tag.
+- The tag workflow ([run 48263804215](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/48263804215)) ran from
+  08:44:51 to 08:45:48 UTC. It ran the release check on `12cc900` and
+  passed.
+- The tag workflow (github-actions) tagged `spacemissionstudio-v2.24.0`
+  (annotated, not signed, D-13; tag object `68571e3`,
+  `68571e3b9fd9acb6e2726b2c156cdb633709cbd8`) on commit `12cc900`
+  (`12cc9007aaf81ac4bca3b1eebc01f86261b54f94`) at 08:45:40 UTC on
+  2026-12-09, the day of the CHANGELOG heading.
+- The release workflow ([run 48263954058](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/48263954058))
+  needed two attempts:
+  - Attempt 1 (08:45:44 to 10:15:31 UTC) failed. Its job "tests /
+    platforms (windows-latest)" (08:46:31 to 10:15:30) failed one test
+    of 7261:
+    `tests/gui/test_budgets_pointing.py::test_the_errors_measured_from_the_last_run_stand_beside_the_budget`.
+    The page's update after a run took 52.5 ms, against the test's
+    limit of 50 ms on the GUI thread (design rule 6). 7203 tests
+    passed, and 57 were skipped. The other jobs that ran passed. The
+    attach job was skipped, so nothing was published.
+  - The same commit passed its Windows tests in CI run 48254240603. So
+    the failed jobs were run again, once. 2.16.0 had the same case: a
+    timing test of the same page took 52.5 ms against 50 ms on CI, and
+    the one re-run passed. 2.14.2 also needed a second attempt of the
+    release workflow, for a timing test of the 3D View.
+  - Attempt 2 (10:16:41 to 11:34:11 UTC) passed. The Windows tests
+    took 65 minutes 11 seconds (10:16:48 to 11:21:59), under their
+    limit of 150 minutes (#390). 7204 tests passed, and 57 were
+    skipped.
+- The run built, installed, checked and attached the 33 files. Then it
+  published the GitHub release "SpaceMissionStudio 2.24.0" at 11:34:08
+  UTC, not as a draft and not as a pre-release
+  (<https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.24.0>). The release was never
+  public without its files. Its notes are the CHANGELOG's 2.24.0
+  section, with the PDFs in the downloads table.
+- GitHub's SHA-256 digests:
+
+  | File | Size (bytes) | SHA-256 |
+  |---|---|---|
+  | `.deb` `spacemissionstudio_2.24.0_amd64.deb` | 441 676 760 | `81a7a1eb...a25b` |
+  | setup program `spacemissionstudio-2.24.0-setup.exe` | 387 667 540 | `1e5ad72a...5a1f` |
+  | wheel `spacemissionstudio-2.24.0-py3-none-any.whl` | 9 491 956 | `ab9c14a9...c4fe` |
+  | sdist `spacemissionstudio-2.24.0.tar.gz` | 9 886 861 | `fe85c69d...ed70` |
+  | the `.deb`'s bill of materials `spacemissionstudio_2.24.0_amd64.cdx.json` | 35 359 | `aa599527...40b8` |
+  | the setup program's `spacemissionstudio-2.24.0-setup.cdx.json` | 36 459 | `50e2e093...16b0` |
+  | `SHA256SUMS-linux` | 2 145 | `31eb7b1f...bc3a` |
+  | `SHA256SUMS-windows` | 209 | `ec4c3be6...7574` |
+  | the LGPL sources, the same as 2.23.0's: `qt-everywhere-src-6.11.2.tar.xz` | 1 019 661 552 | `6dcfbca2...6f33` |
+  | `pyside-setup-everywhere-src-6.11.2.tar.xz` | 18 053 248 | `cba47efb...fdf8` |
+  | `SHA256SUMS-sources` | 206 | `1301daba...e6f6` |
+  | PDF edition `SMS-CSD.pdf` | 237 135 | `bafc7fa2...eab6` |
+  | PDF edition `SMS-DEV.pdf` | 5 105 703 | `b38e6d0b...5385` |
+  | PDF edition `SMS-HOWTO.pdf` | 4 067 322 | `19e94961...ad8f` |
+  | PDF edition `SMS-ICD.pdf` | 1 957 213 | `ecafa31d...3816` |
+  | PDF edition `SMS-IOF.pdf` | 173 736 | `9128e876...6f90` |
+  | PDF edition `SMS-MMR.pdf` | 3 083 185 | `700b7c3d...f7ed` |
+  | PDF edition `SMS-REF.pdf` | 1 762 027 | `5e67e60f...d0d9` |
+  | PDF edition `SMS-SDD.pdf` | 1 832 611 | `420ce33f...0117` |
+  | PDF edition `SMS-SDP.pdf` | 247 304 | `d71a2e91...8d41` |
+  | PDF edition `SMS-SMP.pdf` | 210 341 | `5ca0c81c...632a` |
+  | PDF edition `SMS-SPAMR.pdf` | 155 143 | `f6a2d22a...4469` |
+  | PDF edition `SMS-SPAP.pdf` | 197 277 | `0b2094da...b14a` |
+  | PDF edition `SMS-SRF.pdf` | 252 540 | `e2923f4a...74f4` |
+  | PDF edition `SMS-SRS.pdf` | 444 759 | `381d47c8...5260` |
+  | PDF edition `SMS-SRelD.pdf` | 1 892 861 | `3ae083b6...c3d2` |
+  | PDF edition `SMS-SUITP.pdf` | 8 147 592 | `b654c2c8...4963` |
+  | PDF edition `SMS-SUM.pdf` | 325 129 | `f7262c3a...7c56` |
+  | PDF edition `SMS-SVR.pdf` | 212 584 | `e1b0efa2...2969` |
+  | PDF edition `SMS-SVS.pdf` | 319 225 | `506f4e7a...f55b` |
+  | PDF edition `SMS-SValP.pdf` | 193 561 | `dc5fe793...1f43` |
+  | PDF edition `SMS-SVerP.pdf` | 183 435 | `24bc0d81...4ca9` |
+  | PDF edition `SMS-UM.pdf` | 3 088 434 | `61ce1b10...de91` |
+
+- All 33 files were downloaded from the release into an empty folder.
+  Each size equals the size that GitHub gives, and each SHA-256 equals
+  GitHub's digest. `sha256sum -c` passed for `SHA256SUMS-linux` (26
+  files, the 22 PDFs among them), `SHA256SUMS-windows` (2) and
+  `SHA256SUMS-sources` (2). The release notes do not name the 3D vendor.
+- The 22 PDFs of the release are byte for byte the files of `docs/pdf/`
+  at the tag, and each cover shows 2.24.0.
+- The record of the publication also sets the front-page `README.md`'s
+  version badge and Version line to 2.24.0. The owner allows this
+  change outside `SpaceMissionStudio/`.
 
 ### Release 2.23.0
 
