@@ -10,6 +10,35 @@ fixes bugs.
 
 ## Unreleased
 
+### Changed
+
+- **The build journal records the environment and the forces**
+  (TR-R2-05, for developers). SPICE and its kernels, the mid-step
+  orientation, the eclipse, wind, space-weather and atmosphere models,
+  the WMM magnetic field, and the drag and SRP effectors are now in the
+  journal, each with its source and unit. A message link reads
+  `<tag>.<message>`; a spacecraft added to a shared model is the input
+  with its index. No computed value changes.
+- **The build journal records power, data handling and links**
+  (TR-R2-06, for developers). The solar panels, bus load, battery,
+  flexible arrays and their degradation, the instruments, storage and
+  transmitter, the data ledger, the link gate and the ground stations
+  are now in the journal, each with its source and unit. A load keeps
+  Basilisk's sign (negative W). No computed value changes.
+- **The build journal records the flight software** (TR-R2-07, for
+  developers). The navigation, the guidance of each mode, mrpFeedback
+  with its gains as applied, the wheel and thruster mapping and
+  momentum management are now in the journal, each with its source and
+  unit. A default gain names the formula and the inertia it comes from.
+  No computed value changes.
+- **The build journal records sensors, actuators and orbit control**
+  (TR-R2-08, for developers). Each sensor's noise, bias, limits and
+  faults, each wheel, thruster and torque rod, the fuel tank, and the
+  gains, targets and deadbands of the station-keeping, GEO, phasing,
+  formation and ROE controllers are now in the journal, each with its
+  source and unit. Each random model's seed names where it comes from.
+  No computed value changes.
+
 ## 2.24.0 (2026-12-09)
 
 SpaceMissionStudio 2.24.0 lays the engine base for the next step of the
