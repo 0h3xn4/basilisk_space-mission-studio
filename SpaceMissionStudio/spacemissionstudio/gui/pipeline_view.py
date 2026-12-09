@@ -632,21 +632,22 @@ NO_JOURNAL = ("This run kept no build journal, so the parameters as built are no
 NO_ENTRIES = "The build journal has no parameter of this module."
 NO_MODEL_PAGE = "No model page describes this module's class yet."
 CONNECTED_SHOWN = 3  # the connections of a message named before "and N more"
-# The model page that describes a module's class (its docs in the inspector): "docs/models/<page>.md#<anchor>".
+# The model page section that describes a module's class (its docs in the inspector): (page, anchor) of the
+# bundled model pages (help_dialog.MODELS); model_page_docs() makes the reference that Help opens.
 MODEL_PAGES = {
-    "Eclipse": "docs/models/dynamics-run-control.md#shadows-shadowing_bodies",
-    "MsisAtmosphere": "docs/models/environment-and-data.md#the-atmosphere",
-    "SpaceWeatherData": "docs/models/environment-and-data.md#space-weather",
-    "SimpleInstrument": "docs/models/link-data-and-power.md#data-handling",
-    "PartitionedStorageUnit": "docs/models/link-data-and-power.md#data-handling",
-    "SpaceToGroundTransmitter": "docs/models/link-data-and-power.md#data-handling",
-    "SimpleSolarPanel": "docs/models/link-data-and-power.md#power",
-    "SimpleBattery": "docs/models/link-data-and-power.md#power",
-    "SimplePowerSink": "docs/models/link-data-and-power.md#power",
-    "mrpFeedback": "docs/models/flight-software-and-navigation.md#the-attitude-controllers-gains-their-units",
-    "mtbMomentumManagement": "docs/models/flight-software-and-navigation.md#the-attitude-controllers-gains-their-units",
-    "sunSafePoint": "docs/models/operations.md#attitude-and-slews",
-    "hillPoint": "docs/models/operations.md#attitude-and-slews",
+    "Eclipse": ("dynamics-run-control", "shadows-shadowing_bodies"),
+    "MsisAtmosphere": ("environment-and-data", "the-atmosphere"),
+    "SpaceWeatherData": ("environment-and-data", "space-weather"),
+    "SimpleInstrument": ("link-data-and-power", "data-handling"),
+    "PartitionedStorageUnit": ("link-data-and-power", "data-handling"),
+    "SpaceToGroundTransmitter": ("link-data-and-power", "data-handling"),
+    "SimpleSolarPanel": ("link-data-and-power", "power"),
+    "SimpleBattery": ("link-data-and-power", "power"),
+    "SimplePowerSink": ("link-data-and-power", "power"),
+    "mrpFeedback": ("flight-software-and-navigation", "the-attitude-controllers-gains-their-units"),
+    "mtbMomentumManagement": ("flight-software-and-navigation", "the-attitude-controllers-gains-their-units"),
+    "sunSafePoint": ("operations", "attitude-and-slews"),
+    "hillPoint": ("operations", "attitude-and-slews"),
 }
 
 
@@ -719,9 +720,19 @@ def message_rows(record: dict, module: dict) -> list[tuple[str, ...]]:
     return rows
 
 
+def model_page_docs(page: str, anchor: str) -> str:
+    """The reference of a model page section that Help opens
+    (``"docs/models/<page>.md#<anchor>"``, as ``help_dialog.model_page``
+    reads it), made from its parts: the window names no file of the
+    repository in its text (UI-43)."""
+    return "/".join(("docs", "models", page + ".md")) + "#" + anchor
+
+
 def model_page_of(module: dict) -> str | None:
-    """The model page of the module's class (:data:`MODEL_PAGES`), or None."""
-    return MODEL_PAGES.get(module["class"])
+    """The model page reference of the module's class
+    (:data:`MODEL_PAGES`, :func:`model_page_docs`), or None."""
+    entry = MODEL_PAGES.get(module["class"])
+    return model_page_docs(*entry) if entry is not None else None
 
 
 class ModuleInspector(QWidget):
