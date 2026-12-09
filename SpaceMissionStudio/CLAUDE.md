@@ -152,9 +152,9 @@ pull request. The hard rules above still apply.
   `platforms (windows-latest, 1/3)` to `3/3`, `docs`),
   "SpaceMissionStudio sign-off" and "Canary Build" (`Linux Latest
   Dependencies (3.15)`). Some others run only when their paths change
-  (licences, Windows installer, release). Basilisk's "Pull Request" and
-  "Nightly Wheels" workflows are turned off in the repository settings,
-  not in their files (decision CI-2).
+  (licences, Windows installer, release). Basilisk's "Pull Request"
+  workflow is turned off in the repository settings, not in its file;
+  "Nightly Wheels" stays on (decision CI-2).
 
 **Work until the task is complete.** Do not stop to ask about routine
 work: commits, pulls, rebases, pushes, pull requests, CI fixes, merges,
