@@ -359,8 +359,11 @@ jobs:
           Set-Service -Name WerSvc -StartupType Manual -ErrorAction SilentlyContinue
           Start-Service -Name WerSvc -ErrorAction SilentlyContinue
           Get-Service -Name WerSvc -ErrorAction SilentlyContinue | Format-Table -AutoSize Name, Status, StartType
-          # Self-check: a deliberate access violation must leave a dump.
-          python -c "import faulthandler; faulthandler._read_null()"
+          # Self-check: a deliberate crash must leave a dump. Not with
+          # faulthandler._read_null(): it sets SEM_NOGPFAULTERRORBOX first,
+          # which keeps Windows Error Reporting away (decision K44-3). A
+          # fail-fast exception goes to Windows Error Reporting directly.
+          python -c "import ctypes; ctypes.windll.kernel32.RaiseFailFastException(None, None, 0)"
           $dump = $null
           for ($i = 0; $i -lt 30 -and -not $dump; $i++) {
             Start-Sleep -Seconds 1

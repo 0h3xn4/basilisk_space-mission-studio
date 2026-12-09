@@ -10332,8 +10332,13 @@ and prints their native stacks; the Windows job had nothing like it.
   logs the state of its service.** On #392's first run, the self-check
   wrote "no dump written": the hosted Windows runner kept no dump of
   the deliberate crash. The per-process files of K44-1 were written. The
-  cause is not confirmed; the runner image may turn Windows Error
-  Reporting off. The step sets `Disabled` to 0 and starts `WerSvc`. The
-  next self-check shows if a dump is then written. **Why:** a dump has
-  the native stack that the per-process files lack. The step stays
-  evidence only (`continue-on-error`), so a failure changes no result.
+  step then set `Disabled` to 0 and started `WerSvc`. On the next run
+  the service ran, and still no dump was written. The likely cause is
+  the self-check: `faulthandler._read_null()` sets
+  `SEM_NOGPFAULTERRORBOX` before it crashes, so that Windows Error
+  Reporting does not see the crash. A test worker does not do this. The
+  self-check now crashes with `RaiseFailFastException`, which goes to
+  Windows Error Reporting directly. The service settings stay. **Why:**
+  a dump has the native stack that the per-process files lack. The step
+  stays evidence only (`continue-on-error`), so a failure changes no
+  result.

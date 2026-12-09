@@ -25216,6 +25216,9 @@ is fixed on another branch), and each process wrote its two files.
 
 On the first CI run of #392, the Windows self-check wrote "no dump
 written": the hosted runner kept no dump of the deliberate crash. The
-per-process files were written. The step now turns Windows Error
-Reporting on and logs the state of its service (decision K44-3). The
-cause is not confirmed.
+per-process files were written. The step then turned Windows Error
+Reporting on. On the next run its service ran, and still no dump was
+written. The likely cause is the self-check's own crash:
+`faulthandler._read_null()` sets `SEM_NOGPFAULTERRORBOX` first, which
+keeps Windows Error Reporting away. The self-check now crashes with
+`RaiseFailFastException` (decision K44-3).
