@@ -3431,7 +3431,7 @@ class SimulationService:
         if result.provenance is not None:
             result.provenance = dataclasses.replace(result.provenance,
                                                     series_frames=frames.series_frames(result.series))
-        result.lineage = lineage.for_result(result, self.scenario, self.pipeline_snapshot())
+        result.lineage = lineage.for_result(result, self.scenario, self.pipeline_snapshot(), self.journal)
         return result
 
     def pipeline_snapshot(self) -> dict:
