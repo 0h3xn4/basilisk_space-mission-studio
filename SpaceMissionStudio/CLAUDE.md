@@ -167,7 +167,9 @@ record it in the pull request description, and continue.
    `git commit -s` (the sign-off check needs it). Write the body as the
    hard rules and the backlog procedure say (about 80 % ASD-STE100).
 3. Run `git pull --rebase origin develop` and resolve the conflicts
-   yourself. Run the lint and the tests and fix the failures.
+   yourself. Run the lint and the tests and fix the failures. Run
+   `/opt/sms-venv/bin/pre-commit run --files <changed files>` from the
+   repository root; the "pre-commit" check runs the same hooks.
 4. Push with `git push -u origin <branch>`.
 
 **GitHub through REST only.** `gh pr` and `gh issue` do not work here,
@@ -185,7 +187,10 @@ method after it:
   `gh api repos/0h3xn4/basilisk_space-mission-studio/pulls/<n>/merge -X PUT -f merge_method=squash -f sha=<head sha>`
 
 **Merge.** When all checks pass, merge the pull request yourself with a
-squash merge. Then check out `develop` and pull. Do not delete branches:
+squash merge. A release pull request (`chore(release): X.Y.Z`) and a
+branch that has merge commits from `develop` take a merge commit
+instead (`merge_method=merge`), as #383, #386, #392 and #393 did. Then
+check out `develop` and pull. Do not delete branches:
 the proxy blocks it, and GitHub deletes a branch after its merge. Two
 project exceptions:
 - K-45: "Windows (MAX Python)" may be red when its only failure is the
@@ -249,7 +254,8 @@ UTC; the release check wants the tag's day), update the records
 (HISTORY, SRelD and the others section 3 names), rebuild the PDF
 editions, and run `python packaging/release_check.py --commit
 "$(git rev-parse HEAD)" --tags "$(git ls-remote --tags origin)"`.
-Merge it when CI passes. Merge nothing else into `develop` between
+Merge it with a merge commit (`merge_method=merge`) when CI passes.
+Merge nothing else into `develop` between
 that merge and the tag.
 
 **Tag and publish.** The proxy rejects tag pushes: never run `git push`

@@ -10338,7 +10338,14 @@ and prints their native stacks; the Windows job had nothing like it.
   `SEM_NOGPFAULTERRORBOX` before it crashes, so that Windows Error
   Reporting does not see the crash. A test worker does not do this. The
   self-check now crashes with `RaiseFailFastException`, which goes to
-  Windows Error Reporting directly. The service settings stay. **Why:**
+  Windows Error Reporting directly. The service settings stay. On the
+  CI run of that change (b9e2cdc), the fail-fast crash also wrote no
+  dump, with `WerSvc` running. So the cause is not in the self-check:
+  LocalDumps does not work on the hosted runner as configured. One
+  possible cause, not tested: the runner's job object stops a process
+  that crashes before Windows Error Reporting runs. The step stays. A
+  native stack needs another method, for example a `MiniDumpWriteDump`
+  call in the process. This is open. **Why:**
   a dump has the native stack that the per-process files lack. The step
   stays evidence only (`continue-on-error`), so a failure changes no
   result.

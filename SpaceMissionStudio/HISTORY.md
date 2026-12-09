@@ -25221,4 +25221,8 @@ Reporting on. On the next run its service ran, and still no dump was
 written. The likely cause is the self-check's own crash:
 `faulthandler._read_null()` sets `SEM_NOGPFAULTERRORBOX` first, which
 keeps Windows Error Reporting away. The self-check now crashes with
-`RaiseFailFastException` (decision K44-3).
+`RaiseFailFastException` (decision K44-3). That run also wrote no
+dump, so this cause is disproved too: LocalDumps does not work on the
+hosted runner as configured. #392 was merged with the step as it is.
+The step changes no result, and the per-process files work. A native
+stack is still open.
