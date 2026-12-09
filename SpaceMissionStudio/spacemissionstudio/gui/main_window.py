@@ -427,6 +427,7 @@ class MainWindow(QMainWindow):
         # Run > Pipeline (TR-R2-13): the last run's modules, from its pipeline.json record (decision TR-100).
         self.pipeline_view = PipelineView()
         self.pipeline_view.run_requested.connect(self.on_run)
+        self.pipeline_view.model_page_requested.connect(self.open_model_page)  # its module inspector (TR-R2-16)
         # The run views' empty states lead to what fills them (FA-6): Run, the Mission Sequence, a template.
         for view in (self.results_widget, self.mission_view_widget, self.mission_view_widget.ground_map,
                      self.event_timeline_widget, self.compare_widget, self.mission_dashboard_widget):

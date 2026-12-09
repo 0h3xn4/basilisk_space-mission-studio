@@ -507,7 +507,7 @@ def test_1000_spacecraft_stay_responsive(view, restored_theme):
     each step on the GUI thread takes less than 50 ms (design rule 6):
     fill the page, sort, filter, clear the filter, show the graph (one
     spacecraft), choose another spacecraft, restyle the graph for the
-    other theme, show the table again."""
+    other theme, show the table again, inspect a module (TR-R2-16)."""
     from spacemissionstudio.gui import theme
     from spacemissionstudio.gui.pipeline_view import PRIORITY, TAG
 
@@ -525,11 +525,176 @@ def test_1000_spacecraft_stay_responsive(view, restored_theme):
         "restyle": _best_ms(lambda: (theme.state.select("dark"), view.graph.restyle()),
                             setup=lambda: theme.state.select("light")),
         "show table": _best_ms(lambda: view.show_graph(False), setup=view.show_graph),
+        "inspect a module": _best_ms(lambda: view.inspect("sat-500_m3"), setup=view.close_inspector),
     }
     assert max(took.values()) < _GUI_THREAD_MS, took
     assert view.table.model.rowCount() == 20010 and view.table.cell(0, TAG) == "env0"
     view.show_graph()
     assert view.chosen_spacecraft() == "sat-500" and len(view.graph.modules) == 30
+
+
+# -- the module inspector (TR-R2-16, decision TR-105) ------------------------------------------
+
+def _inspected_record():
+    """:func:`_graph_record` with messages on its modules (from its
+    connections), an input of sat-1 that no module writes, and a build
+    journal: two entries of sat-1 (a field and a Basilisk default) and one
+    of the task."""
+    record = _graph_record()
+    modules = {module["key"]: module for module in record["modules"]}
+    for connection in record["connections"]:
+        (source, out_message), (target, in_message) = connection["source"], connection["target"]
+        if source in modules and target in modules and source != target:
+            modules[source]["outputs"].append(out_message)
+            modules[source]["payloads"][out_message] = connection["payload"] + "Payload"
+            modules[target]["inputs"].append(in_message)
+            modules[target]["payloads"][in_message] = connection["payload"] + "Payload"
+    modules["sat-1"]["inputs"].append("thrInMsg")
+    record["unresolved"] = [["sat-1", "thrInMsg"]]
+    record["journal"] = [
+        {"module": "sat-1", "module_class": "Spacecraft", "attribute": "hub.mHub", "value": 750.0,
+         "source": "field", "detail": "spacecraft[0].dry_mass_kg", "unit": "kg"},
+        {"module": "dynTask", "module_class": "", "attribute": "TaskData.TaskPeriod", "value": 100000000,
+         "source": "field", "detail": "sim_settings.dynamics_task_rate_s (s to ns)", "unit": "ns"},
+        {"module": "sat-1", "module_class": "Spacecraft", "attribute": "hub.r_BcB_B", "value": [0.0, 0.0, 0.25],
+         "source": "basilisk_default", "detail": "", "unit": "m"}]
+    return record
+
+
+def test_value_text_and_the_module_sheet():
+    """A journal value reads as text (6 significant figures, lists in
+    brackets, ``-`` for none); the module sheet has its class, Python
+    module, spacecraft, device, task, rate with its unit, priority,
+    execution index and flight software."""
+    from spacemissionstudio.gui.pipeline_view import module_facts, value_text
+
+    assert value_text(750.0) == "750" and value_text(1.0 / 3.0) == "0.333333" and value_text(None) == "-"
+    assert value_text([0.0, 0.25, True]) == "[0, 0.25, true]" and value_text({"a": 2}) == "{a: 2}"
+    ctrl = next(m for m in _inspected_record()["modules"] if m["key"] == "sat-2_ctrl")
+    assert module_facts(ctrl) == [
+        ("Class", "MrpFeedback", ""), ("Python module", "Basilisk.simulation.x", ""), ("Spacecraft", "sat-2", ""),
+        ("Device", "ctrl", ""), ("Task", "fswTask", ""), ("Rate", "0.5", "Hz"), ("Priority", "5", ""),
+        ("Execution index", "3", ""), ("Flight software", "yes", "")]
+
+
+def test_parameters_as_built_come_from_the_journal():
+    """The parameters of a module are the journal's entries of its tag, in
+    build order, with value, unit, source and where it came from; none
+    when the record has no journal (a run of the app), an empty list when
+    the journal has none of this module."""
+    from spacemissionstudio.gui.pipeline_view import parameter_rows
+
+    record = _inspected_record()
+    sat = next(m for m in record["modules"] if m["key"] == "sat-1")
+    assert parameter_rows(record, sat) == [
+        ("hub.mHub", "750", "kg", "Scenario field", "spacecraft[0].dry_mass_kg"),
+        ("hub.r_BcB_B", "[0, 0, 0.25]", "m", "Basilisk default", "")]
+    eclipse = next(m for m in record["modules"] if m["key"] == "eclipse")
+    assert parameter_rows(record, eclipse) == []
+    assert parameter_rows(dict(record, journal=None), sat) is None
+
+
+def test_messages_name_what_they_are_connected_to():
+    """Each input, then each output, with its payload and the messages it
+    is connected to; an input that no module writes says so; a long list
+    ends in "and N more"."""
+    from spacemissionstudio.gui.pipeline_view import message_rows
+
+    record = _inspected_record()
+    sat = next(m for m in record["modules"] if m["key"] == "sat-1")
+    assert message_rows(record, sat) == [
+        ("In", "eclipseInMsg", "EclipseMsgPayload", "eclipse.eclipseOutMsg"),
+        ("In", "thrInMsg", "-", "no module (set by the build)"),
+        ("Out", "scStateOutMsg", "SCStatesMsgPayload", "sat-1_nav.scStateInMsg"),
+        ("Out", "scMassOutMsg", "SCMassPropsMsgPayload", "sat-1_nav.massInMsg"),
+        ("Out", "cmdOutMsg", "CmdMsgPayload", "sat-1_act.cmdInMsg")]
+    record["connections"] += [{"source": ["eclipse", "eclipseOutMsg"], "target": [f"x{n}", "eclipseInMsg"],
+                               "payload": "EclipseMsg"} for n in range(4)]
+    eclipse = next(m for m in record["modules"] if m["key"] == "eclipse")
+    assert message_rows(record, eclipse) == [
+        ("Out", "eclipseOutMsg", "EclipseMsgPayload", "sat-1.eclipseInMsg, x0.eclipseInMsg, x1.eclipseInMsg and 2 more")]
+
+
+def test_each_model_page_of_a_module_class_is_bundled_and_names_it():
+    """Each entry of MODEL_PAGES is a bundled model page with a heading of
+    its anchor, and that section names the class (as Basilisk spells the
+    module, in any case) or, for two, what the module is: msisAtmosphere
+    is NRLMSISE-00, spaceWeatherData gives its F10.7 and Ap."""
+    import re
+
+    from spacemissionstudio.gui.help_dialog import heading_slug, model_page
+    from spacemissionstudio.gui.pipeline_view import MODEL_PAGES
+
+    aliases = {"MsisAtmosphere": "NRLMSISE-00", "SpaceWeatherData": "F10.7 and Ap"}
+    for name, docs in MODEL_PAGES.items():
+        found = model_page(docs)
+        assert found is not None, docs
+        path, anchor = found
+        text = path.read_text(encoding="utf-8")
+        sections = [part for part in re.split(r"^(?=#{1,3} )", text, flags=re.MULTILINE) if part.strip()]
+        section = next((part for part in sections if heading_slug(part.splitlines()[0].lstrip("#")) == anchor),
+                       None) if anchor else text
+        assert section is not None, (name, docs)
+        assert aliases.get(name, name).lower() in section.lower(), (name, docs)
+
+
+def test_a_module_chosen_in_the_graph_shows_in_the_inspector(view, qtbot):
+    """A module selected in the graph shows in the inspector beside it: its
+    tag, class and owner, its sheet, its parameters as built and its
+    messages; Open model page asks for its page; a module without a page
+    has the button off and says why; Close hides the inspector."""
+    from spacemissionstudio.gui.pipeline_view import MODEL_PAGES, NO_MODEL_PAGE
+
+    view.set_record(_inspected_record())
+    view.show_graph()
+    assert view.inspector_area.isHidden()
+    view.graph.select("sat-1")
+    assert view.inspector_area.isVisible() and view.inspector.module["key"] == "sat-1"
+    inspector = view.inspector
+    assert inspector.tag_label.text() == "sat-1" and inspector.class_label.text() == "Spacecraft · sat-1"
+    assert inspector.facts.value("Task") == "dynTask"
+    assert inspector.parameters.row_count() == 2 and inspector.parameters.cell(0, 0) == "hub.mHub"
+    assert inspector.messages.row_count() == 5 and inspector.messages.cell(1, 3) == "no module (set by the build)"
+    assert not inspector.model_page_button.isEnabled()  # no model page names the Spacecraft module
+    assert inspector.model_page_button.toolTip().startswith(NO_MODEL_PAGE)
+    view.graph.select("eclipse")
+    assert inspector.module["key"] == "eclipse" and inspector.model_page_button.isEnabled()
+    with qtbot.waitSignal(view.model_page_requested, timeout=1000) as asked:
+        inspector.model_page_button.click()
+    assert asked.args == [MODEL_PAGES["Eclipse"]]
+    view.graph.select("sat-2_ctrl")
+    assert inspector.module["key"] == "sat-2_ctrl"
+    assert inspector.parameters.row_count() == 0
+    assert inspector.parameters.empty_label.text() == "The build journal has no parameter of this module."
+    inspector.close_button.click()
+    assert view.inspector_area.isHidden()
+
+
+def test_a_table_row_shows_in_the_inspector_and_a_new_record_follows(view):
+    """The current row of the table shows its module in the inspector, in
+    the order shown; a new record keeps the module when it has it, else
+    the inspector closes; a record without a journal says why the
+    parameters are not known."""
+    from PySide6.QtCore import QItemSelectionModel
+
+    from spacemissionstudio.gui.pipeline_view import NO_JOURNAL, PRIORITY
+
+    record = _inspected_record()
+    view.set_record(record)
+    view.table.sort_by(PRIORITY)  # 5, 5, 10, 20, 30: sat-2_ctrl and sat-1_act first
+    selection = view.table.view.selectionModel()
+    selection.setCurrentIndex(view.table.model.index(2, 0), QItemSelectionModel.SelectionFlag.ClearAndSelect)
+    assert view.inspector_area.isVisible() and view.inspector.module["key"] == "sat-1_nav"
+    view.set_record(dict(record, journal=None))
+    assert view.inspector.module["key"] == "sat-1_nav"
+    assert view.inspector.parameters.empty_label.text() == NO_JOURNAL
+    view.set_record(_record())  # it has sat-1_nav too
+    assert view.inspector_area.isVisible()
+    view.inspect("sat-1_act")  # not in this record
+    assert view.inspector_area.isHidden() and view.inspector.module is None
+    view.inspect("sat-1")
+    view.set_record({})
+    assert view.inspector_area.isHidden()
 
 
 # -- in the main window -------------------------------------------------------------------------
@@ -565,6 +730,23 @@ def test_run_pipeline_is_reachable_from_the_palette(window):
     entry.run()
     assert window.shell.current_area() == "run" and window.current_view() is window.pipeline_view
     assert window.pipeline_view.empty_run_button in window._empty_run_buttons()
+
+
+def test_open_model_page_of_the_inspector_opens_help(window):
+    """The inspector's Open model page (TR-R2-16) opens the module's model
+    page in a Help window at its section, as the Trace panel's does."""
+    from spacemissionstudio.gui.help_dialog import heading_slug
+    from spacemissionstudio.gui.pipeline_view import MODEL_PAGES
+
+    page = window.pipeline_view
+    page.set_record(_inspected_record())
+    page.inspect("eclipse")
+    page.inspector.model_page_button.click()
+    dialog = window._model_dialog
+    assert dialog is not None and dialog.isVisible()
+    assert dialog.windowTitle() == "Model page: dynamics-run-control"
+    assert heading_slug(dialog.browser.textCursor().block().text()) == MODEL_PAGES["Eclipse"].partition("#")[2]
+    dialog.close()
 
 
 def test_a_finished_run_fills_the_page_and_opening_a_scenario_clears_it(window, qtbot):

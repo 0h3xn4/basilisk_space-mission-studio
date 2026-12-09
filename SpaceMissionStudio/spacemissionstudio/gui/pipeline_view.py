@@ -16,8 +16,8 @@
 #
 #
 
-"""Run › Pipeline (slices TR-R2-13 to TR-R2-15, design section R2,
-decisions TR-100, TR-103 and TR-104): the modules of the last run's
+"""Run › Pipeline (slices TR-R2-13 to TR-R2-16, design section R2,
+decisions TR-100 and TR-103 to TR-105): the modules of the last run's
 simulation in execution order, as a ``DataTable`` or as a lane graph.
 
 The page shows the record of ``pipeline.json`` (``engine.pipeline_export``,
@@ -63,8 +63,19 @@ and marks its connections with the accent. Ctrl+wheel, Ctrl++ and Ctrl+-
 zoom; Ctrl+0 fits the graph. All colours come from the theme's tokens;
 the graph restyles on a theme change. It is built only when it shows.
 
-:func:`module_rows` gives the rows and :func:`lane_layout` the graph's
-layout without Qt, for tests and text.
+A module chosen in the table (its current row) or in the graph (a
+click) shows in the **module inspector** beside them (slice TR-R2-16,
+decision TR-105): its tag, class and owner; a sheet of its facts; **Open
+model page**, the bundled model page that describes its class
+(:data:`MODEL_PAGES`), in Help; its parameters as built, each with its
+value, unit and source, from the record's build journal; and its messages
+with their payloads and connections. A run of the app keeps no journal
+(decision TR-4), so there the inspector says where the parameters are.
+
+:func:`module_rows` gives the rows, :func:`lane_layout` the graph's
+layout, and :func:`module_facts`, :func:`parameter_rows` and
+:func:`message_rows` the inspector's content, without Qt, for tests and
+text.
 """
 
 from __future__ import annotations
@@ -75,14 +86,15 @@ from dataclasses import dataclass
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup, QBrush, QColor, QFontMetrics, QKeySequence, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (QGraphicsItem, QGraphicsPathItem, QGraphicsRectItem, QGraphicsScene,
-                               QGraphicsSimpleTextItem, QGraphicsView, QHBoxLayout, QLineEdit, QPushButton, QStyle,
-                               QVBoxLayout, QWidget)
+                               QGraphicsSimpleTextItem, QGraphicsView, QHBoxLayout, QLabel, QLineEdit, QPushButton,
+                               QSplitter, QStyle, QVBoxLayout, QWidget)
 
-from ..engine import pipeline_export
+from ..engine import build_journal, pipeline_export
 from . import theme
 from .data_table import DataTable, LazyRows, Row
-from .theme import RADIUS, SPACE
-from .widgets import ComboBox, EmptyState, SegmentedControl, set_off_reason
+from .theme import INSPECTOR_WIDTH, RADIUS, SPACE, set_role
+from .value_sheet import ValueSheet
+from .widgets import ComboBox, EmptyState, ScrollBody, SegmentedControl, set_off_reason
 
 HEADERS = ("#", "Spacecraft", "Class", "Tag", "Task", "Rate [Hz]", "Priority")
 ORDER, SPACECRAFT, CLASS, TAG, TASK, RATE, PRIORITY = range(len(HEADERS))
@@ -127,8 +139,12 @@ class _ModuleRows(LazyRows):
         self.modules = modules
         self.order = list(range(len(modules)))
 
+    def module(self, index: int) -> dict:
+        """The module of row ``index`` in the order shown."""
+        return self.modules[self.order[index]]
+
     def make(self, index: int) -> Row:
-        module = self.modules[self.order[index]]
+        module = self.module(index)
         # The class's Python module on hover (the record's class_module), when it is known.
         return Row(_cells(module), tooltips={CLASS: module["class_module"]} if module.get("class_module") else {})
 
@@ -427,7 +443,11 @@ class LaneGraph(QGraphicsView):
     :meth:`set_record` keeps the record; the scene is built when the view
     shows (or by :meth:`rebuild`), so a hidden graph costs nothing.
     :attr:`spacecraft` is the spacecraft shown with the shared modules
-    (:meth:`set_spacecraft`, slice TR-R2-15); None shows every module."""
+    (:meth:`set_spacecraft`, slice TR-R2-15); None shows every module.
+    ``module_chosen(str)``: the key of the module that a click selected
+    alone (slice TR-R2-16)."""
+
+    module_chosen = Signal(str)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -443,7 +463,7 @@ class LaneGraph(QGraphicsView):
         self.links: list[LinkItem] = []
         self.lane_items: list[tuple[QGraphicsRectItem, QGraphicsSimpleTextItem, QGraphicsSimpleTextItem]] = []
         self.dirty = False
-        self.scene().selectionChanged.connect(self.restyle)
+        self.scene().selectionChanged.connect(self._on_selection)
         theme.on_change(self._on_theme)
 
     def set_record(self, record: dict | None) -> None:
@@ -526,6 +546,12 @@ class LaneGraph(QGraphicsView):
     def _on_theme(self, _mode: str) -> None:
         self.restyle()
 
+    def _on_selection(self) -> None:
+        self.restyle()
+        chosen = [key for key, item in self.modules.items() if item.isSelected()]
+        if len(chosen) == 1:
+            self.module_chosen.emit(chosen[0])
+
     def select(self, key: str | None) -> None:
         """Select the module ``key`` alone (None: none) and show it."""
         self.scene().clearSelection()
@@ -575,20 +601,204 @@ class LaneGraph(QGraphicsView):
             super().keyPressEvent(event)
 
 
+# -- the module inspector (slice TR-R2-16, decision TR-105) ------------------------------------
+
+PARAMETER_HEADERS = ("Attribute", "Value", "Unit", "Source", "From")
+MESSAGE_HEADERS = ("Direction", "Message", "Payload", "Connected")
+SOURCE_TEXT = {  # a journal entry's source kind, as the inspector says it
+    build_journal.FIELD: "Scenario field", build_journal.PARAMETER: "Parameter",
+    build_journal.ENGINE_DEFAULT: "Engine default", build_journal.BASILISK_DEFAULT: "Basilisk default"}
+NO_JOURNAL = ("This run kept no build journal, so the parameters as built are not known here. "
+              "The command spacemissionstudio pipeline --format json lists them.")
+NO_ENTRIES = "The build journal has no parameter of this module."
+NO_MODEL_PAGE = "No model page describes this module's class yet."
+CONNECTED_SHOWN = 3  # the connections of a message named before "and N more"
+# The model page that describes a module's class (its docs in the inspector): "docs/models/<page>.md#<anchor>".
+MODEL_PAGES = {
+    "Eclipse": "docs/models/dynamics-run-control.md#shadows-shadowing_bodies",
+    "MsisAtmosphere": "docs/models/environment-and-data.md#the-atmosphere",
+    "SpaceWeatherData": "docs/models/environment-and-data.md#space-weather",
+    "SimpleInstrument": "docs/models/link-data-and-power.md#data-handling",
+    "PartitionedStorageUnit": "docs/models/link-data-and-power.md#data-handling",
+    "SpaceToGroundTransmitter": "docs/models/link-data-and-power.md#data-handling",
+    "SimpleSolarPanel": "docs/models/link-data-and-power.md#power",
+    "SimpleBattery": "docs/models/link-data-and-power.md#power",
+    "SimplePowerSink": "docs/models/link-data-and-power.md#power",
+    "mrpFeedback": "docs/models/flight-software-and-navigation.md#the-attitude-controllers-gains-their-units",
+    "mtbMomentumManagement": "docs/models/flight-software-and-navigation.md#the-attitude-controllers-gains-their-units",
+    "sunSafePoint": "docs/models/operations.md#attitude-and-slews",
+    "hillPoint": "docs/models/operations.md#attitude-and-slews",
+}
+
+
+def value_text(value) -> str:
+    """A journal value as text: numbers to 6 significant figures, lists
+    in brackets, ``-`` for none."""
+    if value is None:
+        return "-"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, float):
+        return f"{value:.6g}"
+    if isinstance(value, (list, tuple)):
+        return "[" + ", ".join(value_text(item) for item in value) + "]"
+    if isinstance(value, dict):
+        return "{" + ", ".join(f"{key}: {value_text(item)}" for key, item in value.items()) + "}"
+    return str(value)
+
+
+def module_facts(module: dict) -> list[tuple[str, str, str]]:
+    """The inspector's sheet of the module: ``(name, value, unit)`` rows."""
+    return [("Class", module["class"] or "-", ""), ("Python module", module["class_module"] or "-", ""),
+            ("Spacecraft", pipeline_export.owner_text(module), ""), ("Device", module["device"] or "-", ""),
+            ("Task", module["task"], ""), ("Rate", _rate_text(module["rate_hz"]), "Hz"),
+            ("Priority", str(module["priority"]), ""), ("Execution index", str(module["index"]), ""),
+            ("Flight software", "yes" if module["flight_software"] else "no", "")]
+
+
+def parameter_rows(record: dict, module: dict) -> list[tuple[str, ...]] | None:
+    """The module's parameters as built (:data:`PARAMETER_HEADERS`): each
+    entry of the record's build journal for the module's tag, in the
+    order the build recorded them. None when the record has no journal (a
+    run of the app, TR-4)."""
+    journal = record.get("journal")
+    if journal is None:
+        return None
+    return [(entry["attribute"], value_text(entry["value"]), entry["unit"] or "",
+             SOURCE_TEXT.get(entry["source"], entry["source"]), entry["detail"] or "")
+            for entry in journal if entry["module"] == module["tag"]]
+
+
+def _joined(ends: list[str]) -> str:
+    if not ends:
+        return "-"
+    more = len(ends) - CONNECTED_SHOWN
+    return ", ".join(ends[:CONNECTED_SHOWN]) + (f" and {more} more" if more > 0 else "")
+
+
+def message_rows(record: dict, module: dict) -> list[tuple[str, ...]]:
+    """The module's messages (:data:`MESSAGE_HEADERS`): each input, then
+    each output, with its payload and the messages it is connected to
+    (``<module>.<message>``); an input whose source is not a module says
+    so."""
+    key = module["key"]
+    sources: dict[str, list[str]] = {}
+    targets: dict[str, list[str]] = {}
+    for connection in record.get("connections", ()):
+        (source, out_message), (target, in_message) = connection["source"], connection["target"]
+        if target == key:
+            sources.setdefault(in_message, []).append(f"{source}.{out_message}")
+        if source == key:
+            targets.setdefault(out_message, []).append(f"{target}.{in_message}")
+    unresolved = {message for owner, message in record.get("unresolved", ()) if owner == key}
+    payloads = module.get("payloads", {})
+    rows = [("In", message, payloads.get(message, "-"),
+             "no module (set by the build)" if message in unresolved and message not in sources
+             else _joined(sources.get(message, []))) for message in module["inputs"]]
+    rows += [("Out", message, payloads.get(message, "-"), _joined(targets.get(message, [])))
+             for message in module["outputs"]]
+    return rows
+
+
+def model_page_of(module: dict) -> str | None:
+    """The model page of the module's class (:data:`MODEL_PAGES`), or None."""
+    return MODEL_PAGES.get(module["class"])
+
+
+class ModuleInspector(QWidget):
+    """The module chosen in the table or the graph (slice TR-R2-16): its
+    tag and class, a sheet of its facts, **Open model page** (its docs),
+    its parameters as built with the source of each (from the build
+    journal) and its messages with their connections.
+    ``model_page_requested(str)``: Open model page, with
+    ``"docs/models/<page>.md#<anchor>"``; ``closed``: Close."""
+
+    model_page_requested = Signal(str)
+    closed = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.module: dict | None = None
+        column = QVBoxLayout(self)
+        column.setContentsMargins(SPACE["md"], SPACE["md"], SPACE["md"], SPACE["md"])
+        column.setSpacing(SPACE["md"])
+        top = QHBoxLayout()
+        top.setSpacing(SPACE["sm"])
+        self.tag_label = set_role(QLabel(""), role="section-title")
+        self.tag_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        top.addWidget(self.tag_label, 1)
+        self.close_button = set_role(QPushButton(""), variant="ghost")
+        self.close_button.setIcon(theme.icon("x", "text.secondary"))
+        self.close_button.setToolTip("Close the module inspector")
+        self.close_button.setAccessibleName("Close the module inspector")
+        self.close_button.clicked.connect(self.closed)
+        top.addWidget(self.close_button)
+        column.addLayout(top)
+        self.class_label = set_role(QLabel(""), tone="secondary")
+        self.class_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        column.addWidget(self.class_label)
+        self.model_page_button = set_role(QPushButton("Open model page"), variant="ghost")
+        self.model_page_button.setToolTip("Open the model page that describes this module, in Help")
+        self.model_page_button.clicked.connect(self._open_model_page)
+        column.addWidget(self.model_page_button, 0, Qt.AlignmentFlag.AlignLeft)
+        self.facts = ValueSheet("Module", wrap=True)
+        column.addWidget(self.facts)
+        self.parameters_title = set_role(QLabel("Parameters as built"), role="heading")
+        column.addWidget(self.parameters_title)
+        self.parameters = DataTable(NO_JOURNAL)
+        self.parameters.empty_label.setWordWrap(True)
+        column.addWidget(self.parameters, 2)
+        self.messages_title = set_role(QLabel("Messages"), role="heading")
+        column.addWidget(self.messages_title)
+        self.messages = DataTable("This module has no messages.")
+        column.addWidget(self.messages, 1)
+
+    def show_module(self, record: dict, module: dict) -> None:
+        """Show ``module`` of the ``pipeline.json`` record ``record``."""
+        self.module = module
+        self.tag_label.setText(module["tag"])
+        self.tag_label.setFont(theme.mono_font("body", "semibold"))
+        self.class_label.setText(f"{module['class'] or 'Unknown class'} · {pipeline_export.owner_text(module)}")
+        set_off_reason(self.model_page_button, model_page_of(module) is not None, NO_MODEL_PAGE)
+        self.facts.set_rows(module_facts(module))
+        parameters = parameter_rows(record, module)
+        if parameters:
+            self.parameters.set_table(PARAMETER_HEADERS, [Row(cells, tooltips={1: cells[1], 4: cells[4]})
+                                                         for cells in parameters], stretch=4, code=(0,))
+        else:
+            self.parameters.clear()
+            self.parameters.set_empty_text(NO_JOURNAL if parameters is None else NO_ENTRIES)
+        messages = message_rows(record, module)
+        if messages:
+            self.messages.set_table(MESSAGE_HEADERS, [Row(cells, tooltips={3: cells[3]}) for cells in messages],
+                                    stretch=3, code=(1, 2))
+        else:
+            self.messages.clear()
+
+    def _open_model_page(self) -> None:
+        page = model_page_of(self.module) if self.module is not None else None
+        if page is not None:
+            self.model_page_requested.emit(page)
+
+
 class PipelineView(QWidget):
     """Run › Pipeline (see the module docstring). ``run_requested``: the
     empty state's Run. The segments Table and Graph choose the table or
     the lane graph (:attr:`graph`); Table at first. In Graph,
     :attr:`spacecraft_box` chooses the spacecraft shown (slice TR-R2-15):
     "All spacecraft" up to :data:`ALL_LIMIT` modules, else one spacecraft
-    at a time with the shared modules."""
+    at a time with the shared modules. A module chosen in the table or the
+    graph shows in :attr:`inspector` beside them (slice TR-R2-16);
+    ``model_page_requested(str)``: its Open model page."""
 
     run_requested = Signal()
+    model_page_requested = Signal(str)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.record: dict = {}
         self._modules: list[dict] = []
+        self._by_key: dict[str, dict] | None = None  # the modules by key, made when one is inspected
         self._haystacks: list[str] | None = None  # per module: the filtered columns, lower case; made when needed
         layout = QVBoxLayout(self)
         layout.setSpacing(SPACE["sm"])
@@ -629,15 +839,34 @@ class PipelineView(QWidget):
         self.empty_run_button.clicked.connect(self.run_requested)
         layout.addWidget(self.empty, 1)
 
+        # The table or the graph, and the module inspector beside them (TR-R2-16), hidden until a module is chosen.
+        self.splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.splitter.setChildrenCollapsible(False)
+        views = QWidget()
+        views_layout = QVBoxLayout(views)
+        views_layout.setContentsMargins(0, 0, 0, 0)
+        self.splitter.addWidget(views)
+        self.inspector = ModuleInspector()
+        self.inspector.model_page_requested.connect(self.model_page_requested)
+        self.inspector.closed.connect(self.close_inspector)
+        self.inspector_area = ScrollBody(self.inspector)
+        self.inspector_area.setMinimumWidth(INSPECTOR_WIDTH)
+        self.splitter.addWidget(self.inspector_area)
+        self.splitter.setStretchFactor(0, 1)
+        self.inspector_area.hide()
+        layout.addWidget(self.splitter, 1)
+
         # Lazy rows, filtered here and sorted by the rows themselves (as Run › Events): 25,000 modules stay quick.
         self.table = DataTable("No module matches the filter.", direct=True)
         self.table.set_presorted()
         self.table.sort_by(ORDER)
         self.copy_button.clicked.connect(self.table.copy)
-        layout.addWidget(self.table, 1)
+        self.table.view.selectionModel().currentRowChanged.connect(self._on_table_row)
+        views_layout.addWidget(self.table, 1)
 
         self.graph = LaneGraph()
-        layout.addWidget(self.graph, 1)
+        self.graph.module_chosen.connect(self.inspect)
+        views_layout.addWidget(self.graph, 1)
 
         self._filter_timer = QTimer(self)
         self._filter_timer.setSingleShot(True)
@@ -651,10 +880,39 @@ class PipelineView(QWidget):
         self.record = record or {}
         self._modules = list(self.record.get("modules", ()))
         self._haystacks = None
+        self._by_key = None
         self.graph.set_record(self.record if self._modules else None)
         self._fill_spacecraft()
         self._show_mode()
         self.apply_filter()
+        inspected = self.inspector.module
+        if self.inspector_area.isVisibleTo(self) and inspected is not None:
+            self.inspect(inspected["key"])  # the same module of the new record, or the inspector closes
+
+    def inspect(self, key: str) -> None:
+        """Show the module ``key`` of the record in the inspector; close
+        the inspector when the record has no such module."""
+        if self._by_key is None:
+            self._by_key = {module["key"]: module for module in self._modules}
+        module = self._by_key.get(key)
+        if module is None:
+            self.close_inspector()
+            return
+        self.inspector.show_module(self.record, module)
+        if not self.inspector_area.isVisibleTo(self):
+            self.inspector_area.show()
+            wide = INSPECTOR_WIDTH * 3 // 2  # [px] room for the parameters' five columns; the splitter moves it
+            self.splitter.setSizes([max(self.splitter.width() - wide, INSPECTOR_WIDTH), wide])
+
+    def close_inspector(self) -> None:
+        """Hide the inspector (its Close)."""
+        self.inspector_area.hide()
+        self.inspector.module = None
+
+    def _on_table_row(self, current, _previous) -> None:
+        rows = self.table.model.rows
+        if current.isValid() and isinstance(rows, _ModuleRows) and current.row() < len(rows):
+            self.inspect(rows.module(current.row())["key"])
 
     def _fill_spacecraft(self) -> None:
         """The chooser's entries: "All spacecraft" (off above
@@ -704,8 +962,11 @@ class PipelineView(QWidget):
         graph = self.graph_action.isChecked()
         self.table.setVisible(shown and not graph)
         self.graph.setVisible(shown and graph)
+        self.splitter.setVisible(shown)
         self.spacecraft_box.setVisible(shown and graph)
         self.empty.setVisible(not shown)
+        if not shown:
+            self.close_inspector()
         reason = NO_RECORD if not shown else GRAPH_ONLY_TABLE
         set_off_reason(self.filter_edit, shown and not graph, reason)
         set_off_reason(self.copy_button, shown and not graph, reason)
