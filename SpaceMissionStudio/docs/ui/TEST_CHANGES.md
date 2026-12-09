@@ -3508,6 +3508,28 @@ docstring of `test_noaa_fills_only_the_months_before_msfc_starts` names
 the new file and its last day of the daily forecast (2027-01-21); its
 assertions do not change. No test changed how it reaches a widget.
 
+## Test shards: a Ctrl key left held between tests (2026-12-09)
+
+The test shards (decision CI-3) put
+`test_event_timeline_widget.py::test_ctrl_c_copies_the_selected_rows_as_tsv_with_headings`
+and `test_field_editability.py` into one worker process. After the
+Ctrl+C click, `QApplication.keyboardModifiers()` stayed at Ctrl. Qt reads
+it in `setCurrentIndex`, so the next test toggled the row it picked
+instead of picking it, and Remove for `RoeFormationConfig.targets`
+stayed disabled. No test changed. A new autouse fixture in
+`tests/gui/conftest.py`, `_no_modifier_key_held_after_the_test`, releases
+a held modifier after each GUI test, as a user lets go of the key. No
+test changed how it reaches a widget, and no assertion changed.
+
+In the same pull request, `test (2/2)` crashed a worker in the teardown
+of the `restored_theme` fixture, after
+`test_theme.py::test_the_style_sheet_parses_without_qt_warnings`, with
+QtWebEngine threads alive (K-44; the same test crashed on Windows for
+2.23.0). That teardown restyles the whole app before
+`_closed_widgets_deleted_after_the_test` deletes the closed widgets, so
+the restyle could reach a closed web view. `restored_theme` now deletes
+the closed widgets first. No test changed.
+
 ## The best of three for the timing limits (2026-12-09)
 
 The owner approved this change on 2026-12-09 (draft decision TEST-1). It

@@ -227,15 +227,18 @@ checks; check `USER_MANUAL.md` itself.
 
 ## 6. What CI runs
 
-`.github/workflows/spacemissionstudio.yml`, on every push and pull
-request that touches `SpaceMissionStudio/`:
+`.github/workflows/spacemissionstudio.yml`, on each pull request and
+each push to `develop` that touches `SpaceMissionStudio/`. A push to
+another branch starts no run (decision CI-1). The jobs:
 
 | Job | Runs on | What |
 |---|---|---|
 | `changes` | Ubuntu | Decides which of the next jobs run: `docs` when a push or pull request changes only Markdown files, `test` and `platforms` otherwise |
-| `docs` | Ubuntu, when only Markdown files changed | Whitespace hooks, the compliance-document checks, `tests/gui/test_help.py` |
-| `test` | Ubuntu, Python 3.14 | Lint; the desktop entry and the AppStream metadata; compliance-document checks; reference data download; the full suite with coverage; the offline tests; the network audit (`scripts/network_audit.py`); metrics (statement coverage at least 90 %, branch at least 80 %); `pip-audit` of the pinned packages (`packaging/constraints.txt`, `constraints-dev.txt`); traceability, ICS and compliance matrix |
-| `platforms` | `windows-latest`, Python 3.14 | Reference data download and the full suite |
+| `pre-commit` | Ubuntu, each run with a base commit | The hooks of `.pre-commit-config.yaml` on the changed files (decision CI-2) |
+| `docs` | Ubuntu, when only Markdown files changed | The compliance-document checks, `tests/gui/test_help.py` |
+| `test (1/2)`, `test (2/2)` | Ubuntu, Python 3.14 | Reference data download and half of the suite each, with coverage (`pytest --shard K/2`, decision CI-3); in shard 1 also the offline tests and the network audit (`scripts/network_audit.py`) |
+| `quality` | Ubuntu, after both `test` shards | Lint; the desktop entry and the AppStream metadata; compliance-document checks; the shards' coverage combined and their reports merged; metrics (statement coverage at least 90 %, branch at least 80 %); `pip-audit` of the pinned packages (`packaging/constraints.txt`, `constraints-dev.txt`); traceability, ICS and compliance matrix |
+| `platforms (windows-latest, K/3)` | `windows-latest`, Python 3.14 | Reference data download and a third of the suite each (`--shard K/3`); in shard 1 also the 3D View tests and the network audit |
 
 **Reference data downloads.** The `test` and `platforms` jobs download
 four sets of data, each in its own step. They are the support data

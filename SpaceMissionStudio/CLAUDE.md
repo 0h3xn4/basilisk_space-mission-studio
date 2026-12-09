@@ -143,16 +143,18 @@ pull request. The hard rules above still apply.
   `/opt/sms-venv/bin/python -m ruff check spacemissionstudio tests scripts compliance/tools`
 - Test (from `SpaceMissionStudio/`):
   `QT_QPA_PLATFORM=offscreen /opt/sms-venv/bin/python -m pytest tests -q -n auto -p no:cacheprovider`
-  (about 35 minutes; run the affected test files first, then the suite).
+  (about 35 minutes; run the affected test files first, then the suite;
+  `--shard K/N` runs one of N parts, as CI does).
 - Build (from `SpaceMissionStudio/`): `packaging/build_wheel.sh dist`
   (the wheel and the sdist); the release workflow builds the rest.
 - The checks on a pull request: "SpaceMissionStudio" (`changes`,
-  `test`, `platforms (windows-latest)`, `docs`), "SpaceMissionStudio
-  sign-off", "Canary Build" (`Linux Latest Dependencies (3.15)`) and
-  Basilisk's "Pull Request" (`pre-commit`, `C/C++ formatting`,
-  `Linux (MAX Python)`, `Windows (MAX Python)`, `docs`). Some others
-  run only when their paths change (licences, Windows installer,
-  release).
+  `pre-commit`, `test (1/2)`, `test (2/2)`, `quality`,
+  `platforms (windows-latest, 1/3)` to `3/3`, `docs`),
+  "SpaceMissionStudio sign-off" and "Canary Build" (`Linux Latest
+  Dependencies (3.15)`). Some others run only when their paths change
+  (licences, Windows installer, release). Basilisk's "Pull Request"
+  workflow is turned off in the repository settings, not in its file;
+  "Nightly Wheels" stays on (decision CI-2).
 
 **Work until the task is complete.** Do not stop to ask about routine
 work: commits, pulls, rebases, pushes, pull requests, CI fixes, merges,
@@ -193,7 +195,8 @@ instead (`merge_method=merge`), as #383, #386, #392 and #393 did. Then
 check out `develop` and pull. Do not delete branches:
 the proxy blocks it, and GitHub deletes a branch after its merge. Two
 project exceptions:
-- K-45: "Windows (MAX Python)" may be red when its only failure is the
+- K-45 (only while Basilisk's "Pull Request" is turned on again):
+  "Windows (MAX Python)" may be red when its only failure is the
   Basilisk framework test
   `LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling`.
   Read the job log to make sure, post one short comment on the pull
@@ -241,6 +244,11 @@ a `feat`, `fix` or `perf` change or a breaking change, or (for older
 commits without a conventional type) an Unreleased entry that users
 notice. Skip the release if they hold only `docs`, `chore`, `test`,
 `ci` or `style` changes.
+**Until release R2 is complete** (`BACKLOG.md` "Transparency R2: see the
+pipeline"; the owner, 2026-12-09, decision CI-4), publish no release:
+merge the R2 slices to `develop` and release once, when the last R2
+slice is in `## Done`. A fix that users of a published release need
+before then goes to the owner first.
 
 **The version.** Semver from the conventional commits: a breaking
 change is a major step (a minor step while the version is 0.x), `feat`
@@ -382,7 +390,8 @@ relative to `SpaceMissionStudio/` unless they start with `.github/`.
   this run, do not release: push the item commits, publish nothing and
   report that the release waits for that work. Do the same when CI was
   already red on the default branch before your first push.
-- **Release** (only when this run moved at least one item to `## Done`
+- **Release** (not until release R2 is complete, see "When to release";
+  only when this run moved at least one item to `## Done`
   and the two rules above allow it). Items that stay in
   `## Next release` do not stop the release; they go into a later one.
   Follow `docs/developer/releasing.md` sections 2 to 4 and 6:
