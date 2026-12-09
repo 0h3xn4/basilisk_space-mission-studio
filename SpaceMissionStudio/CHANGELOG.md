@@ -10,6 +10,17 @@ fixes bugs.
 
 ## Unreleased
 
+### Changed
+
+- **The pipeline model knows more about each module** (TR-R2-01, for
+  developers). `engine/pipeline.py` now keeps each module's Python
+  class, its rate, the priorities of its process and task, its input
+  messages, and the payload type of each message. Each connection keeps
+  its payload type, and the linked inputs that no module writes are
+  listed. `pipeline.in_order` gives the modules in execution order.
+  This is the base of release R2's Run › Pipeline page; nothing that
+  you see changes yet.
+
 ## 2.23.0 (2026-12-08)
 
 SpaceMissionStudio 2.23.0 completes "Trace every number": every figure

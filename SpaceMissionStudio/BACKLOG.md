@@ -23,14 +23,6 @@ About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR
 
 About 192 hours. Before R3 (TR-2).
 
-- **TR-R2-01: Pipeline model.** About 8 hours. After: TR-R1a-06. Goal:
-  Extend `engine/pipeline.py`: each module's class, tag, task, rate,
-  priority, execution index, input and output messages, and each
-  connection, as plain data. Files: `engine/pipeline.py`. Tests:
-  `tests/test_pipeline.py`: template 01's modules in execution order.
-  Done when: the tests above pass; the checks of `CLAUDE.md` pass;
-  golden files unchanged; CHANGELOG and decisions updated.
-
 - **TR-R2-02: Modules by spacecraft and device.** About 8 hours. After:
   TR-R2-01. Goal: Map each ModelTag to its spacecraft and device (the
   tags' prefixes; a table for the exceptions); mark flight software
@@ -860,6 +852,12 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R2-01: Pipeline model.** Done on `feat/pipeline-model`
+  (2026-12-09, decision TR-86). Each module of the snapshot has its
+  class, rate, priorities, input and output messages with payload types;
+  each connection has its payload; `pipeline.in_order` gives the
+  execution order. `tests/test_pipeline.py` checks template 01's three
+  modules in execution order.
 - **TR-R1b-17: Deep trace on three templates, and documents.** Done on
   `tr-r1b/mc-traces-and-tiles` at `551776c` (2026-12-08, decision
   TR-73). Template 07's control torque runs again to t = 300 s and
