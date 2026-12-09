@@ -10523,3 +10523,105 @@ Design `docs/developer/transparency-design.md` section R2.
   first. **Why:** each release took 4 to 5 hours of release pull
   request, CI, frozen `develop`, tag and build, and the publication
   records.
+
+## See the pipeline, slices TR-R2-05 to TR-R2-09: the journal of the environment, power, flight software, sensors and actuators, and its coverage (2026-12-09)
+
+Design `docs/developer/transparency-design.md` section R2.
+
+- **Decision TR-92: a link is "<tag>.<message>", and a shared input is
+  named by its index.** A message link is recorded as the owner's tag
+  and the message, as text (`eclipse.eclipseOutMsgs[0]`). It is
+  `ENGINE_DEFAULT`, unless a field chooses it (the epoch links are
+  FIELD `epoch_utc`, the density link of drag is FIELD
+  `space_weather.atmosphere_model`). A spacecraft added to a shared
+  model is the input with its index (`positionInMsgs[k]`,
+  `scStateInMsgs[k]`). A call that adds something (`loadSpiceKernel`,
+  `addSpacecraftToModel`) has one entry per call. Facet drag and facet
+  SRP list one field path per facet. A value the build cannot set (the
+  solar flux of SRP, `envMinReach`, the exponential atmosphere) is read
+  back as `BASILISK_DEFAULT`. The tabular atmosphere rows and the WMM
+  coefficients are not copied: the entry gives the file. **Why:** a
+  link is a choice of the engine, not a number; the text form reads the
+  same in the journal, the pipeline and the inspector; an index is the
+  only name Basilisk gives a shared input.
+- **Decision TR-93: power entries keep Basilisk's signs and units, and
+  builders take the spacecraft index.** Each battery input is one
+  `addPowerNodeToModel` entry, in the order of the calls (Basilisk
+  gives no count to index them). A load is negative W. The transmitter
+  and comms sinks start at 0 W as `ENGINE_DEFAULT`; the detail names
+  the field that the ledger or the arbitrator applies during the run.
+  The battery's charge is in W*s, from the W*h fields. The degradation
+  model is PARAMETER and only the parameters it uses are recorded. The
+  builders of `solar_arrays` and `data_handling` get an `sc_index`
+  keyword (default 0) for the field paths. **Why:** the journal shows
+  what Basilisk holds, so a reader can compare it with a message
+  without a conversion; the index makes the paths right for each
+  spacecraft.
+- **Decision TR-94: a default gain is ENGINE_DEFAULT with its
+  inputs.** mrpFeedback's K and P are FIELD `control_params.*` when
+  the scenario gives them. Otherwise `engine.control_gains` scales them
+  from the trace of the flight software inertia, and the entry is
+  `ENGINE_DEFAULT`. Its detail gives the formula and the inertia's
+  field paths (with the solar arrays when there are any). Units come
+  from the control law (K N*m, P N*m*s, Ki 1/(kg*m^2), integralLimit
+  s). A navigation error matrix is FIELD and lists each step or bound
+  field in state order; without an error it is `BASILISK_DEFAULT`
+  zeros. A message that no module owns (the factory configuration
+  messages, the stand-alone `VehicleConfigMsg`) is named as such.
+  `fsw.guidance_link` gives the guidance output of each mode. The plan
+  executor's arbitrator and the optical and landmark navigation are not
+  in this slice. **Why:** a reader must see that the gain was computed
+  and from what. A FIELD entry would point at a field that holds no
+  gain; `BASILISK_DEFAULT` would hide that the engine chose the value.
+- **Decision TR-95: a seed names its chain; a factory value not given
+  is BASILISK_DEFAULT.** A random model's `RNGSeed` is recorded in
+  `initialize()` after `link_seeds`: FIELD `sim_settings.seed` with the
+  model's name when derived, the sensor's seed for a flight software
+  copy, else `ENGINE_DEFAULT` (a seed set before seeding, as in Monte
+  Carlo and replay). Only models that draw random numbers are
+  recorded; a build without `initialize()` has no seed entries. A
+  wheel or thruster value that the scenario does not give is read back
+  and is `BASILISK_DEFAULT` with the factory and its type; a factory
+  switch that zeroes a value (`useRWfriction`, `useMinTorque`,
+  `useMinPulseTime`) is named in the detail. A sensor noise not given
+  is `ENGINE_DEFAULT` (the engine sets 0). The rules of the Python
+  controllers are PARAMETER (`orbit_control.*`,
+  `geo_station_keeping.*`, `roe_formation.*`); g0 and J2 are
+  `ENGINE_DEFAULT`. The values that `orbit_maintenance` changes during
+  the run are not build settings and are not recorded. **Why:** a
+  reader can reproduce each seed; the factory, not the engine, chooses
+  those values.
+- **Decision TR-96: the journal's coverage is measured and held at
+  100 %.** A slow test (`tests/test_build_journal.py`) builds each
+  template that builds and requires a journal entry, of any source
+  kind, for each attribute that the build sets. An attribute is a
+  public data value of a module in the message graph, read as
+  `pipeline.read_attributes` reads it. The build sets it when its value
+  after `build(initialize=False)` is the same in two builds and differs
+  from a fresh instance of its class; `RNGSeed` is read after
+  `initialize()`, for the noisy models only (TR-95). Values with no
+  stable default, values behind a pointer, per-step values
+  (`_RUN_VALUES`, each with its reason) and copies of message payloads
+  do not count; a Python module counts its own attributes that are not
+  empty. An entry covers an attribute when it names its path, an object
+  above it or an item below it. Each FIELD detail path must be a field
+  of the scenario. The reads run in a child process that restarts
+  after a crash (a read through an unset Basilisk pointer can end the
+  process). Coverage of the 46 templates that build here (847 modules,
+  3311 attributes set): 2762 of 3311 (83.4 %) before this slice,
+  3311 of 3311 (100 %) after, in each template; sources FIELD 2154,
+  PARAMETER 55, ENGINE_DEFAULT 372, BASILISK_DEFAULT 730. The gaps
+  were the gravity bodies' display names, the wheel axes, SPICE's data
+  path, the geodetic proxy, the facet count, the WMM file, the record
+  intervals, the link gate, the ROE configuration, the disturbance
+  recorder and optical navigation (template 30 was at 35.6 %); the
+  engine now records them, and `build_optical_navigation` gets the
+  keywords `sc_index` and `sun_link`. Template 31 (Eros) is reported
+  but not asserted, because landmark navigation is not in the journal
+  (TR-94): with the Eros files it has 20 of 44 (45.5 %). The child
+  process writes its JSON lines to its own copy of the output and sends
+  the output to stderr, because Basilisk's C code writes to the output
+  too ("swig/python detected a memory leak", seen with template 31 in
+  CI) through a buffer that can flush in the middle of its text. **Why:** the journal is useful only if it is complete.
+  A measured share shows a new unrecorded setting at once, and the
+  definition leaves out values that the build does not choose.

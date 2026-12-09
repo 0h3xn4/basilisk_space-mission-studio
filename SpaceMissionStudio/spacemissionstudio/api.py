@@ -115,7 +115,7 @@ def run(scenario, out_dir=None, allow_scripts: bool = False):
     from .engine.service import SimulationService
     from .schema.command import runs_sequence
 
-    service = SimulationService(scenario)
+    service = SimulationService(scenario, journal=True)  # the lineage's configured_by (TR-99)
     if runs_sequence(scenario.mission_sequence):
         from .engine.mission_engine import MissionEngine
 
