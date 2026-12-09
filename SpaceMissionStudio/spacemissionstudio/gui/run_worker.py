@@ -160,6 +160,7 @@ class RunWorker(QThread):
             import_pandas()
         try:
             with FIRST_IMPORTS:  # not with a start-up warm-up's imports (SRelD K-44)
+                from ..engine import build_journal
                 from ..engine.service import SimulationCancelled, SimulationService
         except ImportError as exc:
             self.failed.emit(
@@ -184,6 +185,9 @@ class RunWorker(QThread):
                     return
             else:
                 service = SimulationService(self.scenario, model_base_dir=self.model_base_dir)
+                # With the build journal (its public attribute, which build() makes active): the series'
+                # lineage takes configured_by from it (decision TR-99).
+                service.journal = build_journal.BuildJournal()
                 service.live_feed = self.live_feed
             if runs_sequence(self.scenario.mission_sequence):
                 from ..engine.mission_engine import MissionEngine, MissionEngineCancelled

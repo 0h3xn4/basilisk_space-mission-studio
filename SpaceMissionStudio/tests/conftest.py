@@ -39,6 +39,7 @@ import shutil
 import sys
 
 import crash_evidence
+from shards import shard_of
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -55,6 +56,13 @@ GUI_AVAILABLE = importlib.util.find_spec("PySide6") is not None
 # Windows runners have both.
 C_TOOLCHAIN_AVAILABLE = shutil.which("cmake") is not None and any(
     shutil.which(compiler) for compiler in ("cc", "gcc", "clang", "cl"))
+
+
+def pytest_addoption(parser):
+    parser.addoption(
+        "--shard", default="", metavar="K/N",
+        help="run only shard K of N (1-based): the tests whose node ID's CRC-32 is K-1 modulo N; "
+             "the N shards together run each test once (CI splits the suite over runners, decision CI-3)")
 
 
 def pytest_configure(config):
@@ -240,6 +248,17 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(skip_gui)
         if not C_TOOLCHAIN_AVAILABLE and "requires_c_toolchain" in item.keywords:
             item.add_marker(skip_c)
+    # With --shard K/N, only the tests of shard K (CI splits the suite over
+    # runners, decision CI-3).
+    value = config.getoption("--shard")
+    if value:
+        number, _, count = value.partition("/")
+        if not (number.isdigit() and count.isdigit() and 1 <= int(number) <= int(count)):
+            raise pytest.UsageError(f"--shard {value}: give K/N with 1 <= K <= N")
+        others = [item for item in items if shard_of(item.nodeid, int(count)) != int(number)]
+        if others:
+            config.hook.pytest_deselected(items=others)
+            items[:] = [item for item in items if shard_of(item.nodeid, int(count)) == int(number)]
 
 
 @pytest.fixture(autouse=True)
