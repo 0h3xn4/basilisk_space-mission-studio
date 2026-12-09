@@ -3507,3 +3507,16 @@ value (76.5 sfu) and the mean observed Ap (12.82) do not change. The
 docstring of `test_noaa_fills_only_the_months_before_msfc_starts` names
 the new file and its last day of the daily forecast (2027-01-21); its
 assertions do not change. No test changed how it reaches a widget.
+
+## Test shards: a Ctrl key left held between tests (2026-12-09)
+
+The test shards (decision CI-3) put
+`test_event_timeline_widget.py::test_ctrl_c_copies_the_selected_rows_as_tsv_with_headings`
+and `test_field_editability.py` into one worker process. After the
+Ctrl+C click, `QApplication.keyboardModifiers()` stayed at Ctrl. Qt reads
+it in `setCurrentIndex`, so the next test toggled the row it picked
+instead of picking it, and Remove for `RoeFormationConfig.targets`
+stayed disabled. No test changed. A new autouse fixture in
+`tests/gui/conftest.py`, `_no_modifier_key_held_after_the_test`, releases
+a held modifier after each GUI test, as a user lets go of the key. No
+test changed how it reaches a widget, and no assertion changed.

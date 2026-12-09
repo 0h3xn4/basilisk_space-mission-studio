@@ -10512,7 +10512,10 @@ Design `docs/developer/transparency-design.md` section R2.
   (85 to 90 minutes in December 2026), and each fix or re-run waited as
   long again. A shard takes about a third of the tests; the runner
   minutes grow only by the set-up of each shard. With 7,287 tests the
-  three shards hold 2,400, 2,422 and 2,465.
+  three shards hold 2,400, 2,422 and 2,465. The first sharded run found
+  a dependence between two GUI tests: a Ctrl+C click left Ctrl held for
+  the next test in the process. A fixture now releases a held modifier
+  after each GUI test (`docs/ui/TEST_CHANGES.md`).
 - **Decision CI-4: no release until release R2 is complete.** The R2
   slices merge to `develop` without a release each; one release follows
   when the last R2 slice is in `## Done` (the owner, 2026-12-09). A fix
