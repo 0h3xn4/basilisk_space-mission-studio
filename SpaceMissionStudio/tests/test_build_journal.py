@@ -1344,6 +1344,16 @@ _LINE_MARK = "coverage-json: "
 """The start of each line of the coverage child that holds its JSON."""
 
 
+def _crashed(returncode: int, platform: str) -> bool:
+    """True when the coverage child's exit code means a crash, not a
+    Python error (1): a signal on POSIX (a negative code); on Windows an
+    NTSTATUS error code (0xC0000000 and up, for example 0xC0000005, an
+    access violation) or 3, the code of ``abort()`` (a failed C assert)."""
+    if platform == "win32":
+        return returncode == 3 or returncode >= 0xC0000000
+    return returncode < 0
+
+
 def _in_child(mode: str, spec: dict, tmp_path, skip: list) -> list:
     """The JSON lines of a child (see :func:`_coverage_child`); after a
     crash, the child starts again without the path it read last, which
@@ -1377,9 +1387,7 @@ def _in_child(mode: str, spec: dict, tmp_path, skip: list) -> list:
         location = where.read_bytes().decode().split("\n")
         assert len(location) > 2, f"the child stopped before it read a value:\n{child.stderr[-3000:]}"
         key, path = location[:2]
-        # A crash: a signal on POSIX, an NTSTATUS error code (0xC0000000 and up) on Windows.
-        crashed = child.returncode < 0 or child.returncode >= 0xC0000000
-        assert crashed and [key, path] not in skip, (
+        assert _crashed(child.returncode, sys.platform) and [key, path] not in skip, (
             f"the coverage child stopped ({child.returncode}) at {key} {path}:\n{child.stderr[-3000:]}")
         skip.append([key, path])
     raise AssertionError("the coverage child stopped 200 times")
@@ -1549,3 +1557,26 @@ def test_every_attribute_that_a_template_s_build_sets_has_a_journal_entry(tmp_pa
                if not row["template"].startswith(tuple(_REPORT_ONLY))]
     assert not missing, f"{len(missing)} attribute(s) set without a journal entry:\n" + "\n".join(missing) + (
         "\n\n" + report)
+
+
+def test_the_coverage_child_s_location_and_crash_codes_work_on_each_platform(tmp_path, monkeypatch):
+    """The coverage child writes its location without ``os.pwrite``
+    (Windows has none), in binary mode, and the parent reads it back. A
+    crash is a negative code on POSIX and an NTSTATUS code or 3
+    (``abort()``) on Windows; a Python error (1) is never a crash."""
+    import os
+
+    where = tmp_path / "where.txt"
+    where.write_bytes(b" " * 2048)
+    monkeypatch.delattr(os, "pwrite", raising=False)
+    fd = os.open(where, os.O_WRONLY | getattr(os, "O_BINARY", 0))
+    try:
+        for key, path in (("sat-1", "hub.mHub"), ("sat-1", "hub.IHubPntBc_B")):  # a later read overwrites
+            os.lseek(fd, 0, os.SEEK_SET)
+            os.write(fd, f"{key}\n{path}\n".ljust(2048).encode())
+    finally:
+        os.close(fd)
+    data = where.read_bytes()
+    assert len(data) == 2048 and data.decode().split("\n")[:2] == ["sat-1", "hub.IHubPntBc_B"]
+    assert _crashed(-11, "linux") and not _crashed(1, "linux") and not _crashed(3, "linux")
+    assert _crashed(0xC0000005, "win32") and _crashed(3, "win32") and not _crashed(1, "win32")

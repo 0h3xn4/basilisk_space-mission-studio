@@ -148,6 +148,24 @@ class RoeDiagram:
 
 
 @dataclass
+class SimulationSummary:
+    """The Simulation section (slice TR-R2-18, decision TR-101): how the
+    run integrates and records, its tasks and its modules per spacecraft,
+    and what it does not model. Values are rows, never sentences:
+    ``settings`` rows of (name, value, unit) for a ``ValueSheet``;
+    ``tasks`` and ``modules`` rows of text under :data:`TASK_HEADERS` and
+    :data:`MODULE_HEADERS` for a ``ValueTable``, from the record of
+    ``pipeline.json`` (``engine.pipeline_export.build``), empty without
+    one; ``not_modelled`` and ``notes`` one line each for a ``NoteList``."""
+
+    settings: list[tuple[str, str, str]] = field(default_factory=list)
+    tasks: list[list[str]] = field(default_factory=list)
+    modules: list[list[str]] = field(default_factory=list)
+    not_modelled: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+
+
+@dataclass
 class ScenarioExplanation:
     headline: str
     stat_tiles: list[StatTile] = field(default_factory=list)
@@ -717,9 +735,136 @@ def _run_length(scenario) -> str:
     return f"{sequence_length_text(span)} (sequence)"
 
 
+# -- the Simulation section (slice TR-R2-18, decision TR-101) ---------------------------------------------
+
+TASK_HEADERS = ["Task", "Process", "Rate [Hz]", "Period [s]", "Priority", "Modules"]
+TASK_NUMERIC = (2, 3, 4, 5)  # the columns of TASK_HEADERS that hold numbers
+MODULE_HEADERS = ["Spacecraft", "Modules", "Flight software"]
+MODULE_NUMERIC = (1, 2)
+SHARED_OWNER = "shared"  # the owner of a module of no spacecraft, as engine.pipeline_export.summary_line names it
+_INTEGRATOR_NAMES = {"euler": "Euler", "rk2": "RK2", "rkf45": "RKF45", "rkf78": "RKF78"}
+_ADAPTIVE = ("rkf45", "rkf78")  # the integrators with error tolerances (engine.service.integrator_tolerances)
+
+
+def _simulation_settings(scenario) -> list[tuple[str, str, str]]:
+    """The integrator, its step and tolerances, the recording interval and
+    the random seed, as (name, value, unit) rows."""
+    settings = scenario.sim_settings
+    integrator = settings.integrator
+    rows = [("Integrator", _INTEGRATOR_NAMES.get(integrator, integrator), ""),
+            ("Integration step", f"{settings.dynamics_task_rate_s:g}", "s")]
+    if integrator in _ADAPTIVE:
+        rows += [("Relative tolerance", f"{registry.value('dynamics.integrator_relative_tolerance', scenario):g}",
+                  "-"),
+                 ("Absolute tolerance", f"{registry.value('dynamics.integrator_absolute_tolerance', scenario):g}",
+                  "-")]
+    if settings.record_interval_s > 0:
+        rows.append(("Recording interval", f"{settings.record_interval_s:g}", "s"))
+    else:
+        rows.append(("Recording interval", "every step", ""))
+    rows.append(("Random seed", str(settings.seed), ""))
+    return rows
+
+
+def _pipeline_matches(scenario, pipeline: dict) -> bool:
+    """The record was built from this scenario: the same name and the same
+    spacecraft, in the same order."""
+    return (pipeline.get("scenario") == scenario.name
+            and list(pipeline.get("spacecraft", ())) == [sc.name for sc in scenario.spacecraft])
+
+
+def _task_rows(pipeline: dict) -> list[list[str]]:
+    return [[task["name"], task["process"], f"{task['rate_hz']:g}", f"{task['period_s']:g}", str(task["priority"]),
+             str(task["modules"])] for task in pipeline.get("tasks", ())]
+
+
+def _module_rows(pipeline: dict) -> list[list[str]]:
+    """The count of modules and of flight software modules of each
+    spacecraft, in the record's order, then the shared ones."""
+    counts: dict[str, list[int]] = {name: [0, 0] for name in pipeline.get("spacecraft", ())}
+    for module in pipeline.get("modules", ()):
+        owner = module.get("spacecraft") or SHARED_OWNER
+        count = counts.setdefault(owner, [0, 0])
+        count[0] += 1
+        count[1] += bool(module.get("flight_software"))
+    if SHARED_OWNER in counts:
+        counts[SHARED_OWNER] = counts.pop(SHARED_OWNER)  # last
+    return [[owner, str(total), str(fsw)] for owner, (total, fsw) in counts.items() if total]
+
+
+def _spacecraft_list(names: list[str], every: int) -> str:
+    """"" when every spacecraft is named, otherwise ": a, b"."""
+    return "" if len(names) == every else ": " + ", ".join(names)
+
+
+def _not_modelled(scenario) -> list[str]:
+    """What the scenario leaves out of the dynamics, one line per model:
+    the gravity terms, the forces and torques switched off (on every
+    spacecraft, or the spacecraft named)."""
+    gravity, spacecraft = scenario.gravity, scenario.spacecraft
+    body = small_bodies.body(gravity.central_body)
+    title = body.title if body is not None else gravity.central_body.capitalize()
+    lines = []
+    if body is not None:
+        if not gravity.polyhedral_gravity:
+            lines.append(f"The shape of {title}: its gravity is a point mass")
+    elif not gravity.central_body_degree:
+        lines.append(f"The gravity harmonics of {title}: its gravity is a point mass")
+    if not gravity.third_body_perturbers:
+        lines.append("Third-body gravity (Sun, Moon, planets)")
+    count = len(spacecraft)
+    for label, off in (("Atmospheric drag", [sc.name for sc in spacecraft if not sc.enable_drag]),
+                       ("Solar radiation pressure", [sc.name for sc in spacecraft if not sc.enable_srp])):
+        if off:
+            lines.append(label + _spacecraft_list(off, count))
+    if scenario.simulation_mode != "full_attitude":
+        lines.append("Attitude dynamics: orbit only")
+        return lines
+    no_gradient = [sc.name for sc in spacecraft if not sc.enable_gravity_gradient]
+    if no_gradient:
+        lines.append("Gravity-gradient torque" + _spacecraft_list(no_gradient, count))
+    no_facets = [sc.name for sc in spacecraft if not sc.facets and (sc.enable_drag or sc.enable_srp)]
+    if no_facets:
+        lines.append("Drag and solar radiation pressure torques (no facets)"
+                     + _spacecraft_list(no_facets, len([sc for sc in spacecraft if sc.enable_drag or sc.enable_srp])))
+    return lines
+
+
+def simulation_summary(scenario, pipeline: dict | None = None) -> SimulationSummary | None:
+    """The Simulation section of ``scenario`` (:class:`SimulationSummary`).
+    ``pipeline``: the record of ``pipeline.json`` of a build of this
+    scenario (a run's ``ResultSet.pipeline``), the source of the tasks and
+    the modules, so that they agree with ``spacemissionstudio pipeline``;
+    a record of another scenario or none gives a note in their place.
+    Without Basilisk. Never raises: None for a scenario it cannot read.
+    A function of its own, as :func:`orbit_rows` and :func:`tile_traces`,
+    so that :func:`explain` and the golden files keep their shape
+    (decision TR-101)."""
+    try:
+        return _simulation_summary(scenario, pipeline)
+    except Exception:  # noqa: BLE001 -- as explain(): a half-edited scenario must never break the tab
+        _logger.debug("Explain tab: the Simulation section could not be made", exc_info=True)
+        return None
+
+
+def _simulation_summary(scenario, pipeline: dict | None) -> SimulationSummary:
+    summary = SimulationSummary(settings=_simulation_settings(scenario), not_modelled=_not_modelled(scenario))
+    if pipeline and pipeline.get("modules") and _pipeline_matches(scenario, pipeline):
+        summary.tasks = _task_rows(pipeline)
+        summary.modules = _module_rows(pipeline)
+        summary.notes.append("Tasks and modules as the last run built them (pipeline.json); an edit since then "
+                             "shows after the next run")
+    elif pipeline and pipeline.get("modules"):
+        summary.notes.append("The last run built another scenario: run this one to see its tasks and modules")
+    else:
+        summary.notes.append("Tasks and modules: after a run, or from the command spacemissionstudio pipeline")
+    return summary
+
+
 def explain(scenario) -> ScenarioExplanation:
     """Never raises -- called on every keystroke in the GUI, often
-    against a mid-edit/invalid scenario.
+    against a mid-edit/invalid scenario. The Simulation section is
+    :func:`simulation_summary`.
     """
     try:
         return _explain(scenario)
