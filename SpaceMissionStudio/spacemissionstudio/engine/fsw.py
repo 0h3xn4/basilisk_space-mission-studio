@@ -2244,7 +2244,9 @@ def _journal_device(effector, name: str, value, params: dict, at: str, keys, uni
     BASILISK_DEFAULT with ``default_note``. ``switch`` is ``(key, default,
     value when off)`` of a factory switch that can zero the value."""
     paths = [f"{at}.params.{key}" for key in keys if key in params]
-    if switch is not None and not params.get(switch[0], switch[1]):
+    # dict.get: the journal only looks. RecordedParams.get notes a key that it reads and the file does not give
+    # as a default the engine used (engine.effective_config), and the run's provenance must not change with it.
+    if switch is not None and not dict.get(params, switch[0], switch[1]):
         note = f"{switch[0]} is off, so {switch[2]}"
     detail = ", ".join(paths) + (f" ({note})" if note else "")
     if paths:
@@ -2261,7 +2263,7 @@ def _journal_wheels(effector, actuators: list, at: str, indices: list[int] | Non
         params = actuator.params
         path = f"{at}.actuators[{indices[k] if indices is not None else k}]"
         wheel = effector.ReactionWheelData[k]
-        rw_type = params.get("rw_type", "custom")
+        rw_type = dict.get(params, "rw_type", "custom")  # as _journal_device: the journal reads, notes nothing
         default_note = f"simIncludeRW.rwFactory, type {rw_type}"
         prefix = f"ReactionWheelData[{k}]"
         build_journal.record(effector, f"{prefix}.label", wheel.label, build_journal.ENGINE_DEFAULT,
@@ -2284,7 +2286,7 @@ def _journal_thrusters(effector, actuators: list, at: str, indices: list[int] | 
         params = actuator.params
         path = f"{at}.actuators[{indices[k] if indices is not None else k}]"
         thruster = effector.thrusterData[k]
-        thruster_type = params.get("thruster_type", "Blank_Thruster")
+        thruster_type = dict.get(params, "thruster_type", "Blank_Thruster")  # as _journal_device: notes nothing
         default_note = f"simIncludeThruster.thrusterFactory: create()'s default, type {thruster_type}"
         prefix = f"thrusterData[{k}]"
         build_journal.record(effector, f"{prefix}.label", thruster.label, build_journal.ENGINE_DEFAULT,

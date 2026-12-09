@@ -21,12 +21,17 @@ table, from its pickle-free summary; and when the main window shows the view."""
 
 import csv
 import math
+import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 from spacemissionstudio.gui.widgets import layout_item_widgets
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from timing import best_of  # noqa: E402
 
 pytestmark = pytest.mark.requires_gui
 
@@ -691,14 +696,13 @@ def test_the_sensitivity_tab_sorts_the_correlations_by_size(qtbot, tmp_path):
 def test_the_plots_of_a_batch_of_100000_runs_take_under_50_ms_of_the_gui_thread(qtbot, tmp_path):
     """Design rule 6: a figure of 100 000 runs (the scatter of a pair, the
     step plot of an outcome) is built and its page started in under 50 ms
-    of the GUI thread (the best of three, so a busy test machine does not
-    decide it). The page itself, its JSON and its file, megabytes, is made
+    of the GUI thread (the best of three, ``timing.best_of``, so a busy
+    test machine does not decide it, decision TEST-1). The page itself, its JSON and its file, megabytes, is made
     by the plot's worker: on the Windows CI runner that part alone took 50
     to 100 ms. The page reads the typed arrays back as the values, and the
     newest page is the one shown."""
     import base64
     import json
-    import time
     from pathlib import Path
 
     from spacemissionstudio.engine import monte_carlo_statistics as mcs
@@ -714,13 +718,8 @@ def test_the_plots_of_a_batch_of_100000_runs_take_under_50_ms_of_the_gui_thread(
     for build in builds:
         plot.show_figure(build)  # plotly's first import and the web view are not the plot's
         plot.wait()
-        took = []
-        for _ in range(3):
-            start = time.perf_counter()
-            plot.show_figure(build)
-            took.append(time.perf_counter() - start)
-            plot.wait()
-        assert min(took) < 0.050, took
+        took = best_of(lambda: plot.show_figure(build), after=plot.wait)  # [s]
+        assert took < 0.050, f"the best of 3: {1000.0 * took:.1f} ms"  # [s] design rule 6
         qtbot.waitUntil(lambda: plot._shown_page.endswith(f"_{plot._request}.html"))
         assert plot.page_error == "" and plot.stack.currentWidget() is plot.web_view
         page = Path(plot._shown_page)
@@ -829,11 +828,11 @@ def test_the_main_window_compares_an_opened_batch_with_the_open_scenario(qtbot, 
 def test_the_report_has_the_views_numbers_and_is_written_off_the_gui_thread(qtbot, tmp_path):
     """Plan B5 (decision MC-32): Export report... hands the batch, its
     folder and the view's own statistics to a worker; the GUI thread
-    returns at once (under 50 ms, design rule 6) and a toast says where the
-    report is. Each number of the report is the one the view's tables show:
+    returns at once (under 50 ms, design rule 6; the best of three
+    exports to the same file, ``timing.best_of``, decision TEST-1) and a
+    toast says where the report is. Each number of the report is the one the view's tables show:
     the Statistics and Sensitivity cells, the Requirements cells."""
     import threading
-    import time
 
     from spacemissionstudio.engine import monte_carlo_report
     from spacemissionstudio.engine.monte_carlo_statistics import number_text
@@ -857,9 +856,9 @@ def test_the_report_has_the_views_numbers_and_is_written_off_the_gui_thread(qtbo
 
     widget.report_writer.write = write
     path = tmp_path / "report.json"
-    start = time.perf_counter()
-    widget.export_report(path)
-    assert time.perf_counter() - start < 0.050
+    took = best_of(lambda: widget.export_report(path),  # [s]
+                   after=lambda: qtbot.waitUntil(lambda: widget.report_writer.pending == 0, timeout=10000))
+    assert took < 0.050, f"the best of 3: {1000.0 * took:.1f} ms"  # [s] design rule 6
     qtbot.waitUntil(lambda: widget.report_writer.pending == 0, timeout=10000)
     assert threads[0] is not threading.main_thread() and given[0] is widget.insight
     assert export_log.last("monte_carlo_report")[1] == str(path)
