@@ -10499,3 +10499,25 @@ Design `docs/developer/transparency-design.md` section R2.
   has no secret (about 530 runner minutes a week). A pull request that
   changes the Basilisk framework gets no framework build until "Pull
   Request" is turned on again.
+- **Decision CI-3: the long test jobs run in shards.** The test suite
+  gets the option `--shard K/N` (`tests/conftest.py`, `tests/shards.py`):
+  a test runs in shard `crc32(node ID) mod N + 1`, so the N shards run
+  each test once, with no list to keep up to date. The Linux `test` job
+  runs in 2 shards and the Windows `platforms` job in 3. A new `quality`
+  job combines the Linux shards' coverage data (`coverage combine`) and
+  test reports, and then runs the metrics with the same limits (90 %
+  statements, 80 % branches) and the checks that need no test run (lint,
+  AppStream, DRDs, pip-audit, traceability). The offline tests, the
+  network audit and the Windows 3D View tests run in shard 1 only.
+  **Why:** a pull request waited about 90 minutes for the Windows job
+  (85 to 90 minutes in December 2026), and each fix or re-run waited as
+  long again. A shard takes about a third of the tests; the runner
+  minutes grow only by the set-up of each shard. With 7,287 tests the
+  three shards hold 2,400, 2,422 and 2,465.
+- **Decision CI-4: no release until release R2 is complete.** The R2
+  slices merge to `develop` without a release each; one release follows
+  when the last R2 slice is in `## Done` (the owner, 2026-12-09). A fix
+  that users of a published release need before then goes to the owner
+  first. **Why:** each release took 4 to 5 hours of release pull
+  request, CI, frozen `develop`, tag and build, and the publication
+  records.
