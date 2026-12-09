@@ -1277,6 +1277,12 @@ def _coverage_child() -> None:
     spec = json.loads(sys.stdin.read())
     skip = {tuple(entry) for entry in spec["skip"]}
     where = os.open(spec["where"], os.O_WRONLY)
+    # The JSON lines get their own copy of the output; the output itself
+    # goes to stderr. Basilisk's C code writes to it too ("swig/python
+    # detected a memory leak ..."), through a buffer that can flush in the
+    # middle of its text, so a part of its text could come before a line.
+    out = os.fdopen(os.dup(1), "w")
+    os.dup2(2, 1)
 
     def guard_for(key: str):
         def guard(path: str) -> bool:
@@ -1295,10 +1301,10 @@ def _coverage_child() -> None:
             try:
                 made = [cls() for _ in range(3)]
             except TypeError:  # a class that needs arguments has no default
-                print(_LINE_MARK + json.dumps([module, name, None]), flush=True)
+                print(_LINE_MARK + json.dumps([module, name, None]), file=out, flush=True)
                 continue
             reads = [_value_leaves(obj, guard_for(f"{module}.{name}"))[0] for obj in made]
-            print(_LINE_MARK + json.dumps([module, name, reads]), flush=True)
+            print(_LINE_MARK + json.dumps([module, name, reads]), file=out, flush=True)
         return
 
     from spacemissionstudio.engine import (earth_orientation, gaseous_attenuation, seeds, small_bodies,
@@ -1329,7 +1335,8 @@ def _coverage_child() -> None:
                    for n, model in enumerate(models)]
         journal = [[entry.module, entry.attribute, entry.source, entry.as_dict()["value"], entry.detail]
                    for entry in service.journal.entries]
-        print(_LINE_MARK + json.dumps({"template": template, "modules": modules, "journal": journal}), flush=True)
+        print(_LINE_MARK + json.dumps({"template": template, "modules": modules, "journal": journal}), file=out,
+              flush=True)
 
 
 _LINE_MARK = "coverage-json: "
