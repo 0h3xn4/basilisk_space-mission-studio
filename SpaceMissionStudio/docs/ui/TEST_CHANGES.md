@@ -3552,3 +3552,13 @@ Not changed:
   `tests/test_propellant_budget.py` (20 s),
   `tests/test_monte_carlo_statistics.py` (10 s) and `tests/test_command.py`
   (1 s, a refusal that comes at once instead of building a huge value).
+
+## TR-R2-13: Run › Pipeline (2026-12-09)
+
+Run › Pipeline is a new tab of the Run area, after Plan (decision
+TR-100). One existing GUI test names the Run area's tabs in order; it
+now names Pipeline too. Its other assertions do not change.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `test_workspace.py::test_the_areas_and_what_they_hold` | Run's tabs: Run, End of Life, Design Checks, Thermal, Plan, History, Log | Run, End of Life, Design Checks, Thermal, Plan, Pipeline, History, Log | The new page; the test checks one more tab, not less |

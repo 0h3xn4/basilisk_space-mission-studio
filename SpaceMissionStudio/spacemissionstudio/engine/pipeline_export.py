@@ -40,7 +40,8 @@ One JSON object, format 1 (:func:`build`):
 - ``journal``: the build journal's entries (``engine.build_journal``,
   decision TR-88), or null when the build kept none (a normal run, TR-4).
 
-:func:`text` gives a table for people, :func:`dot` a Graphviz digraph
+:func:`text` gives a table for people (:func:`owner_text` its spacecraft
+column, which Run › Pipeline shows too), :func:`dot` a Graphviz digraph
 (text only: Graphviz is not needed), :func:`summary_line` the build
 summary that the service logs. Without Basilisk.
 """
@@ -194,6 +195,14 @@ def summary_line(record: dict) -> str:
             f"tasks: {tasks}; modules: {per_owner}")
 
 
+def owner_text(module: dict) -> str:
+    """The spacecraft column of a module of the record: its spacecraft,
+    ``shared`` for a module of no spacecraft (the environment, the
+    ephemerides, the ground stations), ``-`` for one without an owner.
+    The text table and Run › Pipeline (slice TR-R2-13) both show it."""
+    return module["spacecraft"] or ("shared" if module["shared"] else "-")
+
+
 _COLUMNS = ("#", "Spacecraft", "Device", "Module", "Class", "Task", "Rate [Hz]", "Priority", "In", "Out", "FSW")
 _RIGHT = {"#", "Rate [Hz]", "Priority", "In", "Out"}
 
@@ -213,7 +222,7 @@ def text(record: dict) -> str:
                       str(task["priority"]), str(task["modules"])) for task in record["tasks"]],
                     {"Rate [Hz]", "Period [s]", "Priority", "Modules"})
     lines += ["", "Modules, in execution order:"]
-    rows = [(str(module["index"]), module["spacecraft"] or ("shared" if module["shared"] else "-"),
+    rows = [(str(module["index"]), owner_text(module),
              module["device"] or "-", module["key"], module["class"] or "-", module["task"],
              _rate(module["rate_hz"]), str(module["priority"]), str(len(module["inputs"])),
              str(len(module["outputs"])), "yes" if module["flight_software"] else "")
