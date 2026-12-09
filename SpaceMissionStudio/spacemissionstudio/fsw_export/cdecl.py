@@ -29,12 +29,22 @@ field's C type, name, array dimensions (as written), unit and
 description; nothing here evaluates C. Field values and binary layouts
 come from the running Basilisk objects and the payloads' numpy dtypes
 (:mod:`.capture`), and the generated C checks the layouts at compile time.
+
+:func:`vendored_struct` finds the vendored header of a payload or of a
+module's configuration struct by the struct name, and parses it once per
+process. The module and payload reader (``engine.pipeline``) uses it for
+the names, C types and units of the fields (slice TR-R2-11).
 """
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from functools import lru_cache
+
+from . import catalog, sources
+
+PAYLOAD_HEADER_DIR = "architecture/msgPayloadDefC"  # XMsgPayload.h, relative to Basilisk's src/
 
 _FIELD = re.compile(
     r"^\s*(?P<type>(?:unsigned\s+|signed\s+|const\s+|struct\s+)*[A-Za-z_]\w*)\s*(?P<pointer>\*?)\s*"
@@ -51,6 +61,13 @@ class Field:
     pointer: bool
     unit: str  # without the brackets; "" when the comment gives none
     description: str
+
+    @property
+    def declared_type(self) -> str:
+        """The C type as the header declares it, with the pointer and the
+        array dimensions: ``double[3]``, ``double[3*MAX_EFF_CNT]``,
+        ``BSKLogger*``."""
+        return f"{self.c_type}{'*' if self.pointer else ''}{self.dims}"
 
     @property
     def is_message(self) -> bool:
@@ -128,3 +145,32 @@ def parse_struct(header_text: str, struct_name: str) -> list[Field]:
                             dims=found.group("dims").replace(" ", ""), pointer=bool(found.group("pointer")),
                             unit=unit, description=description.strip()))
     return fields
+
+
+def vendored_header(struct_name: str) -> str | None:
+    """The path of the vendored header that declares ``struct_name``, or
+    None when no vendored header does.
+
+    A payload ``XMsgPayload`` is in ``architecture/msgPayloadDefC/XMsgPayload.h``.
+    A module's configuration struct (``mrpFeedbackConfig``) is in the
+    header of its module in :data:`.catalog.MODULES`."""
+    if struct_name.endswith("MsgPayload"):
+        path = f"{PAYLOAD_HEADER_DIR}/{struct_name}.h"
+    else:
+        path = next((m.header for m in catalog.MODULES.values() if m.config_struct == struct_name), None)
+    return path if path in sources.manifest()["files"] else None
+
+
+@lru_cache(maxsize=None)
+def vendored_struct(struct_name: str) -> tuple[Field, ...]:
+    """The fields of ``struct_name`` in the order of its vendored header
+    (:func:`vendored_header`). The header is read, checked and parsed once
+    per process. Gives ``()`` when no vendored header declares the struct,
+    or when the header fails its check (the export still refuses it)."""
+    path = vendored_header(struct_name)
+    if path is None:
+        return ()
+    try:
+        return tuple(parse_struct(sources.read_text(path), struct_name))
+    except (sources.VendoredSourceError, StructNotFound):
+        return ()

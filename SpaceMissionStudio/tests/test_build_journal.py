@@ -168,6 +168,123 @@ def test_the_service_has_a_journal_only_when_asked():
     service = SimulationService(load_scenario(template), simulation_class=_Recording, journal=True)
     assert service.journal is not build_journal.OFF and service.journal.enabled
     service.build()
-    assert [(e.module, e.attribute, e.value, e.source) for e in service.journal.entries] == [
+    assert [(e.module, e.attribute, e.value, e.source) for e in service.journal.for_module("dynProcess")] == [
         ("dynProcess", "priority", 100, "engine_default")]
     assert build_journal.active() is build_journal.OFF
+
+
+# -- the dynamics and gravity of the build (slice TR-R2-04) ---------------------------------------------
+
+
+def _built(prefix: str, journal: bool = True):
+    """The service of the template whose name starts with ``prefix``, built
+    (not initialised)."""
+    from spacemissionstudio.engine.service import SimulationService
+
+    template = next(p for p in _TEMPLATES if p.name.startswith(prefix))
+    service = SimulationService(load_scenario(template), journal=journal)
+    service.build(initialize=False)
+    return service
+
+
+def _paths(detail: str) -> list[str]:
+    """The field paths of a ``FIELD`` entry's detail: before the note."""
+    return detail.split(" (")[0].split(", ")
+
+
+@pytest.mark.requires_basilisk
+def test_template_01_records_its_hub_integrator_step_and_earth():
+    """The hub mass names ``spacecraft[0].dry_mass_kg``; inertia, centre of
+    mass, initial state, integrator and its tolerances, the dynamics step
+    and Earth's gravity body are recorded with their sources and units."""
+    from spacemissionstudio.engine.service import integrator_tolerances
+
+    service = _built("01_")
+    journal, sc_config = service.journal, service.scenario.spacecraft[0]
+    sc_object = service.spacecraft_handles[sc_config.name].sc_object
+    mass = journal.last(sc_config.name, "hub.mHub")
+    assert (mass.value, mass.source, mass.detail, mass.unit) == (
+        sc_config.dry_mass_kg, build_journal.FIELD, "spacecraft[0].dry_mass_kg", "kg")
+    assert mass.value == sc_object.hub.mHub and mass.module_class == "Spacecraft"
+    inertia = journal.last(sc_config.name, "hub.IHubPntBc_B")
+    assert np.allclose(inertia.value, np.reshape(sc_config.inertia_kg_m2, (3, 3)))
+    assert (inertia.detail, inertia.unit) == ("spacecraft[0].inertia_kg_m2", "kg*m^2")
+    for attribute, detail, unit in (("hub.r_BcB_B", "spacecraft[0].center_of_mass_b_m", "m"),
+                                    ("hub.sigma_BNInit", "spacecraft[0].sigma_bn_init", ""),
+                                    ("hub.omega_BN_BInit", "spacecraft[0].omega_bn_b_init_rad_s", "rad/s")):
+        entry = journal.last(sc_config.name, attribute)
+        assert (entry.source, entry.detail, entry.unit) == (build_journal.FIELD, detail, unit), attribute
+    position, velocity = journal.last(sc_config.name, "hub.r_CN_NInit"), journal.last(sc_config.name, "hub.v_CN_NInit")
+    assert np.allclose(position.value, np.ravel(sc_object.hub.r_CN_NInit)) and position.unit == "m"
+    assert np.allclose(velocity.value, np.ravel(sc_object.hub.v_CN_NInit)) and velocity.unit == "m/s"
+    assert _paths(position.detail) == ["spacecraft[0].orbit", "gravity.central_body"]
+    integrator = journal.last(sc_config.name, "integrator")
+    assert (integrator.value, integrator.source, integrator.detail) == (
+        "svIntegratorRKF78", build_journal.FIELD, "sim_settings.integrator")
+    relative = journal.last(sc_config.name, "integrator.relTol")
+    assert (relative.value, relative.source, relative.detail) == (
+        integrator_tolerances("rkf78", service.scenario)[0], build_journal.PARAMETER,
+        "dynamics.integrator_relative_tolerance")
+    assert journal.last(sc_config.name, "integrator.absTol").source == build_journal.PARAMETER
+    step = journal.last("dynTask", "TaskData.TaskPeriod")
+    assert (step.value, step.unit) == (round(service.scenario.sim_settings.dynamics_task_rate_s * 1e9), "ns")
+    mu = journal.last("gravBody.earth", "mu")
+    assert (mu.value, mu.source, mu.unit) == (service.mu, build_journal.BASILISK_DEFAULT, "m^3/s^2")
+    central = journal.last("gravBody.earth", "isCentralBody")
+    assert (central.value, central.source, central.detail) == (True, build_journal.FIELD, "gravity.central_body")
+    assert journal.last("gravBody.earth", "gravityModel") is None  # point mass: no field
+    assert journal.last(sc_config.name, "gravField.gravBodies").value == ["gravBody.earth"]
+
+
+@pytest.mark.requires_basilisk
+def test_each_hub_of_a_constellation_names_its_own_spacecraft_and_the_field_is_recorded():
+    """Template 04: each hub's entries name its own index; each FIELD
+    entry's paths are fields of the scenario; Earth's spherical harmonics
+    and the third bodies are recorded."""
+    from spacemissionstudio.schema import fields
+
+    service = _built("04_")
+    journal, scenario = service.journal, service.scenario
+    assert len(scenario.spacecraft) > 1
+    for index, sc_config in enumerate(scenario.spacecraft):
+        mass = journal.last(sc_config.name, "hub.mHub")
+        assert (mass.value, mass.detail) == (sc_config.dry_mass_kg, f"spacecraft[{index}].dry_mass_kg")
+        assert journal.last(sc_config.name, "hub.IHubPntBc_B").detail == f"spacecraft[{index}].inertia_kg_m2"
+    for entry in journal.entries:
+        if entry.source == build_journal.FIELD:
+            for path in _paths(entry.detail):
+                assert fields.field_at(path) is not None, (entry.module, entry.attribute, path)
+    degree = journal.last("gravBody.earth", "gravityModel.maxDeg")
+    assert (degree.value, degree.detail) == (scenario.gravity.central_body_degree, "gravity.central_body_degree")
+    assert journal.last("gravBody.earth", "gravityModel.cBar").value == service.gravity_field.path.name
+    for k, name in enumerate(scenario.gravity.third_body_perturbers):
+        assert journal.last(f"gravBody.{name}", "planetName").detail == f"gravity.third_body_perturbers[{k}]"
+        assert journal.last(f"gravBody.{name}", "isCentralBody").value is False
+
+
+@pytest.mark.requires_basilisk
+def test_a_hub_mass_with_propellant_names_each_field():
+    """Template 05: the hub mass is the dry mass plus the station-keeping
+    propellant, and its detail names both fields."""
+    service = _built("05_")
+    sc_config = service.scenario.spacecraft[1]
+    mass = service.journal.last(sc_config.name, "hub.mHub")
+    assert mass.value == pytest.approx(sc_config.dry_mass_kg + sc_config.station_keeping.propellant_kg)
+    assert _paths(mass.detail) == ["spacecraft[1].dry_mass_kg", "spacecraft[1].station_keeping.propellant_kg"]
+
+
+@pytest.mark.requires_basilisk
+def test_a_build_without_the_journal_records_and_computes_nothing_for_it(monkeypatch):
+    """Without ``journal=True`` the build keeps no entry and does not call
+    the helpers that make entries only for the journal."""
+    from spacemissionstudio.engine import gravity_field, service as service_module
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("a journal helper ran with the journal off")
+
+    for owner, name in ((service_module, "_journal_hub"), (service_module, "_journal_gravity_bodies"),
+                        (gravity_field, "_journal")):
+        monkeypatch.setattr(owner, name, refuse)
+    service = _built("05_", journal=False)
+    assert service.journal is build_journal.OFF and len(service.journal) == 0
+    assert service.scSim is not None

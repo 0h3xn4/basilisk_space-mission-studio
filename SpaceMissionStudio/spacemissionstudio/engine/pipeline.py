@@ -17,8 +17,8 @@
 #
 """The simulation's modules and their connections, as plain data
 (``docs/developer/transparency-design.md`` section 5.3 item 2; slices
-TR-R1a-06, TR-R2-01, TR-R2-02 and TR-R2-10, decisions TR-16, TR-86,
-TR-87 and TR-89).
+TR-R1a-06, TR-R2-01, TR-R2-02, TR-R2-10 and TR-R2-11, decisions TR-16,
+TR-86, TR-87, TR-89 and TR-91).
 
 :func:`snapshot` reads Basilisk's own ``GetMessageConnectionGraph`` (public
 API since Basilisk 2.11; the framework is not changed) once and keeps, for
@@ -31,7 +31,9 @@ series' module from it; release R2's pipeline page reads the same data.
 adds each module's spacecraft and device, and marks flight software;
 :func:`by_spacecraft` groups the modules. :func:`read_attributes` and
 :func:`read_payload` give a module's attributes and a message's payload as
-plain data, and do not change the simulation.
+plain data, and do not change the simulation; where Basilisk's C header
+of the payload or of the module's configuration is vendored, each field
+also has its C type, unit and description.
 
 The cost is a few milliseconds for the templates (about 15 ms for 38
 modules); the service makes it once per run, when the results are first
@@ -39,6 +41,8 @@ read, not at each step.
 """
 
 from __future__ import annotations
+
+from ..fsw_export import catalog, cdecl
 
 
 def snapshot(sim) -> dict:
@@ -218,9 +222,23 @@ def has_output(found: dict, tag: str, message: str) -> bool:
 #   note   "" or a short reason: the repr of an uncommon type, a shortened
 #          list, a depth limit, or an error;
 #   fields the entries of a nested object, or of a list of objects ([] for
-#          other values).
+#          other values);
+#   c_type the C type as the header declares it ("double[3]");
+#   unit   the unit of the header comment, without the brackets ("m",
+#          "rad/sec", "-");
+#   doc    the rest of the header comment, a short description.
 #
-# A later slice (TR-R2-11) adds names, types and units from the C headers.
+# Slice TR-R2-11 adds c_type, unit and doc from Basilisk's C headers, as
+# fsw_export vendors them (fsw_export.cdecl.vendored_struct). The header
+# of an object is found by its class: a payload class XMsgPayload has the
+# struct XMsgPayload; a flight software module of the export catalog (the
+# class X of Basilisk.fswAlgorithms.X) has its configuration struct. A
+# nested object (mrpFeedback.rwConfigParams) is found the same way. When
+# a header is found, the fields come in its order; a field that the header
+# declares and the object does not have gives an entry with a note; the
+# other attributes follow in their usual order. Messages and pointers of
+# the header are left out, as always. Without a header, c_type, unit and
+# doc are "".
 
 _MAX_DEPTH = 2  # levels of nested objects below the object that is read
 _MAX_ITEMS = 256  # items of one list level
@@ -236,7 +254,9 @@ _LEFT_OUT_CLASSES = frozenset({"BSKLogger", "SwigPyObject", "module"})
 
 def read_attributes(obj, *, depth: int = _MAX_DEPTH, max_items: int = _MAX_ITEMS) -> list[dict]:
     """The entries of the public attributes of ``obj`` (a module object,
-    or any object), in the order of ``dir``.
+    or any object), in the order of ``dir``. For a flight software module
+    with a vendored header, the fields of its configuration struct come
+    first, in the order of the header, with their C types and units.
 
     Left out: names that start with ``_``, ``this`` and ``thisown``,
     methods and other callables, message objects (the snapshot has them),
@@ -257,8 +277,10 @@ def read_payload(source, *, depth: int = _MAX_DEPTH, max_items: int = _MAX_ITEMS
     unlinked message, and some modules then write it, which changes the
     run. A C message is read through its payload pointer, not through
     its ``read`` (that copies the payload into the message). The fields
-    are in declaration order when the payload class gives it
-    (``__fields__``), else in the order of ``dir``.
+    are in the order of the vendored C header of the payload, with their
+    C types and units, when there is one; else in declaration order when
+    the payload class gives it (``__fields__``), else in the order of
+    ``dir``.
 
     Raises ``ValueError`` when the source cannot be read without a change
     to the simulation (an unlinked input or output message)."""
@@ -297,25 +319,68 @@ def _field_names(payload) -> list[str] | None:
 
 def _entries(obj, depth: int, max_items: int, names: list[str] | None = None) -> list[dict]:
     """The entries of the attributes ``names`` of ``obj`` (default: the
-    public names of ``dir``)."""
+    public names of ``dir``), in the order of the C header when one is
+    found."""
     if names is None:
         try:
             names = dir(obj)
         except Exception:  # noqa: BLE001 - a broken __dir__ gives no entries
             return []
+    declared = _declared_fields(obj)
     entries = []
-    for name in names:
+    for name, missing in _in_header_order(names, declared):
         if name.startswith("_") or name in _SKIPPED_NAMES:
+            continue
+        field = declared.get(name)
+        if missing:
+            entries.append(_entry(name, None, "", _NOT_ON_OBJECT, field=field))
             continue
         try:
             value = getattr(obj, name)
         except Exception as error:  # noqa: BLE001 - one attribute must not stop the read
-            entries.append(_entry(name, None, "", f"not read: {_error_text(error)}"))
+            entries.append(_entry(name, None, "", f"not read: {_error_text(error)}", field=field))
             continue
         if _is_left_out(value):
             continue
-        entries.append(_read_value(name, value, depth, max_items))
+        entries.append(_read_value(name, value, depth, max_items, field))
     return entries
+
+
+_NOT_ON_OBJECT = "not on the object: only the C header declares it"
+
+
+def _struct_name(cls) -> str:
+    """The name of the C struct of the class ``cls``, or ``""``: the
+    class name of a payload (``XMsgPayload``), the configuration struct of
+    a flight software module of the export catalog (the class ``X`` of
+    ``Basilisk.fswAlgorithms.X``)."""
+    name = getattr(cls, "__name__", "")
+    if name.endswith("MsgPayload"):
+        return name
+    module = catalog.MODULES.get(name)
+    if module is not None and getattr(cls, "__module__", "") == f"Basilisk.fswAlgorithms.{name}":
+        return module.config_struct
+    return ""
+
+
+def _declared_fields(obj) -> dict:
+    """``{name: cdecl.Field}`` of the C struct of ``obj`` in the order of
+    its vendored header; ``{}`` when there is no such header."""
+    struct = _struct_name(type(obj))
+    return {field.name: field for field in cdecl.vendored_struct(struct)} if struct else {}
+
+
+def _in_header_order(names: list[str], declared: dict) -> list[tuple[str, bool]]:
+    """``(name, missing)`` pairs: the fields of the header first, in its
+    order, then the other ``names`` in their order. ``missing`` is True
+    for a field of the header that is not in ``names``; messages and
+    pointers of the header are left out when missing."""
+    if not declared:
+        return [(name, False) for name in names]
+    present = set(names)
+    ordered = [(name, name not in present) for name, field in declared.items()
+               if name in present or not (field.is_message or field.pointer)]
+    return ordered + [(name, False) for name in names if name not in declared]
 
 
 def _is_left_out(value) -> bool:
@@ -326,18 +391,22 @@ def _is_left_out(value) -> bool:
     return kind.endswith(_MESSAGE_CLASS_ENDS) or kind in _LEFT_OUT_CLASSES or callable(value)
 
 
-def _entry(name: str, value, kind: str, note: str = "", fields: list | None = None) -> dict:
-    return {"name": name, "value": value, "type": kind, "note": note, "fields": fields or []}
+def _entry(name: str, value, kind: str, note: str = "", fields: list | None = None, *,
+           field: cdecl.Field | None = None) -> dict:
+    """One entry; ``field`` is the declaration of the C header, if any."""
+    return {"name": name, "value": value, "type": kind, "note": note, "fields": fields or [],
+            "c_type": field.declared_type if field else "", "unit": field.unit if field else "",
+            "doc": field.description if field else ""}
 
 
-def _read_value(name: str, value, depth: int, max_items: int) -> dict:
+def _read_value(name: str, value, depth: int, max_items: int, field: cdecl.Field | None = None) -> dict:
     """The entry of one value; an error gives an entry with a note."""
     kind = type(value).__name__
     try:
         plain, note, fields = _convert(value, depth, max_items)
     except Exception as error:  # noqa: BLE001 - one value must not stop the read
-        return _entry(name, None, kind, f"not read: {_error_text(error)}")
-    return _entry(name, plain, kind, note, fields)
+        return _entry(name, None, kind, f"not read: {_error_text(error)}", field=field)
+    return _entry(name, plain, kind, note, fields, field=field)
 
 
 def _convert(value, depth: int, max_items: int) -> tuple:

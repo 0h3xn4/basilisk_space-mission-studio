@@ -23,15 +23,6 @@ About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR
 
 About 192 hours. Before R3 (TR-2).
 
-- **TR-R2-04: Journal: dynamics and gravity.** About 8 hours. After:
-  TR-R2-03. Goal: The build records each attribute it sets on the
-  spacecraft hub, the integrator, gravity bodies and fields. Files:
-  `engine/service.py`, `engine/gravity_field.py`. Tests:
-  `tests/test_build_journal.py`: template 01's hub mass names
-  `spacecraft[0].dry_mass_kg`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
 - **TR-R2-05: Journal: environment and forces.** About 8 hours. After:
   TR-R2-04. Goal: Drag, SRP, eclipse, atmosphere, space weather, SPICE,
   Earth orientation, magnetic field. Files: `engine/service.py`,
@@ -70,13 +61,6 @@ About 192 hours. Before R3 (TR-2).
   when: the tests above pass; the checks of `CLAUDE.md` pass; golden
   files unchanged; CHANGELOG and decisions updated; coverage recorded in
   the decisions entry.
-
-- **TR-R2-11: Reader with the vendored headers.** About 8 hours. After:
-  TR-R2-10. Goal: Use `fsw_export/cdecl.py` where a header exists, for
-  field names, types and units. Files: `engine/pipeline.py`,
-  `fsw_export/cdecl.py`. Tests: `tests/test_pipeline.py`. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
 
 - **TR-R2-12: `spacemissionstudio pipeline`.** About 8 hours. After:
   TR-R2-02, TR-R2-09. Goal: A command that prints the pipeline as text,
@@ -828,6 +812,15 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R2-11: Reader with the vendored headers.** Done on
+  `feat/r2-batch-2` (2026-12-09, decision TR-91). The reader gives each
+  field's C type, unit and description from the vendored headers (25
+  payloads, 15 flight software configurations), in header order, with a
+  note for a declared field the object lacks.
+- **TR-R2-04: Journal: dynamics and gravity.** Done on `feat/r2-batch-2`
+  (2026-12-09, decision TR-90). The build records the hub, integrator,
+  step, gravity bodies and spherical-harmonics field with their sources;
+  template 01's hub mass names `spacecraft[0].dry_mass_kg`.
 - **TR-R2-10: Attribute and payload reader.** Done on `feat/r2-batch-1`
   (2026-12-09, decision TR-89). `pipeline.read_attributes` and
   `pipeline.read_payload` give plain entries, with a `repr` and a note

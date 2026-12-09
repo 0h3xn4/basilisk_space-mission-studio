@@ -35,6 +35,13 @@ the body's radius. Basilisk itself is not changed: the model is its own
 The GM is left as Basilisk's (the body's), as deviation D-07 records: the
 field's GM differs by 1.4e-8 (Earth) and 1.4e-6 (Mars), which on the
 perturbing terms is far below everything else.
+
+**Build journal.** A gravity body has no ModelTag. Its tag in the build
+journal (``engine.build_journal``) is :func:`body_tag`, e.g.
+``gravBody.earth``. :func:`attach` records the model it sets on the
+body. The coefficients are not copied into the journal: the entries of
+``gravityModel.cBar`` and ``gravityModel.sBar`` give the file and the
+degree.
 """
 
 from __future__ import annotations
@@ -46,7 +53,7 @@ from Basilisk.simulation.gravityEffector import loadGravFromFileToList
 from Basilisk.simulation.sphericalHarmonicsGravityModel import SphericalHarmonicsGravityModel
 from Basilisk.utilities.supportDataTools.dataFetcher import DataFile
 
-from . import kernels
+from . import build_journal, kernels
 
 #: Central body -> the Basilisk support-data field file it uses.
 FIELD_FILES = {
@@ -63,6 +70,12 @@ class GravityField:
     path: Path
     reference_radius_m: float
     gm_m3_s2: float
+
+
+def body_tag(name: str) -> str:
+    """The tag of the gravity body ``name`` (as the scenario and Basilisk's
+    ``gravBodyFactory`` name it) in the build journal."""
+    return f"gravBody.{name}"
 
 
 def field_model(path: Path, degree: int, body_radius_m: float, body_gm_m3_s2: float):
@@ -89,4 +102,23 @@ def attach(central_body, body_name: str, degree: int) -> GravityField:
     path = kernels.cached_path(FIELD_FILES[body_name])
     model, field = field_model(path, degree, central_body.radEquator, central_body.mu)
     central_body.gravityModel = model
+    if build_journal.enabled():
+        _journal(body_tag(body_name), model, field, degree)
     return field
+
+
+def _journal(tag: str, model, field: GravityField, degree: int) -> None:
+    """Record in the build journal the model that :func:`attach` set on
+    the body ``tag``."""
+    record = build_journal.record
+    record(tag, "gravityModel", type(model).__name__, build_journal.FIELD, "gravity.central_body_degree (> 0)")
+    record(tag, "gravityModel.maxDeg", model.maxDeg, build_journal.FIELD, "gravity.central_body_degree")
+    coefficients = (f"{field.path.name} to degree {degree}, each degree-n term times "
+                    f"(R_file / R_body)^n, R_file = {field.reference_radius_m} m (SRelD K-04)")
+    for attribute in ("gravityModel.cBar", "gravityModel.sBar"):
+        record(tag, attribute, field.path.name, build_journal.ENGINE_DEFAULT,
+               f"engine.gravity_field.FIELD_FILES: {coefficients}")
+    record(tag, "gravityModel.radEquator", model.radEquator, build_journal.BASILISK_DEFAULT,
+           "the body's radEquator", unit="m")
+    record(tag, "gravityModel.muBody", model.muBody, build_journal.BASILISK_DEFAULT, "the body's mu",
+           unit="m^3/s^2")

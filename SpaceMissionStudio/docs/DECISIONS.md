@@ -10420,3 +10420,41 @@ Design `docs/developer/transparency-design.md` section R2.
   message is read through its payload pointer. **Why:** the inspector
   and the debug reader must show the build as it is, the framework is
   not changed (hard rule), and TR-R2-11 can add units to plain entries.
+
+## See the pipeline, slices TR-R2-04 and TR-R2-11: the journal of the dynamics, and the reader's headers (2026-12-09)
+
+Design `docs/developer/transparency-design.md` section R2.
+
+- **Decision TR-90: the journal names a gravity body `gravBody.<name>`
+  and lists each field of a computed value.** A gravity body has no
+  ModelTag; its tag is `gravBody.<name>`, the name as the scenario and
+  Basilisk's `gravBodyFactory` spell it (`gravity_field.body_tag`). Its
+  field model is on the same tag as `gravityModel.*`. The integrator
+  step is on the task `dynTask`. A value made from several fields is
+  `FIELD`; its detail lists each path, separated by ", ", then an
+  optional note in parentheses. A planet's mu and radius are
+  `BASILISK_DEFAULT`, a small body's `ENGINE_DEFAULT`. The coefficients
+  are not copied: the entry gives the file and the scaling. The hub
+  mass that controllers change during the run, SPICE (TR-R2-05) and
+  the Monte Carlo dispersions are not in this slice. **Why:** the
+  bodies are shared by all spacecraft, so one tag per body is shorter
+  than one per spacecraft; paths that `schema.fields.field_at` reads let
+  the field-usage map (TR-R2-19) link each field to the attribute it
+  sets.
+- **Decision TR-91: the reader finds the C header by the class of the
+  object.** A payload class `XMsgPayload` has the struct `XMsgPayload`
+  (`architecture/msgPayloadDefC/XMsgPayload.h`); a module class `X` of
+  `Basilisk.fswAlgorithms.X` in the export catalog has its
+  configuration struct. `cdecl.vendored_struct` reads, checks and
+  parses each header once per process. With a header, the fields come
+  in its order, a field the object lacks gets a note, and the other
+  attributes follow; `c_type` is the declaration as written and `unit`
+  the text in the brackets. Without a header the three keys are "".
+  `SCStatesMsgPayload` is not in the vendored set, so the hub's state
+  has no units yet. Found on the way: Basilisk's
+  `GetMessageConnectionGraph` is not stable for template 06: the first
+  call lists the eclipse input `positionInMsgs[0]`, each later call
+  leaves it out. The test takes one snapshot first and says why.
+  **Why:** one rule for top-level and nested objects, no second copy of
+  the headers, and the export's checked sources stay the only source of
+  the C declarations.
