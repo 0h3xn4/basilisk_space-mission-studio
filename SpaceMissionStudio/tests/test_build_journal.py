@@ -20,6 +20,7 @@ TR-88): each attribute that the build sets, with its value and source;
 on the service only when asked; nothing kept when it is off."""
 
 import json
+import re
 import threading
 from pathlib import Path
 
@@ -1134,3 +1135,398 @@ def test_albedo_records_one_instrument_per_sun_sensor():
         link = _last(journal, f"{sc.name}_{sc.sensors[k].name}", "albedoInMsg")
         assert (link.value, link.detail) == (f"{tag}.albOutMsgs[{n}]", "gravity.albedo (the light the planet reflects)")
     _check_field_paths(journal)
+
+
+# -- the journal's coverage (slice TR-R2-09, decision TR-96) --------------------------------------------
+#
+# An attribute is a public data value of a module of the pipeline snapshot
+# (the modules of the message graph, recorders left out), read as
+# pipeline.read_attributes reads it: nested objects to two levels, a list
+# of objects as one attribute per item field. Its path is the path of the
+# journal (``hub.mHub``, ``ReactionWheelData[0].Js``, a gravity body's
+# attributes under the tag ``gravBody.<name>``).
+#
+# The build set an attribute when its value after
+# ``build(initialize=False)`` is the same in two builds and differs from
+# the value of a fresh instance of the class (a list item: of the item's
+# class). ``RNGSeed`` is read after ``initialize()``, which sets it
+# (TR-95), and counts for a model of seeds.NOISY_CLASSES only. Not
+# counted, because the build does not set them:
+#
+# - values that ``InitializeSimulation`` computes (Reset, linkInStates):
+#   they are not there yet after ``build(initialize=False)``;
+# - values without a Basilisk default: they differ between three fresh
+#   instances or between the two builds (memory the constructor leaves as
+#   it is), lie behind a pointer (a state link, ``StateData``, or a pointer
+#   that a fresh instance cannot read), or are values of the run that
+#   _RUN_VALUES lists;
+# - a copy of a message payload that the module reads or writes;
+# - in a Python module: a link to another module and the scenario object.
+#
+# SpaceMissionStudio's own Python modules have no Basilisk default: their
+# own attributes count when they are not empty (None, False, 0, NaN, "",
+# or a list or dictionary of these); the attributes of SysModel compare
+# with a fresh SysModel.
+#
+# An attribute is journaled when its module's tag has an entry for its
+# path, for an object or list above it, or for an item below it, whatever
+# its source kind. The share is journaled / set; the target is 100 % for
+# each template that builds. _REPORT_ONLY lists the templates whose gaps
+# the test reports but does not assert, each with its reason.
+#
+# Basilisk reads garbage through a pointer that is not set yet, and some
+# reads stop the process. So the builds and the reads run in a child
+# process: it writes the path that it reads to a file first, and after a
+# crash the parent starts it again without that path.
+
+_UNSET = "<no default>"  # a value behind a pointer, or a read that stopped the child
+_REPORT_ONLY = {  # template prefix: why its gaps are reported, not asserted
+    "31_": "landmark navigation is not in the journal (TR-94); its Eros files are not in every test environment",
+}
+_LINK = "<link>"  # a state link, a link to another module, the scenario object
+_SYS_MODEL = ("Basilisk.architecture.sysModel", "SysModel")
+# Values of the run that the class's constructor does not set: before the
+# run they hold what memory held, which can be the same in two builds.
+_RUN_VALUES = {
+    "Spacecraft": ("backSubContributions", "hub.hubBackSubMatrices", "nonConservativeAccelpntB_B", "omegaDot_BN_B",
+                   "orbPotentialEnergyContr", "rotAngMomPntCContr_B", "rotEnergyContr", "sumForceExternal_B",
+                   "sumForceExternal_N", "sumTorquePntB_B", "totOrbAngMomPntN_N", "totOrbEnergy",
+                   "totRotAngMomPntC_N", "totRotEnergy"),  # sums, energies and terms of each integration step
+    "CoarseSunSensor": ("sHat_B", "trueValue"),  # the Sun's direction and the signal of a step
+    "ImuSensor": ("navErrorsAccel", "navErrorsGyro"),  # the errors of a step
+    "Magnetometer": ("tamSensed_S", "tamTrue_S", "tam_S"),  # the field of a step
+    "ReactionWheelStateEffector": ("numRW", "numRWJitter"),  # counted at Reset from the wheels added
+    "SpaceToGroundTransmitter": ("hasAccess",),  # the access of a step
+    "StarTracker": ("mrpErrors", "navErrors"),  # the errors of a step
+}
+
+
+def _value_leaves(obj, guard, depth: int = 2) -> tuple[dict, dict]:
+    """``({path: plain value}, {path: [class module, class name, item]})``
+    of ``obj``'s data attributes and of the objects that hold them (``item``
+    is True for an item of a list; see the section comment).
+    ``guard(path)`` is called before each read; True skips the path (its
+    value is ``_UNSET``)."""
+    from spacemissionstudio.engine import pipeline
+
+    leaves: dict = {}
+    objects: dict = {}
+
+    def walk(owner, prefix: str, depth: int) -> None:
+        names = dir(owner)
+        in_python = not type(owner).__module__.startswith("Basilisk")
+        for name in names:
+            if name.startswith("_") or name in ("this", "thisown"):
+                continue
+            path = f"{prefix}.{name}" if prefix else name
+            if guard(path):
+                leaves[path] = _UNSET
+                continue
+            try:
+                value = getattr(owner, name)
+            except Exception:  # noqa: BLE001 - an attribute that cannot be read is no setting
+                continue
+            if pipeline._is_left_out(value):
+                continue
+            kind = type(value).__name__
+            if kind in ("StateData", "Scenario") or (in_python and hasattr(value, "ModelTag")):
+                leaves[path] = _LINK
+            elif pipeline._is_object(value) and not pipeline._is_sequence(value):
+                if depth > 0:
+                    objects[path] = [type(value).__module__, kind, False]
+                    walk(value, path, depth - 1)
+            elif pipeline._is_sequence(value) and any(pipeline._is_object(item) for item in list(value)[:256]):
+                for k, item in enumerate(list(value)[:256]):
+                    if depth > 0 and pipeline._is_object(item):
+                        objects[f"{path}[{k}]"] = [type(item).__module__, type(item).__name__, True]
+                        walk(item, f"{path}[{k}]", depth - 1)
+            elif isinstance(value, dict):
+                leaves[path] = {str(key): pipeline._convert(item, 0, 256)[0] for key, item in value.items()}
+            else:
+                try:
+                    leaves[path] = pipeline._convert(value, 0, 256)[0]
+                except Exception:  # noqa: BLE001 - as above
+                    continue
+
+    python_module = not type(obj).__module__.startswith("Basilisk")
+    walk(obj, "", depth)
+    if python_module:  # its own attributes, not the class's constants
+        own = set(vars(obj))
+        sys_model = {name for name in dir(obj) if hasattr(_sys_model_class(), name)}
+        leaves = {path: value for path, value in leaves.items()
+                  if path.split(".")[0].split("[")[0] in own | sys_model}
+        objects = {path: kind for path, kind in objects.items() if path.split(".")[0].split("[")[0] in own}
+    return leaves, objects
+
+
+def _sys_model_class():
+    from Basilisk.architecture import sysModel
+
+    return sysModel.SysModel
+
+
+def _coverage_child() -> None:
+    """The child process: read the spec (JSON) from stdin and print one
+    JSON line per class (mode ``fresh``) or per template (mode
+    ``templates``)."""
+    import importlib
+    import os
+    import sys
+    import tempfile
+
+    spec = json.loads(sys.stdin.read())
+    skip = {tuple(entry) for entry in spec["skip"]}
+    where = os.open(spec["where"], os.O_WRONLY)
+
+    def guard_for(key: str):
+        def guard(path: str) -> bool:
+            os.pwrite(where, f"{key}\n{path}\n".ljust(2048).encode(), 0)
+            return (key, path) in skip
+        return guard
+
+    if spec["mode"] == "fresh":
+        # The modules that the build imports, then the classes' own: SWIG gives a type its proxy class only
+        # when the module that declares it is imported, so the reads match those of the build.
+        importlib.import_module("spacemissionstudio.engine.service")
+        for module, _ in spec["classes"]:
+            importlib.import_module(module)
+        for module, name in spec["classes"]:
+            cls = getattr(importlib.import_module(module), name)
+            try:
+                made = [cls() for _ in range(3)]
+            except TypeError:  # a class that needs arguments has no default
+                print(json.dumps([module, name, None]), flush=True)
+                continue
+            reads = [_value_leaves(obj, guard_for(f"{module}.{name}"))[0] for obj in made]
+            print(json.dumps([module, name, reads]), flush=True)
+        return
+
+    from spacemissionstudio.engine import (earth_orientation, gaseous_attenuation, seeds, small_bodies,
+                                           spaceweather)
+    from spacemissionstudio.engine.service import SimulationService
+
+    home = Path(tempfile.mkdtemp())  # no file of the user's caches, as the tests' autouse fixture
+    spaceweather.DEFAULT_CACHE_DIR = home / "spaceweather"
+    earth_orientation.DEFAULT_DIR, earth_orientation.SYSTEM_DIR = home / "eop", home / "eop-system"
+    gaseous_attenuation.DEFAULT_DIR, gaseous_attenuation.SYSTEM_DIR = home / "p676", home / "p676-system"
+    small_bodies.DEFAULT_DIR = Path(spec["small_bodies_dir"]) if spec["small_bodies_dir"] else home / "sb"
+    small_bodies.SYSTEM_DIR = home / "sb-system"
+    for template in spec["templates"]:
+        reads = []
+        for _ in range(2):  # a second build: memory that the build leaves as it is differs
+            service = SimulationService(load_scenario(Path(template)), journal=True)
+            service.build(initialize=False)
+            graph = service.scSim.GetMessageConnectionGraph(includeRecorders=False)
+            tags = {record["tag"] for record in graph.get("modules", ())}
+            models = [model for task in service.scSim.TaskList for model in task.TaskModels
+                      if getattr(model, "ModelTag", "") in tags]
+            guards = [guard_for(f"{type(model).__module__}.{type(model).__name__}") for model in models]
+            reads.append([_value_leaves(model, guard) for model, guard in zip(models, guards)])
+        service.initialize()  # sets the seeds (TR-95)
+        modules = [{"tag": model.ModelTag, "class": [type(model).__module__, type(model).__name__],
+                    "noisy": type(model).__name__ in seeds.NOISY_CLASSES, "rng_seed": int(model.RNGSeed),
+                    "values": reads[1][n][0], "other_build": reads[0][n][0], "objects": reads[1][n][1]}
+                   for n, model in enumerate(models)]
+        journal = [[entry.module, entry.attribute, entry.source, entry.as_dict()["value"], entry.detail]
+                   for entry in service.journal.entries]
+        print(json.dumps({"template": template, "modules": modules, "journal": journal}), flush=True)
+
+
+def _in_child(mode: str, spec: dict, tmp_path, skip: list) -> list:
+    """The JSON lines of a child (see :func:`_coverage_child`); after a
+    crash, the child starts again without the path it read last, which
+    then reads as ``_UNSET`` (``skip`` keeps these ``[class, path]``
+    pairs). The spec lists ``classes`` or ``templates``; each line names
+    the one it is for (its first two items or its ``template``)."""
+    import subprocess
+    import sys
+
+    where = tmp_path / f"{mode}-where.txt"
+    key_of = (lambda line: tuple(line[:2])) if mode == "fresh" else (lambda line: line["template"])
+    todo = list(spec[mode if mode == "templates" else "classes"])
+    done: list = []
+    code = (f"import sys; sys.path.insert(0, {str(Path(__file__).parent)!r}); "
+            "import test_build_journal; test_build_journal._coverage_child()")
+    for _ in range(200):
+        where.write_bytes(b" " * 2048)
+        child = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=_TOOL,
+                               input=json.dumps({**spec, "mode": mode, "skip": skip, "where": str(where),
+                                                 mode if mode == "templates" else "classes": todo}))
+        lines = [json.loads(line) for line in child.stdout.splitlines() if line.strip()]
+        done += lines
+        finished = {key_of(line) for line in lines}
+        todo = [item for item in todo if (tuple(item) if mode == "fresh" else item) not in finished]
+        if child.returncode == 0:
+            assert not todo, child.stderr[-3000:]
+            return done
+        key, path = where.read_bytes().decode().split("\n")[:2]
+        assert child.returncode < 0 and [key, path] not in skip, (
+            f"the coverage child stopped ({child.returncode}) at {key} {path}:\n{child.stderr[-3000:]}")
+        skip.append([key, path])
+    raise AssertionError("the coverage child stopped 200 times")
+
+
+def _same(a, b) -> bool:
+    """Equal plain values; NaN equals NaN."""
+    if isinstance(a, float) and isinstance(b, float):
+        return a == b or (a != a and b != b)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
+    return a == b
+
+
+def _empty(value) -> bool:
+    """True for None, False, 0, NaN, "" and a list or dictionary of
+    these."""
+    if isinstance(value, (list, dict)):
+        return all(_empty(item) for item in (value.values() if isinstance(value, dict) else value))
+    return value is None or value in (False, 0, "") or (isinstance(value, float) and value != value)
+
+
+def _above(path: str) -> list[str]:
+    """The paths above ``path``: ``a.b[2].c`` gives ``a``, ``a.b``, ``a.b[2]``."""
+    return [path[:k] for k, char in enumerate(path) if char in ".[" and k]
+
+
+def _covering(path: str, entries: list) -> str | None:
+    """The source of the entry that names ``path``, an object or list above
+    it, or an item below it (the last such entry); None when none does."""
+    exact = [source for attribute, source in entries if attribute == path]
+    if exact:
+        return exact[-1]
+    above = set(_above(path))
+    near = [source for attribute, source in entries
+            if attribute in above or attribute.startswith((path + ".", path + "["))]
+    return near[-1] if near else None
+
+
+def _set_attributes(module: dict, fresh: dict) -> list[str]:
+    """The paths of ``module`` (a child's module record) that the build
+    set (see the section comment)."""
+    values, objects = module["values"], module["objects"]
+    module_class = tuple(module["class"])
+    python_module = not module_class[0].startswith("Basilisk")
+    sys_reads = fresh[_SYS_MODEL]
+    found = []
+    if module["noisy"] and module["rng_seed"] != fresh[_SYS_MODEL][0]["RNGSeed"]:
+        found.append("RNGSeed")  # set in initialize() (TR-95); another model draws no random numbers
+    for path, value in values.items():
+        if value in (_UNSET, _LINK) or path in ("ModelTag", "RNGSeed"):
+            continue
+        if not _same(module["other_build"].get(path, _UNSET), value):
+            continue  # differs from build to build: memory that the build leaves as it is
+        holders = [objects[above] for above in _above(path) if above in objects]
+        if any(holder[1].endswith("MsgPayload") for holder in holders):
+            continue  # a copy of a message that the module reads or writes
+        roots = [above for above in _above(path) if above in objects and objects[above][2]]
+        cls = tuple(objects[roots[-1]][:2]) if roots else module_class
+        rest = path[len(roots[-1]):].lstrip(".") if roots else path
+        run_values = _RUN_VALUES.get(cls[1], ())
+        if rest in run_values or rest.startswith(tuple(f"{name}." for name in run_values)):
+            continue  # a value of the run that the constructor does not set
+        top = rest.split(".")[0].split("[")[0]
+        reads = sys_reads if python_module and not roots and top in sys_reads[0] else fresh.get(cls)
+        if reads is None:  # a Python class: no Basilisk default
+            if not _empty(value):
+                found.append(path)
+            continue
+        if any(above in read and read[above] in (_UNSET, _LINK, None) for read in reads for above in _above(rest)):
+            continue  # behind a pointer
+        defaults = [read.get(rest, "<absent>") for read in reads]
+        if any(default in (_UNSET, _LINK) for default in defaults):
+            continue
+        if not all(_same(defaults[0], default) for default in defaults[1:]):
+            continue  # no default: the constructor leaves it as memory has it
+        if defaults[0] == "<absent>" or not _same(defaults[0], value):
+            found.append(path)
+    return found
+
+
+def _coverage_rows(built: list, fresh: dict) -> list[dict]:
+    """One row per template: modules, set attributes, journaled ones, the
+    source kinds of these and the attributes without an entry."""
+    rows = []
+    for template in built:
+        by_tag: dict[str, list] = {}
+        bodies: dict[str, str] = {}  # planetName -> the tag of its gravity body (TR-90)
+        for tag, attribute, source, value, _ in template["journal"]:
+            by_tag.setdefault(tag, []).append((attribute, source))
+            if tag.startswith("gravBody.") and attribute == "planetName":
+                bodies[value] = tag
+        sources: dict[str, int] = dict.fromkeys(build_journal.SOURCE_KINDS, 0)
+        count, missing = 0, []
+        for module in template["modules"]:
+            for path in _set_attributes(module, fresh):
+                count += 1
+                tag, attribute = module["tag"], path
+                body = re.fullmatch(r"gravField\.gravBodies\[(\d+)\]\.(.+)", path)
+                if body:  # a gravity body has its own tag (TR-90)
+                    tag = bodies.get(module["values"].get(f"gravField.gravBodies[{body[1]}].planetName"), "")
+                    attribute = body[2]
+                source = _covering(attribute, by_tag.get(tag, []))
+                if source is None:
+                    missing.append(f"{module['tag']} ({module['class'][1]}): {path}")
+                else:
+                    sources[source] += 1
+        rows.append({"template": Path(template["template"]).stem, "modules": len(template["modules"]),
+                     "set": count, "journaled": count - len(missing), "sources": sources, "missing": missing})
+    return rows
+
+
+def _coverage_report(rows: list[dict]) -> str:
+    """The rows as a table, with the totals."""
+    head = f"{'template':50} {'modules':>7} {'set':>5} {'journaled':>9} {'share':>7}  field/parameter/engine/basilisk"
+    lines = [head]
+    for row in rows + [{"template": "total", "modules": sum(row["modules"] for row in rows),
+                        "set": sum(row["set"] for row in rows), "journaled": sum(row["journaled"] for row in rows),
+                        "sources": {kind: sum(row["sources"][kind] for row in rows)
+                                    for kind in build_journal.SOURCE_KINDS}}]:
+        share = 100.0 * row["journaled"] / row["set"] if row["set"] else 100.0
+        kinds = "/".join(str(row["sources"][kind]) for kind in build_journal.SOURCE_KINDS)
+        lines.append(f"{row['template']:50} {row['modules']:7d} {row['set']:5d} {row['journaled']:9d} "
+                     f"{share:6.1f}%  {kinds}")
+    return "\n".join(lines)
+
+
+@pytest.mark.slow
+@pytest.mark.requires_basilisk
+def test_every_attribute_that_a_template_s_build_sets_has_a_journal_entry(tmp_path, eros_files_if_installed):
+    """Each template that builds (31 needs the Eros files): each attribute
+    that the build sets on a module of the pipeline has a journal entry,
+    whatever its source kind (the section comment defines the terms). The
+    report gives, per template, the modules, the attributes set, those with
+    an entry and their source kinds. Each path of each ``FIELD`` entry is a
+    field of the scenario."""
+    from spacemissionstudio.engine import small_bodies
+    from spacemissionstudio.schema import fields
+
+    templates = [str(path) for path in _TEMPLATES if eros_files_if_installed or not path.stem.startswith("31_")]
+    skip: list = []
+    built = _in_child("templates", {"templates": templates,
+                                    "small_bodies_dir": str(small_bodies.DEFAULT_DIR) if eros_files_if_installed
+                                    else ""}, tmp_path, skip)
+    classes = {_SYS_MODEL}
+    for template in built:
+        for module in template["modules"]:
+            for cls in [module["class"], *(found[:2] for found in module["objects"].values() if found[2])]:
+                if cls[0].startswith("Basilisk"):
+                    classes.add(tuple(cls))
+    fresh = {(module, name): reads for module, name, reads in
+             _in_child("fresh", {"classes": sorted(classes)}, tmp_path, skip)}
+    rows = _coverage_rows(built, fresh)
+    report = _coverage_report(rows)
+    for row in rows:
+        for prefix, reason in _REPORT_ONLY.items():
+            if row["template"].startswith(prefix) and row["missing"]:
+                report += (f"\n\n{row['template']}: {len(row['missing'])} gap(s), not asserted ({reason}):\n"
+                           + "\n".join(row["missing"]))
+    print(report)
+    for template in built:
+        for tag, attribute, source, _, detail in template["journal"]:
+            if source == build_journal.FIELD:
+                for path in _paths(detail):
+                    assert fields.field_at(path) is not None, (template["template"], tag, attribute, path)
+    missing = [f"{row['template']}: {item}" for row in rows for item in row["missing"]
+               if not row["template"].startswith(tuple(_REPORT_ONLY))]
+    assert not missing, f"{len(missing)} attribute(s) set without a journal entry:\n" + "\n".join(missing) + (
+        "\n\n" + report)
