@@ -56,6 +56,12 @@ and a cancelled run reports the ``cancelled`` signal with whatever
 partial ``ResultSet``/``CommandSummary`` had been produced so far,
 rather than silently discarding it.
 
+:class:`PipelineWorker` builds the scenario without a run for Run ›
+Pipeline (slice TR-R2-17): the build itself runs in a child process
+(:mod:`gui.pipeline_process`), so it shares no Basilisk state with a run
+and Cancel ends it at once. It ends with ``finished_ok(record)``,
+``failed(reason)`` or ``cancelled``.
+
 :class:`DeepTraceWorker` runs a deep trace (``engine.deep_trace``, slice
 TR-R1b-16): the run again to one sample, for the Trace panel's **Trace
 inputs at this time**. It reports ``fraction`` as it goes, stops at the
@@ -362,3 +368,39 @@ class DeepTraceWorker(QThread):
             self.failed.emit(str(exc) or type(exc).__name__)
             return
         self.finished_ok.emit(found)
+
+
+class PipelineWorker(QThread):
+    """A build without a run for Run › Pipeline, waited for on a
+    background thread (module docstring)."""
+
+    finished_ok = Signal(object)  # the pipeline.json record (engine.pipeline_export), with the build journal
+    failed = Signal(str)  # why the build failed
+    cancelled = Signal()
+
+    def __init__(self, scenario: Scenario, model_base_dir: str | None = None, parent=None):
+        super().__init__(parent)
+        self.scenario = scenario
+        self.model_base_dir = model_base_dir
+        self._cancel_requested = threading.Event()
+
+    def request_cancel(self) -> None:
+        """Thread-safe: the build's child process is ended at once."""
+        self._cancel_requested.set()
+
+    def run(self) -> None:
+        from .pipeline_process import PipelineBuildCancelled, PipelineBuildError, build_record
+
+        try:
+            record = build_record(self.scenario, self.model_base_dir, should_cancel=self._cancel_requested.is_set)
+        except PipelineBuildCancelled:
+            self.cancelled.emit()
+            return
+        except PipelineBuildError as exc:
+            self.failed.emit(str(exc))
+            return
+        except Exception as exc:  # noqa: BLE001 -- a process error is reported, never raised into Qt
+            _logger.exception("The pipeline build failed")
+            self.failed.emit(str(exc) or type(exc).__name__)
+            return
+        self.finished_ok.emit(record)

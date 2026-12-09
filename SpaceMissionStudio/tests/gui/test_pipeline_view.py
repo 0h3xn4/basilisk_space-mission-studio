@@ -697,6 +697,141 @@ def test_a_table_row_shows_in_the_inspector_and_a_new_record_follows(view):
     assert view.inspector_area.isHidden()
 
 
+# -- before a run (TR-R2-17, decision TR-106) ---------------------------------------------------
+
+def _template_scenario():
+    """Template 22 as a Scenario (no Basilisk)."""
+    import json
+
+    from spacemissionstudio.schema.scenario import Scenario
+
+    return Scenario.from_dict(json.loads((_TEMPLATES / "22_starter_first_leo_satellite.json").read_text()))
+
+
+@pytest.fixture
+def fake_build(monkeypatch):
+    """``pipeline_process.build_record`` replaced: it records each call and
+    gives :func:`_inspected_record`, raises ``fake_build.error``, or, with
+    ``fake_build.block``, waits for Cancel."""
+    import threading
+
+    from spacemissionstudio.gui import pipeline_process
+
+    state = SimpleNamespace(calls=[], error=None, block=False, started=threading.Event())
+
+    def build_record(scenario, model_base_dir=None, should_cancel=lambda: False):
+        state.calls.append((scenario.name, model_base_dir))
+        state.started.set()
+        while state.block:
+            if should_cancel():
+                raise pipeline_process.PipelineBuildCancelled
+            time.sleep(0.01)  # [s]
+        if state.error:
+            raise pipeline_process.PipelineBuildError(state.error)
+        return _inspected_record()
+
+    monkeypatch.setattr(pipeline_process, "build_record", build_record)
+    return state
+
+
+def test_the_page_builds_before_a_run_only_when_it_shows(view, qtbot, fake_build):
+    """A scenario given while the page is hidden is not built; once the
+    page shows it is built, after the pause, without a run; the page then
+    shows that record, says so, and does not build the same scenario
+    again."""
+    from spacemissionstudio.gui.pipeline_view import FROM_BUILD, PREBUILD_DELAY_MS
+
+    scenario = _template_scenario()
+    view.hide()
+    view.set_scenario(scenario, "/models")
+    qtbot.wait(PREBUILD_DELAY_MS * 2)
+    assert fake_build.calls == [] and view.worker is None
+    view.show()
+    qtbot.waitUntil(lambda: view.record_source == "build", timeout=10000)
+    assert fake_build.calls == [(scenario.name, "/models")]
+    assert view.table.model.rowCount() == 5 and view.status_label.text() == FROM_BUILD
+    assert not view.cancel_build_button.isVisible()
+    view.inspect("sat-1")
+    assert view.inspector.parameters.row_count() == 2  # its journal: the parameters as built
+    view.set_scenario(scenario, "/models")
+    assert not view.prebuild() and len(fake_build.calls) == 1  # the same scenario: not built again
+
+
+def test_a_run_holds_the_build_and_its_record_wins(view, qtbot, fake_build):
+    """While a run is going no build starts; one that runs is cancelled; a
+    run's record replaces a build's, and the same scenario is then not
+    built again; another scenario is."""
+    from spacemissionstudio import output_provenance
+    from spacemissionstudio.gui.pipeline_view import BUILDING, FROM_RUN
+
+    scenario = _template_scenario()
+    view.set_scenario(scenario)
+    view.hold(True)
+    assert not view.prebuild() and fake_build.calls == []
+    view.hold(False)
+    fake_build.block = True
+    assert view.prebuild()
+    assert fake_build.started.wait(5)  # [s]
+    assert view.status_label.text() == BUILDING and view.cancel_build_button.isVisible()
+    assert view.empty.title_label.text() == "Building the pipeline" and view.empty_run_button.isHidden()
+    worker = view.worker
+    view.hold(True)  # a run starts: the build is cancelled
+    assert view.worker is None
+    worker.wait(5000)  # [ms]
+    view.set_record(_record(), output_provenance.scenario_sha256(scenario))  # the run's record
+    view.hold(False)
+    assert view.record_source == "run" and view.status_label.text() == FROM_RUN
+    assert not view.prebuild()
+    other = _template_scenario()
+    other.name = "another"
+    fake_build.block = False
+    view.set_scenario(other)
+    assert view.prebuild()
+    qtbot.waitUntil(lambda: view.record_source == "build", timeout=10000)
+
+
+def test_a_failed_build_says_why_and_cancel_stops_one(view, qtbot, fake_build):
+    """A build that fails says why on the status line and in the empty
+    state, with Run; Cancel stops a build that runs."""
+    from spacemissionstudio.gui.pipeline_view import BUILD_FAILED
+
+    fake_build.error = "the build failed: no such kernel"
+    view.set_scenario(_template_scenario())
+    assert view.prebuild()
+    qtbot.waitUntil(lambda: view.worker is None, timeout=10000)
+    text = BUILD_FAILED.format(reason="the build failed: no such kernel")
+    assert view.status_label.text() == text
+    assert view.empty.text_label.text().startswith(text) and view.empty_run_button.isVisible()
+    fake_build.error, fake_build.block = None, True
+    fake_build.started.clear()
+    view.set_scenario(_template_scenario(), "/elsewhere")
+    assert view.prebuild()
+    assert fake_build.started.wait(5)  # [s]
+    worker = view.worker
+    view.cancel_build_button.click()
+    assert view.worker is None and not view.cancel_build_button.isVisible()
+    assert worker.wait(5000)  # [ms] ended at once
+    assert view.record_source is None
+
+
+@pytest.mark.requires_basilisk
+def test_the_child_process_builds_with_the_journal_and_cancel_ends_it():
+    """``pipeline_process.build_record`` builds template 22 without a run
+    in a child process: the record lists its modules and has the build
+    journal; Cancel ends a build at once."""
+    from spacemissionstudio.engine import pipeline_export
+    from spacemissionstudio.gui import pipeline_process
+
+    record = pipeline_process.build_record(_template_scenario(), str(_TEMPLATES))
+    assert pipeline_export.problems(record) == []
+    assert record["summary"]["modules"] > 5 and "my-sat" in {m["spacecraft"] for m in record["modules"]}
+    assert record["journal"] and any(entry["module"] == "my-sat" for entry in record["journal"])
+    start = time.monotonic()
+    with pytest.raises(pipeline_process.PipelineBuildCancelled):
+        pipeline_process.build_record(_template_scenario(), should_cancel=lambda: True)
+    assert time.monotonic() - start < 10.0  # [s] the child is ended, not waited for
+
+
 # -- in the main window -------------------------------------------------------------------------
 
 @pytest.fixture
@@ -747,6 +882,25 @@ def test_open_model_page_of_the_inspector_opens_help(window):
     assert dialog.windowTitle() == "Model page: dynamics-run-control"
     assert heading_slug(dialog.browser.textCursor().block().text()) == MODEL_PAGES["Eclipse"].partition("#")[2]
     dialog.close()
+
+
+@pytest.mark.requires_basilisk
+def test_the_page_fills_before_a_run(window, qtbot):
+    """Run › Pipeline, shown before any run, builds the open scenario
+    without a run in a child process and lists its modules; the inspector
+    shows a module's parameters as built from the build's journal."""
+    from spacemissionstudio.gui.pipeline_view import FROM_BUILD
+
+    page = window.pipeline_view
+    window.show()  # the page builds only when it shows
+    window.show_view(page)
+    qtbot.waitUntil(lambda: page.record_source == "build" or "could not" in page.status_label.text(),
+                    timeout=180000)
+    assert page.record_source == "build", page.status_label.text()
+    assert page.table.model.rowCount() > 5 and page.status_label.text() == FROM_BUILD
+    page.inspect("my-sat")
+    assert page.inspector.parameters.row_count() > 0
+    assert page.inspector.parameters.cell(0, 3) in {"Scenario field", "Parameter", "Engine default", "Basilisk default"}
 
 
 def test_a_finished_run_fills_the_page_and_opening_a_scenario_clears_it(window, qtbot):

@@ -16,15 +16,26 @@
 #
 #
 
-"""Run › Pipeline (slices TR-R2-13 to TR-R2-16, design section R2,
-decisions TR-100 and TR-103 to TR-105): the modules of the last run's
-simulation in execution order, as a ``DataTable`` or as a lane graph.
+"""Run › Pipeline (slices TR-R2-13 to TR-R2-17, design section R2,
+decisions TR-100 and TR-103 to TR-106): the modules of the scenario's
+simulation in execution order, before and after a run, as a ``DataTable``
+or as a lane graph.
 
 The page shows the record of ``pipeline.json`` (``engine.pipeline_export``,
 decision TR-97) that the run worker made (``ResultSet.pipeline``): the
 command ``spacemissionstudio pipeline``, the file and this page show one
 record. The page only turns the record into rows; it builds and runs
-nothing, so it does no heavy work on the GUI thread.
+nothing on the GUI thread.
+
+**Before a run** (slice TR-R2-17, decision TR-106): while the page shows
+and no run is going, the editor's scenario is built without a run, 250 ms
+after the last change, when it is not the scenario of the record shown.
+The build runs in a child process (``gui.pipeline_process``, waited for by
+``run_worker.PipelineWorker``), with the build journal on, as the
+``pipeline`` command builds; so the inspector shows the parameters as
+built. A line under the bar says what the page shows (before a run, or
+the last run) and has **Cancel** while a build runs; a run's record
+replaces the build's.
 
 One row per module:
 
@@ -85,10 +96,11 @@ from dataclasses import dataclass
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup, QBrush, QColor, QFontMetrics, QKeySequence, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import (QGraphicsItem, QGraphicsPathItem, QGraphicsRectItem, QGraphicsScene,
+from PySide6.QtWidgets import (QApplication, QGraphicsItem, QGraphicsPathItem, QGraphicsRectItem, QGraphicsScene,
                                QGraphicsSimpleTextItem, QGraphicsView, QHBoxLayout, QLabel, QLineEdit, QPushButton,
                                QSplitter, QStyle, QVBoxLayout, QWidget)
 
+from .. import output_provenance
 from ..engine import build_journal, pipeline_export
 from . import theme
 from .data_table import DataTable, LazyRows, Row
@@ -102,6 +114,13 @@ _NUMERIC = (ORDER, RATE, PRIORITY)
 _CODE = (CLASS, TAG)  # identifiers: the monospace font
 NO_RECORD = "No pipeline yet: run the scenario to list its modules."  # why the filter and Copy are off (UI-42)
 FILTER_DELAY_MS = 250  # [ms] the pause in typing before the filter applies (CLAUDE.md, design rule 6)
+PREBUILD_DELAY_MS = 250  # [ms] the pause after a change, or after the page shows, before a build without a run
+BUILDING = "Building the scenario without a run to list its modules..."
+FROM_BUILD = "Before a run: the scenario as built, not run. The parameters as built come from its build journal."
+FROM_RUN = "From the last run."
+BUILD_FAILED = "The scenario could not be built before a run: {reason}"
+EMPTY_TEXT = ("Run the scenario. Its modules are listed here in execution order, with their spacecraft, class, "
+              "tag, task, rate and priority.")
 
 
 def _rate_text(rate_hz) -> str:
@@ -781,6 +800,9 @@ class ModuleInspector(QWidget):
             self.model_page_requested.emit(page)
 
 
+_BUILDS: set = set()  # the PipelineWorkers whose threads run: kept until they end
+
+
 class PipelineView(QWidget):
     """Run › Pipeline (see the module docstring). ``run_requested``: the
     empty state's Run. The segments Table and Graph choose the table or
@@ -789,7 +811,14 @@ class PipelineView(QWidget):
     "All spacecraft" up to :data:`ALL_LIMIT` modules, else one spacecraft
     at a time with the shared modules. A module chosen in the table or the
     graph shows in :attr:`inspector` beside them (slice TR-R2-16);
-    ``model_page_requested(str)``: its Open model page."""
+    ``model_page_requested(str)``: its Open model page.
+
+    Before a run (slice TR-R2-17, decision TR-106): while the page shows
+    and :meth:`hold` is off (no run going), a scenario (:meth:`set_scenario`)
+    that differs from the one of the record shown is built without a run in
+    a :class:`~.run_worker.PipelineWorker`, :data:`PREBUILD_DELAY_MS` after
+    the last change; the status line under the bar says what the page
+    shows and has Cancel while a build runs. A run's record replaces it."""
 
     run_requested = Signal()
     model_page_requested = Signal(str)
@@ -799,6 +828,12 @@ class PipelineView(QWidget):
         self.record: dict = {}
         self._modules: list[dict] = []
         self._by_key: dict[str, dict] | None = None  # the modules by key, made when one is inspected
+        self.record_sha256: str | None = None  # the scenario of the record shown (output_provenance.scenario_sha256)
+        self.record_source: str | None = None  # "run" or "build" (before a run); None without a record
+        self._wanted = None  # (scenario, model_base_dir) to build before a run; None while it does not validate
+        self._held = False  # a run is going: no build before a run starts
+        self.worker = None  # the PipelineWorker of the build that runs, or None
+        self._worker_sha256: str | None = None
         self._haystacks: list[str] | None = None  # per module: the filtered columns, lower case; made when needed
         layout = QVBoxLayout(self)
         layout.setSpacing(SPACE["sm"])
@@ -832,9 +867,21 @@ class PipelineView(QWidget):
         bar.addWidget(self.copy_button)
         layout.addLayout(bar)
 
+        # What the page shows (before a run, or the last run), and the build that runs with its Cancel (TR-R2-17).
+        status = QHBoxLayout()
+        status.setSpacing(SPACE["sm"])
+        self.status_label = set_role(QLabel(""), role="caption")
+        self.status_label.setWordWrap(True)
+        status.addWidget(self.status_label, 1)
+        self.cancel_build_button = QPushButton("Cancel")
+        self.cancel_build_button.setToolTip("Stop building the scenario before a run")
+        self.cancel_build_button.clicked.connect(self.cancel_build)
+        self.cancel_build_button.hide()
+        status.addWidget(self.cancel_build_button)
+        layout.addLayout(status)
+
         # The one empty state (UI audit UI-15); its Run is secondary, the top bar's Run is the accent (UI-03).
-        self.empty = EmptyState("No pipeline yet", "Run the scenario. Its modules are listed here in execution order, "
-                                "with their spacecraft, class, tag, task, rate and priority.", "Run")
+        self.empty = EmptyState("No pipeline yet", EMPTY_TEXT, "Run")
         self.empty_run_button = self.empty.button
         self.empty_run_button.clicked.connect(self.run_requested)
         layout.addWidget(self.empty, 1)
@@ -872,12 +919,24 @@ class PipelineView(QWidget):
         self._filter_timer.setSingleShot(True)
         self._filter_timer.setInterval(FILTER_DELAY_MS)
         self._filter_timer.timeout.connect(self.apply_filter)
+        self._prebuild_timer = QTimer(self)
+        self._prebuild_timer.setSingleShot(True)
+        self._prebuild_timer.setInterval(PREBUILD_DELAY_MS)
+        self._prebuild_timer.timeout.connect(self.prebuild)
         self.set_record(None)
 
-    def set_record(self, record: dict | None) -> None:
+    def set_record(self, record: dict | None, scenario_sha256: str | None = None, source: str = "run") -> None:
         """Show the modules of the ``pipeline.json`` record ``record``
-        (``ResultSet.pipeline``); None or ``{}``: the empty state."""
+        (``ResultSet.pipeline``, or a build before a run: ``source``
+        ``"build"``); None or ``{}``: the empty state. ``scenario_sha256``:
+        its scenario's hash, so that the same scenario is not built again.
+        A run's record ends a build before a run that is going."""
+        if source == "run":
+            self.cancel_build()
         self.record = record or {}
+        has_modules = bool(self.record.get("modules"))
+        self.record_sha256 = scenario_sha256 if has_modules else None
+        self.record_source = source if has_modules else None
         self._modules = list(self.record.get("modules", ()))
         self._haystacks = None
         self._by_key = None
@@ -885,9 +944,118 @@ class PipelineView(QWidget):
         self._fill_spacecraft()
         self._show_mode()
         self.apply_filter()
+        self._show_status()
         inspected = self.inspector.module
         if self.inspector_area.isVisibleTo(self) and inspected is not None:
             self.inspect(inspected["key"])  # the same module of the new record, or the inspector closes
+
+    # -- before a run (TR-R2-17) -----------------------------------------------------------------
+    def set_scenario(self, scenario, model_base_dir: str | None = None) -> None:
+        """The scenario of the editor (None while it does not validate) and
+        the folder its relative paths start from; built before a run when
+        the page shows (class docstring)."""
+        self._wanted = (scenario, model_base_dir) if scenario is not None else None
+        if self.isVisible():
+            self._prebuild_timer.start()
+
+    def hold(self, running: bool) -> None:
+        """A run starts (``running``) or ends: no build before a run while
+        one is going; one that runs is cancelled."""
+        self._held = running
+        if running:
+            self._prebuild_timer.stop()
+            self.cancel_build()
+        elif self.isVisible():
+            self._prebuild_timer.start()
+
+    def showEvent(self, event) -> None:  # noqa: N802 -- Qt API name
+        super().showEvent(event)
+        self._prebuild_timer.start()  # only when the page shows: a build loads the SPICE kernels (seconds)
+
+    def prebuild(self) -> bool:
+        """Start a build of the wanted scenario without a run, unless a
+        run is going, the page shows its record already, or that build
+        runs; True when one starts."""
+        self._prebuild_timer.stop()
+        if self._held or self._wanted is None or not self.isVisible():
+            return False
+        scenario, model_base_dir = self._wanted
+        sha256 = output_provenance.scenario_sha256(scenario)
+        if sha256 == self.record_sha256 or (self.worker is not None and self._worker_sha256 == sha256):
+            return False
+        self.cancel_build()
+        from .run_worker import PipelineWorker
+
+        worker = self.worker = PipelineWorker(scenario, model_base_dir)
+        self._worker_sha256 = sha256
+        # Bound slots: Qt drops them with the page, so a build that ends after the window closed calls nothing.
+        worker.finished_ok.connect(self._on_built)
+        worker.failed.connect(self._on_build_failed)
+        worker.cancelled.connect(self._on_build_cancelled)
+        _BUILDS.add(worker)
+        worker.finished.connect(lambda worker=worker: _BUILDS.discard(worker))
+        worker.start()
+        self._show_status()
+        return True
+
+    def cancel_build(self) -> None:
+        """Cancel the build before a run that runs (its child process ends at once)."""
+        worker, self.worker = self.worker, None
+        if worker is not None:
+            worker.request_cancel()
+            self._show_status()
+
+    def wait_for_build(self, timeout_ms: int = 120000) -> None:  # [ms]
+        """Wait for the build before a run that runs (tests; closing)."""
+        worker = self.worker
+        if worker is not None:
+            worker.wait(timeout_ms)
+            QApplication.processEvents()
+
+    def shut_down(self) -> None:
+        """The window closes: cancel a build and wait for its thread."""
+        self._prebuild_timer.stop()
+        for worker in list(_BUILDS):
+            worker.request_cancel()
+            worker.wait()
+
+    def _on_built(self, record: dict) -> None:
+        if self.sender() is not self.worker:
+            return  # cancelled, or another scenario's
+        self.worker = None
+        self.set_record(record, self._worker_sha256, source="build")
+
+    def _on_build_failed(self, reason: str) -> None:
+        if self.sender() is not self.worker:
+            return
+        self.worker = None
+        self._show_status(BUILD_FAILED.format(reason=reason))
+
+    def _on_build_cancelled(self) -> None:
+        if self.sender() is self.worker:
+            self.worker = None
+            self._show_status()
+
+    def _show_status(self, problem: str = "") -> None:
+        """The status line, Cancel and the empty state's text: building,
+        what the record shown is, or why a build failed."""
+        building = self.worker is not None
+        if building:
+            text = BUILDING
+        elif problem:
+            text = problem
+        else:
+            text = {"build": FROM_BUILD, "run": FROM_RUN}.get(self.record_source, "")
+        self.status_label.setText(text)
+        self.status_label.setVisible(bool(text))
+        self.cancel_build_button.setVisible(building)
+        if building and not self._modules:
+            self.empty.set_text("Building the pipeline", "The scenario is built without a run to list its modules. "
+                                "This takes a few seconds.")
+        elif problem and not self._modules:
+            self.empty.set_text("No pipeline yet", f"{problem}. {EMPTY_TEXT}", "Run")
+        else:
+            self.empty.set_text("No pipeline yet", EMPTY_TEXT, "Run")
 
     def inspect(self, key: str) -> None:
         """Show the module ``key`` of the record in the inspector; close
