@@ -53,7 +53,9 @@ from PySide6.QtWidgets import (
 )
 
 from ..engine.findings import explanation_lines
-from ..engine.scenario_explainer import ScenarioExplanation, explain, orbit_rows, tile_traces
+from .. import output_provenance
+from ..engine.scenario_explainer import (ScenarioExplanation, SimulationSection, explain, orbit_rows,
+                                         simulation_section, tile_traces)
 from ..schema.scenario import Scenario
 from .flow_layout import FlowLayout
 from .badges import ACCENT, DANGER, MUTED, SUCCESS, WARNING, set_badge
@@ -62,6 +64,7 @@ from .roe_diagram_widget import RoeDiagramWidget
 from . import trace_affordance, units
 from .shell import INSET_INSIDE
 from .theme import PAGE_INSET, SPACE, set_role
+from .value_sheet import ValueSheet
 from .widgets import set_table_look
 
 _LOG = logging.getLogger(__name__)
@@ -135,19 +138,31 @@ def _badge_button(text: str, kind: str) -> QPushButton:
     return button
 
 
+def pipeline_of(scenario, pipeline) -> dict | None:
+    """The record of ``pipeline`` (``(record, its scenario's hash)``) when
+    it is of ``scenario`` (``output_provenance.scenario_sha256``), else
+    None: the Simulation section counts the modules of this scenario only."""
+    if not pipeline or not pipeline[0]:
+        return None
+    record, sha256 = pipeline
+    return record if sha256 is not None and output_provenance.scenario_sha256(scenario) == sha256 else None
+
+
 class _ExplainWorker(QThread):
     """``explain(scenario)`` off the GUI thread; ``done`` carries the
     request's number and the explanation, or None when it failed (logged)."""
 
     done = Signal(int, object)
 
-    def __init__(self, number: int, scenario: Scenario, parent: QWidget | None = None):
+    def __init__(self, number: int, scenario: Scenario, parent: QWidget | None = None, pipeline=None):
         super().__init__(parent)
         self.number, self._scenario = number, scenario
+        self._pipeline = pipeline  # (record, its scenario's hash) of Run › Pipeline, or None
 
     def run(self) -> None:
         try:
-            explanation = (explain(self._scenario), orbit_rows(self._scenario), tile_traces(self._scenario))
+            explanation = (explain(self._scenario), orbit_rows(self._scenario), tile_traces(self._scenario),
+                           simulation_section(self._scenario, pipeline_of(self._scenario, self._pipeline)))
         except Exception:  # noqa: BLE001 -- the page shows its placeholder, never a crashed thread
             _LOG.exception("explaining the scenario failed")
             explanation = None
@@ -175,6 +190,8 @@ class ScenarioExplainerWidget(QWidget):
         self._requested: Scenario | None = None
         self._number = self._shown = 0
         self._worker: _ExplainWorker | None = None
+        self._pipeline = None  # (record, its scenario's hash) from Run › Pipeline (set_pipeline, TR-R2-18)
+        self.simulation: SimulationSection | None = None  # the Simulation section shown
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.setInterval(EXPLAIN_SETTLE_MS)
@@ -270,7 +287,14 @@ class ScenarioExplainerWidget(QWidget):
             self._table.setColumnCount(0)
             return
 
-        self._show_explanation(explain(scenario), orbit_rows(scenario), tile_traces(scenario))
+        self._show_explanation(explain(scenario), orbit_rows(scenario), tile_traces(scenario),
+                               simulation_section(scenario, pipeline_of(scenario, self._pipeline)))
+
+    def set_pipeline(self, record: dict | None, scenario_sha256: str | None) -> None:
+        """Run › Pipeline's record and the hash of its scenario: the
+        Simulation section's tasks and module counts, when the scenario
+        explained is that one (slice TR-R2-18)."""
+        self._pipeline = (record, scenario_sha256) if record else None
 
     # -- asked for after an edit, computed in a worker ---------------------------------
     def request(self, scenario: Scenario | None) -> None:
@@ -297,7 +321,7 @@ class ScenarioExplainerWidget(QWidget):
             return  # one at a time: its end starts the latest
         # A copy: the editor's lists hold the same config objects, and an
         # edit replaces them while the worker reads.
-        worker = _ExplainWorker(self._number, copy.deepcopy(self._requested), self)
+        worker = _ExplainWorker(self._number, copy.deepcopy(self._requested), self, pipeline=self._pipeline)
         worker.done.connect(self._on_explained)
         worker.finished.connect(self._on_worker_finished)
         self._worker = worker
@@ -337,14 +361,43 @@ class ScenarioExplainerWidget(QWidget):
             self._on_worker_finished()
 
     def _show_explanation(self, explanation: ScenarioExplanation, orbit: list | None = None,
-                          traces: dict | None = None) -> None:
+                          traces: dict | None = None, simulation: SimulationSection | None = None) -> None:
         """``orbit``: the orbit tile as rows (``scenario_explainer.orbit_rows``),
         shown in its place, one tile per value; ``traces``: each tile's
-        trace by its label (``scenario_explainer.tile_traces``)."""
+        trace by its label (``scenario_explainer.tile_traces``);
+        ``simulation``: the Simulation section, after the others."""
         self._placeholder_label.setVisible(False)
         self._headline_label.setVisible(True)
         self.tile_traces = dict(traces or {})
+        self.simulation = simulation
         self._render(explanation, orbit or [])
+        if simulation is not None:
+            self._sections_layout.addWidget(self._simulation_widget(simulation))
+
+    def _simulation_widget(self, simulation: SimulationSection) -> QWidget:
+        """The Simulation section (slice TR-R2-18): its title, a value sheet
+        of how the scenario is simulated, the terms not modelled as badges,
+        then its notes."""
+        widget = QWidget()
+        widget.setObjectName("explainSection")
+        layout = QVBoxLayout(widget)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(SPACE["xs"])
+        layout.addWidget(set_role(QLabel(simulation.title), role="heading"))
+        self.simulation_sheet = ValueSheet(rows=simulation.rows)
+        layout.addWidget(self.simulation_sheet)
+        if simulation.not_modelled:
+            layout.addWidget(set_role(QLabel("Not modelled"), role="caption"))
+            box = QWidget()
+            row = FlowLayout(box, spacing=6)
+            for name in simulation.not_modelled:
+                row.addWidget(_badge_label(name, "neutral"))
+            layout.addWidget(box)
+        for note in simulation.notes:
+            label = set_role(QLabel(note), tone="secondary")
+            label.setWordWrap(True)
+            layout.addWidget(label)
+        return widget
 
     def tile_explanation(self, label: str):
         """The explanation of the tile ``label``: its trace, with the other

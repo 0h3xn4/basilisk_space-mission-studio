@@ -44,6 +44,12 @@ an explanation -- it points at ``USER_MANUAL.md``'s own glossary
 (Section 12) by name, exactly as a bundled template's own hand-written
 ``description`` text already does elsewhere in this project.
 
+:func:`simulation_section` (slice TR-R2-18, decision TR-107) is the
+**Simulation** section: integrator, tolerances, step, recording, tasks,
+modules per spacecraft (from Run › Pipeline's record of the same scenario)
+and the terms not modelled, as value-sheet rows and short names. It is
+not part of :func:`explain`, whose output the golden files record.
+
 :func:`explain` must NEVER raise -- it is called on every keystroke in
 the GUI, often against a mid-edit/genuinely invalid scenario -- and it
 builds each section/row CONDITIONALLY, so a trivial from-scratch scenario
@@ -924,3 +930,135 @@ def tile_traces(scenario) -> dict:
     except Exception:  # noqa: BLE001 -- as explain(): a half-edited scenario gives the traces it can
         _logger.debug("Explain tab: a tile's trace could not be made", exc_info=True)
     return traces
+
+
+# -- the Simulation section (slice TR-R2-18, decision TR-107) ---------------------------------------------
+
+INTEGRATOR_NAMES = {"euler": "Euler, fixed step", "rk2": "RK2, fixed step", "rkf45": "RKF45, adaptive",
+                    "rkf78": "RKF78, adaptive"}
+SIMULATION_TITLE = "Simulation"
+NO_PIPELINE_NOTE = "Module counts: Run › Pipeline builds the scenario to count them."
+_TASK_ROWS = 4  # task periods listed before the others are counted in one row
+
+
+@dataclass
+class SimulationSection:
+    """Explain's **Simulation** section: how the scenario is simulated.
+    ``rows`` are ``(name, value, unit)`` for a value sheet (integrator,
+    tolerances, step, recording, tasks, modules per spacecraft);
+    ``not_modelled`` the short names of the terms the scenario leaves out;
+    ``notes`` short one-liners. Not part of :class:`ScenarioExplanation`,
+    so :func:`explain` (and the golden files that record it) is unchanged."""
+
+    title: str = SIMULATION_TITLE
+    rows: list[tuple[str, str, str]] = field(default_factory=list)
+    not_modelled: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+
+
+def _period_rows(tasks: list[tuple[str, float]]) -> list[tuple[str, str, str]]:
+    """``(name, period [s])`` of each task as rows, the tasks of one period
+    in one row ("a and 3 more"), at most :data:`_TASK_ROWS` periods."""
+    periods: dict[float, list[str]] = {}
+    for name, period_s in tasks:
+        periods.setdefault(float(period_s), []).append(name)
+    rows = []
+    for period_s, names in list(periods.items())[:_TASK_ROWS]:
+        label = names[0] if len(names) == 1 else f"{names[0]} and {len(names) - 1} more"
+        rows.append((f"Task {label}, period", f"{period_s:g}", "s"))
+    if len(periods) > _TASK_ROWS:
+        others = sum(len(names) for names in list(periods.values())[_TASK_ROWS:])
+        rows.append(("Other tasks", str(others), ""))
+    return rows
+
+
+def _scenario_tasks(scenario) -> list[tuple[str, float]]:
+    """The tasks a build of ``scenario`` makes, from its fields (no
+    build): the dynamics task, and a navigation task per spacecraft with
+    optical or landmark navigation (engine.optical_navigation,
+    engine.landmark_navigation)."""
+    tasks = [("dynTask", float(scenario.sim_settings.dynamics_task_rate_s))]
+    for sc in scenario.spacecraft:
+        if getattr(sc, "optical_navigation", None) is not None:
+            tasks.append((f"{sc.name}OpNavTask", float(sc.optical_navigation.measurement_interval_s)))
+        if getattr(sc, "landmark_navigation", None) is not None:
+            tasks.append((f"{sc.name}LandmarkNavTask", float(sc.landmark_navigation.measurement_interval_s)))
+    return tasks
+
+
+def _module_rows(pipeline: dict) -> list[tuple[str, str, str]]:
+    """The modules of a ``pipeline.json`` record: the total, the shared
+    ones, and per spacecraft (spacecraft with the same count in one row)."""
+    from .pipeline_export import owner_text
+
+    counts: dict[str, int] = {}
+    for module in pipeline.get("modules", ()):
+        owner = owner_text(module)
+        counts[owner] = counts.get(owner, 0) + 1
+    rows = [("Modules", str(sum(counts.values())), "")]
+    if counts.get("shared"):
+        rows.append(("Modules, shared", str(counts["shared"]), ""))
+    groups: dict[int, list[str]] = {}
+    for name in pipeline.get("spacecraft", ()):
+        groups.setdefault(counts.get(name, 0), []).append(name)
+    for count, names in groups.items():
+        if len(names) == 1:
+            rows.append((f"Modules, {names[0]}", str(count), ""))
+        else:
+            rows.append((f"Modules each, {names[0]} ... {names[-1]} ({len(names)})", str(count), ""))
+    return rows
+
+
+def _not_modelled(scenario) -> list[str]:
+    """The terms the scenario's own switches leave out."""
+    spacecraft = scenario.spacecraft
+    gravity = scenario.gravity
+    found = []
+    if not getattr(gravity, "central_body_degree", 0):
+        found.append("Gravity harmonics")
+    if not getattr(gravity, "third_body_perturbers", ()):
+        found.append("Third-body gravity")
+    if not any(sc.enable_drag for sc in spacecraft):
+        found.append("Drag")
+    if not any(sc.enable_srp for sc in spacecraft):
+        found.append("Solar radiation pressure")
+    if scenario.simulation_mode != "full_attitude":
+        found.append("Attitude dynamics")
+    elif not any(sc.enable_gravity_gradient for sc in spacecraft):
+        found.append("Gravity-gradient torque")
+    return found
+
+
+def simulation_section(scenario, pipeline: dict | None = None) -> SimulationSection | None:
+    """The **Simulation** section of ``scenario``: integrator, its
+    tolerances (the parameters ``dynamics.integrator_*_tolerance``), the
+    dynamics step, the recording interval, the tasks, the modules per
+    spacecraft and what is not modelled. ``pipeline``: the
+    ``pipeline.json`` record of this same scenario (Run › Pipeline), for
+    the tasks and the module counts as built; without it the tasks come
+    from the scenario's fields and a note says where the counts come from.
+    Never raises (None when the scenario cannot be read)."""
+    try:
+        settings = scenario.sim_settings
+        integrator = settings.integrator
+        rows = [("Integrator", INTEGRATOR_NAMES.get(integrator, integrator), "")]
+        if integrator in ("rkf45", "rkf78"):
+            rows += [("Relative tolerance", f"{registry.value('dynamics.integrator_relative_tolerance', scenario):g}",
+                      ""),
+                     ("Absolute tolerance", f"{registry.value('dynamics.integrator_absolute_tolerance', scenario):g}",
+                      "")]
+        rows.append(("Dynamics step", f"{float(settings.dynamics_task_rate_s):g}", "s"))
+        record_s = float(settings.record_interval_s)
+        rows.append(("Recording interval", "each step", "") if record_s <= 0.0 else
+                    ("Recording interval", f"{record_s:g}", "s"))
+        notes = []
+        if pipeline and pipeline.get("modules"):
+            rows += _period_rows([(task["name"], float(task["period_s"])) for task in pipeline.get("tasks", ())])
+            rows += _module_rows(pipeline)
+        else:
+            rows += _period_rows(_scenario_tasks(scenario))
+            notes.append(NO_PIPELINE_NOTE)
+        return SimulationSection(rows=rows, not_modelled=_not_modelled(scenario), notes=notes)
+    except Exception:  # noqa: BLE001 -- see explain(): the tab must never break
+        _logger.debug("Explain tab: the Simulation section failed; it is left out", exc_info=True)
+        return None

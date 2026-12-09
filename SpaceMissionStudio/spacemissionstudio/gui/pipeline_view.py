@@ -822,6 +822,7 @@ class PipelineView(QWidget):
 
     run_requested = Signal()
     model_page_requested = Signal(str)
+    record_changed = Signal()  # set_record showed another record (Explain's Simulation section counts its modules)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -945,6 +946,7 @@ class PipelineView(QWidget):
         self._show_mode()
         self.apply_filter()
         self._show_status()
+        self.record_changed.emit()
         inspected = self.inspector.module
         if self.inspector_area.isVisibleTo(self) and inspected is not None:
             self.inspect(inspected["key"])  # the same module of the new record, or the inspector closes

@@ -240,3 +240,39 @@ def test_each_tile_has_how_was_this_computed(qtbot):
     assert asked[-1].traces[0].value == pytest.approx(500.0, abs=0.01)
     widget.set_scenario(None)
     assert widget.tile_traces == {} and widget.tile_explanation("Altitude") is None
+
+
+def test_the_simulation_section_shows_after_the_others(qtbot):
+    """Explain's Simulation section (TR-R2-18) is the last section: its
+    title, a value sheet (integrator, step, recording, tasks), the terms
+    not modelled as badges and the note on the module counts; a pipeline
+    record of this scenario gives the counts, one of another scenario
+    does not."""
+    from PySide6.QtWidgets import QLabel
+
+    from spacemissionstudio import output_provenance
+    from spacemissionstudio.engine.scenario_explainer import NO_PIPELINE_NOTE
+    from spacemissionstudio.gui.scenario_explainer_widget import ScenarioExplainerWidget
+
+    widget = ScenarioExplainerWidget()
+    qtbot.addWidget(widget)
+    scenario = _trivial_scenario()
+    widget.set_scenario(scenario)
+    last = widget._sections_layout.itemAt(widget._sections_layout.count() - 1).widget()
+    texts = [label.text() for label in last.findChildren(QLabel)]
+    assert texts[0] == "Simulation" and "Not modelled" in texts and NO_PIPELINE_NOTE in texts
+    assert widget.simulation_sheet.value("Integrator") == "RKF78, adaptive"
+    assert widget.simulation_sheet.value("Dynamics step") == "10"
+    assert "Drag" in texts and "Solar radiation pressure" in texts
+    record = {"spacecraft": ["sat-1"], "tasks": [{"name": "dynTask", "period_s": 10.0}],
+              "modules": [{"key": "env", "spacecraft": "", "shared": True},
+                          {"key": "sat-1", "spacecraft": "sat-1", "shared": False}]}
+    widget.set_pipeline(record, "0" * 64)  # another scenario's
+    widget.set_scenario(scenario)
+    assert widget.simulation_sheet.value("Modules") == ""
+    widget.set_pipeline(record, output_provenance.scenario_sha256(scenario))
+    widget.set_scenario(scenario)
+    assert widget.simulation_sheet.value("Modules") == "2"
+    assert widget.simulation_sheet.value("Modules, sat-1") == "1"
+    widget.set_scenario(None)
+    assert widget._sections_layout.count() == 0

@@ -884,6 +884,22 @@ def test_open_model_page_of_the_inspector_opens_help(window):
     dialog.close()
 
 
+def test_a_record_of_the_open_scenario_reaches_explain(window, qtbot):
+    """A Pipeline record of the open scenario gives Explain's Simulation
+    section its module counts (TR-R2-18); a record of another scenario
+    does not."""
+    from spacemissionstudio import output_provenance
+
+    explainer = window.scenario_explainer_widget
+    scenario = window.scenario_editor.to_scenario()
+    window.pipeline_view.set_record(_record(), "0" * 64, source="build")
+    qtbot.waitUntil(lambda: not explainer.pending, timeout=10000)
+    assert explainer.simulation_sheet.value("Modules") == ""
+    window.pipeline_view.set_record(_record(), output_provenance.scenario_sha256(scenario), source="build")
+    qtbot.waitUntil(lambda: not explainer.pending and explainer.simulation_sheet.value("Modules") == "4",
+                    timeout=10000)
+
+
 @pytest.mark.requires_basilisk
 def test_the_page_fills_before_a_run(window, qtbot):
     """Run › Pipeline, shown before any run, builds the open scenario

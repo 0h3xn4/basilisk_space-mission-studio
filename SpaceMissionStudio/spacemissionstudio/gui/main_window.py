@@ -428,6 +428,7 @@ class MainWindow(QMainWindow):
         self.pipeline_view = PipelineView()
         self.pipeline_view.run_requested.connect(self.on_run)
         self.pipeline_view.model_page_requested.connect(self.open_model_page)  # its module inspector (TR-R2-16)
+        self.pipeline_view.record_changed.connect(self._on_pipeline_record)  # Explain's Simulation (TR-R2-18)
         # The run views' empty states lead to what fills them (FA-6): Run, the Mission Sequence, a template.
         for view in (self.results_widget, self.mission_view_widget, self.mission_view_widget.ground_map,
                      self.event_timeline_widget, self.compare_widget, self.mission_dashboard_widget):
@@ -2843,6 +2844,17 @@ class MainWindow(QMainWindow):
             self.stale_results_banner.show_stale(scenario_valid=self._stale_state == "valid")
         else:
             self.stale_results_banner.hide()
+
+    def _on_pipeline_record(self) -> None:
+        """Run › Pipeline shows another record: Explain's Simulation section
+        counts its modules when it is of the open scenario (TR-R2-18)."""
+        page = self.pipeline_view
+        self.scenario_explainer_widget.set_pipeline(page.record, page.record_sha256)
+        try:
+            scenario = self.scenario_editor.to_scenario()
+        except ScenarioValidationError:
+            scenario = None
+        self.scenario_explainer_widget.request(scenario)
 
     def _last_run_sha256(self) -> str | None:
         """The hash of the last run's scenario (output_provenance.scenario_sha256)."""

@@ -623,3 +623,97 @@ def test_a_broken_scenario_gives_the_traces_it_can():
     from spacemissionstudio.engine.scenario_explainer import tile_traces
 
     assert tile_traces(object()) == {}
+
+
+# -- the Simulation section (TR-R2-18, decision TR-107) ---------------------------------------------------
+
+def _pipeline_record(names, per_spacecraft=3, shared=2, task_periods=(30.0,)):
+    """A ``pipeline.json`` record by hand (no Basilisk): ``shared`` shared
+    modules, ``per_spacecraft`` modules of each spacecraft, one task per
+    period."""
+    def module(key, spacecraft):
+        return {"key": key, "spacecraft": spacecraft, "shared": not spacecraft}
+
+    modules = [module(f"env{n}", "") for n in range(shared)]
+    modules += [module(f"{name}_m{n}", name) for name in names for n in range(per_spacecraft)]
+    tasks = [{"name": f"task{n}", "period_s": period} for n, period in enumerate(task_periods)]
+    return {"spacecraft": list(names), "modules": modules, "tasks": tasks}
+
+
+def test_simulation_section_of_a_template_without_a_build():
+    """Template 01 (RKF78 at 30 s, every step recorded, orbit only, point
+    mass): the integrator with its tolerances, the step, the recording,
+    the dynamics task from the scenario, the terms not modelled, and a
+    note on where the module counts come from."""
+    from spacemissionstudio.engine.scenario_explainer import NO_PIPELINE_NOTE, simulation_section
+
+    section = simulation_section(load_scenario(_TEMPLATES_DIR / "01_two_body_circular_orbit.json"))
+    assert section.title == "Simulation"
+    assert section.rows == [("Integrator", "RKF78, adaptive", ""), ("Relative tolerance", "1e-10", ""),
+                            ("Absolute tolerance", "1e-08", ""), ("Dynamics step", "30", "s"),
+                            ("Recording interval", "each step", ""), ("Task dynTask, period", "30", "s")]
+    assert section.not_modelled == ["Gravity harmonics", "Third-body gravity", "Drag", "Solar radiation pressure",
+                                    "Attitude dynamics"]
+    assert section.notes == [NO_PIPELINE_NOTE]
+
+
+def test_simulation_section_counts_the_modules_of_a_build():
+    """With the scenario's pipeline record: its tasks (one row per period,
+    the others counted) and its modules: the total, the shared ones and
+    the spacecraft with the same count in one row."""
+    from spacemissionstudio.engine.scenario_explainer import simulation_section
+
+    scenario = load_scenario(_TEMPLATES_DIR / "01_two_body_circular_orbit.json")
+    one = simulation_section(scenario, _pipeline_record(["sat-1"]))
+    assert one.rows[-3:] == [("Modules", "5", ""), ("Modules, shared", "2", ""), ("Modules, sat-1", "3", "")]
+    assert ("Task task0, period", "30", "s") in one.rows and one.notes == []
+    names = [f"sat-{n}" for n in range(1000)]
+    record = _pipeline_record(names, task_periods=(30.0, 30.0, 60.0, 1.0, 2.0, 5.0, 7.0))
+    many = simulation_section(scenario, record)
+    assert many.rows[-3:] == [("Modules", "3002", ""), ("Modules, shared", "2", ""),
+                              ("Modules each, sat-0 ... sat-999 (1000)", "3", "")]
+    tasks = [row for row in many.rows if row[0].startswith(("Task ", "Other tasks"))]
+    assert tasks == [("Task task0 and 1 more, period", "30", "s"), ("Task task2, period", "60", "s"),
+                     ("Task task3, period", "1", "s"), ("Task task4, period", "2", "s"), ("Other tasks", "2", "")]
+    for name, value, unit in many.rows:
+        assert len(name) <= _MAX_STRING_LEN and len(value) <= _MAX_STRING_LEN, name
+
+
+def test_simulation_section_follows_the_scenario_switches():
+    """A fixed-step integrator has no tolerances; a recording interval
+    shows in seconds; harmonics, third bodies, drag, SRP and the
+    gravity-gradient torque leave the not-modelled list when switched on;
+    an unreadable scenario gives None (never raises)."""
+    from spacemissionstudio.engine.scenario_explainer import simulation_section
+
+    scenario = load_scenario(_TEMPLATES_DIR / "01_two_body_circular_orbit.json")
+    scenario.sim_settings.integrator = "rk2"
+    scenario.sim_settings.record_interval_s = 60.0
+    scenario.gravity.central_body_degree = 4
+    scenario.gravity.third_body_perturbers = ["sun"]
+    scenario.simulation_mode = "full_attitude"
+    scenario.spacecraft[0].enable_drag = True
+    scenario.spacecraft[0].enable_srp = True
+    section = simulation_section(scenario)
+    assert section.rows[:3] == [("Integrator", "RK2, fixed step", ""), ("Dynamics step", "30", "s"),
+                                ("Recording interval", "60", "s")]
+    assert section.not_modelled == ["Gravity-gradient torque"]
+    scenario.spacecraft[0].enable_gravity_gradient = True
+    assert simulation_section(scenario).not_modelled == []
+    assert simulation_section(object()) is None
+
+
+@pytest.mark.parametrize("path", _TEMPLATE_PATHS, ids=lambda p: p.name)
+def test_every_template_has_a_short_simulation_section_and_explain_is_unchanged(path):
+    """Each template gets a Simulation section with short strings; the
+    section is not part of explain(), whose output the golden files
+    record."""
+    from spacemissionstudio.engine.scenario_explainer import simulation_section
+
+    scenario = load_scenario(path)
+    section = simulation_section(scenario)
+    assert section is not None and section.rows[0][0] == "Integrator"
+    for name, value, unit in section.rows:
+        assert len(name) <= _MAX_STRING_LEN and len(value) <= _MAX_STRING_LEN, (name, value)
+    assert all(len(name) <= _MAX_STRING_LEN for name in section.not_modelled)
+    assert all(s.title != "Simulation" for s in explain(scenario).sections)
