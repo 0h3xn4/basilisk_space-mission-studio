@@ -135,6 +135,22 @@ class ValueSheet(QWidget):
         self.grid.setColumnStretch(4, 0 if self.wrap else 1)
         self.empty_label.setVisible(not self.rows and bool(self.empty_label.text()))
 
+    def update_values(self, rows: Iterable[Row]) -> None:
+        """Show ``rows`` like :meth:`set_rows` without tips, sources or
+        actions; when each row keeps its name, unit and kind of value
+        (number or text), only the values' texts change, which costs no
+        new labels (the Pipeline page's module inspector, per click)."""
+        rows = [tuple(row) for row in rows]
+        same = (len(rows) == len(self.rows) and not any(self.sources)
+                and all(old[0] == new[0] and old[2] == new[2] and _looks_numeric(old[1]) == _looks_numeric(new[1])
+                        for old, new in zip(self.rows, rows)))
+        if not same:
+            self.set_rows(rows)
+            return
+        for label, (_name, value, _unit) in zip(self.value_labels, rows):
+            label.setText(value)
+        self.rows = rows
+
     def value(self, name: str) -> str:
         """The value shown for ``name`` ("" when there is none)."""
         return next((value for row_name, value, _unit in self.rows if row_name == name), "")
