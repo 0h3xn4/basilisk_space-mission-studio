@@ -127,12 +127,20 @@ def rule(name: str, scenario=None):
 
 def _integrator(integrator_cls, sc_object, scenario=None):
     """``integrator_cls`` for ``sc_object``, with the scenario's tolerances
-    when it is adaptive (Euler and RK2 take fixed steps and have none)."""
+    when it is adaptive (Euler and RK2 take fixed steps and have none).
+    The build journal gets the class on ``sc_object`` as ``integrator``,
+    and the tolerances as ``integrator.relTol`` and ``integrator.absTol``."""
     integrator = integrator_cls(sc_object)
+    build_journal.record(sc_object, "integrator", integrator_cls.__name__, build_journal.FIELD,
+                         "sim_settings.integrator")
     if hasattr(integrator, "setRelativeTolerance"):
         relative, absolute = integrator_tolerances("rkf78", scenario)
         integrator.setRelativeTolerance(relative)
         integrator.setAbsoluteTolerance(absolute)
+        build_journal.record(sc_object, "integrator.relTol", relative, build_journal.PARAMETER,
+                             "dynamics.integrator_relative_tolerance")
+        build_journal.record(sc_object, "integrator.absTol", absolute, build_journal.PARAMETER,
+                             "dynamics.integrator_absolute_tolerance")
     return integrator
 
 
@@ -353,6 +361,69 @@ def _orbit_ic_to_rv(mu: float, orbit: OrbitIC, epoch_utc: str | None = None):
         return state.r_m, state.v_m_s
 
     raise SimulationServiceError(f"unknown orbit IC type {orbit.type!r}")  # unreachable if orbit.validate() passed
+
+
+# The scenario blocks whose propellant engine.solar_arrays.hub_mass_offset_kg adds to hub.mHub.
+_PROPELLANT_BLOCKS = ("station_keeping", "geo_station_keeping", "constant_thrust")
+
+
+def _journal_hub(sc_object, index: int, sc_config, mass_kg: float, inertia, r_N, v_N) -> None:
+    """Record in the build journal the hub attributes that the build set on
+    ``sc_object``, the ``index``-th spacecraft (engine.build_journal).
+    Vectors are flat lists; the build sets them as columns."""
+    at = f"spacecraft[{index}]"
+    field_kind = build_journal.FIELD
+    propellant = [f"{at}.{block}.propellant_kg" for block in _PROPELLANT_BLOCKS
+                  if getattr(sc_config, block, None) is not None]
+    arrays = [f"{at}.solar_arrays[{k}].mass_kg" for k in range(len(sc_config.solar_arrays))]
+    mass_fields = [f"{at}.dry_mass_kg", *propellant, *arrays]
+    mass_note = " and ".join(part for part, used in (("plus propellant", propellant),
+                                                     ("less the flexible arrays", arrays)) if used)
+    mass_note = f" (dry mass {mass_note})" if mass_note else ""
+    build_journal.record(sc_object, "hub.mHub", mass_kg, field_kind, ", ".join(mass_fields) + mass_note, unit="kg")
+    build_journal.record(sc_object, "hub.IHubPntBc_B", inertia, field_kind, f"{at}.inertia_kg_m2", unit="kg*m^2")
+    build_journal.record(sc_object, "hub.r_BcB_B", [float(v) for v in sc_config.center_of_mass_b_m], field_kind,
+                         f"{at}.center_of_mass_b_m", unit="m")
+    build_journal.record(sc_object, "hub.sigma_BNInit", list(sc_config.sigma_bn_init), field_kind,
+                         f"{at}.sigma_bn_init")
+    build_journal.record(sc_object, "hub.omega_BN_BInit", list(sc_config.omega_bn_b_init_rad_s), field_kind,
+                         f"{at}.omega_bn_b_init_rad_s", unit="rad/s")
+    orbit = sc_config.orbit
+    if orbit.type == "cartesian":
+        r_detail = f"{at}.orbit.position_km (km to m)"
+        v_detail = f"{at}.orbit.velocity_km_s (km/s to m/s)"
+    elif orbit.type == "tle":
+        r_detail = v_detail = (f"{at}.orbit.tle_line1, {at}.orbit.tle_line2, epoch_utc "
+                               "(SGP4 to the epoch, TEME to EME2000)")
+    else:
+        r_detail = v_detail = f"{at}.orbit, gravity.central_body (classical elements to r and v, with the body's mu)"
+    build_journal.record(sc_object, "hub.r_CN_NInit", r_N, field_kind, r_detail, unit="m")
+    build_journal.record(sc_object, "hub.v_CN_NInit", v_N, field_kind, v_detail, unit="m/s")
+
+
+def _journal_gravity_bodies(grav_bodies: dict, gravity, small_body) -> None:
+    """Record in the build journal each gravity body as the factory made
+    it (engine.build_journal). A body has no ModelTag: its tag is
+    :func:`engine.gravity_field.body_tag`. A small body's GM and radius
+    come from ``engine.small_bodies``; another body's from Basilisk's
+    ``gravBodyFactory``."""
+    for name, body in grav_bodies.items():
+        tag = gravity_field.body_tag(name)
+        central = name == gravity.central_body
+        path = ("gravity.central_body" if central
+                else f"gravity.third_body_perturbers[{gravity.third_body_perturbers.index(name)}]")
+        build_journal.record(tag, "planetName", body.planetName, build_journal.FIELD, path)
+        if small_body is not None and name == small_body.name:
+            source, detail = build_journal.ENGINE_DEFAULT, f"engine.small_bodies: {name}"
+        else:
+            source, detail = build_journal.BASILISK_DEFAULT, f"simIncludeGravBody.gravBodyFactory: {name}"
+        build_journal.record(tag, "mu", body.mu, source, detail, unit="m^3/s^2")
+        build_journal.record(tag, "radEquator", body.radEquator, source, detail, unit="m")
+        if central:
+            build_journal.record(tag, "isCentralBody", True, build_journal.FIELD, path)
+        else:
+            build_journal.record(tag, "isCentralBody", bool(body.isCentralBody), build_journal.BASILISK_DEFAULT,
+                                 "a third body")
 
 
 def _osculating_elements(mu: float, r_bn_n: np.ndarray, v_bn_n: np.ndarray,
@@ -800,9 +871,11 @@ class SimulationService:
         self.scSim = (self._simulation_class or SimulationBaseClass.SimBaseClass)()
         dyn_process = self.scSim.CreateNewProcess("dynProcess", priority=100)
         dyn_task_name = "dynTask"
-        dyn_process.addTask(
-            self.scSim.CreateNewTask(dyn_task_name, macros.sec2nano(sim_settings.dynamics_task_rate_s))
-        )
+        dyn_period_ns = macros.sec2nano(sim_settings.dynamics_task_rate_s)
+        dyn_process.addTask(self.scSim.CreateNewTask(dyn_task_name, dyn_period_ns))
+        # The integrator's step is the period of the dynamics task (a task, not a module: its name is the tag).
+        build_journal.record(dyn_task_name, "TaskData.TaskPeriod", dyn_period_ns, build_journal.FIELD,
+                             "sim_settings.dynamics_task_rate_s (s to ns)", unit="ns")
 
         grav_factory = simIncludeGravBody.gravBodyFactory()
         body_names = [gravity.central_body]
@@ -823,6 +896,8 @@ class SimulationService:
             grav_bodies.update(grav_factory.createBodies(body_names[1:]))
         central_body = grav_bodies[gravity.central_body]
         central_body.isCentralBody = True
+        if build_journal.enabled():
+            _journal_gravity_bodies(grav_bodies, gravity, small_body)
         if gravity.polyhedral_gravity:
             shape_file = small_bodies.shape_path(small_body) if small_body is not None else None
             if shape_file is None:
@@ -830,6 +905,9 @@ class SimulationService:
                     f"the shape model of {small_body.title if small_body else gravity.central_body} is not "
                     "installed -- download it in Reference data, or run 'spacemissionstudio small-bodies --fetch'")
             central_body.usePolyhedralGravityModel(str(shape_file))
+            build_journal.record(gravity_field.body_tag(gravity.central_body), "usePolyhedralGravityModel",
+                                 str(shape_file), build_journal.FIELD,
+                                 "gravity.polyhedral_gravity (the shape model of engine.small_bodies)")
             self.small_body_shape = polyhedron.load(shape_file)
             self._data_files["shape_model"] = dependencies.file_record(shape_file)
 
@@ -948,6 +1026,12 @@ class SimulationService:
         self._planet_orientation_modules = planet_rotation.attach(
             self.scSim, dyn_task_name, self.spice_object, grav_factory.gravBodies, body_names,
             sim_settings.dynamics_task_rate_s)
+        if build_journal.enabled():
+            for orientation in self._planet_orientation_modules:
+                name = orientation.ModelTag.removeprefix("midStepOrientation_")
+                build_journal.record(gravity_field.body_tag(name), "planetBodyInMsg",
+                                     f"{orientation.ModelTag}.planetOutMsg", build_journal.ENGINE_DEFAULT,
+                                     f"engine.planet_rotation: the SPICE state of {name!r} at mid-step")
 
         # -- Phase 2 shared (scenario-level) infrastructure, built once before
         # the per-spacecraft loop below: the "sun" SPICE ephemeris message
@@ -1245,7 +1329,7 @@ class SimulationService:
         eclipse_index = 0  # only incremented for spacecraft added to the eclipse model (all of them when the Sun is tracked)
         drag_index = 0  # only incremented for spacecraft that actually have enable_drag
 
-        for sc_config in scenario.spacecraft:
+        for sc_index, sc_config in enumerate(scenario.spacecraft):
             sc_object = spacecraft.Spacecraft()
             sc_object.ModelTag = sc_config.name
             # See SpacecraftConfig.dry_mass_kg's docstring: station-keeping/
@@ -1255,9 +1339,11 @@ class SimulationService:
             # ConstantThrustConfig's docstring). Flexible solar arrays are
             # part of the dry mass but their own state effectors, so the
             # hub carries the rest (engine.solar_arrays.hub_mass_kg).
-            sc_object.hub.mHub = solar_arrays.hub_mass_kg(sc_config)
+            hub_mass_kg = solar_arrays.hub_mass_kg(sc_config)  # [kg]
+            sc_object.hub.mHub = hub_mass_kg
             fsw_inertia = solar_arrays.fsw_inertia_kg_m2(sc_config)  # the hub's plus the undeflected arrays'
-            sc_object.hub.IHubPntBc_B = simHelpers.np2EigenMatrix3d(sc_config.inertia_kg_m2)
+            hub_inertia = simHelpers.np2EigenMatrix3d(sc_config.inertia_kg_m2)  # [kg*m^2]
+            sc_object.hub.IHubPntBc_B = hub_inertia
             # The center of mass from B (a 3D model's, or typed in); facet,
             # thruster and sensor positions are from B, so their torques act
             # about this point.
@@ -1273,9 +1359,15 @@ class SimulationService:
                             sc_config.name, age_days)
             sc_object.hub.r_CN_NInit = r_N
             sc_object.hub.v_CN_NInit = v_N
+            if build_journal.enabled():
+                _journal_hub(sc_object, sc_index, sc_config, hub_mass_kg, hub_inertia, r_N, v_N)
 
             sc_object.setIntegrator(_integrator(integrator_cls, sc_object, scenario))
             grav_factory.addBodiesTo(sc_object)
+            if build_journal.enabled():
+                build_journal.record(sc_object, "gravField.gravBodies",
+                                     [gravity_field.body_tag(name) for name in grav_factory.gravBodies],
+                                     build_journal.FIELD, "gravity.central_body, gravity.third_body_perturbers")
             self.scSim.AddModelToTask(dyn_task_name, sc_object, 10)
 
             recorder = self._record(sc_object.scStateOutMsg)

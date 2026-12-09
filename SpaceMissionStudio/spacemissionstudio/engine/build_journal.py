@@ -26,11 +26,18 @@ The build code calls :func:`record` where it sets an attribute::
                          "spacecraft[0].dry_mass_kg", unit="kg")
 
 ``module`` is the module object (the journal reads its ``ModelTag`` and
-its class) or a tag as text, for an object without a tag (a gravity
-body). The source kinds:
+its class) or a tag as text, for an object without a tag: a gravity
+body is ``gravBody.<name>`` (``engine.gravity_field.body_tag``), the
+dynamics task is its name ``dynTask``. Vectors are flat lists. The
+source kinds:
 
 - :data:`FIELD`: a scenario field; ``detail`` is its path, as
-  ``schema.fields.record_at`` reads it;
+  ``schema.fields.record_at`` reads it (``schema.fields.parse_path``
+  gives the keys). A value made from several fields names each path,
+  separated by ``", "``. A short note in parentheses can follow the
+  paths, e.g. ``"spacecraft[0].orbit, gravity.central_body (classical
+  elements to r and v, with the body's mu)"``: a reader takes the paths
+  before ``" ("``;
 - :data:`PARAMETER`: an open parameter or a registry value; ``detail`` is
   its name or its place in the scenario;
 - :data:`ENGINE_DEFAULT`: a value that SpaceMissionStudio sets when the
