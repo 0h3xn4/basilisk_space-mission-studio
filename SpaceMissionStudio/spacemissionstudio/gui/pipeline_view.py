@@ -16,9 +16,9 @@
 #
 #
 
-"""Run › Pipeline (slices TR-R2-13 and TR-R2-14, design section R2,
-decisions TR-100 and TR-103): the modules of the last run's simulation in
-execution order, as a ``DataTable`` or as a lane graph.
+"""Run › Pipeline (slices TR-R2-13 to TR-R2-15, design section R2,
+decisions TR-100, TR-103 and TR-104): the modules of the last run's
+simulation in execution order, as a ``DataTable`` or as a lane graph.
 
 The page shows the record of ``pipeline.json`` (``engine.pipeline_export``,
 decision TR-97) that the run worker made (``ResultSet.pipeline``): the
@@ -46,11 +46,18 @@ modules whose spacecraft, class, tag or task contains its text (case does
 not matter), after a pause in typing. Before a run, and after a run that
 kept no record, the page shows its empty state with **Run**.
 
+The table's rows are made when they show (``LazyRows``), and the page
+filters and sorts them itself, so a record of 1000 spacecraft (20,000
+modules) fills, sorts and filters in less than 50 ms (slice TR-R2-15).
+
 **Graph** (slice TR-R2-14, decision TR-103) shows the same record as a
-lane graph (:class:`LaneGraph`, a ``QGraphicsView``): one lane per task in
-execution order, the lane's modules from left to right in execution
-order, and one line per pair of connected modules, from the output side
-of the source to the input side of the target. A module shows its tag,
+lane graph (:class:`LaneGraph`, a ``QGraphicsView``): the lanes grouped by
+spacecraft (slice TR-R2-15, decision TR-104), one lane per spacecraft and
+task, the lane's modules from left to right in execution order, and one
+line per pair of connected modules, from the output side of the source to
+the input side of the target. The **Spacecraft** chooser shows one
+spacecraft with the shared modules, or all spacecraft up to
+:data:`ALL_LIMIT` modules; above it, one spacecraft at a time. A module shows its tag,
 its class and ``FSW`` for flight software. A click on a module selects it
 and marks its connections with the accent. Ctrl+wheel, Ctrl++ and Ctrl+-
 zoom; Ctrl+0 fits the graph. All colours come from the theme's tokens;
@@ -73,15 +80,14 @@ from PySide6.QtWidgets import (QGraphicsItem, QGraphicsPathItem, QGraphicsRectIt
 
 from ..engine import pipeline_export
 from . import theme
-from .data_table import DataTable, Row
+from .data_table import DataTable, LazyRows, Row
 from .theme import RADIUS, SPACE
-from .widgets import EmptyState, SegmentedControl, set_off_reason
+from .widgets import ComboBox, EmptyState, SegmentedControl, set_off_reason
 
 HEADERS = ("#", "Spacecraft", "Class", "Tag", "Task", "Rate [Hz]", "Priority")
 ORDER, SPACECRAFT, CLASS, TAG, TASK, RATE, PRIORITY = range(len(HEADERS))
 _NUMERIC = (ORDER, RATE, PRIORITY)
 _CODE = (CLASS, TAG)  # identifiers: the monospace font
-_FILTERED = (SPACECRAFT, CLASS, TAG, TASK)  # the columns the filter reads
 NO_RECORD = "No pipeline yet: run the scenario to list its modules."  # why the filter and Copy are off (UI-42)
 FILTER_DELAY_MS = 250  # [ms] the pause in typing before the filter applies (CLAUDE.md, design rule 6)
 
@@ -90,22 +96,48 @@ def _rate_text(rate_hz) -> str:
     return "-" if rate_hz is None else f"{rate_hz:g}"  # as the text table of the pipeline command
 
 
+def _cells(module: dict) -> tuple[str, ...]:
+    """The texts of a module's row (:data:`HEADERS`)."""
+    return (str(module["index"]), pipeline_export.owner_text(module), module["class"] or "-", module["tag"],
+            module["task"], _rate_text(module["rate_hz"]), str(module["priority"]))
+
+
 def module_rows(record: dict | None) -> list[tuple[str, ...]]:
     """The texts of the page's rows (:data:`HEADERS`), one per module of
     the ``pipeline.json`` record ``record``, in execution order. Empty for
     no record (``{}`` or None)."""
     if not record:
         return []
-    return [(str(module["index"]), pipeline_export.owner_text(module), module["class"] or "-", module["tag"],
-             module["task"], _rate_text(module["rate_hz"]), str(module["priority"]))
-            for module in record.get("modules", ())]
+    return [_cells(module) for module in record.get("modules", ())]
 
 
-def _sort_keys(module: dict, cells: tuple[str, ...]) -> tuple:
-    """The values a header click sorts by: numbers by value, texts as shown."""
-    rate = module["rate_hz"]
-    return (module["index"], cells[SPACECRAFT], cells[CLASS], cells[TAG], cells[TASK],
-            -1.0 if rate is None else float(rate), module["priority"])
+_SORT_KEYS = {  # the value a header click sorts a column by: numbers by value, texts as shown
+    ORDER: lambda m: m["index"], SPACECRAFT: pipeline_export.owner_text, CLASS: lambda m: m["class"] or "-",
+    TAG: lambda m: m["tag"], TASK: lambda m: m["task"],
+    RATE: lambda m: -1.0 if m["rate_hz"] is None else float(m["rate_hz"]), PRIORITY: lambda m: m["priority"]}
+
+
+class _ModuleRows(LazyRows):
+    """The table's rows, made when the view shows them, so a record of a
+    thousand spacecraft fills the table at once (slice TR-R2-15); sorted
+    by each column's values."""
+
+    def __init__(self, modules: list[dict]) -> None:
+        super().__init__(len(modules))
+        self.modules = modules
+        self.order = list(range(len(modules)))
+
+    def make(self, index: int) -> Row:
+        module = self.modules[self.order[index]]
+        # The class's Python module on hover (the record's class_module), when it is known.
+        return Row(_cells(module), tooltips={CLASS: module["class_module"]} if module.get("class_module") else {})
+
+    def sort(self, column: int, descending: bool) -> None:
+        key = _SORT_KEYS.get(column)
+        if key is None:
+            return
+        values = [key(module) for module in self.modules]
+        self.order = sorted(range(len(values)), key=values.__getitem__, reverse=descending)
 
 
 # -- the lane graph (slice TR-R2-14, decision TR-103) ------------------------------------------
@@ -123,15 +155,22 @@ ARROW = (6.0, 4.0)  # [px] an arrowhead's length and half width
 ZOOM_STEP = 1.15  # [-] one wheel notch or key press
 ZOOM_RANGE = (0.25, 2.0)  # [-] the smallest and largest zoom
 GRAPH_ONLY_TABLE = "The filter and Copy apply to the table: choose Table to use them."  # why they are off (UI-42)
+ALL_LIMIT = 300  # modules: the most that "All spacecraft" draws (about 30 ms to build, decision TR-104)
+ALL_SPACECRAFT = "All spacecraft"
+TOO_MANY = (f"More than {ALL_LIMIT} modules: the graph shows one spacecraft at a time, with the shared modules. "
+            "The table lists every module.")
 
 
 @dataclass(frozen=True)
 class Lane:
-    """One task of the record: its name, process and rate (``None`` when
-    the record has none), the keys of its modules in execution order, the
-    top of its band and its height [px] (more than :data:`LANE_HEIGHT`
-    when arcs between its modules need room above them)."""
+    """The modules of one owner in one task: the owner
+    (``pipeline_export.owner_text``: the spacecraft, ``shared`` or ``-``),
+    the task's name, process and rate (``None`` when the record has none),
+    the keys of its modules in execution order, the top of its band and
+    its height [px] (more than :data:`LANE_HEIGHT` when arcs between its
+    modules need room above them)."""
 
+    owner: str
     name: str
     process: str
     rate_hz: float | None
@@ -179,31 +218,41 @@ class LaneLayout:
 
 def lane_layout(record: dict | None, keep: Callable[[dict], bool] | None = None) -> LaneLayout:
     """The lane graph of the ``pipeline.json`` record ``record``, without
-    Qt: one lane per task in the record's order (its execution order), each
-    lane's modules from left to right in execution order, and one
-    :class:`Link` per pair of connected modules. A lane without a module
-    is left out, as is a connection from a module to itself (the table and
-    the command list it).
-
-    ``keep``: the modules to show (a module dict gives True), all when
-    None. A connection shows only when both its modules show. This is the
-    hook for TR-R2-15 (one spacecraft at a time); this slice always passes
-    None."""
+    Qt (:func:`layout_modules` of the record's modules). ``keep``: the
+    modules to show (a module dict gives True), all when None; a
+    connection shows only when both its modules show."""
     record = record or {}
-    modules = sorted((m for m in record.get("modules", ()) if keep is None or keep(m)), key=lambda m: m["index"])
-    rates = {(task["process"], task["name"]): task["rate_hz"] for task in record.get("tasks", ())}
-    groups: dict[tuple[str, str], list[dict]] = {key: [] for key in rates}  # the tasks in execution order
+    modules = [m for m in record.get("modules", ()) if keep is None or keep(m)]
+    return layout_modules(modules, record.get("connections", ()), record.get("tasks", ()))
+
+
+def layout_modules(modules, connections, tasks) -> LaneLayout:
+    """The lane graph of ``modules`` (module dicts of a record), with the
+    record's ``connections`` and ``tasks``, without Qt. The lanes are
+    grouped by owner (slice TR-R2-15): the owners in the order of their
+    first module in execution order, and in each owner one lane per task in
+    the record's task order. Each lane's modules go from left to right in
+    execution order. One :class:`Link` per pair of connected modules; a
+    connection from a module to itself, or with a module not in
+    ``modules``, is left out (the table and the command list it)."""
+    modules = sorted(modules, key=lambda m: m["index"])
+    task_order = {(task["process"], task["name"]): (number, task["rate_hz"]) for number, task in enumerate(tasks)}
+    owners: dict[str, int] = {}
+    groups: dict[tuple[str, str, str], list[dict]] = {}
     for module in modules:
-        groups.setdefault((module["process"], module["task"]), []).append(module)
-    groups = {key: members for key, members in groups.items() if members}
-    place = {m["key"]: (lane, slot) for lane, members in enumerate(groups.values()) for slot, m in enumerate(members)}
+        owner = pipeline_export.owner_text(module)
+        owners.setdefault(owner, len(owners))
+        groups.setdefault((owner, module["process"], module["task"]), []).append(module)
+    unknown = (len(task_order), None)  # a task the record does not list: after the others
+    order = sorted(groups, key=lambda key: (owners[key[0]], task_order.get(key[1:], unknown)[0]))
+    place = {m["key"]: (lane, slot) for lane, key in enumerate(order) for slot, m in enumerate(groups[key])}
     pairs: dict[tuple[str, str], list[tuple[str, str, str]]] = {}
-    for connection in record.get("connections", ()):
+    for connection in connections:
         (source, out_message), (target, in_message) = connection["source"], connection["target"]
         if source != target and source in place and target in place:
             pairs.setdefault((source, target), []).append((out_message, in_message, connection["payload"]))
     links = tuple(Link(source, target, tuple(messages)) for (source, target), messages in pairs.items())
-    room = [0.0] * len(groups)  # per lane: the height of its highest arc
+    room = [0.0] * len(order)  # per lane: the height of its highest arc
     for link in links:
         (lane, slot), (other_lane, other_slot) = place[link.source], place[link.target]
         if lane == other_lane and abs(other_slot - slot) > 1:
@@ -211,19 +260,28 @@ def lane_layout(record: dict | None, keep: Callable[[dict], bool] | None = None)
     lanes: list[Lane] = []
     boxes: dict[str, Box] = {}
     top = 0.0
-    for number, ((process, task), members) in enumerate(groups.items()):
+    for number, key in enumerate(order):
+        owner, process, task = key
+        members = groups[key]
         for slot, module in enumerate(members):
             x = LANE_LABEL_WIDTH + slot * (BOX_WIDTH + BOX_GAP)
             boxes[module["key"]] = Box(module["key"], number, slot,
                                        (x, top + room[number] + LANE_PAD, BOX_WIDTH, BOX_HEIGHT))
-        rate = rates.get((process, task), members[0].get("rate_hz"))
+        rate = task_order[(process, task)][1] if (process, task) in task_order else members[0].get("rate_hz")
         height = LANE_HEIGHT + room[number]
-        lanes.append(Lane(task, process, rate, tuple(m["key"] for m in members), top, height))
+        lanes.append(Lane(owner, task, process, rate, tuple(m["key"] for m in members), top, height))
         top += height + LANE_GAP
     slots = max((len(lane.keys) for lane in lanes), default=0)
     width = LANE_LABEL_WIDTH + slots * (BOX_WIDTH + BOX_GAP)  # the last gap: room for a loop back
     height = top - (LANE_GAP if lanes else 0)
     return LaneLayout(tuple(lanes), boxes, links, {m["key"]: m for m in modules}, float(width), float(height))
+
+
+def one_spacecraft(name: str) -> Callable[[dict], bool]:
+    """The ``keep`` of :func:`lane_layout` for the spacecraft ``name``:
+    its modules, the shared ones and those of no spacecraft (slice
+    TR-R2-15). A scan of the record, about 4 ms for 1000 spacecraft."""
+    return lambda module: not module["spacecraft"] or module["spacecraft"] == name
 
 
 def arc_rise(span: int) -> float:
@@ -368,9 +426,8 @@ class LaneGraph(QGraphicsView):
     """The lane graph of a ``pipeline.json`` record (module docstring).
     :meth:`set_record` keeps the record; the scene is built when the view
     shows (or by :meth:`rebuild`), so a hidden graph costs nothing.
-    ``keep`` is the hook for TR-R2-15 (one spacecraft at a time): a
-    predicate on a module, passed to :func:`lane_layout`; None (this
-    slice) shows every module."""
+    :attr:`spacecraft` is the spacecraft shown with the shared modules
+    (:meth:`set_spacecraft`, slice TR-R2-15); None shows every module."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -380,7 +437,7 @@ class LaneGraph(QGraphicsView):
         self.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         self.setAccessibleName("Pipeline lane graph")
         self.record: dict = {}
-        self.keep: Callable[[dict], bool] | None = None
+        self.spacecraft: str | None = None
         self.layout_data = lane_layout(None)
         self.modules: dict[str, ModuleItem] = {}
         self.links: list[LinkItem] = []
@@ -393,6 +450,17 @@ class LaneGraph(QGraphicsView):
         """Keep ``record``; draw it now when the view shows, else when it
         next shows."""
         self.record = record or {}
+        self.dirty = True
+        if self.isVisible():
+            self.rebuild()
+
+    def set_spacecraft(self, spacecraft: str | None) -> None:
+        """Show the spacecraft ``spacecraft`` with the shared modules (None:
+        every module); drawn now when the view shows, else when it next
+        shows."""
+        if spacecraft == self.spacecraft and not self.dirty:
+            return
+        self.spacecraft = spacecraft
         self.dirty = True
         if self.isVisible():
             self.rebuild()
@@ -410,14 +478,15 @@ class LaneGraph(QGraphicsView):
         scene.clear()
         scene.blockSignals(False)
         self.modules, self.links, self.lane_items = {}, [], []
-        self.layout_data = data = lane_layout(self.record, self.keep)
+        keep = None if self.spacecraft is None else one_spacecraft(self.spacecraft)
+        self.layout_data = data = lane_layout(self.record, keep)
         title_font, rate_font = theme.ui_font("small", "semibold"), theme.ui_font("caption")
         inner = LANE_LABEL_WIDTH - 2 * TEXT_PAD
         for lane in data.lanes:
             band = QGraphicsRectItem(0, lane.top, data.width, lane.height)
             band.setZValue(-2)
             band.setPen(QPen(Qt.PenStyle.NoPen))
-            title = QGraphicsSimpleTextItem(_elided(lane.name, title_font, inner), band)
+            title = QGraphicsSimpleTextItem(_elided(f"{lane.owner} · {lane.name}", title_font, inner), band)
             title.setFont(title_font)
             count = len(lane.keys)
             rate = "-" if lane.rate_hz is None else f"{lane.rate_hz:g}"
@@ -426,7 +495,7 @@ class LaneGraph(QGraphicsView):
             mid = lane.top + lane.height - LANE_HEIGHT / 2  # beside the modules
             title.setPos(TEXT_PAD, mid - title.boundingRect().height())
             detail.setPos(TEXT_PAD, mid)
-            band.setToolTip(f"Task {lane.name} of process {lane.process}")
+            band.setToolTip(f"{lane.owner}: task {lane.name} of process {lane.process}")
             scene.addItem(band)
             self.lane_items.append((band, title, detail))
         for key, box in data.boxes.items():
@@ -509,14 +578,18 @@ class LaneGraph(QGraphicsView):
 class PipelineView(QWidget):
     """Run › Pipeline (see the module docstring). ``run_requested``: the
     empty state's Run. The segments Table and Graph choose the table or
-    the lane graph (:attr:`graph`); Table at first."""
+    the lane graph (:attr:`graph`); Table at first. In Graph,
+    :attr:`spacecraft_box` chooses the spacecraft shown (slice TR-R2-15):
+    "All spacecraft" up to :data:`ALL_LIMIT` modules, else one spacecraft
+    at a time with the shared modules."""
 
     run_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.record: dict = {}
-        self._haystacks: list[str] = []  # per model row: the filtered columns, lower case
+        self._modules: list[dict] = []
+        self._haystacks: list[str] | None = None  # per module: the filtered columns, lower case; made when needed
         layout = QVBoxLayout(self)
         layout.setSpacing(SPACE["sm"])
         bar = QHBoxLayout()
@@ -527,12 +600,17 @@ class PipelineView(QWidget):
         self.table_action = QAction("Table", group, checkable=True, checked=True)
         self.table_action.setToolTip("Show the modules as a table that you can sort and filter")
         self.graph_action = QAction("Graph", group, checkable=True)
-        self.graph_action.setToolTip("Show the modules as a lane graph, one lane per task, with their connections "
-                                     "(Ctrl+wheel to zoom, Ctrl+0 to fit)")
+        self.graph_action.setToolTip("Show the modules as a lane graph, one lane per spacecraft and task, with "
+                                     "their connections (Ctrl+wheel to zoom, Ctrl+0 to fit)")
         for action in (self.table_action, self.graph_action):
             self.view_control.add_action(action, action.text())
             action.toggled.connect(self._show_mode)
         bar.addWidget(self.view_control)
+        self.spacecraft_box = ComboBox()
+        self.spacecraft_box.setAccessibleName("Spacecraft in the graph")
+        self.spacecraft_box.setToolTip("The spacecraft whose modules the graph shows, with the shared modules")
+        self.spacecraft_box.currentIndexChanged.connect(self._on_spacecraft)
+        bar.addWidget(self.spacecraft_box)
         self.filter_edit = QLineEdit()
         self.filter_edit.setPlaceholderText("Filter: a spacecraft, class, tag or task")
         self.filter_edit.setClearButtonEnabled(True)
@@ -551,8 +629,10 @@ class PipelineView(QWidget):
         self.empty_run_button.clicked.connect(self.run_requested)
         layout.addWidget(self.empty, 1)
 
-        self.table = DataTable("No module matches the filter.")
-        self.table.set_sortable(ORDER)
+        # Lazy rows, filtered here and sorted by the rows themselves (as Run › Events): 25,000 modules stay quick.
+        self.table = DataTable("No module matches the filter.", direct=True)
+        self.table.set_presorted()
+        self.table.sort_by(ORDER)
         self.copy_button.clicked.connect(self.table.copy)
         layout.addWidget(self.table, 1)
 
@@ -569,21 +649,48 @@ class PipelineView(QWidget):
         """Show the modules of the ``pipeline.json`` record ``record``
         (``ResultSet.pipeline``); None or ``{}``: the empty state."""
         self.record = record or {}
-        modules = list(self.record.get("modules", ()))
-        texts = module_rows(self.record)
-        # The class's Python module on hover (the record's class_module), when it is known.
-        rows = [Row(cells, keys=_sort_keys(module, cells),
-                    tooltips={CLASS: module["class_module"]} if module.get("class_module") else {})
-                for module, cells in zip(modules, texts, strict=True)]
-        self._haystacks = ["\n".join(cells[c] for c in _FILTERED).lower() for cells in texts]
-        if rows:
-            self.table.set_table(HEADERS, rows, numeric=_NUMERIC, stretch=TAG, code=_CODE)
-            self.table.sort_by(ORDER)
-        else:
-            self.table.clear()
-        self.graph.set_record(self.record if rows else None)
+        self._modules = list(self.record.get("modules", ()))
+        self._haystacks = None
+        self.graph.set_record(self.record if self._modules else None)
+        self._fill_spacecraft()
         self._show_mode()
         self.apply_filter()
+
+    def _fill_spacecraft(self) -> None:
+        """The chooser's entries: "All spacecraft" (off above
+        :data:`ALL_LIMIT` modules when there are spacecraft to choose),
+        then each spacecraft. The spacecraft chosen before stays when the
+        new record has it; else the first entry that is on."""
+        box = self.spacecraft_box
+        before = box.currentText()
+        names = list(self.record.get("spacecraft", ())) if self._modules else []
+        all_on = len(self._modules) <= ALL_LIMIT or not names
+        box.blockSignals(True)
+        box.clear()
+        box.addItem(ALL_SPACECRAFT)
+        box.addItems(names)
+        item = box.model().item(0)
+        item.setEnabled(all_on)
+        item.setToolTip("" if all_on else TOO_MANY)
+        if before in names or (before == ALL_SPACECRAFT and all_on):
+            box.setCurrentText(before)
+        else:
+            box.setCurrentIndex(0 if all_on else 1)
+        box.blockSignals(False)
+        own_tip = "The spacecraft whose modules the graph shows, with the shared modules"
+        box.setToolTip(own_tip if all_on else f"{own_tip}. {TOO_MANY}")
+        self.graph.set_spacecraft(self.chosen_spacecraft())
+
+    def chosen_spacecraft(self) -> str | None:
+        """The spacecraft the graph shows; None: all."""
+        return None if self.spacecraft_box.currentIndex() <= 0 else self.spacecraft_box.currentText()
+
+    def show_spacecraft(self, name: str | None) -> None:
+        """Choose the spacecraft ``name`` (None: all), as in the chooser."""
+        self.spacecraft_box.setCurrentIndex(0 if name is None else self.spacecraft_box.findText(name))
+
+    def _on_spacecraft(self, _index: int) -> None:
+        self.graph.set_spacecraft(self.chosen_spacecraft())
 
     def show_graph(self, graph: bool = True) -> None:
         """Choose Graph (``graph``) or Table, as a click on its segment."""
@@ -591,11 +698,13 @@ class PipelineView(QWidget):
 
     def _show_mode(self, _checked: bool = True) -> None:
         """Show the empty state, the table or the graph; the filter and
-        Copy are on for the table only, each saying why when off."""
-        shown = bool(self.record.get("modules"))
+        Copy are on for the table only, each saying why when off; the
+        spacecraft chooser shows with the graph."""
+        shown = bool(self._modules)
         graph = self.graph_action.isChecked()
         self.table.setVisible(shown and not graph)
         self.graph.setVisible(shown and graph)
+        self.spacecraft_box.setVisible(shown and graph)
         self.empty.setVisible(not shown)
         reason = NO_RECORD if not shown else GRAPH_ONLY_TABLE
         set_off_reason(self.filter_edit, shown and not graph, reason)
@@ -606,11 +715,20 @@ class PipelineView(QWidget):
 
     def apply_filter(self) -> None:
         """Keep the modules whose spacecraft, class, tag or task contains
-        the filter's text; say so when none does."""
+        the filter's text, in the order of the sorted column; say so when
+        none does."""
         self._filter_timer.stop()
-        needle = self.filter_edit.text().strip().lower()
-        if not self._haystacks:
+        if not self._modules:
+            self.table.clear()
             return
-        haystacks = self._haystacks
-        self.table.set_row_filter(None if not needle else lambda row: needle in haystacks[row])
-        self.table.stack.setCurrentWidget(self.table.view if self.table.row_count() else self.table.empty)
+        needle = self.filter_edit.text().strip().lower()
+        modules = self._modules
+        if needle:
+            if self._haystacks is None:
+                self._haystacks = ["\n".join((pipeline_export.owner_text(m), m["class"] or "-", m["tag"],
+                                              m["task"])).lower() for m in modules]
+            modules = [m for m, text in zip(modules, self._haystacks, strict=True) if needle in text]
+        header = self.table.view.horizontalHeader()
+        column, order = header.sortIndicatorSection(), header.sortIndicatorOrder()
+        self.table.set_table(HEADERS, _ModuleRows(modules), numeric=_NUMERIC, stretch=TAG, code=_CODE)
+        self.table.sort_by(column if 0 <= column < len(HEADERS) else ORDER, order)

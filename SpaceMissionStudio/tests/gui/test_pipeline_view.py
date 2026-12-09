@@ -22,6 +22,7 @@ sortable, filterable ``DataTable`` with an empty state, reachable in the
 shell, and the same rows as the ``pipeline`` command's text table; and as
 a lane graph, one lane per task, in the theme's colours."""
 
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -195,56 +196,82 @@ def test_a_new_record_keeps_the_filter(view):
 # -- the lane graph (TR-R2-14, decision TR-103) ------------------------------------------------
 
 def _graph_record():
-    """A record by hand (no Basilisk) for the lane graph: three modules in
-    a 10 Hz dynamics task, one flight software module in a 0.5 Hz task;
-    two connections from sat-1 to sat-1_nav (one line), one across the
-    tasks, one arc over a module, one to itself and one from an unknown
+    """A record by hand (no Basilisk) for the lane graph: the shared
+    eclipse and three modules of sat-1 in a 10 Hz dynamics task, one flight
+    software module of sat-2 in a 0.5 Hz task; two connections from sat-1
+    to sat-1_nav (one line), one across the tasks, one from the shared
+    module, one arc over a module, one to itself and one from an unknown
     module (both left out)."""
     record = _record()
+    actuator = dict(next(m for m in record["modules"] if m["key"] == "sat-1_nav"),
+                    key="sat-1_act", tag="sat-1_act", index=4, priority=5, **{"class": "Actuator"})
+    record["modules"].append(actuator)
     for module in record["modules"]:
         module["flight_software"] = module["key"] == "sat-2_ctrl"
     record["connections"] = [
         {"source": ["sat-1", "scStateOutMsg"], "target": ["sat-1_nav", "scStateInMsg"], "payload": "SCStatesMsg"},
         {"source": ["sat-1", "scMassOutMsg"], "target": ["sat-1_nav", "massInMsg"], "payload": "SCMassPropsMsg"},
         {"source": ["sat-1_nav", "attOutMsg"], "target": ["sat-2_ctrl", "attInMsg"], "payload": "NavAttMsg"},
-        {"source": ["eclipse", "eclipseOutMsg"], "target": ["sat-1_nav", "eclipseInMsg"], "payload": "EclipseMsg"},
+        {"source": ["eclipse", "eclipseOutMsg"], "target": ["sat-1", "eclipseInMsg"], "payload": "EclipseMsg"},
+        {"source": ["sat-1", "cmdOutMsg"], "target": ["sat-1_act", "cmdInMsg"], "payload": "CmdMsg"},
         {"source": ["sat-1", "loopOutMsg"], "target": ["sat-1", "loopInMsg"], "payload": "X"},
         {"source": ["gone", "outMsg"], "target": ["sat-1", "inMsg"], "payload": "X"}]
     return record
 
 
-def test_lane_layout_has_a_lane_per_task_and_the_modules_in_order():
-    """One lane per task in execution order, each lane's modules from left
-    to right in execution order; one link per pair of connected modules
-    with each of its messages; a link to the module itself or from an
-    unknown module is left out. Nothing for no record."""
+def test_lane_layout_groups_lanes_by_spacecraft_and_task():
+    """One lane per owner and task (slice TR-R2-15: grouped by spacecraft,
+    the owners in the order of their first module), each lane's modules
+    from left to right in execution order; one link per pair of connected
+    modules with each of its messages; a link to the module itself or from
+    an unknown module is left out. Nothing for no record."""
     from spacemissionstudio.gui.pipeline_view import BOX_GAP, BOX_WIDTH, LANE_HEIGHT, lane_layout
 
     layout = lane_layout(_graph_record())
-    assert [(lane.name, lane.rate_hz, lane.keys) for lane in layout.lanes] == [
-        ("dynTask", 10.0, ("eclipse", "sat-1", "sat-1_nav")), ("fswTask", 0.5, ("sat-2_ctrl",))]
-    assert [(box.lane, box.slot) for box in layout.boxes.values()] == [(0, 0), (0, 1), (0, 2), (1, 0)]
-    xs = [layout.boxes[key].rect[0] for key in ("eclipse", "sat-1", "sat-1_nav")]
+    assert [(lane.owner, lane.name, lane.rate_hz, lane.keys) for lane in layout.lanes] == [
+        ("shared", "dynTask", 10.0, ("eclipse",)), ("sat-1", "dynTask", 10.0, ("sat-1", "sat-1_nav", "sat-1_act")),
+        ("sat-2", "fswTask", 0.5, ("sat-2_ctrl",))]
+    assert [(key, box.lane, box.slot) for key, box in layout.boxes.items()] == [
+        ("eclipse", 0, 0), ("sat-1", 1, 0), ("sat-1_nav", 1, 1), ("sat-1_act", 1, 2), ("sat-2_ctrl", 2, 0)]
+    xs = [layout.boxes[key].rect[0] for key in ("sat-1", "sat-1_nav", "sat-1_act")]
     assert xs[1] - xs[0] == xs[2] - xs[1] == BOX_WIDTH + BOX_GAP  # [px]
-    assert layout.boxes["sat-2_ctrl"].rect[1] > layout.boxes["eclipse"].rect[1]  # the second lane is lower
-    assert layout.lanes[0].height > LANE_HEIGHT  # room for the arc from eclipse over sat-1
-    assert layout.lanes[1].height == LANE_HEIGHT
+    tops = [layout.boxes[key].rect[1] for key in ("eclipse", "sat-1", "sat-2_ctrl")]
+    assert tops == sorted(tops)  # each lane below the one before
+    assert layout.lanes[1].height > LANE_HEIGHT  # room for the arc from sat-1 over sat-1_nav
+    assert layout.lanes[0].height == layout.lanes[2].height == LANE_HEIGHT
     assert [(link.source, link.target, len(link.messages)) for link in layout.links] == [
-        ("sat-1", "sat-1_nav", 2), ("sat-1_nav", "sat-2_ctrl", 1), ("eclipse", "sat-1_nav", 1)]
+        ("sat-1", "sat-1_nav", 2), ("sat-1_nav", "sat-2_ctrl", 1), ("eclipse", "sat-1", 1), ("sat-1", "sat-1_act", 1)]
     assert layout.links[0].messages[1] == ("scMassOutMsg", "massInMsg", "SCMassPropsMsg")
-    assert layout.width >= layout.boxes["sat-1_nav"].rect[0] + BOX_WIDTH
+    assert layout.width >= layout.boxes["sat-1_act"].rect[0] + BOX_WIDTH
     empty = lane_layout(None)
     assert empty.lanes == () and empty.boxes == {} and empty.links == () and empty.height == 0
 
 
-def test_lane_layout_keep_is_the_hook_for_one_spacecraft():
-    """``keep`` (the hook for TR-R2-15) leaves out the other modules, the
-    lanes left empty and the links to them."""
+def test_lane_layout_keep_leaves_modules_out():
+    """``keep`` leaves out the other modules, the lanes left empty and the
+    links to them."""
     from spacemissionstudio.gui.pipeline_view import lane_layout
 
     layout = lane_layout(_graph_record(), keep=lambda module: module["spacecraft"] == "sat-1")
-    assert [lane.keys for lane in layout.lanes] == [("sat-1", "sat-1_nav")]
-    assert [(link.source, link.target) for link in layout.links] == [("sat-1", "sat-1_nav")]
+    assert [lane.keys for lane in layout.lanes] == [("sat-1", "sat-1_nav", "sat-1_act")]
+    assert [(link.source, link.target) for link in layout.links] == [("sat-1", "sat-1_nav"), ("sat-1", "sat-1_act")]
+
+
+def test_one_spacecraft_keeps_its_modules_and_the_shared_ones():
+    """``one_spacecraft(name)`` (slice TR-R2-15) keeps that spacecraft's
+    modules and the shared ones, with the links between them in the
+    record's order."""
+    from spacemissionstudio.gui.pipeline_view import lane_layout, one_spacecraft
+
+    record = _graph_record()
+    one = lane_layout(record, one_spacecraft("sat-1"))
+    assert [(lane.owner, lane.keys) for lane in one.lanes] == [
+        ("shared", ("eclipse",)), ("sat-1", ("sat-1", "sat-1_nav", "sat-1_act"))]
+    assert [(link.source, link.target) for link in one.links] == [
+        ("sat-1", "sat-1_nav"), ("eclipse", "sat-1"), ("sat-1", "sat-1_act")]
+    other = lane_layout(record, one_spacecraft("sat-2"))
+    assert [lane.keys for lane in other.lanes] == [("eclipse",), ("sat-2_ctrl",)] and other.links == ()
+    assert [lane.keys for lane in lane_layout(record, one_spacecraft("no such spacecraft")).lanes] == [("eclipse",)]
 
 
 def test_link_paths_end_with_an_arrow_at_the_target():
@@ -265,27 +292,30 @@ def test_link_paths_end_with_an_arrow_at_the_target():
     x, y, w, h = boxes["sat-1"].rect
     assert (start.x, start.y) == (x + w, y + h / 2)
     assert (tip.x, tip.y) == (boxes["sat-1_nav"].rect[0], y + h / 2)
-    start, tip = ends("eclipse", "sat-1_nav")  # over sat-1: top to top
-    assert start.y == tip.y == boxes["eclipse"].rect[1]
-    start, tip = ends("sat-1_nav", "sat-2_ctrl")  # to the next lane
+    start, tip = ends("sat-1", "sat-1_act")  # over sat-1_nav: top to top
+    assert start.y == tip.y == y
+    start, tip = ends("sat-1_nav", "sat-2_ctrl")  # to another lane
     target = boxes["sat-2_ctrl"].rect
     assert (tip.x, tip.y) == (target[0], target[1] + target[3] / 2)
 
 
 def test_graph_shows_the_lane_graph_in_place_of_the_table(view, qtbot):
     """Table at first; Graph shows the lane graph (one item per module,
-    a lane per task, a line per link), built only when it shows; the
-    filter and Copy are off in the graph and say why; Table comes back."""
+    a lane per spacecraft and task, a line per link), built only when it
+    shows; the filter and Copy are off in the graph and say why; Table
+    comes back."""
     from spacemissionstudio.gui.pipeline_view import GRAPH_ONLY_TABLE
 
     view.set_record(_graph_record())
     assert view.table_action.isChecked() and view.table.isVisible() and not view.graph.isVisible()
+    assert not view.spacecraft_box.isVisible()  # a choice of the graph
     assert view.graph.dirty and view.graph.modules == {}  # not built while hidden
     view.show_graph()
     assert view.graph.isVisible() and not view.table.isVisible() and not view.empty.isVisible()
+    assert view.spacecraft_box.isVisible() and view.chosen_spacecraft() is None  # small: all spacecraft
     assert not view.graph.dirty
-    assert list(view.graph.modules) == ["eclipse", "sat-1", "sat-1_nav", "sat-2_ctrl"]
-    assert len(view.graph.lane_items) == 2 and len(view.graph.links) == 3
+    assert list(view.graph.modules) == ["eclipse", "sat-1", "sat-1_nav", "sat-1_act", "sat-2_ctrl"]
+    assert len(view.graph.lane_items) == 3 and len(view.graph.links) == 4
     ctrl = view.graph.modules["sat-2_ctrl"]
     assert ctrl.tag_text.text() == "sat-2_ctrl" and ctrl.class_text.text() == "MrpFeedback · FSW"
     assert view.graph.modules["sat-1_nav"].class_text.text() == "-"
@@ -293,13 +323,14 @@ def test_graph_shows_the_lane_graph_in_place_of_the_table(view, qtbot):
     assert view.graph.links[0].toolTip().splitlines() == [
         "sat-1.scStateOutMsg -> sat-1_nav.scStateInMsg (SCStatesMsg)",
         "sat-1.scMassOutMsg -> sat-1_nav.massInMsg (SCMassPropsMsg)"]
-    assert view.graph.lane_items[1][2].text() == "0.5 Hz · 1 module"
+    assert view.graph.lane_items[2][1].text() == "sat-2 · fswTask"
+    assert view.graph.lane_items[2][2].text() == "0.5 Hz · 1 module"
     assert not view.filter_edit.isEnabled() and not view.copy_button.isEnabled()
     assert view.filter_edit.toolTip().startswith(GRAPH_ONLY_TABLE)
     view.set_record({})  # no record: the empty state, whatever the mode
-    assert view.empty.isVisible() and not view.graph.isVisible()
+    assert view.empty.isVisible() and not view.graph.isVisible() and not view.spacecraft_box.isVisible()
     view.set_record(_graph_record())
-    assert view.graph.isVisible() and len(view.graph.modules) == 4  # shown: built at once
+    assert view.graph.isVisible() and len(view.graph.modules) == 5  # shown: built at once
     view.show_graph(False)
     assert view.table.isVisible() and not view.graph.isVisible() and view.filter_edit.isEnabled()
 
@@ -348,10 +379,10 @@ def test_a_selected_module_marks_its_connections(view):
     accent, muted = theme.TOKENS["accent"].lower(), theme.TOKENS["text.muted"].lower()
     assert graph.modules["sat-2_ctrl"].isSelected()
     assert graph.modules["sat-2_ctrl"].pen().color().name() == theme.TOKENS["border.focus"].lower()
-    assert [link.pen().color().name() for link in graph.links] == [muted, accent, muted]
+    assert [link.pen().color().name() for link in graph.links] == [muted, accent, muted, muted]
     assert graph.links[1].zValue() > graph.links[0].zValue()
     graph.select(None)
-    assert [link.pen().color().name() for link in graph.links] == [muted] * 3
+    assert [link.pen().color().name() for link in graph.links] == [muted] * 4
 
 
 def test_graph_zooms_with_the_keys_within_its_range(view, qtbot):
@@ -374,6 +405,131 @@ def test_graph_zooms_with_the_keys_within_its_range(view, qtbot):
     assert graph.zoom() == pytest.approx(ZOOM_RANGE[1])
     qtbot.keyClick(graph, Qt.Key.Key_0, Qt.KeyboardModifier.ControlModifier)
     assert graph.zoom() <= 1.0
+
+
+# -- one spacecraft at a time (TR-R2-15, decision TR-104) -------------------------------------
+
+_GUI_THREAD_MS = 50.0  # [ms] CLAUDE.md design rule 6, "Never freeze"
+
+
+def _constellation(count, per=20, shared=10):
+    """A record by hand of ``count`` spacecraft, shaped as the record of
+    template 23 (19 modules of its spacecraft, 10 shared, about 35
+    connections a spacecraft): ``shared`` shared modules, then ``per``
+    modules for each spacecraft (the last 4 in a flight software task),
+    each module linked to the next, and the first shared modules to the
+    first modules of each spacecraft."""
+    def module(key, index, spacecraft, task):
+        return {"key": key, "tag": key, "class": "Module", "class_module": "Basilisk.simulation.x",
+                "process": "dynProcess", "process_priority": 0, "task": task, "task_priority": 0,
+                "task_period_s": 1.0, "rate_hz": 1.0, "priority": 0, "index": index, "inputs": [], "outputs": [],
+                "payloads": {}, "spacecraft": spacecraft, "device": "", "shared": not spacecraft,
+                "flight_software": task == "fswTask"}
+
+    modules = [module(f"env{n}", n, "", "dynTask") for n in range(shared)]
+    connections = []
+    names = [f"sat-{n}" for n in range(count)]
+    for name in names:
+        for slot in range(per):
+            modules.append(module(f"{name}_m{slot}", len(modules), name, "fswTask" if slot >= per - 4 else "dynTask"))
+            if slot:
+                connections.append({"source": [f"{name}_m{slot - 1}", "outMsg"],
+                                    "target": [f"{name}_m{slot}", "inMsg"], "payload": "Msg"})
+        connections += [{"source": [f"env{n}", "outMsg"], "target": [f"{name}_m{n}", "envInMsg"], "payload": "Msg"}
+                        for n in range(shared // 2)]
+    tasks = [{"name": task, "process": "dynProcess", "process_priority": 0, "priority": 0, "period_s": 1.0,
+              "rate_hz": 1.0, "modules": 0} for task in ("dynTask", "fswTask")]
+    return {"pipeline_format": 1, "scenario": "constellation", "spacecraft": names, "summary": {}, "tasks": tasks,
+            "modules": modules, "connections": connections, "unresolved": [], "journal": None}
+
+
+def _best_ms(step, setup=lambda: None, tries=3):
+    """[ms] The quickest of ``tries`` runs of ``step`` with the events it
+    posts (each after ``setup``, not timed): the work, not the runner's
+    noise."""
+    from PySide6.QtWidgets import QApplication
+
+    took = []
+    for _ in range(tries):
+        setup()
+        QApplication.processEvents()
+        start = time.perf_counter()
+        step()
+        QApplication.processEvents()
+        took.append(1000.0 * (time.perf_counter() - start))
+    return min(took)
+
+
+def test_a_small_record_offers_all_spacecraft_and_each_one(view):
+    """Up to ALL_LIMIT modules the chooser offers "All spacecraft" (the
+    first choice) and each spacecraft; one spacecraft shows its modules
+    with the shared ones, and the choice stays for a new record that has
+    that spacecraft."""
+    from spacemissionstudio.gui.pipeline_view import ALL_SPACECRAFT
+
+    view.set_record(_graph_record())
+    view.show_graph()
+    box = view.spacecraft_box
+    assert [box.itemText(i) for i in range(box.count())] == [ALL_SPACECRAFT, "sat-1", "sat-2"]
+    assert box.model().item(0).isEnabled() and view.chosen_spacecraft() is None
+    view.show_spacecraft("sat-2")
+    assert view.chosen_spacecraft() == "sat-2" and view.graph.spacecraft == "sat-2"
+    assert list(view.graph.modules) == ["eclipse", "sat-2_ctrl"]
+    view.set_record(_graph_record())
+    assert view.chosen_spacecraft() == "sat-2" and list(view.graph.modules) == ["eclipse", "sat-2_ctrl"]
+    view.show_spacecraft(None)
+    assert len(view.graph.modules) == 5
+
+
+def test_a_large_record_shows_one_spacecraft_at_a_time(view):
+    """Above ALL_LIMIT modules "All spacecraft" is off and says why; the
+    graph shows the first spacecraft with the shared modules; the table
+    lists every module."""
+    from spacemissionstudio.gui.pipeline_view import ALL_LIMIT, TOO_MANY
+
+    record = _constellation(20)
+    assert len(record["modules"]) > ALL_LIMIT
+    view.set_record(record)
+    view.show_graph()
+    box = view.spacecraft_box
+    assert not box.model().item(0).isEnabled() and box.model().item(0).toolTip() == TOO_MANY
+    assert TOO_MANY in box.toolTip()
+    assert view.chosen_spacecraft() == "sat-0"
+    assert len(view.graph.modules) == 30 and {lane.owner for lane in view.graph.layout_data.lanes} == {
+        "shared", "sat-0"}
+    view.show_spacecraft("sat-19")
+    assert "sat-19_m0" in view.graph.modules and "sat-0_m0" not in view.graph.modules
+    assert view.table.model.rowCount() == len(record["modules"])
+
+
+def test_1000_spacecraft_stay_responsive(view, restored_theme):
+    """A record of 1000 spacecraft (20,010 modules, 24,000 connections):
+    each step on the GUI thread takes less than 50 ms (design rule 6):
+    fill the page, sort, filter, clear the filter, show the graph (one
+    spacecraft), choose another spacecraft, restyle the graph for the
+    other theme, show the table again."""
+    from spacemissionstudio.gui import theme
+    from spacemissionstudio.gui.pipeline_view import PRIORITY, TAG
+
+    record = _constellation(1000)
+    took = {
+        "fill": _best_ms(lambda: view.set_record(record)),
+        "sort": _best_ms(lambda: view.table.sort_by(PRIORITY)),
+        "filter": _best_ms(lambda: (view.filter_edit.setText("sat-999_"), view.apply_filter())),
+        "clear filter": _best_ms(lambda: (view.filter_edit.clear(), view.apply_filter()),
+                                 setup=lambda: (view.filter_edit.setText("sat-999_"), view.apply_filter())),
+        "show graph": _best_ms(view.show_graph, setup=lambda: (view.show_graph(False),
+                                                               view.graph.set_record(record))),
+        "choose spacecraft": _best_ms(lambda: view.show_spacecraft("sat-500"),
+                                      setup=lambda: view.show_spacecraft("sat-1")),
+        "restyle": _best_ms(lambda: (theme.state.select("dark"), view.graph.restyle()),
+                            setup=lambda: theme.state.select("light")),
+        "show table": _best_ms(lambda: view.show_graph(False), setup=view.show_graph),
+    }
+    assert max(took.values()) < _GUI_THREAD_MS, took
+    assert view.table.model.rowCount() == 20010 and view.table.cell(0, TAG) == "env0"
+    view.show_graph()
+    assert view.chosen_spacecraft() == "sat-500" and len(view.graph.modules) == 30
 
 
 # -- in the main window -------------------------------------------------------------------------
