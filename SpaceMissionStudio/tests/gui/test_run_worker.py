@@ -381,7 +381,11 @@ def test_the_first_batch_or_case_start_keeps_the_gui_thread_under_50_ms(kind):
     """A Monte Carlo batch's worker and a case's worker import pandas (for
     Basilisk's Monte Carlo controller) in their own thread, not on the GUI
     thread: the first start of a process took about 280 ms of the GUI
-    thread (design rule 6: 50 ms). The worker still imports it."""
+    thread (design rule 6: 50 ms). The worker still imports it.
+
+    The first start happens once per process, so ``timing.best_of`` cannot
+    repeat it in this process: three fresh processes each time it once, and
+    the best of the three counts (decision TEST-1)."""
     import os
     import subprocess
     import sys
@@ -389,12 +393,15 @@ def test_the_first_batch_or_case_start_keeps_the_gui_thread_under_50_ms(kind):
 
     pytest.importorskip("pandas")
     root = Path(__file__).resolve().parents[2]
-    done = subprocess.run([sys.executable, "-c", _FIRST_START, kind], cwd=root, capture_output=True, text=True,
-                          timeout=600, env={**os.environ, "QT_QPA_PLATFORM": "offscreen", "PYTHONPATH": str(root)})
-    assert done.returncode == 0, done.stderr[-2000:]
-    took_ms, imported = done.stdout.split()[-2:]
-    assert float(took_ms) < 50.0  # [ms]
-    assert imported == "True"
+    took = []  # [ms]
+    for _ in range(3):
+        done = subprocess.run([sys.executable, "-c", _FIRST_START, kind], cwd=root, capture_output=True, text=True,
+                              timeout=600, env={**os.environ, "QT_QPA_PLATFORM": "offscreen", "PYTHONPATH": str(root)})
+        assert done.returncode == 0, done.stderr[-2000:]
+        took_ms, imported = done.stdout.split()[-2:]
+        took.append(float(took_ms))
+        assert imported == "True"
+    assert min(took) < 50.0, took  # [ms]
 
 
 # A plot built on the GUI thread while a worker imports pandas, in a fresh
