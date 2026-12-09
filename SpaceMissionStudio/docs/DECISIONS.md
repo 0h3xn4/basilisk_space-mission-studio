@@ -10451,3 +10451,71 @@ Design `docs/developer/transparency-design.md` section R2.
   **Why:** one rule for top-level and nested objects, no second copy of
   the headers, and the export's checked sources stay the only source of
   the C declarations.
+
+## See the pipeline, slices TR-R2-05 to TR-R2-08: the journal of the environment, power, flight software, sensors and actuators (2026-12-09)
+
+Design `docs/developer/transparency-design.md` section R2.
+
+- **Decision TR-92: a link is "<tag>.<message>", and a shared input is
+  named by its index.** A message link is recorded as the owner's tag
+  and the message, as text (`eclipse.eclipseOutMsgs[0]`). It is
+  `ENGINE_DEFAULT`, unless a field chooses it (the epoch links are
+  FIELD `epoch_utc`, the density link of drag is FIELD
+  `space_weather.atmosphere_model`). A spacecraft added to a shared
+  model is the input with its index (`positionInMsgs[k]`,
+  `scStateInMsgs[k]`). A call that adds something (`loadSpiceKernel`,
+  `addSpacecraftToModel`) has one entry per call. Facet drag and facet
+  SRP list one field path per facet. A value the build cannot set (the
+  solar flux of SRP, `envMinReach`, the exponential atmosphere) is read
+  back as `BASILISK_DEFAULT`. The tabular atmosphere rows and the WMM
+  coefficients are not copied: the entry gives the file. **Why:** a
+  link is a choice of the engine, not a number; the text form reads the
+  same in the journal, the pipeline and the inspector; an index is the
+  only name Basilisk gives a shared input.
+- **Decision TR-93: power entries keep Basilisk's signs and units, and
+  builders take the spacecraft index.** Each battery input is one
+  `addPowerNodeToModel` entry, in the order of the calls (Basilisk
+  gives no count to index them). A load is negative W. The transmitter
+  and comms sinks start at 0 W as `ENGINE_DEFAULT`; the detail names
+  the field that the ledger or the arbitrator applies during the run.
+  The battery's charge is in W*s, from the W*h fields. The degradation
+  model is PARAMETER and only the parameters it uses are recorded. The
+  builders of `solar_arrays` and `data_handling` get an `sc_index`
+  keyword (default 0) for the field paths. **Why:** the journal shows
+  what Basilisk holds, so a reader can compare it with a message
+  without a conversion; the index makes the paths right for each
+  spacecraft.
+- **Decision TR-94: a default gain is ENGINE_DEFAULT with its
+  inputs.** mrpFeedback's K and P are FIELD `control_params.*` when
+  the scenario gives them. Otherwise `engine.control_gains` scales them
+  from the trace of the flight software inertia, and the entry is
+  `ENGINE_DEFAULT`. Its detail gives the formula and the inertia's
+  field paths (with the solar arrays when there are any). Units come
+  from the control law (K N*m, P N*m*s, Ki 1/(kg*m^2), integralLimit
+  s). A navigation error matrix is FIELD and lists each step or bound
+  field in state order; without an error it is `BASILISK_DEFAULT`
+  zeros. A message that no module owns (the factory configuration
+  messages, the stand-alone `VehicleConfigMsg`) is named as such.
+  `fsw.guidance_link` gives the guidance output of each mode. The plan
+  executor's arbitrator and the optical and landmark navigation are not
+  in this slice. **Why:** a reader must see that the gain was computed
+  and from what. A FIELD entry would point at a field that holds no
+  gain; `BASILISK_DEFAULT` would hide that the engine chose the value.
+- **Decision TR-95: a seed names its chain; a factory value not given
+  is BASILISK_DEFAULT.** A random model's `RNGSeed` is recorded in
+  `initialize()` after `link_seeds`: FIELD `sim_settings.seed` with the
+  model's name when derived, the sensor's seed for a flight software
+  copy, else `ENGINE_DEFAULT` (a seed set before seeding, as in Monte
+  Carlo and replay). Only models that draw random numbers are
+  recorded; a build without `initialize()` has no seed entries. A
+  wheel or thruster value that the scenario does not give is read back
+  and is `BASILISK_DEFAULT` with the factory and its type; a factory
+  switch that zeroes a value (`useRWfriction`, `useMinTorque`,
+  `useMinPulseTime`) is named in the detail. A sensor noise not given
+  is `ENGINE_DEFAULT` (the engine sets 0). The rules of the Python
+  controllers are PARAMETER (`orbit_control.*`,
+  `geo_station_keeping.*`, `roe_formation.*`); g0 and J2 are
+  `ENGINE_DEFAULT`. The values that `orbit_maintenance` changes during
+  the run are not build settings and are not recorded. **Why:** a
+  reader can reproduce each seed; the factory, not the engine, chooses
+  those values.

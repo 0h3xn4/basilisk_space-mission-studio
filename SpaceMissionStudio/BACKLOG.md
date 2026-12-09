@@ -23,37 +23,6 @@ About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR
 
 About 192 hours. Before R3 (TR-2).
 
-- **TR-R2-05: Journal: environment and forces.** About 8 hours. After:
-  TR-R2-04. Goal: Drag, SRP, eclipse, atmosphere, space weather, SPICE,
-  Earth orientation, magnetic field. Files: `engine/service.py`,
-  `engine/environment_models.py`, `engine/shadows.py`. Tests:
-  `tests/test_build_journal.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R2-06: Journal: power, data and comms.** About 8 hours. After:
-  TR-R2-05. Goal: Batteries, arrays, loads, data handling, link gate.
-  Files: `engine/service.py`, `engine/data_handling.py`,
-  `engine/solar_arrays.py`. Tests: `tests/test_build_journal.py`. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated.
-
-- **TR-R2-07: Journal: flight software, guidance and control.** About 8
-  hours. After: TR-R2-06. Goal: The `fswAlgorithms` modules of
-  `engine/fsw.py`: navigation, guidance, `mrpFeedback`, gains as
-  applied. Files: `engine/fsw.py`. Tests: `tests/test_build_journal.py`:
-  template 14's gains. Done when: the tests above pass; the checks of
-  `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-
-- **TR-R2-08: Journal: sensors, actuators, orbit control.** About 8
-  hours. After: TR-R2-07. Goal: Sensors, wheels, thrusters, torque rods,
-  and SpaceMissionStudio's Python controllers. Files: `engine/fsw.py`,
-  `engine/orbit_maintenance.py`, `engine/geo_station_keeping.py`,
-  `engine/formation_control.py`. Tests: `tests/test_build_journal.py`.
-  Done when: the tests above pass; the checks of `CLAUDE.md` pass;
-  golden files unchanged; CHANGELOG and decisions updated.
-
 - **TR-R2-09: Journal coverage.** About 8 hours. After: TR-R2-08. Goal:
   A test reports for each template the share of attributes with a known
   source; target 100 % for scenario-driven attributes; fix the gaps.
@@ -811,6 +780,27 @@ owner has answered the plan's open questions.
   (decisions PDF-20 to PDF-23).
 
 ## Done
+
+- **TR-R2-08: Journal: sensors, actuators, orbit control.** Done on
+  `feat/r2-batch-3` (2026-12-09, decision TR-95). The journal records
+  sensors (noise, bias, faults, seeds), wheels, thrusters, torque rods,
+  the fuel tank and the Python orbit and formation controllers with
+  their sources; tests on templates 03, 05, 07, 11-14, 17, 18, 20, 24,
+  29, 40, 41 and 47.
+- **TR-R2-07: Journal: flight software, guidance and control.** Done on
+  `feat/r2-batch-3` (2026-12-09, decision TR-94). The journal records
+  navigation, guidance, mrpFeedback gains as applied, rwMotorTorque,
+  thruster mapping and momentum management, each with its source;
+  tests on templates 11-14, 19 and 41.
+- **TR-R2-06: Journal: power, data and comms.** Done on
+  `feat/r2-batch-3` (2026-12-09, decision TR-93). The journal records
+  the solar panels, bus load, battery, arrays, degradation, instruments,
+  storage, transmitter, data ledger, link gate and ground stations;
+  tests on templates 19, 26 and 27.
+- **TR-R2-05: Journal: environment and forces.** Done on
+  `feat/r2-batch-3` (2026-12-09, decision TR-92). The journal records
+  SPICE, the mid-step orientation, eclipse, wind, space weather,
+  atmospheres, WMM, drag and SRP; tests on templates 02, 04, 26 and 42.
 
 - **TR-R2-11: Reader with the vendored headers.** Done on
   `feat/r2-batch-2` (2026-12-09, decision TR-91). The reader gives each
