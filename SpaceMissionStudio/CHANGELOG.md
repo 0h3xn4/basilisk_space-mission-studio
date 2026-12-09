@@ -41,6 +41,18 @@ fixes bugs.
   as fields, and the `repr` with a note for an uncommon type. The read
   does not change the simulation: an unlinked message is not read. This
   is the base of release R2's module inspector.
+- **The build journal records the dynamics and the gravity** (TR-R2-04,
+  for developers). With `SimulationService(..., journal=True)` the build
+  records each hub attribute (mass, inertia, centre of mass, initial
+  state and attitude), the integrator, its tolerances and step, each
+  gravity body (`gravBody.<name>`: mu, radius, central body) and the
+  spherical-harmonics field, with the scenario field or parameter that
+  gives each value. Results do not change.
+- **The reader gives the C types and units of the headers** (TR-R2-11,
+  for developers). `pipeline.read_attributes` and `read_payload` add
+  `c_type`, `unit` and `doc` to each entry, from Basilisk's vendored C
+  headers (25 payloads, 15 flight software configurations), in the
+  order of the header. Other objects keep their order and give "".
 
 ## 2.23.0 (2026-12-08)
 
