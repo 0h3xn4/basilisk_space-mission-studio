@@ -289,8 +289,17 @@ def restored_theme(qapp):
     and the light tokens selected again, for a test that applies a theme."""
     from spacemissionstudio.gui.theme import state
 
+    from PySide6.QtCore import QCoreApplication, QEvent
+
     saved = (qapp.font(), qapp.palette(), qapp.styleSheet())
     yield qapp
+    # The app-wide restyle below reaches every widget that is still alive.
+    # Delete the closed ones first, as _closed_widgets_deleted_after_the_test
+    # does after the test: that fixture's teardown runs after this one, and a
+    # restyle that reached a closed web view crashed the process (K-44:
+    # test_theme.py's style-sheet test, Windows on 2026-12-08, Linux in
+    # test shard 2 on 2026-12-09).
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     state.select("light")
     qapp.setStyleSheet(saved[2])
     qapp.setPalette(saved[1])

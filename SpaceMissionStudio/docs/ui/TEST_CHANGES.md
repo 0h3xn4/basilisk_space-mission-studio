@@ -3520,3 +3520,12 @@ stayed disabled. No test changed. A new autouse fixture in
 `tests/gui/conftest.py`, `_no_modifier_key_held_after_the_test`, releases
 a held modifier after each GUI test, as a user lets go of the key. No
 test changed how it reaches a widget, and no assertion changed.
+
+In the same pull request, `test (2/2)` crashed a worker in the teardown
+of the `restored_theme` fixture, after
+`test_theme.py::test_the_style_sheet_parses_without_qt_warnings`, with
+QtWebEngine threads alive (K-44; the same test crashed on Windows for
+2.23.0). That teardown restyles the whole app before
+`_closed_widgets_deleted_after_the_test` deletes the closed widgets, so
+the restyle could reach a closed web view. `restored_theme` now deletes
+the closed widgets first. No test changed.
