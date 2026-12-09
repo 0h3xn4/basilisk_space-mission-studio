@@ -17,7 +17,9 @@
 #
 """The pipeline model (engine.pipeline; slice TR-R2-01, decision TR-86):
 each module's class, tag, task, rate, priorities, execution index, input
-and output messages, and each connection, as plain data."""
+and output messages, and each connection, as plain data. The reader of
+attributes and payloads (slices TR-R2-10 and TR-R2-11), with the C types
+and units of the vendored headers."""
 
 from pathlib import Path
 from types import SimpleNamespace
@@ -25,6 +27,7 @@ from types import SimpleNamespace
 import pytest
 
 from spacemissionstudio.engine import pipeline
+from spacemissionstudio.fsw_export import cdecl
 from spacemissionstudio.schema import load_scenario
 
 _TOOL = Path(__file__).resolve().parent.parent
@@ -432,4 +435,154 @@ def test_template_01_module_attributes_and_state_payload():
     assert sum(x * x for x in position) ** 0.5 == pytest.approx(
         sum(x * x for x in hub["r_CN_NInit"]["value"]) ** 0.5, rel=1e-9)
     assert sum(x * x for x in position) ** 0.5 > 6.3e6
+    assert (state["r_BN_N"]["c_type"], state["r_BN_N"]["unit"]) == ("", "")  # SCStatesMsgPayload.h is not vendored
+    assert pipeline.snapshot(service.scSim) == before
+
+
+# --- The C types and units of the vendored headers (slice TR-R2-11) -------
+
+_HEADER = """
+#define MAX_EFF_CNT 36
+/*! @brief A test payload */
+typedef struct {
+    double r_BN_N[3];              //!< [m] Inertial position of B
+    int    count;                  //!<     Number of items, no unit
+    uint64_t timeTag;              /*!< [ns] Time tag */
+    double torques[3*MAX_EFF_CNT]; //!< [N*m] Torques of the effectors */
+    BSKLogger *bskLogger;          //!< BSK Logging
+}TestMsgPayload;
+"""
+
+
+def test_the_header_parser_gives_the_c_type_unit_and_description():
+    """A field gives its C type with pointer and dimensions as written, the
+    unit without the brackets and the rest of the comment."""
+    fields = {f.name: f for f in cdecl.parse_struct(_HEADER, "TestMsgPayload")}
+    assert list(fields) == ["r_BN_N", "count", "timeTag", "torques", "bskLogger"]
+    assert [(f.declared_type, f.unit, f.description) for f in fields.values()] == [
+        ("double[3]", "m", "Inertial position of B"), ("int", "", "Number of items, no unit"),
+        ("uint64_t", "ns", "Time tag"), ("double[3*MAX_EFF_CNT]", "N*m", "Torques of the effectors"),
+        ("BSKLogger*", "", "BSK Logging")]
+
+
+def test_vendored_headers_are_found_by_struct_name_and_parsed_once():
+    """A payload and a module configuration struct have a vendored header;
+    a struct without one gives no fields. A second lookup uses the cache."""
+    assert cdecl.vendored_header("AttGuidMsgPayload") == "architecture/msgPayloadDefC/AttGuidMsgPayload.h"
+    assert cdecl.vendored_header("mrpFeedbackConfig") == "fswAlgorithms/attControl/mrpFeedback/mrpFeedback.h"
+    assert cdecl.vendored_header("SCStatesMsgPayload") is None
+    assert cdecl.vendored_struct("SCStatesMsgPayload") == ()
+    first = cdecl.vendored_struct("AttGuidMsgPayload")
+    assert [f.name for f in first] == ["sigma_BR", "omega_BR_B", "omega_RN_B", "domega_RN_B"]
+    assert cdecl.vendored_struct("AttGuidMsgPayload") is first
+
+
+class AttGuidMsgPayload:  # noqa: N801 - the name of a Basilisk payload class
+    """A payload double with a vendored header: the attributes are not in
+    the order of the header, one field is missing and one is not in the
+    header."""
+
+    def __init__(self):
+        self.omega_RN_B = [0.0, 0.0, 0.1]  # [r/s]
+        self.extra = 1.0
+        self.sigma_BR = [0.1, 0.0, 0.0]
+        self.omega_BR_B = [0.0, 0.2, 0.0]  # [r/s]
+
+
+class mrpFeedback:  # noqa: N801 - the name of a Basilisk module class
+    """A flight software module double of the export catalog, with a
+    nested payload and a C message."""
+
+    __module__ = "Basilisk.fswAlgorithms.mrpFeedback"
+
+    def __init__(self):
+        self.ModelTag = "sat_mrpFeedback"
+        self.K = 0.33  # [rad/s]
+        self.rwConfigParams = SimpleNamespace(numRW=0)
+        self.cmdTorqueOutMsg = SCStatesMsg(_Payload(), linked=True)  # a message: left out
+
+
+def test_a_payload_with_a_vendored_header_is_read_in_header_order():
+    """The fields come in the order of the header, with C type, unit and
+    description; a field the payload does not have gives a note; an
+    attribute the header does not declare follows, without header data."""
+    entries = pipeline.read_payload(AttGuidMsgPayload())
+    assert [(e["name"], e["c_type"], e["unit"]) for e in entries] == [
+        ("sigma_BR", "double[3]", ""), ("omega_BR_B", "double[3]", "r/s"), ("omega_RN_B", "double[3]", "r/s"),
+        ("domega_RN_B", "double[3]", "r/s2"), ("extra", "", "")]
+    by_name = _by_name(entries)
+    assert by_name["omega_BR_B"]["value"] == [0.0, 0.2, 0.0]
+    assert by_name["omega_BR_B"]["doc"].startswith("Current body error estimate of B")
+    missing = by_name["domega_RN_B"]
+    assert (missing["value"], missing["type"], missing["fields"]) == (None, "", [])
+    assert missing["note"] == "not on the object: only the C header declares it"
+    assert (by_name["extra"]["doc"], by_name["extra"]["note"]) == ("", "")
+
+
+def test_a_module_with_a_vendored_header_gives_its_configuration_in_header_order():
+    """A flight software module of the export catalog gives the fields of
+    its configuration struct first, then its other attributes; messages
+    and pointers of the header are left out; a nested payload has its own
+    header data. The same class name outside Basilisk gives no header
+    data."""
+    entries = pipeline.read_attributes(mrpFeedback())
+    names = [e["name"] for e in entries]
+    assert names[0] == "K" and names[-1] == "ModelTag"
+    assert names.index("P") < names.index("rwConfigParams") < names.index("ModelTag")
+    assert not {"cmdTorqueOutMsg", "guidInMsg", "bskLogger"} & set(names)
+    by_name = _by_name(entries)
+    assert (by_name["K"]["value"], by_name["K"]["c_type"], by_name["K"]["unit"]) == (0.33, "double", "rad/sec")
+    assert by_name["P"]["note"] == "not on the object: only the C header declares it"
+    assert (by_name["rwConfigParams"]["c_type"], by_name["rwConfigParams"]["unit"]) == ("RWArrayConfigMsgPayload", "-")
+    assert by_name["ModelTag"]["c_type"] == ""
+
+    class Plain(mrpFeedback):
+        __module__ = "elsewhere"
+
+    Plain.__name__ = "mrpFeedback"
+    plain = pipeline.read_attributes(Plain())
+    assert [e["name"] for e in plain] == ["K", "ModelTag", "rwConfigParams"]
+    assert all(e["c_type"] == e["unit"] == e["doc"] == "" for e in plain)
+
+
+def test_entries_without_a_header_have_empty_header_data():
+    """An object without a vendored header keeps the order of ``dir`` and
+    has empty C type, unit and description."""
+    entries = pipeline.read_attributes(_Module())
+    assert [e["name"] for e in entries] == sorted(e["name"] for e in entries)
+    assert all((e["c_type"], e["unit"], e["doc"]) == ("", "", "") for e in entries)
+
+
+@pytest.mark.requires_basilisk
+def test_template_06_flight_software_has_the_c_types_and_units():
+    """Template 06's attitude control (``mrpFeedback``) gives its gains in
+    the order of its header, with units; its torque command and the
+    navigation output give the header's C types and units. The read does
+    not change the connection graph."""
+    from spacemissionstudio.engine.service import SimulationService
+
+    service = SimulationService(load_scenario(next(p for p in _TEMPLATES if p.name.startswith("06_"))))
+    service.build()
+    # Basilisk's first graph of this build lists the eclipse input positionInMsgs[0], the later ones do not.
+    pipeline.snapshot(service.scSim)
+    before = pipeline.snapshot(service.scSim)
+    models = {getattr(model, "ModelTag", ""): model for task in service.scSim.TaskList for model in task.TaskModels}
+    feedback = models["sat-1_mrpFeedback"]
+    entries = pipeline.read_attributes(feedback)
+    header = [f.name for f in cdecl.vendored_struct("mrpFeedbackConfig") if not (f.is_message or f.pointer)]
+    assert [e["name"] for e in entries[:len(header)]] == header
+    assert all(e["note"] == "" for e in entries)
+    by_name = _by_name(entries)
+    assert (by_name["K"]["c_type"], by_name["K"]["unit"]) == ("double", "rad/sec")
+    assert (by_name["ISCPntB_B"]["c_type"], by_name["ISCPntB_B"]["unit"]) == ("double[9]", "kg m^2")
+    assert len(by_name["ISCPntB_B"]["value"]) == 9
+    wheels = _by_name(by_name["rwConfigParams"]["fields"])
+    assert (wheels["uMax"]["c_type"], wheels["uMax"]["unit"]) == ("double[MAX_EFF_CNT]", "Nm")
+    torque = pipeline.read_payload(feedback.cmdTorqueOutMsg)
+    assert [(e["name"], e["c_type"], e["unit"], e["doc"]) for e in torque] == [
+        ("torqueRequestBody", "double[3]", "Nm", "Control torque requested")]
+    navigation = pipeline.read_payload(models["sat-1_simpleNav"].attOutMsg)
+    assert [(e["name"], e["c_type"], e["unit"]) for e in navigation] == [
+        ("timeTag", "double", "s"), ("sigma_BN", "double[3]", ""), ("omega_BN_B", "double[3]", "r/s"),
+        ("vehSunPntBdy", "double[3]", "")]
     assert pipeline.snapshot(service.scSim) == before
