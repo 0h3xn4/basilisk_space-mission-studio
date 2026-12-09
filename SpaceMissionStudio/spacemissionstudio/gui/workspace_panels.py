@@ -20,7 +20,8 @@
 docs/ux-audit.md U-02, U-05, U-23):
 
 * :class:`InspectorWidget` -- the focused field: its label, value, allowed
-  range and help text (a right dock).
+  range and help text, its source and the module attributes that use it
+  (a right dock).
 * :class:`ProblemsWidget` -- the scenario's validation error and plausibility
   warnings as a table (severity, ID, object, message; the Problems panel at
   the bottom); Enter or a double-click opens where one is fixed.
@@ -45,7 +46,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication
                                QSpinBox, QTabBar, QTableView, QTextEdit, QVBoxLayout, QWidget)
 
 from ..engine.findings import explanation_lines
-from ..schema.fields import FieldAt, field_at
+from ..schema.fields import FieldAt, field_at, used_by
 from . import units
 from .feedback import row_label
 from . import trace_affordance
@@ -53,7 +54,7 @@ from .calculation_panel import value_text, quantity_row
 from .field_paths import path_of
 from .problem_location import JSON_VIEW, MISSION_SEQUENCE, PROPAGATION, SCENARIO, SPACECRAFT, locate
 from .theme import SPACE, TOKENS, icon, mono_font
-from .value_sheet import ValueSheet
+from .value_sheet import ValueSheet, ValueTable
 from .widgets import ComboBox, EmptyState, set_table_look
 
 
@@ -161,10 +162,48 @@ def scenario_field_rows(found: FieldAt, widget: QWidget) -> list[tuple[str, str,
             ("Docs", found.docs, "")]
 
 
+USED_BY_HEADERS = ["Module", "Attribute", "Unit", "Set from", "Templates"]
+NOT_USED = "No template's build sets this field."
+
+
+def template_ranges(numbers: Sequence[str]) -> str:
+    """The template numbers as runs: ``["01", "02", "03", "05"]`` gives
+    ``"01-03, 05"``."""
+    values = sorted({int(number) for number in numbers if str(number).isdigit()})
+    width = max((len(str(number)) for number in numbers), default=2)
+    runs: list[str] = []
+    start = previous = None
+    for value in values + [None]:
+        if previous is not None and value == previous + 1:
+            previous = value
+            continue
+        if start is not None:
+            runs.append(f"{start:0{width}d}" if start == previous else f"{start:0{width}d}-{previous:0{width}d}")
+        start = previous = value
+    return ", ".join(runs) or "-"
+
+
+def used_by_rows(path: str) -> list[list[str]]:
+    """The Inspector's Used by rows of the scenario field at ``path``
+    (slice TR-R2-20): the module, its attribute, the attribute's unit, the
+    fields that set it (the one listed, then the others with it) and the
+    templates whose build sets it (``schema.fields.used_by``)."""
+    rows = []
+    for entry in used_by(path):
+        unit = entry.get("unit") or ""
+        unit = units.display(unit) or unit if unit not in ("", "-") else ""
+        sources = [entry.get("field", "")] + list(entry.get("with") or ())
+        rows.append([entry.get("module", "") or "-", entry.get("attribute", "") or "-", unit,
+                     ", ".join(source for source in sources if source) or "-",
+                     template_ranges(entry.get("templates") or ())])
+    return rows
+
+
 class InspectorWidget(QWidget):
     """The focused field's details: label, value, allowed range and help;
     for a widget tagged with its scenario field (gui.field_paths), a sheet
-    with the field's unit, default, allowed values, help and docs page."""
+    with the field's unit, default, allowed values, help and docs page,
+    its source chain and the module attributes that use it."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -196,6 +235,10 @@ class InspectorWidget(QWidget):
         self.source_sheet.setVisible(False)
         layout.addWidget(self.source_sheet)
         self.source_provider = None  # () -> (scenario, history entries), or None
+        # The module attributes that the field sets in the templates' builds (TR-R2-20, decision TR-102).
+        self.used_by_table = ValueTable("Used by", USED_BY_HEADERS)
+        self.used_by_table.setVisible(False)
+        layout.addWidget(self.used_by_table)
         # A number with a trace, selected (TR-R1a-22): its value, equation and inputs; the Trace panel has the rest.
         self.trace_sheet = ValueSheet(wrap=True, note=f"The full trace: {trace_affordance.SHORTCUT}")
         self.trace_sheet.setVisible(False)
@@ -231,6 +274,7 @@ class InspectorWidget(QWidget):
             self.form.setVisible(False)
             self.field_sheet.setVisible(False)
             self.source_sheet.setVisible(False)
+            self.used_by_table.setVisible(False)
             return
         name = field_label(widget) or _plain(widget.toolTip()).split("\n")[0] or _shown_name(widget)
         self.name_label.setText(name)
@@ -247,6 +291,7 @@ class InspectorWidget(QWidget):
         for label in (self.value_label, self.range_label, self.help_label):  # the sheet shows them, with units
             form.setRowVisible(label, found is None)
         self.field_sheet.setVisible(found is not None)
+        self._show_used_by(found)
         # The chain reads the whole scenario: after this event, never inside the focus change (it crashed
         # a window's teardown), and only for a field of the scenario.
         self.source_sheet.setVisible(False)
@@ -273,10 +318,26 @@ class InspectorWidget(QWidget):
         rows = [("Value", value_text(trace.value), trace.unit), ("Equation", trace.equation or "-", "")]
         self.trace_sheet.set_rows(rows + [quantity_row(quantity) for quantity in trace.inputs])
         self.path = ""
-        for hidden in (self.empty_label, self.form, self.field_sheet, self.source_sheet):
+        for hidden in (self.empty_label, self.form, self.field_sheet, self.source_sheet, self.used_by_table):
             hidden.setVisible(False)
         self.trace_sheet.setVisible(True)
         return True
+
+    def _show_used_by(self, found: FieldAt | None) -> None:
+        """The Used by table of the inspected field (none for a widget
+        without a scenario field). ``field_usage.json`` is read once and
+        cached (``schema.fields.field_usage``), so the focus change reads no
+        file again (design rule 6)."""
+        if found is None:
+            self.used_by_table.setVisible(False)
+            return
+        # A spacecraft dialog's path starts at the spacecraft: in the scenario, it is below spacecraft[].
+        path = self.path if field_at(self.path) is not None else f"spacecraft[0].{self.path}"
+        rows = used_by_rows(path)
+        self.used_by_table.set_rows(rows)
+        self.used_by_table.note_label.setText("" if rows else NOT_USED)
+        self.used_by_table.note_label.setVisible(not rows)
+        self.used_by_table.setVisible(True)
 
     def _show_source(self) -> None:
         """The Source sheet of the field inspected now (none when it left)."""
