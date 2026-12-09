@@ -101,3 +101,9 @@ LABEL_COLUMN_MAX_PX = 224  # [px]
 # The Scenario tree's width (UI audit UI-18): at least "min"; as wide as its
 # longest node needs, up to "max" (a longer one is elided, whole on hover).
 PAGE_TREE_WIDTH = {"min": 170, "start": 220, "max": 340}  # [px]
+
+# The user manual's window (gui.help_dialog): the reading column's width, a
+# comfortable measure of about 90 characters of body text, centred in the
+# space beside the contents; and the contents pane's width when it opens.
+READING_WIDTH_PX = 720  # [px]
+HELP_NAV_WIDTH_PX = 280  # [px]

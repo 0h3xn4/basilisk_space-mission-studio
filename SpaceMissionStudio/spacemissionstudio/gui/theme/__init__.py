@@ -53,8 +53,8 @@ from .qss import stylesheet
 from .state import DARK, LIGHT, PALETTE, ROLES, SERIES_COLORS, TOKENS, current as current_theme
 from .state import select as select_palette
 from .typography import (AREA_HEADER_HEIGHT, CONTENT_MAX_WIDTH_PX, CONTROL_HEIGHT, DIALOG_WIDTH, DOCK_TITLE_HEIGHT,
-                         FIELD_WIDTH, ICON_SIZE, INSPECTOR_MIN_WINDOW_PX, INSPECTOR_WIDTH, LABEL_COLUMN_MAX_PX,
-                         MONO_FONT_FAMILY, PAGE_INSET, PAGE_TREE_WIDTH, RADIUS, ROW_HEIGHT, SIZE, SPACE, TOAST,
+                         FIELD_WIDTH, HELP_NAV_WIDTH_PX, ICON_SIZE, INSPECTOR_MIN_WINDOW_PX, INSPECTOR_WIDTH, LABEL_COLUMN_MAX_PX,
+                         MONO_FONT_FAMILY, PAGE_INSET, PAGE_TREE_WIDTH, RADIUS, READING_WIDTH_PX, ROW_HEIGHT, SIZE, SPACE, TOAST,
                          TOP_BAR_COMPACT_BELOW, UI_FONT_FAMILY, WEB_FONT_STACK, WEB_MONO_STACK, WEIGHT)
 
 _listeners: list = []  # weak references to the callbacks of on_change
@@ -90,9 +90,9 @@ def colour(token: str) -> str:
 
 __all__ = [
     "AREA_HEADER_HEIGHT", "CONTENT_MAX_WIDTH_PX", "CONTROL_HEIGHT", "DARK", "DIALOG_WIDTH", "DOCK_TITLE_HEIGHT",
-    "FIELD_WIDTH", "FONTS_DIR",
+    "FIELD_WIDTH", "FONTS_DIR", "HELP_NAV_WIDTH_PX",
     "ICON_SIZE", "INSPECTOR_MIN_WINDOW_PX", "INSPECTOR_WIDTH", "LABEL_COLUMN_MAX_PX", "LIGHT",
-    "MONO_FONT_FAMILY", "PAGE_INSET", "PAGE_TREE_WIDTH", "PALETTE", "RADIUS", "ROLES", "ROW_HEIGHT", "SERIES_COLORS",
+    "MONO_FONT_FAMILY", "PAGE_INSET", "PAGE_TREE_WIDTH", "PALETTE", "RADIUS", "READING_WIDTH_PX", "ROLES", "ROW_HEIGHT", "SERIES_COLORS",
     "SIZE", "SPACE", "THEMES", "TOAST", "TOKENS", "TOP_BAR_COMPACT_BELOW",
     "UI_FONT_FAMILY", "UI_SCALES", "WEB_FONT_STACK", "WEB_MONO_STACK", "WEIGHT", "action_icon", "apply_theme",
     "colour", "current_theme", "follow_system", "icon", "last_apply_ms", "load_fonts", "mono_font",
