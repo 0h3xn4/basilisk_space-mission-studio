@@ -10560,3 +10560,30 @@ Design `docs/developer/transparency-design.md` section R2.
   CI) through a buffer that can flush in the middle of its text. **Why:** the journal is useful only if it is complete.
   A measured share shows a new unrecorded setting at once, and the
   definition leaves out values that the build does not choose.
+
+## See the pipeline, slice TR-R2-19: the field-usage map (2026-12-09)
+
+Design `docs/developer/transparency-design.md` section R2.
+
+- **Decision TR-98: the field-usage map lists the journal's field
+  entries by field path, with list indices as `[]`.**
+  `scripts/build_field_usage.py` builds and initialises each template
+  with the build journal, each data cache an empty folder, and writes
+  `schema/field_usage.json`, which ships as package data. For each path
+  of a `FIELD` entry's detail (the text before the note, TR-90), the map
+  gives the module's class (a tag given as text stays the tag; a gravity
+  body is `gravBody.{body}`), the attribute (list indices as `[]`), the
+  unit, the other fields that set it with this one, and the numbers of
+  the templates whose build sets it. Notes, values and tags are left
+  out: they belong to one template. The other source kinds are left
+  out: their detail is a name or a note, not a field path, so the
+  default control gains are not linked to `inertia_kg_m2`. Template 31
+  is not built, because it needs the optional Eros files; the file gives
+  the reason. Keys and lists are sorted, one entry per line, and a test
+  compares the file with what the script writes (about 6 s).
+  `schema.fields.used_by` gives a path's entries and those of each
+  object above it. 46 templates give 188 fields and 335 entries
+  (70 kB). **Why:** one key serves every spacecraft, device and station,
+  so the Inspector (TR-R2-20) can say which module attribute uses a
+  field; a file that is the same with and without the optional data and
+  the user's caches can be checked in every CI job.

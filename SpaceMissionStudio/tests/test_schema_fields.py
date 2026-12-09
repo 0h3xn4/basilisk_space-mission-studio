@@ -182,3 +182,61 @@ def test_the_step_params_are_those_the_validation_reads():
         'frame: string, default "inertial"')
     days = next(f for f in fields.command_params("propagate") if f.name == "duration_days")
     assert days.describe().startswith("duration_days: number, optional") and "[day]" in days.describe()
+
+
+# -- the field-usage map (slice TR-R2-19, decision TR-98) ---------------------------------------------
+
+
+@pytest.mark.requires_basilisk
+def test_the_field_usage_map_is_what_its_script_writes(tmp_path):
+    """``field_usage.json`` is rebuilt whenever the build journal's field
+    entries change (python scripts/build_field_usage.py). The script runs in
+    its own process: it builds each template, with empty data caches."""
+    import subprocess
+    import sys
+
+    written = tmp_path / "field_usage.json"
+    child = subprocess.run([sys.executable, str(_ROOT / "scripts" / "build_field_usage.py"), "--output", str(written)],
+                           capture_output=True, text=True, cwd=_ROOT)
+    assert child.returncode == 0, child.stderr[-3000:]
+    assert written.read_text(encoding="utf-8") == fields.USAGE_FILE.read_text(encoding="utf-8"), (
+        "run python scripts/build_field_usage.py")
+
+
+def test_each_path_of_the_field_usage_map_is_a_field_of_the_scenario():
+    """Each key and each ``with`` path names a field (list indices as
+    ``[]``); the map lists each template, built or left out with a reason;
+    an entry's templates are among those built, and its module, attribute
+    and source are not empty."""
+    usage = json.loads(fields.USAGE_FILE.read_text(encoding="utf-8"))
+    assert sorted(usage["templates"] + list(usage["left_out"])) == [path.stem for path in _TEMPLATES]
+    assert all(reason for reason in usage["left_out"].values())
+    numbers = {stem.split("_")[0] for stem in usage["templates"]}
+    assert len(usage["fields"]) > 100
+    for key, entries in usage["fields"].items():
+        assert fields.usage_path(key) == key and entries, key
+        for path in [key, *(other for entry in entries for other in entry["with"])]:
+            assert fields.field_at(path.replace("[]", "[0]")) is not None, (key, path)
+        for entry in entries:
+            assert set(entry) == {"module", "attribute", "unit", "with", "templates"}, (key, entry)
+            assert entry["module"] and entry["attribute"] and key not in entry["with"], (key, entry)
+            assert entry["templates"] and set(entry["templates"]) <= numbers, (key, entry)
+
+
+def test_used_by_gives_a_field_s_module_attributes_and_those_of_the_objects_above_it():
+    """A spacecraft's dry mass sets the hub's mass in every template; a
+    vector's component gives its vector's attributes; the orbit's RAAN
+    gives what the whole orbit sets; a field that no build uses gives
+    nothing."""
+    assert fields.usage_path("spacecraft[2].sensors[10].params.nHat_B") == "spacecraft[].sensors[].params.nHat_B"
+    mass = fields.used_by("spacecraft[1].dry_mass_kg")
+    hub = next(entry for entry in mass if (entry["module"], entry["attribute"]) == ("Spacecraft", "hub.mHub"))
+    assert hub["unit"] == "kg" and hub["field"] == "spacecraft[].dry_mass_kg" and len(hub["templates"]) == 46
+    inertia = fields.used_by("spacecraft[0].inertia_kg_m2[2]")
+    assert ("Spacecraft", "hub.IHubPntBc_B", "kg*m^2", "spacecraft[].inertia_kg_m2") in {
+        (entry["module"], entry["attribute"], entry["unit"], entry["field"]) for entry in inertia}
+    raan = fields.used_by("spacecraft[0].orbit.raan_deg")
+    assert {(entry["attribute"], entry["field"]) for entry in raan} >= {
+        ("hub.r_CN_NInit", "spacecraft[].orbit"), ("hub.v_CN_NInit", "spacecraft[].orbit")}
+    assert all("gravity.central_body" in entry["with"] for entry in raan if entry["module"] == "Spacecraft")
+    assert fields.used_by("spacecraft[0].name") == [] and fields.used_by("") == []

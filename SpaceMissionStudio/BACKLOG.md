@@ -79,15 +79,6 @@ About 192 hours. Before R3 (TR-2).
   pass; the checks of `CLAUDE.md` pass; golden files unchanged;
   CHANGELOG and decisions updated.
 
-- **TR-R2-19: Field-usage map.** About 8 hours. After: TR-R2-09. Goal:
-  `scripts/build_field_usage.py` writes `schema/field_usage.json` from
-  the journal of every template (field to module attribute); a test
-  checks it is current. Files: `scripts/build_field_usage.py`,
-  `schema/field_usage.json`. Tests: `tests/test_schema_fields.py`. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated; developer guide's
-  generated-files table.
-
 - **TR-R2-20: Inspector: Used by.** About 4 hours. After: TR-R2-19,
   TR-R1a-21. Goal: The Inspector says which module attribute uses the
   field. Files: `gui/workspace_panels.py`. Tests:
@@ -773,6 +764,12 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R2-19: Field-usage map.** Done on `feat/r2-batch-4`
+  (2026-12-09, decision TR-98). `scripts/build_field_usage.py` writes
+  `schema/field_usage.json` from the journal's field entries of the 46
+  templates that build (188 fields, 335 entries; 31 needs the Eros
+  files); `schema.fields.used_by` reads it, and
+  `tests/test_schema_fields.py` checks that the file is current.
 - **TR-R2-09: Journal coverage.** Done on `feat/r2-batch-3`
   (2026-12-09, decision TR-96). A slow test requires a journal entry
   for each attribute that a template's build sets: 3311 of 3311 in the
