@@ -14,8 +14,8 @@ import time
 
 import numpy as np
 
-LIB = "/tmp/neptune-build/proto/libsms_neptune.so"
-DATA = "/tmp/neptune-build/neptune-tag/work/data"
+LIB = os.environ.get("NEP_LIB", "/tmp/neptune-build/proto/libsms_neptune.so")
+DATA = os.environ.get("NEP_DATA", "/tmp/neptune-build/neptune-tag/work/data")
 
 DEFAULTS = {
     "RUN_ID": "sms",

@@ -24,6 +24,10 @@ the plan's rules.
 | `scripts/cov_check.py`, `mc_cov.py` | Covariance against the analytical STM and against a Monte Carlo batch |
 | `scripts/crash_test.py` | A forced Fortran `stop` in a spawned worker process |
 | `scripts/dbg_chunks.py` | The stored-table behaviour across consecutive calls |
+| `scripts/build_fork.sh` | Builds the owner's fork `0h3xn4/neptune_forked` at `9c4b4ca` (the pinned commit, owner decision OD-3) |
+| `scripts/run_pair_fork.sh` | `run_pair.sh` against the fork build (set `NEP_LIB` and `NEP_DATA`) |
+| `scripts/build_win_cross_fork.sh`, `build_win_cross2_fork.sh` | The Windows cross-build of the fork |
+| `scripts/build_arm_cross.sh` | The Linux aarch64 cross-build of the fork (run `neptune-sa` with `qemu-aarch64`) |
 
 ## How to run it again
 

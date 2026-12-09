@@ -4,7 +4,7 @@ sys.path.insert(0, "/tmp/neptune-build/proto")
 import numpy as np
 import nep_driver as nd
 case = json.load(open("/tmp/neptune-build/cases/tb_chunks.json"))
-wd = "/tmp/neptune-build/work-dbg"; os.makedirs(wd + "/output", exist_ok=True); os.makedirs(wd + "/input", exist_ok=True)
+wd = os.environ.get("DBG_WD", "/tmp/neptune-build/work-dbg"); os.makedirs(wd + "/output", exist_ok=True); os.makedirs(wd + "/input", exist_ok=True)
 if not os.path.exists(wd + "/data"): os.symlink(nd.DATA, wd + "/data")
 os.chdir(wd)
 lib = ctypes.CDLL(nd.LIB); d = ctypes.c_double

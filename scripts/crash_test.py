@@ -24,7 +24,7 @@ def worker(case_path, out_path, conn):
 if __name__ == "__main__":
     c = json.load(open("/tmp/neptune-build/cases/tb_store.json"))
     c["settings"] = {"PAR_INT_METHOD": "2"}   # fixed-step Gauss-Jackson: library calls `stop`
-    c["workdir"] = "/tmp/neptune-build/work-crash"
+    c["workdir"] = os.environ.get("CRASH_WD", "/tmp/neptune-build/work-crash")
     json.dump(c, open("/tmp/neptune-build/cases/crash.json", "w"))
     ctx = mp.get_context("spawn")
     parent, child = ctx.Pipe()

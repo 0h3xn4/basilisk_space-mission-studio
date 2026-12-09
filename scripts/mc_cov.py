@@ -6,7 +6,7 @@ import nep_driver as nd
 
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 200
 SPAN_H = float(sys.argv[2]) if len(sys.argv) > 2 else 6.0  # [h]
-wd = "/tmp/neptune-build/work-mc"
+wd = os.environ.get("MC_WD", "/tmp/neptune-build/work-mc")
 os.makedirs(wd + "/output", exist_ok=True); os.makedirs(wd + "/input", exist_ok=True)
 if not os.path.exists(wd + "/data"): os.symlink(nd.DATA, wd + "/data")
 os.chdir(wd)
