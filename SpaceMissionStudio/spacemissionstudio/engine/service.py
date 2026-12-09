@@ -613,6 +613,69 @@ def _journal_drag_inputs(atmo_module, wind_model, proxy, sc_object, index: int, 
                          build_journal.FIELD, detail)
 
 
+def _journal_power(panel, bus_sink, battery, index: int, power_config, sc_object, sun_link: str,
+                   eclipse_link: str | None) -> None:
+    """Record in the build journal the body solar panel, the bus load and
+    the battery of the power budget of the ``index``-th spacecraft
+    (``spacecraft[i].power``), and the two battery inputs."""
+    record, field_kind = build_journal.record, build_journal.FIELD
+    power = f"spacecraft[{index}].power"
+    record(panel, "nHat_B", [float(row[0]) for row in panel.nHat_B], field_kind, f"{power}.panel_normal_b")
+    record(panel, "panelArea", panel.panelArea, field_kind, f"{power}.panel_area_m2", unit="m^2")
+    record(panel, "panelEfficiency", panel.panelEfficiency, field_kind, f"{power}.panel_efficiency")
+    record(panel, "stateInMsg", f"{sc_object.ModelTag}.scStateOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.service: the spacecraft's state")
+    record(panel, "sunInMsg", sun_link, build_journal.ENGINE_DEFAULT, "engine.service: the Sun's SPICE state")
+    if eclipse_link is not None:
+        record(panel, "sunEclipseInMsg", eclipse_link, build_journal.ENGINE_DEFAULT,
+               "engine.service: the spacecraft's shadow")
+    record(bus_sink, "nodePowerOut", bus_sink.nodePowerOut, field_kind,
+           f"{power}.bus_idle_power_w (a load: negative)", unit="W")
+    record(battery, "storageCapacity", battery.storageCapacity, field_kind,
+           f"{power}.battery_capacity_wh (W*h to W*s)", unit="W*s")
+    record(battery, "storedCharge_Init", battery.storedCharge_Init, field_kind,
+           f"{power}.battery_initial_soc, {power}.battery_capacity_wh (the charge at the start, W*h to W*s)",
+           unit="W*s")
+    # A method that adds more each call: one entry per call (engine.build_journal).
+    record(battery, "addPowerNodeToModel", f"{panel.ModelTag}.nodePowerOutMsg", field_kind, power)
+    record(battery, "addPowerNodeToModel", f"{bus_sink.ModelTag}.nodePowerOutMsg", field_kind, power)
+
+
+def _journal_comms_sink(sink, battery, index: int) -> None:
+    """Record in the build journal the power sink of comms pointing of
+    the ``index``-th spacecraft and the battery input it feeds."""
+    path = f"spacecraft[{index}].comms_pointing.comms_power_w"
+    build_journal.record(sink, "nodePowerOut", sink.nodePowerOut, build_journal.ENGINE_DEFAULT,
+                         f"engine.fsw: 0 W; the comms arbitrator sets -{path} while it points at the station",
+                         unit="W")
+    build_journal.record(battery, "addPowerNodeToModel", f"{sink.ModelTag}.nodePowerOutMsg", build_journal.FIELD, path)
+
+
+def _journal_ground_station(location, index: int, central_link: str) -> None:
+    """Record in the build journal what ``fsw.build_ground_location`` set
+    on the ``index``-th ground station."""
+    record = build_journal.record
+    at = f"ground_stations[{index}]"
+    record(location, "planetRadius", location.planetRadius, build_journal.ENGINE_DEFAULT,
+           "engine.service: the radEquator of the central body's gravity body", unit="m")
+    record(location, "r_LP_P_Init", [float(row[0]) for row in location.r_LP_P_Init], build_journal.FIELD,
+           f"{at}.latitude_deg, {at}.longitude_deg, {at}.altitude_m, gravity.central_body (geodetic to "
+           "planet-fixed on the reference ellipsoid, engine.geodesy; specifyLocationPCPF)", unit="m")
+    record(location, "minimumElevation", location.minimumElevation, build_journal.FIELD,
+           f"{at}.min_elevation_deg (deg to rad)", unit="rad")
+    record(location, "maximumRange", location.maximumRange, build_journal.ENGINE_DEFAULT,
+           "engine.fsw.build_ground_location: -1, no maximum slant range", unit="m")
+    record(location, "planetInMsg", central_link, build_journal.ENGINE_DEFAULT,
+           "engine.service: the central body's SPICE state")
+
+
+def _access_links(ground_locations: dict, sc_objects: list, sc_object) -> dict[str, str]:
+    """The journal's name of each station's access message to
+    ``sc_object``: ``groundStation_<name>.accessOutMsgs[<index>]``."""
+    index = next(k for k, other in enumerate(sc_objects) if other is sc_object)
+    return {name: f"{location.ModelTag}.accessOutMsgs[{index}]" for name, location in ground_locations.items()}
+
+
 def _journal_magnetic_field(field_model, central_link: str) -> None:
     """Record in the build journal what ``fsw.build_magnetic_field_wmm``
     set on the shared WMM model. The build makes it when a spacecraft has
@@ -1302,6 +1365,9 @@ class SimulationService:
                 central_body_state_out_msg, sc_state_out_msgs=[], central_body=gravity.central_body,
             )
             self._ground_locations[gs_config.name] = ground_location
+            if build_journal.enabled():
+                _journal_ground_station(ground_location, scenario.ground_stations.index(gs_config),
+                                        _spice_link(body_names, gravity.central_body))
             ellipsoid = geodesy.ellipsoid_for(gravity.central_body, central_body.radEquator)
             r_LP_P = geodesy.geodetic_to_pcpf(math.radians(gs_config.latitude_deg),
                                               math.radians(gs_config.longitude_deg), gs_config.altitude_m, ellipsoid)
@@ -1730,6 +1796,9 @@ class SimulationService:
                 )  # [W*s]
                 battery.addPowerNodeToModel(panel.nodePowerOutMsg)
                 battery.addPowerNodeToModel(bus_sink.nodePowerOutMsg)
+                if build_journal.enabled():
+                    _journal_power(panel, bus_sink, battery, sc_index, power_config, sc_object,
+                                   _spice_link(body_names, "sun"), eclipse_link)
                 # Lower priority than the panel/sink above (50) so it reads
                 # this tick's fresh generation/load values, not last tick's.
                 self.scSim.AddModelToTask(dyn_task_name, battery, 40)
@@ -1747,6 +1816,8 @@ class SimulationService:
                     battery=handle.battery_module, sun_state_msg=self._sun_state_out_msg,
                     eclipse_msg=sc_eclipse_out_msg,
                     panel_efficiency=sc_config.power.panel_efficiency if sc_config.power is not None else 0.0,
+                    sc_index=sc_index, links=({"sun": _spice_link(body_names, "sun"), "eclipse": eclipse_link}
+                                              if build_journal.enabled() and "sun" in body_names else None),
                 )
                 handle.solar_panels += [module for module in handle.solar_arrays.effectors
                                         if hasattr(module, "panelEfficiency")]
@@ -1757,6 +1828,8 @@ class SimulationService:
                     f"{sc_config.name}PanelDegradation", degradation, handle.solar_panels,
                     self.mission_elapsed_offset_s, scenario.sim_settings.record_interval_s)
                 self.scSim.AddModelToTask(dyn_task_name, handle.panel_degradation, solar_degradation.PRIORITY)
+                if build_journal.enabled():
+                    solar_degradation.journal(handle.panel_degradation, sc_index)
 
             # -- Phase 4: station-keeping (schema.scenario.StationKeepingConfig)
             # -- independent of fsw_mode/sensors/power like the blocks
@@ -2229,6 +2302,8 @@ class SimulationService:
                     comms_power_sink.nodePowerOut = 0.0  # arbitrator drives this live once built below
                     self.scSim.AddModelToTask(dyn_task_name, comms_power_sink, 50)
                     handle.battery_module.addPowerNodeToModel(comms_power_sink.nodePowerOutMsg)
+                    if build_journal.enabled():
+                        _journal_comms_sink(comms_power_sink, handle.battery_module, sc_index)
 
                 handle.comms_sun_guid_msg = sun_guid_msg
                 handle.comms_station_guid_msg = station_guid_msg
@@ -2339,6 +2414,10 @@ class SimulationService:
             fsw.add_access_analysis(observer, sc_objects_in_order)
         for gs_name, ground_location in self._ground_locations.items():
             fsw.add_access_analysis(ground_location, sc_objects_in_order)
+            if build_journal.enabled():
+                for index, sc_object in enumerate(sc_objects_in_order):
+                    build_journal.record(ground_location, f"scStateInMsgs[{index}]", f"{sc_object.ModelTag}.scStateOutMsg",
+                                         build_journal.ENGINE_DEFAULT, "engine.service: every spacecraft, for access")
             for index, sc_object in enumerate(sc_objects_in_order):
                 access_out_msg = ground_location.accessOutMsgs[index]
                 recorder = self._record(access_out_msg)
@@ -2381,7 +2460,7 @@ class SimulationService:
         # Phase: data handling and the live link gate (engine.data_handling)
         # -- like comms_pointing above, they need every access message.
         gs_configs_by_name = {gs.name: gs for gs in scenario.ground_stations}
-        for sc_config in scenario.spacecraft:
+        for sc_index, sc_config in enumerate(scenario.spacecraft):
             handle = self._handles[sc_config.name]
             gate = None
             if link_budget.needs_link_gate(sc_config) and gs_configs_by_name:
@@ -2391,6 +2470,9 @@ class SimulationService:
                     {gs: self._access_out_msgs[(gs, sc_config.name)] for gs in gs_configs_by_name},
                     {gs: loc.currentGroundStateOutMsg for gs, loc in self._ground_locations.items()},
                     scenario.sim_settings.record_interval_s, scenario, self._ground_station_latitudes,
+                    sc_index=sc_index,
+                    access_links=(_access_links(self._ground_locations, sc_objects_in_order, handle.sc_object)
+                                  if build_journal.enabled() else None),
                 )
                 handle.link_gate = gate
             if sc_config.data_handling is not None:
@@ -2399,6 +2481,7 @@ class SimulationService:
                     sc_config.rf_link.data_rate_bps if sc_config.rf_link is not None else 0.0,
                     handle.battery_module, self._record, scenario.sim_settings.record_interval_s, scenario,
                     device_status=handle.plan_executor.device_msgs if handle.plan_executor is not None else None,
+                    sc_index=sc_index,
                 )
                 if handle.plan_executor is not None:
                     from ..operations import execution

@@ -277,7 +277,8 @@ def test_a_hub_mass_with_propellant_names_each_field():
 def test_a_build_without_the_journal_records_and_computes_nothing_for_it(monkeypatch):
     """Without ``journal=True`` the build keeps no entry and does not call
     the helpers that make entries only for the journal."""
-    from spacemissionstudio.engine import gravity_field, service as service_module, shadows
+    from spacemissionstudio.engine import (data_handling, gravity_field, service as service_module, shadows,
+                                           solar_arrays, solar_degradation)
 
     def refuse(*args, **kwargs):
         raise AssertionError("a journal helper ran with the journal off")
@@ -287,7 +288,11 @@ def test_a_build_without_the_journal_records_and_computes_nothing_for_it(monkeyp
                         (service_module, "_journal_eclipse"), (service_module, "_journal_atmosphere"),
                         (service_module, "_journal_drag"), (service_module, "_journal_drag_inputs"),
                         (service_module, "_journal_srp"), (service_module, "_journal_magnetic_field"),
-                        (shadows, "journal_spacecraft")):
+                        (shadows, "journal_spacecraft"), (service_module, "_journal_power"),
+                        (service_module, "_journal_comms_sink"), (service_module, "_journal_ground_station"),
+                        (service_module, "_access_links"), (solar_arrays, "_journal_effector"),
+                        (solar_arrays, "_journal_panel"), (data_handling, "_journal_gate"),
+                        (data_handling, "_journal_data_handling"), (solar_degradation, "journal")):
         monkeypatch.setattr(owner, name, refuse)
     service = _built("05_", journal=False)
     assert service.journal is build_journal.OFF and len(service.journal) == 0
@@ -459,3 +464,140 @@ def test_each_tracked_body_s_shadow_and_their_product_are_recorded():
     assert combined.value == ["eclipse.eclipseOutMsgs[0]", "eclipse_moon.eclipseOutMsgs[0]"]
     assert (combined.source, combined.detail.split(" (")[0]) == (build_journal.PARAMETER, "dynamics.shadowing_bodies")
     assert journal.last("eclipse_moon", "positionInMsgs[0]").value == f"{name}.scStateOutMsg"
+
+
+@pytest.mark.requires_basilisk
+def test_a_build_without_the_journal_makes_no_power_or_data_entries(monkeypatch):
+    """Template 26 (power, data handling, a link gate, a ground station)
+    and template 27 (flexible arrays) build without calling a helper of
+    the journal when it is off."""
+    from spacemissionstudio.engine import data_handling, service as service_module, solar_arrays
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("a journal helper ran with the journal off")
+
+    for owner, name in ((service_module, "_journal_power"), (service_module, "_journal_ground_station"),
+                        (service_module, "_access_links"), (solar_arrays, "_journal_effector"),
+                        (solar_arrays, "_journal_panel"), (data_handling, "_journal_gate"),
+                        (data_handling, "_journal_data_handling")):
+        monkeypatch.setattr(owner, name, refuse)
+    for prefix in ("26_", "27_"):
+        service = _built(prefix, journal=False)
+        assert service.journal is build_journal.OFF and len(service.journal) == 0
+
+
+# -- power, data handling and the link of the build (slice TR-R2-06) ------------------------------------
+
+
+@pytest.mark.requires_basilisk
+def test_template_26_records_power_data_handling_link_gate_and_ground_station():
+    """Template 26: the body panel, the bus load and the battery; the
+    instruments, the storage, the transmitter, the power sinks and the
+    ledger; the link gate and the ground station: each with its source,
+    unit and field path, equal to what the module holds."""
+    service = _built("26_")
+    journal, scenario = service.journal, service.scenario
+    sc_config = scenario.spacecraft[0]
+    name, power, block = sc_config.name, sc_config.power, sc_config.data_handling
+    handle = service.spacecraft_handles[name]
+    _check_field_paths(journal)
+
+    area = journal.last(f"{name}SolarPanel", "panelArea")
+    assert _source(area) == (build_journal.FIELD, "spacecraft[0].power.panel_area_m2", "m^2")
+    assert area.value == power.panel_area_m2 and area.module_class == "SimpleSolarPanel"
+    assert journal.last(f"{name}SolarPanel", "nHat_B").detail == "spacecraft[0].power.panel_normal_b"
+    load = journal.last(f"{name}BusPowerSink", "nodePowerOut")
+    assert (load.value, load.unit) == (-power.bus_idle_power_w, "W")
+    capacity = journal.last(f"{name}Battery", "storageCapacity")
+    assert (capacity.value, capacity.unit) == (power.battery_capacity_wh * 3600.0, "W*s")
+    assert capacity.value == handle.battery_module.storageCapacity
+    charge = journal.last(f"{name}Battery", "storedCharge_Init")
+    assert _paths(charge.detail) == ["spacecraft[0].power.battery_initial_soc", "spacecraft[0].power.battery_capacity_wh"]
+    nodes = [entry.value for entry in journal.for_module(f"{name}Battery") if entry.attribute == "addPowerNodeToModel"]
+    assert nodes[:2] == [f"{name}SolarPanel.nodePowerOutMsg", f"{name}BusPowerSink.nodePowerOutMsg"]
+    assert f"{name}TransmitterPowerSink.nodePowerOutMsg" in nodes
+
+    rate = journal.last(f"{name}Instrument_{block.instruments[0].name}", "nodeBaudRate")
+    assert _source(rate) == (build_journal.FIELD, "spacecraft[0].data_handling.instruments[0].data_rate_bps", "bit/s")
+    storage = journal.last(f"{name}DataStorage", "storageCapacity")
+    assert (storage.value, storage.unit) == (round(block.storage_capacity_gbit * 1e9), "bit")
+    downlink = journal.last(f"{name}Transmitter", "nodeBaudRate")
+    assert (downlink.value, _paths(downlink.detail)) == (-sc_config.rf_link.data_rate_bps,
+                                                         ["spacecraft[0].rf_link.data_rate_bps"])
+    packet = journal.last(f"{name}Transmitter", "packetSize")
+    assert (packet.source, packet.detail.split(" (")[0], packet.unit) == (
+        build_journal.PARAMETER, "data_handling.packet_size_bits", "bit")
+    transmitter_sink = journal.last(f"{name}TransmitterPowerSink", "nodePowerOut")
+    assert (transmitter_sink.value, transmitter_sink.source, transmitter_sink.module_class) == (
+        0.0, build_journal.ENGINE_DEFAULT, "SimplePowerSink")
+    assert journal.last(f"{name}DataLedger", "transmitterPowerW").value == block.transmitter_power_w
+
+    margin = journal.last(f"{name}DownlinkGate", "marginAtOneMetreDb")
+    assert margin.unit == "dB" and margin.value == handle.link_gate.marginAtOneMetreDb
+    assert _paths(margin.detail) == ["spacecraft[0].rf_link", "ground_stations[0]"]
+    required = journal.last(f"{name}DownlinkGate", "requiredMarginDb")
+    assert (required.source, required.detail) == (build_journal.PARAMETER, "link.required_margin_db")
+    station = scenario.ground_stations[0]
+    assert (journal.last(f"{name}DownlinkGate", "accessInMsgs[0]").value
+            == f"groundStation_{station.name}.accessOutMsgs[0]")
+    elevation = journal.last(f"groundStation_{station.name}", "minimumElevation")
+    assert _source(elevation) == (build_journal.FIELD, "ground_stations[0].min_elevation_deg (deg to rad)", "rad")
+    assert elevation.value == pytest.approx(np.radians(station.min_elevation_deg))
+    location = journal.last(f"groundStation_{station.name}", "r_LP_P_Init")
+    assert _paths(location.detail)[:3] == ["ground_stations[0].latitude_deg", "ground_stations[0].longitude_deg",
+                                          "ground_stations[0].altitude_m"]
+    assert location.unit == "m" and np.linalg.norm(location.value) > 6.3e6
+
+
+@pytest.mark.requires_basilisk
+def test_template_27_records_each_flexible_array_and_its_power_panel():
+    """Template 27: each array's mass, hinge, stiffness and damping name
+    the array's fields; its power panel's area is span x width and it
+    feeds the battery."""
+    from spacemissionstudio.engine import solar_arrays
+
+    service = _built("27_")
+    journal = service.journal
+    sc_config = service.scenario.spacecraft[0]
+    _check_field_paths(journal)
+    nodes = [entry.value for entry in journal.for_module(f"{sc_config.name}Battery")
+             if entry.attribute == "addPowerNodeToModel"]
+    for index, array in enumerate(sc_config.solar_arrays):
+        tag, at = f"{sc_config.name}Array_{array.name}", f"spacecraft[0].solar_arrays[{index}]"
+        mass = journal.last(tag, "mass")
+        assert _source(mass) == (build_journal.FIELD, f"{at}.mass_kg", "kg") and mass.value == array.mass_kg
+        assert mass.module_class == "HingedRigidBodyStateEffector"
+        stiffness = journal.last(tag, "k")
+        assert stiffness.value == pytest.approx(solar_arrays.hinge_stiffness_damping(array)[0])
+        assert f"{at}.first_mode_hz" in _paths(stiffness.detail) and stiffness.unit == "N*m/rad"
+        assert f"{at}.damping_ratio" in _paths(journal.last(tag, "c").detail)
+        assert journal.last(tag, "r_HB_B").value == [float(v) for v in array.hinge_position_b]
+        if array.generates_power:
+            panel = journal.last(f"{sc_config.name}ArrayPower_{array.name}", "panelArea")
+            assert panel.value == pytest.approx(array.span_m * array.width_m) and panel.unit == "m^2"
+            assert f"{sc_config.name}ArrayPower_{array.name}.nodePowerOutMsg" in nodes
+
+
+@pytest.mark.requires_basilisk
+def test_comms_pointing_power_sink_and_solar_degradation_are_recorded():
+    """Template 19 with ``power.degradation = "yearly_rate"``: the comms
+    sink starts at 0 W and feeds the battery; the degradation module
+    gives its model and parameters as PARAMETER and its panels."""
+    from spacemissionstudio.config.registry import Configuration
+
+    scenario = _template("19_")
+    scenario.configuration = Configuration(overrides={"power.degradation": "yearly_rate"})
+    service = _built_from(scenario)
+    journal = service.journal
+    _check_field_paths(journal)
+    name = scenario.spacecraft[0].name
+    sink = journal.last(f"{name}CommsPowerSink", "nodePowerOut")
+    assert (sink.value, sink.source, sink.unit) == (0.0, build_journal.ENGINE_DEFAULT, "W")
+    feeds = [entry for entry in journal.for_module(f"{name}Battery") if entry.attribute == "addPowerNodeToModel"]
+    assert feeds[-1].detail == "spacecraft[0].comms_pointing.comms_power_w"
+    model = journal.last(f"{name}PanelDegradation", "degradation.model")
+    assert (model.value, model.source, model.detail) == ("yearly_rate", build_journal.PARAMETER, "power.degradation")
+    rate = journal.last(f"{name}PanelDegradation", "degradation.per_year")
+    assert (rate.detail, rate.unit) == ("power.degradation_per_year", "1/yr")
+    assert journal.last(f"{name}PanelDegradation", "degradation.dose_fit_c") is None
+    assert journal.last(f"{name}PanelDegradation", "panels").value == [f"{name}SolarPanel"]
