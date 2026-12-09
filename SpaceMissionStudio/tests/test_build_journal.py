@@ -277,14 +277,185 @@ def test_a_hub_mass_with_propellant_names_each_field():
 def test_a_build_without_the_journal_records_and_computes_nothing_for_it(monkeypatch):
     """Without ``journal=True`` the build keeps no entry and does not call
     the helpers that make entries only for the journal."""
-    from spacemissionstudio.engine import gravity_field, service as service_module
+    from spacemissionstudio.engine import gravity_field, service as service_module, shadows
 
     def refuse(*args, **kwargs):
         raise AssertionError("a journal helper ran with the journal off")
 
     for owner, name in ((service_module, "_journal_hub"), (service_module, "_journal_gravity_bodies"),
-                        (gravity_field, "_journal")):
+                        (gravity_field, "_journal"), (service_module, "_journal_spice"),
+                        (service_module, "_journal_eclipse"), (service_module, "_journal_atmosphere"),
+                        (service_module, "_journal_drag"), (service_module, "_journal_drag_inputs"),
+                        (service_module, "_journal_srp"), (service_module, "_journal_magnetic_field"),
+                        (shadows, "journal_spacecraft")):
         monkeypatch.setattr(owner, name, refuse)
     service = _built("05_", journal=False)
     assert service.journal is build_journal.OFF and len(service.journal) == 0
     assert service.scSim is not None
+
+
+# -- the environment and the forces of the build (slice TR-R2-05) ---------------------------------------
+
+
+def _built_from(scenario):
+    """The service of ``scenario``, built with the journal (not
+    initialised)."""
+    from spacemissionstudio.engine.service import SimulationService
+
+    service = SimulationService(scenario, journal=True)
+    service.build(initialize=False)
+    return service
+
+
+def _template(prefix: str):
+    """The scenario of the template whose name starts with ``prefix``."""
+    return load_scenario(next(p for p in _TEMPLATES if p.name.startswith(prefix)))
+
+
+def _check_field_paths(journal) -> None:
+    """Each path of each ``FIELD`` entry names a field of the scenario."""
+    from spacemissionstudio.schema import fields
+
+    for entry in journal.entries:
+        if entry.source == build_journal.FIELD:
+            for path in _paths(entry.detail):
+                assert fields.field_at(path) is not None, (entry.module, entry.attribute, path)
+
+
+def _source(entry) -> tuple:
+    """``(source, detail, unit)`` of ``entry``."""
+    return entry.source, entry.detail, entry.unit
+
+
+@pytest.mark.requires_basilisk
+def test_template_26_records_facet_forces_atmosphere_space_weather_spice_and_magnetic_field():
+    """Template 26: the facets of drag and SRP name each facet's fields;
+    the MSIS chain, the space-weather file, SPICE, the mid-step
+    orientation, the eclipse and the WMM field are recorded with their
+    sources and units, and each FIELD path is a field."""
+    service = _built("26_")
+    journal, scenario = service.journal, service.scenario
+    sc_config = scenario.spacecraft[0]
+    name, facets = sc_config.name, sc_config.facets
+    _check_field_paths(journal)
+
+    areas = journal.last(f"{name}Drag", "scGeometry.facetAreas")
+    assert areas.value == [facet.area_m2 for facet in facets] and areas.unit == "m^2"
+    assert _paths(areas.detail) == [f"spacecraft[0].facets[{k}].area_m2" for k in range(len(facets))]
+    assert areas.module_class == "FacetDragDynamicEffector"
+    density = journal.last(f"{name}Drag", "atmoDensInMsg")
+    assert (density.value, _paths(density.detail)) == ("msisAtmosphere.envOutMsgs[0]", ["space_weather.atmosphere_model"])
+    diffuse = journal.last(f"{name}Srp", "scGeometry.facetDiffuseCoeffList")
+    assert diffuse.value == [facet.diffuse_coeff for facet in facets] and diffuse.source == build_journal.FIELD
+    assert journal.last(f"{name}Srp", "sunEclipseInMsg").value == "eclipse.eclipseOutMsgs[0]"
+    flux = journal.last(f"{name}Srp", "SOLAR_FLUX_EARTH")
+    assert (flux.source, flux.unit) == (build_journal.BASILISK_DEFAULT, "W/m^2") and flux.value > 1300.0
+
+    weather = journal.last("spaceWeatherData", "loadSpaceWeatherFile")
+    assert weather.source == build_journal.FIELD and weather.value.endswith(".csv")
+    assert _paths(weather.detail)[0] == "space_weather.source"
+    assert journal.last("msisAtmosphere", "epochInMsg").detail.startswith("epoch_utc")
+    assert len(journal.last("msisAtmosphere", "swDataInMsgs").value) == 23
+    reach = journal.last("msisAtmosphere", "envMaxReach")
+    assert (reach.source, reach.unit) == (build_journal.BASILISK_DEFAULT, "m")
+    assert journal.last("msisAtmosphere", "scStateInMsgs[0]").value == f"geodeticProxy_{name}.scStateOutMsg"
+    assert journal.last("zeroWind", "scStateInMsgs[0]").detail == "spacecraft[0].enable_drag"
+
+    spice = service.spice_object
+    epoch = journal.last("SpiceInterfaceData", "UTCCalInit")
+    assert (epoch.value, epoch.source, _paths(epoch.detail)) == (spice.UTCCalInit, build_journal.FIELD, ["epoch_utc"])
+    zero_base = journal.last("SpiceInterfaceData", "zeroBase")
+    assert (zero_base.value, zero_base.detail.split(" (")[0]) == (scenario.gravity.central_body, "gravity.central_body")
+    kernels = [entry for entry in journal.for_module("SpiceInterfaceData") if entry.attribute == "loadSpiceKernel"]
+    assert "de430.bsp" in kernels[0].value and kernels[0].source == build_journal.ENGINE_DEFAULT
+    frames = journal.last("SpiceInterfaceData", "planetFrames")
+    assert frames.value == list(spice.planetFrames)
+    assert frames.source == (build_journal.ENGINE_DEFAULT if service.earth_frame == "ITRF93"
+                             else build_journal.BASILISK_DEFAULT)
+    shift = journal.last("midStepOrientation_earth", "shift_s")
+    assert shift.value == -0.5 * scenario.sim_settings.dynamics_task_rate_s and shift.unit == "s"
+
+    shadow = journal.last("eclipse", "planetInMsgs")
+    assert shadow.value == ["SpiceInterfaceData.planetStateOutMsgs[0]"]
+    assert _paths(shadow.detail) == ["gravity.central_body"]
+    assert journal.last("eclipse", "positionInMsgs[0]").value == f"{name}.scStateOutMsg"
+
+    wmm = journal.last("magneticFieldWMM", "configureWMMFile")
+    assert wmm.source == build_journal.ENGINE_DEFAULT and "model epoch 20" in wmm.detail
+    assert journal.last("magneticFieldWMM", "epochInMsg").source == build_journal.FIELD
+    radius = journal.last("magneticFieldWMM", "planetRadius")
+    assert (radius.value, radius.unit) == (service.central_radius_m, "m")
+
+
+@pytest.mark.requires_basilisk
+def test_cannonball_drag_and_srp_name_each_spacecraft_and_read_back_from_the_modules():
+    """Template 04: each spacecraft's drag area and coefficient and its SRP
+    area and coefficient name its own index and equal what the module
+    holds; the flux and the cannonball model are Basilisk's."""
+    service = _built("04_")
+    journal = service.journal
+    for index, sc_config in enumerate(service.scenario.spacecraft):
+        handle = service.spacecraft_handles[sc_config.name]
+        area = journal.last(f"{sc_config.name}Drag", "coreParams.projectedArea")
+        assert _source(area) == (build_journal.FIELD, f"spacecraft[{index}].drag_area_m2", "m^2")
+        assert area.value == handle.drag_effector.coreParams.projectedArea
+        coefficient = journal.last(f"{sc_config.name}Drag", "coreParams.dragCoeff")
+        assert _source(coefficient) == (build_journal.FIELD, f"spacecraft[{index}].drag_coeff", "")
+        srp_area = journal.last(f"{sc_config.name}Srp", "area")
+        assert _source(srp_area) == (build_journal.FIELD, f"spacecraft[{index}].srp_area_m2", "m^2")
+        assert srp_area.value == handle.srp_effector.area
+        reflection = journal.last(f"{sc_config.name}Srp", "coefficientReflection")
+        assert (reflection.value, reflection.detail) == (sc_config.srp_coeff, f"spacecraft[{index}].srp_coeff")
+        assert journal.last(f"{sc_config.name}Srp", "useCannonballModel").source == build_journal.BASILISK_DEFAULT
+        assert journal.last(f"{sc_config.name}Drag", "windVelInMsg").value == f"zeroWind.envOutMsgs[{index}]"
+        assert journal.last(f"{sc_config.name}Srp", "sunEclipseInMsg").value == f"eclipse.eclipseOutMsgs[{index}]"
+
+
+@pytest.mark.requires_basilisk
+def test_a_tabular_and_an_exponential_atmosphere_give_their_sources():
+    """Template 42: the table is the field ``space_weather.atmosphere_table``
+    and its radius SpaceMissionStudio's; with ``"exponential"`` the base
+    density and the scale height are Basilisk's helper's. Neither has
+    space-weather entries."""
+    service = _built("42_")
+    journal = service.journal
+    _check_field_paths(journal)
+    altitudes = journal.last("tabularAtmosphere", "altList")
+    assert altitudes.source == build_journal.FIELD and _paths(altitudes.detail) == ["space_weather.atmosphere_table"]
+    radius = journal.last("tabularAtmosphere", "planetRadius")
+    assert (radius.source, radius.value, radius.unit) == (
+        build_journal.ENGINE_DEFAULT, service.atmosphere_module.planetRadius, "m")
+    assert journal.for_module("spaceWeatherData") == []
+    name = service.scenario.spacecraft[0].name
+    assert journal.last(f"{name}Drag", "atmoDensInMsg").value == "tabularAtmosphere.envOutMsgs[0]"
+
+    scenario = _template("42_")
+    scenario.space_weather.atmosphere_model = "exponential"
+    journal = _built_from(scenario).journal
+    density = journal.last("exponentialAtmosphere", "baseDensity")
+    assert (density.source, density.unit) == (build_journal.BASILISK_DEFAULT, "kg/m^3") and density.value > 1.0
+    height = journal.last("exponentialAtmosphere", "scaleHeight")
+    assert (height.detail, height.unit) == ("simSetPlanetEnvironment.exponentialAtmosphere: earth", "m")
+    assert journal.for_module("msisAtmosphere") == []
+
+
+@pytest.mark.requires_basilisk
+def test_each_tracked_body_s_shadow_and_their_product_are_recorded():
+    """With ``dynamics.shadowing_bodies = "tracked_bodies"`` the Moon has
+    its own eclipse module, named by its perturber field, and each
+    spacecraft's combined shadow names the messages it multiplies."""
+    from spacemissionstudio.config.registry import Configuration
+
+    scenario = _template("02_")
+    scenario.configuration = Configuration(overrides={"dynamics.shadowing_bodies": "tracked_bodies"})
+    service = _built_from(scenario)
+    journal = service.journal
+    _check_field_paths(journal)
+    moon = scenario.gravity.third_body_perturbers.index("moon")
+    own = journal.last("eclipse_moon", "planetInMsgs")
+    assert own.source == build_journal.FIELD and _paths(own.detail) == [f"gravity.third_body_perturbers[{moon}]"]
+    name = scenario.spacecraft[0].name
+    combined = journal.last(f"combinedEclipse_{name}", "eclipseInMsgs")
+    assert combined.value == ["eclipse.eclipseOutMsgs[0]", "eclipse_moon.eclipseOutMsgs[0]"]
+    assert (combined.source, combined.detail.split(" (")[0]) == (build_journal.PARAMETER, "dynamics.shadowing_bodies")
+    assert journal.last("eclipse_moon", "positionInMsgs[0]").value == f"{name}.scStateOutMsg"

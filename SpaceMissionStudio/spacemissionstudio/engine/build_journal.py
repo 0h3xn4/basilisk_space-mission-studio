@@ -28,8 +28,12 @@ The build code calls :func:`record` where it sets an attribute::
 ``module`` is the module object (the journal reads its ``ModelTag`` and
 its class) or a tag as text, for an object without a tag: a gravity
 body is ``gravBody.<name>`` (``engine.gravity_field.body_tag``), the
-dynamics task is its name ``dynTask``. Vectors are flat lists. The
-source kinds:
+dynamics task is its name ``dynTask``. Vectors are flat lists. A link
+to a message is its owner's tag and the message as text, e.g.
+``"eclipse.eclipseOutMsgs[0]"``. A spacecraft added to a shared model
+is the input with its index, e.g. ``scStateInMsgs[1]``. A method that
+loads more each call (``loadSpiceKernel``) has one entry per call, and
+all of them hold. The source kinds:
 
 - :data:`FIELD`: a scenario field; ``detail`` is its path, as
   ``schema.fields.record_at`` reads it (``schema.fields.parse_path``

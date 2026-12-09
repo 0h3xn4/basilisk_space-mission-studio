@@ -156,16 +156,25 @@ def _decimal_year(moment: datetime) -> float:
     return moment.year + (moment - start).total_seconds() / (datetime(moment.year + 1, 1, 1) - start).total_seconds()
 
 
-def wmm_validity_warnings(epoch_utc: str, duration_days: float, cof_path) -> list:
-    """A warning when the run falls outside the World Magnetic Model's
-    validity: the coefficient file's epoch (its first value, e.g. 2025.0
-    in WMM2025.COF) to five years later. Outside it the field is an
-    extrapolation (audit M1). An unreadable file gives no warning; the
-    model itself reports that."""
+def wmm_model_epoch(cof_path) -> float | None:
+    """[yr] The epoch of the World Magnetic Model coefficient file: its
+    first value, e.g. 2025.0 in WMM2025.COF. None when the file cannot be
+    read. The build journal gives it with the file."""
     try:
         with open(cof_path, encoding="ascii", errors="replace") as handle:
-            model_epoch = float(handle.readline().split()[0])  # [yr]
+            return float(handle.readline().split()[0])  # [yr]
     except (OSError, ValueError, IndexError):
+        return None
+
+
+def wmm_validity_warnings(epoch_utc: str, duration_days: float, cof_path) -> list:
+    """A warning when the run falls outside the World Magnetic Model's
+    validity: the coefficient file's epoch (:func:`wmm_model_epoch`) to
+    five years later. Outside it the field is an extrapolation (audit
+    M1). An unreadable file gives no warning; the model itself reports
+    that."""
+    model_epoch = wmm_model_epoch(cof_path)  # [yr]
+    if model_epoch is None:
         return []
     start = parse_epoch_utc(epoch_utc)
     if start.tzinfo is not None:

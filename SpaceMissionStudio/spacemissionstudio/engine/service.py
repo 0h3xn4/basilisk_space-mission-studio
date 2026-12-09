@@ -426,6 +426,213 @@ def _journal_gravity_bodies(grav_bodies: dict, gravity, small_body) -> None:
                                  "a third body")
 
 
+def _spice_link(body_names, name: str) -> str:
+    """The SPICE state message of the body ``name`` as the journal names a
+    link: ``SpiceInterfaceData.planetStateOutMsgs[<index>]``."""
+    return f"SpiceInterfaceData.planetStateOutMsgs[{list(body_names).index(name)}]"
+
+
+def _journal_spice(spice_object, planet_names, spice_time_string: str) -> None:
+    """Record in the build journal what ``kernels.build_spice_interface``
+    set on the SPICE module (through Basilisk's ``gravBodyFactory``):
+    ``planet_names`` are the factory's bodies, in its order."""
+    record = build_journal.record
+    record(spice_object, "UTCCalInit", spice_time_string, build_journal.FIELD,
+           "epoch_utc (UTC to a SPICE time string, engine.time_system)")
+    record(spice_object, "planetNames", list(planet_names), build_journal.FIELD,
+           "gravity.central_body, gravity.third_body_perturbers (gravBodyFactory.createSpiceInterface)")
+    record(spice_object, "loadSpiceKernel", [getattr(kernel, "value", str(kernel)) for kernel in kernels.DEFAULT_KERNELS],
+           build_journal.ENGINE_DEFAULT, "engine.kernels.DEFAULT_KERNELS (from the kernel cache, never downloaded)")
+    record(spice_object, "epochInMsg", "gravBodyFactory.epochMsg", build_journal.FIELD,
+           "epoch_utc (the epoch message of gravBodyFactory.createSpiceInterface)")
+
+
+def _journal_eclipse(eclipse_object, own_eclipses, occulter_names, own_names, shadow_model: str, body_names,
+                     gravity, small_body) -> None:
+    """Record in the build journal the shared eclipse module and the
+    modules of the bodies with a shadow of their own
+    (``dynamics.shadowing_bodies``, engine.shadows)."""
+    record = build_journal.record
+    paths = ("gravity.central_body" if occulter_names == [gravity.central_body]
+             else "gravity.central_body, gravity.third_body_perturbers")
+    note = (f" (the bodies that the parameter dynamics.shadowing_bodies = {shadow_model!r} picks; "
+            "eclipse knows each radius by the body's name)")
+    sun_link = _spice_link(body_names, "sun")
+    links = [f"shadow_{name}.planetOutMsg" if small_body is not None and name == small_body.name
+             else _spice_link(body_names, name) for name in occulter_names]
+    record(eclipse_object, "sunInMsg", sun_link, build_journal.ENGINE_DEFAULT, "engine.service: the Sun's SPICE state")
+    record(eclipse_object, "planetInMsgs", links, build_journal.FIELD, paths + note)
+    if small_body is not None and small_body.name in occulter_names:
+        record(eclipse_object, "rEqCustom", eclipse_object.rEqCustom, build_journal.ENGINE_DEFAULT,
+               f"engine.small_bodies: the mean radius of {small_body.name} (the planet name \"custom\")", unit="m")
+    for name, own in zip(own_names, own_eclipses):
+        path = f"gravity.third_body_perturbers[{gravity.third_body_perturbers.index(name)}]"
+        record(own, "sunInMsg", sun_link, build_journal.ENGINE_DEFAULT, "engine.service: the Sun's SPICE state")
+        record(own, "planetInMsgs", [_spice_link(body_names, name)], build_journal.FIELD,
+               f"{path} (its own shadow: the parameter dynamics.shadowing_bodies = {shadow_model!r})")
+
+
+def _journal_atmosphere(scenario, atmo_module, wind_model, sw_module, resolved_sw, table, central_link: str) -> None:
+    """Record in the build journal the wind, space-weather and atmosphere
+    modules that the build made for drag. ``resolved_sw`` is the
+    ``engine.spaceweather.ResolvedSpaceWeather`` of NRLMSISE-00, ``table``
+    the ``(name, path, rows)`` of a tabular atmosphere; else None."""
+    record = build_journal.record
+    weather = scenario.space_weather
+    record(wind_model, "planetPosInMsg", central_link, build_journal.ENGINE_DEFAULT,
+           "engine.service: the central body's SPICE state")
+    record(wind_model, "useSpiceOmegaFlag", bool(wind_model.getUseSpiceOmegaFlag()), build_journal.BASILISK_DEFAULT,
+           "zeroWindModel: the atmosphere turns with the planet's SPICE rate")
+    if sw_module is not None:
+        paths = ["space_weather.source", "space_weather.forecast_percentile"]
+        if weather.source == "local_file":
+            paths.insert(1, "space_weather.local_file_path")
+        if weather.msfc_file_path:
+            paths.append("space_weather.msfc_file_path")
+        record(sw_module, "loadSpaceWeatherFile", str(resolved_sw.path), build_journal.FIELD,
+               ", ".join(paths) + f" (the CSV that engine.spaceweather.resolve_for makes from "
+               f"{Path(resolved_sw.data_file).name}; the parameter space_weather.msfc_repeat_months)")
+        record(sw_module, "epochInMsg", "gravBodyFactory.epochMsg", build_journal.FIELD,
+               "epoch_utc (the epoch message of gravBodyFactory.createSpiceInterface)")
+        record(atmo_module, "epochInMsg", "gravBodyFactory.epochMsg", build_journal.FIELD,
+               "epoch_utc (the epoch message of gravBodyFactory.createSpiceInterface)")
+        record(atmo_module, "swDataInMsgs", [f"{sw_module.ModelTag}.swDataOutMsgs[{k}]" for k in range(23)],
+               build_journal.ENGINE_DEFAULT, "engine.service: the 23 space-weather messages that msisAtmosphere reads")
+    if table is not None:
+        name, path, rows = table
+        record(atmo_module, "planetRadius", atmo_module.planetRadius, build_journal.ENGINE_DEFAULT,
+               "spacemissionstudio.constants.EARTH_EQUATORIAL_RADIUS_M (altitudes above the equator, as MSIS)",
+               unit="m")
+        for attribute, unit in (("altList", "m"), ("rhoList", "kg/m^3"), ("tempList", "K")):
+            # The rows are not copied (as the gravity coefficients): the entry gives the file.
+            record(atmo_module, attribute, Path(path).name, build_journal.FIELD,
+                   f"space_weather.atmosphere_table ({name}: {rows} rows, engine.atmosphere_tables.load)", unit=unit)
+    elif sw_module is None:
+        detail = "simSetPlanetEnvironment.exponentialAtmosphere: earth"
+        record(atmo_module, "planetRadius", atmo_module.planetRadius, build_journal.BASILISK_DEFAULT, detail, unit="m")
+        record(atmo_module, "baseDensity", atmo_module.baseDensity, build_journal.BASILISK_DEFAULT, detail,
+               unit="kg/m^3")
+        record(atmo_module, "scaleHeight", atmo_module.scaleHeight, build_journal.BASILISK_DEFAULT, detail, unit="m")
+    else:
+        record(atmo_module, "planetRadius", atmo_module.planetRadius, build_journal.BASILISK_DEFAULT,
+               "msisAtmosphere", unit="m")
+    record(atmo_module, "planetPosInMsg", central_link, build_journal.ENGINE_DEFAULT,
+           "engine.service: the central body's SPICE state")
+    for attribute in ("envMinReach", "envMaxReach"):
+        record(atmo_module, attribute, getattr(atmo_module, attribute), build_journal.BASILISK_DEFAULT,
+               "AtmosphereBase (-1: no limit)", unit="m")
+
+
+def _journal_drag(drag_effector, index: int, sc_config, density_link: str, wind_link: str) -> None:
+    """Record in the build journal the drag effector of the ``index``-th
+    spacecraft: its facets, or its cannonball area and coefficient, and
+    the density and wind it reads."""
+    record = build_journal.record
+    at = f"spacecraft[{index}]"
+    facets = sc_config.facets
+    if facets:
+        def each(name: str) -> str:
+            return ", ".join(f"{at}.facets[{k}].{name}" for k in range(len(facets)))
+
+        record(drag_effector, "scGeometry.facetAreas", [float(facet.area_m2) for facet in facets],
+               build_journal.FIELD, each("area_m2"), unit="m^2")
+        record(drag_effector, "scGeometry.facetCoeffs", [float(facet.drag_coeff) for facet in facets],
+               build_journal.FIELD, each("drag_coeff"))
+        record(drag_effector, "scGeometry.facetNormals_B", [[float(v) for v in _unit_vector(facet.normal_b)] for facet in facets],
+               build_journal.FIELD, each("normal_b") + " (each a unit vector)")
+        record(drag_effector, "scGeometry.facetLocations_B", [[float(v) for v in facet.location_b] for facet in facets],
+               build_journal.FIELD, each("location_b"), unit="m")
+    else:
+        record(drag_effector, "coreParams.projectedArea", sc_config.drag_area_m2, build_journal.FIELD,
+               f"{at}.drag_area_m2", unit="m^2")
+        record(drag_effector, "coreParams.dragCoeff", sc_config.drag_coeff, build_journal.FIELD, f"{at}.drag_coeff")
+        record(drag_effector, "coreParams.comOffset", [float(v) for v in np.ravel(drag_effector.coreParams.comOffset)],
+               build_journal.BASILISK_DEFAULT, "dragDynamicEffector: the force acts at the centre of mass", unit="m")
+    record(drag_effector, "atmoDensInMsg", density_link, build_journal.FIELD,
+           "space_weather.atmosphere_model (at the geodetic altitude, engine.geodetic_atmosphere)")
+    record(drag_effector, "windVelInMsg", wind_link, build_journal.ENGINE_DEFAULT,
+           "engine.service: zeroWind, the air turns with the planet")
+
+
+def _journal_srp(srp_effector, index: int, sc_config, sun_link: str, eclipse_link: str | None) -> None:
+    """Record in the build journal the radiation-pressure effector of the
+    ``index``-th spacecraft: its facets, or its cannonball area and
+    coefficient, the solar flux and the Sun and shadow it reads."""
+    from Basilisk.architecture import astroConstants
+
+    record = build_journal.record
+    at = f"spacecraft[{index}]"
+    facets = sc_config.facets
+    if facets:
+        def each(name: str) -> str:
+            return ", ".join(f"{at}.facets[{k}].{name}" for k in range(len(facets)))
+
+        record(srp_effector, "numFacets", len(facets), build_journal.FIELD, f"{at}.facets (their count)")
+        record(srp_effector, "numArticulatedFacets", 0, build_journal.ENGINE_DEFAULT,
+               "engine.service: fixed facets, no articulation")
+        record(srp_effector, "scGeometry.facetAreaList", [float(facet.area_m2) for facet in facets],
+               build_journal.FIELD, each("area_m2"), unit="m^2")
+        record(srp_effector, "scGeometry.facetDcm_F0BList", [np.eye(3).tolist() for _ in facets],
+               build_journal.ENGINE_DEFAULT, "engine.service: each facet frame is the body frame")
+        record(srp_effector, "scGeometry.facetNHat_FList", [[float(v) for v in _unit_vector(facet.normal_b)] for facet in facets],
+               build_journal.FIELD, each("normal_b") + " (each a unit vector)")
+        record(srp_effector, "scGeometry.facetRotHat_FList", [[0.0, 0.0, 0.0] for _ in facets],
+               build_journal.ENGINE_DEFAULT, "engine.service: no rotation axis (fixed facets)")
+        record(srp_effector, "scGeometry.facetR_CopB_BList", [[float(v) for v in facet.location_b] for facet in facets],
+               build_journal.FIELD, each("location_b"), unit="m")
+        record(srp_effector, "scGeometry.facetDiffuseCoeffList", [float(facet.diffuse_coeff) for facet in facets],
+               build_journal.FIELD, each("diffuse_coeff"))
+        record(srp_effector, "scGeometry.facetSpecularCoeffList", [float(facet.specular_coeff) for facet in facets],
+               build_journal.FIELD, each("specular_coeff"))
+        record(srp_effector, "sunInMsg", sun_link, build_journal.ENGINE_DEFAULT, "engine.service: the Sun's SPICE state")
+        model = "facetSRPDynamicEffector"
+    else:
+        record(srp_effector, "area", sc_config.srp_area_m2, build_journal.FIELD, f"{at}.srp_area_m2", unit="m^2")
+        record(srp_effector, "coefficientReflection", sc_config.srp_coeff, build_journal.FIELD, f"{at}.srp_coeff")
+        record(srp_effector, "useCannonballModel", True, build_journal.BASILISK_DEFAULT,
+               "radiationPressure: the build does not call setUseCannonballModel")
+        record(srp_effector, "sunEphmInMsg", sun_link, build_journal.ENGINE_DEFAULT,
+               "engine.service: the Sun's SPICE state")
+        model = "radiationPressure"
+    # Not settable: Basilisk's constant at 1 AU, scaled by the square of the Sun's distance.
+    record(srp_effector, "SOLAR_FLUX_EARTH", float(astroConstants.SOLAR_FLUX_EARTH), build_journal.BASILISK_DEFAULT,
+           f"astroConstants, at 1 AU, times (1 AU / r_Sun)^2 ({model}, not settable)", unit="W/m^2")
+    if eclipse_link is not None:
+        record(srp_effector, "sunEclipseInMsg", eclipse_link, build_journal.ENGINE_DEFAULT,
+               "engine.service: the spacecraft's shadow (dynamics.shadowing_bodies)")
+
+
+def _journal_drag_inputs(atmo_module, wind_model, proxy, sc_object, index: int, drag_index: int) -> None:
+    """Record in the build journal the spacecraft that the build added to
+    the shared atmosphere and wind models, as their ``drag_index``-th."""
+    detail = f"spacecraft[{index}].enable_drag"
+    build_journal.record(atmo_module, f"scStateInMsgs[{drag_index}]", f"{proxy.ModelTag}.scStateOutMsg",
+                         build_journal.FIELD, f"{detail} (the state at the WGS-84 geodetic altitude and latitude, "
+                         "engine.geodetic_atmosphere)")
+    build_journal.record(wind_model, f"scStateInMsgs[{drag_index}]", f"{sc_object.ModelTag}.scStateOutMsg",
+                         build_journal.FIELD, detail)
+
+
+def _journal_magnetic_field(field_model, central_link: str) -> None:
+    """Record in the build journal what ``fsw.build_magnetic_field_wmm``
+    set on the shared WMM model. The build makes it when a spacecraft has
+    a magnetometer, magnetic momentum management or a residual dipole."""
+    record = build_journal.record
+    path = str(field_model.wmmDataFullPath)
+    model_epoch = environment_models.wmm_model_epoch(path)  # [yr]
+    record(field_model, "configureWMMFile", path, build_journal.ENGINE_DEFAULT,
+           f"engine.kernels: Basilisk's support file {Path(path).name} (model epoch {model_epoch})")
+    record(field_model, "planetRadius", field_model.planetRadius, build_journal.ENGINE_DEFAULT,
+           "engine.fsw.build_magnetic_field_wmm: the radEquator of the Earth's gravity body", unit="m")
+    record(field_model, "planetPosInMsg", central_link, build_journal.ENGINE_DEFAULT,
+           "engine.service: the Earth's SPICE state")
+    record(field_model, "epochInMsg", "gravBodyFactory.epochMsg", build_journal.FIELD,
+           "epoch_utc (the field at the run's date, not Basilisk's 2019-01-01)")
+    for attribute in ("envMinReach", "envMaxReach"):
+        record(field_model, attribute, getattr(field_model, attribute), build_journal.BASILISK_DEFAULT,
+               "MagneticFieldBase (-1: no limit)", unit="m")
+
+
 def _osculating_elements(mu: float, r_bn_n: np.ndarray, v_bn_n: np.ndarray,
                          first_sample_index: int = 0) -> dict[str, np.ndarray]:
     """Osculating classical orbital elements (a [m], e [-], i/raan/argp/
@@ -948,6 +1155,8 @@ class SimulationService:
 
         spice_time_string = time_system.utc_iso_to_spice_string(scenario.epoch_utc)
         self.spice_object = kernels.build_spice_interface(grav_factory, spice_time_string, epoch_in_msg=True)
+        if build_journal.enabled():
+            _journal_spice(self.spice_object, grav_factory.gravBodies, spice_time_string)
         for status in kernels.cached_statuses(kernels.DEFAULT_KERNELS):
             self._data_files[f"spice:{status.filename}"] = dependencies.file_record(status.path)
         if small_body is not None:
@@ -958,6 +1167,9 @@ class SimulationService:
                     "it in Reference data, or run 'spacemissionstudio small-bodies --fetch'")
             spk_path = Path(installed_spk.path)
             self.spice_object.loadSpiceKernel(spk_path.name, str(spk_path.parent) + os.sep)
+            # A method that loads: each call is one more entry, and all of them hold.
+            build_journal.record(self.spice_object, "loadSpiceKernel", [spk_path.name], build_journal.FIELD,
+                                 "gravity.central_body (the SPK of engine.small_bodies)")
             self._data_files[f"spice:{spk_path.name}"] = dependencies.installed_file_record(
                 installed_spk.path, installed_spk.sha256, source=installed_spk.source)
         # Earth-fixed frame: ITRF93 from the IERS-based NAIF Earth PCKs when
@@ -983,6 +1195,10 @@ class SimulationService:
                 self._earth_orientation_span = (start_utc, earth_orientation.covered_until(eop_kernels, start_utc))
                 self.earth_frame = earth_orientation.EARTH_FIXED_FRAME
                 self.spice_object.planetFrames = [self.earth_frame if name == "earth" else "" for name in body_names]
+                if build_journal.enabled():
+                    build_journal.record(self.spice_object, "loadSpiceKernel", [Path(eop.path).name for eop in eop_kernels],
+                                         build_journal.ENGINE_DEFAULT, "engine.earth_orientation: the installed IERS "
+                                         "Earth PCKs that cover the run (combined file first)")
             if installed_eop and not eop_kernels:
                 self._earth_orientation_notes = [Finding(
                     f"Earth orientation: IAU rotation model; the installed IERS files cover "
@@ -1019,7 +1235,18 @@ class SimulationService:
         # `gravFactory.spiceObject.zeroBase = 'Earth'` (SPICE body-name
         # lookup is case-insensitive, so the lowercase
         # gravity.central_body value used here resolves the same way).
+        if build_journal.enabled():
+            if self.earth_frame == earth_orientation.EARTH_FIXED_FRAME:
+                build_journal.record(self.spice_object, "planetFrames", list(self.spice_object.planetFrames),
+                                     build_journal.ENGINE_DEFAULT, f"engine.earth_orientation: {self.earth_frame} for "
+                                     "the Earth, from the IERS files that cover the run; \"\" keeps a body's frame")
+            else:
+                build_journal.record(self.spice_object, "planetFrames", list(self.spice_object.planetFrames),
+                                     build_journal.BASILISK_DEFAULT, "simIncludeGravBody.gravBodyFactory: the IAU frame "
+                                     "of each body")
         self.spice_object.zeroBase = gravity.central_body
+        build_journal.record(self.spice_object, "zeroBase", gravity.central_body, build_journal.FIELD,
+                             "gravity.central_body (each SPICE state relative to the central body)")
         self.scSim.AddModelToTask(dyn_task_name, self.spice_object, 500)
         # The gravity model reads the planet orientation at mid-step, not
         # Basilisk's linear extrapolation of it (engine.planet_rotation).
@@ -1032,6 +1259,11 @@ class SimulationService:
                 build_journal.record(gravity_field.body_tag(name), "planetBodyInMsg",
                                      f"{orientation.ModelTag}.planetOutMsg", build_journal.ENGINE_DEFAULT,
                                      f"engine.planet_rotation: the SPICE state of {name!r} at mid-step")
+                build_journal.record(orientation, "planetInMsg", _spice_link(body_names, name),
+                                     build_journal.ENGINE_DEFAULT, f"engine.planet_rotation: the SPICE state of {name!r}")
+                build_journal.record(orientation, "shift_s", orientation.shift_s, build_journal.FIELD,
+                                     "sim_settings.dynamics_task_rate_s (minus half the step: the orientation at "
+                                     "mid-step)", unit="s")
 
         # -- Phase 2 shared (scenario-level) infrastructure, built once before
         # the per-spacecraft loop below: the "sun" SPICE ephemeris message
@@ -1122,6 +1354,8 @@ class SimulationService:
                 epoch_in_msg=grav_factory.epochMsg,
             )
             self._data_files["magnetic_field"] = dependencies.file_record(kernels.cached_path(DataFile.MagneticFieldData.WMM))
+            if build_journal.enabled():
+                _journal_magnetic_field(self._mag_field_model, _spice_link(body_names, gravity.central_body))
             self._model_warnings.extend(environment_models.wmm_validity_warnings(
                 scenario.epoch_utc, sim_settings.duration_days, kernels.cached_path(DataFile.MagneticFieldData.WMM)))
 
@@ -1194,6 +1428,9 @@ class SimulationService:
                 own.addPlanetToModel(self._planet_state_out_msgs[name])
                 self.scSim.AddModelToTask(dyn_task_name, own, 370)
                 self._own_eclipses.append(own)
+            if build_journal.enabled():
+                _journal_eclipse(self._eclipse_object, self._own_eclipses, occulter_names, own_names, shadow_model,
+                                 body_names, gravity, small_body)
 
         # Phase 4: atmospheric drag (schema.scenario.SpacecraftConfig.enable_drag)
         # -- built once, shared by every spacecraft that enables it. Ported
@@ -1210,6 +1447,7 @@ class SimulationService:
         needs_drag = any(sc.enable_drag for sc in scenario.spacecraft)
         atmo_module = None
         wind_model = None
+        sw_module = resolved_sw = atmosphere_table = None  # for the build journal
         self.atmosphere_module = None  # the atmosphere drag reads, after build (its envOutMsgs: one per drag spacecraft)
         if needs_drag:
             if gravity.central_body != "earth":
@@ -1306,6 +1544,7 @@ class SimulationService:
                         "to fetch Basilisk's support data") from exc
                 self._data_files["atmosphere_table"] = dependencies.file_record(table_path)
                 altitudes_m, densities, temperatures = atmosphere_tables.load(table_name, table_path)
+                atmosphere_table = (table_name, table_path, len(altitudes_m))
                 atmo_module = tabularAtmosphere.TabularAtmosphere()
                 atmo_module.ModelTag = "tabularAtmosphere"
                 # Altitudes above the equatorial radius, as MSIS's (AtmosphereBase's own default is 0)
@@ -1321,6 +1560,9 @@ class SimulationService:
                 )
 
         self.atmosphere_module = atmo_module
+        if atmo_module is not None and build_journal.enabled():
+            _journal_atmosphere(scenario, atmo_module, wind_model, sw_module, resolved_sw, atmosphere_table,
+                                _spice_link(body_names, gravity.central_body))
         if atmo_module is not None and self.density_scale_requested:
             from . import density_scale
 
@@ -1391,6 +1633,7 @@ class SimulationService:
             # changes nothing for every pre-existing power/station_keeping/
             # enable_srp use of sc_eclipse_out_msg below.
             sc_eclipse_out_msg = None
+            eclipse_link = None  # the journal's name of sc_eclipse_out_msg
             needs_eclipse_for_this_sc = (
                 sc_config.power is not None or sc_config.station_keeping is not None or sc_config.enable_srp
                 or any(sensor.kind in ("thermal", "coarse_sun_sensor") for sensor in sc_config.sensors)
@@ -1398,6 +1641,7 @@ class SimulationService:
             if (needs_eclipse_for_this_sc or self._record_eclipses) and self._eclipse_object is not None:
                 self._eclipse_object.addSpacecraftToModel(sc_object.scStateOutMsg)
                 sc_eclipse_out_msg = self._eclipse_object.eclipseOutMsgs[eclipse_index]
+                eclipse_link = f"eclipse.eclipseOutMsgs[{eclipse_index}]"
                 if self._own_eclipses:  # dynamics.shadowing_bodies: every body's shadow, combined
                     combined = shadows.CombinedEclipse(f"combinedEclipse_{sc_config.name}")
                     combined.add(sc_eclipse_out_msg)
@@ -1407,6 +1651,10 @@ class SimulationService:
                     self.scSim.AddModelToTask(dyn_task_name, combined, shadows.PRIORITY)
                     self._combined_eclipses.append(combined)
                     sc_eclipse_out_msg = combined.eclipseOutMsg
+                    eclipse_link = f"{combined.ModelTag}.eclipseOutMsg"
+                if build_journal.enabled():
+                    shadows.journal_spacecraft(self._eclipse_object, self._own_eclipses,
+                                               combined if self._own_eclipses else None, sc_object, eclipse_index)
                 eclipse_index += 1
                 handle.eclipse_out_msg = sc_eclipse_out_msg
                 handle.eclipse_recorder = self._record(sc_eclipse_out_msg)
@@ -1594,6 +1842,12 @@ class SimulationService:
                     handle.density_recorder = self._record(density_msg)
                     self.scSim.AddModelToTask(dyn_task_name, handle.density_recorder)
                 drag_effector.windVelInMsg.subscribeTo(wind_model.envOutMsgs[drag_index])
+                if build_journal.enabled():
+                    density_link = (f"{self.density_scale.ModelTag}.atmoOutMsgs[{drag_index}]"
+                                    if self.density_scale is not None else f"{atmo_module.ModelTag}.envOutMsgs[{drag_index}]")
+                    _journal_drag(drag_effector, sc_index, sc_config, density_link,
+                                  f"{wind_model.ModelTag}.envOutMsgs[{drag_index}]")
+                    _journal_drag_inputs(atmo_module, wind_model, proxy, sc_object, sc_index, drag_index)
                 drag_index += 1
                 self.scSim.AddModelToTask(dyn_task_name, drag_effector, 100)
 
@@ -1629,6 +1883,8 @@ class SimulationService:
                 handle.srp_effector = srp_effector  # engine.monte_carlo disperses its coefficient
                 if sc_eclipse_out_msg is not None:
                     srp_effector.sunEclipseInMsg.subscribeTo(sc_eclipse_out_msg)
+                if build_journal.enabled():
+                    _journal_srp(srp_effector, sc_index, sc_config, _spice_link(body_names, "sun"), eclipse_link)
                 self.scSim.AddModelToTask(dyn_task_name, srp_effector, 100)
 
             # -- gravity gradient torque (schema.scenario.SpacecraftConfig
@@ -1679,6 +1935,11 @@ class SimulationService:
                     env_index = len(self._mag_field_model.scStateInMsgs)
                     self._mag_field_model.addSpacecraftToModel(sc_object.scStateOutMsg)
                     field_msg = self._mag_field_model.envOutMsgs[env_index]
+                    if build_journal.enabled():
+                        build_journal.record(self._mag_field_model, f"scStateInMsgs[{env_index}]",
+                                             f"{sc_config.name}.scStateOutMsg", build_journal.FIELD,
+                                             f"spacecraft[{sc_index}].model_analyses.residual_dipole_a_m2 (the "
+                                             "disturbance torque of the residual dipole)")
                 handle.disturbance_recorder = disturbance_recorder.DisturbanceRecorder(
                     f"{sc_config.name}Disturbances", sc_object, mu, central_body_state_out_msg,
                     handle.drag_effector, handle.srp_effector, field_msg,
