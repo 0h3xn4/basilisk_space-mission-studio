@@ -93,6 +93,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from operator import itemgetter
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup, QBrush, QColor, QFontMetrics, QKeySequence, QPainter, QPainterPath, QPen
@@ -143,9 +144,9 @@ def module_rows(record: dict | None) -> list[tuple[str, ...]]:
 
 
 _SORT_KEYS = {  # the value a header click sorts a column by: numbers by value, texts as shown
-    ORDER: lambda m: m["index"], SPACECRAFT: pipeline_export.owner_text, CLASS: lambda m: m["class"] or "-",
-    TAG: lambda m: m["tag"], TASK: lambda m: m["task"],
-    RATE: lambda m: -1.0 if m["rate_hz"] is None else float(m["rate_hz"]), PRIORITY: lambda m: m["priority"]}
+    ORDER: itemgetter("index"), SPACECRAFT: pipeline_export.owner_text, CLASS: lambda m: m["class"] or "-",
+    TAG: itemgetter("tag"), TASK: itemgetter("task"),
+    RATE: lambda m: -1.0 if m["rate_hz"] is None else float(m["rate_hz"]), PRIORITY: itemgetter("priority")}
 
 
 class _ModuleRows(LazyRows):
@@ -171,7 +172,11 @@ class _ModuleRows(LazyRows):
         key = _SORT_KEYS.get(column)
         if key is None:
             return
-        values = [key(module) for module in self.modules]
+        values = list(map(key, self.modules))  # itemgetter where it can: 20,000 modules in a few ms
+        if column == ORDER and all(a < b for a, b in zip(values, values[1:])):
+            # A record is in execution order (pipeline_export.in_order): the order needs no sort.
+            self.order = list(range(len(values)))[::-1] if descending else list(range(len(values)))
+            return
         self.order = sorted(range(len(values)), key=values.__getitem__, reverse=descending)
 
 
@@ -755,6 +760,7 @@ class ModuleInspector(QWidget):
         top = QHBoxLayout()
         top.setSpacing(SPACE["sm"])
         self.tag_label = set_role(QLabel(""), role="section-title")
+        self.tag_label.setFont(theme.mono_font("body", "semibold"))
         self.tag_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         top.addWidget(self.tag_label, 1)
         self.close_button = set_role(QPushButton(""), variant="ghost")
@@ -787,10 +793,9 @@ class ModuleInspector(QWidget):
         """Show ``module`` of the ``pipeline.json`` record ``record``."""
         self.module = module
         self.tag_label.setText(module["tag"])
-        self.tag_label.setFont(theme.mono_font("body", "semibold"))
         self.class_label.setText(f"{module['class'] or 'Unknown class'} · {pipeline_export.owner_text(module)}")
         set_off_reason(self.model_page_button, model_page_of(module) is not None, NO_MODEL_PAGE)
-        self.facts.set_rows(module_facts(module))
+        self.facts.update_values(module_facts(module))  # the same nine rows: only their values change
         parameters = parameter_rows(record, module)
         if parameters:
             self.parameters.set_table(PARAMETER_HEADERS, [Row(cells, tooltips={1: cells[1], 4: cells[4]})
@@ -1172,5 +1177,11 @@ class PipelineView(QWidget):
             modules = [m for m, text in zip(modules, self._haystacks, strict=True) if needle in text]
         header = self.table.view.horizontalHeader()
         column, order = header.sortIndicatorSection(), header.sortIndicatorOrder()
-        self.table.set_table(HEADERS, _ModuleRows(modules), numeric=_NUMERIC, stretch=TAG, code=_CODE)
-        self.table.sort_by(column if 0 <= column < len(HEADERS) else ORDER, order)
+        if not 0 <= column < len(HEADERS):
+            column, order = ORDER, Qt.SortOrder.AscendingOrder
+        # Sorted before the table gets them: one model reset and one repaint, not two (design rule 6).
+        rows = _ModuleRows(modules)
+        rows.sort(column, order == Qt.SortOrder.DescendingOrder)
+        self.table.set_table(HEADERS, rows, numeric=_NUMERIC, stretch=TAG, code=_CODE)
+        if (header.sortIndicatorSection(), header.sortIndicatorOrder()) != (column, order):
+            self.table.sort_by(column, order)
