@@ -87,8 +87,8 @@ from ..config import models as model_registry, registry
 from ..schema.scenario import ALBEDO_MAPS, OrbitIC, Scenario, import_records, preset_records, value_mark_records
 from . import (atmosphere_tables, build_journal, data_handling, disturbance_recorder, earth_orientation, effective_config, environment_models, formation_control, frames, fsw,
                gaseous_attenuation, geodesy, geodetic_atmosphere, gravity_field, kernels, landmark_navigation, lineage, link_budget, long_run,
-               optical_navigation, orbit_maintenance, pipeline, planet_rotation, polyhedron, roe_formation, shadows,
-               small_bodies, solar_arrays, solar_degradation, time_system, tle)
+               optical_navigation, orbit_maintenance, pipeline, planet_rotation, polyhedron, roe_formation, seeds,
+               shadows, small_bodies, solar_arrays, solar_degradation, time_system, tle)
 from .findings import Finding
 from .mean_elements import cl_mean_osc_map
 from .results import ResultSet, RunProvenance, TimeSeries, conservation_drift_warnings
@@ -1672,6 +1672,7 @@ class SimulationService:
         sc_objects_in_order: list = []
         eclipse_index = 0  # only incremented for spacecraft added to the eclipse model (all of them when the Sun is tracked)
         drag_index = 0  # only incremented for spacecraft that actually have enable_drag
+        eclipse_links: dict[str, str | None] = {}  # the journal's name of each spacecraft's shadow, by name
 
         for sc_index, sc_config in enumerate(scenario.spacecraft):
             sc_object = spacecraft.Spacecraft()
@@ -1759,6 +1760,7 @@ class SimulationService:
                                                combined if self._own_eclipses else None, sc_object, eclipse_index)
                 eclipse_index += 1
                 handle.eclipse_out_msg = sc_eclipse_out_msg
+                eclipse_links[sc_config.name] = eclipse_link
                 handle.eclipse_recorder = self._record(sc_eclipse_out_msg)
                 self.scSim.AddModelToTask(dyn_task_name, handle.eclipse_recorder)
 
@@ -1767,6 +1769,11 @@ class SimulationService:
             # directly, not simpleNav -- see engine.fsw.attach_sensors), so
             # they're attached regardless of whether attitude control is on.
             sensor_models: dict = {}  # {name: module} of the sun sensors and magnetometers (attach_sensors)
+            sensor_links = None  # the journal's names of the sensors' inputs (only with the journal on)
+            if build_journal.enabled():
+                sensor_links = {"eclipse": eclipse_link, "planet": _spice_link(body_names, gravity.central_body)}
+                if "sun" in body_names:
+                    sensor_links["sun"] = _spice_link(body_names, "sun")
             if sc_config.sensors:
                 thermal_models: list = []
                 self._sensor_thermal_models.append((sc_object, thermal_models))
@@ -1776,7 +1783,9 @@ class SimulationService:
                     self._data_files["albedo_map"] = dependencies.file_record(albedo_map)
                     handle.albedo_msgs = fsw.build_albedo(
                         self.scSim, dyn_task_name, sc_config.name, sc_object, css_configs, self._sun_state_out_msg,
-                        central_body_state_out_msg, str(albedo_map))
+                        central_body_state_out_msg, str(albedo_map), sc_index=sc_index,
+                        indices=_indices(sc_config.sensors, "coarse_sun_sensor") if sensor_links else None,
+                        links=sensor_links)
                     for css_name, albedo_msg in handle.albedo_msgs.items():
                         handle.albedo_recorders[css_name] = self._record(albedo_msg)
                         self.scSim.AddModelToTask(dyn_task_name, handle.albedo_recorders[css_name])
@@ -1787,7 +1796,7 @@ class SimulationService:
                         sun_eclipse_in_msg=sc_eclipse_out_msg,
                         solar_flux_w_m2=environment_models.solar_flux_w_m2(scenario.epoch_utc),
                         thermal_models=thermal_models, albedo_msgs=handle.albedo_msgs,
-                        sensor_models=sensor_models,
+                        sensor_models=sensor_models, sc_index=sc_index, links=sensor_links,
                     )
                 except fsw.FswError as exc:
                     raise SimulationServiceError(str(exc)) from exc
@@ -1874,7 +1883,7 @@ class SimulationService:
                 handle.station_keeping_controller = orbit_maintenance.build_station_keeping(
                     self.scSim, dyn_task_name, sc_config.name, sc_object, mu, central_body.radEquator,
                     sc_config.dry_mass_kg, sc_config.station_keeping, eclipse_out_msg=sc_eclipse_out_msg,
-                    scenario=scenario,
+                    scenario=scenario, sc_index=sc_index, links={"eclipse": eclipse_link},
                 )
 
             # GEO east-west/north-south station-keeping
@@ -1886,7 +1895,8 @@ class SimulationService:
                 handle.geo_station_keeping_controller = build_geo_station_keeping(
                     self.scSim, dyn_task_name, sc_config.name, sc_object, mu, central_body.radEquator,
                     sc_config.dry_mass_kg, sc_config.geo_station_keeping, central_body_state_out_msg,
-                    scenario=scenario,
+                    scenario=scenario, sc_index=sc_index,
+                    links={"planet": _spice_link(body_names, gravity.central_body)},
                 )
 
             # -- Phase 5: continuous constant-frame thrust
@@ -1898,7 +1908,7 @@ class SimulationService:
             if sc_config.constant_thrust is not None:
                 handle.constant_thrust_controller = orbit_maintenance.build_constant_thrust(
                     self.scSim, dyn_task_name, sc_config.name, sc_object,
-                    sc_config.dry_mass_kg, sc_config.constant_thrust,
+                    sc_config.dry_mass_kg, sc_config.constant_thrust, sc_index=sc_index,
                 )
 
             # -- Phase 4: atmospheric drag (schema.scenario.SpacecraftConfig
@@ -2143,8 +2153,10 @@ class SimulationService:
 
                 rw_actuators = [a for a in sc_config.actuators if a.kind == "reaction_wheel"]
                 if rw_actuators:
+                    rw_indices = _indices(sc_config.actuators, "reaction_wheel") if fsw_links is not None else None
                     rw_factory, rw_state_effector, rw_config_msg = fsw.build_reaction_wheels(
-                        self.scSim, dyn_task_name, sc_config.name, sc_object, rw_actuators
+                        self.scSim, dyn_task_name, sc_config.name, sc_object, rw_actuators, sc_index=sc_index,
+                        indices=rw_indices,
                     )
                     self._device_parameters.update(effective_config.factory_devices(
                         rw_factory.rwList, rw_actuators, f"spacecraft[{sc_config.name}].actuators",
@@ -2172,7 +2184,8 @@ class SimulationService:
                     # since rwOutMsgs is indexed by THAT creation order --
                     # see build_reaction_wheel_motor_thermal's own docstring.
                     rw_thermal_out_msgs = fsw.build_reaction_wheel_motor_thermal(
-                        self.scSim, dyn_task_name, sc_config.name, rw_state_effector, rw_actuators
+                        self.scSim, dyn_task_name, sc_config.name, rw_state_effector, rw_actuators,
+                        sc_index=sc_index, indices=rw_indices,
                     )
                     for actuator_name, temp_msg in rw_thermal_out_msgs.items():
                         handle.rw_motor_thermal_recorders[actuator_name] = self._record(temp_msg)
@@ -2188,8 +2201,10 @@ class SimulationService:
                     # momentum_dumping is set.
                     if sc_config.momentum_dumping is not None:
                         desat_thruster_actuators = [a for a in sc_config.actuators if a.kind == "thruster"]
+                        thruster_indices = _indices(sc_config.actuators, "thruster") if fsw_links is not None else None
                         desat_factory, desat_thruster_effector, desat_thr_config_msg = fsw.build_thrusters(
-                            self.scSim, dyn_task_name, f"{sc_config.name}_desat", sc_object, desat_thruster_actuators
+                            self.scSim, dyn_task_name, f"{sc_config.name}_desat", sc_object, desat_thruster_actuators,
+                            sc_index=sc_index, indices=thruster_indices,
                         )
                         self._device_parameters.update(effective_config.factory_devices(
                             desat_factory.thrusterList, desat_thruster_actuators,
@@ -2207,7 +2222,7 @@ class SimulationService:
                         if sc_config.fuel_tank is not None:
                             fuel_tank_effector = fsw.build_fuel_tank(
                                 self.scSim, dyn_task_name, sc_config.name, sc_object, desat_thruster_effector,
-                                sc_config.fuel_tank, models=handle.fuel_tank_models,
+                                sc_config.fuel_tank, models=handle.fuel_tank_models, sc_index=sc_index,
                             )
                             handle.fuel_tank_effector = fuel_tank_effector
                             handle.fuel_tank_recorder = self._record(fuel_tank_effector.fuelTankOutMsg)
@@ -2222,11 +2237,14 @@ class SimulationService:
                     # this is set.
                     if sc_config.magnetic_momentum_management is not None:
                         mtb_actuators = [a for a in sc_config.actuators if a.kind == "magnetic_torque_rod"]
+                        rod_indices = (_indices(sc_config.actuators, "magnetic_torque_rod") if fsw_links is not None
+                                       else None)
                         mtb_effector, mtb_management = fsw.build_mtb_desaturation(
                             self.scSim, dyn_task_name, sc_config.name, sc_object, mtb_actuators,
                             rw_motor_torque_mod, rw_config_msg, rw_state_effector, self._mag_field_model,
                             sc_config.magnetic_momentum_management, sensor_configs=sc_config.sensors,
                             sensor_models=sensor_models, seed_links=self._seed_links, sc_index=sc_index,
+                            indices=rod_indices,
                         )
                         handle.num_mtb = len(mtb_actuators)
                         handle.mtb_dipole_recorder = self._record(mtb_management.mtbCmdOutMsg)
@@ -2247,8 +2265,10 @@ class SimulationService:
                             self.scSim, dyn_task_name, sc_config.name, guid_msg, veh_config_msg,
                             sc_config.control_params, inertia_kg_m2=fsw_inertia, sc_index=sc_index, links=fsw_links,
                         )
+                        thruster_indices = _indices(sc_config.actuators, "thruster") if fsw_links is not None else None
                         thr_factory, thruster_effector, thr_config_msg = fsw.build_thrusters(
-                            self.scSim, dyn_task_name, sc_config.name, sc_object, thruster_actuators
+                            self.scSim, dyn_task_name, sc_config.name, sc_object, thruster_actuators,
+                            sc_index=sc_index, indices=thruster_indices,
                         )
                         self._device_parameters.update(effective_config.factory_devices(
                             thr_factory.thrusterList, thruster_actuators, f"spacecraft[{sc_config.name}].actuators",
@@ -2264,7 +2284,7 @@ class SimulationService:
                         if sc_config.fuel_tank is not None:
                             fuel_tank_effector = fsw.build_fuel_tank(
                                 self.scSim, dyn_task_name, sc_config.name, sc_object, thruster_effector,
-                                sc_config.fuel_tank, models=handle.fuel_tank_models,
+                                sc_config.fuel_tank, models=handle.fuel_tank_models, sc_index=sc_index,
                             )
                             handle.fuel_tank_effector = fuel_tank_effector
                             handle.fuel_tank_recorder = self._record(fuel_tank_effector.fuelTankOutMsg)
@@ -2373,9 +2393,11 @@ class SimulationService:
         # guarantees phasing_keeping implies station_keeping on the same
         # spacecraft and that chief_spacecraft names a real spacecraft.
         spacecraft_by_name = {sc_config.name: sc_config for sc_config in scenario.spacecraft}
-        for sc_config in scenario.spacecraft:
+        index_by_name = {sc_config.name: index for index, sc_config in enumerate(scenario.spacecraft)}
+        for sc_index, sc_config in enumerate(scenario.spacecraft):
             if sc_config.phasing_keeping is None:
                 continue
+            follower_links = {"eclipse": eclipse_links.get(sc_config.name)}  # for the build journal
             chief_config = spacecraft_by_name[sc_config.phasing_keeping.chief_spacecraft]
             if chief_config.orbit.type != "classical_elements":
                 raise SimulationServiceError(
@@ -2394,7 +2416,8 @@ class SimulationService:
                     chief_semi_major_axis_km=chief_config.orbit.semi_major_axis_km,
                     config=sc_config.phasing_keeping,
                     chief_station_keeping_controller=chief_handle.station_keeping_controller,
-                    scenario=scenario,
+                    scenario=scenario, sc_index=sc_index, chief_index=index_by_name[chief_config.name],
+                    links=follower_links,
                 )
             else:
                 # Basilisk's own formationFlying laws (engine.formation_control);
@@ -2406,14 +2429,15 @@ class SimulationService:
                     follower_eclipse_out_msg=follower_handle.eclipse_out_msg,
                     chief_semi_major_axis_km=chief_config.orbit.semi_major_axis_km,
                     config=sc_config.phasing_keeping, central_radius_m=self.central_radius_m,
-                    j2=self.mean_elements_j2,
+                    j2=self.mean_elements_j2, sc_index=sc_index, chief_index=index_by_name[chief_config.name],
+                    links=follower_links,
                 )
 
         # ROE formations (engine.roe_formation): like phasing keeping, a pass
         # once every spacecraft exists. Scenario.validate() guarantees the
         # follower's station keeping, a near-circular inclined chief with
         # classical elements, and Earth with J2 (so mean_elements_j2 is set).
-        for sc_config in scenario.spacecraft:
+        for sc_index, sc_config in enumerate(scenario.spacecraft):
             if sc_config.roe_formation is None:
                 continue
             follower_handle = self._handles[sc_config.name]
@@ -2424,7 +2448,8 @@ class SimulationService:
                 follower_station_keeping_controller=follower_handle.station_keeping_controller,
                 follower_eclipse_out_msg=follower_handle.eclipse_out_msg,
                 config=sc_config.roe_formation, central_radius_m=self.central_radius_m,
-                j2=self.mean_elements_j2, scenario=scenario,
+                j2=self.mean_elements_j2, scenario=scenario, sc_index=sc_index,
+                links={"eclipse": eclipse_links.get(sc_config.name)},
             )
 
         # Optical navigation (engine.optical_navigation): a camera model,
@@ -2593,6 +2618,8 @@ class SimulationService:
         sim_settings = self.scenario.sim_settings
         self._rng_seeds = assign_rng_seeds(self.scSim, sim_settings.seed)
         link_seeds(self._seed_links, self._rng_seeds)  # after a Monte Carlo run's dispersed seeds too
+        if build_journal.enabled():
+            seeds.journal(self.scSim, self._rng_seeds, sim_settings.seed, self._seed_links)
         if self.live_feed is not None:  # after the seeds: the probe has none, and is not in the provenance
             from . import live_view
 

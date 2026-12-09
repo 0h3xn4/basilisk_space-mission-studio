@@ -139,10 +139,12 @@ Verification status: same as ``engine/service.py`` -- cannot be executed in
 this development sandbox (no Basilisk build here), written directly
 against the verified call sequences cited above.
 
-**Build journal.** The builders of navigation, guidance, control and
-momentum management record in the build journal
-(``engine.build_journal``) what they set on each module: the value, its
-source and its unit. A gain that the scenario does not give is
+**Build journal.** The builders of navigation, guidance, control,
+momentum management, the sensors and the actuators record in the build
+journal (``engine.build_journal``) what they set on each module: the
+value, its source and its unit. A device value of a Basilisk factory
+that the scenario does not give is ``BASILISK_DEFAULT``, read back from
+the device. A gain that the scenario does not give is
 ``ENGINE_DEFAULT``, and its detail names the inputs it comes from. The
 arguments ``sc_index``, ``indices`` and ``links`` of the builders are
 for the journal only: the spacecraft's place in the scenario, the place
@@ -323,7 +325,8 @@ def _wrap_with_att_tracking_error(scSim, task_name: str, tag: str, att_ref_out_m
 
 
 def build_albedo(scSim, task_name: str, tag: str, sc_object, css_sensor_configs: list, sun_state_out_msg,
-                 planet_state_msg, map_path: str) -> dict[str, object]:
+                 planet_state_msg, map_path: str, sc_index: int = 0, indices: list[int] | None = None,
+                 links: dict | None = None) -> dict[str, object]:
     """Basilisk's ``albedo`` module for one spacecraft: the sunlight the
     planet reflects onto each coarse sun sensor, from the planet's
     measured albedo map (``map_path``, a ``DataFile.AlbedoData`` file),
@@ -332,7 +335,12 @@ def build_albedo(scSim, task_name: str, tag: str, sc_object, css_sensor_configs:
     returns ``{sensor.name: albedo output message}``, for the sensors'
     ``albedoInMsg``. Added to ``task_name`` at the default priority: call
     it after the spacecraft is added and before the sensors, so it reads
-    this step's state and they read this step's albedo."""
+    this step's state and they read this step's albedo.
+
+    Build journal: ``indices`` gives each sensor's place in the
+    spacecraft's ``sensors``; ``links`` the names of the Sun's and the
+    planet's states (``"sun"``, ``"planet"``).
+    """
     module = albedo.Albedo()
     module.ModelTag = f"{tag}_albedo"
     module.spacecraftStateInMsg.subscribeTo(sc_object.scStateOutMsg)
@@ -347,6 +355,10 @@ def build_albedo(scSim, task_name: str, tag: str, sc_object, css_sensor_configs:
         config.r_IB_B = [0.0, 0.0, 0.0]  # [m] at the spacecraft's centre, as the CSS (r_PB_B default)
         module.addInstrumentConfig(config)
         out_msgs[sensor.name] = module.albOutMsgs[index]
+    if build_journal.enabled():
+        links = links or {}
+        _journal_albedo(module, css_sensor_configs, f"spacecraft[{sc_index}]", indices, sc_object, links,
+                        links.get("planet", ""), map_path)
     scSim.AddModelToTask(task_name, module)
     return out_msgs
 
@@ -918,7 +930,8 @@ def _coerce_rw_kwargs(params: dict) -> dict:
     return kwargs
 
 
-def build_reaction_wheels(scSim, task_name: str, tag: str, sc_object, actuator_configs: list):
+def build_reaction_wheels(scSim, task_name: str, tag: str, sc_object, actuator_configs: list, sc_index: int = 0,
+                          indices: list[int] | None = None):
     """Builds one reaction wheel per ``ActuatorConfig(kind="reaction_wheel")``
     entry via ``simIncludeRW.rwFactory()`` (see that module for every
     accepted ``params`` key -- ``gsHat_B`` is required by schema validation,
@@ -931,6 +944,9 @@ def build_reaction_wheels(scSim, task_name: str, tag: str, sc_object, actuator_c
     ``rwFactory.create()`` hard-rejects any label longer than 5 characters
     -- ``actuator.name`` stays the identifier on the SpaceMissionStudio side
     (schema, results) and is never passed into Basilisk as the RW label.
+
+    Build journal: ``indices`` gives each wheel's place in the
+    spacecraft's ``actuators``.
     """
     rw_factory = simIncludeRW.rwFactory()
     for actuator in actuator_configs:
@@ -947,6 +963,8 @@ def build_reaction_wheels(scSim, task_name: str, tag: str, sc_object, actuator_c
     rw_state_effector = reactionWheelStateEffector.ReactionWheelStateEffector()
     rw_state_effector.ModelTag = f"{tag}_reactionWheels"
     rw_factory.addToSpacecraft(rw_state_effector.ModelTag, rw_state_effector, sc_object)
+    if build_journal.enabled():
+        _journal_wheels(rw_state_effector, actuator_configs, f"spacecraft[{sc_index}]", indices)
     # Priority 20 > engine.service's spacecraft priority (10): higher
     # priority runs first in a Basilisk task, and the RW effector's
     # UpdateState() must publish a fresh rwSpeedOutMsg before anything else
@@ -961,7 +979,8 @@ def build_reaction_wheels(scSim, task_name: str, tag: str, sc_object, actuator_c
 
 
 def build_reaction_wheel_motor_thermal(scSim, task_name: str, tag: str, rw_state_effector,
-                                        actuator_configs: list) -> dict[str, object]:
+                                        actuator_configs: list, sc_index: int = 0,
+                                        indices: list[int] | None = None) -> dict[str, object]:
     """Builds one ``motorThermal.MotorThermal()`` for each
     ``ActuatorConfig(kind="reaction_wheel")`` entry in ``actuator_configs``
     whose own params set the ``motor_thermal_*`` group (see
@@ -982,6 +1001,8 @@ def build_reaction_wheel_motor_thermal(scSim, task_name: str, tag: str, rw_state
     Returns ``{actuator.name: temperatureOutMsg}`` for
     :class:`~spacemissionstudio.engine.results.ResultSet` recording, only
     for the wheels that actually have a motor-thermal model.
+
+    Build journal: ``indices`` as for :func:`build_reaction_wheels`.
     """
     out_msgs: dict[str, object] = {}
     for idx, actuator in enumerate(actuator_configs):
@@ -1000,6 +1021,9 @@ def build_reaction_wheel_motor_thermal(scSim, task_name: str, tag: str, rw_state
         if "motor_thermal_ambient_temp_c" in params:
             mod.ambientTemperature = float(params["motor_thermal_ambient_temp_c"])
         mod.rwStateInMsg.subscribeTo(rw_state_effector.rwOutMsgs[idx])
+        if build_journal.enabled():
+            path = f"spacecraft[{sc_index}].actuators[{indices[idx] if indices is not None else idx}]"
+            _journal_motor_thermal(mod, params, path, rw_state_effector, idx)
         scSim.AddModelToTask(task_name, mod)
         out_msgs[actuator.name] = mod.temperatureOutMsg
     return out_msgs
@@ -1013,7 +1037,8 @@ def _coerce_thruster_kwargs(params: dict) -> dict:
     return kwargs
 
 
-def build_thrusters(scSim, task_name: str, tag: str, sc_object, actuator_configs: list):
+def build_thrusters(scSim, task_name: str, tag: str, sc_object, actuator_configs: list, sc_index: int = 0,
+                    indices: list[int] | None = None):
     """Builds one thruster per ``ActuatorConfig(kind="thruster")`` entry via
     ``simIncludeThruster.thrusterFactory()`` (see that module for every
     accepted ``params`` key -- ``r_B``/``tHat_B``/``MaxThrust`` are required
@@ -1030,6 +1055,9 @@ def build_thrusters(scSim, task_name: str, tag: str, sc_object, actuator_configs
     just fail validation); ``Blank_Thruster`` is that module's own
     "no type-specific defaults, rely on kwargs" entry, the direct equivalent.
     Matches ``examples/scenarioAttitudeFeedback2T_TH.py``'s thruster setup.
+
+    Build journal: ``indices`` gives each thruster's place in the
+    spacecraft's ``actuators``.
     """
     thr_factory = simIncludeThruster.thrusterFactory()
     for actuator in actuator_configs:
@@ -1047,6 +1075,8 @@ def build_thrusters(scSim, task_name: str, tag: str, sc_object, actuator_configs
     thruster_effector = thrusterDynamicEffector.ThrusterDynamicEffector()
     thruster_effector.ModelTag = f"{tag}_thrusters"
     thr_factory.addToSpacecraft(thruster_effector.ModelTag, thruster_effector, sc_object)
+    if build_journal.enabled():
+        _journal_thrusters(thruster_effector, actuator_configs, f"spacecraft[{sc_index}]", indices)
     # Same priority reasoning as build_reaction_wheels: must run before
     # mrpFeedback/thrForceMapping read anything derived from it this tick.
     scSim.AddModelToTask(task_name, thruster_effector, 20)
@@ -1055,7 +1085,7 @@ def build_thrusters(scSim, task_name: str, tag: str, sc_object, actuator_configs
 
 
 def build_fuel_tank(scSim, task_name: str, tag: str, sc_object, thruster_effector, fuel_tank_config,
-                    models: list | None = None):
+                    models: list | None = None, sc_index: int = 0):
     """Real propellant depletion for ``thruster_effector`` -- Basilisk's
     ``fuelTank`` state effector (``FuelTankModelUniformBurn``, the
     "fuel mass depletes directly, no slosh/CoM-within-tank modeling"
@@ -1085,6 +1115,8 @@ def build_fuel_tank(scSim, task_name: str, tag: str, sc_object, thruster_effecto
     ``fuelTankOutMsg`` -- a real ``FuelTankMsgPayload`` -- is what
     ``engine.service`` records for the ``{name}.fuel_mass_remaining``
     result series).
+
+    ``sc_index`` is for the build journal only.
     """
     tank_model = fuelTank.FuelTankModelUniformBurn()
     tank_model.propMassInit = float(fuel_tank_config.propellant_mass_kg)
@@ -1098,6 +1130,8 @@ def build_fuel_tank(scSim, task_name: str, tag: str, sc_object, thruster_effecto
     tank.addThrusterSet(thruster_effector)
 
     sc_object.addStateEffector(tank)
+    if build_journal.enabled():
+        _journal_fuel_tank(tank, tank_model, thruster_effector, sc_object, f"spacecraft[{sc_index}].fuel_tank")
     scSim.AddModelToTask(task_name, tank, 20)
     if models is not None:  # the caller keeps the tank model (a Monte Carlo propellant dispersion's target, MC-47)
         models.append(tank_model)
@@ -1225,7 +1259,8 @@ def build_momentum_dumping(scSim, task_name: str, tag: str, rw_config_msg, rw_sp
 def build_mtb_desaturation(scSim, task_name: str, tag: str, sc_object, actuator_configs: list,
                             rw_motor_torque_module, rw_config_msg, rw_state_effector, mag_field_model, config,
                             sensor_configs: list = (), sensor_models: dict | None = None,
-                            seed_links: list | None = None, sc_index: int = 0):
+                            seed_links: list | None = None, sc_index: int = 0,
+                            indices: list[int] | None = None):
     """Continuous reaction-wheel momentum management via magnetic torque
     bars: a dedicated magnetometer ("TAM") + ``tamComm`` (raw sensor-frame
     -> body-frame conversion) feed Basilisk's ``mtbMomentumManagement``,
@@ -1266,7 +1301,8 @@ def build_mtb_desaturation(scSim, task_name: str, tag: str, sc_object, actuator_
     verification note in HISTORY.md): ``mtbMomentumManagement`` is a
     continuous proportional controller, not an event-triggered threshold
     -and-burst system, so it has no equivalent startup requirement.
-    ``sc_index`` is for the build journal only.
+    ``sc_index`` and ``indices`` (each torque rod's place in the
+    spacecraft's ``actuators``) are for the build journal only.
     """
     mtb_configs = actuator_configs
     gt_hats = [[float(v) for v in a.params["gtHat_B"]] for a in mtb_configs]
@@ -1340,6 +1376,9 @@ def build_mtb_desaturation(scSim, task_name: str, tag: str, sc_object, actuator_
     mtb_effector.mtbCmdInMsg.subscribeTo(mtb_management.mtbCmdOutMsg)
     mtb_effector.mtbParamsInMsg.subscribeTo(mtb_params_msg)
     mtb_effector.magInMsg.subscribeTo(mag_field_model.envOutMsgs[env_index])
+    if build_journal.enabled():
+        _journal_torque_rods(mtb_effector, mtb_config_payload, mtb_configs, f"spacecraft[{sc_index}]", indices,
+                             "stand-alone MTBArrayConfigMsg", mtb_management, mag_field_model, env_index)
 
     return mtb_effector, mtb_management
 
@@ -1458,7 +1497,8 @@ def attach_sensors(scSim, task_name: str, tag: str, sc_object, sensor_configs: l
                     sun_state_out_msg=None, mag_field_model=None, sun_eclipse_in_msg=None,
                     solar_flux_w_m2: float = environment_models.TOTAL_SOLAR_IRRADIANCE_W_M2,
                     thermal_models: list | None = None, albedo_msgs: dict | None = None,
-                    sensor_models: dict | None = None) -> dict[str, object]:
+                    sensor_models: dict | None = None, sc_index: int = 0,
+                    links: dict | None = None) -> dict[str, object]:
     """Builds every :class:`schema.scenario.SensorConfig` entry for one
     spacecraft and returns ``{sensor.name: output_message}`` for
     :class:`~spacemissionstudio.engine.results.ResultSet` recording.
@@ -1478,10 +1518,16 @@ def attach_sensors(scSim, task_name: str, tag: str, sc_object, sensor_configs: l
     ``sensor_models`` (when given) by the sensor's name, so the flight
     software's copies of a faulted sensor can take its seed
     (:func:`build_css_sun_estimation`, :func:`build_mtb_desaturation`).
+
+    Build journal: ``sc_index`` is the spacecraft's place in the
+    scenario; ``links`` the names of ``sun_state_out_msg`` and
+    ``sun_eclipse_in_msg`` (``"sun"``, ``"eclipse"``).
     """
     out_msgs: dict[str, object] = {}
-    for sensor in sensor_configs:
+    journal_on, links = build_journal.enabled(), links or {}
+    for sensor_index, sensor in enumerate(sensor_configs):
         params = sensor.params
+        at = f"spacecraft[{sc_index}].sensors[{sensor_index}]"
         if sensor.kind == "star_tracker":
             mod = starTracker.StarTracker()
             mod.ModelTag = f"{tag}_{sensor.name}"
@@ -1503,6 +1549,8 @@ def attach_sensors(scSim, task_name: str, tag: str, sc_object, sensor_configs: l
             if walk_bound_arcsec is not None:
                 walk_bound_rad = np.radians(float(walk_bound_arcsec) / 3600.0)
                 mod.walkBounds = [walk_bound_rad] * 3
+            if journal_on:
+                _journal_star_tracker(mod, params, at, sc_object)
             scSim.AddModelToTask(task_name, mod)
             out_msgs[sensor.name] = mod.sensorOutMsg
 
@@ -1538,6 +1586,8 @@ def attach_sensors(scSim, task_name: str, tag: str, sc_object, sensor_configs: l
             accel_lsb = float(params.get("accel_lsb_m_s2", 0.0))
             if gyro_lsb or accel_lsb:
                 mod.setLSBs(accel_lsb, gyro_lsb)
+            if journal_on:
+                _journal_imu(mod, params, at, sc_object)
             scSim.AddModelToTask(task_name, mod)
             out_msgs[sensor.name] = mod.sensorOutMsg
 
@@ -1595,6 +1645,12 @@ def attach_sensors(scSim, task_name: str, tag: str, sc_object, sensor_configs: l
                 mod.sunEclipseInMsg.subscribeTo(sun_eclipse_in_msg)
             if albedo_msgs:  # light the planet reflects (build_albedo), added to the sensor's signal
                 mod.albedoInMsg.subscribeTo(albedo_msgs[sensor.name])
+            if journal_on:
+                css_names = [item.name for item in sensor_configs if item.kind == "coarse_sun_sensor"]
+                albedo_link = f"{tag}_albedo.albOutMsgs[{css_names.index(sensor.name)}]" if albedo_msgs else None
+                _journal_css(mod, params, at, sc_object,
+                             {**links, "eclipse": links.get("eclipse") if sun_eclipse_in_msg is not None else None},
+                             albedo_link)
             scSim.AddModelToTask(task_name, mod)
             out_msgs[sensor.name] = mod.cssDataOutMsg
             if sensor_models is not None:
@@ -1630,6 +1686,8 @@ def attach_sensors(scSim, task_name: str, tag: str, sc_object, sensor_configs: l
             env_index = len(mag_field_model.scStateInMsgs)
             mag_field_model.addSpacecraftToModel(sc_object.scStateOutMsg)
             mod.magInMsg.subscribeTo(mag_field_model.envOutMsgs[env_index])
+            if journal_on:
+                _journal_magnetometer(mod, params, at, sc_object, mag_field_model, env_index)
             scSim.AddModelToTask(task_name, mod)
             out_msgs[sensor.name] = mod.tamDataOutMsg
             if sensor_models is not None:
@@ -1708,7 +1766,7 @@ def attach_sensors(scSim, task_name: str, tag: str, sc_object, sensor_configs: l
                 measurement_bias_c is not None or measurement_noise_std_c is not None
                 or measurement_walk_bound_c is not None or measurement_fault_mode != "none"
             )
-            out_msg = true_temp_msg
+            out_msg, meas = true_temp_msg, None
             if needs_measurement_layer:
                 # measurement_fault_mode is already schema-validated to be
                 # one of temp_fault_states' keys (or "none") by
@@ -1733,6 +1791,10 @@ def attach_sensors(scSim, task_name: str, tag: str, sc_object, sensor_configs: l
                     meas.spikeAmount = float(params["measurement_spike_amount"])
                 scSim.AddModelToTask(task_name, meas)
                 out_msg = meas.tempOutMsg
+            if journal_on:
+                _journal_thermal(mod, meas, params, at, sc_object,
+                                 {**links, "eclipse": links.get("eclipse") if sun_eclipse_in_msg is not None else None},
+                                 solar_flux_w_m2)
             out_msgs[sensor.name] = out_msg
 
         else:  # unreachable if SpacecraftConfig.validate() passed
@@ -2070,8 +2132,8 @@ def _journal_mag_fault(mod, params: dict, at: str) -> None:
     axis_note = "" if axis_path else "; axis 0 is engine.fsw's default"
     record(mod, "setFaultState", [axis, mode], build_journal.FIELD,
            f"{at}.params.fault_mode{axis_path} (the axis and the state by its name{axis_note})")
-    for attribute, key, unit in (("stuckValue", "stuck_value_tesla", "T"), ("spikeProbability", "spike_probability", ""),
-                                 ("spikeAmount", "spike_amount", "")):
+    for attribute, key, unit in (("stuckValue", "stuck_value_tesla", "T"),
+                                 ("spikeProbability", "spike_probability", ""), ("spikeAmount", "spike_amount", "")):
         if key in params:
             record(mod, attribute, _column(getattr(mod, attribute)), build_journal.FIELD,
                    f"{at}.params.{key} (on axis {axis})", unit)
@@ -2117,3 +2179,358 @@ def _journal_mtb_management(mtb_management, config, block: str, tam_comm, rw_mot
 def _flat(values) -> list[float]:
     """A vector as a flat list of floats, from a flat or a column list."""
     return [float(v[0]) if isinstance(v, (list, tuple)) else float(v) for v in values]
+
+
+# -- Build journal of the devices (slice TR-R2-08) ----------------------------
+#
+# The sensors, the wheels, the thrusters, the fuel tank and the torque rods.
+# A device's value that the scenario gives is FIELD; a factory's value that
+# the scenario does not give is BASILISK_DEFAULT, read back from the device.
+
+# Each wheel's attributes (rwFactory.create): the params keys that set
+# them, the unit and the note of a FIELD entry.
+_RW_JOURNAL = (
+    ("RWModel", ("RWModel",), "", ""),
+    ("gsHat_B", ("gsHat_B",), "", "rwFactory: the unit vector"),
+    ("rWB_B", ("rWB_B",), "m", ""),
+    ("Js", ("Js",), "kg*m^2", ""),
+    ("Jt", ("Js",), "kg*m^2", "rwFactory: Js / 2"),
+    ("Jg", ("Js",), "kg*m^2", "rwFactory: Js / 2"),
+    ("Omega", ("Omega",), "rad/s", "rpm to rad/s"),
+    ("Omega_max", ("Omega_max",), "rad/s", "rpm to rad/s"),
+    ("u_max", ("u_max", "useMaxTorque"), "N*m", ""),
+    ("u_min", ("u_min", "useMinTorque"), "N*m", ""),
+    ("P_max", ("P_max",), "W", ""),
+    ("fCoulomb", ("fCoulomb", "useRWfriction"), "N*m", ""),
+    ("fStatic", ("fStatic",), "N*m", ""),
+    ("betaStatic", ("betaStatic",), "", ""),
+    ("cViscous", ("cViscous",), "N*m*s", ""),
+    ("mass", (), "kg", ""),
+    ("U_s", (), "kg*m", ""),
+    ("U_d", (), "kg*m^2", ""),
+)
+
+# rwFactory's switches: (the switch, its default, the value it gives when off).
+_RW_SWITCHES = {"u_max": ("useMaxTorque", True, "-1, no torque limit"), "u_min": ("useMinTorque", False, "0"),
+                "fCoulomb": ("useRWfriction", False, "0, no friction")}
+
+# Each thruster's attributes (thrusterFactory.create): as _RW_JOURNAL.
+_THRUSTER_JOURNAL = (
+    ("thrLoc_B", ("r_B",), "m", ""),
+    ("thrDir_B", ("tHat_B",), "", "thrusterFactory: the unit vector"),
+    ("MaxThrust", ("MaxThrust",), "N", ""),
+    ("steadyIsp", ("steadyIsp",), "s", ""),
+    ("MinOnTime", ("MinOnTime", "useMinPulseTime"), "s", ""),
+    ("areaNozzle", ("areaNozzle",), "m^2", ""),
+    ("MaxSwirlTorque", ("MaxSwirlTorque",), "N*m", ""),
+    ("cutoffFrequency", ("cutoffFrequency",), "rad/s", ""),
+    ("thrusterMagDisp", ("thrusterMagDisp",), "", "the dispersion of the thrust magnitude"),
+)
+
+
+def _device_value(value):
+    """A device attribute as plain data: a column vector as a flat list."""
+    if isinstance(value, (list, tuple)):
+        return _flat(value)
+    return value
+
+
+def _journal_device(effector, name: str, value, params: dict, at: str, keys, unit: str, note: str,
+                    default_note: str, switch=None) -> None:
+    """One attribute ``name`` of a factory's device on ``effector``: FIELD
+    with the ``keys`` of ``params`` that the scenario gives, else
+    BASILISK_DEFAULT with ``default_note``. ``switch`` is ``(key, default,
+    value when off)`` of a factory switch that can zero the value."""
+    paths = [f"{at}.params.{key}" for key in keys if key in params]
+    if switch is not None and not params.get(switch[0], switch[1]):
+        note = f"{switch[0]} is off, so {switch[2]}"
+    detail = ", ".join(paths) + (f" ({note})" if note else "")
+    if paths:
+        build_journal.record(effector, name, _device_value(value), build_journal.FIELD, detail, unit)
+    else:
+        build_journal.record(effector, name, _device_value(value), build_journal.BASILISK_DEFAULT,
+                             f"{default_note}; {note}" if note and switch is not None else default_note, unit)
+
+
+def _journal_wheels(effector, actuators: list, at: str, indices: list[int] | None) -> None:
+    """Record each wheel that :func:`build_reaction_wheels` gave
+    ``effector``, as ``ReactionWheelData[k].<attribute>``."""
+    for k, actuator in enumerate(actuators):
+        params = actuator.params
+        path = f"{at}.actuators[{indices[k] if indices is not None else k}]"
+        wheel = effector.ReactionWheelData[k]
+        rw_type = params.get("rw_type", "custom")
+        default_note = f"simIncludeRW.rwFactory, type {rw_type}"
+        prefix = f"ReactionWheelData[{k}]"
+        build_journal.record(effector, f"{prefix}.label", wheel.label, build_journal.ENGINE_DEFAULT,
+                             f"engine.fsw: rwFactory's own label; {path}.name is not passed (5 characters at most)")
+        for attribute, keys, unit, note in _RW_JOURNAL:
+            if attribute in ("Js", "Jt", "Jg") and "maxMomentum" in params:
+                keys, note = ("maxMomentum", "Omega_max"), "rwFactory: Js = maxMomentum / Omega_max" + (
+                    "" if attribute == "Js" else ", then Js / 2")
+            _journal_device(effector, f"{prefix}.{attribute}", getattr(wheel, attribute), params, path, keys, unit,
+                            note, default_note, _RW_SWITCHES.get(attribute))
+        if "rw_type" in params:
+            build_journal.record(effector, f"{prefix}.rw_type", rw_type, build_journal.FIELD,
+                                 f"{path}.params.rw_type (the rwFactory type: its defaults)")
+
+
+def _journal_thrusters(effector, actuators: list, at: str, indices: list[int] | None) -> None:
+    """Record each thruster that :func:`build_thrusters` gave ``effector``,
+    as ``thrusterData[k].<attribute>``."""
+    for k, actuator in enumerate(actuators):
+        params = actuator.params
+        path = f"{at}.actuators[{indices[k] if indices is not None else k}]"
+        thruster = effector.thrusterData[k]
+        thruster_type = params.get("thruster_type", "Blank_Thruster")
+        default_note = f"simIncludeThruster.thrusterFactory: create()'s default, type {thruster_type}"
+        prefix = f"thrusterData[{k}]"
+        build_journal.record(effector, f"{prefix}.label", thruster.label, build_journal.ENGINE_DEFAULT,
+                             f"engine.fsw: thrusterFactory's own label; {path}.name is not passed")
+        for attribute, keys, unit, note in _THRUSTER_JOURNAL:
+            switch = ("useMinPulseTime", False, "0, no minimum pulse") if attribute == "MinOnTime" else None
+            _journal_device(effector, f"{prefix}.{attribute}", getattr(thruster, attribute), params, path, keys,
+                            unit, note, default_note, switch)
+        if "thruster_type" in params:
+            build_journal.record(effector, f"{prefix}.thruster_type", thruster_type, build_journal.FIELD,
+                                 f"{path}.params.thruster_type (the thrusterFactory type: its defaults)")
+
+
+def _journal_motor_thermal(mod, params: dict, path: str, rw_effector, idx: int) -> None:
+    """Record what :func:`build_reaction_wheel_motor_thermal` set on the
+    motor model ``mod`` of the wheel at ``path``."""
+    record, field_kind = build_journal.record, build_journal.FIELD
+    for attribute, key, unit in (("currentTemperature", "motor_thermal_initial_temp_c", "C"),
+                                 ("efficiency", "motor_thermal_efficiency", ""),
+                                 ("ambientThermalResistance", "motor_thermal_ambient_resistance_w_c", "W/C"),
+                                 ("motorHeatCapacity", "motor_thermal_heat_capacity_j_c", "J/C")):
+        record(mod, attribute, getattr(mod, attribute), field_kind, f"{path}.params.{key}", unit)
+    if "motor_thermal_ambient_temp_c" in params:
+        record(mod, "ambientTemperature", mod.ambientTemperature, field_kind,
+               f"{path}.params.motor_thermal_ambient_temp_c", "C")
+    else:
+        record(mod, "ambientTemperature", mod.ambientTemperature, build_journal.BASILISK_DEFAULT,
+               "motorThermal: 0 C", "C")
+    record(mod, "rwStateInMsg", f"{rw_effector.ModelTag}.rwOutMsgs[{idx}]", build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the wheel's state")
+
+
+def _journal_fuel_tank(tank, tank_model, thruster_effector, sc_object, block: str) -> None:
+    """Record what :func:`build_fuel_tank` set on the tank and its model."""
+    record, field_kind = build_journal.record, build_journal.FIELD
+    record(tank, "setTankModel", type(tank_model).__name__, build_journal.ENGINE_DEFAULT,
+           "engine.fsw: uniform burn, the propellant mass goes down, no slosh")
+    record(tank, "tankModel.propMassInit", tank_model.propMassInit, field_kind, f"{block}.propellant_mass_kg",
+           "kg")
+    record(tank, "tankModel.maxFuelMass", tank_model.maxFuelMass, field_kind, f"{block}.max_propellant_mass_kg",
+           "kg")
+    record(tank, "tankModel.r_TcT_TInit", _column(tank_model.r_TcT_TInit), build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the propellant's centre of mass at the tank's origin", "m")
+    for attribute, unit in (("radiusTankInit", "m"), ("lengthTank", "m")):
+        record(tank, f"tankModel.{attribute}", getattr(tank_model, attribute), build_journal.BASILISK_DEFAULT,
+               "FuelTankModelUniformBurn: not used for the mass of a uniform burn", unit)
+    record(tank, "setR_TB_B", _column(tank.getR_TB_B()), field_kind, f"{block}.tank_position_b_m", "m")
+    # A method that adds more each call: one entry per call (engine.build_journal).
+    record(tank, "addThrusterSet", thruster_effector.ModelTag, build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the thrusters take their propellant from this tank")
+    record(tank, "addStateEffector", sc_object.ModelTag, build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the tank is part of the spacecraft")
+
+
+def _journal_torque_rods(mtb_effector, payload, actuators: list, at: str, indices: list[int] | None,
+                         params_link: str, management, field_model, env_index: int) -> None:
+    """Record the torque rods of :func:`build_mtb_desaturation`: their
+    axes and maximum dipoles (in the stand-alone MTBArrayConfigMsg) and
+    the inputs of ``MtbEffector``."""
+    record, field_kind = build_journal.record, build_journal.FIELD
+    paths = [f"{at}.actuators[{indices[k] if indices is not None else k}]" for k in range(len(actuators))]
+    count = payload.numMTB
+    record(mtb_effector, "mtbParamsInMsg.numMTB", count, field_kind, ", ".join(paths) + " (one per rod)")
+    record(mtb_effector, "mtbParamsInMsg.GtMatrix_B", _flat(payload.GtMatrix_B)[:3 * count], field_kind,
+           ", ".join(f"{path}.params.gtHat_B" for path in paths)
+           + f" (3 x {count} by rows: the x of each rod, then y, then z; {params_link})")
+    record(mtb_effector, "mtbParamsInMsg.maxMtbDipoles", _flat(payload.maxMtbDipoles)[:count], field_kind,
+           ", ".join(f"{path}.params.max_dipole_a_m2" for path in paths) + f" ({params_link})", "A*m^2")
+    record(mtb_effector, "mtbCmdInMsg", f"{management.ModelTag}.mtbCmdOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the dipoles of momentum management")
+    record(mtb_effector, "mtbParamsInMsg", params_link, build_journal.ENGINE_DEFAULT, "engine.fsw: the torque rods")
+    record(mtb_effector, "magInMsg", f"{field_model.ModelTag}.envOutMsgs[{env_index}]", build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the field at the spacecraft")
+
+
+def _journal_albedo(module, sensors: list, at: str, indices: list[int] | None, sc_object, links: dict,
+                    planet_link: str, map_path: str) -> None:
+    """Record what :func:`build_albedo` set on the albedo module: one
+    instrument per coarse sun sensor."""
+    record, field_kind = build_journal.record, build_journal.FIELD
+    record(module, "spacecraftStateInMsg", f"{sc_object.ModelTag}.scStateOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the spacecraft's true state")
+    record(module, "sunPositionInMsg", links.get("sun", ""), build_journal.ENGINE_DEFAULT,
+           "engine.service: the Sun's SPICE state")
+    record(module, "addPlanetandAlbedoDataModel", [planet_link, Path(map_path).name], field_kind,
+           "gravity.albedo, gravity.central_body (the central body's state and its albedo map)")
+    for k, sensor in enumerate(sensors):
+        path = f"{at}.sensors[{indices[k] if indices is not None else k}]"
+        params = sensor.params
+        fov = f", {path}.params.fov_deg" if "fov_deg" in params else ""
+        default_fov = "" if fov else "; fov 90 deg full angle is engine.fsw's default"
+        # A method that adds more each call: one entry per call (engine.build_journal).
+        record(module, "addInstrumentConfig",
+               {"fov": math.radians(float(params.get("fov_deg", 90.0)) / 2.0),
+                "nHat_B": [float(v) for v in params["nHat_B"]], "r_IB_B": [0.0, 0.0, 0.0]}, field_kind,
+               f"{path}.params.nHat_B{fov} (as the sensor: the half angle in rad; r_IB_B 0 m, at the "
+               f"spacecraft's centre{default_fov})")
+
+
+def _journal_star_tracker(mod, params: dict, at: str, sc_object) -> None:
+    """Record what :func:`attach_sensors` set on a star tracker."""
+    record = build_journal.record
+    record(mod, "scStateInMsg", f"{sc_object.ModelTag}.scStateOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the spacecraft's true state")
+    matrix = [[float(v) for v in row] for row in mod.PMatrix]
+    _setting(mod, "PMatrix", matrix,
+             f"{at}.params.noise_arcsec (arcsec to rad, on the diagonal)" if "noise_arcsec" in params else None,
+             "engine.fsw: 0, no noise", "rad")
+    bound = _column(mod.walkBounds)
+    if "bias_walk_bound_arcsec" in params:
+        record(mod, "walkBounds", bound, build_journal.FIELD,
+               f"{at}.params.bias_walk_bound_arcsec (arcsec to rad, on each axis)", "rad")
+    else:
+        record(mod, "walkBounds", bound, build_journal.BASILISK_DEFAULT, "starTracker: 0, no bound", "rad")
+
+
+def _journal_imu(mod, params: dict, at: str, sc_object) -> None:
+    """Record what :func:`attach_sensors` set on an IMU."""
+    record = build_journal.record
+    record(mod, "scStateInMsg", f"{sc_object.ModelTag}.scStateOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the spacecraft's true state")
+    for attribute, key, unit in (("PMatrixGyro", "gyro_noise_rad_s", "rad/s"),
+                                 ("PMatrixAccel", "accel_noise_m_s2", "m/s^2")):
+        matrix = [[float(v) for v in row] for row in getattr(mod, attribute)]
+        _setting(mod, attribute, matrix, f"{at}.params.{key} (on the diagonal)" if key in params else None,
+                 "engine.fsw: 0, no noise", unit)
+    for attribute, key, unit in (("senRotBias", "gyro_bias_rad_s", "rad/s"),
+                                 ("senTransBias", "accel_bias_m_s2", "m/s^2")):
+        if key in params and params[key] is not None:
+            record(mod, attribute, _column(getattr(mod, attribute)), build_journal.FIELD, f"{at}.params.{key}", unit)
+        else:
+            record(mod, attribute, _column(getattr(mod, attribute)), build_journal.BASILISK_DEFAULT,
+                   "imuSensor: 0, no bias", unit)
+    for attribute, key, unit in (("senRotMax", "gyro_saturation_rad_s", "rad/s"),
+                                 ("senTransMax", "accel_saturation_m_s2", "m/s^2")):
+        if key in params:
+            record(mod, attribute, getattr(mod, attribute), build_journal.FIELD, f"{at}.params.{key}", unit)
+        else:
+            record(mod, attribute, getattr(mod, attribute), build_journal.BASILISK_DEFAULT,
+                   "imuSensor: 1e6, no limit in effect", unit)
+    keys = [key for key in ("accel_lsb_m_s2", "gyro_lsb_rad_s") if key in params]
+    lsbs = [float(params.get("accel_lsb_m_s2", 0.0)), float(params.get("gyro_lsb_rad_s", 0.0))]
+    if any(lsbs):
+        record(mod, "setLSBs", lsbs, build_journal.FIELD,
+               ", ".join(f"{at}.params.{key}" for key in keys) + " (accelerometer, then gyro; 0: none)",
+               "m/s^2, rad/s")
+
+
+def _journal_css(mod, params: dict, at: str, sc_object, links: dict, albedo_link: str | None) -> None:
+    """Record what :func:`attach_sensors` set on a coarse sun sensor."""
+    record, field_kind = build_journal.record, build_journal.FIELD
+    record(mod, "nHat_B", _flat(mod.nHat_B), field_kind, f"{at}.params.nHat_B")
+    _setting(mod, "fov", mod.fov,
+             f"{at}.params.fov_deg (the full angle, deg to the half angle in rad)" if "fov_deg" in params else None,
+             "engine.fsw: 90 deg full angle, 45 deg half angle", "rad")
+    _setting(mod, "senNoiseStd", mod.senNoiseStd, _param_path(params, at, "noise_std"), "engine.fsw: 0, no noise")
+    _setting(mod, "senBias", mod.senBias, _param_path(params, at, "bias"), "engine.fsw: 0, no bias")
+    for attribute, key, default in (("maxOutput", "saturation_max", "1e6"), ("minOutput", "saturation_min", "0")):
+        if key in params:
+            record(mod, attribute, getattr(mod, attribute), field_kind, f"{at}.params.{key}")
+        else:
+            record(mod, attribute, getattr(mod, attribute), build_journal.BASILISK_DEFAULT,
+                   f"coarseSunSensor: {default}")
+    _journal_css_fault(mod, params, at)
+    record(mod, "sunInMsg", links.get("sun", ""), build_journal.ENGINE_DEFAULT, "engine.service: the Sun's state")
+    record(mod, "stateInMsg", f"{sc_object.ModelTag}.scStateOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the spacecraft's true state")
+    if links.get("eclipse") is not None:
+        record(mod, "sunEclipseInMsg", links["eclipse"], build_journal.ENGINE_DEFAULT,
+               "engine.service: the spacecraft's shadow")
+    if albedo_link is not None:
+        record(mod, "albedoInMsg", albedo_link, field_kind, "gravity.albedo (the light the planet reflects)")
+
+
+def _journal_magnetometer(mod, params: dict, at: str, sc_object, field_model, env_index: int) -> None:
+    """Record what :func:`attach_sensors` set on a magnetometer, and its
+    input of the WMM model."""
+    record, field_kind = build_journal.record, build_journal.FIELD
+    _setting(mod, "senNoiseStd", _flat(mod.senNoiseStd), _param_path(params, at, "noise_std_tesla"),
+             "engine.fsw: 0, no noise", "T")
+    if params.get("bias_tesla") is not None:
+        record(mod, "senBias", _column(mod.senBias), field_kind, f"{at}.params.bias_tesla", "T")
+    else:
+        record(mod, "senBias", _column(mod.senBias), build_journal.BASILISK_DEFAULT, "magnetometer: 0, no bias",
+               "T")
+    if "saturation_tesla" in params:
+        record(mod, "maxOutput", mod.maxOutput, field_kind, f"{at}.params.saturation_tesla", "T")
+        record(mod, "minOutput", mod.minOutput, field_kind, f"{at}.params.saturation_tesla (its negative)", "T")
+    else:
+        record(mod, "maxOutput", mod.maxOutput, build_journal.BASILISK_DEFAULT, "magnetometer: 1e200, no limit", "T")
+        record(mod, "minOutput", mod.minOutput, build_journal.BASILISK_DEFAULT, "magnetometer: -1e200, no limit",
+               "T")
+    _journal_mag_fault(mod, params, at)
+    record(mod, "stateInMsg", f"{sc_object.ModelTag}.scStateOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the spacecraft's true state")
+    record(field_model, f"scStateInMsgs[{env_index}]", f"{sc_object.ModelTag}.scStateOutMsg", field_kind,
+           f"{at} (the field at the spacecraft, for this magnetometer)")
+    record(mod, "magInMsg", f"{field_model.ModelTag}.envOutMsgs[{env_index}]", build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the field at the spacecraft")
+
+
+def _journal_thermal(mod, meas, params: dict, at: str, sc_object, links: dict, solar_flux_w_m2: float) -> None:
+    """Record what :func:`attach_sensors` set on a thermal sensor
+    (``sensorThermal``) and on its measurement layer ``meas``
+    (``tempMeasurement``, or None)."""
+    record, field_kind = build_journal.record, build_journal.FIELD
+    record(mod, "nHat_B", _flat(mod.nHat_B), field_kind, f"{at}.params.nHat_B")
+    record(mod, "sensorArea", mod.sensorArea, field_kind, f"{at}.params.area_m2", "m^2")
+    scaled = (f"scaled for {solar_flux_w_m2:.1f} W/m^2 and the CODATA sigma, "
+              "engine.environment_models.sensor_thermal_inputs; set again at initialization for the Sun distance")
+    for attribute, key, default, unit in (("sensorAbsorptivity", "absorptivity", "", ""),
+                                          ("sensorEmissivity", "emissivity", "", ""),
+                                          ("sensorPowerDraw", "power_draw_w", "sensorThermal: 0 W", "W"),
+                                          ("sensorMass", "mass_kg", "sensorThermal: 1 kg", "kg")):
+        if key in params:
+            record(mod, attribute, getattr(mod, attribute), field_kind, f"{at}.params.{key} ({scaled})", unit)
+        else:
+            record(mod, attribute, getattr(mod, attribute), build_journal.ENGINE_DEFAULT, f"{default}, {scaled}",
+                   unit)
+    for attribute, key, default, unit in (("sensorSpecificHeat", "specific_heat_j_kg_k", "890 J/kg/K", "J/kg/K"),
+                                          ("T_0", "initial_temp_c", "30 C", "C")):
+        if key in params:
+            record(mod, attribute, getattr(mod, attribute), field_kind, f"{at}.params.{key}", unit)
+        else:
+            record(mod, attribute, getattr(mod, attribute), build_journal.BASILISK_DEFAULT,
+                   f"sensorThermal: {default}", unit)
+    record(mod, "sunInMsg", links.get("sun", ""), build_journal.ENGINE_DEFAULT, "engine.service: the Sun's state")
+    record(mod, "stateInMsg", f"{sc_object.ModelTag}.scStateOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the spacecraft's true state")
+    if links.get("eclipse") is not None:
+        record(mod, "sunEclipseInMsg", links["eclipse"], build_journal.ENGINE_DEFAULT,
+               "engine.service: the spacecraft's shadow")
+    if meas is None:
+        return
+    record(meas, "tempInMsg", f"{mod.ModelTag}.temperatureOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the sensor's true temperature")
+    for attribute, key, default, unit in (("senBias", "measurement_bias_c", "0, no bias", "C"),
+                                          ("senNoiseStd", "measurement_noise_std_c", "0, no noise", "C"),
+                                          ("walkBounds", "measurement_walk_bound_c", "-1, no bound", "C")):
+        if params.get(key) is not None:
+            record(meas, attribute, getattr(meas, attribute), field_kind, f"{at}.params.{key}", unit)
+        else:
+            record(meas, attribute, getattr(meas, attribute), build_journal.BASILISK_DEFAULT,
+                   f"tempMeasurement: {default}", unit)
+    _setting(meas, "faultState", int(meas.faultState), _param_path(params, at, "measurement_fault_mode"),
+             "engine.fsw: TEMP_FAULT_NOMINAL, no fault")
+    for attribute, key, unit in (("stuckValue", "measurement_stuck_value_c", "C"),
+                                 ("spikeProbability", "measurement_spike_probability", ""),
+                                 ("spikeAmount", "measurement_spike_amount", "")):
+        if key in params:
+            record(meas, attribute, getattr(meas, attribute), field_kind, f"{at}.params.{key}", unit)

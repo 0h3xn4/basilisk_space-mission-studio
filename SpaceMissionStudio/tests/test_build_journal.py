@@ -746,9 +746,18 @@ def test_comms_pointing_records_its_two_guidance_chains_and_the_arbitrator():
 
 @pytest.mark.requires_basilisk
 def test_a_build_without_the_journal_makes_no_flight_software_entries(monkeypatch):
-    """Templates 12, 13, 14, 19 and 41 build without calling a helper of
-    the flight software's journal when it is off."""
-    from spacemissionstudio.engine import fsw, service as service_module
+    """The templates of the flight software, the sensors, the actuators
+    and the orbit controllers build (and template 47 initialises) without
+    calling a helper of their journal when it is off."""
+    from spacemissionstudio.engine import (
+        formation_control,
+        fsw,
+        geo_station_keeping,
+        orbit_maintenance,
+        roe_formation,
+        seeds,
+        service as service_module,
+    )
 
     def refuse(*args, **kwargs):
         raise AssertionError("a journal helper ran with the journal off")
@@ -756,10 +765,372 @@ def test_a_build_without_the_journal_makes_no_flight_software_entries(monkeypatc
     for name in ("_journal_nav", "_journal_tracking_error", "_journal_guidance", "_journal_css_estimation",
                  "_journal_comms_pointing", "_journal_mrp_feedback", "_journal_rw_motor_torque",
                  "_journal_force_mapping", "_journal_schmitt", "_journal_momentum_management", "_journal_dumping",
-                 "_journal_desat_tam", "_journal_mtb_management"):
+                 "_journal_desat_tam", "_journal_mtb_management", "_journal_wheels", "_journal_thrusters",
+                 "_journal_motor_thermal", "_journal_fuel_tank", "_journal_torque_rods", "_journal_albedo",
+                 "_journal_star_tracker", "_journal_imu", "_journal_css", "_journal_magnetometer",
+                 "_journal_thermal"):
         monkeypatch.setattr(fsw, name, refuse)
-    for name in ("_fsw_links", "_comms_sun_paths"):
+    for name in ("_journal_station_keeping", "_journal_phasing", "_journal_constant_thrust"):
+        monkeypatch.setattr(orbit_maintenance, name, refuse)
+    for module in (geo_station_keeping, formation_control, roe_formation):
+        monkeypatch.setattr(module, "_journal", refuse)
+    monkeypatch.setattr(seeds, "journal", refuse)
+    for name in ("_fsw_links", "_comms_sun_paths", "_indices"):
         monkeypatch.setattr(service_module, name, refuse)
-    for prefix in ("11_", "12_", "13_", "14_", "19_", "41_"):
+    for prefix in ("03_", "05_", "07_", "11_", "12_", "13_", "14_", "17_", "18_", "19_", "20_", "24_", "29_", "40_",
+                   "41_", "47_"):
         service = _built(prefix, journal=False)
+        if prefix == "47_":
+            service.initialize()
         assert service.journal is build_journal.OFF and len(service.journal) == 0
+
+
+# -- sensors, actuators and orbit control of the build (slice TR-R2-08) ---------------------------------
+
+
+def _last(journal, tag: str, attribute: str):
+    """The last entry of ``attribute`` on ``tag``; it must exist."""
+    entry = journal.last(tag, attribute)
+    assert entry is not None, (tag, attribute)
+    return entry
+
+
+@pytest.mark.requires_basilisk
+def test_wheels_record_model_inertia_speeds_torque_and_axis_with_their_sources():
+    """Templates 07, 12 and 20: each wheel's inertia comes from maxMomentum
+    and Omega_max, its speeds are in rad/s from the rpm fields, a value
+    that the scenario does not give is the factory's (BASILISK_DEFAULT),
+    and the motor thermal model names its fields."""
+    import math
+
+    service = _built("07_")
+    journal, scenario = service.journal, service.scenario
+    sc = scenario.spacecraft[0]
+    wheels = [k for k, actuator in enumerate(sc.actuators) if actuator.kind == "reaction_wheel"]
+    tag = f"{sc.name}_reactionWheels"
+    effector = service._handles[sc.name].rw_state_effector
+    for k, index in enumerate(wheels):
+        params, at = sc.actuators[index].params, f"spacecraft[0].actuators[{index}].params"
+        prefix = f"ReactionWheelData[{k}]"
+        js = _last(journal, tag, f"{prefix}.Js")
+        assert js.source == build_journal.FIELD and js.unit == "kg*m^2"
+        assert _paths(js.detail) == [f"{at}.maxMomentum", f"{at}.Omega_max"]
+        omega_max = float(params["Omega_max"]) * 2.0 * math.pi / 60.0  # [rad/s]
+        assert js.value == pytest.approx(float(params["maxMomentum"]) / omega_max)
+        assert js.value == pytest.approx(effector.ReactionWheelData[k].Js)
+        speed = _last(journal, tag, f"{prefix}.Omega_max")
+        assert (speed.source, speed.unit) == (build_journal.FIELD, "rad/s") and speed.value == pytest.approx(omega_max)
+        assert _source(_last(journal, tag, f"{prefix}.u_max"))[:2] == (build_journal.FIELD, f"{at}.u_max")
+        axis = _last(journal, tag, f"{prefix}.gsHat_B")
+        assert axis.source == build_journal.FIELD and len(axis.value) == 3
+        omega = _last(journal, tag, f"{prefix}.Omega")
+        assert omega.source == build_journal.BASILISK_DEFAULT and omega.value == 0.0
+        assert "rwFactory" in omega.detail and params["rw_type"] in omega.detail
+        model = _last(journal, tag, f"{prefix}.RWModel")
+        assert model.source == build_journal.BASILISK_DEFAULT
+        friction = _last(journal, tag, f"{prefix}.fCoulomb")
+        assert friction.value == 0.0 and "useRWfriction is off" in friction.detail
+    _check_field_paths(journal)
+
+    service = _built("12_")
+    sc = service.scenario.spacecraft[0]
+    index = next(k for k, actuator in enumerate(sc.actuators) if actuator.kind == "reaction_wheel")
+    omega = _last(service.journal, f"{sc.name}_reactionWheels", "ReactionWheelData[0].Omega")
+    assert omega.source == build_journal.FIELD
+    assert omega.detail == f"spacecraft[0].actuators[{index}].params.Omega (rpm to rad/s)"
+    assert omega.value == pytest.approx(float(sc.actuators[index].params["Omega"]) * 2.0 * math.pi / 60.0)
+    _check_field_paths(service.journal)
+
+    service = _built("20_")
+    journal = service.journal
+    thermal = [entry for entry in journal.entries if entry.module_class == "MotorThermal"]
+    assert thermal and all(entry.source in (build_journal.FIELD, build_journal.ENGINE_DEFAULT,
+                                            build_journal.BASILISK_DEFAULT) for entry in thermal)
+    efficiency = next(entry for entry in thermal if entry.attribute == "efficiency")
+    assert efficiency.source == build_journal.FIELD and efficiency.detail.endswith("params.motor_thermal_efficiency")
+    links = [entry for entry in thermal if entry.attribute == "rwStateInMsg"]
+    assert links and all(".rwOutMsgs[" in entry.value for entry in links)
+    _check_field_paths(journal)
+
+
+@pytest.mark.requires_basilisk
+def test_thrusters_and_the_fuel_tank_are_recorded():
+    """Templates 11 and 17: each thruster's position, direction, thrust,
+    Isp and minimum on-time with their sources; the tank's propellant,
+    capacity and position."""
+    service = _built("11_")
+    journal, sc = service.journal, service.scenario.spacecraft[0]
+    thrusters = [k for k, actuator in enumerate(sc.actuators) if actuator.kind == "thruster"]
+    tag = f"{sc.name}_thrusters"
+    for k, index in enumerate(thrusters):
+        at = f"spacecraft[0].actuators[{index}].params"
+        prefix = f"thrusterData[{k}]"
+        assert _source(_last(journal, tag, f"{prefix}.thrLoc_B")) == (build_journal.FIELD, f"{at}.r_B", "m")
+        direction = _last(journal, tag, f"{prefix}.thrDir_B")
+        assert direction.source == build_journal.FIELD and _paths(direction.detail) == [f"{at}.tHat_B"]
+        assert sum(v * v for v in direction.value) == pytest.approx(1.0)
+        thrust = _last(journal, tag, f"{prefix}.MaxThrust")
+        assert _source(thrust) == (build_journal.FIELD, f"{at}.MaxThrust", "N")
+        assert thrust.value == pytest.approx(float(sc.actuators[index].params["MaxThrust"]))
+        isp = _last(journal, tag, f"{prefix}.steadyIsp")
+        assert (isp.source, isp.unit, isp.value) == (build_journal.BASILISK_DEFAULT, "s", 100.0)
+        pulse = _last(journal, tag, f"{prefix}.MinOnTime")
+        assert pulse.value == 0.0 and "useMinPulseTime is off" in pulse.detail
+    _check_field_paths(journal)
+
+    service = _built("17_")
+    journal, sc = service.journal, service.scenario.spacecraft[0]
+    tank = f"{sc.name}_fuelTank"
+    block = "spacecraft[0].fuel_tank"
+    mass = _last(journal, tank, "tankModel.propMassInit")
+    assert _source(mass) == (build_journal.FIELD, f"{block}.propellant_mass_kg", "kg")
+    assert mass.value == pytest.approx(sc.fuel_tank.propellant_mass_kg)
+    assert _source(_last(journal, tank, "tankModel.maxFuelMass"))[:2] == (build_journal.FIELD,
+                                                                            f"{block}.max_propellant_mass_kg")
+    assert _last(journal, tank, "setR_TB_B").value == pytest.approx(list(sc.fuel_tank.tank_position_b_m))
+    assert _last(journal, tank, "addThrusterSet").value.endswith("_thrusters")
+    _check_field_paths(journal)
+
+
+@pytest.mark.requires_basilisk
+def test_template_13_records_each_torque_rod_axis_and_maximum_dipole():
+    """Template 13: the torque rods' axes and maximum dipoles name each
+    rod's fields, in the stand-alone MTBArrayConfigMsg."""
+    service = _built("13_")
+    journal, sc = service.journal, service.scenario.spacecraft[0]
+    rods = [k for k, actuator in enumerate(sc.actuators) if actuator.kind == "magnetic_torque_rod"]
+    tag = f"{sc.name}_mtbEffector"
+    dipoles = _last(journal, tag, "mtbParamsInMsg.maxMtbDipoles")
+    assert dipoles.source == build_journal.FIELD and dipoles.unit == "A*m^2"
+    assert _paths(dipoles.detail) == [f"spacecraft[0].actuators[{k}].params.max_dipole_a_m2" for k in rods]
+    assert dipoles.value == pytest.approx([float(sc.actuators[k].params["max_dipole_a_m2"]) for k in rods])
+    axes = _last(journal, tag, "mtbParamsInMsg.GtMatrix_B")
+    assert len(axes.value) == 3 * len(rods)
+    assert axes.value[:len(rods)] == pytest.approx([float(sc.actuators[k].params["gtHat_B"][0]) for k in rods])
+    assert _last(journal, tag, "mtbCmdInMsg").value == f"{sc.name}_mtbMomentumManagement.mtbCmdOutMsg"
+    _check_field_paths(journal)
+
+
+@pytest.mark.requires_basilisk
+def test_sensor_noise_bias_saturation_and_faults_are_recorded():
+    """Templates 07 and 47: the star tracker, IMU, sun sensors,
+    magnetometer and thermal sensor record their noise, bias, limits and
+    faults with their sources; a faulted sun sensor and magnetometer name
+    their fault fields."""
+    service = _built("07_")
+    journal, sc = service.journal, service.scenario.spacecraft[0]
+    kinds = {sensor.kind: (k, sensor) for k, sensor in enumerate(sc.sensors)}
+    k, sensor = kinds["star_tracker"]
+    noise = _last(journal, f"{sc.name}_{sensor.name}", "PMatrix")
+    assert noise.unit == "rad" and len(noise.value) == 3
+    if "noise_arcsec" in sensor.params:
+        assert _paths(noise.detail) == [f"spacecraft[0].sensors[{k}].params.noise_arcsec"]
+    k, sensor = kinds["imu"]
+    gyro = _last(journal, f"{sc.name}_{sensor.name}", "PMatrixGyro")
+    assert gyro.unit == "rad/s"
+    limit = _last(journal, f"{sc.name}_{sensor.name}", "senRotMax")
+    if "gyro_saturation_rad_s" not in sensor.params:
+        assert (limit.source, limit.value) == (build_journal.BASILISK_DEFAULT, 1e6)
+    _check_field_paths(journal)
+
+    service = _built("47_")
+    journal, scenario = service.journal, service.scenario
+    sc_index = next(k for k, sc in enumerate(scenario.spacecraft) if sc.name == "faulty-sat")
+    sc = scenario.spacecraft[sc_index]
+    for k, sensor in enumerate(sc.sensors):
+        tag, at = f"{sc.name}_{sensor.name}", f"spacecraft[{sc_index}].sensors[{k}]"
+        if sensor.kind == "coarse_sun_sensor":
+            fault = _last(journal, tag, "faultState")
+            if sensor.params.get("fault_mode", "none") != "none":
+                assert _source(fault)[:2] == (build_journal.FIELD, f"{at}.params.fault_mode")
+            else:
+                assert fault.source == build_journal.ENGINE_DEFAULT
+            assert _last(journal, tag, "nHat_B").source == build_journal.FIELD
+        elif sensor.kind == "magnetometer":
+            fault = _last(journal, tag, "setFaultState")
+            assert fault.value == [int(sensor.params.get("fault_axis", 0)), sensor.params["fault_mode"]]
+            assert _last(journal, tag, "senNoiseStd").unit == "T"
+            assert any(entry.module == "magneticFieldWMM" and entry.value == f"{sc.name}.scStateOutMsg"
+                       and entry.detail.startswith(at) for entry in journal.entries)
+        elif sensor.kind == "thermal":
+            absorptivity = _last(journal, tag, "sensorAbsorptivity")
+            assert _paths(absorptivity.detail) == [f"{at}.params.absorptivity"]
+            assert "CODATA sigma" in absorptivity.detail
+            assert _last(journal, tag, "sensorArea").unit == "m^2"
+    _check_field_paths(journal)
+
+
+@pytest.mark.requires_basilisk
+def test_each_random_model_records_its_seed_and_where_it_comes_from():
+    """Templates 14 and 47, initialised: each sensor's and navigation's
+    RNGSeed is derived from sim_settings.seed and its name (FIELD); a copy
+    of a sun sensor in the flight software has the sensor's seed
+    (engine.seeds.link_seeds); a navigation error's own seed is its
+    field."""
+    from spacemissionstudio.engine import seeds
+
+    for prefix, classes in (("14_", {"CoarseSunSensor", "SimpleNav"}),
+                            ("47_", {"CoarseSunSensor", "Magnetometer", "TempMeasurement", "SimpleNav"}),
+                            ("41_", {"StarTracker", "ImuSensor", "Magnetometer", "SimpleNav"})):
+        service = _built(prefix)
+        service.initialize()
+        journal, base = service.journal, service.scenario.sim_settings.seed
+        entries = [entry for entry in journal.entries if entry.attribute == "RNGSeed"]
+        assert {entry.module_class for entry in entries} == classes
+        derived = [entry for entry in entries if entry.detail.startswith("sim_settings.seed")]
+        assert derived
+        for entry in derived:
+            assert entry.source == build_journal.FIELD
+            name = entry.detail.split("name '")[1].split("'")[0]
+            assert entry.value == seeds.derived_seed(base, name)
+        seeds_by_tag = {entry.module: entry.value for entry in derived}
+        linked = [entry for entry in entries if "link_seeds" in entry.detail]
+        assert bool(linked) == (prefix == "14_")
+        for entry in linked:
+            assert entry.source == build_journal.ENGINE_DEFAULT
+            assert entry.value == seeds_by_tag[entry.detail.split("the seed of ")[1].split(",")[0]]
+        if prefix == "41_":
+            own = _last(journal, f"{service.scenario.spacecraft[0].name}_simpleNav", "RNGSeed")
+            assert _source(own)[:2] == (build_journal.FIELD, "spacecraft[0].navigation_error.seed")
+        _check_field_paths(journal)
+
+
+@pytest.mark.requires_basilisk
+def test_station_keeping_geo_station_keeping_and_constant_thrust_are_recorded():
+    """Templates 18, 03 and 40: the targets, deadbands, thrust, Isp, mass
+    and propellant of the Python controllers with their sources; the rules
+    of the registry are PARAMETER."""
+    service = _built("18_")
+    journal, sc = service.journal, service.scenario.spacecraft[0]
+    tag, block = f"{sc.name}StationKeeping", "spacecraft[0].station_keeping"
+    target = _last(journal, tag, "nominalAlt")
+    assert _source(target) == (build_journal.FIELD, f"{block}.target_altitude_km (km to m)", "m")
+    assert target.value == pytest.approx(sc.station_keeping.target_altitude_km * 1000.0)
+    assert _last(journal, tag, "deadband").value == pytest.approx(sc.station_keeping.deadband_km * 1000.0)
+    assert _source(_last(journal, tag, "thrustN"))[:2] == (build_journal.FIELD, f"{block}.thrust_n")
+    assert _last(journal, tag, "thruster.gateFactor").source == build_journal.PARAMETER
+    assert _last(journal, tag, "thruster.skipFraction").detail == "orbit_control.min_impulse_skip_fraction"
+    assert _last(journal, tag, "g0").source == build_journal.ENGINE_DEFAULT
+    _check_field_paths(journal)
+
+    service = _built("03_")
+    journal, sc = service.journal, service.scenario.spacecraft[0]
+    tag, block = f"{sc.name}GeoStationKeeping", "spacecraft[0].geo_station_keeping"
+    longitude = _last(journal, tag, "targetLon")
+    assert _source(longitude)[:2] == (build_journal.FIELD, f"{block}.target_longitude_deg (deg to rad)")
+    assert _last(journal, tag, "deadband").unit == "rad"
+    rules = [entry for entry in journal.for_module(tag) if entry.source == build_journal.PARAMETER]
+    assert {entry.detail.split(" (")[0] for entry in rules} == {
+        "geo_station_keeping.max_half_arc_deg", "geo_station_keeping.inclination_reset_fraction",
+        "geo_station_keeping.fit_interval_s", "geo_station_keeping.drift_stop_fraction",
+        "geo_station_keeping.ns_completion_fraction"}
+    assert _last(journal, tag, "planetStateInMsg").value.startswith("SpiceInterfaceData.planetStateOutMsgs[")
+    _check_field_paths(journal)
+
+    service = _built("40_")
+    journal = service.journal
+    sc_index, sc = next((k, sc) for k, sc in enumerate(service.scenario.spacecraft) if sc.constant_thrust)
+    tag = f"{sc.name}ConstantThrust"
+    assert _source(_last(journal, tag, "frame"))[:2] == (build_journal.FIELD,
+                                                       f"spacecraft[{sc_index}].constant_thrust.frame")
+    assert _last(journal, tag, "propellant").value == pytest.approx(sc.constant_thrust.propellant_kg)
+    _check_field_paths(journal)
+
+
+@pytest.mark.requires_basilisk
+def test_phasing_and_the_formation_laws_record_their_gains_targets_and_shared_thruster():
+    """Templates 05 and 24, and 24 with the Hill-frame law: the drift-orbit
+    controller, meanOEFeedback's K (the gain times the mass) and the Hill
+    law's K and P with their sources; the follower's station keeping
+    follows."""
+    service = _built("05_")
+    journal, scenario = service.journal, service.scenario
+    follower = next(k for k, sc in enumerate(scenario.spacecraft) if sc.phasing_keeping)
+    name, block = scenario.spacecraft[follower].name, f"spacecraft[{follower}].phasing_keeping"
+    tag = f"{name}PhasingKeeping"
+    assert _last(journal, tag, "correctionWindowS").unit == "s"
+    assert _last(journal, tag, "relativeSmaTrimM").source == build_journal.PARAMETER
+    assert _paths(_last(journal, tag, "thrustN").detail) == [f"spacecraft[{follower}].station_keeping.thrust_n"]
+    assert _last(journal, f"{name}StationKeeping", "formationFollower").value is True
+    _check_field_paths(journal)
+
+    import copy
+
+    scenario = _template("24_")
+    for law in ("mean_oe", "hill_pd"):
+        variant = copy.deepcopy(scenario)
+        follower = next(k for k, sc in enumerate(variant.spacecraft) if sc.phasing_keeping)
+        sc = variant.spacecraft[follower]
+        sc.phasing_keeping.control_law = law
+        journal = _built_from(variant).journal
+        block = f"spacecraft[{follower}].phasing_keeping"
+        mass = sc.dry_mass_kg + sc.station_keeping.propellant_kg
+        if law == "mean_oe":
+            gain = _last(journal, f"{sc.name}MeanOEFeedback", "K")
+            assert gain.unit == "N*m/s" and _paths(gain.detail)[0] == f"{block}.mean_oe_gain"
+            assert gain.value[0] == pytest.approx(sc.phasing_keeping.mean_oe_gain * mass)
+            assert gain.value[1] == 0.0
+            assert _last(journal, f"{sc.name}MeanOEFeedback", "J2").source == build_journal.ENGINE_DEFAULT
+        else:
+            tag = f"{sc.name}HillFrameRelativeControl"
+            gain = _last(journal, tag, "setK")
+            assert _source(gain)[1:] == (f"{block}.hill_position_gain (3 x 3 by rows, on the diagonal)", "1/s^2")
+            assert gain.value[0] == pytest.approx(sc.phasing_keeping.hill_position_gain)
+            assert _last(journal, tag, "setP").value[4] == pytest.approx(sc.phasing_keeping.hill_velocity_gain)
+            assert _last(journal, tag, "deputyVehicleConfigInMsg.massSC").value == pytest.approx(mass)
+        assert _last(journal, f"{sc.name}FormationNavChief", "PMatrix").source == build_journal.BASILISK_DEFAULT
+        assert _last(journal, f"{sc.name}FormationControl", "controlLaw").value == law
+        _check_field_paths(journal)
+
+
+@pytest.mark.requires_basilisk
+def test_the_roe_formation_records_its_targets_rules_and_law():
+    """Template 29, impulsive and continuous: the ROE targets, the settings
+    of the law, the 16 rules of the guidance (PARAMETER) and, for the
+    continuous law, meanOEFeedback's K."""
+    import copy
+
+    scenario = _template("29_")
+    for law in ("impulsive", "continuous"):
+        variant = copy.deepcopy(scenario)
+        follower = next(k for k, sc in enumerate(variant.spacecraft) if sc.roe_formation)
+        sc = variant.spacecraft[follower]
+        sc.roe_formation.control_law = law
+        journal = _built_from(variant).journal
+        tag, block = f"{sc.name}RoeFormation", f"spacecraft[{follower}].roe_formation"
+        targets = _last(journal, tag, "schedule.targets_m")
+        assert targets.value == [pytest.approx(list(target.roe_m)) for target in sc.roe_formation.targets]
+        assert _paths(targets.detail) == [f"{block}.targets"]
+        rules = [entry for entry in journal.for_module(tag) if entry.source == build_journal.PARAMETER]
+        assert len(rules) == 16 and all(entry.detail.startswith("roe_formation.") for entry in rules)
+        settings = {entry.attribute for entry in journal.for_module(tag) if entry.attribute.startswith("config.")}
+        if law == "impulsive":
+            assert "config.tolerance_m" in settings and journal.last(f"{sc.name}RoeMeanOEFeedback", "K") is None
+        else:
+            assert settings == {"config.continuous_gain", "config.target_refresh_s"}
+            gain = _last(journal, f"{sc.name}RoeMeanOEFeedback", "K")
+            mass = sc.dry_mass_kg + sc.station_keeping.propellant_kg
+            assert gain.value[0] == pytest.approx(sc.roe_formation.continuous_gain * mass)
+        _check_field_paths(journal)
+
+
+@pytest.mark.requires_basilisk
+def test_albedo_records_one_instrument_per_sun_sensor():
+    """Template 14 with gravity.albedo: the albedo module records one
+    instrument per sun sensor and its map; each sun sensor's albedo input
+    names gravity.albedo."""
+    scenario = _template("14_")
+    scenario.gravity.albedo = True
+    journal = _built_from(scenario).journal
+    sc = scenario.spacecraft[0]
+    sensors = [k for k, sensor in enumerate(sc.sensors) if sensor.kind == "coarse_sun_sensor"]
+    tag = f"{sc.name}_albedo"
+    instruments = [entry for entry in journal.for_module(tag) if entry.attribute == "addInstrumentConfig"]
+    assert [_paths(entry.detail)[0] for entry in instruments] == [
+        f"spacecraft[0].sensors[{k}].params.nHat_B" for k in sensors]
+    assert _paths(_last(journal, tag, "addPlanetandAlbedoDataModel").detail) == ["gravity.albedo",
+                                                                                "gravity.central_body"]
+    for n, k in enumerate(sensors):
+        link = _last(journal, f"{sc.name}_{sc.sensors[k].name}", "albedoInMsg")
+        assert (link.value, link.detail) == (f"{tag}.albOutMsgs[{n}]", "gravity.albedo (the light the planet reflects)")
+    _check_field_paths(journal)

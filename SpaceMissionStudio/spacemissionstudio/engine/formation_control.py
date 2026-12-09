@@ -94,13 +94,21 @@ from Basilisk.utilities import macros, orbitalMotion
 from .. import constants
 from ..schema.scenario import PhasingKeepingConfig
 from .constellation import SeparationSchedule
+from . import build_journal
 from .orbit_maintenance import (
+    MU_DETAIL,
     LogThinner,
     PhasingKeepingController,
     StationKeepingController,
     _eclipse_illumination_fraction,
     _log_sunlit_transition,
     _wrap_pm_pi,
+    journal_follower_links,
+    journal_formation_follower,
+    journal_formation_navs,
+    journal_mean_oe_law,
+    journal_schedule,
+    journal_shared_thruster,
 )
 from .propellant_bookkeeping import apply_propellant_burn
 
@@ -313,7 +321,8 @@ def build_formation_control(scSim, task_name: str, tag: str, mu: float, chief_sc
                             follower_station_keeping_controller: StationKeepingController,
                             follower_eclipse_out_msg, chief_semi_major_axis_km: float,
                             config: PhasingKeepingConfig, central_radius_m: float,
-                            j2: float | None = None) -> FormationControlBridge:
+                            j2: float | None = None, sc_index: int = 0, chief_index: int = 0,
+                            links: dict | None = None) -> FormationControlBridge:
     """Builds one follower's Basilisk formation law (``config.control_law``
     ``"mean_oe"`` or ``"hill_pd"``), truth navigation for both spacecraft
     (``simpleNav``, no noise) and the :class:`FormationControlBridge`, in
@@ -321,7 +330,10 @@ def build_formation_control(scSim, task_name: str, tag: str, mu: float, chief_sc
     the bridge this tick's request.
 
     ``j2`` (needed by ``"mean_oe"``) is the central body's J2;
-    ``central_radius_m`` its equatorial radius.
+    ``central_radius_m`` its equatorial radius. ``sc_index``,
+    ``chief_index`` (the follower's and the chief's places in the
+    scenario) and ``links`` (the name of ``follower_eclipse_out_msg``,
+    ``"eclipse"``) are for the build journal only.
     """
     nominal_a_m = chief_semi_major_axis_km * 1000.0
     schedule = SeparationSchedule(distances_km=config.target_separation_km,
@@ -387,5 +399,58 @@ def build_formation_control(scSim, task_name: str, tag: str, mu: float, chief_sc
     # follower with nothing to follow).
     station_keeping.formationFollower = True
     station_keeping.formationReference = None
+    if build_journal.enabled():
+        _journal(bridge, law, navs, station_keeping, chief_sc_object, follower_sc_object, config,
+                 (links or {}).get("eclipse") if follower_eclipse_out_msg is not None else None,
+                 sc_index, chief_index)
     scSim.AddModelToTask(task_name, bridge)
     return bridge
+
+
+def _journal(bridge, law, navs: list, station_keeping, chief_sc_object, follower_sc_object, config,
+             eclipse_link: str | None, sc_index: int, chief_index: int) -> None:
+    """Record what :func:`build_formation_control` set on the bridge, the
+    law, the truth navigation and the follower's station keeping (build
+    journal, slice TR-R2-08)."""
+    record, field_kind = build_journal.record, build_journal.FIELD
+    at, chief_at = f"spacecraft[{sc_index}]", f"spacecraft[{chief_index}]"
+    block = f"{at}.phasing_keeping"
+    record(bridge, "controlLaw", bridge.controlLaw, field_kind, f"{block}.control_law")
+    record(bridge, "mu", bridge.mu, field_kind, MU_DETAIL, "m^3/s^2")
+    record(bridge, "aNom", bridge.aNom, field_kind, f"{chief_at}.orbit.semi_major_axis_km (km to m)", "m")
+    journal_schedule(bridge, block, chief_at)
+    record(bridge, "smoothingWindowS", bridge.smoothingWindowS, field_kind,
+           f"{chief_at}.orbit.semi_major_axis_km, gravity.central_body (one orbit period)", "s")
+    journal_shared_thruster(bridge, station_keeping, at)
+    journal_follower_links(bridge, chief_sc_object, follower_sc_object, eclipse_link)
+    record(bridge, "forceInMsg", f"{law.ModelTag}.forceOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.formation_control: the law's force request")
+    record(bridge, "lawModule", law.ModelTag, field_kind, f"{block}.control_law")
+    journal_formation_navs(navs, [chief_sc_object, follower_sc_object])
+    journal_formation_follower(station_keeping, block, None,
+                               "the law controls the whole relative state; it does not hold its own altitude")
+    first = f"{block}.target_separation_km, {chief_at}.orbit.semi_major_axis_km"
+    if config.control_law == "mean_oe":
+        journal_mean_oe_law(law, navs, f"{block}.mean_oe_gain", at)
+        record(law, "targetDiffOeMean", [float(v) for v in law.targetDiffOeMean], field_kind,
+               f"{first} (equinoctial elements: the first target angle in rad as the mean longitude "
+               "difference; the bridge sets the next)")
+        return
+    record(law, "chiefTransInMsg", f"{navs[0].ModelTag}.transOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine: the chief's truth navigation")
+    record(law, "deputyTransInMsg", f"{navs[1].ModelTag}.transOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine: the follower's truth navigation")
+    record(law, "deputyVehicleConfigInMsg", "stand-alone VehicleConfigMsg (engine.formation_control)",
+           build_journal.ENGINE_DEFAULT, "engine.formation_control: the follower's mass")
+    record(law, "deputyVehicleConfigInMsg.massSC", bridge.vehicleConfigMsg.read().massSC, field_kind,
+           f"{at}.dry_mass_kg, {at}.station_keeping.propellant_kg (the mass at the start)", "kg")
+    record(law, "setMu", law.getMu(), field_kind, MU_DETAIL, "m^3/s^2")
+    record(law, "setK", [float(v) for v in np.asarray(law.getK()).flatten()], field_kind,
+           f"{block}.hill_position_gain (3 x 3 by rows, on the diagonal)", "1/s^2")
+    record(law, "setP", [float(v) for v in np.asarray(law.getP()).flatten()], field_kind,
+           f"{block}.hill_velocity_gain (3 x 3 by rows, on the diagonal)", "1/s")
+    record(law, "setReferencePosition", [float(v) for v in np.asarray(law.getReferencePosition()).flatten()],
+           field_kind, f"{first} (the first target as a Hill-frame point on the circle; the bridge sets the next)",
+           "m")
+    record(law, "setReferenceVelocity", [0.0, 0.0, 0.0], build_journal.ENGINE_DEFAULT,
+           "engine.formation_control: 0, the target point is at rest in the Hill frame", "m/s")
