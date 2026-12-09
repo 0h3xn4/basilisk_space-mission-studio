@@ -3508,6 +3508,73 @@ docstring of `test_noaa_fills_only_the_months_before_msfc_starts` names
 the new file and its last day of the daily forecast (2027-01-21); its
 assertions do not change. No test changed how it reaches a widget.
 
+## Test shards: a Ctrl key left held between tests (2026-12-09)
+
+The test shards (decision CI-3) put
+`test_event_timeline_widget.py::test_ctrl_c_copies_the_selected_rows_as_tsv_with_headings`
+and `test_field_editability.py` into one worker process. After the
+Ctrl+C click, `QApplication.keyboardModifiers()` stayed at Ctrl. Qt reads
+it in `setCurrentIndex`, so the next test toggled the row it picked
+instead of picking it, and Remove for `RoeFormationConfig.targets`
+stayed disabled. No test changed. A new autouse fixture in
+`tests/gui/conftest.py`, `_no_modifier_key_held_after_the_test`, releases
+a held modifier after each GUI test, as a user lets go of the key. No
+test changed how it reaches a widget, and no assertion changed.
+
+In the same pull request, `test (2/2)` crashed a worker in the teardown
+of the `restored_theme` fixture, after
+`test_theme.py::test_the_style_sheet_parses_without_qt_warnings`, with
+QtWebEngine threads alive (K-44; the same test crashed on Windows for
+2.23.0). That teardown restyles the whole app before
+`_closed_widgets_deleted_after_the_test` deletes the closed widgets, so
+the restyle could reach a closed web view. `restored_theme` now deletes
+the closed widgets first. No test changed.
+
+## The best of three for the timing limits (2026-12-09)
+
+The owner approved this change on 2026-12-09 (draft decision TEST-1). It
+changes how some tests measure time, not how they reach a widget. Design
+rule 6 ("nothing over about 50 ms on the GUI thread") stays the
+requirement, and each limit is unchanged. On a busy shared CI runner,
+one slow sample does not show that the action itself is slow: for
+example,
+`test_budgets_pointing.py::test_the_errors_measured_from_the_last_run_stand_beside_the_budget`
+measured 52.5 ms against 50 ms on the Windows runner and stopped a
+release. An action that is slow in itself is slow every time.
+
+The new helper `tests/timing.py` (`best_of(action, runs=3, before=None,
+after=None)`) times `runs` calls of the action and gives the shortest
+time in seconds. `before` puts back the state that the action starts
+from, and `after` waits for the work that the action starts in a
+worker. Neither is timed. Each functional assertion after the timing is
+unchanged.
+
+| Test | Before | After |
+|---|---|---|
+| `tests/gui/test_budgets_pointing.py::test_the_errors_measured_from_the_last_run_stand_beside_the_budget` | one sample of `set_last_run` and `_compute`, < 50 ms | the best of 3 with the same run, < 50 ms |
+| `tests/gui/test_budgets_pointing.py::test_the_page_shows_a_large_budget_in_steps_under_50_ms` | its own loop: the best of 5 for the tables and for the result, each < 50 ms | the same best of 5 through `best_of(..., runs=5)`; the cache is cleared before each call, as before |
+| `tests/gui/test_thermal_views.py::test_choosing_a_node_and_resizing_leave_the_gui_thread_free` | one sample per step (node, case, node, resize), the slowest < 50 ms | each step the best of 3, each time from the state before the step; the slowest step < 50 ms |
+| `tests/gui/test_thermal_views.py::test_temperatures_on_the_3d_view_leave_the_gui_thread_free` | one sample per step, the slowest < 50 ms | each cursor move (from the first frame) and the play tick (from the same time) the best of 3; the choice of the case stays one sample, because a second choice makes the colour table again and the test checks that it is made once off the GUI thread |
+| `tests/gui/test_ground_map.py::test_the_map_s_own_paint_is_quick` | one paint per frame; median < 10 ms and slowest < 50 ms | each frame painted 3 times, its best time counts; the same median and slowest limits |
+| `tests/gui/test_monte_carlo_results_widget.py::test_the_plots_of_a_batch_of_100000_runs_take_under_50_ms_of_the_gui_thread` | its own loop: the best of 3, < 50 ms | the same best of 3 through `best_of` |
+| `tests/gui/test_monte_carlo_results_widget.py::test_the_report_has_the_views_numbers_and_is_written_off_the_gui_thread` | one sample of `export_report`, < 50 ms | the best of 3 exports to the same file, each one written before the next, < 50 ms |
+| `tests/gui/test_run_worker.py::test_the_first_batch_or_case_start_keeps_the_gui_thread_under_50_ms` | one fresh process, < 50 ms | three fresh processes, the best < 50 ms; each process must still import pandas in the worker (the first start happens once per process, so `best_of` cannot repeat it in one process) |
+| `tests/test_scenario_checks.py::test_every_template_is_checked_quickly_and_none_is_flagged` (not a GUI test) | one check per template, < 0.5 s | the best of 3 per template, < 0.5 s; the warnings of the last check are the ones checked |
+
+Not changed:
+
+- `tests/gui/test_breakout.py::test_detach_and_attach_take_under_50_ms_on_the_gui_thread`
+  already has its own guard: a view over the limit is timed again and
+  fails only when the slowest of its three moves is over the limit again.
+  This checks more than the best of three. Its docstring now says so.
+- `tests/gui/test_breakout.py::test_the_budgets_area_shows_in_place_in_under_50_ms`
+  uses the median of five. A median does not let one slow sample decide.
+- The generous end-to-end limits stay as they are, because none is known
+  to fail: `tests/gui/test_live_run_3d.py` (20 s),
+  `tests/test_propellant_budget.py` (20 s),
+  `tests/test_monte_carlo_statistics.py` (10 s) and `tests/test_command.py`
+  (1 s, a refusal that comes at once instead of building a huge value).
+
 ## TR-R2-13: Run › Pipeline (2026-12-09)
 
 Run › Pipeline is a new tab of the Run area, after Plan (decision

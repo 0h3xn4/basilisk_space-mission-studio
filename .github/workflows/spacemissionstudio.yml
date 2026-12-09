@@ -6,7 +6,12 @@
 name: "SpaceMissionStudio"
 
 on:
+  # Push runs only on develop: a branch with a pull request gets the
+  # pull_request run on the same commit, and the release check needs a
+  # run on develop's head (CI audit F1, decision CI-1). A tag push starts
+  # no run.
   push:
+    branches: [develop]
     paths:
       - "SpaceMissionStudio/**"
       - ".github/workflows/spacemissionstudio.yml"
@@ -74,6 +79,39 @@ jobs:
           echo "base=$base" >> "$GITHUB_OUTPUT"
           echo "Full test path: $code"
 
+  # The repository's pre-commit hooks (.pre-commit-config.yaml) on the
+  # changed files, for every change. Basilisk's "Pull Request" workflow ran
+  # them before it was turned off in this fork (decision CI-2). A manual
+  # run or a release has no base commit and checks nothing here.
+  pre-commit:
+    needs: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - name: Install pre-commit
+        run: python -m pip install -c SpaceMissionStudio/packaging/constraints-dev.txt pre-commit
+      - name: The hooks on the changed files
+        env:
+          BASE: ${{ needs.changes.outputs.base }}
+        run: |
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "No base commit: nothing to check."
+            exit 0
+          fi
+          mapfile -t files < <(git diff --name-only --diff-filter=d "$BASE" HEAD)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No changed files."
+            exit 0
+          fi
+          pre-commit run --show-diff-on-failure --files "${files[@]}"
+
   docs:
     needs: changes
     if: needs.changes.outputs.code == 'false'
@@ -102,14 +140,7 @@ jobs:
         working-directory: SpaceMissionStudio
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt -e ".[dev,gui]" pre-commit
-      - name: Whitespace and end-of-file hooks on the changed files
-        env:
-          BASE: ${{ needs.changes.outputs.base }}
-        run: |
-          git diff --name-only --diff-filter=d "$BASE" HEAD > changed.txt
-          pre-commit run trailing-whitespace --files $(cat changed.txt)
-          pre-commit run end-of-file-fixer --files $(cat changed.txt)
+          python -m pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt -e ".[dev,gui]"
       - name: Documents complete against their DRDs and generated parts current (R14)
         working-directory: SpaceMissionStudio
         run: |
@@ -122,9 +153,18 @@ jobs:
         working-directory: SpaceMissionStudio
         run: python -m pytest tests/gui/test_help.py -q -p no:cacheprovider
 
+  # The suite with coverage, split over two runners (pytest --shard K/N,
+  # decision CI-3): each runs half of the tests. The "quality" job below
+  # combines their coverage and reports and runs the checks that need no
+  # test run.
   test:
+    name: test (${{ matrix.shard }}/2)
     needs: changes
     if: needs.changes.outputs.code == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     defaults:
@@ -155,25 +195,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -c packaging/constraints.txt "bsk==2.12.0"
-          python -m pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt -e ".[dev,gui]" pip-audit
-      - name: Lint (coding standard C-8)
-        run: python -m ruff check spacemissionstudio tests scripts compliance/tools
-      # appstreamcli fails on a warning; installed before the tests, so
-      # tests/test_metainfo.py also runs it.
-      - name: The desktop entry and the AppStream metadata validate
-        run: |
-          sudo apt-get install -y --no-install-recommends appstream desktop-file-utils
-          desktop-file-validate packaging/deb/usr/share/applications/spacemissionstudio.desktop
-          metainfo="$RUNNER_TEMP/io.github._0h3xn4.SpaceMissionStudio.metainfo.xml"
-          python packaging/metainfo.py --out "$metainfo"
-          appstreamcli validate --no-net --explain "$metainfo"
-      - name: Documents complete against their DRDs and generated parts current (R14)
-        run: |
-          python compliance/tools/check_drds.py
-          python compliance/tools/build_icd_schema.py
-          python compliance/tools/build_sdd_components.py
-          python compliance/tools/build_test_specs.py
-          git diff --exit-code -- compliance/docs
+          python -m pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt -e ".[dev,gui]"
       # Each download runs again after a failure, up to four times a minute
       # apart (scripts/retry_download.py): a source that is away for a few
       # minutes does not stop CI. After the last attempt the step fails.
@@ -205,13 +227,21 @@ jobs:
           else
             echo "::warning::no core dump written; a crashed test worker would show no native stack"
           fi
-      - name: Tests with coverage (C-9, C-10)
+      - name: Tests with coverage (C-9, C-10), shard ${{ matrix.shard }} of 2
         run: |
           ulimit -c unlimited || echo "::warning::core dumps could not be enabled"
           python -m pytest tests -q -n auto -p no:cacheprovider -o faulthandler_timeout=600 \
-            --cov=spacemissionstudio --cov-branch --cov-report=json:coverage.json --cov-report=term \
-            --junitxml=test-report.xml
+            --shard ${{ matrix.shard }}/2 \
+            --cov=spacemissionstudio --cov-branch --cov-report= \
+            --junitxml=test-report-${{ matrix.shard }}.xml
+      - name: Keep the shard's coverage data for the quality job
+        if: success() || failure()
+        run: |
+          mkdir -p shard-results
+          mv .coverage shard-results/.coverage.shard${{ matrix.shard }}
+          mv test-report-${{ matrix.shard }}.xml shard-results/
       - name: Offline tests with no network at all (UX/UI guidelines; review_log F-16)
+        if: matrix.shard == 1
         run: |
           # unprivileged user namespaces are restricted by AppArmor on ubuntu-24.04
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
@@ -221,13 +251,98 @@ jobs:
       # no network interface: any call to another computer fails the job,
       # after a self-test shows a deliberate one is seen (docs/reference/network.md).
       - name: Network audit of a full CLI and GUI session (strace)
+        if: matrix.shard == 1
         run: |
           sudo apt-get install -y --no-install-recommends strace
-          python scripts/network_audit.py --out network-audit --self-test
+          python scripts/network_audit.py --out shard-results/network-audit --self-test
       - name: Native stacks of crashed processes, if any
         if: always()
         timeout-minutes: 15
         run: scripts/print_core_backtraces.sh /tmp/cores
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: test-shard-${{ matrix.shard }}
+          path: SpaceMissionStudio/shard-results/
+          include-hidden-files: true
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: native-stacks-${{ matrix.shard }}
+          path: /tmp/cores/*.txt
+          if-no-files-found: ignore
+
+  # The two test shards together: their coverage combined, their reports
+  # merged, then the metrics with the coverage limits (C-7, C-10), and the
+  # checks that need no test run (decision CI-3). It runs when a shard
+  # failed too, as the metrics did before the split.
+  quality:
+    needs: [changes, test]
+    if: ${{ !cancelled() && needs.changes.outputs.code == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: SpaceMissionStudio
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0  # metrics.py counts corrective commits
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - name: Install Qt runtime libraries
+        run: |
+          sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d | sudo xargs -0r rm -f
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 \
+            libdbus-1-3 libfontconfig1 libnss3 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libasound2t64
+      - name: Install the tool and the dev tools (no Basilisk needed for these checks)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt -e ".[dev,gui]" pip-audit
+      - name: Lint (coding standard C-8)
+        run: python -m ruff check spacemissionstudio tests scripts compliance/tools
+      # appstreamcli fails on a warning; installed before the tests, so
+      # tests/test_metainfo.py also runs it.
+      - name: The desktop entry and the AppStream metadata validate
+        run: |
+          sudo apt-get install -y --no-install-recommends appstream desktop-file-utils
+          desktop-file-validate packaging/deb/usr/share/applications/spacemissionstudio.desktop
+          metainfo="$RUNNER_TEMP/io.github._0h3xn4.SpaceMissionStudio.metainfo.xml"
+          python packaging/metainfo.py --out "$metainfo"
+          appstreamcli validate --no-net --explain "$metainfo"
+      - name: Documents complete against their DRDs and generated parts current (R14)
+        run: |
+          python compliance/tools/check_drds.py
+          python compliance/tools/build_icd_schema.py
+          python compliance/tools/build_sdd_components.py
+          python compliance/tools/build_test_specs.py
+          git diff --exit-code -- compliance/docs
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: test-shard-*
+          path: SpaceMissionStudio/shard-results
+          merge-multiple: true
+      - name: The shards' coverage and test reports together
+        run: |
+          python -m coverage combine --keep shard-results
+          python -m coverage json -o coverage.json
+          python -m coverage report
+          python - <<'PY'
+          import glob
+          import xml.etree.ElementTree as ET
+          root = ET.Element("testsuites")
+          for path in sorted(glob.glob("shard-results/test-report-*.xml")):
+              tree = ET.parse(path).getroot()
+              root.extend([tree] if tree.tag == "testsuite" else list(tree))
+          ET.ElementTree(root).write("test-report.xml", encoding="utf-8", xml_declaration=True)
+          print(len(root), "test suites merged")
+          PY
       - name: Metrics and statement coverage >= 90 % (C-7, C-10)
         if: always()
         run: python compliance/tools/metrics.py --coverage coverage.json --junit test-report.xml --fail-under 90 --fail-under-branch 80
@@ -258,32 +373,29 @@ jobs:
             SpaceMissionStudio/compliance/metrics.json
             SpaceMissionStudio/compliance/traceability_matrix.csv
             SpaceMissionStudio/compliance/compliance_matrix.csv
-            SpaceMissionStudio/network-audit/report.md
-            SpaceMissionStudio/network-audit/report.json
+            SpaceMissionStudio/shard-results/network-audit/report.md
+            SpaceMissionStudio/shard-results/network-audit/report.json
             SpaceMissionStudio/compliance/ics_ccsds_502.csv
-      - uses: actions/upload-artifact@v6
-        if: always()
-        with:
-          name: native-stacks
-          path: /tmp/cores/*.txt
-          if-no-files-found: ignore
 
   # SRS-PO-01 (Windows; H13, decision 19): the test suite on Windows,
   # against the same qualified Basilisk release. macOS is not supported
   # (removed on 2026-10-21 by the user's decision). The Windows installer
   # itself is tested by hand (SValP 9).
   platforms:
+    name: platforms (${{ matrix.os }}, ${{ matrix.shard }}/3)
     needs: changes
     if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest]
+        # The suite in three shards (pytest --shard K/N, decision CI-3).
+        shard: [1, 2, 3]
     runs-on: ${{ matrix.os }}
-    # The Windows suite took 85 to 90 minutes in December 2026 (7,100
+    # The whole Windows suite took 85 to 90 minutes in December 2026 (7,100
     # tests); at 90 the 2.22.0 release run was cancelled at its limit
-    # (run 48037477048). 150 leaves room as the suite grows.
-    timeout-minutes: 150
+    # (run 48037477048). A third of it in one shard, with room to grow.
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: SpaceMissionStudio
@@ -377,25 +489,27 @@ jobs:
           }
           # The deliberate crash's exit code is not this step's result.
           $global:LASTEXITCODE = 0
-      - name: Tests
-        run: python -m pytest tests -q -n auto -p no:cacheprovider -o faulthandler_timeout=600 --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py --junitxml=test-report-${{ matrix.os }}.xml
+      - name: Tests, shard ${{ matrix.shard }} of 3
+        run: python -m pytest tests -q -n auto -p no:cacheprovider -o faulthandler_timeout=600 --shard ${{ matrix.shard }}/3 --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py --junitxml=test-report-${{ matrix.os }}-${{ matrix.shard }}.xml
       # The 3D View's tests in a process of their own: on this runner
       # Chromium's Direct3D compositor can lose its context in a test
       # worker that has shown many web views, and then no page in that
       # process gets WebGL again. A fresh process keeps WebGL for them.
       - name: 3D View tests (software WebGL, own process)
-        if: success() || failure()
+        if: matrix.shard == 1 && (success() || failure())
         run: python -m pytest tests/gui/test_mission_view.py tests/gui/test_live_run_3d.py -q -p no:cacheprovider -o faulthandler_timeout=600 --junitxml=test-report-3d-${{ matrix.os }}.xml
       # No strace on Windows: the same sessions, read from the guard's log
       # (Python code only; docs/reference/network.md has the Windows protocol).
       - name: Network audit of a full CLI and GUI session (guard log)
+        if: matrix.shard == 1
         run: python scripts/network_audit.py --out network-audit --method guard
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: spacemissionstudio-tests-${{ matrix.os }}
+          name: spacemissionstudio-tests-${{ matrix.os }}-${{ matrix.shard }}
+          if-no-files-found: ignore
           path: |
-            SpaceMissionStudio/test-report-${{ matrix.os }}.xml
+            SpaceMissionStudio/test-report-${{ matrix.os }}-${{ matrix.shard }}.xml
             SpaceMissionStudio/test-report-3d-${{ matrix.os }}.xml
             SpaceMissionStudio/network-audit/report.md
       # The crash evidence (above), also when the tests failed or the job
@@ -403,7 +517,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: spacemissionstudio-crash-evidence-${{ matrix.os }}
+          name: spacemissionstudio-crash-evidence-${{ matrix.os }}-${{ matrix.shard }}
           path: SpaceMissionStudio/crash-evidence/
           if-no-files-found: ignore
           retention-days: 7

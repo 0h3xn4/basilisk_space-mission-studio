@@ -40,7 +40,7 @@ Give this information:
    ```
 
 7. Run `pre-commit run --files <changed files>` from the repository
-   root. CI runs its whitespace and end-of-file hooks.
+   root. CI runs the same hooks on the changed files.
 8. Run `python scripts/sync_help.py` after a change to `USER_MANUAL.md`.
 9. Run `python scripts/build_field_help.py` after a change to the comment
    of a scenario field.

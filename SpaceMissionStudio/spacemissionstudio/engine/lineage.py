@@ -16,8 +16,8 @@
 #
 #
 """Series lineage (``docs/developer/transparency-design.md`` section 5.2,
-slices TR-R1a-03 to TR-R1a-07, decisions TR-14 to TR-17): what made each
-series of a run.
+slices TR-R1a-03 to TR-R1a-07 and TR-R2-21, decisions TR-14 to TR-17 and
+TR-99): what made each series of a run.
 
 A :class:`SeriesLineage` says who produced a series:
 
@@ -40,6 +40,17 @@ checks that every series of every template matches a rule, that each
 reference resolves, and (with Basilisk) that each Basilisk module and
 message is in the simulation's connection graph (:mod:`engine.pipeline`).
 
+``configured_by`` comes from the build journal (:mod:`engine.build_journal`,
+:func:`configured_by`): the sources of the ``FIELD`` and ``PARAMETER``
+entries of the module that writes the series, of its parts (a gravity
+body) and of its task. The rules hold no scenario field: R1a's table of
+fields per rule is gone. A computed series (``python_post``) names the
+journal entries it reads (``Rule.configured_from``). A build without the
+journal (``SimulationService(journal=False)``, the default) and a result
+read again from its series' names have an empty ``configured_by``; the
+app, ``spacemissionstudio run`` and ``api.run`` run with the journal, and
+``trace.json`` keeps what the run recorded.
+
 No Basilisk, no GUI.
 """
 
@@ -47,8 +58,10 @@ from __future__ import annotations
 
 import re
 import dataclasses
+import weakref
 from dataclasses import dataclass, replace
 
+from . import build_journal
 from .trace import Ref
 
 PRODUCERS = ("basilisk_message", "python_post", "sms_module")
@@ -110,8 +123,15 @@ class Rule:
     """The lineage of one series family. ``pattern`` matches the series'
     name with the groups ``sc`` (spacecraft), ``gs`` (ground station) and
     ``name`` (a device); the texts below may use them as ``{sc}``, ``{gs}``
-    and ``{name}``. ``fields`` are scenario paths, ``parameters`` registry
-    names."""
+    and ``{name}``, and ``{central}`` for the scenario's central body.
+
+    The rule holds no scenario field: ``configured_by`` comes from the
+    build journal (:func:`configured_by`). ``configured_from`` names more
+    journal tags whose entries configure the series, each as ``"tag"`` or
+    ``"tag/attribute"`` (only that attribute's entries): a computed series
+    has no module of its own. ``alternate_tags`` are the tags that write
+    the series in place of ``model_tag`` when the journal has no entry of
+    ``model_tag`` (the note names the other producer)."""
 
     pattern: str
     producer: str
@@ -119,8 +139,8 @@ class Rule:
     model_tag: str = ""
     message: str = ""
     field: str = ""
-    fields: tuple[str, ...] = ()
-    parameters: tuple[str, ...] = ()
+    configured_from: tuple[str, ...] = ()
+    alternate_tags: tuple[str, ...] = ()
     derived_from: tuple[str, ...] = ()
     function: str = ""
     docs: str = ""
@@ -133,12 +153,6 @@ class Rule:
 
 _SC = r"(?P<sc>.+?)"
 _GS = r"(?P<gs>.+?)"
-_ORBIT = ("spacecraft[{sc}].orbit", "gravity.central_body", "gravity.central_body_degree",
-          "gravity.third_body_perturbers", "sim_settings.integrator", "sim_settings.dynamics_task_rate_s",
-          "spacecraft[{sc}].dry_mass_kg", "spacecraft[{sc}].enable_drag", "spacecraft[{sc}].enable_srp")
-_ATTITUDE = ("spacecraft[{sc}].inertia_kg_m2", "spacecraft[{sc}].sigma_bn_init",
-             "spacecraft[{sc}].omega_bn_b_init_rad_s", "spacecraft[{sc}].fsw_mode", "spacecraft[{sc}].actuators")
-_INTEGRATOR = ("dynamics.integrator_relative_tolerance", "dynamics.integrator_absolute_tolerance")
 _OSC = "engine.service._osculating_elements"
 _MEAN = "engine.service._mean_elements"
 
@@ -146,146 +160,128 @@ _MEAN = "engine.service._mean_elements"
 def _elements(kind: str, function: str, note: str) -> list[Rule]:
     return [Rule(rf"^{_SC}\.{kind}\.(?:semi_major_axis|eccentricity|inclination|raan|arg_periapsis|true_anomaly)$",
                  "python_post", derived_from=("{sc}.position_N", "{sc}.velocity_N"), function=function,
-                 fields=("gravity.central_body",), docs=_DOCS_RESULTS, note=note)]
+                 configured_from=("gravBody.{central}/planetName",), docs=_DOCS_RESULTS, note=note)]
 
 
 RULES: tuple[Rule, ...] = (
     # The bodies' ephemerides (first: their names hold dots, as a spacecraft's series).
     Rule(r"^ephemeris\.(?P<name>[^.]+)\.position_N$", "basilisk_message", "spiceInterface.SpiceInterface",
-         "SpiceInterfaceData", "planetStateOutMsgs", "PositionVector",
-         fields=("gravity.central_body", "gravity.third_body_perturbers", "epoch_utc"), docs=_DOCS_ENV),
+         "SpiceInterfaceData", "planetStateOutMsgs", "PositionVector", docs=_DOCS_ENV),
     Rule(r"^ephemeris\.(?P<name>[^.]+)\.dcm_PN$", "basilisk_message", "spiceInterface.SpiceInterface",
-         "SpiceInterfaceData", "planetStateOutMsgs", "J20002Pfix", fields=("gravity.central_body",),
+         "SpiceInterfaceData", "planetStateOutMsgs", "J20002Pfix",
          docs=_DOCS_ENV),
     # The spacecraft hub: its state message.
-    Rule(rf"^{_SC}\.position_N$", "basilisk_message", _HUB, "{sc}", "scStateOutMsg", "r_BN_N", fields=_ORBIT,
-         parameters=_INTEGRATOR, docs=_DOCS_DYNAMICS),
-    Rule(rf"^{_SC}\.velocity_N$", "basilisk_message", _HUB, "{sc}", "scStateOutMsg", "v_BN_N", fields=_ORBIT,
-         parameters=_INTEGRATOR, docs=_DOCS_DYNAMICS),
+    Rule(rf"^{_SC}\.position_N$", "basilisk_message", _HUB, "{sc}", "scStateOutMsg", "r_BN_N", docs=_DOCS_DYNAMICS),
+    Rule(rf"^{_SC}\.velocity_N$", "basilisk_message", _HUB, "{sc}", "scStateOutMsg", "v_BN_N", docs=_DOCS_DYNAMICS),
     *_elements("orbit_elements", _OSC, "osculating elements of the recorded state, about the central body"),
     *_elements("orbit_elements_mean", _MEAN, "first-order J2 mean elements of the osculating elements"),
     Rule(rf"^{_SC}\.position_P$", "python_post", derived_from=("{sc}.position_N",),
-         function="engine.service._add_small_body_results", fields=("gravity.polyhedral_gravity",),
-         docs=_DOCS_DYNAMICS, note="the position in the small body's fixed frame"),
+         function="engine.service._add_small_body_results",
+         configured_from=("gravBody.{central}/usePolyhedralGravityModel",), docs=_DOCS_DYNAMICS,
+         note="the position in the small body's fixed frame"),
     Rule(rf"^{_SC}\.small_body\.distance$", "python_post", derived_from=("{sc}.position_P",),
          function="engine.service._add_small_body_results", docs=_DOCS_DYNAMICS),
     # Attitude: the true navigation message when there is a navigation module, else the hub.
     Rule(rf"^{_SC}\.attitude_sigma_BN$", "basilisk_message", "simpleNav.SimpleNav", "{sc}_simpleNav", "attOutMsg",
-         "sigma_BN", fields=_ATTITUDE, docs=_DOCS_FSW,
+         "sigma_BN", alternate_tags=("{sc}",), docs=_DOCS_FSW,
          note="without a navigation module: the hub's scStateOutMsg.sigma_BN"),
     Rule(rf"^{_SC}\.body_rate_omega_BN_B$", "basilisk_message", "simpleNav.SimpleNav", "{sc}_simpleNav",
-         "attOutMsg", "omega_BN_B", fields=_ATTITUDE, docs=_DOCS_FSW,
+         "attOutMsg", "omega_BN_B", alternate_tags=("{sc}",), docs=_DOCS_FSW,
          note="without a navigation module: the hub's scStateOutMsg.omega_BN_B"),
     Rule(rf"^{_SC}\.sun_heading_body$", "basilisk_message", "simpleNav.SimpleNav", "{sc}_simpleNav", "attOutMsg",
-         "vehSunPntBdy", fields=_ATTITUDE, docs=_DOCS_FSW),
+         "vehSunPntBdy", docs=_DOCS_FSW),
     Rule(rf"^{_SC}\.sun_heading_body_estimated$", "basilisk_message", "cssWlsEst.CSSWlsEstConfig", "{sc}_cssWlsEst",
-         "navStateOutMsg", "vehSunPntBdy", fields=("spacecraft[{sc}].sensors",), docs=_DOCS_FSW),
+         "navStateOutMsg", "vehSunPntBdy", docs=_DOCS_FSW),
     Rule(rf"^{_SC}\.navigation_error\.(?:attitude|rate|sun_heading|position|velocity)$", "python_post",
          derived_from=("{sc}.attitude_sigma_BN",), function="engine.service._navigation_error_series",
-         fields=("spacecraft[{sc}].navigation_error",), docs=_DOCS_FSW,
+         configured_from=("{sc}_simpleNav/PMatrix", "{sc}_simpleNav/walkBounds"), docs=_DOCS_FSW,
          note="the navigation module's output less the true state"),
     Rule(rf"^{_SC}\.control_torque$", "basilisk_message", "mrpFeedback.mrpFeedbackConfig", "{sc}_mrpFeedback",
-         "cmdTorqueOutMsg", "torqueRequestBody", fields=("spacecraft[{sc}].control_params",
-                                                          "spacecraft[{sc}].inertia_kg_m2"), docs=_DOCS_FSW),
+         "cmdTorqueOutMsg", "torqueRequestBody", docs=_DOCS_FSW),
     Rule(rf"^{_SC}\.rw_speeds$", "basilisk_message", "reactionWheelStateEffector.ReactionWheelStateEffector",
-         "{sc}_reactionWheels", "rwSpeedOutMsg", "wheelSpeeds", fields=("spacecraft[{sc}].actuators",),
+         "{sc}_reactionWheels", "rwSpeedOutMsg", "wheelSpeeds",
          docs=_DOCS_FSW),
     Rule(rf"^{_SC}\.thruster_on_time$", "basilisk_message", "thrFiringSchmitt.thrFiringSchmittConfig",
-         "{sc}_thrFiringSchmitt", "onTimeOutMsg", "OnTimeRequest", fields=("spacecraft[{sc}].actuators",),
+         "{sc}_thrFiringSchmitt", "onTimeOutMsg", "OnTimeRequest", alternate_tags=("{sc}_thrMomentumDumping",),
          docs=_DOCS_FSW, note="momentum dumping: thrMomentumDumping writes the on-times"),
     Rule(rf"^{_SC}\.fuel_mass_remaining$", "basilisk_message", "fuelTank.FuelTank", "{sc}_fuelTank",
-         "fuelTankOutMsg", "fuelMass", fields=("spacecraft[{sc}].fuel_tank",), docs=_DOCS_FSW),
+         "fuelTankOutMsg", "fuelMass", docs=_DOCS_FSW),
     Rule(rf"^{_SC}\.mtb_dipole_commanded$", "basilisk_message", "mtbMomentumManagement.mtbMomentumManagementConfig",
-         "{sc}_mtbMomentumManagement", "mtbCmdOutMsg", "mtbDipoleCmds",
-         fields=("spacecraft[{sc}].magnetic_momentum_management", "spacecraft[{sc}].actuators"), docs=_DOCS_FSW),
+         "{sc}_mtbMomentumManagement", "mtbCmdOutMsg", "mtbDipoleCmds", docs=_DOCS_FSW),
     # Sensors and actuators, by the device's name ({name}).
     Rule(rf"^{_SC}\.sensor\.(?P<name>[^.]+)\.albedo$", "basilisk_message", "albedo.Albedo", "{sc}_albedo",
-         "albOutMsgs", "albedoAtInstrument", fields=("gravity.albedo", "spacecraft[{sc}].sensors"),
+         "albOutMsgs", "albedoAtInstrument",
          docs=_DOCS_ENV),
     Rule(rf"^{_SC}\.sensor\.(?P<name>[^.]+)\.accel$", "basilisk_message", "imuSensor.ImuSensor", "{sc}_{name}",
-         "sensorOutMsg", "AccelPlatform", fields=("spacecraft[{sc}].sensors",), docs=_DOCS_FSW),
+         "sensorOutMsg", "AccelPlatform", docs=_DOCS_FSW),
     Rule(rf"^{_SC}\.sensor\.(?P<name>[^.]+)\.gyro$", "basilisk_message", "imuSensor.ImuSensor", "{sc}_{name}",
-         "sensorOutMsg", "AngVelPlatform", fields=("spacecraft[{sc}].sensors",), docs=_DOCS_FSW),
-    Rule(rf"^{_SC}\.sensor\.(?P<name>[^.]+)$", "basilisk_message", "", "{sc}_{name}", "", "",
-         fields=("spacecraft[{sc}].sensors",), docs=_DOCS_FSW,
+         "sensorOutMsg", "AngVelPlatform", docs=_DOCS_FSW),
+    Rule(rf"^{_SC}\.sensor\.(?P<name>[^.]+)$", "basilisk_message", "", "{sc}_{name}", "", "", docs=_DOCS_FSW,
          note="the module, message and field follow the sensor's kind (SENSOR_KINDS)"),
     Rule(rf"^{_SC}\.actuator\.(?P<name>[^.]+)\.motor_temperature$", "basilisk_message",
-         "motorThermal.MotorThermal", "{sc}_{name}_motorThermal", "temperatureOutMsg", "temperature",
-         fields=("spacecraft[{sc}].actuators",), docs=_DOCS_THERMAL),
+         "motorThermal.MotorThermal", "{sc}_{name}_motorThermal", "temperatureOutMsg", "temperature", docs=_DOCS_THERMAL),
     # Environment.
     Rule(rf"^{_SC}\.eclipse\.illumination_factor$", "basilisk_message", "eclipse.Eclipse", "eclipse",
-         "eclipseOutMsgs", "shadowFactor", fields=("gravity.central_body", "gravity.third_body_perturbers"),
-         parameters=("dynamics.shadowing_bodies",), docs=_DOCS_ENV,
+         "eclipseOutMsgs", "shadowFactor", alternate_tags=("combinedEclipse_{sc}",), docs=_DOCS_ENV,
          note="with every tracked body as a shadow: shadows.CombinedEclipse, illuminationFactor"),
     Rule(rf"^{_SC}\.atmosphere\.density$", "basilisk_message", "msisAtmosphere.MsisAtmosphere", "msisAtmosphere",
-         "envOutMsgs", "neutralDensity", fields=("space_weather.atmosphere_model", "space_weather.source",
-                                                  "space_weather.forecast_percentile", "spacecraft[{sc}].enable_drag"),
+         "envOutMsgs", "neutralDensity", alternate_tags=("exponentialAtmosphere", "tabularAtmosphere"),
          docs=_DOCS_ENV, note="the module follows space_weather.atmosphere_model: msis, exponential or tabular"),
     Rule(rf"^{_SC}\.disturbance\.[a-z_]+$", "sms_module", "disturbance_recorder.DisturbanceRecorder",
-         "{sc}Disturbances", function="engine.disturbance_recorder.series",
-         fields=("spacecraft[{sc}].enable_drag", "spacecraft[{sc}].enable_srp",
-                 "spacecraft[{sc}].enable_gravity_gradient", "spacecraft[{sc}].facets"), docs=_DOCS_ENV),
+         "{sc}Disturbances", function="engine.disturbance_recorder.series", docs=_DOCS_ENV),
     # Power.
     Rule(rf"^{_SC}\.power\.degradation_factor$", "sms_module", "solar_degradation.PanelDegradation",
-         "{sc}PanelDegradation", function="engine.solar_degradation", fields=("spacecraft[{sc}].power",),
-         parameters=("power.degradation",), docs=_DOCS_LINK),
+         "{sc}PanelDegradation", function="engine.solar_degradation", docs=_DOCS_LINK),
     Rule(rf"^{_SC}\.battery_charge$", "basilisk_message", "simpleBattery.SimpleBattery", "{sc}Battery",
-         "batPowerOutMsg", "storageLevel", fields=("spacecraft[{sc}].power",), docs=_DOCS_LINK,
+         "batPowerOutMsg", "storageLevel", docs=_DOCS_LINK,
          note="storageLevel [W*s] / 3600"),
     Rule(rf"^{_SC}\.battery_net_power$", "basilisk_message", "simpleBattery.SimpleBattery", "{sc}Battery",
-         "batPowerOutMsg", "currentNetPower", fields=("spacecraft[{sc}].power",), docs=_DOCS_LINK),
+         "batPowerOutMsg", "currentNetPower", docs=_DOCS_LINK),
     Rule(rf"^{_SC}\.solar_array\.(?P<name>[^.]+)\.(?:deflection|deflection_rate)$", "basilisk_message",
          "spinningBodyOneDOFStateEffector.SpinningBodyOneDOFStateEffector", "{sc}Array_{name}",
-         "spinningBodyOutMsg", "theta", fields=("spacecraft[{sc}].solar_arrays",), docs=_DOCS_LINK,
+         "spinningBodyOutMsg", "theta", docs=_DOCS_LINK,
          note="a state effector of the hub, not a module of the task; theta and thetaDot"),
     Rule(rf"^{_SC}\.solar_array\.(?P<name>[^.]+)\.power$", "basilisk_message", "simpleSolarPanel.SimpleSolarPanel",
-         "{sc}ArrayPower_{name}", "nodePowerOutMsg", "netPower", fields=("spacecraft[{sc}].solar_arrays",),
+         "{sc}ArrayPower_{name}", "nodePowerOutMsg", "netPower",
          docs=_DOCS_LINK),
     Rule(rf"^{_SC}\.shading\.[^.]+(?: [^.]+)?$", "python_post", function="analyses.run_analyses.add_to",
-         derived_from=("{sc}.attitude_sigma_BN", "{sc}.position_N"), fields=("spacecraft[{sc}].model_analyses",),
+         derived_from=("{sc}.attitude_sigma_BN", "{sc}.position_N"),
          docs=_DOCS_ANALYSES),
     # Orbit control and formations: SpaceMissionStudio's own modules.
     Rule(rf"^{_SC}\.station_keeping\.[a-z_]+$", "sms_module", "orbit_maintenance.StationKeepingController",
-         "{sc}StationKeeping", function="engine.orbit_maintenance", fields=("spacecraft[{sc}].station_keeping",),
+         "{sc}StationKeeping", function="engine.orbit_maintenance",
          docs=_DOCS_ORBIT),
     Rule(rf"^{_SC}\.geo_station_keeping\.(?:east_west\.|north_south\.)?[a-z_]+$", "sms_module",
          "geo_station_keeping.GeoStationKeepingController", "{sc}GeoStationKeeping",
-         function="engine.geo_station_keeping", fields=("spacecraft[{sc}].geo_station_keeping",), docs=_DOCS_ORBIT),
+         function="engine.geo_station_keeping", docs=_DOCS_ORBIT),
     Rule(rf"^{_SC}\.phasing_keeping\.[a-z_]+$", "sms_module", "orbit_maintenance.PhasingKeepingController",
-         "{sc}PhasingKeeping", function="engine.orbit_maintenance", fields=("spacecraft[{sc}].phasing_keeping",),
-         docs=_DOCS_ORBIT),
+         "{sc}PhasingKeeping", function="engine.orbit_maintenance", alternate_tags=("{sc}FormationControl",),
+         docs=_DOCS_ORBIT, note="a mean-element control law: formation_control.FormationControlBridge"),
     Rule(rf"^{_SC}\.constant_thrust\.[a-z_]+$", "sms_module", "orbit_maintenance.ConstantFrameThrustController",
-         "{sc}ConstantThrust", function="engine.orbit_maintenance", fields=("spacecraft[{sc}].constant_thrust",),
+         "{sc}ConstantThrust", function="engine.orbit_maintenance",
          docs=_DOCS_ORBIT),
     Rule(rf"^{_SC}\.roe_formation\.[a-z_]+$", "sms_module", "roe_formation.RoeFormationController",
-         "{sc}RoeFormation", function="engine.roe_formation", fields=("spacecraft[{sc}].roe_formation",),
+         "{sc}RoeFormation", function="engine.roe_formation",
          docs=_DOCS_ROE),
     Rule(rf"^{_SC}\.comms_pointing\.[a-z_]+$", "sms_module", "fsw._CommsPointingArbitrator", "{sc}_commsPointing",
-         function="engine.fsw", fields=("spacecraft[{sc}].comms_pointing",), docs=_DOCS_FSW),
+         function="engine.fsw", docs=_DOCS_FSW),
     Rule(rf"^{_SC}\.optical_navigation\.[a-z_0-9]+$", "basilisk_message", "relativeODuKF.RelativeODuKF",
-         "{sc}RelativeODuKF", "filtDataOutMsg", "state", function="engine.optical_navigation.result_series",
-         fields=("spacecraft[{sc}].optical_navigation",), docs=_DOCS_FSW,
+         "{sc}RelativeODuKF", "filtDataOutMsg", "state", function="engine.optical_navigation.result_series", docs=_DOCS_FSW,
          note="result_series combines the filter's navStateOutMsg and filtDataOutMsg with pixelLine's opNavOutMsg"),
     Rule(rf"^{_SC}\.landmark_navigation\.[a-z_0-9]+$", "sms_module", "landmark_navigation.LandmarkNavigationFilter",
-         "{sc}LandmarkNavFilter", function="engine.landmark_navigation",
-         fields=("spacecraft[{sc}].landmark_navigation",), docs=_DOCS_FSW),
+         "{sc}LandmarkNavFilter", function="engine.landmark_navigation", docs=_DOCS_FSW),
     # Data handling.
     Rule(rf"^{_SC}\.data_handling\.stored$", "basilisk_message", "partitionedStorageUnit.PartitionedStorageUnit",
-         "{sc}DataStorage", "storageUnitDataOutMsg", "storedData",
-         fields=("spacecraft[{sc}].data_handling",), docs=_DOCS_LINK),
+         "{sc}DataStorage", "storageUnitDataOutMsg", "storedData", docs=_DOCS_LINK),
     Rule(rf"^{_SC}\.data_handling\.[a-z_]+$", "sms_module", "data_handling._DataLedger", "{sc}DataLedger",
-         function="engine.data_handling", fields=("spacecraft[{sc}].data_handling", "spacecraft[{sc}].rf_link"),
+         function="engine.data_handling",
          docs=_DOCS_LINK),
     # Ground stations: access, and the link gate's margin.
     Rule(rf"^{_GS}\.access_to_{_SC}\.(?:has_access|slant_range|elevation|azimuth)$", "basilisk_message",
-         "groundLocation.GroundLocation", "groundStation_{gs}", "accessOutMsgs", "",
-         fields=("ground_stations[{gs}].latitude_deg", "ground_stations[{gs}].longitude_deg",
-                 "ground_stations[{gs}].altitude_m", "ground_stations[{gs}].min_elevation_deg"), docs=_DOCS_LINK,
+         "groundLocation.GroundLocation", "groundStation_{gs}", "accessOutMsgs", "", docs=_DOCS_LINK,
          note="the field is the series' last part (hasAccess, slantRange, elevation, azimuth)"),
     Rule(rf"^{_GS}\.access_to_{_SC}\.(?:link_margin_db|antenna_off_boresight|link_closed)$", "sms_module",
          "data_handling._DownlinkGate", "{sc}DownlinkGate", function="engine.link_budget",
-         fields=("spacecraft[{sc}].rf_link", "ground_stations[{gs}].rx_antenna_gain_dbi",
-                 "ground_stations[{gs}].system_noise_temp_k"), parameters=("link.atmospheric_loss",),
          docs=_DOCS_LINK, note="with no data handling: computed after the run from the access series"),
 )
 
@@ -310,15 +306,156 @@ def _sensor_kind(scenario, spacecraft: str, sensor: str) -> str:
     return ""
 
 
-def lineage_of(name: str, scenario=None, units: str = "", frame: str = "") -> SeriesLineage | None:
+def _spacecraft_names(scenario) -> list[str]:
+    return [sc.name for sc in getattr(scenario, "spacecraft", ()) or ()]
+
+
+def _named_path(path: str, scenario) -> str:
+    """``path`` with each spacecraft and ground station index as its name,
+    as the scenario names them (``spacecraft[0].dry_mass_kg`` gives
+    ``spacecraft[sat-1].dry_mass_kg``); an index out of range stays."""
+    names = {"spacecraft": _spacecraft_names(scenario),
+             "ground_stations": [gs.name for gs in getattr(scenario, "ground_stations", ()) or ()]}
+
+    def name_of(match: re.Match) -> str:
+        found = names[match.group(1)]
+        index = int(match.group(2))
+        return f"{match.group(1)}[{found[index]}]" if index < len(found) else match.group(0)
+
+    return re.sub(r"\b(spacecraft|ground_stations)\[(\d+)\]", name_of, path)
+
+
+def _entry_refs(entry, scenario) -> list[Ref]:
+    """The refs of one journal entry: each field path of a ``FIELD``
+    entry (the paths before the note, decision TR-90), the parameter of a
+    ``PARAMETER`` entry; none for a default."""
+    detail = entry.detail.split(" (", 1)[0].strip()
+    if not detail:
+        return []
+    if entry.source == build_journal.FIELD:
+        return [Ref("field", _named_path(path.strip(), scenario)) for path in detail.split(", ") if path.strip()]
+    if entry.source == build_journal.PARAMETER:
+        return [Ref("parameter", detail)]
+    return []
+
+
+_INDEXES: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+
+
+def _index(journal) -> tuple[dict, set]:
+    """The entries of ``journal`` by tag, and the tags without a class (a
+    tag given as text), made once per journal and its length: a run has
+    thousands of entries and hundreds of series."""
+    found = _INDEXES.get(journal)
+    if found is None or found[0] != len(journal):
+        by_tag: dict[str, list] = {}
+        for entry in journal.entries:
+            by_tag.setdefault(entry.module, []).append(entry)
+        textless = {tag for tag, entries in by_tag.items() if not entries[0].module_class}
+        found = (len(journal), by_tag, textless)
+        _INDEXES[journal] = found
+    return found[1], found[2]
+
+
+def _entries_of(journal, tag: str) -> list:
+    """The entries of the module ``tag`` (none without a journal)."""
+    if journal is None or not journal.enabled:
+        return []
+    return _index(journal)[0].get(tag, [])
+
+
+def _parts(journal, tag: str) -> list[str]:
+    """The tags that are parts of the module ``tag``: an object without a
+    ModelTag of its own (a gravity body ``gravBody.<name>``) that an entry
+    of ``tag`` names as its value."""
+    known = _index(journal)[1]
+    found: list[str] = []
+    for entry in _entries_of(journal, tag):
+        values = entry.value if isinstance(entry.value, list) else [entry.value]
+        found += [value for value in values if isinstance(value, str) and value in known and value != tag]
+    return list(dict.fromkeys(found))
+
+
+def configured_by(journal, tags, scenario=None, spacecraft: str = "", station: str = "") -> tuple[Ref, ...]:
+    """The scenario fields and parameters that configure the modules
+    ``tags``, from the build journal (slice TR-R2-21, decision TR-99): the
+    sources of the ``FIELD`` and ``PARAMETER`` entries of each tag and of
+    its parts (:func:`_parts`), in the order of the build, each once; a
+    path inside another path of the list is left out. A tag
+    ``"tag/attribute"`` takes only that attribute's entries. A shared
+    module (``engine.pipeline.owner_of``) leaves out the paths that name a
+    spacecraft other than ``spacecraft``; any module leaves out the paths
+    that name a ground station other than ``station`` (when given).
+    Without a journal, or with :data:`engine.build_journal.OFF`: none."""
+    from . import pipeline
+
+    if journal is None or not journal.enabled:
+        return ()
+    names = _spacecraft_names(scenario)
+    stations = [gs.name for gs in getattr(scenario, "ground_stations", ()) or ()]
+    refs: list[Ref] = []
+    for spec in tags:
+        tag, _, attribute = spec.partition("/")
+        entries = [entry for entry in _entries_of(journal, tag) if not attribute or entry.attribute == attribute]
+        if not attribute:
+            for part in _parts(journal, tag):
+                entries += _entries_of(journal, part)
+        shared = spacecraft and pipeline.owner_of(tag, names)["shared"]
+        for entry in entries:
+            found = _entry_refs(entry, scenario)
+            if shared:
+                found = [ref for ref in found if not _names_other(ref.name, "spacecraft", spacecraft, names)]
+            if station:
+                found = [ref for ref in found if not _names_other(ref.name, "ground_stations", station, stations)]
+            refs += found
+    refs = list(dict.fromkeys(refs))
+    fields = {ref.name for ref in refs if ref.kind == "field"}
+    return tuple(ref for ref in refs if ref.kind != "field" or not _under_any(ref.name, fields))
+
+
+def _under_any(path: str, paths: set[str]) -> bool:
+    """True when ``path`` is inside another path of ``paths``
+    (``gravity.third_body_perturbers[0]`` inside
+    ``gravity.third_body_perturbers``)."""
+    return any(path != other and path.startswith(other) and path[len(other)] in ".[" for other in paths)
+
+
+def _names_other(path: str, record: str, name: str, names: list[str]) -> bool:
+    """True when ``path`` names an item of the list ``record``
+    (``spacecraft``, ``ground_stations``) of ``names`` other than ``name``."""
+    return any(other != name and f"{record}[{other}]" in path for other in names)
+
+
+def _journal_tags(rule: Rule, journal, fill, task: str) -> tuple[str, ...]:
+    """The journal tags that configure the series of ``rule``: its module
+    (or the first alternate tag with entries), the tags it names, and its
+    task when the journal has the task."""
+    tags: list[str] = []
+    if rule.model_tag:
+        tag = fill(rule.model_tag)
+        if journal is not None and not _entries_of(journal, tag):
+            tag = next((fill(other) for other in rule.alternate_tags if _entries_of(journal, fill(other))), tag)
+        tags.append(tag)
+    tags += [fill(spec) for spec in rule.configured_from]
+    if task and _entries_of(journal, task):
+        tags.append(task)
+    return tuple(tags)
+
+
+def lineage_of(name: str, scenario=None, units: str = "", frame: str = "", journal=None,
+               task: str = "") -> SeriesLineage | None:
     """The lineage of the series ``name``, or None when no rule matches.
-    ``scenario`` gives the recorder's interval and a sensor's kind."""
+    ``scenario`` gives the recorder's interval and a sensor's kind;
+    ``journal`` (``engine.build_journal.BuildJournal``) the fields and
+    parameters that configure it, with ``task`` the module's task; without
+    a journal ``configured_by`` is empty."""
     for rule in RULES:
         match = rule.regex.match(name)
         if match is None:
             continue
         groups = {key: value for key, value in match.groupdict().items() if value is not None}
-        fill = lambda text: text.format(**groups)  # noqa: E731
+        central = getattr(getattr(scenario, "gravity", None), "central_body", "") or ""
+        fill = lambda text: text.format(central=central, **groups)  # noqa: E731
         module_class, message, field_name = rule.module_class, rule.message, rule.field
         if rule.pattern.endswith(r"\.sensor\.(?P<name>[^.]+)$"):
             found = SENSOR_KINDS.get(_sensor_kind(scenario, groups.get("sc", ""), groups.get("name", "")))
@@ -326,8 +463,8 @@ def lineage_of(name: str, scenario=None, units: str = "", frame: str = "") -> Se
                 module_class, message, field_name = found
         if ".access_to_" in name and rule.producer == "basilisk_message":
             field_name = _ACCESS_FIELDS[name.rsplit(".", 1)[1]]
-        refs = tuple(Ref("field", fill(path)) for path in rule.fields) + \
-            tuple(Ref("parameter", parameter) for parameter in rule.parameters)
+        refs = configured_by(journal, _journal_tags(rule, journal, fill, task), scenario, groups.get("sc", ""),
+                             groups.get("gs", ""))
         interval = None
         if rule.producer == "basilisk_message" and scenario is not None:
             interval = float(scenario.sim_settings.record_interval_s or 0.0)  # [s]
@@ -339,21 +476,25 @@ def lineage_of(name: str, scenario=None, units: str = "", frame: str = "") -> Se
     return None
 
 
-def for_result(result, scenario=None, snapshot: dict | None = None) -> dict[str, SeriesLineage]:
+def for_result(result, scenario=None, snapshot: dict | None = None, journal=None) -> dict[str, SeriesLineage]:
     """The lineage of every series of ``result`` that a rule matches, with
     the task and priority from the connection graph's ``snapshot``
-    (:func:`engine.pipeline.snapshot`) when given."""
+    (:func:`engine.pipeline.snapshot`) when given, and ``configured_by``
+    from the build ``journal`` when given."""
     from . import frames
 
     series_frames = frames.series_frames(result.series)
     modules = (snapshot or {}).get("modules", {})
     out = {}
     for name, series in result.series.items():
-        found = lineage_of(name, scenario, getattr(series, "units", "") or "", series_frames.get(name, ""))
+        units, frame = getattr(series, "units", "") or "", series_frames.get(name, "")
+        found = lineage_of(name, scenario, units, frame, journal)
         if found is None:
             continue
         module = modules.get(found.model_tag)
         if module is not None:
+            if _entries_of(journal, module["task"]):
+                found = lineage_of(name, scenario, units, frame, journal, module["task"])
             found = replace(found, task=module["task"], priority=module["priority"],
                             task_period_s=module["task_period_s"])
         out[name] = found

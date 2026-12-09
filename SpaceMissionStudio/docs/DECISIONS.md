@@ -10459,6 +10459,71 @@ Design `docs/developer/transparency-design.md` section R2.
   the headers, and the export's checked sources stay the only source of
   the C declarations.
 
+## CI: one run per commit of a branch (CI audit F1, 2026-12-09)
+
+- **Decision CI-1: the SpaceMissionStudio workflows run on push only
+  for `develop`.** `spacemissionstudio.yml` and
+  `spacemissionstudio-licences.yml` keep their path filters, their
+  `pull_request`, `workflow_dispatch` and `workflow_call` triggers, and
+  get `push: branches: [develop]`. A branch with a pull request is
+  checked by the `pull_request` run; a branch without one gets no run;
+  a tag push starts none. The Basilisk workflows (`pull-request.yml`,
+  `canary.yml`, `merge.yml`, `nightly-wheels.yml` and the others from
+  upstream) do not change (the owner, 2026-12-09). **Why:** in the 90
+  days to 2026-12-08, 630 of the 886 push runs on other branches ran
+  again as a `pull_request` run on the same commit, about 84 runner
+  minutes each since 2026-12-01, so about 4,100 runner minutes a week.
+  The two runs did not cancel each other, because their concurrency
+  groups differ (`refs/heads/<branch>`, `refs/pull/<n>/merge`). The
+  release check needs a successful run on the head of `develop`
+  (`spacemissionstudio-release-check.yml`), and push runs on `develop`
+  stay.
+- **Decision CI-2: Basilisk's "Pull Request" workflow is turned off in
+  the repository settings, and SpaceMissionStudio runs the pre-commit
+  hooks itself.** The owner turned off "Pull Request"
+  (`pull-request.yml`) in the repository settings on 2026-12-09, to free
+  the runners for the R2 pull requests. Its file does not change, so a
+  sync with upstream stays clean; "Enable workflow" turns it on again.
+  The owner keeps "Nightly Wheels" (`nightly-wheels.yml`) on
+  (2026-12-09). Before that, the
+  SpaceMissionStudio workflow gets a `pre-commit` job: the hooks of
+  `.pre-commit-config.yaml` on the files a pull request or a push to
+  `develop` changes, as Basilisk's `pre-commit` job ran them. It
+  replaces the two hooks of the `docs` job. "Canary Build" and "Merge
+  to develop" stay on. **Why:** the owner asked not to change the CI
+  files that come from Basilisk (2026-12-09). SpaceMissionStudio
+  installs `bsk==2.12.0` from PyPI and does not use the framework that
+  "Pull Request" builds: 641 of its 656 runs in 90 days were for
+  SpaceMissionStudio-only pull requests, about 3,900 runner minutes a
+  week, and its Windows job failed on each one (K-45). A pull request that
+  changes the Basilisk framework gets no framework build until "Pull
+  Request" is turned on again.
+- **Decision CI-3: the long test jobs run in shards.** The test suite
+  gets the option `--shard K/N` (`tests/conftest.py`, `tests/shards.py`):
+  a test runs in shard `crc32(node ID) mod N + 1`, so the N shards run
+  each test once, with no list to keep up to date. The Linux `test` job
+  runs in 2 shards and the Windows `platforms` job in 3. A new `quality`
+  job combines the Linux shards' coverage data (`coverage combine`) and
+  test reports, and then runs the metrics with the same limits (90 %
+  statements, 80 % branches) and the checks that need no test run (lint,
+  AppStream, DRDs, pip-audit, traceability). The offline tests, the
+  network audit and the Windows 3D View tests run in shard 1 only.
+  **Why:** a pull request waited about 90 minutes for the Windows job
+  (85 to 90 minutes in December 2026), and each fix or re-run waited as
+  long again. A shard takes about a third of the tests; the runner
+  minutes grow only by the set-up of each shard. With 7,287 tests the
+  three shards hold 2,400, 2,422 and 2,465. The first sharded run found
+  a dependence between two GUI tests: a Ctrl+C click left Ctrl held for
+  the next test in the process. A fixture now releases a held modifier
+  after each GUI test (`docs/ui/TEST_CHANGES.md`).
+- **Decision CI-4: no release until release R2 is complete.** The R2
+  slices merge to `develop` without a release each; one release follows
+  when the last R2 slice is in `## Done` (the owner, 2026-12-09). A fix
+  that users of a published release need before then goes to the owner
+  first. **Why:** each release took 4 to 5 hours of release pull
+  request, CI, frozen `develop`, tag and build, and the publication
+  records.
+
 ## See the pipeline, slices TR-R2-05 to TR-R2-09: the journal of the environment, power, flight software, sensors and actuators, and its coverage (2026-12-09)
 
 Design `docs/developer/transparency-design.md` section R2.
@@ -10579,7 +10644,9 @@ Design `docs/developer/transparency-design.md` section R2.
   unresolved inputs as dashed edges from "(no module)"); Graphviz is not
   needed. `run --out-dir` and `monte-carlo --case --out-dir` write
   `pipeline.json` from `ResultSet.pipeline`; a long run keeps its first
-  segment's record; the app's saved runs do not keep it yet.
+  segment's record; the app's saved runs do not keep it yet. The
+  command-line run and the API run keep the build journal since TR-99
+  (the lineage's `configured_by`), so their `pipeline.json` holds it.
   `initialize()` logs a one-line build summary at its end, at INFO,
   from the snapshot the results read later, so the graph is still read
   once a run; a Monte Carlo case logs it at DEBUG. Basilisk lists the

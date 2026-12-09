@@ -35,13 +35,17 @@ tracks, stations and the live map"). In detail:
 
 import json
 import math
+import sys
 import threading
-import time
 import warnings
 from pathlib import Path
 
 import numpy as np
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from timing import best_of  # noqa: E402
 
 pytestmark = pytest.mark.requires_gui
 
@@ -314,7 +318,8 @@ def test_the_map_is_painted_in_a_worker_and_follows_the_playback(qtbot, monkeypa
 
 def test_the_map_s_own_paint_is_quick(qtbot):
     """What the GUI thread draws (the worker's image, markers, circles,
-    labels, legend) takes a few ms."""
+    labels, legend) takes a few ms. Each frame is drawn three times and its
+    best time counts (``timing.best_of``, decision TEST-1)."""
     from PySide6.QtGui import QImage, QPainter
 
     view = _view(qtbot, "map")
@@ -327,9 +332,7 @@ def test_the_map_s_own_paint_is_quick(qtbot):
     for frame in range(0, 300, 15):
         gmap.frame = frame
         painter = QPainter(target)
-        start = time.perf_counter()
-        gmap.paint_map(painter)
-        took.append(1000.0 * (time.perf_counter() - start))
+        took.append(1000.0 * best_of(lambda: gmap.paint_map(painter)))  # [ms] the same frame each time
         painter.end()
     assert float(np.median(took)) < 10.0 and max(took) < _GUI_THREAD_MS, took
 

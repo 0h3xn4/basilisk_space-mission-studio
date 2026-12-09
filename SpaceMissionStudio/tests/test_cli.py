@@ -1744,9 +1744,11 @@ def test_pipeline_without_basilisk_reports_clear_error(tmp_path, capsys):
 @pytest.mark.requires_basilisk
 def test_a_run_writes_pipeline_json_and_logs_the_build_summary(tmp_path, capsys, caplog):
     """``run --out-dir`` writes ``pipeline.json`` beside ``trace.json``:
-    the record of ``pipeline --format json`` without the journal (a
-    normal run keeps none, TR-4). The service logs the build summary once
-    at INFO (Run > Log), made from the same record."""
+    the record of ``pipeline --format json``. Since TR-99 the command-line
+    run keeps the build journal (the lineage's configured_by), so the
+    record holds it too (TR-97: null only when the build kept none). The
+    service logs the build summary once at INFO (Run > Log), made from the
+    same record."""
     import logging
 
     from spacemissionstudio.engine import pipeline_export
@@ -1759,7 +1761,11 @@ def test_a_run_writes_pipeline_json_and_logs_the_build_summary(tmp_path, capsys,
     assert f"  pipeline: {out / 'pipeline.json'}" in capsys.readouterr().out
     record = json.loads((out / "pipeline.json").read_text(encoding="utf-8"))
     assert pipeline_export.problems(record) == []
-    assert record["scenario"] == "cli test scenario" and record["journal"] is None
+    assert record["scenario"] == "cli test scenario"
+    journal = record["journal"]
+    assert isinstance(journal, list) and journal
+    assert {"module": "gravBody.earth", "attribute": "isCentralBody"}.items() <= next(
+        e for e in journal if e["attribute"] == "isCentralBody").items()
     assert [m["key"] for m in record["modules"]][-1] == "sat-1"
     summaries = [r for r in caplog.records if r.name == "spacemissionstudio.engine.service"
                  and r.getMessage().startswith("Built ")]
