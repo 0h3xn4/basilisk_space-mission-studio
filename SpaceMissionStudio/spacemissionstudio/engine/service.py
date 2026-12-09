@@ -85,7 +85,7 @@ from .. import __version__ as _SPACEMISSIONSTUDIO_VERSION
 from .. import constants, dependencies, output_provenance, plugins
 from ..config import models as model_registry, registry
 from ..schema.scenario import ALBEDO_MAPS, OrbitIC, Scenario, import_records, preset_records, value_mark_records
-from . import (atmosphere_tables, data_handling, disturbance_recorder, earth_orientation, effective_config, environment_models, formation_control, frames, fsw,
+from . import (atmosphere_tables, build_journal, data_handling, disturbance_recorder, earth_orientation, effective_config, environment_models, formation_control, frames, fsw,
                gaseous_attenuation, geodesy, geodetic_atmosphere, gravity_field, kernels, landmark_navigation, lineage, link_budget, long_run,
                optical_navigation, orbit_maintenance, pipeline, planet_rotation, polyhedron, roe_formation, shadows,
                small_bodies, solar_arrays, solar_degradation, time_system, tle)
@@ -611,8 +611,11 @@ class SimulationService:
 
     def __init__(self, scenario: Scenario, simulation_class: type | None = None,
                  model_base_dir: str | None = None, record_orientation: bool = False, plan=None,
-                 density_scale: bool = False, wheel_torque_bias: tuple = ()):
+                 density_scale: bool = False, wheel_torque_bias: tuple = (), journal: bool = False):
         self.scenario = scenario
+        # The build journal (engine.build_journal, decision TR-88): each attribute that build() sets, with its
+        # value and source. Only with journal=True; else build_journal.OFF, which keeps nothing.
+        self.journal = build_journal.BuildJournal() if journal else build_journal.OFF
         # The spacecraft whose wheels get a torque bias between the command and the wheels
         # (engine.wheel_torque_bias): a Monte Carlo run whose scenario disperses it (decision MC-46).
         self.wheel_torque_bias_requested = tuple(wheel_torque_bias)
@@ -723,11 +726,14 @@ class SimulationService:
         """
         return dict(self._handles)
 
+    @build_journal.journaled
     def build(self, initialize: bool = True) -> None:
         """Assemble the Basilisk simulation from ``self.scenario`` without
         running it. Safe to call at most once per instance (see the class
         docstring); :meth:`run` calls this automatically if it hasn't been
-        called yet.
+        called yet. While it builds, ``self.journal`` is the active build
+        journal (``engine.build_journal.record`` writes to it), and so in
+        :meth:`initialize`.
 
         Args:
             initialize: when ``True`` (the default), calls
@@ -2083,6 +2089,7 @@ class SimulationService:
             setattr(handle, attribute, recorder)
             self.scSim.AddModelToTask(dyn_task_name, recorder)
 
+    @build_journal.journaled
     def initialize(self) -> None:
         """``InitializeSimulation()`` and the start-up steps that go with it.
         ``build(initialize=False)`` leaves this to the caller, so a module

@@ -10362,3 +10362,54 @@ Design `docs/developer/transparency-design.md` section R2.
   framework is not changed (hard rule), the match uses only public
   attributes, and every module of templates 01, 14 and 26 gets its
   class.
+
+## See the pipeline, slices TR-R2-02, TR-R2-03 and TR-R2-10: owners, the build journal and the reader (2026-12-09)
+
+Design `docs/developer/transparency-design.md` section R2.
+
+- **Decision TR-87: a module's spacecraft and device come from its
+  tag.** `pipeline.owner_of` reads the tag's form: the spacecraft's name
+  alone is its hub; `<name>_<device>` and `<name><Device>` (an
+  upper-case letter after the name) are its devices, and the longest
+  name that fits wins; `geodeticProxy_<name>` is a prefixed device. A
+  table (`SHARED_TAGS`) lists the shared modules: SPICE, eclipse,
+  atmosphere, space weather, magnetic field, wind, planet orientation
+  and ground stations. Flight software is each `Basilisk.fswAlgorithms`
+  module and seven of SpaceMissionStudio's controller classes
+  (`SMS_FLIGHT_SOFTWARE`); the data ledger and the downlink gate model
+  the on-board storage, so they are not flight software. The snapshot
+  itself does not change: `with_owners` adds the owner on request.
+  **Why:** the build already names each module after its spacecraft,
+  so no table per module is needed; all 847 modules of the 46 templates
+  that build (31 needs a download) get an owner or are shared.
+- **Decision TR-88: the build journal is a recorder that is active per
+  thread and off by default.** `engine/build_journal.py` keeps one entry
+  for each attribute that the build sets: the module's tag and class,
+  the attribute path, a plain copy of the value, the source kind (field,
+  parameter, engine default or Basilisk default), the field path or
+  parameter name, and the unit. `SimulationService(journal=True)` holds
+  a `BuildJournal` in `service.journal`; `build()` and `initialize()`
+  make it active (a `ContextVar`), so build code calls
+  `build_journal.record(...)` with no new argument. Without the flag the
+  journal is `OFF`: `record` does nothing and checks nothing (66 ns a
+  call, against 640 ns when on). A second record of an attribute is a
+  second entry; `last()` gives the value as built. Segment services of a
+  long run and Monte Carlo dispersions set after `build(initialize=False)`
+  are not in the journal yet. **Why:** slices TR-R2-04 to TR-R2-08 add
+  record calls in many builders, and a context journal needs no change
+  to their signatures; a normal run must not pay for it (TR-4), and a
+  build in a worker thread must not write to another build's journal.
+- **Decision TR-89: the reader gives plain entries and never changes
+  the simulation.** `pipeline.read_attributes` and
+  `pipeline.read_payload` give a list of entries (`name`, `value`,
+  `type`, `note`, `fields`). Values are bool, int, float, str, None or
+  nested lists; an n x 1 Eigen column is a flat list; nested objects are
+  read to 2 levels and lists to 256 items, with a note when cut; an
+  uncommon type is its `repr` with a note; an attribute that fails gets
+  a note and the read goes on. Messages, callables, SWIG pointers and
+  the Basilisk logger are left out. An unlinked C++ output is not read,
+  because `Message.read` sets `isLinked` and some modules then write it;
+  an unlinked input is not read, because Basilisk stops on it; a C
+  message is read through its payload pointer. **Why:** the inspector
+  and the debug reader must show the build as it is, the framework is
+  not changed (hard rule), and TR-R2-11 can add units to plain entries.

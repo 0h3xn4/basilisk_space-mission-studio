@@ -20,6 +20,27 @@ fixes bugs.
   listed. `pipeline.in_order` gives the modules in execution order.
   This is the base of release R2's Run › Pipeline page; nothing that
   you see changes yet.
+- **Each module has its spacecraft and device** (TR-R2-02, for
+  developers). `pipeline.with_owners` adds to each module the spacecraft
+  and the device that its tag names (`sat-1` is the hub, `sat-1_css-1` a
+  sensor, `sat-1Drag` the drag model), marks flight software, and lists
+  the environment, ephemeris and ground-station modules as shared.
+  `pipeline.by_spacecraft` groups them. All 847 modules of the templates
+  that build have an owner or are shared.
+- **Build journal: the recorder** (TR-R2-03, for developers). The new
+  `engine/build_journal.py` keeps each attribute that the build sets on
+  a Basilisk module: tag, class, attribute, value, source (field,
+  parameter, engine default, Basilisk default), field path or parameter
+  name, and unit. `SimulationService(journal=True)` holds it in
+  `service.journal`. It is off by default; a `record` call then costs
+  about 70 ns and keeps nothing. The build records no values yet.
+- **A general reader for module attributes and message payloads**
+  (TR-R2-10, for developers). `pipeline.read_attributes` and
+  `pipeline.read_payload` give a module's attributes and a message's
+  payload as plain data: numbers, flags, text and lists, nested objects
+  as fields, and the `repr` with a note for an uncommon type. The read
+  does not change the simulation: an unlinked message is not read. This
+  is the base of release R2's module inspector.
 
 ## 2.23.0 (2026-12-08)
 
