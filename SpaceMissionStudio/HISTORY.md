@@ -25226,3 +25226,59 @@ dump, so this cause is disproved too: LocalDumps does not work on the
 hosted runner as configured. #392 was merged with the step as it is.
 The step changes no result, and the per-process files work. A native
 stack is still open.
+
+## Release 2.24.0 prepared (2026-12-09)
+
+A minor release: it adds features, for developers. Contents since
+2.23.0 (`git log spacemissionstudio-v2.23.0..develop`):
+- #392: the evidence of a crashed test worker on Windows CI (K-44,
+  decisions K44-1 to K44-3; see "Evidence of a crashed test worker on
+  Windows CI");
+- #394: the record of the 2.23.0 publication;
+- #395: the K-44 result (the hosted runner writes no dump). Also, in
+  `CLAUDE.md`, the merge method of a release pull request and
+  pre-commit before a push;
+- #396: the pipeline model with each module's class, rate and inputs
+  (TR-R2-01, decision TR-86);
+- #397: each module's spacecraft and device, the build journal
+  recorder, and the reader of module attributes and message payloads
+  (TR-R2-02, -03 and -10; TR-87 to TR-89);
+- #398: the journal of the dynamics and the gravity, and the reader's C
+  types and units from the vendored headers (TR-R2-04 and -11; TR-90
+  and TR-91).
+
+With these, the engine base of R2, "See the pipeline", is in place.
+Users see no change: no page, command or file uses the new parts yet.
+
+Prepared by `docs/developer/releasing.md` sections 1 to 4, on branch
+`claude/funny-feynman-ar876l`. The version is 2.24.0 in
+`pyproject.toml`, `__init__.py` and the Inno Setup script. The
+CHANGELOG's Unreleased entries are under 2.24.0, with an introduction,
+Who should update and Known limits, and an empty Unreleased section
+stays above it. SRelD issue 72 records the release: 2.24.0 is prepared,
+not yet published; K-44 and K-45 are extended, and section 4 names the
+Basilisk interfaces that the new parts read. The SDP, SRS, ICD (a
+change record row), CSD (a change record row), SUM, `releasing.md` and
+`SpaceMissionStudio/README.md` name 2.24.0.
+
+The space weather is not refreshed. 2.23.0's file, CelesTrak's of
+2026-12-08 with observations to 2026-12-07, is one day old.
+
+The file format was checked on the code with `git diff
+spacemissionstudio-v2.23.0`. `spacemissionstudio/schema/`, the 47
+templates, `tests/data/scenario_hashes.json` and the 47 golden files are
+unchanged. `packaging/` changed only in the Inno Setup script's version
+line. `spacemissionstudio/api.py` and `spacemissionstudio/cli.py` are
+unchanged. No Basilisk source changed. Outside `SpaceMissionStudio/`,
+only `.github/workflows/spacemissionstudio.yml` (#392) and the
+front-page `README.md` (#394) changed.
+
+CI's "Windows (MAX Python)" job still fails the Basilisk framework test
+`LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling`
+(K-45). On the head of #398, it was the only failed test of that job.
+By the owner's decision, the release pull request may be merged with
+that check red, for that framework test only.
+
+The 22 PDF editions in `docs/pdf/` were rebuilt from the commit of these
+records (`python scripts/build_pdf_docs.py --all --out docs/pdf`), and
+each cover shows 2.24.0 (decision PDF-22).

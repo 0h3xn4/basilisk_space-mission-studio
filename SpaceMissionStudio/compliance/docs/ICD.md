@@ -4,7 +4,7 @@ DRD: ECSS-E-ST-40C Annex E
 Document: SMS-ICD, issue 1 (draft), 2026-10-08. Remediation R14.
 
 **Status:** draft, derived from the implemented interfaces of version
-2.23.0. It has not been reviewed (H01), and no IRD exists (waived, D-11).
+2.24.0. It has not been reviewed (H01), and no IRD exists (waived, D-11).
 The change record below lists the interface changes of each release.
 `CHANGELOG.md` lists every change of each release.
 
@@ -42,6 +42,7 @@ list, RD5 the command list (section 2).
 | 2.21.0 | Adds the project file `.smsproj` (5.3.1.4), a ZIP with `manifest.json` at its own `schema_version` 1, and the command `project` with `project export FOLDER` (`--out`, `--results`) and `project import FILE FOLDER` (RD5). A refused folder or file ends with exit status 1 and writes nothing. Adds `--run N` and `--store` to `budgets --pointing`: the absolute, mean and relative errors measured from a saved run, as text or with `--csv`. The Calculation panel's **Export...** writes the trace record that **Copy JSON** copies (version 2, 5.3.3.5). The notes that name the bundled MSFC prediction name `dec2026f10-prd.txt`. The scenario file stays at `schema_version` 8, and the `budgets` section at its own version 3. The other commands and their options are as in 2.20.0. Opens every older file, and 2.20.0 opens every file that it saves. The batch summary is still format 1. |
 | 2.23.0 | No change to an exchanged file: the scenario file stays at `schema_version` 9, the `budgets` section at its own version 3, the batch summary at format 1, `trace.json` at its format, and the project file's manifest at version 1. The commands, their options and the API are as in 2.22.0. The new traces are shown in the app; the design checks' record and CSV tables do not change. |
 | 2.22.0 | Moves the scenario file to `schema_version` 9 (5.3.1.2): the Monte Carlo dispersion quantities `burn_magnitude_error`, `burn_direction_error`, `thruster_force_error`, `thruster_misalignment`, `wheel_coulomb_friction`, `wheel_torque_bias`, `propellant_mass_kg` and `center_of_mass_b_m`, and the optional `monte_carlo.outcomes` and `monte_carlo.sampling`. Opens every older file. 2.21.0 and earlier refuse every file that it saves, by its version. `run --out-dir` writes `trace.json` (5.3.3.11), and with `--explain` also the calculation report. `monte-carlo` adds `--add-cases M` and prints how each requirement converges. The batch summary stays format 1: it adds the optional `added_cases` and `sampling`, and its drawn values and outcomes add the labels of the new errors and of the custom outcomes. The `budgets` section stays at its own version 3, and the project file's manifest at its version 1. The other commands, their options and the API are as in 2.21.0. |
+| 2.24.0 | No interface change. The scenario file stays at `schema_version` 9, the `budgets` section at its own version 3, the batch summary at format 1, `trace.json` at its format, and the project file's manifest at version 1. The commands, their options and the API are as in 2.23.0. The new engine functions for developers (`engine/pipeline.py`, `engine/build_journal.py`) write no file, and the lineage of a series keeps its keys. |
 
 ## 1 Introduction (E.2.1<1>)
 
