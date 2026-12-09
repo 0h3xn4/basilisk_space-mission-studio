@@ -10553,7 +10553,9 @@ Design `docs/developer/transparency-design.md` section R2.
   engine now records them, and `build_optical_navigation` gets the
   keywords `sc_index` and `sun_link`. Template 31 (Eros) is reported
   but not asserted, because landmark navigation is not in the journal
-  (TR-94); its coverage was not measured here, where the Eros files are
-  not installed. **Why:** the journal is useful only if it is complete.
+  (TR-94): with the Eros files it has 20 of 44 (45.5 %). The child
+  process marks each of its JSON lines, because Basilisk's SWIG wrappers
+  can write their own lines to the same stream (seen with template
+  31 in CI). **Why:** the journal is useful only if it is complete.
   A measured share shows a new unrecorded setting at once, and the
   definition leaves out values that the build does not choose.

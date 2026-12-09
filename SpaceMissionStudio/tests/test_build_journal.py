@@ -1295,10 +1295,10 @@ def _coverage_child() -> None:
             try:
                 made = [cls() for _ in range(3)]
             except TypeError:  # a class that needs arguments has no default
-                print(json.dumps([module, name, None]), flush=True)
+                print(_LINE_MARK + json.dumps([module, name, None]), flush=True)
                 continue
             reads = [_value_leaves(obj, guard_for(f"{module}.{name}"))[0] for obj in made]
-            print(json.dumps([module, name, reads]), flush=True)
+            print(_LINE_MARK + json.dumps([module, name, reads]), flush=True)
         return
 
     from spacemissionstudio.engine import (earth_orientation, gaseous_attenuation, seeds, small_bodies,
@@ -1329,7 +1329,11 @@ def _coverage_child() -> None:
                    for n, model in enumerate(models)]
         journal = [[entry.module, entry.attribute, entry.source, entry.as_dict()["value"], entry.detail]
                    for entry in service.journal.entries]
-        print(json.dumps({"template": template, "modules": modules, "journal": journal}), flush=True)
+        print(_LINE_MARK + json.dumps({"template": template, "modules": modules, "journal": journal}), flush=True)
+
+
+_LINE_MARK = "coverage-json: "
+"""The start of each line of the coverage child that holds its JSON."""
 
 
 def _in_child(mode: str, spec: dict, tmp_path, skip: list) -> list:
@@ -1352,7 +1356,10 @@ def _in_child(mode: str, spec: dict, tmp_path, skip: list) -> list:
         child = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=_TOOL,
                                input=json.dumps({**spec, "mode": mode, "skip": skip, "where": str(where),
                                                  mode if mode == "templates" else "classes": todo}))
-        lines = [json.loads(line) for line in child.stdout.splitlines() if line.strip()]
+        # Only the marked lines: Basilisk's SWIG wrappers can write their own
+        # lines ("swig/python detected a memory leak ...") to the same stream.
+        lines = [json.loads(line[len(_LINE_MARK):]) for line in child.stdout.splitlines()
+                 if line.startswith(_LINE_MARK)]
         done += lines
         finished = {key_of(line) for line in lines}
         todo = [item for item in todo if (tuple(item) if mode == "fresh" else item) not in finished]
