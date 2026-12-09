@@ -10342,3 +10342,23 @@ and prints their native stacks; the Windows job had nothing like it.
   a dump has the native stack that the per-process files lack. The step
   stays evidence only (`continue-on-error`), so a failure changes no
   result.
+
+## See the pipeline, slice TR-R2-01: the pipeline model (2026-12-09)
+
+Design `docs/developer/transparency-design.md` section R2.
+
+- **Decision TR-86: the class of a module comes from the task list that
+  `AddModelToTask` keeps, not from the graph.** Basilisk's
+  `GetMessageConnectionGraph` gives no class. `engine/pipeline.py`
+  matches each graph module to the Python object in `sim.TaskList` by
+  task, tag and execution order (higher priority first, then the order
+  of addition, as Basilisk runs them), and keeps the class's name and
+  module. The snapshot also keeps the rate (0 for a period of 0), the
+  process and task priorities, the input messages, the payload type of
+  each message and connection, and the linked inputs whose source is no
+  module (`unresolved`; in the templates, configuration messages that
+  Python writes once). The keys of decision TR-16 do not change, so the
+  lineage and the deep trace read the same values. **Why:** the
+  framework is not changed (hard rule), the match uses only public
+  attributes, and every module of templates 01, 14 and 26 gets its
+  class.
