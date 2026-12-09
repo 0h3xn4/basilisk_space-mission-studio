@@ -113,7 +113,7 @@ See SRS section 4 for the software overview.
 |---|---|---|
 | ICD-01 | Scenario files are UTF-8 JSON with the fields of RD1. Files of an older `schema_version` are migrated on load. An unknown field is refused with an error naming it. | SRS-I-01 |
 | ICD-02 | The command-line interface is `spacemissionstudio <command> [arguments]`. Commands and arguments are those of RD5. The exit status is 0 on success, 1 on an input or validation error, 2 when a required component is missing or on a usage error, 3 when a run or analysis fails, 4 on an internal error, and 5 when the command ran and its check did not pass. Section 5.3.2 defines each exit status. | SRS-I-02 |
-| ICD-03 | Each result series is one CSV file. The first column is `time_s`. Columns are named `<column>_<unit>`. A run writes a `provenance.json` alongside its results, and `run` also writes the scenario as run (`scenario_as_run.json`) and how its numbers were computed (`trace.json`). | SRS-I-03 |
+| ICD-03 | Each result series is one CSV file. The first column is `time_s`. Columns are named `<column>_<unit>`. A run writes a `provenance.json` alongside its results, and `run` also writes the scenario as run (`scenario_as_run.json`), how its numbers were computed (`trace.json`) and its modules and their connections (`pipeline.json`). | SRS-I-03 |
 | ICD-04 | CCSDS OPM, OMM and OEM are read and written in KVN per AD2. The items supported are those in RD3. | SRS-I-04 |
 | ICD-05 | Space weather is read from CelesTrak SW-All files (CSV or legacy text, RD4) and from NASA MSFC prediction tables. Files are validated for coverage before use. | SRS-I-05 |
 | ICD-06 | SPICE kernels come from Basilisk's data fetcher. IERS-based NAIF Earth PCKs come from the user directory or the installation directory. | SRS-I-06 |
@@ -304,7 +304,7 @@ CLI's parser. The commands are:
 
 | Group | Commands |
 |---|---|
-| Scenario and runs | `validate`, `run`, `runs`, `compare`, `assumptions`, `reproduce`, `monte-carlo`, `history`, `project` |
+| Scenario and runs | `validate`, `run`, `pipeline`, `runs`, `compare`, `assumptions`, `reproduce`, `monte-carlo`, `history`, `project` |
 | Analyses | `lifetime`, `budget`, `link-budget`, `budgets`, `model-analyses`, `thermal`, `reentry`, `plan`, `spaceweather-resolve` |
 | 3D model | `model`, `check-design` |
 | Design | `generate-constellation`, `generate-phasing-formation`, `generate-roe-formation` |
@@ -344,6 +344,7 @@ A run, an analysis and a Monte Carlo batch write the files below.
 | SIL report (JSON) | `sil --report` | 5.3.3.10 |
 | `trace.json` | `run --out-dir`; a reproduction bundle; the app's saved runs | 5.3.3.11 |
 | Calculation report (`calculation_report.md`, `calculation_report.html`) | `run --out-dir DIR --explain`; **Reports › Exports › Calculation report...** | 5.3.3.11 |
+| `pipeline.json` | `run --out-dir`, `monte-carlo --case N --out-dir`; `pipeline --format json` prints the same record | 5.3.3.12 |
 
 ##### 5.3.3.1 Series CSV files
 
@@ -731,6 +732,52 @@ folder without `trace.json` (one of 2.21.0 or earlier) opens; its series'
 lineage is made again from their names where a rule knows them, else it
 is "not recorded".
 
+##### 5.3.3.12 pipeline.json
+
+The modules of a run and their connections, beside its `trace.json`
+(`engine.pipeline_export`, slice TR-R2-12). The command `pipeline`
+builds a scenario without a run and prints the same record
+(`--format json`), with the build journal. One JSON object, format 1;
+its JSON schema (draft 2020-12) is `engine.pipeline_export.SCHEMA`. Its
+keys:
+
+| Key | Type | Unit | Meaning |
+|---|---|---|---|
+| `pipeline_format` | integer | - | 1. |
+| `scenario` | string | - | The scenario's name. |
+| `spacecraft` | array | - | The names of its spacecraft, in the scenario's order. |
+| `summary` | object | - | The counts: `modules`, `tasks`, `spacecraft`, `flight_software`, `connections`, `unresolved`. |
+| `tasks` | array | - | Each task that runs a module, in execution order: `name`, `process`, `process_priority`, `priority`, `period_s` (s), `rate_hz` (Hz), `modules` (their count). |
+| `modules` | array | - | Each module in execution order, one object each (table below). |
+| `connections` | array | - | Each link from an output to an input: `source` and `target` (`[key, message]`), `payload` (the payload type). |
+| `unresolved` | array | - | The `[key, message]` of each linked input whose source is not a module, for example a configuration message that Python writes once. |
+| `journal` | array or null | - | The build journal (`engine.build_journal`): each attribute that the build set, with `module`, `module_class`, `attribute`, `value`, `source` (`field`, `parameter`, `engine_default` or `basilisk_default`), `detail` and `unit`. `null` in the file of a run, which keeps no journal; the command `pipeline` gives it. |
+
+A module's keys:
+
+| Key | Type | Unit | Meaning |
+|---|---|---|---|
+| `key` | string | - | Its name in the record: the ModelTag, or `<tag>#2` for a second module with the same tag. |
+| `tag` | string | - | Its ModelTag. |
+| `class`, `class_module` | string | - | The Python class of the module object and its module, `""` when not found. |
+| `process`, `process_priority` | string, integer | - | Its process and the process's priority. |
+| `task`, `task_priority` | string, integer | - | Its task and the task's priority. |
+| `task_period_s` | number | s | The task's period. |
+| `rate_hz` | number | Hz | 1 / `task_period_s`; 0 for a period of 0. |
+| `priority` | integer | - | Its priority in the task (higher runs first). |
+| `index` | integer | - | Its execution index, from 0. |
+| `inputs`, `outputs` | array | - | The names of its input and output messages. |
+| `payloads` | object | - | The payload type of each message, by the message's name. |
+| `spacecraft` | string | - | The spacecraft that owns it, `""` for a shared module. |
+| `device` | string | - | Its device (`hub` for the spacecraft itself); the tag for a shared module. |
+| `shared` | boolean | - | True for a module of no spacecraft: the environment, the ephemerides, the ground stations. |
+| `flight_software` | boolean | - | True for a module of Basilisk's `fswAlgorithms` and for SpaceMissionStudio's own guidance and control modules. |
+
+The owner of a module comes from its tag (decision TR-87). Recorders are
+not in the record. A number that JSON cannot hold (NaN, infinite) is
+`null`. A run without a connection graph writes no `pipeline.json`. An
+older run folder has none; nothing reads the file back yet.
+
 #### 5.3.4 CCSDS orbit data messages (ICD-04)
 
 | Item | Definition |
@@ -994,7 +1041,7 @@ When the user chooses them:
 |---|---|---|
 | ICD-01 | T | `tests/test_scenario_schema.py` (incl. `test_load_scenario_rejects_an_unknown_field_naming_it`), `tests/test_migrations.py`, `tests/test_scenario_templates.py`, `tests/test_project_file.py` (the project file: export, import, every refusal) |
 | ICD-02 | T | `tests/test_cli.py` |
-| ICD-03 | T | `tests/test_results.py`, `tests/test_frames.py` |
+| ICD-03 | T | `tests/test_results.py`, `tests/test_frames.py`, `tests/test_cli.py` (`pipeline.json`) |
 | ICD-04 | T | `tests/test_ccsds_odm.py` (Annex G examples, every rule, every ICS keyword), `tests/validation/test_v06_ccsds_oem.py` (exchange with GMAT) |
 | ICD-05 | T | `tests/test_spaceweather.py` |
 | ICD-06 | T | `tests/test_earth_orientation.py`, `tests/test_dependencies.py` |

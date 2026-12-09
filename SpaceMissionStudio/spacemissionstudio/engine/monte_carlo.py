@@ -947,6 +947,7 @@ def _create_sim(scenario: Scenario, folders: dict[str, str] | None = None, seed:
     apply_data_folders(folders)
     service = SimulationService(scenario, density_scale=disperses_density(scenario),
                                 wheel_torque_bias=_wheel_biased(scenario))
+    service.build_summary_level = logging.DEBUG  # one build summary per case would fill Run > Log (TR-R2-12)
     service.build(initialize=False)
     sim = service.scSim
     if service.density_scale is not None:  # the density dispersion's target (decision MC-37)

@@ -17,8 +17,9 @@
 #
 
 """The Inspector of a form widget tagged with its scenario field (slices
-TR-R1a-20 to TR-R1a-22, design section 5.4): the field's unit, default,
-allowed values, help and docs page."""
+TR-R1a-20 to TR-R1a-22, design section 5.4, and TR-R2-20): the field's unit,
+default, allowed values, help and docs page, its source and the module
+attributes that use it."""
 
 from __future__ import annotations
 
@@ -198,3 +199,85 @@ def test_a_focused_card_shows_its_trace(qtbot):
     assert inspector.trace is None and not inspector.trace_sheet.isVisibleTo(inspector)
     assert inspector.form.isVisibleTo(inspector)
     overview.wait_for_worker()
+
+
+def test_template_ranges_join_consecutive_numbers():
+    """The Used by table's template column gives runs of numbers, not a
+    list of each."""
+    from spacemissionstudio.gui.workspace_panels import template_ranges
+
+    assert template_ranges(["01", "02", "03", "05", "07", "08"]) == "01-03, 05, 07-08"
+    assert template_ranges(["24"]) == "24"
+    assert template_ranges([]) == "-"
+
+
+def test_a_spacecraft_field_names_the_module_attributes_that_use_it(qtbot):
+    """Focus a spacecraft's dry mass in the Scenario editor: the Inspector's
+    Used by table names each module and attribute that the field sets
+    (``schema.fields.used_by``), with the unit, the field it is set from and
+    the templates; the same rows in the spacecraft dialog, whose path starts
+    at the spacecraft."""
+    from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
+    from spacemissionstudio.gui.workspace_panels import USED_BY_HEADERS, InspectorWidget, used_by_rows
+    from spacemissionstudio.schema.fields import used_by
+
+    _editor, form = _editor_on_spacecraft(qtbot)
+    inspector = InspectorWidget()
+    qtbot.addWidget(inspector)
+    inspector.inspect(form.dry_mass_kg)
+    table = inspector.used_by_table
+    assert table.isVisibleTo(inspector)
+    assert table.title_label.text() == "Used by" and table.headers == USED_BY_HEADERS
+    expected = used_by("spacecraft[0].dry_mass_kg")
+    assert expected and len(table.rows) == len(expected)
+    modules = {(row[0], row[1]) for row in table.rows}
+    assert modules == {(entry["module"], entry["attribute"]) for entry in expected}
+    assert ("GeoStationKeepingController", "dryMass") in modules
+    geo = next(row for row in table.rows if row[0] == "GeoStationKeepingController")
+    assert geo[2] == "kg" and geo[3] == "spacecraft[].dry_mass_kg" and geo[4] == "03"
+    assert not table.note_label.isVisibleTo(inspector)
+    assert "GeoStationKeepingController\tdryMass" in table.text()  # copyable
+
+    dialog = SpacecraftEditorDialog()
+    qtbot.addWidget(dialog)
+    inspector.inspect(dialog.dry_mass_kg)
+    assert inspector.path == "dry_mass_kg" and table.rows == used_by_rows("spacecraft[0].dry_mass_kg")
+
+
+def test_an_orbit_element_is_used_through_its_orbit(qtbot):
+    """An orbit element sets the initial position and velocity through the
+    whole orbit: the Set from column names ``spacecraft[].orbit`` and the
+    other field set with it."""
+    from spacemissionstudio.gui.workspace_panels import InspectorWidget
+
+    _editor, form = _editor_on_spacecraft(qtbot)
+    inspector = InspectorWidget()
+    qtbot.addWidget(inspector)
+    inspector.inspect(form.orbit_widget.inc_deg)
+    rows = {(row[0], row[1]): row for row in inspector.used_by_table.rows}
+    position = rows[("Spacecraft", "hub.r_CN_NInit")]
+    assert position[2] == "m" and position[3].startswith("spacecraft[].orbit")
+    assert "gravity.central_body" in position[3]
+    assert position[4].startswith("01-")
+
+
+def test_a_field_no_build_uses_says_so_and_an_untagged_widget_hides_the_table(qtbot):
+    """A field that no template's build sets shows an empty Used by table
+    with a note; a widget without a scenario field shows no table."""
+    from PySide6.QtWidgets import QDoubleSpinBox
+
+    from spacemissionstudio.gui.workspace_panels import NOT_USED, InspectorWidget
+    from spacemissionstudio.schema.fields import used_by
+
+    _editor, form = _editor_on_spacecraft(qtbot)
+    inspector = InspectorWidget()
+    qtbot.addWidget(inspector)
+    inspector.inspect(form.name_edit)
+    assert inspector.path == "spacecraft[0].name" and not used_by(inspector.path)
+    table = inspector.used_by_table
+    assert table.isVisibleTo(inspector) and table.rows == []
+    assert table.note_label.text() == NOT_USED and table.note_label.isVisibleTo(inspector)
+    loose = QDoubleSpinBox()
+    qtbot.addWidget(loose)
+    inspector.inspect(loose)
+    assert not table.isVisibleTo(inspector)

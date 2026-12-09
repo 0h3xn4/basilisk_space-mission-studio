@@ -23,14 +23,6 @@ About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR
 
 About 192 hours. Before R3 (TR-2).
 
-- **TR-R2-12: `spacemissionstudio pipeline`.** About 8 hours. After:
-  TR-R2-02, TR-R2-09. Goal: A command that prints the pipeline as text,
-  JSON or DOT; `pipeline.json` in the run folder; a build summary at
-  INFO in the Log. Files: `cli.py`, `engine/service.py`,
-  `compliance/docs/ICD.md`. Tests: `tests/test_cli.py`. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated; ICD-02 and ICD-03 updated.
-
 - **TR-R2-13: Pipeline page: module table.** About 8 hours. After:
   TR-R2-12. Goal: Run › **Pipeline**: a `DataTable` of the modules
   (order, spacecraft, class, tag, task, rate, priority), sortable and
@@ -78,15 +70,6 @@ About 192 hours. Before R3 (TR-2).
   Tests: `tests/test_scenario_explainer.py`. Done when: the tests above
   pass; the checks of `CLAUDE.md` pass; golden files unchanged;
   CHANGELOG and decisions updated.
-
-- **TR-R2-19: Field-usage map.** About 8 hours. After: TR-R2-09. Goal:
-  `scripts/build_field_usage.py` writes `schema/field_usage.json` from
-  the journal of every template (field to module attribute); a test
-  checks it is current. Files: `scripts/build_field_usage.py`,
-  `schema/field_usage.json`. Tests: `tests/test_schema_fields.py`. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated; developer guide's
-  generated-files table.
 
 - **TR-R2-20: Inspector: Used by.** About 4 hours. After: TR-R2-19,
   TR-R1a-21. Goal: The Inspector says which module attribute uses the
@@ -789,6 +772,17 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R2-12: `spacemissionstudio pipeline`.** Done on
+  `feat/r2-batch-4` (2026-12-09, decision TR-97). The command
+  (`--format text|json|dot`), `pipeline.json` in the run folder (format
+  1, ICD 5.3.3.12) and the build summary at INFO in the Log; golden
+  files unchanged.
+- **TR-R2-19: Field-usage map.** Done on `feat/r2-batch-4`
+  (2026-12-09, decision TR-98). `scripts/build_field_usage.py` writes
+  `schema/field_usage.json` from the journal's field entries of the 46
+  templates that build (188 fields, 335 entries; 31 needs the Eros
+  files); `schema.fields.used_by` reads it, and
+  `tests/test_schema_fields.py` checks that the file is current.
 - **TR-R2-09: Journal coverage.** Done on `feat/r2-batch-3`
   (2026-12-09, decision TR-96). A slow test requires a journal entry
   for each attribute that a template's build sets: 3311 of 3311 in the
