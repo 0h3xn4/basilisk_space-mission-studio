@@ -8073,7 +8073,7 @@ and developers; phase 2b (the other ECSS documents) is a backlog item.
     "Reference") and the six pages of `docs/reference/` except
     io-formats.
   - SMS-IOF: `docs/reference/io-formats.md`, the ICD's companion.
-  - SMS-DEV: the developer guide and 15 pages of `docs/developer/`, in
+  - SMS-DEV: the developer guide and 17 pages of `docs/developer/`, in
     the order of its section 7. The decision logs
     (`model-analyses-decisions.md`, `operations-planning-decisions.md`,
     `system-budget-decisions.md`, `thermal-decisions.md`) and the
