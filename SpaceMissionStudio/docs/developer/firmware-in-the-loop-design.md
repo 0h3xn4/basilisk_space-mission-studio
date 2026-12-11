@@ -2,10 +2,10 @@
 
 **Date:** 2026-12-09. **Base:** `develop` at `12cc900` (2.24.0 and "Unreleased").
 
-**Status:** a draft for the owner's review. The owner's decisions of
-2026-12-09 are in section 1. The draft decisions FIL-1 to FIL-12 are in
-section 18 and in the pull request. `docs/DECISIONS.md` gets them when
-the owner accepts them.
+**Status:** accepted by the owner on 2026-12-11. The owner's decisions of
+2026-12-09 are in section 1. On 2026-12-11 the owner answered the
+questions of section 17 as this document proposes. The decisions FIL-1
+to FIL-12 of section 18 go into `docs/DECISIONS.md` with slice FIL-01.
 
 **Timing:** this document is the design only. The work starts after the
 transparency release R2 ("See the pipeline"). No code is part of this
@@ -1179,15 +1179,18 @@ and slices. The order is the owner's. The sizes are coarse.
 
 ## 17. Open questions
 
-| No. | Question | Proposal |
-|---|---|---|
-| Q1 | The dependency rule says "in the `gui` extra". May the compiler be in the installers only, and not in a pip extra? | Yes: installers only. Pip users use their own compiler |
-| Q2 | Is +10 % to +13 % installer size acceptable? | Yes for the cut tree. Else a separate download with consent, as the reference data (this breaks "offline" for that part) |
-| Q3 | May the Linux tree leave out glibc and build static musl programs? | Yes: no LGPL file ships, and the program needs no system C library |
-| Q4 | Must the wheel firmware run in the same run as the user's own attitude flight software (two programs at once)? | Yes, as slice FIL-19's second step, after the bench is stable |
-| Q5 | A default rate of 100 Hz and a range of 10 Hz to 10 kHz? | Yes |
-| Q6 | Can a Python script export (R3) name a firmware program? | By SHA-256 and build key only; the script does not build C code |
-| Q7 | The project name "Firmware" in the app, or "Firmware in the loop"? | **Firmware** for the tab; "firmware in the loop (FIL)" in the documents |
+The owner answered each question on 2026-12-11: "go with your
+recommendations". Each proposal below is now the decision.
+
+| No. | Question | Proposal | The owner (2026-12-11) |
+|---|---|---|---|
+| Q1 | The dependency rule says "in the `gui` extra". May the compiler be in the installers only, and not in a pip extra? | Yes: installers only. Pip users use their own compiler | Yes, as proposed |
+| Q2 | Is +10 % to +13 % installer size acceptable? | Yes for the cut tree. Else a separate download with consent, as the reference data (this breaks "offline" for that part) | Yes, as proposed |
+| Q3 | May the Linux tree leave out glibc and build static musl programs? | Yes: no LGPL file ships, and the program needs no system C library | Yes, as proposed |
+| Q4 | Must the wheel firmware run in the same run as the user's own attitude flight software (two programs at once)? | Yes, as slice FIL-19's second step, after the bench is stable | Yes, as proposed |
+| Q5 | A default rate of 100 Hz and a range of 10 Hz to 10 kHz? | Yes | Yes, as proposed |
+| Q6 | Can a Python script export (R3) name a firmware program? | By SHA-256 and build key only; the script does not build C code | Yes, as proposed |
+| Q7 | The project name "Firmware" in the app, or "Firmware in the loop"? | **Firmware** for the tab; "firmware in the loop (FIL)" in the documents | Yes, as proposed |
 
 ---
 
