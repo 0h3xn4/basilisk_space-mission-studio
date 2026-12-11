@@ -24,14 +24,16 @@ Fake compilers stand in for GCC, Clang, MSVC and zig: small Python
 programs on a temporary ``PATH`` that print the recorded version text of
 each and write a program when asked to compile. The real compilers of the
 machine are tested too: the system compiler on Linux, and MSVC through
-``vswhere.exe`` on the Windows runner, whose detection time goes into the
-test report (``record_property``)."""
+``vswhere.exe`` on the Windows runner. Its detection time goes into the
+test report (``record_property``) and, as a warning, into the job's log,
+which the decisions quote (slice FIL-02, "Done when")."""
 
 import json
 import os
 import sys
 import textwrap
 import time
+import warnings
 from pathlib import Path
 
 import pytest
@@ -355,4 +357,5 @@ def test_msvc_is_found_through_vswhere_and_passes_the_probe(record_property):
     probe = compilers.run_probe(compiler)
     record_property("msvc_probe_s", f"{probe.seconds:.2f}")
     assert probe.passed, probe
-    print(f"MSVC detection {detection:.2f} s, probe {probe.seconds:.2f} s")
+    warnings.warn(f"FIL-02 measurement: MSVC {compiler.version} detection {detection:.2f} s "  # [s]
+                  f"(vswhere.exe and vcvars64.bat), probe {probe.seconds:.2f} s", UserWarning, stacklevel=1)
