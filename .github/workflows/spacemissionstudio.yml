@@ -235,15 +235,32 @@ jobs:
         run: |
           ulimit -c unlimited || echo "::warning::core dumps could not be enabled"
           python -m pytest tests -q -n auto -p no:cacheprovider -o faulthandler_timeout=600 \
-            --shard ${{ matrix.shard }}/2 \
+            --shard ${{ matrix.shard }}/2 -m "not timing" \
             --cov=spacemissionstudio --cov-branch --cov-report= \
             --junitxml=test-report-${{ matrix.shard }}.xml
+      # The tests that compare an action's time with a limit (marker
+      # "timing", design rule 6), alone in one process after the parallel
+      # suite: with -n auto another worker could hold the processor during
+      # a measurement (audit CQ-07). The limits are unchanged.
+      - name: Timing tests alone, shard ${{ matrix.shard }} of 2
+        if: success() || failure()
+        env:
+          SMS_CRASH_EVIDENCE_DIR: ${{ runner.temp }}/crash-evidence
+        run: |
+          ulimit -c unlimited || echo "::warning::core dumps could not be enabled"
+          python -m pytest tests -q -n 0 -p no:cacheprovider -o faulthandler_timeout=600 \
+            --shard ${{ matrix.shard }}/2 -m timing \
+            --cov=spacemissionstudio --cov-branch --cov-append --cov-report= \
+            --junitxml=test-report-timing-${{ matrix.shard }}.xml
       - name: Keep the shard's coverage data for the quality job
         if: success() || failure()
         run: |
           mkdir -p shard-results
           mv .coverage shard-results/.coverage.shard${{ matrix.shard }}
           mv test-report-${{ matrix.shard }}.xml shard-results/
+          if [ -f test-report-timing-${{ matrix.shard }}.xml ]; then
+            mv test-report-timing-${{ matrix.shard }}.xml shard-results/
+          fi
       - name: Offline tests with no network at all (UX/UI guidelines; review_log F-16)
         if: matrix.shard == 1
         run: |
@@ -460,7 +477,12 @@ jobs:
       - name: Keep crash evidence of test processes (SRelD K-44)
         run: pwsh scripts/windows_crash_evidence.ps1
       - name: Tests, shard ${{ matrix.shard }} of 3
-        run: python -m pytest tests -q -n auto -p no:cacheprovider -o faulthandler_timeout=600 --shard ${{ matrix.shard }}/3 --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py --junitxml=test-report-${{ matrix.os }}-${{ matrix.shard }}.xml
+        run: python -m pytest tests -q -n auto -p no:cacheprovider -o faulthandler_timeout=600 --shard ${{ matrix.shard }}/3 -m "not timing" --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py --junitxml=test-report-${{ matrix.os }}-${{ matrix.shard }}.xml
+      # The timing tests alone in one process after the parallel suite
+      # (marker "timing", audit CQ-07), as on Linux.
+      - name: Timing tests alone, shard ${{ matrix.shard }} of 3
+        if: success() || failure()
+        run: python -m pytest tests -q -n 0 -p no:cacheprovider -o faulthandler_timeout=600 --shard ${{ matrix.shard }}/3 -m timing --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py --junitxml=test-report-timing-${{ matrix.os }}-${{ matrix.shard }}.xml
       # The 3D View's tests in a process of their own: on this runner
       # Chromium's Direct3D compositor can lose its context in a test
       # worker that has shown many web views, and then no page in that
@@ -487,6 +509,7 @@ jobs:
           if-no-files-found: ignore
           path: |
             SpaceMissionStudio/test-report-${{ matrix.os }}-${{ matrix.shard }}.xml
+            SpaceMissionStudio/test-report-timing-${{ matrix.os }}-${{ matrix.shard }}.xml
             SpaceMissionStudio/test-report-3d-${{ matrix.os }}.xml
             SpaceMissionStudio/network-audit/report.md
       # The crash evidence (above), also when the tests failed or the job

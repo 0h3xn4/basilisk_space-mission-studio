@@ -3584,3 +3584,30 @@ now names Pipeline too. Its other assertions do not change.
 | Test | Before | After | Why |
 |---|---|---|---|
 | `test_workspace.py::test_the_areas_and_what_they_hold` | Run's tabs: Run, End of Life, Design Checks, Thermal, Plan, History, Log | Run, End of Life, Design Checks, Thermal, Plan, Pipeline, History, Log | The new page; the test checks one more tab, not less |
+
+## Timing tests run alone; crashed workers report (audit 2026-12 CQ-01, CQ-07, 2026-12-11)
+
+No assertion, limit or measurement changed (decision TEST-2). Twelve
+tests that compare an action's time with a limit carry the new marker
+`timing` (registered in `tests/conftest.py`); CI runs them alone in one
+process after the parallel suite, in each shard:
+
+- `tests/gui/test_breakout.py`: `test_detach_and_attach_take_under_50_ms_on_the_gui_thread`,
+  `test_the_budgets_area_shows_in_place_in_under_50_ms`;
+- `tests/gui/test_budgets_pointing.py`: `test_the_page_shows_a_large_budget_in_steps_under_50_ms`,
+  `test_the_errors_measured_from_the_last_run_stand_beside_the_budget`;
+- `tests/gui/test_ground_map.py`: `test_the_map_s_own_paint_is_quick`;
+- `tests/gui/test_monte_carlo_results_widget.py`:
+  `test_the_plots_of_a_batch_of_100000_runs_take_under_50_ms_of_the_gui_thread`,
+  `test_the_report_has_the_views_numbers_and_is_written_off_the_gui_thread`;
+- `tests/gui/test_pipeline_view.py`: `test_1000_spacecraft_stay_responsive`;
+- `tests/gui/test_thermal_views.py`: `test_choosing_a_node_and_resizing_leave_the_gui_thread_free`,
+  `test_temperatures_on_the_3d_view_leave_the_gui_thread_free`;
+- `tests/test_scenario_checks.py`: `test_every_template_is_checked_quickly_and_none_is_flagged`;
+- `tests/test_monte_carlo_statistics.py`: `test_a_large_batch_is_worked_out_in_seconds_at_most`.
+
+`tests/conftest.py` has a new option `--repeat N` (each test N times in
+one process; default 1, no change) for the nightly crash loop.
+`tests/crash_evidence.py` (used only with `SMS_CRASH_EVIDENCE_DIR`)
+installs a Qt message handler that passes every message on unchanged
+and keeps a fatal one (decision K44-4).

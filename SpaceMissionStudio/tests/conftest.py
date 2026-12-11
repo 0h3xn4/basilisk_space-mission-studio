@@ -94,6 +94,11 @@ def pytest_configure(config):
         "markers", "requirement(*ids): ECSS/CCSDS requirement IDs the test verifies (compliance/ traceability)"
     )
     config.addinivalue_line(
+        "markers", "timing: compares the time an action takes with a limit (design rule 6); CI runs these "
+                   "alone (-n 0) after the parallel suite, so another worker cannot take the processor "
+                   "(audit CQ-07)"
+    )
+    config.addinivalue_line(
         "markers", "slow: takes about a minute or more (a full Basilisk run); CI runs it, "
                    "`pytest -m 'not slow'` leaves it out of a quick local run"
     )

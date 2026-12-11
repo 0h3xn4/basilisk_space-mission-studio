@@ -10928,3 +10928,69 @@ The owner found Help › User Manual hard to read and badly structured
   `tokens.CONTRAST_PAIRS` (`manual_style.PAIRS`).
 - **Two Lucide icons** (`arrow-left`, `arrow-right`) from the recorded
   `lucide-static` 1.52.0 package, for Back and Forward.
+
+## Crashed test workers name their cause; timing tests run alone (SRelD K-44, audit 2026-12 CQ-01 and CQ-07, 2026-12-11)
+
+The Windows CI job still lost a test worker now and then with no trace
+(audit 2026-12 CQ-01; last on #424, job 149906063102, in
+`test_thermal_views.py::test_the_page_is_tabs_that_fit_1280_by_720[dark]`).
+Both Linux crashes of K-44 with a native stack were Qt fatal errors
+("QThread: Destroyed while thread '' is still running", see "The
+calculation report's worker" above). On Windows, Qt ends a process on a
+fatal error with `__fastfail(FAST_FAIL_FATAL_APP_EXIT)` (exit code
+0xC0000409; Qt's `qAbort`). No exception handler sees a fail-fast, so
+faulthandler writes nothing, and on the hosted runner Windows Error
+Reporting keeps no dump (decision K44-3, which saw the same with a
+deliberate fail-fast). Qt's message goes to standard error, which
+pytest captures and loses with the process. That is what every Windows
+crash of K-44 showed: nothing. The uploaded evidence files also could
+not be read where the crashes were studied (the artifact host is
+blocked there); the job log could.
+
+- **Decision K44-4: each pytest process with `SMS_CRASH_EVIDENCE_DIR`
+  installs a Qt message handler once; a fatal message is written to the
+  process's faulthandler file with every thread's Python stack before
+  Qt ends the process.** Other messages go on to the handler before it,
+  or to standard error as Qt's own handler writes them. The handler is
+  removed at exit (`atexit`), before the interpreter is finalized.
+  **Why:** the message names the cause (which object, which thread).
+  One install per process, not one per test: pytest-qt's per-test
+  handler swap crashed workers in October (`--no-qt-log`).
+- **Decision K44-5: the xdist controller prints a section "crash
+  evidence (SRelD K-44)" at the end of the run: each worker that went
+  down, its exit code and what it means, its last tests and its
+  faulthandler file.** **Why:** the job log is always readable; the
+  artifact is not.
+- **Decision K44-6: on Windows each pytest process attaches Sysinternals
+  ProcDump to itself (`SMS_PROCDUMP`; `-mp -e -n 1`), and CI prints the
+  native stacks of each dump with `cdb`.** The workflow downloads
+  ProcDump from Microsoft and uses it only with a valid Microsoft
+  signature. A deliberate fail-fast must leave a dump, and the job now
+  fails if it does not (`scripts/windows_crash_evidence.ps1`). The
+  Windows Error Reporting LocalDumps settings of K44-2 and K44-3 are
+  removed; only `DontShowUI` stays. **Why:** a debugger sees a
+  fail-fast and an unhandled exception before the process ends,
+  whatever the runner does with Windows Error Reporting; a dump with
+  the stacks' memory (`-mp`) is enough for the native frames and much
+  smaller than a full one. A self-check that only warns was not read
+  for three weeks (audit CQ-01).
+- **Decision K44-7: a nightly workflow (`spacemissionstudio-crash-loop.yml`)
+  runs the seven tests in which a worker crashed, each `--repeat 50`
+  times in one process, on Windows and Linux, and the GUI tests on two
+  Windows runners as CI runs them.** `--repeat N` is a suite option
+  (`tests/conftest.py`); 1, the default, changes nothing. **Why:** a
+  crash in about one job in thirty cannot be studied from pull requests
+  alone.
+- **Decision K44-8: before the one re-run of a job with a crashed
+  worker, its evidence goes into K-44 (`CLAUDE.md`).** **Why:** a re-run
+  that leaves no record hides the crash rate.
+- **Decision TEST-2 (audit CQ-07): the tests that compare an action's
+  time with a limit carry the marker `timing`; CI runs them alone
+  (`-n 0`) after the parallel suite, in each shard.** The limits and
+  the best-of-N measurement (TEST-1) are unchanged. **Why:** with
+  `-n auto`, as many workers as processors share the runner, so even
+  the best sample can lose the processor (CI: 55.8 ms against 50 ms on
+  Linux, 42.8 and 46.3 ms of 50 for one step on Windows). Not changed:
+  the status-bar test's pixel margin (already stated, 8 px, on
+  2026-12-08) and the thermal page's waits, which already wait for the
+  worker's state, not a fixed time (2026-12-08).

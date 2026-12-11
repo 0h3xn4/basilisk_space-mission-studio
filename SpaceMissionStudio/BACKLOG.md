@@ -1414,3 +1414,22 @@ owner has answered the plan's open questions.
   Needs a human: watch CI. If the 0xC0000005 or a "Slot '...::' not
   found" comes back, keep the job's log and add it to K-44. The child process prints no stack today; a
   decision to run it with `-X faulthandler` would change that test.
+  Crashed workers since 2026-12-07 (audit 2026-12 CQ-01; from now on,
+  one line per crash before its re-run, `CLAUDE.md`): date, job, test,
+  exit code, Qt's message or the top native frames.
+  - 2026-12-07, job 147013991482 (Windows):
+    `test_workspace.py::test_the_layout_is_kept_and_reset`; no evidence.
+  - 2026-12-08, jobs 147292878612 and 147387217537 (Linux):
+    `test_exports_page.py::test_the_calculation_report_is_written_from_the_exports_page`;
+    SIGABRT, "QThread: Destroyed while thread '' is still running"
+    (fixed in bffebcb).
+  - 2026-12-08, job 147387243792 (Windows):
+    `test_theme.py::test_every_command_button_has_an_icon`; no evidence.
+  - 2026-12-11, job 149906063102 (Windows, #424):
+    `test_thermal_views.py::test_the_page_is_tabs_that_fit_1280_by_720[dark]`;
+    no evidence.
+  The other crashes of the audit's list (jobs 148774233369,
+  148358077206, 148148334279, 147444611898) are in
+  `docs/audit/2026-12/AUDIT.md`. From 2026-12-11 the log has a section
+  "crash evidence (SRelD K-44)", and on Windows the native stacks of a
+  ProcDump dump (decisions K44-4 to K44-8).

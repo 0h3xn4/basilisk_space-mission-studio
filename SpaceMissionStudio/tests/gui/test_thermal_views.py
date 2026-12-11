@@ -305,6 +305,7 @@ def test_the_findings_go_to_the_problems_panel_with_one_line_on_the_page(qtbot, 
     assert widget.stack.currentWidget() is widget.empty_state
 
 
+@pytest.mark.timing
 @pytest.mark.requires_basilisk
 def test_choosing_a_node_and_resizing_leave_the_gui_thread_free(qtbot, solved):
     """Choosing a case or a node, and resizing, ask the worker; the GUI
@@ -520,6 +521,7 @@ def test_temperatures_on_the_3d_view_follow_the_time_cursor(qtbot):
     assert view.colour_combo.count() == 1 and not view.colour_combo.isEnabled()
 
 
+@pytest.mark.timing
 def test_temperatures_on_the_3d_view_leave_the_gui_thread_free(qtbot, monkeypatch):
     """The colour table is made in a worker; choosing a case, moving the
     time cursor and playing take the GUI thread less than 50 ms each."""

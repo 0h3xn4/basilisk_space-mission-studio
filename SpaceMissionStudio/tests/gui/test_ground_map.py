@@ -316,6 +316,7 @@ def test_the_map_is_painted_in_a_worker_and_follows_the_playback(qtbot, monkeypa
     assert gmap.frame == view.slider.value()
 
 
+@pytest.mark.timing
 def test_the_map_s_own_paint_is_quick(qtbot):
     """What the GUI thread draws (the worker's image, markers, circles,
     labels, legend) takes a few ms. Each frame is drawn three times and its

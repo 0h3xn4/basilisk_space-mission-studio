@@ -124,6 +124,20 @@ fixes bugs.
   disturbance recorder, SPICE's data path, the gravity bodies' names and
   the record intervals. A slow test reports the share per template and
   keeps it at 100 %. No computed value changes.
+- **A crashed test process says why, for developers** (SRelD K-44,
+  audit 2026-12 CQ-01). When Qt ends a test process with a fatal error,
+  its message and every thread's Python stack are kept, and the test
+  run's summary prints each crashed worker's exit code, its last tests
+  and that file, so the CI log names the cause. On Windows, ProcDump
+  keeps a dump of a crashed test process and CI prints its native
+  stacks; the Windows job fails if a deliberate crash leaves no dump. A
+  nightly workflow runs the tests that crashed many times on Windows and
+  Linux (`--repeat N`). No app behaviour changes.
+- **Timing tests run alone in CI, for developers** (audit 2026-12
+  CQ-07). The tests that hold an action to a time limit carry the
+  marker `timing` and run in one process after the parallel suite, so
+  another test worker cannot hold the processor during a measurement.
+  The limits are unchanged.
 
 ## 2.24.0 (2026-12-09)
 
