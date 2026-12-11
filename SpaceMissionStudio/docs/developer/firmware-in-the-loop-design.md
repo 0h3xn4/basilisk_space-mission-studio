@@ -4,8 +4,8 @@
 
 **Status:** accepted by the owner on 2026-12-11. The owner's decisions of
 2026-12-09 are in section 1. On 2026-12-11 the owner answered the
-questions of section 17 as this document proposes. The decisions FIL-1
-to FIL-12 of section 18 go into `docs/DECISIONS.md` with slice FIL-01.
+questions of section 17 as this document proposes. Slice FIL-01 put the
+decisions FIL-1 to FIL-12 of section 18 into `docs/DECISIONS.md`.
 
 **Timing:** this document is the design only. The work starts after the
 transparency release R2 ("See the pipeline"). No code is part of this
@@ -1196,8 +1196,8 @@ recommendations". Each proposal below is now the decision.
 
 ## 18. Draft decisions
 
-These are drafts. The pull request repeats them under "Draft records".
-They go into `docs/DECISIONS.md` with slice FIL-01.
+These were the drafts. Slice FIL-01 put them into `docs/DECISIONS.md`
+(2026-12-11). That file is now their record.
 
 | ID | Decision | Why |
 |---|---|---|
@@ -1219,9 +1219,9 @@ They go into `docs/DECISIONS.md` with slice FIL-01.
 ## 19. The slice plan
 
 The slices follow the format of `BACKLOG.md`. Each is about 8 h or less.
-FIL-01 waits for the last R2 slice (decision 3). The text below is the
-proposed `BACKLOG.md` section. It goes into `BACKLOG.md` with FIL-01,
-under `## Next release`, after the transparency items.
+The text below is the proposed `BACKLOG.md` section. Slice FIL-01 put
+it into `BACKLOG.md` (2026-12-11), under `## Next release`, after the
+transparency items. That file is now its record.
 
 `BACKLOG.md` is a record that keeps its own form
 (`docs/developer/writing-style.md`): seven short fields per item. So
