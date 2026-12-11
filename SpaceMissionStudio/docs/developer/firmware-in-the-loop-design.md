@@ -5,11 +5,11 @@
 **Status:** accepted by the owner on 2026-12-11. The owner's decisions of
 2026-12-09 are in section 1. On 2026-12-11 the owner answered the
 questions of section 17 as this document proposes. The decisions FIL-1
-to FIL-12 of section 18 go into `docs/DECISIONS.md` with slice FIL-01.
+to FIL-12 of section 18 are in `docs/DECISIONS.md` since slice FIL-01.
 
-**Timing:** this document is the design only. The work starts after the
-transparency release R2 ("See the pipeline"). No code is part of this
-step.
+**Timing:** the owner started the work on 2026-12-11, with slices FIL-01
+and FIL-02. At that time the last slice of the transparency release R2
+("See the pipeline"), TR-R2-22, was in review. Neither slice changes R2.
 
 Paths are relative to `SpaceMissionStudio/` unless they start with
 `src/` (the Basilisk framework).
@@ -40,7 +40,7 @@ the user's limits.
 15. [The later phases](#15-the-later-phases)
 16. [Risks](#16-risks)
 17. [Open questions](#17-open-questions)
-18. [Draft decisions](#18-draft-decisions)
+18. [The decisions](#18-the-decisions)
 19. [The slice plan](#19-the-slice-plan)
 
 ---
@@ -1194,10 +1194,10 @@ recommendations". Each proposal below is now the decision.
 
 ---
 
-## 18. Draft decisions
+## 18. The decisions
 
-These are drafts. The pull request repeats them under "Draft records".
-They go into `docs/DECISIONS.md` with slice FIL-01.
+The owner accepted these decisions on 2026-12-11. They are in
+`docs/DECISIONS.md` since slice FIL-01.
 
 | ID | Decision | Why |
 |---|---|---|
@@ -1219,9 +1219,10 @@ They go into `docs/DECISIONS.md` with slice FIL-01.
 ## 19. The slice plan
 
 The slices follow the format of `BACKLOG.md`. Each is about 8 h or less.
-FIL-01 waits for the last R2 slice (decision 3). The text below is the
-proposed `BACKLOG.md` section. It goes into `BACKLOG.md` with FIL-01,
-under `## Next release`, after the transparency items.
+FIL-01 was to wait for the last R2 slice (decision 3); the owner started
+it on 2026-12-11 (see "Timing" at the top). The text below is in
+`BACKLOG.md` since FIL-01, under `## Next release`, after the
+transparency items. `BACKLOG.md` keeps the state of each slice.
 
 `BACKLOG.md` is a record that keeps its own form
 (`docs/developer/writing-style.md`): seven short fields per item. So

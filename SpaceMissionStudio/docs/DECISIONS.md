@@ -10928,3 +10928,96 @@ The owner found Help › User Manual hard to read and badly structured
   `tokens.CONTRAST_PAIRS` (`manual_style.PAIRS`).
 - **Two Lucide icons** (`arrow-left`, `arrow-right`) from the recorded
   `lucide-static` 1.52.0 package, for Back and Forward.
+
+## Firmware in the loop, slice FIL-01: the records of the design (2026-12-11)
+
+Design `docs/developer/firmware-in-the-loop-design.md`, accepted by the
+owner on 2026-12-11. The owner's request and the binding decisions 1 to
+3 of 2026-12-09 are in its section 1. The reasons of each decision are
+in the design's section named after it.
+
+- **Decision FIL-1: the compiler.** First the compiler that the user
+  chose in Settings. Then a compiler that the app finds: on Linux `$CC`,
+  `cc`, `gcc`, `clang`; on Windows MSVC through `vswhere.exe`, then
+  `clang-cl`, `clang`, `gcc`. Each is checked with a probe. Last, a
+  bundled `zig cc` (pinned, 0.17.1 or newer at FIL-03), cut to the host
+  target, in the `.deb` and `setup.exe` only. TinyCC (LGPL-2.1) and
+  MinGW-w64 GCC (GPL-3.0) are excluded. LLVM's own release has no C
+  library on either platform. llvm-mingw is the fallback if zig fails
+  FIL-03. **Why:** only zig compiles hosted C on both platforms with
+  nothing else installed; MIT; measured +46 MB and +51 MB (xz).
+- **Decision FIL-2: the process model.** User code runs only in its own
+  process, one process per device instance, behind the generated
+  harness. It never runs in the app or through `ctypes`. Timeouts,
+  deadlines and kills follow the SIL contract. A case result is Passed,
+  Failed or Error. **Why:** a crash or a hang in user code cannot stop
+  the app; each device has its own controller on the spacecraft too.
+- **Decision FIL-3: the contract.** Device interfaces are port profiles
+  over SIL contract version 1 (message types `fil.<device>.v<N>.<Kind>`).
+  FIL adds the address `pipe:` and no new frame type. Version 2 is
+  reserved for several rates, variable-length ports and fault frames.
+  **Why:** one protocol, and old exports keep running.
+- **Decision FIL-4: interfaces as data.** One Python definition per
+  device and version generates the C header, the stub, the glue and the
+  ICD. A change of a struct's layout, a unit or a meaning makes a new
+  version; old versions stay. **Why:** one source of truth; the layout
+  hash check finds a mismatch.
+- **Decision FIL-5: units and types.** SI engineering units in `float`,
+  the unit as a name suffix, raw counts where the device gives counts,
+  fixed-width types only, no padding. **Why:** embedded C practice; the
+  same layout on 32-bit and 64-bit targets.
+- **Decision FIL-6: the place in the app.** Reports › Firmware. Test
+  suites run from that page, as an analysis's Compute does. A
+  closed-loop run is a Run in SIL mode, which lists the app's builds.
+  **Why:** ux-audit U-18 gives one Run for the scenario.
+- **Decision FIL-7: builds.** A build reads a hashed snapshot in a
+  sandbox folder, never the user's folder. Some flags are refused.
+  Warnings are findings. A build key reuses an identical build. **Why:**
+  a program always matches its sources, and nothing builds in a user
+  folder.
+- **Decision FIL-8: trust.** The app runs a program only when it built
+  it (the hash is checked before the start), or when the user chose it
+  with the SIL trust confirmation of today. Nothing builds on open, on a
+  file change or in the background. **Why:** the app never runs code
+  that it did not build from the user's folder without saying so.
+- **Decision FIL-9: the files.** A scenario section `firmware` with a
+  schema step (the next free number) and an empty migration. The
+  compiler choice is an app setting. The project file does not change.
+  **Why:** limits are requirements and go with the scenario; compiler
+  paths are per computer.
+- **Decision FIL-10: the wheel plant.** Basilisk's
+  `reactionWheelStateEffector` and `encoder`, configured from the
+  scenario's wheel, and SpaceMissionStudio's own motor drive `SysModel`
+  (RL winding with back-EMF, exact step solution, bus headroom, current
+  sensor). The bus voltage is a parameter or a profile in phase 1.
+  **Why:** Basilisk has no electrical motor model, and the framework is
+  not changed.
+- **Decision FIL-11: timing.** A device task at the device rate; one step
+  of latency from input to actuation. In bench and closed-loop runs the
+  run copy's dynamics step is the device period, and the flight-software
+  period is an integer multiple of it. **Why:** Basilisk integrates the
+  wheel at the dynamics rate.
+- **Decision FIL-12: isolation.** The harness sets its own resource
+  limits before user code (Linux); a Job Object with kill on close
+  (Windows); the pipe transport; a network namespace when the kernel
+  allows it. The report lists the measures in force. **Why:** honest
+  isolation that needs no administrator rights and no new dependency.
+- **The owner's answers to the open questions (2026-12-11): each as
+  proposed.** Q1: the bundled compiler is in the installers only, not in
+  the pip `gui` extra (a recorded departure from the dependency rule);
+  pip users use their own compiler. Q2: the installers may grow by 10 %
+  to 13 % for the cut zig tree. Q3: the Linux tree leaves out glibc and
+  builds static musl programs, so no LGPL file ships. Q4: the wheel
+  firmware runs in the same run as the user's own attitude flight
+  software, as the second step of FIL-19. Q5: the default rate is
+  100 Hz, the range 10 Hz to 10 kHz. Q6: a Python script export names a
+  firmware program by its SHA-256 and build key only. Q7: the tab is
+  **Firmware**; the documents say "firmware in the loop (FIL)".
+- **The start before R2 is done.** Decision 3 of 2026-12-09 put FIL-01
+  after TR-R2-22. The owner started the work on 2026-12-11, while
+  TR-R2-22 was in review. FIL-01 changes only records, and FIL-02 adds a
+  Settings choice that no part of R2 reads. No release comes before R2
+  is done (decision CI-4). **Why:** the owner's instruction.
+- **The design joins the Developer Guide PDF.** It leaves `LEFT_OUT` of
+  `scripts/build_pdf_docs.py`. The committed PDF editions are rebuilt at
+  the next release (decision PDF-22).

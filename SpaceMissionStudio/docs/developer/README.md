@@ -301,7 +301,7 @@ Their macOS jobs were removed (`docs/DECISIONS.md`, macOS removed).
 | [Pointing error budget: design](pointing-error-budget-design.md) | The pointing budget |
 | [Windows and views (design)](windows-views-design.md) | Own windows, the ground map and the other views of 2.12.0 |
 | [Transparency, part 2: design and phased plan](transparency-design.md) | How each number gets a trace, the series lineage, the Trace panel, and the releases R1a to R6, with the owner's decisions TR-1 to TR-5 |
-| [Firmware in the loop: design and slice plan](firmware-in-the-loop-design.md) | A draft: bring your own C code for the attitude flight software and for a reaction wheel's firmware, build it in the app, and test it against a simulated device; the compiler choice and the slices FIL-01 to FIL-43 |
+| [Firmware in the loop: design and slice plan](firmware-in-the-loop-design.md) | Accepted (2026-12-11), decisions FIL-1 to FIL-12: bring your own C code for the attitude flight software and for a reaction wheel's firmware, build it in the app, and test it against a simulated device; the compiler choice and the slices FIL-01 to FIL-43 |
 | [Syncing with upstream Basilisk](upstream-sync.md) | How to take a new Basilisk, and refresh the upstream part of the root README |
 | [`compliance/`](../../compliance/README.md) | The ECSS and CCSDS compliance work: requirements, design and verification documents |
 
