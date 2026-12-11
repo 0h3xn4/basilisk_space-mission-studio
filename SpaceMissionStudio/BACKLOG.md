@@ -23,13 +23,6 @@ About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR
 
 About 192 hours. Before R3 (TR-2).
 
-- **TR-R2-22: Documents of R2.** About 8 hours. After: TR-R2-17,
-  TR-R2-18, TR-R2-20. Goal: `docs/models/dynamics-run-control.md`, a
-  how-to page, the User Manual, feature access, decisions. Files: those
-  documents. Tests: `tests/test_writing_style.py`. Done when: the tests
-  above pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated; R2 done.
-
 ### Transparency R3: the exact script export, values back
 
 About 170 hours. The script shows the Basilisk calls (TR-2), reproduces the run within 1e-6 (TR-3), and refuses custom code outside its marked blocks (TR-5).
@@ -658,6 +651,258 @@ About 176 hours. Python overrides only from installed plugins (TR-5).
   checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
   decisions updated; R6 done.
 
+### Firmware in the loop, phase 1 (about 184 h)
+
+Design `docs/developer/firmware-in-the-loop-design.md` (decisions FIL-1
+to FIL-12). The work starts after release R2.
+
+- **FIL-02: Compiler finder.** About 8 hours. After: FIL-01. Goal: Find
+  and identify the compilers of section 10.1 in a worker, with the
+  probe; keep the result per path and modification time; the
+  **Settings** choice. Files: `fil/compilers.py`, `gui/settings_page.py`.
+  Tests: `tests/test_fil_compilers.py` with fake compilers (scripts on
+  a temporary `PATH`) for GCC, Clang, MSVC and zig output; the MSVC
+  path on the Windows runner. Done when: the tests above pass; the
+  MSVC detection time on the Windows runner is in the decisions.
+
+- **FIL-03: Spike: the bundled compiler.** About 8 hours. After:
+  FIL-01. Goal: Measure zig (pinned) on Linux and Windows CI: the first
+  and the later compile times of the probe and of a 2000-line C file,
+  with the full and the cut tree; the licence-clean musl tree; the
+  licence list of each file kept. Files: `scripts/fil_compiler_spike.py`,
+  `docs/developer/firmware-in-the-loop-design.md` (section 10, the
+  numbers). Tests: none (a spike). Done when: the numbers are in the
+  design and in a decisions entry, with the owner's answer to Q2 and
+  Q3.
+
+- **FIL-04: Build pipeline core.** About 8 hours. After: FIL-02. Goal:
+  Snapshot with hashes and limits, the command lines for GCC, Clang,
+  MSVC and zig, the flag profiles, the refused flags, parallel
+  compiles with time limits and cancel, the build key and the cache.
+  Files: `fil/build.py`, `fil/flags.py`. Tests:
+  `tests/test_fil_build.py`: a build with the system compiler, a refused
+  flag, a cancel, a reused build, a path that leaves the folder. Done
+  when: the tests above pass; golden files unchanged; CHANGELOG and
+  decisions updated.
+
+- **FIL-05: Findings and the build record.** About 6 hours. After:
+  FIL-04. Goal: Read the GCC, Clang and MSVC diagnostics into findings;
+  write `build.json`. Files: `fil/diagnostics.py`, `fil/build.py`.
+  Tests: `tests/test_fil_diagnostics.py` with recorded compiler output
+  of each kind. Done when: the tests above pass; the ICD describes
+  `build.json`.
+
+- **FIL-06: The pipe transport.** About 8 hours. After: FIL-01. Goal:
+  The address `pipe:` on both sides; the harness moves the frame
+  handles away from standard input and output before user code;
+  `SIL_CONTRACT.md` section 2 gets the row. Files:
+  `fsw_export/templates/fsw_transport_pipe.c`,
+  `fsw_export/templates/SIL_CONTRACT.md`, `sil/transport.py`. Tests:
+  `tests/test_sil_transport.py`: a session over a pipe with a program
+  that prints to its standard output; the existing contract tests pass
+  unchanged. Done when: the tests above pass; old exports still run
+  over sockets.
+
+- **FIL-07: The process guard.** About 8 hours. After: FIL-06. Goal:
+  The harness's resource limits (Linux), the Job Object (Windows), the
+  clean environment, the network namespace probe, and the result in
+  the run record. Files: `fil/guard.py`,
+  `fsw_export/templates/fsw_host.c`. Tests: `tests/test_fil_guard.py`
+  with small C programs built in the test: one that crashes, one that
+  hangs, one that allocates without end, one that writes 100 MB of
+  output. Each gives an Error with the right reason, and the test
+  process lives on. Done when: the tests above pass on Linux and
+  Windows CI.
+
+- **FIL-08: Your own attitude flight software, built in the app.**
+  About 8 hours. After: FIL-04, FIL-06. Goal: Generate the adapter part
+  of the export into the sandbox, add the user's sources, build
+  `fsw_adapter_host`, and run it with the existing SIL runner; an
+  app-built program needs no trust tick, a picked one still does. Files:
+  `fil/attitude.py`, `fsw_export/generate.py` (the adapter part as a
+  function), `sil/runner.py`, `cli.py` (`fil build`). Tests:
+  `tests/test_fil_attitude.py`: template 06 with a user folder that
+  wraps the exported modules gives zero residuals. Done when: the tests
+  above pass; golden files unchanged.
+
+- **FIL-09: The Firmware tab.** About 8 hours. After: FIL-05. Goal:
+  **Reports › Firmware** with the project list, the badges, the empty
+  state, the tabs **Source**, **Build**, **Tests**, **Report**, and the
+  build job in the status bar. Files: `gui/firmware_page.py`,
+  `gui/reports_area.py`, `gui/actions.py`. Tests:
+  `tests/gui/test_firmware_page.py`, `tests/gui/test_design_rules.py`,
+  `tests/gui/test_shell_reachability.py`. Done when: the tests above
+  pass; the new contrast pairs are in `tokens.CONTRAST_PAIRS`; no
+  action of the GUI waits over 50 ms.
+
+- **FIL-10: The New Firmware Test wizard.** About 8 hours. After:
+  FIL-09, FIL-11. Goal: The four steps of section 5.2 and **Create
+  Starter Files** (never overwrites). Files: `gui/firmware_wizard.py`.
+  Tests: `tests/gui/test_firmware_wizard.py`. Done when: the tests
+  above pass; the starter files build with the system compiler.
+
+- **FIL-11: The scenario section `firmware`.** About 8 hours. After:
+  FIL-01. Goal: The dataclasses, the validation, the schema step and
+  the migration of section 13. Files: `schema/scenario.py`,
+  `schema/field_help.json`, `compliance/docs/ICD.md`. Tests:
+  `tests/test_schema_migration.py` (each older version opens),
+  `tests/test_fil_schema.py`. Done when: the tests above pass; golden
+  files unchanged; the compliance generators leave `compliance/docs`
+  unchanged after their run.
+
+- **FIL-12: The interface framework.** About 8 hours. After: FIL-01.
+  Goal: The data model of section 7.1 and the generators of the
+  header, the stub, the glue and the interface ICD. Files:
+  `fil/interfaces/__init__.py`, `fil/codegen.py`,
+  `fil/templates/`. Tests: `tests/test_fil_interfaces.py`: a test
+  interface; the header compiles with `-Werror -pedantic`; the layout
+  hashes agree with `fsw_export.model.layout_hash`. Done when: the
+  tests above pass.
+
+- **FIL-13: The reaction-wheel interface, version 1.** About 6 hours.
+  After: FIL-12. Goal: The signals of section 8.2 as data; the generated
+  files kept as golden text. Files:
+  `fil/interfaces/reaction_wheel.py`. Tests:
+  `tests/test_fil_interfaces.py`: no padding on `-m32` and `-m64`; the
+  ICD lists each signal with its unit. Done when: the tests above pass.
+
+- **FIL-14: The wheel's motor drive.** About 8 hours. After: FIL-13.
+  Goal: The `SysModel` of section 8.4 (off, voltage, current modes; the
+  exact RL step; the bus headroom; the current sensor; the encoder
+  count). Files: `fil/plants/wheel_drive.py`. Tests:
+  `tests/test_fil_wheel_drive.py`: the step response against the
+  analytic solution within 1e-12 relative; with `L = 0`, `k_e = 0` and
+  no limits, the torque equals `motorVoltageInterface`'s with the gain
+  `k_t / R`. Done when: the tests above pass.
+
+- **FIL-15: The wheel bench.** About 8 hours. After: FIL-07, FIL-14.
+  Goal: The bench simulation of section 8.5 with the device task, one
+  session per wheel through `sil.session.SimulationSide` and the
+  interface's ports; the test worker process. Files: `fil/bench.py`,
+  `fil/device_bridge.py`. Tests: `tests/test_fil_bench.py` with a C
+  firmware built in the test. Done when: the tests above pass; a crash
+  of the firmware is an Error and the worker lives on.
+
+- **FIL-16: Cases, profiles and metrics.** About 8 hours. After:
+  FIL-15. Goal: The case model of section 9.1, the profiles, the metric
+  library of section 9.2 with a trace per metric and the equations in
+  the catalogue. Files: `fil/cases.py`, `fil/metrics.py`,
+  `engine/equations.py`. Tests: `tests/test_fil_metrics.py` on series
+  with known answers. Done when: the tests above pass; each metric has
+  its catalogue entry and its anchor in `docs/models/`.
+
+- **FIL-17: The standard wheel cases and two reference firmwares.**
+  About 8 hours. After: FIL-16. Goal: RW-01 to RW-11 with their default
+  limits; a reference firmware in C that passes each; a broken one (a
+  sign error, no current limit, no timeout) that fails RW-03, RW-08 and
+  RW-10. Files: `fil/library/reaction_wheel.py`,
+  `tests/data/fil/rw_reference/`, `tests/data/fil/rw_broken/`. Tests:
+  `tests/test_fil_rw_cases.py`. Done when: the tests above pass on
+  Linux and Windows CI.
+
+- **FIL-18: The report and the evidence.** About 8 hours. After:
+  FIL-17. Goal: `fil_report.json`, the offline HTML, the CSV files, the
+  **Report** tab, **Export Evidence...**. Files: `fil/report.py`,
+  `gui/firmware_report.py`, `compliance/docs/ICD.md`. Tests:
+  `tests/test_fil_report.py`, `tests/gui/test_firmware_page.py`. Done
+  when: the tests above pass; the HTML has no network reference.
+
+- **FIL-19: The closed loop.** About 8 hours. After: FIL-18, FIL-08.
+  Goal: The firmware on the scenario's wheels in a SIL run: the plant
+  between `rwMotorTorque` and the wheels, the run copy's step, the
+  run-time estimate, case RW-12; then the wheel firmware together with
+  the user's attitude flight software (Q4). Files: `sil/runner.py`,
+  `fil/device_bridge.py`. Tests: `tests/test_fil_closed_loop.py` on
+  template 06 with the reference firmware. Done when: the tests above
+  pass; a normal run and a normal SIL run are unchanged (golden files).
+
+- **FIL-20: Monte Carlo of bench cases.** About 8 hours. After: FIL-17.
+  Goal: Dispersions of the plant, a process per run or a reset per
+  run, the state-across-reset check, the determinism check, the
+  statistics per criterion. Files: `fil/monte_carlo.py`. Tests:
+  `tests/test_fil_monte_carlo.py`: a firmware with a static counter
+  that is not reset gives the finding. Done when: the tests above pass.
+
+- **FIL-21: The command line.** About 6 hours. After: FIL-18. Goal:
+  `spacemissionstudio fil build`, `fil test` (`--out`, `--case`,
+  `--expect-sources`) and `fil report`; exit status 5 when a case
+  fails, as `sil --max-error`. Files: `cli.py`. Tests:
+  `tests/test_cli_fil.py`. Done when: the tests above pass; the User
+  Manual's command list has them.
+
+- **FIL-22: The compiler in the installers.** About 8 hours. After:
+  FIL-03. Goal: The pinned, hashed, cut zig tree in the `.deb` and in
+  `setup.exe`; its licence texts; the installer sizes measured. Files:
+  `packaging/build_deb.sh`, `packaging/windows/spacemissionstudio.iss`,
+  `packaging/constraints-hashes.txt`, `docs/THIRD_PARTY_ASSETS.md`,
+  `THIRD_PARTY_NOTICES`. Tests: `packaging/release_check.py`; the
+  install test of the release workflow builds the reference firmware
+  with the bundled compiler. Done when: the measured sizes are in the
+  decisions; the licence workflow passes.
+
+- **FIL-23: The transparency hooks.** About 8 hours. After: FIL-19.
+  Goal: Section 14: the build journal of the plant, the lineage kind
+  `external_program`, the pipeline node, the `firmware` provenance
+  block. Files: `engine/lineage.py`, `engine/pipeline.py`,
+  `engine/results.py`, `fil/bench.py`. Tests:
+  `tests/test_lineage.py`, `tests/test_build_journal.py`. Done when: the
+  tests above pass; golden files unchanged.
+
+- **FIL-24: The User Manual.** About 6 hours. After: FIL-21. Goal: The
+  section "Testing your own firmware" with the workflow, the wheel
+  interface, the cases, the security text; a tutorial with the
+  reference firmware. Files: `USER_MANUAL.md`,
+  `docs/user-manual/firmware-in-the-loop.md`, `help/`. Tests:
+  `tests/test_writing_style.py`, `python scripts/sync_help.py`. Done
+  when: the tests above pass.
+
+- **FIL-25: Phase 1 acceptance.** About 6 hours. After: FIL-24, FIL-22,
+  FIL-23. Goal: An end-to-end GUI test from **New Firmware Test...** to
+  **Export Evidence...**; the screenshots; the measured build and step
+  times in the User Manual. Files: `tests/gui/test_firmware_end_to_end.py`,
+  `scripts/capture_ui_screens.py`. Tests: the test above. Done when: the
+  checks of `CLAUDE.md` pass; the screenshot differences are noted.
+
+### Firmware in the loop, later phases (coarse; each splits into slices of about 8 h when it starts)
+
+- **FIL-30: Magnetorquer PWM.** About 40 hours. After: FIL-25. Goal:
+  Section 15.1, P2a. Files: `fil/interfaces/magnetorquer.py`,
+  `fil/plants/mtb_drive.py`. Tests: interface, plant and cases. Done
+  when: the cases run with a reference firmware.
+- **FIL-31: Thruster valve timing.** About 40 hours. After: FIL-25.
+  Goal: P2b. Files: `fil/interfaces/thruster_valve.py`. Tests: as
+  FIL-30. Done when: as FIL-30.
+- **FIL-32: Sensor processing.** About 72 hours. After: FIL-25. Goal:
+  P2c to P2f, one interface each, in that order. Files:
+  `fil/interfaces/`. Tests: each against its Basilisk reference module.
+  Done when: each interface has its cases.
+- **FIL-33: Battery and solar charge control.** About 60 hours. After:
+  FIL-25. Goal: P2g, with a bus voltage model. Files:
+  `fil/plants/power_bus.py`. Tests: as FIL-30. Done when: as FIL-30.
+- **FIL-34: Heater control.** About 40 hours. After: FIL-25. Goal: P2h.
+  Files: `fil/interfaces/heater.py`, `thermal/`. Tests: as FIL-30. Done
+  when: as FIL-30.
+- **FIL-35: Data handling.** About 48 hours. After: FIL-25. Goal: P2i.
+  Files: `fil/interfaces/data_handling.py`. Tests: as FIL-30. Done
+  when: as FIL-30.
+- **FIL-40: 32-bit and fixed-point checks.** About 48 hours. After:
+  FIL-25. Goal: Section 15.3, the first two rows. Files: `fil/build.py`,
+  `fil/report.py`. Tests: a firmware with an `int` overflow on 32 bits.
+  Done when: the report shows the 32-bit results next to the 64-bit
+  ones.
+- **FIL-41: Step-time budget.** About 24 hours. After: FIL-25. Goal:
+  The scale factor, the deadline, the target code size. Files:
+  `fil/report.py`. Tests: `tests/test_fil_budget.py`. Done when: the
+  budget criterion is in the library.
+- **FIL-42: Fault injection.** About 40 hours. After: FIL-25. Goal:
+  Plant and input faults on a schedule. Files: `fil/faults.py`. Tests:
+  each fault kind. Done when: the wheel library has fault cases.
+- **FIL-43: Bus frame encoding.** About 56 hours. After: FIL-42. Goal:
+  CAN, UART and space-packet frames as ports; SIL contract version 2
+  where needed. Files: `fil/frames.py`, `SIL_CONTRACT.md`. Tests: the
+  contract tests of both versions. Done when: version 1 programs still
+  run.
+
 ## Later
 
 - **Monte Carlo: an envelope for an orbit batch.** MC-C4 (decision
@@ -710,6 +955,20 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R2-22: Documents of R2.** Done on `feat/r2-22-docs`, in
+  `develop` at `28f9af4` (2026-12-11, decision TR-107). The model page
+  of the run has "The pipeline", the how-to is
+  `docs/user-manual/see-the-pipeline.md`, the User Manual has the
+  pipeline in chapters 4, 6, 7 and 8, and the feature-access page has
+  no Backlog row for the pipeline. Golden files are unchanged. With this
+  slice, R2 is done (decision CI-4: one release now).
+- **FIL-01: Records of the design.** Done on
+  `docs/records-fil-doc50-tr107` (2026-12-11, decisions FIL-1 to
+  FIL-12). The decisions are in `docs/DECISIONS.md`, with the owner's
+  answers to Q1 to Q7 ("Yes, as proposed", 2026-12-11). The slices
+  FIL-02 to FIL-43 are under "Next release". The design document is
+  accepted and is in the Developer Guide's PDF from the next rebuild
+  (`scripts/build_pdf_docs.py`, after the transparency design).
 - **TR-R2-17: Pipeline before the run.** Done on
   `feat/r2-17-pipeline-before-run`, in `develop` at `81c9c18`
   (2026-12-09, decision TR-106). While the page shows, the scenario is
