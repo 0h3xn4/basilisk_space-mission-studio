@@ -1847,7 +1847,7 @@ class ModelPartConfig:
     subsystem: str = ""
     # Where the part was imported from (written only when set): the source
     # object's identifier, e.g. an IDM-CIC shape occurrence's fullId, which
-    # a re-import matches on (the user manual, section 6, "A 3D model of the spacecraft").
+    # a re-import matches on (the user manual, chapter 15, "A 3D model of the spacecraft").
     source_id: str = ""
 
     def validate(self, where: str, mesh_count: int) -> None:
@@ -3042,14 +3042,14 @@ class DispersionConfig:
     # "wheel_torque_bias"), kg ("propellant_mass_kg"), m added to each axis
     # of the centre of mass ("center_of_mass_b_m"); for "inertia_kg_m2" an
     # optional clip [kg*m^2] on each diagonal offset.
-    bounds: list | None = None  # [lo, hi] in the quantity's unit (User Manual section 10)
+    bounds: list | None = None  # [lo, hi] in the quantity's unit (User Manual chapter 11)
     mean: float | None = None  # required for "normal" on dry_mass_kg, drag_coeff, srp_coeff, density_scale, burn_magnitude_error, thruster_force_error, wheel_coulomb_friction, wheel_torque_bias, propellant_mass_kg
     # required for "normal": kg, [-], kg*m^2 (each diagonal element of the
     # inertia), deg/s (each axis of the initial rate), % (a burn's magnitude,
     # a thruster's force), deg (a burn's or a thruster's direction, about
     # each axis across it), N*m (a wheel's friction or torque bias), m (each
     # axis of the centre of mass)
-    std_deviation: float | None = None  # 1-sigma in the quantity's unit (User Manual section 10)
+    std_deviation: float | None = None  # 1-sigma in the quantity's unit (User Manual chapter 11)
     # "orbit_elements": {key in ORBIT_ELEMENT_SPREAD_KEYS: spread}, in km,
     # [-] or deg; elements left out are not dispersed
     element_spread: dict | None = None  # "orbit_elements": {element key: spread}
@@ -4035,7 +4035,7 @@ class Scenario:
     # Phase 8c); written only when there is one, as value_marks.
     imports: list = field(default_factory=list)  # list[ImportRecord]
     # The operations planner's inputs (schema.operations.OperationsConfig;
-    # the user manual, section 6, "Operations planning"); None, as every
+    # the user manual, chapter 14, "Operations planning"); None, as every
     # scenario before it, and then not written.
     operations: operations_schema.OperationsConfig | None = None
 

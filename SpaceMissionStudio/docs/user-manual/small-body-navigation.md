@@ -114,7 +114,7 @@ the error is about 5 m (median over the first half day).
   eclipse model of Basilisk takes only spheres.
 - One simulated day takes about 2 minutes of computing.
 
-**More detail:** User Manual section 6,
+**More detail:** User Manual chapter 13,
 [Small bodies and landmark navigation](../../USER_MANUAL.md#small-bodies-and-landmark-navigation).
 
 ---

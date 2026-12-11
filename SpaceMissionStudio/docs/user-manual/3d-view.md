@@ -138,8 +138,8 @@ its results.
   at most once each dynamics step. Between two states the spacecraft
   does not move.
 
-**More detail:** User Manual section 9,
-[3D visualization](../../USER_MANUAL.md#9-3d-visualization).
+**More detail:** User Manual chapter 10,
+[The 3D view and the map](../../USER_MANUAL.md#10-the-3d-view-and-the-map).
 
 ---
 

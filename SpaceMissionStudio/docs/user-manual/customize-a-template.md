@@ -24,8 +24,8 @@ To open a template without changes, click **Open template** in step 2.
 The app never changes the template file, so you can always start again
 from the original.
 
-**More detail:** User Manual section 5,
-[Tweaking a template](../../USER_MANUAL.md#5-tweaking-a-template-without-the-full-editor).
+**More detail:** User Manual chapter 3,
+[Change a template with the Customize dialog](../../USER_MANUAL.md#change-a-template-with-the-customize-dialog).
 
 ---
 

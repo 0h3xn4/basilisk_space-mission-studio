@@ -100,7 +100,7 @@ The error is inside the filter's own 3-sigma for 94 % of the samples.
 - Basilisk's filter adds the process noise at each time update: two for
   each image that it uses.
 
-**More detail:** User Manual section 6,
+**More detail:** User Manual chapter 13,
 [Optical navigation](../../USER_MANUAL.md#optical-navigation).
 
 ---

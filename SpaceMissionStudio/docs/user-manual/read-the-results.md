@@ -233,8 +233,8 @@ files, `events.csv` and `provenance.json` into `out/`, and
 | `--explain` | How each headline figure was computed |
 | `--save` | Keeps the run for `spacemissionstudio runs` and `compare` |
 
-**More detail:** User Manual section 7,
-[Reading the results](../../USER_MANUAL.md#7-reading-the-results).
+**More detail:** User Manual chapter 7,
+[Read the results](../../USER_MANUAL.md#7-read-the-results).
 
 ---
 

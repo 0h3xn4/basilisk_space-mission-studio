@@ -41,7 +41,7 @@ this structured shape was settled on):** every ``StatTile.value``/
 genuinely needs a definition (Sun-synchronous orbit, spherical-harmonics
 gravity, third-body perturbation, phasing), this module does not inline
 an explanation -- it points at ``USER_MANUAL.md``'s own glossary
-(Section 12) by name, exactly as a bundled template's own hand-written
+(chapter 17) by name, exactly as a bundled template's own hand-written
 ``description`` text already does elsewhere in this project.
 
 :func:`explain` must NEVER raise -- it is called on every keystroke in
@@ -392,7 +392,7 @@ def _formation_section(scenario) -> ExplanationSection | None:
                            if sc.phasing_keeping is not None and sc.station_keeping is None]
     if no_station_keeping:
         notes.append(f"{', '.join(no_station_keeping)}: phasing keeping needs station-keeping on the same "
-                     "spacecraft (User Manual Sec. 12)")
+                     "spacecraft (User Manual, chapter 17)")
     return ExplanationSection(title="Formation / orbit maintenance", badges=badges, notes=notes)
 
 

@@ -55,8 +55,8 @@ one teaches. Start with 22, then 01 (the simplest orbit). The number
 tells the order in which the templates were added, not an order to read
 them in.
 
-**More detail:** User Manual section 4,
-[Your first simulation](../../USER_MANUAL.md#4-your-first-simulation-in-five-minutes).
+**More detail:** User Manual chapter 3,
+[Your first simulation](../../USER_MANUAL.md#3-your-first-simulation).
 
 ---
 

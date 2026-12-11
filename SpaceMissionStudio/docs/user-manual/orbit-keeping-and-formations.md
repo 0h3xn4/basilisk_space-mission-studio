@@ -160,7 +160,7 @@ the thruster. Its plots show the delta-V and the propellant that stays.
 Template **40** raises an orbit against drag with a 1 mN electric
 thruster, beside a twin without one.
 
-**More detail:** User Manual section 6,
+**More detail:** User Manual chapter 13,
 [Formation control laws](../../USER_MANUAL.md#formation-control-laws).
 
 ---
