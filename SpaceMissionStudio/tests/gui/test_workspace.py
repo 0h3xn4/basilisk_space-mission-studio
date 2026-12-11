@@ -94,8 +94,9 @@ def test_the_areas_and_what_they_hold(window):
         "Ground stations > berlin-gs", "Mission sequence", "Monte Carlo", "Assumptions"]  # Assumptions: Phase 3d
     assert window.shell.page("scenario").header.isAncestorOf(window.scenario_editor.mode_toggle)  # Form · JSON
     # History: M5a; Run: M5b; Design Checks: model analyses; Thermal: SRS-F-29; Plan: SRS-F-30
-    # Budget moved to the Budgets area as Propellant (owner decision Q3, 2026-11-17)
-    assert _tab_texts(window.run_views) == ["Run", "End of Life", "Design Checks", "Thermal", "Plan", "History", "Log"]
+    # Budget moved to the Budgets area as Propellant (owner decision Q3, 2026-11-17); Pipeline: TR-R2-13
+    assert _tab_texts(window.run_views) == ["Run", "End of Life", "Design Checks", "Thermal", "Plan", "Pipeline",
+                                            "History", "Log"]
     assert _tab_texts(window.results_views) == ["Overview", "Plots", "3D View", "Dashboard", "Output", "Compare"]  # Overview: M6a; 3D View: SRS-F-16
     assert window.shell.page("timeline").content is window.event_timeline_widget
     assert window.shell.page("reports").content is window.reports_views  # M8: Exports, then Flight Software

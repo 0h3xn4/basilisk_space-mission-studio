@@ -43,6 +43,7 @@ Usage::
 
     spacemissionstudio validate scenario.json
     spacemissionstudio run scenario.json --out-dir results/
+    spacemissionstudio pipeline scenario.json --format dot
     spacemissionstudio monte-carlo scenario.json --archive-dir mc_results/
     spacemissionstudio monte-carlo scenario.json --archive-dir mc_results/ --case 7 --out-dir case7/
     spacemissionstudio monte-carlo scenario.json --archive-dir mc_results/ --runs 200 --report report.md
@@ -182,7 +183,7 @@ def _write_run_outputs(args, scenario, result, command_summary) -> None:
     and the scenario as run: after loading and migration, as the app saves
     it, so ``spacemissionstudio run`` on it runs the same scenario
     (its hash is the provenance's ``scenario_sha256``)."""
-    from .engine import data_budget, events, run_summary, trace_export
+    from .engine import data_budget, events, pipeline_export, run_summary, trace_export
     from .engine.results import output_path
     from .schema.scenario import scenario_text
 
@@ -215,6 +216,11 @@ def _write_run_outputs(args, scenario, result, command_summary) -> None:
     trace_path = trace_export.write(args.out_dir, result, found, scenario)
     written.add(trace_path.name)
     print(f"  traces and lineage: {trace_path}")
+    # The modules, tasks and connections of the run (TR-R2-12, ICD 5.3.3.12); none without a connection graph.
+    if getattr(result, "pipeline", None):
+        pipeline_path = pipeline_export.write(args.out_dir, result.pipeline)
+        written.add(pipeline_path.name)
+        print(f"  pipeline: {pipeline_path}")
 
     # Informational only -- never affects the exit code (see
     # ResultSet.warnings's own docstring: a non-empty list here is a
@@ -346,6 +352,39 @@ def cmd_run(args: argparse.Namespace) -> int:
         _print_constant_thrust_summary(scenario, result)
     if args.save:
         return _save_to_run_store(args.store, scenario, result)
+    return 0
+
+
+def cmd_pipeline(args: argparse.Namespace) -> int:
+    """Build the scenario's simulation without running it and print its
+    pipeline (``engine.pipeline_export``): text, JSON (the record of
+    ``pipeline.json``, with the build journal) or DOT. Exit status 1 for an
+    invalid file, 2 without Basilisk, 3 when the build fails."""
+    loaded = _load_hashed(args.scenario)
+    if isinstance(loaded, int):
+        return loaded
+    scenario, _file_record = loaded
+    try:
+        from .engine import pipeline_export
+        from .engine.service import SimulationService
+    except ImportError as exc:
+        print(f"ERROR: Basilisk is not installed/built ({exc}) -- see SpaceMissionStudio/README.md", file=sys.stderr)
+        return 2
+    version_note = dependencies.basilisk_check()
+    if version_note:
+        print(f"WARNING: {version_note}", file=sys.stderr)
+    # The journal costs a build only this once (decision TR-88); a build without initialize() runs nothing.
+    service = SimulationService(scenario, model_base_dir=str(args.scenario.resolve().parent), journal=True)
+    try:
+        service.build(initialize=False)
+        record = pipeline_export.build(service.pipeline_snapshot(), scenario, service.journal)
+    except Exception as exc:  # noqa: BLE001 -- report ANY build failure with a specific message, not a traceback
+        print(f"ERROR: could not build the simulation: {exc}", file=sys.stderr)
+        return 3
+    if not record:
+        print("ERROR: the simulation gives no connection graph (Basilisk 2.11 or later is needed)", file=sys.stderr)
+        return 3
+    sys.stdout.write(pipeline_export.render(record, args.format))
     return 0
 
 
@@ -2899,6 +2938,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--store", type=Path, default=None,
                        help="the run store's folder (default: ~/.spacemissionstudio/runs, the app's)")
     p_run.set_defaults(func=cmd_run)
+
+    p_pipeline = subparsers.add_parser(
+        "pipeline", help="build a scenario without running it and print its pipeline: the modules in execution "
+                         "order, with spacecraft, task, rate and priority, and their connections")
+    p_pipeline.add_argument("scenario", type=Path)
+    p_pipeline.add_argument("--format", choices=("text", "json", "dot"), default="text",
+                            help="text (a table, the default), json (the record of the run folder's "
+                                 "pipeline.json, with the build journal) or dot (a Graphviz digraph)")
+    p_pipeline.set_defaults(func=cmd_pipeline)
 
     p_runs = subparsers.add_parser("runs", help="list the runs kept in the run store (the app's, and run --save's)")
     p_runs.add_argument("--store", type=Path, default=None, help="the run store's folder (default: the app's)")

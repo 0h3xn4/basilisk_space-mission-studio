@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pytest
 
-from spacemissionstudio.engine.scenario_explainer import Badge, explain
+from spacemissionstudio.engine.scenario_explainer import Badge, explain, simulation_summary
 from spacemissionstudio.schema import load_scenario
 from spacemissionstudio.schema.scenario import (
     GravityConfig,
@@ -623,3 +623,137 @@ def test_a_broken_scenario_gives_the_traces_it_can():
     from spacemissionstudio.engine.scenario_explainer import tile_traces
 
     assert tile_traces(object()) == {}
+
+
+# -- the Simulation section (slice TR-R2-18, decision TR-101) ------------------------------------------------
+
+
+def _pipeline_record(scenario):
+    """The ``pipeline.json`` record of a hand-made snapshot of ``scenario``
+    (no Basilisk): a dynamics task with each spacecraft's hub and its
+    flight software, a shared eclipse module, and a slower FSW task."""
+    from spacemissionstudio.engine import pipeline_export
+
+    def module(key, index, task="dynTask", period_s=1.0):
+        class_module = "m" if task == "dynTask" else "Basilisk.fswAlgorithms.mrpFeedback"
+        return {"key": key, "tag": key, "class": "C", "class_module": class_module, "process": "dynProcess",
+                "process_priority": 100, "task": task, "task_priority": -1 if task == "dynTask" else -2,
+                "task_period_s": period_s, "rate_hz": 1.0 / period_s, "priority": -index, "index": index,
+                "inputs": [], "outputs": [], "payloads": {}}
+
+    modules, index = {}, 0
+    for sc in scenario.spacecraft:
+        for key, task, period_s in ((sc.name, "dynTask", 1.0), (f"{sc.name}_mrpFeedback", "fswTask", 2.0)):  # [s]
+            modules[key] = module(key, index, task, period_s)
+            index += 1
+    modules["eclipse"] = module("eclipse", index)
+    return pipeline_export.build({"modules": modules, "connections": [], "unresolved": []}, scenario)
+
+
+def test_the_simulation_section_gives_the_integrator_step_and_recording():
+    """The integrator, its step, its tolerances (the parameters the run
+    uses), the recording interval and the seed are rows of (name, value,
+    unit); a fixed-step integrator has no tolerances."""
+    from spacemissionstudio.config import registry
+
+    scenario = _single_spacecraft_scenario()
+    rows = {name: (value, unit) for name, value, unit in simulation_summary(scenario).settings}
+    assert rows["Integrator"] == ("RKF78", "")
+    assert rows["Integration step"] == (f"{scenario.sim_settings.dynamics_task_rate_s:g}", "s")
+    assert rows["Relative tolerance"] == (f"{registry.value('dynamics.integrator_relative_tolerance'):g}", "-")
+    assert rows["Absolute tolerance"] == (f"{registry.value('dynamics.integrator_absolute_tolerance'):g}", "-")
+    assert rows["Recording interval"] == ("every step", "")
+    assert rows["Random seed"] == ("0", "")
+    scenario.sim_settings.integrator = "euler"
+    scenario.sim_settings.record_interval_s = 60.0  # [s]
+    rows = {name: (value, unit) for name, value, unit in simulation_summary(scenario).settings}
+    assert rows["Integrator"] == ("Euler", "") and rows["Recording interval"] == ("60", "s")
+    assert "Relative tolerance" not in rows and "Absolute tolerance" not in rows
+
+
+def test_the_simulation_section_takes_tasks_and_modules_from_the_pipeline_record():
+    """With the run's ``pipeline.json`` record, the tasks are the record's
+    tasks in execution order and the modules per spacecraft are the counts
+    that ``pipeline_export.summary_line`` logs, shared modules last: Explain
+    agrees with ``spacemissionstudio pipeline``."""
+    from spacemissionstudio.engine import pipeline_export
+    from spacemissionstudio.engine.scenario_explainer import MODULE_HEADERS, TASK_HEADERS
+
+    scenario = _template_scenario("05")
+    record = _pipeline_record(scenario)
+    simulation = simulation_summary(scenario, record)
+    assert [row[0] for row in simulation.tasks] == [task["name"] for task in record["tasks"]] == ["dynTask", "fswTask"]
+    assert all(len(row) == len(TASK_HEADERS) for row in simulation.tasks)
+    for row, task in zip(simulation.tasks, record["tasks"]):
+        assert row == [task["name"], task["process"], f"{task['rate_hz']:g}", f"{task['period_s']:g}",
+                       str(task["priority"]), str(task["modules"])]
+    assert simulation.tasks[1][2:4] == ["0.5", "2"]
+    names = [sc.name for sc in scenario.spacecraft]
+    assert [row[0] for row in simulation.modules] == names + ["shared"]
+    assert all(len(row) == len(MODULE_HEADERS) for row in simulation.modules)
+    assert simulation.modules[0][1:] == ["2", "1"] and simulation.modules[-1][1:] == ["1", "0"]
+    per_owner = ", ".join(f"{owner} {total}" for owner, total, _fsw in simulation.modules)
+    assert pipeline_export.summary_line(record).endswith(f"modules: {per_owner}")
+    assert sum(int(row[1]) for row in simulation.modules) == record["summary"]["modules"]
+    assert sum(int(row[2]) for row in simulation.modules) == record["summary"]["flight_software"] == len(names)
+
+
+def test_the_simulation_section_shows_no_tasks_without_a_record_of_this_scenario():
+    """Without a record, or with a record of another scenario (other name or
+    other spacecraft), there are no task and module rows, and a note says
+    where they come from."""
+    scenario = _template_scenario("05")
+    record = _pipeline_record(scenario)
+    without = simulation_summary(scenario)
+    assert not without.tasks and not without.modules
+    assert any("spacemissionstudio pipeline" in note for note in without.notes)
+    for other in (dict(record, scenario="another"), dict(record, spacecraft=list(reversed(record["spacecraft"])))):
+        simulation = simulation_summary(scenario, other)
+        assert not simulation.tasks and not simulation.modules
+        assert any("another scenario" in note for note in simulation.notes)
+
+
+def test_the_simulation_section_lists_what_is_not_modelled():
+    """A point-mass scenario without perturbations lists the gravity terms,
+    drag, radiation pressure and torques it leaves out; a force switched
+    off on some spacecraft names them; orbit only says so in place of the
+    torques; a full model lists nothing."""
+    scenario = _single_spacecraft_scenario()
+    assert simulation_summary(scenario).not_modelled == [
+        "The gravity harmonics of Earth: its gravity is a point mass", "Third-body gravity (Sun, Moon, planets)",
+        "Atmospheric drag", "Solar radiation pressure", "Gravity-gradient torque"]
+    scenario.simulation_mode = "orbit_only"
+    assert simulation_summary(scenario).not_modelled[-1] == "Attitude dynamics: orbit only"
+    pair = _template_scenario("05")
+    pair.spacecraft[0].enable_drag, pair.spacecraft[1].enable_drag = True, False
+    assert f"Atmospheric drag: {pair.spacecraft[1].name}" in simulation_summary(pair).not_modelled
+    full = _single_spacecraft_scenario()
+    full.gravity = GravityConfig(central_body="earth", central_body_degree=4, third_body_perturbers=["sun", "moon"])
+    sc = full.spacecraft[0]
+    sc.enable_drag = sc.enable_srp = sc.enable_gravity_gradient = True
+    assert simulation_summary(full).not_modelled == ["Drag and solar radiation pressure torques (no facets)"]
+
+
+def test_the_simulation_section_never_raises_and_leaves_explain_as_it_was():
+    """A scenario it cannot read gives None, not an exception; explain()
+    has no Simulation field, so its golden record keeps its shape."""
+    from spacemissionstudio.engine.scenario_explainer import ScenarioExplanation
+
+    assert simulation_summary(object()) is None
+    assert "simulation" not in ScenarioExplanation.__dataclass_fields__
+
+
+@pytest.mark.parametrize("path", _TEMPLATE_PATHS, ids=lambda p: p.name)
+def test_every_template_has_a_simulation_section_of_rows_not_sentences(path):
+    """Each template has the section; its values are rows (a number has its
+    own cell and unit), and its notes carry no number (design rule 4)."""
+    scenario = load_scenario(path)
+    simulation = simulation_summary(scenario, _pipeline_record(scenario))
+    assert simulation is not None and simulation.tasks and simulation.modules
+    assert all(len(row) == 3 and len(row[0]) <= _MAX_STRING_LEN for row in simulation.settings)
+    names = sorted((sc.name for sc in scenario.spacecraft), key=len, reverse=True)
+    for line in simulation.not_modelled + simulation.notes:
+        assert len(line) <= 220, line
+        for name in names:
+            line = line.replace(name, "")
+        assert not any(char.isdigit() for char in line), line
