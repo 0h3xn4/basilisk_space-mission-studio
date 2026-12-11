@@ -427,6 +427,7 @@ class MainWindow(QMainWindow):
         # Run > Pipeline (TR-R2-13): the last run's modules, from its pipeline.json record (decision TR-100).
         self.pipeline_view = PipelineView()
         self.pipeline_view.run_requested.connect(self.on_run)
+        self.pipeline_view.model_page_requested.connect(self.open_model_page)  # its module inspector (TR-R2-16)
         # The run views' empty states lead to what fills them (FA-6): Run, the Mission Sequence, a template.
         for view in (self.results_widget, self.mission_view_widget, self.mission_view_widget.ground_map,
                      self.event_timeline_widget, self.compare_widget, self.mission_dashboard_widget):
@@ -2580,6 +2581,8 @@ class MainWindow(QMainWindow):
             scenario, self._current_path.parent if self._current_path else None)
         self.flight_software_widget.set_base_dir(self._current_path.parent if self._current_path else None)
         self.flight_software_widget.set_scenario(scenario)
+        # Run > Pipeline builds it without a run when the page shows (TR-R2-17).
+        self.pipeline_view.set_scenario(scenario, str(self._current_path.parent) if self._current_path else None)
         self._update_monte_carlo_tab(scenario)
 
     def _on_explained(self) -> None:
@@ -2840,6 +2843,12 @@ class MainWindow(QMainWindow):
             self.stale_results_banner.show_stale(scenario_valid=self._stale_state == "valid")
         else:
             self.stale_results_banner.hide()
+
+    def _last_run_sha256(self) -> str | None:
+        """The hash of the last run's scenario (output_provenance.scenario_sha256)."""
+        if self._last_run_scenario is None:
+            return None
+        return output_provenance.scenario_sha256(self._last_run_scenario)
 
     def _set_shown_run(self) -> None:
         """The views now show the last run: remember its scenario's hash."""
@@ -3241,6 +3250,9 @@ class MainWindow(QMainWindow):
         losing track of it. One run at a time.
         """
         self._running = running
+        pipeline = getattr(self, "pipeline_view", None)
+        if pipeline is not None:
+            pipeline.hold(running)  # no build before a run while one is going (TR-R2-17)
         needs_scenario = {self.live_plot_action, *self.run_mode_group.actions()}  # and none is open: disabled
         for action in (self.live_plot_action, self.check_kernels_action, *self.run_mode_group.actions()):
             reason = (_RUN_GOING if running else
@@ -3753,7 +3765,7 @@ class MainWindow(QMainWindow):
             self.mission_dashboard_widget.set_live_result(result, self._last_run_scenario)
             self.mission_view_widget.set_run(self._last_run_scenario, result, self._scenario_dir())
             self.event_timeline_widget.set_result(result, self._last_run_epoch_utc)
-            self.pipeline_view.set_record(result.pipeline)  # made in the run worker (TR-R2-12)
+            self.pipeline_view.set_record(result.pipeline, self._last_run_sha256())  # made in the run worker (TR-R2-12)
             self._set_shown_run()
             self._keep_run(result, cancelled=False)
             self.lifetime_widget.set_last_run(self._last_run_scenario, result)
@@ -3833,7 +3845,7 @@ class MainWindow(QMainWindow):
             self.mission_dashboard_widget.set_live_result(partial_result, self._last_run_scenario)
             self.mission_view_widget.set_run(self._last_run_scenario, partial_result, self._scenario_dir())
             self.event_timeline_widget.set_result(partial_result, self._last_run_epoch_utc)
-            self.pipeline_view.set_record(partial_result.pipeline)
+            self.pipeline_view.set_record(partial_result.pipeline, self._last_run_sha256())
             self._set_shown_run()
             self._keep_run(partial_result, cancelled=True)
 
@@ -4061,6 +4073,7 @@ class MainWindow(QMainWindow):
             # discarded), and no explanation is started for a window going away.
             self._autosave_timer.stop()
             self.scenario_explainer_widget.shut_down()
+            self.pipeline_view.shut_down()  # a build before a run: its child ends at once
             self.finish_run_end()  # a run that just ended is kept (and saved, below)
             self.run_history.wait_loaded()
             self.run_history.wait_for_saves()  # a run ended just before must be on disk

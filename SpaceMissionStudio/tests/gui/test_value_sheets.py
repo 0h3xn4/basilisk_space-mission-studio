@@ -311,3 +311,21 @@ def test_the_3d_view_fills_its_width_and_its_note_is_one_line_where_it_helps(qtb
     index = view.view_combo.findText(f"From {scenario.spacecraft[0].name} along +x_B")
     view.view_combo.setCurrentIndex(index)
     assert not note.isVisibleTo(view)
+
+
+def test_update_values_keeps_the_labels_when_only_values_change(qtbot):
+    """``update_values`` changes only the values' texts when each row keeps
+    its name, unit and kind of value (no new labels); a row whose value
+    turns from a number to text is drawn again, as by ``set_rows``."""
+    from spacemissionstudio.gui.value_sheet import ValueSheet
+
+    sheet = ValueSheet("Module")
+    qtbot.addWidget(sheet)
+    sheet.set_rows([("Task", "dynTask", ""), ("Rate", "10", "Hz")])
+    labels = list(sheet.value_labels)
+    sheet.update_values([("Task", "fswTask", ""), ("Rate", "0.5", "Hz")])
+    assert sheet.value_labels == labels and [label.text() for label in labels] == ["fswTask", "0.5"]
+    assert sheet.value("Rate") == "0.5"
+    sheet.update_values([("Task", "fswTask", ""), ("Rate", "-", "Hz")])  # a number turns to text: drawn again
+    assert sheet.value_labels != labels and sheet.value("Rate") == "-"
+    assert sheet.value_labels[1].text() == "-"
