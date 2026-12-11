@@ -24,6 +24,12 @@ fixes bugs.
 
 ### Changed
 
+- **The PDF editions come with the installers, not as release files**
+  (decision PDF-29). The .deb installs the 22 PDFs in
+  `/usr/share/doc/spacemissionstudio/pdf/`, the Windows setup in its
+  `docs` folder with a Start Menu shortcut, and Help › PDF Documents
+  opens that folder. A release has 11 files again; the release workflow
+  checks that each installer holds every PDF, byte for byte.
 - **The field-usage map** (TR-R2-19, for developers).
   `scripts/build_field_usage.py` builds each template with the build
   journal and writes `schema/field_usage.json`: for each scenario field,

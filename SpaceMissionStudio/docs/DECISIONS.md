@@ -10679,3 +10679,32 @@ Design `docs/developer/transparency-design.md` section R2.
   so the Inspector (TR-R2-20) can say which module attribute uses a
   field; a file that is the same with and without the optional data and
   the user's caches can be checked in every CI job.
+
+## PDF editions in the installers, not in the release (2026-12-09)
+
+The owner's decision of 2026-12-09: "the PDF files should not be in the
+asset of the releases, its enough if they are packaged and made available
+with the installers." It replaces the attachment of decisions PDF-23,
+PDF-24, PDF-27 and PDF-28. Pull request #407, merged with #419.
+
+- **Decision PDF-29: the installers carry the PDFs; the release attaches
+  none.** `packaging/build_deb.sh` copies the 22 PDF editions of
+  `docs/pdf/` into `/usr/share/doc/spacemissionstudio/pdf/`.
+  `packaging/windows/spacemissionstudio.iss` installs them into
+  `{app}\docs`, removes an older set first and adds the Start Menu
+  shortcut "SpaceMissionStudio Documents (PDF)". The new
+  `packaging/pdf_editions.py` (standard library only) lists, copies and
+  checks them by `scripts/build_pdf_docs.py --list`. A missing or empty
+  PDF stops the copy, and then no file is copied. The release workflow
+  checks the .deb and the installed setup: a missing PDF, or one that
+  differs from `docs/pdf/`, stops the release. The attach job fails
+  when a PDF is among the release files. A release has 11 files again,
+  and `SHA256SUMS-linux` lists no PDF. The release notes name the PDFs
+  under "What the installers contain". Help › PDF Documents
+  (`help.pdf_documents`, `spacemissionstudio/pdf_documents.py`) opens the
+  installed folder. Where there is none (a source checkout, a wheel),
+  the command is off and says why. The wheel and the sdist do not
+  change. Releases 2.21.0 to 2.24.0 attached the PDFs; their records do
+  not change. **Why:** the owner's decision; one list in one place; a
+  wheel without 33 MB of PDFs; the checks keep "no partial set" (PDF-24)
+  for the installers.
