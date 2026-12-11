@@ -322,3 +322,88 @@ def test_the_settings_forms_share_one_label_column(window, qtbot):
             assert combo.width() <= FIELD_WIDTH["choice"]
     page.ui_scale.setCurrentIndex(page.ui_scale.findData(100))
     page.plot_units.setCurrentIndex(0)
+
+
+# -- Settings › Firmware: the C compiler of firmware in the loop (FIL-02) ------------------------
+
+def _finding():
+    from spacemissionstudio.fil import compilers
+
+    passed = compilers.Probe(True, "", 0.12, ("/usr/bin/gcc", "-std=c11"))  # [s]
+    failed = compilers.Probe(False, "the C library headers are not installed (no stdint.h)", 0.05,  # [s]
+                             ("/usr/bin/clang",))
+    gcc = compilers.Compiler(("/usr/bin/gcc",), "path", "gcc", "13.3.0", "x86_64-linux-gnu", "gcc 13.3.0", passed)
+    clang = compilers.Compiler(("/usr/bin/clang",), "path", "clang", "18.1.3", "x86_64-pc-linux-gnu",
+                               "clang version 18.1.3", failed)
+    return compilers.Finding((gcc, clang), gcc, "Builds use GCC 13.3.0 (PATH).")
+
+
+def test_the_firmware_section_keeps_the_compiler_choice(window, qtbot):
+    """The path typed is kept for the next start; empty means automatic."""
+    from spacemissionstudio.fil import compilers
+
+    page = _settings(window, qtbot, "firmware")
+    assert page.compiler_edit.placeholderText() == "Automatic"
+    page.compiler_edit.setText("/opt/gcc/bin/gcc")
+    page.compiler_edit.editingFinished.emit()
+    assert compilers.chosen_compiler() == "/opt/gcc/bin/gcc"
+    assert "once it passes the probe" in page.compiler_note.text()
+    page.compiler_edit.setText("")
+    page.compiler_edit.editingFinished.emit()
+    assert compilers.chosen_compiler() == ""
+    assert page.compiler_note.text().startswith("Automatic")
+
+
+def test_find_compilers_searches_in_a_worker_and_lists_each_with_its_probe(window, qtbot, monkeypatch):
+    """The search starts programs and waits: it runs in a worker, never on
+    the GUI thread (design rule 6). Each compiler is a row with its probe
+    result as a word and an icon, never colour alone; the one that builds
+    is named."""
+    import threading
+
+    from PySide6.QtCore import Qt
+
+    from spacemissionstudio.fil import compilers
+
+    threads = []
+
+    def find(chosen, progress=None, cancelled=None, **_options):
+        threads.append(threading.current_thread())
+        progress("Looking for C compilers")
+        return _finding()
+
+    monkeypatch.setattr(compilers, "find_compilers", find)
+    page = _settings(window, qtbot, "firmware")
+    assert page.compilers_table.stack.currentWidget() is page.compilers_table.empty  # the empty state first
+    qtbot.mouseClick(page.compiler_search_button, Qt.MouseButton.LeftButton)
+    qtbot.waitUntil(lambda: page.compiler_finding is not None and page._compiler_search is None, timeout=10000)
+    assert threads and threads[0] is not threading.main_thread()
+    model = page.compilers_table.model
+    assert [model.text(row, 0) for row in range(model.rowCount())] == ["GCC 13.3.0  (builds)", "Clang 18.1.3"]
+    assert model.text(0, 3) == "Passed in 0.12 s"
+    assert model.text(1, 3) == "Failed: the C library headers are not installed (no stdint.h)"
+    assert page.compiler_status.text() == "Builds use GCC 13.3.0 (PATH)."
+    assert page.compiler_search_button.text() == "Find Compilers"
+
+
+def test_a_compiler_search_can_be_cancelled(window, qtbot, monkeypatch):
+    import time
+
+    from PySide6.QtCore import Qt
+
+    from spacemissionstudio.fil import compilers
+
+    def find(chosen, progress=None, cancelled=None, **_options):
+        while True:
+            if cancelled():
+                raise compilers.Cancelled
+            time.sleep(0.01)  # [s]
+
+    monkeypatch.setattr(compilers, "find_compilers", find)
+    page = _settings(window, qtbot, "firmware")
+    qtbot.mouseClick(page.compiler_search_button, Qt.MouseButton.LeftButton)
+    assert page.compiler_search_button.text() == "Cancel"
+    qtbot.mouseClick(page.compiler_search_button, Qt.MouseButton.LeftButton)
+    qtbot.waitUntil(lambda: page._compiler_search is None, timeout=10000)
+    assert page.compiler_status.text() == "Search cancelled."
+    assert page.compiler_search_button.text() == "Find Compilers"

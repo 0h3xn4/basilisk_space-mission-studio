@@ -4115,6 +4115,7 @@ class MainWindow(QMainWindow):
             self.thermal_widget.wait_for_worker()
             self.plan_widget.wait_for_worker()
             self.flight_software_widget.wait_for_worker()
+            self.settings_page.stop_compiler_search()  # a compiler search: cancelled, ends after its step
             self.data_panel_widget.wait_for_reader()  # the start-up read of the reference data files
             self.results_widget.wait_for_export()  # an export's files are finished, not cut off
             self.exports_page.wait_for_report()  # a calculation report is finished, not cut off

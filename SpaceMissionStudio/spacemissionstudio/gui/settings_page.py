@@ -17,8 +17,8 @@
 #
 
 """The Settings area (UI overhaul plan §5.2): appearance, reference data,
-network, change history, layout, the keyboard shortcuts and about, each a
-section of one page.
+network, change history, firmware, layout, the keyboard shortcuts and
+about, each a section of one page.
 
 Every command is one of the window's action registry (:mod:`gui.actions`)
 and looks like the control it is (UI audit UI-11): the theme a segmented
@@ -30,15 +30,20 @@ column (``widgets.finish_form``, UI audit B6). The shortcut list is a
 ``DataTable`` generated from the registry (UI-33), so this page and the
 command palette agree. The UI scale and reduce motion (M8) are
 preferences, not commands: they are set here only.
+
+Settings › Firmware keeps the C compiler of firmware in the loop
+(decision FIL-1, slice FIL-02): a path, or empty for automatic. **Find
+Compilers** searches and probes them in a worker (``fil.compilers``;
+design rule 6) and lists each with its probe result.
 """
 
 from __future__ import annotations
 
 import weakref
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QCheckBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea,
-                               QSizePolicy, QVBoxLayout, QWidget)
+from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtWidgets import (QCheckBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
+                               QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
 from .. import history, network
 from . import units
@@ -84,6 +89,8 @@ _SECTIONS: tuple[tuple[str, str, str], ...] = (
     ("history", "Change history", "Each save records what it changed beside the scenario "
                                   "(mission.history.jsonl), with this name as its author; the command line uses "
                                   "it too. Empty: your user name."),
+    ("firmware", "Firmware", "The C compiler that builds your firmware for firmware in the loop (FIL). "
+                             "Automatic: the first compiler that passes the probe, in the order of the manual."),
     ("layout", "Layout", "The navigation rail, the inspector and the Problems panel; Reset Layout puts them "
                          "back as a new window has them."),
     ("keyboard", "Keyboard", "Every command with a shortcut. Ctrl+K finds any command by name."),
@@ -101,6 +108,43 @@ _LAYOUT_ROWS = (
 )
 
 _SHORTCUT_HEADERS = ("Category", "Command", "Shortcut")
+
+_COMPILER_HEADERS = ("Compiler", "Found by", "Target", "Probe", "Path")
+_PROBE_COLUMN = 3
+# A probe's result: the word shown, its icon and the icon's and the word's inks (never colour alone).
+_PROBE_MARKS = {
+    "passed": ("circle-check", "status.normal", "status.normal.text"),
+    "failed": ("circle-x", "status.critical", "status.critical.text"),
+    "none": ("circle-minus", "text.secondary", "text.secondary"),
+}
+
+
+class _CompilerSearch(QThread):
+    """``fil.compilers.find_compilers`` in a worker: it starts programs
+    and waits for them (design rule 6)."""
+
+    found = Signal(object)  # fil.compilers.Finding
+    failed = Signal(str)
+    step = Signal(str)
+
+    def __init__(self, chosen: str, parent=None) -> None:
+        super().__init__(parent)
+        self._chosen = chosen
+        self._cancel = False
+
+    def cancel(self) -> None:
+        self._cancel = True
+
+    def run(self) -> None:
+        from ..fil import compilers
+
+        try:
+            self.found.emit(compilers.find_compilers(self._chosen, progress=self.step.emit,
+                                                     cancelled=lambda: self._cancel))
+        except compilers.Cancelled:
+            self.failed.emit("Search cancelled.")
+        except Exception as exc:  # noqa: BLE001 -- shown on the page, not raised in the thread
+            self.failed.emit(f"The search failed: {type(exc).__name__}: {exc}")
 
 
 class _Note(QLabel):
@@ -365,6 +409,118 @@ class SettingsPage(QScrollArea):
 
     def _build_reference_data(self) -> None:
         self._row(("tools.reference_data",))
+
+    def _build_firmware(self) -> None:
+        from ..fil import compilers
+
+        form = self._form()
+        self.compiler_edit = QLineEdit(compilers.chosen_compiler())
+        self.compiler_edit.setPlaceholderText("Automatic")
+        self.compiler_edit.setToolTip("The path of a C compiler (gcc, clang, cl.exe, zig); empty: automatic")
+        self.compiler_edit.setAccessibleName("C compiler")
+        self.compiler_edit.editingFinished.connect(self._on_compiler)
+        self.compiler_browse = QPushButton("Browse...")
+        self.compiler_browse.setToolTip("Choose the compiler's program")
+        self.compiler_browse.clicked.connect(self._browse_compiler)
+        form.addRow("C compiler", self._holder(self.compiler_edit, self.compiler_browse))
+        self.compiler_note = self._note(form)
+        row = QHBoxLayout()
+        row.setSpacing(SPACE["sm"])
+        self.compiler_search_button = QPushButton("Find Compilers")
+        self.compiler_search_button.setToolTip("List the C compilers of this computer and probe each "
+                                               "(compile and link a small C file)")
+        self.compiler_search_button.clicked.connect(self._on_compiler_search)
+        row.addWidget(self.compiler_search_button)
+        self.compiler_status = set_role(QLabel(""), tone="secondary")
+        row.addWidget(self.compiler_status)
+        row.addStretch(1)
+        self._layout.addLayout(row)
+        self.compilers_table = DataTable("No search yet. Find Compilers lists the C compilers of this computer "
+                                         "and probes each.", action="Find Compilers")
+        self.compilers_table.action_requested.connect(self._on_compiler_search)
+        self._layout.addWidget(self.compilers_table)
+        self.compiler_finding = None
+        self._compiler_search: _CompilerSearch | None = None
+
+    def _on_compiler(self) -> None:
+        from ..fil import compilers
+
+        text = self.compiler_edit.text().strip()
+        if text == compilers.chosen_compiler():
+            return
+        try:
+            compilers.set_chosen_compiler(text)
+        except OSError as exc:
+            set_role(self.compiler_note, tone="critical")
+            self.compiler_note.setText(f"Could not keep the choice: {exc}")
+            return
+        set_role(self.compiler_note, tone="secondary")
+        self.compiler_note.setText("Builds use this compiler once it passes the probe. Find Compilers probes it."
+                                   if text else "Automatic: builds use the first compiler that passes the probe.")
+
+    def _browse_compiler(self) -> None:
+        chosen, _ = QFileDialog.getOpenFileName(self, "The C compiler", self.compiler_edit.text())
+        if chosen:
+            self.compiler_edit.setText(chosen)
+            self._on_compiler()
+
+    def _on_compiler_search(self) -> None:
+        """Find Compilers; while a search runs, the button cancels it."""
+        if self._compiler_search is not None:
+            self._compiler_search.cancel()
+            self.compiler_status.setText("Cancelling...")
+            return
+        self._on_compiler()  # a path typed but not yet confirmed counts
+        search = _CompilerSearch(self.compiler_edit.text().strip(), self)
+        search.step.connect(self.compiler_status.setText)
+        search.found.connect(self._show_compilers)
+        search.failed.connect(self.compiler_status.setText)
+        search.finished.connect(self._compiler_search_done)
+        self._compiler_search = search
+        self.compiler_search_button.setText("Cancel")
+        self.compiler_search_button.setToolTip("Stop the search after the current step")
+        self.compiler_status.setText("Looking for C compilers")
+        search.start()
+
+    def _compiler_search_done(self) -> None:
+        search, self._compiler_search = self._compiler_search, None
+        if search is not None:
+            search.deleteLater()
+        self.compiler_search_button.setText("Find Compilers")
+        self.compiler_search_button.setToolTip("List the C compilers of this computer and probe each "
+                                               "(compile and link a small C file)")
+
+    def stop_compiler_search(self, timeout_ms: int = 30000) -> None:
+        """Cancel a running search and wait for it (the window closes)."""
+        if self._compiler_search is not None:
+            self._compiler_search.cancel()
+            self._compiler_search.wait(timeout_ms)
+
+    def _show_compilers(self, finding) -> None:
+        from ..fil.compilers import SOURCE_LABELS
+
+        self.compiler_finding = finding
+        rows = []
+        for compiler in finding.compilers:
+            if compiler.probe is None:
+                state, text = "none", "Not probed: not GCC, Clang, MSVC or zig"
+            elif compiler.probe.passed:
+                state, text = "passed", f"Passed in {compiler.probe.seconds:.2f} s"
+            else:
+                state, text = "failed", f"Failed: {compiler.probe.reason}"
+            name = compiler.name + ("  (builds)" if compiler is finding.selected else "")
+            rows.append(Row([name, SOURCE_LABELS.get(compiler.source, compiler.source), compiler.target or "–",
+                             text, " ".join(compiler.command)],
+                            tooltips={0: compiler.version_text, _PROBE_COLUMN: " ".join(compiler.probe.command_line)
+                                      if compiler.probe else ""},
+                            bold=compiler is finding.selected, marks={_PROBE_COLUMN: _PROBE_MARKS[state]}))
+        self.compilers_table.empty_label.setText("No C compiler was found on this computer.")
+        self.compilers_table.set_table(_COMPILER_HEADERS, rows, stretch=len(_COMPILER_HEADERS) - 1,
+                                       code=(2, len(_COMPILER_HEADERS) - 1))
+        self.compilers_table.view.verticalHeader().setDefaultSectionSize(ROW_HEIGHT)
+        self.compilers_table.fit_rows()
+        notes = " ".join(finding.notes)
+        self.compiler_status.setText(f"{finding.summary} {notes}".strip())
 
     def _build_layout(self) -> None:
         form = self._form()

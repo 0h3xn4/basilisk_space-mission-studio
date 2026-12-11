@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 197 |
+| OK | 198 |
 | Fixed | 19 |
 | Backlog | 1 |
 | CLI only | 0 |
-| All | 217 |
+| All | 218 |
 
 The audit fixed these items:
 
@@ -298,6 +298,7 @@ targets from a CSV or GeoJSON file.
 | Work offline, the network log | **Settings › Network**; `SPACEMISSIONSTUDIO_OFFLINE` | [Network](network.md) | `tests/gui/test_network_gui.py` | OK |
 | The change history's author | **Settings › Change history** | [Change history](../user-manual/change-history.md) | `tests/gui/test_settings_page.py` | OK |
 | Reference data | **Settings › Reference data** | [Reference data](../user-manual/reference-data.md) | `tests/gui/test_data_panel_widget.py` | OK |
+| The C compiler of firmware in the loop: the choice, Find Compilers and each probe | **Settings › Firmware** | [Firmware in the loop, 10.1](../developer/firmware-in-the-loop-design.md#101-the-order) (the User Manual's chapter comes with slice FIL-24) | `tests/gui/test_settings_page.py::test_find_compilers_searches_in_a_worker_and_lists_each_with_its_probe` | OK |
 | Layout check boxes | **Settings › Layout** | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_settings_page.py::test_a_layout_check_box_follows_its_command` | OK |
 | Reset the layout | View › Reset Layout (`view.reset_layout`) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_panels.py` | OK |
 | Plugins off | `SPACEMISSIONSTUDIO_PLUGINS=0` (no setting: it is for an administrator) | [Plugins](../user-manual/plugins.md) | `tests/test_plugins.py` | OK |

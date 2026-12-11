@@ -57,6 +57,15 @@ fixes bugs.
   a "Used by" table with the module, the attribute, its unit, the fields
   that set it and the templates whose build sets it (slice TR-R2-20,
   decision TR-102).
+- **Settings › Firmware: the C compiler for firmware in the loop**
+  (slice FIL-02, decision FIL-1). Type or browse to a compiler, or leave
+  it empty for automatic. **Find Compilers** lists the C compilers of
+  the computer (on Linux `$CC`, `cc`, `gcc`, `clang`; on Windows MSVC
+  through Visual Studio, `clang-cl`, `clang`, `gcc`) and compiles and
+  links a small C file with each. A compiler that fails says why, for
+  example "the C library headers are not installed (no stdint.h)".
+  Nothing builds your code yet: the build comes with slice FIL-04. No
+  computed value changes.
 
 ### Changed
 

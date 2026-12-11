@@ -11021,3 +11021,59 @@ in the design's section named after it.
 - **The design joins the Developer Guide PDF.** It leaves `LEFT_OUT` of
   `scripts/build_pdf_docs.py`. The committed PDF editions are rebuilt at
   the next release (decision PDF-22).
+
+## Firmware in the loop, slice FIL-02: the compiler finder (2026-12-11)
+
+Design `docs/developer/firmware-in-the-loop-design.md` section 10.1,
+decision FIL-1. Code `spacemissionstudio/fil/compilers.py`; Settings ›
+Firmware.
+
+- **Decision FIL-13: a chosen compiler that fails the probe is not
+  replaced.** With a choice in Settings › Firmware, the app builds with
+  that compiler or with none, and says why. Only an empty choice
+  (automatic) takes the first compiler that passes. **Why:** a build
+  with another compiler than the one the user named would give a
+  program that the user did not expect.
+- **Decision FIL-14: a link keeps its own name.** The search calls `cc`
+  as `/usr/bin/cc`, not as the file that the link points to, and lists
+  one program under two names once, under its first name in the order.
+  **Why:** `ccache`'s links and `cc` act on the name that they are
+  called by.
+- **Decision FIL-15: the probe compiles and links.** The probe file
+  uses `math.h`, `stdint.h`, `stdio.h` and `string.h` and is linked into
+  a program with the base flags of design section 11.3 (`-lm` on
+  Linux). It does not run the program. On Linux, zig builds for
+  `<machine>-linux-musl` with `-static` (the owner's answer to Q3).
+  **Why:** a compiler without its C library fails at the link, not at
+  the first user build. The probe is the app's own code, so a run adds
+  nothing.
+- **Decision FIL-16: the time limits.** 20 s for each identification
+  call, 60 s for the probe (the design's limit of one compile), 300 s
+  for the probe of zig, which builds its C runtime at the first use
+  (FIL-03 measures it). At a limit the whole process tree stops: the
+  process group on Linux, `taskkill /T` on Windows. **Why:** a compiler
+  driver starts `cc1`, `as` and `ld`; a stop of the driver alone leaves
+  them running with the output open.
+- **Decision FIL-17: where the files are.** The choice is in
+  `~/.spacemissionstudio/fil/compiler.json`, the identifications in
+  `~/.spacemissionstudio/fil/compilers.json` (per command, size and
+  modification time of the executable), zig's cache in
+  `~/.spacemissionstudio/fil/cache/zig`. The bundled zig is looked for
+  in `<install>/compiler/zig/`, next to the private Python of the
+  installers; slice FIL-22 puts it there. **Why:** the other per-user
+  files (`network.json`, `author.txt`) are in the same folder; the
+  probe and the choice need no Qt, so the command line can use them.
+- **Decision FIL-18: the search runs only on request.** **Find
+  Compilers** starts it, in a worker with Cancel; nothing searches at
+  start or when the page opens. **Why:** the search starts programs
+  (decision FIL-8: nothing runs in the background), and it takes 0.1 s
+  to several seconds.
+- **Measured.** Linux container, GCC 13.3.0 and Clang 18.1.3: the first
+  search took 0.57 s (two identifications and two probes), a later one
+  0.11 s (the probes only). The MSVC detection time on the Windows
+  runner (`vswhere.exe` and `vcvars64.bat`) is the property
+  `msvc_detection_s` of `test_msvc_is_found_through_vswhere_and_passes_the_probe`
+  in the runner's test report; the pull request gives the value.
+- **No User Manual text yet.** The chapter "Testing your own firmware"
+  comes with slice FIL-24. The feature-access page links Settings ›
+  Firmware to the design until then.
