@@ -8061,19 +8061,19 @@ and developers; phase 2b (the other ECSS documents) is a backlog item.
   - SMS-UM: `USER_MANUAL.md`, with Getting started, Troubleshooting,
     the FAQ, the tips and the glossary as annexes A to E (the user pages
     of the documentation index that have no other PDF).
-  - SMS-HOWTO: the 27 how-to pages of `docs/user-manual/`, in the order
+  - SMS-HOWTO: the 30 how-to pages of `docs/user-manual/`, in the order
     of their index, which is the overview. These pages are not also in
     the User Manual: `docs/user-manual/` holds the how-to guides (its
     README says so), and one page in two PDFs would only make the
     manual longer.
-  - SMS-MMR: the README of `docs/models/` as the overview, the 19 model
+  - SMS-MMR: the README of `docs/models/` as the overview, the 20 model
     pages in the order of its table, then the constants page that it
     links.
   - SMS-REF: the Python API (`docs/api.md`, which the index lists under
     "Reference") and the six pages of `docs/reference/` except
     io-formats.
   - SMS-IOF: `docs/reference/io-formats.md`, the ICD's companion.
-  - SMS-DEV: the developer guide and 15 pages of `docs/developer/`, in
+  - SMS-DEV: the developer guide and 17 pages of `docs/developer/`, in
     the order of its section 7. The decision logs
     (`model-analyses-decisions.md`, `operations-planning-decisions.md`,
     `system-budget-decisions.md`, `thermal-decisions.md`) and the
@@ -10928,6 +10928,131 @@ The owner found Help › User Manual hard to read and badly structured
   `tokens.CONTRAST_PAIRS` (`manual_style.PAIRS`).
 - **Two Lucide icons** (`arrow-left`, `arrow-right`) from the recorded
   `lucide-static` 1.52.0 package, for Back and Forward.
+
+## Firmware in the loop: the design (2026-12-09)
+
+The owner asked for a way to test a user's own embedded C code against
+a simulated device and spacecraft. The design is
+`docs/developer/firmware-in-the-loop-design.md`. The owner accepted the
+design on 2026-12-11 and answered its questions Q1 to Q7 (section 17)
+"Yes, as proposed". The decisions below are its section 18; the slices
+FIL-02 to FIL-43 are in `BACKLOG.md`. The work starts after release R2.
+
+- **Decision FIL-1: compiler.** The order: the compiler that the user
+  chose, then a compiler that the app finds, then the bundled one. The
+  app looks for `$CC`, `cc`, `gcc` and `clang` on Linux, and for MSVC
+  through `vswhere.exe`, `clang-cl`, `clang` and `gcc` on Windows. A
+  probe checks each one. The bundled compiler is `zig cc`, pinned
+  (0.17.1 or newer at FIL-03) and cut to the host target, in the `.deb`
+  and `setup.exe` only. The exclusions: TinyCC (LGPL-2.1) and MinGW-w64
+  GCC (GPL-3.0), by the dependency rule; LLVM's own release, because it
+  has no C library on either platform. llvm-mingw is the fallback if zig
+  fails FIL-03. **Why:** only zig compiles hosted C on both platforms
+  with nothing else installed. It is MIT. It adds +46 MB and +51 MB (xz,
+  measured).
+- **Decision FIL-2: process model.** User code runs only in its own
+  process, one process per device instance, behind the generated
+  harness. It never runs in the app's process and never through
+  `ctypes`. Timeouts, deadlines and kills work as in the SIL contract. A
+  case result is Passed, Failed or Error. **Why:** crash and hang
+  isolation. It is also true to the hardware, where each device has its
+  own controller and static memory.
+- **Decision FIL-3: contract.** Device interfaces are port profiles over
+  SIL contract version 1 (`fil.<device>.v<N>.<Kind>`), with the new
+  address `pipe:`. No new frame type. Version 2 is kept for several
+  rates, variable-length ports and fault frames. **Why:** reuse; old
+  exports keep running.
+- **Decision FIL-4: interfaces as data.** One Python definition per
+  device and version generates the C header, the stub, the glue and the
+  ICD. A new version comes with any change to a layout, a unit or a
+  meaning. Old versions stay. **Why:** one source of truth; the layout
+  hash finds mismatches.
+- **Decision FIL-5: units and types.** SI engineering units in `float`,
+  with the unit as a name suffix. Raw counts where the device gives
+  counts (the encoder). Fixed-width types only, with no padding.
+  **Why:** embedded practice, and one layout on 32-bit and 64-bit
+  targets.
+- **Decision FIL-6: place in the app.** The tests are on **Reports ›
+  Firmware** and run from that page. A closed-loop run is a **Run** in
+  **SIL** mode, which lists the app's builds. **Why:** ux-audit U-18.
+- **Decision FIL-7: builds.** A build reads a hashed snapshot in a
+  sandbox, never the user's folder. Some flags are refused. Warnings are
+  findings. A build key reuses an identical build. **Why:** a program
+  always matches its source record.
+- **Decision FIL-8: trust.** The app runs a program only if it built
+  it, or if the user picked it with the SIL trust confirmation. For a
+  program that it built, it checks the hash before the start. Nothing
+  builds on open, on a file change or in the background. **Why:** the
+  owner's rule that the app never runs code it did not build without
+  saying so.
+- **Decision FIL-9: files.** The scenario gets a section `firmware`,
+  with a schema step from 9 to 10 (or the next free number) and an empty
+  migration. The compiler choice is an app setting. The project file
+  does not change. **Why:** limits are requirements; compiler paths are
+  per computer.
+- **Decision FIL-10: wheel plant.** The plant is Basilisk's
+  `reactionWheelStateEffector` and `encoder` from the scenario's wheel.
+  A motor-drive `SysModel` of SpaceMissionStudio's own adds an RL
+  winding with back-EMF, an exact step solution, bus headroom and a
+  current sensor. The bus voltage is a parameter or a profile in
+  phase 1. **Why:** Basilisk has no electrical motor model, and the
+  framework is not changed.
+- **Decision FIL-11: timing.** A device task runs at the device rate,
+  with one step of latency. In bench and closed-loop runs, the dynamics
+  step of the run copy is the device period. The flight-software period
+  must be an integer multiple of it. **Why:** Basilisk integrates the
+  wheel at the dynamics rate.
+- **Decision FIL-12: isolation.** On Linux, the harness sets its own
+  resource limits before user code runs, and a network namespace is used
+  where the kernel allows it. On Windows, a Job Object with
+  kill-on-close. The pipe transport on both. The report lists the
+  measures that were in force. **Why:** honest isolation, with no
+  administrator rights and no new dependency.
+
+## The User Manual restructured, tasks first (2026-12-11)
+
+- **Decision DOC-50: the User Manual is restructured, tasks first.**
+  The owner found the in-app manual badly structured (2026-12-09). It
+  had chapters of about 30 to about 1,250 lines and lists four levels
+  deep. It had an ASCII diagram and a table of links that the app
+  cannot open. The help window shows one `##` chapter at a time with
+  its `###` sections. So the manual now has 18 chapters of 18 to 386
+  lines.
+  Chapters 1 to 11 are tasks (install, first run, the window, build,
+  run, results, check and trace, save, 3D view, Monte Carlo);
+  chapters 12 to 16 give the detail of each scenario page and
+  analysis; 17 is the glossary; 18 lists the documents that are
+  online only. No fact is dropped and every screenshot stays. Lists
+  have two levels at most; the diagram is a table. "Common questions
+  and problems" is split into the chapters of their tasks, each under
+  a heading that names the problem. The documents, the SUM and the
+  app texts that named a section of the manual name the new chapter
+  or section. 18 chapters, not 16 at most: chapters 13 to 16 follow
+  the app's template categories. A merge gives pages of 350 to 550
+  lines on two subjects.
+  **Why:** a reader finds a task in the navigation pane, and each page
+  is one subject.
+
+## See the pipeline, slice TR-R2-22: the documents of R2 (2026-12-11)
+
+- **Decision TR-107: the documents of R2.** The model page of the run,
+  `docs/models/dynamics-run-control.md`, has the section "The
+  pipeline". It gives the order of the modules, their owners and
+  connections, the build journal and its four sources, and
+  `pipeline.json`. It also gives the build summary, the Pipeline page
+  and the field-usage map. `docs/models/explain.md` has "The
+  Simulation section". The how-to is `docs/user-manual/see-the-pipeline.md`,
+  listed in the how-to index, in `tests/test_writing_style.py` and in
+  the How-to Guide after "Trace a number". The feature-access page has
+  eight more rows, and `pipeline` is OK: no Backlog row is left. The
+  definition of done's walkthrough has a row for a module and its
+  settings. The User Manual's part came after its rewrite (#413), in
+  the same pull request (#422): the Run area table of chapter 4 lists
+  Pipeline, chapter 6 has "The pipeline of a run" and the build summary
+  line, chapter 7 has "Read the pipeline" and chapter 8 has "Used by".
+  With it, R2 is done (CI-4: one release then). **Why:** one task page
+  for the user, one model page for the method; the records that list
+  features and checks say what R2 added.
 
 ## Crashed test workers name their cause; timing tests run alone (SRelD K-44, audit 2026-12 CQ-01 and CQ-07, 2026-12-11)
 
