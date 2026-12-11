@@ -111,6 +111,13 @@ def _simple(module, cls, *args):
     return make
 
 
+def _image_viewer(_tmp_path):
+    from spacemissionstudio.gui.help_dialog import HELP_DIR, ImageViewer
+
+    largest = max(HELP_DIR.rglob("*.png"), key=lambda path: path.stat().st_size)  # a full-window screenshot
+    return ImageViewer(largest, "A screenshot of the manual at full size")
+
+
 def _idm_import(tmp_path):
     import sys
 
@@ -134,6 +141,7 @@ def _project_report(tmp_path):
 # Every QDialog class of the GUI: "module.Class" -> a factory taking tmp_path.
 _FACTORIES = {
     "help_dialog.ManualDialog": _simple("help_dialog", "ManualDialog"),
+    "help_dialog.ImageViewer": _image_viewer,
     "mission_sequence_editor._CommandEditorDialog": lambda _p: importlib.import_module(
         "spacemissionstudio.gui.mission_sequence_editor")._CommandEditorDialog(spacecraft_names=["sat-1"]),
     "command_palette.CommandPalette": _simple("command_palette", "CommandPalette", []),
