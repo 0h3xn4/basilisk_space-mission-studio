@@ -99,6 +99,7 @@ from .model_analyses_widget import ModelAnalysesWidget
 from .fsw_workbench_widget import FlightSoftwareWidget
 from .lifetime_widget import LifetimeWidget
 from .thermal_widget import ThermalWidget
+from .pipeline_view import PipelineView
 from .plan_widget import PlanWidget
 from .scenario_explainer_widget import ScenarioExplainerWidget
 from .settings_page import SettingsPage
@@ -423,6 +424,10 @@ class MainWindow(QMainWindow):
         # Run > History (M5a): every run kept, and this session's failed runs and batches.
         self.history_view = RunHistoryView()
         self.history_view.run_requested.connect(self.on_run)
+        # Run > Pipeline (TR-R2-13): the last run's modules, from its pipeline.json record (decision TR-100).
+        self.pipeline_view = PipelineView()
+        self.pipeline_view.run_requested.connect(self.on_run)
+        self.pipeline_view.model_page_requested.connect(self.open_model_page)  # its module inspector (TR-R2-16)
         # The run views' empty states lead to what fills them (FA-6): Run, the Mission Sequence, a template.
         for view in (self.results_widget, self.mission_view_widget, self.mission_view_widget.ground_map,
                      self.event_timeline_widget, self.compare_widget, self.mission_dashboard_widget):
@@ -454,6 +459,7 @@ class MainWindow(QMainWindow):
         self.run_views.addTab(design_scroll, "Design Checks")
         self.run_views.addTab(self.thermal_widget, "Thermal")
         self.run_views.addTab(self.plan_scroll, "Plan")
+        self.run_views.addTab(self.pipeline_view, "Pipeline")
         self.run_views.addTab(self.history_view, "History")
         self.run_views.addTab(self.log_widget, "Log")
         # The Budgets area (System Budget Studio merge, phase 1): the equipment list,
@@ -1035,6 +1041,12 @@ class MainWindow(QMainWindow):
         add("help.how_computes", "How SpaceMissionStudio &Computes", self.on_how_computes, category="Help",
             area="help", keywords=("why", "trace", "how computed", "equation", "source", "provenance", "model"),
             tip="The way from a scenario to a number: the scenario, the build, the run, the results (a help page).")
+        # The PDF editions the installers carry (decision PDF-29); off where none are installed.
+        add("help.pdf_documents", "&PDF Documents", self.on_pdf_documents, category="Help", area="help",
+            keywords=("PDF", "print", "manual", "ECSS", "documents folder"),
+            tip="Opens the folder of the PDF editions the installer put on this computer: the User Manual, the "
+                "guides and the ECSS documents.")
+        self._refresh_pdf_documents()
         self.shortcuts_action = add("help.shortcuts", "&Keyboard Shortcuts", self.on_keyboard_shortcuts,
                                     category="Help", area="settings", shortcut="Ctrl+/",
                                     tip="Lists the keyboard shortcuts (Settings › Keyboard).")
@@ -2509,6 +2521,28 @@ class MainWindow(QMainWindow):
             self._about_dialog.adjustSize()  # as tall as its lines at its width
         show_window(self._about_dialog)
 
+    def _refresh_pdf_documents(self):
+        """Enable Help › PDF Documents when the installed folder exists (a
+        few file-system checks, no worker needed); its folder or None."""
+        from ..pdf_documents import NOT_INSTALLED, installed_folder
+
+        folder = installed_folder()
+        self.commands.set_available("help.pdf_documents", "" if folder is not None else NOT_INSTALLED)
+        return folder
+
+    def on_pdf_documents(self) -> bool:
+        """Help › PDF Documents: the installed folder of the PDF editions in
+        the system's file manager; False, with a status message, when it is
+        gone."""
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+
+        folder = self._refresh_pdf_documents()
+        if folder is None:
+            self.statusBar().showMessage("This installation has no PDF documents.")
+            return False
+        return QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
+
     def on_licences(self) -> None:
         """Help > Third-Party Licences: one window, kept when closed."""
         from .licences_dialog import LicencesDialog
@@ -2575,6 +2609,8 @@ class MainWindow(QMainWindow):
             scenario, self._current_path.parent if self._current_path else None)
         self.flight_software_widget.set_base_dir(self._current_path.parent if self._current_path else None)
         self.flight_software_widget.set_scenario(scenario)
+        # Run > Pipeline builds it without a run when the page shows (TR-R2-17).
+        self.pipeline_view.set_scenario(scenario, str(self._current_path.parent) if self._current_path else None)
         self._update_monte_carlo_tab(scenario)
 
     def _on_explained(self) -> None:
@@ -2836,6 +2872,12 @@ class MainWindow(QMainWindow):
         else:
             self.stale_results_banner.hide()
 
+    def _last_run_sha256(self) -> str | None:
+        """The hash of the last run's scenario (output_provenance.scenario_sha256)."""
+        if self._last_run_scenario is None:
+            return None
+        return output_provenance.scenario_sha256(self._last_run_scenario)
+
     def _set_shown_run(self) -> None:
         """The views now show the last run: remember its scenario's hash."""
         if self._last_run_scenario is not None:
@@ -2853,6 +2895,7 @@ class MainWindow(QMainWindow):
         self.mission_dashboard_widget.set_result(None)
         self.mission_output_widget.clear()
         self.event_timeline_widget.set_result(None)
+        self.pipeline_view.set_record(None)
         self.results_widget.set_runs(self._listed_runs(), None)
         self._refresh_compare_tab()
         self.time_cursor.clear()
@@ -3235,6 +3278,9 @@ class MainWindow(QMainWindow):
         losing track of it. One run at a time.
         """
         self._running = running
+        pipeline = getattr(self, "pipeline_view", None)
+        if pipeline is not None:
+            pipeline.hold(running)  # no build before a run while one is going (TR-R2-17)
         needs_scenario = {self.live_plot_action, *self.run_mode_group.actions()}  # and none is open: disabled
         for action in (self.live_plot_action, self.check_kernels_action, *self.run_mode_group.actions()):
             reason = (_RUN_GOING if running else
@@ -3274,7 +3320,8 @@ class MainWindow(QMainWindow):
         return (self.history_view.empty_run_button, self.results_overview.empty_run_button,
                 self.results_widget.empty_run_button, self.mission_view_widget.empty_run_button,
                 self.mission_view_widget.ground_map.empty_run_button, self.event_timeline_widget.empty_run_button,
-                self.compare_widget.empty_run_button, self.mission_dashboard_widget.empty_run_button)
+                self.compare_widget.empty_run_button, self.mission_dashboard_widget.empty_run_button,
+                self.pipeline_view.empty_run_button)
 
     def _show_mission_sequence(self) -> None:
         """Results › Output's empty state: Scenario › Mission sequence, where a Report step is added."""
@@ -3721,6 +3768,9 @@ class MainWindow(QMainWindow):
         file_record = self._last_run_file
         if file_record is not None and result.provenance is not None:
             result.provenance = dataclasses.replace(result.provenance, **file_record)
+        # Explain > Simulation takes its tasks and modules from this run's pipeline.json record (TR-101).
+        self.scenario_explainer_widget.set_pipeline(getattr(result, "pipeline", None))
+        self._refresh_scenario_explainer()
         number = self.run_history.next_number
         self._stop_busy(f"Run {number} complete: {len(result.series)} result series.", "done", "Done",
                         run_name=f"Run {number}")
@@ -3743,6 +3793,7 @@ class MainWindow(QMainWindow):
             self.mission_dashboard_widget.set_live_result(result, self._last_run_scenario)
             self.mission_view_widget.set_run(self._last_run_scenario, result, self._scenario_dir())
             self.event_timeline_widget.set_result(result, self._last_run_epoch_utc)
+            self.pipeline_view.set_record(result.pipeline, self._last_run_sha256())  # made in the run worker (TR-R2-12)
             self._set_shown_run()
             self._keep_run(result, cancelled=False)
             self.lifetime_widget.set_last_run(self._last_run_scenario, result)
@@ -3822,6 +3873,7 @@ class MainWindow(QMainWindow):
             self.mission_dashboard_widget.set_live_result(partial_result, self._last_run_scenario)
             self.mission_view_widget.set_run(self._last_run_scenario, partial_result, self._scenario_dir())
             self.event_timeline_widget.set_result(partial_result, self._last_run_epoch_utc)
+            self.pipeline_view.set_record(partial_result.pipeline, self._last_run_sha256())
             self._set_shown_run()
             self._keep_run(partial_result, cancelled=True)
 
@@ -4049,6 +4101,7 @@ class MainWindow(QMainWindow):
             # discarded), and no explanation is started for a window going away.
             self._autosave_timer.stop()
             self.scenario_explainer_widget.shut_down()
+            self.pipeline_view.shut_down()  # a build before a run: its child ends at once
             self.finish_run_end()  # a run that just ended is kept (and saved, below)
             self.run_history.wait_loaded()
             self.run_history.wait_for_saves()  # a run ended just before must be on disk

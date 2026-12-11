@@ -10,6 +10,61 @@ fixes bugs.
 
 ## Unreleased
 
+### Added
+
+- **See the simulation's pipeline from the command line** (TR-R2-12).
+  `spacemissionstudio pipeline scenario.json` builds the scenario
+  without a run and prints its modules in the order that they run, each
+  with its spacecraft, device, class, task, rate and priority, then the
+  connections and the inputs without a source module. `--format json`
+  gives the record with the build journal, and `--format dot` a
+  Graphviz graph. `run --out-dir` now also writes `pipeline.json`, and
+  the Log shows a one-line summary of each build. No computed value
+  changes.
+
+### Changed
+
+- **The field-usage map** (TR-R2-19, for developers).
+  `scripts/build_field_usage.py` builds each template with the build
+  journal and writes `schema/field_usage.json`: for each scenario field,
+  the module attributes it sets (class, attribute, unit, the fields it
+  sets them with, and the templates). `schema.fields.used_by` reads it
+  for the Inspector. A test keeps the file current. No computed value
+  changes.
+- **The build journal records the environment and the forces**
+  (TR-R2-05, for developers). SPICE and its kernels, the mid-step
+  orientation, the eclipse, wind, space-weather and atmosphere models,
+  the WMM magnetic field, and the drag and SRP effectors are now in the
+  journal, each with its source and unit. A message link reads
+  `<tag>.<message>`; a spacecraft added to a shared model is the input
+  with its index. No computed value changes.
+- **The build journal records power, data handling and links**
+  (TR-R2-06, for developers). The solar panels, bus load, battery,
+  flexible arrays and their degradation, the instruments, storage and
+  transmitter, the data ledger, the link gate and the ground stations
+  are now in the journal, each with its source and unit. A load keeps
+  Basilisk's sign (negative W). No computed value changes.
+- **The build journal records the flight software** (TR-R2-07, for
+  developers). The navigation, the guidance of each mode, mrpFeedback
+  with its gains as applied, the wheel and thruster mapping and
+  momentum management are now in the journal, each with its source and
+  unit. A default gain names the formula and the inertia it comes from.
+  No computed value changes.
+- **The build journal records sensors, actuators and orbit control**
+  (TR-R2-08, for developers). Each sensor's noise, bias, limits and
+  faults, each wheel, thruster and torque rod, the fuel tank, and the
+  gains, targets and deadbands of the station-keeping, GEO, phasing,
+  formation and ROE controllers are now in the journal, each with its
+  source and unit. Each random model's seed names where it comes from.
+  No computed value changes.
+- **The build journal is complete** (TR-R2-09, for developers). Each
+  attribute that a template's build sets now has a journal entry: 3311
+  of 3311 in the 46 templates that build, up from 83.4 %. This adds
+  optical navigation, the link gate, the ROE configuration, the
+  disturbance recorder, SPICE's data path, the gravity bodies' names and
+  the record intervals. A slow test reports the share per template and
+  keeps it at 100 %. No computed value changes.
+
 ## 2.24.0 (2026-12-09)
 
 SpaceMissionStudio 2.24.0 lays the engine base for the next step of the

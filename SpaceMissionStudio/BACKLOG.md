@@ -23,53 +23,6 @@ About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR
 
 About 192 hours. Before R3 (TR-2).
 
-- **TR-R2-05: Journal: environment and forces.** About 8 hours. After:
-  TR-R2-04. Goal: Drag, SRP, eclipse, atmosphere, space weather, SPICE,
-  Earth orientation, magnetic field. Files: `engine/service.py`,
-  `engine/environment_models.py`, `engine/shadows.py`. Tests:
-  `tests/test_build_journal.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R2-06: Journal: power, data and comms.** About 8 hours. After:
-  TR-R2-05. Goal: Batteries, arrays, loads, data handling, link gate.
-  Files: `engine/service.py`, `engine/data_handling.py`,
-  `engine/solar_arrays.py`. Tests: `tests/test_build_journal.py`. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated.
-
-- **TR-R2-07: Journal: flight software, guidance and control.** About 8
-  hours. After: TR-R2-06. Goal: The `fswAlgorithms` modules of
-  `engine/fsw.py`: navigation, guidance, `mrpFeedback`, gains as
-  applied. Files: `engine/fsw.py`. Tests: `tests/test_build_journal.py`:
-  template 14's gains. Done when: the tests above pass; the checks of
-  `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-
-- **TR-R2-08: Journal: sensors, actuators, orbit control.** About 8
-  hours. After: TR-R2-07. Goal: Sensors, wheels, thrusters, torque rods,
-  and SpaceMissionStudio's Python controllers. Files: `engine/fsw.py`,
-  `engine/orbit_maintenance.py`, `engine/geo_station_keeping.py`,
-  `engine/formation_control.py`. Tests: `tests/test_build_journal.py`.
-  Done when: the tests above pass; the checks of `CLAUDE.md` pass;
-  golden files unchanged; CHANGELOG and decisions updated.
-
-- **TR-R2-09: Journal coverage.** About 8 hours. After: TR-R2-08. Goal:
-  A test reports for each template the share of attributes with a known
-  source; target 100 % for scenario-driven attributes; fix the gaps.
-  Files: `tests/test_build_journal.py` (slow). Tests: the test. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated; coverage recorded in
-  the decisions entry.
-
-- **TR-R2-12: `spacemissionstudio pipeline`.** About 8 hours. After:
-  TR-R2-02, TR-R2-09. Goal: A command that prints the pipeline as text,
-  JSON or DOT; `pipeline.json` in the run folder; a build summary at
-  INFO in the Log. Files: `cli.py`, `engine/service.py`,
-  `compliance/docs/ICD.md`. Tests: `tests/test_cli.py`. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated; ICD-02 and ICD-03 updated.
-
 - **TR-R2-13: Pipeline page: module table.** About 8 hours. After:
   TR-R2-12. Goal: Run › **Pipeline**: a `DataTable` of the modules
   (order, spacecraft, class, tag, task, rate, priority), sortable and
@@ -117,15 +70,6 @@ About 192 hours. Before R3 (TR-2).
   Tests: `tests/test_scenario_explainer.py`. Done when: the tests above
   pass; the checks of `CLAUDE.md` pass; golden files unchanged;
   CHANGELOG and decisions updated.
-
-- **TR-R2-19: Field-usage map.** About 8 hours. After: TR-R2-09. Goal:
-  `scripts/build_field_usage.py` writes `schema/field_usage.json` from
-  the journal of every template (field to module attribute); a test
-  checks it is current. Files: `scripts/build_field_usage.py`,
-  `schema/field_usage.json`. Tests: `tests/test_schema_fields.py`. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated; developer guide's
-  generated-files table.
 
 - **TR-R2-20: Inspector: Used by.** About 4 hours. After: TR-R2-19,
   TR-R1a-21. Goal: The Inspector says which module attribute uses the
@@ -810,7 +754,60 @@ owner has answered the plan's open questions.
   release"), and the PDFs are in the repository, in `docs/pdf/`
   (decisions PDF-20 to PDF-23).
 
+- **NEPTUNE as a second orbit propagator: parked by the owner on
+  2026-12-09.** Phase 1 is finished; Phase 2 is not approved and not
+  started. The design is in `docs/neptune/NEPTUNE_PLAN.md`: the
+  recommendation, the measurements, the milestones M0 to M6 and the
+  open questions Q1 to Q17. The prototype code is on the branch
+  `scratch/neptune-prototype` (never merged).
+
+  The owner decisions OD-1 to OD-3 are taken. NEPTUNE ships precompiled
+  in every distribution. SMS moves to platform wheels with NEPTUNE
+  inside. The source is the owner's fork at `9c4b4ca`. Two blockers come
+  before any code:
+  - the worker process (Q1): a Fortran `stop` ends the whole process, so
+    NEPTUNE cannot run in the GUI process;
+  - the licences that could not be determined (Q2 to Q4, plan section
+    10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
+
 ## Done
+
+- **TR-R2-12: `spacemissionstudio pipeline`.** Done on
+  `feat/r2-batch-4` (2026-12-09, decision TR-97). The command
+  (`--format text|json|dot`), `pipeline.json` in the run folder (format
+  1, ICD 5.3.3.12) and the build summary at INFO in the Log; golden
+  files unchanged.
+- **TR-R2-19: Field-usage map.** Done on `feat/r2-batch-4`
+  (2026-12-09, decision TR-98). `scripts/build_field_usage.py` writes
+  `schema/field_usage.json` from the journal's field entries of the 46
+  templates that build (188 fields, 335 entries; 31 needs the Eros
+  files); `schema.fields.used_by` reads it, and
+  `tests/test_schema_fields.py` checks that the file is current.
+- **TR-R2-09: Journal coverage.** Done on `feat/r2-batch-3`
+  (2026-12-09, decision TR-96). A slow test requires a journal entry
+  for each attribute that a template's build sets: 3311 of 3311 in the
+  46 templates that build (83.4 % before); the gaps are recorded in the
+  engine; template 31 is reported, not asserted.
+- **TR-R2-08: Journal: sensors, actuators, orbit control.** Done on
+  `feat/r2-batch-3` (2026-12-09, decision TR-95). The journal records
+  sensors (noise, bias, faults, seeds), wheels, thrusters, torque rods,
+  the fuel tank and the Python orbit and formation controllers with
+  their sources; tests on templates 03, 05, 07, 11-14, 17, 18, 20, 24,
+  29, 40, 41 and 47.
+- **TR-R2-07: Journal: flight software, guidance and control.** Done on
+  `feat/r2-batch-3` (2026-12-09, decision TR-94). The journal records
+  navigation, guidance, mrpFeedback gains as applied, rwMotorTorque,
+  thruster mapping and momentum management, each with its source;
+  tests on templates 11-14, 19 and 41.
+- **TR-R2-06: Journal: power, data and comms.** Done on
+  `feat/r2-batch-3` (2026-12-09, decision TR-93). The journal records
+  the solar panels, bus load, battery, arrays, degradation, instruments,
+  storage, transmitter, data ledger, link gate and ground stations;
+  tests on templates 19, 26 and 27.
+- **TR-R2-05: Journal: environment and forces.** Done on
+  `feat/r2-batch-3` (2026-12-09, decision TR-92). The journal records
+  SPICE, the mid-step orientation, eclipse, wind, space weather,
+  atmospheres, WMM, drag and SRP; tests on templates 02, 04, 26 and 42.
 
 - **TR-R2-11: Reader with the vendored headers.** Done on
   `feat/r2-batch-2` (2026-12-09, decision TR-91). The reader gives each

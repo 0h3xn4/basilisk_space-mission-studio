@@ -23,7 +23,8 @@
 # Python package installed, plus the support data and the Earth
 # orientation files (packaging/bundle_python.py). Installing it needs no
 # system Python and no internet; /usr/bin/spacemissionstudio runs that
-# Python.
+# Python. The PDF editions of the documents go to
+# /usr/share/doc/spacemissionstudio/pdf/ (decision PDF-29).
 #
 # Usage:
 #   ./build_deb.sh [OUTPUT_DIR]
@@ -78,6 +79,11 @@ install -D -m 644 "$staging$install_dir/python/THIRD_PARTY_NOTICES.txt" \
 # The app's own licence, in English and German (the copyright file points here).
 install -m 644 "$script_dir/../LICENSE" "$staging/usr/share/doc/spacemissionstudio/LICENSE"
 install -m 644 "$script_dir/../LICENSE.de" "$staging/usr/share/doc/spacemissionstudio/LICENSE.de"
+# The PDF editions of the documents (decision PDF-29): each one that
+# scripts/build_pdf_docs.py --list names, from docs/pdf/. The release has
+# no PDF assets; the installers carry them. A missing one stops the build.
+python3 "$script_dir/pdf_editions.py" copy "$staging/usr/share/doc/spacemissionstudio/pdf"
+chmod 644 "$staging"/usr/share/doc/spacemissionstudio/pdf/*.pdf
 
 # The menu icon (gui/icons.py draws it; no bitmap in the repository),
 # rendered now so it is a package file: a PNG of each hicolor size from

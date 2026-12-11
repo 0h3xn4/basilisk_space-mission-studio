@@ -7,7 +7,10 @@
 name: "SpaceMissionStudio licences"
 
 on:
+  # Push runs only on develop; branches are checked by the pull_request
+  # run (CI audit F1, decision CI-1).
   push:
+    branches: [develop]
     paths:
       - "SpaceMissionStudio/packaging/legal/**"
       - "SpaceMissionStudio/packaging/bundle_python.py"

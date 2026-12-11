@@ -1544,7 +1544,14 @@ It is a short summary of what the current scenario does:
 - coloured badges for the features that are on (station keeping,
   Sun-synchronous, drag and others);
 - a comparison table, side by side, when the scenario has two or more
-  spacecraft.
+  spacecraft;
+- **Simulation**, at the end: the integrator, its step and tolerances,
+  the recording interval and the random seed; the tasks and the modules
+  of each spacecraft; and a **Not modelled** list (the gravity terms,
+  forces and torques that the scenario switches off). The tasks and
+  modules come from the last run of this scenario, the same record as
+  `pipeline.json` and the command `spacemissionstudio pipeline`. Before
+  a run, a note says where to find them.
 
 When a badge uses a term that you do not know (Sun-synchronous,
 spherical-harmonics gravity), see the glossary in
@@ -3564,8 +3571,8 @@ The documents below are in the source repository of SpaceMissionStudio.
 Read them online, on its GitHub page
 (<https://github.com/0h3xn4/basilisk_space-mission-studio>). The app does
 not open them: it works offline. The links to other documents in the
-chapters of this manual also open online only. Each release on GitHub
-also gives this manual as a PDF file.
+chapters of this manual also open online only. The installers also put
+this manual and the other documents on the computer as PDF files.
 
 | To do this | Read |
 |---|---|
@@ -3574,6 +3581,7 @@ also gives this manual as a PDF file.
 | Use a terminal | [Use the command line](docs/user-manual/command-line.md) lists each command |
 | Install it on another computer, or fix an installation that does not work | [Getting started](docs/getting-started.md) and [Troubleshooting](docs/troubleshooting.md) |
 | Do one task ("How do I…?") | [How-to guides](docs/user-manual/README.md) |
+| Read or print a document as a PDF | **Help › PDF Documents** opens the folder of the PDF editions the installer put on this computer (Linux: `/usr/share/doc/spacemissionstudio/pdf/`; Windows: the `docs` folder of the installation, also Start Menu › SpaceMissionStudio Documents (PDF)). The command is off in a source checkout; the [PDF editions](docs/pdf/README.md) are in `docs/pdf/` there |
 | See the full list of features, their verification status and the technical details | [Capabilities and verification](docs/reference/capabilities.md) |
 | Read how a feature or a fix came to be, with the real bugs found and fixed | [`HISTORY.md`](HISTORY.md) |
 | Find any document | [Documentation index](docs/README.md) |

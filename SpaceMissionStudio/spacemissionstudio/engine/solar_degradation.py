@@ -44,7 +44,8 @@ TM-86194, 1985, p. 11), applied with either model.
 ``t`` is ``power.years_in_orbit_at_start`` plus the time flown since.
 
 :func:`from_scenario` and the arithmetic are Basilisk-free;
-:class:`PanelDegradation` is a Basilisk module.
+:class:`PanelDegradation` is a Basilisk module. :func:`journal` records
+it in the build journal.
 """
 
 from __future__ import annotations
@@ -206,6 +207,33 @@ def _make_module():
 _MODULE = None
 # Its priority in the dynamics task: before the solar panels (50), which read the efficiency.
 PRIORITY = 51
+
+
+def journal(module, sc_index: int) -> None:
+    """Record in the build journal (``engine.build_journal``) the model,
+    its parameters and the panels of the :class:`PanelDegradationModule`
+    ``module`` of the ``sc_index``-th spacecraft."""
+    from . import build_journal
+
+    record, parameter = build_journal.record, build_journal.PARAMETER
+    found = module.degradation
+    record(module, "degradation.model", found.model, parameter, CHOICE)
+    used = []
+    if found.plugin_factor is None and found.model == "yearly_rate":
+        used.append(("per_year", "power.degradation_per_year", "1/yr"))
+    elif found.plugin_factor is None:
+        used += [("dose_per_year_mev_g", "power.displacement_damage_dose_per_year_mev_g", "MeV/g/yr"),
+                 ("dose_fit_c", "power.dose_fit_c", ""), ("dose_fit_dx_mev_g", "power.dose_fit_dx_mev_g", "MeV/g")]
+    used += [("uv_factor", "power.uv_darkening_factor", ""), ("thermal_factor", "power.thermal_cycling_factor", ""),
+             ("years_at_start", "power.years_in_orbit_at_start", "yr")]
+    for attribute, name, unit in used:
+        record(module, f"degradation.{attribute}", getattr(found, attribute), parameter, name, unit=unit)
+    record(module, "panels", [panel.ModelTag for panel, _ in module.panels], build_journal.FIELD,
+           f"spacecraft[{sc_index}].power (the body panel, and each array that generates power)")
+    record(module, "panels.efficiency_bol", [efficiency for _, efficiency in module.panels], build_journal.FIELD,
+           f"spacecraft[{sc_index}].power.panel_efficiency (each panel's efficiency at the start of life)")
+    record(module, "offsetS", module.offsetS, build_journal.ENGINE_DEFAULT,
+           "engine.service: the time flown in earlier segments of a long run", unit="s")
 
 
 def PanelDegradation(name: str, found: Degradation, panels: list, offset_s: float = 0.0,  # noqa: N802

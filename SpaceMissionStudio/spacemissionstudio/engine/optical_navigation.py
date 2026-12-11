@@ -47,6 +47,7 @@ same times the camera logs the truth.
 
 from __future__ import annotations
 
+import dataclasses
 import math
 
 import numpy as np
@@ -57,7 +58,7 @@ from Basilisk.utilities import macros
 
 from ..config import registry
 from ..schema.scenario import OpticalNavigationConfig
-from . import opnav
+from . import build_journal, opnav
 from .results import TimeSeries
 
 VALID = 0  # measurement_state: a usable image
@@ -183,11 +184,14 @@ def initial_filter_state(r0_m, v0_mps, config: OpticalNavigationConfig) -> np.nd
 
 
 def build_optical_navigation(scSim, process, tag: str, sc_object, sun_state_msg, config: OpticalNavigationConfig,
-                             central_body: str, ideal_pointing: bool, scenario=None) -> OpticalNavigation:
+                             central_body: str, ideal_pointing: bool, scenario=None,
+                             sc_index: int = 0, sun_link: str | None = None) -> OpticalNavigation:
     """Builds the chain (module docstring) on a new task of ``process``
     running every ``config.measurement_interval_s``. The filter's sigma
     point and noise-scale settings are the parameters
-    ``navigation.opnav_ukf_*`` for ``scenario`` (``config.parameters``)."""
+    ``navigation.opnav_ukf_*`` for ``scenario`` (``config.parameters``).
+    ``sc_index`` (the spacecraft's index) and ``sun_link`` (the Sun's
+    state as the journal names it) are for the build journal."""
     task_name = f"{tag}OpNavTask"
     process.addTask(scSim.CreateNewTask(task_name, macros.sec2nano(config.measurement_interval_s)), _TASK_PRIORITY)
 
@@ -227,7 +231,59 @@ def build_optical_navigation(scSim, process, tag: str, sc_object, sun_state_msg,
         scSim.AddModelToTask(task_name, recorder, 0)
     chain = OpticalNavigation(camera, converter, od_filter, nav_recorder, filter_recorder, opnav_recorder)
     chain.taskName = task_name
+    if build_journal.enabled():
+        _journal(chain, sc_object, sun_link, tag, sc_index)
     return chain
+
+
+def _journal(chain: OpticalNavigation, sc_object, sun_link: str | None, tag: str, sc_index: int) -> None:
+    """Record in the build journal what :func:`build_optical_navigation`
+    set on the camera, the converter and the filter of the
+    ``sc_index``-th spacecraft."""
+    record, field_kind = build_journal.record, build_journal.FIELD
+    camera, converter, od_filter = chain.camera, chain.converter, chain.filter
+    block = f"spacecraft[{sc_index}].optical_navigation"
+    record(camera, "config", dataclasses.asdict(camera.config), field_kind,
+           f"{block} (the camera keeps the block and reads it at each image)")
+    record(camera, "idealPointing", camera.idealPointing, field_kind,
+           "simulation_mode (orbit_only: the camera points at the body perfectly)")
+    record(camera, "bodyId", camera.bodyId, field_kind, "gravity.central_body (engine.opnav.BODY_IDS)")
+    record(camera, "bodyRadiusM", camera.bodyRadiusM, field_kind, "gravity.central_body (engine.opnav.BODY_RADIUS_M)",
+           "m")
+    record(camera, "fovRad", camera.fovRad, field_kind, f"{block}.field_of_view_deg (deg to rad)", "rad")
+    record(camera, "resolution", list(camera.resolution), field_kind, f"{block}.resolution_px", "px")
+    record(camera, "sigmaCB", [float(v) for v in camera.sigmaCB], field_kind, f"{block}.camera_mrp_cb")
+    record(camera, "maxPhaseRad", camera.maxPhaseRad, field_kind, f"{block}.max_phase_angle_deg (deg to rad)", "rad")
+    record(camera, "rng", camera.config.seed, field_kind, f"{block}.seed (numpy default_rng: the pixel noise)")
+    record(camera, "scStateInMsg", f"{sc_object.ModelTag}.scStateOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.optical_navigation: the spacecraft's true state")
+    if sun_link is not None:
+        record(camera, "sunStateInMsg", sun_link, build_journal.ENGINE_DEFAULT,
+               "engine.service: the Sun's SPICE state, for the phase angle")
+    for name, message in (("cameraConfigInMsg", "cameraConfigOutMsg"), ("circlesInMsg", "circlesOutMsg"),
+                          ("attInMsg", "attOutMsg")):
+        record(converter, name, f"{camera.ModelTag}.{message}", build_journal.ENGINE_DEFAULT,
+               "engine.optical_navigation: the camera model's output")
+    record(od_filter, "opNavInMsg", f"{converter.ModelTag}.opNavOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.optical_navigation: the converter's position measurement")
+    record(od_filter, "planetIdInit", od_filter.planetIdInit, field_kind,
+           "gravity.central_body (engine.opnav.BODY_IDS)")
+    for attribute, name in (("alpha", "opnav_ukf_alpha"), ("beta", "opnav_ukf_beta"), ("kappa", "opnav_ukf_kappa"),
+                            ("noiseSF", "opnav_ukf_noise_scale")):
+        record(od_filter, attribute, getattr(od_filter, attribute), build_journal.PARAMETER, f"navigation.{name}")
+    initial = [build_journal.active().last(tag, attribute) for attribute in ("hub.r_CN_NInit", "hub.v_CN_NInit")]
+    state_paths = list(dict.fromkeys(path for entry in initial if entry is not None
+                                     for path in entry.detail.split(" (")[0].split(", ")))
+    record(od_filter, "stateInit", [float(v) for v in od_filter.stateInit], field_kind,
+           ", ".join(state_paths + [f"{block}.initial_position_sigma_m", f"{block}.initial_velocity_sigma_mps",
+                                    f"{block}.seed"])
+           + " (the hub's initial state plus one seeded draw of the sigmas)", "m, m/s")
+    record(od_filter, "covarInit", [float(v) for v in od_filter.covarInit], field_kind,
+           f"{block}.initial_position_sigma_m, {block}.initial_velocity_sigma_mps (a diagonal of their squares)",
+           "m^2, m^2/s^2")
+    record(od_filter, "qNoise", [float(v) for v in od_filter.qNoise], field_kind,
+           f"{block}.process_noise_position_m, {block}.process_noise_velocity_mps (a diagonal of their squares in km)",
+           "km^2, km^2/s^2")
 
 
 def result_series(name: str, chain: OpticalNavigation) -> list[TimeSeries]:

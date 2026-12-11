@@ -10458,3 +10458,224 @@ Design `docs/developer/transparency-design.md` section R2.
   **Why:** one rule for top-level and nested objects, no second copy of
   the headers, and the export's checked sources stay the only source of
   the C declarations.
+
+## CI: one run per commit of a branch (CI audit F1, 2026-12-09)
+
+- **Decision CI-1: the SpaceMissionStudio workflows run on push only
+  for `develop`.** `spacemissionstudio.yml` and
+  `spacemissionstudio-licences.yml` keep their path filters, their
+  `pull_request`, `workflow_dispatch` and `workflow_call` triggers, and
+  get `push: branches: [develop]`. A branch with a pull request is
+  checked by the `pull_request` run; a branch without one gets no run;
+  a tag push starts none. The Basilisk workflows (`pull-request.yml`,
+  `canary.yml`, `merge.yml`, `nightly-wheels.yml` and the others from
+  upstream) do not change (the owner, 2026-12-09). **Why:** in the 90
+  days to 2026-12-08, 630 of the 886 push runs on other branches ran
+  again as a `pull_request` run on the same commit, about 84 runner
+  minutes each since 2026-12-01, so about 4,100 runner minutes a week.
+  The two runs did not cancel each other, because their concurrency
+  groups differ (`refs/heads/<branch>`, `refs/pull/<n>/merge`). The
+  release check needs a successful run on the head of `develop`
+  (`spacemissionstudio-release-check.yml`), and push runs on `develop`
+  stay.
+- **Decision CI-2: Basilisk's "Pull Request" workflow is turned off in
+  the repository settings, and SpaceMissionStudio runs the pre-commit
+  hooks itself.** The owner turned off "Pull Request"
+  (`pull-request.yml`) in the repository settings on 2026-12-09, to free
+  the runners for the R2 pull requests. Its file does not change, so a
+  sync with upstream stays clean; "Enable workflow" turns it on again.
+  The owner keeps "Nightly Wheels" (`nightly-wheels.yml`) on
+  (2026-12-09). Before that, the
+  SpaceMissionStudio workflow gets a `pre-commit` job: the hooks of
+  `.pre-commit-config.yaml` on the files a pull request or a push to
+  `develop` changes, as Basilisk's `pre-commit` job ran them. It
+  replaces the two hooks of the `docs` job. "Canary Build" and "Merge
+  to develop" stay on. **Why:** the owner asked not to change the CI
+  files that come from Basilisk (2026-12-09). SpaceMissionStudio
+  installs `bsk==2.12.0` from PyPI and does not use the framework that
+  "Pull Request" builds: 641 of its 656 runs in 90 days were for
+  SpaceMissionStudio-only pull requests, about 3,900 runner minutes a
+  week, and its Windows job failed on each one (K-45). A pull request that
+  changes the Basilisk framework gets no framework build until "Pull
+  Request" is turned on again.
+- **Decision CI-3: the long test jobs run in shards.** The test suite
+  gets the option `--shard K/N` (`tests/conftest.py`, `tests/shards.py`):
+  a test runs in shard `crc32(node ID) mod N + 1`, so the N shards run
+  each test once, with no list to keep up to date. The Linux `test` job
+  runs in 2 shards and the Windows `platforms` job in 3. A new `quality`
+  job combines the Linux shards' coverage data (`coverage combine`) and
+  test reports, and then runs the metrics with the same limits (90 %
+  statements, 80 % branches) and the checks that need no test run (lint,
+  AppStream, DRDs, pip-audit, traceability). The offline tests, the
+  network audit and the Windows 3D View tests run in shard 1 only.
+  **Why:** a pull request waited about 90 minutes for the Windows job
+  (85 to 90 minutes in December 2026), and each fix or re-run waited as
+  long again. A shard takes about a third of the tests; the runner
+  minutes grow only by the set-up of each shard. With 7,287 tests the
+  three shards hold 2,400, 2,422 and 2,465. The first sharded run found
+  a dependence between two GUI tests: a Ctrl+C click left Ctrl held for
+  the next test in the process. A fixture now releases a held modifier
+  after each GUI test (`docs/ui/TEST_CHANGES.md`).
+- **Decision CI-4: no release until release R2 is complete.** The R2
+  slices merge to `develop` without a release each; one release follows
+  when the last R2 slice is in `## Done` (the owner, 2026-12-09). A fix
+  that users of a published release need before then goes to the owner
+  first. **Why:** each release took 4 to 5 hours of release pull
+  request, CI, frozen `develop`, tag and build, and the publication
+  records.
+
+## See the pipeline, slices TR-R2-05 to TR-R2-09: the journal of the environment, power, flight software, sensors and actuators, and its coverage (2026-12-09)
+
+Design `docs/developer/transparency-design.md` section R2.
+
+- **Decision TR-92: a link is "<tag>.<message>", and a shared input is
+  named by its index.** A message link is recorded as the owner's tag
+  and the message, as text (`eclipse.eclipseOutMsgs[0]`). It is
+  `ENGINE_DEFAULT`, unless a field chooses it (the epoch links are
+  FIELD `epoch_utc`, the density link of drag is FIELD
+  `space_weather.atmosphere_model`). A spacecraft added to a shared
+  model is the input with its index (`positionInMsgs[k]`,
+  `scStateInMsgs[k]`). A call that adds something (`loadSpiceKernel`,
+  `addSpacecraftToModel`) has one entry per call. Facet drag and facet
+  SRP list one field path per facet. A value the build cannot set (the
+  solar flux of SRP, `envMinReach`, the exponential atmosphere) is read
+  back as `BASILISK_DEFAULT`. The tabular atmosphere rows and the WMM
+  coefficients are not copied: the entry gives the file. **Why:** a
+  link is a choice of the engine, not a number; the text form reads the
+  same in the journal, the pipeline and the inspector; an index is the
+  only name Basilisk gives a shared input.
+- **Decision TR-93: power entries keep Basilisk's signs and units, and
+  builders take the spacecraft index.** Each battery input is one
+  `addPowerNodeToModel` entry, in the order of the calls (Basilisk
+  gives no count to index them). A load is negative W. The transmitter
+  and comms sinks start at 0 W as `ENGINE_DEFAULT`; the detail names
+  the field that the ledger or the arbitrator applies during the run.
+  The battery's charge is in W*s, from the W*h fields. The degradation
+  model is PARAMETER and only the parameters it uses are recorded. The
+  builders of `solar_arrays` and `data_handling` get an `sc_index`
+  keyword (default 0) for the field paths. **Why:** the journal shows
+  what Basilisk holds, so a reader can compare it with a message
+  without a conversion; the index makes the paths right for each
+  spacecraft.
+- **Decision TR-94: a default gain is ENGINE_DEFAULT with its
+  inputs.** mrpFeedback's K and P are FIELD `control_params.*` when
+  the scenario gives them. Otherwise `engine.control_gains` scales them
+  from the trace of the flight software inertia, and the entry is
+  `ENGINE_DEFAULT`. Its detail gives the formula and the inertia's
+  field paths (with the solar arrays when there are any). Units come
+  from the control law (K N*m, P N*m*s, Ki 1/(kg*m^2), integralLimit
+  s). A navigation error matrix is FIELD and lists each step or bound
+  field in state order; without an error it is `BASILISK_DEFAULT`
+  zeros. A message that no module owns (the factory configuration
+  messages, the stand-alone `VehicleConfigMsg`) is named as such.
+  `fsw.guidance_link` gives the guidance output of each mode. The plan
+  executor's arbitrator and the optical and landmark navigation are not
+  in this slice. **Why:** a reader must see that the gain was computed
+  and from what. A FIELD entry would point at a field that holds no
+  gain; `BASILISK_DEFAULT` would hide that the engine chose the value.
+- **Decision TR-95: a seed names its chain; a factory value not given
+  is BASILISK_DEFAULT.** A random model's `RNGSeed` is recorded in
+  `initialize()` after `link_seeds`: FIELD `sim_settings.seed` with the
+  model's name when derived, the sensor's seed for a flight software
+  copy, else `ENGINE_DEFAULT` (a seed set before seeding, as in Monte
+  Carlo and replay). Only models that draw random numbers are
+  recorded; a build without `initialize()` has no seed entries. A
+  wheel or thruster value that the scenario does not give is read back
+  and is `BASILISK_DEFAULT` with the factory and its type; a factory
+  switch that zeroes a value (`useRWfriction`, `useMinTorque`,
+  `useMinPulseTime`) is named in the detail. A sensor noise not given
+  is `ENGINE_DEFAULT` (the engine sets 0). The rules of the Python
+  controllers are PARAMETER (`orbit_control.*`,
+  `geo_station_keeping.*`, `roe_formation.*`); g0 and J2 are
+  `ENGINE_DEFAULT`. The values that `orbit_maintenance` changes during
+  the run are not build settings and are not recorded. **Why:** a
+  reader can reproduce each seed; the factory, not the engine, chooses
+  those values.
+- **Decision TR-96: the journal's coverage is measured and held at
+  100 %.** A slow test (`tests/test_build_journal.py`) builds each
+  template that builds and requires a journal entry, of any source
+  kind, for each attribute that the build sets. An attribute is a
+  public data value of a module in the message graph, read as
+  `pipeline.read_attributes` reads it. The build sets it when its value
+  after `build(initialize=False)` is the same in two builds and differs
+  from a fresh instance of its class; `RNGSeed` is read after
+  `initialize()`, for the noisy models only (TR-95). Values with no
+  stable default, values behind a pointer, per-step values
+  (`_RUN_VALUES`, each with its reason) and copies of message payloads
+  do not count; a Python module counts its own attributes that are not
+  empty. An entry covers an attribute when it names its path, an object
+  above it or an item below it. Each FIELD detail path must be a field
+  of the scenario. The reads run in a child process that restarts
+  after a crash (a read through an unset Basilisk pointer can end the
+  process). Coverage of the 46 templates that build here (847 modules,
+  3311 attributes set): 2762 of 3311 (83.4 %) before this slice,
+  3311 of 3311 (100 %) after, in each template; sources FIELD 2154,
+  PARAMETER 55, ENGINE_DEFAULT 372, BASILISK_DEFAULT 730. The gaps
+  were the gravity bodies' display names, the wheel axes, SPICE's data
+  path, the geodetic proxy, the facet count, the WMM file, the record
+  intervals, the link gate, the ROE configuration, the disturbance
+  recorder and optical navigation (template 30 was at 35.6 %); the
+  engine now records them, and `build_optical_navigation` gets the
+  keywords `sc_index` and `sun_link`. Template 31 (Eros) is reported
+  but not asserted, because landmark navigation is not in the journal
+  (TR-94): with the Eros files it has 20 of 44 (45.5 %). The child
+  process writes its JSON lines to its own copy of the output and sends
+  the output to stderr, because Basilisk's C code writes to the output
+  too ("swig/python detected a memory leak", seen with template 31 in
+  CI) through a buffer that can flush in the middle of its text. **Why:** the journal is useful only if it is complete.
+  A measured share shows a new unrecorded setting at once, and the
+  definition leaves out values that the build does not choose.
+
+## See the pipeline, slices TR-R2-12 and TR-R2-19: the pipeline command, pipeline.json, the build summary and the field-usage map (2026-12-09)
+
+Design `docs/developer/transparency-design.md` section R2.
+
+- **Decision TR-97: the pipeline is one record, printed three ways and
+  written once a run.** `engine/pipeline_export.py` makes the record of
+  `pipeline.json` (format 1, schema `pipeline_export.SCHEMA`, ICD
+  5.3.3.12) from `pipeline.snapshot`, `in_order` and `with_owners`: the
+  scenario, the spacecraft, the counts, the tasks in execution order,
+  the modules with their owners, the connections, the unresolved inputs
+  and the journal (null when the build kept none). `spacemissionstudio
+  pipeline` builds with `build(initialize=False)` and the journal on, so
+  it runs nothing and has no seed entries (TR-95). It prints the record
+  as text (one table in execution order with a spacecraft column), as
+  JSON, or as DOT (a cluster per spacecraft, flight software rounded,
+  unresolved inputs as dashed edges from "(no module)"); Graphviz is not
+  needed. `run --out-dir` and `monte-carlo --case --out-dir` write
+  `pipeline.json` from `ResultSet.pipeline`; a long run keeps its first
+  segment's record; the app's saved runs do not keep it yet. The
+  command-line run and the API run keep the build journal since TR-99
+  (the lineage's `configured_by`), so their `pipeline.json` holds it.
+  `initialize()` logs a one-line build summary at its end, at INFO,
+  from the snapshot the results read later, so the graph is still read
+  once a run; a Monte Carlo case logs it at DEBUG. Basilisk lists the
+  eclipse's `positionInMsgs[0]` link only at the first graph call in a
+  process, not in each simulation (TR-91), so template 14 has 40
+  connections there and 39 later. **Why:** one record keeps the
+  command, the file and the Pipeline page (TR-R2-13) the same; the
+  summary at the end of `initialize()` sees the modules added after
+  `build(initialize=False)`; one line per Monte Carlo case would fill
+  Run › Log.
+- **Decision TR-98: the field-usage map lists the journal's field
+  entries by field path, with list indices as `[]`.**
+  `scripts/build_field_usage.py` builds and initialises each template
+  with the build journal, each data cache an empty folder, and writes
+  `schema/field_usage.json`, which ships as package data. For each path
+  of a `FIELD` entry's detail (the text before the note, TR-90), the map
+  gives the module's class (a tag given as text stays the tag; a gravity
+  body is `gravBody.{body}`), the attribute (list indices as `[]`), the
+  unit, the other fields that set it with this one, and the numbers of
+  the templates whose build sets it. Notes, values and tags are left
+  out: they belong to one template. The other source kinds are left
+  out: their detail is a name or a note, not a field path, so the
+  default control gains are not linked to `inertia_kg_m2`. Template 31
+  is not built, because it needs the optional Eros files; the file gives
+  the reason. Keys and lists are sorted, one entry per line, and a test
+  compares the file with what the script writes (about 6 s).
+  `schema.fields.used_by` gives a path's entries and those of each
+  object above it. 46 templates give 188 fields and 335 entries
+  (70 kB). **Why:** one key serves every spacecraft, device and station,
+  so the Inspector (TR-R2-20) can say which module attribute uses a
+  field; a file that is the same with and without the optional data and
+  the user's caches can be checked in every CI job.

@@ -729,4 +729,24 @@ QListWidget::indicator:checked:disabled, QTreeWidget::indicator:checked:disabled
     image: url({tick_off});
 }}
 QCheckBox:disabled, QRadioButton:disabled {{ color: {t['text.disabled']}; }}
+
+/* ---- the user manual's window (gui.help_dialog) -------------------------
+   The contents and search on the surface, the page on the canvas (its code
+   and table headers on bg.raised, theme/manual_style.py): no frames. */
+QFrame[role="help-nav"] {{ background-color: {t['bg.surface']}; border: none; }}
+QTreeWidget[role="help-contents"], QListWidget[role="help-results"] {{
+    background-color: transparent;
+    border: none;
+}}
+QTreeWidget[role="help-contents"]::item {{ padding: {px(SPACE['xs'])} {px(SPACE['xs'])}; }}
+QListWidget[role="help-results"]::item {{ padding: 0px; border-radius: {r_ctl}; }}
+QTextBrowser[role="reading"], QTextBrowser[role="reading"]:hover, QTextBrowser[role="reading"]:focus {{
+    background-color: {t['bg.canvas']};
+    color: {t['text.primary']};
+    border: none;
+    border-radius: 0px;
+    padding: 0px;
+    selection-background-color: {t['accent.soft']};
+    selection-color: {t['text.primary']};
+}}
 """

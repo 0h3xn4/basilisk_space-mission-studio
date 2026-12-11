@@ -223,14 +223,21 @@ what has been verified where.
   and run the workflow again for the tag.
 - Read the draft on
   <https://github.com/0h3xn4/basilisk_space-mission-studio/releases>.
-  Check the 33 files:
+  Check the 11 files:
   - the wheel and the sdist;
   - each installer and its bill of materials;
   - `SHA256SUMS-linux` and `SHA256SUMS-windows`;
-  - from 2.7.0, the two Qt source archives and `SHA256SUMS-sources`;
-  - from 2.21.0, the 22 PDF editions of `docs/pdf/` (`SMS-*.pdf`, in
-    `SHA256SUMS-linux`; decision PDF-23). `packaging/release_check.py`
-    refuses a commit that lacks one.
+  - from 2.7.0, the two Qt source archives and `SHA256SUMS-sources`.
+
+  No PDF file is attached (decision PDF-29, the owner on 2026-12-09).
+  The 22 PDF editions of `docs/pdf/` are in the installers. The .deb
+  has them in `/usr/share/doc/spacemissionstudio/pdf/`. The Windows
+  setup has them in `{app}\docs`, with a Start Menu shortcut. The release
+  workflow stops when an installer lacks one or holds one that differs
+  from `docs/pdf/` (`packaging/pdf_editions.py check`), and
+  `packaging/release_check.py` refuses a commit that lacks one. The
+  releases 2.21.0 to 2.24.0 attached the PDFs as well, 33 files in all
+  (decision PDF-23); their records stay as they are.
 
   Check the notes. They say which platform has which file, and name the
   workflow run that installed them. Then publish the draft.
@@ -254,8 +261,8 @@ Both ran for a `v3.0.0` tag of the earlier numbering. PyPI refused the
 upload (no trusted publisher for the fork). The container run was
 cancelled after its arm64 image had been pushed. A
 `spacemissionstudio-v*` tag starts neither. The SpaceMissionStudio
-workflow also runs on a tag push, on the commit that `develop` already
-passed.
+workflow does not run on a tag push (decision CI-1): the tag is on the
+commit that `develop` already passed.
 
 **Releases.** The record of each release follows, as it was written at
 the time. It is a historical record (`packaging/release_check.py` and
@@ -1094,6 +1101,19 @@ golden files are unchanged. The space weather is not refreshed: the
 file of 2.23.0 is one day old. By the owner's decision (SRelD K-45), the
 release pull request may be merged with CI's "Windows (MAX Python)" job
 red, for the Basilisk framework test `LambertInputValidation` only.
+
+2.24.0 was published on 2026-12-09. Its release pull request #399 was
+merged at 07:42:12 UTC as `12cc900`. CI on `12cc900`
+([run 48254240603](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/48254240603)) passed at the first
+attempt, at 08:44. The tag workflow
+([run 48263804215](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/48263804215)) passed the release
+check and tagged `12cc900` at 08:45:40. The release workflow
+([run 48263954058](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/48263954058)) failed at the first
+attempt in one Windows GUI timing test (52.5 ms against 50 ms). The one
+re-run of the failed jobs passed, attached the 33 files and published
+the release at 11:34:08. The Windows tests took 65 minutes, under the
+limit of 150 minutes. The record of the publication sets the front-page
+`README.md` to 2.24.0.
 
 <!-- check-writing: on -->
 

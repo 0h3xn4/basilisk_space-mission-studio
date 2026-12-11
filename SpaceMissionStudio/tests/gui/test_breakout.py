@@ -601,7 +601,9 @@ def test_detach_and_attach_take_under_50_ms_on_the_gui_thread(window, qtbot):
     processors, and the clock also counts the time another worker holds
     the processor: in one Windows run a 3D View move took 47.8 ms while
     its other five took 5 to 9 ms. A move that is slow in itself is slow
-    every time; the limits are unchanged."""
+    every time; the limits are unchanged. (This test keeps that guard and
+    does not use ``timing.best_of`` (decision TEST-1): the slowest of
+    three moves, timed twice, checks more than the best of three.)"""
     import gc
 
     from spacemissionstudio.gui.app import freeze_start_up_objects

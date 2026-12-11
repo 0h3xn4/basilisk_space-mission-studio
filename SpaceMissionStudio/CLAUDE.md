@@ -143,16 +143,18 @@ pull request. The hard rules above still apply.
   `/opt/sms-venv/bin/python -m ruff check spacemissionstudio tests scripts compliance/tools`
 - Test (from `SpaceMissionStudio/`):
   `QT_QPA_PLATFORM=offscreen /opt/sms-venv/bin/python -m pytest tests -q -n auto -p no:cacheprovider`
-  (about 35 minutes; run the affected test files first, then the suite).
+  (about 35 minutes; run the affected test files first, then the suite;
+  `--shard K/N` runs one of N parts, as CI does).
 - Build (from `SpaceMissionStudio/`): `packaging/build_wheel.sh dist`
   (the wheel and the sdist); the release workflow builds the rest.
 - The checks on a pull request: "SpaceMissionStudio" (`changes`,
-  `test`, `platforms (windows-latest)`, `docs`), "SpaceMissionStudio
-  sign-off", "Canary Build" (`Linux Latest Dependencies (3.15)`) and
-  Basilisk's "Pull Request" (`pre-commit`, `C/C++ formatting`,
-  `Linux (MAX Python)`, `Windows (MAX Python)`, `docs`). Some others
-  run only when their paths change (licences, Windows installer,
-  release).
+  `pre-commit`, `test (1/2)`, `test (2/2)`, `quality`,
+  `platforms (windows-latest, 1/3)` to `3/3`, `docs`),
+  "SpaceMissionStudio sign-off" and "Canary Build" (`Linux Latest
+  Dependencies (3.15)`). Some others run only when their paths change
+  (licences, Windows installer, release). Basilisk's "Pull Request"
+  workflow is turned off in the repository settings, not in its file;
+  "Nightly Wheels" stays on (decision CI-2).
 
 **Work until the task is complete.** Do not stop to ask about routine
 work: commits, pulls, rebases, pushes, pull requests, CI fixes, merges,
@@ -193,7 +195,8 @@ instead (`merge_method=merge`), as #383, #386, #392 and #393 did. Then
 check out `develop` and pull. Do not delete branches:
 the proxy blocks it, and GitHub deletes a branch after its merge. Two
 project exceptions:
-- K-45: "Windows (MAX Python)" may be red when its only failure is the
+- K-45 (only while Basilisk's "Pull Request" is turned on again):
+  "Windows (MAX Python)" may be red when its only failure is the
   Basilisk framework test
   `LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling`.
   Read the job log to make sure, post one short comment on the pull
@@ -215,7 +218,8 @@ K-44). Never skip, quarantine or weaken a test.
 **The release tool.** This repository has its own release tool, the
 two workflows `spacemissionstudio-tag-release.yml` (checks the commit,
 tags it, starts the release) and `spacemissionstudio-release.yml`
-(builds, installs, checks, attaches the 33 files and publishes). No
+(builds, installs, checks, attaches the 11 files and publishes; the PDF
+editions are in the installers, not attached: decision PDF-29). No
 release-please, semantic-release, changesets or goreleaser. Follow its
 flow, `docs/developer/releasing.md` sections 1 to 6, and do not create
 tags by hand.
@@ -240,6 +244,11 @@ a `feat`, `fix` or `perf` change or a breaking change, or (for older
 commits without a conventional type) an Unreleased entry that users
 notice. Skip the release if they hold only `docs`, `chore`, `test`,
 `ci` or `style` changes.
+**Until release R2 is complete** (`BACKLOG.md` "Transparency R2: see the
+pipeline"; the owner, 2026-12-09, decision CI-4), publish no release:
+merge the R2 slices to `develop` and release once, when the last R2
+slice is in `## Done`. A fix that users of a published release need
+before then goes to the owner first.
 
 **The version.** Semver from the conventional commits: a breaking
 change is a major step (a minor step while the version is 0.x), `feat`
@@ -277,8 +286,8 @@ and then publishes it, so it is never public without its files.
   (`gh api repos/0h3xn4/basilisk_space-mission-studio/actions/workflows/spacemissionstudio-release.yml/dispatches -X POST -f ref=develop -f 'inputs[tag]=spacemissionstudio-vX.Y.Z' -F 'inputs[publish]=true'`),
   but only while that release is not yet published.
 - `gh api repos/0h3xn4/basilisk_space-mission-studio/releases/tags/spacemissionstudio-vX.Y.Z`: published, not a
-  draft, 33 files. Download them into an empty folder, compare each size
-  and SHA-256 with GitHub's, and run `sha256sum -c` on each
+  draft, 11 files (no PDF: the installers carry them). Download them
+  into an empty folder, compare each size and SHA-256 with GitHub's, and run `sha256sum -c` on each
   `SHA256SUMS-*` file.
 - Then open the records pull request of the publication
   (`releasing.md` section 6: SRelD, SDP, H05, HISTORY, the root
@@ -381,7 +390,8 @@ relative to `SpaceMissionStudio/` unless they start with `.github/`.
   this run, do not release: push the item commits, publish nothing and
   report that the release waits for that work. Do the same when CI was
   already red on the default branch before your first push.
-- **Release** (only when this run moved at least one item to `## Done`
+- **Release** (not until release R2 is complete, see "When to release";
+  only when this run moved at least one item to `## Done`
   and the two rules above allow it). Items that stay in
   `## Next release` do not stop the release; they go into a later one.
   Follow `docs/developer/releasing.md` sections 2 to 4 and 6:
@@ -416,16 +426,17 @@ relative to `SpaceMissionStudio/` unless they start with `.github/`.
      It checks the head commit again (CI passed,
      pip-audit with today's advisories, the CHANGELOG), tags exactly that
      commit `spacemissionstudio-vX.Y.Z` and starts the release workflow,
-     which builds, installs, checks, attaches the 33 files (the 11
-     packages, checksums and sources, and the 22 PDF editions) and
-     publishes. Do not tag by hand. Use `gh api` only for GitHub. If
-     another commit landed on the branch after yours, the check runs on
+     which builds, installs, checks, attaches the 11 files (packages,
+     checksums and sources; no PDF, decision PDF-29: the installers
+     carry the 22 PDF editions, and the workflow checks each installer
+     holds all of them) and publishes. Do not tag by hand. Use `gh api`
+     only for GitHub. If another commit landed on the branch after yours, the check runs on
      that head; wait for its CI first.
   8. Wait for both workflows (at most two hours). If one fails, stop and
      report it: a failed check tags nothing, a failed build leaves at
      most a draft.
   9. Check that `git ls-remote --tags origin` shows the tag and that the
-     published release has its 33 files. Read the release with
+     published release has its 11 files. Read the release with
      `gh api repos/0h3xn4/basilisk_space-mission-studio/releases/tags/spacemissionstudio-vX.Y.Z`.
      Download the files and run
      `sha256sum -c SHA256SUMS-linux` and `sha256sum -c SHA256SUMS-windows`.

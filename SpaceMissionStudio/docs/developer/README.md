@@ -123,6 +123,7 @@ script; CI fails when a generated file is out of date.
 | `USER_MANUAL.md` or its images in `docs/images/` | `python scripts/sync_help.py` | `spacemissionstudio/help/` (the copy the app shows; `tests/gui/test_help.py` checks it) |
 | A template, the schema, or `scripts/_template_descriptions.py` | `python scripts/_generate_templates.py` | `spacemissionstudio/scenarios/templates/*.json` |
 | A field's comment in `spacemissionstudio/schema/scenario.py` (or a record's, or `Command`'s docstring) | `python scripts/build_field_help.py` | `spacemissionstudio/schema/field_help.json`, the JSON page's help (`tests/test_schema_fields.py` checks it) |
+| A `build_journal.record(...)` call of the build with a `FIELD` source, or a template | `python scripts/build_field_usage.py` (needs Basilisk; it builds each template, template 31 left out) | `spacemissionstudio/schema/field_usage.json`, the module attributes each field sets, for the Inspector (`tests/test_schema_fields.py` checks it) |
 | A parameter declared in `spacemissionstudio/config/` | `python scripts/build_config_defaults.py` | `spacemissionstudio/config/defaults.yaml` (`tests/test_config.py` checks it) |
 | Code, tests or the schema | the five commands below | `compliance/docs/` (ICD schema, component map, test specifications) and `compliance/traceability_matrix.csv` |
 | A compliance assessment | `python compliance/tools/build_matrix.py` | `compliance/compliance_matrix.csv` |
@@ -167,7 +168,9 @@ python scripts/build_pdf_docs.py --list               # the registered documents
 | `srs`, `csd`, `sdd`, `sum`, `sdp`, `spap`, `smp`, `sverp`, `svalp`, `suitp`, `svs`, `svr`, `srf`, `spamr`, `sreld` | SMS-SRS to SMS-SRelD, the other ECSS documents | `compliance/docs/<name>.md`; annex RD1 of the SDD, the SUITP and the SVS: `SDD_components.md`, `SUITP_test_cases.md`, `SVS_test_cases.md` |
 
 The PDFs of the last release are in the repository, in
-[`docs/pdf/`](../pdf/README.md) (decision PDF-21). Each release rebuilds
+[`docs/pdf/`](../pdf/README.md) (decision PDF-21). The installers carry
+them; the release attaches none (decision PDF-29,
+`packaging/pdf_editions.py`). Each release rebuilds
 them after the version step ([Releasing](releasing.md), section 3):
 
 ```bash
@@ -225,15 +228,18 @@ checks; check `USER_MANUAL.md` itself.
 
 ## 6. What CI runs
 
-`.github/workflows/spacemissionstudio.yml`, on every push and pull
-request that touches `SpaceMissionStudio/`:
+`.github/workflows/spacemissionstudio.yml`, on each pull request and
+each push to `develop` that touches `SpaceMissionStudio/`. A push to
+another branch starts no run (decision CI-1). The jobs:
 
 | Job | Runs on | What |
 |---|---|---|
 | `changes` | Ubuntu | Decides which of the next jobs run: `docs` when a push or pull request changes only Markdown files, `test` and `platforms` otherwise |
-| `docs` | Ubuntu, when only Markdown files changed | Whitespace hooks, the compliance-document checks, `tests/gui/test_help.py` |
-| `test` | Ubuntu, Python 3.14 | Lint; the desktop entry and the AppStream metadata; compliance-document checks; reference data download; the full suite with coverage; the offline tests; the network audit (`scripts/network_audit.py`); metrics (statement coverage at least 90 %, branch at least 80 %); `pip-audit` of the pinned packages (`packaging/constraints.txt`, `constraints-dev.txt`); traceability, ICS and compliance matrix |
-| `platforms` | `windows-latest`, Python 3.14 | Reference data download and the full suite |
+| `pre-commit` | Ubuntu, each run with a base commit | The hooks of `.pre-commit-config.yaml` on the changed files (decision CI-2) |
+| `docs` | Ubuntu, when only Markdown files changed | The compliance-document checks, `tests/gui/test_help.py` |
+| `test (1/2)`, `test (2/2)` | Ubuntu, Python 3.14 | Reference data download and half of the suite each, with coverage (`pytest --shard K/2`, decision CI-3); in shard 1 also the offline tests and the network audit (`scripts/network_audit.py`) |
+| `quality` | Ubuntu, after both `test` shards | Lint; the desktop entry and the AppStream metadata; compliance-document checks; the shards' coverage combined and their reports merged; metrics (statement coverage at least 90 %, branch at least 80 %); `pip-audit` of the pinned packages (`packaging/constraints.txt`, `constraints-dev.txt`); traceability, ICS and compliance matrix |
+| `platforms (windows-latest, K/3)` | `windows-latest`, Python 3.14 | Reference data download and a third of the suite each (`--shard K/3`); in shard 1 also the 3D View tests and the network audit |
 
 **Reference data downloads.** The `test` and `platforms` jobs download
 four sets of data, each in its own step. They are the support data
@@ -295,6 +301,7 @@ Their macOS jobs were removed (`docs/DECISIONS.md`, macOS removed).
 | [Pointing error budget: design](pointing-error-budget-design.md) | The pointing budget |
 | [Windows and views (design)](windows-views-design.md) | Own windows, the ground map and the other views of 2.12.0 |
 | [Transparency, part 2: design and phased plan](transparency-design.md) | How each number gets a trace, the series lineage, the Trace panel, and the releases R1a to R6, with the owner's decisions TR-1 to TR-5 |
+| [Firmware in the loop: design and slice plan](firmware-in-the-loop-design.md) | A draft: bring your own C code for the attitude flight software and for a reaction wheel's firmware, build it in the app, and test it against a simulated device; the compiler choice and the slices FIL-01 to FIL-43 |
 | [Syncing with upstream Basilisk](upstream-sync.md) | How to take a new Basilisk, and refresh the upstream part of the root README |
 | [`compliance/`](../../compliance/README.md) | The ECSS and CCSDS compliance work: requirements, design and verification documents |
 
