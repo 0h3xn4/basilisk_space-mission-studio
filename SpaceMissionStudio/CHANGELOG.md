@@ -84,6 +84,20 @@ fixes bugs.
   and links to the next chapter. Text, tables, lists and code follow the
   app's type and colours in both themes, and screenshots fit the column
   and open at full size on a click. The model pages use the same window.
+- **The User Manual has a new structure** (**Help**, `F1`; decision
+  DOC-50). It has 18 chapters. The tasks come first: install, first
+  run, the window, build, run, read and check the results, save, 3D
+  view, Monte Carlo. Then come the detail of each scenario page and
+  analysis, the glossary and the online documents. Each chapter is one
+  page of one subject, with short sections; lists have two levels at
+  most. The texts of the app that name a part of the manual name the
+  new chapters.
+- **The pipeline of a run is documented** (TR-R2-22). The model page of
+  the run has "The pipeline": the order of the modules, the build
+  journal, `pipeline.json`. Explain's page has its Simulation section.
+  The how-to "See the pipeline" gives the steps for **Run › Pipeline**,
+  the module inspector, **Used by** and `spacemissionstudio pipeline`.
+  The User Manual shows the pipeline in chapters 4, 6, 7 and 8.
 - **The PDF editions come with the installers, not as release files**
   (decision PDF-29). The .deb installs the 22 PDFs in
   `/usr/share/doc/spacemissionstudio/pdf/`, the Windows setup in its
