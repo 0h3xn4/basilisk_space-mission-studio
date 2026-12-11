@@ -17,7 +17,7 @@ How each finding was confirmed: **reproduced** (run here, steps given),
 | ID | Severity | Title | Confirmed |
 |---|---|---|---|
 | BLD-01 | High | `monte-carlo --add-cases` unpickles files from the batch folder: a shared batch runs code | reproduced |
-| BLD-02 | Medium | The documented from-source install is unpinned and gets untested PySide6 6.12, plotly 7.2, python-dateutil 4.0 | reproduced |
+| BLD-02 | Low | The documented from-source install is unpinned; today it gets PySide6 6.12.1 and other versions that CI does not test (the suite passes with them today) | reproduced |
 | BLD-03 | Medium | In-app Help: 80 links lead to "read it in the SpaceMissionStudio folder", which installer users do not have | reproduced (link check) + code reading |
 | BLD-04 | Low | `install.sh` / `install.ps1` do not check the Python version; with any Python but 3.14 they fail late and leave a partial install | reproduced (Linux) |
 | BLD-05 | Low | Neither install script runs in CI; `install.ps1` has never run | code reading |
@@ -31,7 +31,7 @@ How each finding was confirmed: **reproduced** (run here, steps given),
 | BLD-13 | Low | `network.log` grows without bound | code reading |
 | BLD-14 | Low | `SpaceMissionStudio/AUDIT.md` is stale (release check of a "3.0.0" that never shipped) | code reading |
 
-No critical finding. Sections "Checked and found sound" and "Outside
+No critical finding. One high (BLD-01), one medium (BLD-03), twelve low. Sections "Checked and found sound" and "Outside
 this area" follow the findings.
 
 ## Findings
@@ -87,7 +87,7 @@ this area" follow the findings.
   5. Correct S-04 in `security_analysis.md`, and say in the manual which
      files of a batch are safe to receive.
 
-### BLD-02 (Medium): the documented from-source install is unpinned and gets versions no test has run
+### BLD-02 (Low): the documented from-source install is unpinned and gets versions CI does not test
 
 - **Where:** `README.md:29` (repository root) and `SpaceMissionStudio/README.md:32-36`,
   `docs/getting-started.md:118-128`, `docs/developer/README.md:24-27`.
@@ -103,7 +103,11 @@ this area" follow the findings.
   steps. The "Canary Build" workflow (`.github/workflows/canary.yml`)
   builds Basilisk with the newest packages; it does not run the
   SpaceMissionStudio tests, so no CI job runs the app with the versions
-  that this documented install gives. RESULT_OF_LATEST_RUN
+  that this documented install gives. I installed exactly that set in a
+  fresh Python 3.14 venv and ran the full suite: 7420 passed, 32
+  skipped, 0 failed (44 min 57 s). So nothing breaks today; the risk is
+  the next release of PySide6 or plotly, which nothing would catch before
+  a user does. Rated low for that reason.
 - **Why it matters:** a colleague who installs from source as the README
   says runs a GUI stack that no test has run, without a warning. A
   problem there looks like a bug in the app, and a result could differ
@@ -251,7 +255,9 @@ this area" follow the findings.
   | `run` template 22 | 3.6 s |
   | Main window shown (offscreen) | 3.3 s, 376 MB peak |
   | `import spacemissionstudio.gui.main_window` | 0.5 to 1.0 s |
-  REFERENCE_CASE_ROW
+  | SRS-P-09 reference case (1 day, every step recorded), `measure_performance.py --case day`, venv, machine idle | 6.0 s, 275.5 MiB peak (October record: 12.1 s, 255.6 MiB; limit 300 s) |
+  | SRS-R-02 one-year case | not run here (about 50 minutes in October) |
+  | Full test suite, `-n 4` | 50 min 28 s, while the `.deb` builds ran on the same machine |
 
 - **Proposed fix:** re-measure with `compliance/tools/measure_performance.py --write`
   in each release (or each minor release), and record the Python and app
@@ -354,7 +360,7 @@ this area" follow the findings.
   repository's Markdown under `SpaceMissionStudio/` resolves (the only
   broken ones are the bundled Help copies, BLD-03).
 - **Lint:** `ruff check spacemissionstudio tests scripts compliance/tools` passes.
-- **Full test suite:** FULL_SUITE_RESULT
+- **Full test suite:** 7420 passed, 32 skipped, 0 failed in 50 min 28 s (`pytest tests -q -n 4`, Python 3.14.8, the pinned packages, offscreen Qt, the support data, Earth orientation, Eros and ITU files fetched as CI does).
 
 ## Outside this area (for the other threads and the owner)
 
