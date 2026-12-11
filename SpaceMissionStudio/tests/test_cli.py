@@ -1083,18 +1083,39 @@ def test_lifetime_refuses_a_look_ahead_outside_one_hundred_years(capsys, years):
     assert "--max-years" in capsys.readouterr().err
 
 
-def test_validate_prints_the_plausibility_warnings(tmp_path, capsys):
-    """Audit L11: validate printed none of the GUI's plausibility checks; a
-    perigee below the ground is now a WARNING line (the status stays 0)."""
+def _save_low_orbit(path, eccentricity: float) -> None:
+    """A scenario whose one orbit has a semi-major axis of 6500 km."""
     from spacemissionstudio.schema import GravityConfig, OrbitIC, Scenario, SpacecraftConfig
 
-    path = tmp_path / "low.json"
     Scenario(name="low", epoch_utc="2025-06-01T00:00:00", gravity=GravityConfig(central_body="earth"),
              spacecraft=[SpacecraftConfig(name="sat-1", orbit=OrbitIC(
-                 type="classical_elements", semi_major_axis_km=6500.0, eccentricity=0.1, inclination_deg=51.6,
-                 raan_deg=0.0, arg_periapsis_deg=0.0, true_anomaly_deg=0.0))]).save(path)  # [km], [deg]
+                 type="classical_elements", semi_major_axis_km=6500.0, eccentricity=eccentricity,  # [km], [-]
+                 inclination_deg=51.6, raan_deg=0.0, arg_periapsis_deg=0.0,
+                 true_anomaly_deg=0.0))]).save(path)  # [deg]
+
+
+def test_validate_prints_the_plausibility_warnings(tmp_path, capsys):
+    """Audit L11: validate printed none of the GUI's plausibility checks; a
+    perigee that re-enters within an orbit is now a WARNING line (the
+    status stays 0). Until audit 2026-12 HF-01 this test used a perigee
+    below the ground, which is now an error (the next test)."""
+    path = tmp_path / "low.json"
+    _save_low_orbit(path, 0.01)  # perigee at about 57 km  # [-]
     assert cli.main(["validate", str(path)]) == 0
-    assert "WARNING:" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert out.startswith("OK:") and "WARNING: sat-1: perigee at" in out and "ERROR:" not in out
+
+
+def test_validate_fails_an_initial_state_that_cannot_be_flown(tmp_path, capsys):
+    """Audit 2026-12 HF-01: a perigee below the ground is an ERROR line, the
+    first line says CHECK FAILED, and the status is 5 (it was a WARNING
+    line after "OK:", status 0, so a script went on to run it)."""
+    path = tmp_path / "low.json"
+    _save_low_orbit(path, 0.1)  # perigee 528 km below the surface  # [-]
+    assert cli.main(["validate", str(path)]) == cli.EXIT_CHECK_FAILED == 5
+    out = capsys.readouterr().out
+    assert out.startswith("CHECK FAILED:")
+    assert "ERROR: sat-1: perigee is 528 km below Earth's surface" in out
 
 
 @pytest.mark.requires_basilisk
@@ -1773,3 +1794,20 @@ def test_a_run_writes_pipeline_json_and_logs_the_build_summary(tmp_path, capsys,
     assert summaries[0].getMessage() == pipeline_export.summary_line(record)
     assert "modules in 1 task(s), 1 spacecraft" in summaries[0].getMessage()
     assert "tasks: dynTask " in summaries[0].getMessage() and "modules: shared " in summaries[0].getMessage()
+
+
+@pytest.mark.requires_basilisk
+def test_a_run_whose_results_are_affected_exits_6(tmp_path, capsys):
+    """Audit 2026-12 HF-01: a run that re-entered at its start (a semi-major
+    axis of 550 km, an altitude typed in its place) exited 0, so a script
+    went on with its zeros. It now writes its files as before, says
+    RESULTS AFFECTED and exits 6 (ICD-02)."""
+    path = tmp_path / "s.json"
+    _save_low_orbit(path, 0.0)  # [-]
+    scenario = json.loads(path.read_text())
+    scenario["spacecraft"][0]["orbit"]["semi_major_axis_km"] = 550.0  # [km]
+    scenario["sim_settings"]["duration_days"] = 0.01  # [day]
+    path.write_text(json.dumps(scenario))
+    assert cli.main(["run", str(path), "--out-dir", str(tmp_path / "out")]) == cli.EXIT_RESULTS_AFFECTED == 6
+    assert "RESULTS AFFECTED: sat-1 re-entered" in capsys.readouterr().err
+    assert (tmp_path / "out" / "provenance.json").is_file()

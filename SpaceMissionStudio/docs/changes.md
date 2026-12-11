@@ -17,6 +17,22 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-11: the Run length of a run that stopped at its start (audit 2026-12 HF-01)
+
+**Only a run whose series have no sample changes: its Run length is now
+0 h instead of missing.** `engine.run_summary.summarize` dropped the Run
+length figure when no series had a sample, so Results › Overview showed
+zeros (passes, contact, eclipses) with no Run length, and they read as a
+result. A run that re-entered at t = 0 is such a run. The figure is now
+0 h, with "no series recorded a sample" as its source.
+
+- Outputs affected: the Run length card of Results › Overview, the
+  summary of Compare, and a Monte Carlo case's `run_length` outcome, only
+  for such a run (before: absent; after: 0.0 h).
+- Not affected: every run that recorded a sample, so every template and
+  the regression baseline (`tests/test_golden_outputs.py`) are unchanged.
+- Checked by `tests/gui/test_run_state.py::test_the_run_length_is_never_missing_and_says_when_a_run_stopped_early`.
+
 ## 2026-12-07: NASA MSFC's December 2026 prediction (SRelD K-55, decision SW-1)
 
 **Drag after CelesTrak's daily forecast changes: lifetimes most, runs

@@ -112,7 +112,7 @@ See SRS section 4 for the software overview.
 | ID | Requirement | SRS |
 |---|---|---|
 | ICD-01 | Scenario files are UTF-8 JSON with the fields of RD1. Files of an older `schema_version` are migrated on load. An unknown field is refused with an error naming it. | SRS-I-01 |
-| ICD-02 | The command-line interface is `spacemissionstudio <command> [arguments]`. Commands and arguments are those of RD5. The exit status is 0 on success, 1 on an input or validation error, 2 when a required component is missing or on a usage error, 3 when a run or analysis fails, 4 on an internal error, and 5 when the command ran and its check did not pass. Section 5.3.2 defines each exit status. | SRS-I-02 |
+| ICD-02 | The command-line interface is `spacemissionstudio <command> [arguments]`. Commands and arguments are those of RD5. The exit status is 0 on success, 1 on an input or validation error, 2 when a required component is missing or on a usage error, 3 when a run or analysis fails, 4 on an internal error, 5 when the command ran and its check did not pass, and 6 when a run ended but a finding makes its results invalid or partial. Section 5.3.2 defines each exit status. | SRS-I-02 |
 | ICD-03 | Each result series is one CSV file. The first column is `time_s`. Columns are named `<column>_<unit>`. A run writes a `provenance.json` alongside its results, and `run` also writes the scenario as run (`scenario_as_run.json`), how its numbers were computed (`trace.json`) and its modules and their connections (`pipeline.json`). | SRS-I-03 |
 | ICD-04 | CCSDS OPM, OMM and OEM are read and written in KVN per AD2. The items supported are those in RD3. | SRS-I-04 |
 | ICD-05 | Space weather is read from CelesTrak SW-All files (CSV or legacy text, RD4) and from NASA MSFC prediction tables. Files are validated for coverage before use. | SRS-I-05 |
@@ -324,7 +324,8 @@ status is one of these:
 | 2 | A required component is missing (Basilisk, or PySide6 and plotly for `gui`), or a usage error (argparse). |
 | 3 | A run or analysis fails. A Monte Carlo batch with a failed run is included. |
 | 4 | An internal error: a fault in SpaceMissionStudio itself. Its traceback is written to the log file. |
-| 5 | The command ran and its check did not pass. `fsw-status`: an export is not current. `sil --max-error`: a residual over the limit. `reproduce`: a series differs by more than `--rtol`. `monte-carlo`: a requirement with an allowed probability is not shown met, when no run failed; also with `--summarize`, which runs nothing. |
+| 5 | The command ran and its check did not pass. `fsw-status`: an export is not current. `sil --max-error`: a residual over the limit. `reproduce`: a series differs by more than `--rtol`. `monte-carlo`: a requirement with an allowed probability is not shown met, when no run failed; also with `--summarize`, which runs nothing. `validate`: an initial state cannot be flown (`orbit.inside_body`, `orbit.escape`, `orbit.perigee_below_surface`). |
+| 6 | `run` ended and wrote its files, but a finding makes its results invalid or partial (`run.reentry_stopped`, `run.reentry_after`, `run.small_body_impact`). It prints `RESULTS AFFECTED:` on standard error. |
 
 #### 5.3.3 Results (ICD-03)
 

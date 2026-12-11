@@ -64,6 +64,7 @@ from PySide6.QtWidgets import (
 
 from .. import history, output_provenance, scenario_files
 from ..engine import monte_carlo_results, run_store
+from ..engine.findings import level as warning_level, not_flyable, results_affected
 from ..engine.series_names import device_column_labels, featured_series
 from ..logging_setup import get_log_file_path
 from ..schema.command import runs_sequence, script_blocks
@@ -75,7 +76,7 @@ from .menu_bar import build_menu_bar
 from .breakout import BACK_TEXT, OPEN_TEXT, SHORTCUT as BREAKOUT_SHORTCUT, Breakouts
 from .app_shell import (DockTitleBar, NoScenarioState, RunProgressStrip, StatusBarItems, StatusChip,
                         SteadyToolButton, TopBar, source_of)
-from .feedback import StaleResultsBanner, bring_into_view, report, show_status, show_toast
+from .feedback import RunProblemsBanner, StaleResultsBanner, bring_into_view, report, show_status, show_toast
 from .icons import toolbar_icon
 from .data_panel_widget import NOT_READ, DataPanelWidget
 from .event_timeline_widget import EventTimelineWidget
@@ -214,7 +215,17 @@ def events_summary(result) -> str:
 
 
 def _join_finished_worker(worker) -> None:
-    """Waits out a previous run's QThread before its last reference is replaced.
+    """Waits out a previous run's QThread that has emitted its terminal
+    signal (see :func:`_retire_worker`); closing the window uses it for the
+    retired workers. Here the thread is at most microseconds from done, so
+    this never blocks noticeably."""
+    if worker is not None and worker.isRunning():
+        worker.wait()
+
+
+def _retire_worker(window, worker) -> None:
+    """Keep a previous run's QThread alive until it has returned, without
+    waiting for it on the GUI thread (audit 2026-12 UX-01).
 
     A worker emits its terminal signal (finished_ok/failed/cancelled) from
     INSIDE its own ``run()``, so the slot that re-enables Run can execute
@@ -222,11 +233,24 @@ def _join_finished_worker(worker) -> None:
     reference to a still-running QThread makes Qt abort the whole process
     ("QThread: Destroyed while thread is still running") -- found by
     looping the test suite, where exactly that race aborted ~1 run in 3.
-    Here the thread is at most microseconds from done, so this never
-    blocks noticeably.
+    Until 2.24 this called ``QThread.wait()``: when a second run started
+    while the first was still going (the stale banner's Re-run), the GUI
+    thread then waited for the whole first run. Now the window keeps the
+    reference in ``_retired_workers`` and drops it when the thread's own
+    ``finished`` signal comes.
     """
-    if worker is not None and worker.isRunning():
-        worker.wait()
+    if worker is None or not worker.isRunning():
+        return
+    retired = window._retired_workers
+    retired.append(worker)
+
+    def drop() -> None:
+        if worker in retired:
+            retired.remove(worker)
+
+    worker.finished.connect(drop)
+    if not worker.isRunning():  # it returned between the check and the connection
+        drop()
 
 
 class MainWindow(QMainWindow):
@@ -262,6 +286,8 @@ class MainWindow(QMainWindow):
         self._runs_since_open: set[int] = set()  # numbers of the runs kept since the scenario was opened
         self._extras_since_open: set[int] = set()  # id() of History's extra entries since then
         self._run_worker: RunWorker | None = None
+        self._retired_workers: list = []  # earlier runs' threads still returning (_retire_worker)
+        self._header_before_run: str | None = None  # the top bar's run text before a run (_show_run_going)
         self._live_feed: LiveFeed | None = None  # the run shown live in Results › 3D View (engine.live_view)
         self._mc_worker: MonteCarloWorker | None = None
         self._mc_archive_dir: Path | None = None  # where the running or last batch saves (on_run_monte_carlo)
@@ -333,6 +359,9 @@ class MainWindow(QMainWindow):
         # earlier version of the scenario (docs/ux-audit.md U-20).
         self.stale_results_banner = StaleResultsBanner()
         self.stale_results_banner.rerun_requested.connect(self.on_run)
+        # Under it: says when the run shown has a finding that makes its results invalid or partial (HF-01).
+        self.run_problems_banner = RunProblemsBanner()
+        self.run_problems_banner.problems_requested.connect(self._show_problems_panel)
         self._shown_run_sha256: str | None = None  # the scenario hash of the run the views show
 
         # The workspace (UI overhaul plan §5.1): a navigation rail of areas
@@ -367,6 +396,7 @@ class MainWindow(QMainWindow):
         self.plan_widget.operations_changed.connect(self.scenario_editor.set_operations)
         self.plan_widget.problems_changed.connect(self._on_plan_problems_changed)
         self.results_widget.run_warnings_changed.connect(self._on_plan_problems_changed)  # UI-37
+        self.results_widget.run_warnings_changed.connect(self._apply_stale_banner)  # the run problems banner (HF-01)
         self.plan_widget.monte_carlo_saved.connect(self._show_thermal_monte_carlo)
         self.plan_widget.set_scenario_provider(self.scenario_editor.to_scenario)
         self.plan_widget.template_requested.connect(self._open_template_named)  # its empty state (UI-22)
@@ -563,6 +593,7 @@ class MainWindow(QMainWindow):
         self.shell = Shell()
         self.areas = self.shell.stack
         self.shell.work_layout.insertWidget(0, self.stale_results_banner)
+        self.shell.work_layout.insertWidget(1, self.run_problems_banner)
         self.setCentralWidget(self.shell)
         # The menu bar and the top bar span the window above the panels
         # (UI audit UI-06): the window's menu widget holds both, so the
@@ -2687,6 +2718,8 @@ class MainWindow(QMainWindow):
 
     def _mark_clean(self) -> None:
         self._dirty = False
+        # What Undo and Redo compare with: back at it, nothing is unsaved (audit 2026-12 UX-10).
+        self._clean_state = self._editor_state()
         self._update_window_title()
         # Every path that reaches a clean state -- a real Save, New,
         # Open, or an explicit discard via _confirm_discard_unsaved --
@@ -2842,7 +2875,10 @@ class MainWindow(QMainWindow):
         if current is not None:
             self._history.replace_current(current)
         self._refresh_scenario_explainer()
-        self._mark_dirty()
+        if current is not None and current == getattr(self, "_clean_state", None):
+            self._mark_clean()  # undone back to the state saved or opened (audit 2026-12 UX-10)
+        else:
+            self._mark_dirty()
         self._update_undo_actions()
         self.statusBar().showMessage(message)
 
@@ -2863,14 +2899,53 @@ class MainWindow(QMainWindow):
         self._apply_stale_banner()
 
     def _apply_stale_banner(self, *_args) -> None:
-        """The banner shows while a run view (Results, Events, Compare) is,
-        not above the editor the change is being made in."""
-        run_views = (self.results_widget, self.mission_dashboard_widget, self.mission_output_widget,
-                     self.monte_carlo_results_widget, self.event_timeline_widget, self.compare_widget)
-        if getattr(self, "_stale_state", None) and hasattr(self, "shell") and self.current_view() in run_views:
+        """The stale-results banner (U-20) and the run-problems banner
+        (audit 2026-12 HF-01) show over every view of a run: the Results,
+        Timeline and Reports areas (audit 2026-12 HF-05; until 2.24 not over
+        Results › Overview, the 3D View, Model Analyses or Exports), not
+        above the editor the change is being made in. Neither shows while a
+        run goes: its views fill live from the scenario as it is now, and
+        Re-run would start a second run under it (UX-01, UX-05)."""
+        if not hasattr(self, "run_problems_banner"):
+            return  # still being built
+        showing = hasattr(self, "shell") and self._showing_run_views()
+        running = getattr(self, "_running", False)
+        if getattr(self, "_stale_state", None) and showing and not running:
             self.stale_results_banner.show_stale(scenario_valid=self._stale_state == "valid")
         else:
             self.stale_results_banner.hide()
+        if hasattr(self, "top_bar"):
+            self.top_bar.set_run_stale(bool(getattr(self, "_stale_state", None)) and not running)
+        name, affected = self._shown_run_problems() if showing and not running else ("", [])
+        if affected:
+            self.run_problems_banner.show_problems(name, affected)
+        else:
+            self.run_problems_banner.hide()
+
+    def _showing_run_views(self) -> bool:
+        """An area that shows a run is on screen: Results, Timeline or
+        Reports (or one of their views)."""
+        page = self.areas.currentWidget()
+        content = page.content if isinstance(page, AreaPage) else page
+        if content in (self.results_views, self.event_timeline_widget, self.reports_views):
+            return True
+        return self.current_view() in (self.results_widget, self.results_overview, self.mission_view_widget,
+                                       self.mission_dashboard_widget, self.mission_output_widget,
+                                       self.monte_carlo_results_widget, self.model_analyses_widget,
+                                       self.event_timeline_widget, self.compare_widget, self.exports_page)
+
+    def _shown_run_problems(self) -> tuple[str, list]:
+        """The run shown ("Run 4") and its findings that make its results
+        invalid or partial (engine.findings.results_affected)."""
+        rows = self.results_widget.run_warning_rows()  # (severity, text, shown, tip, the run's name)
+        affected = results_affected([row[1] for row in rows])
+        return (rows[0][4] if rows else ""), affected
+
+    def _show_problems_panel(self) -> None:
+        """The run-problems banner's Show problems: the Problems panel."""
+        self.problems_dock.show()
+        self.problems_dock.raise_()
+        self.problems_widget.setFocus()
 
     def _last_run_sha256(self) -> str | None:
         """The hash of the last run's scenario (output_provenance.scenario_sha256)."""
@@ -2888,6 +2963,7 @@ class MainWindow(QMainWindow):
         """Clear every view of the previous run, and the time cursor."""
         self.finish_run_end()
         self._shown_run_sha256 = None
+        self._stale_state = None  # else the next change of view showed the banner again (audit 2026-12 UX-05)
         self.stale_results_banner.hide()
         self.results_widget.set_result(None)
         self.results_overview.set_run(None)
@@ -2923,8 +2999,9 @@ class MainWindow(QMainWindow):
         took = f" in {_duration_text(self.last_run_seconds)}" if self.last_run_seconds is not None else ""
         _run_logger.info("Run %d %s%s: %s, %d series", record.number, "cancelled" if cancelled else "done", took,
                          record.scenario.get("name", ""), len(result.series))
-        for warning in getattr(result, "warnings", []) or []:
-            _run_logger.warning("Run %d: %s", record.number, warning)
+        for warning in getattr(result, "warnings", []) or []:  # a note is a known approximation (HF-12)
+            _run_logger.log(logging.INFO if warning_level(warning) == "note" else logging.WARNING,
+                            "Run %d: %s", record.number, warning)
         self._refresh_history()
 
     def _on_runs_loaded(self) -> None:
@@ -3052,6 +3129,7 @@ class MainWindow(QMainWindow):
             self._recall_archive_dir()  # this scenario's Monte Carlo archive folder (M5b)
         self._begin_scenario(None)  # a new scenario has no earlier runs
         self._clear_run_views()
+        self._forget_shown_run()
         self.plan_widget.clear()  # another scenario: its plan goes too
         self._mark_clean()
         self._set_scenario_open(True)
@@ -3154,6 +3232,7 @@ class MainWindow(QMainWindow):
         self._restore_project_layout()
         self._begin_scenario(scenario.name)  # its earlier runs are listed, and only its
         self._clear_run_views()
+        self._forget_shown_run()
         self.plan_widget.clear()  # another scenario: its plan goes too
         self._mark_clean()
         self._set_scenario_open(True)
@@ -3278,6 +3357,8 @@ class MainWindow(QMainWindow):
         losing track of it. One run at a time.
         """
         self._running = running
+        if hasattr(self, "stale_results_banner"):
+            self._apply_stale_banner()
         pipeline = getattr(self, "pipeline_view", None)
         if pipeline is not None:
             pipeline.hold(running)  # no build before a run while one is going (TR-R2-17)
@@ -3354,21 +3435,45 @@ class MainWindow(QMainWindow):
         self.run_chip.hide()  # the job beside it says the same, with its bar
         self.statusBar().showMessage(message)
 
+    def _show_run_going(self, run_name: str) -> None:
+        """The top bar says that ``run_name`` ("Run 4") is going, not the
+        state of the run before it (audit 2026-12 UX-05);
+        :meth:`_stop_busy` puts the run's end in its place."""
+        if self._header_before_run is None:
+            self._header_before_run = self.top_bar.last_run
+        self.top_bar.set_last_run(f"{run_name} running since {time.strftime('%H:%M %Z')}")
+
+    def _forget_shown_run(self) -> None:
+        """New or Open: the run state of the scenario before goes from the
+        chip and the top bar (audit 2026-12 UX-05: a new scenario said
+        "Run 6: done"). Not while a run goes: it keeps its own state."""
+        if getattr(self, "_running", False):
+            return
+        earlier = bool(self._listed_runs())  # an opened scenario's earlier runs are in Run › History
+        self.run_chip.set_state("idle", "No run shown" if earlier else "No run yet")
+        self._header_before_run = None
+        self.top_bar.set_last_run("no run shown" if earlier else "")
+
     def _stop_busy(self, message: str, chip_state: str = "idle", chip_text: str = "Ready",
                    run_name: str = "") -> None:
         """End the busy state; the chip shows ``chip_state``, the top bar the
         run's start time and length when it ran. ``run_name`` ("Run 2")
         names a run that is kept (U-22)."""
+        if self._header_before_run is not None:  # the "running" text goes, also when the job ends with no state
+            self.top_bar.set_last_run(self._header_before_run)
+            self._header_before_run = None
         self.last_run_seconds = None
         if self._run_started_s is not None:
             seconds = time.monotonic() - self._run_started_s
             self.last_run_seconds = seconds
-            if chip_state in ("done", "failed", "cancelled"):
-                chip_text = f"{chip_text} in {_duration_text(seconds)}" if chip_state == "done" else chip_text
+            if chip_state in ("done", "failed", "cancelled", "problems"):
+                chip_text = (f"{chip_text} in {_duration_text(seconds)}" if chip_state in ("done", "problems")
+                             else chip_text)
                 if run_name:
                     chip_text = f"{run_name}: {chip_text[0].lower()}{chip_text[1:]}"
+                state = "done with problems" if chip_state == "problems" else chip_state  # HF-01
                 self.top_bar.set_last_run(f"{run_name + ' at ' if run_name else 'last run '}"
-                                          f"{time.strftime('%H:%M %Z')}, {chip_state}, {_duration_text(seconds)}")
+                                          f"{time.strftime('%H:%M %Z')}, {state}, {_duration_text(seconds)}")
             self._run_started_s = None
         self.run_chip.set_state(chip_state, chip_text)
         self.run_chip.setVisible(self._scenario_open)  # the run state of no scenario says nothing (UI audit B8)
@@ -3455,6 +3560,29 @@ class MainWindow(QMainWindow):
         names = [sc.name for sc in scenario.spacecraft if exportable_reason(scenario, sc) is None]
         self.run_page.set_sil_spacecraft(names, self.flight_software_widget._folder_of)
 
+    def _confirm_not_flyable(self) -> bool:
+        """Ask "Run anyway?" when an initial state cannot be flown: below
+        the surface, inside the Earth, escaping (audit 2026-12 HF-01,
+        decision (b); engine.findings.NOT_FLYABLE_RULES). Such a run stops
+        at once or goes through the Earth, and its zeros look like a
+        result. The default answer is No. True: no such state, or the user
+        said Run anyway."""
+        problems = not_flyable([text for _severity, text in self.scenario_editor.problems])
+        if not problems:
+            return True
+        listed = "\n".join(f"- {problem}" for problem in problems[:5])
+        more = f"\n(and {len(problems) - 5} more)" if len(problems) > 5 else ""
+        answer = QMessageBox.question(
+            self, "Run anyway?",
+            f"This initial state cannot be flown:\n{listed}{more}\n\nA run stops at once or goes through the "
+            "Earth, and its results are not those of an orbit. Check the units (a semi-major axis is measured "
+            "from the Earth's centre, in km). Run anyway?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+        if answer != QMessageBox.StandardButton.Yes:
+            self.statusBar().showMessage("Run not started: the initial state cannot be flown.")
+            return False
+        return True
+
     def _confirm_script_blocks(self, blocks, bundle: bool = False) -> bool:
         """Ask before running ``script_block`` code (SRS-S-03): it is
         unrestricted Python from the scenario file. Shows all of each
@@ -3511,8 +3639,22 @@ class MainWindow(QMainWindow):
         if hasattr(self, "commands"):
             self.commands.refresh_tooltip("run.live_plot")
 
+    def _refuse_while_running(self) -> bool:
+        """True, with the reason said, while a run or another job is going:
+        Run's callers that stay enabled during a run (the stale banner's
+        Re-run, a palette entry, an empty state's button) start nothing then
+        (audit 2026-12 UX-01: a second run started under the first)."""
+        # _running: set by _start_busy, cleared by the run's terminal signal (its thread can still be returning
+        # then: _retire_worker); _run_going: a run's or a batch's thread is alive.
+        if getattr(self, "_running", False) and self._run_going():
+            self._report_run_problem(_RUN_GOING, level=logging.INFO)
+            return True
+        return False
+
     def on_run(self) -> None:
         """Run: start the selected mode (U-18)."""
+        if self._refuse_while_running():
+            return
         mode = self.run_mode
         if mode == "monte_carlo":
             self.on_run_monte_carlo()
@@ -3593,10 +3735,14 @@ class MainWindow(QMainWindow):
         self._refuse_case(message)
 
     def _launch_run(self, sil=None, case=None) -> None:
+        if self._refuse_while_running():
+            return
         try:
             scenario = self.scenario_editor.to_scenario()
         except ScenarioValidationError as exc:
             self._cannot_run(exc)
+            return
+        if case is None and not self._confirm_not_flyable():  # a Monte Carlo case is the batch's own (HF-01)
             return
         blocks = [] if sil is not None else script_blocks(scenario.mission_sequence)  # SIL leaves the sequence out
         if blocks and not self._confirm_script_blocks(blocks):
@@ -3617,6 +3763,7 @@ class MainWindow(QMainWindow):
         doing = (f" with {sil[0]}'s flight software in the loop..." if sil is not None
                  else f": Monte Carlo case {case[1]} again..." if case is not None else "...")
         self._start_busy(f"Running {scenario.name}{doing}", determinate=live)
+        self._show_run_going(f"Run {self.run_history.next_number}")
         # Always clear the PREVIOUS run's results before this one starts --
         # not just when live (a real gap: a non-live run, or a scenario
         # with a mission_sequence, used to leave whatever the last run
@@ -3645,7 +3792,7 @@ class MainWindow(QMainWindow):
         self.results_widget.set_featured_series(featured_series(scenario))
         self.results_widget.set_device_labels(device_column_labels(scenario))  # a wheel's name, not wheel_0
         self.results_widget.set_layout_key(scenario.name)  # the plot grid is kept per scenario (U-24)
-        _join_finished_worker(self._run_worker)
+        _retire_worker(self, self._run_worker)
         extra = {"sil": sil} if sil is not None else {}  # a plain run builds its worker exactly as before
         if case is not None:
             extra["case"] = case
@@ -3772,14 +3919,25 @@ class MainWindow(QMainWindow):
         self.scenario_explainer_widget.set_pipeline(getattr(result, "pipeline", None))
         self._refresh_scenario_explainer()
         number = self.run_history.next_number
-        self._stop_busy(f"Run {number} complete: {len(result.series)} result series.", "done", "Done",
-                        run_name=f"Run {number}")
+        # A run whose results a finding makes invalid or partial (a re-entry, a position below the surface)
+        # is "done with problems", never a green "done" (audit 2026-12 HF-01).
+        affected = results_affected(result.warnings)
+        if affected:
+            self._stop_busy(f"Run {number} done with problems: {affected[0]}", "problems", "Done with problems",
+                            run_name=f"Run {number}")
+        else:
+            self._stop_busy(f"Run {number} complete: {len(result.series)} result series.", "done", "Done",
+                            run_name=f"Run {number}")
         took = f" in {_duration_text(self.last_run_seconds)}" if self.last_run_seconds is not None else ""
         summary = events_summary(result)
         case = getattr(self, "_last_run_case", None)
         done = (f"Monte Carlo case {case[1]} ran again as Run {number}{took}" if case is not None
                 else f"Run {number} complete{took}")
-        show_toast(self, done + (f": {summary}" if summary else ""))
+        if affected:
+            show_toast(self, f"Run {number} done with problems{took}: {affected[0]}", kind="warning",
+                       duration_ms=10000)
+        else:
+            show_toast(self, done + (f": {summary}" if summary else ""))
 
         def failed(exc) -> None:  # the run itself DID succeed; never hide that behind a GUI bug
             _logger.exception("Run completed, but displaying its results failed")
@@ -3930,6 +4088,8 @@ class MainWindow(QMainWindow):
         self.show_view(self.scenario_editor.monte_carlo_page)
 
     def on_run_monte_carlo(self) -> None:
+        if self._refuse_while_running():
+            return
         try:
             scenario = self.scenario_editor.to_scenario()
         except ScenarioValidationError as exc:
@@ -3939,6 +4099,8 @@ class MainWindow(QMainWindow):
             self._report_run_problem("Monte Carlo is off for this scenario: enable Monte Carlo and add at least one "
                                      "dispersion on the Monte Carlo page, then Run.", level=logging.WARNING)
             self.show_view(self.scenario_editor.monte_carlo_page)
+            return
+        if not self._confirm_not_flyable():  # the nominal state cannot be flown (HF-01)
             return
 
         # Every run flies the Mission Sequence (as Run Simulation does), so
@@ -3969,7 +4131,8 @@ class MainWindow(QMainWindow):
             return
 
         self._start_busy(f"Monte Carlo: 0 of {scenario.monte_carlo.num_runs} cases done")
-        _join_finished_worker(self._mc_worker)
+        self._show_run_going("Monte Carlo")
+        _retire_worker(self, self._mc_worker)
         self._mc_archive_dir = archive_dir
         self._mc_total = scenario.monte_carlo.num_runs
         _run_logger.info("Monte Carlo batch started: %s, %d runs, saved in %s", scenario.name,
@@ -4106,6 +4269,8 @@ class MainWindow(QMainWindow):
             self.run_history.wait_loaded()
             self.run_history.wait_for_saves()  # a run ended just before must be on disk
             self.results_overview.wait_for_worker()
+            for worker in list(self._retired_workers):  # each has signalled its end: microseconds from done
+                _join_finished_worker(worker)
             self.mission_view_widget.pause()
             self.mission_view_widget.wait_for_worker()
             self.lifetime_widget.wait_for_worker()  # a few seconds at most; its thread must not be destroyed mid-run

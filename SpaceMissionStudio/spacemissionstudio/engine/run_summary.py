@@ -178,10 +178,14 @@ def summarize(result: ResultSet | None, events: list[event_model.Event] | None =
     window_orbits = registry.value_of_run("results.sma_window_orbits", result)  # [orbit]
     ends = [(float(s.time_s[-1]), name) for name, s in result.series.items() if s.time_s.size]
     end_s, end_name = max(ends) if ends else (None, "")  # [s]
+    end_source = f"last run: {end_name}, its last sample (the latest of every series)"
+    if end_s is None and result.series:
+        # Series with no sample: the run stopped at its start (a re-entry at t = 0). The card says 0 h
+        # rather than going, so the run's length is never missing (audit 2026-12 HF-01).
+        end_s, end_source = 0.0, "last run: no series recorded a sample (the run stopped at its start)"  # [s]
     add("", "run_length", "Run length", "h", None if end_s is None else end_s / _S_PER_H, 2,
         lambda v: _sum_trace("Run length", "T", v, "[h]", "T = t_end / 3600", [
-            _q("time of the run's last recorded sample", "t_end", end_s, "[s]",
-               f"last run: {end_name}, its last sample (the latest of every series)")],
+            _q("time of the run's last recorded sample", "t_end", end_s, "[s]", end_source)],
                equation_id="run_summary.run_length"))
     for sc in spacecraft:
         _summarize_spacecraft(result, events, sc, window_orbits, add)

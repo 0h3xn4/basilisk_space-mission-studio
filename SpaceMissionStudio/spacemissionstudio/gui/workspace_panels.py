@@ -45,7 +45,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication
                                QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
                                QSpinBox, QTabBar, QTableView, QTextEdit, QVBoxLayout, QWidget)
 
-from ..engine.findings import explanation_lines
+from ..engine.findings import explanation_lines, level as warning_level
 from ..schema.fields import FieldAt, field_at, used_by
 from . import units
 from .feedback import row_label
@@ -379,8 +379,12 @@ def _shown_name(widget: QWidget) -> str:
 # -- Problems -----------------------------------------------------------------
 
 PROBLEM_COLUMNS = ("Severity", "ID", "Object", "Message")
+# severity -> (word, icon, ink, rank): errors first, then results affected, warnings and notes (audit 2026-12
+# HF-12: three levels of warning, engine.findings.level).
 _SEVERITY = {"error": ("Error", "octagon-alert", "status.critical.text", 0),
-             "warning": ("Warning", "triangle-alert", "status.caution.text", 1)}
+             "results": ("Results affected", "circle-alert", "status.serious.text", 1),
+             "warning": ("Warning", "triangle-alert", "status.caution.text", 2),
+             "note": ("Note", "info", "text.secondary", 3)}
 _AREA_OBJECT = {SCENARIO: "Scenario", PROPAGATION: "Propagation setup", MISSION_SEQUENCE: "Mission sequence",
                 JSON_VIEW: "JSON"}
 
@@ -391,7 +395,7 @@ class Problem:
     says where it is fixed), ``shown`` the message in the user's terms;
     ``field`` (the ID column) and ``obj`` come from where it is fixed."""
 
-    severity: str  # "error" or "warning"
+    severity: str  # "error", "results", "warning" or "note" (_SEVERITY)
     text: str
     shown: str
     field: str
@@ -455,7 +459,7 @@ class ProblemsModel(QAbstractTableModel):
         if not index.isValid():
             return None
         problem, column = self.rows[index.row()], index.column()
-        word, icon_name, tone, rank = _SEVERITY.get(problem.severity, ("Note", "info", "text.primary", 2))
+        word, icon_name, tone, rank = _SEVERITY.get(problem.severity, _SEVERITY["note"])
         if role == Qt.ItemDataRole.DisplayRole:
             return (word, problem.field, problem.obj, problem.shown)[column]
         if role == Qt.ItemDataRole.DecorationRole and column == 0:
@@ -581,10 +585,14 @@ class ProblemsWidget(QWidget):
         text)`` or ``(severity, text, shown text, tooltip, object)``,
         severity "error" or "warning". ``text`` is the message as raised,
         which says where it is fixed; the table shows the shown text.
-        ``spacecraft`` and ``stations`` name the objects a message can be about."""
+        ``spacecraft`` and ``stations`` name the objects a message can be about.
+        A warning takes its level from its rule (``engine.findings.level``):
+        results affected, warning or note. The counts leave the notes out
+        (audit 2026-12 HF-12)."""
         self.problems = [(problem[0], problem[1]) for problem in problems]
-        rows = [problem_row(problem[0], problem[1], problem[2] if len(problem) > 2 else problem[1],
-                            spacecraft, stations, *problem[3:5]) for problem in problems]
+        rows = [problem_row(warning_level(problem[1]) if problem[0] == "warning" else problem[0], problem[1],
+                            problem[2] if len(problem) > 2 else problem[1], spacecraft, stations, *problem[3:5])
+                for problem in problems]
         self.model.set_rows(rows)
         if rows:
             self.table.resizeColumnToContents(0)
@@ -594,8 +602,9 @@ class ProblemsWidget(QWidget):
         self.empty_label.setVisible(not rows)
         self.table.setVisible(bool(rows))
         errors = sum(1 for problem in rows if problem.severity == "error")
-        self.count_changed.emit(len(rows))
-        self.counts_changed.emit(errors, len(rows) - errors)
+        warnings = sum(1 for problem in rows if problem.severity in ("results", "warning"))
+        self.count_changed.emit(errors + warnings)
+        self.counts_changed.emit(errors, warnings)
 
 
 _MODEL_MARK = "3D model"  # in every 3D model problem (engine.scenario_checks)

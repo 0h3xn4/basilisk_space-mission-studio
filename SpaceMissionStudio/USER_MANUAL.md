@@ -1128,10 +1128,35 @@ the same list, and `run --out-dir` writes it as `pipeline.json`
 ### When the scenario changed after a run
 
 If you change the scenario after a run, a yellow banner shows above
-**Results** and the **Timeline**. It says that the results are from an
-earlier version of the scenario. The banner has **Re-run**. It goes away if you
+every view of the run: **Results** (with **Overview** and the **3D
+View**), the **Timeline** and **Reports**. It says that the results are
+from an earlier version of the scenario, and the top bar adds "older
+than the scenario" to the run. The banner has **Re-run**. It goes away if you
 undo back to the scenario that ran. While the scenario has a problem,
-the banner says so, and **Re-run** waits until you fix it.
+the banner says so, and **Re-run** waits until you fix it. While a run
+goes, the banner does not show: the views fill from the run that goes,
+and **Run** starts nothing until it ends.
+
+### A run that is done with problems
+
+Some findings make the results of a run invalid or partial: a
+spacecraft re-entered (the run stopped there, or its results after that
+time are not physical), or it hit a small body. Such a run is **done
+with problems**, not **done**:
+
+- the status chip, the top bar and **Run › History** say "Done with
+  problems", with an icon and an orange colour;
+- an orange banner above every view of the run names the finding, and
+  **Show problems** opens the **Problems** panel;
+- **Results › Overview** always has the **Run length** card. When the
+  run stopped before the end of its duration, the card says "Stopped at
+  0.00 of 24.00 h", for example.
+
+Before a run starts, **Run** asks **Run anyway?** when an initial state
+cannot be flown: a perigee below the surface, a position inside the
+Earth, or a velocity that escapes. This is often a unit slip, for
+example an altitude typed as the semi-major axis. Click **No** to fix
+it first.
 
 ### The warnings of a run
 
@@ -1535,7 +1560,16 @@ columns:
 | **Object** | The scenario, the propagation setup, a spacecraft or ground station, the mission sequence, or the run that gave a run warning |
 | **Message** | The problem |
 
-Errors come first. The warnings stay in the list while there is an
+Errors come first. A warning has one of three levels, in this order:
+
+| Level | What it means |
+|---|---|
+| **Results affected** | The results of the run are invalid or partial, or a run from this initial state will be (see [A run that is done with problems](#a-run-that-is-done-with-problems)) |
+| **Warning** | Something to check |
+| **Note** | A known approximation that every run of its kind has: no Earth orientation data from the IERS, predicted Earth orientation, a forecast or prediction of the space weather. Reference data (in the status bar) downloads the IERS files |
+
+The counts in the status bar and the top bar leave the notes out. The
+warnings stay in the list while there is an
 error. Click the heading of a column to sort by it. `Ctrl+C` copies
 the selected rows.
 

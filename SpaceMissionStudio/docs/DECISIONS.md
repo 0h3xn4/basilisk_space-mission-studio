@@ -10928,3 +10928,48 @@ The owner found Help › User Manual hard to read and badly structured
   `tokens.CONTRAST_PAIRS` (`manual_style.PAIRS`).
 - **Two Lucide icons** (`arrow-left`, `arrow-right`) from the recorded
   `lucide-static` 1.52.0 package, for Back and Forward.
+
+## Run state and runs whose results are not valid (audit 2026-12, fix thread F1, 2026-12-11)
+
+The December 2026 audit (`docs/audit/2026-12/AUDIT.md`) found that a run
+that re-entered at its start showed a green "done" and `run` exited 0
+(HF-01), that Re-run during a run froze the window (UX-01), and that the
+stale banner and the run state were missing or wrong in several places
+(HF-05, UX-05, UX-10). The owner approved the recommendations of HF-01,
+HF-05 and HF-12 (2026-12-11).
+
+- **"Results affected" is a property of a finding's rule**
+  (`engine.findings.RESULTS_AFFECTED_RULES`: `run.reentry_stopped`,
+  `run.reentry_after`, `run.small_body_impact`), not a new field on a
+  run. **Why:** saved runs keep each warning's rule
+  (`run_store.warning_rules`), so earlier runs get the right state with
+  no file format change.
+- **A distinct exit status 6 for `run`** when such a finding is there;
+  the files are written as before. **Why:** a script must be able to
+  stop; 3 means that no results were written, and 5 that a check of the
+  command failed (owner, HF-01 decision (a)).
+- **`validate` exits 5 for an initial state that cannot be flown**
+  (`engine.findings.NOT_FLYABLE_RULES`), and the GUI asks **Run
+  anyway?**, default No. `run` still runs it. **Why:** owner, HF-01
+  decision (b): ask, do not block.
+- **Three levels of warning in the window** (`engine.findings.level`):
+  Results affected, Warning, Note (`NOTE_RULES`: no or predicted IERS
+  data, a forecast or prediction of the space weather). The counts leave
+  the notes out; the Log writes a note at INFO. Files and the command
+  line keep every finding, with no level. **Why:** owner, HF-12: four
+  routine warnings on every run made the count meaningless.
+- **The Run length card is never dropped:** a run whose series have no
+  sample shows 0 h, and the card says "Stopped at X of Y h" when the run
+  ended more than 1 % and one sample before its duration (not with a
+  mission sequence, whose length is its own). **Why:** HF-01; the slack
+  is the last sample's distance from the end.
+- **The stale and run-problems banners cover whole areas** (Results,
+  Timeline, Reports), not a list of views. **Why:** HF-05; a new view in
+  these areas gets the banner without a change here.
+- **Re-run during a run starts nothing,** and an earlier run's thread is
+  kept until it returns instead of `QThread.wait()` on the GUI thread
+  (`_retire_worker`). **Why:** UX-01; the wait froze the window for the
+  whole first run.
+- **Deferred:** HF-05 (b), `scenario_matches_editor` in an export's
+  provenance, goes with fix thread F5, which owns
+  `output_provenance.py` and the export code.
