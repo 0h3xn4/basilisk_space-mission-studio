@@ -349,12 +349,14 @@ No finding is rated critical. The one high finding needs the user to choose
 
 ## Tests run
 
-- Non-GUI suite (`pytest tests --ignore=tests/gui -n 4`): see the thread
-  report for the final figures. The first run in a fresh container gave
-  296 failed and 13 errors, all from support data that was not yet
-  downloaded ("support-data file de430.bsp is not installed ... does not
-  download during a run"); the failed files were run again after
-  `spacemissionstudio kernels-status` had fetched the data.
+- Non-GUI suite (`pytest tests --ignore=tests/gui -n 4`): the first run
+  in a fresh container gave 4393 passed, 52 skipped, 296 failed and 13
+  errors, all from support data that was not yet downloaded
+  ("support-data file de430.bsp is not installed ... does not download
+  during a run"). After `spacemissionstudio kernels-status` had fetched
+  the data, the 44 test files with a failure were run again: **990
+  passed, 3 skipped, 0 failed**. So the existing tests pass; none of
+  them catches SIM-01 to SIM-13.
 - The GUI suite was not run in this thread.
 
 ## Noticed outside this area
