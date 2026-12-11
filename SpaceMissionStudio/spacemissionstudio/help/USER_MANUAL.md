@@ -443,6 +443,7 @@ these tabs:
 | **Design Checks** | The checks of the 3D model ([Analyses built on the 3D model](#analyses-built-on-the-3d-model)) |
 | **Thermal** | The thermal analysis ([Thermal analysis](#thermal-analysis)) |
 | **Plan** | The operations plan ([Operations planning](#operations-planning)) |
+| **Pipeline** | The Basilisk modules that the scenario builds, in the order that they run ([The pipeline of a run](#the-pipeline-of-a-run)) |
 | **History** | Every run, with its status, mode, start, duration and if it is saved ([The run history](#the-run-history)) |
 | **Log** | What the app logged in this session ([The Log](#the-log)) |
 
@@ -1102,8 +1103,27 @@ where the app saved it.
 - The text is in a fixed-width font.
 - You can filter it by level and by text, and **Copy** copies it.
 - A failed run opens the **Log** at its warnings and errors.
+- At the start of each run, one line gives the build summary: the
+  numbers of modules, tasks, spacecraft, flight software modules and
+  connections ([The pipeline of a run](#the-pipeline-of-a-run)).
 - The progress of a run is in the status bar, not in the **Log**.
 - The log file (**Open log file**) keeps all lines.
+
+### The pipeline of a run
+
+**Pipeline** (in the **Run** area) lists the Basilisk modules that the
+scenario builds, in the order that they run. The command palette has
+it as **Go to › Run › Pipeline**.
+
+- **Before a run**, the page builds the scenario without a run, in the
+  background, while the page shows. This takes a few seconds.
+  **Cancel** stops it. After each change, the page builds again.
+- **After a run**, the page shows the modules of that run.
+- A line under the bar says which of the two the page shows.
+
+The page does not change the run. `spacemissionstudio pipeline` prints
+the same list, and `run --out-dir` writes it as `pipeline.json`
+([Read the pipeline](#read-the-pipeline)).
 
 ### When the scenario changed after a run
 
@@ -1468,6 +1488,28 @@ the top of **Results** and the **Timeline** clears it (`Alt+Backspace`,
 or `Esc` in the **Timeline**). It is on only while a cursor is set. A
 saved PNG or SVG includes the line if it shows.
 
+### Read the pipeline
+
+**Run › Pipeline** shows the modules of the scenario as a table or as
+a graph ([The pipeline of a run](#the-pipeline-of-a-run)).
+
+- **Table:** one row for each module, with its spacecraft, class, tag,
+  task, rate and priority. Click a header to sort. **Filter** keeps the
+  modules that match its text.
+- **Graph:** one lane for each spacecraft and task, with arrows for the
+  messages between modules. `Ctrl` and the mouse wheel zoom, and
+  `Ctrl+0` shows the whole graph. Above 300 modules, the graph shows
+  one spacecraft at a time; the table lists every module.
+- **The module inspector:** click a module. It shows the facts of the
+  module, its messages and **Open model page**. **Parameters as built**
+  lists each setting with its value, unit and source: a scenario field,
+  a parameter, an engine default or a Basilisk default.
+
+A Monte Carlo case and a run over 100 days keep no build journal, so
+their modules have no parameters as built. The how-to
+[See the pipeline](docs/user-manual/see-the-pipeline.md) gives each
+step.
+
 ### The plot area stays blank
 
 **The plot area of Results stays blank after a run.** The plots use an
@@ -1680,7 +1722,9 @@ to** on a run picks it on the **Runs** tab, ready for **Run This Case**.
 The tiles of **Scenario › Overview** have their traces too.
 
 For a field of the scenario, the **Inspector** shows its unit, default,
-allowed values, help and where its value came from.
+allowed values, help and where its value came from. Its **Used by**
+table names the module attributes that the field sets
+([See the pipeline](docs/user-manual/see-the-pipeline.md#see-which-modules-use-a-field)).
 **Reports › Exports › Calculation report...** writes the traces of the
 whole run as a Markdown file and an HTML file. The how-to
 [Trace a number](docs/user-manual/trace-a-number.md) gives each step,
