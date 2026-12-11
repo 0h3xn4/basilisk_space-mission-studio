@@ -161,7 +161,7 @@ mission needs, and nothing more. 23 is a complete small satellite.
 4. Run, and look at the result.
 5. Do steps 3 and 4 again for each change.
 
-The User Manual, section 6, shows this step by step. Templates 01 to 18
+The User Manual, chapter 5, shows this step by step. Templates 01 to 18
 show one idea each, with nothing more. To combine ideas, start from the
 nearest template and add the next idea from another template.
 

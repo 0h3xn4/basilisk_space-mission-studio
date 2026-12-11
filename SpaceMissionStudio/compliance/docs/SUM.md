@@ -45,7 +45,7 @@ not.
 
 ## 3 Terms, definitions and abbreviated terms (H.2.1<3>)
 
-UM section 12 (glossary) and the SRS terms. This manual also uses these
+UM chapter 17 (glossary) and the SRS terms. This manual also uses these
 abbreviated terms:
 
 | Term | Meaning |
@@ -70,7 +70,7 @@ abbreviated terms:
 
 ## 5 Purpose of the software (H.2.1<5>)
 
-UM section 1.
+UM chapter 1.
 
 The tool lets a mission analyst do the following without writing code:
 - define spacecraft, orbits, ground stations and a mission sequence;
@@ -113,7 +113,7 @@ The tool lets a mission analyst do the following without writing code:
 
 ### 7.1 Software application (H.2.1<7.1>)
 
-- Install with the `.deb` (Linux) or the `.exe` (Windows) (UM section 2;
+- Install with the `.deb` (Linux) or the `.exe` (Windows) (UM chapter 2;
   AD4), the install scripts, or from source with `pip` (GS sections 3 to 5).
 - The installer needs the internet once, to fetch Basilisk and the
   reference data.
@@ -126,7 +126,7 @@ The tool lets a mission analyst do the following without writing code:
     recorded at the default interval used 452 MB (HISTORY.md).
   - Disk: the audit's environment, with Basilisk and the development
     tools, took 1.4 GB. Basilisk's kernels and other reference data
-    take about 117 MB (UM section 11), and the tool's data cache 42 MB.
+    take about 117 MB (UM chapter 6), and the tool's data cache 42 MB.
   - A display for the GUI.
 - **No FPGAs and no communications equipment.**
 
@@ -140,7 +140,7 @@ The tool lets a mission analyst do the following without writing code:
 
 ### 7.4 Software organization and overview of operation (H.2.1<7.4>)
 
-- **Window layout:** UM section 3 (since 1.3.0, the UI overhaul,
+- **Window layout:** UM chapter 4 (since 1.3.0, the UI overhaul,
   `docs/ui/BEFORE_AFTER.md`):
   - a navigation rail with the areas of the table below;
   - since 2.8.0, a menu bar (File, Edit, View, Go, Run, Tools, Help)
@@ -167,7 +167,7 @@ The tool lets a mission analyst do the following without writing code:
     (`Esc`) is enabled. Cancelling a Monte Carlo batch keeps the runs
     already finished.
   - **Degraded:**
-    - without Basilisk, you can edit but not run (UM section 11);
+    - without Basilisk, you can edit but not run (UM chapter 6);
     - without the Earth orientation files, runs are less accurate and
       say so;
     - without network access, everything works except downloads.
@@ -193,7 +193,7 @@ site. It has no schedule, operational profile or site personnel.
 
 ### 9.2 Installation procedures (H.2.1<9.2>)
 
-- **Installers:** UM section 2; AD4.
+- **Installers:** UM chapter 2; AD4.
   - No account or password is needed.
   - Installing the `.deb` needs administrator rights (apt). The Windows
     installer needs the rights its wizard asks for.
@@ -211,7 +211,7 @@ site. It has no schedule, operational profile or site personnel.
 
 ### 9.3 Getting started (H.2.1<9.3>)
 
-UM section 4 ("Your first simulation, in five minutes"); GS sections 6
+UM chapter 3 ("Your first simulation"); GS sections 6
 and 7 (checking the installation, a first run in the GUI, the CLI and
 Python).
 
@@ -230,15 +230,18 @@ operating-system rights. See 9.9.
 
 ### 9.5 Normal operations (H.2.1<9.5>)
 
-| Task | UM section |
+| Task | UM chapter |
 |---|---|
-| Choose a template, tweak it | 4, 5 |
-| Edit a scenario | 6 (each field has a tooltip with its meaning and unit; **Form · JSON** edits the file's text, with completion, each key's help, problems marked in place, rename and quick fixes) |
+| Choose a template, tweak it | 3 |
+| Edit a scenario | 5 and 12 (each field has a tooltip with its meaning and unit; **Form · JSON** edits the file's text, with completion, each key's help, problems marked in place, rename and quick fixes) |
+| Run, cancel, long runs, the run history | 6 |
 | Read the results; plots, epoch and elapsed time | 7 |
-| Save and open | 8 |
-| 3D view (Results › 3D View) | 9 |
-| Monte Carlo | 10 |
-| Lifetime, budgets, launch delays, altitude trade, long runs | 11 |
+| Check a scenario; trace a number | 8 |
+| Save and open | 9 |
+| 3D view (Results › 3D View) | 10 |
+| Monte Carlo | 11 |
+| Formations, navigation, data, operations planning, the 3D model, thermal, flight software | 13 to 16 |
+| Lifetime, budgets, launch delays, altitude trade | 15 |
 | CLI | HT (`command-line.md`); AD1 (`ICD_cli.md`) |
 | CCSDS import and export | HT (`orbit-files.md`); AD1 (ICD 5.3.4); `ccsds-import`, `ccsds-export`, `run --oem` |
 | IDM-CIC model import | HT (`idm-cic.md`); AD1 (ICD 5.3.12); `idm-info`, `idm-import` |
@@ -318,19 +321,20 @@ application. It is reported as follows:
 - Validation messages name the field.
 - Explain (**Scenario › Overview**) summarises what the scenario models.
 - `spacemissionstudio <command> --help` lists the arguments.
-- UM section 11 answers common questions.
+- UM chapter 6 ("When a run cannot start") and chapter 7 ("The plot area
+  stays blank") answer common problems.
 
 ### 10.3 Screen definitions and formats (H.2.1<10.3>)
 
 - The window opens at 1400 × 850 and is resizable; the pages and panels
   scroll.
 - No minimum screen size has been specified or tested.
-- Screen layout: UM section 3, with screenshots in `docs/images/`.
+- Screen layout: UM chapter 4, with screenshots in `docs/images/`.
 
 ### 10.4 Commands and operations (H.2.1<10.4>)
 
 The CLI command language is in AD1 (`ICD_cli.md`, generated from the CLI
-itself). The mission-sequence commands are in UM section 6 and HT
+itself). The mission-sequence commands are in UM chapter 12 and HT
 (`mission-sequence.md`):
 - `propagate`, `maneuver`, `lambert_transfer`, `assignment`, `report`;
 - `if`, `while`, whose conditions use the subset of 9.9;
@@ -343,7 +347,7 @@ itself). The mission-sequence commands are in UM section 6 and HT
 | `INVALID: ... <field> ...` / a red field | A value is out of range or inconsistent | Correct the named field |
 | `malformed scenario structure (<where>: unexpected field 'x', ...)` | The file has a field this version does not know | Remove the field, or use the version that wrote it |
 | `malformed scenario structure (<where> must be a list ([...]) / an object ({...}), not ...)` or `(<where>: missing field 'x')` | A part of the file has the wrong shape, or lacks a field it needs; `<where>` is its place, for example `spacecraft[0].sensors` | Correct that part, comparing with a template or a file the app saved |
-| `Basilisk is not installed/built` | No simulation engine (exit code 2) | Install Basilisk 2.12.0 (UM section 2) |
+| `Basilisk is not installed/built` | No simulation engine (exit code 2) | Install Basilisk 2.12.0 (UM chapter 2) |
 | `Basilisk <v> ... results are not covered by its verification` | A Basilisk version other than 2.12.0 | Install 2.12.0, or accept unverified results |
 | `Earth orientation: IAU rotation model, no IERS data installed` / `~160 m/day position error` | No IERS-based Earth files | `spacemissionstudio earth-orientation --fetch` |
 | `no real space-weather data for <day>` | The run's dates are outside the data | Shorten the run, or fetch newer data |
@@ -369,18 +373,18 @@ this SUM.
 
 ### 11.1 Introduction (H.2.1<11.1>)
 
-The UM combines a tutorial (sections 3 to 5) with reference material
-(sections 6 to 12) for novices and experts.
+The UM combines the tasks (chapters 1 to 11) with reference material
+(chapters 12 to 17) for novices and experts.
 
 ### 11.2 Getting started (H.2.1<11.2>)
 
-UM section 1, "What is SpaceMissionStudio?", with "How the pieces fit
-together": the parts of a scenario and where each is edited.
+UM chapter 1, "What is SpaceMissionStudio?", with "The parts of a
+scenario": the parts of a scenario and where each is edited.
 
 ### 11.3 Using the software on a typical task (H.2.1<11.3>)
 
-UM section 4, with screenshots: load a template, run it, read the results.
-UM section 6, "Building your own scenario, step by step", builds one from
+UM chapter 3, with screenshots: load a template, run it, read the results.
+UM chapter 5, "Building your own scenario, step by step", builds one from
 an empty scenario; templates 22 and 23 are ready-made starting points.
 
 ## 12 Analytical index (H.2.1<12>)
