@@ -107,9 +107,9 @@ Each command takes `--out FILE.json`: the budget, or each case of a
 sweep or a trade, with its provenance. `--explain` prints how each
 number of the budget was computed.
 
-**More detail:** User Manual section 11,
-[Common questions and problems](../../USER_MANUAL.md#11-common-questions-and-problems)
-(the lifetime and budget entries).
+**More detail:** User Manual chapter 15,
+[The delta-V and propellant budget](../../USER_MANUAL.md#the-delta-v-and-propellant-budget)
+and [The orbital lifetime](../../USER_MANUAL.md#the-orbital-lifetime).
 
 ---
 

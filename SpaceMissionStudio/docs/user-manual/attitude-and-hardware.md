@@ -135,7 +135,7 @@ error turns it more than an attitude error of the same size.
 | 41 | Velocity pointing, a magnetometer and navigation errors |
 | 47 | Sensor faults |
 
-**More detail:** User Manual section 6,
+**More detail:** User Manual chapter 12,
 [Navigation error](../../USER_MANUAL.md#navigation-error) and
 [Flexible solar arrays](../../USER_MANUAL.md#flexible-solar-arrays).
 

@@ -311,8 +311,8 @@ minutes in our clean-install tests.
 | **37** | The satellite of 25 for half a day: 30 runs with a batch seed and two requirements. One requirement is met (its 90 % bound is under the allowed probability). The other shows its estimate and bound. The **Sensitivity** tab finds that the drag coefficient drives the decay | About a minute in one process |
 | **44** | Draws the other five quantities for a microsatellite on wheels in Sun pointing: the start attitude, the body rate, the inertia, the SRP coefficient and the density scale. In 12 runs, the density scale alone sets the orbit. **Run This Case** shows that each case turns onto the Sun within 5 minutes | About half a minute |
 
-**More detail:** User Manual section 10,
-[Monte Carlo](../../USER_MANUAL.md#10-monte-carlo-running-many-variations-at-once).
+**More detail:** User Manual chapter 11,
+[Monte Carlo](../../USER_MANUAL.md#11-monte-carlo-running-many-variations-at-once).
 
 ---
 

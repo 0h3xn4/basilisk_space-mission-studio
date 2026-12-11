@@ -331,7 +331,7 @@ class LifetimeWidget(QWidget):
         self.chart = AltitudeChart()
         results.addWidget(self.chart, 1)
         hint = QLabel("Orbit-averaged drag with the scenario's atmosphere and space weather. "
-                      "See User Manual Sec. 11 and 12.")
+                      "See User Manual, chapters 15 and 17.")
         hint.setWordWrap(True)
         set_role(hint, role="caption")
         results.addWidget(hint)

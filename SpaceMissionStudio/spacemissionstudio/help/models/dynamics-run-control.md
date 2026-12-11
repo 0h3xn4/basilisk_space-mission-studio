@@ -11,8 +11,8 @@ runs:
 **Code:** `spacemissionstudio/engine/service.py`, `engine/results.py`,
 `engine/shadows.py`.
 
-**How to set the integrator and the step:** the User Manual, section 6
-(the **Scenario** area), **Environment**.
+**How to set the integrator and the step:** the User Manual, chapter 12
+(the scenario pages), **Environment**.
 
 The models themselves are Basilisk's: gravity, drag, solar radiation
 pressure, third bodies and the rest. The transparency audit's Appendix A

@@ -165,7 +165,7 @@ class RunWorker(QThread):
         except ImportError as exc:
             self.failed.emit(
                 f"Basilisk is not installed/built ({exc}) – cannot run a simulation until it is. "
-                'See the user manual, section 2, "Installing it".'
+                'See the user manual, chapter 2, "Install it".'
             )
             return
         case_record = None
@@ -307,7 +307,7 @@ class MonteCarloWorker(QThread):
         except ImportError as exc:
             self.failed.emit(
                 f"Basilisk is not installed/built ({exc}) – cannot run Monte Carlo until it is. "
-                'See the user manual, section 2, "Installing it".'
+                'See the user manual, chapter 2, "Install it".'
             )
             return
         try:

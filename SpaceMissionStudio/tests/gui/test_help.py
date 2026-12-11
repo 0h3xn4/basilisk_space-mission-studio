@@ -480,3 +480,30 @@ def test_help_pdf_documents_opens_the_installed_folder_or_says_why_it_is_off(qtb
     assert window.on_pdf_documents() is True
     assert action.isEnabled() and pdf_documents.NOT_INSTALLED not in action.toolTip()
     assert [Path(url.toLocalFile()) for url in opened] == [folder]
+
+
+def test_a_long_contents_title_wraps_instead_of_an_ellipsis(qtbot):
+    """A chapter title wider than the contents pane takes a taller row
+    (a second line) than a short one; none ends in "..."."""
+    dialog = _shown(qtbot)
+    contents = dialog.contents
+    metrics = contents.fontMetrics()
+    width = contents.viewport().width()  # [px]
+    items = [contents.topLevelItem(row) for row in range(contents.topLevelItemCount())]
+    long = next(item for item in items if metrics.horizontalAdvance(item.text(0)) > width)
+    short = min(items, key=lambda item: metrics.horizontalAdvance(item.text(0)))
+    assert contents.visualItemRect(long).height() > contents.visualItemRect(short).height()
+
+
+def test_the_capture_script_shows_headings_of_the_manual(qtbot):
+    """scripts/capture_help_window.py opens a chapter and a heading that
+    exist in the manual."""
+    import importlib.util
+
+    path = Path(__file__).resolve().parents[2] / "scripts" / "capture_help_window.py"
+    spec = importlib.util.spec_from_file_location("capture_help_window", path)
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    dialog = _shown(qtbot)
+    assert dialog.show_section(script.CHAPTER)
+    assert dialog.show_section(script.IMAGE_HEADING)

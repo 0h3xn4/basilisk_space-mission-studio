@@ -815,7 +815,7 @@ class SpacecraftEditorDialog(QDialog):
                                "and act on the body. Needs full-attitude mode and an rkf45/rkf78 integrator.")
         array_layout = QVBoxLayout(array_group)
         array_hint = QLabel("Optional: slews and torques make them flex, and with a power budget each generates "
-                            "power facing its own cell-side normal. See User Manual Sec. 6.")
+                            "power facing its own cell-side normal. See User Manual, chapter 12.")
         array_hint.setWordWrap(True)
         array_layout.addWidget(array_hint)
         self.solar_array_table = SolarArrayTableWidget()
@@ -1922,7 +1922,7 @@ class SpacecraftEditorDialog(QDialog):
                                       else [InstrumentConfig("housekeeping", 4.0e3)])
         dh_form.addRow("Instruments", self.dh_instruments)
         dh_hint = QLabel("Rates are constant: for an instrument that does not run all the time, give its "
-                         "orbit-average rate. See User Manual Sec. 6, data handling.")
+                         "orbit-average rate. See User Manual, chapter 14, data handling.")
         dh_hint.setWordWrap(True)
         set_role(dh_hint, tone="secondary")
         dh_form.addRow(dh_hint)
@@ -3919,7 +3919,7 @@ class SpacecraftListWidget(QWidget):
         except ImportError as exc:
             report(self, f"Could not make the phasing formation: Basilisk is not installed ({exc}).\n"
                          "The follower's orbit comes from Basilisk's Hill-frame transform; see "
-                         "the user manual, section 2, \"Installing it\".")
+                         "the user manual, chapter 2, \"Install it\".")
             return
         except ScenarioValidationError as exc:
             report(self, f"Could not make the phasing formation: {exc}")
@@ -3957,7 +3957,7 @@ class SpacecraftListWidget(QWidget):
         except ImportError as exc:
             report(self, f"Could not make the ROE formation: Basilisk is not installed ({exc}).\n"
                          "The follower is placed with Basilisk's mean/osculating element mapping; see "
-                         "the user manual, section 2, \"Installing it\".")
+                         "the user manual, chapter 2, \"Install it\".")
             return
         except ScenarioValidationError as exc:
             report(self, f"Could not make the ROE formation: {exc}")
