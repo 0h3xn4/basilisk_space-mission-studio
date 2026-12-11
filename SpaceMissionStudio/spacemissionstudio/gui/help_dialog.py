@@ -723,13 +723,17 @@ class ManualDialog(QDialog):
     def _apply_jump(self) -> None:
         if self._jump is None:
             return
+        self._scrolling = True
+        self.browser.verticalScrollBar().setValue(self._jump_value())
+        self._scrolling = False
+        self._sync_contents()
+
+    def _jump_value(self) -> int:
+        """The scroll position that puts the heading jumped to at the top [px]."""
         document = self.browser.document()
         block = document.findBlock(self._jump)
         top = 0 if self._jump == 0 else document.documentLayout().blockBoundingRect(block).top()  # [px]
-        self._scrolling = True
-        self.browser.verticalScrollBar().setValue(max(0, round(top) - SPACE["md"]))
-        self._scrolling = False
-        self._sync_contents()
+        return max(0, round(top) - SPACE["md"])
 
     def show_section(self, slug: str) -> bool:
         """Show the heading with this anchor (a chapter's or a section's,
@@ -777,8 +781,9 @@ class ManualDialog(QDialog):
         self.forward_button.setEnabled(bool(self._forward))
 
     def _on_scroll(self, _value: int) -> None:
-        if not self._scrolling:
-            self._jump = None  # the user scrolled: the place is theirs
+        bar = self.browser.verticalScrollBar()
+        if not self._scrolling and not (self._jump is not None and bar.value() == min(self._jump_value(), bar.maximum())):
+            self._jump = None  # the user scrolled: the place is theirs (not the page end's clamp as the layout settles)
         self._sync_contents()
 
     def resizeEvent(self, event) -> None:  # noqa: N802 -- Qt's name
@@ -819,6 +824,10 @@ class ManualDialog(QDialog):
                 break
             if slug in sections:
                 current = slug
+        if self._jump is not None:  # a section near the page end cannot scroll to the top: keep the one chosen
+            jumped = heading_slug(document.findBlock(self._jump).text())
+            if jumped in sections:
+                current = jumped
         chapter_item = self.contents.topLevelItem(self.current)
         if chapter_item is None:
             return
