@@ -11087,7 +11087,7 @@ blocked there); the job log could.
   faulthandler file.** **Why:** the job log is always readable; the
   artifact is not.
 - **Decision K44-6: on Windows each pytest process attaches Sysinternals
-  ProcDump to itself (`SMS_PROCDUMP`; `-mp -e -n 1`), and CI prints the
+  ProcDump to itself (`SMS_PROCDUMP`; `-mm -e -n 1`), and CI prints the
   native stacks of each dump with `cdb`.** The workflow downloads
   ProcDump from Microsoft and uses it only with a valid Microsoft
   signature. A deliberate fail-fast must leave a dump, and the job now
@@ -11095,9 +11095,10 @@ blocked there); the job log could.
   Windows Error Reporting LocalDumps settings of K44-2 and K44-3 are
   removed; only `DontShowUI` stays. **Why:** a debugger sees a
   fail-fast and an unhandled exception before the process ends,
-  whatever the runner does with Windows Error Reporting; a dump with
-  the stacks' memory (`-mp`) is enough for the native frames and much
-  smaller than a full one. A self-check that only warns was not read
+  whatever the runner does with Windows Error Reporting; a minidump
+  with the stacks' memory (`-mm`) is enough for the native frames and
+  much smaller than a full one (`-mp`, tried first, could not be read
+  by `cdb` on the runner). A self-check that only warns was not read
   for three weeks (audit CQ-01).
 - **Decision K44-7: a nightly workflow (`spacemissionstudio-crash-loop.yml`)
   runs the seven tests in which a worker crashed, each `--repeat 50`

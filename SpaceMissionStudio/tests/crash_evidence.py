@@ -138,8 +138,10 @@ def _exit_code(node) -> int | None:
 
 def attach_procdump(folder: Path, stem: str) -> str:
     """On Windows, with :data:`PROCDUMP_VARIABLE` naming ProcDump, attach
-    it to this process: a dump ``<folder>/<stem>.dmp`` (thread and module
-    data, the stacks' memory) on an unhandled exception or a fail-fast.
+    it to this process: a minidump ``<folder>/<stem>.dmp`` (threads,
+    modules and the stacks' memory) on an unhandled exception or a
+    fail-fast. (ProcDump's ``-mp`` dump could not be read by cdb on the
+    runner: "Reload failure, partially initialized target".)
     Waits until the debugger is attached. Returns what happened, for the
     order file; "" when not asked for."""
     exe = os.environ.get(PROCDUMP_VARIABLE, "").strip()
@@ -152,7 +154,7 @@ def attach_procdump(folder: Path, stem: str) -> str:
     log = open(folder / f"{stem}.procdump.log", "ab")  # noqa: SIM115 - ProcDump's own output, while it runs
     try:
         subprocess.Popen(  # noqa: S603 - the CI job's own copy of ProcDump
-            [exe, "-accepteula", "-mp", "-e", "-n", "1", str(os.getpid()), str(folder / f"{stem}.dmp")],
+            [exe, "-accepteula", "-mm", "-e", "-n", "1", str(os.getpid()), str(folder / f"{stem}.dmp")],
             stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except OSError as exc:
@@ -341,7 +343,7 @@ class CrashEvidence:
                 procdump = order.with_name(order.name.replace(".order.log", ".procdump.log"))
                 if procdump.is_file():
                     lines.extend(f"ProcDump: {line}" for line in read_procdump_log(procdump).splitlines()
-                                 if "Unhandled" in line or "Dump 1" in line or "Exception" in line)
+                                 if "Unhandled:" in line or "Dump 1 initiated" in line or "Dump 1 complete" in line)
                 for dump in sorted(order.parent.glob(order.name.replace(".order.log", "*.dmp"))):
                     lines.append(f"--- {dump.name}: {dump.stat().st_size} bytes (its native stacks: the next step)")
         return lines
