@@ -16,7 +16,7 @@
 #
 #
 """Screenshots of Help › User Manual, for the help window's redesign
-(``docs/ui/screens/help-redesign/``): chapter 3 (a table, lists and a
+(``docs/ui/screens/help-redesign/``): chapter 2 (a table, lists and a
 screenshot) at its top and at its screenshot, and a search, in both themes.
 Offscreen::
 
