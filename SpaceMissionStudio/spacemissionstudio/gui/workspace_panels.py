@@ -463,7 +463,8 @@ class ProblemsModel(QAbstractTableModel):
         if role == Qt.ItemDataRole.DisplayRole:
             return (word, problem.field, problem.obj, problem.shown)[column]
         if role == Qt.ItemDataRole.DecorationRole and column == 0:
-            return icon(icon_name, tone.rsplit(".", 1)[0])
+            # A status's icon takes the status colour ("status.caution"), a note's its text colour.
+            return icon(icon_name, tone.removesuffix(".text") if tone.startswith("status.") else tone)
         if role == Qt.ItemDataRole.ForegroundRole and column == 0:
             return QColor(TOKENS[tone])
         if role == Qt.ItemDataRole.FontRole and column == 1:

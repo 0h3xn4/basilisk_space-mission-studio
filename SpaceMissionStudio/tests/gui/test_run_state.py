@@ -28,7 +28,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from PySide6.QtCore import QThread, Signal
+from PySide6.QtCore import Qt, QThread, Signal
 
 pytestmark = pytest.mark.requires_gui
 
@@ -322,3 +322,6 @@ def test_warnings_have_three_levels_and_notes_are_not_counted(qtbot):
                          ("warning", _reentry(), str(_reentry()))])
     assert counts[-1] == (0, 2)
     assert [row[0] for row in widget.shown_rows()] == ["Results affected", "Warning", "Note"]
+    for row in range(3):  # each level's icon paints in its theme colour (a wrong token raised in paint())
+        index = widget.proxy.index(row, 0)
+        assert not index.data(Qt.ItemDataRole.DecorationRole).pixmap(16, 16).isNull()  # [px]
