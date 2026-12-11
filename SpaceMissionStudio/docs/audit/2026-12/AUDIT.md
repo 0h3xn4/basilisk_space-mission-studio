@@ -115,7 +115,7 @@ finding says which part). **Thread** is the proposed Phase 2 fix thread (see
 | 29 | BLD-03 | Medium | In-app Help: 83 links end at "read it in the SpaceMissionStudio folder", which installer users do not have | reproduced (link check) | No | Open | F10 |
 | 30 | CQ-05 | Medium | The GUI and the CLI write a run folder with two functions; the GUI bundle lacks two files | reproduced | Yes | Needs decision | F13 |
 | 31 | CQ-06 | Medium | Golden tests hold Windows to 1 % and see 11 samples of the first 6 hours | code reading | No | Open | F12 |
-| 32 | CQ-07 | Medium | Wall-clock and pixel-exact GUI tests fail on loaded CI runners | CI evidence | No | In progress (#427) | F3 |
+| 32 | CQ-07 | Medium | Wall-clock and pixel-exact GUI tests fail on loaded CI runners | CI evidence | No | Fixed (#427) | F3 |
 | 33 | CQ-02 | Medium | `SimulationService.build` is one 1,486-line method (complexity 155) | measured | No | Open | F13 |
 | 34 | CQ-04 | Medium | Import cycles break the documented layering | measured | No | Open | F13 |
 | 35 | CQ-09 | Medium | `cli.py` is the least-tested large module (74 %); `plot_categories.py` 76 % | measured | No | Open | F12 |
@@ -260,6 +260,7 @@ reproduction steps are in the source reports.
 - **Why it matters:** Windows is a shipped platform and a crash loses the user's unsaved work; the re-run policy turns each crash green, and without a dump the cause cannot be found. It now blocks unrelated PRs.
 - **Proposed fix:** read the crash-evidence artifacts of the crashed jobs (they could not be downloaded from the audit container); make the Windows dump work (ProcDump `-ma -e -x` if WER stays off) and make a failed self-check fail the job; record every crashed-worker re-run in K-44; loop the seven tests 50 times with `-n 0` nightly on Windows and Linux.
 - **Decision:** no.
+- **Status (F3, 2026-12-11):** In progress (#427). Done in #427: crash evidence in the job log (Qt's fatal message, Python stacks, exit code); ProcDump dumps on Windows with a self-check that fails the job; the nightly crash loop; the K-44 re-run record. Cause found for the most frequent crash (`test_thermal_views.py`): Run › Thermal's worker threads were Qt children of the page, and deleting the page while one ran made Qt end the process ("QThread: Destroyed while thread '' is still running"; the app could crash the same way when a window closed mid-solve). Fixed in #427 with two tests that crash without the fix. Still open: a second Windows crash (access violation during the app-wide restyle in `test_json_view.py`'s teardown, job 150002098969), whose native stack the next dump should show; 14 other modules own their workers the same way (DECISIONS K44-9), several in F1 and F2 files.
 
 #### UX-03: Save PNG is dead, and uncaught exceptions are silent
 
@@ -438,6 +439,7 @@ reproduction steps are in the source reports.
 - **Why it matters:** red builds that go green on re-run teach everyone to re-run, which is how CQ-01 stays hidden.
 - **Proposed fix:** a `timing` mark run in its own `-n 0` step after the parallel suite (keeping the 50 ms limits); a stated pixel tolerance; wait on the worker's finished signal instead of a fixed 30 s.
 - **Decision:** no.
+- **Status (F3, 2026-12-11):** Fixed (#427). Twelve timing tests carry the `timing` marker and run alone (`-n 0`) after the parallel suite on Linux and Windows; limits unchanged. The pixel tolerance (8 px, `test_shell_chrome.py`) and the thermal waits (on the worker's state) were already fixed on 2026-12-08, so #427 leaves them.
 
 #### CQ-02: `SimulationService.build` is one 1,486-line method
 
