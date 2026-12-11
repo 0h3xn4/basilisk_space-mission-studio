@@ -190,9 +190,7 @@ def test_a_qt_fatal_error_leaves_its_message_the_stacks_and_a_report_in_the_log(
     assert "worker gw0:" in report and "exit code " in report, report
     assert "start test_small.py::test_qt_ends_the_process" in report, report
     assert "QThread: Destroyed while thread 'probe' is still running" in report, report
-    if sys.platform == "win32":
-        assert "0xC0000409" in report or "0x40000015" in report, report
-    else:
+    if sys.platform != "win32":  # on Windows the code depends on whether ProcDump is attached (CI)
         assert "SIGABRT" in report, report
 
 
@@ -228,3 +226,13 @@ def test_repeat_runs_each_test_n_times_in_one_process():
     assert collected() == ["tests/test_crash_evidence.py::test_exit_codes_are_named"]
     assert collected("--repeat", "3") == [f"tests/test_crash_evidence.py::test_exit_codes_are_named[repeat-{k}-of-3]"
                                          for k in (1, 2, 3)]
+
+
+def test_procdump_s_log_is_read_whole(tmp_path):
+    """ProcDump writes its banner in ANSI and the rest in UTF-16 when its
+    output goes to a file: the report reads both."""
+    log = tmp_path / "gw0-1.procdump.log"
+    log.write_bytes(b"ProcDump v12.02 - Sysinternals process dump utility\r\n"
+                    + "\r\n[13:06:13] Unhandled: C0000602\r\n".encode("utf-16-le"))
+    assert crash_evidence.read_procdump_log(log).splitlines() == [
+        "ProcDump v12.02 - Sysinternals process dump utility", "[13:06:13] Unhandled: C0000602"]

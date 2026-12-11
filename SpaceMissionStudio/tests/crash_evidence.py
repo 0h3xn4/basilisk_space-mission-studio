@@ -88,6 +88,7 @@ FAULT_LINES = 400  # at most this many lines of a faulthandler file in the repor
 # NTSTATUS values; on POSIX a negative code is the signal).
 EXIT_CODES = {
     0xC0000409: "STATUS_STACK_BUFFER_OVERRUN: a fail-fast, as Qt's qFatal ends a process on Windows",
+    0xC0000602: "STATUS_FAIL_FAST_EXCEPTION: a fail-fast",
     0x40000015: "STATUS_FATAL_APP_EXIT: TerminateProcess or abort()",
     0xC0000005: "STATUS_ACCESS_VIOLATION: a read or write of memory that is not there",
     0xC00000FD: "STATUS_STACK_OVERFLOW",
@@ -188,14 +189,24 @@ def self_check(folder: Path) -> int:
             break
         time.sleep(1)  # [s]
     for log in sorted(folder.glob("self-check-*.procdump.log")):
-        print(log.read_text(encoding="utf-8", errors="replace").strip())
+        print(read_procdump_log(log))
     if not dumps:
         print("No dump written: a crashed test worker would leave no native stack.")
         return 1
     print(f"Self-check dump written ({dumps[0].stat().st_size} bytes); deleted.")
     for path in folder.glob("self-check-*"):
-        path.unlink()
+        try:
+            path.unlink()
+        except OSError:  # ProcDump may still hold its log open a moment
+            pass
     return 0
+
+
+def read_procdump_log(path: Path) -> str:
+    """ProcDump's output: its banner in ANSI, the rest in UTF-16 (when it
+    writes to a file); the zero bytes of UTF-16 dropped."""
+    text = path.read_bytes().replace(b"\x00", b"").decode("utf-8", errors="replace").replace("\ufffd", "")
+    return "\n".join(line.rstrip() for line in text.replace("\r", "").splitlines() if line.strip())
 
 
 def _tail(path: Path, lines: int) -> list[str]:
@@ -327,6 +338,10 @@ class CrashEvidence:
                 text = _tail(faults, FAULT_LINES)
                 lines.append(f"--- {faults.name}" + ("" if text else ": empty (no Python fault, no Qt fatal error)"))
                 lines.extend(text)
+                procdump = order.with_name(order.name.replace(".order.log", ".procdump.log"))
+                if procdump.is_file():
+                    lines.extend(f"ProcDump: {line}" for line in read_procdump_log(procdump).splitlines()
+                                 if "Unhandled" in line or "Dump 1" in line or "Exception" in line)
                 for dump in sorted(order.parent.glob(order.name.replace(".order.log", "*.dmp"))):
                     lines.append(f"--- {dump.name}: {dump.stat().st_size} bytes (its native stacks: the next step)")
         return lines
