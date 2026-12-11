@@ -3532,7 +3532,7 @@ the closed widgets first. No test changed.
 
 ## The best of three for the timing limits (2026-12-09)
 
-The owner approved this change on 2026-12-09 (draft decision TEST-1). It
+The owner approved this change on 2026-12-09 (decision TEST-1). It
 changes how some tests measure time, not how they reach a widget. Design
 rule 6 ("nothing over about 50 ms on the GUI thread") stays the
 requirement, and each limit is unchanged. On a busy shared CI runner,

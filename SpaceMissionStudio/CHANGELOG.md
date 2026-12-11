@@ -21,9 +21,69 @@ fixes bugs.
   Graphviz graph. `run --out-dir` now also writes `pipeline.json`, and
   the Log shows a one-line summary of each build. No computed value
   changes.
+- **See the simulation's pipeline in the app** (TR-R2-13). Run ›
+  **Pipeline** lists the modules of the last run in the order that they
+  run, each with its spacecraft, class, tag, task, rate and priority.
+  Click a heading to sort, and type in the filter to keep the modules of
+  one spacecraft, class or task. The page shows the same record as
+  `spacemissionstudio pipeline` and `pipeline.json`.
+- **See the simulation's pipeline as a graph** (TR-R2-14). Run ›
+  Pipeline › **Graph** draws the modules of the last run with one lane
+  per task, in the order that they run, and a line for each connection.
+  Point at a line to see its messages. Click a module to show its
+  connections. Ctrl+wheel zooms and Ctrl+0 fits the graph. The graph
+  follows the light and dark themes.
+- **Large constellations in the pipeline** (TR-R2-15). Run › Pipeline ›
+  Graph groups the modules by spacecraft. Choose a spacecraft to see its
+  modules with the shared ones. Above 300 modules the graph shows one
+  spacecraft at a time. The table and the graph stay responsive with
+  1000 spacecraft.
+- **Inspect a module of the pipeline** (TR-R2-16). Click a module in Run
+  › Pipeline (table or graph) to see its details, its parameters as
+  built with the source of each, its messages and what they connect to,
+  and Open model page for the model page that describes it.
+- **See the pipeline before you run** (TR-R2-17). Run › Pipeline now
+  builds the scenario without running it and lists its modules,
+  connections and parameters as built, before the first run and after
+  each change. A line under the page's controls says whether you see
+  the scenario before a run or the last run; Cancel stops a build.
+- **Explain shows how the simulation runs** (TR-R2-18). Explain
+  (Overview) ends with a Simulation section: the integrator, step,
+  tolerances, recording interval and seed; the tasks and the modules of
+  each spacecraft from the last run's `pipeline.json` record, the same
+  as `spacemissionstudio pipeline`; and a "Not modelled" list of the
+  gravity terms, forces and torques that the scenario switches off.
+- **The Inspector shows which module attributes use the focused field:**
+  a "Used by" table with the module, the attribute, its unit, the fields
+  that set it and the templates whose build sets it (slice TR-R2-20,
+  decision TR-102).
 
 ### Changed
 
+- **Help › User Manual is redesigned:** the contents and a search across
+  the manual at the left, one chapter at a time in a centred reading
+  column, Back and Forward (Alt+Left, Alt+Right), Find in page (Ctrl+F)
+  and links to the next chapter. Text, tables, lists and code follow the
+  app's type and colours in both themes, and screenshots fit the column
+  and open at full size on a click. The model pages use the same window.
+- **The PDF editions come with the installers, not as release files**
+  (decision PDF-29). The .deb installs the 22 PDFs in
+  `/usr/share/doc/spacemissionstudio/pdf/`, the Windows setup in its
+  `docs` folder with a Start Menu shortcut, and Help › PDF Documents
+  opens that folder. A release has 11 files again; the release workflow
+  checks that each installer holds every PDF, byte for byte.
+- **"Configured by" of a series comes from the build journal**
+  (TR-R2-21). The Calculation panel and `trace.json` now list the
+  scenario fields and parameters that the build really set on the module
+  that writes the series (with its gravity bodies and task), not a table
+  per series family. Some lists are longer (the hub's mass with the
+  propellant, each controller field) and some are shorter (the
+  navigation module names only its errors; drag and SRP flags are on
+  their effectors). The app, `spacemissionstudio run` and `api.run`
+  build with the journal; no computed value changes. The journal now
+  records `dynamics.shadowing_bodies` on each eclipse module. Fixed on
+  the way: with the journal on, a run's provenance listed wheel and
+  thruster factory switches as defaults it used.
 - **The field-usage map** (TR-R2-19, for developers).
   `scripts/build_field_usage.py` builds each template with the build
   journal and writes `schema/field_usage.json`: for each scenario field,
