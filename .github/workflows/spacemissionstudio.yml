@@ -228,6 +228,10 @@ jobs:
             echo "::warning::no core dump written; a crashed test worker would show no native stack"
           fi
       - name: Tests with coverage (C-9, C-10), shard ${{ matrix.shard }} of 2
+        env:
+          # Qt's fatal message and the order of each process's tests, in the
+          # log when a worker crashes (tests/crash_evidence.py, SRelD K-44).
+          SMS_CRASH_EVIDENCE_DIR: ${{ runner.temp }}/crash-evidence
         run: |
           ulimit -c unlimited || echo "::warning::core dumps could not be enabled"
           python -m pytest tests -q -n auto -p no:cacheprovider -o faulthandler_timeout=600 \
@@ -443,52 +447,18 @@ jobs:
       - name: ITU-R P.676-13 data file Part 1 for the gaseous attenuation (link.atmospheric_loss)
         run: python scripts/retry_download.py -- spacemissionstudio gaseous-attenuation --fetch
       # Test workers crash here in native code now and then, in different
-      # GUI tests, with no faulthandler output and no dump (SRelD K-44).
-      # From here on each pytest process writes the order of its tests and
-      # faulthandler's output to files of its own (tests/crash_evidence.py,
-      # through SMS_CRASH_EVIDENCE_DIR), and Windows Error Reporting keeps
-      # a full dump of a python.exe that crashes, in the same folder. A
-      # deliberate crash checks that a dump is written, then is deleted.
+      # GUI tests (SRelD K-44). From here on each pytest process writes the
+      # order of its tests, faulthandler's output and Qt's fatal message to
+      # files of its own (tests/crash_evidence.py, through
+      # SMS_CRASH_EVIDENCE_DIR), and the controller prints them in the log
+      # ("crash evidence (SRelD K-44)"). Windows Error Reporting keeps no
+      # dump on the hosted runner (decision K44-3), so each process attaches
+      # Sysinternals ProcDump to itself (SMS_PROCDUMP), which writes a dump
+      # of an unhandled exception or a fail-fast. A deliberate fail-fast
+      # checks that a dump is written; if not, the job fails (audit CQ-01).
       # The step changes no test and no result.
       - name: Keep crash evidence of test processes (SRelD K-44)
-        continue-on-error: true  # evidence only: never the job's result
-        run: |
-          $evidence = Join-Path (Get-Location) "crash-evidence"
-          New-Item -ItemType Directory -Force -Path $evidence | Out-Null
-          "SMS_CRASH_EVIDENCE_DIR=$evidence" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          $key = "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\python.exe"
-          New-Item -Path $key -Force | Out-Null
-          New-ItemProperty -Path $key -Name DumpFolder -PropertyType ExpandString -Value $evidence -Force | Out-Null
-          New-ItemProperty -Path $key -Name DumpType -PropertyType DWord -Value 2 -Force | Out-Null
-          New-ItemProperty -Path $key -Name DumpCount -PropertyType DWord -Value 5 -Force | Out-Null
-          # No crash dialog waits for a click on the runner.
-          New-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting" -Name DontShowUI `
-            -PropertyType DWord -Value 1 -Force | Out-Null
-          # The hosted image may turn Windows Error Reporting off; the first
-          # runs wrote no dump (decision K44-3). Turn it on, and log its state.
-          New-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting" -Name Disabled `
-            -PropertyType DWord -Value 0 -Force | Out-Null
-          Set-Service -Name WerSvc -StartupType Manual -ErrorAction SilentlyContinue
-          Start-Service -Name WerSvc -ErrorAction SilentlyContinue
-          Get-Service -Name WerSvc -ErrorAction SilentlyContinue | Format-Table -AutoSize Name, Status, StartType
-          # Self-check: a deliberate crash must leave a dump. Not with
-          # faulthandler._read_null(): it sets SEM_NOGPFAULTERRORBOX first,
-          # which keeps Windows Error Reporting away (decision K44-3). A
-          # fail-fast exception goes to Windows Error Reporting directly.
-          python -c "import ctypes; ctypes.windll.kernel32.RaiseFailFastException(None, None, 0)"
-          $dump = $null
-          for ($i = 0; $i -lt 30 -and -not $dump; $i++) {
-            Start-Sleep -Seconds 1
-            $dump = Get-ChildItem -Path $evidence -Filter "*.dmp" -ErrorAction SilentlyContinue
-          }
-          if ($dump) {
-            Write-Output "Self-check dump written ($($dump[0].Length) bytes); deleted."
-            Remove-Item -Path (Join-Path $evidence "*.dmp") -Force
-          } else {
-            Write-Output "::warning::no dump written; a crashed test worker would leave no native stack"
-          }
-          # The deliberate crash's exit code is not this step's result.
-          $global:LASTEXITCODE = 0
+        run: pwsh scripts/windows_crash_evidence.ps1
       - name: Tests, shard ${{ matrix.shard }} of 3
         run: python -m pytest tests -q -n auto -p no:cacheprovider -o faulthandler_timeout=600 --shard ${{ matrix.shard }}/3 --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py --junitxml=test-report-${{ matrix.os }}-${{ matrix.shard }}.xml
       # The 3D View's tests in a process of their own: on this runner
@@ -498,6 +468,13 @@ jobs:
       - name: 3D View tests (software WebGL, own process)
         if: matrix.shard == 1 && (success() || failure())
         run: python -m pytest tests/gui/test_mission_view.py tests/gui/test_live_run_3d.py -q -p no:cacheprovider -o faulthandler_timeout=600 --junitxml=test-report-3d-${{ matrix.os }}.xml
+      # The native stacks of each dump a crashed test process left, with the
+      # debugger of the Windows SDK and Microsoft's symbols (Qt's and
+      # Python's exported names only).
+      - name: Native stacks of crashed processes, if any
+        if: always()
+        timeout-minutes: 20
+        run: pwsh scripts/print_dump_stacks.ps1 crash-evidence
       # No strace on Windows: the same sessions, read from the guard's log
       # (Python code only; docs/reference/network.md has the Windows protocol).
       - name: Network audit of a full CLI and GUI session (guard log)
