@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 197 |
+| OK | 206 |
 | Fixed | 19 |
-| Backlog | 1 |
+| Backlog | 0 |
 | CLI only | 0 |
-| All | 217 |
+| All | 225 |
 
 The audit fixed these items:
 
@@ -85,8 +85,8 @@ their path in the app (decisions FA-11 to FA-14):
 - `link-budget`: **Tools › Link Budget at a Geometry...**;
 - `reproduce`: **Reports › Reproduce a Bundle...**.
 
-"Backlog" has one row: `pipeline` (TR-R2-12). Its page in the app,
-**Run › Pipeline**, is the backlog slice TR-R2-13.
+"Backlog" has no rows. `pipeline` (TR-R2-12) has its page in the app,
+**Run › Pipeline** (TR-R2-13 to TR-R2-17).
 
 `project export` and
 `project import` (PROJ-03) got **File › Export Project...** and **Import Project...** with the
@@ -123,6 +123,8 @@ targets from a CSV or GeoJSON file.
 | How a number was computed | View › Trace (`view.calculation`) | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_calculation_panel.py` | OK |
 | A scenario field's unit, default, allowed values, help and docs page | Click into the field: the **Inspector**'s Scenario field sheet | [Trace a number](../user-manual/trace-a-number.md#see-where-an-input-value-came-from) | `tests/gui/test_inspector.py::test_a_spacecrafts_dry_mass_shows_its_unit_default_and_help` | OK |
 | Where a scenario field's value came from | Click into the field: the **Inspector**'s Source sheet (origin, last change, value mark) | [Trace a number](../user-manual/trace-a-number.md#see-where-an-input-value-came-from) | `tests/gui/test_inspector.py::test_an_edited_field_names_its_history_entry` | OK |
+| The module attributes that a scenario field sets | Click into the field: the **Inspector**'s Used by table | [See the pipeline](../user-manual/see-the-pipeline.md#see-which-modules-use-a-field) | `tests/gui/test_inspector.py::test_a_spacecraft_field_names_the_module_attributes_that_use_it` | OK |
+| How the run integrates, its tasks and modules, and what it does not model | View › Explain (`view.explain`); **Scenario › Overview**: the Simulation section | [Explain](../models/explain.md#the-simulation-section) | `tests/gui/test_scenario_explainer_widget.py::test_the_simulation_section_shows_values_tables_and_notes` | OK |
 | A run's calculation report (Markdown and HTML) | **Reports › Exports › Calculation report...**; `run --out-dir DIR --explain` | [Trace a number](../user-manual/trace-a-number.md#keep-the-traces-of-a-run) | `tests/test_trace_report.py`; `tests/gui/test_exports_page.py` | OK |
 | A run's traces and series' lineage as a file (`trace.json`) | Written with every run folder, saved run and **Export all** | [Trace a number](../user-manual/trace-a-number.md#keep-the-traces-of-a-run) | `tests/test_trace_export.py` | OK |
 | How the focused number was computed; why a plotted value is what it is | View › How Was This Computed? (`view.how_computed`, `Ctrl+Shift+I`); the context menu's How was this computed? (Overview cards) and Why this value? (the readout of **Results › Plots**) | [§3](../../USER_MANUAL.md#3-starting-the-app) | `tests/gui/test_trace_affordance.py` | OK |
@@ -223,6 +225,12 @@ targets from a CSV or GeoJSON file.
 | The 3D View while running | **Run › Run** › Show in 3D View while running | [§9](../../USER_MANUAL.md#while-it-runs) | `tests/gui/test_live_run_3d.py` | OK |
 | Reference data check | Tools › Check Reference Data (`run.check_data`) | [Reference data](../user-manual/reference-data.md) | `tests/gui/test_data_panel_widget.py` | OK |
 | Reference data downloads and imports | Tools › Reference Data... (`tools.reference_data`) | [Reference data](../user-manual/reference-data.md) | `tests/gui/test_data_panel_widget.py` | OK |
+| The modules of the scenario in execution order: sort, filter, copy | **Run › Pipeline** (Go to › Run › Pipeline in the palette) | [See the pipeline](../user-manual/see-the-pipeline.md#read-the-table) | `tests/gui/test_pipeline_view.py::test_run_pipeline_is_reachable_from_the_palette` | OK |
+| The pipeline as a lane graph, with zoom | **Run › Pipeline** › Graph | [See the pipeline](../user-manual/see-the-pipeline.md#read-the-graph) | `tests/gui/test_pipeline_view.py::test_graph_shows_the_lane_graph_in_place_of_the_table` | OK |
+| One spacecraft at a time in the graph | **Run › Pipeline** › Graph: the spacecraft list | [See the pipeline](../user-manual/see-the-pipeline.md#read-the-graph) | `tests/gui/test_pipeline_view.py::test_a_large_record_shows_one_spacecraft_at_a_time` | OK |
+| A module's parameters as built, with the source of each, its messages and its model page | Click a module of **Run › Pipeline**: the module inspector | [See the pipeline](../user-manual/see-the-pipeline.md#inspect-a-module) | `tests/gui/test_pipeline_view.py::test_a_module_chosen_in_the_graph_shows_in_the_inspector` | OK |
+| The pipeline before a run, with Cancel | **Run › Pipeline** before a run | [See the pipeline](../user-manual/see-the-pipeline.md#open-the-pipeline-page) | `tests/gui/test_pipeline_view.py::test_the_page_fills_before_a_run` | OK |
+| The build summary of a run | **Run › Log** | [The pipeline](../models/dynamics-run-control.md#the-pipeline) | `tests/test_cli.py::test_a_run_writes_pipeline_json_and_logs_the_build_summary` | OK |
 | End of life: lifetime and deorbit | Run › End of Life (`analyses.end_of_life`) | [Lifetime and budget](../user-manual/lifetime-and-budget.md) | `tests/gui/test_lifetime_widget.py` | OK |
 | Re-entry casualty estimate | **Run › End of Life › Re-entry casualty (preliminary)** | [§6](../../USER_MANUAL.md#analyses-built-on-the-3d-model) | `tests/gui/test_lifetime_widget.py` | OK |
 | Every run, failed ones too | **Run › History** | [§7](../../USER_MANUAL.md#7-reading-the-results) | `tests/gui/test_run_record.py` | OK |
@@ -343,7 +351,7 @@ result in another way. No command is CLI only (FA-15).
 |---|---|---|---|---|
 | `validate` | `--explain` | The Problems panel (`Ctrl+J`); a problem's rule in its tooltip | `tests/test_cli.py` | OK |
 | `run` | `--out-dir` `--oem` `--oem-stride` `--oem-interpolation` `--allow-scripts` `--bundle` `--explain` `--save` `--store` | Run (`Ctrl+R`); Results › Plots › Export all... (CSV, bundle, OEM with its stride and interpolation); the run's script steps ask first; Show calculation; every run is kept (Run › History). `--store` (another run store) is for scripts | `tests/test_cli.py` | OK |
-| `pipeline` | `--format` | None yet: the backlog slice TR-R2-13 adds **Run › Pipeline**. Run › Log shows the build summary of each run | `tests/test_cli.py` | Backlog: TR-R2-13 |
+| `pipeline` | `--format` | **Run › Pipeline**: the table (`text`), the graph (`dot`), and the module inspector's parameters as built (the journal of `json`). Run › Log shows the build summary of each run | `tests/test_cli.py` | OK |
 | `runs` | `--store` | **Run › History** | `tests/test_cli.py` | OK |
 | `compare` | `--store` `--out` | **Results › Compare**; Export JSON... (File › Export Run Comparison...) writes the `--out` file. `--store` (another run store) is for scripts | `tests/gui/test_cli_features_gui.py::test_compare_export_writes_what_compare_out_writes` | OK |
 | `assumptions` | `--area` `--changed` `--yaml` | **Scenario › Assumptions** (the areas, the changed ones in bold, New... writes a configuration file) | `tests/test_cli.py` | OK |
