@@ -287,9 +287,10 @@ application. It is reported as follows:
   load archives you did not create with Basilisk's own tools (AD3, S-04).
   **Results › Monte Carlo** and **Open Monte Carlo Results...** read only the
   pickle-free summary next to them (`batch_results.npz`, `.json`).
-  `--case`, `--summarize` and `--add-cases` also read only the summary
-  and the `run<N>.json` files, so a batch folder from a colleague is safe
-  to use with the tool; its `.data` files are not, outside the tool.
+  - `--case`, `--summarize` and `--add-cases` read only the summary and
+    the `run<N>.json` files too.
+  - So a batch folder from a colleague is safe in the tool. Its `.data`
+    files are not safe in other tools.
 - **Downloads:**
   - These happen only when you agree, and only from the sources in
     section 6.

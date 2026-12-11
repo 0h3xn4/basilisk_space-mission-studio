@@ -2252,8 +2252,8 @@ You can receive a batch folder from a colleague and use it with
 `--case`, `--summarize` and `--add-cases`. These read only the summary
 (`batch_results.npz` and `.json`) and the `run<N>.json` files, never the
 `.data` files. The `.data` files are pickle files, which can run code
-when a program loads them. Do not open the `.data` files of a batch that
-you did not make with other tools, such as Basilisk's or pandas.
+when a program loads them. Do not open the `.data` files of another
+person's batch in other tools, such as Basilisk's or pandas.
 
 | Command | What it does |
 |---|---|

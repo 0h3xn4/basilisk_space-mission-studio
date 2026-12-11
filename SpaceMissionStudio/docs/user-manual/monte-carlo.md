@@ -293,7 +293,9 @@ draws for it, so the result is the same as one batch of all the cases.
 The scenario must be unchanged since the batch, and the batch's
 summary (`batch_results.npz` and `.json`) must hold its cases. The added
 cases' message files go beside the batch's, as
-`<name>.added-<first case>.data`. [Use the command line](command-line.md#check-and-run)
+`<name>.added-<first case>.data`.
+
+[Use the command line](command-line.md#check-and-run)
 gives each option. It exits with status 3 when a run failed, else 5 when
 a requirement with an allowed probability is not shown met
 ([Exit codes](command-line.md#exit-codes)).
@@ -302,8 +304,8 @@ You can receive a batch folder from a colleague and use it with
 `--case`, `--summarize` and `--add-cases`. These read only the summary
 (`batch_results.npz` and `.json`) and the `run<N>.json` files, never the
 `.data` files. The `.data` files are pickle files, which can run code
-when a program loads them. Do not open the `.data` files of a batch that
-you did not make with other tools, such as Basilisk's or pandas.
+when a program loads them. Do not open the `.data` files of another
+person's batch in other tools, such as Basilisk's or pandas.
 
 From Python, `api.monte_carlo_case(scenario, "mc", 7)` returns the
 results of the run.
