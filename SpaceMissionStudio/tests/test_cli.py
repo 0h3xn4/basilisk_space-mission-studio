@@ -1594,3 +1594,182 @@ def test_add_cases_grows_the_batch_and_prints_the_convergence(tmp_path, capsys):
     assert path.read_bytes() == before
     assert cli.main(["monte-carlo", str(path), "--archive-dir", str(tmp_path / "none"), "--add-cases", "1"]) == 1
     assert "no Monte Carlo batch" in capsys.readouterr().err
+
+
+# --- spacemissionstudio pipeline and pipeline.json (slice TR-R2-12) ---------
+
+def _template(prefix: str):
+    from pathlib import Path
+
+    folder = Path(__file__).resolve().parent.parent / "spacemissionstudio" / "scenarios" / "templates"
+    return next(folder.glob(f"{prefix}*.json"))
+
+
+def _pipeline(capsys, prefix: str, kind: str) -> str:
+    assert cli.main(["pipeline", str(_template(prefix)), "--format", kind]) == 0
+    return capsys.readouterr().out
+
+
+@pytest.mark.requires_basilisk
+def test_pipeline_prints_the_modules_in_execution_order_as_text(capsys):
+    """``pipeline`` builds template 01 without a run and prints the
+    summary, the task, a row for each module in execution order (index,
+    owner, device, tag, class, task, rate, priority, inputs and outputs),
+    the connections and the inputs without a source module."""
+    out = _pipeline(capsys, "01_", "text")
+    lines = out.splitlines()
+    assert lines[0].startswith("Pipeline of '01 - ") and "3 modules in 1 task(s), 1 spacecraft" in lines[0]
+    header = next(index for index, line in enumerate(lines) if line.split()[:2] == ["#", "Spacecraft"])
+    rows = [line.split() for line in lines[header + 1:header + 4]]
+    assert [(row[0], row[1], row[3], row[4], row[5]) for row in rows] == [
+        ("0", "shared", "SpiceInterfaceData", "SpiceInterface", "dynTask"),
+        ("1", "shared", "midStepOrientation_earth", "MidStepPlanetOrientation", "dynTask"),
+        ("2", "sat-1", "sat-1", "Spacecraft", "dynTask")]
+    assert rows[2][2] == "hub"
+    assert "Connections (2):" in out
+    assert "  midStepOrientation_earth.planetOutMsg -> sat-1.gravField.gravBodies[0].planetBodyInMsg" in out
+    assert "Inputs without a source module (1):\n  SpiceInterfaceData.epochInMsg" in out
+
+
+@pytest.mark.requires_basilisk
+def test_pipeline_json_is_the_documented_record_with_owners_and_the_journal(capsys):
+    """``--format json`` prints one JSON object that follows
+    ``pipeline_export.SCHEMA`` (format 1): template 14's modules in
+    execution order with their spacecraft, device and flight software
+    mark; the task; connections and unresolved inputs between modules of
+    the record; the counts; and the build journal (the hub's mass)."""
+    from spacemissionstudio.engine import pipeline_export
+
+    record = json.loads(_pipeline(capsys, "14_", "json"))
+    assert pipeline_export.problems(record) == []
+    assert record["pipeline_format"] == 1 and record["spacecraft"] == ["sat-1"]
+    modules = record["modules"]
+    assert [m["index"] for m in modules] == sorted(m["index"] for m in modules)
+    by_key = {m["key"]: m for m in modules}
+    assert (by_key["sat-1"]["spacecraft"], by_key["sat-1"]["device"]) == ("sat-1", "hub")
+    assert by_key["sat-1_mrpFeedback"]["flight_software"] and not by_key["sat-1"]["flight_software"]
+    assert by_key["eclipse"]["shared"]
+    assert record["tasks"] == [{"name": "dynTask", "process": "dynProcess", "process_priority": 100, "priority": -1,
+                                "period_s": 1.0, "rate_hz": 1.0, "modules": len(modules)}]
+    for connection in record["connections"]:
+        assert connection["source"][0] in by_key and connection["target"][0] in by_key
+    assert {"source": ["sat-1_mrpFeedback", "cmdTorqueOutMsg"], "target": ["sat-1_rwMotorTorque", "vehControlInMsg"],
+            "payload": "CmdTorqueBodyMsgPayload"} in record["connections"]
+    assert ["sat-1_mrpFeedback", "vehConfigInMsg"] in record["unresolved"]
+    assert record["summary"] == {"modules": len(modules), "tasks": 1, "spacecraft": 1, "flight_software": 4,
+                                 "connections": len(record["connections"]),
+                                 "unresolved": len(record["unresolved"])}
+    assert any(e["module"] == "sat-1" and e["attribute"] == "hub.mHub" and e["unit"] == "kg"
+               for e in record["journal"])
+
+
+@pytest.mark.requires_basilisk
+def test_pipeline_dot_is_a_digraph_with_a_cluster_per_spacecraft_and_an_edge_per_connection(capsys):
+    """``--format dot`` prints a Graphviz digraph (text; Graphviz is not
+    needed): each module a node, the spacecraft's modules in its cluster,
+    flight software rounded, each connection an edge, and each input
+    without a source module a dashed edge from "(no module)"."""
+    out = _pipeline(capsys, "14_", "dot")
+    lines = out.splitlines()
+    assert lines[0] == "digraph pipeline {" and lines[-1] == "}"
+    assert out.count("{") == out.count("}")
+    assert '  subgraph "cluster_1" {' in lines and '    label="sat-1";' in lines
+    assert any(line.startswith('    "sat-1_mrpFeedback" [label="sat-1_mrpFeedback\\nmrpFeedback\\n')
+               and line.endswith(", style=rounded];") for line in lines)
+    assert any(line.startswith('  "sat-1_mrpFeedback" -> "sat-1_rwMotorTorque" [label="cmdTorqueOutMsg"')
+               for line in lines)
+    assert '  "(no module)" -> "sat-1_mrpFeedback" [label="vehConfigInMsg", style=dashed];' in lines
+    # Not an exact count: Basilisk's graph lists the eclipse's positionInMsgs[0] link only at the first call in
+    # a process (decision TR-91); test_pipeline_dot_has_an_edge_for_each_connection counts the edges.
+
+
+def test_pipeline_dot_has_an_edge_for_each_connection():
+    """``pipeline_export.dot`` of a record made by hand (no Basilisk): one
+    edge for each connection, one dashed edge for each input without a
+    source module, a cluster only for a spacecraft, and quotes and
+    backslashes in names escaped."""
+    from types import SimpleNamespace
+
+    from spacemissionstudio.engine import pipeline_export
+
+    def module(key, index, outputs=(), inputs=()):
+        return {"key": key, "tag": key, "class": "C", "class_module": "m", "process": "p", "process_priority": 0,
+                "task": "t", "task_priority": 0, "task_period_s": 0.5, "rate_hz": 2.0, "priority": -index,
+                "index": index, "inputs": list(inputs), "outputs": list(outputs),
+                "payloads": dict.fromkeys(list(inputs) + list(outputs), "XMsgPayload")}
+
+    found = {"modules": {"eclipse": module("eclipse", 0, ["out"], ["in"]),
+                         'sc"1': module('sc"1', 1, ["out"], ["in", "cfg"]),
+                         'sc"1_nav\\x': module('sc"1_nav\\x', 2, [], ["in"])},
+             "connections": [{"source": ["eclipse", "out"], "target": ['sc"1', "in"], "payload": "XMsgPayload"},
+                             {"source": ['sc"1', "out"], "target": ['sc"1_nav\\x', "in"], "payload": "XMsgPayload"},
+                             {"source": ['sc"1', "out"], "target": ["eclipse", "in"], "payload": "XMsgPayload"}],
+             "unresolved": [['sc"1', "cfg"]]}
+    record = pipeline_export.build(found, SimpleNamespace(name="hand made", spacecraft=[SimpleNamespace(name='sc"1')]))
+    assert pipeline_export.problems(record) == []
+    assert record["summary"] == {"modules": 3, "tasks": 1, "spacecraft": 1, "flight_software": 0, "connections": 3,
+                                 "unresolved": 1}
+    lines = pipeline_export.dot(record).splitlines()
+    edges = [line for line in lines if " -> " in line]
+    assert len(edges) == 4 and sum("style=dashed" in line for line in edges) == 1
+    assert '  "sc\\"1" -> "sc\\"1_nav\\\\x" [label="out", tooltip="out -> in (XMsgPayload)"];' in lines
+    assert sum(line.startswith("  subgraph ") for line in lines) == 1
+    assert '    label="sc\\"1";' in lines
+    assert pipeline_export.render(record, "json") == pipeline_export.json_text(record)
+    with pytest.raises(ValueError, match="unknown pipeline format"):
+        pipeline_export.render(record, "svg")
+
+
+def test_pipeline_refuses_an_unknown_format_and_an_invalid_scenario(tmp_path, capsys):
+    """``--format`` takes text, json or dot (usage error, 2); an invalid
+    scenario file exits 1, as ``validate`` and ``run`` do."""
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["pipeline", "scenario.json", "--format", "svg"])
+    assert stopped.value.code == 2
+    path = tmp_path / "bad.json"
+    path.write_text("{not json")
+    assert cli.main(["pipeline", str(path)]) == 1
+    assert "INVALID" in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("basilisk_unavailable")
+def test_pipeline_without_basilisk_reports_clear_error(tmp_path, capsys):
+    """Without Basilisk, pipeline exits 2 saying Basilisk is not installed."""
+    path = tmp_path / "scenario.json"
+    _write_scenario(path)
+    assert cli.main(["pipeline", str(path)]) == 2
+    assert "Basilisk is not installed" in capsys.readouterr().err
+
+
+@pytest.mark.requires_basilisk
+def test_a_run_writes_pipeline_json_and_logs_the_build_summary(tmp_path, capsys, caplog):
+    """``run --out-dir`` writes ``pipeline.json`` beside ``trace.json``:
+    the record of ``pipeline --format json``. Since TR-99 the command-line
+    run keeps the build journal (the lineage's configured_by), so the
+    record holds it too (TR-97: null only when the build kept none). The
+    service logs the build summary once at INFO (Run > Log), made from the
+    same record."""
+    import logging
+
+    from spacemissionstudio.engine import pipeline_export
+    from spacemissionstudio.schema import SimSettings
+
+    path, out = tmp_path / "scenario.json", tmp_path / "out"
+    _write_scenario(path, sim_settings=SimSettings(duration_days=0.01))  # [d]
+    caplog.set_level(logging.INFO, logger="spacemissionstudio.engine.service")
+    assert cli.main(["run", str(path), "--out-dir", str(out)]) == 0
+    assert f"  pipeline: {out / 'pipeline.json'}" in capsys.readouterr().out
+    record = json.loads((out / "pipeline.json").read_text(encoding="utf-8"))
+    assert pipeline_export.problems(record) == []
+    assert record["scenario"] == "cli test scenario"
+    journal = record["journal"]
+    assert isinstance(journal, list) and journal
+    assert {"module": "gravBody.earth", "attribute": "isCentralBody"}.items() <= next(
+        e for e in journal if e["attribute"] == "isCentralBody").items()
+    assert [m["key"] for m in record["modules"]][-1] == "sat-1"
+    summaries = [r for r in caplog.records if r.name == "spacemissionstudio.engine.service"
+                 and r.getMessage().startswith("Built ")]
+    assert len(summaries) == 1 and summaries[0].levelno == logging.INFO
+    assert summaries[0].getMessage() == pipeline_export.summary_line(record)
+    assert "modules in 1 task(s), 1 spacecraft" in summaries[0].getMessage()
+    assert "tasks: dynTask " in summaries[0].getMessage() and "modules: shared " in summaries[0].getMessage()

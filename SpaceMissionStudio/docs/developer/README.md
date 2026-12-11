@@ -123,6 +123,7 @@ script; CI fails when a generated file is out of date.
 | `USER_MANUAL.md` or its images in `docs/images/` | `python scripts/sync_help.py` | `spacemissionstudio/help/` (the copy the app shows; `tests/gui/test_help.py` checks it) |
 | A template, the schema, or `scripts/_template_descriptions.py` | `python scripts/_generate_templates.py` | `spacemissionstudio/scenarios/templates/*.json` |
 | A field's comment in `spacemissionstudio/schema/scenario.py` (or a record's, or `Command`'s docstring) | `python scripts/build_field_help.py` | `spacemissionstudio/schema/field_help.json`, the JSON page's help (`tests/test_schema_fields.py` checks it) |
+| A `build_journal.record(...)` call of the build with a `FIELD` source, or a template | `python scripts/build_field_usage.py` (needs Basilisk; it builds each template, template 31 left out) | `spacemissionstudio/schema/field_usage.json`, the module attributes each field sets, for the Inspector (`tests/test_schema_fields.py` checks it) |
 | A parameter declared in `spacemissionstudio/config/` | `python scripts/build_config_defaults.py` | `spacemissionstudio/config/defaults.yaml` (`tests/test_config.py` checks it) |
 | Code, tests or the schema | the five commands below | `compliance/docs/` (ICD schema, component map, test specifications) and `compliance/traceability_matrix.csv` |
 | A compliance assessment | `python compliance/tools/build_matrix.py` | `compliance/compliance_matrix.csv` |

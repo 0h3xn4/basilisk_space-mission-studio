@@ -343,6 +343,11 @@ class ResultSet:
     # filled by SimulationService._extract_results; empty for a hand-built
     # ResultSet, and engine.lineage.for_result gives it for any result.
     lineage: dict = field(default_factory=dict)
+    # The run's modules, tasks and connections, the record of pipeline.json
+    # (engine.pipeline_export.build, slice TR-R2-12): filled by
+    # SimulationService._extract_results; empty for a hand-built ResultSet
+    # and for a simulation without a connection graph.
+    pipeline: dict = field(default_factory=dict)
 
     def add(self, series: TimeSeries) -> None:
         if series.name in self.series:

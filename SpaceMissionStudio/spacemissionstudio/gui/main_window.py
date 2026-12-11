@@ -99,6 +99,7 @@ from .model_analyses_widget import ModelAnalysesWidget
 from .fsw_workbench_widget import FlightSoftwareWidget
 from .lifetime_widget import LifetimeWidget
 from .thermal_widget import ThermalWidget
+from .pipeline_view import PipelineView
 from .plan_widget import PlanWidget
 from .scenario_explainer_widget import ScenarioExplainerWidget
 from .settings_page import SettingsPage
@@ -423,6 +424,9 @@ class MainWindow(QMainWindow):
         # Run > History (M5a): every run kept, and this session's failed runs and batches.
         self.history_view = RunHistoryView()
         self.history_view.run_requested.connect(self.on_run)
+        # Run > Pipeline (TR-R2-13): the last run's modules, from its pipeline.json record (decision TR-100).
+        self.pipeline_view = PipelineView()
+        self.pipeline_view.run_requested.connect(self.on_run)
         # The run views' empty states lead to what fills them (FA-6): Run, the Mission Sequence, a template.
         for view in (self.results_widget, self.mission_view_widget, self.mission_view_widget.ground_map,
                      self.event_timeline_widget, self.compare_widget, self.mission_dashboard_widget):
@@ -454,6 +458,7 @@ class MainWindow(QMainWindow):
         self.run_views.addTab(design_scroll, "Design Checks")
         self.run_views.addTab(self.thermal_widget, "Thermal")
         self.run_views.addTab(self.plan_scroll, "Plan")
+        self.run_views.addTab(self.pipeline_view, "Pipeline")
         self.run_views.addTab(self.history_view, "History")
         self.run_views.addTab(self.log_widget, "Log")
         # The Budgets area (System Budget Studio merge, phase 1): the equipment list,
@@ -2881,6 +2886,7 @@ class MainWindow(QMainWindow):
         self.mission_dashboard_widget.set_result(None)
         self.mission_output_widget.clear()
         self.event_timeline_widget.set_result(None)
+        self.pipeline_view.set_record(None)
         self.results_widget.set_runs(self._listed_runs(), None)
         self._refresh_compare_tab()
         self.time_cursor.clear()
@@ -3302,7 +3308,8 @@ class MainWindow(QMainWindow):
         return (self.history_view.empty_run_button, self.results_overview.empty_run_button,
                 self.results_widget.empty_run_button, self.mission_view_widget.empty_run_button,
                 self.mission_view_widget.ground_map.empty_run_button, self.event_timeline_widget.empty_run_button,
-                self.compare_widget.empty_run_button, self.mission_dashboard_widget.empty_run_button)
+                self.compare_widget.empty_run_button, self.mission_dashboard_widget.empty_run_button,
+                self.pipeline_view.empty_run_button)
 
     def _show_mission_sequence(self) -> None:
         """Results › Output's empty state: Scenario › Mission sequence, where a Report step is added."""
@@ -3749,6 +3756,9 @@ class MainWindow(QMainWindow):
         file_record = self._last_run_file
         if file_record is not None and result.provenance is not None:
             result.provenance = dataclasses.replace(result.provenance, **file_record)
+        # Explain > Simulation takes its tasks and modules from this run's pipeline.json record (TR-101).
+        self.scenario_explainer_widget.set_pipeline(getattr(result, "pipeline", None))
+        self._refresh_scenario_explainer()
         number = self.run_history.next_number
         self._stop_busy(f"Run {number} complete: {len(result.series)} result series.", "done", "Done",
                         run_name=f"Run {number}")
@@ -3771,6 +3781,7 @@ class MainWindow(QMainWindow):
             self.mission_dashboard_widget.set_live_result(result, self._last_run_scenario)
             self.mission_view_widget.set_run(self._last_run_scenario, result, self._scenario_dir())
             self.event_timeline_widget.set_result(result, self._last_run_epoch_utc)
+            self.pipeline_view.set_record(result.pipeline)  # made in the run worker (TR-R2-12)
             self._set_shown_run()
             self._keep_run(result, cancelled=False)
             self.lifetime_widget.set_last_run(self._last_run_scenario, result)
@@ -3850,6 +3861,7 @@ class MainWindow(QMainWindow):
             self.mission_dashboard_widget.set_live_result(partial_result, self._last_run_scenario)
             self.mission_view_widget.set_run(self._last_run_scenario, partial_result, self._scenario_dir())
             self.event_timeline_widget.set_result(partial_result, self._last_run_epoch_utc)
+            self.pipeline_view.set_record(partial_result.pipeline)
             self._set_shown_run()
             self._keep_run(partial_result, cancelled=True)
 

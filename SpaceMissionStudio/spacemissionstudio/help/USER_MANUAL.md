@@ -2501,7 +2501,14 @@ It is a short summary of what the current scenario does:
 - coloured badges for the features that are on (station keeping,
   Sun-synchronous, drag and others);
 - a comparison table, side by side, when the scenario has two or more
-  spacecraft.
+  spacecraft;
+- **Simulation**, at the end: the integrator, its step and tolerances,
+  the recording interval and the random seed; the tasks and the modules
+  of each spacecraft; and a **Not modelled** list (the gravity terms,
+  forces and torques that the scenario switches off). The tasks and
+  modules come from the last run of this scenario, the same record as
+  `pipeline.json` and the command `spacemissionstudio pipeline`. Before
+  a run, a note says where to find them.
 
 When a badge uses a term that you do not know (Sun-synchronous,
 spherical-harmonics gravity), see the glossary in

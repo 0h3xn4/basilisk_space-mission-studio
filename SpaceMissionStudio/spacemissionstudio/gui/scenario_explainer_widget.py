@@ -31,6 +31,12 @@ thread and shown when it is still the latest. Does NOT touch or replace
 hand-written, narrative/pedagogical prose for the 20 bundled templates
 specifically; this is a terse, ALWAYS-CURRENT fact summary for any
 scenario, built fresh from the scenario's actual current fields.
+
+The Simulation section (slice TR-R2-18, decision TR-101) comes after the
+other sections: a ``ValueSheet`` of the integrator, step and recording, a
+``ValueTable`` of the tasks and one of the modules per spacecraft (from
+the last run's ``pipeline.json`` record, :meth:`ScenarioExplainerWidget.set_pipeline`),
+and ``NoteList``s of what is not modelled and of where the tasks come from.
 """
 
 from __future__ import annotations
@@ -53,7 +59,18 @@ from PySide6.QtWidgets import (
 )
 
 from ..engine.findings import explanation_lines
-from ..engine.scenario_explainer import ScenarioExplanation, explain, orbit_rows, tile_traces
+from ..engine.scenario_explainer import (
+    MODULE_HEADERS,
+    MODULE_NUMERIC,
+    TASK_HEADERS,
+    TASK_NUMERIC,
+    ScenarioExplanation,
+    SimulationSummary,
+    explain,
+    orbit_rows,
+    simulation_summary,
+    tile_traces,
+)
 from ..schema.scenario import Scenario
 from .flow_layout import FlowLayout
 from .badges import ACCENT, DANGER, MUTED, SUCCESS, WARNING, set_badge
@@ -62,11 +79,13 @@ from .roe_diagram_widget import RoeDiagramWidget
 from . import trace_affordance, units
 from .shell import INSET_INSIDE
 from .theme import PAGE_INSET, SPACE, set_role
+from .value_sheet import NoteList, ValueSheet, ValueTable
 from .widgets import set_table_look
 
 _LOG = logging.getLogger(__name__)
 
 _FORMATION_SECTION_TITLE = "Formation / orbit maintenance"
+SIMULATION_TITLE = "Simulation"
 # How long after the last edit the explanation is asked for (design rule
 # 6: typing-triggered recomputation is debounced).
 EXPLAIN_SETTLE_MS = 250  # [ms]
@@ -141,13 +160,14 @@ class _ExplainWorker(QThread):
 
     done = Signal(int, object)
 
-    def __init__(self, number: int, scenario: Scenario, parent: QWidget | None = None):
+    def __init__(self, number: int, scenario: Scenario, pipeline: dict | None = None, parent: QWidget | None = None):
         super().__init__(parent)
-        self.number, self._scenario = number, scenario
+        self.number, self._scenario, self._pipeline = number, scenario, pipeline
 
     def run(self) -> None:
         try:
-            explanation = (explain(self._scenario), orbit_rows(self._scenario), tile_traces(self._scenario))
+            explanation = (explain(self._scenario), orbit_rows(self._scenario), tile_traces(self._scenario),
+                           simulation_summary(self._scenario, self._pipeline))
         except Exception:  # noqa: BLE001 -- the page shows its placeholder, never a crashed thread
             _LOG.exception("explaining the scenario failed")
             explanation = None
@@ -184,6 +204,13 @@ class ScenarioExplainerWidget(QWidget):
         self.tiles: list[tuple[str, str, str]] = []  # the tiles shown: (label, value, unit as shown)
         self.tile_frames: list[QFrame] = []
         self.tile_traces: dict = {}  # the trace of each tile, by its label (engine.scenario_explainer.tile_traces)
+        self._pipeline: dict | None = None  # the last run's pipeline.json record (set_pipeline)
+        # The Simulation section's parts as shown (None when it is not shown), for tests and copying.
+        self.simulation_sheet: ValueSheet | None = None
+        self.task_table: ValueTable | None = None
+        self.module_table: ValueTable | None = None
+        self.not_modelled_list: NoteList | None = None
+        self.simulation_notes: NoteList | None = None
         outer_layout = QVBoxLayout(self)
         outer_layout.setContentsMargins(0, 0, 0, 0)
 
@@ -220,6 +247,11 @@ class ScenarioExplainerWidget(QWidget):
         self._sections_layout = QVBoxLayout()
         self._sections_layout.setSpacing(10)
         self._content_layout.addLayout(self._sections_layout)
+
+        self._simulation_layout = QVBoxLayout()
+        self._simulation_layout.setContentsMargins(0, SPACE["sm"], 0, 0)
+        self._simulation_layout.setSpacing(SPACE["sm"])
+        self._content_layout.addLayout(self._simulation_layout)
 
         self._table = QTableWidget()
         self._table.setTabKeyNavigation(False)  # read-only: Tab leaves the table; the arrows move in it (M9)
@@ -265,12 +297,21 @@ class ScenarioExplainerWidget(QWidget):
             self._headline_label.setVisible(False)
             _clear_layout(self._tiles_row)
             _clear_layout(self._sections_layout)
+            self._show_simulation(None)
             self._table.setVisible(False)
             self._table.setRowCount(0)
             self._table.setColumnCount(0)
             return
 
-        self._show_explanation(explain(scenario), orbit_rows(scenario), tile_traces(scenario))
+        self._show_explanation(explain(scenario), orbit_rows(scenario), tile_traces(scenario),
+                               simulation_summary(scenario, self._pipeline))
+
+    def set_pipeline(self, record: dict | None) -> None:
+        """The record of ``pipeline.json`` of the last run (``ResultSet.pipeline``),
+        or None: the Simulation section's tasks and modules come from it
+        once the next explanation is shown (``request`` or ``set_scenario``).
+        A record of another scenario is not shown (decision TR-101)."""
+        self._pipeline = dict(record) if record else None
 
     # -- asked for after an edit, computed in a worker ---------------------------------
     def request(self, scenario: Scenario | None) -> None:
@@ -297,7 +338,7 @@ class ScenarioExplainerWidget(QWidget):
             return  # one at a time: its end starts the latest
         # A copy: the editor's lists hold the same config objects, and an
         # edit replaces them while the worker reads.
-        worker = _ExplainWorker(self._number, copy.deepcopy(self._requested), self)
+        worker = _ExplainWorker(self._number, copy.deepcopy(self._requested), self._pipeline, self)
         worker.done.connect(self._on_explained)
         worker.finished.connect(self._on_worker_finished)
         self._worker = worker
@@ -337,14 +378,17 @@ class ScenarioExplainerWidget(QWidget):
             self._on_worker_finished()
 
     def _show_explanation(self, explanation: ScenarioExplanation, orbit: list | None = None,
-                          traces: dict | None = None) -> None:
+                          traces: dict | None = None, simulation: SimulationSummary | None = None) -> None:
         """``orbit``: the orbit tile as rows (``scenario_explainer.orbit_rows``),
         shown in its place, one tile per value; ``traces``: each tile's
-        trace by its label (``scenario_explainer.tile_traces``)."""
+        trace by its label (``scenario_explainer.tile_traces``);
+        ``simulation``: the Simulation section
+        (``scenario_explainer.simulation_summary``), None for none."""
         self._placeholder_label.setVisible(False)
         self._headline_label.setVisible(True)
         self.tile_traces = dict(traces or {})
         self._render(explanation, orbit or [])
+        self._show_simulation(simulation)
 
     def tile_explanation(self, label: str):
         """The explanation of the tile ``label``: its trace, with the other
@@ -459,3 +503,30 @@ class ScenarioExplainerWidget(QWidget):
             self._table.setVisible(False)
             self._table.setRowCount(0)
             self._table.setColumnCount(0)
+
+    def _show_simulation(self, summary: SimulationSummary | None) -> None:
+        """The Simulation section (decision TR-101): values in a sheet and
+        tables, never a sentence of numbers (design rule 4)."""
+        _clear_layout(self._simulation_layout)
+        self.simulation_sheet = self.task_table = self.module_table = None
+        self.not_modelled_list = self.simulation_notes = None
+        if summary is None:
+            return
+        self._simulation_layout.addWidget(set_role(QLabel(SIMULATION_TITLE), role="heading"))
+        self.simulation_sheet = ValueSheet("Integration and recording", summary.settings)
+        self._simulation_layout.addWidget(self.simulation_sheet)
+        if summary.tasks:
+            self.task_table = ValueTable("Tasks, in execution order", TASK_HEADERS, summary.tasks,
+                                         numeric=TASK_NUMERIC)
+            self._simulation_layout.addWidget(self.task_table)
+        if summary.modules:
+            self.module_table = ValueTable("Modules per spacecraft", MODULE_HEADERS, summary.modules,
+                                           numeric=MODULE_NUMERIC)
+            self._simulation_layout.addWidget(self.module_table)
+        if summary.notes:
+            self.simulation_notes = NoteList("note", summary.notes)
+            self._simulation_layout.addWidget(self.simulation_notes)
+        if summary.not_modelled:
+            self._simulation_layout.addWidget(set_role(QLabel("Not modelled"), role="caption"))
+            self.not_modelled_list = NoteList("note", summary.not_modelled)
+            self._simulation_layout.addWidget(self.not_modelled_list)

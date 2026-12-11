@@ -44,6 +44,8 @@ Give this information:
 8. Run `python scripts/sync_help.py` after a change to `USER_MANUAL.md`.
 9. Run `python scripts/build_field_help.py` after a change to the comment
    of a scenario field.
+   Run `python scripts/build_field_usage.py` after a change to a field
+   entry of the build journal.
 10. Open a pull request into `develop` with the
     [pull request template](../.github/pull_request_template.md).
 

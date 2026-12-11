@@ -32,6 +32,7 @@ reason.
 | `validate scenario.json` | Checks the file without a run. It does not need Basilisk. `--explain` gives the rule of each warning |
 | `run scenario.json --out-dir out` | Runs the scenario. Writes one CSV for each quantity, `events.csv`, `provenance.json` and `scenario_as_run.json` |
 | `run scenario.json --save` | Also keeps the run in the run store, as the app does (`--store DIR` for another folder) |
+| `pipeline scenario.json --format dot` | Builds the scenario without a run and prints its pipeline: the modules in the order that they run, with the spacecraft, task, rate and priority of each, and their connections. `--format text` (the default) gives a table, `json` the record of `pipeline.json` with the build journal, `dot` a Graphviz graph |
 | `runs` | Lists the runs in the run store: those of the app and of `run --save` (`--store DIR` for another folder) |
 | `compare 3 5 --out comparison.json` | Two kept runs side by side (**Results › Compare**): the differences of the scenarios, the headline figures with the difference, the events. `--out` writes JSON with the provenance of both runs (`--store DIR` for another folder). In the app: **Export JSON...** in **Results › Compare** |
 | `monte-carlo scenario.json --archive-dir mc` | Runs the Monte Carlo batch of the scenario and writes its provenance, `archive.provenance.json`. `--archive-dir` must be empty or hold an earlier batch; `--overwrite` replaces it. `--allow-scripts` runs the `script_block` commands of the Mission Sequence in each run |
@@ -75,6 +76,11 @@ same scenario.
   a device leave out;
 - the values of each wheel and thruster from the Basilisk catalogue
   (`device_parameters`).
+
+`pipeline.json` holds the modules of the run in the order that they run,
+with their tasks and connections. `spacemissionstudio pipeline --format
+json` prints the same record. The log of each run has a summary of the
+build: the count of modules, tasks and connections.
 
 `run` checks that it can write to `--out-dir` before it starts. If it
 cannot, it stops with exit code 3. Give each run its own empty folder. The

@@ -10,8 +10,27 @@ fixes bugs.
 
 ## Unreleased
 
+### Added
+
+- **See the simulation's pipeline from the command line** (TR-R2-12).
+  `spacemissionstudio pipeline scenario.json` builds the scenario
+  without a run and prints its modules in the order that they run, each
+  with its spacecraft, device, class, task, rate and priority, then the
+  connections and the inputs without a source module. `--format json`
+  gives the record with the build journal, and `--format dot` a
+  Graphviz graph. `run --out-dir` now also writes `pipeline.json`, and
+  the Log shows a one-line summary of each build. No computed value
+  changes.
+
 ### Changed
 
+- **The field-usage map** (TR-R2-19, for developers).
+  `scripts/build_field_usage.py` builds each template with the build
+  journal and writes `schema/field_usage.json`: for each scenario field,
+  the module attributes it sets (class, attribute, unit, the fields it
+  sets them with, and the templates). `schema.fields.used_by` reads it
+  for the Inspector. A test keeps the file current. No computed value
+  changes.
 - **The build journal records the environment and the forces**
   (TR-R2-05, for developers). SPICE and its kernels, the mid-step
   orientation, the eclipse, wind, space-weather and atmosphere models,

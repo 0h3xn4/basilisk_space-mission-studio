@@ -62,9 +62,9 @@ The counts of the rows of the tables below
 |---|---|
 | OK | 197 |
 | Fixed | 19 |
-| Backlog | 0 |
+| Backlog | 1 |
 | CLI only | 0 |
-| All | 216 |
+| All | 217 |
 
 The audit fixed these items:
 
@@ -85,8 +85,11 @@ their path in the app (decisions FA-11 to FA-14):
 - `link-budget`: **Tools › Link Budget at a Geometry...**;
 - `reproduce`: **Reports › Reproduce a Bundle...**.
 
-"Backlog" has no rows: `project export` and `project import` (PROJ-03)
-got **File › Export Project...** and **Import Project...** with the
+"Backlog" has one row: `pipeline` (TR-R2-12). Its page in the app,
+**Run › Pipeline**, is the backlog slice TR-R2-13.
+
+`project export` and
+`project import` (PROJ-03) got **File › Export Project...** and **Import Project...** with the
 backlog item PROJ-04 (decisions PROJ-14 to PROJ-17). The operations section has its form,
 **Scenario › Operations** (decisions FA-17 to FA-24). The form imports
 targets from a CSV or GeoJSON file.
@@ -340,6 +343,7 @@ result in another way. No command is CLI only (FA-15).
 |---|---|---|---|---|
 | `validate` | `--explain` | The Problems panel (`Ctrl+J`); a problem's rule in its tooltip | `tests/test_cli.py` | OK |
 | `run` | `--out-dir` `--oem` `--oem-stride` `--oem-interpolation` `--allow-scripts` `--bundle` `--explain` `--save` `--store` | Run (`Ctrl+R`); Results › Plots › Export all... (CSV, bundle, OEM with its stride and interpolation); the run's script steps ask first; Show calculation; every run is kept (Run › History). `--store` (another run store) is for scripts | `tests/test_cli.py` | OK |
+| `pipeline` | `--format` | None yet: the backlog slice TR-R2-13 adds **Run › Pipeline**. Run › Log shows the build summary of each run | `tests/test_cli.py` | Backlog: TR-R2-13 |
 | `runs` | `--store` | **Run › History** | `tests/test_cli.py` | OK |
 | `compare` | `--store` `--out` | **Results › Compare**; Export JSON... (File › Export Run Comparison...) writes the `--out` file. `--store` (another run store) is for scripts | `tests/gui/test_cli_features_gui.py::test_compare_export_writes_what_compare_out_writes` | OK |
 | `assumptions` | `--area` `--changed` `--yaml` | **Scenario › Assumptions** (the areas, the changed ones in bold, New... writes a configuration file) | `tests/test_cli.py` | OK |

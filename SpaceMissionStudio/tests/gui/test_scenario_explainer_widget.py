@@ -240,3 +240,53 @@ def test_each_tile_has_how_was_this_computed(qtbot):
     assert asked[-1].traces[0].value == pytest.approx(500.0, abs=0.01)
     widget.set_scenario(None)
     assert widget.tile_traces == {} and widget.tile_explanation("Altitude") is None
+
+
+def test_the_simulation_section_shows_values_tables_and_notes(qtbot):
+    """TR-R2-18: Explain ends with a Simulation section: a ValueSheet of the
+    integrator, step and recording; with the last run's pipeline record,
+    ValueTables of the tasks and of the modules per spacecraft (the
+    worker gets the record too); NoteLists of what is not modelled and of
+    where the tasks come from. A record of another scenario is not shown."""
+    from PySide6.QtWidgets import QLabel
+
+    from spacemissionstudio.engine import pipeline_export
+    from spacemissionstudio.engine.scenario_explainer import MODULE_HEADERS, TASK_HEADERS
+    from spacemissionstudio.gui.scenario_explainer_widget import SIMULATION_TITLE, ScenarioExplainerWidget
+    from spacemissionstudio.gui.value_sheet import NoteList, ValueSheet, ValueTable
+
+    scenario = _trivial_scenario()
+    found = {"modules": {key: {"key": key, "tag": key, "class": "C", "class_module": "m", "process": "dynProcess",
+                               "process_priority": 100, "task": "dynTask", "task_priority": -1,
+                               "task_period_s": 10.0, "rate_hz": 0.1, "priority": -index, "index": index,
+                               "inputs": [], "outputs": [], "payloads": {}}
+                         for index, key in enumerate(("sat-1", "eclipse"))},
+             "connections": [], "unresolved": []}
+    record = pipeline_export.build(found, scenario)
+    widget = ScenarioExplainerWidget()
+    qtbot.addWidget(widget)
+
+    widget.set_scenario(scenario)
+    assert isinstance(widget.simulation_sheet, ValueSheet)
+    assert widget.simulation_sheet.value("Integrator") == "RKF78"
+    assert widget.simulation_sheet.value("Integration step") == "10"
+    assert widget.task_table is None and widget.module_table is None
+    assert isinstance(widget.not_modelled_list, NoteList)
+    assert "Atmospheric drag" in widget.not_modelled_list.notes
+    assert any("spacemissionstudio pipeline" in note for note in widget.simulation_notes.notes)
+
+    widget.set_pipeline(record)
+    with qtbot.waitSignal(widget.explained, timeout=10000):
+        widget.request(scenario)
+    assert isinstance(widget.task_table, ValueTable) and widget.task_table.headers == TASK_HEADERS
+    assert widget.task_table.rows == [["dynTask", "dynProcess", "0.1", "10", "-1", "2"]]
+    assert widget.module_table.headers == MODULE_HEADERS
+    assert widget.module_table.rows == [["sat-1", "1", "0"], ["shared", "1", "0"]]
+    titles = [label.text() for label in widget.findChildren(QLabel) if label.isVisibleTo(widget)]
+    assert SIMULATION_TITLE in titles and "Not modelled" in titles
+
+    widget.set_pipeline(dict(record, scenario="another"))
+    widget.set_scenario(scenario)
+    assert widget.task_table is None and widget.module_table is None
+    widget.set_scenario(None)
+    assert widget.simulation_sheet is None and widget.not_modelled_list is None
