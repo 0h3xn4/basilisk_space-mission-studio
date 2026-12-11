@@ -68,11 +68,12 @@ The objectives, in order:
 
 No project master schedule exists. Development is continuous and driven by
 the user's requests. Releases are made when the user decides, tagged, not
-signed (decision 11). The current release is 2.24.0, published on 2026-12-09.
+signed (decision 11). The current release is 2.25.0, prepared on 2026-12-11.
 The table gives each release with its date, newest first.
 
 | Release | Date | Contents |
 |---|---|---|
+| 2.25.0 | 2026-12-11 | See the pipeline, R2 complete: Run › Pipeline with its table, its graph by spacecraft and task, the module inspector and a build before the run; the `pipeline` command and `pipeline.json`; the build journal of every module that a template builds; the field-usage map and the Inspector's Used by table; Explain's Simulation section; "Configured by" from the build journal. The User Manual restructured into 18 task-first chapters, in a redesigned Help window. The PDF editions in the installers, not on the release page (11 files). CI runs once per commit, in shards. The scenario file is still at schema version 9. |
 | 2.24.0 | 2026-12-09 | See the pipeline, the engine base of R2: the pipeline model with each module's class, rate, inputs, spacecraft and device; the build journal with the dynamics and the gravity; the reader of a module's attributes and a message's payload, with the C types and units of the vendored headers. Evidence of a crashed test worker on Windows CI. Nothing that users see changes. The scenario file is still at schema version 9. |
 | 2.23.0 | 2026-12-08 | Trace every number, the rest of R1b: the traces of the design checks, the model analyses, re-entry, the operations plan's resources, the Budgets area's pages, the thermal summary, the Monte Carlo statistics with their runs and the overview's tiles; the deep trace on the ADCS template. A crash of the Exports page fixed. The space weather refreshed. |
 | 2.22.0 | 2026-12-08 | Monte Carlo phase C: the errors of burns, thrusters and reaction wheels, the propellant load and the centre of mass, custom outcomes, cases added to a batch with the convergence of each requirement, percentile envelopes and Latin hypercube sampling. Trace every number: the field paths of every form, the Inspector's field and source sheets, `trace.json` in each run folder, the calculation report, the mass, power and pointing budgets' traces and the deep trace of a sample. The thermal page's fixes on Windows. The scenario file moves to schema version 9. |
@@ -185,7 +186,7 @@ Incremental development on the `develop` line.
 - **Versioning:** semantic version (`MAJOR.MINOR.PATCH`) in
   `spacemissionstudio/__init__.py`, `pyproject.toml` and the Inno Setup
   script, set at release (`docs/developer/releasing.md`); the current
-  release is 2.24.0, and the code is at 2.24.0.
+  release is 2.25.0, and the code is at 2.25.0.
 - **Processes covered:**
   - requirements: SRS;
   - design: SDD;

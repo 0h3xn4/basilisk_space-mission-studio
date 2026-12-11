@@ -1115,6 +1115,23 @@ the release at 11:34:08. The Windows tests took 65 minutes, under the
 limit of 150 minutes. The record of the publication sets the front-page
 `README.md` to 2.24.0.
 
+2.25.0 was prepared on 2026-12-11 by this checklist, on
+`chore/release-2.25.0` from `develop` after #422 and the records of
+#426: the work since the 2.24.0 tag, the rest of R2, "See the pipeline"
+(#400, #402, #404, #419 and #422), the User Manual's new structure and
+its window (#413, #419, #423, #425), the PDF editions in the installers
+(#419), CI once per commit in shards (#401), the timing tests (#403)
+and the records (#408, #414, #417, #420, #421, #426). It is a minor
+release because it adds features. R2 is complete, so this is the one
+release of R2 (decision CI-4). The scenario file stays at schema
+version 9, and the 47 templates, their hashes and the 47 golden files
+are unchanged. The space weather is not refreshed: CelesTrak reset the
+connections from this environment, so 2.25.0 carries the file of
+2.23.0. Basilisk's "Pull Request" workflow is turned off (decision
+CI-2), so the release pull request has no "Windows (MAX Python)" job.
+From this release a release has 11 files: the installers carry the PDF
+editions (decision PDF-29).
+
 <!-- check-writing: on -->
 
 ---
