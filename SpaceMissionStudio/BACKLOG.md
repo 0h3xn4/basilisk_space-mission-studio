@@ -664,17 +664,6 @@ Design `docs/developer/firmware-in-the-loop-design.md` (decisions FIL-1 to
 FIL-12). The owner started this work on 2026-12-11, while TR-R2-22 was
 in review.
 
-- **FIL-02: Compiler finder.** **In progress** on
-  `claude/project-thread-qieer6` (pull request #424). About 8 hours.
-  After: FIL-01. Goal: Find
-  and identify the compilers of section 10.1 in a worker, with the
-  probe; keep the result per path and modification time; the
-  **Settings** choice. Files: `fil/compilers.py`, `gui/settings_page.py`.
-  Tests: `tests/test_fil_compilers.py` with fake compilers (scripts on
-  a temporary `PATH`) for GCC, Clang, MSVC and zig output; the MSVC
-  path on the Windows runner. Done when: the tests above pass; the
-  MSVC detection time on the Windows runner is in the decisions.
-
 - **FIL-03: Spike: the bundled compiler.** About 8 hours. After:
   FIL-01. Goal: Measure zig (pinned) on Linux and Windows CI: the first
   and the later compile times of the probe and of a 2000-line C file,
@@ -965,6 +954,15 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **FIL-02: Compiler finder.** Done on `claude/project-thread-qieer6`,
+  pull request #424 (2026-12-11, decisions FIL-13 to FIL-18).
+  `fil/compilers.py` finds, identifies and probes the compilers in the
+  order of decision FIL-1; Settings › Firmware keeps the choice and runs
+  Find Compilers in a worker. Tests: `tests/test_fil_compilers.py`
+  (fake GCC, Clang, MSVC and zig) and three in
+  `tests/gui/test_settings_page.py`. The MSVC detection time on the
+  Windows runner, 6.70 s, is in the decisions. Golden files are
+  unchanged.
 - **FIL-01: Records of the design.** Done on
   `claude/project-thread-qieer6`, pull request #424 (2026-12-11,
   decisions FIL-1 to FIL-12). The decisions and the owner's answers to

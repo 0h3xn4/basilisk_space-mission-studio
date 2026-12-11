@@ -11070,10 +11070,17 @@ Firmware.
   to several seconds.
 - **Measured.** Linux container, GCC 13.3.0 and Clang 18.1.3: the first
   search took 0.57 s (two identifications and two probes), a later one
-  0.11 s (the probes only). The MSVC detection time on the Windows
-  runner (`vswhere.exe` and `vcvars64.bat`) is the property
-  `msvc_detection_s` of `test_msvc_is_found_through_vswhere_and_passes_the_probe`
-  in the runner's test report; the pull request gives the value.
+  0.11 s (the probes only). GitHub's `windows-latest` runner
+  (2026-12-11, CI run 48762440262, job "platforms (windows-latest,
+  2/3)"): MSVC 19.52.37029 found through `vswhere.exe` and
+  `vcvars64.bat` in 6.70 s; its probe passed in 1.97 s.
+  `test_msvc_is_found_through_vswhere_and_passes_the_probe` writes both
+  values into the job's log. **Effect:** a search on Windows with Visual
+  Studio takes about 9 s, almost all of it `vcvars64.bat`. It runs in
+  the worker and only on request, so this is acceptable for FIL-02. The
+  build (FIL-04) needs the same environment for each build: a cache of
+  that environment per `vcvars64.bat` and its modification time is the
+  first thing to measure there.
 - **No User Manual text yet.** The chapter "Testing your own firmware"
   comes with slice FIL-24. The feature-access page links Settings ›
   Firmware to the design until then.
