@@ -1692,6 +1692,11 @@ owner has answered the plan's open questions.
     0xC0000409, "QThread: Destroyed while thread '' is still running"
     in `restored_theme`'s teardown (Run › Thermal's plot worker; fixed
     in #427, decision K44-9).
+  - 2026-12-11, job 150002098969 (Windows, crash loop on #427):
+    `test_json_view.py::test_a_theme_switch_is_no_edit_of_the_json`;
+    0xC0000005, an access violation in `restored_theme`'s teardown at
+    `qapp.setStyleSheet(...)` (the app-wide restyle); no Qt message; the
+    dump was not readable (`-mp`). Cause not known yet.
   The other crashes of the audit's list (jobs 148774233369,
   148358077206, 148148334279, 147444611898) are in
   `docs/audit/2026-12/AUDIT.md`. From 2026-12-11 the log has a section
