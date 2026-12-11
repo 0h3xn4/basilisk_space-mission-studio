@@ -25324,3 +25324,72 @@ The release was checked after the publication:
 The records: SRelD issue 73 ("How 2.24.0 was tagged and published", the
 change record), `compliance/human_actions.md` H05, the SDP,
 `releasing.md` and the front-page `README.md` (2.24.0).
+
+## Release 2.25.0 prepared (2026-12-11)
+
+A minor release: it adds features. With it, release R2, "See the
+pipeline", is complete; by decision CI-4 it is the one release of R2.
+Contents since 2.24.0 (`git log spacemissionstudio-v2.24.0..develop`):
+- #400: the build journal records the whole build, with 100 %
+  coverage (TR-R2-05 to TR-R2-09; decisions TR-92 to TR-96);
+- #402: the `pipeline` command, `pipeline.json`, the build summary and
+  the field-usage map (TR-R2-12, TR-R2-19; TR-97, TR-98), with #405,
+  #406 and #410: Explain's Simulation section, the Run › Pipeline
+  table and the Inspector's Used by table (TR-R2-18, TR-R2-13,
+  TR-R2-20; TR-100 to TR-102);
+- #404: "Configured by" of a series from the build journal (TR-R2-21,
+  TR-99);
+- #419: the lane graph, one spacecraft at a time, the module inspector
+  and the build before a run (TR-R2-14 to TR-R2-17, with #409, #411,
+  #412 and #415; TR-103 to TR-106), the redesigned User Manual window
+  (UI-57) and the PDF editions in the installers (PDF-29);
+- #413 with #423: the User Manual in 18 task-first chapters (DOC-50),
+  and the contents pane that wraps long titles;
+- #422: the documents of R2 (TR-R2-22, TR-107);
+- #425: the help window's screenshots with the new manual;
+- #401: CI once per commit of a branch, pre-commit in the
+  SpaceMissionStudio workflow and the test suite in shards (CI-1 to
+  CI-4);
+- #403: timing limits in the tests as the best of three runs (TEST-1);
+- the records: #408 (the 2.24.0 publication), #414 and #420 (the
+  firmware-in-the-loop design and the owner's answers), #417 (the
+  NEPTUNE plan, parked), #421 and #426 (the records of R2, FIL-1 to
+  FIL-12 and DOC-50).
+
+The R2 slices have no entries of their own here. Their story is in
+`docs/DECISIONS.md` (TR-92 to TR-107), in `BACKLOG.md` ("Done") and in
+the descriptions of the pull requests.
+
+Prepared by `docs/developer/releasing.md` sections 1 to 4, on branch
+`chore/release-2.25.0`. The version is 2.25.0 in `pyproject.toml`,
+`__init__.py` and the Inno Setup script. The CHANGELOG's Unreleased
+entries are under 2.25.0, with an introduction, Who should update and
+Known limits, and an empty Unreleased section stays above it. SRelD
+issue 74 records the release: 2.25.0 is prepared, not yet published;
+section 4 names the Basilisk interfaces that the new parts use; K-13,
+K-44 and K-45 are extended. The SDP, SRS, ICD (a change record row),
+CSD (a change record row), SUM, `releasing.md` and
+`SpaceMissionStudio/README.md` name 2.25.0. The PDF editions are
+rebuilt from the records commit.
+
+The space weather is not refreshed. CelesTrak reset the three
+connections from this environment on 2026-12-11 (`curl` error 35, the
+last two at 12:20 and 12:21 UTC), so 2.25.0 carries 2.23.0's file,
+CelesTrak's of 2026-12-08 with observations to 2026-12-07.
+
+The file format was checked on the code with `git diff
+spacemissionstudio-v2.24.0`. The scenario file stays at schema version
+9 (`CURRENT_SCHEMA_VERSION`). In `spacemissionstudio/schema/`, only
+comments and field help changed (they name the new chapters of the
+manual), and `field_usage.json` and `fields.used_by` were added. The 47
+templates, `tests/data/scenario_hashes.json` and the 47 golden files are
+unchanged; in `scenarios/templates/` only the README changed.
+`packaging/constraints.txt` and `packaging/constraints-dev.txt` are
+unchanged. `spacemissionstudio/api.py` changed in one line: `api.run`
+builds with the build journal (TR-99). `cli.py` adds the command
+`pipeline` and writes `pipeline.json` beside `trace.json`. No Basilisk
+source changed. Outside `SpaceMissionStudio/`, the workflows
+`spacemissionstudio.yml`, `spacemissionstudio-release.yml`,
+`spacemissionstudio-licences.yml` and
+`spacemissionstudio-windows-installer.yml` changed (#401, #419), and
+the front-page `README.md` (#408).
