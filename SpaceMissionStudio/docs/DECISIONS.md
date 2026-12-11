@@ -10945,10 +10945,9 @@ The owner found Help › User Manual hard to read and badly structured
   a mark in the exported file. **Why:** a mark in the file changes the
   file format (decision HF-05 (b), F1); turning the button off changes no
   format and no export of a current result.
-- **Plan and Thermal have no banner of their own yet.** Thermal is solved
-  on a run, so it is stale when the run is: the run views' banner belongs
-  there, and `MainWindow._apply_stale_banner` leaves Thermal out today
-  (with HF-05, F1's file). The Plan page edits
+- **Plan and Thermal have no banner of their own.** Thermal is solved on
+  a run, so it is stale when the run is: it gets the run views' banner
+  (`MainWindow._apply_stale_banner`, with HF-05 in PR #428). The Plan page edits
   the operations section itself (pins, Fly, Replan), so a hash test marks
   its own edits stale; which edits make a plan stale needs its own design.
 - **A typed out-of-range value is kept and is an error** (HF-03). A value
