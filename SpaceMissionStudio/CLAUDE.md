@@ -218,7 +218,8 @@ K-44). Never skip, quarantine or weaken a test.
 **The release tool.** This repository has its own release tool, the
 two workflows `spacemissionstudio-tag-release.yml` (checks the commit,
 tags it, starts the release) and `spacemissionstudio-release.yml`
-(builds, installs, checks, attaches the 33 files and publishes). No
+(builds, installs, checks, attaches the 11 files and publishes; the PDF
+editions are in the installers, not attached: decision PDF-29). No
 release-please, semantic-release, changesets or goreleaser. Follow its
 flow, `docs/developer/releasing.md` sections 1 to 6, and do not create
 tags by hand.
@@ -285,8 +286,8 @@ and then publishes it, so it is never public without its files.
   (`gh api repos/0h3xn4/basilisk_space-mission-studio/actions/workflows/spacemissionstudio-release.yml/dispatches -X POST -f ref=develop -f 'inputs[tag]=spacemissionstudio-vX.Y.Z' -F 'inputs[publish]=true'`),
   but only while that release is not yet published.
 - `gh api repos/0h3xn4/basilisk_space-mission-studio/releases/tags/spacemissionstudio-vX.Y.Z`: published, not a
-  draft, 33 files. Download them into an empty folder, compare each size
-  and SHA-256 with GitHub's, and run `sha256sum -c` on each
+  draft, 11 files (no PDF: the installers carry them). Download them
+  into an empty folder, compare each size and SHA-256 with GitHub's, and run `sha256sum -c` on each
   `SHA256SUMS-*` file.
 - Then open the records pull request of the publication
   (`releasing.md` section 6: SRelD, SDP, H05, HISTORY, the root
@@ -425,16 +426,17 @@ relative to `SpaceMissionStudio/` unless they start with `.github/`.
      It checks the head commit again (CI passed,
      pip-audit with today's advisories, the CHANGELOG), tags exactly that
      commit `spacemissionstudio-vX.Y.Z` and starts the release workflow,
-     which builds, installs, checks, attaches the 33 files (the 11
-     packages, checksums and sources, and the 22 PDF editions) and
-     publishes. Do not tag by hand. Use `gh api` only for GitHub. If
-     another commit landed on the branch after yours, the check runs on
+     which builds, installs, checks, attaches the 11 files (packages,
+     checksums and sources; no PDF, decision PDF-29: the installers
+     carry the 22 PDF editions, and the workflow checks each installer
+     holds all of them) and publishes. Do not tag by hand. Use `gh api`
+     only for GitHub. If another commit landed on the branch after yours, the check runs on
      that head; wait for its CI first.
   8. Wait for both workflows (at most two hours). If one fails, stop and
      report it: a failed check tags nothing, a failed build leaves at
      most a draft.
   9. Check that `git ls-remote --tags origin` shows the tag and that the
-     published release has its 33 files. Read the release with
+     published release has its 11 files. Read the release with
      `gh api repos/0h3xn4/basilisk_space-mission-studio/releases/tags/spacemissionstudio-vX.Y.Z`.
      Download the files and run
      `sha256sum -c SHA256SUMS-linux` and `sha256sum -c SHA256SUMS-windows`.

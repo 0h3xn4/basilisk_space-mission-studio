@@ -448,3 +448,35 @@ def test_a_chapter_is_built_in_short_steps(qtbot):
     steps = sum(1 for _ in manual_style.style_steps(document, lambda name: None))
     assert steps >= document.blockCount() // manual_style.STEP_BLOCKS
     qtbot.waitUntil(lambda: len(dialog._documents) == len(dialog.chapters), timeout=20000)
+
+
+def test_help_pdf_documents_opens_the_installed_folder_or_says_why_it_is_off(qtbot, monkeypatch, tmp_path):
+    """Help › PDF Documents (decision PDF-29): off, with the reason in its
+    tooltip, where no installer put the PDF editions (a source checkout);
+    on, and it opens the folder in the file manager, where one did. It is
+    in the Help menu, after How SpaceMissionStudio Computes."""
+    from PySide6.QtGui import QDesktopServices
+
+    from spacemissionstudio import pdf_documents
+    from spacemissionstudio.gui.main_window import MainWindow
+    from spacemissionstudio.gui.menu_bar import MENUS
+
+    help_menu = dict(MENUS)["&Help"]
+    assert help_menu.index("help.pdf_documents") == help_menu.index("help.how_computes") + 1
+    opened = []
+    monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url) or True)
+    monkeypatch.setattr(pdf_documents, "installed_folder", lambda: None)
+    window = MainWindow(prompt_startup_fetch=False, check_autosave_recovery=False)
+    qtbot.addWidget(window)
+    action = window.commands.action("help.pdf_documents")
+    assert not action.isEnabled()
+    assert pdf_documents.NOT_INSTALLED in action.toolTip()
+    assert window.on_pdf_documents() is False and opened == []
+
+    folder = tmp_path / "docs"
+    folder.mkdir()
+    (folder / "SMS-UM.pdf").write_bytes(b"%PDF-1.7\n")
+    monkeypatch.setattr(pdf_documents, "installed_folder", lambda: folder)
+    assert window.on_pdf_documents() is True
+    assert action.isEnabled() and pdf_documents.NOT_INSTALLED not in action.toolTip()
+    assert [Path(url.toLocalFile()) for url in opened] == [folder]

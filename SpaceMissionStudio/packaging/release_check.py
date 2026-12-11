@@ -36,8 +36,9 @@ paragraph):
 * the tag ``spacemissionstudio-vX.Y.Z`` does not exist yet;
 * the release notes render from the CHANGELOG section;
 * each PDF edition that ``scripts/build_pdf_docs.py --list`` names is in
-  ``docs/pdf/``: the release workflow attaches them all, and a missing
-  one stops it (decisions PDF-23 and PDF-24).
+  ``docs/pdf/``: the installers carry them all (the release attaches none),
+  and a missing one stops the build of the installers (decisions PDF-23 and
+  PDF-29).
 
 When everything passes it prints the commit to tag and the commands.
 Exit status 0 when ready, 1 when not. Standard library only.
@@ -57,16 +58,17 @@ TAG_PREFIX = "spacemissionstudio-v"
 
 
 def pdf_editions(root: Path = ROOT) -> list[str]:
-    """The file names of the PDF editions a release attaches, in the order
-    of ``scripts/build_pdf_docs.py`` (``SMS-UM.pdf``, ...)."""
-    spec = importlib.util.spec_from_file_location("build_pdf_docs", root / "scripts" / "build_pdf_docs.py")
+    """The file names of the PDF editions the installers carry, in the order
+    of ``scripts/build_pdf_docs.py`` (``SMS-UM.pdf``, ...); the list of
+    ``packaging/pdf_editions.py``."""
+    return _pdf_editions_module().names(root)
+
+
+def _pdf_editions_module():
+    spec = importlib.util.spec_from_file_location("pdf_editions", Path(__file__).with_name("pdf_editions.py"))
     module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module  # the dataclasses look their module up
-    try:
-        spec.loader.exec_module(module)
-    finally:
-        sys.modules.pop(spec.name, None)
-    return [document.output_name for document in module.DOCUMENTS.values()]
+    spec.loader.exec_module(module)
+    return module
 
 
 def _release_notes():
@@ -156,14 +158,14 @@ def check(root: Path = ROOT, tags: str = "", today: str | None = None,
         except Exception as exc:  # the notes' own error, shown as is
             problems.append(f"The release notes do not render: {exc}")
     folder = root / "docs" / "pdf"
-    missing = [name for name in pdfs if not (folder / name).is_file() or (folder / name).stat().st_size == 0]
+    missing = _pdf_editions_module().missing(folder, pdfs)
     if not pdfs:
         problems.append("scripts/build_pdf_docs.py names no PDF edition.")
     elif missing:
-        problems.append(f"docs/pdf/ lacks {len(missing)} of the {len(pdfs)} PDF editions the release attaches: "
+        problems.append(f"docs/pdf/ lacks {len(missing)} of the {len(pdfs)} PDF editions the installers carry: "
                         f"{', '.join(missing)}. Rebuild them (build_pdf_docs.py --all --out docs/pdf).")
     else:
-        passed.append(f"docs/pdf/ has the {len(pdfs)} PDF editions the release attaches.")
+        passed.append(f"docs/pdf/ has the {len(pdfs)} PDF editions the installers carry.")
     return version, problems, passed
 
 
