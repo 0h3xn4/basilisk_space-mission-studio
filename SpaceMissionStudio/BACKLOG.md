@@ -664,16 +664,9 @@ Design `docs/developer/firmware-in-the-loop-design.md` (decisions FIL-1 to
 FIL-12). The owner started this work on 2026-12-11, while TR-R2-22 was
 in review.
 
-- **FIL-01: Records of the design.** About 2 hours. After: TR-R2-22.
-  Goal: The decisions FIL-1 to FIL-12 in `docs/DECISIONS.md`, this
-  section in `BACKLOG.md`, the design document's status set to
-  accepted, the document in the Developer Guide's PDF. Files:
-  `docs/DECISIONS.md`, `BACKLOG.md`, `scripts/build_pdf_docs.py`,
-  `docs/developer/firmware-in-the-loop-design.md`. Tests:
-  `tests/test_writing_style.py`. Done when: the checks of `CLAUDE.md`
-  pass; the owner's answers to Q1 to Q7 are recorded.
-
-- **FIL-02: Compiler finder.** About 8 hours. After: FIL-01. Goal: Find
+- **FIL-02: Compiler finder.** **In progress** on
+  `claude/project-thread-qieer6` (pull request #424). About 8 hours.
+  After: FIL-01. Goal: Find
   and identify the compilers of section 10.1 in a worker, with the
   probe; keep the result per path and modification time; the
   **Settings** choice. Files: `fil/compilers.py`, `gui/settings_page.py`.
@@ -971,6 +964,12 @@ owner has answered the plan's open questions.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **FIL-01: Records of the design.** Done on
+  `claude/project-thread-qieer6`, pull request #424 (2026-12-11,
+  decisions FIL-1 to FIL-12). The decisions and the owner's answers to
+  Q1 to Q7 are in `docs/DECISIONS.md`, the slice plan is in this file,
+  the design is accepted and in the Developer Guide's PDF.
 
 - **TR-R2-17: Pipeline before the run.** Done on
   `feat/r2-17-pipeline-before-run`, in `develop` at `81c9c18`
