@@ -32,7 +32,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog
                                QLineEdit, QPushButton, QVBoxLayout, QWidget)
 
 from .theme import SPACE, set_role
-from .widgets import ComboBox, DoubleSpinBox
+from .widgets import ComboBox, PreciseDoubleSpinBox
 
 _TRANSPORTS = (("Automatic (Unix socket, TCP on Windows)", "auto"), ("Unix-domain socket", "unix"),
                ("TCP on 127.0.0.1", "tcp"))
@@ -84,7 +84,7 @@ class SilRunDialog(QDialog):
         for text, value in _TRANSPORTS:
             self.transport_combo.addItem(text, value)
         form.addRow("Link", self.transport_combo)
-        self.deadline_spin = DoubleSpinBox()
+        self.deadline_spin = PreciseDoubleSpinBox()
         self.deadline_spin.setRange(0.0, 10000.0)  # [ms]
         self.deadline_spin.setDecimals(2)
         self.deadline_spin.setSuffix(" ms")
@@ -92,7 +92,7 @@ class SilRunDialog(QDialog):
         self.deadline_spin.setToolTip("An answer later than this counts as a dropped step; the previous commands "
                                       "stay in place.")
         form.addRow("Step deadline", self.deadline_spin)
-        self.timeout_spin = DoubleSpinBox()
+        self.timeout_spin = PreciseDoubleSpinBox()
         self.timeout_spin.setRange(0.1, 600.0)  # [s]
         self.timeout_spin.setValue(10.0)  # [s]
         self.timeout_spin.setSuffix(" s")
