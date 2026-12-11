@@ -10,6 +10,25 @@ fixes bugs.
 
 ## Unreleased
 
+## 2.25.0 (2026-12-11)
+
+SpaceMissionStudio 2.25.0 completes See the pipeline: you can now see
+how the app builds the Basilisk simulation of your scenario. Run ›
+Pipeline lists the modules in the order that they run, with their
+spacecraft, task and rate. It also draws them as a graph with their
+connections. Click a module to see its parameters as built and where
+each value comes from. Its model page is one click away. The page builds
+the scenario before you run it, and `spacemissionstudio pipeline`
+prints the same record from the command line.
+
+The User Manual has a new structure, tasks first, in 18 chapters, and
+opens in a redesigned Help window. The Inspector shows which module
+attributes a field sets, and Explain ends with how the simulation runs.
+"Configured by" in the Calculation panel now comes from the build
+itself. The installers carry the 22 PDF editions. No computed value
+changes. The scenario file stays at schema version 9, so 2.24.0 and
+2.25.0 open each other's files.
+
 ### Added
 
 - **See the simulation's pipeline from the command line** (TR-R2-12).
@@ -138,6 +157,79 @@ fixes bugs.
   disturbance recorder, SPICE's data path, the gravity bodies' names and
   the record intervals. A slow test reports the share per template and
   keeps it at 100 %. No computed value changes.
+
+### Who should update
+
+- **Users who want to see a run's simulation:** Run › Pipeline and
+  its module inspector show the modules, their settings and the source
+  of each. The Inspector's **Used by** table shows the
+  module attributes that a field sets. Explain's Simulation section
+  shows the integrator, the tasks and the modules. The how-to "See the pipeline" gives the steps.
+- **Users of the command line:** `spacemissionstudio pipeline
+  scenario.json` prints the pipeline as text, JSON or a Graphviz graph,
+  and `run --out-dir` also writes `pipeline.json`.
+- **Readers of the manual:** the User Manual's chapters changed. A
+  bookmark or a note that names a section number of 2.24.0 may now
+  point to another chapter.
+- **Compatibility:** the scenario file stays at schema version 9 and a
+  spacecraft's budgets section at its own version 3. 2.24.0 and 2.25.0
+  open each other's files. The 47 templates and their stored outputs
+  are unchanged, byte for byte.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.25.0_amd64.deb` replaces 2.24.0; on Windows, run
+  the 2.25.0 setup over 2.24.0. Check each against `SHA256SUMS-linux` or
+  `SHA256SUMS-windows`, or its signed provenance with `gh attestation
+  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`. The PDF
+  editions are in the installation (Help › PDF Documents), not on the
+  release page.
+
+### Known limits
+
+- **A saved run does not keep its pipeline yet.** Run › Pipeline shows
+  the last run of the session or the scenario as built; a run opened
+  from History does not change the page. The run folder of the command
+  line keeps `pipeline.json`.
+- **A Monte Carlo case and a long run keep no build journal.** Their
+  pipeline has no parameters as built, and the module inspector says
+  where to find them. A run longer than 90 days keeps the pipeline of
+  its first segment.
+- **Basilisk's connection graph can differ between two reads.** For
+  template 06, the first call of Basilisk's `GetMessageConnectionGraph`
+  in a process lists the eclipse model's input `positionInMsgs[0]`, and
+  each later call leaves it out. The app reads the graph once per run.
+- **The deep trace covers one plain run.** It traces a series that a
+  Basilisk module writes. A series computed after the run, a Mission
+  Sequence and a Monte Carlo case are refused with the reason, and in a
+  run longer than 90 days only samples of the first segment can be
+  traced.
+- **Latin hypercube sampling covers the one-number dispersions.** The
+  others, such as the centre of mass or the error of each thruster,
+  wheel or burn, are still drawn at random. You cannot add cases to a
+  Latin hypercube batch, and a requirement's bound still treats the
+  runs as independent draws.
+- **The pointing budget measures one run at a time.** It does not yet
+  give the errors over a Monte Carlo batch.
+- **A project file does not carry the installed reference data or your
+  Settings.** It records the SHA-256 of the reference data, and the
+  import tells you when yours differ.
+- **The bundled space weather is not refreshed.** 2.25.0 carries the
+  file of 2.23.0, with observations to 2026-12-07. Fetch the current
+  file before a drag study: Settings › Reference data › Reference
+  Data..., or `spacemissionstudio spaceweather-download`.
+- **Basilisk's own pull request checks are turned off** (decision
+  CI-2). When they last ran, the framework test
+  `LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling`
+  failed on Windows with the MSVC 19.52 compiler. It belongs to the
+  framework, which SpaceMissionStudio never changes, and the installers
+  carry Basilisk 2.12.0 from PyPI.
+- **A crashed test worker on CI leaves no native stack yet.** These rare
+  crashes, on Linux and Windows, were never reported from use of the
+  app.
+- **pillow stays at 12.2.0,** the highest the qualified Basilisk allows;
+  its accepted advisories are listed, with the reason, in
+  `packaging/audit-exceptions.txt`.
+- **The PDF editions match this release.** Between releases, the
+  Markdown files are the current text.
 
 ## 2.24.0 (2026-12-09)
 
