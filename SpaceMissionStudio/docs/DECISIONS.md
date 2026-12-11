@@ -8061,12 +8061,12 @@ and developers; phase 2b (the other ECSS documents) is a backlog item.
   - SMS-UM: `USER_MANUAL.md`, with Getting started, Troubleshooting,
     the FAQ, the tips and the glossary as annexes A to E (the user pages
     of the documentation index that have no other PDF).
-  - SMS-HOWTO: the 27 how-to pages of `docs/user-manual/`, in the order
+  - SMS-HOWTO: the 30 how-to pages of `docs/user-manual/`, in the order
     of their index, which is the overview. These pages are not also in
     the User Manual: `docs/user-manual/` holds the how-to guides (its
     README says so), and one page in two PDFs would only make the
     manual longer.
-  - SMS-MMR: the README of `docs/models/` as the overview, the 19 model
+  - SMS-MMR: the README of `docs/models/` as the overview, the 20 model
     pages in the order of its table, then the constants page that it
     links.
   - SMS-REF: the Python API (`docs/api.md`, which the index lists under
@@ -11046,7 +11046,10 @@ FIL-02 to FIL-43 are in `BACKLOG.md`. The work starts after release R2.
   the How-to Guide after "Trace a number". The feature-access page has
   eight more rows, and `pipeline` is OK: no Backlog row is left. The
   definition of done's walkthrough has a row for a module and its
-  settings. The User Manual's part waits for its rewrite (#413). With
-  that part, R2 is done (CI-4: one release then). **Why:** one task page
+  settings. The User Manual's part came after its rewrite (#413), in
+  the same pull request (#422): the Run area table of chapter 4 lists
+  Pipeline, chapter 6 has "The pipeline of a run" and the build summary
+  line, chapter 7 has "Read the pipeline" and chapter 8 has "Used by".
+  With it, R2 is done (CI-4: one release then). **Why:** one task page
   for the user, one model page for the method; the records that list
   features and checks say what R2 added.

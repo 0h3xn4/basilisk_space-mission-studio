@@ -79,6 +79,7 @@ fixes bugs.
   journal, `pipeline.json`. Explain's page has its Simulation section.
   The how-to "See the pipeline" gives the steps for **Run › Pipeline**,
   the module inspector, **Used by** and `spacemissionstudio pipeline`.
+  The User Manual shows the pipeline in chapters 4, 6, 7 and 8.
 - **The PDF editions come with the installers, not as release files**
   (decision PDF-29). The .deb installs the 22 PDFs in
   `/usr/share/doc/spacemissionstudio/pdf/`, the Windows setup in its

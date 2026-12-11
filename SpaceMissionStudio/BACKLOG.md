@@ -23,13 +23,6 @@ About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR
 
 About 192 hours. Before R3 (TR-2).
 
-- **TR-R2-22: Documents of R2.** About 8 hours. After: TR-R2-17,
-  TR-R2-18, TR-R2-20. Goal: `docs/models/dynamics-run-control.md`, a
-  how-to page, the User Manual, feature access, decisions. Files: those
-  documents. Tests: `tests/test_writing_style.py`. Done when: the tests
-  above pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated; R2 done.
-
 ### Transparency R3: the exact script export, values back
 
 About 170 hours. The script shows the Basilisk calls (TR-2), reproduces the run within 1e-6 (TR-3), and refuses custom code outside its marked blocks (TR-5).
@@ -962,6 +955,13 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R2-22: Documents of R2.** Done on `feat/r2-22-docs`, in
+  `develop` at `28f9af4` (2026-12-11, decision TR-107). The model page
+  of the run has "The pipeline", the how-to is
+  `docs/user-manual/see-the-pipeline.md`, the User Manual has the
+  pipeline in chapters 4, 6, 7 and 8, and the feature-access page has
+  no Backlog row for the pipeline. Golden files are unchanged. With this
+  slice, R2 is done (decision CI-4: one release now).
 - **FIL-01: Records of the design.** Done on
   `docs/records-fil-doc50-tr107` (2026-12-11, decisions FIL-1 to
   FIL-12). The decisions are in `docs/DECISIONS.md`, with the owner's
