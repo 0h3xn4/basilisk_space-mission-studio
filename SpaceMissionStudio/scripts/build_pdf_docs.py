@@ -271,7 +271,8 @@ DOCUMENTS = {
             "architecture", "releasing", "writing-style", "idm-cic-integration", "json-editor",
             "model-analyses-design", "model-analyses-sources", "monte-carlo-plan", "operations-planning-design",
             "thermal-design", "system-budget-phase1-design", "system-budget-merge-design",
-            "pointing-error-budget-design", "windows-views-design", "transparency-design", "upstream-sync")),
+            "pointing-error-budget-design", "windows-views-design", "transparency-design",
+            "firmware-in-the-loop-design", "upstream-sync")),
     ),
 }
 
@@ -312,8 +313,6 @@ LEFT_OUT = {
        for name in ("model-analyses", "operations-planning", "system-budget", "thermal")},
     **{f"docs/developer/{name}-progress.md": "a progress log: a record, not a guide"
        for name in ("model-analyses", "operations-planning", "thermal")},
-    "docs/developer/firmware-in-the-loop-design.md": "a design draft for the owner's review; it joins the Developer Guide "
-                                                     "when the owner accepts it (slice FIL-01)",
     **{f"compliance/docs/{name}.md": "an analysis without a DRD, not one of the ECSS documents (decision PDF-14)"
        for name in ("coding_standard", "dependability_safety_analysis", "security_analysis")},
 }
