@@ -1962,11 +1962,13 @@ def _mass_batch(seed=None):
 def test_added_cases_draw_what_a_bigger_batch_draws(tmp_path, seed):
     """Two cases, then two cases added (Monte Carlo plan C3, decision
     MC-49), give the batch that four cases in one go give: the same draws
-    per case, the same summary, the message files joined; the provenance
-    lists the addition. With Basilisk's own seeding and with a batch seed."""
+    per case, the same summary; the added cases' message files beside the
+    batch's (audit 2026-12 BLD-01), the provenance lists the addition and
+    those files. With Basilisk's own seeding and with a batch seed."""
     import dataclasses
     import json
 
+    import numpy as np
     import pandas as pd
 
     from spacemissionstudio.engine import monte_carlo_results as mcr
@@ -1980,15 +1982,24 @@ def test_added_cases_draw_what_a_bigger_batch_draws(tmp_path, seed):
     whole, grown = mcr.load(tmp_path / "whole"), mcr.load(tmp_path / "grown")
     assert grown.runs == whole.runs == [0, 1, 2, 3]
     assert grown.drawn == whole.drawn
+    assert np.array_equal(grown.time_s, whole.time_s)
+    assert np.array_equal(grown.positions["sat-1"], whole.positions["sat-1"])
+    assert np.array_equal(grown.velocities["sat-1"], whole.velocities["sat-1"])
+    assert grown.outcomes == whole.outcomes and grown.data_files == whole.data_files
     assert len({row["sat-1 dry mass [kg]"] for row in grown.drawn}) == 4
     for case in range(4):
         assert (json.loads((tmp_path / "grown" / f"run{case}.json").read_text())
                 == json.loads((tmp_path / "whole" / f"run{case}.json").read_text()))
-    messages = pd.read_pickle(tmp_path / "grown" / "sat-1.scState.r_BN_N.data")  # noqa: S301 -- this test's own
-    assert sorted({int(run) for run, _ in messages.columns}) == [0, 1, 2, 3]
+    batch_messages = pd.read_pickle(tmp_path / "grown" / "sat-1.scState.r_BN_N.data")  # noqa: S301 -- this test's
+    added_messages = pd.read_pickle(tmp_path / "grown" / "sat-1.scState.r_BN_N.added-2.data")  # noqa: S301 -- own
+    assert sorted({int(run) for run, _ in batch_messages.columns}) == [0, 1]
+    assert sorted({int(run) for run, _ in added_messages.columns}) == [2, 3]
     record = json.loads((tmp_path / "grown" / "archive.provenance.json").read_text())
     assert record["monte_carlo_settings"]["num_runs"] == 4
-    assert [(a["first_case"], a["count"]) for a in record[ADDED_CASES_KEY]] == [(2, 2)]
+    [addition] = record[ADDED_CASES_KEY]
+    assert (addition["first_case"], addition["count"]) == (2, 2)
+    assert "sat-1.scState.r_BN_N.added-2.data" in addition["message_files"]
+    assert all((tmp_path / "grown" / name).is_file() for name in addition["message_files"])
     assert mcr.folder_state(tmp_path / "grown") == "batch"
 
 
@@ -2010,6 +2021,84 @@ def test_cases_are_added_only_to_a_batch_of_the_same_scenario(tmp_path):
     with pytest.raises(MonteCarloError, match="another scenario"):
         add_cases(changed, tmp_path / "b", 1)
     assert sorted(p.name for p in (tmp_path / "b").glob("run*.data")) == ["run0.data"]
+
+
+class _Payload:
+    """A pickle that creates ``marker`` when it is loaded: what a batch
+    folder from someone else can hold in place of a run or message file
+    (audit 2026-12 BLD-01). ``open`` stands in for any call."""
+
+    def __init__(self, marker):
+        self.marker = str(marker)
+
+    def __reduce__(self):
+        return (open, (self.marker, "w"))
+
+
+@pytest.mark.parametrize("poisoned", ["run0.data", "sat-1.scState.r_BN_N.data"])
+def test_adding_cases_never_loads_a_pickle_of_the_received_batch(tmp_path, poisoned):
+    """Audit 2026-12 BLD-01 (security analysis S-04): a batch folder is
+    handed over with its scenario, so its scenario hash matches; its old
+    run files and message files are not this call's output. With either
+    replaced by a pickle that runs code, adding cases runs nothing, and the
+    old cases come from the pickle-free summary unchanged."""
+    import dataclasses
+    import gzip
+    import pickle
+
+    import numpy as np
+
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+    from spacemissionstudio.engine.monte_carlo import add_cases, run_monte_carlo
+
+    scenario = _mass_batch()
+    folder, marker = tmp_path / "received", tmp_path / "PAYLOAD_RAN"
+    assert run_monte_carlo(scenario, dataclasses.replace(scenario.monte_carlo, num_runs=2), folder) == []
+    before = mcr.load(folder)
+    payload = pickle.dumps(_Payload(marker))
+    (folder / poisoned).write_bytes(gzip.compress(payload) if poisoned.startswith("run") else payload)
+
+    assert add_cases(scenario, folder, 2) == []
+    assert not marker.exists()
+    grown = mcr.load(folder)
+    assert grown.runs == [0, 1, 2, 3]
+    assert grown.drawn[:2] == before.drawn and grown.outcomes[:2] == before.outcomes
+    assert np.array_equal(grown.positions["sat-1"][:2], before.positions["sat-1"])
+    assert mcr.folder_state(folder) == "batch"
+
+
+def test_cases_are_added_only_to_a_batch_whose_summary_holds_its_cases(tmp_path):
+    """Audit 2026-12 BLD-01: the summary is the only source of a batch's
+    cases when cases are added. Without it, or with one that does not hold
+    the cases the provenance records, the addition is refused and nothing
+    runs. Replacing the batch (--overwrite) removes the added cases' files."""
+    import dataclasses
+
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+    from spacemissionstudio.engine.monte_carlo import MonteCarloError, add_cases, run_monte_carlo
+
+    scenario = _mass_batch()
+    folder = tmp_path / "b"
+    assert run_monte_carlo(scenario, dataclasses.replace(scenario.monte_carlo, num_runs=2), folder) == []
+    whole = mcr.load(folder)  # a summary of case 0 only, for a batch whose provenance records two cases
+    mcr.save(dataclasses.replace(whole, runs=[0], drawn=whole.drawn[:1], outcomes=whole.outcomes[:1],
+                                 data_files=whole.data_files[:1],
+                                 positions={k: v[:1] for k, v in whole.positions.items()},
+                                 velocities={k: v[:1] for k, v in whole.velocities.items()}), folder)
+    with pytest.raises(MonteCarloError, match="does not hold cases 0 to 1"):
+        add_cases(scenario, folder, 1)
+    (folder / mcr.SUMMARY_JSON).unlink()
+    with pytest.raises(MonteCarloError, match="with its summary"):
+        add_cases(scenario, folder, 1)
+    assert sorted(p.name for p in folder.glob("run*.data")) == ["run0.data", "run1.data"]
+
+    assert run_monte_carlo(scenario, dataclasses.replace(scenario.monte_carlo, num_runs=1), folder,
+                           overwrite=True) == []
+    assert add_cases(scenario, folder, 1) == []
+    assert list(folder.glob("*.added-1.data"))
+    assert run_monte_carlo(scenario, dataclasses.replace(scenario.monte_carlo, num_runs=1), folder,
+                           overwrite=True) == []
+    assert not list(folder.glob("*.added-*.data"))
 
 
 # -- other sampling: a Latin hypercube design (plan C5, decision MC-51) ------------------------------------

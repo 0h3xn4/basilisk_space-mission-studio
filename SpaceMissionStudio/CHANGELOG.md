@@ -10,6 +10,19 @@ fixes bugs.
 
 ## Unreleased
 
+### Security
+
+- **Adding cases to a Monte Carlo batch no longer loads the batch's
+  pickle files** (audit 2026-12 BLD-01). `monte-carlo --add-cases`
+  loaded the `run<N>.data` and message files of the batch folder. These
+  are pickle files, and a batch folder from someone else could run code
+  with your rights. Now the batch's cases come from its pickle-free
+  summary, and only the files of the new cases are read. A batch without
+  a summary that holds its cases is refused. The added cases' message
+  files go beside the batch's, as `<name>.added-<first case>.data`, and
+  `archive.provenance.json` lists them. Security analysis S-04 and the
+  manual say which files of a batch are safe to receive.
+
 ## 2.25.0 (2026-12-11)
 
 SpaceMissionStudio 2.25.0 completes See the pipeline: you can now see

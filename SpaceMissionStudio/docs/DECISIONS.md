@@ -11053,3 +11053,32 @@ FIL-02 to FIL-43 are in `BACKLOG.md`. The work starts after release R2.
   With it, R2 is done (CI-4: one release then). **Why:** one task page
   for the user, one model page for the method; the records that list
   features and checks say what R2 added.
+
+## Monte Carlo: adding cases never loads a received pickle (audit 2026-12 BLD-01, 2026-12-11)
+
+The December 2026 audit found that `monte-carlo --add-cases` unpickled the
+`run<N>.data` and message files of the batch folder. A batch folder is
+often handed over with its scenario, so the scenario hash matches, and a
+pickle can run code. Security analysis S-04 is corrected. The scenario
+file does not change. The golden files are byte-identical.
+
+- **Decision MC-53: the batch's cases come from its summary; the added
+  cases keep their own message files.**
+  - `add_cases` reads the batch's cases from `batch_results.npz`
+    (`allow_pickle=False`) and `batch_results.json` only. It refuses a
+    batch without a summary, and a summary that does not hold cases 0
+    to N - 1 of the provenance. **Why:** the summary is the only record
+    of the old cases that does not run code when it is read.
+  - `collect_batch` reads the added cases in `.adding-cases/` before
+    they move into the batch, on the summary's time grid (`grid_s`).
+    **Why:** these are the only pickles that this call wrote.
+  - The added cases' message files go beside the batch's, as
+    `<name>.added-<first case>.data`; `added_cases` in the provenance
+    lists them (`message_files`). **Why:** joining them to the batch's
+    files needs the batch's files unpickled. Owner's choice on the audit
+    card.
+  - A summary row without data files (a batch made before MC-19) reads
+    as "not recorded" (`case_data_files` gives None).
+  - Not done: a keyed hash (HMAC) on each pickle the tool writes. **Why:**
+    it stops a colleague from extending a batch made by another account;
+    the audit recommends it for later.

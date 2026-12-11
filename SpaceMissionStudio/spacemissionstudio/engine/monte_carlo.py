@@ -259,7 +259,7 @@ import gc
 import gzip
 import json
 import logging
-import pickle  # noqa: S403 -- reads back only the archive this same call wrote (security analysis S-04)
+import pickle  # noqa: S403 -- reads back only the run files this same call wrote (security analysis S-04)
 import random
 import re
 import shutil
@@ -1306,15 +1306,76 @@ ADDING_FOLDER = ".adding-cases"
 ADDED_CASES_KEY = "added_cases"
 
 
-def _merge_message_file(old: Path, new: Path) -> None:
-    """Join the added cases' columns of a message file of Basilisk's data
-    writer (a pandas DataFrame, columns (runNum, varIdx)) to the batch's
-    file. Both are this tool's own output (security analysis S-04)."""
-    import pandas as pd
+# The name an added case's message file takes beside the batch's: Basilisk's
+# data writer writes one file per message (and per key of the runs' custom
+# data) for the cases of one call. The batch's own file is never read (it is
+# a pickle from the folder, security analysis S-04), so the added cases keep
+# their own file: <stem>.added-<first case>.data (audit 2026-12 BLD-01).
+ADDED_FILE_SUFFIX = ".added-{first}.data"
 
-    joined = pd.concat([pd.read_pickle(old), pd.read_pickle(new)], axis=1)  # noqa: S301 -- see docstring
-    joined = joined.loc[:, ~joined.columns.duplicated(keep="last")].sort_index(axis=1)
-    joined.to_pickle(old)
+
+def _added_name(name: str, first: int) -> str:
+    """The name of the message file ``name`` of the cases from ``first`` on."""
+    return name.removesuffix(".data") + ADDED_FILE_SUFFIX.format(first=first)
+
+
+def _received_summary(archive_dir: Path, first: int) -> monte_carlo_results.MonteCarloBatch:
+    """The batch's pickle-free summary (:func:`monte_carlo_results.load`), the
+    only source of its cases when cases are added (audit 2026-12 BLD-01).
+    Refused when there is none, when it is not an orbit batch, or when its
+    cases are not cases 0 to ``first`` - 1 of the provenance."""
+    try:
+        batch = monte_carlo_results.load(archive_dir)
+    except monte_carlo_results.MonteCarloResultsError as exc:
+        raise MonteCarloError(f"cases can be added only to a batch with its summary ({exc}); run the batch again "
+                              "with this version") from exc
+    if batch.kind != "orbit":
+        raise MonteCarloError(f"the batch in {archive_dir} is a {batch.kind} batch: cases can be added only to an "
+                              "orbit batch")
+    if sorted([*batch.runs, *batch.failed]) != list(range(first)):
+        raise MonteCarloError(f"the summary in {archive_dir} does not hold cases 0 to {first - 1}, which its "
+                              "provenance records: run the batch again")
+    return batch
+
+
+def _padded(rows: list, count: int, other: list) -> list:
+    """``rows``, or ``count`` empty rows when it is empty and ``other`` is not:
+    an optional per-run list of the summary is all or nothing."""
+    return rows or ([{} for _ in range(count)] if other else [])
+
+
+def _joined(old: monte_carlo_results.MonteCarloBatch,
+            new: monte_carlo_results.MonteCarloBatch) -> monte_carlo_results.MonteCarloBatch:
+    """The batch of ``old``'s cases (its summary) and ``new``'s (the added
+    cases, collected on ``old``'s time grid). Their common samples are kept:
+    all of them, unless one side's runs ended early. The batch-wide settings
+    (statistics, requirements, seed) are ``new``'s, from the scenario, as a
+    batch of all the cases would have them."""
+    if not old.runs:
+        return dataclasses.replace(new, failed=sorted({*old.failed, *new.failed}),
+                                   failed_drawn={**old.failed_drawn, **new.failed_drawn})
+    if not new.runs:
+        return dataclasses.replace(old, failed=sorted({*old.failed, *new.failed}),
+                                   failed_drawn={**old.failed_drawn, **new.failed_drawn},
+                                   requirements=new.requirements, probability_bound=new.probability_bound,
+                                   seed=new.seed, spread_statistic=new.spread_statistic,
+                                   sensitivity_measure=new.sensitivity_measure,
+                                   percentile_method=new.percentile_method, percentiles=new.percentiles)
+    keep_old = np.isin(old.time_s, new.time_s)
+    keep_new = np.isin(new.time_s, old.time_s)
+    old_count, new_count = len(old.runs), len(new.runs)
+    return dataclasses.replace(
+        new, time_s=old.time_s[keep_old], runs=[*old.runs, *new.runs], failed=sorted({*old.failed, *new.failed}),
+        positions={name: np.concatenate([old.positions[name][:, keep_old], new.positions[name][:, keep_new]])
+                   for name in new.positions},
+        velocities={name: np.concatenate([old.velocities[name][:, keep_old], new.velocities[name][:, keep_new]])
+                    for name in new.velocities},
+        drawn=[*old.drawn, *new.drawn],
+        outcomes=[*_padded(old.outcomes, old_count, new.outcomes), *_padded(new.outcomes, new_count, old.outcomes)],
+        outcome_units={**old.outcome_units, **new.outcome_units},
+        failed_drawn={**old.failed_drawn, **new.failed_drawn},
+        data_files=[*_padded(old.data_files, old_count, new.data_files),
+                    *_padded(new.data_files, new_count, old.data_files)])
 
 
 def batch_case_count(archive_dir: str | Path) -> int:
@@ -1343,10 +1404,20 @@ def add_cases(scenario: Scenario, archive_dir: str | Path, count: int, allow_scr
 
     The batch must be of this scenario, unchanged: its provenance's
     ``scenario_sha256`` is the scenario's. The cases run in
-    :data:`ADDING_FOLDER`; their run files move into the batch folder, the
-    message files are joined, and the summary and provenance are written
+    :data:`ADDING_FOLDER`; their run files move into the batch folder, and
+    each of their message files goes beside the batch's under its own name
+    (:data:`ADDED_FILE_SUFFIX`). The summary and provenance are written
     again for N + ``count`` cases. The provenance lists each addition
-    (:data:`ADDED_CASES_KEY`). Returns the failed cases of the whole batch.
+    (:data:`ADDED_CASES_KEY`) with its message files. Returns the failed
+    cases of the whole batch.
+
+    A batch folder is often someone else's, handed over with its scenario,
+    so its hash matches. Its files are pickles that could run code, so none
+    of them is loaded (security analysis S-04, audit 2026-12 BLD-01): the
+    batch's cases come from its pickle-free summary only, which must hold
+    cases 0 to N - 1 (:func:`_received_summary`), and only the files this
+    call's Controller wrote are unpickled (:func:`collect_batch` on
+    :data:`ADDING_FOLDER`).
     """
     if not (isinstance(count, int) and count >= 1):
         raise MonteCarloError(f"the number of cases to add must be at least 1, got {count!r}")
@@ -1365,39 +1436,45 @@ def add_cases(scenario: Scenario, archive_dir: str | Path, count: int, allow_scr
     _check_script_consent(scenario, allow_scripts)
     mc_config = dataclasses.replace(scenario.monte_carlo, num_runs=first + count,
                                     thread_count=thread_count or scenario.monte_carlo.thread_count)
-    old_failed = []
-    if monte_carlo_results.has_summary(archive_dir):
-        try:
-            old_failed = [int(run) for run in monte_carlo_results.load(archive_dir).failed]
-        except monte_carlo_results.MonteCarloResultsError:
-            old_failed = []  # the runs without their file count as failed in collect_batch
+    received = _received_summary(archive_dir, first)
     adding = archive_dir / ADDING_FOLDER
     try:
-        if adding.exists():
+        if adding.is_symlink() or adding.is_file():
+            adding.unlink()
+        elif adding.exists():
             shutil.rmtree(adding)
         new_failed = _execute_batch(scenario, mc_config, adding, count, allow_scripts, first_case=first)
+        try:  # read now, while the files are only this call's (S-04)
+            added = collect_batch(scenario, adding, first + count, new_failed, mc_config.seed, first_case=first,
+                                  grid_s=received.time_s if received.runs else None)
+        except Exception:  # noqa: BLE001 -- the cases ran; a summary problem must not lose that
+            _logger.exception("Monte Carlo cases added, but they could not be read for the summary")
+            added = None
+        message_files = []
         for path in sorted(adding.iterdir()):
             if path.name == "MonteCarlo.data" or not path.is_file():
                 continue  # the batch keeps its own archived Controller
-            target = archive_dir / path.name
-            if re.fullmatch(r"run\d+\.(data|json)", path.name) or not target.exists():
-                path.replace(target)
+            if re.fullmatch(r"run\d+\.(data|json)", path.name):
+                path.replace(archive_dir / path.name)
             elif path.suffix == ".data":
-                _merge_message_file(target, path)
+                message_files.append(_added_name(path.name, first))
+                path.replace(archive_dir / message_files[-1])
         shutil.rmtree(adding, ignore_errors=True)
     except OSError as exc:
         raise MonteCarloError(f"could not add the cases to {archive_dir}: {exc}") from exc
-    failures = sorted(set(old_failed) | set(new_failed))
-    try:
-        batch = collect_batch(scenario, archive_dir, first + count, failures, mc_config.seed)
-        if batch.runs:
-            monte_carlo_results.save(batch, archive_dir)
-    except Exception:  # noqa: BLE001 -- the cases ran; a summary problem must not lose that
-        _logger.exception("Monte Carlo cases added, but the summary could not be written")
+    failures = sorted(set(received.failed) | set(new_failed))
+    if added is not None:
+        try:
+            batch = _joined(received, added)
+            if batch.runs:
+                monte_carlo_results.save(batch, archive_dir)
+        except Exception:  # noqa: BLE001 -- the cases ran; a summary problem must not lose that
+            _logger.exception("Monte Carlo cases added, but the summary could not be written")
     new_record = archive_record(scenario, scenario_file, mc_config.seed, mc_config)
     new_record["monte_carlo_settings"]["sampling"] = "random"
     new_record[ADDED_CASES_KEY] = [*record.get(ADDED_CASES_KEY, []),
-                                   {"first_case": first, "count": count, "added_utc": new_record["created_utc"]}]
+                                   {"first_case": first, "count": count, "added_utc": new_record["created_utc"],
+                                    "message_files": message_files}]
     new_record["created_utc"] = record.get("created_utc", new_record["created_utc"])
     try:
         output_provenance.write_sidecar(archive_dir / "archive", new_record)
@@ -1604,13 +1681,20 @@ def _run_params(archive_dir: Path, run: int) -> dict:
 
 
 def collect_batch(scenario: Scenario, archive_dir: str | Path, num_runs: int,
-                  failures: list[int], seed: int | None = None) -> monte_carlo_results.MonteCarloBatch:
+                  failures: list[int], seed: int | None = None, first_case: int = 0,
+                  grid_s: np.ndarray | None = None) -> monte_carlo_results.MonteCarloBatch:
     """Every successful run's retained position and velocity, on a shared,
     strided time grid, the values it drew and its outcomes (:func:`run_outcomes`)
-    -- read back from the files :func:`run_monte_carlo` has just had the
-    Controller write into ``archive_dir``. Only ever called on that call's own
-    output: the run files are pickles (security analysis S-04). Each such run
-    also keeps its data files (:func:`data_file_hashes`, decision MC-19).
+    -- read back from the files the calling :func:`run_monte_carlo` or
+    :func:`add_cases` has just had the Controller write into ``archive_dir``.
+    Only ever called on that call's own output: the run files are pickles
+    (security analysis S-04). Each such run also keeps its data files
+    (:func:`data_file_hashes`, decision MC-19).
+
+    It reads cases ``first_case`` to ``num_runs`` - 1. With ``grid_s`` (the
+    time grid of a batch's summary, in s), it keeps the samples at those
+    times instead of its own stride, so that the runs join that summary's
+    (:func:`add_cases`, audit 2026-12 BLD-01).
 
     A run that did not finish is failed; what it drew is kept from its
     ``run<N>.json`` (JSON, never a pickle) as ``failed_drawn`` (Monte Carlo
@@ -1620,7 +1704,7 @@ def collect_batch(scenario: Scenario, archive_dir: str | Path, num_runs: int,
     mu = _central_body_mu(scenario)
     names = [sc.name for sc in scenario.spacecraft]
     runs, raw, drawn, outcomes, units, data_files = [], [], [], [], {}, []
-    for run in range(num_runs):
+    for run in range(first_case, num_runs):
         data_path = archive_dir / f"run{run}.data"
         if run in failures or not data_path.is_file():
             continue
@@ -1639,7 +1723,7 @@ def collect_batch(scenario: Scenario, archive_dir: str | Path, num_runs: int,
         units.update({str(key): str(unit) for key, unit in (custom.get(OUTCOME_UNITS_KEY) or {}).items()})
         data_files.append(data_file_hashes(custom.get(DATA_FILES_KEY) or {}))
         runs.append(run)
-    failed = sorted(set(failures) | {run for run in range(num_runs) if run not in runs})
+    failed = sorted(set(failures) | {run for run in range(first_case, num_runs) if run not in runs})
     failed_drawn = {run: _drawn_values(_run_params(archive_dir, run), scenario, mu) for run in failed}
     statistic = registry.value(monte_carlo_results.SPREAD_CHOICE, scenario)
     extra = {"outcomes": outcomes if any(outcomes) else [], "outcome_units": units, "failed_drawn": failed_drawn,
@@ -1651,8 +1735,10 @@ def collect_batch(scenario: Scenario, archive_dir: str | Path, num_runs: int,
         return monte_carlo_results.MonteCarloBatch(scenario.name, scenario.gravity.central_body, np.zeros(0),
                                                    [], failed, {}, {}, [], scenario.epoch_utc, statistic, **extra)
     samples = min(rv[0].shape[0] for run_data in raw for rv in run_data.values())
-    stride = monte_carlo_results.stride_for(samples)
-    rows = slice(0, samples, stride)
+    if grid_s is None:
+        rows = slice(0, samples, monte_carlo_results.stride_for(samples))
+    else:  # the samples at the summary's times (Basilisk records whole nanoseconds, so they compare exactly)
+        rows = np.flatnonzero(np.isin(raw[0][names[0]][0][:samples, 0] / 1e9, grid_s))
     time_s = raw[0][names[0]][0][rows, 0] / 1e9  # [s] Basilisk records nanoseconds
     positions = {name: np.stack([run_data[name][0][rows, 1:4] for run_data in raw]) for name in names}
     velocities = {name: np.stack([run_data[name][1][rows, 1:4] for run_data in raw]) for name in names}

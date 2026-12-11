@@ -2248,13 +2248,20 @@ items:
 It exits with status 5 when a requirement with an allowed probability is
 not shown met. Status 3, a failed run, comes first.
 
+You can receive a batch folder from a colleague and use it with
+`--case`, `--summarize` and `--add-cases`. These read only the summary
+(`batch_results.npz` and `.json`) and the `run<N>.json` files, never the
+`.data` files. The `.data` files are pickle files, which can run code
+when a program loads them. Do not open the `.data` files of a batch that
+you did not make with other tools, such as Basilisk's or pandas.
+
 | Command | What it does |
 |---|---|
 | `spacemissionstudio monte-carlo scenario.json --archive-dir mc_results` | Runs the batch |
 | Add `--report report.md` (or `.json`) | Writes the report |
 | Add `--csv runs.csv` | Writes the Runs table of the first spacecraft, with `runs.csv.provenance.json` beside it |
 | Add `--runs 200` and `--processes 8` | Changes the number of runs and of processes for this batch only. The scenario file does not change. The `archive.provenance.json` of the batch records the value of the file and the value used (`monte_carlo_settings`) |
-| Add `--add-cases 50` | Adds 50 cases to the batch in `--archive-dir`. The batch must be of the same scenario, unchanged. Each new case draws what a bigger batch draws for it, so the result is the batch that one run of all the cases gives. `archive.provenance.json` lists each addition (`added_cases`). Not with `--runs`, `--case` or `--overwrite` |
+| Add `--add-cases 50` | Adds 50 cases to the batch in `--archive-dir`. The batch must be of the same scenario, unchanged. Each new case draws what a bigger batch draws for it, so the result is the batch that one run of all the cases gives. The batch's summary (`batch_results.npz` and `.json`) must hold its cases. The added cases' message files go beside the batch's, as `<name>.added-<first case>.data`. `archive.provenance.json` lists each addition (`added_cases`) with those files. Not with `--runs`, `--case` or `--overwrite` |
 | `spacemissionstudio monte-carlo --summarize mc_results` | Runs nothing. It prints an earlier batch as above, and writes its Runs table to `monte_carlo_runs.csv` (or the `--csv` file). With `--report`, it writes its report. Nothing in the folder changes. It exits with 5 when a requirement is not shown met, as after the batch, and with 1 for a folder without a batch |
 
 ### Run one case again
