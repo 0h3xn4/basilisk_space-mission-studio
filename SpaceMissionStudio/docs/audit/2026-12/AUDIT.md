@@ -84,16 +84,16 @@ finding says which part). **Thread** is the proposed Phase 2 fix thread (see
 
 | # | ID (merged with) | Sev. | Finding | Confirmed | Decision | Status | Thread |
 |---|---|---|---|---|---|---|---|
-| 1 | HF-01 (UX-02, HF-O2) | Critical | A run that re-entered at t = 0 or went through the Earth is shown as a green "done"; the CLI exits 0 | reproduced | Partly | Needs decision | F1 |
-| 2 | HF-02 | Critical | End of Life (5/25-year verdict) and Design Checks stay on screen after the design changes | reproduced | No | Open | F2 |
-| 3 | UX-01 | Critical | Re-run on the stale banner during a run freezes the GUI, then a hidden second run overwrites the plots | reproduced | No | Open | F1 |
-| 4 | HF-05 (UX-04) | High | No stale-results banner on Results › Overview (the default tab), 3D View, Model Analyses, Reports › Exports | reproduced | Partly | Needs decision | F1 |
-| 5 | HF-03 | High | A typed out-of-range value is silently stored as another number (inclination 197.59 → 19.0) | reproduced | No | Open | F2 |
-| 6 | HF-04 (HF-O4) | High | A comma is always a decimal point: "6,928" km becomes 6.928 km | reproduced | Yes | Needs decision | F2 |
+| 1 | HF-01 (UX-02, HF-O2) | Critical | A run that re-entered at t = 0 or went through the Earth is shown as a green "done"; the CLI exits 0 | reproduced | Partly | In progress (#428) | F1 |
+| 2 | HF-02 | Critical | End of Life (5/25-year verdict) and Design Checks stay on screen after the design changes | reproduced | No | In progress (#429; Thermal in #428); Plan Deferred | F2 |
+| 3 | UX-01 | Critical | Re-run on the stale banner during a run freezes the GUI, then a hidden second run overwrites the plots | reproduced | No | In progress (#428) | F1 |
+| 4 | HF-05 (UX-04) | High | No stale-results banner on Results › Overview (the default tab), 3D View, Model Analyses, Reports › Exports | reproduced | Partly | In progress (#428); (b) Deferred to F5 | F1, F5 |
+| 5 | HF-03 | High | A typed out-of-range value is silently stored as another number (inclination 197.59 → 19.0) | reproduced | No | In progress (#429) | F2 |
+| 6 | HF-04 (HF-O4) | High | A comma is always a decimal point: "6,928" km becomes 6.928 km | reproduced | Yes | In progress (#429), decided: refuse | F2 |
 | 7 | SIM-01 | High | RK2 and Euler give orbits kilometres wrong at the default 10 s step, with no warning | reproduced | Yes | Needs decision | F6 |
 | 8 | HF-06 | High | Runs are matched to a scenario by its name: another study's runs are listed and compared as this one's | reproduced | Yes | Needs decision | F7 |
 | 9 | BLD-01 | High | `monte-carlo --add-cases` unpickles files from a handed-over batch folder: code runs | reproduced | Partly | Needs decision | F4 |
-| 10 | CQ-01 | High | GUI test workers crash in native code on Windows (and Linux); the Windows crash dump never works. Now failing CI on draft PR #424 | CI evidence | No | Open | F3 |
+| 10 | CQ-01 | High | GUI test workers crash in native code on Windows (and Linux); the Windows crash dump never works. Now failing CI on draft PR #424 | CI evidence | No | In progress (#427) | F3 |
 | 11 | UX-03 | High | Results › Plots › Save PNG does nothing; uncaught exceptions are never shown to the user | reproduced | No | Open | F5 |
 | 12 | HF-08 (UX-09, HF-O3) | Medium | An epoch with a UTC offset is kept in the "Epoch (UTC)" field and plots show a wrong "t0 = ... UTC" | reproduced | Partly | Needs decision | F5 |
 | 13 | HF-09 (UX-08, SIM-09) | Medium | One angle in two ranges: RAAN 259.42° in, mean RAAN −100.6° out; mean argp to 920° | reproduced | Yes | Needs decision | F8 |
@@ -102,20 +102,20 @@ finding says which part). **Thread** is the proposed Phase 2 fix thread (see
 | 16 | SIM-03 | Medium | "Compute RAAN for LTAN" is off by 0.4° (frame of date) plus up to 4° (true vs mean Sun) | measured | Yes | Needs decision | F8 |
 | 17 | SIM-07 | Medium | Classical elements around Mars, the Moon or a small body are referred to Earth's J2000 equator | code reading + computed | Partly | Needs decision | F8 |
 | 18 | SIM-04 | Medium | OEM export interpolates across impulsive burns (143 m error next to a 50 m/s burn) | reproduced | Yes | Needs decision | F9 |
-| 19 | HF-12 | Medium | Routine warnings on every run (4 per normal run) hide the important ones | reproduced | Yes | Needs decision | F1 |
+| 19 | HF-12 | Medium | Routine warnings on every run (4 per normal run) hide the important ones | reproduced | Yes | In progress (#428) | F1 |
 | 20 | HF-10 | Medium | Compare shows only scenario differences, not data-file, version or configuration differences | code reading | Partly | Needs decision | F7 |
 | 21 | HF-07 | Medium | The oldest runs are deleted silently (20-run limit, across all scenarios) | code reading | Partly | Needs decision | F7 |
 | 22 | SIM-02 | Medium | An epoch outside DE430 passes validation, then SPICE ends the process (the GUI with it) | reproduced (CLI) | Yes | Needs decision | F6 |
 | 23 | HF-11 | Medium | Exported plot images carry provenance only invisibly (lost when pasted) | code reading | Yes | Needs decision | F5 |
 | 24 | HF-13 | Medium | "Lowest altitude" is above the equatorial radius; the card does not say so (up to 21 km) | code reading | Partly | Needs decision | F8 |
 | 25 | HF-14 | Medium | One quantity in different units on different pages (altitude km/m, rate deg/s and rad/s) | code reading | Yes | Needs decision | F11 |
-| 26 | UX-05 | Medium | Run status in the header, status bar and banner is wrong during a live run and after New | reproduced | No | Open | F1 |
+| 26 | UX-05 | Medium | Run status in the header, status bar and banner is wrong during a live run and after New | reproduced | No | In progress (#428) | F1 |
 | 27 | UX-07 | Medium | Reference-data fetch: a failure hides behind a success line, the status bar stays stale, no Cancel | reproduced | No | Open | F11 |
 | 28 | UX-06 | Medium | Plots stay blank, with no message, when WebEngine cannot draw (software GL) | reproduced (this environment) | No | Open | F5 |
 | 29 | BLD-03 | Medium | In-app Help: 83 links end at "read it in the SpaceMissionStudio folder", which installer users do not have | reproduced (link check) | No | Open | F10 |
 | 30 | CQ-05 | Medium | The GUI and the CLI write a run folder with two functions; the GUI bundle lacks two files | reproduced | Yes | Needs decision | F13 |
 | 31 | CQ-06 | Medium | Golden tests hold Windows to 1 % and see 11 samples of the first 6 hours | code reading | No | Open | F12 |
-| 32 | CQ-07 | Medium | Wall-clock and pixel-exact GUI tests fail on loaded CI runners | CI evidence | No | Open | F3 |
+| 32 | CQ-07 | Medium | Wall-clock and pixel-exact GUI tests fail on loaded CI runners | CI evidence | No | In progress (#427) | F3 |
 | 33 | CQ-02 | Medium | `SimulationService.build` is one 1,486-line method (complexity 155) | measured | No | Open | F13 |
 | 34 | CQ-04 | Medium | Import cycles break the documented layering | measured | No | Open | F13 |
 | 35 | CQ-09 | Medium | `cli.py` is the least-tested large module (74 %); `plot_categories.py` 76 % | measured | No | Open | F12 |
@@ -129,7 +129,7 @@ finding says which part). **Thread** is the proposed Phase 2 fix thread (see
 | 43 | HF-16 | Low | Defaults that look like real inputs (epoch 2030-01-01 in every new scenario) | code reading | Partly | Needs decision | F11 |
 | 44 | HF-17 | Low | Run state, frames and Inspector are hidden or cut on small screens | reproduced | No | Open | F11 |
 | 45 | HF-18 | Low | Text size capped at 125 % and applied only after a restart | code reading | No | Open | F11 |
-| 46 | UX-10 | Low | Undo back to the saved state still says "Unsaved changes" | reproduced | No | Open | F1 |
+| 46 | UX-10 | Low | Undo back to the saved state still says "Unsaved changes" | reproduced | No | In progress (#428) | F1 |
 | 47 | UX-11 | Low | Compare › Inputs and Undo messages use raw field paths and no unit column | reproduced | No | Open | F7 |
 | 48 | UX-12 | Low | Run mode set in two places, three Run buttons, "Reports" is an export list | reproduced | Yes | Needs decision | F11 |
 | 49 | UX-13 | Low | Empty states offer actions that do not fill them (Dashboard "Run") | reproduced | No | Open | F11 |
@@ -182,6 +182,7 @@ reproduction steps are in the source reports.
 - **Confirmed:** reproduced by HF (template 22, semi-major axis 550 km) and UX (3000 km): green "Run N: done", Overview shows Passes 0, Contact 0.0 min, Eclipses 0 and no Run length card; the re-entry warning is the fifth or sixth Problems row, out of view. Template 01 with the same slip runs through the Earth and warns "later results are not physical". `spacemissionstudio run` exits 0 in both cases.
 - **Task, error, consequence:** set up and read a run. A slip (altitude typed as semi-major axis, m for km) gives zeros or values up to the stop time that look like a valid "no contact" result; they go into a trade study, and a scripted batch continues on exit code 0.
 - **Proposed fix:** give run warnings a consequence class. A warning that makes results invalid or partial (`run.reentry_stopped`, `run.reentry_after`, `orbit.perigee_below_surface` and similar) sets the run state to "Done with problems" (caution tone, icon, text), shows a persistent banner on every run view, and always shows the Run length card as "stopped at 0.00 of 1.0 days". Ask before a run starts when the initial perigee is below the surface. A GUI test for each.
+- **Status (2026-12-11):** approved as recommended; in PR #428: `run` exits 6 for results affected, `validate` exits 5 and the GUI asks "Run anyway?" for an initial state that cannot be flown.
 - **Decision (partly):** the GUI state, banner and card are a bug fix. Two parts change public behaviour: (a) a distinct CLI exit code for "completed, results affected"; (b) making perigee below the surface, a position inside Earth or an escape state an error that blocks Run (or a "Run anyway?" question).
 
 #### HF-02: End of Life results stay on screen after the design changes
@@ -191,6 +192,7 @@ reproduction steps are in the source reports.
 - **Task, error, consequence:** interpret and hand over the disposal and design checks. Budgets refresh by themselves, so the analyst expects End of Life to do the same and reads the old verdict as the new one; a wrong debris-mitigation verdict goes into a design review or a compliance statement.
 - **Proposed fix:** store the scenario hash with each computed analysis; when the editor's hash differs, show the stale banner on that page with Recompute and set the verdict badges to a neutral "not current" state; or recompute automatically (debounced, in a worker) where cheap.
 - **Decision:** no for the page. Marking an export made from a stale result adds to an output: include it only if approved with HF-05 (b).
+- **Status (F2, #429):** End of Life, its re-entry section, Design Checks and Propellant show a stale banner with their compute button, verdicts read "not current", and Export/Save/Copy is off while stale (no file format change). Deferred: Plan (the page edits the operations section itself, so which edits make a plan stale needs a design). Thermal (solved on a run) gets the run views' stale banner in F1's #428.
 
 #### UX-01: Re-run during a run freezes the GUI, then a hidden second run overwrites the plots
 
@@ -208,6 +210,7 @@ reproduction steps are in the source reports.
 - **Confirmed:** reproduced by both threads; Overview is the tab Results opens on.
 - **Task, error, consequence:** edit, then copy the Overview headline figures (run length, altitudes, passes, eclipses, delta-V) or make a calculation report; the only hint is "Unsaved changes" in the top bar. Headline numbers of an earlier design go into a report.
 - **Proposed fix:** show the banner on every view that shows a run, including their own windows (better: for the whole Results, Timeline and Reports areas); mark the header's "Run N ... done" as older than the editor.
+- **Status (2026-12-11):** the banner part is in PR #428 (F1). Part (b) is approved but deferred to F5, which owns `output_provenance.py` and the export code in `gui/results_widget.py`.
 - **Decision (partly):** (b) marking exports of a run whose scenario differs from the editor (a line in the export dialog and `"scenario_matches_editor": false` in the provenance) changes the provenance file format. The banner itself: no.
 
 #### HF-03: a typed out-of-range value is silently stored as a different number
@@ -330,6 +333,7 @@ reproduction steps are in the source reports.
 - **Task, error, consequence:** habituation: "4 warnings" is normal, so a warning that invalidates results (HF-01) is missed.
 - **Proposed fix:** three levels: Note (a known, accepted approximation), Warning, Results affected; sort by level; count only Warnings and Results affected in the status bar; explain Notes once and offer the IERS download.
 - **Decision:** yes: changes what users are warned about and the warning count; check whether the level is written into any saved output.
+- **Status (2026-12-11):** Burki chose three levels. In PR #428: the level comes from each finding's rule (`engine.findings.level`) and is not written into any saved output.
 
 #### HF-10: Compare shows only scenario differences
 
@@ -524,12 +528,13 @@ reproduction steps are in the source reports.
 ## Owner questions (not findings)
 
 The build and security thread raised two questions that no fix thread can
-answer:
+answer. Burki answered both on 2026-12-11 (relayed by the project
+coordinator):
 
-| ID | Question | Why it matters |
-|---|---|---|
-| Q-01 | The repository is public, with 35 public releases, and its README calls the app "an independent personal project"; the brief describes an internal tool for colleagues. Will the app, its scenarios or its device catalogue carry company data? | Decide visibility and distribution before the first internal release. |
-| Q-02 | The installer build prints "redistribution right still open" for the CelesTrak and NASA MSFC space-weather files and the Basilisk gravity, albedo and atmosphere tables it bundles (`docs/legal/DATA_TERMS.md`); the licence gate warns and goes on. | A legal question for an internal distribution. |
+| ID | Question | Why it matters | Answer |
+|---|---|---|---|
+| Q-01 | The repository is public, with 35 public releases, and its README calls the app "an independent personal project"; the brief describes an internal tool for colleagues. Will the app, its scenarios or its device catalogue carry company data? | Decide visibility and distribution before the first internal release. | Answered: this is Burki's personal project built on open-source repositories, so a public repository is fine. No action. |
+| Q-02 | The installer build prints "redistribution right still open" for the CelesTrak and NASA MSFC space-weather files and the Basilisk gravity, albedo and atmosphere tables it bundles (`docs/legal/DATA_TERMS.md`); the licence gate warns and goes on. | A legal question for an internal distribution. | Answered: ship a bundled data file only where its licence allows redistribution, and leave out anything unclear. Follow-up for F10: make the installers leave out (or the licence gate refuse) every file whose redistribution right is open, and say in the docs how users fetch it instead. Not yet a numbered finding or approved fix. |
 
 ## Decisions needed
 
