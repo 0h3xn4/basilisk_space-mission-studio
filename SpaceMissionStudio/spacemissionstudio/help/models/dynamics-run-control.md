@@ -6,7 +6,9 @@ runs:
 - the error tolerances of the integrator;
 - the checks for re-entry;
 - the bodies that shadow a spacecraft from the Sun;
-- the energy and momentum check of two-body runs.
+- the energy and momentum check of two-body runs;
+- the pipeline: the modules that a run builds, their order and links,
+  and the build journal of their settings.
 
 **Code:** `spacemissionstudio/engine/service.py`, `engine/results.py`,
 `engine/shadows.py`.
@@ -158,6 +160,105 @@ each sample. When one of them drifts from its first value by more than
   long.
 - It is not a grade of the integrator's accuracy, which is much finer.
 
+## The pipeline
+
+The pipeline is what the build makes from the scenario: the Basilisk
+modules, the tasks that run them, and the messages between them.
+
+**Code:** `spacemissionstudio/engine/pipeline.py`,
+`engine/build_journal.py`, `engine/pipeline_export.py`.
+
+### Modules, tasks and order
+
+- **A task** runs its modules once a period. The dynamics task
+  `dynTask` runs at the dynamics step (`sim_settings.dynamics_task_rate_s`).
+  The flight software has tasks of its own.
+- **The order in a task:** Basilisk runs the module of the higher
+  priority first, then the modules in the order the build added them.
+  The execution index (`#`) counts the modules of all tasks in that order.
+- **The class** of each module comes from the task list that Basilisk
+  keeps, not from the message graph.
+- **The owner** of each module comes from its tag. The spacecraft's name
+  alone is its hub; `<name>_<device>` is one of its devices. A module
+  that every spacecraft uses is `shared`: SPICE, eclipse, atmosphere,
+  space weather, magnetic field, wind, planet orientation and ground
+  stations.
+- **A connection** is an output message linked to an input. An input
+  that is linked to no module's output is "without a source module".
+  In the templates, these are configuration messages that the build
+  writes once.
+
+### The build journal
+
+The build journal has one entry for each module attribute that the
+build sets. An entry gives the module, the attribute, the value, the
+unit and the source of the value:
+
+| Source | What it means | Detail |
+|---|---|---|
+| Scenario field (`field`) | A field of the scenario sets the value | The field paths, then a note |
+| Parameter (`parameter`) | A named parameter sets the value ([Rules and parameters](#rules-and-parameters)) | The parameter's name |
+| Engine default (`engine_default`) | SpaceMissionStudio chose the value, for example a control gain computed from the inertia | The formula and its inputs |
+| Basilisk default (`basilisk_default`) | The build did not set it: the value is Basilisk's own | The factory or the class |
+
+- **When the journal is on:** a run in the app, on the command line
+  or from the Python API; `spacemissionstudio pipeline`; and the build
+  of the Pipeline page before a run. The lineage of each series takes
+  the module settings from it.
+- **When it is off:** a Monte Carlo case, and a run over 100 days,
+  which builds each segment again. Off, the journal costs no time.
+- **Coverage:** in each template that builds without a download, the
+  journal names each attribute that the build sets
+  (`tests/test_build_journal.py`).
+- **Not in the journal yet:** the Monte Carlo dispersions, and the
+  landmark navigation of template 31.
+- **No seeds before a run:** the build sets the seeds when the run
+  starts, so a build without a run has no seed entries.
+
+### The pipeline record: `pipeline.json`
+
+The pipeline command, the file and the Pipeline page show one record
+(format 1, ICD section 5.3.3.12). It holds:
+
+- the scenario and its spacecraft;
+- the counts (modules, tasks, spacecraft, flight software modules,
+  connections, inputs without a source module);
+- the tasks and the modules, in execution order, with the owner of each
+  module;
+- the connections, the inputs without a source module, and the build
+  journal (`null` when the build kept none).
+
+`run --out-dir` and `monte-carlo --case --out-dir` write `pipeline.json`
+into the run folder. A run over 100 days keeps the record of its first
+segment. The app's saved runs do not keep it.
+
+When a run starts, **Run › Log** gets a one-line build summary: the
+counts of the record. A Monte Carlo case logs it at the DEBUG level
+only, so that the log does not get one line for each case.
+
+### The Pipeline page
+
+**Run › Pipeline** shows the record as a table or as a lane graph
+([See the pipeline](../user-manual/see-the-pipeline.md)).
+
+- **After a run:** the record of the last run, with its journal. A
+  Monte Carlo case and a run over 100 days keep no journal: for them,
+  the module inspector has no parameters as built.
+- **Before a run:** the page builds the scenario without a run, 250 ms
+  after the last change, only while the page shows. The build runs in a
+  child process with the journal on, so the window does not wait for
+  SPICE. **Cancel** stops it. A run's record replaces it.
+- **The graph:** one lane for each spacecraft and task. Above 300
+  modules, the graph shows one spacecraft at a time, with the shared
+  modules. The table always lists every module.
+
+### Where a scenario field is used
+
+`schema/field_usage.json` lists, for each scenario field, the module
+attributes that the field sets in the templates' builds. It comes from
+the build journals of the templates (`scripts/build_field_usage.py`).
+The **Inspector**'s **Used by** table shows it for the field in focus.
+
 ## Rules and parameters
 
 Each rule is a named parameter, `dynamics.<name>`.
@@ -184,7 +285,8 @@ Each rule is a named parameter, `dynamics.<name>`.
 - **The segment length of runs over 100 days** (90 days): Basilisk's
   clock holds about 104 days, and the segments must fit in it.
 - **The order of the modules in a step:** what each module reads sets
-  the order.
+  the order. **Run › Pipeline** and `spacemissionstudio pipeline` show
+  it ([The pipeline](#the-pipeline)).
 
 ## Assumptions
 
@@ -197,3 +299,9 @@ Each rule is a named parameter, `dynamics.<name>`.
 - `tests/test_two_body_validation.py`: a one-day run at a 300 s step
   within 50 m of Kepler's solution, and the tolerances in its provenance.
 - `tests/test_config.py`: each parameter changes what it controls.
+- `tests/test_pipeline.py`: the classes, the owners and the order of
+  the modules.
+- `tests/test_build_journal.py`: the journal names each attribute that
+  the build sets, in each template.
+- `tests/test_cli.py`: the `pipeline` command's three formats, the
+  record of `pipeline.json`, and the file in a run folder.

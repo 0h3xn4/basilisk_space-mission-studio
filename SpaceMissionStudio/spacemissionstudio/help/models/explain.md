@@ -51,6 +51,28 @@ marks. It has no rule of its own.
   is more than `camera_axis_tolerance_deg` (1 deg) from the boresight of
   the camera.
 
+## The Simulation section
+
+Explain's **Simulation** section says how the run integrates and what it
+builds. It has no rule of its own: it shows values that other pages
+define.
+
+| Part | What it shows | Source |
+|---|---|---|
+| Settings | The integrator, the integration step, the two tolerances of an adaptive integrator, the recording interval and the random seed | The scenario ([Integration](dynamics-run-control.md#integration)) |
+| Tasks | Each task with its process, rate, period, priority and number of modules | The pipeline record of the last run |
+| Modules | The number of modules and of flight software modules of each spacecraft, and of the shared modules | The pipeline record of the last run |
+| Not modelled | Each force or model that the scenario leaves out: the gravity terms, third bodies, drag, solar radiation pressure, attitude | The scenario |
+
+- **The tasks and the modules** come from the record of `pipeline.json`
+  ([The pipeline](dynamics-run-control.md#the-pipeline)). Thus they
+  agree with **Run › Pipeline** and `spacemissionstudio pipeline`.
+- **Before a run,** or when the last run built another scenario, a note
+  takes their place.
+- **The record must be of this scenario:** the same name and the same
+  spacecraft, in the same order. An edit after the run shows after the
+  next run.
+
 ## How each tile was computed
 
 Each tile of Explain has a trace (slice TR-R1b-13, decision TR-72).

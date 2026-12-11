@@ -46,6 +46,7 @@ the navigation rail, or press `F1`. New to the app? Read
 | Export the pass schedule, activities, command schedule, OEM and AEM | [Export operations products](operations.md#export-operations-products) |
 | Plan again after a lost pass | [Replan after a lost pass](operations.md#replan-after-a-lost-pass) |
 | Find how any number was computed, and where its inputs came from | [Trace a number](trace-a-number.md) |
+| See the modules that a scenario builds, their order and links, and where each setting came from | [See the pipeline](see-the-pipeline.md) |
 | Run many variations at once | [Monte Carlo](monte-carlo.md) |
 | Find when the spacecraft comes down, and how much propellant it needs | [Lifetime and propellant budget](lifetime-and-budget.md) |
 | See the run in 3D | [3D View](3d-view.md) |
