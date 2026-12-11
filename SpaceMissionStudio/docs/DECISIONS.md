@@ -10928,3 +10928,36 @@ The owner found Help › User Manual hard to read and badly structured
   `tokens.CONTRAST_PAIRS` (`manual_style.PAIRS`).
 - **Two Lucide icons** (`arrow-left`, `arrow-right`) from the recorded
   `lucide-static` 1.52.0 package, for Back and Forward.
+
+## Stale analyses and typed numbers (audit 2026-12, HF-02, HF-03, HF-04, 2026-12-11)
+
+- **An analysis page compares the scenario hash** (`gui/analysis_staleness.py`,
+  `output_provenance.scenario_sha256`, the run provenance's hash) of the
+  editor's scenario with the one it computed for. **Why:** the same test
+  as the run views' stale banner, so undo back to the computed scenario
+  makes the result current again. Measured under 1 ms for the largest
+  template, and only while a page shows a result.
+- **Not recomputed by itself:** the lifetime takes seconds and the
+  sweeps minutes. The page shows the banner with its own button. **Why:**
+  the simplest fix that removes the misread; an automatic recompute can
+  follow where it is cheap.
+- **Export, Save and Copy are off while a result is stale**, in place of
+  a mark in the exported file. **Why:** a mark in the file changes the
+  file format (decision HF-05 (b), F1); turning the button off changes no
+  format and no export of a current result.
+- **Plan and Thermal have no banner of their own yet.** Thermal is solved
+  on a run, so it is stale when the run is: the run views' banner belongs
+  there, and `MainWindow._apply_stale_banner` leaves Thermal out today
+  (with HF-05, F1's file). The Plan page edits
+  the operations section itself (pins, Fly, Replan), so a hash test marks
+  its own edits stale; which edits make a plan stale needs its own design.
+- **A typed out-of-range value is kept and is an error** (HF-03). A value
+  from a file stays a warning: the file chose it. **Why:** a typed value
+  out of range is a slip nobody chose to keep, so Run stays off until it
+  is corrected. Keyboard tracking stays on: with it off, a value typed
+  without Enter would not reach a run started by `Ctrl+R`.
+- **"6,928" is refused, both readings named** (HF-04, the owner's
+  decision 2026-12-11): a comma after one to three digits (not a lone 0)
+  and before exactly three digits. Other commas stay decimal signs. The
+  field keeps its value from before the edit, not the prefix typed on the
+  way (6.92).

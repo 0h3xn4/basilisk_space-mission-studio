@@ -47,13 +47,14 @@ from PySide6.QtWidgets import (
 from . import export_log, trace_affordance, units
 from .. import output_provenance
 from ..schema.scenario import SUPPORTED_DISPOSALS, PropellantBudgetConfig
+from .analysis_staleness import StaleAnalysisBanner, scenario_key
 from .calculation_panel import Explanation
 from .chained_inputs_panel import ChainedInputsPanel
 from .data_table import DataTable, Row
 from .field_paths import tag
 from .theme import SPACE, set_role
 from .value_sheet import NoteList, ValueSheet
-from .widgets import ComboBox, PreciseDoubleSpinBox
+from .widgets import ComboBox, PreciseDoubleSpinBox, set_off_reason
 
 _DISPOSAL_LABELS = {
     "uncontrolled_reentry": "Uncontrolled re-entry (lower perigee)",
@@ -316,6 +317,10 @@ class BudgetWidget(QWidget):
         self._last_run = None  # (scenario, ResultSet)
         self._worker: _BudgetWorker | None = None
         self._budget = None
+        # scenario_key of the scenario each table shown was computed for, by kind (HF-02); the mode last started
+        self._computed_keys: dict[str, str | None] = {}
+        self._computed_scenario = None
+        self._last_mode = "budget"
         layout = QVBoxLayout(self)
         top = QHBoxLayout()
         self.spacecraft_combo = ComboBox()
@@ -352,6 +357,9 @@ class BudgetWidget(QWidget):
         self.status_label.setWordWrap(True)
         set_role(self.status_label, tone="secondary")
         layout.addWidget(self.status_label)
+        self.stale_banner = StaleAnalysisBanner("Compute again")  # computed for an earlier version (HF-02)
+        self.stale_banner.rerun_requested.connect(lambda: self._start(self._last_mode))
+        layout.addWidget(self.stale_banner)
         # What the budget takes from the last run, before it computes (Phase 8b).
         self.chain_panel = ChainedInputsPanel()
         layout.addWidget(self.chain_panel)
@@ -432,6 +440,34 @@ class BudgetWidget(QWidget):
         self._update_altitude_hint()
         self._update_enabled()
         self._show_chain()
+        self._apply_staleness()
+
+    def is_stale(self) -> bool:
+        """Whether a table shown was computed for an earlier version of the scenario."""
+        if not self._computed_keys:
+            return False
+        current = scenario_key(self._scenario)
+        return any(key != current for key in self._computed_keys.values())
+
+    def _apply_staleness(self) -> None:
+        """The banner and Copy as CSV for the tables shown (HF-02)."""
+        stale = self.is_stale()
+        if stale:
+            self.stale_banner.show_stale(scenario_valid=self._scenario is not None)
+        else:
+            self.stale_banner.hide()
+        if self._budget is not None:
+            set_off_reason(self.copy_button, not stale, "Off: the budget is not current. Compute it again first.")
+
+    def _stamp(self, _result=None) -> None:
+        """The result of the worker started last came: the tables it fills
+        were computed for its scenario. A sweep also fills the budget table,
+        a trade the sweep and the budget too."""
+        mode, key, scenario = self._pending_stamp
+        for kind in {"budget": ("budget",), "sweep": ("budget", "sweep")}.get(mode, ("budget", "sweep", "trade")):
+            self._computed_keys[kind] = key
+        self._computed_scenario = scenario
+        self._apply_staleness()
 
     def _show_chain(self) -> None:
         """What the last run gives the budget (``engine.chained_inputs``):
@@ -521,6 +557,9 @@ class BudgetWidget(QWidget):
             run_scenario = result = None
         self._worker = _BudgetWorker(self._scenario, name, result, run_scenario, mode, altitudes, self)
         self._worker.finished_ok.connect({"sweep": self._show_sweep, "trade": self._show_trade}.get(mode, self._show))
+        self._last_mode = mode
+        self._pending_stamp = (mode, scenario_key(self._scenario), self._scenario)
+        self._worker.finished_ok.connect(self._stamp)  # a method: called in the GUI thread, after the table
         self._worker.failed.connect(self._show_error)
         self._worker.progressed.connect(self._show_progress)
         self._worker.finished.connect(self._worker_done)
@@ -654,7 +693,8 @@ class BudgetWidget(QWidget):
             lines.append(",".join(f'"{v}"' for v in (entry.phase, entry.contributor, dv,
                                                       f"{entry.propellant_kg:.4f}", entry.margin, entry.source)))
         lines.append(f'"Total","",{self._budget.total_delta_v_m_s:.3f},{self._budget.total_propellant_kg:.4f},"",""')
-        if self._scenario is not None:  # provenance on every output (UX/UI guidelines)
-            lines += [f'"{line}"' for line in output_provenance.scenario_lines(self._scenario)]
+        scenario = self._computed_scenario or self._scenario  # the one the budget was computed for
+        if scenario is not None:  # provenance on every output (UX/UI guidelines)
+            lines += [f'"{line}"' for line in output_provenance.scenario_lines(scenario)]
         QApplication.clipboard().setText("\n".join(lines))
         export_log.record("budget_csv", "clipboard")
