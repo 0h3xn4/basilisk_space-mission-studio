@@ -468,7 +468,9 @@ def test_problems_list_the_warnings_with_an_error_errors_first(window, qtbot):
     assert "Error" in severities and "Warning" in severities
     assert severities == sorted(severities, key=lambda word: word != "Error")  # errors first
     assert not [text for _severity, text in editor.problems if text.startswith("check not run")]
-    assert len([word for word in severities if word == "Warning"]) >= len(warnings_before)
+    # Every warning stays listed; since audit 2026-12 HF-12 a known approximation is a "Note" and a state that
+    # cannot be flown "Results affected" (they were all "Warning").
+    assert len([word for word in severities if word != "Error"]) >= len(warnings_before)
 
 
 # -- B9 review: Reports › Exports wraps; the Budgets grids fit ---------------------------------------

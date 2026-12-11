@@ -1128,21 +1128,23 @@ the same list, and `run --out-dir` writes it as `pipeline.json`
 ### When the scenario changed after a run
 
 If you change the scenario after a run, a yellow banner shows above
-every view of the run: **Results** (with **Overview** and the **3D
-View**), the **Timeline** and **Reports**. It says that the results are
-from an earlier version of the scenario, and the top bar adds "older
-than the scenario" to the run. The banner has **Re-run**. It goes away if you
-undo back to the scenario that ran. While the scenario has a problem,
-the banner says so, and **Re-run** waits until you fix it. While a run
-goes, the banner does not show: the views fill from the run that goes,
-and **Run** starts nothing until it ends.
+every view of the run. These are **Results** (with **Overview** and the
+**3D View**), the **Timeline**, **Reports** and **Run › Thermal**. The
+banner says that the results are from an earlier version of the
+scenario. The top bar adds "older than the scenario" to the run.
+
+The banner has **Re-run**. It goes away if you undo back to the
+scenario that ran. While the scenario has a problem, the banner says
+so, and **Re-run** waits until you fix it. While a run goes, the banner
+does not show: the views fill from the run that goes, and **Run**
+starts nothing until it ends.
 
 ### A run that is done with problems
 
-Some findings make the results of a run invalid or partial: a
-spacecraft re-entered (the run stopped there, or its results after that
-time are not physical), or it hit a small body. Such a run is **done
-with problems**, not **done**:
+Some findings make the results of a run invalid or partial. A
+spacecraft re-entered: the run stopped there, or its results after that
+time are not physical. Or a spacecraft hit a small body. Such a run is
+**done with problems**, not **done**:
 
 - the status chip, the top bar and **Run › History** say "Done with
   problems", with an icon and an orange colour;

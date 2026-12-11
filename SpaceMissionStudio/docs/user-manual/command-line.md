@@ -90,20 +90,20 @@ in a `WARNING` at the end: they are not results of this run.
 ### Warnings and their rules
 
 `validate` also prints the warnings of the pre-run checks (`WARNING:`).
-An initial state that cannot be flown (a perigee below the surface, a
-position inside the Earth, a velocity that escapes) is an `ERROR:` line
-instead: the first line then says `CHECK FAILED`, and the exit status is
-5. `run` still runs such a scenario.
-
-When a run ends with a finding that makes its results invalid or
-partial (a re-entry, an impact on a small body), `run` writes its files
-as before, prints `RESULTS AFFECTED:` with the finding on standard error,
-and ends with exit status 6. A script can then stop before it uses the
-results.
 With `--explain`, each warning is followed by its rule. The rule tells
 what it found against its limit, why it matters, how to fix it and how to
 override it. The rule names the parameter that sets the limit
 ([Pre-run checks](../models/pre-run-checks.md)).
+
+Some initial states cannot be flown: a perigee below the surface, a
+position inside the Earth or a velocity that escapes. Such a state is an
+`ERROR:` line. The first line then says `CHECK FAILED`, and the exit
+status is 5. `run` still runs such a scenario.
+
+Some findings make the results of a run invalid or partial: a re-entry,
+or an impact on a small body. Then `run` writes its files as before. It
+prints `RESULTS AFFECTED:` and the finding on standard error, and ends
+with exit status 6. A script can then stop before it uses the results.
 
 A file past one of the limits of the scenario file is `INVALID` (exit
 status 1). `--explain` follows that line with the rule of the limit
