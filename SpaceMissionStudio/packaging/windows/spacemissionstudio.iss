@@ -8,7 +8,9 @@
 ; Python package installed, plus the support data (SPICE kernels, gravity
 ; fields, magnetic field model, albedo maps, tabular atmosphere profiles) and the Earth orientation
 ; files -- the folder packaging/bundle_python.py builds. Installing needs
-; no Python on the machine and no internet.
+; no Python on the machine and no internet. The PDF editions of the
+; documents (docs\pdf\SMS-*.pdf) go to {app}\docs, with a Start Menu
+; shortcut to that folder (decision PDF-29).
 ;
 ; Building this installer (on Windows, with Inno Setup 6,
 ; https://jrsoftware.org/isinfo.php; ISCC.exe on PATH), from SpaceMissionStudio\:
@@ -37,6 +39,11 @@
 ; to stay clear of Windows' 260-character path limit while building.
 #ifndef PythonDir
   #define PythonDir "python"
+#endif
+; The committed PDF editions (scripts/build_pdf_docs.py --list names them;
+; the release workflow checks the installed set with packaging/pdf_editions.py).
+#ifndef PdfDir
+  #define PdfDir "..\..\docs\pdf"
 #endif
 
 [Setup]
@@ -91,12 +98,16 @@ Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription
 ; The bundled Python (packaging\bundle_python.py), copied as it is.
 Source: "{#PythonDir}\*"; DestDir: "{app}\python"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "spacemissionstudio.ico"; DestDir: "{app}"; Flags: ignoreversion
+; The PDF editions of the documents (decision PDF-29).
+Source: "{#PdfDir}\SMS-*.pdf"; DestDir: "{app}\docs"; Flags: ignoreversion
 
 [InstallDelete]
 ; A fresh copy on every install or upgrade, and what setups up to 1.1.0
 ; left: a virtual environment built at install time, the wheel, the
 ; bootstrap script and the constraints file.
 Type: filesandordirs; Name: "{app}\python"
+; Only this release's PDF editions: none of an older set is left.
+Type: filesandordirs; Name: "{app}\docs"
 Type: filesandordirs; Name: "{app}\venv"
 Type: filesandordirs; Name: "{app}\dist"
 Type: files; Name: "{app}\bootstrap_env.ps1"
@@ -106,6 +117,8 @@ Type: files; Name: "{app}\constraints.txt"
 ; pythonw.exe, the windowless interpreter, so no console window opens;
 ; -I isolates it from any PYTHONPATH or user site-packages.
 Name: "{group}\SpaceMissionStudio"; Filename: "{app}\python\pythonw.exe"; Parameters: "-I -m spacemissionstudio.cli gui"; WorkingDir: "{app}"; IconFilename: "{app}\spacemissionstudio.ico"
+; The folder of the PDF editions, opened in Explorer.
+Name: "{group}\SpaceMissionStudio Documents (PDF)"; Filename: "{app}\docs"
 Name: "{group}\Uninstall SpaceMissionStudio"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\SpaceMissionStudio"; Filename: "{app}\python\pythonw.exe"; Parameters: "-I -m spacemissionstudio.cli gui"; WorkingDir: "{app}"; IconFilename: "{app}\spacemissionstudio.ico"; Tasks: desktopicon
 

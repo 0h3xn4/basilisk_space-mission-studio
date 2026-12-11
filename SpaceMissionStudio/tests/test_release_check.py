@@ -112,23 +112,23 @@ def test_the_command_fails_on_a_problem_and_says_not_ready(capsys, monkeypatch):
 
 
 def test_a_release_without_its_pdf_editions_fails_the_check(tmp_path):
-    """REL-PDF-02: the release attaches the 22 PDF editions of docs/pdf/
-    (decision PDF-23); a commit that lacks one, or holds an empty one, is
-    not ready to tag, and the check names the files."""
+    """REL-PDF-02: the installers carry the 22 PDF editions of docs/pdf/
+    (decisions PDF-23 and PDF-29); a commit that lacks one, or holds an
+    empty one, is not ready to tag, and the check names the files."""
     names = release_check.pdf_editions()
     assert len(names) == 22 and "SMS-UM.pdf" in names and "SMS-SRelD.pdf" in names
     root = _tree(tmp_path)
     (root / "docs" / "pdf" / "SMS-UM.pdf").unlink()
     (root / "docs" / "pdf" / "SMS-SRelD.pdf").write_bytes(b"")
     _, problems, passed = release_check.check(root, today="2027-02-01")
-    assert problems == ["docs/pdf/ lacks 2 of the 22 PDF editions the release attaches: SMS-UM.pdf, "
+    assert problems == ["docs/pdf/ lacks 2 of the 22 PDF editions the installers carry: SMS-UM.pdf, "
                         "SMS-SRelD.pdf. Rebuild them (build_pdf_docs.py --all --out docs/pdf)."]
     assert not any("PDF editions" in line for line in passed)
 
 
 def test_this_checkout_has_every_pdf_edition():
-    """The committed editions are all there, so the next release can attach
-    them (decision PDF-21)."""
+    """The committed editions are all there, so the next release's
+    installers can carry them (decisions PDF-21 and PDF-29)."""
     names = release_check.pdf_editions()
     folder = _ROOT / "docs" / "pdf"
     assert [name for name in names if not (folder / name).is_file()] == []

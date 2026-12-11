@@ -23,6 +23,7 @@ on:
       - "SpaceMissionStudio/packaging/constraints-hashes.txt"
       - "SpaceMissionStudio/packaging/hash_constraints.py"
       - "SpaceMissionStudio/packaging/legal/**"
+      - "SpaceMissionStudio/packaging/pdf_editions.py"
       - ".github/workflows/spacemissionstudio-windows-installer.yml"
   workflow_dispatch:
     inputs:
@@ -117,6 +118,9 @@ jobs:
           $python = Join-Path $dir "python\python.exe"
           if (-not (Test-Path $python)) { throw "no Python at $($python); see install.log" }
           "INSTALLED_PYTHON=$python" >> $env:GITHUB_ENV
+          # The setup carries the PDF editions (decision PDF-29), byte for byte.
+          python packaging\pdf_editions.py check (Join-Path $dir "docs")
+          if ($LASTEXITCODE -ne 0) { throw "the setup lacks PDF editions" }
       # Outside the checkout and isolated (-I), so the installed package is
       # imported, not the source tree; an empty support-data cache, so the
       # kernels must come from the setup.

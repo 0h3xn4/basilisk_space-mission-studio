@@ -11,6 +11,7 @@ the app.
 |---|---|
 | Install SpaceMissionStudio on Linux or Windows | [Getting started](docs/getting-started.md) |
 | Do one task ("How do I…?") | [How-to guides](docs/user-manual/README.md) |
+| Read or print a document as a PDF | **Help › PDF Documents** opens the folder of the PDF editions the installer put on this computer (Linux: `/usr/share/doc/spacemissionstudio/pdf/`; Windows: the `docs` folder of the installation, also Start Menu › SpaceMissionStudio Documents (PDF)). The command is off in a source checkout; the [PDF editions](docs/pdf/README.md) are in `docs/pdf/` there |
 | Find any document | [Documentation index](docs/README.md) |
 | Use the app from Python scripts | [`examples/`](examples/README.md) |
 | See the full list of capabilities and their verification status | [Capabilities and verification](docs/reference/capabilities.md) |
@@ -3352,5 +3353,6 @@ have not worked with spacecraft:
 | Use a terminal | [Use the command line](docs/user-manual/command-line.md) lists each command |
 | Install it on another computer, or fix an installation that does not work | [Getting started](docs/getting-started.md) and [Troubleshooting](docs/troubleshooting.md) |
 | Do one task ("How do I…?") | [How-to guides](docs/user-manual/README.md) |
+| Read or print a document as a PDF | **Help › PDF Documents** opens the folder of the PDF editions the installer put on this computer (Linux: `/usr/share/doc/spacemissionstudio/pdf/`; Windows: the `docs` folder of the installation, also Start Menu › SpaceMissionStudio Documents (PDF)). The command is off in a source checkout; the [PDF editions](docs/pdf/README.md) are in `docs/pdf/` there |
 | See the full list of features and the technical details | [Capabilities and verification](docs/reference/capabilities.md) |
 | Read how a feature or a fix came to be, with the real bugs found and fixed | [`HISTORY.md`](HISTORY.md) |
