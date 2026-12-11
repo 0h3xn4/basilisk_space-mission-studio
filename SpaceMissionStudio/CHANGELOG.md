@@ -153,6 +153,17 @@ fixes bugs.
   another test worker cannot hold the processor during a measurement.
   The limits are unchanged.
 
+### Fixed
+
+- **Closing Run › Thermal while it draws, solves or runs a study no
+  longer ends the app** (SRelD K-44, audit 2026-12 CQ-01). The page's
+  worker threads were its Qt children: when the page was deleted while
+  one ran (a closed window, a theme switch that asked for new pictures
+  just before), Qt stopped the process with "QThread: Destroyed while
+  thread '' is still running". Seen on the Windows test runner. The
+  workers now run to their end on their own, and a result that comes
+  after the page is gone is dropped.
+
 ## 2.24.0 (2026-12-09)
 
 SpaceMissionStudio 2.24.0 lays the engine base for the next step of the

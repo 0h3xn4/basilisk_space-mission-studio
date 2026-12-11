@@ -1687,6 +1687,11 @@ owner has answered the plan's open questions.
   - 2026-12-11, job 149906063102 (Windows, #424):
     `test_thermal_views.py::test_the_page_is_tabs_that_fit_1280_by_720[dark]`;
     no evidence.
+  - 2026-12-11, job 150002098879 (Windows, crash loop on #427):
+    `test_thermal_views.py::test_the_page_is_tabs_that_fit_1280_by_720[light]`;
+    0xC0000409, "QThread: Destroyed while thread '' is still running"
+    in `restored_theme`'s teardown (Run › Thermal's plot worker; fixed
+    in #427, decision K44-9).
   The other crashes of the audit's list (jobs 148774233369,
   148358077206, 148148334279, 147444611898) are in
   `docs/audit/2026-12/AUDIT.md`. From 2026-12-11 the log has a section

@@ -11119,3 +11119,27 @@ blocked there); the job log could.
   the status-bar test's pixel margin (already stated, 8 px, on
   2026-12-08) and the thermal page's waits, which already wait for the
   worker's state, not a fixed time (2026-12-08).
+- **Decision K44-9 (the cause on Windows, found with K44-4 and K44-5):
+  Run › Thermal's three workers (`_ThermalWorker`, `_StudyWorker`,
+  `_PlotRenderer`) have no parent; the module keeps each in `_RUNNING`
+  until its `finished`, waits for the thread to return, then lets it go,
+  and each connection to the page is made with `connect_while_alive`.**
+  The crash loop's GUI suite on Windows (PR #427, job 150002098879)
+  logged "QThread: Destroyed while thread '' is still running", exit
+  code 0xC0000409, in the teardown of
+  `test_thermal_views.py::test_the_page_is_tabs_that_fit_1280_by_720[light]`:
+  the theme was restored, the page asked for new pictures, and the page
+  was deleted with its plot worker, a Qt child, still running. That is
+  the test with the most crashes in CQ-01's list. The app has the same
+  fault when a window closes while the page draws or solves. **Why:**
+  the pattern of the Exports page's report worker (decision above,
+  2026-12-08). Two new tests delete the page while its plot worker and
+  while its Solve worker run (slowed by `monkeypatch`); both end the
+  test process without the fix. Other pages whose workers are Qt
+  children (`results_overview`, `reentry_section`, `run_history`,
+  `fsw_workbench_widget`, `mission_view_widget`, `lifetime_widget`,
+  `design_checks_widget`, `data_panel_widget`, `budget_widget`,
+  `operations_editor`, `idm_import_dialog`, `plan_widget`,
+  `scenario_explainer_widget`, `startup_fetch_dialog`) may fail the
+  same way; no crash has named them yet. They stay under K-44 and the
+  nightly loop.
