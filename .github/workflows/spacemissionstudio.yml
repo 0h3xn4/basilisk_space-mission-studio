@@ -228,6 +228,7 @@ jobs:
             echo "::warning::no core dump written; a crashed test worker would show no native stack"
           fi
       - name: Tests with coverage (C-9, C-10), shard ${{ matrix.shard }} of 2
+        id: tests
         env:
           # Qt's fatal message and the order of each process's tests, in the
           # log when a worker crashes (tests/crash_evidence.py, SRelD K-44).
@@ -243,7 +244,7 @@ jobs:
       # suite: with -n auto another worker could hold the processor during
       # a measurement (audit CQ-07). The limits are unchanged.
       - name: Timing tests alone, shard ${{ matrix.shard }} of 2
-        if: success() || failure()
+        if: (success() || failure()) && steps.tests.conclusion != 'skipped'
         env:
           SMS_CRASH_EVIDENCE_DIR: ${{ runner.temp }}/crash-evidence
         run: |
@@ -477,11 +478,12 @@ jobs:
       - name: Keep crash evidence of test processes (SRelD K-44)
         run: pwsh scripts/windows_crash_evidence.ps1
       - name: Tests, shard ${{ matrix.shard }} of 3
+        id: tests
         run: python -m pytest tests -q -n auto -p no:cacheprovider -o faulthandler_timeout=600 --shard ${{ matrix.shard }}/3 -m "not timing" --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py --junitxml=test-report-${{ matrix.os }}-${{ matrix.shard }}.xml
       # The timing tests alone in one process after the parallel suite
       # (marker "timing", audit CQ-07), as on Linux.
       - name: Timing tests alone, shard ${{ matrix.shard }} of 3
-        if: success() || failure()
+        if: (success() || failure()) && steps.tests.conclusion != 'skipped'
         run: python -m pytest tests -q -n 0 -p no:cacheprovider -o faulthandler_timeout=600 --shard ${{ matrix.shard }}/3 -m timing --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py --junitxml=test-report-timing-${{ matrix.os }}-${{ matrix.shard }}.xml
       # The 3D View's tests in a process of their own: on this runner
       # Chromium's Direct3D compositor can lose its context in a test
