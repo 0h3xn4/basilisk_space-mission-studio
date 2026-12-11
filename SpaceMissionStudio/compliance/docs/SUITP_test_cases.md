@@ -2351,7 +2351,7 @@ Levels: *unit* runs without Basilisk or Qt; *integration* runs a Basilisk simula
 | `test_a_normal_run_is_done` | HF-01: a run without such a finding is still "done", with no banner. | - | integration |
 | `test_the_run_length_is_never_missing_and_says_when_a_run_stopped_early` | HF-01: a run that stopped at its start had no Run length card (the figure was dropped without a sample), so its zeros read as a result. | - | integration |
 | `test_run_anyway_is_asked_for_an_initial_state_that_cannot_be_flown` | HF-01 (b): a perigee below the surface started a run that stopped at once. | - | integration |
-| `test_the_stale_banner_shows_over_every_view_of_a_run` (parametrized) | HF-05: Results › Overview (the tab Results opens on), the 3D View and Reports › Exports showed an older run's figures with no banner. | - | integration |
+| `test_the_stale_banner_shows_over_every_view_of_a_run` (parametrized) | HF-05: Results › Overview (the tab Results opens on), the 3D View and Reports › Exports showed an older run's figures with no banner, and so did Run › Thermal, which is solved on the last run (HF-02). | - | integration |
 | `test_undo_back_to_the_opened_state_is_not_unsaved` | UX-10: undoing every edit still said "Unsaved changes". | - | integration |
 | `test_warnings_have_three_levels_and_notes_are_not_counted` | HF-12: four routine warnings on every run hid the one that matters. | - | integration |
 

@@ -276,10 +276,11 @@ def _scenario_with_semi_major_axis(window, semi_major_axis_km: float):
 
 # -- HF-05: the stale banner over every view of a run ----------------------------------------------
 
-@pytest.mark.parametrize("view", ["results_overview", "mission_view_widget", "exports_page"])
+@pytest.mark.parametrize("view", ["results_overview", "mission_view_widget", "exports_page", "thermal_widget"])
 def test_the_stale_banner_shows_over_every_view_of_a_run(window, view):
     """HF-05: Results › Overview (the tab Results opens on), the 3D View and
-    Reports › Exports showed an older run's figures with no banner. The
+    Reports › Exports showed an older run's figures with no banner, and so
+    did Run › Thermal, which is solved on the last run (HF-02). The
     header also says that the run shown is older than the scenario."""
     _finish_a_run(window)
     window.scenario_editor.name_edit.setText("edited")

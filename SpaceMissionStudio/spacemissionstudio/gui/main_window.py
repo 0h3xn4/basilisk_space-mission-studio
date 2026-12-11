@@ -2924,7 +2924,7 @@ class MainWindow(QMainWindow):
 
     def _showing_run_views(self) -> bool:
         """An area that shows a run is on screen: Results, Timeline or
-        Reports (or one of their views)."""
+        Reports (or one of their views), or Run › Thermal."""
         page = self.areas.currentWidget()
         content = page.content if isinstance(page, AreaPage) else page
         if content in (self.results_views, self.event_timeline_widget, self.reports_views):
@@ -2932,7 +2932,8 @@ class MainWindow(QMainWindow):
         return self.current_view() in (self.results_widget, self.results_overview, self.mission_view_widget,
                                        self.mission_dashboard_widget, self.mission_output_widget,
                                        self.monte_carlo_results_widget, self.model_analyses_widget,
-                                       self.event_timeline_widget, self.compare_widget, self.exports_page)
+                                       self.event_timeline_widget, self.compare_widget, self.exports_page,
+                                       self.thermal_widget)  # Run › Thermal is solved on the last run (HF-02)
 
     def _shown_run_problems(self) -> tuple[str, list]:
         """The run shown ("Run 4") and its findings that make its results
