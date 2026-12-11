@@ -64,7 +64,7 @@ The counts of the rows of the tables below
 | Fixed | 19 |
 | Backlog | 1 |
 | CLI only | 0 |
-| All | 216 |
+| All | 217 |
 
 The audit fixed these items:
 
