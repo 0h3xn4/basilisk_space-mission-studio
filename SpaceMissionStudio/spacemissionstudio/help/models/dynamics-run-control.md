@@ -201,17 +201,17 @@ unit and the source of the value:
 | Engine default (`engine_default`) | SpaceMissionStudio chose the value, for example a control gain computed from the inertia | The formula and its inputs |
 | Basilisk default (`basilisk_default`) | The build did not set it: the value is Basilisk's own | The factory or the class |
 
-- **When the journal is on:** `spacemissionstudio pipeline`, the
-  command-line run, the Python API run, and the build of the Pipeline
-  page before a run.
-- **When it is off:** a run in the app. The journal costs time at each
-  setting, and a normal run must not pay for it.
+- **When the journal is on:** a run in the app, on the command line
+  or from the Python API; `spacemissionstudio pipeline`; and the build
+  of the Pipeline page before a run. The lineage of each series takes
+  the module settings from it.
+- **When it is off:** a Monte Carlo case, and a run over 100 days,
+  which builds each segment again. Off, the journal costs no time.
 - **Coverage:** in each template that builds without a download, the
   journal names each attribute that the build sets
   (`tests/test_build_journal.py`).
 - **Not in the journal yet:** the Monte Carlo dispersions, and the
-  landmark navigation of template 31. A run over 100 days has the
-  journal of its first segment only.
+  landmark navigation of template 31.
 - **No seeds before a run:** the build sets the seeds when the run
   starts, so a build without a run has no seed entries.
 
@@ -241,8 +241,9 @@ only, so that the log does not get one line for each case.
 **Run › Pipeline** shows the record as a table or as a lane graph
 ([See the pipeline](../user-manual/see-the-pipeline.md)).
 
-- **After a run:** the record of the last run. The app's runs keep no
-  journal, so the module inspector has no parameters as built.
+- **After a run:** the record of the last run, with its journal. A
+  Monte Carlo case and a run over 100 days keep no journal: for them,
+  the module inspector has no parameters as built.
 - **Before a run:** the page builds the scenario without a run, 250 ms
   after the last change, only while the page shows. The build runs in a
   child process with the journal on, so the window does not wait for

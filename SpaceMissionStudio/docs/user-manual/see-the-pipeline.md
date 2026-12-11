@@ -84,9 +84,9 @@ The source of a parameter is one of these:
   when there is one.
 - The × button at the top closes the inspector.
 
-After a run in the app, **Parameters as built** is empty: the app's
-runs keep no build journal. Open the page before the run, or use the
-command below.
+A Monte Carlo case and a run over 100 days keep no build journal.
+For them, **Parameters as built** says so. Open the page before the
+run, or use the command below.
 
 ## See which modules use a field
 
