@@ -3615,4 +3615,7 @@ and keeps a fatal one (decision K44-4).
 Added (no existing test changed): `tests/gui/test_thermal_views.py`,
 `test_a_page_deleted_while_its_plot_worker_runs_does_not_end_the_process`
 and `test_a_page_deleted_while_it_solves_does_not_end_the_process`
-(decision K44-9).
+(decision K44-9). Their wait for the worker's end now reads
+`background_threads._DETACHED`. Added: `tests/gui/test_background_threads.py`,
+`test_a_detached_worker_outlives_the_widget_that_started_it` (decision
+K44-10).

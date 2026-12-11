@@ -579,7 +579,7 @@ def test_a_page_deleted_while_its_plot_worker_runs_does_not_end_the_process(qtbo
     this ends the test process."""
     from PySide6.QtCore import QCoreApplication, QEvent
 
-    from spacemissionstudio.gui import thermal_widget
+    from spacemissionstudio.gui import background_threads, thermal_widget
 
     scenario, result, base_dir, analysis = solved
     widget = thermal_widget.ThermalWidget()  # not qtbot's: the test deletes it
@@ -606,7 +606,7 @@ def test_a_page_deleted_while_its_plot_worker_runs_does_not_end_the_process(qtbo
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)  # the page goes; its worker runs on
     gate.set()
     assert worker.wait(20000)
-    qtbot.waitUntil(lambda: not thermal_widget._RUNNING, timeout=5000)
+    qtbot.waitUntil(lambda: worker not in background_threads._DETACHED, timeout=5000)
 
 
 @pytest.mark.requires_basilisk
@@ -615,7 +615,7 @@ def test_a_page_deleted_while_it_solves_does_not_end_the_process(qtbot, solved, 
     being solved; the worker ends on its own and its result goes nowhere."""
     from PySide6.QtCore import QCoreApplication, QEvent
 
-    from spacemissionstudio.gui import thermal_widget
+    from spacemissionstudio.gui import background_threads, thermal_widget
     from spacemissionstudio.thermal import analysis as thermal_analysis
 
     scenario, result, base_dir, solved_analysis = solved
@@ -636,4 +636,4 @@ def test_a_page_deleted_while_it_solves_does_not_end_the_process(qtbot, solved, 
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     gate.set()
     assert worker.wait(20000)
-    qtbot.waitUntil(lambda: not thermal_widget._RUNNING, timeout=5000)
+    qtbot.waitUntil(lambda: worker not in background_threads._DETACHED, timeout=5000)

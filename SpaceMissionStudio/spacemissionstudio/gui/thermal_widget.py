@@ -40,7 +40,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import re
-import weakref
 
 from PySide6.QtCore import QByteArray, QRectF, Qt, QThread, Signal
 from PySide6.QtGui import QColor, QImage, QPainter
@@ -65,6 +64,7 @@ from .badges import StatusBadge
 from .data_table import DataTable, Row
 from .feedback import report
 from .svg_plot import SvgPlotView, render_image, render_size
+from .background_threads import start_detached
 from .theme import FIELD_WIDTH, ROW_HEIGHT, SPACE, current_theme, on_change, set_role
 from .theme.svg_plot_style import svg_plot_style
 from .value_sheet import NoteList, ValueSheet, ValueTable
@@ -304,32 +304,10 @@ def _page() -> tuple[QWidget, QVBoxLayout]:
     return page, layout
 
 
-# The page's worker threads that run, kept until each ends. No worker is
-# the page's Qt child: a page deleted while its worker ran (a window that
-# closes, a test that returns) destroyed the running QThread, and Qt ended
-# the process: "QThread: Destroyed while thread '' is still running"
-# (SRelD K-44, Windows CI 2026-12-11, audit 2026-12 CQ-01). The pattern of
-# the Exports page's report worker (exports_page._REPORTS).
-_RUNNING: set = set()
-
-
-def _start(worker: QThread) -> None:
-    """Start ``worker``, a thread with no parent, and keep it in
-    :data:`_RUNNING` until it ends. Its result reaches the page only while
-    the page lives (each connection is made with ``connect_while_alive``)."""
-    _RUNNING.add(worker)
-    ref = weakref.ref(worker)
-
-    def ended() -> None:
-        # finished comes from the thread's last lines: wait for it to return
-        # (microseconds), then let it go.
-        done = ref()
-        if done is not None:
-            done.wait()
-            _RUNNING.discard(done)
-
-    worker.finished.connect(ended)
-    worker.start()
+# The page's workers have no parent and run to their end on their own
+# (background_threads.start_detached): a page deleted while its worker ran
+# destroyed the running QThread, and Qt ended the process (SRelD K-44,
+# Windows CI 2026-12-11, audit 2026-12 CQ-01).
 
 
 class _ThermalWorker(QThread):
@@ -974,7 +952,7 @@ class ThermalWidget(QWidget):
         connect_while_alive(worker.finished, self._worker_done)
         set_off_reason(self.solve_button, False, "Off: the cases are being solved.")
         self.status_label.setText("Building the fluxes on every facet...")
-        _start(worker)
+        start_detached(worker)
 
     def _on_progress(self, text: str) -> None:
         self.status_label.setText(text.capitalize() + "...")
@@ -997,7 +975,7 @@ class ThermalWidget(QWidget):
         connect_while_alive(worker.finished_ok, self._on_study_result)
         connect_while_alive(worker.failed, self._on_study_failed)
         connect_while_alive(worker.finished, self._study_done)
-        _start(worker)
+        start_detached(worker)
 
     def _on_study_result(self, found) -> None:
         self._study_result(found)
@@ -1270,7 +1248,7 @@ class ThermalWidget(QWidget):
         connect_while_alive(worker.failed, self._on_render_failed)
         connect_while_alive(worker.finished, self._plot_done, sender=worker)
         self._plot_worker = worker
-        _start(worker)
+        start_detached(worker)
 
     def _plot_done(self, worker) -> None:
         if self._plot_worker is worker:

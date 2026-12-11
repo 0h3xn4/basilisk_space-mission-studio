@@ -163,6 +163,13 @@ fixes bugs.
   thread '' is still running". Seen on the Windows test runner. The
   workers now run to their end on their own, and a result that comes
   after the page is gone is dropped.
+- **Closing a window or dialog while it works in the background no longer
+  risks ending the app** (SRelD K-44, audit 2026-12 CQ-01). The same
+  fault as Run › Thermal's was in the run history, the FSW workbench's
+  export, the 3D View's scene builders, the data panel, the operations
+  editor's target reader, the IDM import dialog, the scenario explainer
+  and the startup download dialog. Their workers now run to their end on
+  their own too.
 
 ## 2.24.0 (2026-12-09)
 

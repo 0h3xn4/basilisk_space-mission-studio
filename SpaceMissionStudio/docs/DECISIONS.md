@@ -11122,9 +11122,10 @@ blocked there); the job log could.
   worker's state, not a fixed time (2026-12-08).
 - **Decision K44-9 (the cause on Windows, found with K44-4 and K44-5):
   Run › Thermal's three workers (`_ThermalWorker`, `_StudyWorker`,
-  `_PlotRenderer`) have no parent; the module keeps each in `_RUNNING`
-  until its `finished`, waits for the thread to return, then lets it go,
-  and each connection to the page is made with `connect_while_alive`.**
+  `_PlotRenderer`) have no parent; `background_threads.start_detached`
+  keeps each until its `finished`, waits for the thread to return, then
+  lets it go, and each connection to the page is made with
+  `connect_while_alive`.**
   The crash loop's GUI suite on Windows (PR #427, job 150002098879)
   logged "QThread: Destroyed while thread '' is still running", exit
   code 0xC0000409, in the teardown of
@@ -11144,3 +11145,21 @@ blocked there); the job log could.
   `scenario_explainer_widget`, `startup_fetch_dialog`) may fail the
   same way; no crash has named them yet. They stay under K-44 and the
   nightly loop.
+- **Decision K44-10 (the same fault in the other pages): the workers of
+  `run_history`, `fsw_workbench_widget`, `mission_view_widget`,
+  `data_panel_widget`, `operations_editor`, `idm_import_dialog`,
+  `scenario_explainer_widget` and `startup_fetch_dialog` (the dialog's
+  worker) have no parent either; they start with
+  `background_threads.start_detached`, and their connections to the
+  widget go through `connect_while_alive` (or a method of the widget, not
+  a lambda that holds it). A worker no longer calls `deleteLater` on
+  itself or on its owner's behalf; the helper lets it go.** No crash had
+  named these modules yet; they had the fault of K44-9 in the code, so
+  the fix is made before a crash does (coordinator, 2026-12-11).
+  `test_background_threads.py` deletes a widget while its detached worker
+  runs: the process lives, the result goes nowhere, the worker is let
+  go. **Not yet:** `results_overview`, `reentry_section`,
+  `lifetime_widget`, `design_checks_widget`, `budget_widget`,
+  `plan_widget` and `main_window` are files of the open fix PRs #428 and
+  #429 (audit Phase 2 F1, F2); they get the same change after those
+  merge. Until then they are the remaining part of CQ-01.

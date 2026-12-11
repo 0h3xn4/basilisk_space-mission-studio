@@ -48,7 +48,7 @@ from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QMenu, QMessage
 
 from .. import network
 from ..engine import reference_data
-from .background_threads import FIRST_IMPORTS
+from .background_threads import FIRST_IMPORTS, start_detached
 from .data_table import DataTable, Row
 
 _logger = logging.getLogger(__name__)
@@ -510,10 +510,10 @@ class DataPanelWidget(QWidget):
         for button in (self.download_button, self.import_button, self.rollback_button, self.refresh_button):
             button.setEnabled(False)
         self.status_label.setText(message)
-        self._worker = _TaskWorker(task, self)
+        self._worker = _TaskWorker(task)  # no parent (K-44, background_threads.start_detached)
         self._worker.finished_ok.connect(self._on_finished)
         self._worker.failed.connect(self._on_failed)
-        self._worker.start()
+        start_detached(self._worker)
 
     def _enable(self) -> None:
         for button in (self.download_button, self.import_button, self.rollback_button, self.refresh_button):
