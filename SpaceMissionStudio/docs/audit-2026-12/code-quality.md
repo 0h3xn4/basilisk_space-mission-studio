@@ -1,13 +1,14 @@
 # Audit, area 3: code quality, architecture and tests
 
-Phase 1 of the December 2026 audit. This file only records findings; no
-code was changed. Prefix `CQ-`.
+Phase 1 of the December 2026 audit, 2026-12-11. This file only records
+findings; no code was changed. Prefix `CQ-`.
 
 - **Baseline:** `develop` at `c48228f48` (2026-12-11), Python 3.14,
   Basilisk 2.12.0 (`bsk` wheel), PySide6 6.11.2, Linux (4 cores).
 - **Out of scope:** NEPTUNE (parked, PR #417) and firmware in the loop
   (PR #424): future work, not audited as finished work. Basilisk itself
   (outside `SpaceMissionStudio/`).
+- **Test run:** the full suite passed here (7,418 passed, 34 skipped).
 - **Earlier audit:** `SpaceMissionStudio/AUDIT.md` (2026-10-12) closed
   all its findings. Nothing below repeats one of them.
 
@@ -57,8 +58,26 @@ and the reliability of the test signal, not about sloppiness.
 | CQ-14 | Low | No static type check, though the code is annotated | measured |
 | CQ-15 | Low | Module-level caches that grow for the life of the process | code reading |
 | CQ-16 | Low | 234 tests without a docstring, against rule C-9 | measured |
+| CQ-17 | Low | A boundary value the coding standard asks for is not tested (eccentricity = 1) | reproduced |
 
-<!-- TEST-RUN -->
+## The test suite in this audit
+
+Full suite, from `SpaceMissionStudio/`, with the support data fetched as
+CI does (`kernels-status`, `earth-orientation --fetch`, `small-bodies
+--fetch`, `gaseous-attenuation --fetch`):
+
+```
+QT_QPA_PLATFORM=offscreen /opt/sms-venv/bin/python -m pytest tests -q -n 4 -p no:cacheprovider \
+  -o faulthandler_timeout=600 --cov=spacemissionstudio --cov-branch -rfEs --durations=60
+7418 passed, 34 skipped, 1 warning in 3706.44s (1:01:46)
+```
+
+No failure, no crashed worker. The 34 skips: 31 PDF tests (`qpdf` not
+installed here), one German-locale test, one `appstreamcli` test and one
+vendored-sources test that needs a Basilisk source checkout; CI on `develop` (run 48743962255) had 7406
+passed and 46 skipped over its two Linux shards, and 7,369 passed on
+the three Windows shards. Local coverage agrees with CI's (`cli.py`
+74 %, 614 statements missed).
 
 ## Findings
 
@@ -346,8 +365,15 @@ and the reliability of the test signal, not about sloppiness.
 - **Why it matters:** the CLI is the batch and scripting path, and the
   installers ship it; `plot_categories.py` decides the unit shown on a
   plot axis, which is exactly the kind of label a reader trusts.
-- **Confirmed by:** measured (CI coverage report; the per-line report of
-  this audit's run is below).
+  Per command, the statements never run in this audit's coverage:
+  `cmd_plan` 135 of its 161 lines (operations planning from the CLI is
+  essentially untested), `cmd_model_analyses` 50 of 63, `cmd_thermal`
+  26, `cmd_reentry` 25 of 37, `cmd_earth_orientation` 21,
+  `_monte_carlo_case` 18, `cmd_model` 15, `cmd_ccsds_import` 14,
+  `cmd_generate_phasing_formation` 13, `cmd_budget` 13,
+  `cmd_check_design` 12, `cmd_sil` 12.
+- **Confirmed by:** measured (CI coverage report and this audit's
+  coverage data, per function).
 - **Proposed fix:** one smoke test per CLI subcommand (exit code and
   output files on a template) and tests for each error exit; for
   `plot_categories.py`, a table test that every series name the engine
@@ -486,6 +512,22 @@ and the reliability of the test signal, not about sloppiness.
 - **Proposed fix:** add them when the files are next touched, and a
   meta-test (the project has several) so new ones cannot be added.
 
+### CQ-17 (Low): boundary value eccentricity = 1 is not tested
+
+- **Where:** `spacemissionstudio/schema/scenario.py:537-538`;
+  `tests/test_scenario_schema.py:223` tests only a value above 1.
+- **What:** the rule "0 <= eccentricity < 1" is correct today, but
+  changing `<` to `<=` passes every schema, conversion, robustness and
+  CLI test (mutation probe below). Rule C-9 asks for n-1, n, n+1.
+- **Reproduced:** with the real code, e = 0.999999 validates and e = 1.0
+  is refused; with the mutant, the 87 tests above still pass.
+- **Why it matters:** a parabolic orbit would reach the Basilisk
+  conversion and fail later and less clearly (`orbit_conversion.py:92`
+  refuses it, so no wrong result).
+- **Proposed fix:** parametrise the eccentricity test over 0.999999,
+  1.0 and 1.000001; do the same sweep for the other `_require` limits
+  (a small table test over every limit in `scenario.py`).
+
 ## Checked and found sound
 
 - **Duplication:** literal copy-paste is very rare (symilar: 26 lines
@@ -512,7 +554,30 @@ and the reliability of the test signal, not about sloppiness.
   are "this validates" or "this runs" tests whose pass condition is "no
   exception", which is correct for them.
 
-<!-- MUTATION -->
+## How strong are the tests? A small mutation probe
+
+Coverage says code ran, not that a wrong result would be noticed. Each
+change below was made in a separate copy of the tree, one at a time, and
+the module's own tests (plus the golden tests for `lifetime.py`) were
+run against it. "Caught" means at least one test failed.
+
+| Change (a plausible slip) | Tests run | Result |
+|---|---|---|
+| `time_system.py:96` TT - TAI 32.184 s → 32.185 s | `test_time_system.py`, `validation/test_v01_time_scales.py` | caught |
+| `propellant_budget.py:154` propellant from the mass after the burn instead of before | `test_propellant_budget.py` | caught |
+| `link_budget.py:262` free-space loss with 2π instead of 4π | `test_link_budget.py` | caught |
+| `link_budget.py:69` Boltzmann constant -228.6 → -228.0 dBW/K/Hz | `test_link_budget.py` | caught |
+| `geodesy.py:54` WGS-84 inverse flattening 298.257… → 298.0 | `test_geodesy.py` | caught |
+| `lifetime.py:306` drag on inertial instead of atmosphere-relative velocity | `test_lifetime.py`, `test_api.py`, golden (lifetime and two drag templates) | caught |
+| `lifetime.py` J2 perigee rate factor 2.5 → 2.0 | same | caught (not by `test_lifetime.py` alone: by the golden lifetime) |
+| `lifetime.py:204` GMST without its 280.46° offset | same | caught |
+| `lifetime.py:204` sidereal rate rounded to 7 digits | same | not caught: a 6.5e-4° shift, below every tolerance (an unfair mutant, kept for honesty) |
+| `schema/scenario.py:537` accept eccentricity = 1 (`<` → `<=`) | `test_scenario_schema.py`, `test_orbit_conversion.py`, `test_scenario_robustness.py`, `test_cli.py -k "eccentric or validate or orbit"` | **not caught** (CQ-17) |
+
+8 of the 9 meaningful slips were caught (the rounded sidereal rate is
+not counted). The numerical core is well guarded; the weak spot is boundary
+values of validation rules. A broader run (`mutmut` on `schema/` and
+`engine/` over a night) would give a real mutation score.
 
 ## Outside my area
 
@@ -527,8 +592,8 @@ and the reliability of the test signal, not about sloppiness.
   --fetch`, `small-bodies --fetch`, `gaseous-attenuation --fetch`,
   `.github/workflows/spacemissionstudio.yml:202-209`). A first suite run
   in this container without them showed 4 failures in its first 3 %
-  before it was stopped; with the data fetched, the run below is the
-  result. Add the four commands to the install section.
+  before it was stopped (their names were not recorded, so the cause is
+  not proven); with the data fetched, the full run passed. Add the four commands to the install section.
 - **Documentation:** `compliance/metrics.md` (CQ-03) and
   `docs/developer/architecture.md`'s layering claim (CQ-04) describe a
   past state.
