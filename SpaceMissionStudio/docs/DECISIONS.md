@@ -8713,6 +8713,30 @@ The backlog item REL-PDF-02 (decisions PDF-23 and PDF-24).
   of 2.20.0 and the 22 PDF editions. `docs/developer/releasing.md`
   section 6 and the release procedure of `CLAUDE.md` count 33.
 
+## PDF editions in the installers, not in the release (2026-12-09)
+
+The owner's decision of 2026-12-09: "the PDF files should not be in the
+asset of the releases, its enough if they are packaged and made available
+with the installers." It replaces the attachment of decisions PDF-23,
+PDF-24, PDF-27 and PDF-28.
+
+- **Decision PDF-29: the installers carry the PDFs; the release attaches
+  none.** `packaging/build_deb.sh` copies the 22 PDF editions of
+  `docs/pdf/` into `/usr/share/doc/spacemissionstudio/pdf/`;
+  `packaging/windows/spacemissionstudio.iss` installs them into
+  `{app}\docs`, with a Start Menu shortcut to that folder. The new
+  `packaging/pdf_editions.py` (standard library only) lists, copies and
+  checks them by `scripts/build_pdf_docs.py --list`. The release
+  workflow checks the .deb and the installed setup: a missing PDF, or one
+  that differs from `docs/pdf/`, stops the release. The attach job fails
+  when a PDF is among the release files. A release has 11 files again;
+  `SHA256SUMS-linux` lists no PDF; the release notes name the PDFs under
+  "What the installers contain". Help › PDF Documents opens the installed
+  folder; where there is none (a source checkout, a wheel) the command is
+  off, with the reason. The wheel and the sdist do not change. **Why:**
+  the owner's decision; one list in one place; a wheel without 33 MB of
+  PDFs; the checks keep "no partial set" (PDF-24) for the installers.
+
 ## The project file, PROJ-01: the export engine (2026-12-07)
 
 The backlog item PROJ-01. The owner asked for the project file on
@@ -10679,3 +10703,228 @@ Design `docs/developer/transparency-design.md` section R2.
   so the Inspector (TR-R2-20) can say which module attribute uses a
   field; a file that is the same with and without the optional data and
   the user's caches can be checked in every CI job.
+
+## Timing limits in the tests: the best of three runs (2026-12-09)
+
+The owner's request of 2026-12-09: the timing limits of the tests failed
+CI and stopped a release. `docs/ui/TEST_CHANGES.md` ("The best of three
+for the timing limits") lists each changed test.
+
+- **Decision TEST-1: the best of 3 runs for timing limits** (owner,
+  2026-12-09). A test that checks a time limit (design rule 6, 50 ms on
+  the GUI thread, and similar) times an action it can repeat with the
+  same result three times (`tests/timing.best_of`) and compares the
+  shortest time with the unchanged limit. **Why:** on a shared CI runner
+  another job can hold the processor during one sample (52.5 ms against
+  50 ms on Windows stopped a release), but an action that is slow in
+  itself is slow every time, so the best time measures the action and
+  not the runner. An action that cannot be repeated in one process is
+  timed once per fresh process, three processes; one that cannot be
+  repeated at all stays one sample, with a comment saying why. Tests
+  with a stricter guard of their own (the breakout re-timing, a median
+  of five) keep it.
+
+## See the pipeline, slices TR-R2-18, TR-R2-20 and TR-R2-21: Explain's Simulation section, the Inspector's Used by and the lineage from the journal (2026-12-09)
+
+Design `docs/developer/transparency-design.md` section R2; the lineage
+also section 5.3 item 3.
+
+- **Decision TR-99: `configured_by` is the field and parameter sources
+  of the series' module in the build journal, and the app runs with the
+  journal.** The R1a table of fields per rule (TR-17) is gone. A
+  series takes the `FIELD` paths (before the note) and the `PARAMETER`
+  names of the entries of its module, of the module's parts (an object
+  without a ModelTag that an entry names as its value: a gravity body)
+  and of its task, in the order of the build, each once; a path inside
+  another one is left out; an index of a spacecraft or a ground station
+  is its name. Defaults name nothing. A computed series names the
+  journal entries it reads (`configured_from`); `alternate_tags` give
+  the other producer that a note names (the hub without simpleNav, the
+  exponential or tabular atmosphere, the combined eclipse, momentum
+  dumping, the mean-element formation control). A shared module leaves
+  out the other spacecraft's paths; each module leaves out the other
+  ground stations'. Without a journal `configured_by` is empty. The
+  service gives its journal to `lineage.for_result`; the GUI run, the
+  `run` command and `api.run` build with the journal (the worker sets
+  `service.journal`, because a GUI test's double takes no keyword);
+  `SimulationService` stays off by default (TR-88) and Monte Carlo
+  cases and long-run segments stay without it. Measured: a build takes
+  the same within 4 ms (templates 07, 26, 36); the lineage of 142
+  series 12 ms; the golden outputs are the same with the journal on for
+  every service, after the journal reads a device's params with
+  `dict.get` (with `params.get` it noted the factory switches in
+  `effective_defaults`: 20 of 54 golden tests changed). Against the
+  table, the journal names what the build set on the module: the hub's
+  mass with the propellant, no `enable_drag`/`enable_srp` on the hub
+  (they configure the effectors), simpleNav configured only by its
+  navigation errors (the table listed upstream modules), the eclipse
+  without third bodies when only the central body shadows. Twelve
+  series of the 47 templates have no entry: post-run results (the link
+  margin without a gate, shading, the small-body distance) and landmark
+  navigation (TR-94). Each eclipse module gets an `addPlanetToModel`
+  entry, PARAMETER `dynamics.shadowing_bodies` (the call that adds its
+  bodies, as TR-92), because a note is not read as a source.
+  **Why:** the journal is what the build read, so the lineage cannot
+  drift from the code; the module-level answer matches the design
+  ("what configured the module") and the upstream stays in the
+  pipeline and the deep trace.
+- **Decision TR-101: Explain's Simulation section is a function of its
+  own, fed by the last run's pipeline record.**
+  `engine.scenario_explainer.simulation_summary(scenario, pipeline)`
+  gives a `SimulationSummary`: the integrator, step, tolerances
+  (adaptive integrators only, from `dynamics.integrator_*_tolerance`),
+  recording interval and seed as (name, value, unit) rows for a
+  `ValueSheet`; the tasks and the modules per spacecraft as rows for two
+  `ValueTable`s, from the `pipeline.json` record (TR-97) of the last run
+  (`ResultSet.pipeline`, given to the widget when a run ends); and the
+  "Not modelled" list and notes for `NoteList`s. A record is used only
+  when its scenario name and spacecraft list equal the current
+  scenario's; otherwise a note says to run (or to use
+  `spacemissionstudio pipeline`). The "Not modelled" list comes from the
+  scenario's switches only (gravity degree, third bodies, drag, SRP,
+  orbit only, gravity gradient, facets). `explain()` and
+  `ScenarioExplanation` do not change. **Why:** the tasks and modules
+  then agree with `spacemissionstudio pipeline` by construction; Explain
+  stays Basilisk-free and cheap on every edit (a build loads SPICE
+  kernels, seconds); a separate function, like `orbit_rows` and
+  `tile_traces`, keeps the golden files, which record the explanation,
+  byte-identical.
+- **Decision TR-102: the Inspector's Used by table lists the field-usage
+  map's entries of the field, one row for each module attribute.** It is
+  a `ValueTable` titled "Used by" with the columns Module, Attribute,
+  Unit, Set from (the usage path that sets the attribute, then the
+  fields set with it) and Templates (runs of template numbers, such as
+  "01-30, 32-47"). A field has at most 28 rows (`gravity.central_body`),
+  and most have 1 to 10. That is a short list in a narrow dock, so it is
+  a `ValueTable`, not a sortable `DataTable`. A field that no template's
+  build uses shows the table with the note "No template's build sets
+  this field." A spacecraft dialog's path is read below `spacecraft[]`.
+  `field_usage.json` is read once and cached, so a focus change reads no
+  file. **Why:** the simplest view of `used_by()` that follows design
+  rule 4 and design rule 6.
+
+## See the pipeline, slices TR-R2-13 to TR-R2-17: the Pipeline page (2026-12-09)
+
+Design `docs/developer/transparency-design.md` section R2.
+
+- **Decision TR-100: Run › Pipeline shows the run's pipeline.json record
+  as a table.** `gui/pipeline_view.py` shows the modules of
+  `ResultSet.pipeline`, the record of `pipeline.json` (TR-97) that the
+  run worker makes. The page builds and runs nothing. It has one row per
+  module: `#` (the execution index, the first sort), Spacecraft
+  (`pipeline_export.owner_text`, the text table's rule: the spacecraft,
+  `shared` or `-`), Class (its Python module on hover), Tag, Task, Rate
+  [Hz] and Priority. Numbers are right-aligned and sort by value. The
+  filter reads the spacecraft, class, tag and task in any case, after a
+  250 ms pause in typing. A run that finishes or is cancelled fills the
+  page, and opening a scenario clears it. A run shown from History does
+  not change it (saved runs do not keep the record yet). Before a run
+  the page shows "No pipeline yet" with Run. The tab is after Plan.
+  **Why:** one record keeps the command, the file and the page the same,
+  and reading it costs no build on the GUI thread (design rule 6); a
+  build before the run is TR-R2-17.
+- **Decision TR-103: Run › Pipeline › Graph draws the pipeline.json
+  record as a lane graph.** `gui/pipeline_view.py` adds Table · Graph to
+  Run › Pipeline; Table is the first view. Graph (`LaneGraph`, a
+  `QGraphicsView`, no new dependency) draws the record of
+  `ResultSet.pipeline` (TR-97, the same record as the table of TR-100).
+  There is one lane per task in execution order. Each lane's modules go
+  from left to right in execution order, and each module has its place
+  in its own lane, not a global column. Each module shows its tag, its
+  class and `FSW` for flight software. There is one line per pair of
+  connected modules, with an arrow at the target, and a tooltip that
+  lists each message. Neighbouring modules get a straight line, other
+  modules of a lane get an arc that rises with its span, and modules of
+  two lanes get a curve. Self-connections and inputs without a source
+  module are not drawn. A selected module gets the focus ring, and its
+  lines get the accent. All colours come from `theme.TOKENS`, and the
+  graph restyles on `theme.on_change`. Ctrl+wheel, Ctrl++ and Ctrl+-
+  zoom (0.25 to 2), and Ctrl+0 fits. The scene is built only when the
+  graph shows. The filter and Copy apply to the table only.
+  `lane_layout(record, keep)` is pure Python; `keep` is the hook for
+  TR-R2-15 (one spacecraft at a time). **Why:** a lane per task shows
+  the execution order and the rates in one picture. Places per lane keep
+  the graph dense, because most templates run in one task. A build costs
+  about 4 ms for a template and 29 ms for 300 modules (design rule 6).
+- **Decision TR-104: the pipeline graph groups lanes by spacecraft and
+  shows one spacecraft at a time above 300 modules.**
+  `gui/pipeline_view.py` lays out one lane per owner
+  (`pipeline_export.owner_text`) and task, the owners in the order of
+  their first module. A Spacecraft chooser in Graph shows one spacecraft
+  with the shared modules and those of no spacecraft
+  (`one_spacecraft(name)`, the `keep` of `lane_layout`), or all
+  spacecraft up to `ALL_LIMIT` = 300 modules; above that, "All
+  spacecraft" is off and says why, and the graph opens on the first
+  spacecraft. The Pipeline table makes its rows lazily (`LazyRows`, as
+  Run › Events) and filters and sorts them itself. A record of 1000
+  spacecraft (20,010 modules, 24,000 connections) takes less than 50 ms
+  for each step on the GUI thread (fill, sort, filter, show the graph,
+  choose a spacecraft, restyle), and `tests/gui/test_pipeline_view.py`
+  checks this. **Why:** the shared modules feed every spacecraft, so a
+  spacecraft's graph needs them. A scan for one spacecraft (4 ms) costs
+  less than an index of the record (18 to 75 ms). 300 modules build in
+  about 30 ms (TR-103), and the eager table of TR-100 took 2.2 s for
+  20,000 modules.
+- **Decision TR-105: the Pipeline page's module inspector shows the
+  record and the journal, and links the bundled model pages.** A module
+  chosen in the Pipeline table or graph shows in an inspector beside
+  them (`gui/pipeline_view.py`, `ModuleInspector`): its facts as a value
+  sheet, its parameters as built from the record's build journal
+  (attribute, value, unit, source, origin), its messages with payloads
+  and connections (at most 3 named, then "and N more"), and Open model
+  page. `MODEL_PAGES` maps a class to the bundled `docs/models/` section
+  that describes it, and a test checks each anchor and that the section
+  names the module. A record without a journal (a Monte Carlo case,
+  TR-88) says where the parameters are; a run of the app keeps the
+  journal since TR-99. **Why:** one record keeps the page, the file and
+  the command the same (TR-97). The app works offline, so the docs are
+  its own model pages. A link only where a section really describes the
+  module.
+- **Decision TR-106: Run › Pipeline builds the scenario before a run, in
+  a child process, only when the page shows.** While Run › Pipeline
+  shows and no run is going, the editor's scenario is built without a
+  run 250 ms after the last change, when it is not the scenario of the
+  record shown (`output_provenance.scenario_sha256`).
+  `gui/pipeline_process.build_record` builds it in a spawned child
+  process with the build journal on and returns the `pipeline.json`
+  record; `run_worker.PipelineWorker` waits for it on a QThread. A
+  status line says whether the page shows a build before a run or the
+  last run, and has Cancel, which ends the child at once. A run
+  (`MainWindow._set_running`) holds the page and cancels a build that
+  runs; a run's record replaces a build's. **Why:** Basilisk is not
+  thread-safe and the SPICE kernel pool is one per process, so only a
+  child process cannot touch a run that starts meanwhile, and only a
+  process can be stopped part way through loading the kernels (seconds).
+  Building only while the page shows keeps that cost away from users who
+  never open it (design rule 6).
+
+## The user manual window, redesigned (UI-57, 2026-12-09)
+
+The owner found Help › User Manual hard to read and badly structured
+(2026-12-09).
+
+- **One chapter at a time, beside its contents.** The pane lists each
+  `## N.` chapter, opened to its `###` sections; the one in view is
+  highlighted. The chapter is shown in a column of
+  `theme.READING_WIDTH_PX` (720 px), centred. The manual's own
+  "Contents" chapter is left out: the pane replaces it. **Why:** a
+  3,349-line page with its only navigation at the top lost the reader.
+  720 px is about 90 characters of body text.
+- **Qt's Markdown import, restyled through text formats**
+  (`theme/manual_style.py`), not a `QWebEngineView` and not CSS.
+  **Why:** no new dependency and no HTML to keep in sync. Qt's rich-text
+  CSS ignores `line-height` and borders on single cells; the formats
+  render them. A heading's `FontSizeAdjustment` is cleared, because the
+  layout applies it over the pixel size.
+- **One search field** filters the contents by heading and lists each
+  section that has every word, with its chapter. **Why:** one place to
+  type; a heading match comes first.
+- **Never freeze:** a page is styled in steps of 200 blocks. The open
+  window builds the other chapters in idle time. Screenshots are decoded
+  and scaled in a worker at the screen's pixel ratio, in a place the
+  layout has already reserved. Measured offscreen: open 31 ms, a chapter
+  change 10-35 ms, an idle step ≤ 11 ms.
+- **No new colour pair:** the page draws only pairs already in
+  `tokens.CONTRAST_PAIRS` (`manual_style.PAIRS`).
+- **Two Lucide icons** (`arrow-left`, `arrow-right`) from the recorded
+  `lucide-static` 1.52.0 package, for Back and Forward.

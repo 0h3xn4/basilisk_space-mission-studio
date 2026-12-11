@@ -23,68 +23,6 @@ About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR
 
 About 192 hours. Before R3 (TR-2).
 
-- **TR-R2-13: Pipeline page: module table.** About 8 hours. After:
-  TR-R2-12. Goal: Run › **Pipeline**: a `DataTable` of the modules
-  (order, spacecraft, class, tag, task, rate, priority), sortable and
-  filterable, with empty state. Files: `gui/pipeline_view.py`,
-  `gui/main_window.py`. Tests: `tests/gui/test_pipeline_view.py`;
-  reachability. Done when: the tests above pass; the checks of
-  `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-
-- **TR-R2-14: Pipeline page: lane graph.** About 8 hours. After:
-  TR-R2-13. Goal: A `QGraphicsView` lane graph: one lane per task,
-  modules in order, connections; theme tokens; no new dependency. Files:
-  `gui/pipeline_view.py`. Tests: `tests/gui/test_pipeline_view.py`;
-  `test_design_rules.py`. Done when: the tests above pass; the checks of
-  `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-
-- **TR-R2-15: Lane graph: one spacecraft at a time.** About 8 hours.
-  After: TR-R2-14. Goal: Group by spacecraft; show one spacecraft at a
-  time for large constellations (1000 spacecraft stay responsive).
-  Files: `gui/pipeline_view.py`. Tests: a 1000-spacecraft test scenario
-  renders in less than 50 ms per step on the GUI thread. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
-
-- **TR-R2-16: Module inspector.** About 8 hours. After: TR-R2-15,
-  TR-R2-11. Goal: A click on a module shows its parameters as built with
-  the source of each (from the journal) and its docs. Files:
-  `gui/pipeline_view.py`. Tests: `tests/gui/test_pipeline_view.py`. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated.
-
-- **TR-R2-17: Pipeline before the run.** About 8 hours. After: TR-R2-16.
-  Goal: A build without a run in a worker, debounced, only when the page
-  shows (SPICE loads take seconds). Files: `gui/pipeline_view.py`,
-  `gui/run_worker.py`. Tests: `tests/gui/test_pipeline_view.py`: the
-  page fills before a run. Done when: the tests above pass; the checks
-  of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-
-- **TR-R2-18: Explain: Simulation section.** About 8 hours. After:
-  TR-R2-12. Goal: Explain gets **Simulation**: integrator, step,
-  recording, tasks, modules per spacecraft, what is not modelled. Files:
-  `engine/scenario_explainer.py`, `gui/scenario_explainer_widget.py`.
-  Tests: `tests/test_scenario_explainer.py`. Done when: the tests above
-  pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated.
-
-- **TR-R2-20: Inspector: Used by.** About 4 hours. After: TR-R2-19,
-  TR-R1a-21. Goal: The Inspector says which module attribute uses the
-  field. Files: `gui/workspace_panels.py`. Tests:
-  `tests/gui/test_inspector.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R2-21: Lineage from the journal.** About 6 hours. After:
-  TR-R2-09, TR-R1a-05. Goal: `configured_by` of a series comes from the
-  journal; the hand table of R1a goes. Files: `engine/lineage.py`.
-  Tests: `tests/test_lineage.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
 - **TR-R2-22: Documents of R2.** About 8 hours. After: TR-R2-17,
   TR-R2-18, TR-R2-20. Goal: `docs/models/dynamics-run-control.md`, a
   how-to page, the User Manual, feature access, decisions. Files: those
@@ -772,6 +710,48 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **TR-R2-17: Pipeline before the run.** Done on
+  `feat/r2-17-pipeline-before-run`, in `develop` at `81c9c18`
+  (2026-12-09, decision TR-106). While the page shows, the scenario is
+  built without a run (debounced 250 ms, in a child process, with the
+  build journal), with a status line and Cancel. No build runs during a
+  run, and a run's record replaces the build's. Tests: the page fills
+  before a run. Golden files are unchanged.
+- **TR-R2-16: Module inspector.** Done on `feat/r2-16-module-inspector`,
+  in `develop` at `81c9c18` (2026-12-09, decision TR-105). A module
+  chosen in the table or graph shows its facts, its parameters as built
+  from the build journal (with the source of each), its messages and
+  connections, and its model page in Help. Golden files are unchanged.
+- **TR-R2-15: Lane graph: one spacecraft at a time.** Done on
+  `feat/r2-15-one-spacecraft`, in `develop` at `81c9c18` (2026-12-09,
+  decision TR-104). Lanes are grouped by spacecraft. A Spacecraft
+  chooser shows one spacecraft with the shared modules; "All spacecraft"
+  is available up to 300 modules. The table rows are lazy. A
+  1000-spacecraft record takes less than 50 ms for each GUI step
+  (`test_1000_spacecraft_stay_responsive`). Golden files are unchanged.
+- **TR-R2-14: Pipeline page: lane graph.** Done on
+  `feat/r2-14-lane-graph`, in `develop` at `81c9c18` (2026-12-09,
+  decision TR-103). Run › Pipeline › Graph: a `QGraphicsView` lane graph
+  of `ResultSet.pipeline`, with one lane per task, the modules in
+  execution order and the connections. Colours come from the theme
+  tokens and follow `theme.on_change`. The graph is built only when it
+  shows. There is a `keep` hook for TR-R2-15. Golden files are
+  unchanged, and there is no new dependency.
+- **TR-R2-20: Inspector: Used by.** Done on `feat/r2-20-used-by`, in
+  `develop` at `88b4c0a` (2026-12-09, decision TR-102). A "Used by"
+  table in the Inspector from `schema.fields.used_by`: module,
+  attribute, unit, set from, templates.
+- **TR-R2-18: Explain: Simulation section.** Done on
+  `feat/r2-18-explain-simulation`, in `develop` at `88b4c0a`
+  (2026-12-09, decision TR-101). `scenario_explainer.simulation_summary`
+  (a `ValueSheet` of integrator, step, tolerances, recording and seed;
+  `ValueTable`s of tasks and modules per spacecraft from the last run's
+  pipeline record; a "Not modelled" `NoteList`); golden files unchanged.
+- **TR-R2-13: Pipeline page: module table.** Done on
+  `feat/r2-13-pipeline-table`, in `develop` at `88b4c0a` (2026-12-09,
+  decision TR-100). Run › Pipeline: a sortable, filterable `DataTable`
+  of the modules from `ResultSet.pipeline`, with an empty state;
+  reachable as `Go to > Run > Pipeline`; golden files unchanged.
 - **TR-R2-12: `spacemissionstudio pipeline`.** Done on
   `feat/r2-batch-4` (2026-12-09, decision TR-97). The command
   (`--format text|json|dot`), `pipeline.json` in the run folder (format
@@ -783,6 +763,12 @@ owner has answered the plan's open questions.
   templates that build (188 fields, 335 entries; 31 needs the Eros
   files); `schema.fields.used_by` reads it, and
   `tests/test_schema_fields.py` checks that the file is current.
+- **TR-R2-21: Lineage from the journal.** Done on `feat/r2-21-lineage`,
+  in `develop` at `0a2f7c9` (2026-12-09, decision TR-99).
+  `configured_by` comes from the build journal (module, parts, task);
+  the R1a table is gone; the app, `run` and `api.run` build with the
+  journal; golden files unchanged, also with the journal on for every
+  service.
 - **TR-R2-09: Journal coverage.** Done on `feat/r2-batch-3`
   (2026-12-09, decision TR-96). A slow test requires a journal entry
   for each attribute that a template's build sets: 3311 of 3311 in the
