@@ -181,3 +181,32 @@ def test_the_atmosphere_proxy_carries_the_geodetic_altitude_and_latitude():
     assert math.asin(proxy_P[2] / np.linalg.norm(proxy_P)) == pytest.approx(latitude, abs=1e-12)
     assert math.atan2(proxy_P[1], proxy_P[0]) == pytest.approx(longitude, abs=1e-12)
     assert np.linalg.norm(r_P) - radius_m < altitude - 15e3  # the sphere alone reads it >15 km too low
+
+
+@pytest.mark.requires_basilisk
+def test_station_access_follows_the_geodetic_elevation_that_is_plotted():
+    """Audit 2026-12 SIM-08: Basilisk tests the elevation mask against the
+    geocentric horizon (up to 0.19 deg off), so template 01 over Berlin (10
+    deg mask, one day) had samples at 10.03 deg geodetic without access.
+    Now access is set from the recorded (geodetic) elevation, sample by
+    sample, and the passes follow it."""
+    from pathlib import Path
+
+    from spacemissionstudio.engine import events
+    from spacemissionstudio.engine.service import SimulationService
+    from spacemissionstudio.schema import load_scenario
+    from spacemissionstudio.schema.scenario import GroundStationConfig
+
+    template = (Path(__file__).resolve().parent.parent / "spacemissionstudio" / "scenarios" / "templates"
+                / "01_two_body_circular_orbit.json")
+    scenario = load_scenario(template)
+    scenario.sim_settings.duration_days = 1.0  # [day]
+    scenario.ground_stations = [GroundStationConfig(name="gs", latitude_deg=52.52, longitude_deg=13.405,
+                                                    altitude_m=34.0, min_elevation_deg=10.0)]
+    result = SimulationService(scenario).run()
+    access = result.series["gs.access_to_sat-1.has_access"].data[:, 0]
+    elevation = np.degrees(result.series["gs.access_to_sat-1.elevation"].data[:, 0])  # [deg] geodetic
+    assert access.sum() > 0
+    np.testing.assert_array_equal(access != 0, elevation >= 10.0)
+    passes = [e for e in events.extract_events(result) if e.kind == events.ACCESS]
+    assert len(passes) >= 3 and all(e.quantity("max_elevation") >= 10.0 for e in passes)

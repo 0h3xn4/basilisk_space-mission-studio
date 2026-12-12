@@ -86,7 +86,7 @@ from .. import constants, dependencies, output_provenance, plugins
 from ..config import models as model_registry, registry
 from ..schema.scenario import ALBEDO_MAPS, OrbitIC, Scenario, import_records, preset_records, value_mark_records
 from . import (atmosphere_tables, build_journal, data_handling, disturbance_recorder, earth_orientation, effective_config, environment_models, formation_control, frames, fsw,
-               gaseous_attenuation, geodesy, geodetic_atmosphere, gravity_field, kernels, landmark_navigation, lineage, link_budget, long_run,
+               gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, kernels, landmark_navigation, lineage, link_budget, long_run,
                optical_navigation, orbit_maintenance, pipeline, pipeline_export, planet_rotation, polyhedron, roe_formation, seeds,
                shadows, small_bodies, solar_arrays, solar_degradation, time_system, tle)
 from .findings import Finding
@@ -709,9 +709,10 @@ def _journal_ground_station(location, index: int, central_link: str) -> None:
 
 def _access_links(ground_locations: dict, sc_objects: list, sc_object) -> dict[str, str]:
     """The journal's name of each station's access message to
-    ``sc_object``: ``groundStation_<name>.accessOutMsgs[<index>]``."""
+    ``sc_object``: ``geodeticAccess_<name>.accessOutMsgs[<index>]``
+    (engine.geodetic_access re-publishes the station's)."""
     index = next(k for k, other in enumerate(sc_objects) if other is sc_object)
-    return {name: f"{location.ModelTag}.accessOutMsgs[{index}]" for name, location in ground_locations.items()}
+    return {name: f"geodeticAccess_{name}.accessOutMsgs[{index}]" for name in ground_locations}
 
 
 def _fsw_links(sc_config, index: int, body_names, eclipse_link: str | None) -> dict:
@@ -1143,6 +1144,7 @@ class SimulationService:
         self._access_recorders: dict[tuple, object] = {}  # (ground_station_name, spacecraft_name) -> recorder
         self._ground_station_latitudes: dict[str, tuple] = {}  # name -> (geocentric, geodetic) [rad]
         self._access_out_msgs: dict[tuple, object] = {}  # (ground_station_name, spacecraft_name) -> accessOutMsg
+        self._geodetic_access: dict[str, object] = {}  # ground station -> engine.geodetic_access.GeodeticAccess
         self._eclipse_object = None  # Phase 4: only built if some spacecraft has power or station_keeping configured
         self._own_eclipses: list = []  # dynamics.shadowing_bodies "tracked_bodies": one eclipse module per other body
         self._combined_eclipses: list = []  # their CombinedEclipse, one per spacecraft (kept alive)
@@ -1494,6 +1496,14 @@ class SimulationService:
             # elevation/azimuth; the recorded series are geodetic.
             self._ground_station_latitudes[gs_config.name] = (geodesy.geocentric_latitude(r_LP_P),
                                                               math.radians(gs_config.latitude_deg))
+            # Access is decided on the geodetic elevation (engine.geodetic_access, audit 2026-12 SIM-08):
+            # Basilisk's geocentric test passes every sample.
+            ground_location.minimumElevation = -math.pi / 2.0  # [rad]
+            if build_journal.enabled():
+                build_journal.record(ground_location, "minimumElevation", ground_location.minimumElevation,
+                                     build_journal.ENGINE_DEFAULT, "engine.geodetic_access: -90 deg; geodeticAccess_"
+                                     f"{gs_config.name} applies ground_stations[{scenario.ground_stations.index(gs_config)}]"
+                                     ".min_elevation_deg to the geodetic elevation", unit="rad")
         self._check_atmospheric_loss(scenario)
 
         # Model analyses after the run (analyses.run_analyses): the central body's, the Sun's and the
@@ -2573,12 +2583,26 @@ class SimulationService:
             fsw.add_access_analysis(observer, sc_objects_in_order)
         for gs_name, ground_location in self._ground_locations.items():
             fsw.add_access_analysis(ground_location, sc_objects_in_order)
+            gs_index = next(k for k, gs in enumerate(scenario.ground_stations) if gs.name == gs_name)
+            access = geodetic_access.build(self.scSim, dyn_task_name, ground_location, len(sc_objects_in_order),
+                                           scenario.ground_stations[gs_index].min_elevation_deg,
+                                           self._ground_station_latitudes[gs_name], f"geodeticAccess_{gs_name}")
+            self._geodetic_access[gs_name] = access
             if build_journal.enabled():
                 for index, sc_object in enumerate(sc_objects_in_order):
                     build_journal.record(ground_location, f"scStateInMsgs[{index}]", f"{sc_object.ModelTag}.scStateOutMsg",
                                          build_journal.ENGINE_DEFAULT, "engine.service: every spacecraft, for access")
+                    build_journal.record(access, f"accessInMsgs[{index}]",
+                                         f"{ground_location.ModelTag}.accessOutMsgs[{index}]",
+                                         build_journal.ENGINE_DEFAULT, "engine.geodetic_access: the station's access")
+                build_journal.record(access, "minimumElevation", access.minimumElevation, build_journal.FIELD,
+                                     f"ground_stations[{gs_index}].min_elevation_deg (deg to rad)", unit="rad")
+                at = f"ground_stations[{gs_index}]"
+                build_journal.record(access, "latitudes", list(access.latitudes), build_journal.FIELD,
+                                     f"{at}.latitude_deg, {at}.longitude_deg, {at}.altitude_m, gravity.central_body "
+                                     "(the site's geocentric and geodetic latitudes, engine.geodesy)", unit="rad")
             for index, sc_object in enumerate(sc_objects_in_order):
-                access_out_msg = ground_location.accessOutMsgs[index]
+                access_out_msg = access.accessOutMsgs[index]
                 recorder = self._record(access_out_msg)
                 self.scSim.AddModelToTask(dyn_task_name, recorder)
                 self._access_recorders[(gs_name, sc_object.ModelTag)] = recorder

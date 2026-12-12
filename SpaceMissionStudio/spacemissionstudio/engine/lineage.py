@@ -284,9 +284,14 @@ RULES: tuple[Rule, ...] = (
          function="engine.data_handling",
          docs=_DOCS_LINK),
     # Ground stations: access, and the link gate's margin.
-    Rule(rf"^{_GS}\.access_to_{_SC}\.(?:has_access|slant_range|elevation|azimuth)$", "basilisk_message",
+    Rule(rf"^{_GS}\.access_to_{_SC}\.has_access$", "sms_module", "geodetic_access.GeodeticAccess",
+         "geodeticAccess_{gs}", function="engine.geodetic_access", docs=_DOCS_LINK,
+         note="1 when the geodetic elevation of groundLocation's r_BL_L is at least the station's mask "
+              "(audit 2026-12 SIM-08)"),
+    Rule(rf"^{_GS}\.access_to_{_SC}\.(?:slant_range|elevation|azimuth)$", "basilisk_message",
          "groundLocation.GroundLocation", "groundStation_{gs}", "accessOutMsgs", "", docs=_DOCS_LINK,
-         note="the field is the series' last part (hasAccess, slantRange, elevation, azimuth)"),
+         note="the field is the series' last part (slantRange; elevation and azimuth made geodetic from r_BL_L); "
+              "re-published unchanged by geodeticAccess_{gs}"),
     Rule(rf"^{_GS}\.access_to_{_SC}\.(?:link_margin_db|antenna_off_boresight|link_closed)$", "sms_module",
          "data_handling._DownlinkGate", "{sc}DownlinkGate", function="engine.link_budget",
          docs=_DOCS_LINK, note="with no data handling: computed after the run from the access series"),
