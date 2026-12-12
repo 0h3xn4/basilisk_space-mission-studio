@@ -11075,8 +11075,8 @@ file does not change. The golden files are byte-identical.
   - The added cases' message files go beside the batch's, as
     `<name>.added-<first case>.data`; `added_cases` in the provenance
     lists them (`message_files`). **Why:** joining them to the batch's
-    files needs the batch's files unpickled. Owner's choice on the audit
-    card.
+    files needs the batch's files unpickled. The owner chose this layout
+    on 2026-12-12.
   - A summary row without data files (a batch made before MC-19) reads
     as "not recorded" (`case_data_files` gives None).
   - Not done: a keyed hash (HMAC) on each pickle the tool writes. **Why:**
