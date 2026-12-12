@@ -3654,3 +3654,18 @@ by `background_threads.start_detached`, delete the page and let the
 worker end. Three check that the live page still gets its result
 (Results › Overview's figures, the re-entry section's failure text,
 the Plan page's `done`).
+
+## Style sheets put back through one helper (audit 2026-12 CQ-01, decision K44-12, 2026-12-12)
+
+No assertion changed. The teardowns that put the app's style sheet back
+call `theme.set_app_style_sheet(qapp, sheet)` instead of
+`qapp.setStyleSheet(sheet)`: it clears the sheet first, as
+`apply_theme` does. Setting one sheet straight over another made Qt
+re-polish widgets that were already deleted (the K-44 crash in
+`restored_theme`). Changed fixtures: `tests/gui/conftest.py`
+(`restored_theme`, `app_look`), and one fixture each in
+`test_forms.py`, `test_home_palette_run.py`, `test_form_grid.py`,
+`test_label_text.py`, `test_settings_page.py`, `test_tables.py`,
+`test_roe_formation_editor.py`, `test_shell_chrome.py`,
+`test_stale_results_and_window_size.py` and `test_input_borders.py`.
+Added: `tests/gui/test_style_sheet_swap.py` (two tests).

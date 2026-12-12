@@ -11184,6 +11184,30 @@ blocked there); the job log could.
   fails at that check (an assertion, not a crashed test process). Not
   changed: `RunWorker` and `MonteCarloWorker`, which had no parent
   already and are held by the window (`_retire_worker`).
+- **Decision K44-12 (the restyle crash, found 2026-12-12): an
+  application style sheet is never set straight over another. The new
+  `theme.set_app_style_sheet(app, sheet)` clears the sheet first, as
+  `apply_theme` always did; `apply_theme` and every test fixture that
+  puts a sheet back (`restored_theme`, `app_look` and nine fixtures of
+  single test files) use it.** The crash: `restored_theme`'s teardown
+  died at `qapp.setStyleSheet(saved)` (Linux SIGSEGV, jobs 150607585347
+  and PR #435's 150706853104, `test_theme.py`'s style-sheet test;
+  Windows access violation, job 150002098969, `test_json_view.py`).
+  The native frames (PySide6 6.11.2, `libQt6Widgets.so.6` +0x276667,
+  the same on CI and locally) are Qt's `updateObjects` under
+  `QStyleSheetStyle::repolish`: when a sheet replaces another, Qt
+  re-polishes every object in its style-rule cache, and that cache still
+  held widgets that a theme switch had replaced and that the fixture's
+  deferred-delete flush had just deleted. It happens only when the sheet
+  before the test was not empty (an earlier test in the same process
+  left one set), so a single test file never showed it. Reproduced every
+  time: a sheet set, the main window made, `apply_theme`, deferred
+  deletes, then the old sheet set straight back. An empty sheet first
+  makes Qt drop the cache without reading it. **Why:** the app itself
+  never swapped sheets directly (`apply_theme` cleared first), so no
+  user path crashed; the helper keeps the rule in one place. The new
+  `tests/gui/test_style_sheet_swap.py` runs those steps in a child
+  process; with a direct `setStyleSheet` the child crashes.
 
 ## Run state and runs whose results are not valid (audit 2026-12, fix thread F1, 2026-12-11)
 

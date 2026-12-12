@@ -45,8 +45,8 @@ from shiboken6 import isValid
 
 from . import palettes, plotly_template, tokens
 from .apply import (THEMES, UI_SCALES, apply_theme, follow_system, last_apply_ms, reduce_motion, resolve_theme,
-                    set_reduce_motion, set_role, set_theme_setting, set_ui_scale_setting, signals, theme_setting,
-                    ui_scale_setting)
+                    set_app_style_sheet, set_reduce_motion, set_role, set_theme_setting, set_ui_scale_setting,
+                    signals, theme_setting, ui_scale_setting)
 from .fonts import FONTS_DIR, load_fonts, mono_font, numeric_font, tabular_figures_supported, ui_font
 from .icons import action_icon, icon, step_icon
 from .qss import stylesheet
@@ -97,7 +97,7 @@ __all__ = [
     "UI_FONT_FAMILY", "UI_SCALES", "WEB_FONT_STACK", "WEB_MONO_STACK", "WEIGHT", "action_icon", "apply_theme",
     "colour", "current_theme", "follow_system", "icon", "last_apply_ms", "load_fonts", "mono_font",
     "numeric_font", "on_change", "palettes", "plotly_template", "reduce_motion", "resolve_theme",
-    "select_palette", "set_reduce_motion", "set_role", "set_theme_setting", "set_ui_scale_setting", "signals",
+    "select_palette", "set_app_style_sheet", "set_reduce_motion", "set_role", "set_theme_setting", "set_ui_scale_setting", "signals",
     "step_icon", "stylesheet", "tabular_figures_supported", "theme_setting", "tokens", "ui_font",
     "ui_scale_setting",
 ]

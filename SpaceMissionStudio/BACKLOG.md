@@ -1706,7 +1706,13 @@ owner has answered the plan's open questions.
     `test_json_view.py` crash above. Not reproduced locally: 15 x 3
     runs of `test_theme.py` and the whole GUI suite (2746 tests,
     `-n 4`) with a probe that logged every widget destroyed during that
-    restyle found none (audit CQ-01, 2026-12-12). Cause not known yet.
+    restyle found none (audit CQ-01, 2026-12-12). Same crash on PR #435
+    (job 150706853104). **Cause found the same day** (decision K44-12):
+    the restore set one style sheet straight over another, and Qt
+    re-polished deleted widgets from its style-rule cache. It needs a
+    sheet left set by an earlier test in the process. Fixed with
+    `theme.set_app_style_sheet` (clears first); this also explains the
+    `test_json_view.py` crash above.
   The other crashes of the audit's list (jobs 148774233369,
   148358077206, 148148334279, 147444611898) are in
   `docs/audit/2026-12/AUDIT.md`. From 2026-12-11 the log has a section

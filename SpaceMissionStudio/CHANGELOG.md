@@ -48,6 +48,12 @@ fixes bugs.
   deleted while one ran stopped the process ("QThread: Destroyed while
   thread is still running"). Their workers now run to their end on
   their own, and a result that comes after the page is gone is dropped.
+- **A test-process crash during the theme restore is found and fixed,
+  for developers** (SRelD K-44, audit 2026-12 CQ-01). The test fixtures
+  that put the app's style sheet back set it straight over the theme's,
+  and Qt then read widgets that were already deleted. They now clear the
+  sheet first, as the app always did (`theme.set_app_style_sheet`). No
+  app behaviour changes.
 
 ## 2.25.0 (2026-12-11)
 
