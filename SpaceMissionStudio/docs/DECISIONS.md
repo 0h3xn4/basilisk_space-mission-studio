@@ -11279,10 +11279,11 @@ recommended (2026-12-12). SIM-12 is display only.
   and the glossary say the elements are EME2000 for every central body.
   **Why:** owner, SIM-07: "label now, frame option later" (a frame
   option is a file format change).
-- **F8-5. "above equatorial radius" in the altitude labels**
-  (Results › Overview cards, and the Monte Carlo outcome titles, which a
-  test keeps equal to the cards). No geodetic figure. **Why:** owner,
-  HF-13: label only.
+- **F8-5. "above equatorial radius" in the altitude cards** of Results ›
+  Overview (and their traces). No geodetic figure. The Monte Carlo
+  outcome titles stay "Lowest altitude" and "Highest altitude": they head
+  the columns of a batch's exported tables, and a new header would change
+  those files. **Why:** owner, HF-13: label only.
 - **F8-6. The 3D View and the map use the run's Earth-fixed frame**
   (`engine.scene3d.earth_fixed_frames`: `operations.geometry.earth_dcm`,
   ITRF93's rotation from ERFA with the IERS files, IAU_EARTH without
