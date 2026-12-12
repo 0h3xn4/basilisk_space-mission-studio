@@ -133,7 +133,7 @@ def test_a_link_to_a_how_to_guide_opens_the_installed_pdf_and_names_the_chapter(
     dialog = ManualDialog()
     qtbot.addWidget(dialog)
     dialog.browser.anchorClicked.emit(QUrl("docs/user-manual/command-line.md#reproduce-a-result"))
-    assert [url.toLocalFile() for url in no_viewer] == [str(tmp_path / "SMS-HOWTO.pdf")]
+    assert [Path(url.toLocalFile()) for url in no_viewer] == [tmp_path / "SMS-HOWTO.pdf"]
     note = dialog.link_note.text()
     assert dialog.link_note.isVisibleTo(dialog)
     assert "How-to Guide" in note and "SMS-HOWTO.pdf" in note
