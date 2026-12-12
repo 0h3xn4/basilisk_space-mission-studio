@@ -11285,4 +11285,6 @@ your recommendations").
   with that interval. `RunProvenance` gains `record_interval_s` and
   `effective_record_interval_s` (None in a record from before), shown in
   the provenance window's Run group. Snapping the field would change a
-  value the user typed.
+  value the user typed. The owner approved the two new provenance fields
+  on 2026-12-12 ("Continue as per your recommendations", in answer to
+  whether they may be added to the file).
