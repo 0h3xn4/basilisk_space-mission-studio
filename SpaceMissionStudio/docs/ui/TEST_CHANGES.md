@@ -3584,3 +3584,61 @@ now names Pipeline too. Its other assertions do not change.
 | Test | Before | After | Why |
 |---|---|---|---|
 | `test_workspace.py::test_the_areas_and_what_they_hold` | Run's tabs: Run, End of Life, Design Checks, Thermal, Plan, History, Log | Run, End of Life, Design Checks, Thermal, Plan, Pipeline, History, Log | The new page; the test checks one more tab, not less |
+
+## Timing tests run alone; crashed workers report (audit 2026-12 CQ-01, CQ-07, 2026-12-11)
+
+No assertion, limit or measurement changed (decision TEST-2). Twelve
+tests that compare an action's time with a limit carry the new marker
+`timing` (registered in `tests/conftest.py`); CI runs them alone in one
+process after the parallel suite, in each shard:
+
+- `tests/gui/test_breakout.py`: `test_detach_and_attach_take_under_50_ms_on_the_gui_thread`,
+  `test_the_budgets_area_shows_in_place_in_under_50_ms`;
+- `tests/gui/test_budgets_pointing.py`: `test_the_page_shows_a_large_budget_in_steps_under_50_ms`,
+  `test_the_errors_measured_from_the_last_run_stand_beside_the_budget`;
+- `tests/gui/test_ground_map.py`: `test_the_map_s_own_paint_is_quick`;
+- `tests/gui/test_monte_carlo_results_widget.py`:
+  `test_the_plots_of_a_batch_of_100000_runs_take_under_50_ms_of_the_gui_thread`,
+  `test_the_report_has_the_views_numbers_and_is_written_off_the_gui_thread`;
+- `tests/gui/test_pipeline_view.py`: `test_1000_spacecraft_stay_responsive`;
+- `tests/gui/test_thermal_views.py`: `test_choosing_a_node_and_resizing_leave_the_gui_thread_free`,
+  `test_temperatures_on_the_3d_view_leave_the_gui_thread_free`;
+- `tests/test_scenario_checks.py`: `test_every_template_is_checked_quickly_and_none_is_flagged`;
+- `tests/test_monte_carlo_statistics.py`: `test_a_large_batch_is_worked_out_in_seconds_at_most`.
+
+`tests/conftest.py` has a new option `--repeat N` (each test N times in
+one process; default 1, no change) for the nightly crash loop.
+`tests/crash_evidence.py` (used only with `SMS_CRASH_EVIDENCE_DIR`)
+installs a Qt message handler that passes every message on unchanged
+and keeps a fatal one (decision K44-4).
+
+Added (no existing test changed): `tests/gui/test_thermal_views.py`,
+`test_a_page_deleted_while_its_plot_worker_runs_does_not_end_the_process`
+and `test_a_page_deleted_while_it_solves_does_not_end_the_process`
+(decision K44-9). Their wait for the worker's end now reads
+`background_threads._DETACHED`. Added: `tests/gui/test_background_threads.py`,
+`test_a_detached_worker_outlives_the_widget_that_started_it` (decision
+K44-10).
+
+## Audit 2026-12, fix thread F1: three levels of warning (2026-12-11)
+
+The owner chose three levels of warning for the Problems panel (HF-12):
+Results affected, Warning and Note. A perigee below the surface is now
+"Results affected" (`engine.findings.NOT_FLYABLE_RULES`), and so is a
+re-entry of a run (`RESULTS_AFFECTED_RULES`). Two GUI tests named the
+level of one of these, and two counted warnings; they now name or
+count the new levels. Their other assertions do not change.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `test_value_sheets.py::test_the_editor_has_no_footer_and_problems_lists_its_warnings` | severity "Warning" | severity "Results affected" | HF-12: the level of `orbit.perigee_below_surface` |
+| `test_value_sheets.py::test_a_run_warning_lives_in_problems_not_on_the_plots_page` | severity "Warning" | severity "Results affected" | HF-12: the level of `run.reentry_stopped` |
+| `test_panels.py::test_an_edit_that_makes_the_scenario_invalid_opens_the_problems_panel` | template 22's one warning: the count says "1 warning" | the panel lists it as a "Note" and the count says "No problems" | HF-12: the count leaves notes out; the panel still does not open for it |
+| `test_home_palette_run.py::test_problems_list_the_warnings_with_an_error_errors_first` | counts the "Warning" rows | counts the rows that are not "Error" | HF-12: `earth_orientation.none` is a "Note" now; every warning must still be listed |
+
+The non-GUI test `tests/test_cli.py::test_validate_prints_the_plausibility_warnings`
+also changed (HF-01 decision (b)): a perigee below the ground is now an
+error of `validate` (exit status 5, the new test
+`test_validate_fails_an_initial_state_that_cannot_be_flown`), so the
+test shows a WARNING with status 0 with a perigee that re-enters within
+an orbit instead.

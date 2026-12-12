@@ -10,8 +10,36 @@ fixes bugs.
 
 ## Unreleased
 
+### Changed
+
+- **A run whose results are not valid says so** (audit 2026-12 HF-01).
+  A run that re-entered (at its start, or later) or hit a small body is
+  "Done with problems" in the status chip, the top bar and Run ›
+  History, not a green "done". A banner above every view of the run
+  names the finding. Results › Overview always shows Run length, and
+  "Stopped at 0.00 of 24.00 h" when the run ended early. Run asks **Run
+  anyway?** when an initial perigee is below the surface, a position is
+  inside the Earth or a velocity escapes. `spacemissionstudio run` ends
+  with the new exit status 6 for such a run, and `validate` with exit
+  status 5 for such an initial state.
+- **Three levels of warning** (HF-12): Results affected, Warning and
+  Note. Notes (no or predicted IERS data, a space-weather forecast or
+  prediction) are listed last and are not counted in the status bar.
+- **The stale-results banner shows over every view of a run** (HF-05):
+  Results › Overview, the 3D View, Model Analyses, the Timeline and
+  Reports, and the top bar says when the run shown is older than the
+  scenario.
+
 ### Fixed
 
+- **Re-run during a run no longer freezes the window** (UX-01). The
+  banner's Re-run started a second run and the window waited for the
+  first to end; now Run says that a run is going and starts nothing.
+- **The run state is right during a run and after New or Open** (UX-05):
+  the banner hides while a run goes, the top bar says "Run N running",
+  and New or Open clears the chip and the top bar of the run before.
+- **Undo back to the saved state no longer says "Unsaved changes"**
+  (UX-10).
 - **The links of the Help window lead somewhere you can read**
   (audit 2026-12 BLD-03). 86 links of the manual and of the model pages,
   to the how-to guides, troubleshooting and the reference, ended at
@@ -170,6 +198,38 @@ changes. The scenario file stays at schema version 9, so 2.24.0 and
   disturbance recorder, SPICE's data path, the gravity bodies' names and
   the record intervals. A slow test reports the share per template and
   keeps it at 100 %. No computed value changes.
+- **A crashed test process says why, for developers** (SRelD K-44,
+  audit 2026-12 CQ-01). When Qt ends a test process with a fatal error,
+  its message and every thread's Python stack are kept, and the test
+  run's summary prints each crashed worker's exit code, its last tests
+  and that file, so the CI log names the cause. On Windows, ProcDump
+  keeps a dump of a crashed test process and CI prints its native
+  stacks; the Windows job fails if a deliberate crash leaves no dump. A
+  nightly workflow runs the tests that crashed many times on Windows and
+  Linux (`--repeat N`). No app behaviour changes.
+- **Timing tests run alone in CI, for developers** (audit 2026-12
+  CQ-07). The tests that hold an action to a time limit carry the
+  marker `timing` and run in one process after the parallel suite, so
+  another test worker cannot hold the processor during a measurement.
+  The limits are unchanged.
+
+### Fixed
+
+- **Closing Run › Thermal while it draws, solves or runs a study no
+  longer ends the app** (SRelD K-44, audit 2026-12 CQ-01). The page's
+  worker threads were its Qt children: when the page was deleted while
+  one ran (a closed window, a theme switch that asked for new pictures
+  just before), Qt stopped the process with "QThread: Destroyed while
+  thread '' is still running". Seen on the Windows test runner. The
+  workers now run to their end on their own, and a result that comes
+  after the page is gone is dropped.
+- **Closing a window or dialog while it works in the background no longer
+  risks ending the app** (SRelD K-44, audit 2026-12 CQ-01). The same
+  fault as Run › Thermal's was in the run history, the FSW workbench's
+  export, the 3D View's scene builders, the data panel, the operations
+  editor's target reader, the IDM import dialog, the scenario explainer
+  and the startup download dialog. Their workers now run to their end on
+  their own too.
 
 ### Who should update
 
@@ -243,6 +303,32 @@ changes. The scenario file stays at schema version 9, so 2.24.0 and
   `packaging/audit-exceptions.txt`.
 - **The PDF editions match this release.** Between releases, the
   Markdown files are the current text.
+
+### Fixed
+
+- **An analysis is no longer shown as current after the design changed**
+  (audit 2026-12, HF-02). End of Life, its re-entry casualty estimate,
+  Design Checks and the propellant budget compute when you ask and kept
+  their result after the scenario changed: a lowered orbit still showed
+  "5-year rule: not met, 25-year guideline: met". These pages now show
+  a bar "Computed for an earlier version of the scenario" with the button
+  that computes again, the rules read "not current", and Export, Save or
+  Copy is off until the result is current. Undo back to the scenario it
+  was computed for, and the bar goes. Design Checks, the re-entry
+  estimate and the copied budget now record the scenario that they were
+  computed for in their provenance, not the one in the editor.
+- **A typed number is no longer stored as another number** (HF-03).
+  197.59 typed into the inclination (0 to 180 deg) was stored as 19.0,
+  with no mark. The field now keeps and shows the typed value, marks it
+  with its range, and **Problems** lists it as an error, so the scenario
+  does not run until you correct it.
+- **"6,928" is no longer read as 6.928** (HF-04, decision of the owner).
+  A comma between one to three digits and exactly three more can be a
+  thousands separator or a decimal comma. The number fields now do not
+  read such a value: they show it, keep the value from before and name
+  both readings. Other commas stay decimal signs. The robustness fields
+  of the Plan page and the SIL run dialog now read a point on every
+  system, as all other fields do (HF-O4).
 
 ## 2.24.0 (2026-12-09)
 

@@ -45,6 +45,7 @@ from PySide6.QtCore import QObject, QThread, QTimer, Signal
 
 from ..engine import run_store
 from ..engine.results import ResultSet
+from .background_threads import start_detached
 
 logger = logging.getLogger(__name__)
 
@@ -172,9 +173,9 @@ class RunHistory(QObject):
         if self.store_root is None:
             return
         if background:
-            self._loader = _LoadWorker(self.store_root, self)
+            self._loader = _LoadWorker(self.store_root)  # no parent: K-44, background_threads.start_detached
             self._loader.done.connect(self._on_loaded)
-            self._loader.start()
+            start_detached(self._loader)
         else:
             self._list(run_store.load_index(self.store_root))
 
@@ -188,7 +189,6 @@ class RunHistory(QObject):
         loader, self._loader = self._loader, None
         if loader is not None:
             loader.wait()
-            loader.deleteLater()
         self._list(index)
         self.loaded.emit()
 
@@ -239,15 +239,14 @@ class RunHistory(QObject):
     def _save_next(self) -> None:
         if self._saver is not None or not self._to_save:
             return  # one at a time: the next starts when this one ends
-        self._saver = _SaveWorker(self.store_root, self._to_save.pop(0), self)
+        self._saver = _SaveWorker(self.store_root, self._to_save.pop(0))  # no parent (K-44)
         self._saver.done.connect(self._on_saved)
-        self._saver.start()
+        start_detached(self._saver)
 
     def _on_saved(self, record: RunRecord, saved, error: str, deleted: list) -> None:
         saver, self._saver = self._saver, None
         if saver is not None:
             saver.wait()
-            saver.deleteLater()
         self._apply_save(record, saved, error, deleted)
         self.saved.emit(record)
         self._save_next()
@@ -283,7 +282,6 @@ class RunHistory(QObject):
             saver.done.disconnect(self._on_saved)  # its queued done() would apply it twice
             saver.wait()
             self._saver = None
-            saver.deleteLater()
             self._apply_save(*saver.result)
             self.saved.emit(saver.record)
         while self._to_save:

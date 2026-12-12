@@ -135,6 +135,7 @@ def test_station_keeping_without_drag_is_flagged():
     assert isinstance(sc.station_keeping, StationKeepingConfig)
 
 
+@pytest.mark.timing
 def test_every_template_is_checked_quickly_and_none_is_flagged(eros_files_if_installed):
     """No template is flagged. Template 31 (433 Eros) is checked with the
     real Eros files when they are installed; without them, the only
