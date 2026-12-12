@@ -173,6 +173,10 @@ RULES: tuple[Rule, ...] = (
     # The spacecraft hub: its state message.
     Rule(rf"^{_SC}\.position_N$", "basilisk_message", _HUB, "{sc}", "scStateOutMsg", "r_BN_N", docs=_DOCS_DYNAMICS),
     Rule(rf"^{_SC}\.velocity_N$", "basilisk_message", _HUB, "{sc}", "scStateOutMsg", "v_BN_N", docs=_DOCS_DYNAMICS),
+    Rule(rf"^{_SC}\.impulsive_burn\.(?:position_at_burn_N|velocity_before_burn_N|delta_v_N)$", "python_post",
+         function="engine.mission_engine.MissionEngine._apply_burn", docs=_DOCS_RESULTS,
+         note="each impulsive burn of the Mission Sequence (maneuver, lambert_transfer), read from the hub's state "
+              "when it was applied; where an OEM starts a new segment"),
     *_elements("orbit_elements", _OSC, "osculating elements of the recorded state, about the central body"),
     *_elements("orbit_elements_mean", _MEAN, "first-order J2 mean elements of the osculating elements"),
     Rule(rf"^{_SC}\.position_P$", "python_post", derived_from=("{sc}.position_N",),

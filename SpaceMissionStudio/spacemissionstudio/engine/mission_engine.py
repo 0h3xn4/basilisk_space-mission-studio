@@ -619,7 +619,17 @@ class MissionEngine:
             axis1, axis2, axis3 = basis(r_bn_n, v_bn_n)
             delta_v_n = delta_v_m_s[0] * axis1 + delta_v_m_s[1] * axis2 + delta_v_m_s[2] * axis3
 
-        vel_ref.setState(v_bn_n + executed_delta_v(self.service, spacecraft_name, delta_v_n, path))
+        self._apply_burn(vel_ref, spacecraft_name, r_bn_n, v_bn_n, delta_v_n, path)
+
+    def _apply_burn(self, vel_ref, spacecraft_name: str, r_bn_n, v_bn_n, delta_v_n, path: str) -> None:
+        """Adds the executed delta-V of ``delta_v_n`` to the velocity, now,
+        and tells the service, which records it (an OEM's segment break,
+        audit 2026-12 SIM-04)."""
+        executed = executed_delta_v(self.service, spacecraft_name, delta_v_n, path)  # [m/s]
+        vel_ref.setState(v_bn_n + executed)
+        record = getattr(self.service, "record_impulsive_burn", None)
+        if record is not None:  # absent on a test double
+            record(spacecraft_name, r_bn_n, v_bn_n, executed)
 
     # -- lambert_transfer ----------------------------------------------------
 
@@ -739,7 +749,7 @@ class MissionEngine:
             )
 
         delta_v_n = np.array(dv_rec.dvInrtlCmd)[-1]
-        vel_ref.setState(v_bn_n + executed_delta_v(self.service, spacecraft_name, delta_v_n, path))
+        self._apply_burn(vel_ref, spacecraft_name, r_bn_n, v_bn_n, delta_v_n, path)
 
     # -- assignment ----------------------------------------------------------
 

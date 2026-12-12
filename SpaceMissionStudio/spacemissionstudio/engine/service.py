@@ -1135,6 +1135,24 @@ class SimulationService:
         # the solar panels' time in orbit (power.degradation).
         self.mission_elapsed_offset_s = 0.0
         self._record_eclipses = False  # built anyway when the Sun is tracked: every spacecraft's eclipses are recorded
+        # The Mission Sequence's impulsive burns (record_impulsive_burn): spacecraft -> [(t [s], r [m],
+        # v before [m/s], delta-V [m/s])], recorded as the {sc}.impulsive_burn.* series (audit 2026-12 SIM-04).
+        self._impulsive_burns: dict[str, list[tuple[float, np.ndarray, np.ndarray, np.ndarray]]] = {}
+
+    def record_impulsive_burn(self, spacecraft: str, r_m, v_before_m_s, delta_v_m_s) -> None:
+        """Keeps an impulsive burn that ``engine.mission_engine`` applied now:
+        the position, the velocity before it and the delta-V executed, all
+        in N. They become the ``<spacecraft>.impulsive_burn.*`` series, where
+        a CCSDS OEM starts a new segment (audit 2026-12 SIM-04). A burn
+        before the first recorded sample (a maneuver ahead of any propagate)
+        is not a break in the record: it is left out."""
+        handle = self._handles.get(spacecraft)
+        if handle is None or not len(handle.recorder.times()):
+            return
+        t_s = float(self.scSim.TotalSim.CurrentNanos) * macros.NANO2SEC  # [s]
+        self._impulsive_burns.setdefault(spacecraft, []).append(
+            (t_s, np.array(r_m, dtype=float), np.array(v_before_m_s, dtype=float), np.array(delta_v_m_s, dtype=float)))
+
     @property
     def spacecraft_handles(self) -> dict[str, _SpacecraftHandle]:
         """Read-only view of this run's per-spacecraft handles (``sc_object``,
@@ -3100,6 +3118,13 @@ class SimulationService:
             t_s = handle.recorder.times() * macros.NANO2SEC
             result.add(TimeSeries(f"{name}.position_N", t_s, ("x", "y", "z"), handle.recorder.r_BN_N, units="m"))
             result.add(TimeSeries(f"{name}.velocity_N", t_s, ("x", "y", "z"), handle.recorder.v_BN_N, units="m/s"))
+            burns = self._impulsive_burns.get(name)
+            if burns:  # audit 2026-12 SIM-04: where an OEM starts a new segment
+                burn_t_s = [burn[0] for burn in burns]
+                for leaf, index, unit in (("position_at_burn_N", 1, "m"), ("velocity_before_burn_N", 2, "m/s"),
+                                          ("delta_v_N", 3, "m/s")):
+                    result.add(TimeSeries(f"{name}.impulsive_burn.{leaf}", burn_t_s, ("x", "y", "z"),
+                                          np.array([burn[index] for burn in burns]).reshape(-1, 3), units=unit))
             altitude_m = np.linalg.norm(np.asarray(handle.recorder.r_BN_N).reshape(-1, 3), axis=1) - self.central_radius_m
             reentry_km = rule("reentry_altitude_km", self.scenario)  # [km]
             below = np.nonzero(altitude_m < reentry_km * 1000.0)[0] if self.small_body is None else []

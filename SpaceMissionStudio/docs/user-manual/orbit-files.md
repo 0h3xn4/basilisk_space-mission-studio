@@ -59,6 +59,16 @@ always the last. Keep at least the 8 that the degree-7 interpolation
 needs. Choose the interpolation that the file suggests: Lagrange for
 GMAT.
 
+Each impulsive burn of a Mission Sequence (`maneuver`,
+`lambert_transfer`) starts a new segment of the OEM. The segment before
+the burn ends with the state just before it, and the next one starts
+with the state just after it, at the same epoch. So a tool that reads
+the file never interpolates across a burn, as CCSDS 502.0-B-3 asks. Every
+Nth state counts within each segment, and each segment keeps its first
+and last state. The run records each burn as the series
+`<spacecraft>.impulsive_burn.position_at_burn_N`,
+`velocity_before_burn_N` and `delta_v_N`.
+
 **Check.** A window of its own tells whether the file conforms. Then it
 lists each issue with its line and the clause of the standard.
 
