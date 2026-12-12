@@ -40,6 +40,20 @@ fixes bugs.
   and New or Open clears the chip and the top bar of the run before.
 - **Undo back to the saved state no longer says "Unsaved changes"**
   (UX-10).
+- **Closing a page or the window while it works no longer risks ending
+  the app** (SRelD K-44, audit 2026-12 CQ-01). Results › Overview, End
+  of Life (lifetime and re-entry), Design Checks, Budgets, Plan and
+  File › Export or Import Project had the fault already fixed in Run ›
+  Thermal: their worker threads were Qt children of the page, so a page
+  deleted while one ran stopped the process ("QThread: Destroyed while
+  thread is still running"). Their workers now run to their end on
+  their own, and a result that comes after the page is gone is dropped.
+- **A test-process crash during the theme restore is found and fixed,
+  for developers** (SRelD K-44, audit 2026-12 CQ-01). The test fixtures
+  that put the app's style sheet back set it straight over the theme's,
+  and Qt then read widgets that were already deleted. They now clear the
+  sheet first, as the app always did (`theme.set_app_style_sheet`). No
+  app behaviour changes.
 
 ### Security
 
