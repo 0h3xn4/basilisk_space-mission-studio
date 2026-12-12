@@ -245,6 +245,7 @@
      "measurement_walk_bound_c": null
     }
    },
+   "effective_record_interval_s": 1.0,
    "frames": {
     "B": {
      "axes": "fixed to the spacecraft structure, as given by inertia_kg_m2 and device axes",
@@ -304,6 +305,7 @@
    "integrator": "rkf78",
    "integrator_absolute_tolerance": 1e-08,
    "integrator_relative_tolerance": 1e-10,
+   "record_interval_s": 0.0,
    "rng_seed": 0,
    "rng_seed_note": "each model's RNGSeed is derived from the scenario's seed (sim_settings.seed) and the model's name (SHA-256); a navigation error's own seed is kept, and a Monte Carlo run disperses them per run",
    "rng_seeds": {
@@ -2011,23 +2013,23 @@
     "data": [
      {
       "first": -0.25152368472513403,
-      "last": 46.15070047846427,
-      "max": 89.07362291264542,
-      "mean": 48.13117667363497,
-      "min": -2.7643991594751,
+      "last": 46.15070047144746,
+      "max": 89.07362290338052,
+      "mean": 48.131176667090784,
+      "min": -2.764399162404332,
       "non_finite": 0,
       "samples": [
        -0.25152368472513403,
-       26.237524385226237,
-       32.55947845298349,
-       80.75435322566544,
-       26.519806951990216,
-       63.27650573235492,
-       82.76450302788321,
-       19.73473154763317,
-       76.23590029873729,
-       48.8527274296222,
-       46.15070047846427
+       26.23752438068875,
+       32.55947844639632,
+       80.75435321607652,
+       26.51980694756358,
+       63.27650572381291,
+       82.76450301919878,
+       19.73473154339447,
+       76.2359002895593,
+       48.852727423913656,
+       46.15070047144746
       ]
      }
     ],

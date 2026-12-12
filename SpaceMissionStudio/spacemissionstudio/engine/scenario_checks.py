@@ -469,6 +469,25 @@ def _orbit_warnings(scenario) -> list[str]:
     return warnings
 
 
+def _inclination_warnings(scenario) -> list[str]:
+    """An inclination outside 0 to 180 deg: the run flies the equivalent
+    orbit, so its results show another inclination (audit SIM-11). Any
+    central body."""
+    warnings = []
+    for sc in scenario.spacecraft:
+        orbit = sc.orbit
+        if getattr(orbit, "type", None) != "classical_elements":
+            continue
+        inclination_deg = getattr(orbit, "inclination_deg", None)
+        if inclination_deg is None or 0.0 <= inclination_deg <= 180.0:
+            continue
+        warnings.append(Finding(f"{sc.name}: inclination {inclination_deg:g} deg is outside 0 to 180 deg -- the run "
+                                "flies the equivalent orbit, so results show another inclination (and node)",
+                                "orbit.inclination_range", actual=f"{inclination_deg:g} deg",
+                                limit="0 to 180 deg"))
+    return warnings
+
+
 _COVERAGE_CACHE: dict = {}
 
 
@@ -498,7 +517,10 @@ def _data_coverage_warnings(scenario) -> list[str]:
     (drag with NRLMSISE-00) and the IERS Earth orientation files."""
     from . import earth_orientation
 
-    start, end = _run_span(scenario)
+    try:
+        start, end = _run_span(scenario)
+    except ValueError:  # validation names an unreadable epoch; no traceback per keystroke (audit 2026-12 X-02)
+        return []
     warnings = []
     sw = scenario.space_weather
     drag = any(sc.enable_drag for sc in scenario.spacecraft)
@@ -549,7 +571,8 @@ def plausibility_warnings(scenario, base_dir=None) -> list[str]:
     raises. ``base_dir`` (the scenario file's folder) resolves relative
     model mesh paths."""
     warnings: list[str] = []
-    for name, check in (("orbits", _orbit_warnings), ("data coverage", _data_coverage_warnings),
+    for name, check in (("orbits", _orbit_warnings), ("inclination", _inclination_warnings),
+                        ("data coverage", _data_coverage_warnings),
                         ("3D models", lambda s: _model_warnings(s, base_dir)),
                         ("design checks", lambda s: _design_warnings(s, base_dir)),
                         ("thermal models", lambda s: _thermal_warnings(s, base_dir)),
@@ -699,11 +722,29 @@ def gravity_fidelity_notes(scenario) -> list[str]:
             "(ECSS-E-ST-10-04C 4.2.1b)"]
 
 
+def recording_rounded_warnings(sim_settings) -> list[str]:
+    """A recording interval that is not a whole number of dynamics steps:
+    Basilisk records on steps only, so it is rounded up (audit SIM-10).
+    Also shown beside 'Record every' in Propagation setup."""
+    interval_s = sim_settings.record_interval_s  # [s]
+    if interval_s <= 0.0:
+        return []
+    effective_s = sim_settings.effective_record_interval_s()  # [s]
+    if abs(effective_s - interval_s) <= 1e-9 * max(1.0, interval_s):
+        return []
+    step_s = sim_settings.dynamics_task_rate_s  # [s]
+    return [Finding(f"'Record every' {interval_s:g} s is not a whole number of {step_s:g} s dynamics steps: "
+                    f"results are recorded every {effective_s:g} s -- set it to a multiple of the step",
+                    "recording.rounded", actual=f"{interval_s:g} s", limit=f"a multiple of {step_s:g} s")]
+
+
 def _recording_warnings(scenario) -> list[str]:
-    """Recording every step of a long run fills memory; passes shorter than
-    the recording interval can fall between samples."""
+    """Recording every step of a long run fills memory; a recording interval
+    is rounded up to whole steps; passes shorter than the recording
+    interval can fall between samples."""
     settings = scenario.sim_settings
-    interval_s = settings.record_interval_s  # [s]
+    warnings = recording_rounded_warnings(settings)
+    interval_s = settings.effective_record_interval_s() if settings.record_interval_s > 0.0 else 0.0  # [s]
     samples = settings.duration_days * 86400.0 / settings.dynamics_task_rate_s
     if interval_s <= 0.0 and samples > (many := rule("many_samples", scenario)):
         count = f"{samples / 1e6:.1f} million" if samples >= 1e6 else f"{samples:,.0f}"  # below 1e6: a lower limit
@@ -711,16 +752,17 @@ def _recording_warnings(scenario) -> list[str]:
                         "'Record every' (e.g. 600 s) to save memory", "recording.every_step",
                         actual=f"{samples:,.0f} samples", limit=f"{many:,} samples")]
     if interval_s <= 0.0 or not scenario.ground_stations:
-        return []
+        return warnings
     passes = predict_passes(scenario, horizon_s=min(scenario.sim_settings.duration_days * 86400.0, 86400.0))
     if not passes:
-        return []
+        return warnings
     shortest = min(p.end_s - p.start_s for p in passes)  # [s]
     if shortest > (factor := rule("coarse_recording_factor", scenario)) * interval_s:
-        return []
-    return [Finding(f"passes last as little as {format_elapsed(shortest)} but results are recorded every "
-                    f"{format_elapsed(interval_s)} -- some may show coarsely or not at all", "recording.coarse",
-                    actual=f"shortest pass {shortest:g} s", limit=f"{factor:g} x {interval_s:g} s")]
+        return warnings
+    return warnings + [Finding(f"passes last as little as {format_elapsed(shortest)} but results are recorded "
+                               f"every {format_elapsed(interval_s)} -- some may show coarsely or not at all",
+                               "recording.coarse", actual=f"shortest pass {shortest:g} s",
+                               limit=f"{factor:g} x {interval_s:g} s")]
 
 
 # Above this dynamics step the position error grows quickly, whatever the
@@ -729,9 +771,37 @@ def _recording_warnings(scenario) -> list[str]:
 # 8.6 km at 1800 s (audit E3, 2026-10-27): checks.long_step_s.
 
 
+# The fixed-step integrators lose far more per step (audit SIM-01, measured
+# as E3, 2026-12-12): rk2 was 130 km off at 10 s, 1.05 km at 1 s, 10 m at
+# 0.1 s and 0.9 m at 0.03 s (checks.long_step_rk2_s); euler was 16 000 km
+# off at 10 s and 8 900 km at 0.1 s, so no step this app allows makes it
+# accurate for an orbit. The run's energy check (dynamics.conservation_tolerance,
+# 1 %) catches euler but not rk2.
+
+
+def integrator_warnings(sim_settings, scenario=None) -> list[str]:
+    """The warning for a fixed-step integrator too coarse for an orbit
+    (audit SIM-01): euler always, rk2 above ``checks.long_step_rk2_s``.
+    Also shown beside the integrator in Propagation setup."""
+    step_s = sim_settings.dynamics_task_rate_s  # [s]
+    if sim_settings.integrator == "euler":
+        return [Finding("the euler integrator is first order: a one-day LEO orbit was 8,900 km off even at a "
+                        "0.1 s step -- use rkf78 (or rkf45)", "step.euler", actual="euler",
+                        limit="rkf45 or rkf78")]
+    if sim_settings.integrator == "rk2" and step_s > (limit_s := rule("long_step_rk2_s", scenario)):
+        return [Finding(f"with rk2 at a {step_s:g} s step the orbit is far off: a one-day LEO orbit was 130 km "
+                        "off at 10 s and 1 km at 1 s "
+                        f"-- use rkf78 (2 cm at 60 s), or a step of {limit_s:g} s or less", "step.low_order",
+                        actual=f"{step_s:g} s", limit=f"{limit_s:g} s")]
+    return []
+
+
 def _step_warnings(scenario) -> list[str]:
     """A long dynamics step loses accuracy (and the integrator cannot make
-    up for it)."""
+    up for it); the fixed-step integrators need a far shorter one
+    (:func:`integrator_warnings`)."""
+    if scenario.sim_settings.integrator in ("euler", "rk2"):
+        return integrator_warnings(scenario.sim_settings, scenario)
     step_s = scenario.sim_settings.dynamics_task_rate_s  # [s]
     long_step_s = rule("long_step_s", scenario)  # [s]
     if step_s <= long_step_s:

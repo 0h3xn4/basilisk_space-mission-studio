@@ -42,6 +42,25 @@ fixes bugs.
   Reports, and the top bar says when the run shown is older than the
   scenario.
 
+- **RK2 and Euler are flagged** (audit 2026-12 SIM-01). They stay in the
+  Integrator list, but Problems, `validate` and a note under Integrator
+  now warn: rk2 above a 0.03 s step (new parameter
+  `checks.long_step_rk2_s`; a one-day LEO orbit was 130 km off at the
+  default 10 s step) and euler at every step. The manual no longer says
+  that 60 s is safe with every integrator.
+- **A scenario with third bodies must stay inside the planetary
+  ephemeris** (SIM-02): an epoch and Duration outside 1550-01-01 to
+  2650-01-24 is refused at validation (rule `schema.ephemeris_span`), and
+  a Mission Sequence that runs past it stops with an error. Before, SPICE
+  ended the whole process, the window with it. A run with the central
+  body alone keeps any epoch.
+- **An inclination outside 0 to 180 deg is warned about** (SIM-11, rule
+  `orbit.inclination_range`); the file still loads.
+- **'Record every' that is not a whole number of steps is warned about**
+  (SIM-10, rule `recording.rounded`), with the interval used, in
+  Problems and under the field. The run's provenance adds
+  `record_interval_s` and `effective_record_interval_s`.
+
 ### Fixed
 
 - **Re-run during a run no longer freezes the window** (UX-01). The
@@ -52,6 +71,74 @@ fixes bugs.
   and New or Open clears the chip and the top bar of the run before.
 - **Undo back to the saved state no longer says "Unsaved changes"**
   (UX-10).
+- **Save PNG... saves the plot again** (audit 2026-12 UX-03). A click
+  did nothing: the button gave the save its own state in place of the
+  format. An error that nothing catches now shows "Something went
+  wrong: ..." in the window and the status bar, with the details in the
+  Log, in place of only a line in the log file.
+- **An epoch with a UTC offset** (HF-08). The plots' "t0 = ... UTC" and
+  a click on a plot with the Epoch (UTC) axis now use the time in UTC:
+  `2030-01-01T08:30:00+02:00` is 06:30 UTC, not 08:30. When you leave
+  the **Epoch (UTC)** field, a time with an offset changes to the same
+  time in UTC (`2030-01-01T06:30:00Z`), and a line below the field says
+  what you typed. The run was already right; a file you only open does
+  not change.
+- **Exported plot images name their run where you can see it** (HF-11):
+  Save PNG, Save SVG and Export all add a footer with the scenario and
+  its file, the run and when it ran (UTC), the app and Basilisk versions
+  and the first 8 characters of the scenario's SHA-256. A copy pasted
+  into a slide keeps it. **Settings › Appearance › Exported plots**
+  turns it off. The record inside the file does not change.
+- **Plots that do not draw say so** (UX-06). Where the graphics give the
+  plot view no usable GPU compositor (a virtual machine, a remote
+  desktop), the plot area stayed white with no message. Results › Plots
+  now says so, and the new **Settings › Appearance › Draw plots without
+  GPU compositing** (or `SMS_SOFTWARE_PLOTS=1`) makes them draw from the
+  next start.
+- **An event note shows once, and goes with the result** (UX-16): two
+  plots of one spacecraft gave "Eclipses ... too many to draw" twice, and
+  it stayed after New.
+- **Typing an epoch no longer fills the log** (X-02): each keystroke of
+  a half-typed epoch wrote a traceback.
+- **The links of the Help window lead somewhere you can read**
+  (audit 2026-12 BLD-03). 86 links of the manual and of the model pages,
+  to the how-to guides, troubleshooting and the reference, ended at
+  "read it in the SpaceMissionStudio folder", a folder that an installed
+  app does not have. Now a link to a page in a PDF edition opens that
+  PDF in your PDF viewer, where the installer put the PDFs, and the note
+  under the page names the document, the chapter and the section. A link
+  from a model page to another bundled page opens it in the window. A
+  page that is in no PDF shows its address on GitHub, which the app does
+  not open.
+- **Closing a page or the window while it works no longer risks ending
+  the app** (SRelD K-44, audit 2026-12 CQ-01). Results › Overview, End
+  of Life (lifetime and re-entry), Design Checks, Budgets, Plan and
+  File › Export or Import Project had the fault already fixed in Run ›
+  Thermal: their worker threads were Qt children of the page, so a page
+  deleted while one ran stopped the process ("QThread: Destroyed while
+  thread is still running"). Their workers now run to their end on
+  their own, and a result that comes after the page is gone is dropped.
+- **A test-process crash during the theme restore is found and fixed,
+  for developers** (SRelD K-44, audit 2026-12 CQ-01). The test fixtures
+  that put the app's style sheet back set it straight over the theme's,
+  and Qt then read widgets that were already deleted. They now clear the
+  sheet first, as the app always did (`theme.set_app_style_sheet`). No
+  app behaviour changes.
+
+### Security
+
+- **Adding cases to a Monte Carlo batch no longer loads the batch's
+  pickle files** (audit 2026-12 BLD-01). `monte-carlo --add-cases`
+  loaded the `run<N>.data` and message files of the batch folder. These
+  are pickle files, and a batch folder from someone else could run code
+  with your rights. Now the batch's cases come from its pickle-free
+  summary, and only the files of the new cases are read. A batch without
+  a summary that holds its cases (such as a batch from an older version)
+  is refused with status 1. If the added cases cannot be read or moved
+  into the batch, the batch stays as it was. The added cases' message
+  files go beside the batch's, as `<name>.added-<first case>.data`, and
+  `archive.provenance.json` lists them. Security analysis S-04 and the
+  manual say which files of a batch are safe to receive.
 
 ## 2.25.0 (2026-12-11)
 

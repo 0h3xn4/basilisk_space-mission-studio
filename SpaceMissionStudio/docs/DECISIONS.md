@@ -11163,6 +11163,51 @@ blocked there); the job log could.
   `plan_widget` and `main_window` are files of the open fix PRs #428 and
   #429 (audit Phase 2 F1, F2); they get the same change after those
   merge. Until then they are the remaining part of CQ-01.
+- **Decision K44-11 (the rest of CQ-01, after #428 and #429 merged,
+  2026-12-12): the workers of `results_overview` (`_SummaryWorker`),
+  `reentry_section`, `lifetime_widget`, `design_checks_widget`,
+  `budget_widget`, `plan_widget` and the main window's project jobs
+  (`ProjectJob`, File › Export Project... and Import Project...) have no
+  parent and start with `background_threads.start_detached`, as K44-10.
+  Their `deleteLater` calls are gone.** Two connections held the page in
+  a lambda and are now methods of the page: the re-entry section's
+  failure text (`_show_error`), and the Plan page's `done` (the page
+  keeps it and calls it from `_job_done`, so a result that comes after
+  the page is gone goes nowhere). The startup download's blocking
+  helper (`maybe_run_startup_fetch`) no longer gives its worker the
+  window as parent; it keeps the worker until `wait()`. **Why:** the
+  same fault as K44-9; with these, no worker of `gui/` is a widget's Qt
+  child (checked with a search of every `QThread` subclass and where it
+  is made). `tests/gui/test_detached_workers.py` holds each worker at a
+  gate, checks that it has no parent and is held by `start_detached`,
+  deletes the page and lets the worker end. Without the fix each test
+  fails at that check (an assertion, not a crashed test process). Not
+  changed: `RunWorker` and `MonteCarloWorker`, which had no parent
+  already and are held by the window (`_retire_worker`).
+- **Decision K44-12 (the restyle crash, found 2026-12-12): an
+  application style sheet is never set straight over another. The new
+  `theme.set_app_style_sheet(app, sheet)` clears the sheet first, as
+  `apply_theme` always did; `apply_theme` and every test fixture that
+  puts a sheet back (`restored_theme`, `app_look` and nine fixtures of
+  single test files) use it.** The crash: `restored_theme`'s teardown
+  died at `qapp.setStyleSheet(saved)` (Linux SIGSEGV, jobs 150607585347
+  and PR #435's 150706853104, `test_theme.py`'s style-sheet test;
+  Windows access violation, job 150002098969, `test_json_view.py`).
+  The native frames (PySide6 6.11.2, `libQt6Widgets.so.6` +0x276667,
+  the same on CI and locally) are Qt's `updateObjects` under
+  `QStyleSheetStyle::repolish`: when a sheet replaces another, Qt
+  re-polishes every object in its style-rule cache, and that cache still
+  held widgets that a theme switch had replaced and that the fixture's
+  deferred-delete flush had just deleted. It happens only when the sheet
+  before the test was not empty (an earlier test in the same process
+  left one set), so a single test file never showed it. Reproduced every
+  time: a sheet set, the main window made, `apply_theme`, deferred
+  deletes, then the old sheet set straight back. An empty sheet first
+  makes Qt drop the cache without reading it. **Why:** the app itself
+  never swapped sheets directly (`apply_theme` cleared first), so no
+  user path crashed; the helper keeps the rule in one place. The new
+  `tests/gui/test_style_sheet_swap.py` runs those steps in a child
+  process; with a direct `setStyleSheet` the child crashes.
 
 ## Run state and runs whose results are not valid (audit 2026-12, fix thread F1, 2026-12-11)
 
@@ -11241,6 +11286,194 @@ HF-05 and HF-12 (2026-12-11).
   field keeps its value from before the edit, not the prefix typed on the
   way (6.92).
 
+## Plots, exports and epoch (audit 2026-12, fix thread F5, 2026-12-12)
+
+- **F5-1 Save PNG goes through a slot without parameters** (UX-03).
+  PySide gives a slot with a parameter the button's `checked`, so
+  `_on_save_plot_png(fmt="png")` got `False`. **Why:** the smallest fix;
+  the new test clicks the button (CQ-10), as a user does.
+- **F5-2 An uncaught exception is said in the window** (UX-03).
+  `logging_setup` keeps its hook and calls listeners after it logs;
+  `gui/feedback.install_uncaught_report` shows a toast and a status-bar
+  line, "Something went wrong: ... The details are in the Log", at most
+  one every 2 s and only on the GUI thread. **Why:** `logging_setup`
+  stays free of Qt (the CLI uses it); a crash loop must not stack toasts.
+- **F5-3 The epoch is read as UTC wherever it is shown** (HF-08):
+  `schema.epochs.parse_epoch_utc` in the plots' subtitle and in the
+  click on an epoch axis. **On leaving the Epoch (UTC) field**, an epoch
+  with an offset is written as the same moment in UTC with `Z`, and a
+  line under the field says what was typed (the owner's decision: rewrite
+  and show the conversion). **Why on leaving, not on opening:** opening a
+  file changes nothing in it; the run already converted the offset, so no
+  result changes.
+- **F5-4 A visible provenance footer on exported plot images, on by
+  default** (HF-11, the owner's decision "yes, with a setting to turn it
+  off"). Two lines under the plot: the scenario and its file, the run and
+  its start (UTC), the app and Basilisk versions and the first 8
+  characters of the scenario's SHA-256. Drawn by Plotly on a copy of the
+  figure (`Plotly.toImage({data, layout})`) with a taller image, so the
+  plot on screen does not change and SVG keeps the text as text. The
+  image keeps the size Plotly gave it before (700 x 450 at scale 2) plus
+  the band. Setting `export/plot_footer` in `settings.ini`
+  (`gui/export_settings.py`). No footer for a result without provenance.
+  **Not done:** "STALE" in the footer and `scenario_matches_editor` in
+  the provenance (HF-05 (b)) need the run-matches-editor state, which
+  `gui/main_window.py` holds; that file is another thread's now, so
+  HF-05 (b) stays deferred to the thread that next changes it (F7).
+- **F5-5 Blank plots are found by looking at them** (UX-06). One, two
+  and four seconds after Plotly drew, the plot view is grabbed; when
+  every pixel on an 8 px grid has one colour after the last check,
+  Results › Plots shows a warning that names the new setting. **Why
+  this test:** in the audit's Xvfb + llvmpipe set-up the page, the DOM
+  and `Plotly.toImage` all work while the compositor shows nothing
+  ("Compositor returned null texture"); only the pixels show it.
+  Measured there: the grab had 1 colour with the default flags and 185
+  with the fix; offscreen (CI) 185. **Fix:** Settings › Appearance ›
+  "Draw plots without GPU compositing" (`appearance/software_plots`) or
+  `SMS_SOFTWARE_PLOTS=1` adds only `--disable-gpu-compositing`, which
+  was enough there (the audit's `--disable-gpu` is not needed). Off by
+  default: a machine with a working GPU keeps it. Not checked on real
+  Windows or Linux desktops; the Windows CI shards run the "no false
+  warning" test.
+- **F5-6 An event note is listed once and cleared with the result**
+  (UX-16).
+- **F5-7 An unreadable epoch skips the data-coverage check without a
+  traceback** (X-02, in `_data_coverage_warnings` only; agreed with F6,
+  which owns `engine/scenario_checks.py`). Validation already names the
+  epoch.
+## Help links to pages that are not bundled (audit 2026-12 BLD-03, 2026-12-12)
+
+The December 2026 audit found that 86 links of the bundled help (83 in
+the audit's count) ended at "read it in the SpaceMissionStudio folder",
+which an installed user does not have. The audit's fix, approved by the
+owner on 2026-12-11: map each page that is not bundled to its PDF and
+section, and open the PDF; a test that every link of the help resolves
+(`tests/gui/test_help_links.py`).
+
+- **Decision HLP-1: a link resolves from where its page lives in the
+  repository.** `help_dialog.link_target` takes the link's path from the
+  bundled page's source (`USER_MANUAL.md`, `docs/models/<page>.md`), not
+  from the copy in `spacemissionstudio/help/`. A bundled page opens in
+  the window; a page of a PDF edition goes to its PDF; any other file
+  gets its address on GitHub (`build_pdf_docs.GITHUB_BLOB`, as the PDFs
+  link it), shown and not opened (the app works offline). **Why:** the
+  model pages are bundled one folder down from `docs/models/`, so a
+  link such as `../../USER_MANUAL.md` missed the bundled manual.
+- **Decision HLP-2: `help/page_map.json` holds where each linked page
+  is in the PDF editions.** `scripts/sync_help.py` writes it from
+  `scripts/build_pdf_docs.py` and the Markdown sources: for each page
+  that the help links to and that is not bundled, the PDF, the
+  document's title, the chapter number and title or the annex, and the
+  titles of the sections that the links name (by GitHub anchor). The
+  wheel carries it (about 11 KB). **Why:** the installed app has neither
+  the sources nor the build script; one list of PDFs stays in one place.
+  Only linked pages and sections go in, so an edit elsewhere in the
+  documents (a new test case in the SUITP annex, a heading of the SRS)
+  leaves the map as it is; a test fails when the map is out of date.
+- **Decision HLP-3: open the PDF, name the place, no page numbers or
+  jump.** Where `pdf_documents.installed_folder` finds the PDFs, the
+  link opens the PDF with the system's viewer, and the note under the
+  page names the document, the chapter or annex and the section. Without
+  installed PDFs (a wheel, a source checkout) the note names the same
+  place and says which installers carry the PDFs; it names no file of
+  the source tree (UI-43). **Why:** a named
+  destination in a file URL is dropped by the Windows shell and by
+  `xdg-open`, and a page number changes with each rebuild of the PDFs;
+  the chapter and section titles are in the PDF's bookmarks and
+  contents.
+## Monte Carlo: adding cases never loads a received pickle (audit 2026-12 BLD-01, 2026-12-11)
+
+The December 2026 audit found that `monte-carlo --add-cases` unpickled the
+`run<N>.data` and message files of the batch folder. A batch folder is
+often handed over with its scenario, so the scenario hash matches, and a
+pickle can run code. Security analysis S-04 is corrected. The scenario
+file does not change. The golden files are byte-identical.
+
+- **Decision MC-53: the batch's cases come from its summary; the added
+  cases keep their own message files.**
+  - `add_cases` reads the batch's cases from `batch_results.npz`
+    (`allow_pickle=False`) and `batch_results.json` only. It refuses a
+    batch without a summary, and a summary that does not hold cases 0
+    to N - 1 of the provenance. **Why:** the summary is the only record
+    of the old cases that does not run code when it is read. The owner
+    accepted on 2026-12-12 that a batch from an older version without a
+    summary can no longer take cases (run it again with this version).
+  - A refused batch (not of the scenario as it is, too many cases, no
+    summary that holds its cases) raises `AddCasesRefused`, and
+    `monte-carlo --add-cases` exits with status 1, as the manual says.
+    Before, only the first two were status 1 (the CLI matched words of
+    the message); a batch without a summary was status 3. **Why:** the
+    manual already gave status 1, and a type does not break when a
+    message is reworded.
+  - When the added cases cannot be read for the summary, or cannot be
+    moved into the batch, the addition fails (status 3) and the batch
+    stays as it was: the added cases' files are removed and the summary
+    and provenance keep N cases. Before, the cases moved in, the
+    provenance said N + M and the summary kept N, so no later addition
+    was possible. **Why:** the summary and the provenance must count the
+    same cases, because the summary is the only source of the old cases.
+    The cases can be added again.
+  - `collect_batch` reads the added cases in `.adding-cases/` before
+    they move into the batch, on the summary's time grid (`grid_s`).
+    **Why:** these are the only pickles that this call wrote.
+  - The added cases' message files go beside the batch's, as
+    `<name>.added-<first case>.data`; `added_cases` in the provenance
+    lists them (`message_files`). **Why:** joining them to the batch's
+    files needs the batch's files unpickled. The owner chose this layout
+    on 2026-12-12.
+  - A summary row without data files (a batch made before MC-19) reads
+    as "not recorded" (`case_data_files` gives None).
+  - Not done: a keyed hash (HMAC) on each pickle the tool writes. **Why:**
+    it stops a colleague from extending a batch made by another account;
+    the audit recommends it for later.
+
+## Validation and integrator accuracy (audit 2026-12, fix thread F6, SIM-01, SIM-02, SIM-10, SIM-11, 2026-12-12)
+
+The owner approved the audit's recommendations (2026-12-12, "Do as per
+your recommendations").
+
+- **SIM-01: euler and rk2 stay listed, with a warning per integrator.**
+  Measured as E3 (one day, 7000 km circular, two-body, against Kepler):
+  rk2 130 km off at 10 s, 1.05 km at 1 s, 10 m at 0.1 s, 0.9 m at 0.03 s;
+  euler 16 000 km at 10 s and 8 900 km at 0.1 s; rkf45 3.8 m at 60 s and
+  2 cm at 10 s; rkf78 2 cm at 60 s. `step.low_order` flags rk2 above
+  `checks.long_step_rk2_s` (0.03 s, about a metre a day, the order of what
+  rkf45 gives at 60 s without a warning). `step.euler` flags euler at
+  every step: no step this app accepts makes it accurate for an orbit.
+  For rk2 and euler these replace `step.long`, which stays for rkf45 and
+  rkf78. **Not done:** a tighter `dynamics.conservation_tolerance` for
+  two-body runs. It would add run warnings to existing runs (a change of
+  results status), and the pre-run warning already covers the case.
+  (The rule id has no digit: the rules test finds ids by `[a-z_]` only.)
+- **SIM-02: the planetary ephemeris span is checked in
+  `Scenario.validate`** when a body other than the central body is
+  tracked (`gravity.third_body_perturbers`). A run with the central body
+  alone asks SPICE for no state from DE430 (`zeroBase` is the central
+  body) and ran at 2700 in the audit, so it is not refused. The span,
+  1550-01-01 to 2650-01-24 UTC, is a day or more inside the kernel's
+  segments (1549-12-31 to 2650-01-25 TDB): SPICE reads dates before
+  1582-10-15 as Julian (ten days later), and TDB is about a minute ahead
+  of UTC. A test reads the installed kernel's DAF summaries to keep the
+  constant inside it. A Mission Sequence can run past the Duration, so
+  `SimulationService.check_stop_time` stops it at the same date (and at
+  the small body's ephemeris end) with an error, as it does for the
+  Earth orientation files.
+- **SIM-11: a warning, not a refusal** (`orbit.inclination_range`, a
+  plausibility check, any central body). Refusing would make existing
+  files fail to load. In the GUI the editor also marks a file value
+  outside the field's range, so Problems can show both lines for one
+  value; they say different things (the field's range; what the run
+  flies).
+- **SIM-10: a warning and the provenance**, no snapping of the field.
+  `SimSettings.effective_record_interval_s()` rounds up to whole steps in
+  integer nanoseconds, as Basilisk's recorder does. `recording.rounded`
+  says the interval used; the coarse-recording check now compares passes
+  with that interval. `RunProvenance` gains `record_interval_s` and
+  `effective_record_interval_s` (None in a record from before), shown in
+  the provenance window's Run group. Snapping the field would change a
+  value the user typed. The owner approved the two new provenance fields
+  on 2026-12-12 ("Continue as per your recommendations", in answer to
+  whether they may be added to the file).
 ## Firmware in the loop, slice FIL-02: the compiler finder (2026-12-11)
 
 Design `docs/developer/firmware-in-the-loop-design.md` section 10.1,

@@ -73,6 +73,7 @@ from . import autosave
 from . import export_log
 from .actions import ActionRegistry
 from .menu_bar import build_menu_bar
+from .background_threads import start_detached
 from .breakout import BACK_TEXT, OPEN_TEXT, SHORTCUT as BREAKOUT_SHORTCUT, Breakouts
 from .app_shell import (DockTitleBar, NoScenarioState, RunProgressStrip, StatusBarItems, StatusChip,
                         SteadyToolButton, TopBar, source_of)
@@ -2149,7 +2150,7 @@ class MainWindow(QMainWindow):
         cannot start (a run or another project job goes)."""
         from .project_file_dialogs import ProjectJob
 
-        job = ProjectJob("export", self, folder=Path(folder), out_path=Path(out), include_results=include_results,
+        job = ProjectJob("export", folder=Path(folder), out_path=Path(out), include_results=include_results,
                          runs_root=self.run_history.store_root)
         return self._start_project_job(job, f"Exporting the project {Path(out).name}...")
 
@@ -2158,14 +2159,13 @@ class MainWindow(QMainWindow):
         report opens when it is done. False when it cannot start."""
         from .project_file_dialogs import ProjectJob
 
-        job = ProjectJob("import", self, path=Path(path), folder=Path(folder))
+        job = ProjectJob("import", path=Path(path), folder=Path(folder))
         return self._start_project_job(job, f"Importing the project {Path(path).name}...")
 
     def _start_project_job(self, job, message: str) -> bool:
         if getattr(self, "_running", False):
-            job.deleteLater()
             report(self, _RUN_GOING, kind="info")
-            return False
+            return False  # the job never started and has no parent: dropping it is enough
         self._project_job = job
         job.progress.connect(self._on_project_progress)
         job.finished_ok.connect(self._on_project_done)
@@ -2179,7 +2179,7 @@ class MainWindow(QMainWindow):
         for command_id in ("file.export_project", "file.import_project"):
             self.commands.set_available(command_id, _RUN_GOING)
         _run_logger.info(message.rstrip("."))
-        job.start()
+        start_detached(job)  # no parent: the job outlives a window that goes while it runs (K-44)
         return True
 
     def _on_project_progress(self, done: int, total: int) -> None:
@@ -2190,8 +2190,7 @@ class MainWindow(QMainWindow):
     def _end_project_job(self, message: str, state: str, text: str) -> None:
         job, self._project_job = self._project_job, None
         if job is not None:
-            job.wait()
-            job.deleteLater()
+            job.wait()  # it emitted from its last lines; start_detached lets it go after its finished
         self._stop_busy(message, state, text)
         for command_id in ("file.export_project", "file.import_project"):
             self.commands.set_available(command_id, "")

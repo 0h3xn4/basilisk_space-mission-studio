@@ -46,7 +46,7 @@ from PySide6.QtWidgets import (QCheckBox, QFileDialog, QFormLayout, QHBoxLayout,
                                QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
 from .. import history, network
-from . import units
+from . import export_settings, units, webengine_setup
 from .background_threads import start_detached
 from .data_table import DataTable, Row
 from .theme import (CONTENT_MAX_WIDTH_PX, ROW_HEIGHT, SPACE, UI_SCALES, reduce_motion, set_reduce_motion, set_role,
@@ -325,10 +325,33 @@ class SettingsPage(QScrollArea):
         self.plot_units.currentIndexChanged.connect(self._on_plot_units)
         self.plot_units_note = set_role(QLabel(""), tone="secondary")
         form.addRow("Plot units", self._holder(self.plot_units, self.plot_units_note))
+        # The visible provenance footer of exported plot images (audit 2026-12 HF-11, on by default).
+        self.plot_footer = QCheckBox("A footer that names the run under each exported plot image")
+        self.plot_footer.setToolTip("Save PNG, Save SVG and Export all add a band with the scenario and its file, "
+                                    "the run and when it ran (UTC), the tool and Basilisk versions and the start "
+                                    "of the scenario's SHA-256, so a pasted copy can still be traced. The full "
+                                    "record is always inside the file as well.")
+        self.plot_footer.setAccessibleName("Exported plot footer")
+        self.plot_footer.setChecked(export_settings.plot_footer())
+        self.plot_footer.toggled.connect(export_settings.set_plot_footer)
+        form.addRow("Exported plots", self.plot_footer)
+        # Plots that stay blank on a machine without a usable GPU compositor (audit 2026-12 UX-06).
+        self.software_plots = QCheckBox("Draw plots without GPU compositing")
+        self.software_plots.setToolTip("For a virtual machine, a remote desktop or a graphics driver on which the "
+                                       "plots stay blank. Applies at the next start.")
+        self.software_plots.setAccessibleName("Draw plots without GPU compositing")
+        self.software_plots.setChecked(webengine_setup.software_plots())
+        self.software_plots.toggled.connect(self._on_software_plots)
+        self.software_plots_note = set_role(QLabel(""), tone="secondary")
+        form.addRow("Plot drawing", self._holder(self.software_plots, self.software_plots_note))
 
     def _on_plot_units(self, index: int) -> None:
         units.set_plot_units(self.plot_units.itemData(index))
         self.plot_units_note.setText("Applies to the plots drawn next.")
+
+    def _on_software_plots(self, on: bool) -> None:
+        webengine_setup.set_software_plots(on)
+        self.software_plots_note.setText("Applies at the next start.")
 
     def _on_ui_scale(self, index: int) -> None:
         set_ui_scale_setting(self.ui_scale.itemData(index))
