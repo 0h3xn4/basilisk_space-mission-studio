@@ -42,6 +42,7 @@ from PySide6.QtWidgets import (
 
 from . import export_log, trace_affordance
 from .analysis_staleness import NOT_CURRENT, StaleAnalysisBanner, scenario_key
+from .background_threads import start_detached
 from .badges import MUTED, SUCCESS, WARNING, set_badge
 from .feedback import report
 from .calculation_panel import Explanation
@@ -472,7 +473,7 @@ class LifetimeWidget(QWidget):
         self._computed_key = scenario_key(self._scenario)  # the editor's scenario (HF-02)
         self._computed_run = result
         self._worker = _LifetimeWorker(scenario, name, result, perigee_km, self.horizon_spin.value(),
-                                       self._activity_items[self.activity_combo.currentIndex()][1], self,
+                                       self._activity_items[self.activity_combo.currentIndex()][1],  # no parent (K-44)
                                        drag_coeff=self._drag_items[self.drag_combo.currentIndex()][1],
                                        propellant_kg=self.propellant_spin.value() if self.propellant_check.isChecked()
                                        else None)
@@ -481,7 +482,7 @@ class LifetimeWidget(QWidget):
         self._worker.finished.connect(self._worker_done)
         self.status_label.setText("Estimating...")
         self._update_from_choices()
-        self._worker.start()
+        start_detached(self._worker)
 
     def export_record(self, path) -> Path:
         """The estimate shown as JSON at ``path`` (``engine.analysis_records.lifetime_record``)."""

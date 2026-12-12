@@ -11163,6 +11163,51 @@ blocked there); the job log could.
   `plan_widget` and `main_window` are files of the open fix PRs #428 and
   #429 (audit Phase 2 F1, F2); they get the same change after those
   merge. Until then they are the remaining part of CQ-01.
+- **Decision K44-11 (the rest of CQ-01, after #428 and #429 merged,
+  2026-12-12): the workers of `results_overview` (`_SummaryWorker`),
+  `reentry_section`, `lifetime_widget`, `design_checks_widget`,
+  `budget_widget`, `plan_widget` and the main window's project jobs
+  (`ProjectJob`, File › Export Project... and Import Project...) have no
+  parent and start with `background_threads.start_detached`, as K44-10.
+  Their `deleteLater` calls are gone.** Two connections held the page in
+  a lambda and are now methods of the page: the re-entry section's
+  failure text (`_show_error`), and the Plan page's `done` (the page
+  keeps it and calls it from `_job_done`, so a result that comes after
+  the page is gone goes nowhere). The startup download's blocking
+  helper (`maybe_run_startup_fetch`) no longer gives its worker the
+  window as parent; it keeps the worker until `wait()`. **Why:** the
+  same fault as K44-9; with these, no worker of `gui/` is a widget's Qt
+  child (checked with a search of every `QThread` subclass and where it
+  is made). `tests/gui/test_detached_workers.py` holds each worker at a
+  gate, checks that it has no parent and is held by `start_detached`,
+  deletes the page and lets the worker end. Without the fix each test
+  fails at that check (an assertion, not a crashed test process). Not
+  changed: `RunWorker` and `MonteCarloWorker`, which had no parent
+  already and are held by the window (`_retire_worker`).
+- **Decision K44-12 (the restyle crash, found 2026-12-12): an
+  application style sheet is never set straight over another. The new
+  `theme.set_app_style_sheet(app, sheet)` clears the sheet first, as
+  `apply_theme` always did; `apply_theme` and every test fixture that
+  puts a sheet back (`restored_theme`, `app_look` and nine fixtures of
+  single test files) use it.** The crash: `restored_theme`'s teardown
+  died at `qapp.setStyleSheet(saved)` (Linux SIGSEGV, jobs 150607585347
+  and PR #435's 150706853104, `test_theme.py`'s style-sheet test;
+  Windows access violation, job 150002098969, `test_json_view.py`).
+  The native frames (PySide6 6.11.2, `libQt6Widgets.so.6` +0x276667,
+  the same on CI and locally) are Qt's `updateObjects` under
+  `QStyleSheetStyle::repolish`: when a sheet replaces another, Qt
+  re-polishes every object in its style-rule cache, and that cache still
+  held widgets that a theme switch had replaced and that the fixture's
+  deferred-delete flush had just deleted. It happens only when the sheet
+  before the test was not empty (an earlier test in the same process
+  left one set), so a single test file never showed it. Reproduced every
+  time: a sheet set, the main window made, `apply_theme`, deferred
+  deletes, then the old sheet set straight back. An empty sheet first
+  makes Qt drop the cache without reading it. **Why:** the app itself
+  never swapped sheets directly (`apply_theme` cleared first), so no
+  user path crashed; the helper keeps the rule in one place. The new
+  `tests/gui/test_style_sheet_swap.py` runs those steps in a child
+  process; with a direct `setStyleSheet` the child crashes.
 
 ## Run state and runs whose results are not valid (audit 2026-12, fix thread F1, 2026-12-11)
 
@@ -11240,6 +11285,52 @@ HF-05 and HF-12 (2026-12-11).
   and before exactly three digits. Other commas stay decimal signs. The
   field keeps its value from before the edit, not the prefix typed on the
   way (6.92).
+
+## Monte Carlo: adding cases never loads a received pickle (audit 2026-12 BLD-01, 2026-12-11)
+
+The December 2026 audit found that `monte-carlo --add-cases` unpickled the
+`run<N>.data` and message files of the batch folder. A batch folder is
+often handed over with its scenario, so the scenario hash matches, and a
+pickle can run code. Security analysis S-04 is corrected. The scenario
+file does not change. The golden files are byte-identical.
+
+- **Decision MC-53: the batch's cases come from its summary; the added
+  cases keep their own message files.**
+  - `add_cases` reads the batch's cases from `batch_results.npz`
+    (`allow_pickle=False`) and `batch_results.json` only. It refuses a
+    batch without a summary, and a summary that does not hold cases 0
+    to N - 1 of the provenance. **Why:** the summary is the only record
+    of the old cases that does not run code when it is read. The owner
+    accepted on 2026-12-12 that a batch from an older version without a
+    summary can no longer take cases (run it again with this version).
+  - A refused batch (not of the scenario as it is, too many cases, no
+    summary that holds its cases) raises `AddCasesRefused`, and
+    `monte-carlo --add-cases` exits with status 1, as the manual says.
+    Before, only the first two were status 1 (the CLI matched words of
+    the message); a batch without a summary was status 3. **Why:** the
+    manual already gave status 1, and a type does not break when a
+    message is reworded.
+  - When the added cases cannot be read for the summary, or cannot be
+    moved into the batch, the addition fails (status 3) and the batch
+    stays as it was: the added cases' files are removed and the summary
+    and provenance keep N cases. Before, the cases moved in, the
+    provenance said N + M and the summary kept N, so no later addition
+    was possible. **Why:** the summary and the provenance must count the
+    same cases, because the summary is the only source of the old cases.
+    The cases can be added again.
+  - `collect_batch` reads the added cases in `.adding-cases/` before
+    they move into the batch, on the summary's time grid (`grid_s`).
+    **Why:** these are the only pickles that this call wrote.
+  - The added cases' message files go beside the batch's, as
+    `<name>.added-<first case>.data`; `added_cases` in the provenance
+    lists them (`message_files`). **Why:** joining them to the batch's
+    files needs the batch's files unpickled. The owner chose this layout
+    on 2026-12-12.
+  - A summary row without data files (a batch made before MC-19) reads
+    as "not recorded" (`case_data_files` gives None).
+  - Not done: a keyed hash (HMAC) on each pickle the tool writes. **Why:**
+    it stops a colleague from extending a batch made by another account;
+    the audit recommends it for later.
 
 ## Event timing and exported data (audit 2026-12, fix thread F9: SIM-04, SIM-05, SIM-06, SIM-08, HF-15, 2026-12-12)
 

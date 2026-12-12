@@ -141,15 +141,34 @@ def _palette(app: QApplication) -> QPalette:
     return palette
 
 
+def set_app_style_sheet(app: QApplication, sheet: str) -> None:
+    """Set ``app``'s style sheet to ``sheet``, clearing the old one first.
+
+    Never one sheet straight over another (SRelD K-44, audit 2026-12
+    CQ-01). Qt then re-polishes every object in its style-rule cache
+    (``QStyleSheetStyle::repolish``), and that cache can still hold
+    widgets that are already deleted: widgets that a theme switch
+    replaced and gave to ``deleteLater``. Qt read a deleted widget and
+    the process crashed (a segmentation fault in the test fixtures that
+    put the old sheet back, Linux and Windows CI). An empty sheet first
+    drops the cache without reading it, and the new sheet polishes only
+    the widgets that are alive. It is also about five times faster than
+    letting Qt compare every widget's old and new rules (measured on the
+    main window).
+    """
+    if app.styleSheet():  # also for the same sheet: Qt re-polishes from its cache then too
+        app.setStyleSheet("")
+    app.setStyleSheet(sheet)
+
+
 def apply_theme(app: QApplication, theme: str | None = None) -> str:
     """Apply ``theme`` (``"light"`` or ``"dark"``; None: the theme
     setting) to ``app``, live. Returns the theme applied.
 
     "Fusion" is the base style (:class:`theme.style.AppStyle` on top): the one built-in Qt style that renders the
     same on Linux and Windows and that style sheets restyle
-    predictably. The sheet is cleared before the new one is set: Qt then
-    builds the new rules once instead of diffing every widget against the
-    old ones, which measured about five times faster on the main window.
+    predictably. The sheet is cleared before the new one is set
+    (:func:`set_app_style_sheet`).
     """
     started = time.perf_counter()
     mode = theme or resolve_theme(theme_setting(), app)
@@ -162,10 +181,7 @@ def apply_theme(app: QApplication, theme: str | None = None) -> str:
     if UI_FONT_FAMILY in load_fonts() and app.font().family() != UI_FONT_FAMILY:
         app.setFont(ui_font())
     app.setPalette(_palette(app))
-    sheet = stylesheet(state.TOKENS, state.SERIES_COLORS)
-    if app.styleSheet():
-        app.setStyleSheet("")
-    app.setStyleSheet(sheet)
+    set_app_style_sheet(app, stylesheet(state.TOKENS, state.SERIES_COLORS))
     if theme is None:
         follow_system(app)
     last_apply_ms[0] = (time.perf_counter() - started) * 1e3

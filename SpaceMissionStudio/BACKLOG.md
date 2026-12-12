@@ -1697,6 +1697,22 @@ owner has answered the plan's open questions.
     0xC0000005, an access violation in `restored_theme`'s teardown at
     `qapp.setStyleSheet(...)` (the app-wide restyle); no Qt message; the
     dump was not readable (`-mp`). Cause not known yet.
+  - 2026-12-12, job 150607585347 (Linux, `develop` at cc9a9ea):
+    `test_theme.py::test_the_style_sheet_parses_without_qt_warnings`;
+    SIGSEGV in `restored_theme`'s teardown at `qapp.setStyleSheet(...)`;
+    no Qt message. Native stack: `QWidget::style()` called from two
+    QtWidgets frames under `QApplication.setStyleSheet` (the app-wide
+    restyle reads a widget that is gone). The same place as the
+    `test_json_view.py` crash above. Not reproduced locally: 15 x 3
+    runs of `test_theme.py` and the whole GUI suite (2746 tests,
+    `-n 4`) with a probe that logged every widget destroyed during that
+    restyle found none (audit CQ-01, 2026-12-12). Same crash on PR #435
+    (job 150706853104). **Cause found the same day** (decision K44-12):
+    the restore set one style sheet straight over another, and Qt
+    re-polished deleted widgets from its style-rule cache. It needs a
+    sheet left set by an earlier test in the process. Fixed with
+    `theme.set_app_style_sheet` (clears first); this also explains the
+    `test_json_view.py` crash above.
   The other crashes of the audit's list (jobs 148774233369,
   148358077206, 148148334279, 147444611898) are in
   `docs/audit/2026-12/AUDIT.md`. From 2026-12-11 the log has a section

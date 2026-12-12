@@ -48,6 +48,7 @@ from . import export_log, trace_affordance, units
 from .. import output_provenance
 from ..schema.scenario import SUPPORTED_DISPOSALS, PropellantBudgetConfig
 from .analysis_staleness import StaleAnalysisBanner, scenario_key
+from .background_threads import start_detached
 from .calculation_panel import Explanation
 from .chained_inputs_panel import ChainedInputsPanel
 from .data_table import DataTable, Row
@@ -555,7 +556,7 @@ class BudgetWidget(QWidget):
         run_scenario, result = self._last_run if self._last_run is not None else (None, None)
         if run_scenario is not None and name not in {sc.name for sc in run_scenario.spacecraft}:
             run_scenario = result = None
-        self._worker = _BudgetWorker(self._scenario, name, result, run_scenario, mode, altitudes, self)
+        self._worker = _BudgetWorker(self._scenario, name, result, run_scenario, mode, altitudes)  # no parent (K-44)
         self._worker.finished_ok.connect({"sweep": self._show_sweep, "trade": self._show_trade}.get(mode, self._show))
         self._last_mode = mode
         self._pending_stamp = (mode, scenario_key(self._scenario), self._scenario)
@@ -567,7 +568,7 @@ class BudgetWidget(QWidget):
                                    "trade": "Computing six launch dates per altitude (ten minutes or so)..."}.get(
             mode, "Computing (the disposal search can take a minute)..."))
         self._update_enabled()
-        self._worker.start()
+        start_detached(self._worker)
 
     def _show_progress(self, fraction: float, label: str) -> None:
         self.status_label.setText(f"{fraction:.0%}: {label}...")

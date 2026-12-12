@@ -53,6 +53,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QPushButton, QScroll
 from ..config import registry
 from ..engine import run_summary
 from . import trace_affordance, units
+from .background_threads import start_detached
 from .calculation_panel import Explanation
 from .flow_layout import FlowLayout
 from .run_history_view import ProvenancePopover, provenance_text
@@ -286,16 +287,15 @@ class ResultsOverview(QWidget):
         return self._worker is not None
 
     def _start(self, result) -> None:
-        self._worker = _SummaryWorker(result, self)
+        self._worker = _SummaryWorker(result)  # no parent (K-44, background_threads.start_detached)
         self._worker.finished.connect(self._on_summarized)
-        self._worker.start()
+        start_detached(self._worker)
 
     def _on_summarized(self) -> None:
         worker, self._worker = self._worker, None
         if worker is None:
             return
         worker.wait()
-        worker.deleteLater()
         if worker.result is not self._result:  # another run was shown meanwhile: work its figures out
             if self._result is not None:
                 self._start(self._result)
