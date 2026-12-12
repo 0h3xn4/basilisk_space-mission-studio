@@ -376,8 +376,8 @@ MONTE_CARLO_OUTCOME_UNITS = {
 }
 MONTE_CARLO_OUTCOMES = tuple(MONTE_CARLO_OUTCOME_UNITS)
 MONTE_CARLO_OUTCOME_TITLES = {
-    "run_length": "Run length", "orbital_period": "Orbital period", "lowest_altitude": "Lowest altitude",
-    "highest_altitude": "Highest altitude", "delta_v": "Delta-V", "propellant_used": "Propellant used",
+    "run_length": "Run length", "orbital_period": "Orbital period", "lowest_altitude": "Lowest altitude above equatorial radius",
+    "highest_altitude": "Highest altitude above equatorial radius", "delta_v": "Delta-V", "propellant_used": "Propellant used",
     "mean_sma_change": "Mean semi-major axis change", "lowest_link_margin": "Lowest link margin",
     "lowest_battery_charge": "Lowest battery charge", "passes": "Passes", "contact_time": "Contact time",
     "eclipses": "Eclipses", "eclipse_time": "Eclipse time", "data_downlinked": "Data downlinked",

@@ -11240,3 +11240,57 @@ HF-05 and HF-12 (2026-12-11).
   and before exactly three digits. Other commas stay decimal signs. The
   field keeps its value from before the edit, not the prefix typed on the
   way (6.92).
+
+## Angles, frames and the LTAN helper (audit 2026-12, fix thread F8, 2026-12-12)
+
+The December 2026 audit (`docs/audit/2026-12/AUDIT.md`) found mean
+elements in a different angle range from the osculating ones (HF-09,
+SIM-09), an LTAN helper off by the equation of time and the precession
+(SIM-03), classical elements around other bodies that do not say they are
+Earth-equator elements (SIM-07), altitude cards that do not say what they
+are measured from (HF-13), and a ground map off the run's Earth-fixed
+frame (SIM-12). The owner decided HF-09, SIM-03, SIM-07 and HF-13 as
+recommended (2026-12-12). SIM-12 is display only.
+
+- **F8-1. Mean RAAN, argument of periapsis and true anomaly in [0, 2 pi)**
+  (`engine.service._mean_elements`), as the osculating set and the inputs.
+  **Why:** owner, HF-09. Only the range changes; the golden baseline
+  already compares wrapping angles modulo 2 pi, so only the Mission
+  Sequence report values of templates 08 and 23 differed (34 files were
+  rewritten with the wrapped numbers). The plots do not unwrap
+  the angles and their axis titles do not give the range: that is plot
+  code that fix thread F9 owns (`plot_categories.py`); left for later.
+- **F8-2. The LTAN helper uses the mean Sun in J2000**
+  (`engine.orbit_design.mean_sun_right_ascension_j2000_deg`): GMST
+  (`erfa.gmst06`) less the mean Sun's hour angle at Greenwich, turned
+  from the mean equator of date into J2000 by `erfa.pmat06`. **Why:**
+  owner, SIM-03: LTAN is mean solar time, and the RAAN field is a J2000
+  element. Checked against SPICE (ITRF93's Greenwich meridian at 12:00
+  UTC) to 0.001 deg.
+- **F8-3. The bundled templates keep their RAAN values.**
+  `scripts/_generate_templates.py` has a frozen copy of the old formula
+  (`_template_raan_for_ltan_deg`). **Why:** the owner's decision covers
+  the helper's value, not saved files; a rerun of the generator must not
+  move twelve templates' orbits and results. Their mean-solar LTAN is
+  about 10:35 for the nominal 10:30.
+- **F8-4. Elements around another body: a label, no new frame.** The
+  Orbit page shows a note for a central body other than Earth; the
+  inclination's help, the frame's tooltip, the manual's Spacecraft page
+  and the glossary say the elements are EME2000 for every central body.
+  **Why:** owner, SIM-07: "label now, frame option later" (a frame
+  option is a file format change).
+- **F8-5. "above equatorial radius" in the altitude labels**
+  (Results › Overview cards, and the Monte Carlo outcome titles, which a
+  test keeps equal to the cards). No geodetic figure. **Why:** owner,
+  HF-13: label only.
+- **F8-6. The 3D View and the map use the run's Earth-fixed frame**
+  (`engine.scene3d.earth_fixed_frames`: `operations.geometry.earth_dcm`,
+  ITRF93's rotation from ERFA with the IERS files, IAU_EARTH without
+  them, as `engine.service` chooses; the Sun from `erfa_sun`). The
+  ground track, the stations' line of sight and the map's subpoints use
+  the full DCM (`Scene.body_dcm_FN`); the globe mesh still turns about
+  N's z by the angle of the frame's x axis. **Why:** SIM-12 (display
+  only, no owner decision needed): the Earth rotation angle about J2000's
+  pole was up to 21 km off in 2030; now within 0.005 deg of SPICE ITRF93.
+  Not the run's recorded `dcm_PN`: a run records it only for some
+  analyses, and the live view has none.

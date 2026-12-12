@@ -17,6 +17,50 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-12: angles, frames and the LTAN helper (audit 2026-12 HF-09, SIM-03, SIM-12; fix thread F8)
+
+**Mean elements: the angle range only (HF-09, owner decision).**
+`engine.service._mean_elements` now wraps the mean RAAN, argument of
+periapsis and true anomaly to [0, 2 pi), as the osculating elements;
+`clMeanOscMap` returned them unwrapped. No orbit changes.
+
+- Outputs affected: `{spacecraft}.orbit_elements_mean.raan`,
+  `.arg_periapsis` and `.true_anomaly` (series, CSV, reports of a Mission
+  Sequence, the mean-element point traces).
+- Before and after: template 22, mean RAAN −100.6° → 259.4° (osculating
+  259.4°); template 23, the report value
+  `smallsat-1.orbit_elements_mean.arg_periapsis` 15.693 rad → 3.127 rad
+  (15.693 − 4 pi).
+- Checked: `tests/test_osculating_elements.py::test_mean_element_angles_are_in_the_osculating_range`
+  (failed before). The golden baseline compares wrapping angles modulo
+  2 pi, so only the Mission Sequence report values of templates 08 and 23
+  differed; `scripts/update_golden_outputs.py --write` rewrote the stored
+  mean-angle numbers of 34 of the 47 files.
+
+**The LTAN helper (SIM-03, owner decision).**
+`engine.orbit_design.raan_for_ltan_deg` uses the mean Sun's right
+ascension in J2000 instead of the true Sun's of date. It writes the RAAN
+field only when the user presses **Compute RAAN for LTAN...**; no saved
+file changes, and the bundled templates keep their RAAN values (frozen
+in `scripts/_generate_templates.py`).
+
+- Before and after: 2030-01-01T00:00 UTC, 10:30 LTAN: 259.03° → 257.81°;
+  2030-11-03T00:00 UTC, 10:30: 195.69° → 199.40°.
+- Checked: against SPICE, the J2000 right ascension of ITRF93's
+  Greenwich meridian at 12:00 UTC on three dates in 2026, within 0.001°
+  (`tests/test_orbit_design.py`; the old helper was 3.9° off on
+  2026-02-11).
+
+**The ground map and the 3D View (SIM-12, display only).**
+`engine.scene3d` turns J2000 into the run's Earth-fixed frame
+(`operations.geometry.earth_dcm`) instead of by the Earth rotation angle
+about J2000's z, and takes the Sun from ERFA. No result file changes.
+
+- Before and after: 2026-02-11T00:00 UTC, r_N = (4000, 3000, 5000) km:
+  latitude 45.0000° → 45.1180°, longitude −103.8679° → −103.7815°
+  (SPICE ITRF93: 45.1179°, −103.7818°).
+- Checked: `tests/test_scene3d.py::test_the_ground_track_and_the_sun_are_in_the_runs_earth_fixed_frame`.
+
 ## 2026-12-11: the Run length of a run that stopped at its start (audit 2026-12 HF-01)
 
 **Only a run whose series have no sample changes: its Run length is now

@@ -143,7 +143,7 @@ def test_a_crashed_run_counts_as_not_met_and_is_shown_apart():
     assert result.upper_bound == pytest.approx(req.clopper_pearson_upper(3, 6, 0.9))
     assert result.verdict == ""  # no allowed probability: no verdict
     row = req.table_rows([result], several_spacecraft=False)[0]
-    assert row[:7] == ("R-ALT", "Lowest altitude", "at least 400 km", "6", "3", "2", "0")
+    assert row[:7] == ("R-ALT", "Lowest altitude above equatorial radius", "at least 400 km", "6", "3", "2", "0")
     assert row[-1] == "no allowed probability"
 
 
@@ -231,7 +231,7 @@ def test_the_outcomes_are_the_run_summarys_figures():
              re.findall(r'add\((?:sc|""), "(\w+)", "([^"]+)", "([^"]+)"', source)}
     for key, title, _value, _word in re.findall(r'\("(\w+_altitude)", "([^"]+)", (\w+), "(\w+)"\)', source):
         found[key] = (title, "km")  # the loop of orbit_figures: add(sc, key, label, "km", ...)
-    assert found.pop("altitude") == ("Altitude", "km")
+    assert found.pop("altitude") == ("Altitude above equatorial radius", "km")
     assert set(found) == set(MONTE_CARLO_OUTCOMES)
     for key, (title, unit) in found.items():
         assert MONTE_CARLO_OUTCOME_UNITS[key] == unit and MONTE_CARLO_OUTCOME_TITLES[key] == title, key

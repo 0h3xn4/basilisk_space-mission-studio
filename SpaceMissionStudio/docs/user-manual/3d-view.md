@@ -127,10 +127,13 @@ its results.
 
 - A spacecraft without an attitude in the run (a translation-only run)
   is drawn aligned with the inertial axes. The note tells so.
-- The rotation of the Earth and the positions of the Sun and the Moon
-  come from standard formulas. These are the Earth rotation angle, and
-  the solar and lunar positions of the Astronomical Almanac. They show where
-  things are, but they are not for measurements. The plots and the
+- The Earth turns as in the run's Earth-fixed frame (ITRF93 with the
+  Earth orientation files, IAU_EARTH without them), computed with ERFA,
+  and the Sun is ERFA's. The globe turns about the J2000 pole, about
+  0.17° from the Earth's pole in 2030; the ground track, the map and the
+  stations' line of sight use the full rotation. The Moon comes from the
+  low-precision formula of the Astronomical Almanac. The view shows
+  where things are, but it is not for measurements. The plots and the
   exports hold the numbers of the run.
 - After a run, the 3D View keeps up to 1,500 frames, spread over the
   run.

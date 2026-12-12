@@ -40,8 +40,8 @@ from _template_descriptions import DESCRIPTIONS  # noqa: E402 -- short, user-fac
 from spacemissionstudio.engine.facets import box_facets
 from spacemissionstudio.config import registry
 from spacemissionstudio.engine.orbit_design import (
+    DEFAULT_LTAN_HOUR,
     geostationary_elements_deg,
-    raan_for_ltan_deg,
     sun_synchronous_inclination_deg,
 )
 from spacemissionstudio.schema.scenario import (
@@ -160,6 +160,35 @@ _MTB_DEMO_RW_AXES = [
 # points). This is a pure import -- zero behavior change here.
 
 
+def _template_raan_for_ltan_deg(epoch_utc: str, ltan_hour: float = DEFAULT_LTAN_HOUR) -> float:
+    """The RAAN [deg] the bundled templates were built with: the true Sun's
+    right ascension of date (the Astronomical Almanac's low-precision
+    formula) + 15 deg/h * (LTAN - 12 h), rounded to 0.01 deg.
+
+    engine.orbit_design.raan_for_ltan_deg now uses the mean Sun in J2000
+    (audit 2026-12 SIM-03). The bundled templates keep their RAAN values,
+    so their results do not change: this frozen copy keeps a rerun of this
+    script from moving them. Their LTAN in mean solar time is a few minutes
+    off the nominal one (about 10:35 for "10:30" at 2030-01-01).
+    """
+    from datetime import datetime
+
+    from spacemissionstudio.schema.epochs import parse_epoch_utc
+
+    days_since_j2000 = (parse_epoch_utc(epoch_utc) - datetime(2000, 1, 1, 12, 0, 0)).total_seconds() / 86400.0
+    mean_longitude_deg = (280.460 + 0.9856474 * days_since_j2000) % 360.0
+    mean_anomaly_rad = math.radians((357.528 + 0.9856003 * days_since_j2000) % 360.0)
+    ecliptic_longitude_rad = math.radians((
+        mean_longitude_deg
+        + 1.915 * math.sin(mean_anomaly_rad)
+        + 0.020 * math.sin(2.0 * mean_anomaly_rad)
+    ) % 360.0)
+    obliquity_rad = math.radians(23.439 - 0.0000004 * days_since_j2000)
+    ra_deg = math.degrees(math.atan2(math.cos(obliquity_rad) * math.sin(ecliptic_longitude_rad),
+                                     math.cos(ecliptic_longitude_rad))) % 360.0
+    return round((ra_deg + 15.0 * (ltan_hour - 12.0)) % 360.0, 2)
+
+
 def _berlin_ground_station(**overrides) -> GroundStationConfig:
     """Berlin, Germany (city-center reference: Alexanderplatz, ~34 m
     above the WGS84 ellipsoid) -- the real user-requested baseline ground
@@ -204,7 +233,7 @@ def build_01_two_body_circular_orbit() -> Scenario:
                 name="sat-1",
                 orbit=OrbitIC(type="classical_elements", semi_major_axis_km=6778.0, eccentricity=0.0,
                                inclination_deg=sun_synchronous_inclination_deg(6778.0),
-                               raan_deg=raan_for_ltan_deg("2030-01-01T00:00:00"),
+                               raan_deg=_template_raan_for_ltan_deg("2030-01-01T00:00:00"),
                                arg_periapsis_deg=0.0, true_anomaly_deg=0.0),
                 dry_mass_kg=_LARGE_SMALLSAT_MASS_KG,
                 inertia_kg_m2=_box_inertia(_LARGE_SMALLSAT_MASS_KG, _LARGE_SMALLSAT_SIZE_M),
@@ -394,7 +423,7 @@ def build_05_formation_flying_phasing() -> Scenario:
                 # exactly this reason.
                 orbit=OrbitIC(type="classical_elements", semi_major_axis_km=6928.0, eccentricity=0.001,
                                inclination_deg=sun_synchronous_inclination_deg(6928.0, 0.001),
-                               raan_deg=raan_for_ltan_deg("2030-01-01T00:00:00"),
+                               raan_deg=_template_raan_for_ltan_deg("2030-01-01T00:00:00"),
                                arg_periapsis_deg=0.0, true_anomaly_deg=0.0),
                 dry_mass_kg=400.0,
                 inertia_kg_m2=_box_inertia(400.0, _SMALLSAT_SIZE_M),
@@ -465,7 +494,7 @@ def build_05_formation_flying_phasing() -> Scenario:
                 # transition, never passing the chief.
                 orbit=OrbitIC(type="classical_elements", semi_major_axis_km=6928.0, eccentricity=0.001,
                                inclination_deg=sun_synchronous_inclination_deg(6928.0, 0.001),
-                               raan_deg=raan_for_ltan_deg("2030-01-01T00:00:00"),
+                               raan_deg=_template_raan_for_ltan_deg("2030-01-01T00:00:00"),
                                arg_periapsis_deg=0.0, anomaly_type="mean", mean_anomaly_deg=0.413509),
                 dry_mass_kg=400.0,
                 inertia_kg_m2=_box_inertia(400.0, _SMALLSAT_SIZE_M),
@@ -536,7 +565,7 @@ def build_06_attitude_pointing_basic() -> Scenario:
                 name="sat-1",
                 orbit=OrbitIC(type="classical_elements", semi_major_axis_km=6928.0, eccentricity=0.0,
                                inclination_deg=sun_synchronous_inclination_deg(6928.0),
-                               raan_deg=raan_for_ltan_deg("2030-01-01T00:00:00"),
+                               raan_deg=_template_raan_for_ltan_deg("2030-01-01T00:00:00"),
                                arg_periapsis_deg=0.0, true_anomaly_deg=0.0),
                 dry_mass_kg=_SMALLSAT_MASS_KG,
                 inertia_kg_m2=_box_inertia(_SMALLSAT_MASS_KG, _SMALLSAT_SIZE_M),
@@ -574,7 +603,7 @@ def build_07_attitude_pointing_with_adcs_hardware() -> Scenario:
                 name="sat-1",
                 orbit=OrbitIC(type="classical_elements", semi_major_axis_km=6928.0, eccentricity=0.0,
                                inclination_deg=sun_synchronous_inclination_deg(6928.0),
-                               raan_deg=raan_for_ltan_deg("2030-01-01T00:00:00"),
+                               raan_deg=_template_raan_for_ltan_deg("2030-01-01T00:00:00"),
                                arg_periapsis_deg=0.0, true_anomaly_deg=0.0),
                 dry_mass_kg=_MICROSAT_MASS_KG,
                 inertia_kg_m2=_box_inertia(_MICROSAT_MASS_KG, _MICROSAT_SIZE_M),
@@ -632,7 +661,7 @@ def build_08_mission_sequence_orbit_raise() -> Scenario:
                 name="sat-1",
                 orbit=OrbitIC(type="classical_elements", semi_major_axis_km=6778.0, eccentricity=0.0,
                                inclination_deg=sun_synchronous_inclination_deg(6778.0),
-                               raan_deg=raan_for_ltan_deg("2030-01-01T00:00:00"),
+                               raan_deg=_template_raan_for_ltan_deg("2030-01-01T00:00:00"),
                                arg_periapsis_deg=0.0, true_anomaly_deg=0.0),
                 dry_mass_kg=_LARGE_SMALLSAT_MASS_KG,
                 inertia_kg_m2=_box_inertia(_LARGE_SMALLSAT_MASS_KG, _LARGE_SMALLSAT_SIZE_M),
@@ -668,7 +697,7 @@ def build_09_monte_carlo_dispersion_analysis() -> Scenario:
                 name="sat-1",
                 orbit=OrbitIC(type="classical_elements", semi_major_axis_km=6778.0, eccentricity=0.0,
                                inclination_deg=sun_synchronous_inclination_deg(6778.0),
-                               raan_deg=raan_for_ltan_deg("2030-01-01T00:00:00"),
+                               raan_deg=_template_raan_for_ltan_deg("2030-01-01T00:00:00"),
                                arg_periapsis_deg=0.0, true_anomaly_deg=0.0),
                 dry_mass_kg=_LARGE_SMALLSAT_MASS_KG,
                 inertia_kg_m2=_box_inertia(_LARGE_SMALLSAT_MASS_KG, _LARGE_SMALLSAT_SIZE_M),
@@ -703,7 +732,7 @@ def build_10_gravity_gradient_torque() -> Scenario:
                 name="sat-1",
                 orbit=OrbitIC(type="classical_elements", semi_major_axis_km=6778.0, eccentricity=0.0,
                                inclination_deg=sun_synchronous_inclination_deg(6778.0),
-                               raan_deg=raan_for_ltan_deg("2030-01-01T00:00:00"),
+                               raan_deg=_template_raan_for_ltan_deg("2030-01-01T00:00:00"),
                                arg_periapsis_deg=0.0, true_anomaly_deg=0.0),
                 # An elongated 1 x 1 x 2 m bus: the spread between Izz and
                 # Ixx/Iyy is what gravity gradient acts on.
@@ -766,7 +795,7 @@ def build_12_reaction_wheel_momentum_dumping() -> Scenario:
                 name="sat-1",
                 orbit=OrbitIC(type="classical_elements", semi_major_axis_km=6928.0, eccentricity=0.0,
                                inclination_deg=sun_synchronous_inclination_deg(6928.0),
-                               raan_deg=raan_for_ltan_deg("2030-01-01T00:00:00"),
+                               raan_deg=_template_raan_for_ltan_deg("2030-01-01T00:00:00"),
                                arg_periapsis_deg=0.0, true_anomaly_deg=0.0),
                 dry_mass_kg=_LARGE_SMALLSAT_MASS_KG,
                 inertia_kg_m2=_box_inertia(_LARGE_SMALLSAT_MASS_KG, _LARGE_SMALLSAT_SIZE_M),
@@ -917,7 +946,7 @@ def build_15_celestial_body_pointing() -> Scenario:
                 name="sat-1",
                 orbit=OrbitIC(type="classical_elements", semi_major_axis_km=6928.0, eccentricity=0.0,
                                inclination_deg=sun_synchronous_inclination_deg(6928.0),
-                               raan_deg=raan_for_ltan_deg("2030-01-01T00:00:00"),
+                               raan_deg=_template_raan_for_ltan_deg("2030-01-01T00:00:00"),
                                arg_periapsis_deg=0.0, true_anomaly_deg=0.0),
                 dry_mass_kg=_SMALLSAT_MASS_KG,
                 inertia_kg_m2=_box_inertia(_SMALLSAT_MASS_KG, _SMALLSAT_SIZE_M),
@@ -1051,7 +1080,7 @@ def build_18_leo_station_keeping() -> Scenario:
                 name="leo-sat-1",
                 orbit=OrbitIC(type="classical_elements", semi_major_axis_km=6778.0, eccentricity=0.0,
                                inclination_deg=sun_synchronous_inclination_deg(6778.0),
-                               raan_deg=raan_for_ltan_deg("2030-01-01T00:00:00"),
+                               raan_deg=_template_raan_for_ltan_deg("2030-01-01T00:00:00"),
                                arg_periapsis_deg=0.0, true_anomaly_deg=0.0),
                 dry_mass_kg=120.0,
                 inertia_kg_m2=_box_inertia(120.0, _MICROSAT_SIZE_M),
@@ -1120,7 +1149,7 @@ def build_19_sun_pointing_comms_link() -> Scenario:
                 name="leo-comms-1",
                 orbit=OrbitIC(type="classical_elements", semi_major_axis_km=6928.0, eccentricity=0.0,
                                inclination_deg=sun_synchronous_inclination_deg(6928.0),
-                               raan_deg=raan_for_ltan_deg(_COMMS_EPOCH_UTC),
+                               raan_deg=_template_raan_for_ltan_deg(_COMMS_EPOCH_UTC),
                                arg_periapsis_deg=0.0, true_anomaly_deg=0.0),
                 dry_mass_kg=_MICROSAT_MASS_KG,
                 inertia_kg_m2=_box_inertia(_MICROSAT_MASS_KG, _MICROSAT_SIZE_M),
@@ -1178,7 +1207,7 @@ def build_20_thermal_simulation() -> Scenario:
                 name="sat-1",
                 orbit=OrbitIC(type="classical_elements", semi_major_axis_km=6928.0, eccentricity=0.0,
                                inclination_deg=sun_synchronous_inclination_deg(6928.0),
-                               raan_deg=raan_for_ltan_deg("2030-01-01T00:00:00"),
+                               raan_deg=_template_raan_for_ltan_deg("2030-01-01T00:00:00"),
                                arg_periapsis_deg=0.0, true_anomaly_deg=0.0),
                 dry_mass_kg=_MICROSAT_MASS_KG,
                 inertia_kg_m2=_box_inertia(_MICROSAT_MASS_KG, _MICROSAT_SIZE_M),
@@ -1249,7 +1278,7 @@ def build_21_disturbance_torques() -> Scenario:
             name=name,
             orbit=OrbitIC(type="classical_elements", semi_major_axis_km=semi_major_axis_km, eccentricity=0.0,
                           inclination_deg=sun_synchronous_inclination_deg(semi_major_axis_km),
-                          raan_deg=raan_for_ltan_deg(epoch), arg_periapsis_deg=0.0, true_anomaly_deg=0.0),
+                          raan_deg=_template_raan_for_ltan_deg(epoch), arg_periapsis_deg=0.0, true_anomaly_deg=0.0),
             dry_mass_kg=_SMALLSAT_MASS_KG,
             inertia_kg_m2=_box_inertia(_SMALLSAT_MASS_KG, _SMALLSAT_SIZE_M),
             enable_drag=True, enable_srp=True,
@@ -1292,7 +1321,7 @@ def _starter_orbit(semi_major_axis_km: float = _STARTER_SMA_KM, epoch_utc: str =
     """A circular Sun-synchronous orbit (10:30 LTAN) of ``semi_major_axis_km``."""
     return OrbitIC(type="classical_elements", semi_major_axis_km=semi_major_axis_km, eccentricity=0.0,
                    inclination_deg=sun_synchronous_inclination_deg(semi_major_axis_km),
-                   raan_deg=raan_for_ltan_deg(epoch_utc), arg_periapsis_deg=0.0, true_anomaly_deg=0.0)
+                   raan_deg=_template_raan_for_ltan_deg(epoch_utc), arg_periapsis_deg=0.0, true_anomaly_deg=0.0)
 
 
 def build_22_starter_first_leo_satellite() -> Scenario:
@@ -1972,7 +2001,7 @@ def build_29_roe_formation_helix() -> Scenario:
         name="chief-1",
         orbit=OrbitIC(type="classical_elements", semi_major_axis_km=6928.0, eccentricity=0.001,  # [km], [-]
                       inclination_deg=sun_synchronous_inclination_deg(6928.0, 0.001),
-                      raan_deg=raan_for_ltan_deg(epoch_utc), arg_periapsis_deg=0.0, true_anomaly_deg=0.0),
+                      raan_deg=_template_raan_for_ltan_deg(epoch_utc), arg_periapsis_deg=0.0, true_anomaly_deg=0.0),
         dry_mass_kg=150.0,  # [kg]
         inertia_kg_m2=_box_inertia(150.0, _SMALLSAT_SIZE_M),
         enable_drag=True, drag_coeff=OPERATIONS_DRAG_COEFF, drag_area_m2=1.0,  # [m^2]
