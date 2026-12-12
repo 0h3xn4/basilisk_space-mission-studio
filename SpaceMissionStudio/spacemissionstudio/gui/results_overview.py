@@ -152,6 +152,11 @@ class MetricCard(QFrame):
         row.addWidget(self.unit, 0, Qt.AlignmentFlag.AlignBottom)
         row.addStretch(1)
         layout.addLayout(row)
+        # The figure's note, e.g. Contact time's timing resolution (audit 2026-12 SIM-05).
+        self.note = set_role(QLabel(figure.note), tone="secondary")
+        self.note.setWordWrap(True)
+        self.note.setVisible(bool(figure.note))
+        layout.addWidget(self.note)
         self.status = card_status(figure, limits)
         self.status_row = QWidget()
         status_layout = QHBoxLayout(self.status_row)

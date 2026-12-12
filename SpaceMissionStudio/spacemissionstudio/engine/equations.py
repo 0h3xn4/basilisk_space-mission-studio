@@ -270,8 +270,9 @@ _ENTRIES = (
     Equation("thermal.radiator_rejected", "Heat rejected by a radiator", "Q_r = Q_e - Q_a", "Q_r", "[W]", _TH,
              _THERMAL),
     # The run's events (engine.events).
-    Equation("events.span", "An event's start, end and duration", "T = t_end - t_start", "T", "[s]", _OWN,
-             _EVENTS),
+    Equation("events.span", "An event's start, end and duration",
+             "t_start = (t_before + t_first) / 2, t_end = (t_last + t_after) / 2; T = t_end - t_start", "T", "[s]",
+             _OWN, _EVENTS),
     Equation("events.max_elevation", "A pass's highest elevation", "el_max = max of el over the pass", "el_max",
              "[deg]", _OWN, _EVENTS),
     Equation("events.lowest_sunlight", "An eclipse's lowest sunlight", "f_min = min of f over the eclipse x 100",
