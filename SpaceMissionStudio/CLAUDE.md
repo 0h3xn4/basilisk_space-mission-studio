@@ -211,7 +211,12 @@ Do this up to 3 times, then stop and report. A job whose only failure is
 a crashed pytest-xdist worker ("worker 'gwN' crashed") gets one re-run
 (`gh api repos/0h3xn4/basilisk_space-mission-studio/actions/jobs/<job id>/rerun -X POST`),
 said once on the pull request; a second crash is a real failure (SRelD
-K-44). Never skip, quarantine or weaken a test.
+K-44). Before the re-run, read the job log's section "crash evidence
+(SRelD K-44)" (and, on Windows, "Native stacks from ...") and add one
+line to K-44 in `BACKLOG.md`: date, job id, test, exit code and Qt's
+fatal message or the top native frames. A re-run without that line hides
+the crash rate (audit 2026-12 CQ-01). Never skip, quarantine or weaken a
+test.
 
 ## Releases
 

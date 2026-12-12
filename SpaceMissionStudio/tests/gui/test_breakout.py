@@ -580,6 +580,7 @@ def test_budgets_in_its_own_window_counts_as_shown(window, qtbot):
 
 # -- timing -----------------------------------------------------------------------------------------------
 
+@pytest.mark.timing
 def test_detach_and_attach_take_under_50_ms_on_the_gui_thread(window, qtbot):
     """The view keeps its parent and becomes a window: no restyle of its
     widgets (a new parent took 50 to 70 ms for Budgets) and no file write
@@ -657,6 +658,7 @@ def _time_the_moves(window, view_ids: tuple, plain_rounds: int = 3, moves: bool 
     return took, shown
 
 
+@pytest.mark.timing
 def test_the_budgets_area_shows_in_place_in_under_50_ms(window, qtbot):
     """SRelD K-40: the Budgets area, hidden and shown again in place, takes
     under 50 ms of the GUI thread (the median of five; 8 to 11 ms on Linux

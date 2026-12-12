@@ -157,6 +157,38 @@ changes. The scenario file stays at schema version 9, so 2.24.0 and
   disturbance recorder, SPICE's data path, the gravity bodies' names and
   the record intervals. A slow test reports the share per template and
   keeps it at 100 %. No computed value changes.
+- **A crashed test process says why, for developers** (SRelD K-44,
+  audit 2026-12 CQ-01). When Qt ends a test process with a fatal error,
+  its message and every thread's Python stack are kept, and the test
+  run's summary prints each crashed worker's exit code, its last tests
+  and that file, so the CI log names the cause. On Windows, ProcDump
+  keeps a dump of a crashed test process and CI prints its native
+  stacks; the Windows job fails if a deliberate crash leaves no dump. A
+  nightly workflow runs the tests that crashed many times on Windows and
+  Linux (`--repeat N`). No app behaviour changes.
+- **Timing tests run alone in CI, for developers** (audit 2026-12
+  CQ-07). The tests that hold an action to a time limit carry the
+  marker `timing` and run in one process after the parallel suite, so
+  another test worker cannot hold the processor during a measurement.
+  The limits are unchanged.
+
+### Fixed
+
+- **Closing Run › Thermal while it draws, solves or runs a study no
+  longer ends the app** (SRelD K-44, audit 2026-12 CQ-01). The page's
+  worker threads were its Qt children: when the page was deleted while
+  one ran (a closed window, a theme switch that asked for new pictures
+  just before), Qt stopped the process with "QThread: Destroyed while
+  thread '' is still running". Seen on the Windows test runner. The
+  workers now run to their end on their own, and a result that comes
+  after the page is gone is dropped.
+- **Closing a window or dialog while it works in the background no longer
+  risks ending the app** (SRelD K-44, audit 2026-12 CQ-01). The same
+  fault as Run › Thermal's was in the run history, the FSW workbench's
+  export, the 3D View's scene builders, the data panel, the operations
+  editor's target reader, the IDM import dialog, the scenario explainer
+  and the startup download dialog. Their workers now run to their end on
+  their own too.
 
 ### Who should update
 

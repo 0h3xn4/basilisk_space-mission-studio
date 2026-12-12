@@ -104,7 +104,8 @@ from .theme import SPACE, TOKENS, current_theme, icon, mono_font, on_change, set
 from .theme.mission_view_style import mission_view_style
 from .theme.palettes import NO_TEMPERATURE_COLOUR, SPACE_COLOUR, TEMPERATURE_STOPS, temperature_rgb
 from .app_shell import ElidedLabel
-from .widgets import EmptyState
+from .widgets import EmptyState, connect_while_alive
+from .background_threads import start_detached
 
 _NO_VIEW = ("No 3D view yet", "Run a scenario to see it here in 3D.")  # the empty state without a run
 ASSETS = Path(__file__).resolve().parent / "assets" / "mission_view"
@@ -784,17 +785,16 @@ class MissionViewWidget(QWidget):
 
     def _build(self) -> None:
         scenario, result, base_dir = self._run
-        builder = SceneBuilder(scenario, result, base_dir, self)
+        builder = SceneBuilder(scenario, result, base_dir)  # no parent (K-44, background_threads.start_detached)
         builder.built.connect(self._on_built)
         builder.failed.connect(self._on_failed)
-        builder.finished.connect(lambda b=builder: self._builder_done(b))
+        connect_while_alive(builder.finished, self._builder_done, sender=builder)
         self._builder = builder
-        builder.start()
+        start_detached(builder)
 
     def _builder_done(self, builder) -> None:
         if self._builder is builder:
             self._builder = None
-        builder.deleteLater()
 
     def wait_for_worker(self) -> None:
         """Let a scene still being built finish (closing the window)."""
@@ -1126,16 +1126,15 @@ class MissionViewWidget(QWidget):
             return
         if self._temperatures is not None and self._temperatures[0]["case"] == case:
             return
-        builder = TemperatureFramesBuilder(self._temperature_number, self.scene, self.thermal, case, self)
+        builder = TemperatureFramesBuilder(self._temperature_number, self.scene, self.thermal, case)  # no parent
         builder.built.connect(self._on_temperatures_built)
         builder.failed.connect(self._on_temperatures_failed)
-        builder.finished.connect(lambda b=builder: self._temperature_builder_done(b))
+        connect_while_alive(builder.finished, self._temperature_builder_done, sender=builder)
         self._temperature_builders.add(builder)
-        builder.start()
+        start_detached(builder)
 
     def _temperature_builder_done(self, builder) -> None:
         self._temperature_builders.discard(builder)
-        builder.deleteLater()
 
     def _on_temperatures_built(self, number: int, table, text: str) -> None:
         if number != self._temperature_number:

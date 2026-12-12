@@ -455,6 +455,7 @@ def test_the_window_fits_1280_by_720_with_the_pointing_tab(window, restored_them
     assert (window.width(), window.height()) == (1280, 720)
 
 
+@pytest.mark.timing
 def test_the_page_shows_a_large_budget_in_steps_under_50_ms(window, qtbot):
     """Design rule 6: 12 requirements (every index, a line of sight) and 30
     contributors (six periodic, their relative share searched afresh each
@@ -543,6 +544,7 @@ def _run_with_errors(spacecraft: str, errors_arcsec):
     return result
 
 
+@pytest.mark.timing
 def test_the_errors_measured_from_the_last_run_stand_beside_the_budget(window, qtbot):
     """Before a run: the empty state says what records the error. After a
     run with errors 1 to 100 arcsec: one row per requirement with the
