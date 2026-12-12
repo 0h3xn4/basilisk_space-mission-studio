@@ -167,8 +167,36 @@ def expected_series_names(scenario: Scenario) -> list[str]:
                 names.append(f"{prefix}.link_margin_db")
                 if link_budget.needs_link_gate(sc):
                     names += [f"{prefix}.antenna_off_boresight", f"{prefix}.link_closed"]
+    for name in _burning_spacecraft(scenario.mission_sequence):
+        names += [f"{name}.impulsive_burn.{leaf}" for leaf in ("delta_v_N", "position_at_burn_N",
+                                                               "velocity_before_burn_N")]
     names += _model_analyses_series(scenario)
     return sorted(dict.fromkeys(names))
+
+
+def _burning_spacecraft(commands, propagated: bool = False) -> list[str]:
+    """The spacecraft of the Mission Sequence's enabled ``maneuver`` and
+    ``lambert_transfer`` commands that come after a ``propagate``: the run
+    records their burns (engine.service.record_impulsive_burn; a burn
+    before the record starts is not kept)."""
+    found = _walk_burns(commands, propagated)[0]
+    return list(dict.fromkeys(found))
+
+
+def _walk_burns(commands, propagated: bool) -> tuple[list[str], bool]:
+    found: list[str] = []
+    for command in commands or ():
+        if not getattr(command, "enabled", True):
+            continue
+        if command.kind == "propagate":
+            propagated = True
+        elif command.kind in ("maneuver", "lambert_transfer") and propagated:
+            name = (command.params or {}).get("spacecraft")
+            if name:
+                found.append(str(name))
+        inner, propagated = _walk_burns(getattr(command, "children", ()), propagated)
+        found += inner
+    return found, propagated
 
 
 def _model_analyses_series(scenario: Scenario) -> list[str]:
