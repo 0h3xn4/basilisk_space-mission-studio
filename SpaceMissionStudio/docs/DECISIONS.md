@@ -11163,6 +11163,51 @@ blocked there); the job log could.
   `plan_widget` and `main_window` are files of the open fix PRs #428 and
   #429 (audit Phase 2 F1, F2); they get the same change after those
   merge. Until then they are the remaining part of CQ-01.
+- **Decision K44-11 (the rest of CQ-01, after #428 and #429 merged,
+  2026-12-12): the workers of `results_overview` (`_SummaryWorker`),
+  `reentry_section`, `lifetime_widget`, `design_checks_widget`,
+  `budget_widget`, `plan_widget` and the main window's project jobs
+  (`ProjectJob`, File › Export Project... and Import Project...) have no
+  parent and start with `background_threads.start_detached`, as K44-10.
+  Their `deleteLater` calls are gone.** Two connections held the page in
+  a lambda and are now methods of the page: the re-entry section's
+  failure text (`_show_error`), and the Plan page's `done` (the page
+  keeps it and calls it from `_job_done`, so a result that comes after
+  the page is gone goes nowhere). The startup download's blocking
+  helper (`maybe_run_startup_fetch`) no longer gives its worker the
+  window as parent; it keeps the worker until `wait()`. **Why:** the
+  same fault as K44-9; with these, no worker of `gui/` is a widget's Qt
+  child (checked with a search of every `QThread` subclass and where it
+  is made). `tests/gui/test_detached_workers.py` holds each worker at a
+  gate, checks that it has no parent and is held by `start_detached`,
+  deletes the page and lets the worker end. Without the fix each test
+  fails at that check (an assertion, not a crashed test process). Not
+  changed: `RunWorker` and `MonteCarloWorker`, which had no parent
+  already and are held by the window (`_retire_worker`).
+- **Decision K44-12 (the restyle crash, found 2026-12-12): an
+  application style sheet is never set straight over another. The new
+  `theme.set_app_style_sheet(app, sheet)` clears the sheet first, as
+  `apply_theme` always did; `apply_theme` and every test fixture that
+  puts a sheet back (`restored_theme`, `app_look` and nine fixtures of
+  single test files) use it.** The crash: `restored_theme`'s teardown
+  died at `qapp.setStyleSheet(saved)` (Linux SIGSEGV, jobs 150607585347
+  and PR #435's 150706853104, `test_theme.py`'s style-sheet test;
+  Windows access violation, job 150002098969, `test_json_view.py`).
+  The native frames (PySide6 6.11.2, `libQt6Widgets.so.6` +0x276667,
+  the same on CI and locally) are Qt's `updateObjects` under
+  `QStyleSheetStyle::repolish`: when a sheet replaces another, Qt
+  re-polishes every object in its style-rule cache, and that cache still
+  held widgets that a theme switch had replaced and that the fixture's
+  deferred-delete flush had just deleted. It happens only when the sheet
+  before the test was not empty (an earlier test in the same process
+  left one set), so a single test file never showed it. Reproduced every
+  time: a sheet set, the main window made, `apply_theme`, deferred
+  deletes, then the old sheet set straight back. An empty sheet first
+  makes Qt drop the cache without reading it. **Why:** the app itself
+  never swapped sheets directly (`apply_theme` cleared first), so no
+  user path crashed; the helper keeps the rule in one place. The new
+  `tests/gui/test_style_sheet_swap.py` runs those steps in a child
+  process; with a direct `setStyleSheet` the child crashes.
 
 ## Run state and runs whose results are not valid (audit 2026-12, fix thread F1, 2026-12-11)
 

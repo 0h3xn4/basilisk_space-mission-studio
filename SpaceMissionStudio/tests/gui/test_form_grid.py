@@ -82,7 +82,8 @@ def _made_shared_window(qapp):
     window.deleteLater()
     QApplication.processEvents()
     state.select("light")
-    qapp.setStyleSheet(saved[2])
+    from spacemissionstudio.gui.theme import set_app_style_sheet  # never one sheet straight over another (K-44)
+    set_app_style_sheet(qapp, saved[2])
     qapp.setPalette(saved[1])
     qapp.setFont(saved[0])
 
