@@ -22,9 +22,9 @@ model page** shows them (slice TR-R1a-11).
 
 The help links to pages of the repository that are not bundled (the
 how-to guides, troubleshooting, the reference). ``help/page_map.json``
-says where each of them is in the PDF editions the installers carry
+says where each linked page is in the PDF editions the installers carry
 (``scripts/build_pdf_docs.py``): the PDF, its chapter or annex and the
-titles of its sections, so the help window can open the PDF and name
+titles of the sections the links name, so the help window can open the PDF and name
 the place (audit 2026-12, BLD-03). A page in no PDF gets its address on
 GitHub, as in the PDFs.
 
@@ -32,7 +32,7 @@ GitHub, as in the PDFs.
 the copy in ``spacemissionstudio/help/`` is package data.
 ``tests/gui/test_help.py`` and ``tests/gui/test_help_links.py`` fail when
 the copy or the map is out of date: run this script after editing the
-manual, a model page, a page of a PDF edition or the list of PDFs.
+manual, a model page, a page the help links to or the list of PDFs.
 
 Usage::
 
@@ -41,6 +41,7 @@ Usage::
 
 import importlib.util
 import json
+import posixpath
 import re
 import shutil
 import sys
@@ -98,15 +99,48 @@ def sections(markdown: str) -> dict:
     return found
 
 
+LINK = re.compile(r"(?<!!)\[[^\]]*\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
+
+
+def help_links() -> dict:
+    """The files that the bundled help links to and that are not bundled, relative to the
+    SpaceMissionStudio folder, each with the anchors its links name. A link
+    is taken from where its page lives in the repository (the manual and
+    ``docs/models/``), as ``gui.help_dialog.link_target`` does."""
+    targets: dict = {}
+    for page in [MANUAL, *sorted(MODELS.glob("*.md"))]:
+        source = page.relative_to(TOOL).as_posix()
+        fenced = False
+        for line in page.read_text(encoding="utf-8").splitlines():
+            if FENCE.match(line):
+                fenced = not fenced
+            if fenced:
+                continue
+            for link in LINK.findall(re.sub(r"`[^`]*`", "", line)):
+                path, _, fragment = link.partition("#")
+                if not path or re.match(r"^[a-z]+:", link):
+                    continue
+                target = posixpath.normpath(posixpath.join(posixpath.dirname(source), path))
+                if target == MANUAL.name or posixpath.dirname(target) == "docs/models":
+                    continue  # bundled: the window opens it
+                anchors = targets.setdefault(target, set())
+                if fragment:
+                    anchors.add(fragment)
+    return targets
+
+
 def page_map() -> dict:
-    """Where each page of the PDF editions is: its PDF, the document's
-    title, its chapter or annex ("" for a PDF of one page) and its
-    sections; the address of the repository's files on GitHub and the
-    folder of SpaceMissionStudio in the repository."""
+    """Where each page that the help links to is in the PDF editions: its
+    PDF, the document's title, its chapter or annex ("" for a PDF of one
+    page) and the titles of the sections the links name; the address of
+    the repository's files on GitHub and the folder of SpaceMissionStudio
+    in the repository. Only the linked pages and sections, so an edit
+    elsewhere in the documents leaves the map as it is."""
     build = _build_pdf_docs()
+    linked = help_links()
     pages = {}
     for document in build.DOCUMENTS.values():
-        title = document.title or build.read_source(TOOL / document.sources[0]).title
+        title = ""
         parts, number = [], 0
         if document.source:
             parts.append((document.source, ""))
@@ -117,9 +151,13 @@ def page_map() -> dict:
                           else f"the part “{name}” before chapter {number + 1}"))
         parts += [(annex.source, f"Annex {annex.letter}, {annex.title}") for annex in document.annexes]
         for source, part in parts:
-            text = build.printable((TOOL / source).read_text(encoding="utf-8"))
-            pages.setdefault(source, {"pdf": document.output_name, "document": title, "part": part,
-                                      "sections": sections(text)})
+            if source not in linked or source in pages:
+                continue
+            title = title or document.title or build.read_source(TOOL / document.sources[0]).title
+            found = sections(build.printable((TOOL / source).read_text(encoding="utf-8")))
+            pages[source] = {"pdf": document.output_name, "document": title, "part": part,
+                             "sections": {anchor: found[anchor] for anchor in sorted(linked[source])
+                                          if anchor in found}}
     return {"online": build.GITHUB_BLOB, "folder": TOOL.relative_to(build.REPO).as_posix(),
             "pages": dict(sorted(pages.items()))}
 
@@ -141,7 +179,7 @@ def main() -> int:
     mapped = page_map()
     PAGE_MAP.write_text(json.dumps(mapped, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"copied {MANUAL.name}, {len(manual_images(text))} image(s) and {len(pages)} model page(s) to {HELP}; "
-          f"mapped {len(mapped['pages'])} page(s) of the PDF editions in {PAGE_MAP.name}")
+          f"mapped the {len(mapped['pages'])} linked page(s) of the PDF editions in {PAGE_MAP.name}")
     return 0
 
 

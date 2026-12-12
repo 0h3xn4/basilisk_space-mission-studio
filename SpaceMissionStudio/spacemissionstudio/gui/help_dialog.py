@@ -167,9 +167,8 @@ class LinkTarget:
         words = f"the {self.pdf['document']} ({self.pdf['pdf']})"
         if self.pdf.get("part"):
             words += f", {self.pdf['part']}"
-        sections = self.pdf.get("sections", {})
-        section = sections.get(self.fragment)
-        if section and self.fragment != next(iter(sections)):  # the first: the page's title, named already
+        section = self.pdf.get("sections", {}).get(self.fragment)
+        if section and not self.pdf.get("part", "").endswith(section):  # not the chapter's own title again
             words += f", section “{section}”"
         return words
 

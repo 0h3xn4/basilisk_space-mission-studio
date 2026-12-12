@@ -11072,14 +11072,17 @@ section, and open the PDF; a test that every link of the help resolves
   link it), shown and not opened (the app works offline). **Why:** the
   model pages are bundled one folder down from `docs/models/`, so a
   link such as `../../USER_MANUAL.md` missed the bundled manual.
-- **Decision HLP-2: `help/page_map.json` holds where each page of a PDF
-  edition is.** `scripts/sync_help.py` writes it from
-  `scripts/build_pdf_docs.py` (the PDF, the document's title, the
-  chapter number and title or the annex, and the title of each section
-  by its GitHub anchor) and from the Markdown sources. The wheel carries
-  it (about 150 KB). **Why:** the installed app has neither the sources
-  nor the build script; one list of PDFs stays in one place, and a test
-  fails when the map is out of date.
+- **Decision HLP-2: `help/page_map.json` holds where each linked page
+  is in the PDF editions.** `scripts/sync_help.py` writes it from
+  `scripts/build_pdf_docs.py` and the Markdown sources: for each page
+  that the help links to and that is not bundled, the PDF, the
+  document's title, the chapter number and title or the annex, and the
+  titles of the sections that the links name (by GitHub anchor). The
+  wheel carries it (about 11 KB). **Why:** the installed app has neither
+  the sources nor the build script; one list of PDFs stays in one place.
+  Only linked pages and sections go in, so an edit elsewhere in the
+  documents (a new test case in the SUITP annex, a heading of the SRS)
+  leaves the map as it is; a test fails when the map is out of date.
 - **Decision HLP-3: open the PDF, name the place, no page numbers or
   jump.** Where `pdf_documents.installed_folder` finds the PDFs, the
   link opens the PDF with the system's viewer, and the note under the
