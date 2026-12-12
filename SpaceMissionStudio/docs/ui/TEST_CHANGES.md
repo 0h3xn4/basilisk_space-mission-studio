@@ -3642,3 +3642,15 @@ error of `validate` (exit status 5, the new test
 `test_validate_fails_an_initial_state_that_cannot_be_flown`), so the
 test shows a WARNING with status 0 with a perigee that re-enters within
 an orbit instead.
+
+## The last pages' workers detached (audit 2026-12 CQ-01, decision K44-11, 2026-12-12)
+
+No existing test changed. Added: `tests/gui/test_detached_workers.py`,
+ten tests. Seven hold a worker of Results › Overview, the re-entry
+section, End of Life, Design Checks, Budgets, Plan or the main window's
+project export at a gate (`monkeypatch` of the worker's `run`, or a
+Plan job that waits), check that the worker has no parent and is held
+by `background_threads.start_detached`, delete the page and let the
+worker end. Three check that the live page still gets its result
+(Results › Overview's figures, the re-entry section's failure text,
+the Plan page's `done`).

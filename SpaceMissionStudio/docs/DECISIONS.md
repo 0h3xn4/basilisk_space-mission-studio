@@ -11163,6 +11163,27 @@ blocked there); the job log could.
   `plan_widget` and `main_window` are files of the open fix PRs #428 and
   #429 (audit Phase 2 F1, F2); they get the same change after those
   merge. Until then they are the remaining part of CQ-01.
+- **Decision K44-11 (the rest of CQ-01, after #428 and #429 merged,
+  2026-12-12): the workers of `results_overview` (`_SummaryWorker`),
+  `reentry_section`, `lifetime_widget`, `design_checks_widget`,
+  `budget_widget`, `plan_widget` and the main window's project jobs
+  (`ProjectJob`, File › Export Project... and Import Project...) have no
+  parent and start with `background_threads.start_detached`, as K44-10.
+  Their `deleteLater` calls are gone.** Two connections held the page in
+  a lambda and are now methods of the page: the re-entry section's
+  failure text (`_show_error`), and the Plan page's `done` (the page
+  keeps it and calls it from `_job_done`, so a result that comes after
+  the page is gone goes nowhere). The startup download's blocking
+  helper (`maybe_run_startup_fetch`) no longer gives its worker the
+  window as parent; it keeps the worker until `wait()`. **Why:** the
+  same fault as K44-9; with these, no worker of `gui/` is a widget's Qt
+  child (checked with a search of every `QThread` subclass and where it
+  is made). `tests/gui/test_detached_workers.py` holds each worker at a
+  gate, checks that it has no parent and is held by `start_detached`,
+  deletes the page and lets the worker end. Without the fix each test
+  fails at that check (an assertion, not a crashed test process). Not
+  changed: `RunWorker` and `MonteCarloWorker`, which had no parent
+  already and are held by the window (`_retire_worker`).
 
 ## Run state and runs whose results are not valid (audit 2026-12, fix thread F1, 2026-12-11)
 
