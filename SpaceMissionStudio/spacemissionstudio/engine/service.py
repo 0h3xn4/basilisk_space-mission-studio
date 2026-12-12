@@ -1019,6 +1019,22 @@ class _SpacecraftHandle:
     density_recorder: object | None = None  # the drag's density, for the atomic oxygen (model analyses)
 
 
+def state_sample_times(times_ns, step_ns: int) -> tuple[np.ndarray, np.ndarray]:
+    """``(t [s], kept)`` for the samples of a module that runs before the
+    spacecraft in the dynamics task: at tick t it reads the state the
+    spacecraft wrote at the previous tick, t - step, so each sample is
+    stamped one step earlier (audit 2026-12 SIM-06). The sample of the first
+    tick (t = 0) read the initial state, which the spacecraft writes when it
+    is reset, so it stays at 0; when the next sample then also falls on 0
+    (recording every step), the first is dropped: both came from the initial
+    state. ``kept`` selects the rows kept."""
+    times_ns = np.asarray(times_ns, dtype=np.int64).reshape(-1)
+    shifted = np.where(times_ns > 0, times_ns - int(step_ns), times_ns)
+    kept = np.ones(times_ns.size, dtype=bool)
+    kept[:-1] = shifted[:-1] < shifted[1:]
+    return shifted[kept] * 1e-9, kept
+
+
 class SimulationService:
     """One instance per run -- create a fresh :class:`SimulationService`
     for each :class:`Scenario` you execute rather than reusing one across
@@ -1138,6 +1154,12 @@ class SimulationService:
         # The Mission Sequence's impulsive burns (record_impulsive_burn): spacecraft -> [(t [s], r [m],
         # v before [m/s], delta-V [m/s])], recorded as the {sc}.impulsive_burn.* series (audit 2026-12 SIM-04).
         self._impulsive_burns: dict[str, list[tuple[float, np.ndarray, np.ndarray, np.ndarray]]] = {}
+
+    def _state_times(self, times_ns) -> tuple[np.ndarray, np.ndarray]:
+        """``(t [s], kept)`` of a recorder of a module that runs before the
+        spacecraft in the dynamics task (the eclipse, the solar panels, the
+        battery's power): :func:`state_sample_times` with this run's step."""
+        return state_sample_times(times_ns, macros.sec2nano(self.scenario.sim_settings.dynamics_task_rate_s))
 
     def record_impulsive_burn(self, spacecraft: str, r_m, v_before_m_s, delta_v_m_s) -> None:
         """Keeps an impulsive burn that ``engine.mission_engine`` applied now:
@@ -3273,9 +3295,11 @@ class SimulationService:
                 # 1 in full Sun, 0 in umbra; the older field name on builds without
                 # illuminationFactor (see orbit_maintenance._eclipse_illumination_fraction)
                 sunlight = getattr(recorder, "illuminationFactor", None)
-                result.add(TimeSeries(f"{name}.eclipse.illumination_factor", recorder.times() * macros.NANO2SEC,
-                                       ("illumination_factor",),
-                                       recorder.shadowFactor if sunlight is None else sunlight, units="-"))
+                # The eclipse runs before the spacecraft: stamped with the time of the state it read (SIM-06).
+                eclipse_t_s, kept = self._state_times(recorder.times())
+                result.add(TimeSeries(f"{name}.eclipse.illumination_factor", eclipse_t_s, ("illumination_factor",),
+                                       np.asarray(recorder.shadowFactor if sunlight is None else sunlight,
+                                                  dtype=float).reshape(-1)[kept], units="-"))
 
             if handle.density_recorder is not None:
                 result.add(TimeSeries(f"{name}.atmosphere.density", handle.density_recorder.times() * macros.NANO2SEC,
@@ -3291,8 +3315,12 @@ class SimulationService:
                 battery_t_s = handle.battery_recorder.times() * macros.NANO2SEC
                 result.add(TimeSeries(f"{name}.battery_charge", battery_t_s, ("charge",),
                                        np.asarray(handle.battery_recorder.storageLevel) / 3600.0, units="W*hr"))
-                result.add(TimeSeries(f"{name}.battery_net_power", battery_t_s, ("net_power",),
-                                       handle.battery_recorder.currentNetPower, units="W"))
+                # The net power is the panels' and loads' of the state the panels read, one step earlier (SIM-06);
+                # the charge integrates it up to the tick, so it keeps the tick's time.
+                power_t_s, kept = self._state_times(handle.battery_recorder.times())
+                result.add(TimeSeries(f"{name}.battery_net_power", power_t_s, ("net_power",),
+                                       np.asarray(handle.battery_recorder.currentNetPower, dtype=float).reshape(-1)[kept],
+                                       units="W"))
 
             if handle.station_keeping_controller is not None:
                 controller = handle.station_keeping_controller
@@ -3397,9 +3425,10 @@ class SimulationService:
                                            np.asarray(recorder.theta, dtype=float), units="rad"))
                     result.add(TimeSeries(f"{prefix}.deflection_rate", array_t_s, ("deflection_rate",),
                                            np.asarray(recorder.thetaDot, dtype=float), units="rad/s"))
-                    if power_recorder is not None:
-                        result.add(TimeSeries(f"{prefix}.power", power_recorder.times() * macros.NANO2SEC,
-                                               ("power",), np.asarray(power_recorder.netPower, dtype=float),
+                    if power_recorder is not None:  # the panel runs before the spacecraft (SIM-06)
+                        power_t_s, kept = self._state_times(power_recorder.times())
+                        result.add(TimeSeries(f"{prefix}.power", power_t_s, ("power",),
+                                               np.asarray(power_recorder.netPower, dtype=float).reshape(-1)[kept],
                                                units="W"))
 
             if handle.link_gate is not None:

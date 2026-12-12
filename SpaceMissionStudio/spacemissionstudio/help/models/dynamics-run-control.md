@@ -125,6 +125,15 @@ equatorial radius. The umbra and the penumbra are conical, and a partial
 shadow is the overlap with the Sun's disk (Basilisk's eclipse module,
 `src/simulation/environment/eclipse`).
 
+**Time of the sunlight series:** the eclipse module runs before the
+spacecraft in each step. So at a step it reads the spacecraft's state of
+the step before. The run stamps `<spacecraft>.eclipse.illumination_factor`
+with the time of that state, one step earlier than the step that
+computed it. So the sunlight at a time is that of the position recorded
+at that time, and an eclipse starts and ends with the position. The
+series ends one step before the end of the run. The forces, the solar
+radiation pressure and the power use the same sunlight as before.
+
 **Assumptions and limits of every tracked body:**
 
 - Two bodies that shade the Sun at the same time are combined as

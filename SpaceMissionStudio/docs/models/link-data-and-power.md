@@ -209,6 +209,12 @@ the degradation of the panels, which is off by default (below).
   - the comms power while the spacecraft points at a station.
 - **Battery** (`simpleBattery`): it integrates the net power at each step
   and holds the charge between 0 and its capacity.
+- **Time of the power series:** the panels run before the spacecraft in
+  each step. So they read its state, and its sunlight, of the step before.
+  The run stamps `<spacecraft>.battery_net_power` and
+  `<spacecraft>.solar_array.<array>.power` with the time of that state,
+  one step earlier. `<spacecraft>.battery_charge` keeps the step's time:
+  it is the charge after the battery added that power over the step.
 
 Flexible solar arrays can feed the same battery from their own cells.
 

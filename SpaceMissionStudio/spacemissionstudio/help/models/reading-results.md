@@ -120,7 +120,7 @@ lineage. A plot's **How was this series made?** button shows it.
 
 An event is a contiguous set of samples in which a recorded series says
 that the event is on. It starts midway between the last sample where it
-is off and the first where it is on, and ends midway between the last
+is off and the first where it is on. It ends midway between the last
 sample where it is on and the next where it is off. At an end of the
 record it starts or ends on that end's sample. So a duration is not short
 by a sample, and an event seen in one sample lasts one recording interval,
@@ -291,8 +291,8 @@ Each rule is a named parameter, `results.<name>`.
 
 ## Assumptions
 
-- A figure is only as fine as the recording interval of the run: a pass
-  or an eclipse starts and ends midway between two recorded samples, so
+- A figure is only as fine as the recording interval of the run. A pass
+  or an eclipse starts and ends midway between two recorded samples. So
   each edge is within half an interval of the truth.
 - The battery limit is a reading of the result, not a constraint on the
   simulation: Basilisk's battery still runs down to 0.

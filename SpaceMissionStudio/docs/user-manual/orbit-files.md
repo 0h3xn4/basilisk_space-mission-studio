@@ -61,8 +61,8 @@ GMAT.
 
 Each impulsive burn of a Mission Sequence (`maneuver`,
 `lambert_transfer`) starts a new segment of the OEM. The segment before
-the burn ends with the state just before it, and the next one starts
-with the state just after it, at the same epoch. So a tool that reads
+the burn ends with the state before it. The next one starts with the
+state after it, at the same epoch. So a tool that reads
 the file never interpolates across a burn, as CCSDS 502.0-B-3 asks. Every
 Nth state counts within each segment, and each segment keeps its first
 and last state. The run records each burn as the series
