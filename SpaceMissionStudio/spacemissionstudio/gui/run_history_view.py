@@ -37,6 +37,7 @@ from PySide6.QtGui import QColor, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (QAbstractItemView, QFrame, QHBoxLayout, QHeaderView, QLabel, QPushButton,
                                QTableView, QVBoxLayout, QWidget)
 
+from ..engine.findings import results_affected
 from .theme import TOKENS, icon, mono_font, set_role
 from .widgets import EmptyState, set_table_look, show_window
 
@@ -50,6 +51,8 @@ _STATUS = {
     "cancelled": ("Cancelled", "circle-minus", "status.standby.text"),
     "failed": ("Failed", "circle-x", "status.critical.text"),
     "partial": ("Done, some failed", "triangle-alert", "status.caution.text"),
+    # A finding makes its results invalid or partial (audit 2026-12 HF-01: engine.findings.results_affected).
+    "problems": ("Done with problems", "circle-alert", "status.serious.text"),
 }
 
 
@@ -112,7 +115,10 @@ def run_entry(record, saved: str, mode: str = "", seconds: float | None = None) 
     finished = record.finished.astimezone(UTC)  # naive: local time, as the run store writes it
     if seconds is None and started is not None:
         seconds = (finished - started).total_seconds()
-    return HistoryEntry(status="cancelled" if record.cancelled else "done",
+    warnings = (result.warnings if result is not None
+                else record.saved.warnings if record.saved is not None else [])
+    status = "cancelled" if record.cancelled else "problems" if results_affected(warnings) else "done"
+    return HistoryEntry(status=status,
                         scenario=str(record.scenario.get("name", "")), number=record.number, mode=mode,
                         started_utc=utc_text(started), duration_s=seconds, saved=saved, provenance=provenance,
                         record=record, order=finished.timestamp())

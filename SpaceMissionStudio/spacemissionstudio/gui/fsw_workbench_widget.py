@@ -49,6 +49,7 @@ from .run_worker import failure_text
 from .sil_comparison_widget import SilComparisonWidget
 from .theme import set_role
 from .widgets import set_off_reason
+from .background_threads import start_detached
 
 _STATE_BADGES = {
     "current": ("Up to date", SUCCESS),
@@ -295,10 +296,10 @@ class FlightSoftwareWidget(QWidget):
         self._busy = name
         self._export_scenario = self._scenario  # the record goes here if the editor is mid-edit when it ends
         self._refresh()
-        self._worker = _ExportWorker(self._scenario, name, folder, overwrite, self)
+        self._worker = _ExportWorker(self._scenario, name, folder, overwrite)  # no parent (K-44)
         self._worker.finished_ok.connect(self._on_export_done)
         self._worker.failed.connect(self._on_export_failed)
-        self._worker.start()
+        start_detached(self._worker)
 
     def _on_export_done(self, result, record) -> None:
         from ..fsw_export.records import with_record

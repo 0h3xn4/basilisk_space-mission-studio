@@ -64,6 +64,7 @@ from .badges import StatusBadge
 from .data_table import DataTable, Row
 from .feedback import report
 from .svg_plot import SvgPlotView, render_image, render_size
+from .background_threads import start_detached
 from .theme import FIELD_WIDTH, ROW_HEIGHT, SPACE, current_theme, on_change, set_role
 from .theme.svg_plot_style import svg_plot_style
 from .value_sheet import NoteList, ValueSheet, ValueTable
@@ -303,6 +304,12 @@ def _page() -> tuple[QWidget, QVBoxLayout]:
     return page, layout
 
 
+# The page's workers have no parent and run to their end on their own
+# (background_threads.start_detached): a page deleted while its worker ran
+# destroyed the running QThread, and Qt ended the process (SRelD K-44,
+# Windows CI 2026-12-11, audit 2026-12 CQ-01).
+
+
 class _ThermalWorker(QThread):
     progress = Signal(str)
     finished_ok = Signal(object)  # thermal.analysis.ThermalAnalysis
@@ -396,6 +403,7 @@ class ThermalWidget(QWidget):
         self.analysis = None
         self._worker: _ThermalWorker | None = None
         self._study_worker: _StudyWorker | None = None
+        self._study_result = None  # what a study's result goes to (set by _study)
         self._plot_worker: _PlotRenderer | None = None
         self._plot_number = 0  # the newest plot request; an older picture is dropped
         self._plot_pending = False  # a request came while the worker was busy
@@ -936,15 +944,18 @@ class ThermalWidget(QWidget):
         name = self.spacecraft_combo.currentText()
         if self._worker is not None or self._result is None or not name:
             return
-        self._worker = _ThermalWorker(self._scenario, self._result, name, self._base_dir, self.size_check.isChecked(),
-                                      self)
-        self._worker.progress.connect(lambda text: self.status_label.setText(text.capitalize() + "..."))
-        self._worker.finished_ok.connect(self.show_analysis)
-        self._worker.failed.connect(self._failed)
-        self._worker.finished.connect(self._worker_done)
+        self._worker = worker = _ThermalWorker(self._scenario, self._result, name, self._base_dir,
+                                               self.size_check.isChecked())
+        connect_while_alive(worker.progress, self._on_progress)
+        connect_while_alive(worker.finished_ok, self.show_analysis)
+        connect_while_alive(worker.failed, self._failed)
+        connect_while_alive(worker.finished, self._worker_done)
         set_off_reason(self.solve_button, False, "Off: the cases are being solved.")
         self.status_label.setText("Building the fluxes on every facet...")
-        self._worker.start()
+        start_detached(worker)
+
+    def _on_progress(self, text: str) -> None:
+        self.status_label.setText(text.capitalize() + "...")
 
     def wait_for_worker(self, timeout_ms: int = 300000) -> None:
         for worker in (self._worker, self._study_worker, self._plot_worker):
@@ -959,11 +970,18 @@ class ThermalWidget(QWidget):
         self.study_label.setText(text)
         for button in (self.sweep_button, self.sensitivity_button, self.monte_carlo_button):
             set_off_reason(button, False, "Off: a study is running. It ends by itself.")
-        self._study_worker = _StudyWorker(job, self)
-        self._study_worker.finished_ok.connect(done)
-        self._study_worker.failed.connect(lambda message: self.study_label.setText(message))
-        self._study_worker.finished.connect(self._study_done)
-        self._study_worker.start()
+        self._study_worker = worker = _StudyWorker(job)
+        self._study_result = done
+        connect_while_alive(worker.finished_ok, self._on_study_result)
+        connect_while_alive(worker.failed, self._on_study_failed)
+        connect_while_alive(worker.finished, self._study_done)
+        start_detached(worker)
+
+    def _on_study_result(self, found) -> None:
+        self._study_result(found)
+
+    def _on_study_failed(self, message: str) -> None:
+        self.study_label.setText(message)
 
     def _study_done(self) -> None:
         self._study_worker = None
@@ -1225,17 +1243,16 @@ class ThermalWidget(QWidget):
             return
         sizes = {"temperature": self.temperature_plot.size(), "flow": self.flow_plot.size()}
         worker = _PlotRenderer(self._plot_number, case, self._node(case), sizes, self.devicePixelRatioF(),
-                               current_theme(), self, time_unit="s" if units.plot_units() == "recorded" else "h")
-        worker.rendered.connect(self._on_rendered)
-        worker.failed.connect(self._on_render_failed)
-        worker.finished.connect(lambda w=worker: self._plot_done(w))
+                               current_theme(), time_unit="s" if units.plot_units() == "recorded" else "h")
+        connect_while_alive(worker.rendered, self._on_rendered)
+        connect_while_alive(worker.failed, self._on_render_failed)
+        connect_while_alive(worker.finished, self._plot_done, sender=worker)
         self._plot_worker = worker
-        worker.start()
+        start_detached(worker)
 
     def _plot_done(self, worker) -> None:
         if self._plot_worker is worker:
             self._plot_worker = None
-        worker.deleteLater()
         if self._plot_pending:
             self._plot_pending = False
             self._request_plots()

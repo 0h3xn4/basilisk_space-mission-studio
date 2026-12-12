@@ -11054,6 +11054,193 @@ FIL-02 to FIL-43 are in `BACKLOG.md`. The work starts after release R2.
   for the user, one model page for the method; the records that list
   features and checks say what R2 added.
 
+## Crashed test workers name their cause; timing tests run alone (SRelD K-44, audit 2026-12 CQ-01 and CQ-07, 2026-12-11)
+
+The Windows CI job still lost a test worker now and then with no trace
+(audit 2026-12 CQ-01; last on #424, job 149906063102, in
+`test_thermal_views.py::test_the_page_is_tabs_that_fit_1280_by_720[dark]`).
+Both Linux crashes of K-44 with a native stack were Qt fatal errors
+("QThread: Destroyed while thread '' is still running", see "The
+calculation report's worker" above). On Windows, Qt ends a process on a
+fatal error with `__fastfail(FAST_FAIL_FATAL_APP_EXIT)` (exit code
+0xC0000409; Qt's `qAbort`). No exception handler sees a fail-fast, so
+faulthandler writes nothing, and on the hosted runner Windows Error
+Reporting keeps no dump (decision K44-3, which saw the same with a
+deliberate fail-fast). Qt's message goes to standard error, which
+pytest captures and loses with the process. That is what every Windows
+crash of K-44 showed: nothing. The uploaded evidence files also could
+not be read where the crashes were studied (the artifact host is
+blocked there); the job log could.
+
+- **Decision K44-4: each pytest process with `SMS_CRASH_EVIDENCE_DIR`
+  installs a Qt message handler once; a fatal message is written to the
+  process's faulthandler file with every thread's Python stack before
+  Qt ends the process.** Other messages go on to the handler before it,
+  or to standard error as Qt's own handler writes them. The handler is
+  removed at exit (`atexit`), before the interpreter is finalized.
+  **Why:** the message names the cause (which object, which thread).
+  One install per process, not one per test: pytest-qt's per-test
+  handler swap crashed workers in October (`--no-qt-log`).
+- **Decision K44-5: the xdist controller prints a section "crash
+  evidence (SRelD K-44)" at the end of the run: each worker that went
+  down, its exit code and what it means, its last tests and its
+  faulthandler file.** **Why:** the job log is always readable; the
+  artifact is not.
+- **Decision K44-6: on Windows each pytest process attaches Sysinternals
+  ProcDump to itself (`SMS_PROCDUMP`; `-mm -e -n 1`), and CI prints the
+  native stacks of each dump with `cdb`.** The workflow downloads
+  ProcDump from Microsoft and uses it only with a valid Microsoft
+  signature. A deliberate fail-fast must leave a dump, and the job now
+  fails if it does not (`scripts/windows_crash_evidence.ps1`). The
+  Windows Error Reporting LocalDumps settings of K44-2 and K44-3 are
+  removed; only `DontShowUI` stays. **Why:** a debugger sees a
+  fail-fast and an unhandled exception before the process ends,
+  whatever the runner does with Windows Error Reporting; a minidump
+  with the stacks' memory (`-mm`) is enough for the native frames and
+  much smaller than a full one (`-mp`, tried first, could not be read
+  by `cdb` on the runner). A self-check that only warns was not read
+  for three weeks (audit CQ-01).
+- **Decision K44-7: a nightly workflow (`spacemissionstudio-crash-loop.yml`)
+  runs the seven tests in which a worker crashed, each `--repeat 50`
+  times in one process, on Windows and Linux, and the GUI tests on two
+  Windows runners as CI runs them.** `--repeat N` is a suite option
+  (`tests/conftest.py`); 1, the default, changes nothing. **Why:** a
+  crash in about one job in thirty cannot be studied from pull requests
+  alone.
+- **Decision K44-8: before the one re-run of a job with a crashed
+  worker, its evidence goes into K-44 (`CLAUDE.md`).** **Why:** a re-run
+  that leaves no record hides the crash rate.
+- **Decision TEST-2 (audit CQ-07): the tests that compare an action's
+  time with a limit carry the marker `timing`; CI runs them alone
+  (`-n 0`) after the parallel suite, in each shard.** The limits and
+  the best-of-N measurement (TEST-1) are unchanged. **Why:** with
+  `-n auto`, as many workers as processors share the runner, so even
+  the best sample can lose the processor (CI: 55.8 ms against 50 ms on
+  Linux, 42.8 and 46.3 ms of 50 for one step on Windows). Not changed:
+  the status-bar test's pixel margin (already stated, 8 px, on
+  2026-12-08) and the thermal page's waits, which already wait for the
+  worker's state, not a fixed time (2026-12-08).
+- **Decision K44-9 (the cause on Windows, found with K44-4 and K44-5):
+  Run › Thermal's three workers (`_ThermalWorker`, `_StudyWorker`,
+  `_PlotRenderer`) have no parent; `background_threads.start_detached`
+  keeps each until its `finished`, waits for the thread to return, then
+  lets it go, and each connection to the page is made with
+  `connect_while_alive`.**
+  The crash loop's GUI suite on Windows (PR #427, job 150002098879)
+  logged "QThread: Destroyed while thread '' is still running", exit
+  code 0xC0000409, in the teardown of
+  `test_thermal_views.py::test_the_page_is_tabs_that_fit_1280_by_720[light]`:
+  the theme was restored, the page asked for new pictures, and the page
+  was deleted with its plot worker, a Qt child, still running. That is
+  the test with the most crashes in CQ-01's list. The app has the same
+  fault when a window closes while the page draws or solves. **Why:**
+  the pattern of the Exports page's report worker (decision above,
+  2026-12-08). Two new tests delete the page while its plot worker and
+  while its Solve worker run (slowed by `monkeypatch`); both end the
+  test process without the fix. Other pages whose workers are Qt
+  children (`results_overview`, `reentry_section`, `run_history`,
+  `fsw_workbench_widget`, `mission_view_widget`, `lifetime_widget`,
+  `design_checks_widget`, `data_panel_widget`, `budget_widget`,
+  `operations_editor`, `idm_import_dialog`, `plan_widget`,
+  `scenario_explainer_widget`, `startup_fetch_dialog`) may fail the
+  same way; no crash has named them yet. They stay under K-44 and the
+  nightly loop.
+- **Decision K44-10 (the same fault in the other pages): the workers of
+  `run_history`, `fsw_workbench_widget`, `mission_view_widget`,
+  `data_panel_widget`, `operations_editor`, `idm_import_dialog`,
+  `scenario_explainer_widget` and `startup_fetch_dialog` (the dialog's
+  worker) have no parent either; they start with
+  `background_threads.start_detached`, and their connections to the
+  widget go through `connect_while_alive` (or a method of the widget, not
+  a lambda that holds it). A worker no longer calls `deleteLater` on
+  itself or on its owner's behalf; the helper lets it go.** No crash had
+  named these modules yet; they had the fault of K44-9 in the code, so
+  the fix is made before a crash does (coordinator, 2026-12-11).
+  `test_background_threads.py` deletes a widget while its detached worker
+  runs: the process lives, the result goes nowhere, the worker is let
+  go. **Not yet:** `results_overview`, `reentry_section`,
+  `lifetime_widget`, `design_checks_widget`, `budget_widget`,
+  `plan_widget` and `main_window` are files of the open fix PRs #428 and
+  #429 (audit Phase 2 F1, F2); they get the same change after those
+  merge. Until then they are the remaining part of CQ-01.
+
+## Run state and runs whose results are not valid (audit 2026-12, fix thread F1, 2026-12-11)
+
+The December 2026 audit (`docs/audit/2026-12/AUDIT.md`) found that a run
+that re-entered at its start showed a green "done" and `run` exited 0
+(HF-01), that Re-run during a run froze the window (UX-01), and that the
+stale banner and the run state were missing or wrong in several places
+(HF-05, UX-05, UX-10). The owner approved the recommendations of HF-01,
+HF-05 and HF-12 (2026-12-11).
+
+- **"Results affected" is a property of a finding's rule**
+  (`engine.findings.RESULTS_AFFECTED_RULES`: `run.reentry_stopped`,
+  `run.reentry_after`, `run.small_body_impact`), not a new field on a
+  run. **Why:** saved runs keep each warning's rule
+  (`run_store.warning_rules`), so earlier runs get the right state with
+  no file format change.
+- **A distinct exit status 6 for `run`** when such a finding is there;
+  the files are written as before. **Why:** a script must be able to
+  stop; 3 means that no results were written, and 5 that a check of the
+  command failed (owner, HF-01 decision (a)).
+- **`validate` exits 5 for an initial state that cannot be flown**
+  (`engine.findings.NOT_FLYABLE_RULES`), and the GUI asks **Run
+  anyway?**, default No. `run` still runs it. **Why:** owner, HF-01
+  decision (b): ask, do not block.
+- **Three levels of warning in the window** (`engine.findings.level`):
+  Results affected, Warning, Note (`NOTE_RULES`: no or predicted IERS
+  data, a forecast or prediction of the space weather). The counts leave
+  the notes out; the Log writes a note at INFO. Files and the command
+  line keep every finding, with no level. **Why:** owner, HF-12: four
+  routine warnings on every run made the count meaningless.
+- **The Run length card is never dropped:** a run whose series have no
+  sample shows 0 h, and the card says "Stopped at X of Y h" when the run
+  ended more than 1 % and one sample before its duration (not with a
+  mission sequence, whose length is its own). **Why:** HF-01; the slack
+  is the last sample's distance from the end.
+- **The stale and run-problems banners cover whole areas** (Results,
+  Timeline, Reports), not a list of views. **Why:** HF-05; a new view in
+  these areas gets the banner without a change here.
+- **Re-run during a run starts nothing,** and an earlier run's thread is
+  kept until it returns instead of `QThread.wait()` on the GUI thread
+  (`_retire_worker`). **Why:** UX-01; the wait froze the window for the
+  whole first run.
+- **Deferred:** HF-05 (b), `scenario_matches_editor` in an export's
+  provenance, goes with fix thread F5, which owns
+  `output_provenance.py` and the export code.
+
+## Stale analyses and typed numbers (audit 2026-12, HF-02, HF-03, HF-04, 2026-12-11)
+
+- **An analysis page compares the scenario hash** (`gui/analysis_staleness.py`,
+  `output_provenance.scenario_sha256`, the run provenance's hash) of the
+  editor's scenario with the one it computed for. **Why:** the same test
+  as the run views' stale banner, so undo back to the computed scenario
+  makes the result current again. Measured under 1 ms for the largest
+  template, and only while a page shows a result.
+- **Not recomputed by itself:** the lifetime takes seconds and the
+  sweeps minutes. The page shows the banner with its own button. **Why:**
+  the simplest fix that removes the misread; an automatic recompute can
+  follow where it is cheap.
+- **Export, Save and Copy are off while a result is stale**, in place of
+  a mark in the exported file. **Why:** a mark in the file changes the
+  file format (decision HF-05 (b), F1); turning the button off changes no
+  format and no export of a current result.
+- **Plan and Thermal have no banner of their own.** Thermal is solved on
+  a run, so it is stale when the run is: it gets the run views' banner
+  (`MainWindow._apply_stale_banner`, with HF-05 in PR #428). The Plan page edits
+  the operations section itself (pins, Fly, Replan), so a hash test marks
+  its own edits stale; which edits make a plan stale needs its own design.
+- **A typed out-of-range value is kept and is an error** (HF-03). A value
+  from a file stays a warning: the file chose it. **Why:** a typed value
+  out of range is a slip nobody chose to keep, so Run stays off until it
+  is corrected. Keyboard tracking stays on: with it off, a value typed
+  without Enter would not reach a run started by `Ctrl+R`.
+- **"6,928" is refused, both readings named** (HF-04, the owner's
+  decision 2026-12-11): a comma after one to three digits (not a lone 0)
+  and before exactly three digits. Other commas stay decimal signs. The
+  field keeps its value from before the edit, not the prefix typed on the
+  way (6.92).
+
 ## Monte Carlo: adding cases never loads a received pickle (audit 2026-12 BLD-01, 2026-12-11)
 
 The December 2026 audit found that `monte-carlo --add-cases` unpickled the

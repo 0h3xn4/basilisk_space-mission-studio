@@ -95,6 +95,16 @@ what it found against its limit, why it matters, how to fix it and how to
 override it. The rule names the parameter that sets the limit
 ([Pre-run checks](../models/pre-run-checks.md)).
 
+Some initial states cannot be flown: a perigee below the surface, a
+position inside the Earth or a velocity that escapes. Such a state is an
+`ERROR:` line. The first line then says `CHECK FAILED`, and the exit
+status is 5. `run` still runs such a scenario.
+
+Some findings make the results of a run invalid or partial: a re-entry,
+or an impact on a small body. Then `run` writes its files as before. It
+prints `RESULTS AFFECTED:` and the finding on standard error, and ends
+with exit status 6. A script can then stop before it uses the results.
+
 A file past one of the limits of the scenario file is `INVALID` (exit
 status 1). `--explain` follows that line with the rule of the limit
 ([The scenario file's limits](../models/scenario-limits.md)).

@@ -63,6 +63,7 @@ from . import units
 from .theme import SPACE, set_role
 from .value_sheet import NoteList, ValueSheet
 from .widgets import ComboBox, EmptyStack, EmptyState, set_table_look
+from .background_threads import start_detached
 
 CREDIT = ("Reads IDM-CIC models (IDM-CIC is © CNES) with SpaceMissionStudio's own reader. SpaceMissionStudio "
           "is not affiliated with or endorsed by CNES.")
@@ -316,12 +317,12 @@ class IdmImportDialog(QDialog):
         self._plan = None
         self._show_preview(None, "Reading the model..." if self._model is None else "Planning the import...")
         self.status.setText("")
-        self._worker = _Worker(self._path, self._model, options, self)
+        self._worker = _Worker(self._path, self._model, options)  # no parent (K-44)
         self._worker.finished_ok.connect(self._on_planned)
         self._worker.failed.connect(self._on_failed)
         self._worker.finished.connect(self._on_worker_done)
         self._update_buttons()
-        self._worker.start()
+        start_detached(self._worker)
 
     def _show_preview(self, summary, status: str = "") -> None:
         """``summary`` (``idm_import.ImportSummary``) as its rows and

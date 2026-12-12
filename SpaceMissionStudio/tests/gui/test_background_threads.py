@@ -281,3 +281,46 @@ def test_filters_that_only_their_parent_refers_to_keep_no_python_attribute(qtbot
     button.setDefaultAction(action)
     action.setText("Run again")
     qtbot.waitUntil(lambda: button.icon().cacheKey() == kept.cacheKey(), timeout=2000)  # [ms]
+
+
+def test_a_detached_worker_outlives_the_widget_that_started_it(qtbot):
+    """Audit 2026-12 CQ-01: a worker that was a widget's Qt child ended the
+    process ("QThread: Destroyed while thread '' is still running") when
+    the widget went while it ran. A worker started with start_detached has
+    no parent, runs to its end after the widget is gone, gives its result
+    to nobody, and is let go when it ends."""
+    from PySide6.QtCore import QEvent, QThread, Signal
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    from spacemissionstudio.gui import background_threads
+    from spacemissionstudio.gui.widgets import connect_while_alive
+
+    gate = threading.Event()
+    received = []
+
+    class Worker(QThread):
+        result = Signal(int)
+
+        def run(self):
+            gate.wait(10)  # [s]
+            self.result.emit(7)
+
+    class Page(QWidget):
+        def start(self):
+            self.worker = Worker()
+            connect_while_alive(self.worker.result, self.show_result, sender=self.worker)
+            background_threads.start_detached(self.worker)
+            return self.worker
+
+        def show_result(self, value):
+            received.append(value)
+
+    page = Page()
+    worker = page.start()
+    assert worker.parent() is None and worker in background_threads._DETACHED
+    page.deleteLater()
+    QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    del page
+    gate.set()
+    qtbot.waitUntil(lambda: worker not in background_threads._DETACHED, timeout=10000)  # [ms]
+    assert worker.isFinished() and received == []

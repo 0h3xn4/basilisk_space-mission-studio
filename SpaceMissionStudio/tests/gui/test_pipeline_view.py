@@ -502,6 +502,7 @@ def test_a_large_record_shows_one_spacecraft_at_a_time(view):
     assert view.table.model.rowCount() == len(record["modules"])
 
 
+@pytest.mark.timing
 def test_1000_spacecraft_stay_responsive(view, restored_theme):
     """A record of 1000 spacecraft (20,010 modules, 24,000 connections):
     each step on the GUI thread takes less than 50 ms (design rule 6):
