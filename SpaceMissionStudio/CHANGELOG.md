@@ -19,7 +19,7 @@ fixes bugs.
   through Visual Studio, `clang-cl`, `clang`, `gcc`) and compiles and
   links a small C file with each. A compiler that fails says why, for
   example "the C library headers are not installed (no stdint.h)".
-  Nothing builds your code yet: the build comes with slice FIL-04. No
+  Cancel stops the compiler that runs. Nothing builds your code yet: the build comes with slice FIL-04. No
   computed value changes.
 
 ### Changed

@@ -11287,6 +11287,19 @@ Firmware.
   start or when the page opens. **Why:** the search starts programs
   (decision FIL-8: nothing runs in the background), and it takes 0.1 s
   to several seconds.
+- **Decision FIL-19: Cancel stops the compiler that runs; the search
+  worker has no parent.** (Decision FIL-19, not slice FIL-19.) The review
+  of #424 (2026-12-12) found that a window closed during a probe waited
+  30 s and then ended with "QThread: Destroyed while thread is still
+  running". The worker was the page's Qt child, and Cancel acted only
+  between two steps. Now the worker starts with
+  `background_threads.start_detached` and its signals reach the page
+  through `connect_while_alive` (decisions K44-9, K44-10). `fil.compilers`
+  asks `cancelled` every 0.1 s while a program runs, then stops it and
+  the programs it started, as at a time limit. The Visual Studio step on
+  Windows (about 7 s) is not stopped: it runs `vcvars64.bat` through
+  `cmd.exe`. **Why:** a probe can run up to 60 s (300 s for zig), and
+  Cancel and a closing window must not wait for it.
 - **Measured.** Linux container, GCC 13.3.0 and Clang 18.1.3: the first
   search took 0.57 s (two identifications and two probes), a later one
   0.11 s (the probes only). GitHub's `windows-latest` runner

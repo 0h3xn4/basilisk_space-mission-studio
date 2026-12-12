@@ -407,3 +407,74 @@ def test_a_compiler_search_can_be_cancelled(window, qtbot, monkeypatch):
     qtbot.waitUntil(lambda: page._compiler_search is None, timeout=10000)
     assert page.compiler_status.text() == "Search cancelled."
     assert page.compiler_search_button.text() == "Find Compilers"
+
+
+def test_closing_during_a_compiler_search_stops_the_compiler_at_once(window, qtbot, monkeypatch, tmp_path):
+    """Review of #424 (2026-12-12, reproduced): closing the window while a
+    compiler ran its probe waited 30 s, then Qt ended the process ("QThread:
+    Destroyed while thread is still running"), because the search's worker
+    was the page's Qt child. Now the worker has no parent
+    (``background_threads.start_detached``, K44-10) and stopping the search
+    stops the compiler that runs, at once. The page can go meanwhile."""
+    import os
+    import sys
+    import time
+
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    from spacemissionstudio.fil import compilers
+    from spacemissionstudio.gui import background_threads, settings_page
+
+    gcc = compilers.Compiler(("/usr/bin/gcc",), compilers.SOURCE_PATH, "gcc", "13.3.0", "x86_64-linux-gnu",
+                             "gcc 13.3.0")
+    pid_file = tmp_path / "probe.pid"
+    probe = f"import os, time; open({str(pid_file)!r}, 'w').write(str(os.getpid())); time.sleep(120)"
+    monkeypatch.setattr(compilers, "candidates",
+                        lambda chosen="", **_options: ([compilers.Candidate(gcc.command, gcc.source)], []))
+    monkeypatch.setattr(compilers, "identify", lambda candidate, *_args, **_options: gcc)
+    monkeypatch.setattr(compilers, "probe_command", lambda compiler, source, program: [sys.executable, "-c", probe])
+
+    page = settings_page.SettingsPage(window.commands)  # not the window's: the test deletes it
+    page._on_compiler_search()
+    worker = page._compiler_search
+    assert worker is not None and worker.parent() is None
+    qtbot.waitUntil(lambda: pid_file.exists() and pid_file.read_text() != "", timeout=20000)
+    start = time.perf_counter()
+    page.stop_compiler_search()
+    assert time.perf_counter() - start < 10.0  # [s] the probe would run 60 s
+    assert worker.isFinished()
+    if sys.platform != "win32":  # os.kill(pid, 0) would end the process on Windows
+        with pytest.raises(ProcessLookupError):
+            os.kill(int(pid_file.read_text()), 0)
+    page.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    qtbot.waitUntil(lambda: worker not in background_threads._DETACHED, timeout=5000)
+
+
+def test_a_page_deleted_during_a_compiler_search_does_not_end_the_process(window, qtbot, monkeypatch):
+    """The page goes while its search runs (K-44): the worker ends on its
+    own, and its result goes nowhere."""
+    import threading
+
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    from spacemissionstudio.fil import compilers
+    from spacemissionstudio.gui import background_threads, settings_page
+
+    gate = threading.Event()
+
+    def find(chosen, progress=None, cancelled=None, **_options):
+        gate.wait(10)  # [s] until the page is gone
+        progress("Probing GCC 13.3.0")
+        return _finding()
+
+    monkeypatch.setattr(compilers, "find_compilers", find)
+    page = settings_page.SettingsPage(window.commands)
+    page._on_compiler_search()
+    worker = page._compiler_search
+    assert worker is not None and worker.isRunning()
+    page.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)  # the page goes; its worker runs on
+    gate.set()
+    assert worker.wait(20000)
+    qtbot.waitUntil(lambda: worker not in background_threads._DETACHED, timeout=5000)

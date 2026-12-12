@@ -47,11 +47,12 @@ from PySide6.QtWidgets import (QCheckBox, QFileDialog, QFormLayout, QHBoxLayout,
 
 from .. import history, network
 from . import units
+from .background_threads import start_detached
 from .data_table import DataTable, Row
 from .theme import (CONTENT_MAX_WIDTH_PX, ROW_HEIGHT, SPACE, UI_SCALES, reduce_motion, set_reduce_motion, set_role,
                     set_ui_scale_setting, ui_scale_setting)
 from .value_sheet import ValueTable
-from .widgets import ActionButton, ActionCheckBox, ComboBox, SegmentedControl, finish_form
+from .widgets import ActionButton, ActionCheckBox, ComboBox, SegmentedControl, connect_while_alive, finish_form
 
 
 # The tip after the first run (slice TR-R1a-27): shown once per user, kept in the settings file.
@@ -121,14 +122,18 @@ _PROBE_MARKS = {
 
 class _CompilerSearch(QThread):
     """``fil.compilers.find_compilers`` in a worker: it starts programs
-    and waits for them (design rule 6)."""
+    and waits for them (design rule 6). It has no parent and runs to its
+    end on its own (``background_threads.start_detached``): as the page's
+    Qt child, a window closed during a probe waited 30 s, then Qt ended the
+    process (review of #424, 2026-12-12; SRelD K-44). Cancel stops the
+    compiler that runs."""
 
     found = Signal(object)  # fil.compilers.Finding
     failed = Signal(str)
     step = Signal(str)
 
-    def __init__(self, chosen: str, parent=None) -> None:
-        super().__init__(parent)
+    def __init__(self, chosen: str) -> None:
+        super().__init__()
         self._chosen = chosen
         self._cancel = False
 
@@ -471,27 +476,31 @@ class SettingsPage(QScrollArea):
             self.compiler_status.setText("Cancelling...")
             return
         self._on_compiler()  # a path typed but not yet confirmed counts
-        search = _CompilerSearch(self.compiler_edit.text().strip(), self)
-        search.step.connect(self.compiler_status.setText)
-        search.found.connect(self._show_compilers)
-        search.failed.connect(self.compiler_status.setText)
-        search.finished.connect(self._compiler_search_done)
+        search = _CompilerSearch(self.compiler_edit.text().strip())  # no parent (K-44)
+        connect_while_alive(search.step, self._compiler_step)
+        connect_while_alive(search.found, self._show_compilers)
+        connect_while_alive(search.failed, self._compiler_step)
+        connect_while_alive(search.finished, self._compiler_search_done)
         self._compiler_search = search
         self.compiler_search_button.setText("Cancel")
-        self.compiler_search_button.setToolTip("Stop the search after the current step")
+        self.compiler_search_button.setToolTip("Stop the search and the compiler that runs")
         self.compiler_status.setText("Looking for C compilers")
-        search.start()
+        start_detached(search)
+
+    def _compiler_step(self, text: str) -> None:
+        self.compiler_status.setText(text)
 
     def _compiler_search_done(self) -> None:
-        search, self._compiler_search = self._compiler_search, None
-        if search is not None:
-            search.deleteLater()
+        self._compiler_search = None  # background_threads lets the worker go
         self.compiler_search_button.setText("Find Compilers")
         self.compiler_search_button.setToolTip("List the C compilers of this computer and probe each "
                                                "(compile and link a small C file)")
 
     def stop_compiler_search(self, timeout_ms: int = 30000) -> None:
-        """Cancel a running search and wait for it (the window closes)."""
+        """Cancel a running search and wait for it (the window closes). The
+        compiler that runs is stopped, so this takes about
+        ``fil.compilers.CANCEL_POLL_S``; on Windows the Visual Studio step
+        (about 7 s) ends first."""
         if self._compiler_search is not None:
             self._compiler_search.cancel()
             self._compiler_search.wait(timeout_ms)

@@ -241,23 +241,39 @@ class _Ran:
     output: str
 
 
+# How often a running program checks whether its search was cancelled.
+CANCEL_POLL_S = 0.1  # [s]
+
+
 def _run(command: Sequence[str], *, timeout: float, env: Mapping[str, str] | None = None,
-         cwd: Path | None = None) -> _Ran:
+         cwd: Path | None = None, cancelled: Callable[[], bool] | None = None) -> _Ran:
     """Run ``command`` without a shell; standard output and error together.
     At the time limit the program and every program it started are
     stopped (a compiler driver starts ``cc1``, ``as`` and ``ld``, which
     would hold the output open), then ``subprocess.TimeoutExpired`` is
-    raised. ``OSError`` goes to the caller."""
+    raised. When ``cancelled`` says so (asked every
+    :data:`CANCEL_POLL_S`), they are stopped the same way and
+    :class:`Cancelled` is raised: Cancel and a closing window do not wait
+    for a probe's 60 s (review of #424). ``OSError`` goes to the caller."""
     options: dict = {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)} if sys.platform == "win32" else {
         "start_new_session": True}
     process = subprocess.Popen(  # noqa: S603 -- a compiler found or chosen by the user, a fixed argument list, no shell
         list(command), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         env=dict(env) if env is not None else None, cwd=cwd, **options)
-    try:
-        output, _ = process.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        _stop_tree(process)
-        raise
+    deadline = time.monotonic() + timeout
+    while True:
+        left = deadline - time.monotonic()
+        try:
+            # communicate() may be called again after its time limit: no output is lost.
+            output, _ = process.communicate(timeout=max(0.0, min(left, CANCEL_POLL_S) if cancelled else left))
+            break
+        except subprocess.TimeoutExpired:
+            if cancelled is not None and cancelled():
+                _stop_tree(process)
+                raise Cancelled from None
+            if time.monotonic() >= deadline:
+                _stop_tree(process)
+                raise subprocess.TimeoutExpired(list(command), timeout) from None
     return _Ran(process.returncode, output.decode("utf-8", errors="replace"))
 
 
@@ -524,9 +540,11 @@ def _save_cache(entries: dict) -> None:
         pass  # a cache only: the next search identifies again
 
 
-def identify(candidate: Candidate, cache: dict | None = None) -> Compiler | str:
+def identify(candidate: Candidate, cache: dict | None = None,
+             cancelled: Callable[[], bool] | None = None) -> Compiler | str:
     """The compiler of ``candidate``, or a note that says why it could not
-    be identified. ``cache`` (from the cache file) is read and updated."""
+    be identified. ``cache`` (from the cache file) is read and updated.
+    :class:`Cancelled` when ``cancelled`` says so while a program runs."""
     command = candidate.command
     stamp = _executable_stamp(command[0])
     if stamp is None:
@@ -541,24 +559,27 @@ def identify(candidate: Candidate, cache: dict | None = None) -> Compiler | str:
     try:
         if _is_zig(command[0]):
             env = _zig_environment(env)
-            version_text = _run([command[0], "version"], timeout=IDENTIFY_TIMEOUT_S, env=env).output.strip()
+            version_text = _run([command[0], "version"], timeout=IDENTIFY_TIMEOUT_S, env=env,
+                                cancelled=cancelled).output.strip()
             kind = "zig"
             version = version_of(kind, version_text)
             version_text = f"zig {version_text}"
-            target = _first_line(_run([*command, "-dumpmachine"], timeout=IDENTIFY_TIMEOUT_S, env=env).output)
+            target = _first_line(_run([*command, "-dumpmachine"], timeout=IDENTIFY_TIMEOUT_S, env=env,
+                                      cancelled=cancelled).output)
         elif _is_cl(command[0]):
-            version_text = _run(command, timeout=IDENTIFY_TIMEOUT_S, env=env).output.strip()
+            version_text = _run(command, timeout=IDENTIFY_TIMEOUT_S, env=env, cancelled=cancelled).output.strip()
             kind = kind_of(version_text, command)
             version = version_of(kind, version_text)
             target = _msvc_target(version_text)
             version_text = _first_line(version_text)
         else:
-            version_text = _run([*command, "--version"], timeout=IDENTIFY_TIMEOUT_S, env=env).output.strip()
+            version_text = _run([*command, "--version"], timeout=IDENTIFY_TIMEOUT_S, env=env,
+                                cancelled=cancelled).output.strip()
             kind = kind_of(version_text, command)
             version = version_of(kind, version_text)
             target = _target_line(version_text)
             if kind in ("gcc", "clang"):
-                ran = _run([*command, "-dumpmachine"], timeout=IDENTIFY_TIMEOUT_S, env=env)
+                ran = _run([*command, "-dumpmachine"], timeout=IDENTIFY_TIMEOUT_S, env=env, cancelled=cancelled)
                 if ran.returncode == 0 and _first_line(ran.output):
                     target = _first_line(ran.output)
     except subprocess.TimeoutExpired:
@@ -626,14 +647,16 @@ def probe_reason(output: str) -> str:
     return text if len(text) <= 200 else text[:199] + "…"
 
 
-def run_probe(compiler: Compiler, folder: Path | None = None) -> Probe:
+def run_probe(compiler: Compiler, folder: Path | None = None,
+              cancelled: Callable[[], bool] | None = None) -> Probe:
     """Compile and link :data:`PROBE_SOURCE` with ``compiler``, in
-    ``folder`` (a new temporary folder if ``None``)."""
+    ``folder`` (a new temporary folder if ``None``). :class:`Cancelled`
+    when ``cancelled`` says so while the compiler runs."""
     from .. import temp_folders
 
     if folder is None:
         with temp_folders.temporary_directory(temp_folders.FIL_PROBE) as name:
-            return run_probe(compiler, Path(name))
+            return run_probe(compiler, Path(name), cancelled)
     source = folder / "sms_fil_probe.c"
     source.write_text(PROBE_SOURCE, encoding="utf-8")
     program = folder / ("sms_fil_probe.exe" if sys.platform == "win32" else "sms_fil_probe")
@@ -642,7 +665,7 @@ def run_probe(compiler: Compiler, folder: Path | None = None) -> Probe:
     timeout = ZIG_PROBE_TIMEOUT_S if compiler.kind == "zig" else PROBE_TIMEOUT_S
     start = time.perf_counter()
     try:
-        ran = _run(line, timeout=timeout, env=env, cwd=folder)
+        ran = _run(line, timeout=timeout, env=env, cwd=folder, cancelled=cancelled)
     except subprocess.TimeoutExpired:
         return Probe(False, f"no answer in {timeout:.0f} s", time.perf_counter() - start, tuple(line))
     except OSError as exc:
@@ -684,8 +707,8 @@ def find_compilers(chosen: str | None = None, *, probe: bool = True,
     """Search, identify and probe (see the module docstring). ``chosen``:
     the user's choice (``None``: the kept one, :func:`chosen_compiler`).
     ``progress`` gets a line per step; :class:`Cancelled` is raised when
-    ``cancelled`` says so between two steps. ``candidate_list`` replaces the
-    search (for the tests)."""
+    ``cancelled`` says so between two steps, or while a compiler runs (it
+    is stopped). ``candidate_list`` replaces the search (for the tests)."""
     start = time.perf_counter()
     chosen = chosen_compiler() if chosen is None else chosen.strip()
 
@@ -701,13 +724,13 @@ def find_compilers(chosen: str | None = None, *, probe: bool = True,
     compilers: list[Compiler] = []
     for candidate in found:
         step(f"Identifying {candidate.command[0]}")
-        result = identify(candidate, cache)
+        result = identify(candidate, cache, cancelled)
         if isinstance(result, str):
             notes.append(result)
             continue
         if probe and result.kind != "unknown":
             step(f"Probing {result.name}")
-            result = _with_probe(result, run_probe(result))
+            result = _with_probe(result, run_probe(result, cancelled=cancelled))
         compilers.append(result)
     _save_cache(cache)
     selected, summary = select(compilers, bool(chosen))

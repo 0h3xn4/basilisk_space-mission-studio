@@ -57,7 +57,7 @@ MINGW_VERSION = ("gcc.exe (MinGW-W64 x86_64-ucrt-posix-seh, built by Brecht Sand
                  "Copyright (C) 2024 Free Software Foundation, Inc.")
 
 _FAKE = textwrap.dedent('''\
-    import json, sys, time
+    import json, os, sys, time
     from pathlib import Path
 
     me = Path(sys.argv[0])
@@ -78,6 +78,7 @@ _FAKE = textwrap.dedent('''\
         out = args[args.index("-o") + 1]
     probe = spec.get("probe", "ok")
     if probe == "hang":
+        me.with_name(me.stem + ".pid").write_text(str(os.getpid()))
         time.sleep(30)
     if probe == "no-stdint":
         print("sms_fil_probe.c:3:10: fatal error: stdint.h: No such file or directory"); sys.exit(1)
@@ -277,6 +278,34 @@ def test_a_probe_with_no_answer_stops_at_its_time_limit(tmp_path, monkeypatch):
     finding = compilers.find_compilers("", candidate_list=([compilers.Candidate((str(slow),), "path")], []))
     assert time.perf_counter() - start < 20.0  # [s]
     assert finding.compilers[0].probe.reason == "no answer in 1 s"
+
+
+def test_cancel_stops_the_compiler_that_runs_now(tmp_path):
+    """Cancel stops the compiler that runs, and the programs it started; it
+    does not wait for the step to end, up to 60 s for a probe (review of
+    #424, 2026-12-12: closing the window during a probe waited 30 s)."""
+    import threading
+
+    slow = fake(tmp_path / "a", "gcc", GCC_VERSION, probe="hang")
+    pid_file = slow.with_name("gcc.pid")
+    stop = threading.Event()
+
+    def cancel_once_the_probe_runs() -> None:
+        deadline = time.perf_counter() + 20.0  # [s]
+        while not (pid_file.exists() and pid_file.read_text()) and time.perf_counter() < deadline:
+            time.sleep(0.02)  # [s]
+        stop.set()
+
+    threading.Thread(target=cancel_once_the_probe_runs, daemon=True).start()
+    start = time.perf_counter()
+    with pytest.raises(compilers.Cancelled):
+        compilers.find_compilers("", cancelled=stop.is_set,
+                                 candidate_list=([compilers.Candidate((str(slow),), "path")], []))
+    assert pid_file.read_text()
+    assert time.perf_counter() - start < 15.0  # [s] the fake probe sleeps 30 s
+    if not WINDOWS:  # os.kill(pid, 0) would end the process on Windows
+        with pytest.raises(ProcessLookupError):
+            os.kill(int(pid_file.read_text()), 0)
 
 
 def test_identification_is_kept_per_executable_and_done_again_when_it_changes(tmp_path):
