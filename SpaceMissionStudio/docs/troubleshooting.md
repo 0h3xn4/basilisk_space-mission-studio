@@ -73,14 +73,16 @@ system, it needs more libraries. On Debian or Ubuntu, install them:
 sudo apt-get install libnss3 libatk-bridge2.0-0 libgbm1
 ```
 
-On a virtual machine, a remote desktop or a graphics driver that gives
-the web view no usable GPU compositor, the plot area can stay white,
-without axes. **Results › Plots** then says "The plots may not have drawn
-with this computer's graphics". Turn on **Settings › Appearance › Draw
-plots without GPU compositing** and start the app again. For one start
-only, set the environment variable `SMS_SOFTWARE_PLOTS=1`. If you set
+The plot area can also stay white, without axes. This can occur on a
+virtual machine, on a remote desktop, or with some graphics drivers.
+**Results › Plots** then says "The plots may not have drawn with this
+computer's graphics".
+
+Turn on **Settings › Appearance › Draw plots
+without GPU compositing** and start the app again. For one start only,
+set the environment variable `SMS_SOFTWARE_PLOTS=1`. If you set
 `QTWEBENGINE_CHROMIUM_FLAGS` yourself, add `--disable-gpu-compositing` to
-your flags. **Save PNG...**, **Save SVG...** and the exports work also
+your flags. **Save PNG...**, **Save SVG...** and the exports also work
 while the plot area is blank.
 
 ### A 3D view says WebGL is not supported or could not start, or stays blank

@@ -875,10 +875,13 @@ The quickest way to a mission of your own is a starter template (22 or
 3. Set the **Epoch (UTC)**.
    The date sets the positions of the Sun and the Moon and the density
    of the upper atmosphere. It also sets when the stations see the
-   spacecraft. A time typed with a UTC offset
-   (`2030-01-01T08:30:00+02:00`) changes to the same time in UTC
-   (`2030-01-01T06:30:00Z`) when you leave the field, and the line below
-   it says what you typed.
+   spacecraft.
+
+   You can type a time with a UTC offset, for example
+   `2030-01-01T08:30:00+02:00`. When you leave the field, it shows the
+   same time in UTC: `2030-01-01T06:30:00Z`. The line below the field
+   shows what you typed.
+
    A blank scenario starts in **Simulation mode** *Orbit only*, the
    simplest mode ([Orbit only or full attitude?](#orbit-only-or-full-attitude) explains
    the choice).
@@ -1324,9 +1327,11 @@ JSON** copies the record as `provenance.json` holds it.
   window. It goes onto a second row only when the pane is narrow.
 * **Click a plot** to select it (a blue frame). **Save PNG...** and
   **Save SVG...** save the selected plot. A click also sets the time
-  cursor. An exported image has a footer that names its run, so a copy
-  pasted into a slide can still be traced (**Settings › Appearance ›
-  Exported plots** turns it off).
+  cursor.
+
+  An exported image has a footer that names its run. A copy in a slide
+  still shows where it came from. **Settings › Appearance › Exported
+  plots** turns the footer off.
 
   When you zoom or pan one plot, the others do the same: their
   time axes are linked. The access timeline is not linked. It is always

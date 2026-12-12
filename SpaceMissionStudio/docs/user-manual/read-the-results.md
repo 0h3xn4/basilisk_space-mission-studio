@@ -220,12 +220,12 @@ made it and what it was warned of.
 | **Timeline** and **Results › Output** exports | `<file>.provenance.json` beside the CSV |
 | PNG and SVG files | In the image, and in a footer under the plot |
 
-The footer of an exported PNG or SVG image names the scenario and its
-file, the run and when it ran (UTC), the app and Basilisk versions and
-the first 8 characters of the scenario's SHA-256. It stays with the image
-when you paste it into a slide or an e-mail, which drops the record
-inside the file. To turn it off, go to **Settings › Appearance ›
-Exported plots**.
+An exported PNG or SVG image also has a footer under the plot. The
+footer names the scenario and its file, the run and its time in UTC. It
+also gives the app and Basilisk versions and the start of the SHA-256 of
+the scenario. A slide or an e-mail drops the record inside the file, but
+the footer stays with the image. To turn it off, go to **Settings ›
+Appearance › Exported plots**.
 
 ## From the command line
 
