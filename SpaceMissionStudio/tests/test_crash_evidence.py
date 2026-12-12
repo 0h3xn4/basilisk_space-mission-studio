@@ -56,6 +56,36 @@ def test_three():
     pass
 """
 
+_QT_FATAL = """
+def test_before():
+    pass
+
+
+def test_qt_ends_the_process():
+    import threading
+
+    from PySide6.QtCore import QThread
+
+    gate = threading.Event()
+
+    class Busy(QThread):
+        def run(self):
+            gate.wait(60)
+
+    thread = Busy()
+    thread.setObjectName("probe")
+    thread.start()
+    del thread  # the running thread destroyed: Qt's fatal error, as in K-44
+"""
+
+_QT_WARNING = """
+def test_a_warning_still_reaches_standard_error(capfd):
+    from PySide6.QtCore import qWarning
+
+    qWarning("a plain Qt warning")
+    assert "a plain Qt warning" in capfd.readouterr().err
+"""
+
 _CRASHING = """
 import faulthandler
 
@@ -139,3 +169,70 @@ def test_a_crashed_worker_leaves_its_stack_and_the_test_it_ran(tmp_path):
     lines = [line.split(" ", 1)[1] for line in order.read_text(encoding="utf-8").splitlines()]
     assert lines[-3:] == ["start test_small.py::test_before", "end test_small.py::test_before",
                           "start test_small.py::test_crashes"]
+
+
+@pytest.mark.requires_gui
+def test_a_qt_fatal_error_leaves_its_message_the_stacks_and_a_report_in_the_log(tmp_path):
+    """Qt ends a worker with ``qFatal`` (on Windows a fail-fast that no
+    exception handler sees): the worker's faulthandler file holds Qt's
+    message and the test's frame, and the controller's terminal summary
+    names the worker, its exit code, the test it ran and the message."""
+    evidence = tmp_path / "evidence"
+    run = _pytest(tmp_path, _QT_FATAL, "-n", "1", "-p", "no:randomly", "--no-qt-log", evidence=evidence)
+    assert run.returncode != 0
+    (faults,) = [p for p in evidence.glob("gw0-*.faulthandler.log")]
+    text = faults.read_text(encoding="utf-8")
+    assert f"{crash_evidence.FATAL_MARK} QThread: Destroyed while thread 'probe' is still running" in text, text
+    assert "test_qt_ends_the_process" in text, text
+    out = run.stdout
+    assert "crash evidence (SRelD K-44)" in out, out
+    report = out.split("crash evidence (SRelD K-44)", 1)[1]
+    assert "worker gw0:" in report and "exit code " in report, report
+    assert "start test_small.py::test_qt_ends_the_process" in report, report
+    assert "QThread: Destroyed while thread 'probe' is still running" in report, report
+    if sys.platform != "win32":  # on Windows the code depends on whether ProcDump is attached (CI)
+        assert "SIGABRT" in report, report
+
+
+@pytest.mark.requires_gui
+def test_qt_messages_that_are_not_fatal_go_where_they_went(tmp_path):
+    """With the plugin's Qt message handler installed, a Qt warning still
+    reaches standard error, where a test captures it."""
+    run = _pytest(tmp_path, _QT_WARNING, "--no-qt-log", evidence=tmp_path / "evidence")
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert "crash evidence (SRelD K-44)" not in run.stdout
+
+
+def test_exit_codes_are_named():
+    """The report names a Windows exit code in hexadecimal and a POSIX
+    signal by its number, each with what it usually means."""
+    assert crash_evidence.describe_exit_code(0xC0000409).startswith("0xC0000409 (STATUS_STACK_BUFFER_OVERRUN")
+    assert crash_evidence.describe_exit_code(-6).startswith("-6 (SIGABRT")
+    assert crash_evidence.describe_exit_code(0x12345678) == "0x12345678"
+    assert crash_evidence.describe_exit_code(None) == "unknown"
+
+
+def test_repeat_runs_each_test_n_times_in_one_process():
+    """``--repeat N`` (the nightly crash loop) collects each selected test
+    N times; without it each test once."""
+    def collected(*args: str) -> list[str]:
+        run = subprocess.run(
+            [sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", *args,
+             "tests/test_crash_evidence.py::test_exit_codes_are_named"],
+            cwd=_TESTS_DIR.parent, capture_output=True, text=True, timeout=300)  # [s]
+        assert run.returncode == 0, run.stdout + run.stderr
+        return [line for line in run.stdout.splitlines() if "::" in line]
+
+    assert collected() == ["tests/test_crash_evidence.py::test_exit_codes_are_named"]
+    assert collected("--repeat", "3") == [f"tests/test_crash_evidence.py::test_exit_codes_are_named[repeat-{k}-of-3]"
+                                         for k in (1, 2, 3)]
+
+
+def test_procdump_s_log_is_read_whole(tmp_path):
+    """ProcDump writes its banner in ANSI and the rest in UTF-16 when its
+    output goes to a file: the report reads both."""
+    log = tmp_path / "gw0-1.procdump.log"
+    log.write_bytes(b"ProcDump v12.02 - Sysinternals process dump utility\r\n"
+                    + "\r\n[13:06:13] Unhandled: C0000602\r\n".encode("utf-16-le"))
+    assert crash_evidence.read_procdump_log(log).splitlines() == [
+        "ProcDump v12.02 - Sysinternals process dump utility", "[13:06:13] Unhandled: C0000602"]

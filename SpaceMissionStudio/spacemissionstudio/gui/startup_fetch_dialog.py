@@ -86,6 +86,7 @@ from PySide6.QtWidgets import (
 
 from .feedback import report
 from .theme import SPACE, set_role
+from .background_threads import start_detached
 
 _logger = logging.getLogger(__name__)
 
@@ -412,11 +413,11 @@ class ReferenceDataCard(QFrame):
         if not (kernels or space_weather or earth_orientation):
             self.dismiss()
             return
-        self._worker = StartupFetchWorker(kernels, space_weather, parent=self,
+        self._worker = StartupFetchWorker(kernels, space_weather,  # no parent (K-44)
                                           fetch_earth_orientation=earth_orientation)
         self._worker.finished_all.connect(self._on_finished)
         self._show_running(True)
-        self._worker.start()
+        start_detached(self._worker)
 
     def dismiss(self) -> None:
         self.setVisible(False)

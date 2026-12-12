@@ -305,6 +305,7 @@ def test_the_findings_go_to_the_problems_panel_with_one_line_on_the_page(qtbot, 
     assert widget.stack.currentWidget() is widget.empty_state
 
 
+@pytest.mark.timing
 @pytest.mark.requires_basilisk
 def test_choosing_a_node_and_resizing_leave_the_gui_thread_free(qtbot, solved):
     """Choosing a case or a node, and resizing, ask the worker; the GUI
@@ -520,6 +521,7 @@ def test_temperatures_on_the_3d_view_follow_the_time_cursor(qtbot):
     assert view.colour_combo.count() == 1 and not view.colour_combo.isEnabled()
 
 
+@pytest.mark.timing
 def test_temperatures_on_the_3d_view_leave_the_gui_thread_free(qtbot, monkeypatch):
     """The colour table is made in a worker; choosing a case, moving the
     time cursor and playing take the GUI thread less than 50 ms each."""
@@ -564,3 +566,74 @@ def test_temperatures_on_the_3d_view_leave_the_gui_thread_free(qtbot, monkeypatc
     took.append(1000.0 * best_of(view._tick, before=lambda: setattr(view, "_sim_time", sim_time)))  # [ms]
     view.pause()
     assert max(took) < _GUI_THREAD_MS, took
+
+
+# -- a page deleted while a worker runs (SRelD K-44, audit 2026-12 CQ-01) ----------------
+@pytest.mark.requires_basilisk
+def test_a_page_deleted_while_its_plot_worker_runs_does_not_end_the_process(qtbot, solved, monkeypatch):
+    """Windows CI, 2026-12-11 (PR #427): "QThread: Destroyed while thread
+    '' is still running" in the teardown of a test of this page: a theme
+    switch asked for new pictures, and the page was deleted with its plot
+    worker, a Qt child, still running; Qt ended the process. The worker
+    is slowed here so that it runs when the page goes. Without the fix
+    this ends the test process."""
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    from spacemissionstudio.gui import background_threads, thermal_widget
+
+    scenario, result, base_dir, analysis = solved
+    widget = thermal_widget.ThermalWidget()  # not qtbot's: the test deletes it
+    widget.set_run(scenario, result, base_dir)
+    widget.resize(1280, 720)
+    widget.show()
+    qtbot.waitExposed(widget)
+    widget.show_analysis(analysis)
+    qtbot.waitUntil(lambda: _picture_made(widget), timeout=20000)
+    gate = threading.Event()
+    real = thermal_widget.render_image
+
+    def slow(*args, **kwargs):
+        gate.wait(10)  # [s] until the page is gone
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(thermal_widget, "render_image", slow)
+    widget.resize(1000, 640)
+    widget._request_plots()
+    worker = widget._plot_worker
+    assert worker is not None and worker.isRunning()
+    widget.close()
+    widget.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)  # the page goes; its worker runs on
+    gate.set()
+    assert worker.wait(20000)
+    qtbot.waitUntil(lambda: worker not in background_threads._DETACHED, timeout=5000)
+
+
+@pytest.mark.requires_basilisk
+def test_a_page_deleted_while_it_solves_does_not_end_the_process(qtbot, solved, monkeypatch):
+    """The same for Solve's worker: the page goes while the cases are
+    being solved; the worker ends on its own and its result goes nowhere."""
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    from spacemissionstudio.gui import background_threads, thermal_widget
+    from spacemissionstudio.thermal import analysis as thermal_analysis
+
+    scenario, result, base_dir, solved_analysis = solved
+    gate = threading.Event()
+
+    def slow_analyse(*args, **kwargs):
+        gate.wait(10)  # [s] until the page is gone
+        kwargs["progress"]("still solving")
+        return solved_analysis
+
+    monkeypatch.setattr(thermal_analysis, "analyse", slow_analyse)
+    widget = thermal_widget.ThermalWidget()
+    widget.set_run(scenario, result, base_dir)
+    widget.solve()
+    worker = widget._worker
+    assert worker is not None and worker.isRunning()
+    widget.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    gate.set()
+    assert worker.wait(20000)
+    qtbot.waitUntil(lambda: worker not in background_threads._DETACHED, timeout=5000)
