@@ -514,7 +514,7 @@ it.
 
 | Section | What it holds |
 |---|---|
-| **Appearance** | **Theme**: **System** (light or dark, as your desktop; the default), **Light** or **Dark**. A new theme applies at once to each open view. **View › Theme** is the same choice. **UI scale**: 90, 100, 110 or 125 %, from the next start, unless the `QT_SCALE_FACTOR` environment variable sets one. **Reduce motion**: notifications come and go without a fade. **Plot units**: see below |
+| **Appearance** | **Theme**: **System** (light or dark, as your desktop; the default), **Light** or **Dark**. A new theme applies at once to each open view. **View › Theme** is the same choice. **UI scale**: 90, 100, 110 or 125 %, from the next start, unless the `QT_SCALE_FACTOR` environment variable sets one. **Reduce motion**: notifications come and go without a fade. **Plot units**: see below. **Exported plots**: a footer under each exported PNG or SVG plot that names the scenario and its file, the run and when it ran (UTC), the app and Basilisk versions and the start of the scenario's SHA-256 (on by default). **Draw plots without GPU compositing**: for a computer on which the plots stay blank, from the next start ([Troubleshooting](docs/troubleshooting.md#the-results-plot-stays-blank)) |
 | **Reference data** | The reference data files |
 | **Network** | **Work offline: no downloads**: no download can start. It is locked, with the reason, when your administrator or the `SPACEMISSIONSTUDIO_OFFLINE` environment variable sets it. The hosts that each download can contact. **Open the network log**: each network use, allowed or refused ([Network use and offline mode](docs/reference/network.md)) |
 | **Change history** | **Author**: the name that each save records in the change history of the scenario. The command line uses it too. Empty: your user name |
@@ -882,6 +882,12 @@ The quickest way to a mission of your own is a starter template (22 or
    The date sets the positions of the Sun and the Moon and the density
    of the upper atmosphere. It also sets when the stations see the
    spacecraft.
+
+   You can type a time with a UTC offset, for example
+   `2030-01-01T08:30:00+02:00`. When you leave the field, it shows the
+   same time in UTC: `2030-01-01T06:30:00Z`. The line below the field
+   shows what you typed.
+
    A blank scenario starts in **Simulation mode** *Orbit only*, the
    simplest mode ([Orbit only or full attitude?](#orbit-only-or-full-attitude) explains
    the choice).
@@ -1328,6 +1334,10 @@ JSON** copies the record as `provenance.json` holds it.
 * **Click a plot** to select it (a blue frame). **Save PNG...** and
   **Save SVG...** save the selected plot. A click also sets the time
   cursor.
+
+  An exported image has a footer that names its run. A copy in a slide
+  still shows where it came from. **Settings › Appearance › Exported
+  plots** turns the footer off.
 
   When you zoom or pan one plot, the others do the same: their
   time axes are linked. The access timeline is not linked. It is always

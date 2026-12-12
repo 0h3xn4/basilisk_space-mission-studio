@@ -147,10 +147,11 @@ import urllib.parse
 # (which now sets the flags for every web view) -- MUST happen before
 # PySide6.QtWebEngineWidgets is imported below (env var read at that
 # module's own native init time; setting it any later has no effect).
-from . import export_log
+from . import export_log, export_settings
 from . import webengine_setup  # importing it sets the flags
 
 import json
+import logging
 import time
 import weakref
 from datetime import datetime, UTC
@@ -190,6 +191,7 @@ from ..plot_categories import categorize as _categorize  # noqa: F401 -- tests a
 from ..plot_categories import shown as _shown_in
 from ..plot_categories import parse_access_pair as _parse_access_pair
 from ..plot_categories import plot_group
+from ..schema.epochs import parse_epoch_utc
 from . import plot_page, units
 from .background_threads import wait_for_pandas
 from .flow_layout import FlowLayout
@@ -234,7 +236,30 @@ _PLOT_DIV_ID = plot_page.PLOT_DIV_ID
 # this PySide6 version). The sentinel distinguishes "still rendering"
 # from a real result because a bare JS null/undefined also bridges back
 # as an empty string here, not None.
+_logger = logging.getLogger(__name__)
 _PNG_RESULT_JS_VAR = "__spacemissionstudioPngResult"
+# A plot page that still shows one flat colour this long after Plotly drew did not draw (audit 2026-12 UX-06).
+_DRAW_CHECK_DELAYS_MS = (1000, 2000, 4000)  # [ms] after the draw, then between the checks
+_DRAW_CHECK_STEP_PX = 8  # [px] the grid of pixels compared
+_PLOTS_NOT_DRAWN_NOTE = ("The plots may not have drawn with this computer's graphics: the plot area shows one "
+                         "colour. Turn on Settings › Appearance › Draw plots without GPU compositing, then "
+                         "start the app again. Save PNG, Save SVG and the exports still work.")
+
+
+def _looks_blank(image) -> bool:
+    """Every pixel of ``image`` on a grid of :data:`_DRAW_CHECK_STEP_PX` has
+    one colour (a drawn plot has axes, text and lines)."""
+    if image.isNull() or image.width() < 2 or image.height() < 2:
+        return False
+    first = image.pixel(0, 0)
+    return all(image.pixel(x, y) == first for y in range(0, image.height(), _DRAW_CHECK_STEP_PX)
+               for x in range(0, image.width(), _DRAW_CHECK_STEP_PX))
+
+
+# The provenance footer under an exported plot image (audit 2026-12 HF-11): layout constants of the image.
+_FOOTER_LINE_PX = 14  # [px] per line
+_FOOTER_PAD_PX = 12  # [px] left and below the lines
+_FOOTER_FONT_PX = 10  # [px] the text, the size of Plotly's own small print
 _SAVE_PNG_PENDING_SENTINEL = "__spacemissionstudio_png_pending__"
 _SAVE_PNG_ERROR_PREFIX = "__spacemissionstudio_png_error__:"
 _SAVE_PNG_POLL_INTERVAL_MS = 100
@@ -518,10 +543,11 @@ def _settings() -> QSettings:
 
 
 def _utc_text(epoch_utc: str) -> str:
-    """ "2030-01-01T08:30:00" -> "2030-01-01 08:30:00 UTC" (unchanged if it doesn't parse)."""
+    """ "2030-01-01T08:30:00" -> "2030-01-01 08:30:00 UTC" (unchanged if it doesn't parse). An offset
+    is converted: "2030-01-01T08:30:00+02:00" is 06:30 UTC (audit 2026-12 HF-08: it said 08:30 UTC)."""
     try:
-        parsed = datetime.fromisoformat(epoch_utc.replace("Z", ""))
-    except (ValueError, AttributeError):
+        parsed = parse_epoch_utc(epoch_utc)
+    except (ValueError, TypeError, AttributeError):
         return epoch_utc
     return parsed.strftime("%Y-%m-%d %H:%M:%S UTC")
 
@@ -707,7 +733,9 @@ class ResultsWidget(QWidget):
         button_row.addWidget(self.export_button)
         self.save_png_button = QPushButton("Save PNG...")
         self.save_png_button.setToolTip("Save the selected plot (click a plot to select it) as a PNG image")
-        self.save_png_button.clicked.connect(self._on_save_plot_png)
+        # Not _on_save_plot_png itself: Qt gives a slot with a parameter the button's
+        # ``checked`` (False), which arrived as the format (audit 2026-12 UX-03).
+        self.save_png_button.clicked.connect(self._on_save_png_clicked)
         self.save_png_button.setEnabled(False)
         button_row.addWidget(self.save_png_button)
         # A vector export alongside the raster one, for a plot dropped into
@@ -809,7 +837,18 @@ class ResultsWidget(QWidget):
         # at 90-130 px a one-line provenance line or warning took 4-5 lines
         # of the window's minimum height, and a second run left the window
         # at 1280 x 744. At 360 px each is at most two lines.
-        for note in (self.provenance_label, self.events_note):
+        # The plots did not draw on this machine's graphics (audit 2026-12 UX-06): the page loaded and
+        # Plotly drew, but the web view showed one flat colour. Checked a few times after each draw.
+        self.draw_note = NoteList("warning")
+        self.draw_note.setVisible(False)
+        self.draw_note.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        layout.addWidget(self.draw_note)
+        self._draw_checks_left: list = []  # [ms] the delays of the checks still to make after the last draw
+        self._draw_check_timer = QTimer(self)
+        self._draw_check_timer.setSingleShot(True)
+        self._draw_check_timer.timeout.connect(self._check_plots_drawn)
+        self.plot_drawn.connect(self._start_draw_checks)
+        for note in (self.provenance_label, self.events_note, self.draw_note):
             note.setMinimumWidth(_NOTE_MIN_WIDTH_PX)
 
         self.catalog = PlotCatalog()
@@ -1498,6 +1537,11 @@ class ResultsWidget(QWidget):
         self._band_notes = []
         self._x_is_epoch = False
         if self._result is None:
+            self.events_note.set_notes([])  # the last run's notes go with its plots (audit 2026-12 UX-16)
+            self.events_note.setVisible(False)
+            self._draw_check_timer.stop()
+            self.draw_note.set_notes([])
+            self.draw_note.setVisible(False)
             self._show_plot_empty()
             return
         built = [(name, self._cached_plot(name)) for name in self._shown]
@@ -1505,6 +1549,8 @@ class ResultsWidget(QWidget):
         self.figures = [fig for _name, fig in built if fig is not None]
         self._x_is_epoch = self._x_mode() == "epoch" and any(name != ACCESS_TIMELINE for name in self._shown)
         self._focused = min(self._focused, max(len(self.figures) - 1, 0))
+        # One line per note: two plots of one spacecraft each left out its eclipses (audit 2026-12 UX-16).
+        self._band_notes = list(dict.fromkeys(self._band_notes))
         self.events_note.set_notes(self._band_notes)
         self.events_note.setVisible(bool(self._band_notes))
         self._show_plot_empty()
@@ -1884,7 +1930,7 @@ class ResultsWidget(QWidget):
                 _spacecraft, (ref_t, ref_n) = self._orbit_reference()
                 return float(np.interp(float(x), np.maximum.accumulate(ref_n), ref_t))  # [s]
             clicked = datetime.fromisoformat(x.strip().replace("T", " "))
-            epoch = datetime.fromisoformat(self._epoch_utc.replace("Z", "").replace("T", " "))
+            epoch = parse_epoch_utc(self._epoch_utc)  # naive UTC, as the click (HF-08: an offset raised TypeError)
         except (TypeError, ValueError, AttributeError):
             return None
         first_guess = (clicked - epoch).total_seconds()  # [s]
@@ -1893,6 +1939,28 @@ class ResultsWidget(QWidget):
         except ValueError:
             return first_guess
         return first_guess + (clicked - back).total_seconds()  # [s]
+
+    def _start_draw_checks(self, ok: bool = True) -> None:
+        """The page drew: check that the plots show (UX-06), after each
+        delay of :data:`_DRAW_CHECK_DELAYS_MS` while they still look blank."""
+        self._draw_checks_left = list(_DRAW_CHECK_DELAYS_MS) if ok and self.figures else []
+        self._draw_check_timer.stop()
+        if self._draw_checks_left:
+            self._draw_check_timer.start(self._draw_checks_left.pop(0))
+
+    def _check_plots_drawn(self) -> None:
+        if not self.figures or not self.web_view.isVisible() or self.window().isMinimized():
+            return  # nothing to see; the next draw checks again
+        if not _looks_blank(self.web_view.grab().toImage()):
+            self.draw_note.set_notes([])
+            self.draw_note.setVisible(False)
+            return
+        if self._draw_checks_left:  # a slow machine may not have shown the page yet
+            self._draw_check_timer.start(self._draw_checks_left.pop(0))
+            return
+        self.draw_note.set_notes([_PLOTS_NOT_DRAWN_NOTE])
+        self.draw_note.setVisible(True)
+        _logger.warning("The plots did not draw: the web view shows one colour (audit 2026-12 UX-06)")
 
     def _on_page_title(self, title: str) -> None:
         message = plot_page.parse_message(title)
@@ -2279,9 +2347,46 @@ class ResultsWidget(QWidget):
         if not self.figures or self._png_poll_state is not None:
             return
         self._start_render(f"""Promise.all(Array.prototype.map.call(document.getElementById('grid').children,
-                function(gd) {{ return Plotly.toImage(gd, {{format: {fmt!r}, scale: 2}}); }}
+                function(gd) {{ return {self._image_js('gd', fmt)}; }}
             )).then(function(urls) {{ window.{_PNG_RESULT_JS_VAR} = JSON.stringify(urls); }})""",
                            str(folder), fmt, self._on_all_rendered)
+
+    def export_footer_lines(self) -> list[str]:
+        """The visible footer of an exported image of the shown run (audit
+        2026-12 HF-11; ``output_provenance.footer_lines``): none when the
+        setting is off or the result has no provenance."""
+        result = self._result
+        provenance = result.provenance if result is not None else None
+        if provenance is None or not export_settings.plot_footer():
+            return []
+        run_name = self._current_run.name if self._current_run is not None else ""
+        return output_provenance.footer_lines(provenance.to_dict(), scenario_name=result.scenario_name,
+                                              run_name=run_name)
+
+    def _image_js(self, plot_expr: str, fmt: str) -> str:
+        """A JS expression: the promise of ``Plotly.toImage`` of the plot
+        ``plot_expr`` at twice its size, with the provenance footer in a band
+        under it (HF-11). The footer goes on a copy of the figure: the plot
+        on screen does not change."""
+        lines = [line.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                 for line in self.export_footer_lines()]
+        return f"""(function(gd) {{
+            var lines = {json.dumps(lines)}, opts = {{format: {fmt!r}, scale: 2}};
+            var full = gd._fullLayout;
+            if (!lines.length || !full) {{ return Plotly.toImage(gd, opts); }}
+            var size = full._size || {{l: full.margin.l, b: full.margin.b}};
+            var band = lines.length * {_FOOTER_LINE_PX} + {_FOOTER_PAD_PX};
+            var layout = JSON.parse(JSON.stringify(gd.layout));
+            layout.margin = Object.assign({{}}, layout.margin || {{}}, {{b: size.b + band}});
+            layout.annotations = (layout.annotations || []).concat([{{
+                text: lines.join('<br>'), xref: 'paper', yref: 'paper', x: 0, y: 0, xanchor: 'left',
+                yanchor: 'top', xshift: {_FOOTER_PAD_PX} - size.l, yshift: -size.b - 4, showarrow: false,
+                align: 'left', font: {{size: {_FOOTER_FONT_PX}, color: full.font.color}}}}]);
+            // The size Plotly.toImage gives a plot without the footer (its layout's, else 700 x 450), taller.
+            layout.width = opts.width = gd.layout.width || 700;
+            layout.height = opts.height = (gd.layout.height || 450) + band;
+            return Plotly.toImage({{data: gd.data, layout: layout}}, opts);
+        }})({plot_expr})"""
 
     def _plot_file_stem(self, index: int) -> str:
         name = self._shown[index] if index < len(self._shown) else "plot"
@@ -2368,6 +2473,11 @@ class ResultsWidget(QWidget):
             png_bytes = output_provenance.png_with_provenance(png_bytes, provenance.to_dict())
         return png_bytes
 
+    def _on_save_png_clicked(self) -> None:
+        """Save PNG...: no parameter, so ``clicked``'s ``checked`` is not
+        taken as the format (audit 2026-12 UX-03)."""
+        self._on_save_plot_png(fmt="png")
+
     def _on_save_plot_svg(self) -> None:
         """Thin wrapper around :meth:`_on_save_plot_png` -- see that
         method's own docstring for the whole dialog/kickoff/poll
@@ -2420,7 +2530,7 @@ class ResultsWidget(QWidget):
         if not path.lower().endswith(f".{fmt}"):
             path += f".{fmt}"
         plot_id = plot_page.div_id(self._focused)
-        self._start_render(f"""Plotly.toImage(document.getElementById({plot_id!r}), {{format: {fmt!r}, scale: 2}})
+        self._start_render(f"""{self._image_js(f"document.getElementById({plot_id!r})", fmt)}
                 .then(function(url) {{ window.{_PNG_RESULT_JS_VAR} = url; }})""",
                            path, fmt, self._on_plot_png_rendered)
 

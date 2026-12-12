@@ -51,6 +51,14 @@ that imports it imports this one first: importing it sets the flags.
   (component and safe-browsing updates, reliability reports, link
   prefetching), which the views do not need (``docs/reference/network.md``).
 
+- ``--disable-gpu-compositing``, only with Settings › Appearance › "Draw
+  plots without GPU compositing" (or ``SMS_SOFTWARE_PLOTS=1``): where the
+  graphics driver gives Chromium no usable compositor (Xvfb with Mesa
+  llvmpipe: "Compositor returned null texture"), every plot area stayed
+  white, with no message (audit 2026-12 UX-06). With this one flag the same
+  plots drew. Off by default: a machine with a working GPU keeps it; the
+  plots page says when its plots did not draw (``results_widget``).
+
 A user who sets ``QTWEBENGINE_CHROMIUM_FLAGS`` themselves keeps exactly
 theirs. The views load only pages the app writes itself, never remote
 content, and :func:`guard_profile` makes that a rule: a request for
@@ -61,11 +69,15 @@ anything but the app's own files is blocked and logged
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 
 NO_BACKGROUND_NETWORK = ("--disable-background-networking", "--disable-component-update",
                          "--disable-domain-reliability", "--no-pings", "--dns-prefetch-disable")
 LOCAL_SCHEMES = ("file", "data", "qrc", "blob", "about")
+SOFTWARE_COMPOSITING_FLAG = "--disable-gpu-compositing"
+SOFTWARE_PLOTS_KEY = "appearance/software_plots"
+SOFTWARE_PLOTS_ENV = "SMS_SOFTWARE_PLOTS"
 _interceptors: list = []  # kept alive as long as the profile
 
 
@@ -93,12 +105,37 @@ def guard_profile(profile=None) -> None:
     _interceptors.append((profile, interceptor))
 
 
+def _settings():
+    from PySide6.QtCore import QSettings
+
+    # The app's own settings file, as the appearance settings' (gui.theme.apply).
+    return QSettings(str(Path.home() / ".spacemissionstudio" / "settings.ini"), QSettings.Format.IniFormat)
+
+
+def software_plots() -> bool:
+    """The web views composite without the GPU (audit 2026-12 UX-06): the
+    setting, or ``SMS_SOFTWARE_PLOTS=1`` for one start."""
+    if os.environ.get(SOFTWARE_PLOTS_ENV, "").strip().lower() in ("1", "true", "yes"):
+        return True
+    value = _settings().value(SOFTWARE_PLOTS_KEY, False)
+    return value if isinstance(value, bool) else str(value).lower() in ("1", "true", "yes")
+
+
+def set_software_plots(on: bool) -> None:
+    """From the next start (Qt WebEngine reads its flags once)."""
+    settings = _settings()
+    settings.setValue(SOFTWARE_PLOTS_KEY, bool(on))
+    settings.sync()
+
+
 def configure() -> None:
     """Set the flags (see the module docstring), unless the user did."""
     if "QTWEBENGINE_CHROMIUM_FLAGS" in os.environ:
         return
     flags = ["--ignore-gpu-blocklist", "--enable-unsafe-swiftshader", "--disable-domain-blocking-for-3d-apis",
              *NO_BACKGROUND_NETWORK]
+    if software_plots():
+        flags.append(SOFTWARE_COMPOSITING_FLAG)
     if hasattr(os, "geteuid") and os.geteuid() == 0:
         flags.append("--no-sandbox")
     os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = " ".join(flags)

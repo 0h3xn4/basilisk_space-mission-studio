@@ -214,6 +214,52 @@ def report(widget: QWidget | None, text: str, kind: str = "error") -> None:
         show_status(window, first)
 
 
+UNCAUGHT_TOAST_GAP_S = 2.0  # [s] at most one "Something went wrong" toast in this time: no toast storm
+_uncaught_last_shown = [float("-inf")]
+
+
+def _report_uncaught(exc_type, exc_value, _exc_traceback) -> None:
+    """An uncaught exception, said in the active window (audit 2026-12
+    UX-03): a toast and the status bar name it and point to the Log, which
+    holds the traceback (logging_setup logged it). Only on the GUI thread;
+    one toast per :data:`UNCAUGHT_TOAST_GAP_S`."""
+    import time
+
+    from PySide6.QtCore import QThread
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance()
+    if app is None or QThread.currentThread() is not app.thread():
+        return
+    now = time.monotonic()
+    if now - _uncaught_last_shown[0] < UNCAUGHT_TOAST_GAP_S:
+        return
+    window = app.activeWindow() or next((w for w in app.topLevelWidgets()
+                                         if isinstance(w, QMainWindow) and w.isVisible()), None)
+    if window is None:
+        return
+    _uncaught_last_shown[0] = now
+    detail = str(exc_value).strip().splitlines()[0] if str(exc_value).strip() else ""
+    text = f"Something went wrong: {exc_type.__name__}{': ' + detail if detail else ''}. The details are in the Log."
+    show_toast(window, text, kind="error", duration_ms=_REPORT_TOAST_MS["error"])
+    if isinstance(window, QMainWindow):
+        show_status(window, text)
+
+
+def install_uncaught_report() -> None:
+    """Say every uncaught exception in the window (see :func:`_report_uncaught`)."""
+    from .. import logging_setup
+
+    _uncaught_last_shown[0] = float("-inf")
+    logging_setup.add_uncaught_listener(_report_uncaught)
+
+
+def uninstall_uncaught_report() -> None:
+    from .. import logging_setup
+
+    logging_setup.remove_uncaught_listener(_report_uncaught)
+
+
 _STATUS_TIP_FOR = "_smsStatusTipFor"  # the status-bar message whose tooltip the bar shows
 
 

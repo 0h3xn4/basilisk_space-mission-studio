@@ -517,7 +517,10 @@ def _data_coverage_warnings(scenario) -> list[str]:
     (drag with NRLMSISE-00) and the IERS Earth orientation files."""
     from . import earth_orientation
 
-    start, end = _run_span(scenario)
+    try:
+        start, end = _run_span(scenario)
+    except ValueError:  # validation names an unreadable epoch; no traceback per keystroke (audit 2026-12 X-02)
+        return []
     warnings = []
     sw = scenario.space_weather
     drag = any(sc.enable_drag for sc in scenario.spacecraft)
