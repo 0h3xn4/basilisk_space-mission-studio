@@ -10,6 +10,18 @@ fixes bugs.
 
 ## Unreleased
 
+### Added
+
+- **Settings › Firmware: the C compiler for firmware in the loop**
+  (slice FIL-02, decision FIL-1). Type or browse to a compiler, or leave
+  it empty for automatic. **Find Compilers** lists the C compilers of
+  the computer (on Linux `$CC`, `cc`, `gcc`, `clang`; on Windows MSVC
+  through Visual Studio, `clang-cl`, `clang`, `gcc`) and compiles and
+  links a small C file with each. A compiler that fails says why, for
+  example "the C library headers are not installed (no stdint.h)".
+  Cancel stops the compiler that runs. Nothing builds your code yet: the build comes with slice FIL-04. No
+  computed value changes.
+
 ### Changed
 
 - **A run whose results are not valid says so** (audit 2026-12 HF-01).

@@ -44,7 +44,8 @@ MODEL_VIEW_PAGE = "spacemissionstudio_model_view_"
 MISSION_VIEW_PAGE = "spacemissionstudio_mission_view_"  # no longer made (the 3D View loads its page from the package); kept so leftovers are removed
 ICONS = "spacemissionstudio-icons-"
 REPRODUCTION = "sms-reproduction-"  # the new run of Reports › Reproduce a Bundle... (gui.reproduce_bundle)
-KINDS = (PLOT_PAGE, COMPARE_PAGE, MODEL_VIEW_PAGE, MISSION_VIEW_PAGE, ICONS, REPRODUCTION)
+FIL_PROBE = "sms-fil-probe-"  # the compiler probe of firmware in the loop (fil.compilers)
+KINDS = (PLOT_PAGE, COMPARE_PAGE, MODEL_VIEW_PAGE, MISSION_VIEW_PAGE, ICONS, REPRODUCTION, FIL_PROBE)
 
 #: A folder named before the process id was in the name cannot be traced
 #: to its process; it is removed once it has not changed for this long.

@@ -11240,3 +11240,79 @@ HF-05 and HF-12 (2026-12-11).
   and before exactly three digits. Other commas stay decimal signs. The
   field keeps its value from before the edit, not the prefix typed on the
   way (6.92).
+
+## Firmware in the loop, slice FIL-02: the compiler finder (2026-12-11)
+
+Design `docs/developer/firmware-in-the-loop-design.md` section 10.1,
+decision FIL-1. Code `spacemissionstudio/fil/compilers.py`; Settings ›
+Firmware.
+
+- **Decision FIL-13: a chosen compiler that fails the probe is not
+  replaced.** With a choice in Settings › Firmware, the app builds with
+  that compiler or with none, and says why. Only an empty choice
+  (automatic) takes the first compiler that passes. **Why:** a build
+  with another compiler than the one the user named would give a
+  program that the user did not expect.
+- **Decision FIL-14: a link keeps its own name.** The search calls `cc`
+  as `/usr/bin/cc`, not as the file that the link points to, and lists
+  one program under two names once, under its first name in the order.
+  **Why:** `ccache`'s links and `cc` act on the name that they are
+  called by.
+- **Decision FIL-15: the probe compiles and links.** The probe file
+  uses `math.h`, `stdint.h`, `stdio.h` and `string.h` and is linked into
+  a program with the base flags of design section 11.3 (`-lm` on
+  Linux). It does not run the program. On Linux, zig builds for
+  `<machine>-linux-musl` with `-static` (the owner's answer to Q3).
+  **Why:** a compiler without its C library fails at the link, not at
+  the first user build. The probe is the app's own code, so a run adds
+  nothing.
+- **Decision FIL-16: the time limits.** 20 s for each identification
+  call, 60 s for the probe (the design's limit of one compile), 300 s
+  for the probe of zig, which builds its C runtime at the first use
+  (FIL-03 measures it). At a limit the whole process tree stops: the
+  process group on Linux, `taskkill /T` on Windows. **Why:** a compiler
+  driver starts `cc1`, `as` and `ld`; a stop of the driver alone leaves
+  them running with the output open.
+- **Decision FIL-17: where the files are.** The choice is in
+  `~/.spacemissionstudio/fil/compiler.json`, the identifications in
+  `~/.spacemissionstudio/fil/compilers.json` (per command, size and
+  modification time of the executable), zig's cache in
+  `~/.spacemissionstudio/fil/cache/zig`. The bundled zig is looked for
+  in `<install>/compiler/zig/`, next to the private Python of the
+  installers; slice FIL-22 puts it there. **Why:** the other per-user
+  files (`network.json`, `author.txt`) are in the same folder; the
+  probe and the choice need no Qt, so the command line can use them.
+- **Decision FIL-18: the search runs only on request.** **Find
+  Compilers** starts it, in a worker with Cancel; nothing searches at
+  start or when the page opens. **Why:** the search starts programs
+  (decision FIL-8: nothing runs in the background), and it takes 0.1 s
+  to several seconds.
+- **Decision FIL-19: Cancel stops the compiler that runs; the search
+  worker has no parent.** (Decision FIL-19, not slice FIL-19.) The review
+  of #424 (2026-12-12) found that a window closed during a probe waited
+  30 s and then ended with "QThread: Destroyed while thread is still
+  running". The worker was the page's Qt child, and Cancel acted only
+  between two steps. Now the worker starts with
+  `background_threads.start_detached` and its signals reach the page
+  through `connect_while_alive` (decisions K44-9, K44-10). `fil.compilers`
+  asks `cancelled` every 0.1 s while a program runs, then stops it and
+  the programs it started, as at a time limit. The Visual Studio step on
+  Windows (about 7 s) is not stopped: it runs `vcvars64.bat` through
+  `cmd.exe`. **Why:** a probe can run up to 60 s (300 s for zig), and
+  Cancel and a closing window must not wait for it.
+- **Measured.** Linux container, GCC 13.3.0 and Clang 18.1.3: the first
+  search took 0.57 s (two identifications and two probes), a later one
+  0.11 s (the probes only). GitHub's `windows-latest` runner
+  (2026-12-11, CI run 48762440262, job "platforms (windows-latest,
+  2/3)"): MSVC 19.52.37029 found through `vswhere.exe` and
+  `vcvars64.bat` in 6.70 s; its probe passed in 1.97 s.
+  `test_msvc_is_found_through_vswhere_and_passes_the_probe` writes both
+  values into the job's log. **Effect:** a search on Windows with Visual
+  Studio takes about 9 s, almost all of it `vcvars64.bat`. It runs in
+  the worker and only on request, so this is acceptable for FIL-02. The
+  build (FIL-04) needs the same environment for each build: a cache of
+  that environment per `vcvars64.bat` and its modification time is the
+  first thing to measure there.
+- **No User Manual text yet.** The chapter "Testing your own firmware"
+  comes with slice FIL-24. The feature-access page links Settings ›
+  Firmware to the design until then.

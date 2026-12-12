@@ -322,3 +322,159 @@ def test_the_settings_forms_share_one_label_column(window, qtbot):
             assert combo.width() <= FIELD_WIDTH["choice"]
     page.ui_scale.setCurrentIndex(page.ui_scale.findData(100))
     page.plot_units.setCurrentIndex(0)
+
+
+# -- Settings › Firmware: the C compiler of firmware in the loop (FIL-02) ------------------------
+
+def _finding():
+    from spacemissionstudio.fil import compilers
+
+    passed = compilers.Probe(True, "", 0.12, ("/usr/bin/gcc", "-std=c11"))  # [s]
+    failed = compilers.Probe(False, "the C library headers are not installed (no stdint.h)", 0.05,  # [s]
+                             ("/usr/bin/clang",))
+    gcc = compilers.Compiler(("/usr/bin/gcc",), "path", "gcc", "13.3.0", "x86_64-linux-gnu", "gcc 13.3.0", passed)
+    clang = compilers.Compiler(("/usr/bin/clang",), "path", "clang", "18.1.3", "x86_64-pc-linux-gnu",
+                               "clang version 18.1.3", failed)
+    return compilers.Finding((gcc, clang), gcc, "Builds use GCC 13.3.0 (PATH).")
+
+
+def test_the_firmware_section_keeps_the_compiler_choice(window, qtbot):
+    """The path typed is kept for the next start; empty means automatic."""
+    from spacemissionstudio.fil import compilers
+
+    page = _settings(window, qtbot, "firmware")
+    assert page.compiler_edit.placeholderText() == "Automatic"
+    page.compiler_edit.setText("/opt/gcc/bin/gcc")
+    page.compiler_edit.editingFinished.emit()
+    assert compilers.chosen_compiler() == "/opt/gcc/bin/gcc"
+    assert "once it passes the probe" in page.compiler_note.text()
+    page.compiler_edit.setText("")
+    page.compiler_edit.editingFinished.emit()
+    assert compilers.chosen_compiler() == ""
+    assert page.compiler_note.text().startswith("Automatic")
+
+
+def test_find_compilers_searches_in_a_worker_and_lists_each_with_its_probe(window, qtbot, monkeypatch):
+    """The search starts programs and waits: it runs in a worker, never on
+    the GUI thread (design rule 6). Each compiler is a row with its probe
+    result as a word and an icon, never colour alone; the one that builds
+    is named."""
+    import threading
+
+    from PySide6.QtCore import Qt
+
+    from spacemissionstudio.fil import compilers
+
+    threads = []
+
+    def find(chosen, progress=None, cancelled=None, **_options):
+        threads.append(threading.current_thread())
+        progress("Looking for C compilers")
+        return _finding()
+
+    monkeypatch.setattr(compilers, "find_compilers", find)
+    page = _settings(window, qtbot, "firmware")
+    assert page.compilers_table.stack.currentWidget() is page.compilers_table.empty  # the empty state first
+    qtbot.mouseClick(page.compiler_search_button, Qt.MouseButton.LeftButton)
+    qtbot.waitUntil(lambda: page.compiler_finding is not None and page._compiler_search is None, timeout=10000)
+    assert threads and threads[0] is not threading.main_thread()
+    model = page.compilers_table.model
+    assert [model.text(row, 0) for row in range(model.rowCount())] == ["GCC 13.3.0  (builds)", "Clang 18.1.3"]
+    assert model.text(0, 3) == "Passed in 0.12 s"
+    assert model.text(1, 3) == "Failed: the C library headers are not installed (no stdint.h)"
+    assert page.compiler_status.text() == "Builds use GCC 13.3.0 (PATH)."
+    assert page.compiler_search_button.text() == "Find Compilers"
+
+
+def test_a_compiler_search_can_be_cancelled(window, qtbot, monkeypatch):
+    import time
+
+    from PySide6.QtCore import Qt
+
+    from spacemissionstudio.fil import compilers
+
+    def find(chosen, progress=None, cancelled=None, **_options):
+        while True:
+            if cancelled():
+                raise compilers.Cancelled
+            time.sleep(0.01)  # [s]
+
+    monkeypatch.setattr(compilers, "find_compilers", find)
+    page = _settings(window, qtbot, "firmware")
+    qtbot.mouseClick(page.compiler_search_button, Qt.MouseButton.LeftButton)
+    assert page.compiler_search_button.text() == "Cancel"
+    qtbot.mouseClick(page.compiler_search_button, Qt.MouseButton.LeftButton)
+    qtbot.waitUntil(lambda: page._compiler_search is None, timeout=10000)
+    assert page.compiler_status.text() == "Search cancelled."
+    assert page.compiler_search_button.text() == "Find Compilers"
+
+
+def test_closing_during_a_compiler_search_stops_the_compiler_at_once(window, qtbot, monkeypatch, tmp_path):
+    """Review of #424 (2026-12-12, reproduced): closing the window while a
+    compiler ran its probe waited 30 s, then Qt ended the process ("QThread:
+    Destroyed while thread is still running"), because the search's worker
+    was the page's Qt child. Now the worker has no parent
+    (``background_threads.start_detached``, K44-10) and stopping the search
+    stops the compiler that runs, at once. The page can go meanwhile."""
+    import os
+    import sys
+    import time
+
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    from spacemissionstudio.fil import compilers
+    from spacemissionstudio.gui import background_threads, settings_page
+
+    gcc = compilers.Compiler(("/usr/bin/gcc",), compilers.SOURCE_PATH, "gcc", "13.3.0", "x86_64-linux-gnu",
+                             "gcc 13.3.0")
+    pid_file = tmp_path / "probe.pid"
+    probe = f"import os, time; open({str(pid_file)!r}, 'w').write(str(os.getpid())); time.sleep(120)"
+    monkeypatch.setattr(compilers, "candidates",
+                        lambda chosen="", **_options: ([compilers.Candidate(gcc.command, gcc.source)], []))
+    monkeypatch.setattr(compilers, "identify", lambda candidate, *_args, **_options: gcc)
+    monkeypatch.setattr(compilers, "probe_command", lambda compiler, source, program: [sys.executable, "-c", probe])
+
+    page = settings_page.SettingsPage(window.commands)  # not the window's: the test deletes it
+    page._on_compiler_search()
+    worker = page._compiler_search
+    assert worker is not None and worker.parent() is None
+    qtbot.waitUntil(lambda: pid_file.exists() and pid_file.read_text() != "", timeout=20000)
+    start = time.perf_counter()
+    page.stop_compiler_search()
+    assert time.perf_counter() - start < 10.0  # [s] the probe would run 60 s
+    assert worker.isFinished()
+    if sys.platform != "win32":  # os.kill(pid, 0) would end the process on Windows
+        with pytest.raises(ProcessLookupError):
+            os.kill(int(pid_file.read_text()), 0)
+    page.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    qtbot.waitUntil(lambda: worker not in background_threads._DETACHED, timeout=5000)
+
+
+def test_a_page_deleted_during_a_compiler_search_does_not_end_the_process(window, qtbot, monkeypatch):
+    """The page goes while its search runs (K-44): the worker ends on its
+    own, and its result goes nowhere."""
+    import threading
+
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    from spacemissionstudio.fil import compilers
+    from spacemissionstudio.gui import background_threads, settings_page
+
+    gate = threading.Event()
+
+    def find(chosen, progress=None, cancelled=None, **_options):
+        gate.wait(10)  # [s] until the page is gone
+        progress("Probing GCC 13.3.0")
+        return _finding()
+
+    monkeypatch.setattr(compilers, "find_compilers", find)
+    page = settings_page.SettingsPage(window.commands)
+    page._on_compiler_search()
+    worker = page._compiler_search
+    assert worker is not None and worker.isRunning()
+    page.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)  # the page goes; its worker runs on
+    gate.set()
+    assert worker.wait(20000)
+    qtbot.waitUntil(lambda: worker not in background_threads._DETACHED, timeout=5000)
