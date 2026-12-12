@@ -11240,3 +11240,49 @@ HF-05 and HF-12 (2026-12-11).
   and before exactly three digits. Other commas stay decimal signs. The
   field keeps its value from before the edit, not the prefix typed on the
   way (6.92).
+
+## Monte Carlo: adding cases never loads a received pickle (audit 2026-12 BLD-01, 2026-12-11)
+
+The December 2026 audit found that `monte-carlo --add-cases` unpickled the
+`run<N>.data` and message files of the batch folder. A batch folder is
+often handed over with its scenario, so the scenario hash matches, and a
+pickle can run code. Security analysis S-04 is corrected. The scenario
+file does not change. The golden files are byte-identical.
+
+- **Decision MC-53: the batch's cases come from its summary; the added
+  cases keep their own message files.**
+  - `add_cases` reads the batch's cases from `batch_results.npz`
+    (`allow_pickle=False`) and `batch_results.json` only. It refuses a
+    batch without a summary, and a summary that does not hold cases 0
+    to N - 1 of the provenance. **Why:** the summary is the only record
+    of the old cases that does not run code when it is read. The owner
+    accepted on 2026-12-12 that a batch from an older version without a
+    summary can no longer take cases (run it again with this version).
+  - A refused batch (not of the scenario as it is, too many cases, no
+    summary that holds its cases) raises `AddCasesRefused`, and
+    `monte-carlo --add-cases` exits with status 1, as the manual says.
+    Before, only the first two were status 1 (the CLI matched words of
+    the message); a batch without a summary was status 3. **Why:** the
+    manual already gave status 1, and a type does not break when a
+    message is reworded.
+  - When the added cases cannot be read for the summary, or cannot be
+    moved into the batch, the addition fails (status 3) and the batch
+    stays as it was: the added cases' files are removed and the summary
+    and provenance keep N cases. Before, the cases moved in, the
+    provenance said N + M and the summary kept N, so no later addition
+    was possible. **Why:** the summary and the provenance must count the
+    same cases, because the summary is the only source of the old cases.
+    The cases can be added again.
+  - `collect_batch` reads the added cases in `.adding-cases/` before
+    they move into the batch, on the summary's time grid (`grid_s`).
+    **Why:** these are the only pickles that this call wrote.
+  - The added cases' message files go beside the batch's, as
+    `<name>.added-<first case>.data`; `added_cases` in the provenance
+    lists them (`message_files`). **Why:** joining them to the batch's
+    files needs the batch's files unpickled. The owner chose this layout
+    on 2026-12-12.
+  - A summary row without data files (a batch made before MC-19) reads
+    as "not recorded" (`case_data_files` gives None).
+  - Not done: a keyed hash (HMAC) on each pickle the tool writes. **Why:**
+    it stops a colleague from extending a batch made by another account;
+    the audit recommends it for later.
