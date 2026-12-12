@@ -63,6 +63,18 @@ def pytest_addoption(parser):
         "--shard", default="", metavar="K/N",
         help="run only shard K of N (1-based): the tests whose node ID's CRC-32 is K-1 modulo N; "
              "the N shards together run each test once (CI splits the suite over runners, decision CI-3)")
+    parser.addoption(
+        "--repeat", type=int, default=1, metavar="N",
+        help="run each selected test N times in a row in the same process (the nightly crash loop, "
+             "SRelD K-44, audit CQ-01); the default 1 changes nothing")
+
+
+def pytest_generate_tests(metafunc):
+    """``--repeat N``: each test N times, as ``[repeat-1-of-N]`` and so on."""
+    count = metafunc.config.getoption("repeat", 1)
+    if count > 1:
+        metafunc.fixturenames.append("_repeat")
+        metafunc.parametrize("_repeat", range(count), ids=[f"repeat-{k + 1}-of-{count}" for k in range(count)])
 
 
 def pytest_configure(config):
@@ -80,6 +92,11 @@ def pytest_configure(config):
     )
     config.addinivalue_line(
         "markers", "requirement(*ids): ECSS/CCSDS requirement IDs the test verifies (compliance/ traceability)"
+    )
+    config.addinivalue_line(
+        "markers", "timing: compares the time an action takes with a limit (design rule 6); CI runs these "
+                   "alone (-n 0) after the parallel suite, so another worker cannot take the processor "
+                   "(audit CQ-07)"
     )
     config.addinivalue_line(
         "markers", "slow: takes about a minute or more (a full Basilisk run); CI runs it, "

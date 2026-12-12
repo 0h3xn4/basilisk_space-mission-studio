@@ -18,7 +18,8 @@
 
 """Three things the window's background threads must not do on their own
 (SRelD K-44, K-40): collect garbage, make the heavy first imports
-together, and take the processors from the GUI thread.
+together, and take the processors from the GUI thread. And one thing a
+widget must not do with its worker: own it (:func:`start_detached`).
 
 **Garbage collection on the GUI thread only.** Python's cyclic garbage
 collector runs in the thread that allocates when a generation passes its
@@ -81,6 +82,7 @@ import gc
 import os
 import sys
 import threading
+import weakref
 
 from PySide6.QtCore import QCoreApplication, QObject, QThread
 
@@ -230,3 +232,39 @@ def uninstall() -> None:
 def is_installed() -> bool:
     """Whether the collector runs (and the automatic collection is off)."""
     return _live_collector() is not None and not gc.isenabled()
+
+
+# The worker threads started with start_detached that still run.
+_DETACHED: set = set()
+
+
+def start_detached(worker: QThread) -> None:
+    """Start ``worker``, a QThread with no parent, and keep it until it ends
+    (SRelD K-44, audit 2026-12 CQ-01).
+
+    A worker that is a widget's Qt child is destroyed with the widget. When
+    the widget goes while the worker runs (a window that closes, a page
+    replaced, a test that returns), Qt ends the process: "QThread:
+    Destroyed while thread '' is still running" (Run › Thermal on Windows
+    CI, 2026-12-11; the Exports page on Linux CI, 2026-12-08). So the
+    worker has no parent; this module holds it until its ``finished``,
+    waits for the thread to return (it emitted from its last lines), then
+    lets it go. Connect its signals to the widget with
+    ``widgets.connect_while_alive``, so a result that comes after the
+    widget is gone goes nowhere."""
+    _DETACHED.add(worker)
+    ref = weakref.ref(worker)
+
+    def ended() -> None:
+        done = ref()
+        if done is not None:
+            done.wait()
+            _DETACHED.discard(done)
+
+    worker.finished.connect(ended)
+    worker.start()
+
+
+def detached_running() -> int:
+    """How many workers started with :func:`start_detached` still run."""
+    return len(_DETACHED)

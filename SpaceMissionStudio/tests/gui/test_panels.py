@@ -152,8 +152,9 @@ def test_an_edit_that_makes_the_scenario_invalid_opens_the_problems_panel(window
     from spacemissionstudio.gui.load_scenario_widget import TEMPLATES_DIR
 
     assert not window.problems_dock.isVisibleTo(window)  # the blank scenario's error does not open it
-    _open(window)  # a warning only
-    assert window.status_items.problems_button.text() == "1 warning"
+    _open(window)  # a warning only: a note since audit 2026-12 HF-12 (predicted Earth orientation), not counted
+    assert [row[0] for row in window.problems_widget.shown_rows()] == ["Note"]
+    assert window.status_items.problems_button.text() == "No problems"
     assert not window.problems_dock.isVisibleTo(window)
     editor = window.scenario_editor
     editor.epoch_edit.setText("2030-13-45T99:00:00")

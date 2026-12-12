@@ -72,6 +72,8 @@ class CardLimits:
     required_margin_db: float = 0.0  # [dB]
     battery_critical_fraction: float = 0.0  # [-]
     battery_capacity_wh: dict = field(default_factory=dict)  # {spacecraft: [W*h]}
+    planned_length_h: float | None = None  # [h] the scenario's duration; None with a mission sequence
+    sample_h: float = 0.0  # [h] the longest time between two samples: the last can be this short of the end
 
     @classmethod
     def of_run(cls, result, scenario: dict | None = None) -> CardLimits:
@@ -79,9 +81,16 @@ class CardLimits:
         ``scenario``, the scenario as run (``Scenario.to_dict()``)."""
         capacities = {sc.get("name", ""): (sc.get("power") or {}).get("battery_capacity_wh")
                       for sc in (scenario or {}).get("spacecraft", [])}
+        settings = (scenario or {}).get("sim_settings") or {}
+        duration_days = settings.get("duration_days")  # [day]
+        planned_h = (float(duration_days) * 24.0  # [h]
+                     if duration_days and not (scenario or {}).get("mission_sequence") else None)
+        # The last sample can be up to one sample short of the end (recording, else the dynamics step).
+        step_s = max(float(settings.get("record_interval_s") or 0.0),  # [s]
+                     float(settings.get("dynamics_task_rate_s") or 0.0))
         return cls(registry.value_of_run("link.required_margin_db", result),
                    registry.value_of_run("results.battery_critical_fraction", result),
-                   {name: wh for name, wh in capacities.items() if wh})
+                   {name: wh for name, wh in capacities.items() if wh}, planned_h, step_s / 3600.0)  # [h]
 
 
 def card_status(figure: run_summary.Figure, limits: CardLimits | None = None) -> str | None:
@@ -90,6 +99,12 @@ def card_status(figure: run_summary.Figure, limits: CardLimits | None = None) ->
     when None)."""
     limits = limits or CardLimits()
     spacecraft, _, key = figure.key.rpartition(".")  # a spacecraft's figure: "<spacecraft>.<key>"
+    planned_h = limits.planned_length_h  # [h]
+    # A run that ended before its duration (a re-entry, a cancel) says so: its zeros are not a result
+    # (audit 2026-12 HF-01). The last sample can be one sample short of the end, and 1 % more.
+    if key == "run_length" and planned_h is not None and \
+            figure.value < 0.99 * planned_h - limits.sample_h:  # [h]
+        return f"Stopped at {figure.value:.2f} of {planned_h:.2f} h"
     if key == "lowest_link_margin" and figure.value < limits.required_margin_db:  # [dB]
         return f"Link margin below {limits.required_margin_db:g} dB"
     if key == "lowest_battery_charge":

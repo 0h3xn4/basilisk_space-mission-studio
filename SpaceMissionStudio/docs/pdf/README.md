@@ -21,12 +21,12 @@ The developer guide tells how to
 
 | Document | ID | Pages | What it contains |
 |---|---|---|---|
-| [User Manual](SMS-UM.pdf) | SMS-UM | 95 | How to use the app, from the first run to each feature; annexes: getting started, troubleshooting, FAQ, tips, glossary |
-| [How-to Guide](SMS-HOWTO.pdf) | SMS-HOWTO | 119 | One task in each chapter, with the clicks and the commands |
-| [Models and Methods Reference](SMS-MMR.pdf) | SMS-MMR | 103 | How each model calculates: its rules with value, unit and source, and its assumptions |
+| [User Manual](SMS-UM.pdf) | SMS-UM | 104 | How to use the app, from the first run to each feature; annexes: getting started, troubleshooting, FAQ, tips, glossary |
+| [How-to Guide](SMS-HOWTO.pdf) | SMS-HOWTO | 122 | One task in each chapter, with the clicks and the commands |
+| [Models and Methods Reference](SMS-MMR.pdf) | SMS-MMR | 104 | How each model calculates: its rules with value, unit and source, and its assumptions |
 | [Reference Guide](SMS-REF.pdf) | SMS-REF | 64 | The Python API, where each feature is, the capabilities and limits, the network use, the data and standards |
 | [Input and Output Formats](SMS-IOF.pdf) | SMS-IOF | 7 | The files that the app reads and writes, for exchange with other tools |
-| [Developer Guide](SMS-DEV.pdf) | SMS-DEV | 152 | Set-up, tests, releases, the architecture and the design of the features |
+| [Developer Guide](SMS-DEV.pdf) | SMS-DEV | 183 | Set-up, tests, releases, the architecture and the design of the features |
 
 ## ECSS documents
 
@@ -35,22 +35,22 @@ with its own issue and DRD.
 
 | Document | ID | Pages | What it contains |
 |---|---|---|---|
-| [Interface Control Document](SMS-ICD.pdf) | SMS-ICD | 76 | The interfaces of the app; annexes: the scenario file fields and the command-line interface |
+| [Interface Control Document](SMS-ICD.pdf) | SMS-ICD | 78 | The interfaces of the app; annexes: the scenario file fields and the command-line interface |
 | [Software Requirements Specification](SMS-SRS.pdf) | SMS-SRS | 21 | The requirements, each with its source |
 | [Coordinate Systems Document](SMS-CSD.pdf) | SMS-CSD | 11 | The coordinate systems and time scales, one section for each frame |
 | [Software Design Document](SMS-SDD.pdf) | SMS-SDD | 46 | The design; annex: the component descriptions |
-| [Software User Manual](SMS-SUM.pdf) | SMS-SUM | 12 | The ECSS user manual: the purpose of the app, an overview and its operation |
+| [Software User Manual](SMS-SUM.pdf) | SMS-SUM | 13 | The ECSS user manual: the purpose of the app, an overview and its operation |
 | [Software Development Plan](SMS-SDP.pdf) | SMS-SDP | 11 | How the software is developed, with the configuration management |
 | [Software Product Assurance Plan](SMS-SPAP.pdf) | SMS-SPAP | 9 | The product assurance plan, an outline |
 | [Software Maintenance Plan](SMS-SMP.pdf) | SMS-SMP | 9 | How the software is maintained and released |
 | [Software Verification Plan](SMS-SVerP.pdf) | SMS-SVerP | 8 | How the software is verified |
 | [Software Validation Plan](SMS-SValP.pdf) | SMS-SValP | 9 | How the software is validated |
-| [Software Unit and Integration Test Plan](SMS-SUITP.pdf) | SMS-SUITP | 367 | The test plan; annex: the unit and integration test cases |
+| [Software Unit and Integration Test Plan](SMS-SUITP.pdf) | SMS-SUITP | 377 | The test plan; annex: the unit and integration test cases |
 | [Software Validation Specification](SMS-SVS.pdf) | SMS-SVS | 13 | The validation tests; annex: the validation test cases |
 | [Software Verification Report](SMS-SVR.pdf) | SMS-SVR | 10 | The results of the verification |
 | [Software Reuse File](SMS-SRF.pdf) | SMS-SRF | 10 | The software that the app reuses, its evaluation and the corrective actions |
 | [Software Product Assurance Milestone Report](SMS-SPAMR.pdf) | SMS-SPAMR | 7 | The product assurance status: the verification, the standards, the metrics and the tests |
-| [Software Release Document](SMS-SRelD.pdf) | SMS-SRelD | 77 | The contents, known problems and records of each release |
+| [Software Release Document](SMS-SRelD.pdf) | SMS-SRelD | 80 | The contents, known problems and records of each release |
 
 ## How they are kept current
 
