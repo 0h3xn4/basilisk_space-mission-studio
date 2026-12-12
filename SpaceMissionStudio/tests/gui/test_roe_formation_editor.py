@@ -219,4 +219,5 @@ def test_the_power_tab_fits_a_1280_px_window_in_the_app_font(qtbot, qapp):
         qapp.setStyle(saved[0])
         qapp.setFont(saved[1])
         qapp.setPalette(saved[2])
-        qapp.setStyleSheet(saved[3])
+        from spacemissionstudio.gui.theme import set_app_style_sheet  # never one sheet straight over another (K-44)
+        set_app_style_sheet(qapp, saved[3])

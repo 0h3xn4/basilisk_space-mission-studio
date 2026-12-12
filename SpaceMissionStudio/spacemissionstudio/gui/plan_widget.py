@@ -70,6 +70,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import analysis_traces, export_log
+from .background_threads import start_detached
 from .data_table import DataTable, Row
 from .feedback import report
 from .gantt import PlanGantt
@@ -138,6 +139,7 @@ class PlanWidget(QWidget):
         self.draws = self.batch = None
         self._worker: _Worker | None = None
         self._cancel = False
+        self._done = None  # what the running job's result goes to (_job_done)
         self._has_operations: bool | None = None  # the edited scenario has an operations section (None: unknown)
 
         layout = QVBoxLayout(self)
@@ -449,13 +451,21 @@ class PlanWidget(QWidget):
         if self._worker is not None:
             return False
         self.status_label.setText(text)
-        self._worker = _Worker(job, self)
-        self._worker.finished_ok.connect(done)
+        self._worker = _Worker(job)  # no parent (K-44, background_threads.start_detached)
+        self._done = done
+        # A method of the page, not ``done`` itself: ``done`` is often a lambda that
+        # holds the page, and the result must go nowhere once the page is gone.
+        self._worker.finished_ok.connect(self._job_done)
         self._worker.failed.connect(self._failed)
         self._worker.finished.connect(self._worker_done)
         self._show_buttons()
-        self._worker.start()
+        start_detached(self._worker)
         return True
+
+    def _job_done(self, value) -> None:
+        done, self._done = self._done, None
+        if done is not None:
+            done(value)
 
     def _worker_done(self) -> None:
         self._worker = None

@@ -277,7 +277,7 @@ def maybe_run_startup_fetch(parent: QWidget) -> None:
     progress.setAutoClose(False)
     progress.setAutoReset(False)
 
-    worker = StartupFetchWorker(fetch_kernels, fetch_space_weather, parent=parent,
+    worker = StartupFetchWorker(fetch_kernels, fetch_space_weather,  # no parent (K-44): held here until wait()
                                 fetch_earth_orientation=fetch_earth_orientation)
     loop = QEventLoop()
     outcome: dict = {}
