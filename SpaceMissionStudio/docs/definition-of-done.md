@@ -21,7 +21,9 @@ Since Transparency R1a, every number of these pages also takes
 `Ctrl+Shift+I` (or its calculator icon, or **How was this computed?** in
 its context menu), and the **Trace** panel (the Calculation panel up to
 2.20.0) shows it. The how-to [Trace a number](user-manual/trace-a-number.md)
-gives the steps.
+gives the steps. Since Transparency R2, the how-to
+[See the pipeline](user-manual/see-the-pipeline.md) shows how each
+setting reaches the Basilisk module that uses it.
 
 | Output | In the app | On the command line |
 |---|---|---|
@@ -37,7 +39,8 @@ gives the steps.
 | SIL residuals | The SIL panel: each signal's unit; the largest residual names its signal | `sil` |
 | Provenance | Results > Overview > **Provenance** > **Show everything recorded** | `provenance.json` |
 | A point of a plot | Click the point, then **Why this value?** in the plot's context menu: the sample, the series' trace and how the series was made | `trace.json` holds each series' lineage |
-| An input of the scenario | Click into the field: the **Inspector** gives its unit, default, allowed values, help and where its value came from | `spacemissionstudio history` lists its changes |
+| An input of the scenario | Click into the field: the **Inspector** gives its unit, default, allowed values, help and where its value came from; **Used by** names the module attributes that it sets | `spacemissionstudio history` lists its changes |
+| A module of the simulation and its settings | **Run › Pipeline**, then click the module: the module inspector gives each parameter as built with its source (scenario field, parameter, engine default or Basilisk default) | `pipeline --format json` (the build journal); `pipeline.json` in every run folder |
 | Every figure of a run at once | **Reports › Exports › Calculation report...** (Markdown and HTML) | `run --out-dir DIR --explain` writes the report; `trace.json` in every run folder |
 | Run warnings | Each warning with its rule, why, the value found, the limit and the fix | Printed with its rule |
 

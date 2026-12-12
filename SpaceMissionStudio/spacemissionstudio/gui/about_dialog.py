@@ -46,7 +46,7 @@ def about_rows() -> list[tuple[str, str, str]]:
 
     basilisk = dependencies.basilisk_version()
     return [("Version", spacemissionstudio.__version__),
-            ("Basilisk", basilisk if basilisk is not None else "not installed (user manual, section 2)"),
+            ("Basilisk", basilisk if basilisk is not None else "not installed (user manual, chapter 2)"),
             ("Licence", "EUPL-1.2")]
 
 

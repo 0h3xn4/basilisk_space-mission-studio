@@ -106,8 +106,8 @@ script blocks. Add `--allow-scripts` to run it.
 | Template **46** | Assignments switch a thruster off and on. A `while` fires 0.05 day at a time until the altitude is 420 km, and an `if` checks it. A script block adds the semi-major axis and the period to **Results › Output**. The run asks before the script block |
 | [`examples/hohmann_transfer.py`](../../examples/hohmann_transfer.py) | A two-burn Hohmann transfer in Python. It prints, for example, `Final orbit: altitude 699.69 to 700.31 km (target 700 km)` |
 
-**More detail:** User Manual sections 6 and 7,
-[the tour of the Scenario area](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor).
+**More detail:** User Manual chapters 12 and 7,
+[Mission sequence](../../USER_MANUAL.md#mission-sequence).
 
 ---
 

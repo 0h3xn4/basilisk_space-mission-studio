@@ -227,7 +227,7 @@ class _DispersionEditorDialog(QDialog):
             "the drag and radiation-pressure coefficients, the atmospheric density (a scale "
             "on the density every spacecraft's drag reads, not a spacecraft's own), or the "
             "execution errors of a spacecraft's burns, thrusters and reaction wheels. Every other "
-            "dispersion varies independently alongside it. See User Manual, section 10."
+            "dispersion varies independently alongside it. See User Manual, chapter 11."
         )
         self.quantity_combo.addItems(DISPERSION_QUANTITIES)
         # True while the form shows a saved dispersion; a quantity the user picks afterwards may

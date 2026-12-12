@@ -63,6 +63,7 @@ from .operations_specs import LISTS, OVERVIEW, SCHEDULER, VERIFICATION, ListKind
 from .problem_location import OPERATIONS, locate
 from .theme import CONTENT_MAX_WIDTH_PX, ROW_HEIGHT, SPACE, set_role
 from .widgets import EmptyState, set_off_reason
+from .background_threads import start_detached
 
 SETTLE_MS = 300  # [ms] after the last edit, as a spacecraft's page
 _TABLE_ROWS = 8  # rows a table shows before it scrolls
@@ -624,12 +625,14 @@ class _ListPage(_Page):
                                                     "Target files (*.csv *.geojson *.json);;All files (*)")
         if not path:
             return
-        self._reader = _Reader(path, self)
+        self._reader = _Reader(path)  # no parent (K-44, background_threads.start_detached)
         self._reader.read.connect(self._on_targets_read)
-        self._reader.failed.connect(lambda message: show_toast(self.widget.window(), f"Not imported: {message}",
-                                                               kind="error"))
+        self._reader.failed.connect(self._on_targets_failed)
         self._reader.finished.connect(self._on_reader_done)
-        self._reader.start()
+        start_detached(self._reader)
+
+    def _on_targets_failed(self, message: str) -> None:
+        show_toast(self.widget.window(), f"Not imported: {message}", kind="error")
 
     def _on_reader_done(self) -> None:
         self._reader = None

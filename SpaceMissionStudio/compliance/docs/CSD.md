@@ -47,6 +47,7 @@ What each version after 1.1.0 changed in the frames and the time scales.
 | 2.23.0 | Adds traces of the design checks, model analyses, re-entry, the operations plan's resources, the Budgets area, the thermal summary, the Monte Carlo statistics and the overview's tiles. They read values the tool already computed, in the frames and at the times of the run. No new frame or time conversion. |
 | 2.22.0 | Adds the Monte Carlo errors of burns, thrusters and reaction wheels, the propellant load and an offset of the centre of mass, and the deep trace. A burn's direction error turns the commanded delta-V, and a thruster's misalignment turns its `thrDir_B`, about the two axes across the nominal direction. The offset of the centre of mass is added to the hub's `r_BcB_B`, in the body frame B. The deep trace runs the scenario again in the same frames and at the same times as the run. No new frame or time conversion. |
 | 2.24.0 | Adds, for developers, the pipeline model with each module's class, rate, spacecraft and device, the build journal of the dynamics and the gravity, and the reader of module attributes and message payloads. The reader gives the units that Basilisk's C headers write; it converts no value. No new frame or time conversion. |
+| 2.25.0 | Adds the pipeline of a run: the `pipeline` command, `pipeline.json` and Run › Pipeline, each module with its task's period [s] and rate [Hz]. The build journal and the module inspector give each value as the build sets it on the Basilisk attribute, with its unit; they convert no value. Explain's Simulation section gives the integration step and the recording interval in seconds, and each task's rate [Hz] and period [s]. No new frame or time conversion. |
 
 ## 1 Introduction (A.2.1<1>)
 
@@ -56,7 +57,7 @@ for the tool's inputs, results and exchanged data.
 
 It was prepared during the ECSS/CCSDS audit. Remediation R02 implemented
 the frame and time layer, and R14 wrote this document. It applies to
-versions 1.1.0 to 2.24.0 of the tool. The change record gives what each
+versions 1.1.0 to 2.25.0 of the tool. The change record gives what each
 later version changed in the frames and the time scales.
 
 ## 2 Applicable and reference documents (A.2.1<2>)

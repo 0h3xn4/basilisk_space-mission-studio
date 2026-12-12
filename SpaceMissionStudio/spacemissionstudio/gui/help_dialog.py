@@ -57,7 +57,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, QRect, QSize, Qt, QThreadPool, QTimer, QUrl, Signal
-from PySide6.QtGui import QImage, QImageReader, QKeySequence, QPixmap, QShortcut, QTextCursor, QTextDocument
+from PySide6.QtGui import QFontMetrics, QImage, QImageReader, QKeySequence, QPixmap, QShortcut, QTextCursor, QTextDocument
 from PySide6.QtWidgets import (QAbstractItemView, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QScrollArea, QSplitter, QStyle, QStyledItemDelegate, QTextBrowser,
                                QTextEdit, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
@@ -364,6 +364,37 @@ class _ResultDelegate(QStyledItemDelegate):
         painter.restore()
 
 
+class _WrapDelegate(QStyledItemDelegate):
+    """A contents entry: a long chapter or section title takes as many
+    lines as the pane needs, never an ellipsis."""
+
+    def sizeHint(self, option, index) -> QSize:  # noqa: N802 -- Qt's name
+        hint = super().sizeHint(option, index)
+        view = self.parent()
+        depth = 0
+        parent = index.parent()
+        while parent.isValid():
+            depth += 1
+            parent = parent.parent()
+        width = view.viewport().width() - view.indentation() * (depth + 1) - 2 * SPACE["sm"]  # [px]
+        if width <= 0:
+            return hint
+        metrics = QFontMetrics(index.data(Qt.ItemDataRole.FontRole) or view.font())
+        text = str(index.data(Qt.ItemDataRole.DisplayRole) or "")
+        wrapped = metrics.boundingRect(0, 0, width, 10 * metrics.height(), Qt.TextFlag.TextWordWrap, text)  # [px]
+        return QSize(hint.width(), hint.height() + max(0, wrapped.height() - metrics.height()))
+
+
+class _WrapTree(QTreeWidget):
+    """The contents: rows grow with the wrapped titles when the pane
+    changes width."""
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 -- Qt's name
+        super().resizeEvent(event)
+        if event.oldSize().width() != event.size().width():
+            self.scheduleDelayedItemsLayout()
+
+
 class ImageViewer(QDialog):
     """A screenshot of the manual at its full size, in a window of its own."""
 
@@ -425,12 +456,14 @@ class ManualDialog(QDialog):
         self.search_field.setClearButtonEnabled(True)
         self.search_field.addAction(icon("search"), QLineEdit.ActionPosition.LeadingPosition)
         self.search_field.setAccessibleName("Search the manual")
-        self.contents = set_role(QTreeWidget(), role="help-contents")
+        self.contents = set_role(_WrapTree(), role="help-contents")
         self.contents.setHeaderHidden(True)
         self.contents.setAccessibleName("Contents")
         self.contents.setIndentation(SPACE["md"])
-        self.contents.setUniformRowHeights(True)
-        self.contents.setTextElideMode(Qt.TextElideMode.ElideRight)
+        self.contents.setWordWrap(True)  # a long chapter or section title takes a second line, never "..."
+        self.contents.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.contents.header().setStretchLastSection(True)
+        self.contents.setItemDelegate(_WrapDelegate(self.contents))
         self.contents.itemClicked.connect(self._on_contents_item)
         self.contents.itemActivated.connect(self._on_contents_item)
         self.results_title = set_role(QLabel(""), role="caption")
@@ -723,13 +756,17 @@ class ManualDialog(QDialog):
     def _apply_jump(self) -> None:
         if self._jump is None:
             return
+        self._scrolling = True
+        self.browser.verticalScrollBar().setValue(self._jump_value())
+        self._scrolling = False
+        self._sync_contents()
+
+    def _jump_value(self) -> int:
+        """The scroll position that puts the heading jumped to at the top [px]."""
         document = self.browser.document()
         block = document.findBlock(self._jump)
         top = 0 if self._jump == 0 else document.documentLayout().blockBoundingRect(block).top()  # [px]
-        self._scrolling = True
-        self.browser.verticalScrollBar().setValue(max(0, round(top) - SPACE["md"]))
-        self._scrolling = False
-        self._sync_contents()
+        return max(0, round(top) - SPACE["md"])
 
     def show_section(self, slug: str) -> bool:
         """Show the heading with this anchor (a chapter's or a section's,
@@ -777,8 +814,9 @@ class ManualDialog(QDialog):
         self.forward_button.setEnabled(bool(self._forward))
 
     def _on_scroll(self, _value: int) -> None:
-        if not self._scrolling:
-            self._jump = None  # the user scrolled: the place is theirs
+        bar = self.browser.verticalScrollBar()
+        if not self._scrolling and not (self._jump is not None and bar.value() == min(self._jump_value(), bar.maximum())):
+            self._jump = None  # the user scrolled: the place is theirs (not the page end's clamp as the layout settles)
         self._sync_contents()
 
     def resizeEvent(self, event) -> None:  # noqa: N802 -- Qt's name
@@ -819,6 +857,10 @@ class ManualDialog(QDialog):
                 break
             if slug in sections:
                 current = slug
+        if self._jump is not None:  # a section near the page end cannot scroll to the top: keep the one chosen
+            jumped = heading_slug(document.findBlock(self._jump).text())
+            if jumped in sections:
+                current = jumped
         chapter_item = self.contents.topLevelItem(self.current)
         if chapter_item is None:
             return

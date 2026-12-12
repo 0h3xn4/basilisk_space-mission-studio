@@ -85,7 +85,7 @@ from .problem_location import (GROUND_STATION, JSON_VIEW, MISSION_SEQUENCE, OPER
 from .spacecraft_editor import SpacecraftEditorDialog, SpacecraftLabels, SpacecraftListWidget, tab_titles
 from .shell import INSET_INSIDE, inset_page, inset_stack
 from .theme import CONTENT_MAX_WIDTH_PX
-from .widgets import ComboBox, connect_while_alive, finish_form, out_of_range_boxes
+from .widgets import ComboBox, connect_while_alive, finish_form, out_of_range_boxes, typed_problem_boxes
 from .workspace_panels import field_label
 
 
@@ -1340,7 +1340,8 @@ class ScenarioEditorWidget(QWidget):
             if error not in unique or explanation_lines(error):
                 unique[error] = error
         errors = list(unique.values())
-        problems = [("error", error) for error in errors]
+        range_errors, range_warnings = self._range_problems()
+        problems = [("error", error) for error in errors + range_errors]
         if errors:
             location_names = self._spacecraft_and_station_names()
             field_error = next((error for error in errors if (location := locate(error, *location_names)) is not None
@@ -1354,7 +1355,8 @@ class ScenarioEditorWidget(QWidget):
         base_dir = self._base_dir_provider() if self._base_dir_provider else None
         warnings = [warning for warning in plausibility_warnings(scenario, base_dir=base_dir)
                     if not errors or getattr(warning, "rule_id", "") != "check.not_run"]
-        warnings = self._range_warnings() + warnings
+        warnings = range_warnings + warnings
+        errors += range_errors
         self.problems = problems + [("warning", warning) for warning in warnings]
         self.operations_editor.show_problems(self.problems)  # its fields marked where they are
         self.mission_guide.update_state(len(scenario.spacecraft), len(scenario.ground_stations), valid=not errors,
@@ -1452,13 +1454,27 @@ class ScenarioEditorWidget(QWidget):
                 return owner
         return "Scenario"
 
-    def _range_warnings(self) -> list:
-        """A value from the file outside its box's range is kept (gui/widgets.py),
-        and said: the box is marked, and each is a warning in Problems that
-        opens it. Only forms shown so far are checked (a spacecraft's form is
-        built when its page is first shown)."""
+    def _range_problems(self) -> tuple[list, list]:
+        """``(errors, warnings)`` of the values the boxes hold but do not
+        show as they are (gui/widgets.py).
+
+        A value from the file outside its box's range is kept and said: the
+        box is marked, and each is a warning in Problems that opens it.
+        A value typed outside the range, or typed with an ambiguous comma
+        ("6,928"), is an error (audit 2026-12, HF-03 and HF-04): nobody chose
+        to keep it, so Run stays off until the field is corrected. Only
+        forms shown so far are checked (a spacecraft's form is built when
+        its page is first shown)."""
         found = {}
+        errors = []
+        for box in typed_problem_boxes(self):
+            label = field_label(box) or "a field"
+            text = f"{self._range_owner(box)}: {label}: {box.typed_problem()}"
+            found[text] = box
+            errors.append(text)
         for box in out_of_range_boxes(self):
+            if box in found.values():
+                continue
             kept = box.out_of_range_value()
             label = field_label(box) or "a field"
             text = (f"{self._range_owner(box)}: {label} is {kept:g} in the file, outside this field's range "
@@ -1469,10 +1485,12 @@ class ScenarioEditorWidget(QWidget):
             if shiboken6.isValid(box) and box not in found.values():  # not when its form was rebuilt
                 clear_field_error(box)
         for text, box in found.items():
-            if box.property("state") != "error":  # an error marked on the same field stays the one shown
+            if text in errors:
+                show_field_error(box, text)
+            elif box.property("state") != "error":  # an error marked on the same field stays the one shown
                 show_field_error(box, text, warning=True)
         self._range_boxes = found
-        return list(found)
+        return errors, [text for text in found if text not in errors]
 
     def _on_step_form_shown(self, form) -> None:
         """A step's form: check its values, and drop the last one's warnings."""

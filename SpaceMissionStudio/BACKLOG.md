@@ -23,13 +23,6 @@ About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR
 
 About 192 hours. Before R3 (TR-2).
 
-- **TR-R2-22: Documents of R2.** About 8 hours. After: TR-R2-17,
-  TR-R2-18, TR-R2-20. Goal: `docs/models/dynamics-run-control.md`, a
-  how-to page, the User Manual, feature access, decisions. Files: those
-  documents. Tests: `tests/test_writing_style.py`. Done when: the tests
-  above pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated; R2 done.
-
 ### Transparency R3: the exact script export, values back
 
 About 170 hours. The script shows the Basilisk calls (TR-2), reproduces the run within 1e-6 (TR-3), and refuses custom code outside its marked blocks (TR-5).
@@ -963,12 +956,20 @@ owner has answered the plan's open questions.
   `tests/gui/test_settings_page.py`. The MSVC detection time on the
   Windows runner, 6.70 s, is in the decisions. Golden files are
   unchanged.
+- **TR-R2-22: Documents of R2.** Done on `feat/r2-22-docs`, in
+  `develop` at `28f9af4` (2026-12-11, decision TR-107). The model page
+  of the run has "The pipeline", the how-to is
+  `docs/user-manual/see-the-pipeline.md`, the User Manual has the
+  pipeline in chapters 4, 6, 7 and 8, and the feature-access page has
+  no Backlog row for the pipeline. Golden files are unchanged. With this
+  slice, R2 is done (decision CI-4: one release now).
 - **FIL-01: Records of the design.** Done on
-  `claude/project-thread-qieer6`, pull request #424 (2026-12-11,
-  decisions FIL-1 to FIL-12). The decisions and the owner's answers to
-  Q1 to Q7 are in `docs/DECISIONS.md`, the slice plan is in this file,
-  the design is accepted and in the Developer Guide's PDF.
-
+  `docs/records-fil-doc50-tr107` (2026-12-11, decisions FIL-1 to
+  FIL-12). The decisions are in `docs/DECISIONS.md`, with the owner's
+  answers to Q1 to Q7 ("Yes, as proposed", 2026-12-11). The slices
+  FIL-02 to FIL-43 are under "Next release". The design document is
+  accepted and is in the Developer Guide's PDF from the next rebuild
+  (`scripts/build_pdf_docs.py`, after the transparency design).
 - **TR-R2-17: Pipeline before the run.** Done on
   `feat/r2-17-pipeline-before-run`, in `develop` at `81c9c18`
   (2026-12-09, decision TR-106). While the page shows, the scenario is
@@ -1673,3 +1674,32 @@ owner has answered the plan's open questions.
   Needs a human: watch CI. If the 0xC0000005 or a "Slot '...::' not
   found" comes back, keep the job's log and add it to K-44. The child process prints no stack today; a
   decision to run it with `-X faulthandler` would change that test.
+  Crashed workers since 2026-12-07 (audit 2026-12 CQ-01; from now on,
+  one line per crash before its re-run, `CLAUDE.md`): date, job, test,
+  exit code, Qt's message or the top native frames.
+  - 2026-12-07, job 147013991482 (Windows):
+    `test_workspace.py::test_the_layout_is_kept_and_reset`; no evidence.
+  - 2026-12-08, jobs 147292878612 and 147387217537 (Linux):
+    `test_exports_page.py::test_the_calculation_report_is_written_from_the_exports_page`;
+    SIGABRT, "QThread: Destroyed while thread '' is still running"
+    (fixed in bffebcb).
+  - 2026-12-08, job 147387243792 (Windows):
+    `test_theme.py::test_every_command_button_has_an_icon`; no evidence.
+  - 2026-12-11, job 149906063102 (Windows, #424):
+    `test_thermal_views.py::test_the_page_is_tabs_that_fit_1280_by_720[dark]`;
+    no evidence.
+  - 2026-12-11, job 150002098879 (Windows, crash loop on #427):
+    `test_thermal_views.py::test_the_page_is_tabs_that_fit_1280_by_720[light]`;
+    0xC0000409, "QThread: Destroyed while thread '' is still running"
+    in `restored_theme`'s teardown (Run › Thermal's plot worker; fixed
+    in #427, decision K44-9).
+  - 2026-12-11, job 150002098969 (Windows, crash loop on #427):
+    `test_json_view.py::test_a_theme_switch_is_no_edit_of_the_json`;
+    0xC0000005, an access violation in `restored_theme`'s teardown at
+    `qapp.setStyleSheet(...)` (the app-wide restyle); no Qt message; the
+    dump was not readable (`-mp`). Cause not known yet.
+  The other crashes of the audit's list (jobs 148774233369,
+  148358077206, 148148334279, 147444611898) are in
+  `docs/audit/2026-12/AUDIT.md`. From 2026-12-11 the log has a section
+  "crash evidence (SRelD K-44)", and on Windows the native stacks of a
+  ProcDump dump (decisions K44-4 to K44-8).

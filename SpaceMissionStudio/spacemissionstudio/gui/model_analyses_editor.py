@@ -55,7 +55,7 @@ class ModelAnalysesGroup(QGroupBox):
         self.setCheckable(True)
         self.setChecked(config is not None)
         self.setToolTip("Analyses of a run made with the 3D model and the mounted equipment: their series, "
-                        "events and tables are in Results › Model Analyses (user manual, section 6, "
+                        "events and tables are in Results › Model Analyses (user manual, chapter 15, "
                         "\"Analyses built on the 3D model\").")
         c = config or ModelAnalysesConfig()
         layout = QVBoxLayout(self)

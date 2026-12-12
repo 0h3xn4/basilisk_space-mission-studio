@@ -693,6 +693,7 @@ def test_the_sensitivity_tab_sorts_the_correlations_by_size(qtbot, tmp_path):
     assert "Spearman's rank correlation -1 over 4 runs" in layout["title"]["text"]
 
 
+@pytest.mark.timing
 def test_the_plots_of_a_batch_of_100000_runs_take_under_50_ms_of_the_gui_thread(qtbot, tmp_path):
     """Design rule 6: a figure of 100 000 runs (the scatter of a pair, the
     step plot of an outcome) is built and its page started in under 50 ms
@@ -825,6 +826,7 @@ def test_the_main_window_compares_an_opened_batch_with_the_open_scenario(qtbot, 
     assert f"scenario SHA-256 {'0' * 64} at the batch" in note
 
 
+@pytest.mark.timing
 def test_the_report_has_the_views_numbers_and_is_written_off_the_gui_thread(qtbot, tmp_path):
     """Plan B5 (decision MC-32): Export report... hands the batch, its
     folder and the view's own statistics to a worker; the GUI thread

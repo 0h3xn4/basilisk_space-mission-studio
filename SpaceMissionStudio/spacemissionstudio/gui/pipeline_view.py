@@ -80,8 +80,9 @@ decision TR-105): its tag, class and owner; a sheet of its facts; **Open
 model page**, the bundled model page that describes its class
 (:data:`MODEL_PAGES`), in Help; its parameters as built, each with its
 value, unit and source, from the record's build journal; and its messages
-with their payloads and connections. A run of the app keeps no journal
-(decision TR-4), so there the inspector says where the parameters are.
+with their payloads and connections. A run of the app keeps the journal
+(decision TR-99); a Monte Carlo case and a segmented run over 100 days
+keep none, so there the inspector says where the parameters are.
 
 :func:`module_rows` gives the rows, :func:`lane_layout` the graph's
 layout, and :func:`module_facts`, :func:`parameter_rows` and
@@ -685,7 +686,7 @@ def parameter_rows(record: dict, module: dict) -> list[tuple[str, ...]] | None:
     """The module's parameters as built (:data:`PARAMETER_HEADERS`): each
     entry of the record's build journal for the module's tag, in the
     order the build recorded them. None when the record has no journal (a
-    run of the app, TR-4)."""
+    Monte Carlo case or a segmented run: their builds keep none)."""
     journal = record.get("journal")
     if journal is None:
         return None

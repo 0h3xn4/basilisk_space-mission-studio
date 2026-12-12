@@ -14,7 +14,7 @@ the navigation rail, or press `F1`. New to the app? Read
 | Run a ready-made mission and look at the result | [Run a template](run-a-template.md) |
 | Change some settings of a template | [Customize a template](customize-a-template.md) |
 | Build a mission of your own | [Build your own scenario](build-your-own-scenario.md) |
-| Edit the scenario as text, with completion, help, rename and quick fixes | [The JSON page](../../USER_MANUAL.md#6-a-tour-of-the-scenario-editor) (**Scenario › JSON**) |
+| Edit the scenario as text, with completion, help, rename and quick fixes | [The JSON page](../../USER_MANUAL.md#edit-the-scenario-as-text-the-json-page) (**Scenario › JSON**) |
 | Read the plots, the events and the exports | [Read the results](read-the-results.md) |
 | Show the 3D View, Thermal or Budgets in a window of its own | [Open a view in its own window](../../USER_MANUAL.md#open-a-view-in-its-own-window) (`Ctrl+Shift+D`) |
 | Do the work without the GUI | [Use the command line](command-line.md) |
@@ -46,6 +46,7 @@ the navigation rail, or press `F1`. New to the app? Read
 | Export the pass schedule, activities, command schedule, OEM and AEM | [Export operations products](operations.md#export-operations-products) |
 | Plan again after a lost pass | [Replan after a lost pass](operations.md#replan-after-a-lost-pass) |
 | Find how any number was computed, and where its inputs came from | [Trace a number](trace-a-number.md) |
+| See the modules that a scenario builds, their order and links, and where each setting came from | [See the pipeline](see-the-pipeline.md) |
 | Run many variations at once | [Monte Carlo](monte-carlo.md) |
 | Find when the spacecraft comes down, and how much propellant it needs | [Lifetime and propellant budget](lifetime-and-budget.md) |
 | See the run in 3D | [3D View](3d-view.md) |

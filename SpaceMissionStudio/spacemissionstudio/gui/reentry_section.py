@@ -33,13 +33,14 @@ from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import QCheckBox, QFileDialog, QGroupBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
 from . import analysis_traces, export_log, trace_affordance
+from .analysis_staleness import NOT_CURRENT, StaleAnalysisBanner, scenario_key
 from .data_table import DataTable, Row
 from .theme import set_role
 from .value_sheet import NoteList, ValueSheet
 from .widgets import ComboBox, NumberField, set_off_reason
 
 PRELIMINARY = ("Preliminary estimate (DAS-like, simplified): not a substitute for DAS, DRAMA or SESAM. "
-               "See the user manual, section 6, \"Analyses built on the 3D model\".")
+               "See the user manual, chapter 15, \"Analyses built on the 3D model\".")
 
 
 class _Worker(QThread):
@@ -78,6 +79,8 @@ class ReentrySection(QGroupBox):
         self._base_dir: Path | None = None
         self._worker: _Worker | None = None
         self.estimate = None
+        self._computed_key = None  # scenario_key of the scenario the estimate shown was computed for (HF-02)
+        self._verdict = ("", None)  # the verdict's text and tone, while it is current
         layout = QVBoxLayout(self)
         label = set_role(QLabel(PRELIMINARY), tone="caution")
         label.setWordWrap(True)
@@ -104,6 +107,9 @@ class ReentrySection(QGroupBox):
         row.addWidget(self.save_button)
         row.addStretch(1)  # the buttons at their own widths (UI audit UI-26)
         layout.addLayout(row)
+        self.stale_banner = StaleAnalysisBanner("Estimate")  # computed for an earlier version (HF-02)
+        self.stale_banner.rerun_requested.connect(self.compute)
+        layout.addWidget(self.stale_banner)
         self.table = DataTable("Estimate breaks the 3D model's parts up at the break-up altitude and follows each "
                                "to the ground.")
         layout.addWidget(self.table)
@@ -131,6 +137,23 @@ class ReentrySection(QGroupBox):
             if current in names:
                 self.spacecraft_combo.setCurrentText(current)
         self._update_enabled()
+        self._apply_staleness()
+
+    def is_stale(self) -> bool:
+        """Whether the estimate shown was computed for an earlier version of the scenario."""
+        return self.estimate is not None and self.stale_banner.set_stale(self._computed_key, self._scenario)
+
+    def _apply_staleness(self) -> None:
+        """The banner, the verdict and Save for the estimate shown (HF-02)."""
+        if self.estimate is None:
+            self.stale_banner.hide()
+            return
+        stale = self.is_stale()
+        text, tone = self._verdict
+        self.result_label.setText(f"{NOT_CURRENT.capitalize()}: computed for an earlier version of the scenario."
+                                  if stale else text)
+        set_role(self.result_label, role="strong", tone=None if stale else tone)
+        set_off_reason(self.save_button, not stale, "Off: the estimate is not current. Press Estimate again first.")
 
     def _show_density(self, on: bool) -> None:
         set_off_reason(self.density_field, on, "Off: the estimate gives the casualty area without a casualty "
@@ -151,6 +174,8 @@ class ReentrySection(QGroupBox):
             return
         density = self.density_field.value() if self.density_check.isChecked() else None
         self.result_label.setText(f"Estimating {name}...")
+        self._computed_key = scenario_key(self._scenario)
+        self._computed_scenario = self._scenario
         self.result_sheet.set_rows([])
         self._worker = _Worker(self._scenario, sc, self._base_dir, density, self)
         self._worker.finished_ok.connect(self._show)
@@ -191,10 +216,12 @@ class ReentrySection(QGroupBox):
         self.result_sheet.set_rows(rows)
         analysis_traces.install_sheet(self.result_sheet, self._trace_title, self._traces, _SHEET_ROWS,
                                       self.calculation_requested.emit)
+        self._verdict = (text, "critical" if estimate.compliant is False else None)
         self.result_label.setText(text)
-        set_role(self.result_label, role="strong", tone="critical" if estimate.compliant is False else None)
+        set_role(self.result_label, role="strong", tone=self._verdict[1])
         self.notes_label.set_notes(estimate.notes)
         set_off_reason(self.save_button, True, "")
+        self._apply_staleness()  # the scenario may have changed while it computed
 
     # -- How was this computed? (TR-R1b-09) --
 
@@ -224,6 +251,7 @@ class ReentrySection(QGroupBox):
     def save(self, path: Path) -> Path:
         from ..analyses import records
 
-        written = records.write_record(path, records.reentry_record(self._scenario, self.estimate))
+        written = records.write_record(path, records.reentry_record(
+            getattr(self, "_computed_scenario", None) or self._scenario, self.estimate))  # the one estimated
         export_log.record("reentry_json", written)
         return written

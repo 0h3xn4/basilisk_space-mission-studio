@@ -120,7 +120,7 @@ item was checked against Basilisk's own source.
 
 ## Monte Carlo
 
-* **Monte Carlo dispersions** (User Manual section 10) cover the dry
+* **Monte Carlo dispersions** (User Manual chapter 11) cover the dry
   mass, starting attitude, orbital elements, inertia and body rate. They
   also cover the drag and SRP coefficients and a scale on the
   atmospheric density.

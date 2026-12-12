@@ -8061,19 +8061,19 @@ and developers; phase 2b (the other ECSS documents) is a backlog item.
   - SMS-UM: `USER_MANUAL.md`, with Getting started, Troubleshooting,
     the FAQ, the tips and the glossary as annexes A to E (the user pages
     of the documentation index that have no other PDF).
-  - SMS-HOWTO: the 27 how-to pages of `docs/user-manual/`, in the order
+  - SMS-HOWTO: the 30 how-to pages of `docs/user-manual/`, in the order
     of their index, which is the overview. These pages are not also in
     the User Manual: `docs/user-manual/` holds the how-to guides (its
     README says so), and one page in two PDFs would only make the
     manual longer.
-  - SMS-MMR: the README of `docs/models/` as the overview, the 19 model
+  - SMS-MMR: the README of `docs/models/` as the overview, the 20 model
     pages in the order of its table, then the constants page that it
     links.
   - SMS-REF: the Python API (`docs/api.md`, which the index lists under
     "Reference") and the six pages of `docs/reference/` except
     io-formats.
   - SMS-IOF: `docs/reference/io-formats.md`, the ICD's companion.
-  - SMS-DEV: the developer guide and 15 pages of `docs/developer/`, in
+  - SMS-DEV: the developer guide and 17 pages of `docs/developer/`, in
     the order of its section 7. The decision logs
     (`model-analyses-decisions.md`, `operations-planning-decisions.md`,
     `system-budget-decisions.md`, `thermal-decisions.md`) and the
@@ -10929,98 +10929,317 @@ The owner found Help › User Manual hard to read and badly structured
 - **Two Lucide icons** (`arrow-left`, `arrow-right`) from the recorded
   `lucide-static` 1.52.0 package, for Back and Forward.
 
-## Firmware in the loop, slice FIL-01: the records of the design (2026-12-11)
+## Firmware in the loop: the design (2026-12-09)
 
-Design `docs/developer/firmware-in-the-loop-design.md`, accepted by the
-owner on 2026-12-11. The owner's request and the binding decisions 1 to
-3 of 2026-12-09 are in its section 1. The reasons of each decision are
-in the design's section named after it.
+The owner asked for a way to test a user's own embedded C code against
+a simulated device and spacecraft. The design is
+`docs/developer/firmware-in-the-loop-design.md`. The owner accepted the
+design on 2026-12-11 and answered its questions Q1 to Q7 (section 17)
+"Yes, as proposed". The decisions below are its section 18; the slices
+FIL-02 to FIL-43 are in `BACKLOG.md`. The work starts after release R2.
 
-- **Decision FIL-1: the compiler.** First the compiler that the user
-  chose in Settings. Then a compiler that the app finds: on Linux `$CC`,
-  `cc`, `gcc`, `clang`; on Windows MSVC through `vswhere.exe`, then
-  `clang-cl`, `clang`, `gcc`. Each is checked with a probe. Last, a
-  bundled `zig cc` (pinned, 0.17.1 or newer at FIL-03), cut to the host
-  target, in the `.deb` and `setup.exe` only. TinyCC (LGPL-2.1) and
-  MinGW-w64 GCC (GPL-3.0) are excluded. LLVM's own release has no C
-  library on either platform. llvm-mingw is the fallback if zig fails
-  FIL-03. **Why:** only zig compiles hosted C on both platforms with
-  nothing else installed; MIT; measured +46 MB and +51 MB (xz).
-- **Decision FIL-2: the process model.** User code runs only in its own
+- **Decision FIL-1: compiler.** The order: the compiler that the user
+  chose, then a compiler that the app finds, then the bundled one. The
+  app looks for `$CC`, `cc`, `gcc` and `clang` on Linux, and for MSVC
+  through `vswhere.exe`, `clang-cl`, `clang` and `gcc` on Windows. A
+  probe checks each one. The bundled compiler is `zig cc`, pinned
+  (0.17.1 or newer at FIL-03) and cut to the host target, in the `.deb`
+  and `setup.exe` only. The exclusions: TinyCC (LGPL-2.1) and MinGW-w64
+  GCC (GPL-3.0), by the dependency rule; LLVM's own release, because it
+  has no C library on either platform. llvm-mingw is the fallback if zig
+  fails FIL-03. **Why:** only zig compiles hosted C on both platforms
+  with nothing else installed. It is MIT. It adds +46 MB and +51 MB (xz,
+  measured).
+- **Decision FIL-2: process model.** User code runs only in its own
   process, one process per device instance, behind the generated
-  harness. It never runs in the app or through `ctypes`. Timeouts,
-  deadlines and kills follow the SIL contract. A case result is Passed,
-  Failed or Error. **Why:** a crash or a hang in user code cannot stop
-  the app; each device has its own controller on the spacecraft too.
-- **Decision FIL-3: the contract.** Device interfaces are port profiles
-  over SIL contract version 1 (message types `fil.<device>.v<N>.<Kind>`).
-  FIL adds the address `pipe:` and no new frame type. Version 2 is
-  reserved for several rates, variable-length ports and fault frames.
-  **Why:** one protocol, and old exports keep running.
+  harness. It never runs in the app's process and never through
+  `ctypes`. Timeouts, deadlines and kills work as in the SIL contract. A
+  case result is Passed, Failed or Error. **Why:** crash and hang
+  isolation. It is also true to the hardware, where each device has its
+  own controller and static memory.
+- **Decision FIL-3: contract.** Device interfaces are port profiles over
+  SIL contract version 1 (`fil.<device>.v<N>.<Kind>`), with the new
+  address `pipe:`. No new frame type. Version 2 is kept for several
+  rates, variable-length ports and fault frames. **Why:** reuse; old
+  exports keep running.
 - **Decision FIL-4: interfaces as data.** One Python definition per
   device and version generates the C header, the stub, the glue and the
-  ICD. A change of a struct's layout, a unit or a meaning makes a new
-  version; old versions stay. **Why:** one source of truth; the layout
-  hash check finds a mismatch.
+  ICD. A new version comes with any change to a layout, a unit or a
+  meaning. Old versions stay. **Why:** one source of truth; the layout
+  hash finds mismatches.
 - **Decision FIL-5: units and types.** SI engineering units in `float`,
-  the unit as a name suffix, raw counts where the device gives counts,
-  fixed-width types only, no padding. **Why:** embedded C practice; the
-  same layout on 32-bit and 64-bit targets.
-- **Decision FIL-6: the place in the app.** Reports › Firmware. Test
-  suites run from that page, as an analysis's Compute does. A
-  closed-loop run is a Run in SIL mode, which lists the app's builds.
-  **Why:** ux-audit U-18 gives one Run for the scenario.
+  with the unit as a name suffix. Raw counts where the device gives
+  counts (the encoder). Fixed-width types only, with no padding.
+  **Why:** embedded practice, and one layout on 32-bit and 64-bit
+  targets.
+- **Decision FIL-6: place in the app.** The tests are on **Reports ›
+  Firmware** and run from that page. A closed-loop run is a **Run** in
+  **SIL** mode, which lists the app's builds. **Why:** ux-audit U-18.
 - **Decision FIL-7: builds.** A build reads a hashed snapshot in a
-  sandbox folder, never the user's folder. Some flags are refused.
-  Warnings are findings. A build key reuses an identical build. **Why:**
-  a program always matches its sources, and nothing builds in a user
-  folder.
-- **Decision FIL-8: trust.** The app runs a program only when it built
-  it (the hash is checked before the start), or when the user chose it
-  with the SIL trust confirmation of today. Nothing builds on open, on a
-  file change or in the background. **Why:** the app never runs code
-  that it did not build from the user's folder without saying so.
-- **Decision FIL-9: the files.** A scenario section `firmware` with a
-  schema step (the next free number) and an empty migration. The
-  compiler choice is an app setting. The project file does not change.
-  **Why:** limits are requirements and go with the scenario; compiler
-  paths are per computer.
-- **Decision FIL-10: the wheel plant.** Basilisk's
-  `reactionWheelStateEffector` and `encoder`, configured from the
-  scenario's wheel, and SpaceMissionStudio's own motor drive `SysModel`
-  (RL winding with back-EMF, exact step solution, bus headroom, current
-  sensor). The bus voltage is a parameter or a profile in phase 1.
-  **Why:** Basilisk has no electrical motor model, and the framework is
-  not changed.
-- **Decision FIL-11: timing.** A device task at the device rate; one step
-  of latency from input to actuation. In bench and closed-loop runs the
-  run copy's dynamics step is the device period, and the flight-software
-  period is an integer multiple of it. **Why:** Basilisk integrates the
+  sandbox, never the user's folder. Some flags are refused. Warnings are
+  findings. A build key reuses an identical build. **Why:** a program
+  always matches its source record.
+- **Decision FIL-8: trust.** The app runs a program only if it built
+  it, or if the user picked it with the SIL trust confirmation. For a
+  program that it built, it checks the hash before the start. Nothing
+  builds on open, on a file change or in the background. **Why:** the
+  owner's rule that the app never runs code it did not build without
+  saying so.
+- **Decision FIL-9: files.** The scenario gets a section `firmware`,
+  with a schema step from 9 to 10 (or the next free number) and an empty
+  migration. The compiler choice is an app setting. The project file
+  does not change. **Why:** limits are requirements; compiler paths are
+  per computer.
+- **Decision FIL-10: wheel plant.** The plant is Basilisk's
+  `reactionWheelStateEffector` and `encoder` from the scenario's wheel.
+  A motor-drive `SysModel` of SpaceMissionStudio's own adds an RL
+  winding with back-EMF, an exact step solution, bus headroom and a
+  current sensor. The bus voltage is a parameter or a profile in
+  phase 1. **Why:** Basilisk has no electrical motor model, and the
+  framework is not changed.
+- **Decision FIL-11: timing.** A device task runs at the device rate,
+  with one step of latency. In bench and closed-loop runs, the dynamics
+  step of the run copy is the device period. The flight-software period
+  must be an integer multiple of it. **Why:** Basilisk integrates the
   wheel at the dynamics rate.
-- **Decision FIL-12: isolation.** The harness sets its own resource
-  limits before user code (Linux); a Job Object with kill on close
-  (Windows); the pipe transport; a network namespace when the kernel
-  allows it. The report lists the measures in force. **Why:** honest
-  isolation that needs no administrator rights and no new dependency.
-- **The owner's answers to the open questions (2026-12-11): each as
-  proposed.** Q1: the bundled compiler is in the installers only, not in
-  the pip `gui` extra (a recorded departure from the dependency rule);
-  pip users use their own compiler. Q2: the installers may grow by 10 %
-  to 13 % for the cut zig tree. Q3: the Linux tree leaves out glibc and
-  builds static musl programs, so no LGPL file ships. Q4: the wheel
-  firmware runs in the same run as the user's own attitude flight
-  software, as the second step of FIL-19. Q5: the default rate is
-  100 Hz, the range 10 Hz to 10 kHz. Q6: a Python script export names a
-  firmware program by its SHA-256 and build key only. Q7: the tab is
-  **Firmware**; the documents say "firmware in the loop (FIL)".
-- **The start before R2 is done.** Decision 3 of 2026-12-09 put FIL-01
-  after TR-R2-22. The owner started the work on 2026-12-11, while
-  TR-R2-22 was in review. FIL-01 changes only records, and FIL-02 adds a
-  Settings choice that no part of R2 reads. No release comes before R2
-  is done (decision CI-4). **Why:** the owner's instruction.
-- **The design joins the Developer Guide PDF.** It leaves `LEFT_OUT` of
-  `scripts/build_pdf_docs.py`. The committed PDF editions are rebuilt at
-  the next release (decision PDF-22).
+- **Decision FIL-12: isolation.** On Linux, the harness sets its own
+  resource limits before user code runs, and a network namespace is used
+  where the kernel allows it. On Windows, a Job Object with
+  kill-on-close. The pipe transport on both. The report lists the
+  measures that were in force. **Why:** honest isolation, with no
+  administrator rights and no new dependency.
+
+## The User Manual restructured, tasks first (2026-12-11)
+
+- **Decision DOC-50: the User Manual is restructured, tasks first.**
+  The owner found the in-app manual badly structured (2026-12-09). It
+  had chapters of about 30 to about 1,250 lines and lists four levels
+  deep. It had an ASCII diagram and a table of links that the app
+  cannot open. The help window shows one `##` chapter at a time with
+  its `###` sections. So the manual now has 18 chapters of 18 to 386
+  lines.
+  Chapters 1 to 11 are tasks (install, first run, the window, build,
+  run, results, check and trace, save, 3D view, Monte Carlo);
+  chapters 12 to 16 give the detail of each scenario page and
+  analysis; 17 is the glossary; 18 lists the documents that are
+  online only. No fact is dropped and every screenshot stays. Lists
+  have two levels at most; the diagram is a table. "Common questions
+  and problems" is split into the chapters of their tasks, each under
+  a heading that names the problem. The documents, the SUM and the
+  app texts that named a section of the manual name the new chapter
+  or section. 18 chapters, not 16 at most: chapters 13 to 16 follow
+  the app's template categories. A merge gives pages of 350 to 550
+  lines on two subjects.
+  **Why:** a reader finds a task in the navigation pane, and each page
+  is one subject.
+
+## See the pipeline, slice TR-R2-22: the documents of R2 (2026-12-11)
+
+- **Decision TR-107: the documents of R2.** The model page of the run,
+  `docs/models/dynamics-run-control.md`, has the section "The
+  pipeline". It gives the order of the modules, their owners and
+  connections, the build journal and its four sources, and
+  `pipeline.json`. It also gives the build summary, the Pipeline page
+  and the field-usage map. `docs/models/explain.md` has "The
+  Simulation section". The how-to is `docs/user-manual/see-the-pipeline.md`,
+  listed in the how-to index, in `tests/test_writing_style.py` and in
+  the How-to Guide after "Trace a number". The feature-access page has
+  eight more rows, and `pipeline` is OK: no Backlog row is left. The
+  definition of done's walkthrough has a row for a module and its
+  settings. The User Manual's part came after its rewrite (#413), in
+  the same pull request (#422): the Run area table of chapter 4 lists
+  Pipeline, chapter 6 has "The pipeline of a run" and the build summary
+  line, chapter 7 has "Read the pipeline" and chapter 8 has "Used by".
+  With it, R2 is done (CI-4: one release then). **Why:** one task page
+  for the user, one model page for the method; the records that list
+  features and checks say what R2 added.
+
+## Crashed test workers name their cause; timing tests run alone (SRelD K-44, audit 2026-12 CQ-01 and CQ-07, 2026-12-11)
+
+The Windows CI job still lost a test worker now and then with no trace
+(audit 2026-12 CQ-01; last on #424, job 149906063102, in
+`test_thermal_views.py::test_the_page_is_tabs_that_fit_1280_by_720[dark]`).
+Both Linux crashes of K-44 with a native stack were Qt fatal errors
+("QThread: Destroyed while thread '' is still running", see "The
+calculation report's worker" above). On Windows, Qt ends a process on a
+fatal error with `__fastfail(FAST_FAIL_FATAL_APP_EXIT)` (exit code
+0xC0000409; Qt's `qAbort`). No exception handler sees a fail-fast, so
+faulthandler writes nothing, and on the hosted runner Windows Error
+Reporting keeps no dump (decision K44-3, which saw the same with a
+deliberate fail-fast). Qt's message goes to standard error, which
+pytest captures and loses with the process. That is what every Windows
+crash of K-44 showed: nothing. The uploaded evidence files also could
+not be read where the crashes were studied (the artifact host is
+blocked there); the job log could.
+
+- **Decision K44-4: each pytest process with `SMS_CRASH_EVIDENCE_DIR`
+  installs a Qt message handler once; a fatal message is written to the
+  process's faulthandler file with every thread's Python stack before
+  Qt ends the process.** Other messages go on to the handler before it,
+  or to standard error as Qt's own handler writes them. The handler is
+  removed at exit (`atexit`), before the interpreter is finalized.
+  **Why:** the message names the cause (which object, which thread).
+  One install per process, not one per test: pytest-qt's per-test
+  handler swap crashed workers in October (`--no-qt-log`).
+- **Decision K44-5: the xdist controller prints a section "crash
+  evidence (SRelD K-44)" at the end of the run: each worker that went
+  down, its exit code and what it means, its last tests and its
+  faulthandler file.** **Why:** the job log is always readable; the
+  artifact is not.
+- **Decision K44-6: on Windows each pytest process attaches Sysinternals
+  ProcDump to itself (`SMS_PROCDUMP`; `-mm -e -n 1`), and CI prints the
+  native stacks of each dump with `cdb`.** The workflow downloads
+  ProcDump from Microsoft and uses it only with a valid Microsoft
+  signature. A deliberate fail-fast must leave a dump, and the job now
+  fails if it does not (`scripts/windows_crash_evidence.ps1`). The
+  Windows Error Reporting LocalDumps settings of K44-2 and K44-3 are
+  removed; only `DontShowUI` stays. **Why:** a debugger sees a
+  fail-fast and an unhandled exception before the process ends,
+  whatever the runner does with Windows Error Reporting; a minidump
+  with the stacks' memory (`-mm`) is enough for the native frames and
+  much smaller than a full one (`-mp`, tried first, could not be read
+  by `cdb` on the runner). A self-check that only warns was not read
+  for three weeks (audit CQ-01).
+- **Decision K44-7: a nightly workflow (`spacemissionstudio-crash-loop.yml`)
+  runs the seven tests in which a worker crashed, each `--repeat 50`
+  times in one process, on Windows and Linux, and the GUI tests on two
+  Windows runners as CI runs them.** `--repeat N` is a suite option
+  (`tests/conftest.py`); 1, the default, changes nothing. **Why:** a
+  crash in about one job in thirty cannot be studied from pull requests
+  alone.
+- **Decision K44-8: before the one re-run of a job with a crashed
+  worker, its evidence goes into K-44 (`CLAUDE.md`).** **Why:** a re-run
+  that leaves no record hides the crash rate.
+- **Decision TEST-2 (audit CQ-07): the tests that compare an action's
+  time with a limit carry the marker `timing`; CI runs them alone
+  (`-n 0`) after the parallel suite, in each shard.** The limits and
+  the best-of-N measurement (TEST-1) are unchanged. **Why:** with
+  `-n auto`, as many workers as processors share the runner, so even
+  the best sample can lose the processor (CI: 55.8 ms against 50 ms on
+  Linux, 42.8 and 46.3 ms of 50 for one step on Windows). Not changed:
+  the status-bar test's pixel margin (already stated, 8 px, on
+  2026-12-08) and the thermal page's waits, which already wait for the
+  worker's state, not a fixed time (2026-12-08).
+- **Decision K44-9 (the cause on Windows, found with K44-4 and K44-5):
+  Run › Thermal's three workers (`_ThermalWorker`, `_StudyWorker`,
+  `_PlotRenderer`) have no parent; `background_threads.start_detached`
+  keeps each until its `finished`, waits for the thread to return, then
+  lets it go, and each connection to the page is made with
+  `connect_while_alive`.**
+  The crash loop's GUI suite on Windows (PR #427, job 150002098879)
+  logged "QThread: Destroyed while thread '' is still running", exit
+  code 0xC0000409, in the teardown of
+  `test_thermal_views.py::test_the_page_is_tabs_that_fit_1280_by_720[light]`:
+  the theme was restored, the page asked for new pictures, and the page
+  was deleted with its plot worker, a Qt child, still running. That is
+  the test with the most crashes in CQ-01's list. The app has the same
+  fault when a window closes while the page draws or solves. **Why:**
+  the pattern of the Exports page's report worker (decision above,
+  2026-12-08). Two new tests delete the page while its plot worker and
+  while its Solve worker run (slowed by `monkeypatch`); both end the
+  test process without the fix. Other pages whose workers are Qt
+  children (`results_overview`, `reentry_section`, `run_history`,
+  `fsw_workbench_widget`, `mission_view_widget`, `lifetime_widget`,
+  `design_checks_widget`, `data_panel_widget`, `budget_widget`,
+  `operations_editor`, `idm_import_dialog`, `plan_widget`,
+  `scenario_explainer_widget`, `startup_fetch_dialog`) may fail the
+  same way; no crash has named them yet. They stay under K-44 and the
+  nightly loop.
+- **Decision K44-10 (the same fault in the other pages): the workers of
+  `run_history`, `fsw_workbench_widget`, `mission_view_widget`,
+  `data_panel_widget`, `operations_editor`, `idm_import_dialog`,
+  `scenario_explainer_widget` and `startup_fetch_dialog` (the dialog's
+  worker) have no parent either; they start with
+  `background_threads.start_detached`, and their connections to the
+  widget go through `connect_while_alive` (or a method of the widget, not
+  a lambda that holds it). A worker no longer calls `deleteLater` on
+  itself or on its owner's behalf; the helper lets it go.** No crash had
+  named these modules yet; they had the fault of K44-9 in the code, so
+  the fix is made before a crash does (coordinator, 2026-12-11).
+  `test_background_threads.py` deletes a widget while its detached worker
+  runs: the process lives, the result goes nowhere, the worker is let
+  go. **Not yet:** `results_overview`, `reentry_section`,
+  `lifetime_widget`, `design_checks_widget`, `budget_widget`,
+  `plan_widget` and `main_window` are files of the open fix PRs #428 and
+  #429 (audit Phase 2 F1, F2); they get the same change after those
+  merge. Until then they are the remaining part of CQ-01.
+
+## Run state and runs whose results are not valid (audit 2026-12, fix thread F1, 2026-12-11)
+
+The December 2026 audit (`docs/audit/2026-12/AUDIT.md`) found that a run
+that re-entered at its start showed a green "done" and `run` exited 0
+(HF-01), that Re-run during a run froze the window (UX-01), and that the
+stale banner and the run state were missing or wrong in several places
+(HF-05, UX-05, UX-10). The owner approved the recommendations of HF-01,
+HF-05 and HF-12 (2026-12-11).
+
+- **"Results affected" is a property of a finding's rule**
+  (`engine.findings.RESULTS_AFFECTED_RULES`: `run.reentry_stopped`,
+  `run.reentry_after`, `run.small_body_impact`), not a new field on a
+  run. **Why:** saved runs keep each warning's rule
+  (`run_store.warning_rules`), so earlier runs get the right state with
+  no file format change.
+- **A distinct exit status 6 for `run`** when such a finding is there;
+  the files are written as before. **Why:** a script must be able to
+  stop; 3 means that no results were written, and 5 that a check of the
+  command failed (owner, HF-01 decision (a)).
+- **`validate` exits 5 for an initial state that cannot be flown**
+  (`engine.findings.NOT_FLYABLE_RULES`), and the GUI asks **Run
+  anyway?**, default No. `run` still runs it. **Why:** owner, HF-01
+  decision (b): ask, do not block.
+- **Three levels of warning in the window** (`engine.findings.level`):
+  Results affected, Warning, Note (`NOTE_RULES`: no or predicted IERS
+  data, a forecast or prediction of the space weather). The counts leave
+  the notes out; the Log writes a note at INFO. Files and the command
+  line keep every finding, with no level. **Why:** owner, HF-12: four
+  routine warnings on every run made the count meaningless.
+- **The Run length card is never dropped:** a run whose series have no
+  sample shows 0 h, and the card says "Stopped at X of Y h" when the run
+  ended more than 1 % and one sample before its duration (not with a
+  mission sequence, whose length is its own). **Why:** HF-01; the slack
+  is the last sample's distance from the end.
+- **The stale and run-problems banners cover whole areas** (Results,
+  Timeline, Reports), not a list of views. **Why:** HF-05; a new view in
+  these areas gets the banner without a change here.
+- **Re-run during a run starts nothing,** and an earlier run's thread is
+  kept until it returns instead of `QThread.wait()` on the GUI thread
+  (`_retire_worker`). **Why:** UX-01; the wait froze the window for the
+  whole first run.
+- **Deferred:** HF-05 (b), `scenario_matches_editor` in an export's
+  provenance, goes with fix thread F5, which owns
+  `output_provenance.py` and the export code.
+
+## Stale analyses and typed numbers (audit 2026-12, HF-02, HF-03, HF-04, 2026-12-11)
+
+- **An analysis page compares the scenario hash** (`gui/analysis_staleness.py`,
+  `output_provenance.scenario_sha256`, the run provenance's hash) of the
+  editor's scenario with the one it computed for. **Why:** the same test
+  as the run views' stale banner, so undo back to the computed scenario
+  makes the result current again. Measured under 1 ms for the largest
+  template, and only while a page shows a result.
+- **Not recomputed by itself:** the lifetime takes seconds and the
+  sweeps minutes. The page shows the banner with its own button. **Why:**
+  the simplest fix that removes the misread; an automatic recompute can
+  follow where it is cheap.
+- **Export, Save and Copy are off while a result is stale**, in place of
+  a mark in the exported file. **Why:** a mark in the file changes the
+  file format (decision HF-05 (b), F1); turning the button off changes no
+  format and no export of a current result.
+- **Plan and Thermal have no banner of their own.** Thermal is solved on
+  a run, so it is stale when the run is: it gets the run views' banner
+  (`MainWindow._apply_stale_banner`, with HF-05 in PR #428). The Plan page edits
+  the operations section itself (pins, Fly, Replan), so a hash test marks
+  its own edits stale; which edits make a plan stale needs its own design.
+- **A typed out-of-range value is kept and is an error** (HF-03). A value
+  from a file stays a warning: the file chose it. **Why:** a typed value
+  out of range is a slip nobody chose to keep, so Run stays off until it
+  is corrected. Keyboard tracking stays on: with it off, a value typed
+  without Enter would not reach a run started by `Ctrl+R`.
+- **"6,928" is refused, both readings named** (HF-04, the owner's
+  decision 2026-12-11): a comma after one to three digits (not a lone 0)
+  and before exactly three digits. Other commas stay decimal signs. The
+  field keeps its value from before the edit, not the prefix typed on the
+  way (6.92).
 
 ## Firmware in the loop, slice FIL-02: the compiler finder (2026-12-11)
 

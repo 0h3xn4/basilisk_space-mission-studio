@@ -12,6 +12,68 @@ fixes bugs.
 
 ### Added
 
+- **Settings › Firmware: the C compiler for firmware in the loop**
+  (slice FIL-02, decision FIL-1). Type or browse to a compiler, or leave
+  it empty for automatic. **Find Compilers** lists the C compilers of
+  the computer (on Linux `$CC`, `cc`, `gcc`, `clang`; on Windows MSVC
+  through Visual Studio, `clang-cl`, `clang`, `gcc`) and compiles and
+  links a small C file with each. A compiler that fails says why, for
+  example "the C library headers are not installed (no stdint.h)".
+  Nothing builds your code yet: the build comes with slice FIL-04. No
+  computed value changes.
+
+### Changed
+
+- **A run whose results are not valid says so** (audit 2026-12 HF-01).
+  A run that re-entered (at its start, or later) or hit a small body is
+  "Done with problems" in the status chip, the top bar and Run ›
+  History, not a green "done". A banner above every view of the run
+  names the finding. Results › Overview always shows Run length, and
+  "Stopped at 0.00 of 24.00 h" when the run ended early. Run asks **Run
+  anyway?** when an initial perigee is below the surface, a position is
+  inside the Earth or a velocity escapes. `spacemissionstudio run` ends
+  with the new exit status 6 for such a run, and `validate` with exit
+  status 5 for such an initial state.
+- **Three levels of warning** (HF-12): Results affected, Warning and
+  Note. Notes (no or predicted IERS data, a space-weather forecast or
+  prediction) are listed last and are not counted in the status bar.
+- **The stale-results banner shows over every view of a run** (HF-05):
+  Results › Overview, the 3D View, Model Analyses, the Timeline and
+  Reports, and the top bar says when the run shown is older than the
+  scenario.
+
+### Fixed
+
+- **Re-run during a run no longer freezes the window** (UX-01). The
+  banner's Re-run started a second run and the window waited for the
+  first to end; now Run says that a run is going and starts nothing.
+- **The run state is right during a run and after New or Open** (UX-05):
+  the banner hides while a run goes, the top bar says "Run N running",
+  and New or Open clears the chip and the top bar of the run before.
+- **Undo back to the saved state no longer says "Unsaved changes"**
+  (UX-10).
+
+## 2.25.0 (2026-12-11)
+
+SpaceMissionStudio 2.25.0 completes See the pipeline: you can now see
+how the app builds the Basilisk simulation of your scenario. Run ›
+Pipeline lists the modules in the order that they run, with their
+spacecraft, task and rate. It also draws them as a graph with their
+connections. Click a module to see its parameters as built and where
+each value comes from. Its model page is one click away. The page builds
+the scenario before you run it, and `spacemissionstudio pipeline`
+prints the same record from the command line.
+
+The User Manual has a new structure, tasks first, in 18 chapters, and
+opens in a redesigned Help window. The Inspector shows which module
+attributes a field sets, and Explain ends with how the simulation runs.
+"Configured by" in the Calculation panel now comes from the build
+itself. The installers carry the 22 PDF editions. No computed value
+changes. The scenario file stays at schema version 9, so 2.24.0 and
+2.25.0 open each other's files.
+
+### Added
+
 - **See the simulation's pipeline from the command line** (TR-R2-12).
   `spacemissionstudio pipeline scenario.json` builds the scenario
   without a run and prints its modules in the order that they run, each
@@ -57,15 +119,6 @@ fixes bugs.
   a "Used by" table with the module, the attribute, its unit, the fields
   that set it and the templates whose build sets it (slice TR-R2-20,
   decision TR-102).
-- **Settings › Firmware: the C compiler for firmware in the loop**
-  (slice FIL-02, decision FIL-1). Type or browse to a compiler, or leave
-  it empty for automatic. **Find Compilers** lists the C compilers of
-  the computer (on Linux `$CC`, `cc`, `gcc`, `clang`; on Windows MSVC
-  through Visual Studio, `clang-cl`, `clang`, `gcc`) and compiles and
-  links a small C file with each. A compiler that fails says why, for
-  example "the C library headers are not installed (no stdint.h)".
-  Nothing builds your code yet: the build comes with slice FIL-04. No
-  computed value changes.
 
 ### Changed
 
@@ -75,6 +128,20 @@ fixes bugs.
   and links to the next chapter. Text, tables, lists and code follow the
   app's type and colours in both themes, and screenshots fit the column
   and open at full size on a click. The model pages use the same window.
+- **The User Manual has a new structure** (**Help**, `F1`; decision
+  DOC-50). It has 18 chapters. The tasks come first: install, first
+  run, the window, build, run, read and check the results, save, 3D
+  view, Monte Carlo. Then come the detail of each scenario page and
+  analysis, the glossary and the online documents. Each chapter is one
+  page of one subject, with short sections; lists have two levels at
+  most. The texts of the app that name a part of the manual name the
+  new chapters.
+- **The pipeline of a run is documented** (TR-R2-22). The model page of
+  the run has "The pipeline": the order of the modules, the build
+  journal, `pipeline.json`. Explain's page has its Simulation section.
+  The how-to "See the pipeline" gives the steps for **Run › Pipeline**,
+  the module inspector, **Used by** and `spacemissionstudio pipeline`.
+  The User Manual shows the pipeline in chapters 4, 6, 7 and 8.
 - **The PDF editions come with the installers, not as release files**
   (decision PDF-29). The .deb installs the 22 PDFs in
   `/usr/share/doc/spacemissionstudio/pdf/`, the Windows setup in its
@@ -133,6 +200,137 @@ fixes bugs.
   disturbance recorder, SPICE's data path, the gravity bodies' names and
   the record intervals. A slow test reports the share per template and
   keeps it at 100 %. No computed value changes.
+- **A crashed test process says why, for developers** (SRelD K-44,
+  audit 2026-12 CQ-01). When Qt ends a test process with a fatal error,
+  its message and every thread's Python stack are kept, and the test
+  run's summary prints each crashed worker's exit code, its last tests
+  and that file, so the CI log names the cause. On Windows, ProcDump
+  keeps a dump of a crashed test process and CI prints its native
+  stacks; the Windows job fails if a deliberate crash leaves no dump. A
+  nightly workflow runs the tests that crashed many times on Windows and
+  Linux (`--repeat N`). No app behaviour changes.
+- **Timing tests run alone in CI, for developers** (audit 2026-12
+  CQ-07). The tests that hold an action to a time limit carry the
+  marker `timing` and run in one process after the parallel suite, so
+  another test worker cannot hold the processor during a measurement.
+  The limits are unchanged.
+
+### Fixed
+
+- **Closing Run › Thermal while it draws, solves or runs a study no
+  longer ends the app** (SRelD K-44, audit 2026-12 CQ-01). The page's
+  worker threads were its Qt children: when the page was deleted while
+  one ran (a closed window, a theme switch that asked for new pictures
+  just before), Qt stopped the process with "QThread: Destroyed while
+  thread '' is still running". Seen on the Windows test runner. The
+  workers now run to their end on their own, and a result that comes
+  after the page is gone is dropped.
+- **Closing a window or dialog while it works in the background no longer
+  risks ending the app** (SRelD K-44, audit 2026-12 CQ-01). The same
+  fault as Run › Thermal's was in the run history, the FSW workbench's
+  export, the 3D View's scene builders, the data panel, the operations
+  editor's target reader, the IDM import dialog, the scenario explainer
+  and the startup download dialog. Their workers now run to their end on
+  their own too.
+
+### Who should update
+
+- **Users who want to see a run's simulation:** Run › Pipeline and
+  its module inspector show the modules, their settings and the source
+  of each. The Inspector's **Used by** table shows the
+  module attributes that a field sets. Explain's Simulation section
+  shows the integrator, the tasks and the modules. The how-to "See the pipeline" gives the steps.
+- **Users of the command line:** `spacemissionstudio pipeline
+  scenario.json` prints the pipeline as text, JSON or a Graphviz graph,
+  and `run --out-dir` also writes `pipeline.json`.
+- **Readers of the manual:** the User Manual's chapters changed. A
+  bookmark or a note that names a section number of 2.24.0 may now
+  point to another chapter.
+- **Compatibility:** the scenario file stays at schema version 9 and a
+  spacecraft's budgets section at its own version 3. 2.24.0 and 2.25.0
+  open each other's files. The 47 templates and their stored outputs
+  are unchanged, byte for byte.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.25.0_amd64.deb` replaces 2.24.0; on Windows, run
+  the 2.25.0 setup over 2.24.0. Check each against `SHA256SUMS-linux` or
+  `SHA256SUMS-windows`, or its signed provenance with `gh attestation
+  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`. The PDF
+  editions are in the installation (Help › PDF Documents), not on the
+  release page.
+
+### Known limits
+
+- **A saved run does not keep its pipeline yet.** Run › Pipeline shows
+  the last run of the session or the scenario as built; a run opened
+  from History does not change the page. The run folder of the command
+  line keeps `pipeline.json`.
+- **A Monte Carlo case and a long run keep no build journal.** Their
+  pipeline has no parameters as built, and the module inspector says
+  where to find them. A run longer than 90 days keeps the pipeline of
+  its first segment.
+- **Basilisk's connection graph can differ between two reads.** For
+  template 06, the first call of Basilisk's `GetMessageConnectionGraph`
+  in a process lists the eclipse model's input `positionInMsgs[0]`, and
+  each later call leaves it out. The app reads the graph once per run.
+- **The deep trace covers one plain run.** It traces a series that a
+  Basilisk module writes. A series computed after the run, a Mission
+  Sequence and a Monte Carlo case are refused with the reason, and in a
+  run longer than 90 days only samples of the first segment can be
+  traced.
+- **Latin hypercube sampling covers the one-number dispersions.** The
+  others, such as the centre of mass or the error of each thruster,
+  wheel or burn, are still drawn at random. You cannot add cases to a
+  Latin hypercube batch, and a requirement's bound still treats the
+  runs as independent draws.
+- **The pointing budget measures one run at a time.** It does not yet
+  give the errors over a Monte Carlo batch.
+- **A project file does not carry the installed reference data or your
+  Settings.** It records the SHA-256 of the reference data, and the
+  import tells you when yours differ.
+- **The bundled space weather is not refreshed.** 2.25.0 carries the
+  file of 2.23.0, with observations to 2026-12-07. Fetch the current
+  file before a drag study: Settings › Reference data › Reference
+  Data..., or `spacemissionstudio spaceweather-download`.
+- **Basilisk's own pull request checks are turned off** (decision
+  CI-2). When they last ran, the framework test
+  `LambertInputValidation.RejectsCollinearityBeforeLambdaAndTimeScaling`
+  failed on Windows with the MSVC 19.52 compiler. It belongs to the
+  framework, which SpaceMissionStudio never changes, and the installers
+  carry Basilisk 2.12.0 from PyPI.
+- **A crashed test worker on CI leaves no native stack yet.** These rare
+  crashes, on Linux and Windows, were never reported from use of the
+  app.
+- **pillow stays at 12.2.0,** the highest the qualified Basilisk allows;
+  its accepted advisories are listed, with the reason, in
+  `packaging/audit-exceptions.txt`.
+- **The PDF editions match this release.** Between releases, the
+  Markdown files are the current text.
+
+### Fixed
+
+- **An analysis is no longer shown as current after the design changed**
+  (audit 2026-12, HF-02). End of Life, its re-entry casualty estimate,
+  Design Checks and the propellant budget compute when you ask and kept
+  their result after the scenario changed: a lowered orbit still showed
+  "5-year rule: not met, 25-year guideline: met". These pages now show
+  a bar "Computed for an earlier version of the scenario" with the button
+  that computes again, the rules read "not current", and Export, Save or
+  Copy is off until the result is current. Undo back to the scenario it
+  was computed for, and the bar goes. Design Checks, the re-entry
+  estimate and the copied budget now record the scenario that they were
+  computed for in their provenance, not the one in the editor.
+- **A typed number is no longer stored as another number** (HF-03).
+  197.59 typed into the inclination (0 to 180 deg) was stored as 19.0,
+  with no mark. The field now keeps and shows the typed value, marks it
+  with its range, and **Problems** lists it as an error, so the scenario
+  does not run until you correct it.
+- **"6,928" is no longer read as 6.928** (HF-04, decision of the owner).
+  A comma between one to three digits and exactly three more can be a
+  thousands separator or a decimal comma. The number fields now do not
+  read such a value: they show it, keep the value from before and name
+  both readings. Other commas stay decimal signs. The robustness fields
+  of the Plan page and the SIL run dialog now read a point on every
+  system, as all other fields do (HF-O4).
 
 ## 2.24.0 (2026-12-09)
 

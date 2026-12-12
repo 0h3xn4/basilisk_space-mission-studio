@@ -435,3 +435,57 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
          "The re-entry time is known to within that step.", "Accept it: the step is the estimate's own.",
          override=_RESULT),
 )}
+
+
+# A run's own findings that make its results invalid or partial (audit
+# 2026-12 HF-01): the run ended early, or its results after a time are not
+# physical. A run with one of these is "done with problems", not "done", in
+# the GUI, and ``spacemissionstudio run`` ends with exit status 6
+# (cli.EXIT_RESULTS_AFFECTED). The other findings say how to read results
+# that are valid.
+RESULTS_AFFECTED_RULES = frozenset({"run.reentry_stopped", "run.reentry_after", "run.small_body_impact"})
+
+# Initial states that cannot be flown (audit 2026-12 HF-01, decision (b)):
+# the GUI asks "Run anyway?" before a run starts, and
+# ``spacemissionstudio validate`` ends with exit status 5
+# (cli.EXIT_CHECK_FAILED). The run itself still runs them, as before.
+NOT_FLYABLE_RULES = frozenset({"orbit.inside_body", "orbit.escape", "orbit.perigee_below_surface"})
+
+
+def results_affected(warnings) -> list[Finding]:
+    """The findings in ``warnings`` that make a run's results invalid or
+    partial (:data:`RESULTS_AFFECTED_RULES`), in their order; plain
+    strings have no rule and are never one."""
+    return [w for w in warnings or () if isinstance(w, Finding) and w.rule_id in RESULTS_AFFECTED_RULES]
+
+
+def not_flyable(warnings) -> list[Finding]:
+    """The findings in ``warnings`` that say an initial state cannot be
+    flown (:data:`NOT_FLYABLE_RULES`), in their order."""
+    return [w for w in warnings or () if isinstance(w, Finding) and w.rule_id in NOT_FLYABLE_RULES]
+
+
+# Known, accepted approximations that every run of a kind reports (audit
+# 2026-12 HF-12): no IERS Earth-orientation data or predicted values, a
+# forecast or prediction of space weather. They are Notes, not Warnings:
+# the window lists them under the warnings and does not count them, so that
+# a routine "4 warnings" does not hide one that matters. Files and the
+# command line keep every finding as before.
+NOTE_RULES = frozenset({"earth_orientation.none", "earth_orientation.predicted", "space_weather.daily_forecast",
+                        "space_weather.monthly_forecast", "space_weather.msfc_prediction"})
+
+# The levels of a warning, most serious first (level()).
+LEVELS = ("results", "warning", "note")
+
+
+def level(warning) -> str:
+    """The level of ``warning``: "results" (results affected: the run's
+    results, or a run's from this initial state, are invalid or partial),
+    "note" (a known approximation, :data:`NOTE_RULES`) or "warning"
+    (everything else, a plain string too)."""
+    rule_id = getattr(warning, "rule_id", None)
+    if rule_id in RESULTS_AFFECTED_RULES or rule_id in NOT_FLYABLE_RULES:
+        return "results"
+    if rule_id in NOTE_RULES:
+        return "note"
+    return "warning"

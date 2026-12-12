@@ -81,6 +81,7 @@ from .shell import INSET_INSIDE
 from .theme import PAGE_INSET, SPACE, set_role
 from .value_sheet import NoteList, ValueSheet, ValueTable
 from .widgets import set_table_look
+from .background_threads import start_detached
 
 _LOG = logging.getLogger(__name__)
 
@@ -338,11 +339,11 @@ class ScenarioExplainerWidget(QWidget):
             return  # one at a time: its end starts the latest
         # A copy: the editor's lists hold the same config objects, and an
         # edit replaces them while the worker reads.
-        worker = _ExplainWorker(self._number, copy.deepcopy(self._requested), self._pipeline, self)
+        worker = _ExplainWorker(self._number, copy.deepcopy(self._requested), self._pipeline)  # no parent (K-44)
         worker.done.connect(self._on_explained)
         worker.finished.connect(self._on_worker_finished)
         self._worker = worker
-        worker.start()
+        start_detached(worker)
 
     def _on_explained(self, number: int, explanation) -> None:
         if number != self._number:
@@ -355,9 +356,7 @@ class ScenarioExplainerWidget(QWidget):
         self.explained.emit()
 
     def _on_worker_finished(self) -> None:
-        worker, self._worker = self._worker, None
-        if worker is not None:
-            worker.deleteLater()
+        self._worker = None
         if self.pending and not self._timer.isActive():
             self._start_worker()  # a request arrived while it ran, and its wait is over
 

@@ -142,7 +142,7 @@ eclipse (template **20**). For a full thermal model, see
 | 26 | Data from the instrument to the ground |
 | 20 | A thermal sensor |
 
-**More detail:** User Manual section 6,
+**More detail:** User Manual chapter 14,
 [Data handling and the downlink](../../USER_MANUAL.md#data-handling-and-the-downlink).
 
 ---

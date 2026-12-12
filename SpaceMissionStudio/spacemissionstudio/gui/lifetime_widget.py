@@ -41,6 +41,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import export_log, trace_affordance
+from .analysis_staleness import NOT_CURRENT, StaleAnalysisBanner, scenario_key
 from .badges import MUTED, SUCCESS, WARNING, set_badge
 from .feedback import report
 from .calculation_panel import Explanation
@@ -52,6 +53,7 @@ from .widgets import ComboBox, EmptyState, NumberField, finish_form, set_off_rea
 
 _FROM_START = "Start of scenario"
 _FROM_LAST_RUN = "End of last run"
+_NO_ESTIMATE = "Off: there is no estimate to export. Press Estimate lifetime first."
 
 
 class _LifetimeWorker(QThread):
@@ -219,6 +221,9 @@ class LifetimeWidget(QWidget):
         self._scenario = None
         self._last_run = None  # (scenario, ResultSet) of the last completed run
         self._worker: _LifetimeWorker | None = None
+        self._computed_key = None  # scenario_key of the editor's scenario the estimate shown was computed for
+        self._computed_run = None  # the run it started from (End of last run), else None
+        self._badges = []  # (badge, rule label, verdict kind, verdict text) of the estimate shown
 
         layout = QVBoxLayout(self)
         form = QFormLayout()
@@ -313,6 +318,10 @@ class LifetimeWidget(QWidget):
         self.export_button.clicked.connect(self._on_export)
         button_row.addWidget(self.export_button)
         layout.addLayout(button_row)
+        # Computed for an earlier version of the scenario (audit 2026-12, HF-02): said above the result.
+        self.stale_banner = StaleAnalysisBanner("Estimate lifetime")
+        self.stale_banner.rerun_requested.connect(self.compute)
+        layout.addWidget(self.stale_banner)
 
         # Before an estimate: the empty state, not an empty plot box (UI audit UI-10).
         self.empty_state = EmptyState("No lifetime estimate yet", "Estimate lifetime follows the orbit's decay "
@@ -331,7 +340,7 @@ class LifetimeWidget(QWidget):
         self.chart = AltitudeChart()
         results.addWidget(self.chart, 1)
         hint = QLabel("Orbit-averaged drag with the scenario's atmosphere and space weather. "
-                      "See User Manual Sec. 11 and 12.")
+                      "See User Manual, chapters 15 and 17.")
         hint.setWordWrap(True)
         set_role(hint, role="caption")
         results.addWidget(hint)
@@ -386,11 +395,36 @@ class LifetimeWidget(QWidget):
             if current in names:
                 self.spacecraft_combo.setCurrentText(current)
         self._update_from_choices()
+        self._apply_staleness()
 
     def set_last_run(self, scenario, result) -> None:
         """The scenario and results of the run that just finished."""
         self._last_run = (scenario, result) if scenario is not None and result is not None else None
         self._update_from_choices()
+        self._apply_staleness()
+
+    def is_stale(self) -> bool:
+        """Whether the estimate shown was computed for an earlier version
+        of the scenario, or from an earlier run than the last one."""
+        if self._end_of_life is None or self._computed_key is None:
+            return False
+        if scenario_key(self._scenario) != self._computed_key:
+            return True
+        return self._computed_run is not None and (self._last_run is None or self._last_run[1] is not self._computed_run)
+
+    def _apply_staleness(self) -> None:
+        """The banner and the rule badges for the estimate shown (HF-02):
+        a stale verdict reads "not current", never "met"."""
+        stale = self.is_stale()
+        if stale:
+            self.stale_banner.show_stale(scenario_valid=self._scenario is not None)
+        else:
+            self.stale_banner.hide()
+        for badge, label, kind, verdict in self._badges:
+            badge.setText(f"{label}: {NOT_CURRENT if stale else verdict}")
+            set_badge(badge, MUTED if stale else kind)
+        set_off_reason(self.export_button, self._end_of_life is not None and not stale,
+                       "Off: the estimate is not current. Estimate lifetime again first." if stale else _NO_ESTIMATE)
 
     def _update_from_choices(self) -> None:
         last_run_index = self.from_combo.findText(_FROM_LAST_RUN)
@@ -435,6 +469,8 @@ class LifetimeWidget(QWidget):
             return
         perigee_km = self.deorbit_perigee_spin.value() if self.deorbit_check.isChecked() else None
         self._computed_for = scenario  # its rules mark the result (_show)
+        self._computed_key = scenario_key(self._scenario)  # the editor's scenario (HF-02)
+        self._computed_run = result
         self._worker = _LifetimeWorker(scenario, name, result, perigee_km, self.horizon_spin.value(),
                                        self._activity_items[self.activity_combo.currentIndex()][1], self,
                                        drag_coeff=self._drag_items[self.drag_combo.currentIndex()][1],
@@ -521,8 +557,10 @@ class LifetimeWidget(QWidget):
 
     def _clear_results(self) -> None:
         self._end_of_life = None
+        self._badges = []
+        self.stale_banner.hide()
         self.calculation_button.setEnabled(False)
-        self.export_button.setEnabled(False)
+        set_off_reason(self.export_button, False, _NO_ESTIMATE)
         _clear_layout(self.tiles_row)
         _clear_layout(self.badges_row)
         self.notes_label.set_notes([])
@@ -561,9 +599,11 @@ class LifetimeWidget(QWidget):
         for years, label, key in lt.disposal_rules(scenario):
             unknown = not result.known(years)
             met = result.meets(years)
-            text = f"{label}: {'not known' if unknown else 'met' if met else 'not met'}"
-            badge = QLabel(text)
-            set_badge(badge, MUTED if unknown else SUCCESS if met else WARNING)
+            verdict = 'not known' if unknown else 'met' if met else 'not met'
+            badge = QLabel(f"{label}: {verdict}")
+            kind = MUTED if unknown else SUCCESS if met else WARNING
+            set_badge(badge, kind)
+            self._badges.append((badge, label, kind, verdict))
             self._trace(badge, key, icon_shown=False)
             self.badges_row.addWidget(badge)
         self.badges_row.addStretch(1)
@@ -577,6 +617,7 @@ class LifetimeWidget(QWidget):
         self.chart.set_data([t / (365.25 * 86400.0) for t in result.time_s], result.perigee_altitude_km,
                             result.apogee_altitude_km, lt.rule("reentry_altitude_km", scenario), horizon_years,
                             [years for years, _label, _key in lt.disposal_rules(scenario)])
+        self._apply_staleness()  # the scenario may have changed while it computed
 
 
 def _lifetime_explanation(end_of_life, spacecraft_name: str) -> Explanation | None:

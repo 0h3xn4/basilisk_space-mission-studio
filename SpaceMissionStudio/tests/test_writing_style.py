@@ -80,6 +80,7 @@ GROUP_2 = (
     "docs/user-manual/reference-data.md",
     "docs/user-manual/roe-formation.md",
     "docs/user-manual/run-a-template.md",
+    "docs/user-manual/see-the-pipeline.md",
     "docs/user-manual/small-body-navigation.md",
     "docs/user-manual/thermal.md",
     "docs/user-manual/trace-a-number.md",

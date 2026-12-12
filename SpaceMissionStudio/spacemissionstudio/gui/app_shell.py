@@ -58,7 +58,7 @@ from .theme import CONTROL_HEIGHT, DOCK_TITLE_HEIGHT, ICON_SIZE, SPACE, TOP_BAR_
 from .theme.icons import keep_icon
 from .widgets import EmptyState
 
-CHIP_STATES = ("idle", "running", "done", "failed", "cancelled")
+CHIP_STATES = ("idle", "running", "done", "failed", "cancelled", "problems")  # problems: done, results affected
 NO_SCENARIO_TITLE = "No scenario open"  # the top bar's name while nothing is open
 
 
@@ -294,6 +294,7 @@ class TopBar(QWidget):
         self._dirty = False
         self._source = ""
         self._last_run = ""
+        self._run_stale = False  # the run shown is older than the scenario in the editor (audit 2026-12 HF-05)
         self._state = ""
 
     def add_commands(self, undo: QAction, redo: QAction, save: QAction, run: QAction, mode_button: QWidget,
@@ -399,9 +400,21 @@ class TopBar(QWidget):
         self._dirty, self._source = False, ""
         self._refresh_detail()
 
+    @property
+    def last_run(self) -> str:
+        """The run part of the detail line ("" when there is none)."""
+        return self._last_run
+
     def set_last_run(self, text: str) -> None:
         self._last_run = text
         self._refresh_detail()
+
+    def set_run_stale(self, stale: bool) -> None:
+        """The run shown is from an earlier version of the scenario: the
+        run part says so (audit 2026-12 HF-05)."""
+        if stale != self._run_stale:
+            self._run_stale = stale
+            self._refresh_detail()
 
     @property
     def save_state(self) -> str:
@@ -429,7 +442,8 @@ class TopBar(QWidget):
         parts = [state]
         if self._source:
             parts.append(f"from {self._source}")
-        parts.append(self._last_run or "not run yet")
+        parts.append((self._last_run or "not run yet")
+                     + (" (older than the scenario)" if self._run_stale and self._last_run else ""))
         self.detail_label.setText(" · ".join(parts))
         self._show_state(state)
 

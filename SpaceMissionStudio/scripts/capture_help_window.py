@@ -16,7 +16,7 @@
 #
 #
 """Screenshots of Help › User Manual, for the help window's redesign
-(``docs/ui/screens/help-redesign/``): chapter 3 (a table, lists and a
+(``docs/ui/screens/help-redesign/``): chapter 2 (a table, lists and a
 screenshot) at its top and at its screenshot, and a search, in both themes.
 Offscreen::
 
@@ -33,8 +33,8 @@ import time
 from pathlib import Path
 
 WINDOW_SIZE = (1280, 820)  # [px] a common laptop window
-CHAPTER = "3-starting-the-app"  # a table, two lists and a screenshot
-IMAGE_HEADING = "the-parts-of-the-window"  # the heading after the screenshot
+CHAPTER = "2-install-and-start-the-app"  # a table, lists and a screenshot
+IMAGE_HEADING = "fetch-or-update-the-reference-data"  # the heading after the screenshot
 SEARCH = "ground station"  # a search with results in several chapters
 
 

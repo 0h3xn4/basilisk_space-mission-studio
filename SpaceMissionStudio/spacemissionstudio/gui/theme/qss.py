@@ -91,7 +91,7 @@ def stylesheet(t: dict[str, str], series: Sequence[str] = ()) -> str:
         f'QLabel#statusChip[state="{state}"] {{ background-color: {t[f"status.{name}.soft"]}; '
         f'color: {t[f"status.{name}.text"] if name != "off" else t["text.secondary"]}; }}'
         for state, name in (("idle", "off"), ("running", "standby"), ("done", "normal"), ("failed", "critical"),
-                            ("cancelled", "caution")))
+                            ("cancelled", "caution"), ("problems", "serious")))
 
     return f"""
 /* ---- base: text colour, selection and the font come from the
@@ -182,6 +182,12 @@ QFrame#staleResultsBanner, QFrame[role="banner"][tone="caution"] {{
     border-radius: {r_panel};
 }}
 QFrame#staleResultsBanner QLabel {{ color: {t['text.primary']}; }}
+QFrame#runProblemsBanner {{
+    background-color: {t['status.serious.soft']};
+    border: none;
+    border-radius: {r_panel};
+}}
+QFrame#runProblemsBanner QLabel {{ color: {t['text.primary']}; }}
 
 /* ---- surfaces: cards, panels ----------------------------------------- */
 QFrame[role="card"] {{

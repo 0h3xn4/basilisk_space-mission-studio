@@ -59,14 +59,12 @@ import numpy as np
 from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
-    QDoubleSpinBox,
     QFileDialog,
     QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QPushButton,
-    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
@@ -77,7 +75,7 @@ from .feedback import report
 from .gantt import PlanGantt
 from .theme import set_role
 from .value_sheet import NoteList
-from .widgets import EmptyState, set_off_reason
+from .widgets import EmptyState, PreciseDoubleSpinBox, SpinBox, set_off_reason
 
 # The template the empty state opens: a week of an Earth observation microsatellite (User Manual, operations).
 PLAN_TEMPLATE = "35_eo_operations_week.json"
@@ -303,20 +301,20 @@ class PlanWidget(QWidget):
         self.robustness_group = QGroupBox("Robustness")
         robustness = QVBoxLayout(self.robustness_group)
         row = QHBoxLayout()
-        self.runs_spin = QSpinBox()
+        self.runs_spin = SpinBox()
         self.runs_spin.setRange(1, 10000)
         self.runs_spin.setValue(50)
-        self.seed_spin = QSpinBox()
+        self.seed_spin = SpinBox()
         self.seed_spin.setRange(0, 2**31 - 1)
-        self.lost_spin = QDoubleSpinBox()
+        self.lost_spin = PreciseDoubleSpinBox()
         self.lost_spin.setRange(0.0, 1.0)
         self.lost_spin.setSingleStep(0.05)
         self.lost_spin.setToolTip("Each planned contact is lost with this probability")
-        self.sigma_spin = QDoubleSpinBox()
+        self.sigma_spin = PreciseDoubleSpinBox()
         self.sigma_spin.setRange(0.0, 20.0)
         self.sigma_spin.setSuffix(" dB")
         self.sigma_spin.setToolTip("Standard deviation of an offset added to every predicted link margin")
-        self.spread_spin = QDoubleSpinBox()
+        self.spread_spin = PreciseDoubleSpinBox()
         self.spread_spin.setRange(0.0, 0.9)
         self.spread_spin.setSingleStep(0.05)
         self.spread_spin.setToolTip("Every slew takes its time times a factor drawn within 1 ± this")

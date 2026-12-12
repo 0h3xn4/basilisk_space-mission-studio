@@ -272,6 +272,7 @@ def test_a_batch_reads_with_the_choices_it_was_run_with(tmp_path):
             mcr.load(tmp_path)
 
 
+@pytest.mark.timing
 def test_a_large_batch_is_worked_out_in_seconds_at_most():
     """100 000 runs, 4 drawn values and 6 outcomes (one with a run
     missing): the whole insight takes well under the time a worker is

@@ -4,7 +4,7 @@ DRD: ECSS-E-ST-40C Annex E
 Document: SMS-ICD, issue 1 (draft), 2026-10-08. Remediation R14.
 
 **Status:** draft, derived from the implemented interfaces of version
-2.24.0. It has not been reviewed (H01), and no IRD exists (waived, D-11).
+2.25.0. It has not been reviewed (H01), and no IRD exists (waived, D-11).
 The change record below lists the interface changes of each release.
 `CHANGELOG.md` lists every change of each release.
 
@@ -43,6 +43,7 @@ list, RD5 the command list (section 2).
 | 2.23.0 | No change to an exchanged file: the scenario file stays at `schema_version` 9, the `budgets` section at its own version 3, the batch summary at format 1, `trace.json` at its format, and the project file's manifest at version 1. The commands, their options and the API are as in 2.22.0. The new traces are shown in the app; the design checks' record and CSV tables do not change. |
 | 2.22.0 | Moves the scenario file to `schema_version` 9 (5.3.1.2): the Monte Carlo dispersion quantities `burn_magnitude_error`, `burn_direction_error`, `thruster_force_error`, `thruster_misalignment`, `wheel_coulomb_friction`, `wheel_torque_bias`, `propellant_mass_kg` and `center_of_mass_b_m`, and the optional `monte_carlo.outcomes` and `monte_carlo.sampling`. Opens every older file. 2.21.0 and earlier refuse every file that it saves, by its version. `run --out-dir` writes `trace.json` (5.3.3.11), and with `--explain` also the calculation report. `monte-carlo` adds `--add-cases M` and prints how each requirement converges. The batch summary stays format 1: it adds the optional `added_cases` and `sampling`, and its drawn values and outcomes add the labels of the new errors and of the custom outcomes. The `budgets` section stays at its own version 3, and the project file's manifest at its version 1. The other commands, their options and the API are as in 2.21.0. |
 | 2.24.0 | No interface change. The scenario file stays at `schema_version` 9, the `budgets` section at its own version 3, the batch summary at format 1, `trace.json` at its format, and the project file's manifest at version 1. The commands, their options and the API are as in 2.23.0. The new engine functions for developers (`engine/pipeline.py`, `engine/build_journal.py`) write no file, and the lineage of a series keeps its keys. |
+| 2.25.0 | Adds the command `pipeline SCENARIO` with `--format text`, `json` or `dot` (RD5): it builds the scenario without a run and prints its pipeline. Exit status 1 for an invalid file, 2 without Basilisk, 3 when the build fails. `run --out-dir` and `monte-carlo --case N --out-dir` also write `pipeline.json` (5.3.3.12, format 1), the record that `pipeline --format json` prints; the file of a run has `journal` from the build journal, a Monte Carlo case's has `null`. `trace.json` keeps its format and keys; the `configured_by` list of a series now names the fields and parameters that the build set on its module (TR-99), so some lists are longer or shorter. `api.run` builds with the build journal and gives the same results. The package adds `schema/field_usage.json`, a file that the app reads, not an exchanged file. The scenario file stays at `schema_version` 9, the `budgets` section at its own version 3, the batch summary at format 1, and the project file's manifest at version 1. The other commands, their options and the API are as in 2.24.0. |
 
 ## 1 Introduction (E.2.1<1>)
 
@@ -112,7 +113,7 @@ See SRS section 4 for the software overview.
 | ID | Requirement | SRS |
 |---|---|---|
 | ICD-01 | Scenario files are UTF-8 JSON with the fields of RD1. Files of an older `schema_version` are migrated on load. An unknown field is refused with an error naming it. | SRS-I-01 |
-| ICD-02 | The command-line interface is `spacemissionstudio <command> [arguments]`. Commands and arguments are those of RD5. The exit status is 0 on success, 1 on an input or validation error, 2 when a required component is missing or on a usage error, 3 when a run or analysis fails, 4 on an internal error, and 5 when the command ran and its check did not pass. Section 5.3.2 defines each exit status. | SRS-I-02 |
+| ICD-02 | The command-line interface is `spacemissionstudio <command> [arguments]`. Commands and arguments are those of RD5. The exit status is 0 on success, 1 on an input or validation error, 2 when a required component is missing or on a usage error, 3 when a run or analysis fails, 4 on an internal error, 5 when the command ran and its check did not pass, and 6 when a run ended but a finding makes its results invalid or partial. Section 5.3.2 defines each exit status. | SRS-I-02 |
 | ICD-03 | Each result series is one CSV file. The first column is `time_s`. Columns are named `<column>_<unit>`. A run writes a `provenance.json` alongside its results, and `run` also writes the scenario as run (`scenario_as_run.json`), how its numbers were computed (`trace.json`) and its modules and their connections (`pipeline.json`). | SRS-I-03 |
 | ICD-04 | CCSDS OPM, OMM and OEM are read and written in KVN per AD2. The items supported are those in RD3. | SRS-I-04 |
 | ICD-05 | Space weather is read from CelesTrak SW-All files (CSV or legacy text, RD4) and from NASA MSFC prediction tables. Files are validated for coverage before use. | SRS-I-05 |
@@ -324,7 +325,8 @@ status is one of these:
 | 2 | A required component is missing (Basilisk, or PySide6 and plotly for `gui`), or a usage error (argparse). |
 | 3 | A run or analysis fails. A Monte Carlo batch with a failed run is included. |
 | 4 | An internal error: a fault in SpaceMissionStudio itself. Its traceback is written to the log file. |
-| 5 | The command ran and its check did not pass. `fsw-status`: an export is not current. `sil --max-error`: a residual over the limit. `reproduce`: a series differs by more than `--rtol`. `monte-carlo`: a requirement with an allowed probability is not shown met, when no run failed; also with `--summarize`, which runs nothing. |
+| 5 | The command ran and its check did not pass. `fsw-status`: an export is not current. `sil --max-error`: a residual over the limit. `reproduce`: a series differs by more than `--rtol`. `monte-carlo`: a requirement with an allowed probability is not shown met, when no run failed; also with `--summarize`, which runs nothing. `validate`: an initial state cannot be flown (`orbit.inside_body`, `orbit.escape`, `orbit.perigee_below_surface`). |
+| 6 | `run` ended and wrote its files, but a finding makes its results invalid or partial (`run.reentry_stopped`, `run.reentry_after`, `run.small_body_impact`). It prints `RESULTS AFFECTED:` on standard error. |
 
 #### 5.3.3 Results (ICD-03)
 
