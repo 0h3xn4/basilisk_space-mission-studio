@@ -43,7 +43,8 @@ def themed(qapp):
     previous = qapp.styleSheet()
     apply_theme(qapp)
     yield
-    qapp.setStyleSheet(previous)
+    from spacemissionstudio.gui.theme import set_app_style_sheet  # never one sheet straight over another (K-44)
+    set_app_style_sheet(qapp, previous)
 
 
 def _template(name):
