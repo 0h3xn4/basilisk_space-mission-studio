@@ -371,7 +371,7 @@
   "events": [
    {
     "detail": "max elevation 60.4 deg",
-    "end_s": 1080.0,
+    "end_s": 1095.0,
     "kind": "pass",
     "label": "pass over berlin-gs",
     "note": "",
@@ -383,11 +383,11 @@
      ]
     ],
     "spacecraft": "eo-sat",
-    "start_s": 630.0
+    "start_s": 615.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 3510.0,
+    "end_s": 3495.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -399,11 +399,11 @@
      ]
     ],
     "spacecraft": "eo-sat",
-    "start_s": 1440.0
+    "start_s": 1395.0
    },
    {
     "detail": "max elevation 16.1 deg",
-    "end_s": 6690.0,
+    "end_s": 6705.0,
     "kind": "pass",
     "label": "pass over berlin-gs",
     "note": "",
@@ -415,11 +415,11 @@
      ]
     ],
     "spacecraft": "eo-sat",
-    "start_s": 6420.0
+    "start_s": 6405.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 9240.0,
+    "end_s": 9225.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -431,11 +431,11 @@
      ]
     ],
     "spacecraft": "eo-sat",
-    "start_s": 7170.0
+    "start_s": 7125.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 14970.000000000002,
+    "end_s": 14955.000000000002,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -447,11 +447,11 @@
      ]
     ],
     "spacecraft": "eo-sat",
-    "start_s": 12900.0
+    "start_s": 12855.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 20700.0,
+    "end_s": 20685.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -463,7 +463,7 @@
      ]
     ],
     "spacecraft": "eo-sat",
-    "start_s": 18630.0
+    "start_s": 18585.0
    }
   ],
   "provenance": {
@@ -550,6 +550,7 @@
     "eo-satSrp": 3583620607,
     "eo-satStationKeeping": 3962321934,
     "eo-satStationKeepingThruster": 406216757,
+    "geodeticAccess_berlin-gs": 3894686712,
     "geodeticProxy_eo-sat": 2227417476,
     "groundStation_berlin-gs": 1154662275,
     "midStepOrientation_earth": 2740032469,
@@ -808,7 +809,7 @@
       "first": 1.0,
       "last": 1.0,
       "max": 1.0,
-      "mean": 0.6116504854368932,
+      "mean": 0.6111111111111112,
       "min": 0.0,
       "non_finite": 0,
       "samples": [
@@ -828,9 +829,9 @@
     ],
     "time_s": {
      "first": 0.0,
-     "last": 21600.0,
-     "max": 21600.0,
-     "mean": 10800.0,
+     "last": 21570.0,
+     "max": 21570.0,
+     "mean": 10785.0,
      "min": 0.0,
      "non_finite": 0,
      "samples": [
@@ -840,11 +841,11 @@
       6480.0,
       8640.0,
       10800.0,
-      12960.0,
-      15120.000000000002,
-      17280.0,
-      19440.0,
-      21600.0
+      12930.0,
+      15090.000000000002,
+      17250.0,
+      19410.0,
+      21570.0
      ]
     },
     "units": "-"
@@ -1865,6 +1866,7 @@
     "decimals": 2,
     "key": "run_length",
     "label": "Run length",
+    "note": "",
     "unit": "h",
     "value": 6.0
    },
@@ -1872,6 +1874,7 @@
     "decimals": 3,
     "key": "eo-sat.delta_v",
     "label": "Delta-V",
+    "note": "",
     "unit": "m/s",
     "value": 0.0
    },
@@ -1879,6 +1882,7 @@
     "decimals": 3,
     "key": "eo-sat.propellant_used",
     "label": "Propellant used",
+    "note": "",
     "unit": "kg",
     "value": 0.0
    },
@@ -1886,6 +1890,7 @@
     "decimals": 3,
     "key": "eo-sat.mean_sma_change",
     "label": "Mean semi-major axis change",
+    "note": "",
     "unit": "km",
     "value": 0.0045609290860593316
    },
@@ -1893,6 +1898,7 @@
     "decimals": 0,
     "key": "eo-sat.passes",
     "label": "Passes",
+    "note": "",
     "unit": "-",
     "value": 2.0
    },
@@ -1900,13 +1906,15 @@
     "decimals": 1,
     "key": "eo-sat.contact_time",
     "label": "Contact time",
+    "note": "each pass edge \u00b115 s",
     "unit": "min",
-    "value": 12.0
+    "value": 13.0
    },
    {
     "decimals": 0,
     "key": "eo-sat.eclipses",
     "label": "Eclipses",
+    "note": "",
     "unit": "-",
     "value": 4.0
    },
@@ -1914,8 +1922,9 @@
     "decimals": 1,
     "key": "eo-sat.eclipse_time",
     "label": "Eclipse time",
+    "note": "each eclipse edge \u00b115 s",
     "unit": "min",
-    "value": 138.00000000000003
+    "value": 140.00000000000003
    }
   ],
   "warnings": [

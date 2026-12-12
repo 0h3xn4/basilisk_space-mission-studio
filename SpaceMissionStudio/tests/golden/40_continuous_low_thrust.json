@@ -519,7 +519,7 @@
   "events": [
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 3450.0,
+    "end_s": 3435.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -531,11 +531,11 @@
      ]
     ],
     "spacecraft": "ep-sat",
-    "start_s": 1320.0
+    "start_s": 1275.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 3450.0,
+    "end_s": 3435.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -547,11 +547,11 @@
      ]
     ],
     "spacecraft": "twin-sat",
-    "start_s": 1320.0
+    "start_s": 1275.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 9000.0,
+    "end_s": 8985.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -563,11 +563,11 @@
      ]
     ],
     "spacecraft": "ep-sat",
-    "start_s": 6870.0
+    "start_s": 6825.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 9000.0,
+    "end_s": 8985.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -579,11 +579,11 @@
      ]
     ],
     "spacecraft": "twin-sat",
-    "start_s": 6870.0
+    "start_s": 6825.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 14550.0,
+    "end_s": 14535.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -595,11 +595,11 @@
      ]
     ],
     "spacecraft": "ep-sat",
-    "start_s": 12420.0
+    "start_s": 12375.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 14550.0,
+    "end_s": 14535.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -611,11 +611,11 @@
      ]
     ],
     "spacecraft": "twin-sat",
-    "start_s": 12420.0
+    "start_s": 12375.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 20100.0,
+    "end_s": 20085.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -627,11 +627,11 @@
      ]
     ],
     "spacecraft": "ep-sat",
-    "start_s": 17970.0
+    "start_s": 17925.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 20100.0,
+    "end_s": 20085.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -643,7 +643,7 @@
      ]
     ],
     "spacecraft": "twin-sat",
-    "start_s": 17970.0
+    "start_s": 17925.0
    }
   ],
   "provenance": {
@@ -902,7 +902,7 @@
       "first": 1.0,
       "last": 1.0,
       "max": 1.0,
-      "mean": 0.604302740714999,
+      "mean": 0.6037531611882143,
       "min": 0.0,
       "non_finite": 0,
       "samples": [
@@ -922,9 +922,9 @@
     ],
     "time_s": {
      "first": 0.0,
-     "last": 21600.0,
-     "max": 21600.0,
-     "mean": 10800.0,
+     "last": 21570.0,
+     "max": 21570.0,
+     "mean": 10785.0,
      "min": 0.0,
      "non_finite": 0,
      "samples": [
@@ -934,11 +934,11 @@
       6480.0,
       8640.0,
       10800.0,
-      12960.0,
-      15120.000000000002,
-      17280.0,
-      19440.0,
-      21600.0
+      12930.0,
+      15090.000000000002,
+      17250.0,
+      19410.0,
+      21570.0
      ]
     },
     "units": "-"
@@ -1740,7 +1740,7 @@
       "first": 1.0,
       "last": 1.0,
       "max": 1.0,
-      "mean": 0.6041386407109518,
+      "mean": 0.6035888332674948,
       "min": 0.0,
       "non_finite": 0,
       "samples": [
@@ -1760,9 +1760,9 @@
     ],
     "time_s": {
      "first": 0.0,
-     "last": 21600.0,
-     "max": 21600.0,
-     "mean": 10800.0,
+     "last": 21570.0,
+     "max": 21570.0,
+     "mean": 10785.0,
      "min": 0.0,
      "non_finite": 0,
      "samples": [
@@ -1772,11 +1772,11 @@
       6480.0,
       8640.0,
       10800.0,
-      12960.0,
-      15120.000000000002,
-      17280.0,
-      19440.0,
-      21600.0
+      12930.0,
+      15090.000000000002,
+      17250.0,
+      19410.0,
+      21570.0
      ]
     },
     "units": "-"
@@ -2575,6 +2575,7 @@
     "decimals": 2,
     "key": "run_length",
     "label": "Run length",
+    "note": "",
     "unit": "h",
     "value": 6.0
    },
@@ -2582,6 +2583,7 @@
     "decimals": 3,
     "key": "ep-sat.delta_v",
     "label": "ep-sat: Delta-V",
+    "note": "",
     "unit": "m/s",
     "value": 0.14276306897070554
    },
@@ -2589,6 +2591,7 @@
     "decimals": 3,
     "key": "ep-sat.propellant_used",
     "label": "ep-sat: Propellant used",
+    "note": "",
     "unit": "kg",
     "value": 0.0007341956733775135
    },
@@ -2596,6 +2599,7 @@
     "decimals": 3,
     "key": "ep-sat.mean_sma_change",
     "label": "ep-sat: Mean semi-major axis change",
+    "note": "",
     "unit": "km",
     "value": 0.1840296103572473
    },
@@ -2603,6 +2607,7 @@
     "decimals": 0,
     "key": "ep-sat.eclipses",
     "label": "ep-sat: Eclipses",
+    "note": "",
     "unit": "-",
     "value": 4.0
    },
@@ -2610,13 +2615,15 @@
     "decimals": 1,
     "key": "ep-sat.eclipse_time",
     "label": "ep-sat: Eclipse time",
+    "note": "each eclipse edge \u00b115 s",
     "unit": "min",
-    "value": 142.0
+    "value": 144.0
    },
    {
     "decimals": 3,
     "key": "twin-sat.mean_sma_change",
     "label": "twin-sat: Mean semi-major axis change",
+    "note": "",
     "unit": "km",
     "value": -0.0036617514435201884
    },
@@ -2624,6 +2631,7 @@
     "decimals": 0,
     "key": "twin-sat.eclipses",
     "label": "twin-sat: Eclipses",
+    "note": "",
     "unit": "-",
     "value": 4.0
    },
@@ -2631,8 +2639,9 @@
     "decimals": 1,
     "key": "twin-sat.eclipse_time",
     "label": "twin-sat: Eclipse time",
+    "note": "each eclipse edge \u00b115 s",
     "unit": "min",
-    "value": 142.0
+    "value": 144.0
    }
   ],
   "warnings": [

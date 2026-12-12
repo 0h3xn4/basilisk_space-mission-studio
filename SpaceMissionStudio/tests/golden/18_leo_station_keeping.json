@@ -345,7 +345,7 @@
   "events": [
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 3450.0,
+    "end_s": 3435.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -357,11 +357,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1320.0
+    "start_s": 1275.0
    },
    {
     "detail": "delta-V 0.529 m/s",
-    "end_s": 6840.0,
+    "end_s": 6855.0,
     "kind": "burn",
     "label": "station-keeping burn",
     "note": "",
@@ -373,11 +373,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 5580.0
+    "start_s": 5565.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 9000.0,
+    "end_s": 8985.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -389,11 +389,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 6870.0
+    "start_s": 6825.0
    },
    {
     "detail": "delta-V 1.389 m/s",
-    "end_s": 12390.0,
+    "end_s": 12405.0,
     "kind": "burn",
     "label": "station-keeping burn",
     "note": "",
@@ -405,11 +405,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 9030.0
+    "start_s": 9015.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 14550.0,
+    "end_s": 14535.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -421,11 +421,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 12420.0
+    "start_s": 12375.0
    },
    {
     "detail": "delta-V 1.402 m/s",
-    "end_s": 17970.0,
+    "end_s": 17985.0,
     "kind": "burn",
     "label": "station-keeping burn",
     "note": "",
@@ -437,11 +437,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 14580.0
+    "start_s": 14565.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 20100.0,
+    "end_s": 20085.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -453,7 +453,7 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 18000.0
+    "start_s": 17955.0
    }
   ],
   "provenance": {
@@ -593,7 +593,7 @@
       "first": 1.0,
       "last": 1.0,
       "max": 1.0,
-      "mean": 0.6053759234315303,
+      "mean": 0.6048278344362964,
       "min": 0.0,
       "non_finite": 0,
       "samples": [
@@ -613,9 +613,9 @@
     ],
     "time_s": {
      "first": 0.0,
-     "last": 21600.0,
-     "max": 21600.0,
-     "mean": 10800.0,
+     "last": 21570.0,
+     "max": 21570.0,
+     "mean": 10785.0,
      "min": 0.0,
      "non_finite": 0,
      "samples": [
@@ -625,11 +625,11 @@
       6480.0,
       8640.0,
       10800.0,
-      12960.0,
-      15120.000000000002,
-      17280.0,
-      19440.0,
-      21600.0
+      12930.0,
+      15090.000000000002,
+      17250.0,
+      19410.0,
+      21570.0
      ]
     },
     "units": "-"
@@ -1650,6 +1650,7 @@
     "decimals": 2,
     "key": "run_length",
     "label": "Run length",
+    "note": "",
     "unit": "h",
     "value": 6.0
    },
@@ -1657,6 +1658,7 @@
     "decimals": 3,
     "key": "leo-sat-1.delta_v",
     "label": "Delta-V",
+    "note": "",
     "unit": "m/s",
     "value": 3.320045383192068
    },
@@ -1664,6 +1666,7 @@
     "decimals": 3,
     "key": "leo-sat-1.propellant_used",
     "label": "Propellant used",
+    "note": "",
     "unit": "kg",
     "value": 0.027532337750397762
    },
@@ -1671,6 +1674,7 @@
     "decimals": 3,
     "key": "leo-sat-1.mean_sma_change",
     "label": "Mean semi-major axis change",
+    "note": "",
     "unit": "km",
     "value": 5.599926013192162
    },
@@ -1678,6 +1682,7 @@
     "decimals": 0,
     "key": "leo-sat-1.eclipses",
     "label": "Eclipses",
+    "note": "",
     "unit": "-",
     "value": 4.0
    },
@@ -1685,8 +1690,9 @@
     "decimals": 1,
     "key": "leo-sat-1.eclipse_time",
     "label": "Eclipse time",
+    "note": "each eclipse edge \u00b115 s",
     "unit": "min",
-    "value": 141.5
+    "value": 143.5
    }
   ],
   "warnings": [

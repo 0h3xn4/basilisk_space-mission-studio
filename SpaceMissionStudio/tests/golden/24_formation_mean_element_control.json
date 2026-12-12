@@ -644,7 +644,7 @@
   "events": [
    {
     "detail": "delta-V 0.011 m/s",
-    "end_s": 1380.0,
+    "end_s": 1395.0,
     "kind": "burn",
     "label": "formation control firing",
     "note": "",
@@ -656,11 +656,11 @@
      ]
     ],
     "spacecraft": "follower-1",
-    "start_s": 30.000000000000004
+    "start_s": 15.000000000000002
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 3510.0,
+    "end_s": 3495.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -672,11 +672,11 @@
      ]
     ],
     "spacecraft": "follower-1",
-    "start_s": 1410.0
+    "start_s": 1365.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 3510.0,
+    "end_s": 3495.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -688,11 +688,11 @@
      ]
     ],
     "spacecraft": "chief-1",
-    "start_s": 1440.0
+    "start_s": 1395.0
    },
    {
     "detail": "delta-V 0.027 m/s",
-    "end_s": 7110.0,
+    "end_s": 7125.0,
     "kind": "burn",
     "label": "formation control firing",
     "note": "",
@@ -704,11 +704,11 @@
      ]
     ],
     "spacecraft": "follower-1",
-    "start_s": 3540.0
+    "start_s": 3525.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 9240.0,
+    "end_s": 9225.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -720,11 +720,11 @@
      ]
     ],
     "spacecraft": "follower-1",
-    "start_s": 7140.0
+    "start_s": 7095.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 9240.0,
+    "end_s": 9225.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -736,11 +736,11 @@
      ]
     ],
     "spacecraft": "chief-1",
-    "start_s": 7170.0
+    "start_s": 7125.0
    },
    {
     "detail": "delta-V 0.012 m/s",
-    "end_s": 12870.0,
+    "end_s": 12885.0,
     "kind": "burn",
     "label": "formation control firing",
     "note": "",
@@ -752,11 +752,11 @@
      ]
     ],
     "spacecraft": "follower-1",
-    "start_s": 9270.0
+    "start_s": 9255.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 14970.000000000002,
+    "end_s": 14955.000000000002,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -768,11 +768,11 @@
      ]
     ],
     "spacecraft": "chief-1",
-    "start_s": 12900.0
+    "start_s": 12855.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 14970.000000000002,
+    "end_s": 14955.000000000002,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -784,11 +784,11 @@
      ]
     ],
     "spacecraft": "follower-1",
-    "start_s": 12900.0
+    "start_s": 12855.0
    },
    {
     "detail": "delta-V 0.006 m/s",
-    "end_s": 18600.0,
+    "end_s": 18615.0,
     "kind": "burn",
     "label": "formation control firing",
     "note": "",
@@ -800,11 +800,11 @@
      ]
     ],
     "spacecraft": "follower-1",
-    "start_s": 15000.000000000002
+    "start_s": 14985.000000000002
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 20700.0,
+    "end_s": 20685.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -816,11 +816,11 @@
      ]
     ],
     "spacecraft": "chief-1",
-    "start_s": 18630.0
+    "start_s": 18585.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 20700.0,
+    "end_s": 20685.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -832,7 +832,7 @@
      ]
     ],
     "spacecraft": "follower-1",
-    "start_s": 18630.0
+    "start_s": 18585.0
    },
    {
     "detail": "delta-V 0.004 m/s",
@@ -848,7 +848,7 @@
      ]
     ],
     "spacecraft": "follower-1",
-    "start_s": 20730.0
+    "start_s": 20715.0
    }
   ],
   "provenance": {
@@ -1015,7 +1015,7 @@
       "first": 1.0,
       "last": 1.0,
       "max": 1.0,
-      "mean": 0.6116504854368932,
+      "mean": 0.6111111111111112,
       "min": 0.0,
       "non_finite": 0,
       "samples": [
@@ -1035,9 +1035,9 @@
     ],
     "time_s": {
      "first": 0.0,
-     "last": 21600.0,
-     "max": 21600.0,
-     "mean": 10800.0,
+     "last": 21570.0,
+     "max": 21570.0,
+     "mean": 10785.0,
      "min": 0.0,
      "non_finite": 0,
      "samples": [
@@ -1047,11 +1047,11 @@
       6480.0,
       8640.0,
       10800.0,
-      12960.0,
-      15120.000000000002,
-      17280.0,
-      19440.0,
-      21600.0
+      12930.0,
+      15090.000000000002,
+      17250.0,
+      19410.0,
+      21570.0
      ]
     },
     "units": "-"
@@ -2075,7 +2075,7 @@
       "first": 1.0,
       "last": 1.0,
       "max": 1.0,
-      "mean": 0.6106251784476092,
+      "mean": 0.6100843800843421,
       "min": 0.0,
       "non_finite": 0,
       "samples": [
@@ -2095,9 +2095,9 @@
     ],
     "time_s": {
      "first": 0.0,
-     "last": 21600.0,
-     "max": 21600.0,
-     "mean": 10800.0,
+     "last": 21570.0,
+     "max": 21570.0,
+     "mean": 10785.0,
      "min": 0.0,
      "non_finite": 0,
      "samples": [
@@ -2107,11 +2107,11 @@
       6480.0,
       8640.0,
       10800.0,
-      12960.0,
-      15120.000000000002,
-      17280.0,
-      19440.0,
-      21600.0
+      12930.0,
+      15090.000000000002,
+      17250.0,
+      19410.0,
+      21570.0
      ]
     },
     "units": "-"
@@ -3404,6 +3404,7 @@
     "decimals": 2,
     "key": "run_length",
     "label": "Run length",
+    "note": "",
     "unit": "h",
     "value": 6.0
    },
@@ -3411,6 +3412,7 @@
     "decimals": 3,
     "key": "chief-1.delta_v",
     "label": "chief-1: Delta-V",
+    "note": "",
     "unit": "m/s",
     "value": 0.0
    },
@@ -3418,6 +3420,7 @@
     "decimals": 3,
     "key": "chief-1.propellant_used",
     "label": "chief-1: Propellant used",
+    "note": "",
     "unit": "kg",
     "value": 0.0
    },
@@ -3425,6 +3428,7 @@
     "decimals": 3,
     "key": "chief-1.mean_sma_change",
     "label": "chief-1: Mean semi-major axis change",
+    "note": "",
     "unit": "km",
     "value": -0.00036773414071649313
    },
@@ -3432,6 +3436,7 @@
     "decimals": 0,
     "key": "chief-1.eclipses",
     "label": "chief-1: Eclipses",
+    "note": "",
     "unit": "-",
     "value": 4.0
    },
@@ -3439,13 +3444,15 @@
     "decimals": 1,
     "key": "chief-1.eclipse_time",
     "label": "chief-1: Eclipse time",
+    "note": "each eclipse edge \u00b115 s",
     "unit": "min",
-    "value": 138.00000000000003
+    "value": 140.00000000000003
    },
    {
     "decimals": 3,
     "key": "follower-1.delta_v",
     "label": "follower-1: Delta-V",
+    "note": "",
     "unit": "m/s",
     "value": 0.059405532225974625
    },
@@ -3453,6 +3460,7 @@
     "decimals": 3,
     "key": "follower-1.propellant_used",
     "label": "follower-1: Propellant used",
+    "note": "",
     "unit": "kg",
     "value": 0.0016319702618110554
    },
@@ -3460,6 +3468,7 @@
     "decimals": 3,
     "key": "follower-1.mean_sma_change",
     "label": "follower-1: Mean semi-major axis change",
+    "note": "",
     "unit": "km",
     "value": -0.01166826440859586
    },
@@ -3467,6 +3476,7 @@
     "decimals": 0,
     "key": "follower-1.eclipses",
     "label": "follower-1: Eclipses",
+    "note": "",
     "unit": "-",
     "value": 4.0
    },
@@ -3474,8 +3484,9 @@
     "decimals": 1,
     "key": "follower-1.eclipse_time",
     "label": "follower-1: Eclipse time",
+    "note": "each eclipse edge \u00b115 s",
     "unit": "min",
-    "value": 139.00000000000003
+    "value": 141.00000000000003
    }
   ],
   "warnings": [

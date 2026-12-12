@@ -225,7 +225,7 @@
   "events": [
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 3750.0000000000005,
+    "end_s": 3735.0000000000005,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -237,11 +237,11 @@
      ]
     ],
     "spacecraft": "low-sat",
-    "start_s": 1620.0
+    "start_s": 1575.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 9240.0,
+    "end_s": 9225.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -253,11 +253,11 @@
      ]
     ],
     "spacecraft": "low-sat",
-    "start_s": 7110.0
+    "start_s": 7065.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 14700.000000000002,
+    "end_s": 14685.000000000002,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -269,11 +269,11 @@
      ]
     ],
     "spacecraft": "low-sat",
-    "start_s": 12600.0
+    "start_s": 12555.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 20190.0,
+    "end_s": 20175.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -285,7 +285,7 @@
      ]
     ],
     "spacecraft": "low-sat",
-    "start_s": 18090.0
+    "start_s": 18045.0
    }
   ],
   "provenance": {
@@ -422,7 +422,7 @@
       "first": 1.0,
       "last": 1.0,
       "max": 1.0,
-      "mean": 0.6056167520009521,
+      "mean": 0.6050689974898423,
       "min": 0.0,
       "non_finite": 0,
       "samples": [
@@ -442,9 +442,9 @@
     ],
     "time_s": {
      "first": 0.0,
-     "last": 21600.0,
-     "max": 21600.0,
-     "mean": 10800.0,
+     "last": 21570.0,
+     "max": 21570.0,
+     "mean": 10785.0,
      "min": 0.0,
      "non_finite": 0,
      "samples": [
@@ -454,11 +454,11 @@
       6480.0,
       8640.0,
       10800.0,
-      12960.0,
-      15120.000000000002,
-      17280.0,
-      19440.0,
-      21600.0
+      12930.0,
+      15090.000000000002,
+      17250.0,
+      19410.0,
+      21570.0
      ]
     },
     "units": "-"
@@ -1257,6 +1257,7 @@
     "decimals": 2,
     "key": "run_length",
     "label": "Run length",
+    "note": "",
     "unit": "h",
     "value": 6.0
    },
@@ -1264,6 +1265,7 @@
     "decimals": 3,
     "key": "low-sat.mean_sma_change",
     "label": "Mean semi-major axis change",
+    "note": "",
     "unit": "km",
     "value": -0.019401713097468017
    },
@@ -1271,6 +1273,7 @@
     "decimals": 0,
     "key": "low-sat.eclipses",
     "label": "Eclipses",
+    "note": "",
     "unit": "-",
     "value": 4.0
    },
@@ -1278,8 +1281,9 @@
     "decimals": 1,
     "key": "low-sat.eclipse_time",
     "label": "Eclipse time",
+    "note": "each eclipse edge \u00b115 s",
     "unit": "min",
-    "value": 141.00000000000003
+    "value": 143.00000000000003
    }
   ],
   "warnings": [

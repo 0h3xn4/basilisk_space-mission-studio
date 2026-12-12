@@ -53,7 +53,7 @@
   "events": [
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 2655.0,
+    "end_s": 2654.5,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -65,7 +65,7 @@
      ]
     ],
     "spacecraft": "sat-1",
-    "start_s": 566.0
+    "start_s": 564.5
    }
   ],
   "provenance": {
@@ -608,7 +608,7 @@
       "first": 1.0,
       "last": 1.0,
       "max": 1.0,
-      "mean": 0.6388548558112865,
+      "mean": 0.6387921570015316,
       "min": 0.0,
       "non_finite": 0,
       "samples": [
@@ -628,9 +628,9 @@
     ],
     "time_s": {
      "first": 0.0,
-     "last": 5760.0,
-     "max": 5760.0,
-     "mean": 2880.0,
+     "last": 5759.0,
+     "max": 5759.0,
+     "mean": 2879.5,
      "min": 0.0,
      "non_finite": 0,
      "samples": [
@@ -640,11 +640,11 @@
       1728.0,
       2304.0,
       2880.0,
-      3456.0,
-      4032.0000000000005,
-      4608.0,
-      5184.0,
-      5760.0
+      3455.0,
+      4031.0000000000005,
+      4607.0,
+      5183.0,
+      5759.0
      ]
     },
     "units": "-"
@@ -1825,6 +1825,7 @@
     "decimals": 2,
     "key": "run_length",
     "label": "Run length",
+    "note": "",
     "unit": "h",
     "value": 1.6
    },
@@ -1832,6 +1833,7 @@
     "decimals": 0,
     "key": "sat-1.eclipses",
     "label": "Eclipses",
+    "note": "",
     "unit": "-",
     "value": 1.0
    },
@@ -1839,8 +1841,9 @@
     "decimals": 1,
     "key": "sat-1.eclipse_time",
     "label": "Eclipse time",
+    "note": "each eclipse edge \u00b10.5 s",
     "unit": "min",
-    "value": 34.81666666666667
+    "value": 34.833333333333336
    }
   ],
   "warnings": [

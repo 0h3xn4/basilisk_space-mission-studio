@@ -53,80 +53,80 @@
   "events": [
    {
     "detail": "thruster_0, thruster_1, thruster_2, thruster_3, thruster_4, thruster_5, thruster_6, thruster_7",
-    "end_s": 152.5,
+    "end_s": 152.75,
     "kind": "thruster firing",
     "label": "thruster firing",
     "note": "thruster_0, thruster_1, thruster_2, thruster_3, thruster_4, thruster_5, thruster_6, thruster_7",
     "other": "",
     "quantities": [],
     "spacecraft": "sat-1",
-    "start_s": 1.0
+    "start_s": 0.75
    },
    {
     "detail": "thruster_2, thruster_3, thruster_4, thruster_5",
-    "end_s": 239.00000000000003,
+    "end_s": 239.25000000000003,
     "kind": "thruster firing",
     "label": "thruster firing",
     "note": "thruster_2, thruster_3, thruster_4, thruster_5",
     "other": "",
     "quantities": [],
     "spacecraft": "sat-1",
-    "start_s": 170.5
+    "start_s": 170.25
    },
    {
     "detail": "thruster_1, thruster_6",
-    "end_s": 365.0,
+    "end_s": 365.25,
     "kind": "thruster firing",
     "label": "thruster firing",
     "note": "thruster_1, thruster_6",
     "other": "",
     "quantities": [],
     "spacecraft": "sat-1",
-    "start_s": 307.0
+    "start_s": 306.75
    },
    {
     "detail": "thruster_3, thruster_4",
-    "end_s": 502.00000000000006,
+    "end_s": 502.25000000000006,
     "kind": "thruster firing",
     "label": "thruster firing",
     "note": "thruster_3, thruster_4",
     "other": "",
     "quantities": [],
     "spacecraft": "sat-1",
-    "start_s": 425.5
+    "start_s": 425.25
    },
    {
     "detail": "thruster_0, thruster_7",
-    "end_s": 631.5,
+    "end_s": 631.75,
     "kind": "thruster firing",
     "label": "thruster firing",
     "note": "thruster_0, thruster_7",
     "other": "",
     "quantities": [],
     "spacecraft": "sat-1",
-    "start_s": 550.0
+    "start_s": 549.75
    },
    {
     "detail": "thruster_2, thruster_3",
-    "end_s": 712.0,
+    "end_s": 712.25,
     "kind": "thruster firing",
     "label": "thruster firing",
     "note": "thruster_2, thruster_3",
     "other": "",
     "quantities": [],
     "spacecraft": "sat-1",
-    "start_s": 682.5
+    "start_s": 682.25
    },
    {
     "detail": "thruster_1, thruster_4, thruster_5, thruster_6",
-    "end_s": 860.0,
+    "end_s": 860.25,
     "kind": "thruster firing",
     "label": "thruster firing",
     "note": "thruster_1, thruster_4, thruster_5, thruster_6",
     "other": "",
     "quantities": [],
     "spacecraft": "sat-1",
-    "start_s": 733.5
+    "start_s": 733.25
    }
   ],
   "provenance": {
@@ -1486,6 +1486,7 @@
     "decimals": 2,
     "key": "run_length",
     "label": "Run length",
+    "note": "",
     "unit": "h",
     "value": 0.24
    },
@@ -1493,6 +1494,7 @@
     "decimals": 3,
     "key": "sat-1.propellant_used",
     "label": "Propellant used",
+    "note": "",
     "unit": "kg",
     "value": 0.013969008944982986
    }

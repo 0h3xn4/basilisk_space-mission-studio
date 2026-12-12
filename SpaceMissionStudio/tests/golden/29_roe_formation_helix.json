@@ -683,7 +683,7 @@
      ]
     ],
     "spacecraft": "chief-1",
-    "start_s": 1440.0
+    "start_s": 1380.0
    },
    {
     "detail": "lowest sunlight 0%",
@@ -699,7 +699,7 @@
      ]
     ],
     "spacecraft": "follower-1",
-    "start_s": 1440.0
+    "start_s": 1380.0
    },
    {
     "detail": "lowest sunlight 0%",
@@ -715,7 +715,7 @@
      ]
     ],
     "spacecraft": "chief-1",
-    "start_s": 7200.0
+    "start_s": 7140.0
    },
    {
     "detail": "lowest sunlight 0%",
@@ -731,7 +731,7 @@
      ]
     ],
     "spacecraft": "follower-1",
-    "start_s": 7200.0
+    "start_s": 7140.0
    },
    {
     "detail": "lowest sunlight 0%",
@@ -747,7 +747,7 @@
      ]
     ],
     "spacecraft": "chief-1",
-    "start_s": 12900.0
+    "start_s": 12840.0
    },
    {
     "detail": "lowest sunlight 0%",
@@ -763,7 +763,7 @@
      ]
     ],
     "spacecraft": "follower-1",
-    "start_s": 12900.0
+    "start_s": 12840.0
    },
    {
     "detail": "lowest sunlight 0%",
@@ -779,7 +779,7 @@
      ]
     ],
     "spacecraft": "chief-1",
-    "start_s": 18660.0
+    "start_s": 18600.0
    },
    {
     "detail": "lowest sunlight 0%",
@@ -795,7 +795,7 @@
      ]
     ],
     "spacecraft": "follower-1",
-    "start_s": 18660.0
+    "start_s": 18600.0
    }
   ],
   "provenance": {
@@ -979,23 +979,23 @@
     ],
     "time_s": {
      "first": 0.0,
-     "last": 21600.0,
-     "max": 21600.0,
-     "mean": 10800.0,
+     "last": 21570.0,
+     "max": 21570.0,
+     "mean": 10770.083102493074,
      "min": 0.0,
      "non_finite": 0,
      "samples": [
       0.0,
-      2160.0,
-      4320.0,
-      6480.0,
-      8640.0,
-      10800.0,
-      12960.0,
-      15120.000000000002,
-      17280.0,
-      19440.0,
-      21600.0
+      2130.0,
+      4290.0,
+      6450.0,
+      8610.0,
+      10770.0,
+      12930.0,
+      15090.000000000002,
+      17250.0,
+      19410.0,
+      21570.0
      ]
     },
     "units": "-"
@@ -2039,23 +2039,23 @@
     ],
     "time_s": {
      "first": 0.0,
-     "last": 21600.0,
-     "max": 21600.0,
-     "mean": 10800.0,
+     "last": 21570.0,
+     "max": 21570.0,
+     "mean": 10770.083102493074,
      "min": 0.0,
      "non_finite": 0,
      "samples": [
       0.0,
-      2160.0,
-      4320.0,
-      6480.0,
-      8640.0,
-      10800.0,
-      12960.0,
-      15120.000000000002,
-      17280.0,
-      19440.0,
-      21600.0
+      2130.0,
+      4290.0,
+      6450.0,
+      8610.0,
+      10770.0,
+      12930.0,
+      15090.000000000002,
+      17250.0,
+      19410.0,
+      21570.0
      ]
     },
     "units": "-"
@@ -3665,6 +3665,7 @@
     "decimals": 2,
     "key": "run_length",
     "label": "Run length",
+    "note": "",
     "unit": "h",
     "value": 6.0
    },
@@ -3672,6 +3673,7 @@
     "decimals": 3,
     "key": "chief-1.delta_v",
     "label": "chief-1: Delta-V",
+    "note": "",
     "unit": "m/s",
     "value": 0.0
    },
@@ -3679,6 +3681,7 @@
     "decimals": 3,
     "key": "chief-1.propellant_used",
     "label": "chief-1: Propellant used",
+    "note": "",
     "unit": "kg",
     "value": 0.0
    },
@@ -3686,6 +3689,7 @@
     "decimals": 3,
     "key": "chief-1.mean_sma_change",
     "label": "chief-1: Mean semi-major axis change",
+    "note": "",
     "unit": "km",
     "value": -0.0014218764547258617
    },
@@ -3693,6 +3697,7 @@
     "decimals": 0,
     "key": "chief-1.eclipses",
     "label": "chief-1: Eclipses",
+    "note": "",
     "unit": "-",
     "value": 4.0
    },
@@ -3700,13 +3705,15 @@
     "decimals": 1,
     "key": "chief-1.eclipse_time",
     "label": "chief-1: Eclipse time",
+    "note": "each eclipse edge \u00b130 s",
     "unit": "min",
-    "value": 136.00000000000003
+    "value": 140.00000000000003
    },
    {
     "decimals": 3,
     "key": "follower-1.delta_v",
     "label": "follower-1: Delta-V",
+    "note": "",
     "unit": "m/s",
     "value": 0.0
    },
@@ -3714,6 +3721,7 @@
     "decimals": 3,
     "key": "follower-1.propellant_used",
     "label": "follower-1: Propellant used",
+    "note": "",
     "unit": "kg",
     "value": 0.0
    },
@@ -3721,6 +3729,7 @@
     "decimals": 3,
     "key": "follower-1.mean_sma_change",
     "label": "follower-1: Mean semi-major axis change",
+    "note": "",
     "unit": "km",
     "value": -0.0014225644571706653
    },
@@ -3728,6 +3737,7 @@
     "decimals": 0,
     "key": "follower-1.eclipses",
     "label": "follower-1: Eclipses",
+    "note": "",
     "unit": "-",
     "value": 4.0
    },
@@ -3735,8 +3745,9 @@
     "decimals": 1,
     "key": "follower-1.eclipse_time",
     "label": "follower-1: Eclipse time",
+    "note": "each eclipse edge \u00b130 s",
     "unit": "min",
-    "value": 136.00000000000003
+    "value": 140.00000000000003
    }
   ],
   "warnings": [

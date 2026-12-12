@@ -1139,6 +1139,7 @@
     "decimals": 2,
     "key": "run_length",
     "label": "Run length",
+    "note": "",
     "unit": "h",
     "value": 6.0
    },
@@ -1146,6 +1147,7 @@
     "decimals": 3,
     "key": "sat-1.mean_sma_change",
     "label": "Mean semi-major axis change",
+    "note": "",
     "unit": "km",
     "value": -0.017041621923446656
    }

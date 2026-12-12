@@ -209,23 +209,23 @@
     ],
     "time_s": {
      "first": 0.0,
-     "last": 21600.0,
-     "max": 21600.0,
-     "mean": 10800.0,
+     "last": 21590.0,
+     "max": 21590.0,
+     "mean": 10790.027700831024,
      "min": 0.0,
      "non_finite": 0,
      "samples": [
       0.0,
-      2160.0,
-      4320.0,
-      6480.0,
-      8640.0,
-      10800.0,
-      12960.0,
-      15120.000000000002,
-      17280.0,
-      19440.0,
-      21600.0
+      2150.0,
+      4310.0,
+      6470.0,
+      8630.0,
+      10790.0,
+      12950.0,
+      15110.000000000002,
+      17270.0,
+      19430.0,
+      21590.0
      ]
     },
     "units": "-"
@@ -1388,6 +1388,7 @@
     "decimals": 2,
     "key": "run_length",
     "label": "Run length",
+    "note": "",
     "unit": "h",
     "value": 6.0
    },
@@ -1395,6 +1396,7 @@
     "decimals": 0,
     "key": "probe-1.eclipses",
     "label": "Eclipses",
+    "note": "",
     "unit": "-",
     "value": 0.0
    },
@@ -1402,6 +1404,7 @@
     "decimals": 1,
     "key": "probe-1.eclipse_time",
     "label": "Eclipse time",
+    "note": "each eclipse edge \u00b130 s",
     "unit": "min",
     "value": 0.0
    }
