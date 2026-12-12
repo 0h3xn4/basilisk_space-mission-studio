@@ -1438,10 +1438,10 @@ def test_an_export_runs_off_the_gui_thread_with_progress_and_cancel(widget, tmp_
     threads, gate = [], threading.Event()
     writes = rw.TimeSeries.to_csv
 
-    def slow_write(self, path):
+    def slow_write(self, path, comments=()):
         threads.append(threading.current_thread())
         gate.wait(10.0)
-        return writes(self, path)
+        return writes(self, path, comments)
 
     monkeypatch.setattr(rw.TimeSeries, "to_csv", slow_write)
     widget.show()

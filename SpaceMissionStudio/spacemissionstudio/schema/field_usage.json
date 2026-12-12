@@ -19,6 +19,7 @@
    {"attribute": "smoothingWindowS", "module": "FormationControlBridge", "templates": ["24"], "unit": "s", "with": ["spacecraft[].orbit.semi_major_axis_km"]},
    {"attribute": "mu", "module": "GeoStationKeepingController", "templates": ["03"], "unit": "m^3/s^2", "with": []},
    {"attribute": "rEquator", "module": "GeoStationKeepingController", "templates": ["03"], "unit": "m", "with": []},
+   {"attribute": "latitudes", "module": "GeodeticAccess", "templates": ["19", "22", "23", "26", "35", "36", "38"], "unit": "rad", "with": ["ground_stations[].altitude_m", "ground_stations[].latitude_deg", "ground_stations[].longitude_deg"]},
    {"attribute": "r_LP_P_Init", "module": "GroundLocation", "templates": ["19", "22", "23", "26", "35", "36", "38"], "unit": "m", "with": ["ground_stations[].altitude_m", "ground_stations[].latitude_deg", "ground_stations[].longitude_deg"]},
    {"attribute": "bodyId", "module": "OpNavCamera", "templates": ["30"], "unit": "", "with": []},
    {"attribute": "bodyRadiusM", "module": "OpNavCamera", "templates": ["30"], "unit": "m", "with": []},
@@ -58,17 +59,21 @@
    {"attribute": "stations", "module": "_DownlinkGate", "templates": ["26", "35", "36"], "unit": "", "with": []}
   ],
   "ground_stations[].altitude_m": [
+   {"attribute": "latitudes", "module": "GeodeticAccess", "templates": ["19", "22", "23", "26", "35", "36", "38"], "unit": "rad", "with": ["gravity.central_body", "ground_stations[].latitude_deg", "ground_stations[].longitude_deg"]},
    {"attribute": "r_LP_P_Init", "module": "GroundLocation", "templates": ["19", "22", "23", "26", "35", "36", "38"], "unit": "m", "with": ["gravity.central_body", "ground_stations[].latitude_deg", "ground_stations[].longitude_deg"]},
    {"attribute": "stationLatitudes", "module": "_DownlinkGate", "templates": ["26", "35", "36"], "unit": "rad", "with": ["ground_stations[].latitude_deg"]}
   ],
   "ground_stations[].latitude_deg": [
+   {"attribute": "latitudes", "module": "GeodeticAccess", "templates": ["19", "22", "23", "26", "35", "36", "38"], "unit": "rad", "with": ["gravity.central_body", "ground_stations[].altitude_m", "ground_stations[].longitude_deg"]},
    {"attribute": "r_LP_P_Init", "module": "GroundLocation", "templates": ["19", "22", "23", "26", "35", "36", "38"], "unit": "m", "with": ["gravity.central_body", "ground_stations[].altitude_m", "ground_stations[].longitude_deg"]},
    {"attribute": "stationLatitudes", "module": "_DownlinkGate", "templates": ["26", "35", "36"], "unit": "rad", "with": ["ground_stations[].altitude_m"]}
   ],
   "ground_stations[].longitude_deg": [
+   {"attribute": "latitudes", "module": "GeodeticAccess", "templates": ["19", "22", "23", "26", "35", "36", "38"], "unit": "rad", "with": ["gravity.central_body", "ground_stations[].altitude_m", "ground_stations[].latitude_deg"]},
    {"attribute": "r_LP_P_Init", "module": "GroundLocation", "templates": ["19", "22", "23", "26", "35", "36", "38"], "unit": "m", "with": ["gravity.central_body", "ground_stations[].altitude_m", "ground_stations[].latitude_deg"]}
   ],
   "ground_stations[].min_elevation_deg": [
+   {"attribute": "minimumElevation", "module": "GeodeticAccess", "templates": ["19", "22", "23", "26", "35", "36", "38"], "unit": "rad", "with": []},
    {"attribute": "minimumElevation", "module": "GroundLocation", "templates": ["19", "22", "23", "26", "35", "36", "38"], "unit": "rad", "with": []}
   ],
   "sim_settings.dynamics_task_rate_s": [

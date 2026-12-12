@@ -68,6 +68,8 @@ def test_every_export_is_byte_identical_to_1_1_0(qtbot, tmp_path):
                 content = _without_new_keys(content, name)
             elif name == "sil_report.json":
                 content = _without_sil_provenance(content)
+            elif name.startswith("results/") and name.endswith(".csv"):
+                content = _without_comment_header(content, name)
             assert _same_lines(content) == _same_lines(references.read(name)), name
 
 
@@ -89,6 +91,16 @@ def _without_new_keys(content: bytes, name: str) -> bytes:
     for key in _NEW_PROVENANCE_KEYS:
         del record[key]
     return (json.dumps(record, indent=2) + ("\n" if content.endswith(b"\n") else "")).encode()
+
+
+def _without_comment_header(content: bytes, name: str) -> bytes:
+    """``content``, a results CSV, without the ``#`` lines added before its
+    header since 1.1.0 (time scale, epoch and frame; audit 2026-12 HF-15)."""
+    lines = content.splitlines(keepends=True)
+    comments = [line for line in lines if line.startswith(b"#")]
+    assert comments and lines[:len(comments)] == comments, name
+    assert any(b"TDB seconds since t0" in line for line in comments), name
+    return b"".join(lines[len(comments):])
 
 
 def _without_sil_provenance(content: bytes) -> bytes:
