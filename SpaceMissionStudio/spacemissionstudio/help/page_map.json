@@ -1,0 +1,200 @@
+{
+ "online": "https://github.com/0h3xn4/basilisk_space-mission-studio/blob/develop/",
+ "folder": "SpaceMissionStudio",
+ "pages": {
+  "docs/api.md": {
+   "pdf": "SMS-REF.pdf",
+   "document": "Reference Guide",
+   "part": "chapter 1, The Python API",
+   "sections": {}
+  },
+  "docs/developer/model-analyses-design.md": {
+   "pdf": "SMS-DEV.pdf",
+   "document": "Developer Guide",
+   "part": "chapter 7, Analyses built on the 3D spacecraft model: design",
+   "sections": {}
+  },
+  "docs/developer/thermal-design.md": {
+   "pdf": "SMS-DEV.pdf",
+   "document": "Developer Guide",
+   "part": "chapter 11, Spacecraft thermal analysis: design",
+   "sections": {}
+  },
+  "docs/getting-started.md": {
+   "pdf": "SMS-UM.pdf",
+   "document": "User Manual",
+   "part": "Annex A, Getting started",
+   "sections": {}
+  },
+  "docs/reference/capabilities.md": {
+   "pdf": "SMS-REF.pdf",
+   "document": "Reference Guide",
+   "part": "chapter 3, Capabilities and verification",
+   "sections": {}
+  },
+  "docs/reference/data-and-standards.md": {
+   "pdf": "SMS-REF.pdf",
+   "document": "Reference Guide",
+   "part": "chapter 7, Data, standards and the offline policy",
+   "sections": {}
+  },
+  "docs/reference/feature-access.md": {
+   "pdf": "SMS-REF.pdf",
+   "document": "Reference Guide",
+   "part": "chapter 2, Feature access: where each feature is in the app",
+   "sections": {}
+  },
+  "docs/reference/limitations.md": {
+   "pdf": "SMS-REF.pdf",
+   "document": "Reference Guide",
+   "part": "chapter 5, Known limitations",
+   "sections": {
+    "thermal-analysis": "Thermal analysis"
+   }
+  },
+  "docs/reference/network.md": {
+   "pdf": "SMS-REF.pdf",
+   "document": "Reference Guide",
+   "part": "chapter 6, Network use, offline mode and telemetry",
+   "sections": {}
+  },
+  "docs/troubleshooting.md": {
+   "pdf": "SMS-UM.pdf",
+   "document": "User Manual",
+   "part": "Annex B, Troubleshooting",
+   "sections": {
+    "the-results-plot-stays-blank": "The Results plot stays blank"
+   }
+  },
+  "docs/user-manual/3d-model.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 18, Build a 3D model of your spacecraft",
+   "sections": {}
+  },
+  "docs/user-manual/README.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "the part “Find your task” before chapter 1",
+   "sections": {}
+  },
+  "docs/user-manual/budgets.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 22, Equipment list and power budget",
+   "sections": {}
+  },
+  "docs/user-manual/change-history.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 9, The change history",
+   "sections": {}
+  },
+  "docs/user-manual/command-line.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 7, Use the command line",
+   "sections": {
+    "reproduce-a-result": "Reproduce a result"
+   }
+  },
+  "docs/user-manual/idm-cic.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 19, Import a spacecraft from IDM-CIC",
+   "sections": {}
+  },
+  "docs/user-manual/lifetime-and-budget.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 26, Know when it comes down, and how much propellant it needs",
+   "sections": {}
+  },
+  "docs/user-manual/operations.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 24, Operations planning",
+   "sections": {}
+  },
+  "docs/user-manual/optical-navigation.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 15, Navigate from camera images of a planet",
+   "sections": {}
+  },
+  "docs/user-manual/orbit-files.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 29, Exchange orbits with other tools (CCSDS and TLE)",
+   "sections": {}
+  },
+  "docs/user-manual/plugins.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 11, Add your own models and rules (plugins)",
+   "sections": {}
+  },
+  "docs/user-manual/power-link-and-data.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 21, Model power, the radio link and onboard data",
+   "sections": {}
+  },
+  "docs/user-manual/project-configuration.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 8, Change a parameter",
+   "sections": {}
+  },
+  "docs/user-manual/project-file.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 10, Send or receive a project",
+   "sections": {}
+  },
+  "docs/user-manual/read-the-results.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 4, Read the results",
+   "sections": {}
+  },
+  "docs/user-manual/reference-data.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 30, Manage the reference data, and work offline",
+   "sections": {}
+  },
+  "docs/user-manual/roe-formation.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 14, Fly a formation with relative orbital elements",
+   "sections": {}
+  },
+  "docs/user-manual/see-the-pipeline.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 6, See the pipeline",
+   "sections": {
+    "see-which-modules-use-a-field": "See which modules use a field"
+   }
+  },
+  "docs/user-manual/small-body-navigation.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 16, Fly around an asteroid and navigate from its landmarks",
+   "sections": {}
+  },
+  "docs/user-manual/thermal.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 23, Thermal analysis",
+   "sections": {}
+  },
+  "docs/user-manual/trace-a-number.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 5, Trace a number",
+   "sections": {}
+  }
+ }
+}

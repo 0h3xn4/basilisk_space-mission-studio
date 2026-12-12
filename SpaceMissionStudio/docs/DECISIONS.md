@@ -11240,3 +11240,44 @@ HF-05 and HF-12 (2026-12-11).
   and before exactly three digits. Other commas stay decimal signs. The
   field keeps its value from before the edit, not the prefix typed on the
   way (6.92).
+
+## Help links to pages that are not bundled (audit 2026-12 BLD-03, 2026-12-12)
+
+The December 2026 audit found that 86 links of the bundled help (83 in
+the audit's count) ended at "read it in the SpaceMissionStudio folder",
+which an installed user does not have. The audit's fix, approved by the
+owner on 2026-12-11: map each page that is not bundled to its PDF and
+section, and open the PDF; a test that every link of the help resolves
+(`tests/gui/test_help_links.py`).
+
+- **Decision HLP-1: a link resolves from where its page lives in the
+  repository.** `help_dialog.link_target` takes the link's path from the
+  bundled page's source (`USER_MANUAL.md`, `docs/models/<page>.md`), not
+  from the copy in `spacemissionstudio/help/`. A bundled page opens in
+  the window; a page of a PDF edition goes to its PDF; any other file
+  gets its address on GitHub (`build_pdf_docs.GITHUB_BLOB`, as the PDFs
+  link it), shown and not opened (the app works offline). **Why:** the
+  model pages are bundled one folder down from `docs/models/`, so a
+  link such as `../../USER_MANUAL.md` missed the bundled manual.
+- **Decision HLP-2: `help/page_map.json` holds where each linked page
+  is in the PDF editions.** `scripts/sync_help.py` writes it from
+  `scripts/build_pdf_docs.py` and the Markdown sources: for each page
+  that the help links to and that is not bundled, the PDF, the
+  document's title, the chapter number and title or the annex, and the
+  titles of the sections that the links name (by GitHub anchor). The
+  wheel carries it (about 11 KB). **Why:** the installed app has neither
+  the sources nor the build script; one list of PDFs stays in one place.
+  Only linked pages and sections go in, so an edit elsewhere in the
+  documents (a new test case in the SUITP annex, a heading of the SRS)
+  leaves the map as it is; a test fails when the map is out of date.
+- **Decision HLP-3: open the PDF, name the place, no page numbers or
+  jump.** Where `pdf_documents.installed_folder` finds the PDFs, the
+  link opens the PDF with the system's viewer, and the note under the
+  page names the document, the chapter or annex and the section. Without
+  installed PDFs (a wheel, a source checkout) the note names the same
+  place and says which installers carry the PDFs; it names no file of
+  the source tree (UI-43). **Why:** a named
+  destination in a file URL is dropped by the Windows shell and by
+  `xdg-open`, and a page number changes with each rebuild of the PDFs;
+  the chapter and section titles are in the PDF's bookmarks and
+  contents.

@@ -43,6 +43,16 @@ Links inside the manual jump to their section, in any chapter; links to
 other sites are not opened (the tool works offline) -- the address is
 shown instead, for the user to open elsewhere if they wish.
 
+Links to pages of the repository that are not bundled (the how-to guides,
+troubleshooting, the reference) go to the PDF edition that holds the page
+(:func:`link_target`, audit 2026-12 BLD-03): where the installers put
+the PDFs (``pdf_documents.installed_folder``) the PDF opens in the
+system's viewer, and the note under the page names the document, the
+chapter or annex and the section to read. A page in no PDF shows its
+address on GitHub, as the PDFs link it. ``help/page_map.json``, written
+by ``scripts/sync_help.py`` from ``scripts/build_pdf_docs.py``, holds
+where each page is.
+
 The model pages of ``docs/models/`` are package data too
 (``spacemissionstudio/help/models/``, the same script): the Trace panel's
 **Open model page** shows one at the anchor of its equation
@@ -51,13 +61,16 @@ The model pages of ``docs/models/`` are package data too
 
 from __future__ import annotations
 
+import json
+import posixpath
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, QRect, QSize, Qt, QThreadPool, QTimer, QUrl, Signal
-from PySide6.QtGui import QFontMetrics, QImage, QImageReader, QKeySequence, QPixmap, QShortcut, QTextCursor, QTextDocument
+from PySide6.QtGui import (QDesktopServices, QFontMetrics, QImage, QImageReader, QKeySequence, QPixmap, QShortcut,
+                           QTextCursor, QTextDocument)
 from PySide6.QtWidgets import (QAbstractItemView, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QScrollArea, QSplitter, QStyle, QStyledItemDelegate, QTextBrowser,
                                QTextEdit, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
@@ -70,6 +83,8 @@ from .widgets import make_window, show_window
 HELP_DIR = Path(__file__).resolve().parent.parent / "help"
 MANUAL = HELP_DIR / "USER_MANUAL.md"
 MODELS = HELP_DIR / "models"  # the copy of docs/models/
+PAGE_MAP = HELP_DIR / "page_map.json"  # where the pages that are not bundled are in the PDF editions
+_MODELS_SOURCE = posixpath.join("docs", MODELS.name)  # where the model pages live in the repository (never shown)
 
 _HEADING = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
 _FENCE = re.compile(r"^[ \t]{0,3}(```|~~~)")
@@ -89,6 +104,96 @@ def model_page(docs: str) -> tuple[Path, str] | None:
         return None
     path = MODELS / Path(page).name
     return (path, anchor) if path.is_file() else None
+
+
+def source_of(page: Path) -> str | None:
+    """The repository file a bundled page is a copy of, relative to the
+    SpaceMissionStudio folder (``scripts/sync_help.py``), or None."""
+    page = page.resolve()
+    if page == MANUAL.resolve():
+        return MANUAL.name
+    if page.parent == MODELS.resolve():
+        return posixpath.join(_MODELS_SOURCE, page.name)
+    return None
+
+
+def bundled_copy(source: str) -> Path | None:
+    """The bundled copy of a repository file (relative to the
+    SpaceMissionStudio folder), or None when it is not bundled."""
+    if source == MANUAL.name:
+        return MANUAL
+    folder, _, name = source.rpartition("/")
+    if folder == _MODELS_SOURCE and (MODELS / name).is_file():
+        return MODELS / name
+    return None
+
+
+_page_map: dict | None = None
+
+
+def page_map() -> dict:
+    """``help/page_map.json``: the address of the repository's files on
+    GitHub, the SpaceMissionStudio folder in it and, for each page of a PDF
+    edition, its PDF, document, part and sections.
+    Read once; empty when the file cannot be read."""
+    global _page_map
+    if _page_map is None:
+        try:
+            _page_map = json.loads(PAGE_MAP.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            _page_map = {}
+    return _page_map
+
+
+@dataclass(frozen=True)
+class LinkTarget:
+    """Where a link of the help to a file leads (:func:`link_target`):
+    a bundled ``page``; a page of a PDF edition (``pdf``, its entry of
+    ``help/page_map.json``); or, for a file in neither, its ``online``
+    address. ``source`` is the file relative to the SpaceMissionStudio
+    folder ("" when the page is not a copy of a repository file)."""
+
+    source: str = ""
+    fragment: str = ""
+    page: Path | None = None
+    pdf: dict | None = None
+    online: str = ""
+
+    def place(self) -> str:
+        """The PDF place in words: "the How-to Guide (SMS-HOWTO.pdf),
+        chapter 7, Use the command line, section “Reproduce a result”"."""
+        if self.pdf is None:
+            return ""
+        words = f"the {self.pdf['document']} ({self.pdf['pdf']})"
+        if self.pdf.get("part"):
+            words += f", {self.pdf['part']}"
+        section = self.pdf.get("sections", {}).get(self.fragment)
+        if section and not self.pdf.get("part", "").endswith(section):  # not the chapter's own title again
+            words += f", section “{section}”"
+        return words
+
+
+def link_target(page: Path, path: str, fragment: str = "") -> LinkTarget:
+    """Where the link ``path`` (a relative path, as written in the
+    Markdown) of the bundled ``page`` leads. The path is taken from where
+    the page lives in the repository: the model pages are bundled one
+    folder down from ``docs/models/``."""
+    source = source_of(page)
+    if source is None:  # a page that is no copy (a test's manual): relative to the file only
+        target = (page.parent / path).resolve()
+        inside = target.is_file() and HELP_DIR.resolve() in target.parents
+        return LinkTarget(fragment=fragment, page=target if inside else None)
+    joined = posixpath.normpath(posixpath.join(posixpath.dirname(source), path))
+    copy = bundled_copy(joined)
+    if copy is not None:
+        return LinkTarget(joined, fragment, page=copy)
+    mapped = page_map()
+    if joined in mapped.get("pages", {}):
+        return LinkTarget(joined, fragment, pdf=mapped["pages"][joined])
+    in_repository = posixpath.normpath(posixpath.join(mapped.get("folder", ""), joined))
+    if not mapped.get("online") or in_repository.startswith(".."):
+        return LinkTarget(joined, fragment)
+    return LinkTarget(joined, fragment, online=mapped["online"] + in_repository + (f"#{fragment}" if fragment else ""))
 
 
 def heading_slug(text: str) -> str:
@@ -886,20 +991,42 @@ class ManualDialog(QDialog):
         if url.scheme() == "image":
             self._show_image(url.path())
             return
-        if url.path().endswith(".md") and not url.isLocalFile():
-            target = (self.path.parent / url.path()).resolve()
-            if target.is_file() and HELP_DIR.resolve() in target.parents:  # another bundled page
-                self.load(target)
-                if url.hasFragment():
-                    self.show_section(url.fragment())
+        if url.path() and not url.scheme():  # a file: a bundled page, a page of a PDF, or one online
+            target = link_target(self.path, url.path(), url.fragment())
+            if target.page is not None:
+                self.load(target.page)
+                if target.fragment:
+                    self.show_section(target.fragment)
                 return
-            self._set_note(f"This document is not part of the help in the app; read it in the "
-                           f"SpaceMissionStudio folder: {url.path()}")
-            return
+            if target.pdf is not None:
+                self._open_pdf(target)
+                return
+            if target.online:
+                self._set_note(f"This page is not part of the help or of the PDF documents. SpaceMissionStudio "
+                               f"works offline, so it does not open it; its address: {target.online}")
+                return
         if url.hasFragment() and self.show_section(url.fragment()):
             self._set_note("")
             return
         self._set_note(f"Not found in the manual: {url.toString()}")
+
+    def _open_pdf(self, target: LinkTarget) -> None:
+        """A link to a page that is in a PDF edition: the PDF in the
+        system's viewer where the installer put it, and a note that names
+        the chapter and the section."""
+        from ..pdf_documents import installed_folder
+
+        folder = installed_folder()
+        pdf = folder / target.pdf["pdf"] if folder is not None else None
+        if pdf is not None and pdf.is_file() and QDesktopServices.openUrl(QUrl.fromLocalFile(str(pdf))):
+            self._set_note(f"This page is not part of the help in the app: it opened in your PDF viewer. "
+                           f"Read {target.place()}.")
+        elif folder is not None:
+            self._set_note(f"This page is not part of the help in the app. Read {target.place()}; "
+                           f"Help › PDF Documents opens the folder of the PDFs: {folder}")
+        else:
+            self._set_note(f"This page is not part of the help in the app. Read {target.place()}. This "
+                           f"installation has no PDF documents: the .deb and the Windows setup install them.")
 
     def _set_note(self, text: str) -> None:
         self.link_note.setText(text)
