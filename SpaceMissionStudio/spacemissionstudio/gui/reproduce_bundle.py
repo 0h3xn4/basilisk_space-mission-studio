@@ -96,8 +96,6 @@ def read_bundle_result(bundle: Path, template=None):
     CSV files (``events.csv`` and the other non-series files left out).
     A series the new run ``template`` also has takes its columns and unit;
     another one, the ones its header gives."""
-    import csv
-
     from ..engine.results import ResultSet, TimeSeries
 
     bundle = Path(bundle)
@@ -106,7 +104,7 @@ def read_bundle_result(bundle: Path, template=None):
         if path.name in reproduction.NOT_SERIES:
             continue
         with path.open(newline="", encoding="utf-8") as stream:
-            rows = list(csv.reader(stream))
+            rows = reproduction.series_rows(stream)
         if not rows:
             continue
         header, body = rows[0], np.array([[float(value) for value in row] for row in rows[1:]], dtype=float)

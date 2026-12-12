@@ -235,10 +235,15 @@ class TimeSeries:
                 f"{len(self.columns)} column names were given ({list(self.columns)})"
             )
 
-    def to_csv(self, path: str | Path) -> Path:
+    def to_csv(self, path: str | Path, comments: Sequence[str] = ()) -> Path:
+        """One row per sample under a ``time_s,<column>_<unit>`` header;
+        each of ``comments`` first, as a ``# `` line (what the file says
+        when it is sent alone: :meth:`ResultSet.csv_comments`)."""
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         with open(path, "w", newline="", encoding="utf-8") as f:
+            for line in comments:
+                f.write(f"# {line}\n")
             writer = csv.writer(f)
             header = ["time_s"] + [f"{c}" + (f"_{self.units}" if self.units else "") for c in self.columns]
             writer.writerow(header)
@@ -362,12 +367,29 @@ class ResultSet:
             return {}
         return dict(self.provenance.to_dict(), run_warnings=list(self.warnings))
 
+    def csv_comments(self, name: str) -> list[str]:
+        """The ``# `` lines a series' CSV starts with, so that a file sent
+        alone says its time scale, epoch and frame (audit 2026-12 HF-15):
+        the series and its unit, ``time_s`` as TDB seconds since t0 with t0
+        in UTC, and the frame when the series has one. None without
+        :attr:`provenance` (a hand-built result: the file is as before)."""
+        provenance = self.provenance
+        if provenance is None:
+            return []
+        series = self.series[name]
+        epoch = str(provenance.time_system.get("epoch_utc", "")) if provenance.time_system else ""
+        lines = [f"SpaceMissionStudio result series {name}" + (f", unit {series.units}" if series.units else ""),
+                 "time_s: TDB seconds since t0" + (f"; t0 = {epoch} UTC" if epoch else "; t0 = the scenario epoch")]
+        frame = provenance.series_frames.get(name, "")
+        if frame:
+            lines.append(f"frame: {_frame_text(frame, provenance)}")
+        return [line.encode("ascii", "replace").decode("ascii") for line in lines]
+
     def export_csv(self, out_dir: str | Path, progress=None) -> dict[str, Path]:
         """Write one CSV per series into ``out_dir`` (created if needed),
-        plus a ``provenance.json`` sidecar when :attr:`provenance` is set
-        -- a separate file, not an extra header/row in each CSV, so the
-        existing per-series CSV format (and anything already parsing it)
-        is completely unchanged. Returns ``{series_name: written_path}``
+        each starting with :meth:`csv_comments` (``# `` lines: the time
+        scale, epoch and frame), plus a ``provenance.json`` sidecar when
+        :attr:`provenance` is set. Returns ``{series_name: written_path}``
         (``"provenance"`` included as a key when that file was written).
         ``progress(written, total)``, when given, is called before each
         file and once at the end; it may raise to stop (the GUI's Cancel).
@@ -379,7 +401,7 @@ class ResultSet:
         for index, (name, ts) in enumerate(self.series.items()):
             if progress is not None:
                 progress(index, total)
-            paths[name] = ts.to_csv(output_path(out_dir, f"{name}.csv"))
+            paths[name] = ts.to_csv(output_path(out_dir, f"{name}.csv"), self.csv_comments(name))
         if self.provenance is not None:
             if progress is not None:
                 progress(len(self.series), total)
@@ -389,6 +411,20 @@ class ResultSet:
         if progress is not None:
             progress(total, total)
         return paths
+
+
+def _frame_text(frame: str, provenance: RunProvenance) -> str:
+    """"N = EME2000 (SPICE J2000), centred on earth" for a series' frame
+    mnemonic (engine.frames.series_frames), with its name from the run's
+    frame definitions."""
+    names = {mnemonic: str(fields.get("name", "")) for mnemonic, fields in (provenance.frames or {}).items()}
+    if frame == "N":
+        centre = f", centred on {provenance.central_body}" if provenance.central_body else ""
+        return f"N = EME2000 (SPICE J2000){centre}"
+    if frame == "B relative to N":
+        return "attitude of B (spacecraft body) relative to N = EME2000 (SPICE J2000)"
+    name = names.get(frame)
+    return f"{frame} = {name}" if name else frame
 
 
 @dataclass

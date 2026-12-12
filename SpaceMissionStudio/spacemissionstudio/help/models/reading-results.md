@@ -119,7 +119,14 @@ lineage. A plot's **How was this series made?** button shows it.
 ## Events
 
 An event is a contiguous set of samples in which a recorded series says
-that the event is on. It goes from the first to the last such sample.
+that the event is on. It starts midway between the last sample where it
+is off and the first where it is on, and ends midway between the last
+sample where it is on and the next where it is off. At an end of the
+record it starts or ends on that end's sample. So a duration is not short
+by a sample, and an event seen in one sample lasts one recording interval,
+not 0 s. Results › Overview shows the resolution under Contact time and
+Eclipse time, for example "each pass edge ±30 s": half the longest
+interval between the samples.
 
 - **Pass:** the `has_access` of a station is on. The detail gives the
   highest elevation.
@@ -144,12 +151,14 @@ that the event is on. It goes from the first to the last such sample.
 - **The span:**
   - the series and its rule, for example `has_access != 0`,
     `illumination_factor < 1`, or `round(state) == 1` for a phasing burn;
-  - the first and the last sample where the rule is true (`t_start`,
-    `t_end`);
-  - the samples on each side where it is false (`t_before`, `t_after`).
+  - the first and the last sample where the rule is true (`t_first`,
+    `t_last`);
+  - the samples on each side where it is false (`t_before`, `t_after`);
+  - the start `t_start = (t_before + t_first) / 2` and the end
+    `t_end = (t_last + t_after) / 2`.
 
-  The event began between `t_before` and `t_start`, and ended between
-  `t_end` and `t_after`. Its times are known to within a recording
+  The event began between `t_before` and `t_first`, and ended between
+  `t_last` and `t_after`. Each edge is known to within half a recording
   interval.
 - **What it carries:**
   - the delta-V of a burn: the cumulative delta-V of the controller at
@@ -283,7 +292,8 @@ Each rule is a named parameter, `results.<name>`.
 ## Assumptions
 
 - A figure is only as fine as the recording interval of the run: a pass
-  or an eclipse starts and ends on recorded samples.
+  or an eclipse starts and ends midway between two recorded samples, so
+  each edge is within half an interval of the truth.
 - The battery limit is a reading of the result, not a constraint on the
   simulation: Basilisk's battery still runs down to 0.
 

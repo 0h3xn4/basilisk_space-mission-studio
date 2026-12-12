@@ -1089,9 +1089,9 @@ def test_series_list_shows_plot_titles_with_the_code_name_as_tooltip(widget):
     available as the entry's tooltip."""
     widget.set_result(_sample_result_set())
     catalog = widget.catalog
-    assert [catalog.label(name) for name in catalog.names()] == ["Inertial Position (ECI)", "Inertial Velocity (ECI)"]
+    assert [catalog.label(name) for name in catalog.names()] == ["Inertial Position (EME2000)", "Inertial Velocity (EME2000)"]
     assert catalog._items["sat-1.position_N"].toolTip(0) == "sat-1.position_N"
-    assert widget.figure.layout.title.text == "sat-1: Inertial Position (ECI)"  # the plot names the spacecraft
+    assert widget.figure.layout.title.text == "sat-1: Inertial Position (EME2000)"  # the plot names the spacecraft
 
 def test_typing_a_full_code_name_still_selects_that_series(widget, qtbot):
     """Typing a series' full code name in the catalog search and pressing Enter
@@ -1119,7 +1119,7 @@ def test_the_access_timeline_is_offered_only_with_access_series(widget):
     widget.show_series(ACCESS_TIMELINE)
     widget.set_result(_sample_result_set())  # back to a result without stations
     assert ACCESS_TIMELINE not in widget.plot_names() + widget.shown_plots()
-    assert widget.figure.layout.title.text == "sat-1: Inertial Position (ECI)"
+    assert widget.figure.layout.title.text == "sat-1: Inertial Position (EME2000)"
 
 def test_results_tab_fits_a_narrow_pane(widget):
     """A one-line provenance label and a wide toolbar used to force the tab
@@ -1237,7 +1237,7 @@ def test_suggestions_keep_names_that_tell_spacecraft_apart_and_hide_when_empty(w
     result.add(TimeSeries("sat-2.position_N", np.linspace(0, 600, 20), ("x", "y", "z"), np.zeros((20, 3)), units="m"))
     widget.set_result(result)
     assert [c.text() for c in widget._suggestion_chips] == ["leo-comms-1: Battery State of Charge",
-                                                           "sat-2: Inertial Position (ECI)"]
+                                                           "sat-2: Inertial Position (EME2000)"]
 
     widget.set_featured_series([])
     assert not widget.suggestion_row.isVisible()

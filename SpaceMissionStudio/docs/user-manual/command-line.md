@@ -30,7 +30,7 @@ reason.
 | Command | What it does |
 |---|---|
 | `validate scenario.json` | Checks the file without a run. It does not need Basilisk. `--explain` gives the rule of each warning |
-| `run scenario.json --out-dir out` | Runs the scenario. Writes one CSV for each quantity, `events.csv`, `provenance.json` and `scenario_as_run.json` |
+| `run scenario.json --out-dir out` | Runs the scenario. Writes one CSV for each quantity, `events.csv`, `provenance.json` and `scenario_as_run.json`. Each quantity's CSV starts with `#` lines: the quantity and its unit, `time_s` as TDB seconds since t0 with t0 in UTC, and the frame (`N = EME2000`) when it has one |
 | `run scenario.json --save` | Also keeps the run in the run store, as the app does (`--store DIR` for another folder) |
 | `pipeline scenario.json --format dot` | Builds the scenario without a run and prints its pipeline: the modules in the order that they run, with the spacecraft, task, rate and priority of each, and their connections. `--format text` (the default) gives a table, `json` the record of `pipeline.json` with the build journal, `dot` a Graphviz graph |
 | `runs` | Lists the runs in the run store: those of the app and of `run --save` (`--store DIR` for another folder) |
