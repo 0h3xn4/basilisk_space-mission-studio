@@ -291,9 +291,13 @@ Too few runs to show a requirement met? `--add-cases M` adds M cases to
 the batch in `--archive-dir`. Each new case draws what a bigger batch
 draws for it, so the result is the same as one batch of all the cases.
 The scenario must be unchanged since the batch, and the batch's
-summary (`batch_results.npz` and `.json`) must hold its cases. The added
-cases' message files go beside the batch's, as
-`<name>.added-<first case>.data`.
+summary (`batch_results.npz` and `.json`) must hold its cases. A batch
+from an older version can have no such summary: run it again.
+
+The added cases' message files go beside the batch's, as
+`<name>.added-<first case>.data`. If the added cases cannot be read or
+moved into the batch, the batch stays as it was, and you can add them
+again.
 
 [Use the command line](command-line.md#check-and-run)
 gives each option. It exits with status 3 when a run failed, else 5 when

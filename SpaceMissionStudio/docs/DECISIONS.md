@@ -11255,7 +11255,24 @@ file does not change. The golden files are byte-identical.
     (`allow_pickle=False`) and `batch_results.json` only. It refuses a
     batch without a summary, and a summary that does not hold cases 0
     to N - 1 of the provenance. **Why:** the summary is the only record
-    of the old cases that does not run code when it is read.
+    of the old cases that does not run code when it is read. The owner
+    accepted on 2026-12-12 that a batch from an older version without a
+    summary can no longer take cases (run it again with this version).
+  - A refused batch (not of the scenario as it is, too many cases, no
+    summary that holds its cases) raises `AddCasesRefused`, and
+    `monte-carlo --add-cases` exits with status 1, as the manual says.
+    Before, only the first two were status 1 (the CLI matched words of
+    the message); a batch without a summary was status 3. **Why:** the
+    manual already gave status 1, and a type does not break when a
+    message is reworded.
+  - When the added cases cannot be read for the summary, or cannot be
+    moved into the batch, the addition fails (status 3) and the batch
+    stays as it was: the added cases' files are removed and the summary
+    and provenance keep N cases. Before, the cases moved in, the
+    provenance said N + M and the summary kept N, so no later addition
+    was possible. **Why:** the summary and the provenance must count the
+    same cases, because the summary is the only source of the old cases.
+    The cases can be added again.
   - `collect_batch` reads the added cases in `.adding-cases/` before
     they move into the batch, on the summary's time grid (`grid_s`).
     **Why:** these are the only pickles that this call wrote.

@@ -49,7 +49,9 @@ fixes bugs.
   are pickle files, and a batch folder from someone else could run code
   with your rights. Now the batch's cases come from its pickle-free
   summary, and only the files of the new cases are read. A batch without
-  a summary that holds its cases is refused. The added cases' message
+  a summary that holds its cases (such as a batch from an older version)
+  is refused with status 1. If the added cases cannot be read or moved
+  into the batch, the batch stays as it was. The added cases' message
   files go beside the batch's, as `<name>.added-<first case>.data`, and
   `archive.provenance.json` lists them. Security analysis S-04 and the
   manual say which files of a batch are safe to receive.

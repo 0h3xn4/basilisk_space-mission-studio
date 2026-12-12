@@ -2101,6 +2101,59 @@ def test_cases_are_added_only_to_a_batch_whose_summary_holds_its_cases(tmp_path)
     assert not list(folder.glob("*.added-*.data"))
 
 
+def test_added_cases_that_cannot_be_read_leave_the_batch_as_it_was(tmp_path, monkeypatch):
+    """Audit 2026-12 BLD-01 review: the summary is the only source of a
+    batch's cases when cases are added, so it and the provenance must count
+    the same cases. When the added cases cannot be read for the summary,
+    the addition is refused and the batch stays as it was (summary,
+    provenance, files), so cases can still be added to it later."""
+    import dataclasses
+    import json
+
+    from spacemissionstudio.engine import monte_carlo
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+    from spacemissionstudio.engine.monte_carlo import ADDING_FOLDER, MonteCarloError, add_cases, run_monte_carlo
+
+    scenario = _mass_batch()
+    folder = tmp_path / "b"
+    assert run_monte_carlo(scenario, dataclasses.replace(scenario.monte_carlo, num_runs=2), folder) == []
+    names = sorted(p.name for p in folder.iterdir())
+    provenance = (folder / "archive.provenance.json").read_text()
+
+    def unreadable(*args, **kwargs):
+        raise ValueError("a message file of the added cases is damaged")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(monte_carlo, "collect_batch", unreadable)
+        with pytest.raises(MonteCarloError, match="unchanged"):
+            add_cases(scenario, folder, 2)
+    assert sorted(p.name for p in folder.iterdir()) == names
+    assert not (folder / ADDING_FOLDER).exists()
+    assert (folder / "archive.provenance.json").read_text() == provenance
+    assert json.loads(provenance)["monte_carlo_settings"]["num_runs"] == 2
+    assert mcr.load(folder).runs == [0, 1]
+
+    real_save, calls = mcr.save, []
+
+    def full_disk_once(batch, where):
+        calls.append(batch.runs)
+        if len(calls) == 1:
+            raise OSError(28, "No space left on device")
+        return real_save(batch, where)
+
+    with monkeypatch.context() as patch:  # the joined summary cannot be written: the batch's own is put back
+        patch.setattr(mcr, "save", full_disk_once)
+        with pytest.raises(MonteCarloError, match="No space left"):
+            add_cases(scenario, folder, 2)
+    assert calls == [[0, 1, 2, 3], [0, 1]]
+    assert sorted(p.name for p in folder.iterdir()) == names
+    assert (folder / "archive.provenance.json").read_text() == provenance
+    assert mcr.load(folder).runs == [0, 1]
+
+    assert add_cases(scenario, folder, 2) == []
+    assert mcr.load(folder).runs == [0, 1, 2, 3]
+
+
 # -- other sampling: a Latin hypercube design (plan C5, decision MC-51) ------------------------------------
 
 

@@ -253,6 +253,7 @@ case resolves its data as the process that starts the batch does.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import functools
 import gc
@@ -377,6 +378,13 @@ class MonteCarloError(Exception):
     """Raised for anything that prevents building or running the Monte
     Carlo batch -- always a specific, actionable message.
     """
+
+
+class AddCasesRefused(MonteCarloError):
+    """:func:`add_cases` refuses the batch before anything runs: it is not a
+    batch of the scenario as it is, it would have too many cases, or it has
+    no summary that holds its cases (audit 2026-12 BLD-01). The command line
+    exits with status 1 for it, as the manual says."""
 
 
 def _accessor_name(spacecraft_name: str) -> str:
@@ -1327,13 +1335,13 @@ def _received_summary(archive_dir: Path, first: int) -> monte_carlo_results.Mont
     try:
         batch = monte_carlo_results.load(archive_dir)
     except monte_carlo_results.MonteCarloResultsError as exc:
-        raise MonteCarloError(f"cases can be added only to a batch with its summary ({exc}); run the batch again "
+        raise AddCasesRefused(f"cases can be added only to a batch with its summary ({exc}); run the batch again "
                               "with this version") from exc
     if batch.kind != "orbit":
-        raise MonteCarloError(f"the batch in {archive_dir} is a {batch.kind} batch: cases can be added only to an "
+        raise AddCasesRefused(f"the batch in {archive_dir} is a {batch.kind} batch: cases can be added only to an "
                               "orbit batch")
     if sorted([*batch.runs, *batch.failed]) != list(range(first)):
-        raise MonteCarloError(f"the summary in {archive_dir} does not hold cases 0 to {first - 1}, which its "
+        raise AddCasesRefused(f"the summary in {archive_dir} does not hold cases 0 to {first - 1}, which its "
                               "provenance records: run the batch again")
     return batch
 
@@ -1409,7 +1417,12 @@ def add_cases(scenario: Scenario, archive_dir: str | Path, count: int, allow_scr
     (:data:`ADDED_FILE_SUFFIX`). The summary and provenance are written
     again for N + ``count`` cases. The provenance lists each addition
     (:data:`ADDED_CASES_KEY`) with its message files. Returns the failed
-    cases of the whole batch.
+    cases of the whole batch. When the added cases cannot be read for the
+    summary, or cannot be moved into the batch, :class:`MonteCarloError`
+    says so and the batch stays as it was: its summary and provenance
+    always count the same cases (audit 2026-12 BLD-01 review).
+    :class:`AddCasesRefused` is raised, before anything runs, for a batch
+    that cannot take cases.
 
     A batch folder is often someone else's, handed over with its scenario,
     so its hash matches. Its files are pickles that could run code, so none
@@ -1424,14 +1437,14 @@ def add_cases(scenario: Scenario, archive_dir: str | Path, count: int, allow_scr
     archive_dir = Path(archive_dir)
     first = batch_case_count(archive_dir)
     if first + count > MAX_MONTE_CARLO_RUNS:
-        raise MonteCarloError(f"the batch would have {first + count} cases; at most {MAX_MONTE_CARLO_RUNS} are "
+        raise AddCasesRefused(f"the batch would have {first + count} cases; at most {MAX_MONTE_CARLO_RUNS} are "
                               "allowed")
     record = json.loads((archive_dir / "archive.provenance.json").read_text(encoding="utf-8"))
     if (record.get("monte_carlo_settings") or {}).get("sampling", "random") != "random":
         raise MonteCarloError(f"the batch in {archive_dir} has a Latin hypercube design of its own number of runs: "
                               "a case added would fall outside its strata; run a new batch with more runs")
     if record.get("scenario_sha256") != output_provenance.scenario_sha256(scenario):
-        raise MonteCarloError(f"the batch in {archive_dir} was run from another scenario, or from this one before "
+        raise AddCasesRefused(f"the batch in {archive_dir} was run from another scenario, or from this one before "
                               "a change: cases can be added only to a batch of the scenario as it is")
     _check_script_consent(scenario, allow_scripts)
     mc_config = dataclasses.replace(scenario.monte_carlo, num_runs=first + count,
@@ -1444,32 +1457,47 @@ def add_cases(scenario: Scenario, archive_dir: str | Path, count: int, allow_scr
         elif adding.exists():
             shutil.rmtree(adding)
         new_failed = _execute_batch(scenario, mc_config, adding, count, allow_scripts, first_case=first)
-        try:  # read now, while the files are only this call's (S-04)
-            added = collect_batch(scenario, adding, first + count, new_failed, mc_config.seed, first_case=first,
-                                  grid_s=received.time_s if received.runs else None)
-        except Exception:  # noqa: BLE001 -- the cases ran; a summary problem must not lose that
-            _logger.exception("Monte Carlo cases added, but they could not be read for the summary")
-            added = None
+    except OSError as exc:
+        shutil.rmtree(adding, ignore_errors=True)
+        raise MonteCarloError(f"could not add the cases to {archive_dir}: {exc}") from exc
+    # The summary is the only source of the batch's cases for a later addition (S-04), so it and the
+    # provenance must count the same cases: when the added cases cannot be read and joined to it, the
+    # batch stays as it was (audit 2026-12 BLD-01 review).
+    try:  # read now, while the files are only this call's (S-04)
+        added = collect_batch(scenario, adding, first + count, new_failed, mc_config.seed, first_case=first,
+                              grid_s=received.time_s if received.runs else None)
+        batch = _joined(received, added)
+    except Exception as exc:  # noqa: BLE001 -- any reading problem leaves the batch as it was
+        _logger.exception("Monte Carlo cases ran, but they could not be read for the summary")
+        shutil.rmtree(adding, ignore_errors=True)
+        raise MonteCarloError(f"the {count} added case(s) ran but could not be read for the batch's summary "
+                              f"({exc}); the batch in {archive_dir} is unchanged") from exc
+    moved = []
+    try:
         message_files = []
         for path in sorted(adding.iterdir()):
             if path.name == "MonteCarlo.data" or not path.is_file():
                 continue  # the batch keeps its own archived Controller
             if re.fullmatch(r"run\d+\.(data|json)", path.name):
-                path.replace(archive_dir / path.name)
+                target = archive_dir / path.name
             elif path.suffix == ".data":
                 message_files.append(_added_name(path.name, first))
-                path.replace(archive_dir / message_files[-1])
+                target = archive_dir / message_files[-1]
+            else:
+                continue
+            path.replace(target)
+            moved.append(target)
         shutil.rmtree(adding, ignore_errors=True)
+        if batch.runs:
+            monte_carlo_results.save(batch, archive_dir)
     except OSError as exc:
+        for target in moved:
+            target.unlink(missing_ok=True)
+        shutil.rmtree(adding, ignore_errors=True)
+        with contextlib.suppress(OSError):
+            monte_carlo_results.save(received, archive_dir)  # the batch's own summary, as it was
         raise MonteCarloError(f"could not add the cases to {archive_dir}: {exc}") from exc
     failures = sorted(set(received.failed) | set(new_failed))
-    if added is not None:
-        try:
-            batch = _joined(received, added)
-            if batch.runs:
-                monte_carlo_results.save(batch, archive_dir)
-        except Exception:  # noqa: BLE001 -- the cases ran; a summary problem must not lose that
-            _logger.exception("Monte Carlo cases added, but the summary could not be written")
     new_record = archive_record(scenario, scenario_file, mc_config.seed, mc_config)
     new_record["monte_carlo_settings"]["sampling"] = "random"
     new_record[ADDED_CASES_KEY] = [*record.get(ADDED_CASES_KEY, []),

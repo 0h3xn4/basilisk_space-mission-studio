@@ -1617,6 +1617,25 @@ def test_add_cases_grows_the_batch_and_prints_the_convergence(tmp_path, capsys):
     assert "no Monte Carlo batch" in capsys.readouterr().err
 
 
+@pytest.mark.requires_basilisk
+def test_add_cases_to_a_batch_without_its_summary_is_refused_with_status_1(tmp_path, capsys):
+    """Audit 2026-12 BLD-01: a batch without the summary that holds its
+    cases (a batch from an older version) cannot take cases. The manual
+    gives status 1 for a batch that cannot take cases; nothing runs."""
+    from spacemissionstudio.engine import monte_carlo_results
+
+    path = tmp_path / "scenario.json"
+    _write_monte_carlo_scenario(path, [])
+    archive = tmp_path / "mc"
+    assert cli.main(["monte-carlo", str(path), "--archive-dir", str(archive)]) == 0
+    (archive / monte_carlo_results.SUMMARY_JSON).unlink()
+    names = sorted(p.name for p in archive.iterdir())
+    capsys.readouterr()
+    assert cli.main(["monte-carlo", str(path), "--archive-dir", str(archive), "--add-cases", "1"]) == 1
+    assert "with its summary" in capsys.readouterr().err
+    assert sorted(p.name for p in archive.iterdir()) == names
+
+
 # --- spacemissionstudio pipeline and pipeline.json (slice TR-R2-12) ---------
 
 def _template(prefix: str):
