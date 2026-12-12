@@ -29,14 +29,15 @@ dynamics step (`sim_settings.dynamics_task_rate_s`). The integrators are
 Basilisk's:
 
 - **Euler (`euler`) and RK2 (`rk2`)** take one fixed step per dynamics
-  step. They are far less accurate for an orbit. In the test below (one
-  day, 7000 km, against Kepler), RK2 was 130 km off at the default 10 s
-  step, 1.05 km at 1 s, 10 m at 0.1 s and 0.9 m at 0.03 s; Euler was
-  8 900 km off even at 0.1 s (audit SIM-01). The run's energy check
-  (`conservation_tolerance`, 1 %) catches Euler but not RK2. So the
-  pre-run checks flag RK2 above `checks.long_step_rk2_s` (0.03 s,
-  `step.low_order`) and Euler at every step (`step.euler`)
-  ([Pre-run checks](pre-run-checks.md)).
+  step. They are far less accurate for an orbit. The test below (one
+  day, 7000 km, against Kepler) gave these errors (audit SIM-01). RK2:
+  130 km at the default 10 s step, 1.05 km at 1 s, 10 m at 0.1 s and
+  0.9 m at 0.03 s. Euler: 8 900 km even at 0.1 s.
+
+  The run's energy check (`conservation_tolerance`, 1 %) catches Euler
+  but not RK2. So the pre-run checks flag RK2 above
+  `checks.long_step_rk2_s` (0.03 s, `step.low_order`) and Euler at every
+  step (`step.euler`) ([Pre-run checks](pre-run-checks.md)).
 - **RKF45 (`rkf45`) and RKF78 (`rkf78`, the default)** are adaptive. They
   split a dynamics step until the estimated error of every state is
   within
@@ -66,9 +67,9 @@ Basilisk's:
 The run's `provenance.json` records the tolerances that it used
 (`integrator_relative_tolerance`, `integrator_absolute_tolerance`).
 
-**Recording.** Results are recorded on dynamics steps only, so
-`sim_settings.record_interval_s` is rounded up to the next whole number
-of steps: 45 s at a 30 s step records every 60 s (audit SIM-10). The
+**Recording.** Results are recorded on dynamics steps only. So the
+run rounds `sim_settings.record_interval_s` up to whole steps: 45 s at
+a 30 s step records every 60 s (audit SIM-10). The
 pre-run checks say so (`recording.rounded`), and `provenance.json`
 records both values (`record_interval_s`, `effective_record_interval_s`).
 

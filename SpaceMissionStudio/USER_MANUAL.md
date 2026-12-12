@@ -816,10 +816,9 @@ the scenario keeps.
 
 An inclination outside 0 to 180 deg also has its own warning
 (`orbit.inclination_range`), in **Problems** and in
-`spacemissionstudio validate`. The run flies the equivalent orbit: 200
-deg is 160 deg with the node and the periapsis turned by 180 deg, and
--10 deg is 10 deg. So the results show another inclination than the
-file.
+`spacemissionstudio validate`. The run flies the equivalent orbit. 200
+deg is 160 deg with the node and the periapsis turned by 180 deg. -10
+deg is 10 deg. So the results show another inclination than the file.
 
 When you change the field, it replaces the value.
 The app checks the fields of a spacecraft when you first open its page.
@@ -2495,22 +2494,22 @@ condition stops"). **Overview** shows the same.
   orbit (see below).
 
 With rkf78 (the default), keep the dynamics step at 60 s or less. Above
-60 s the orbit loses accuracy, and **Problems** says so. In a test of
-one day in a 7000 km orbit, the orbit was 2 cm wrong at 60 s, 11 m at
-300 s and 8.6 km at 1800 s. rkf45 was 3.8 m wrong at 60 s and 2 cm at
-10 s.
+60 s the orbit loses accuracy, and **Problems** says so. A test ran one
+day in a 7000 km orbit. The orbit was 2 cm wrong at 60 s, 11 m at 300 s
+and 8.6 km at 1800 s. rkf45 was 3.8 m wrong at 60 s and 2 cm at 10 s.
 
 RK2 and Euler need a far shorter step. In the same test, RK2 was 130 km
-wrong at 10 s (the default step), 1 km at 1 s and 0.9 m at 0.03 s. Euler
-was thousands of kilometres wrong even at 0.1 s. The check of the
-orbital energy after the run does not find the error of RK2. So
-**Problems** warns about RK2 above 0.03 s (`checks.long_step_rk2_s`)
-and about Euler at every step, and the same note shows under
-**Integrator**. Use rkf78 for an orbit.
+wrong at 10 s (the default step). It was 1 km wrong at 1 s and 0.9 m at
+0.03 s. Euler was thousands of kilometres wrong even at 0.1 s. The check
+of the orbital energy after the run does not find the error of RK2.
 
-**Record every [s]** records on dynamics steps only. An interval that
-is not a whole number of steps is rounded up to the next one: 45 s at a
-30 s step records every 60 s. **Problems** and a note under the field
+So **Problems** warns about RK2 above 0.03 s
+(`checks.long_step_rk2_s`) and about Euler at every step. The same note
+shows under **Integrator**. Use rkf78 for an orbit.
+
+**Record every [s]** records on dynamics steps only. The app rounds
+any other interval up to whole steps: 45 s at a 30 s step records every
+60 s. **Problems** and a note under the field
 say so. The provenance of the run gives both values
 (`record_interval_s` and `effective_record_interval_s`).
 
