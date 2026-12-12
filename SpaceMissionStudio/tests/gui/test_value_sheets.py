@@ -98,7 +98,9 @@ def test_the_editor_has_no_footer_and_problems_lists_its_warnings(window, qtbot)
     editor.from_scenario(scenario)
     editor.revalidate()
     rows = window.problems_widget.shown_rows()
-    assert any(severity == "Warning" and "below Earth's surface" in message for severity, _id, _obj, message in rows)
+    # Its level is "Results affected" since audit 2026-12 HF-12 (a state that cannot be flown); it was "Warning".
+    assert any(severity == "Results affected" and "below Earth's surface" in message
+               for severity, _id, _obj, message in rows)
     assert window.top_bar.problems_button.isVisibleTo(window)
 
 
@@ -259,7 +261,7 @@ def test_a_run_warning_lives_in_problems_not_on_the_plots_page(window, qtbot):
     rows = window.problems_widget.shown_rows()
     assert len(rows) == before + 1
     row = next(i for i, shown in enumerate(rows) if shown[3] == str(warning))
-    assert rows[row][0] == "Warning"
+    assert rows[row][0] == "Results affected"  # "Warning" until audit 2026-12 HF-12: a re-entry affects the results
     model = window.problems_widget.table.model()
     tip = model.index(row, PROBLEM_COLUMNS.index("Message")).data(Qt.ItemDataRole.ToolTipRole)
     assert tip.startswith("rule run.reentry_stopped: ")

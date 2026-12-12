@@ -3619,3 +3619,26 @@ and `test_a_page_deleted_while_it_solves_does_not_end_the_process`
 `background_threads._DETACHED`. Added: `tests/gui/test_background_threads.py`,
 `test_a_detached_worker_outlives_the_widget_that_started_it` (decision
 K44-10).
+
+## Audit 2026-12, fix thread F1: three levels of warning (2026-12-11)
+
+The owner chose three levels of warning for the Problems panel (HF-12):
+Results affected, Warning and Note. A perigee below the surface is now
+"Results affected" (`engine.findings.NOT_FLYABLE_RULES`), and so is a
+re-entry of a run (`RESULTS_AFFECTED_RULES`). Two GUI tests named the
+level of one of these, and two counted warnings; they now name or
+count the new levels. Their other assertions do not change.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `test_value_sheets.py::test_the_editor_has_no_footer_and_problems_lists_its_warnings` | severity "Warning" | severity "Results affected" | HF-12: the level of `orbit.perigee_below_surface` |
+| `test_value_sheets.py::test_a_run_warning_lives_in_problems_not_on_the_plots_page` | severity "Warning" | severity "Results affected" | HF-12: the level of `run.reentry_stopped` |
+| `test_panels.py::test_an_edit_that_makes_the_scenario_invalid_opens_the_problems_panel` | template 22's one warning: the count says "1 warning" | the panel lists it as a "Note" and the count says "No problems" | HF-12: the count leaves notes out; the panel still does not open for it |
+| `test_home_palette_run.py::test_problems_list_the_warnings_with_an_error_errors_first` | counts the "Warning" rows | counts the rows that are not "Error" | HF-12: `earth_orientation.none` is a "Note" now; every warning must still be listed |
+
+The non-GUI test `tests/test_cli.py::test_validate_prints_the_plausibility_warnings`
+also changed (HF-01 decision (b)): a perigee below the ground is now an
+error of `validate` (exit status 5, the new test
+`test_validate_fails_an_initial_state_that_cannot_be_flown`), so the
+test shows a WARNING with status 0 with a perigee that re-enters within
+an orbit instead.

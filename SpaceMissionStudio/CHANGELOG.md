@@ -10,6 +10,37 @@ fixes bugs.
 
 ## Unreleased
 
+### Changed
+
+- **A run whose results are not valid says so** (audit 2026-12 HF-01).
+  A run that re-entered (at its start, or later) or hit a small body is
+  "Done with problems" in the status chip, the top bar and Run ›
+  History, not a green "done". A banner above every view of the run
+  names the finding. Results › Overview always shows Run length, and
+  "Stopped at 0.00 of 24.00 h" when the run ended early. Run asks **Run
+  anyway?** when an initial perigee is below the surface, a position is
+  inside the Earth or a velocity escapes. `spacemissionstudio run` ends
+  with the new exit status 6 for such a run, and `validate` with exit
+  status 5 for such an initial state.
+- **Three levels of warning** (HF-12): Results affected, Warning and
+  Note. Notes (no or predicted IERS data, a space-weather forecast or
+  prediction) are listed last and are not counted in the status bar.
+- **The stale-results banner shows over every view of a run** (HF-05):
+  Results › Overview, the 3D View, Model Analyses, the Timeline and
+  Reports, and the top bar says when the run shown is older than the
+  scenario.
+
+### Fixed
+
+- **Re-run during a run no longer freezes the window** (UX-01). The
+  banner's Re-run started a second run and the window waited for the
+  first to end; now Run says that a run is going and starts nothing.
+- **The run state is right during a run and after New or Open** (UX-05):
+  the banner hides while a run goes, the top bar says "Run N running",
+  and New or Open clears the chip and the top bar of the run before.
+- **Undo back to the saved state no longer says "Unsaved changes"**
+  (UX-10).
+
 ## 2.25.0 (2026-12-11)
 
 SpaceMissionStudio 2.25.0 completes See the pipeline: you can now see

@@ -700,3 +700,39 @@ class StaleResultsBanner(QFrame):
                                "which now has a problem: fix it in the Scenario Editor, then re-run.")
         self.rerun_button.setEnabled(scenario_valid)
         self.show()
+
+
+class RunProblemsBanner(QFrame):
+    """A persistent notice above the run views while the run shown has a
+    finding that makes its results invalid or partial (audit 2026-12
+    HF-01; ``engine.findings.RESULTS_AFFECTED_RULES``): a re-entry that
+    stopped the run, a position below the surface, an impact. It names the
+    first one and how many more; **Show problems** opens the Problems
+    panel, where each is listed with its rule. Hidden until
+    :meth:`show_problems`; styled by the style sheet's
+    ``QFrame#runProblemsBanner`` rule."""
+
+    problems_requested = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("runProblemsBanner")
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(12, 6, 8, 6)  # [px]
+        self.label = QLabel()
+        self.label.setWordWrap(True)
+        self.label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        layout.addWidget(self.label, 1)
+        self.problems_button = QPushButton("Show problems")
+        self.problems_button.setToolTip("The Problems panel lists each finding with its rule (Ctrl+J)")
+        self.problems_button.clicked.connect(self.problems_requested)
+        layout.addWidget(self.problems_button)
+        self.hide()
+
+    def show_problems(self, run_name: str, problems: list[str]) -> None:
+        """``problems``: the findings that affect the results of
+        ``run_name`` ("Run 4"), the first named."""
+        more = f" (and {len(problems) - 1} more)" if len(problems) > 1 else ""
+        self.label.setText(f"{run_name or 'This run'} is done with problems, its results are affected: "
+                           f"{problems[0]}{more}. Read these results with that in mind.")
+        self.show()

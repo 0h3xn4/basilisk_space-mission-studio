@@ -88,6 +88,12 @@ EXIT_INTERNAL_ERROR = 4
 # not shown met): ICD-02. In 1.3.1 and earlier these
 # returned 2, the status of a missing component or a usage error (audit 3.2).
 EXIT_CHECK_FAILED = 5
+# The run ran to its end or stopped early, but a finding makes its results
+# invalid or partial (engine.findings.RESULTS_AFFECTED_RULES: a re-entry, a
+# small-body impact): ICD-02. In 2.24.0 and earlier such a run exited 0, so
+# a script went on with results that are not those of a flown orbit (audit
+# 2026-12 HF-01).
+EXIT_RESULTS_AFFECTED = 6
 
 
 def cmd_validate(args: argparse.Namespace) -> int:
@@ -95,7 +101,20 @@ def cmd_validate(args: argparse.Namespace) -> int:
     if isinstance(loaded, int):
         return loaded
     scenario, file_record = loaded
-    print(f"OK: {scenario.name!r} -- {len(scenario.spacecraft)} spacecraft, "
+    # The plausibility checks the GUI shows while editing (perigee below
+    # the ground, an unusable TLE, no pass, data that does not cover the
+    # run): warnings, the exit status stays 0 (audit L11). An initial state
+    # that cannot be flown (inside the Earth, below its surface, escaping:
+    # engine.findings.NOT_FLYABLE_RULES) is an error, exit status 5 (audit
+    # 2026-12 HF-01; the run itself still runs it).
+    from .engine import scenario_checks
+    from .engine.findings import explanation_lines, not_flyable
+
+    base_dir = args.scenario.resolve().parent  # resolves a 3D model's relative mesh paths
+    warnings = (scenario_checks.plausibility_warnings(scenario, base_dir=base_dir)
+                + scenario_checks.scenario_warnings(scenario))
+    errors = not_flyable(warnings)
+    print(f"{'CHECK FAILED' if errors else 'OK'}: {scenario.name!r} -- {len(scenario.spacecraft)} spacecraft, "
           f"schema version {scenario.schema_version}, epoch {scenario.epoch_utc}")
     configuration = scenario.configuration
     if configuration is not None:
@@ -119,21 +138,12 @@ def cmd_validate(args: argparse.Namespace) -> int:
     if blocks:
         print(f"NOTE: {len(blocks)} script_block(s) ({', '.join(path for path, _ in blocks)}) run unrestricted "
               "Python; 'run' and 'monte-carlo' need --allow-scripts to run them")
-    # The plausibility checks the GUI shows while editing (perigee below
-    # the ground, an unusable TLE, no pass, data that does not cover the
-    # run): warnings only, the exit status stays 0 (audit L11).
-    from .engine import scenario_checks
-
-    base_dir = args.scenario.resolve().parent  # resolves a 3D model's relative mesh paths
-    from .engine.findings import explanation_lines
-
-    for warning in (scenario_checks.plausibility_warnings(scenario, base_dir=base_dir)
-                    + scenario_checks.scenario_warnings(scenario)):
-        print(f"WARNING: {warning}")
+    for warning in warnings:
+        print(f"{'ERROR' if any(warning is e for e in errors) else 'WARNING'}: {warning}")
         if getattr(args, "explain", False):  # the rule behind it (engine.findings)
             for line in explanation_lines(warning):
                 print(f"  {line}")
-    return 0
+    return EXIT_CHECK_FAILED if errors else 0
 
 
 def _run_argument_error(scenario, args: argparse.Namespace):
@@ -350,9 +360,15 @@ def cmd_run(args: argparse.Namespace) -> int:
     if any(sc.constant_thrust is not None for sc in scenario.spacecraft):
         print("Constant-thrust summary:")
         _print_constant_thrust_summary(scenario, result)
-    if args.save:
-        return _save_to_run_store(args.store, scenario, result)
-    return 0
+    status = _save_to_run_store(args.store, scenario, result) if args.save else 0
+    from .engine.findings import results_affected
+
+    affected = results_affected(result.warnings)
+    if affected and status == 0:
+        print(f"RESULTS AFFECTED: {affected[0]}" + (f" (and {len(affected) - 1} more)" if len(affected) > 1 else "")
+              + f"; exit status {EXIT_RESULTS_AFFECTED}", file=sys.stderr)
+        return EXIT_RESULTS_AFFECTED
+    return status
 
 
 def cmd_pipeline(args: argparse.Namespace) -> int:
