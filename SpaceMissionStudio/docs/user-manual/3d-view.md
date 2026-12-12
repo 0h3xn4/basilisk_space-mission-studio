@@ -127,9 +127,9 @@ its results.
 
 - A spacecraft without an attitude in the run (a translation-only run)
   is drawn aligned with the inertial axes. The note tells so.
-- The Earth turns as in the run's Earth-fixed frame (ITRF93 with the
-  Earth orientation files, IAU_EARTH without them), computed with ERFA,
-  and the Sun is ERFA's. The globe turns about the J2000 pole, about
+- The Earth turns as in the run's Earth-fixed frame, computed with
+  ERFA: ITRF93 with the Earth orientation files, IAU_EARTH without them.
+  The Sun is ERFA's. The globe turns about the J2000 pole, about
   0.17° from the Earth's pole in 2030; the ground track, the map and the
   stations' line of sight use the full rotation. The Moon comes from the
   low-precision formula of the Astronomical Almanac. The view shows

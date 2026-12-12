@@ -899,8 +899,8 @@ The quickest way to a mission of your own is a starter template (22 or
 10. For an Earth-observation orbit, press **Compute Sun-sync
     inclination for this altitude**.
 11. Press **Compute RAAN for LTAN...**. 10:30 is the usual local time.
-    The local time is mean solar time (the mean Sun, as LTAN is usually
-    given), and the RAAN that it sets is in EME2000.
+    The local time is mean solar time, as LTAN is usually given. The
+    RAAN that it sets is in EME2000.
 12. If you have the TLE of a real satellite, choose the TLE orbit type
     and paste it.
 13. Set the **Dry mass**.
@@ -2542,12 +2542,13 @@ used), and the form tells why.
 **The frame of the elements.** The classical elements and the
 Cartesian state are in EME2000 (SPICE J2000): Earth's mean equator and
 equinox of J2000, centred on the central body. This is so for every
-central body. Around Mars, the Moon or Eros, the inclination is not
-measured from the body's own equator: Mars' pole is 37° from Earth's,
-so an inclination of 90° and a RAAN of 0° around Mars is 66° from
-Mars' equator, not polar. For an orbit over the body's poles, turn the
-plane to the body's pole by hand, as template 31 does for Eros (RAAN
-11.35°). The `orbit_elements` result series use the same frame.
+central body, and for the `orbit_elements` result series.
+
+Around Mars, the Moon or Eros, the inclination is not measured from the
+body's own equator. Mars' pole is 37° from Earth's. Thus an orbit around
+Mars with an inclination of 90° and a RAAN of 0° is 66° from Mars'
+equator, not polar. For an orbit over the poles of the body, turn the
+plane to its pole by hand. Template 31 does this for Eros (RAAN 11.35°).
 
 Use the form of the data that you have. When you change the form, the
 app asks first:

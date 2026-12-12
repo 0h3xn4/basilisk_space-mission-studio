@@ -413,10 +413,10 @@ item was checked against Basilisk's own source.
     attitude of each spacecraft is the nearest recorded one: an MRP that
     switches to its shadow set cannot be interpolated.
   * The ground track, the map, the stations and their line of sight use
-    the Earth-fixed frame of the run: ITRF93's rotation from ERFA (IAU
-    2006/2000A, UT1 taken as UTC, no polar motion; within 0.4 km) with
-    the Earth orientation files, IAU_EARTH without them
-    (`operations.geometry.earth_dcm`; audit 2026-12 SIM-12). Before, the
+    the Earth-fixed frame of the run (`operations.geometry.earth_dcm`;
+    audit 2026-12 SIM-12). With the Earth orientation files, it is
+    ITRF93's rotation from ERFA (IAU 2006/2000A, UT1 taken as UTC, no
+    polar motion; within 0.4 km). Without them, it is IAU_EARTH. Before, the
     Earth turned by the Earth rotation angle about J2000's pole: up to
     21 km off in 2030.
   * The globe itself turns about J2000's pole by the same frame's angle;
