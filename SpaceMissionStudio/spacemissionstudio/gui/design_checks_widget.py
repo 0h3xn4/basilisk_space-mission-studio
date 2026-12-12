@@ -45,6 +45,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import analysis_traces, export_log
+from .background_threads import start_detached
 from .data_table import DataTable, Row
 from .theme import set_role
 from .value_sheet import NoteList, ValueSheet
@@ -251,12 +252,12 @@ class DesignChecksWidget(QWidget):
             return
         self.status_label.setText(f"Checking {sc.name}...")
         self._checked_key, self._checked_scenario = scenario_key(self._scenario), self._scenario
-        self._worker = _Worker(sc, self._base_dir, self)
+        self._worker = _Worker(sc, self._base_dir)  # no parent (K-44, background_threads.start_detached)
         self._worker.finished_ok.connect(self._show)
         self._worker.failed.connect(self._show_error)
         self._worker.finished.connect(self._worker_done)
         self._update_enabled()
-        self._worker.start()
+        start_detached(self._worker)
 
     def wait_for_worker(self, timeout_ms: int = 60000) -> None:
         if self._worker is not None:

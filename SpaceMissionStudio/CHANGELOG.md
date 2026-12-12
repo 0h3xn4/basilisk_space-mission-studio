@@ -52,6 +52,35 @@ fixes bugs.
   and New or Open clears the chip and the top bar of the run before.
 - **Undo back to the saved state no longer says "Unsaved changes"**
   (UX-10).
+- **Closing a page or the window while it works no longer risks ending
+  the app** (SRelD K-44, audit 2026-12 CQ-01). Results › Overview, End
+  of Life (lifetime and re-entry), Design Checks, Budgets, Plan and
+  File › Export or Import Project had the fault already fixed in Run ›
+  Thermal: their worker threads were Qt children of the page, so a page
+  deleted while one ran stopped the process ("QThread: Destroyed while
+  thread is still running"). Their workers now run to their end on
+  their own, and a result that comes after the page is gone is dropped.
+- **A test-process crash during the theme restore is found and fixed,
+  for developers** (SRelD K-44, audit 2026-12 CQ-01). The test fixtures
+  that put the app's style sheet back set it straight over the theme's,
+  and Qt then read widgets that were already deleted. They now clear the
+  sheet first, as the app always did (`theme.set_app_style_sheet`). No
+  app behaviour changes.
+
+### Security
+
+- **Adding cases to a Monte Carlo batch no longer loads the batch's
+  pickle files** (audit 2026-12 BLD-01). `monte-carlo --add-cases`
+  loaded the `run<N>.data` and message files of the batch folder. These
+  are pickle files, and a batch folder from someone else could run code
+  with your rights. Now the batch's cases come from its pickle-free
+  summary, and only the files of the new cases are read. A batch without
+  a summary that holds its cases (such as a batch from an older version)
+  is refused with status 1. If the added cases cannot be read or moved
+  into the batch, the batch stays as it was. The added cases' message
+  files go beside the batch's, as `<name>.added-<first case>.data`, and
+  `archive.provenance.json` lists them. Security analysis S-04 and the
+  manual say which files of a batch are safe to receive.
 
 ## 2.25.0 (2026-12-11)
 

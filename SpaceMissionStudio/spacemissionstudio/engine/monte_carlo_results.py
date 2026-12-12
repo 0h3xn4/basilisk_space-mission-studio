@@ -240,10 +240,14 @@ def has_summary(folder: str | Path) -> bool:
 # data (engine.monte_carlo's outcomes: spacemissionstudio_outcomes.data and
 # spacemissionstudio_outcome_units.data; its data files:
 # spacemissionstudio_data_files.data; the burn errors a batch with them
-# drew, decision MC-44: spacemissionstudio_burn_errors.data).
+# drew, decision MC-44: spacemissionstudio_burn_errors.data). Cases added
+# to a batch keep their own message files beside these, named
+# <stem>.added-<first case>.data (engine.monte_carlo.add_cases, audit
+# 2026-12 BLD-01).
 BATCH_FILE_PATTERNS = ("MonteCarlo.data", "archive.provenance.json", SUMMARY_JSON, SUMMARY_NPZ,
                        "run*.data", "run*.json", "*.scState.*.data", "spacemissionstudio_outcome*.data",
-                       "spacemissionstudio_data_files.data", "spacemissionstudio_burn_errors.data")
+                       "spacemissionstudio_data_files.data", "spacemissionstudio_burn_errors.data",
+                       "*.added-*.data")
 
 
 def batch_files(folder: str | Path) -> list[Path]:
@@ -405,7 +409,9 @@ def case_data_files(folder: str | Path, case: int) -> dict | None:
     """The data files ``case`` of the batch in ``folder`` used, by kind (the
     summary's ``data_files``), or None when the summary does not record
     them: a batch made before decision MC-19, a case that did not succeed,
-    or no summary that can be read. Reads only the JSON file."""
+    a case added to a batch whose summary did not record them (an empty
+    row, :func:`engine.monte_carlo.add_cases`), or no summary that can be
+    read. Reads only the JSON file."""
     try:
         meta = json.loads((Path(folder) / SUMMARY_JSON).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -419,7 +425,7 @@ def case_data_files(folder: str | Path, case: int) -> dict | None:
         index = [int(run) for run in runs].index(int(case))
     except (TypeError, ValueError):
         return None
-    return {str(kind): dict(record) for kind, record in data_files[index].items()}
+    return {str(kind): dict(record) for kind, record in data_files[index].items()} or None
 
 
 def stride_for(samples: int) -> int:

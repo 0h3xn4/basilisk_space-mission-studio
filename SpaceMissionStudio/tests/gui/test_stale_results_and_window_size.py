@@ -126,7 +126,8 @@ def app_theme(qapp):
     apply_theme(qapp)
     yield
     style, font, palette, sheet = saved
-    qapp.setStyleSheet(sheet)
+    from spacemissionstudio.gui.theme import set_app_style_sheet  # never one sheet straight over another (K-44)
+    set_app_style_sheet(qapp, sheet)
     qapp.setStyle(style)
     qapp.setFont(font)
     qapp.setPalette(palette)

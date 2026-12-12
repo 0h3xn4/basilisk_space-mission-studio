@@ -287,7 +287,7 @@ def reported(monkeypatch):
 def restored_theme(qapp):
     """The application's font, palette and style sheet as before the test,
     and the light tokens selected again, for a test that applies a theme."""
-    from spacemissionstudio.gui.theme import state
+    from spacemissionstudio.gui.theme import set_app_style_sheet, state
 
     from PySide6.QtCore import QCoreApplication, QEvent
 
@@ -301,7 +301,12 @@ def restored_theme(qapp):
     # test shard 2 on 2026-12-09).
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     state.select("light")
-    qapp.setStyleSheet(saved[2])
+    # Not qapp.setStyleSheet(saved[2]): when an earlier test left a sheet
+    # set, Qt re-polished every object in its style-rule cache, which still
+    # held the widgets just deleted above, and the process crashed in
+    # QWidget::style() (K-44, audit CQ-01: test_theme.py's style-sheet test
+    # on Linux, test_json_view.py on Windows; decision K44-12).
+    set_app_style_sheet(qapp, saved[2])
     qapp.setPalette(saved[1])
     qapp.setFont(saved[0])
 
@@ -322,7 +327,8 @@ def app_look(qapp):
     yield qapp
     style, font, palette, sheet = saved
     state.select("light")
-    qapp.setStyleSheet(sheet)
+    from spacemissionstudio.gui.theme import set_app_style_sheet  # never one sheet straight over another (K-44)
+    set_app_style_sheet(qapp, sheet)
     qapp.setStyle(style)
     qapp.setFont(font)
     qapp.setPalette(palette)

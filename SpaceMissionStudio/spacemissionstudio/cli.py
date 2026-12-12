@@ -749,10 +749,11 @@ def _monte_carlo_add_cases(args: argparse.Namespace, scenario, file_record: dict
     """``monte-carlo SCENARIO --add-cases M``: run M more cases of the batch
     in ``--archive-dir`` (Monte Carlo plan C3, decision MC-49) and print the
     bigger batch as after a batch. 1 when the folder holds no batch of this
-    scenario as it is; 3 when the cases cannot run or be written, or runs
-    failed; 5 as after a batch."""
+    scenario as it is, or no summary that holds its cases (``AddCasesRefused``);
+    3 when the cases cannot run, be read or be written, or runs failed; 5 as
+    after a batch."""
     try:
-        from .engine.monte_carlo import MonteCarloError, add_cases, batch_case_count
+        from .engine.monte_carlo import AddCasesRefused, MonteCarloError, add_cases, batch_case_count
     except ImportError as exc:
         print(f"ERROR: Basilisk is not installed/built ({exc}) -- see SpaceMissionStudio/README.md", file=sys.stderr)
         return 2
@@ -767,9 +768,8 @@ def _monte_carlo_add_cases(args: argparse.Namespace, scenario, file_record: dict
         failures = add_cases(scenario, args.archive_dir, args.add_cases, allow_scripts=args.allow_scripts,
                              scenario_file=file_record, thread_count=args.processes)
     except MonteCarloError as exc:
-        refused = "another scenario" in str(exc) or "at most" in str(exc)
         print(f"ERROR: Monte Carlo cases not added: {exc}", file=sys.stderr)
-        return 1 if refused else 3
+        return 1 if isinstance(exc, AddCasesRefused) else 3
     from .engine import monte_carlo_results
 
     not_shown = []

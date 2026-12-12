@@ -34,6 +34,7 @@ from PySide6.QtWidgets import QCheckBox, QFileDialog, QGroupBox, QHBoxLayout, QL
 
 from . import analysis_traces, export_log, trace_affordance
 from .analysis_staleness import NOT_CURRENT, StaleAnalysisBanner, scenario_key
+from .background_threads import start_detached
 from .data_table import DataTable, Row
 from .theme import set_role
 from .value_sheet import NoteList, ValueSheet
@@ -177,12 +178,12 @@ class ReentrySection(QGroupBox):
         self._computed_key = scenario_key(self._scenario)
         self._computed_scenario = self._scenario
         self.result_sheet.set_rows([])
-        self._worker = _Worker(self._scenario, sc, self._base_dir, density, self)
+        self._worker = _Worker(self._scenario, sc, self._base_dir, density)  # no parent (K-44)
         self._worker.finished_ok.connect(self._show)
-        self._worker.failed.connect(lambda message: self.result_label.setText(f"Could not estimate: {message}"))
+        self._worker.failed.connect(self._show_error)
         self._worker.finished.connect(self._worker_done)
         self._update_enabled()
-        self._worker.start()
+        start_detached(self._worker)
 
     def wait_for_worker(self, timeout_ms: int = 60000) -> None:
         if self._worker is not None:
@@ -191,6 +192,9 @@ class ReentrySection(QGroupBox):
     def _worker_done(self) -> None:
         self._worker = None
         self._update_enabled()
+
+    def _show_error(self, message: str) -> None:
+        self.result_label.setText(f"Could not estimate: {message}")
 
     def _show(self, estimate) -> None:
         self.estimate = estimate
