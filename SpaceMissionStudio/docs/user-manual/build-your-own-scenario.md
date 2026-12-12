@@ -22,6 +22,9 @@ from an empty scenario.
 2. Type a **Name** and set the **Epoch (UTC)**.
    The epoch sets the positions of the Sun and the Moon. It also sets the
    density of the upper atmosphere and the times of the ground passes.
+   If you type a time with a UTC offset (`2030-01-01T08:30:00+02:00`), the
+   field changes it to the same time in UTC (`2030-01-01T06:30:00Z`) when
+   you leave it, and the line below it says what you typed.
 3. Keep **Simulation mode** at **Orbit only** for now.
 4. Click **Environment** in the scenario tree. For a satellite around the
    Earth:

@@ -77,6 +77,45 @@ def svg_with_provenance(svg: str, lines: Sequence[str], record: dict) -> str:
     return svg[:end + 1] + metadata + svg[end + 1:]
 
 
+def footer_lines(record: dict, scenario_name: str = "", run_name: str = "") -> list[str]:
+    """The visible footer of an exported plot image (audit 2026-12 HF-11):
+    the provenance a pasted copy keeps, where the PNG text chunk and the SVG
+    ``<metadata>`` are lost. Two short lines from a run's provenance
+    ``record`` (``RunProvenance.to_dict``): the scenario and its file, the
+    run and when it ran (UTC), the tool and Basilisk versions and the first
+    8 characters of the scenario's SHA-256. What the record does not hold
+    is left out."""
+    first = []
+    scenario_file = str(record.get("scenario_file") or "")
+    if scenario_name or scenario_file:
+        first.append(f"{scenario_name} ({scenario_file})" if scenario_name and scenario_file
+                     else scenario_name or scenario_file)
+    started = _utc_minutes(str(record.get("run_started_utc") or ""))
+    if run_name:
+        first.append(f"{run_name} ({started})" if started else run_name)
+    elif started:
+        first.append(f"run {started}")
+    second = []
+    if record.get("spacemissionstudio_version"):
+        second.append(f"SpaceMissionStudio {record['spacemissionstudio_version']}")
+    if record.get("basilisk_version"):
+        second.append(f"Basilisk {record['basilisk_version']}")
+    if record.get("scenario_sha256"):
+        second.append(f"scenario {str(record['scenario_sha256'])[:8]}")
+    return [" · ".join(part) for part in (first, second) if part]
+
+
+def _utc_minutes(timestamp: str) -> str:
+    """"2030-01-01T06:31:02+00:00" -> "2030-01-01 06:31 UTC" ("" if it does not parse)."""
+    try:
+        moment = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    if moment.tzinfo is not None:
+        moment = moment.astimezone(UTC)
+    return moment.strftime("%Y-%m-%d %H:%M UTC")
+
+
 def scenario_sha256(scenario) -> str:
     """SHA-256 of the scenario as it is run (its canonical JSON); the same
     hash the run provenance records."""

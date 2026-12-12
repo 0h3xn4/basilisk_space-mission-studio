@@ -157,6 +157,7 @@ def configure_logging(log_dir: Path | None = None, console_level: int = logging.
         logging.getLogger("spacemissionstudio.uncaught").critical(
             "Uncaught exception", exc_info=(exc_type, exc_value, exc_traceback)
         )
+        _tell_uncaught_listeners(exc_type, exc_value, exc_traceback)
 
     sys.excepthook = _log_uncaught_exception
 
@@ -170,6 +171,35 @@ def configure_logging(log_dir: Path | None = None, console_level: int = logging.
     logging.getLogger(__name__).info("Logging to %s", log_file)
     _log_file_path = log_file
     return log_file
+
+
+# Called after an uncaught exception is logged, with (type, value, traceback):
+# the GUI says it in the window (audit 2026-12 UX-03: the error was only
+# logged, so a dead button looked like a button that did nothing).
+_uncaught_listeners: list = []
+
+
+def add_uncaught_listener(listener) -> None:
+    """Call ``listener(exc_type, exc_value, exc_traceback)`` after each
+    uncaught exception is logged (once, however often it is added)."""
+    if listener not in _uncaught_listeners:
+        _uncaught_listeners.append(listener)
+
+
+def remove_uncaught_listener(listener) -> None:
+    if listener in _uncaught_listeners:
+        _uncaught_listeners.remove(listener)
+
+
+def _tell_uncaught_listeners(exc_type, exc_value, exc_traceback) -> None:
+    """Each listener in turn; one that fails is logged and the others still
+    hear of it (a broken listener must not hide the error)."""
+    for listener in list(_uncaught_listeners):
+        try:
+            listener(exc_type, exc_value, exc_traceback)
+        except Exception:  # noqa: BLE001 -- the hook must never raise
+            logging.getLogger("spacemissionstudio.uncaught").warning("An uncaught-error listener failed",
+                                                                     exc_info=True)
 
 
 KEEP_LOG_FILES = 100  # [-] newest log files kept in the log folder
