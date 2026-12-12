@@ -814,6 +814,13 @@ that value. It does not cut it to the range. The field shows the nearest
 value that it accepts and is marked, and **Problems** tells which value
 the scenario keeps.
 
+An inclination outside 0 to 180 deg also has its own warning
+(`orbit.inclination_range`), in **Problems** and in
+`spacemissionstudio validate`. The run flies the equivalent orbit: 200
+deg is 160 deg with the node and the periapsis turned by 180 deg, and
+-10 deg is 10 deg. So the results show another inclination than the
+file.
+
 When you change the field, it replaces the value.
 The app checks the fields of a spacecraft when you first open its page.
 
@@ -2484,11 +2491,36 @@ condition stops"). **Overview** shows the same.
   relative error of 1e-10. The run's provenance records this value. A
   project configuration can change it
   (`dynamics.integrator_relative_tolerance`).
-* Euler and RK2 use fixed steps.
+* Euler and RK2 use fixed steps. They are much less accurate for an
+  orbit (see below).
 
-Keep the dynamics step at 60 s or less. Above 60 s, the orbit loses
-accuracy with each integrator, and Explain says so. In a test of one
-day, the orbit was 11 m wrong at 300 s and 8.6 km wrong at 1800 s.
+With rkf78 (the default), keep the dynamics step at 60 s or less. Above
+60 s the orbit loses accuracy, and **Problems** says so. In a test of
+one day in a 7000 km orbit, the orbit was 2 cm wrong at 60 s, 11 m at
+300 s and 8.6 km at 1800 s. rkf45 was 3.8 m wrong at 60 s and 2 cm at
+10 s.
+
+RK2 and Euler need a far shorter step. In the same test, RK2 was 130 km
+wrong at 10 s (the default step), 1 km at 1 s and 0.9 m at 0.03 s. Euler
+was thousands of kilometres wrong even at 0.1 s. The check of the
+orbital energy after the run does not find the error of RK2. So
+**Problems** warns about RK2 above 0.03 s (`checks.long_step_rk2_s`)
+and about Euler at every step, and the same note shows under
+**Integrator**. Use rkf78 for an orbit.
+
+**Record every [s]** records on dynamics steps only. An interval that
+is not a whole number of steps is rounded up to the next one: 45 s at a
+30 s step records every 60 s. **Problems** and a note under the field
+say so. The provenance of the run gives both values
+(`record_interval_s` and `effective_record_interval_s`).
+
+**The epoch and the ephemeris.** The positions of the Sun, the Moon and
+the planets come from the planetary ephemeris DE430. A run with any of
+them as third bodies must stay from 1550-01-01 to 2650-01-24. Outside
+these dates the app does not load the scenario: SPICE would stop the
+whole app. A Mission Sequence that runs past the Duration stops with an
+error at the same date. A run with the central body alone can have any
+epoch.
 
 **Random seed** (default 0): the noise of each sensor, the navigation
 error and the random faults each use their own seed. The app derives

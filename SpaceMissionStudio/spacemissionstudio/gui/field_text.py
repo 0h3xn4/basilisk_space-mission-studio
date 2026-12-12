@@ -170,6 +170,7 @@ PARAMETER_LABELS = {
     "checks.many_samples": "Samples per series, maximum",
     "checks.coarse_recording_factor": "Coarse recording factor",
     "checks.long_step_s": "Long dynamics step",
+    "checks.long_step_rk2_s": "Long rk2 dynamics step",
     "checks.late_first_pass_fraction": "Late first pass fraction",
     "checks.css_facing_min_cosine": "Sun sensor facing cosine, minimum",
     "explain.sso_tolerance_deg": "Sun-synchronous tolerance",

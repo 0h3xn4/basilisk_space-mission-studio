@@ -3642,3 +3642,11 @@ error of `validate` (exit status 5, the new test
 `test_validate_fails_an_initial_state_that_cannot_be_flown`), so the
 test shows a WARNING with status 0 with a perigee that re-enters within
 an orbit instead.
+
+## Audit 2026-12, fix thread F6: validation and integrator accuracy (2026-12-12)
+
+Added (no existing test changed): `tests/test_validation_integrators.py`
+(SIM-01, SIM-02, SIM-10, SIM-11; 18 of its 28 cases fail on develop
+before the fix), two tests in `tests/gui/test_propagation_setup_dialog.py`
+(the notes under Integrator and Record every), and the case
+`checks.long_step_rk2_s` in `tests/test_config.py::_CHECK_CASES`.

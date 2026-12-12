@@ -29,7 +29,14 @@ dynamics step (`sim_settings.dynamics_task_rate_s`). The integrators are
 Basilisk's:
 
 - **Euler (`euler`) and RK2 (`rk2`)** take one fixed step per dynamics
-  step.
+  step. They are far less accurate for an orbit. In the test below (one
+  day, 7000 km, against Kepler), RK2 was 130 km off at the default 10 s
+  step, 1.05 km at 1 s, 10 m at 0.1 s and 0.9 m at 0.03 s; Euler was
+  8 900 km off even at 0.1 s (audit SIM-01). The run's energy check
+  (`conservation_tolerance`, 1 %) catches Euler but not RK2. So the
+  pre-run checks flag RK2 above `checks.long_step_rk2_s` (0.03 s,
+  `step.low_order`) and Euler at every step (`step.euler`)
+  ([Pre-run checks](pre-run-checks.md)).
 - **RKF45 (`rkf45`) and RKF78 (`rkf78`, the default)** are adaptive. They
   split a dynamics step until the estimated error of every state is
   within
@@ -46,7 +53,8 @@ Basilisk's:
   unsplit. With it, a one-day two-body run at a 300 s step was 384 m off
   Kepler's solution. At 1e-10 it is 11 m off (audit E3).
 - Above a 60 s step, the remaining error comes from what the run refreshes
-  only once per step. Thus Explain and `validate` give a warning there.
+  only once per step. Thus Explain and `validate` give a warning there
+  (for RKF45 and RKF78; RKF45 was 3.8 m off at 60 s and 2 cm at 10 s).
 - Steps of 30 s or less, which every template uses, met the Basilisk
   default in one step already. Thus 28 of the 31 templates of 2.0.0 gave
   the same results to the last digit with the new tolerance.
@@ -57,6 +65,12 @@ Basilisk's:
 
 The run's `provenance.json` records the tolerances that it used
 (`integrator_relative_tolerance`, `integrator_absolute_tolerance`).
+
+**Recording.** Results are recorded on dynamics steps only, so
+`sim_settings.record_interval_s` is rounded up to the next whole number
+of steps: 45 s at a 30 s step records every 60 s (audit SIM-10). The
+pre-run checks say so (`recording.rounded`), and `provenance.json`
+records both values (`record_interval_s`, `effective_record_interval_s`).
 
 ## Re-entry
 

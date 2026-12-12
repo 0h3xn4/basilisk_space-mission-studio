@@ -30,6 +30,25 @@ fixes bugs.
   Reports, and the top bar says when the run shown is older than the
   scenario.
 
+- **RK2 and Euler are flagged** (audit 2026-12 SIM-01). They stay in the
+  Integrator list, but Problems, `validate` and a note under Integrator
+  now warn: rk2 above a 0.03 s step (new parameter
+  `checks.long_step_rk2_s`; a one-day LEO orbit was 130 km off at the
+  default 10 s step) and euler at every step. The manual no longer says
+  that 60 s is safe with every integrator.
+- **A scenario with third bodies must stay inside the planetary
+  ephemeris** (SIM-02): an epoch and Duration outside 1550-01-01 to
+  2650-01-24 is refused at validation (rule `schema.ephemeris_span`), and
+  a Mission Sequence that runs past it stops with an error. Before, SPICE
+  ended the whole process, the window with it. A run with the central
+  body alone keeps any epoch.
+- **An inclination outside 0 to 180 deg is warned about** (SIM-11, rule
+  `orbit.inclination_range`); the file still loads.
+- **'Record every' that is not a whole number of steps is warned about**
+  (SIM-10, rule `recording.rounded`), with the interval used, in
+  Problems and under the field. The run's provenance adds
+  `record_interval_s` and `effective_record_interval_s`.
+
 ### Fixed
 
 - **Re-run during a run no longer freezes the window** (UX-01). The
