@@ -144,7 +144,8 @@ def test_a_link_to_a_how_to_guide_opens_the_installed_pdf_and_names_the_chapter(
 
 def test_without_installed_pdfs_the_note_names_the_pdf_and_the_source(qtbot, monkeypatch, no_viewer):
     """In a wheel or a source checkout no PDF is installed: the note names
-    the PDF edition and its chapter, and the page in the source tree."""
+    the PDF edition and its chapter, and no file of the source tree
+    (UI-43: an installed app does not have them)."""
     from spacemissionstudio import pdf_documents
     from spacemissionstudio.gui.help_dialog import ManualDialog
 
@@ -156,7 +157,7 @@ def test_without_installed_pdfs_the_note_names_the_pdf_and_the_source(qtbot, mon
     assert not no_viewer
     assert "SMS-UM.pdf" in note and "Annex B, Troubleshooting" in note, note
     assert "section “The Results plot stays blank”" in note
-    assert "docs/troubleshooting.md" in note
+    assert "docs/" not in note and ".md" not in note
 
 
 def test_a_page_before_chapter_1_is_named_as_such():

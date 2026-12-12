@@ -11085,7 +11085,8 @@ section, and open the PDF; a test that every link of the help resolves
   link opens the PDF with the system's viewer, and the note under the
   page names the document, the chapter or annex and the section. Without
   installed PDFs (a wheel, a source checkout) the note names the same
-  place and the page's file in the source folder. **Why:** a named
+  place and says which installers carry the PDFs; it names no file of
+  the source tree (UI-43). **Why:** a named
   destination in a file URL is dropped by the Windows shell and by
   `xdg-open`, and a page number changes with each rebuild of the PDFs;
   the chapter and section titles are in the PDF's bookmarks and

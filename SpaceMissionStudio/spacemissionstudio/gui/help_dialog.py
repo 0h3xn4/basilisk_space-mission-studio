@@ -84,6 +84,7 @@ HELP_DIR = Path(__file__).resolve().parent.parent / "help"
 MANUAL = HELP_DIR / "USER_MANUAL.md"
 MODELS = HELP_DIR / "models"  # the copy of docs/models/
 PAGE_MAP = HELP_DIR / "page_map.json"  # where the pages that are not bundled are in the PDF editions
+_MODELS_SOURCE = posixpath.join("docs", MODELS.name)  # where the model pages live in the repository (never shown)
 
 _HEADING = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
 _FENCE = re.compile(r"^[ \t]{0,3}(```|~~~)")
@@ -112,7 +113,7 @@ def source_of(page: Path) -> str | None:
     if page == MANUAL.resolve():
         return MANUAL.name
     if page.parent == MODELS.resolve():
-        return f"docs/models/{page.name}"
+        return posixpath.join(_MODELS_SOURCE, page.name)
     return None
 
 
@@ -122,7 +123,7 @@ def bundled_copy(source: str) -> Path | None:
     if source == MANUAL.name:
         return MANUAL
     folder, _, name = source.rpartition("/")
-    if folder == "docs/models" and (MODELS / name).is_file():
+    if folder == _MODELS_SOURCE and (MODELS / name).is_file():
         return MODELS / name
     return None
 
@@ -1026,8 +1027,7 @@ class ManualDialog(QDialog):
                            f"Help › PDF Documents opens the folder of the PDFs: {folder}")
         else:
             self._set_note(f"This page is not part of the help in the app. Read {target.place()}. This "
-                           f"installation has no PDF documents (the .deb and the Windows setup install them); "
-                           f"in the source folder the page is {target.source}.")
+                           f"installation has no PDF documents: the .deb and the Windows setup install them.")
 
     def _set_note(self, text: str) -> None:
         self.link_note.setText(text)
