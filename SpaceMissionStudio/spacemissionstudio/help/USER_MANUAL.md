@@ -817,6 +817,18 @@ the scenario keeps.
 When you change the field, it replaces the value.
 The app checks the fields of a spacecraft when you first open its page.
 
+A value that you type outside the range of its field is kept as you
+typed it. An example is an inclination of 197.59 deg, where the field
+goes to 180 deg. The field shows 197.59, is marked as an error and says
+the range, and **Problems** lists it. The scenario cannot run until you
+type a value in the range.
+
+Type numbers with a point as the decimal sign (`6928.5`). A comma is
+also a decimal sign (`6928,5`), except when it can also be a thousands
+separator: `6,928` can be 6928 or 6.928. The app does not read such a
+value. The field shows what you typed, keeps its value from before, and
+says the two readings. Type `6928` or `6.928`.
+
 ### The scenario tree
 
 The **Scenario** area holds the scenario tree at the left, and the
@@ -3431,6 +3443,14 @@ The options:
   low the perigee goes.
 - **Drag coefficient** is 2.2 by default, the end-of-life value of ESA
   AD10. The templates fly at 3.0, its operations value.
+
+When you change the scenario after an estimate, the page does not show
+the estimate as current. A bar above it says that it was computed for an
+earlier version of the scenario, the two rules show **not current**, and
+**Export JSON...** is off. Press **Estimate lifetime** on the bar to
+compute it again. When you undo back to the scenario of the estimate,
+the bar goes. The re-entry casualty estimate below, **Design Checks** and
+the propellant budget do the same.
 
 **Show calculation** opens how the app computed the lifetime in the
 **Trace** panel. It gives the orbit, the mass, the ballistic

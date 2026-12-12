@@ -294,6 +294,32 @@ changes. The scenario file stays at schema version 9, so 2.24.0 and
 - **The PDF editions match this release.** Between releases, the
   Markdown files are the current text.
 
+### Fixed
+
+- **An analysis is no longer shown as current after the design changed**
+  (audit 2026-12, HF-02). End of Life, its re-entry casualty estimate,
+  Design Checks and the propellant budget compute when you ask and kept
+  their result after the scenario changed: a lowered orbit still showed
+  "5-year rule: not met, 25-year guideline: met". These pages now show
+  a bar "Computed for an earlier version of the scenario" with the button
+  that computes again, the rules read "not current", and Export, Save or
+  Copy is off until the result is current. Undo back to the scenario it
+  was computed for, and the bar goes. Design Checks, the re-entry
+  estimate and the copied budget now record the scenario that they were
+  computed for in their provenance, not the one in the editor.
+- **A typed number is no longer stored as another number** (HF-03).
+  197.59 typed into the inclination (0 to 180 deg) was stored as 19.0,
+  with no mark. The field now keeps and shows the typed value, marks it
+  with its range, and **Problems** lists it as an error, so the scenario
+  does not run until you correct it.
+- **"6,928" is no longer read as 6.928** (HF-04, decision of the owner).
+  A comma between one to three digits and exactly three more can be a
+  thousands separator or a decimal comma. The number fields now do not
+  read such a value: they show it, keep the value from before and name
+  both readings. Other commas stay decimal signs. The robustness fields
+  of the Plan page and the SIL run dialog now read a point on every
+  system, as all other fields do (HF-O4).
+
 ## 2.24.0 (2026-12-09)
 
 SpaceMissionStudio 2.24.0 lays the engine base for the next step of the

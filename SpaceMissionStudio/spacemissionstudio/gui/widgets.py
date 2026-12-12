@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import inspect
 import math
+import re
 import weakref
 from decimal import Decimal
 
@@ -131,6 +132,11 @@ _STORAGE_DECIMALS = 40
 # Text that is a valid PREFIX of a number while the user is still typing.
 _PARTIAL_NUMBERS = {"", "-", "+", ".", "-.", "+."}
 
+# A comma between one to three digits (not a lone 0) and exactly three
+# more: "6,928" is 6928 with an English thousands separator and 6.928 with
+# a German decimal comma, a factor of 1000 apart (audit 2026-12, HF-04).
+_AMBIGUOUS_COMMA = re.compile(r"[+-]?[1-9][0-9]{0,2},[0-9]{3}")
+
 
 class _IgnoreWheel:
     """The mouse wheel never changes this widget's value (real user
@@ -153,13 +159,34 @@ class _KeepsOutOfRange:
     until the box is changed (typed, stepped) or set again, and
     :meth:`out_of_range_value` says which value it holds. A range set
     later that takes the value shows it. (docs/ux-audit.md: values from a
-    file are never changed silently.)"""
+    file are never changed silently.)
+
+    A typed value is never changed silently either (audit 2026-12, HF-03
+    and HF-04). Qt keeps the last text that was in range, so "197.59" typed
+    into a 0 to 180 field became 19, the last prefix in range. Now a typed
+    number outside the range is kept as typed: the box shows it, holds it
+    and marks the field as an error. A typed "6,928" (6928 or 6.928?) is not
+    read at all: the box shows the text, keeps the value it had before the
+    edit and marks the field as an error. :meth:`typed_problem` gives the
+    message, and :func:`typed_problem_boxes` finds such boxes, so the
+    Scenario Editor lists them in Problems as errors (Run stays off)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._sms_typed = None  # (value held, text shown, message) while the typed text is not taken
+        self._sms_editing = False
+        self._sms_before = None  # the value when the edit started
+        self.valueChanged.connect(self._sms_on_value_changed)
+        self._sms_watching = True
+        self.lineEdit().textEdited.connect(self._sms_on_text_edited)
+        self.editingFinished.connect(self._sms_on_editing_finished)
 
     def setValue(self, value) -> None:  # noqa: N802 -- Qt API name
         kept = None
         if isinstance(value, (int, float)) and math.isfinite(value) and not (
                 self.minimum() <= value <= self.maximum()):
             kept = value
+        self._sms_drop_typed()
         self._sms_setting = True
         try:
             super().setValue(value)
@@ -171,6 +198,9 @@ class _KeepsOutOfRange:
             self._sms_watching = True
 
     def value(self):
+        typed = getattr(self, "_sms_typed", None)
+        if typed is not None:
+            return typed[0]
         kept = getattr(self, "_sms_kept", None)
         return kept if kept is not None else super().value()
 
@@ -178,9 +208,116 @@ class _KeepsOutOfRange:
         """The value this box holds outside its range, or None."""
         return getattr(self, "_sms_kept", None)
 
+    def typed_problem(self) -> str | None:
+        """Why the text typed in this box is not taken as it reads (out of
+        range, or an ambiguous comma), or None."""
+        typed = getattr(self, "_sms_typed", None)
+        return typed[2] if typed is not None else None
+
     def _sms_on_value_changed(self, *_args) -> None:
         if not getattr(self, "_sms_setting", False):
             self._sms_kept = None  # changed in the box: what it shows is the value now
+            self._sms_drop_typed()
+
+    def _sms_drop_typed(self) -> None:
+        if getattr(self, "_sms_typed", None) is not None:
+            from .feedback import clear_field_error
+
+            self._sms_typed = None
+            clear_field_error(self)
+
+    def _sms_typed_text(self) -> str | None:
+        """The text to show in place of a value while a typed problem is waiting."""
+        typed = getattr(self, "_sms_typed", None)
+        return typed[1] if typed is not None else None
+
+    def textFromValue(self, value) -> str:  # noqa: N802 -- Qt override
+        typed = self._sms_typed_text()
+        return typed if typed is not None else super().textFromValue(value)
+
+    def _sms_number_text(self, text: str) -> str:
+        """``text`` without the box's prefix and suffix."""
+        text = text.strip()
+        if self.prefix() and text.startswith(self.prefix()):
+            text = text[len(self.prefix()):]
+        if self.suffix() and text.endswith(self.suffix().strip()):
+            text = text[:-len(self.suffix().strip())]
+        return text.strip()
+
+    def _sms_parse(self, number: str):
+        """The number ``number`` reads as, or None."""
+        try:
+            value = int(number) if isinstance(self, QSpinBox) else float(number)
+        except ValueError:
+            return None
+        return value if math.isfinite(value) else None
+
+    def _sms_on_text_edited(self, text: str) -> None:
+        if not self._sms_editing:
+            self._sms_editing = True
+            self._sms_before = self.value()
+        number = self._sms_number_text(text)
+        if number in _PARTIAL_NUMBERS:
+            return  # still being typed: nothing to take yet
+        if _AMBIGUOUS_COMMA.fullmatch(number):
+            whole, _, part = number.partition(",")
+            message = (f"{number} can be read as {whole}{part} or {whole}.{part}: type it without the comma, "
+                       "or with a point as the decimal sign")
+            self._sms_hold_typed(self._sms_before, number, message)
+            return
+        value = self._sms_parse(number)
+        if value is None:
+            return
+        if not self.minimum() <= value <= self.maximum():
+            message = f"{number} is outside this field's range ({self.minimum():g} to {self.maximum():g})"
+            self._sms_hold_typed(value, number, message)
+        elif self._sms_typed is not None:
+            # Back in range: Qt says nothing when its last in-range value is this one.
+            self._sms_drop_typed()
+            self.valueChanged.emit(value)
+
+    def _sms_hold_typed(self, value, text: str, message: str) -> None:
+        """Hold ``value``, show ``text`` and mark the field with ``message``."""
+        from .feedback import show_field_error
+
+        self._sms_kept = None
+        self._sms_typed = (value, text, message)
+        show_field_error(self, message)
+        self._sms_setting = True
+        try:
+            self.valueChanged.emit(value)  # the forms read value(): the value held
+        finally:
+            self._sms_setting = False
+
+    def _sms_on_editing_finished(self) -> None:
+        self._sms_editing = False
+
+    def validate(self, text: str, pos: int):
+        value = self._sms_parse(self._sms_number_text(text))
+        if value is not None and not self.minimum() <= value <= self.maximum():
+            return QValidator.State.Intermediate, text, pos  # kept as typed and marked, not refused or cut
+        return super().validate(text, pos)
+
+    def keyPressEvent(self, event) -> None:  # noqa: N802 -- Qt override
+        if self._sms_typed is not None and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            # Enter makes Qt emit its last value in range: not a change, the typed value stays held.
+            self._sms_setting = True
+            try:
+                super().keyPressEvent(event)
+            finally:
+                self._sms_setting = False
+            return
+        super().keyPressEvent(event)
+
+    def focusOutEvent(self, event) -> None:  # noqa: N802 -- Qt override
+        guard = self._sms_typed is not None
+        if guard:
+            self._sms_setting = True
+        try:
+            super().focusOutEvent(event)
+        finally:
+            if guard:
+                self._sms_setting = False
 
     def setRange(self, minimum, maximum) -> None:  # noqa: N802 -- Qt API name
         super().setRange(minimum, maximum)
@@ -204,6 +341,13 @@ def out_of_range_boxes(root: QWidget) -> list:
     """Every spin box in ``root`` holding a value outside its range."""
     return [box for box in root.findChildren(QAbstractSpinBox)
             if isinstance(box, _KeepsOutOfRange) and box.out_of_range_value() is not None]
+
+
+def typed_problem_boxes(root: QWidget) -> list:
+    """Every spin box in ``root`` whose typed text is not taken (out of
+    range, or an ambiguous comma): see :meth:`_KeepsOutOfRange.typed_problem`."""
+    return [box for box in root.findChildren(QAbstractSpinBox)
+            if isinstance(box, _KeepsOutOfRange) and box.typed_problem() is not None]
 
 
 class SpinBox(_IgnoreWheel, _KeepsOutOfRange, QSpinBox):
@@ -265,6 +409,8 @@ class PreciseDoubleSpinBox(_IgnoreWheel, _KeepsOutOfRange, QDoubleSpinBox):
     what is displayed is always what will be saved. Always uses ``.`` as
     the decimal point (a typed ``,`` is accepted too), matching every
     other number this app prints, rather than following the system locale.
+    A comma that could also be a thousands separator ("6,928") is not read
+    (see :class:`_KeepsOutOfRange`).
     """
 
     def __init__(self, parent: QWidget | None = None):
@@ -280,6 +426,9 @@ class PreciseDoubleSpinBox(_IgnoreWheel, _KeepsOutOfRange, QDoubleSpinBox):
         return self._display_decimals
 
     def textFromValue(self, value: float) -> str:  # noqa: N802 -- Qt override
+        typed = self._sms_typed_text()
+        if typed is not None:
+            return typed  # what was typed, while it waits to be corrected
         # The shortest text that parses back to exactly this value, written
         # without an exponent (repr's "1.18e-09" -> "0.00000000118").
         text = format(Decimal(repr(float(value))), "f")
@@ -295,6 +444,12 @@ class PreciseDoubleSpinBox(_IgnoreWheel, _KeepsOutOfRange, QDoubleSpinBox):
             text = text[:-len(self.suffix())]
         return text.strip().replace(",", ".")
 
+    def _sms_parse(self, number: str):
+        return super()._sms_parse(number.replace(",", "."))
+
+    def fixup(self, text: str) -> str:
+        return text  # Qt's would drop a comma as a thousands separator: "6,928" became 6928 (HF-04)
+
     def valueFromText(self, text: str) -> float:  # noqa: N802 -- Qt override
         try:
             return float(self._number_part(text))
@@ -302,6 +457,8 @@ class PreciseDoubleSpinBox(_IgnoreWheel, _KeepsOutOfRange, QDoubleSpinBox):
             return self.value()
 
     def validate(self, text: str, pos: int):
+        if _AMBIGUOUS_COMMA.fullmatch(self._sms_number_text(text)):
+            return QValidator.State.Intermediate, text, pos  # kept as typed, never read (HF-04)
         number = self._number_part(text)
         if number in _PARTIAL_NUMBERS:
             return QValidator.State.Intermediate, text, pos

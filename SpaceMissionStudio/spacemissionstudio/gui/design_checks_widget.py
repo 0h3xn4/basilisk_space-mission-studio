@@ -48,7 +48,8 @@ from . import analysis_traces, export_log
 from .data_table import DataTable, Row
 from .theme import set_role
 from .value_sheet import NoteList, ValueSheet
-from .widgets import ComboBox, EmptyState
+from .analysis_staleness import StaleAnalysisBanner, scenario_key
+from .widgets import ComboBox, EmptyState, set_off_reason
 
 STIFFNESS_NOTE = ("Launcher compatibility here is geometry, mass and centre of mass only: stiffness and "
                   "fundamental frequencies need a structural model and are not checked.")
@@ -104,6 +105,8 @@ class DesignChecksWidget(QWidget):
         self._base_dir: Path | None = None
         self._worker: _Worker | None = None
         self.report = None
+        self._checked_key = None  # scenario_key of the scenario the report shown was checked for (HF-02)
+        self._checked_scenario = None
         layout = QVBoxLayout(self)
         top = QHBoxLayout()
         top.addWidget(QLabel("Spacecraft"))
@@ -126,6 +129,9 @@ class DesignChecksWidget(QWidget):
                                             "launcher."), tone="secondary")
         self.status_label.setWordWrap(True)
         layout.addWidget(self.status_label)
+        self.stale_banner = StaleAnalysisBanner("Check")  # checked for an earlier version (HF-02)
+        self.stale_banner.rerun_requested.connect(self.check)
+        layout.addWidget(self.stale_banner)
         # Before the first check: the empty state with Check, not "No design finding." (UI audit UI-45).
         self.empty_state = EmptyState("Not checked yet", "Check lists the fields of view, the thrusters and plumes, "
                                       "the mass budget and the launcher envelope here, with their findings.", "Check",
@@ -216,6 +222,19 @@ class DesignChecksWidget(QWidget):
             if current in names:
                 self.spacecraft_combo.setCurrentText(current)
         self._update_enabled()
+        self._apply_staleness()
+
+    def is_stale(self) -> bool:
+        """Whether the report shown was checked for an earlier version of the scenario."""
+        return self.report is not None and self.stale_banner.set_stale(self._checked_key, self._scenario)
+
+    def _apply_staleness(self) -> None:
+        """The banner and Save for the report shown (HF-02)."""
+        if self.report is None:
+            self.stale_banner.hide()
+            return
+        set_off_reason(self.save_button, not self.is_stale(), "Off: the checks are not current. Press Check again "
+                                                              "first.")
 
     def _update_enabled(self) -> None:
         self.check_button.setEnabled(self._scenario is not None and self.spacecraft_combo.count() > 0
@@ -231,6 +250,7 @@ class DesignChecksWidget(QWidget):
         if sc is None or self._worker is not None:
             return
         self.status_label.setText(f"Checking {sc.name}...")
+        self._checked_key, self._checked_scenario = scenario_key(self._scenario), self._scenario
         self._worker = _Worker(sc, self._base_dir, self)
         self._worker.finished_ok.connect(self._show)
         self._worker.failed.connect(self._show_error)
@@ -326,6 +346,7 @@ class DesignChecksWidget(QWidget):
         self.notes_label.set_notes(notes + [STIFFNESS_NOTE])
         self.status_label.setText(f"{report.spacecraft}: checked with {report.samples} rays per cone.")
         self.save_button.setEnabled(True)
+        self._apply_staleness()  # the scenario may have changed while it checked
 
     def _save_clicked(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, "Save the design checks to a folder")
@@ -336,7 +357,7 @@ class DesignChecksWidget(QWidget):
         """The record and the tables in ``folder``; returns the files written."""
         from ..analyses import records
 
-        record = records.design_record(self._scenario, self.report)
+        record = records.design_record(self._checked_scenario or self._scenario, self.report)  # the one checked
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / "design_checks.json"
         records.write_record(path, record)
