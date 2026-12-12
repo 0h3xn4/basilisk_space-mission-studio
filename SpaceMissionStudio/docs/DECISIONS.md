@@ -11286,6 +11286,61 @@ HF-05 and HF-12 (2026-12-11).
   field keeps its value from before the edit, not the prefix typed on the
   way (6.92).
 
+## Plots, exports and epoch (audit 2026-12, fix thread F5, 2026-12-12)
+
+- **F5-1 Save PNG goes through a slot without parameters** (UX-03).
+  PySide gives a slot with a parameter the button's `checked`, so
+  `_on_save_plot_png(fmt="png")` got `False`. **Why:** the smallest fix;
+  the new test clicks the button (CQ-10), as a user does.
+- **F5-2 An uncaught exception is said in the window** (UX-03).
+  `logging_setup` keeps its hook and calls listeners after it logs;
+  `gui/feedback.install_uncaught_report` shows a toast and a status-bar
+  line, "Something went wrong: ... The details are in the Log", at most
+  one every 2 s and only on the GUI thread. **Why:** `logging_setup`
+  stays free of Qt (the CLI uses it); a crash loop must not stack toasts.
+- **F5-3 The epoch is read as UTC wherever it is shown** (HF-08):
+  `schema.epochs.parse_epoch_utc` in the plots' subtitle and in the
+  click on an epoch axis. **On leaving the Epoch (UTC) field**, an epoch
+  with an offset is written as the same moment in UTC with `Z`, and a
+  line under the field says what was typed (the owner's decision: rewrite
+  and show the conversion). **Why on leaving, not on opening:** opening a
+  file changes nothing in it; the run already converted the offset, so no
+  result changes.
+- **F5-4 A visible provenance footer on exported plot images, on by
+  default** (HF-11, the owner's decision "yes, with a setting to turn it
+  off"). Two lines under the plot: the scenario and its file, the run and
+  its start (UTC), the app and Basilisk versions and the first 8
+  characters of the scenario's SHA-256. Drawn by Plotly on a copy of the
+  figure (`Plotly.toImage({data, layout})`) with a taller image, so the
+  plot on screen does not change and SVG keeps the text as text. The
+  image keeps the size Plotly gave it before (700 x 450 at scale 2) plus
+  the band. Setting `export/plot_footer` in `settings.ini`
+  (`gui/export_settings.py`). No footer for a result without provenance.
+  **Not done:** "STALE" in the footer and `scenario_matches_editor` in
+  the provenance (HF-05 (b)) need the run-matches-editor state, which
+  `gui/main_window.py` holds; that file is another thread's now, so
+  HF-05 (b) stays deferred to the thread that next changes it (F7).
+- **F5-5 Blank plots are found by looking at them** (UX-06). One, two
+  and four seconds after Plotly drew, the plot view is grabbed; when
+  every pixel on an 8 px grid has one colour after the last check,
+  Results › Plots shows a warning that names the new setting. **Why
+  this test:** in the audit's Xvfb + llvmpipe set-up the page, the DOM
+  and `Plotly.toImage` all work while the compositor shows nothing
+  ("Compositor returned null texture"); only the pixels show it.
+  Measured there: the grab had 1 colour with the default flags and 185
+  with the fix; offscreen (CI) 185. **Fix:** Settings › Appearance ›
+  "Draw plots without GPU compositing" (`appearance/software_plots`) or
+  `SMS_SOFTWARE_PLOTS=1` adds only `--disable-gpu-compositing`, which
+  was enough there (the audit's `--disable-gpu` is not needed). Off by
+  default: a machine with a working GPU keeps it. Not checked on real
+  Windows or Linux desktops; the Windows CI shards run the "no false
+  warning" test.
+- **F5-6 An event note is listed once and cleared with the result**
+  (UX-16).
+- **F5-7 An unreadable epoch skips the data-coverage check without a
+  traceback** (X-02, in `_data_coverage_warnings` only; agreed with F6,
+  which owns `engine/scenario_checks.py`). Validation already names the
+  epoch.
 ## Help links to pages that are not bundled (audit 2026-12 BLD-03, 2026-12-12)
 
 The December 2026 audit found that 86 links of the bundled help (83 in
