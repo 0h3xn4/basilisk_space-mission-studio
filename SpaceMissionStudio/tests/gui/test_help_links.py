@@ -18,7 +18,7 @@
 """Every link of the help in the app leads somewhere an installed user can
 read (audit 2026-12, BLD-03): a bundled page and its section, a PDF
 edition the installers carry with its chapter and section, or the
-address of a page that is in neither. Before the fix, 85 links ended at
+address of a page that is in neither. Before the fix, 86 links ended at
 "read it in the SpaceMissionStudio folder", a folder an installed user
 does not have."""
 
@@ -109,7 +109,7 @@ def test_every_link_of_the_help_leads_to_something_an_installed_user_can_read(qt
                 if dialog.path.resolve().is_relative_to(HELP_DIR.resolve()) and (
                         not fragment or fragment in dialog._anchors):
                     continue
-            elif any(name in note for name in pdfs) and "chapter" in note.lower() or "Annex" in note:
+            elif any(name in note for name in pdfs):  # the place in the PDF: the tests below
                 continue
             elif (address := re.search(r"https://github\.com/\S+/blob/develop/(\S+)", note)) and (
                     _TOOL.parent / address[1].partition("#")[0]).exists():
@@ -138,7 +138,7 @@ def test_a_link_to_a_how_to_guide_opens_the_installed_pdf_and_names_the_chapter(
     assert dialog.link_note.isVisibleTo(dialog)
     assert "How-to Guide" in note and "SMS-HOWTO.pdf" in note
     assert re.search(r"chapter \d+, Use the command line", note), note
-    assert "Reproduce a result" in note
+    assert "section “Reproduce a result”" in note
     assert "SpaceMissionStudio folder" not in note
 
 
@@ -155,8 +155,18 @@ def test_without_installed_pdfs_the_note_names_the_pdf_and_the_source(qtbot, mon
     note = dialog.link_note.text()
     assert not no_viewer
     assert "SMS-UM.pdf" in note and "Annex B, Troubleshooting" in note, note
-    assert "The results plot stays blank" in note
+    assert "section “The Results plot stays blank”" in note
     assert "docs/troubleshooting.md" in note
+
+
+def test_a_page_before_chapter_1_is_named_as_such():
+    """A bundle's page without a chapter number (the How-to Guide's "Find
+    your task") is named with where it is."""
+    from spacemissionstudio.gui.help_dialog import MANUAL, link_target
+
+    target = link_target(MANUAL, "docs/user-manual/README.md")
+    assert target.pdf is not None and target.place() == (
+        "the How-to Guide (SMS-HOWTO.pdf), the part “Find your task” before chapter 1")
 
 
 def test_a_link_from_a_model_page_to_the_manual_opens_the_bundled_manual(qtbot):

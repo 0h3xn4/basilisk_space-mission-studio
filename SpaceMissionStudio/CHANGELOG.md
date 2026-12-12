@@ -10,6 +10,19 @@ fixes bugs.
 
 ## Unreleased
 
+### Fixed
+
+- **The links of the Help window lead somewhere you can read**
+  (audit 2026-12 BLD-03). 86 links of the manual and of the model pages,
+  to the how-to guides, troubleshooting and the reference, ended at
+  "read it in the SpaceMissionStudio folder", a folder that an installed
+  app does not have. Now a link to a page in a PDF edition opens that
+  PDF in your PDF viewer, where the installer put the PDFs, and the note
+  under the page names the document, the chapter and the section. A link
+  from a model page to another bundled page opens it in the window. A
+  page that is in no PDF shows its address on GitHub, which the app does
+  not open.
+
 ## 2.25.0 (2026-12-11)
 
 SpaceMissionStudio 2.25.0 completes See the pipeline: you can now see
