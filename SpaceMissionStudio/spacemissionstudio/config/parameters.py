@@ -523,6 +523,13 @@ register(
               "tolerance.", "SpaceMissionStudio's measurement (audit E3, 2026-10-27)",
               "In a one-day two-body run at 7000 km against Kepler, the position error was under 2 cm at 60 s, "
               "0.9 m at 120 s, 11 m at 300 s and 8.6 km at 1800 s.", minimum=1.0, maximum=3600.0),
+    Parameter("checks.long_step_rk2_s", 0.03, "[s]",
+              "With the rk2 integrator, a dynamics step longer than this is flagged: the fixed-step, second-order "
+              "method loses far more per step than rkf45 or rkf78.",
+              "SpaceMissionStudio's measurement (audit SIM-01, 2026-12-12)",
+              "In a one-day two-body run at 7000 km against Kepler, as for checks.long_step_s, rk2 was 130 km off "
+              "at 10 s, 1.05 km at 1 s, 10 m at 0.1 s and 0.9 m at 0.03 s (rkf45 was 3.8 m off at 60 s).",
+              minimum=0.001, maximum=3600.0),
     Parameter("checks.late_first_pass_fraction", 0.5, "[-]",
               "A station whose first pass comes later than this fraction of the run is flagged.",
               "SpaceMissionStudio's own choice", "No derivation recorded.", minimum=0.0, maximum=1.0),

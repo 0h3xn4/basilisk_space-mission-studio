@@ -11426,3 +11426,51 @@ file does not change. The golden files are byte-identical.
   - Not done: a keyed hash (HMAC) on each pickle the tool writes. **Why:**
     it stops a colleague from extending a batch made by another account;
     the audit recommends it for later.
+
+## Validation and integrator accuracy (audit 2026-12, fix thread F6, SIM-01, SIM-02, SIM-10, SIM-11, 2026-12-12)
+
+The owner approved the audit's recommendations (2026-12-12, "Do as per
+your recommendations").
+
+- **SIM-01: euler and rk2 stay listed, with a warning per integrator.**
+  Measured as E3 (one day, 7000 km circular, two-body, against Kepler):
+  rk2 130 km off at 10 s, 1.05 km at 1 s, 10 m at 0.1 s, 0.9 m at 0.03 s;
+  euler 16 000 km at 10 s and 8 900 km at 0.1 s; rkf45 3.8 m at 60 s and
+  2 cm at 10 s; rkf78 2 cm at 60 s. `step.low_order` flags rk2 above
+  `checks.long_step_rk2_s` (0.03 s, about a metre a day, the order of what
+  rkf45 gives at 60 s without a warning). `step.euler` flags euler at
+  every step: no step this app accepts makes it accurate for an orbit.
+  For rk2 and euler these replace `step.long`, which stays for rkf45 and
+  rkf78. **Not done:** a tighter `dynamics.conservation_tolerance` for
+  two-body runs. It would add run warnings to existing runs (a change of
+  results status), and the pre-run warning already covers the case.
+  (The rule id has no digit: the rules test finds ids by `[a-z_]` only.)
+- **SIM-02: the planetary ephemeris span is checked in
+  `Scenario.validate`** when a body other than the central body is
+  tracked (`gravity.third_body_perturbers`). A run with the central body
+  alone asks SPICE for no state from DE430 (`zeroBase` is the central
+  body) and ran at 2700 in the audit, so it is not refused. The span,
+  1550-01-01 to 2650-01-24 UTC, is a day or more inside the kernel's
+  segments (1549-12-31 to 2650-01-25 TDB): SPICE reads dates before
+  1582-10-15 as Julian (ten days later), and TDB is about a minute ahead
+  of UTC. A test reads the installed kernel's DAF summaries to keep the
+  constant inside it. A Mission Sequence can run past the Duration, so
+  `SimulationService.check_stop_time` stops it at the same date (and at
+  the small body's ephemeris end) with an error, as it does for the
+  Earth orientation files.
+- **SIM-11: a warning, not a refusal** (`orbit.inclination_range`, a
+  plausibility check, any central body). Refusing would make existing
+  files fail to load. In the GUI the editor also marks a file value
+  outside the field's range, so Problems can show both lines for one
+  value; they say different things (the field's range; what the run
+  flies).
+- **SIM-10: a warning and the provenance**, no snapping of the field.
+  `SimSettings.effective_record_interval_s()` rounds up to whole steps in
+  integer nanoseconds, as Basilisk's recorder does. `recording.rounded`
+  says the interval used; the coarse-recording check now compares passes
+  with that interval. `RunProvenance` gains `record_interval_s` and
+  `effective_record_interval_s` (None in a record from before), shown in
+  the provenance window's Run group. Snapping the field would change a
+  value the user typed. The owner approved the two new provenance fields
+  on 2026-12-12 ("Continue as per your recommendations", in answer to
+  whether they may be added to the file).

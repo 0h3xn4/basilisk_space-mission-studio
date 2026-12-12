@@ -92,7 +92,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..engine import atmosphere_tables
+from ..engine import atmosphere_tables, scenario_checks
 from ..schema.scenario import (
     ALBEDO_MAPS,
     ATMOSPHERE_MODELS,
@@ -126,6 +126,12 @@ _DEFAULT_HARMONICS_DEGREE = 2
 # Wrap width for this dialog's explanatory labels -- keeps the dialog a
 # comfortable reading width instead of one label's single-line length.
 _CONTENT_WIDTH = 600
+
+
+def _sentence(text: str) -> str:
+    """A warning as a sentence under a field: capital first letter, full stop."""
+    text = str(text)
+    return text[:1].upper() + text[1:] + ("" if text.endswith(".") else ".")
 _NOT_MSIS = ("Off: only NRLMSISE-00 reads space weather. Choose NRLMSISE-00 as the Atmosphere model to set it.")
 
 
@@ -428,18 +434,30 @@ class PropagationSetupDialog(QDialog):
             "samples per plot. Burns still show however short; passes shorter than this may not."
         )
         form.addRow("Record every [s]", self.record_interval_spin)
+        # Recorded on dynamics steps only: the interval is rounded up to whole steps (audit SIM-10).
+        self.record_note = QLabel("")
+        self.record_note.setWordWrap(True)
+        set_role(self.record_note, tone="caution")
+        self.record_note.hide()
+        form.addRow("", self.record_note)
 
         self.integrator_combo = ComboBox()
         self.integrator_combo.addItems(SUPPORTED_INTEGRATORS)
         self.integrator_combo.setCurrentText(sim_settings.integrator)
         self.integrator_combo.setToolTip(
             "The numerical method used to step the dynamics forward in time. 'euler'/'rk2' are "
-            "simple, lower-order fixed-step methods – fast per step, but need a smaller task "
-            "rate above to stay accurate. 'rkf45'/'rkf78' are higher-order Runge-Kutta-Fehlberg "
-            "methods – more accurate per step, the better default choice for most scenarios "
-            "(rkf78 is this app's own default)."
+            "simple, lower-order fixed-step methods: a one-day LEO orbit was 130 km off with rk2 at a "
+            "10 s step and 1 km at 1 s, and thousands of km off with euler at any step. 'rkf45'/'rkf78' "
+            "are higher-order Runge-Kutta-Fehlberg methods – accurate to centimetres at 10 s, the right "
+            "choice for an orbit (rkf78 is this app's own default)."
         )
         form.addRow("Integrator", self.integrator_combo)
+        # The fixed-step integrators' accuracy at this step (audit SIM-01), as in Problems.
+        self.integrator_note = QLabel("")
+        self.integrator_note.setWordWrap(True)
+        set_role(self.integrator_note, tone="caution")
+        self.integrator_note.hide()
+        form.addRow("", self.integrator_note)
 
         self.seed_spin = SpinBox()
         self.seed_spin.setRange(0, 2 ** 31 - 1)
@@ -451,7 +469,21 @@ class PropagationSetupDialog(QDialog):
         )
         form.addRow("Random seed", self.seed_spin)
 
+        for signal in (self.task_rate_spin.valueChanged, self.record_interval_spin.valueChanged,
+                       self.integrator_combo.currentTextChanged):
+            signal.connect(self._update_step_notes)
+        self._update_step_notes()
         return group
+
+    def _update_step_notes(self, *_args) -> None:
+        """Under the integrator and 'Record every': the warnings Problems
+        gives for them (scenario_checks.integrator_warnings,
+        recording_rounded_warnings), as the fields are edited."""
+        settings = self.to_sim_settings()
+        for label, warnings in ((self.integrator_note, scenario_checks.integrator_warnings(settings)),
+                                (self.record_note, scenario_checks.recording_rounded_warnings(settings))):
+            label.setVisible(bool(warnings))
+            label.setText(_sentence(warnings[0]) if warnings else "")
 
     def _build_space_weather_group(self, space_weather: SpaceWeatherConfig) -> QGroupBox:
         # "&&", not "&": Qt treats a single "&" in a QGroupBox title as a

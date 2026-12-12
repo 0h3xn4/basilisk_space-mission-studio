@@ -465,3 +465,33 @@ def test_the_tabular_atmosphere_chooses_a_table(qtbot):
     assert (config.atmosphere_model, config.atmosphere_table) == ("tabular", "us_standard_1976")
     d.atmosphere_model_combo.setCurrentIndex(0)  # NRLMSISE-00
     assert not d.atmosphere_table_combo.isEnabled()
+
+
+def test_a_fixed_step_integrator_shows_its_accuracy_under_the_field(qtbot):
+    """rk2 at the default 10 s step, or euler at any step: a note under
+    Integrator says how far off the orbit was (audit SIM-01), as Problems
+    does; rkf78 shows none, and rk2 at 0.03 s neither."""
+    from spacemissionstudio.schema.scenario import SimSettings
+
+    d = _dialog(sim_settings=SimSettings(integrator="rk2", dynamics_task_rate_s=10.0))
+    qtbot.addWidget(d)
+    assert not d.integrator_note.isHidden() and "130 km" in d.integrator_note.text()
+    d.integrator_combo.setCurrentText("rkf78")
+    assert d.integrator_note.isHidden()
+    d.integrator_combo.setCurrentText("euler")
+    assert not d.integrator_note.isHidden() and "euler integrator" in d.integrator_note.text()
+    d.integrator_combo.setCurrentText("rk2")
+    d.task_rate_spin.setValue(0.03)
+    assert d.integrator_note.isHidden()
+
+
+def test_a_recording_interval_that_is_not_whole_steps_shows_the_interval_used(qtbot):
+    """'Record every' 45 s at a 30 s step: the note says results are
+    recorded every 60 s (audit SIM-10); 60 s shows none."""
+    from spacemissionstudio.schema.scenario import SimSettings
+
+    d = _dialog(sim_settings=SimSettings(dynamics_task_rate_s=30.0, record_interval_s=45.0))
+    qtbot.addWidget(d)
+    assert not d.record_note.isHidden() and "recorded every 60 s" in d.record_note.text()
+    d.record_interval_spin.setValue(60.0)
+    assert d.record_note.isHidden()

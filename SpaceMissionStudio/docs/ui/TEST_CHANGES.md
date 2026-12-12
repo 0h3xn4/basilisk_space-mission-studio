@@ -3669,3 +3669,20 @@ re-polish widgets that were already deleted (the K-44 crash in
 `test_roe_formation_editor.py`, `test_shell_chrome.py`,
 `test_stale_results_and_window_size.py` and `test_input_borders.py`.
 Added: `tests/gui/test_style_sheet_swap.py` (two tests).
+
+## Audit 2026-12, fix thread F6: validation and integrator accuracy (2026-12-12)
+
+Added (no existing test changed): `tests/test_validation_integrators.py`
+(SIM-01, SIM-02, SIM-10, SIM-11; 18 of its 28 cases fail on develop
+before the fix), two tests in `tests/gui/test_propagation_setup_dialog.py`
+(the notes under Integrator and Record every), and the case
+`checks.long_step_rk2_s` in `tests/test_config.py::_CHECK_CASES`.
+
+Changed, for the two new provenance keys (`record_interval_s`,
+`effective_record_interval_s`; SIM-10, additive), no other assertion:
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `tests/test_results.py::test_result_set_export_csv_with_provenance_writes_sidecar_json` | the exact provenance record | the same, with the two keys (None) | the record holds every provenance field |
+| `tests/gui/test_export_files.py::_NEW_PROVENANCE_KEYS` | 14 keys added since 1.1.0 | 16 | keys added since 1.1.0 are removed before the byte comparison |
+| `tests/golden/*` (the regression baseline) | provenance without the keys | with them | rewritten with `scripts/update_golden_outputs.py --write`; only the two new keys differ (`docs/changes.md`, 2026-12-12) |
