@@ -17,6 +17,21 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-13: run identity, pins and environment differences (audit 2026-12 HF-06, HF-07, HF-10, HF-05 (b))
+
+**No number changes.** What changes is what is recorded with a run:
+
+- Scenario files: schema version 10 adds the optional `scenario_id`; the
+  templates declare 10. The ID is left out of `scenario_sha256`, so no
+  run's hash changes.
+- `run.json` in the run store: `"scenario_path"` (the file the run ran
+  from) and, for a pinned run, `"pinned": true`.
+- The comparison JSON: `environment_differences` (additive).
+- A run's provenance exported from the app: `scenario_matches_editor`
+  (true or false). The command line and the API do not write it.
+- Outputs affected: none of the regression baseline (it compares no
+  scenario hash and records no run store). Checked with the full suite.
+
 ## 2026-12-12: the recording interval in the provenance (audit 2026-12 SIM-10, PR #434)
 
 **No number changes. The run's provenance gains two entries.** By the

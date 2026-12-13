@@ -234,7 +234,9 @@ and panels kept.
 - **No "Close scenario" command:** once a scenario is open, opening another
   replaces it, as before. Why: not asked for; the landing page is for the
   start.
-- **A stored run belongs to the scenario of the same name** (the `name` of
+- **A stored run belongs to the scenario of the same name** (superseded
+  on 2026-12-13 by F7-1 for runs saved since; a run saved before is still
+  matched so) (the `name` of
   the scenario recorded with the run, compared exactly after trimming
   spaces). Why: the run store records the scenario as it ran, with its
   name, but not the file's path (the provenance names the file only, and
@@ -11474,6 +11476,75 @@ your recommendations").
   value the user typed. The owner approved the two new provenance fields
   on 2026-12-12 ("Continue as per your recommendations", in answer to
   whether they may be added to the file).
+## Run identity, history and Compare (audit 2026-12, fix thread F7, HF-06, HF-07, HF-10, UX-11, UX-17, HF-05 (b), 2026-12-13)
+
+- **F7-1 A scenario says which study it is; its runs are found by that,
+  not by its name** (HF-06). Schema 10 adds the optional `scenario_id`
+  (32 hexadecimal digits, `schema.scenario.new_scenario_id`); the step
+  from 9 only sets the version. The app gives a scenario without a file
+  (New, a template, a customized template) an ID when it opens it; the
+  first save writes it, so the runs made before the save go with the
+  file. Save As of a file that holds an ID gives the copy a new one. A
+  file without an ID opens unchanged and gets one when it is next saved.
+  A run records the file it ran from (`"scenario_path"` in `run.json`, ""
+  for none). `engine.run_store.belongs_to`: a run with an ID is the open
+  scenario's when the IDs match; else, or while the file has no ID, a run
+  from the same file is; a run of 2.25.0 or earlier (neither recorded) is
+  matched by name, as before. The project export picks a scenario's last
+  run by the same rule. **Why an ID and the file:** the ID follows a
+  moved or renamed file; the file covers the runs made before the file
+  had its ID. **Why the ID is left out of the scenario's SHA-256, the
+  input differences, the change history and Undo:** it says which file it
+  is, not what is flown; two copies that fly the same keep one hash, so a
+  save never makes results stale. Older versions refuse a version 10 file
+  ("upgrade SpaceMissionStudio"), as for every schema step.
+- **F7-2 Save As from a template or New names the scenario after its
+  file** while the name is still the one it opened with (HF-06's "ask for
+  a name"). **Why not a dialog:** the file dialog has just asked for a
+  name; a second question for the same thing is friction. It is an edit,
+  so Undo takes it back, and the status bar says so.
+- **F7-3 Compare, Run › History and Results' Compare with name each
+  run's file** (list line and tooltips; HF-06). No column was added to
+  Run › History: its copy format stays.
+- **F7-4 Pruning is never silent; a run can be pinned** (HF-07, the
+  owner's decision: "notice now, pinning yes"). `RunHistory.pruned` names
+  each deleted run; the main window says it in a toast (the oldest, and
+  how many more) and a Log warning (each one). Run › History's **Pin** /
+  **Unpin** writes `"pinned": true` into the run's `run.json` (a
+  temporary file renamed over it); an unpinned run's file has no key, as
+  before. A pinned run is never pruned and does not count toward the 20
+  runs kept; the 2 GB limit counts it, but only unpinned runs are deleted
+  for it. **Not done:** limits per scenario or as a setting.
+- **F7-5 Compare shows what differs outside the scenario** (HF-10).
+  `engine.run_comparison.environment` compares two provenance records:
+  the app and Basilisk versions and whether Basilisk is the qualified one,
+  each dependency's version, each reference data file whose SHA-256
+  differs (the same file in another folder is the same; without a hash,
+  name and size), the configuration file and each parameter it sets, and
+  the plugins. Results › Compare has an **Environment** tab, the command
+  line prints the list, and the comparison JSON (`compare --out`,
+  Compare › Export JSON...) gets `environment_differences` (additive, the
+  owner's decision).
+- **F7-6 Inputs and Undo by their words and unit** (UX-11).
+  `schema.fields.readable` gives a path as a label and a unit from the
+  schema: the field's words without the unit ending, a few names as the
+  forms write them (`_LABELS`, `_WORDS`), and where it sits ("Semi-major
+  axis (my-sat › Orbit)", "km"). Compare › Inputs has a Unit column and
+  keeps the path in the tooltip. **Why from the schema, not the live
+  form:** Compare and Undo also name fields whose form is not built (a
+  spacecraft dialog not opened).
+- **F7-7 Recent scenarios name their folder and last save** (UX-17):
+  Home on a second line; Open Recent adds the folder only to two files of
+  one name.
+- **F7-8 Exports of a run older than the editor say so** (HF-05 (b),
+  deferred from F5-4). `ResultSet.scenario_matches_editor` is set by the
+  main window while it shows the run (the stale-banner state);
+  `provenance_record`, the PNG and SVG metadata and the image footer
+  ("STALE: the scenario in the editor was changed after this run", first
+  line) carry it, and Reports › Exports shows a line. The command line
+  and the API leave the key out. **Not done:** CCSDS COMMENT lines (they
+  come from `RunProvenance.summary_lines`, which has no GUI state).
+
 ## Firmware in the loop, slice FIL-02: the compiler finder (2026-12-11)
 
 Design `docs/developer/firmware-in-the-loop-design.md` section 10.1,
