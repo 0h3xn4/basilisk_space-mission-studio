@@ -7,9 +7,9 @@
 questions of section 17 as this document proposes. Slice FIL-01 put the
 decisions FIL-1 to FIL-12 of section 18 into `docs/DECISIONS.md`.
 
-**Timing:** this document is the design only. The work starts after the
-transparency release R2 ("See the pipeline"). No code is part of this
-step.
+**Timing:** the owner started the work on 2026-12-11, with slices FIL-01
+and FIL-02. At that time the last slice of the transparency release R2
+("See the pipeline"), TR-R2-22, was in review. Neither slice changes R2.
 
 Paths are relative to `SpaceMissionStudio/` unless they start with
 `src/` (the Basilisk framework).
