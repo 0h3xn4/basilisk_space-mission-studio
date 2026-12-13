@@ -100,15 +100,19 @@ def test_the_files_the_app_never_reads_are_removed(bundle, tmp_path):
     """BLD-12: Qt's .qm translations, Basilisk's static libraries, bokeh and
     tornado go; Qt WebEngine's locales and Basilisk's modules stay."""
     removed = [f"{_SITE}/PySide6/Qt/translations/qtbase_de.qm", f"{_SITE}/Basilisk/libvizMessage.a",
-               f"{_SITE}/bokeh/__init__.py", f"{_SITE}/tornado/web.py",
-               "Lib/site-packages/PySide6/translations/qt_fr.qm"]
+               f"{_SITE}/bokeh/__init__.py", f"{_SITE}/tornado/web.py"]
     kept = [f"{_SITE}/PySide6/Qt/translations/qtwebengine_locales/en-US.pak",
             f"{_SITE}/Basilisk/architecture/messaging/__init__.py", f"{_SITE}/bokeh-3.9.0.dist-info/RECORD"]
-    for relative in removed + kept:
-        (tmp_path / relative).parent.mkdir(parents=True, exist_ok=True)
-        (tmp_path / relative).write_text("x", encoding="utf-8")
-    assert sorted(bundle.prune_unused(tmp_path)) == sorted(removed)
-    assert all((tmp_path / relative).is_file() for relative in kept)
+    # The Windows layout in a tree of its own: on a case-insensitive file
+    # system "Lib" and "lib" are one folder.
+    windows_removed = ["Lib/site-packages/PySide6/translations/qt_fr.qm"]
+    for root, files in ((tmp_path / "linux", removed + kept), (tmp_path / "windows", windows_removed)):
+        for relative in files:
+            (root / relative).parent.mkdir(parents=True, exist_ok=True)
+            (root / relative).write_text("x", encoding="utf-8")
+    assert sorted(bundle.prune_unused(tmp_path / "linux")) == sorted(removed)
+    assert all((tmp_path / "linux" / relative).is_file() for relative in kept)
+    assert bundle.prune_unused(tmp_path / "windows") == windows_removed
 
 
 def test_no_module_of_the_app_imports_what_the_bundle_removes():
