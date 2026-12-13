@@ -26,6 +26,7 @@ baseline with ``python scripts/update_golden_outputs.py --write``.
 import copy
 import json
 import math
+import warnings
 
 import pytest
 
@@ -48,10 +49,33 @@ def test_every_template_gives_its_recorded_outputs(path, request):
     and Explain text, matches its stored fingerprint."""
     if path.stem.startswith("31_"):
         request.getfixturevalue("real_small_body_files")  # Eros needs the installed kernel, as its other tests do
-    stored = golden_capture.GOLDEN / f"{path.stem}.json"
+    _check(path, golden_capture.GOLDEN / f"{path.stem}.json", golden_capture.SPAN_DAYS)
+
+
+def _check(path, stored, span_days: float) -> None:
+    """Capture ``path`` over ``span_days`` and compare it with ``stored``.
+    On another standard library than the recording one, a "golden spread"
+    warning in the log says how far it is from the baseline (audit CQ-06:
+    what the template's cross-library tolerance is set from)."""
     golden = json.loads(stored.read_text(encoding="utf-8"))
-    problems = golden_capture.compare(golden, golden_capture.capture(path))
+    actual = golden_capture.capture(path, span_days)
+    if golden.get("rng_library") != golden_capture.rng_library():
+        beyond, largest = golden_capture.cross_library_spread(golden, actual)
+        warnings.warn(f"golden spread {stored.parent.name}/{stored.stem} on {golden_capture.rng_library()}: "
+                      f"{beyond} number(s) beyond {golden_capture.RELATIVE_TOLERANCE:g}, largest {largest:.3g} of "
+                      "scale", stacklevel=2)
+    problems = golden_capture.compare(golden, actual)
     assert not problems, f"{len(problems)} output(s) of {path.name} changed:\n" + "\n".join(problems[:200])
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("stem", sorted(golden_capture.LONG_SPANS))
+def test_each_long_case_gives_its_recorded_outputs(stem):
+    """The long cases (audit CQ-06): the template over its whole span
+    (3, 14 and 110 days), with its lifetime, budget and Explain text,
+    matches its stored fingerprint in ``tests/golden/long/``."""
+    _check(golden_capture.TEMPLATES / f"{stem}.json", golden_capture.LONG_GOLDEN / f"{stem}.json",
+           golden_capture.LONG_SPANS[stem])
 
 
 def test_every_template_has_a_recorded_fingerprint():
@@ -59,6 +83,22 @@ def test_every_template_has_a_recorded_fingerprint():
     templates = {p.stem for p in golden_capture.template_paths()}
     recorded = {p.stem for p in golden_capture.GOLDEN.glob("*.json")}
     assert templates == recorded
+    assert {p.stem for p in golden_capture.LONG_GOLDEN.glob("*.json")} == set(golden_capture.LONG_SPANS) <= templates
+
+
+def test_a_template_s_cross_library_tolerance_replaces_the_one_percent():
+    """On another standard library a template listed in
+    CROSS_LIBRARY_TOLERANCES is held to its own value, the others to 1 %;
+    the spread names how many numbers are beyond 1e-6 and the largest."""
+    golden = _fingerprint({"sat.position_N": _series("m", "x", [-7.0e6, 1.0, 7.0e6])})
+    golden["rng_library"] = "another library"
+    moved = copy.deepcopy(golden)
+    moved["run"]["series"]["sat.position_N"] = _series("m", "x", [-7.0e6, 1.0 + 7.0e6 * 1e-4, 7.0e6])
+    assert golden_capture.compare(golden, moved) == []  # within 1 %
+    assert golden_capture.cross_library_spread(golden, moved) == (2, pytest.approx(1e-4, rel=1e-6))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(golden_capture.CROSS_LIBRARY_TOLERANCES, "t", 1e-5)
+        assert len(golden_capture.compare(golden, moved)) == 2  # the sample and the mean
 
 
 def _fingerprint(series: dict) -> dict:
