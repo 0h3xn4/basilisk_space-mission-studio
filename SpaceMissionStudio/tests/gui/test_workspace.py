@@ -202,7 +202,7 @@ def test_the_compare_tab_lists_runs_and_their_input_differences(window, qtbot):
     assert compare.content.isVisibleTo(compare) and compare.run_list.count() == 2
     assert [r.number for r in compare.checked_runs()] == [1, 2]  # the new run and the one before it
     inputs = [compare.inputs_table.cell(row, 0) for row in range(compare.inputs_table.row_count())]
-    assert "name" in inputs
+    assert "Name" in inputs
     compare.set_checked([1, 2])
     assert window.results_widget.compare_combo.currentData() == 1
     window.results_widget.compare_combo.setCurrentIndex(0)  # and back, from Results

@@ -228,13 +228,16 @@ def test_the_history_is_shown_newest_first_and_filtered():
 
 
 def test_a_change_is_named_for_the_undo_label():
-    """One value: its name (and spacecraft) for the menu, its old and new
-    value for the tooltip; several: how many and which."""
+    """One value: its words (and spacecraft) for the menu, its old and new
+    value with the unit for the tooltip; several: how many and which. Never
+    the path in the file (audit UX-11)."""
     assert history.describe([("spacecraft[sat-1].dry_mass_kg", 120.0, 100.0)]) == (
-        "dry_mass_kg (sat-1)", "spacecraft[sat-1].dry_mass_kg: 120.0 -> 100.0")
-    assert history.describe([("name", "a", "b")]) == ("name", "name: a -> b")
+        "Dry mass (sat-1)", "Dry mass (sat-1): 120.0 kg -> 100.0 kg")
+    assert history.describe([("spacecraft[sat-1].orbit.semi_major_axis_km", 7000.0, 7100.0)]) == (
+        "Semi-major axis (sat-1 › Orbit)", "Semi-major axis (sat-1 › Orbit): 7000.0 km -> 7100.0 km")
+    assert history.describe([("name", "a", "b")]) == ("Name", "Name: a -> b")
     short, long = history.describe([(f"p{i}", 0, 1) for i in range(5)])
-    assert short == "5 changes" and long == "5 changes: p0, p1, p2, ..."
+    assert short == "5 changes" and long == "5 changes: P0, P1, P2, ..."
 
 
 def test_the_command_line_lists_the_history(tmp_path, capsys):
@@ -273,12 +276,12 @@ def test_undo_and_redo_name_the_edit_they_change_back(qtbot, monkeypatch):
     editor.name_edit.setText("renamed")
     window._history_timer.stop()
     window._record_history()  # as the settle timer would
-    assert window.undo_action.text() == "&Undo name"
-    assert f"Changes back name: renamed -> {original}." in window.undo_action.toolTip()
+    assert window.undo_action.text() == "&Undo Name"
+    assert f"Changes back Name: renamed -> {original}." in window.undo_action.toolTip()
     window.undo_action.trigger()
-    assert window.statusBar().currentMessage() == f"Undone: name: renamed -> {original}."
-    assert window.redo_action.text() == "&Redo name" and window.undo_action.text() == "&Undo"
-    assert f"Makes again name: {original} -> renamed." in window.redo_action.toolTip()
+    assert window.statusBar().currentMessage() == f"Undone: Name: renamed -> {original}."
+    assert window.redo_action.text() == "&Redo Name" and window.undo_action.text() == "&Undo"
+    assert f"Makes again Name: {original} -> renamed." in window.redo_action.toolTip()
 
 
 @pytest.mark.requires_gui

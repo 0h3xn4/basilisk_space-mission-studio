@@ -104,9 +104,11 @@ def test_the_inputs_that_differ_from_the_base_old_to_new(compare):
     widget, _history = compare
     widget.set_checked([1, 2, 3])
     table = widget.inputs_table
-    drag, duration = _row(table, "drag"), _row(table, "sim_settings.duration_days")
-    assert [table.cell(drag, c) for c in range(1, 4)] == ["0.0", "2.2", "(same)"]
-    assert [table.cell(duration, c) for c in range(1, 4)] == ["1.0", "(same)", "2.0"]
+    drag, duration = _row(table, "Drag"), _row(table, "Duration (Sim settings)")
+    assert [table.cell(drag, c) for c in range(2, 5)] == ["0.0", "2.2", "(same)"]
+    # The words and the unit, the path in the tooltip (audit UX-11).
+    assert [table.cell(duration, c) for c in range(1, 5)] == ["day", "1.0", "(same)", "2.0"]
+    assert table.cell_tooltip(duration, 0) == "sim_settings.duration_days"
     widget.set_checked([1, 1])
     assert "Tick two or more" in widget.status_label.text() and table.row_count() == 0
 

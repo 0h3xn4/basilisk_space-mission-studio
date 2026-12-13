@@ -59,6 +59,7 @@ from .. import temp_folders
 from ..engine import events as event_model
 from ..engine import run_comparison, run_summary, scenario_diff
 from ..engine.series_names import device_column_labels
+from ..schema.fields import readable
 from ..plot_categories import shown as _shown_in
 from . import export_log, plot_page, units
 from .background_threads import wait_for_pandas
@@ -562,12 +563,15 @@ class CompareWidget(QWidget):
         diffs = [{path: (mine, theirs) for path, mine, theirs in scenario_diff.diff(base.scenario, other.scenario)}
                  for other in others]
         paths = list(dict.fromkeys(path for diff in diffs for path in diff))
-        headings = ["Input", f"{_short(base)} (base)"] + [_short(other) for other in others]
+        # Each input by its words and unit, the file's path in its tooltip (audit UX-11).
+        headings = ["Input", "Unit", f"{_short(base)} (base)"] + [_short(other) for other in others]
         rows = []
         for path in paths:
             base_value = next(diff[path][0] for diff in diffs if path in diff)
-            cells, tooltips, muted = [path, scenario_diff.short(base_value)], {1: str(base_value)}, set()
-            for column, diff in enumerate(diffs, start=2):
+            label, unit = readable(path)
+            cells = [label, unit, scenario_diff.short(base_value)]
+            tooltips, muted = {0: path, 2: str(base_value)}, set()
+            for column, diff in enumerate(diffs, start=3):
                 if path in diff:
                     cells.append(scenario_diff.short(diff[path][1]))
                     tooltips[column] = str(diff[path][1])
