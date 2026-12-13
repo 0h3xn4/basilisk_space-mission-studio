@@ -112,6 +112,35 @@ def _sample_provenance(**overrides) -> RunProvenance:
     return RunProvenance(**defaults)
 
 
+def test_a_series_csv_sent_alone_says_its_time_scale_epoch_and_frame(tmp_path):
+    """Audit 2026-12 HF-15: a colleague given one CSV took time_s as UTC
+    seconds or the frame as Earth-fixed. With provenance, each series file
+    starts with # lines: the series and unit, time_s as TDB seconds since
+    t0 with t0 in UTC, and the frame (EME2000) when the series has one; the
+    rows below are as before."""
+    from spacemissionstudio.engine import frames
+
+    provenance = _sample_provenance(time_system={"epoch_utc": "2030-01-01T00:00:00"}, central_body="earth",
+                                    frames=frames.definitions(),
+                                    series_frames=frames.series_frames(["sat-1.position_N", "sat-1.mass"]))
+    rs = ResultSet(scenario_name="test", provenance=provenance)
+    rs.add(_sample_series("sat-1.position_N"))
+    rs.add(TimeSeries("sat-1.mass", np.array([0.0, 10.0]), ("mass",), np.array([100.0, 99.0]), units="kg"))
+    paths = rs.export_csv(tmp_path / "out")
+    lines = paths["sat-1.position_N"].read_text(encoding="utf-8").splitlines()
+    assert lines[:4] == ["# SpaceMissionStudio result series sat-1.position_N, unit m",
+                         "# time_s: TDB seconds since t0; t0 = 2030-01-01T00:00:00 UTC",
+                         "# frame: N = EME2000 (SPICE J2000), centred on earth",
+                         "time_s,x_m,y_m,z_m"]
+    mass = paths["sat-1.mass"].read_text(encoding="utf-8").splitlines()
+    assert mass[:3] == ["# SpaceMissionStudio result series sat-1.mass, unit kg",
+                        "# time_s: TDB seconds since t0; t0 = 2030-01-01T00:00:00 UTC", "time_s,mass_kg"]
+    from spacemissionstudio import reproduction
+
+    with open(paths["sat-1.position_N"], newline="", encoding="utf-8") as stream:
+        assert reproduction.series_rows(stream)[0] == ["time_s", "x_m", "y_m", "z_m"]  # readers skip the # lines
+
+
 def test_result_set_provenance_defaults_to_none():
     """A new result has no provenance."""
     rs = ResultSet(scenario_name="test")
@@ -119,10 +148,12 @@ def test_result_set_provenance_defaults_to_none():
 
 
 def test_result_set_export_csv_without_provenance_writes_no_sidecar(tmp_path):
-    """Without provenance, export writes no provenance.json."""
+    """Without provenance, export writes no provenance.json and the series
+    files start with their header row, as before."""
     rs = ResultSet(scenario_name="test")
     rs.add(_sample_series("sat-1.position_N"))
     paths = rs.export_csv(tmp_path / "out")
+    assert paths["sat-1.position_N"].read_text(encoding="utf-8").startswith("time_s,")
     assert "provenance" not in paths
     assert not (tmp_path / "out" / "provenance.json").exists()
 

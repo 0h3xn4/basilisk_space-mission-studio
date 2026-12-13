@@ -540,10 +540,14 @@ def test_template_26_records_power_data_handling_link_gate_and_ground_station():
     assert (required.source, required.detail) == (build_journal.PARAMETER, "link.required_margin_db")
     station = scenario.ground_stations[0]
     assert (journal.last(f"{name}DownlinkGate", "accessInMsgs[0]").value
-            == f"groundStation_{station.name}.accessOutMsgs[0]")
-    elevation = journal.last(f"groundStation_{station.name}", "minimumElevation")
+            == f"geodeticAccess_{station.name}.accessOutMsgs[0]")
+    # The mask applies to the geodetic elevation (audit 2026-12 SIM-08): Basilisk's geocentric test passes all.
+    elevation = journal.last(f"geodeticAccess_{station.name}", "minimumElevation")
     assert _source(elevation) == (build_journal.FIELD, "ground_stations[0].min_elevation_deg (deg to rad)", "rad")
     assert elevation.value == pytest.approx(np.radians(station.min_elevation_deg))
+    assert journal.last(f"groundStation_{station.name}", "minimumElevation").value == pytest.approx(-np.pi / 2)
+    assert (journal.last(f"geodeticAccess_{station.name}", "accessInMsgs[0]").value
+            == f"groundStation_{station.name}.accessOutMsgs[0]")
     location = journal.last(f"groundStation_{station.name}", "r_LP_P_Init")
     assert _paths(location.detail)[:3] == ["ground_stations[0].latitude_deg", "ground_stations[0].longitude_deg",
                                           "ground_stations[0].altitude_m"]

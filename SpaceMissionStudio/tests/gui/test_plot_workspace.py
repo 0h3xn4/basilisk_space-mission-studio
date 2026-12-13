@@ -421,9 +421,9 @@ def test_the_catalog_nests_topic_spacecraft_group_plot():
     assert catalog_path("sat-1.shading.cells +y", "sat-1.shading.cells +y", "Other") == (
         "Power", "sat-1", "Array shading", "Cells shaded, +y array")
     assert catalog_path("ephemeris.moon.position_N", "ephemeris.moon.position_N", "Orbit") == (
-        "Orbit", None, "Sun, Moon and planets", "Moon position (ECI)")
-    assert catalog_path("sat-1.position_N", "Inertial Position (ECI)", "Orbit") == (
-        "Orbit", "sat-1", None, "Inertial Position (ECI)")
+        "Orbit", None, "Sun, Moon and planets", "Moon position (EME2000)")
+    assert catalog_path("sat-1.position_N", "Inertial Position (EME2000)", "Orbit") == (
+        "Orbit", "sat-1", None, "Inertial Position (EME2000)")
 
 
 def test_the_catalog_tree_has_its_levels(qtbot):

@@ -1036,7 +1036,7 @@
   "events": [
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 720.0,
+    "end_s": 705.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1052,7 +1052,7 @@
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 2700.0,
+    "end_s": 2685.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1064,11 +1064,11 @@
      ]
     ],
     "spacecraft": "leo-01-01",
-    "start_s": 720.0
+    "start_s": 675.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 4680.0,
+    "end_s": 4665.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1080,11 +1080,11 @@
      ]
     ],
     "spacecraft": "leo-01-03",
-    "start_s": 2700.0
+    "start_s": 2655.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 6630.0,
+    "end_s": 6615.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1096,11 +1096,11 @@
      ]
     ],
     "spacecraft": "leo-01-02",
-    "start_s": 4680.0
+    "start_s": 4635.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 8610.0,
+    "end_s": 8595.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1112,11 +1112,11 @@
      ]
     ],
     "spacecraft": "leo-01-01",
-    "start_s": 6630.0
+    "start_s": 6585.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 10590.0,
+    "end_s": 10575.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1128,11 +1128,11 @@
      ]
     ],
     "spacecraft": "leo-01-03",
-    "start_s": 8640.0
+    "start_s": 8595.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 12570.0,
+    "end_s": 12555.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1144,11 +1144,11 @@
      ]
     ],
     "spacecraft": "leo-01-02",
-    "start_s": 10620.0
+    "start_s": 10575.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 14520.0,
+    "end_s": 14505.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1160,11 +1160,11 @@
      ]
     ],
     "spacecraft": "leo-01-01",
-    "start_s": 12570.0
+    "start_s": 12525.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 16530.0,
+    "end_s": 16515.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1176,11 +1176,11 @@
      ]
     ],
     "spacecraft": "leo-01-03",
-    "start_s": 14580.0
+    "start_s": 14535.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 18510.0,
+    "end_s": 18495.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1192,11 +1192,11 @@
      ]
     ],
     "spacecraft": "leo-01-02",
-    "start_s": 16530.0
+    "start_s": 16485.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 20460.0,
+    "end_s": 20445.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1208,11 +1208,11 @@
      ]
     ],
     "spacecraft": "leo-01-01",
-    "start_s": 18480.0
+    "start_s": 18435.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 21600.0,
+    "end_s": 21570.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1224,7 +1224,7 @@
      ]
     ],
     "spacecraft": "leo-01-03",
-    "start_s": 20490.0
+    "start_s": 20445.0
    }
   ],
   "provenance": {
@@ -1465,7 +1465,7 @@
       "first": 1.0,
       "last": 1.0,
       "max": 1.0,
-      "mean": 0.6319489734107061,
+      "mean": 0.6314377914293321,
       "min": 0.0,
       "non_finite": 0,
       "samples": [
@@ -1485,9 +1485,9 @@
     ],
     "time_s": {
      "first": 0.0,
-     "last": 21600.0,
-     "max": 21600.0,
-     "mean": 10800.0,
+     "last": 21570.0,
+     "max": 21570.0,
+     "mean": 10785.0,
      "min": 0.0,
      "non_finite": 0,
      "samples": [
@@ -1497,11 +1497,11 @@
       6480.0,
       8640.0,
       10800.0,
-      12960.0,
-      15120.000000000002,
-      17280.0,
-      19440.0,
-      21600.0
+      12930.0,
+      15090.000000000002,
+      17250.0,
+      19410.0,
+      21570.0
      ]
     },
     "units": "-"
@@ -2303,7 +2303,7 @@
       "first": 0.0,
       "last": 1.0,
       "max": 1.0,
-      "mean": 0.6911583297286238,
+      "mean": 0.6921182718532469,
       "min": 0.0,
       "non_finite": 0,
       "samples": [
@@ -2323,9 +2323,9 @@
     ],
     "time_s": {
      "first": 0.0,
-     "last": 21600.0,
-     "max": 21600.0,
-     "mean": 10800.0,
+     "last": 21570.0,
+     "max": 21570.0,
+     "mean": 10785.0,
      "min": 0.0,
      "non_finite": 0,
      "samples": [
@@ -2335,11 +2335,11 @@
       6480.0,
       8640.0,
       10800.0,
-      12960.0,
-      15120.000000000002,
-      17280.0,
-      19440.0,
-      21600.0
+      12930.0,
+      15090.000000000002,
+      17250.0,
+      19410.0,
+      21570.0
      ]
     },
     "units": "-"
@@ -3141,7 +3141,7 @@
       "first": 1.0,
       "last": 0.0,
       "max": 1.0,
-      "mean": 0.6730967533084046,
+      "mean": 0.6726427210213329,
       "min": 0.0,
       "non_finite": 0,
       "samples": [
@@ -3161,9 +3161,9 @@
     ],
     "time_s": {
      "first": 0.0,
-     "last": 21600.0,
-     "max": 21600.0,
-     "mean": 10800.0,
+     "last": 21570.0,
+     "max": 21570.0,
+     "mean": 10785.0,
      "min": 0.0,
      "non_finite": 0,
      "samples": [
@@ -3173,11 +3173,11 @@
       6480.0,
       8640.0,
       10800.0,
-      12960.0,
-      15120.000000000002,
-      17280.0,
-      19440.0,
-      21600.0
+      12930.0,
+      15090.000000000002,
+      17250.0,
+      19410.0,
+      21570.0
      ]
     },
     "units": "-"
@@ -3999,9 +3999,9 @@
     ],
     "time_s": {
      "first": 0.0,
-     "last": 21600.0,
-     "max": 21600.0,
-     "mean": 10800.0,
+     "last": 21570.0,
+     "max": 21570.0,
+     "mean": 10785.0,
      "min": 0.0,
      "non_finite": 0,
      "samples": [
@@ -4011,11 +4011,11 @@
       6480.0,
       8640.0,
       10800.0,
-      12960.0,
-      15120.000000000002,
-      17280.0,
-      19440.0,
-      21600.0
+      12930.0,
+      15090.000000000002,
+      17250.0,
+      19410.0,
+      21570.0
      ]
     },
     "units": "-"
@@ -4837,9 +4837,9 @@
     ],
     "time_s": {
      "first": 0.0,
-     "last": 21600.0,
-     "max": 21600.0,
-     "mean": 10800.0,
+     "last": 21570.0,
+     "max": 21570.0,
+     "mean": 10785.0,
      "min": 0.0,
      "non_finite": 0,
      "samples": [
@@ -4849,11 +4849,11 @@
       6480.0,
       8640.0,
       10800.0,
-      12960.0,
-      15120.000000000002,
-      17280.0,
-      19440.0,
-      21600.0
+      12930.0,
+      15090.000000000002,
+      17250.0,
+      19410.0,
+      21570.0
      ]
     },
     "units": "-"
@@ -5675,9 +5675,9 @@
     ],
     "time_s": {
      "first": 0.0,
-     "last": 21600.0,
-     "max": 21600.0,
-     "mean": 10800.0,
+     "last": 21570.0,
+     "max": 21570.0,
+     "mean": 10785.0,
      "min": 0.0,
      "non_finite": 0,
      "samples": [
@@ -5687,11 +5687,11 @@
       6480.0,
       8640.0,
       10800.0,
-      12960.0,
-      15120.000000000002,
-      17280.0,
-      19440.0,
-      21600.0
+      12930.0,
+      15090.000000000002,
+      17250.0,
+      19410.0,
+      21570.0
      ]
     },
     "units": "-"
@@ -6490,6 +6490,7 @@
     "decimals": 2,
     "key": "run_length",
     "label": "Run length",
+    "note": "",
     "unit": "h",
     "value": 6.0
    },
@@ -6497,6 +6498,7 @@
     "decimals": 3,
     "key": "leo-01-01.mean_sma_change",
     "label": "leo-01-01: Mean semi-major axis change",
+    "note": "",
     "unit": "km",
     "value": -0.006001815393567085
    },
@@ -6504,6 +6506,7 @@
     "decimals": 0,
     "key": "leo-01-01.eclipses",
     "label": "leo-01-01: Eclipses",
+    "note": "",
     "unit": "-",
     "value": 4.0
    },
@@ -6511,13 +6514,15 @@
     "decimals": 1,
     "key": "leo-01-01.eclipse_time",
     "label": "leo-01-01: Eclipse time",
+    "note": "each eclipse edge \u00b115 s",
     "unit": "min",
-    "value": 131.5
+    "value": 133.5
    },
    {
     "decimals": 3,
     "key": "leo-01-02.mean_sma_change",
     "label": "leo-01-02: Mean semi-major axis change",
+    "note": "",
     "unit": "km",
     "value": 0.012391798241063953
    },
@@ -6525,6 +6530,7 @@
     "decimals": 0,
     "key": "leo-01-02.eclipses",
     "label": "leo-01-02: Eclipses",
+    "note": "",
     "unit": "-",
     "value": 4.0
    },
@@ -6532,13 +6538,15 @@
     "decimals": 1,
     "key": "leo-01-02.eclipse_time",
     "label": "leo-01-02: Eclipse time",
+    "note": "each eclipse edge \u00b115 s",
     "unit": "min",
-    "value": 110.0
+    "value": 111.25
    },
    {
     "decimals": 3,
     "key": "leo-01-03.mean_sma_change",
     "label": "leo-01-03: Mean semi-major axis change",
+    "note": "",
     "unit": "km",
     "value": -0.005604848249815404
    },
@@ -6546,6 +6554,7 @@
     "decimals": 0,
     "key": "leo-01-03.eclipses",
     "label": "leo-01-03: Eclipses",
+    "note": "",
     "unit": "-",
     "value": 4.0
    },
@@ -6553,13 +6562,15 @@
     "decimals": 1,
     "key": "leo-01-03.eclipse_time",
     "label": "leo-01-03: Eclipse time",
+    "note": "each eclipse edge \u00b115 s",
     "unit": "min",
-    "value": 116.5
+    "value": 118.25
    },
    {
     "decimals": 3,
     "key": "leo-02-01.mean_sma_change",
     "label": "leo-02-01: Mean semi-major axis change",
+    "note": "",
     "unit": "km",
     "value": 0.0004946881448850036
    },
@@ -6567,6 +6578,7 @@
     "decimals": 0,
     "key": "leo-02-01.eclipses",
     "label": "leo-02-01: Eclipses",
+    "note": "",
     "unit": "-",
     "value": 0.0
    },
@@ -6574,6 +6586,7 @@
     "decimals": 1,
     "key": "leo-02-01.eclipse_time",
     "label": "leo-02-01: Eclipse time",
+    "note": "each eclipse edge \u00b115 s",
     "unit": "min",
     "value": 0.0
    },
@@ -6581,6 +6594,7 @@
     "decimals": 3,
     "key": "leo-02-02.mean_sma_change",
     "label": "leo-02-02: Mean semi-major axis change",
+    "note": "",
     "unit": "km",
     "value": -0.004396947198547423
    },
@@ -6588,6 +6602,7 @@
     "decimals": 0,
     "key": "leo-02-02.eclipses",
     "label": "leo-02-02: Eclipses",
+    "note": "",
     "unit": "-",
     "value": 0.0
    },
@@ -6595,6 +6610,7 @@
     "decimals": 1,
     "key": "leo-02-02.eclipse_time",
     "label": "leo-02-02: Eclipse time",
+    "note": "each eclipse edge \u00b115 s",
     "unit": "min",
     "value": 0.0
    },
@@ -6602,6 +6618,7 @@
     "decimals": 3,
     "key": "leo-02-03.mean_sma_change",
     "label": "leo-02-03: Mean semi-major axis change",
+    "note": "",
     "unit": "km",
     "value": 0.0044905447922647
    },
@@ -6609,6 +6626,7 @@
     "decimals": 0,
     "key": "leo-02-03.eclipses",
     "label": "leo-02-03: Eclipses",
+    "note": "",
     "unit": "-",
     "value": 0.0
    },
@@ -6616,6 +6634,7 @@
     "decimals": 1,
     "key": "leo-02-03.eclipse_time",
     "label": "leo-02-03: Eclipse time",
+    "note": "each eclipse edge \u00b115 s",
     "unit": "min",
     "value": 0.0
    }

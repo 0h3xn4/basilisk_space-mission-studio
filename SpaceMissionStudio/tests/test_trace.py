@@ -637,11 +637,19 @@ def test_every_event_is_found_again_from_its_trace():
         span = traces[0]
         assert (span.input("t_start"), span.input("t_end")) == (event.start_s, event.end_s), event
         assert span.value == span.input("t_end") - span.input("t_start") == event.duration_s, event
+        known = {q.symbol: q.value for q in span.inputs + span.intermediates}
+        before, after = known.get("t_before"), known.get("t_after")
+        if before is not None:  # each edge midway between the samples either side (audit 2026-12 SIM-05)
+            assert span.input("t_start") == (before + span.input("t_first")) / 2, event
+        if after is not None:
+            assert span.input("t_end") == (span.input("t_last") + after) / 2, event
         for quantity in span.intermediates:
             if quantity.symbol == "t_before":
                 assert quantity.value < event.start_s
             elif quantity.symbol == "t_after":
                 assert quantity.value > event.end_s
+            elif quantity.symbol in ("t_start", "t_end"):
+                continue
             else:  # a value the event carries, opened from the span
                 linked = next(t for t in traces[1:] if f"trace: {t.quantity}" == quantity.source)
                 assert quantity.value == linked.value
@@ -675,7 +683,7 @@ def test_an_event_trace_states_its_rule_and_samples():
     result = _every_kind_of_event()
     burn = next(e for e in events.extract_events(result) if e.label == "station-keeping burn")
     span, delta_v = events.trace_of(result, burn)
-    assert span.quantity == "station-keeping burn (sat)" and span.value == 60.0
+    assert span.quantity == "station-keeping burn (sat)" and span.value == 120.0  # 150 s to 270 s
     assert span.equation.startswith("on where burn_on != 0;")
     assert span.inputs[0].source == "last run: sat.station_keeping.burn_on, sample 3 (t = 180 s)"
     assert span.input("t_before") == 120.0 and span.input("t_after") == 300.0

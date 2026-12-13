@@ -11605,3 +11605,65 @@ recommended (2026-12-12). SIM-12 is display only.
   pole was up to 21 km off in 2030; now within 0.005 deg of SPICE ITRF93.
   Not the run's recorded `dcm_PN`: a run records it only for some
   analyses, and the live view has none.
+
+## Event timing and exported data (audit 2026-12, fix thread F9: SIM-04, SIM-05, SIM-06, SIM-08, HF-15, 2026-12-12)
+
+The owner decided each fix as the audit recommended (decision cards,
+2026-12-12).
+
+- **Event edges midway between samples** (SIM-05, `engine.events.edge_times`).
+  An event starts midway between the last sample off and the first on,
+  and ends midway between the last on and the next off; at an end of the
+  record, on that sample. **Why:** first-to-last sample made every
+  duration short by one interval (Contact time −12 % at 30 s, −26 % at
+  60 s; a one-sample pass 0 s). Midpoints need no other series and no
+  model of the crossing, and each edge is within half an interval.
+  Interpolating the crossing was the other choice: it needs the quantity
+  behind each rule (elevation, sunlight), which burns, modes and
+  thruster firings do not have. A burn's delta-V is still read between
+  the samples outside it, so it does not change.
+- **The resolution is a note on the card** (`Figure.note`, "each pass
+  edge ±30 s"), not a figure of its own. **Why:** every Overview figure is
+  a Monte Carlo outcome and a Compare row (decision MC-2); a resolution is
+  neither. Contact time and Eclipse time carry it.
+- **Restamped, not reordered** (SIM-06, `service.state_sample_times`).
+  The eclipse, the solar panels and the battery's net power run before
+  the spacecraft, so they read the state of the step before. Their
+  series are stamped one step earlier. **Why:** moving the modules after
+  the spacecraft would change SRP and power results; a second eclipse
+  module for recording would double the work and could differ from the
+  one that drives the forces. The battery charge keeps the tick's time:
+  it is the charge after the step's power was added. The first tick's
+  sample read the initial state (written at reset), so it stays at 0;
+  recording every step, the second sample falls on 0 too and the first
+  is dropped. A series thus ends one step before the run. Not changed:
+  the atmosphere density, magnetic field, coarse sun sensors and power
+  sinks read the state the same way (code reading); restamping them was
+  not part of the decision and is left as a follow-up.
+- **OEM segments at impulsive burns** (SIM-04). The Mission Sequence's
+  `maneuver` and `lambert_transfer` tell the service each burn
+  (`record_impulsive_burn`), which records it as three series:
+  `<sc>.impulsive_burn.position_at_burn_N`, `velocity_before_burn_N` and
+  `delta_v_N`. **Why series:** they are saved with the run, so an OEM
+  written later from a saved run splits too, and a burn between two
+  recorded samples still has its state. A burn before the first recorded
+  sample (ahead of any propagate) is not a break in the record and is
+  not kept. Not names ending `.position_N`: that suffix finds the
+  spacecraft.
+- **Access from the geodetic elevation** (SIM-08, `engine.geodetic_access`).
+  A Python module per station re-publishes `groundLocation`'s access
+  messages with `hasAccess` from the geodetic elevation of `r_BL_L`; the
+  station's own `minimumElevation` is -90 deg. **Why:** every reader
+  (recorders, pass events, comms pointing, the downlink gate) then uses
+  the elevation the plot shows, with no Basilisk change; the other
+  fields stay Basilisk's, so the link budget reads the same message.
+- **A commented CSV header** (HF-15, `ResultSet.csv_comments`): `# `
+  lines with the series and unit, `time_s` as TDB seconds since t0 with
+  t0 in UTC, and the frame. Only with provenance: a hand-built result
+  writes as before. The app's own readers skip `#` lines
+  (`reproduction.series_rows`), so older bundles still compare.
+  `events.csv` is unchanged: it has UTC columns already. The frame is
+  named EME2000 everywhere, no longer "ECI". Not done: the CSVs that
+  Results › Plots › Export all writes beside the images still have no
+  header (`results_widget.py`, held by another fix thread); it is one
+  call to pass `csv_comments`.

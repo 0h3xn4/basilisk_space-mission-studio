@@ -287,9 +287,15 @@ def _use_bundled_space_weather(scenario, bundle: Path, manifest: dict, recorded:
         substitutions.append(f"MSFC prediction: the bundle's {entry['file']}, as this computer's differs")
 
 
+def series_rows(stream) -> list[list[str]]:
+    """The CSV rows of a series file, without its ``# `` comment lines
+    (engine.results.ResultSet.csv_comments; a file from before has none)."""
+    return list(csv.reader(line for line in stream if not line.startswith("#")))
+
+
 def _read_series(path: Path) -> tuple[list[str], list[list[float]]]:
     with path.open(newline="", encoding="utf-8") as stream:
-        rows = list(csv.reader(stream))
+        rows = series_rows(stream)
     header, body = rows[0], rows[1:]
     return header, [[float(v) for v in row] for row in body]
 

@@ -260,7 +260,7 @@
   "events": [
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 3490.0,
+    "end_s": 3494.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -272,11 +272,11 @@
      ]
     ],
     "spacecraft": "octa-sat",
-    "start_s": 1390.0
+    "start_s": 1384.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 9230.0,
+    "end_s": 9234.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -288,11 +288,11 @@
      ]
     ],
     "spacecraft": "octa-sat",
-    "start_s": 7120.0
+    "start_s": 7114.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 14960.000000000002,
+    "end_s": 14964.000000000002,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -304,7 +304,7 @@
      ]
     ],
     "spacecraft": "octa-sat",
-    "start_s": 12860.0
+    "start_s": 12854.0
    }
   ],
   "provenance": {
@@ -711,23 +711,23 @@
     ],
     "time_s": {
      "first": 0.0,
-     "last": 17280.0,
-     "max": 17280.0,
-     "mean": 8640.0,
+     "last": 17279.0,
+     "max": 17279.0,
+     "mean": 8639.000578369,
      "min": 0.0,
      "non_finite": 0,
      "samples": [
       0.0,
-      1730.0,
-      3460.0,
-      5180.0,
-      6910.0,
-      8640.0,
-      10370.0,
-      12100.0,
-      13820.0,
-      15550.000000000002,
-      17280.0
+      1729.0,
+      3459.0,
+      5179.0,
+      6909.0,
+      8639.0,
+      10369.0,
+      12099.0,
+      13819.0,
+      15549.000000000002,
+      17279.0
      ]
     },
     "units": "W"
@@ -949,23 +949,23 @@
     ],
     "time_s": {
      "first": 0.0,
-     "last": 17280.0,
-     "max": 17280.0,
-     "mean": 8640.0,
+     "last": 17279.0,
+     "max": 17279.0,
+     "mean": 8639.000578369,
      "min": 0.0,
      "non_finite": 0,
      "samples": [
       0.0,
-      1730.0,
-      3460.0,
-      5180.0,
-      6910.0,
-      8640.0,
-      10370.0,
-      12100.0,
-      13820.0,
-      15550.000000000002,
-      17280.0
+      1729.0,
+      3459.0,
+      5179.0,
+      6909.0,
+      8639.0,
+      10369.0,
+      12099.0,
+      13819.0,
+      15549.000000000002,
+      17279.0
      ]
     },
     "units": "-"
@@ -2306,6 +2306,7 @@
     "decimals": 2,
     "key": "run_length",
     "label": "Run length",
+    "note": "",
     "unit": "h",
     "value": 4.8
    },
@@ -2313,6 +2314,7 @@
     "decimals": 3,
     "key": "octa-sat.mean_sma_change",
     "label": "Mean semi-major axis change",
+    "note": "",
     "unit": "km",
     "value": 0.0008393874429166317
    },
@@ -2320,6 +2322,7 @@
     "decimals": 2,
     "key": "octa-sat.lowest_battery_charge",
     "label": "Lowest battery charge",
+    "note": "",
     "unit": "W*h",
     "value": 612.7475073715256
    },
@@ -2327,6 +2330,7 @@
     "decimals": 0,
     "key": "octa-sat.eclipses",
     "label": "Eclipses",
+    "note": "",
     "unit": "-",
     "value": 3.0
    },
@@ -2334,8 +2338,9 @@
     "decimals": 1,
     "key": "octa-sat.eclipse_time",
     "label": "Eclipse time",
+    "note": "each eclipse edge \u00b15 s",
     "unit": "min",
-    "value": 105.1666666666667
+    "value": 105.6666666666667
    }
   ],
   "warnings": [

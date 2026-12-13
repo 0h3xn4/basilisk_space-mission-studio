@@ -418,6 +418,45 @@
        1.0
       ]
      },
+     "sat-1.impulsive_burn.delta_v_N": {
+      "first": 2.312880081800507,
+      "last": -46.46098116315922,
+      "max": 2.312880081800507,
+      "mean": -20.826387521364243,
+      "min": -46.46098116315922,
+      "non_finite": 0,
+      "samples": [
+       2.312880081800507,
+       -18.331061482734015,
+       -46.46098116315922
+      ]
+     },
+     "sat-1.impulsive_burn.position_at_burn_N": {
+      "first": 1481510.1376397186,
+      "last": -2360138.647925767,
+      "max": 6170690.188575717,
+      "mean": 1764020.5594298893,
+      "min": -2360138.647925767,
+      "non_finite": 0,
+      "samples": [
+       1481510.1376397186,
+       6170690.188575717,
+       -2360138.647925767
+      ]
+     },
+     "sat-1.impulsive_burn.velocity_before_burn_N": {
+      "first": 355.0515358882712,
+      "last": -7132.251624569332,
+      "max": 355.0515358882712,
+      "mean": -3197.070585133126,
+      "min": -7132.251624569332,
+      "non_finite": 0,
+      "samples": [
+       355.0515358882712,
+       -2814.0116667183165,
+       -7132.251624569332
+      ]
+     },
      "sat-1.orbit_elements.arg_periapsis": {
       "first": 3.51401799271082,
       "last": 3.51401799271082,
@@ -585,7 +624,7 @@
   "events": [
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 3440.0,
+    "end_s": 3435.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -597,11 +636,11 @@
      ]
     ],
     "spacecraft": "sat-1",
-    "start_s": 1300.0
+    "start_s": 1285.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 8990.0,
+    "end_s": 8985.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -613,11 +652,11 @@
      ]
     ],
     "spacecraft": "sat-1",
-    "start_s": 6850.0
+    "start_s": 6835.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 14640.000000000002,
+    "end_s": 14635.000000000002,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -629,11 +668,11 @@
      ]
     ],
     "spacecraft": "sat-1",
-    "start_s": 12540.0
+    "start_s": 12525.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 20300.0,
+    "end_s": 20295.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -645,11 +684,11 @@
      ]
     ],
     "spacecraft": "sat-1",
-    "start_s": 18200.0
+    "start_s": 18185.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 25960.0,
+    "end_s": 25955.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -661,11 +700,11 @@
      ]
     ],
     "spacecraft": "sat-1",
-    "start_s": 23860.0
+    "start_s": 23845.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 31620.000000000004,
+    "end_s": 31615.000000000004,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -677,11 +716,11 @@
      ]
     ],
     "spacecraft": "sat-1",
-    "start_s": 29520.000000000004
+    "start_s": 29505.000000000004
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 37280.0,
+    "end_s": 37275.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -693,11 +732,11 @@
      ]
     ],
     "spacecraft": "sat-1",
-    "start_s": 35180.0
+    "start_s": 35165.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 42940.0,
+    "end_s": 42935.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -709,11 +748,11 @@
      ]
     ],
     "spacecraft": "sat-1",
-    "start_s": 40840.0
+    "start_s": 40825.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 48600.0,
+    "end_s": 48595.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -725,7 +764,7 @@
      ]
     ],
     "spacecraft": "sat-1",
-    "start_s": 46500.0
+    "start_s": 46485.0
    }
   ],
   "provenance": {
@@ -823,6 +862,9 @@
    "scenario_file_migrations": [],
    "scenario_file_sha256": "",
    "series_frames": {
+    "sat-1.impulsive_burn.delta_v_N": "N",
+    "sat-1.impulsive_burn.position_at_burn_N": "N",
+    "sat-1.impulsive_burn.velocity_before_burn_N": "N",
     "sat-1.orbit_elements.arg_periapsis": "N",
     "sat-1.orbit_elements.eccentricity": "N",
     "sat-1.orbit_elements.inclination": "N",
@@ -866,7 +908,7 @@
       "first": 1.0,
       "last": 1.0,
       "max": 1.0,
-      "mean": 0.6336988862953752,
+      "mean": 0.633628226358318,
       "min": 0.0,
       "non_finite": 0,
       "samples": [
@@ -886,9 +928,9 @@
     ],
     "time_s": {
      "first": 0.0,
-     "last": 51840.0,
-     "max": 51840.0,
-     "mean": 25920.0,
+     "last": 51830.0,
+     "max": 51830.0,
+     "mean": 25915.0,
      "min": 0.0,
      "non_finite": 0,
      "samples": [
@@ -896,16 +938,178 @@
       5180.0,
       10370.0,
       15550.000000000002,
-      20740.0,
+      20730.0,
       25920.0,
       31100.000000000004,
-      36290.0,
-      41470.0,
-      46660.0,
-      51840.0
+      36280.0,
+      41460.0,
+      46650.0,
+      51830.0
      ]
     },
     "units": "-"
+   },
+   "sat-1.impulsive_burn.delta_v_N": {
+    "columns": [
+     "x",
+     "y",
+     "z"
+    ],
+    "data": [
+     {
+      "first": 2.312880081800507,
+      "last": 2.312880081800507,
+      "max": 2.312880081800507,
+      "mean": 2.312880081800507,
+      "min": 2.312880081800507,
+      "non_finite": 0,
+      "samples": [
+       2.312880081800507
+      ]
+     },
+     {
+      "first": -18.331061482734015,
+      "last": -18.331061482734015,
+      "max": -18.331061482734015,
+      "mean": -18.331061482734015,
+      "min": -18.331061482734015,
+      "non_finite": 0,
+      "samples": [
+       -18.331061482734015
+      ]
+     },
+     {
+      "first": -46.46098116315922,
+      "last": -46.46098116315922,
+      "max": -46.46098116315922,
+      "mean": -46.46098116315922,
+      "min": -46.46098116315922,
+      "non_finite": 0,
+      "samples": [
+       -46.46098116315922
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 8640.0,
+     "last": 8640.0,
+     "max": 8640.0,
+     "mean": 8640.0,
+     "min": 8640.0,
+     "non_finite": 0,
+     "samples": [
+      8640.0
+     ]
+    },
+    "units": "m/s"
+   },
+   "sat-1.impulsive_burn.position_at_burn_N": {
+    "columns": [
+     "x",
+     "y",
+     "z"
+    ],
+    "data": [
+     {
+      "first": 1481510.1376397186,
+      "last": 1481510.1376397186,
+      "max": 1481510.1376397186,
+      "mean": 1481510.1376397186,
+      "min": 1481510.1376397186,
+      "non_finite": 0,
+      "samples": [
+       1481510.1376397186
+      ]
+     },
+     {
+      "first": 6170690.188575717,
+      "last": 6170690.188575717,
+      "max": 6170690.188575717,
+      "mean": 6170690.188575717,
+      "min": 6170690.188575717,
+      "non_finite": 0,
+      "samples": [
+       6170690.188575717
+      ]
+     },
+     {
+      "first": -2360138.647925767,
+      "last": -2360138.647925767,
+      "max": -2360138.647925767,
+      "mean": -2360138.647925767,
+      "min": -2360138.647925767,
+      "non_finite": 0,
+      "samples": [
+       -2360138.647925767
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 8640.0,
+     "last": 8640.0,
+     "max": 8640.0,
+     "mean": 8640.0,
+     "min": 8640.0,
+     "non_finite": 0,
+     "samples": [
+      8640.0
+     ]
+    },
+    "units": "m"
+   },
+   "sat-1.impulsive_burn.velocity_before_burn_N": {
+    "columns": [
+     "x",
+     "y",
+     "z"
+    ],
+    "data": [
+     {
+      "first": 355.0515358882712,
+      "last": 355.0515358882712,
+      "max": 355.0515358882712,
+      "mean": 355.0515358882712,
+      "min": 355.0515358882712,
+      "non_finite": 0,
+      "samples": [
+       355.0515358882712
+      ]
+     },
+     {
+      "first": -2814.0116667183165,
+      "last": -2814.0116667183165,
+      "max": -2814.0116667183165,
+      "mean": -2814.0116667183165,
+      "min": -2814.0116667183165,
+      "non_finite": 0,
+      "samples": [
+       -2814.0116667183165
+      ]
+     },
+     {
+      "first": -7132.251624569332,
+      "last": -7132.251624569332,
+      "max": -7132.251624569332,
+      "mean": -7132.251624569332,
+      "min": -7132.251624569332,
+      "non_finite": 0,
+      "samples": [
+       -7132.251624569332
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 8640.0,
+     "last": 8640.0,
+     "max": 8640.0,
+     "mean": 8640.0,
+     "min": 8640.0,
+     "non_finite": 0,
+     "samples": [
+      8640.0
+     ]
+    },
+    "units": "m/s"
    },
    "sat-1.orbit_elements.arg_periapsis": {
     "columns": [
@@ -1701,6 +1905,7 @@
     "decimals": 2,
     "key": "run_length",
     "label": "Run length",
+    "note": "",
     "unit": "h",
     "value": 14.4
    },
@@ -1708,6 +1913,7 @@
     "decimals": 3,
     "key": "sat-1.mean_sma_change",
     "label": "Mean semi-major axis change",
+    "note": "",
     "unit": "km",
     "value": 89.78868184724729
    },
@@ -1715,6 +1921,7 @@
     "decimals": 0,
     "key": "sat-1.eclipses",
     "label": "Eclipses",
+    "note": "",
     "unit": "-",
     "value": 9.0
    },
@@ -1722,8 +1929,9 @@
     "decimals": 1,
     "key": "sat-1.eclipse_time",
     "label": "Eclipse time",
+    "note": "each eclipse edge \u00b15 s",
     "unit": "min",
-    "value": 316.3333333333333
+    "value": 317.8333333333333
    }
   ],
   "warnings": [

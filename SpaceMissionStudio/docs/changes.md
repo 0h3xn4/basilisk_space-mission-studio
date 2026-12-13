@@ -17,6 +17,58 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-12: event timing, station access and exported data (audit 2026-12 SIM-04, SIM-05, SIM-06, SIM-08, HF-15)
+
+**Every event's start and end, Contact time and Eclipse time change;
+the eclipse and power series move one step earlier; access follows the
+geodetic elevation; OEMs split at burns; series CSVs gain a header.**
+By the owner's decisions of 2026-12-12 (fix thread F9, decisions
+"Event timing and exported data"):
+
+- **Event edges midway between samples** (SIM-05). An event ran from its
+  first to its last sample, so each duration was short by about one
+  interval. Each edge is now midway between the samples either side of
+  it. Template 22's first pass over Berlin (30 s recording): 630 to
+  1080 s (450 s) before, 615 to 1095 s (480 s) after. Template 01 over
+  Berlin (10 deg mask, one day): Contact time 930 s before and 1050 s
+  after at a 30 s step, 780 s and 1020 s recording every 60 s, against
+  1068 s at a 1 s step. A burn's delta-V and a downlink's data do not
+  change. Results › Overview shows the edge resolution under Contact
+  time and Eclipse time (a new `note` of the figures, also in the
+  baseline).
+- **Eclipse and power series stamped with the state they read**
+  (SIM-06). `<sc>.eclipse.illumination_factor`, `<sc>.battery_net_power`
+  and `<sc>.solar_array.<array>.power` move one dynamics step earlier and
+  end one step before the run. Eclipse events move with them: template
+  08's first eclipse, 1300 to 3440 s before, is 1285 to 3435 s after
+  (one 10 s step earlier, then the midpoints). At a 10 s step against a
+  1 s run, the penumbra sunlight of template 06 differed by up to 0.45
+  before and 8e-5 after. Forces, SRP, the battery charge and every other
+  series are unchanged.
+- **Access from the geodetic elevation** (SIM-08). `has_access` was
+  Basilisk's test on the geocentric elevation, up to 0.19 deg off the
+  plotted geodetic one. Now it is set from the geodetic elevation. Over
+  Berlin (template 01, one day) 2 of 2,881 samples change. A Mission
+  Sequence's `pass_start` and `pass_end` fire on the geodetic edge:
+  template 23's report at the pass start moves from 622 s to 624 s, and
+  everything after it in that template moves too. The link budget's
+  inputs (slant range, elevation) are unchanged.
+- **OEM segments at impulsive burns** (SIM-04). A run with a Mission
+  Sequence `maneuver` or `lambert_transfer` records the series
+  `<sc>.impulsive_burn.position_at_burn_N`, `velocity_before_burn_N` and
+  `delta_v_N` (templates 08 and 16 gain them), and
+  its OEM has one segment per coast arc. Template 08 (one 50 m/s burn):
+  the leave-one-out interpolation error next to the burn was 143 m and
+  is now under 0.1 m.
+- **CSV header** (HF-15). Each series CSV of a run with provenance
+  starts with `#` lines: the series and unit, `time_s` as TDB seconds
+  since t0 with t0 in UTC, and the frame. The plots say EME2000 instead
+  of ECI. No number changes.
+- Checked by `tests/test_events.py`, `tests/test_run_summary.py`,
+  `tests/test_state_timing.py`, `tests/test_geodesy.py::test_station_access_follows_the_geodetic_elevation_that_is_plotted`,
+  `tests/test_ccsds_odm.py` (the OEM tests) and `tests/test_results.py`;
+  the regression baseline is rewritten for all 47 templates.
+
 ## 2026-12-12: angles, frames and the LTAN helper (audit 2026-12 HF-09, SIM-03, SIM-12; fix thread F8)
 
 **Mean elements: the angle range only (HF-09, owner decision).**

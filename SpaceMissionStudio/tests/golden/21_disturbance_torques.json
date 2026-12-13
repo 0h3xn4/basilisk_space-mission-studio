@@ -417,7 +417,7 @@
   "events": [
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 3460.0,
+    "end_s": 3455.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -429,11 +429,11 @@
      ]
     ],
     "spacecraft": "rods-off",
-    "start_s": 1340.0
+    "start_s": 1325.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 3460.0,
+    "end_s": 3455.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -445,11 +445,11 @@
      ]
     ],
     "spacecraft": "rods-on",
-    "start_s": 1340.0
+    "start_s": 1325.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 9070.0,
+    "end_s": 9065.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -461,11 +461,11 @@
      ]
     ],
     "spacecraft": "rods-off",
-    "start_s": 6950.0
+    "start_s": 6935.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 9070.0,
+    "end_s": 9065.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -477,11 +477,11 @@
      ]
     ],
     "spacecraft": "rods-on",
-    "start_s": 6950.0
+    "start_s": 6935.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 14680.000000000002,
+    "end_s": 14675.000000000002,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -493,11 +493,11 @@
      ]
     ],
     "spacecraft": "rods-off",
-    "start_s": 12560.0
+    "start_s": 12545.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 14680.000000000002,
+    "end_s": 14675.000000000002,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -509,11 +509,11 @@
      ]
     ],
     "spacecraft": "rods-on",
-    "start_s": 12560.0
+    "start_s": 12545.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 20290.0,
+    "end_s": 20285.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -525,11 +525,11 @@
      ]
     ],
     "spacecraft": "rods-off",
-    "start_s": 18170.0
+    "start_s": 18155.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 20290.0,
+    "end_s": 20285.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -541,7 +541,7 @@
      ]
     ],
     "spacecraft": "rods-on",
-    "start_s": 18170.0
+    "start_s": 18155.0
    }
   ],
   "provenance": {
@@ -1155,7 +1155,7 @@
       "first": 1.0,
       "last": 1.0,
       "max": 1.0,
-      "mean": 0.6064817370715269,
+      "mean": 0.6062995526905415,
       "min": 0.0,
       "non_finite": 0,
       "samples": [
@@ -1175,9 +1175,9 @@
     ],
     "time_s": {
      "first": 0.0,
-     "last": 21600.0,
-     "max": 21600.0,
-     "mean": 10800.0,
+     "last": 21590.0,
+     "max": 21590.0,
+     "mean": 10795.0,
      "min": 0.0,
      "non_finite": 0,
      "samples": [
@@ -1187,11 +1187,11 @@
       6480.0,
       8640.0,
       10800.0,
-      12960.0,
-      15120.000000000002,
-      17280.0,
-      19440.0,
-      21600.0
+      12950.0,
+      15110.000000000002,
+      17270.0,
+      19430.0,
+      21590.0
      ]
     },
     "units": "-"
@@ -2513,7 +2513,7 @@
       "first": 1.0,
       "last": 1.0,
       "max": 1.0,
-      "mean": 0.6064817370576766,
+      "mean": 0.6062995526766848,
       "min": 0.0,
       "non_finite": 0,
       "samples": [
@@ -2533,9 +2533,9 @@
     ],
     "time_s": {
      "first": 0.0,
-     "last": 21600.0,
-     "max": 21600.0,
-     "mean": 10800.0,
+     "last": 21590.0,
+     "max": 21590.0,
+     "mean": 10795.0,
      "min": 0.0,
      "non_finite": 0,
      "samples": [
@@ -2545,11 +2545,11 @@
       6480.0,
       8640.0,
       10800.0,
-      12960.0,
-      15120.000000000002,
-      17280.0,
-      19440.0,
-      21600.0
+      12950.0,
+      15110.000000000002,
+      17270.0,
+      19430.0,
+      21590.0
      ]
     },
     "units": "-"
@@ -3680,6 +3680,7 @@
     "decimals": 2,
     "key": "run_length",
     "label": "Run length",
+    "note": "",
     "unit": "h",
     "value": 6.0
    },
@@ -3687,6 +3688,7 @@
     "decimals": 3,
     "key": "rods-off.mean_sma_change",
     "label": "rods-off: Mean semi-major axis change",
+    "note": "",
     "unit": "km",
     "value": -0.010168574415147305
    },
@@ -3694,6 +3696,7 @@
     "decimals": 0,
     "key": "rods-off.eclipses",
     "label": "rods-off: Eclipses",
+    "note": "",
     "unit": "-",
     "value": 4.0
    },
@@ -3701,13 +3704,15 @@
     "decimals": 1,
     "key": "rods-off.eclipse_time",
     "label": "rods-off: Eclipse time",
+    "note": "each eclipse edge \u00b15 s",
     "unit": "min",
-    "value": 141.33333333333337
+    "value": 142.00000000000003
    },
    {
     "decimals": 3,
     "key": "rods-on.mean_sma_change",
     "label": "rods-on: Mean semi-major axis change",
+    "note": "",
     "unit": "km",
     "value": -0.010168172363191843
    },
@@ -3715,6 +3720,7 @@
     "decimals": 0,
     "key": "rods-on.eclipses",
     "label": "rods-on: Eclipses",
+    "note": "",
     "unit": "-",
     "value": 4.0
    },
@@ -3722,8 +3728,9 @@
     "decimals": 1,
     "key": "rods-on.eclipse_time",
     "label": "rods-on: Eclipse time",
+    "note": "each eclipse edge \u00b15 s",
     "unit": "min",
-    "value": 141.33333333333337
+    "value": 142.00000000000003
    }
   ],
   "warnings": [

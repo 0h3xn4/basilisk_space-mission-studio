@@ -197,9 +197,9 @@
     ],
     "time_s": {
      "first": 0.0,
-     "last": 21600.0,
-     "max": 21600.0,
-     "mean": 10800.0,
+     "last": 21599.0,
+     "max": 21599.0,
+     "mean": 10799.5,
      "min": 0.0,
      "non_finite": 0,
      "samples": [
@@ -209,11 +209,11 @@
       6480.0,
       8640.0,
       10800.0,
-      12960.0,
-      15120.000000000002,
-      17280.0,
-      19440.0,
-      21600.0
+      12959.0,
+      15119.000000000002,
+      17279.0,
+      19439.0,
+      21599.0
      ]
     },
     "units": "-"
@@ -1012,6 +1012,7 @@
     "decimals": 2,
     "key": "run_length",
     "label": "Run length",
+    "note": "",
     "unit": "h",
     "value": 6.0
    },
@@ -1019,6 +1020,7 @@
     "decimals": 0,
     "key": "sat-1.eclipses",
     "label": "Eclipses",
+    "note": "",
     "unit": "-",
     "value": 0.0
    },
@@ -1026,6 +1028,7 @@
     "decimals": 1,
     "key": "sat-1.eclipse_time",
     "label": "Eclipse time",
+    "note": "each eclipse edge \u00b10.5 s",
     "unit": "min",
     "value": 0.0
    }

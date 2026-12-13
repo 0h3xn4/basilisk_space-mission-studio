@@ -20,15 +20,18 @@
 
 One model for every kind: ground-station passes, eclipses, manoeuvre
 burns, thruster firings, mode changes and data downlinks. Each :class:`Event` is a
-contiguous run of samples where a recorded series says the event is on,
-from its first to its last such sample -- the convention the Results
-tab's access timeline already uses. Nothing is simulated or estimated
-here: a kind of event appears only when the run recorded the series it
-comes from.
+contiguous run of samples where a recorded series says the event is on.
+Its start is midway between the last sample off and the first sample on,
+and its end midway between the last sample on and the first sample off
+(:func:`edge_times`; at an end of the record, that end's sample), so a
+duration is not short by a sample and a one-sample event does not last
+0 s (audit 2026-12 SIM-05). Nothing is simulated or estimated here: a
+kind of event appears only when the run recorded the series it comes
+from.
 
 :func:`trace_of` gives how one event was found (``engine.trace``): the
 series and the rule that says it is on, the first and last samples and
-the samples either side of them (the event's times are known to within a
+the samples either side of them (each edge is known to within half a
 recording interval), and how its delta-V, data, elevation or sunlight was
 taken. It reads the run again for that one event, so a run of 10,000
 events costs nothing until one is asked about; the rules it states are the
@@ -152,6 +155,25 @@ def intervals(time_s: np.ndarray, on: np.ndarray) -> list[tuple[int, int]]:
     return list(zip(changes[0::2].tolist(), (changes[1::2] - 1).tolist()))
 
 
+def edge_times(time_s: np.ndarray, first: int, last: int) -> tuple[float, float]:
+    """``(start, end)`` [s] of the run of samples ``first..last``: each edge
+    midway between the samples either side of it, or the record's own end
+    sample where the run reaches it (audit 2026-12 SIM-05)."""
+    time_s = np.asarray(time_s, dtype=float)
+    start = 0.5 * (time_s[first - 1] + time_s[first]) if first > 0 else time_s[first]
+    end = 0.5 * (time_s[last] + time_s[last + 1]) if last + 1 < time_s.size else time_s[last]
+    return float(start), float(end)
+
+
+def sample_span(time_s: np.ndarray, start_s: float, end_s: float) -> tuple[int, int]:
+    """The ``(first, last)`` samples of an event from ``start_s`` to ``end_s``
+    (the inverse of :func:`edge_times`): the first sample at or after the
+    start and the last at or before the end."""
+    first = int(np.searchsorted(time_s, start_s, side="left"))
+    last = int(np.searchsorted(time_s, end_s, side="right")) - 1
+    return first, last
+
+
 def _column(series: TimeSeries, index: int = 0) -> np.ndarray:
     return series.data[:, index] if series.data.shape[0] else np.zeros(0)
 
@@ -225,7 +247,7 @@ def _passes(result: ResultSet) -> list[Event]:
             if elevation is not None and elevation.time_s.shape == series.time_s.shape:
                 peak = math.degrees(float(np.max(_column(elevation)[first:last + 1])))  # [deg]
                 detail, quantities = f"max elevation {peak:.1f} deg", (("max_elevation", peak),)
-            return Event(ACCESS, spacecraft, float(series.time_s[first]), float(series.time_s[last]),
+            return Event(ACCESS, spacecraft, *edge_times(series.time_s, first, last),
                          f"pass over {station}", detail, station, quantities)
 
         events += _spans(series, _on_access(series), make)
@@ -244,7 +266,7 @@ def _eclipses(result: ResultSet) -> list[Event]:
         def make(first, last, series=series, spacecraft=spacecraft, factor=factor):
             deepest = float(np.min(factor[first:last + 1]))  # [-]
             label = "umbra" if deepest < umbra else "penumbra"
-            return Event(ECLIPSE, spacecraft, float(series.time_s[first]), float(series.time_s[last]),
+            return Event(ECLIPSE, spacecraft, *edge_times(series.time_s, first, last),
                          f"eclipse ({label})", f"lowest sunlight {deepest:.0%}",
                          quantities=(("lowest_sunlight", deepest * 100.0),))
 
@@ -266,7 +288,7 @@ def _burns(result: ResultSet) -> list[Event]:
 
 def _burn_maker(result, series, spacecraft, label, delta_v_name):
     def make(first, last):
-        start, end = float(series.time_s[first]), float(series.time_s[last])
+        start, end = edge_times(series.time_s, first, last)
         delta_v = _delta_v_between(result, delta_v_name, start, end)
         if delta_v is None:
             return Event(BURN, spacecraft, start, end, label)
@@ -285,7 +307,7 @@ def _thruster_firings(result: ResultSet) -> list[Event]:
 
         def make(first, last, series=series, spacecraft=spacecraft):
             fired = [c for i, c in enumerate(series.columns) if np.any(series.data[first:last + 1, i] > 0.0)]
-            return Event(THRUSTER, spacecraft, float(series.time_s[first]), float(series.time_s[last]),
+            return Event(THRUSTER, spacecraft, *edge_times(series.time_s, first, last),
                          "thruster firing", ", ".join(fired), note=", ".join(fired))
 
         events += _spans(series, firing, make)
@@ -300,7 +322,7 @@ def _modes(result: ResultSet) -> list[Event]:
                 continue
             spacecraft = name[:-len(suffix)]
             events += _spans(series, _on_rule(series, rule), lambda f, la, s=series, sc=spacecraft, lb=label,
-                             d=detail: Event(MODE, sc, float(s.time_s[f]), float(s.time_s[la]), lb, d, note=d))
+                             d=detail: Event(MODE, sc, *edge_times(s.time_s, f, la), lb, d, note=d))
     return events
 
 
@@ -322,7 +344,7 @@ def _downlinks(result: ResultSet) -> list[Event]:
         for first, last in intervals(series.time_s, _on_link_closed(series)):
             bits = values[last] - values[max(first - 1, 0)]  # [bit]
             if bits > 0:
-                events.append(Event(DOWNLINK, spacecraft, float(series.time_s[first]), float(series.time_s[last]),
+                events.append(Event(DOWNLINK, spacecraft, *edge_times(series.time_s, first, last),
                                     f"downlink to {station}", f"{bits / 1e9:.3g} Gbit", station,
                                     (("data", bits / 1e9),)))
     return events
@@ -350,7 +372,7 @@ def _blinding(result: ResultSet) -> list[Event]:
         def make(first, last, series=series, spacecraft=spacecraft, label=label):
             data = np.asarray(series.data, dtype=float)[first:last + 1]
             by = [column for k, column in enumerate(series.columns[:3]) if data.shape[1] > 3 and data[:, k].max() > 0.5]
-            return Event(BLINDING, spacecraft, float(series.time_s[first]), float(series.time_s[last]), label,
+            return Event(BLINDING, spacecraft, *edge_times(series.time_s, first, last), label,
                          ("by " + ", ".join(by)) if by else "", note=", ".join(by))
 
         events += _spans(series, _on_flag(series), make)
@@ -365,7 +387,7 @@ def _obstructions(result: ResultSet) -> list[Event]:
         station, spacecraft = name[:-len(".antenna_obstructed")].split(".access_to_", 1)
 
         def make(first, last, series=series, spacecraft=spacecraft, station=station):
-            return Event(OBSTRUCTION, spacecraft, float(series.time_s[first]), float(series.time_s[last]),
+            return Event(OBSTRUCTION, spacecraft, *edge_times(series.time_s, first, last),
                          "antenna obstructed", f"a part between the antenna and {station}", other=station)
 
         events += _spans(series, _on_flag(series, 0), make)
@@ -381,7 +403,7 @@ def _visibility(result: ResultSet) -> list[Event]:
 
         def make(first, last, series=series, spacecraft=spacecraft, site=site):
             brightest = float(np.nanmin(_column(series)[first:last + 1]))  # [mag]
-            return Event(VISIBLE, spacecraft, float(series.time_s[first]), float(series.time_s[last]), "visible",
+            return Event(VISIBLE, spacecraft, *edge_times(series.time_s, first, last), "visible",
                          f"brightest {brightest:.1f} mag", other=site, quantities=(("magnitude", brightest),))
 
         events += _spans(series, _on_finite(series), make)
@@ -443,30 +465,36 @@ def trace_of(result: ResultSet, event: Event) -> list[Trace]:
     name, on, rule = _source(result, event)
     series = result.series[name]
     time_s = series.time_s
-    first = int(np.searchsorted(time_s, event.start_s))
-    last = int(np.searchsorted(time_s, event.end_s))
-    if not (on[first:last + 1].all() and (first == 0 or not on[first - 1])
+    first, last = sample_span(time_s, event.start_s, event.end_s)
+    if not (0 <= first <= last < time_s.size) or not (on[first:last + 1].all() and (first == 0 or not on[first - 1])
             and (last + 1 == time_s.size or not on[last + 1])):
         raise ValueError(f"{event.label} is not a run of samples of {name} where {rule}")
     intermediates, notes = [], ["Times are elapsed seconds since the scenario epoch (TDB)."]
+    t_start, t_end = edge_times(time_s, first, last)  # [s]
     if first > 0:
         intermediates.append(Quantity("the sample before, with the rule false", "t_before",
                                       float(time_s[first - 1]), "[s]", _sample(name, time_s, first - 1)))
     if last + 1 < time_s.size:
         intermediates.append(Quantity("the sample after, with the rule false", "t_after",
                                       float(time_s[last + 1]), "[s]", _sample(name, time_s, last + 1)))
-    notes.append("It began after t_before and ended before t_after: its times are known to within a recording "
-                 "interval at each end." if len(intermediates) == 2 else
+    intermediates += [
+        Quantity("start", "t_start", t_start, "[s]", "computed: (t_before + t_first) / 2" if first > 0
+                 else "computed: t_first, the record's first sample"),
+        Quantity("end", "t_end", t_end, "[s]", "computed: (t_last + t_after) / 2" if last + 1 < time_s.size
+                 else "computed: t_last, the record's last sample")]
+    notes.append("Each edge is midway between a sample with the rule false and the next with it true, so it is "
+                 "known to within half a recording interval." if first > 0 and last + 1 < time_s.size else
                  "It runs to an end of the run's record, which may cut it short.")
     values = _value_traces(result, event, name, first, last)
     intermediates += [Quantity(value.quantity.lower(), value.symbol, value.value, value.unit, f"trace: {value.quantity}")
                       for value in values]
     span = Trace(f"{event.label} ({event.spacecraft})", "T", event.duration_s, "[s]",
-                 f"on where {rule}; t_start, t_end = the first and last samples on; T = t_end - t_start",
+                 f"on where {rule}; t_start = (t_before + t_first) / 2, t_end = (t_last + t_after) / 2 (at an end "
+                 "of the record, that sample); T = t_end - t_start",
                  _REFERENCE,
-                 inputs=(Quantity("first sample with the rule true", "t_start", float(time_s[first]), "[s]",
+                 inputs=(Quantity("first sample with the rule true", "t_first", float(time_s[first]), "[s]",
                                   _sample(name, time_s, first)),
-                         Quantity("last sample with the rule true", "t_end", float(time_s[last]), "[s]",
+                         Quantity("last sample with the rule true", "t_last", float(time_s[last]), "[s]",
                                   _sample(name, time_s, last))),
                  intermediates=tuple(intermediates), notes=tuple(notes), equation_id="events.span")
     return [span] + values

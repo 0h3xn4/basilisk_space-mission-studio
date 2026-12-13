@@ -8,7 +8,7 @@ This page tells:
 
 **Code:** `spacemissionstudio/engine/link_budget.py`,
 `engine/gaseous_attenuation.py`, `engine/data_handling.py`,
-`engine/solar_degradation.py`, `engine/fsw.py` (comms pointing), and
+`engine/solar_degradation.py`, `engine/geodetic_access.py`, `engine/fsw.py` (comms pointing), and
 Basilisk's power modules.
 
 **How to use it:** [Model power, the radio link and onboard data](../user-manual/power-link-and-data.md).
@@ -30,6 +30,15 @@ receive gain and noise temperature of the station.
   (below).
 - **k** is Boltzmann's constant, -228.6 dBW/K/Hz.
 - **c** is 299 792 458 m/s.
+
+**In view** means that the elevation is at least the station's
+`min_elevation_deg`. The elevation is from the geodetic (WGS-84) horizon,
+the one that `<station>.access_to_<sc>.elevation` plots. Basilisk's
+`groundLocation` tests its mask against the geocentric horizon, up to
+0.19 deg away. So `engine/geodetic_access.py` sets the access of each
+sample from the geodetic elevation instead. The passes, Contact time, the
+pass events of a Mission Sequence, comms pointing and the downlink all
+read that access.
 
 **The link closes** while the station is in view and the margin is at
 least `required_margin_db` (0 dB).
@@ -209,6 +218,12 @@ the degradation of the panels, which is off by default (below).
   - the comms power while the spacecraft points at a station.
 - **Battery** (`simpleBattery`): it integrates the net power at each step
   and holds the charge between 0 and its capacity.
+- **Time of the power series:** the panels run before the spacecraft in
+  each step. So they read its state, and its sunlight, of the step before.
+  The run stamps `<spacecraft>.battery_net_power` and
+  `<spacecraft>.solar_array.<array>.power` with the time of that state,
+  one step earlier. `<spacecraft>.battery_charge` keeps the step's time:
+  it is the charge after the battery added that power over the step.
 
 Flexible solar arrays can feed the same battery from their own cells.
 

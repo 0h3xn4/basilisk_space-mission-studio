@@ -38,26 +38,29 @@ def _result(**series):
     return result
 
 
-def test_a_pass_runs_from_its_first_to_its_last_sample_in_view_with_its_peak_elevation():
-    """Same convention as the access timeline: first to last sample in view."""
+def test_a_pass_runs_between_the_samples_either_side_of_it_with_its_peak_elevation():
+    """Each edge is midway between the last sample out of view and the first
+    in view (audit 2026-12 SIM-05); a pass cut by the end of the record ends
+    at its last sample."""
     elevation = np.radians([0, 5, 20, 45, 30, 2, 0, 0, 0, 0])  # [rad]
     result = _result(**{"gs__access_to_sat__has_access": (("has_access",), [0, 1, 1, 1, 1, 1, 0, 0, 1, 1]),
                         "gs__access_to_sat__elevation": (("elevation",), elevation)})
     passes = [e for e in events.extract_events(result) if e.kind == events.ACCESS]
-    assert [(e.start_s, e.end_s) for e in passes] == [(60.0, 300.0), (480.0, 540.0)]
+    assert [(e.start_s, e.end_s) for e in passes] == [(30.0, 330.0), (450.0, 540.0)]
     assert passes[0].spacecraft == "sat" and passes[0].other == "gs" and passes[0].row == "gs - sat"
     assert passes[0].detail == "max elevation 45.0 deg"
-    assert math.isclose(passes[0].duration_s, 240.0)
+    assert math.isclose(passes[0].duration_s, 300.0)
 
 
 def test_eclipses_are_umbra_or_penumbra_by_their_lowest_sunlight():
     """An eclipse reaching zero sunlight is umbra, one that does not is
-    penumbra with its lowest sunlight; each spans its samples."""
+    penumbra with its lowest sunlight; each spans its samples and half a
+    sample interval either side, so a one-sample eclipse is not 0 s long."""
     factor = [1, 0.6, 0, 0, 0.5, 1, 1, 0.4, 1, 1]  # [-] illumination factor
     result = _result(**{"sat__eclipse__illumination_factor": (("illumination_factor",), factor)})
     eclipses = events.extract_events(result)
     assert [(e.label, e.start_s, e.end_s) for e in eclipses] == [
-        ("eclipse (umbra)", 60.0, 240.0), ("eclipse (penumbra)", 420.0, 420.0)]
+        ("eclipse (umbra)", 30.0, 270.0), ("eclipse (penumbra)", 390.0, 450.0)]
     assert eclipses[1].detail == "lowest sunlight 40%"
 
 
@@ -69,8 +72,8 @@ def test_a_station_keeping_burn_reports_the_delta_v_it_added():
     result = _result(**{"sat__station_keeping__burn_on": (("burn_on",), burn),
                         "sat__station_keeping__delta_v": (("cumulative_delta_v",), delta_v)})
     (event,) = events.extract_events(result)
-    assert (event.kind, event.label, event.start_s, event.end_s) == (events.BURN, "station-keeping burn", 120.0,
-                                                                     180.0)
+    assert (event.kind, event.label, event.start_s, event.end_s) == (events.BURN, "station-keeping burn", 90.0,
+                                                                     210.0)
     assert event.detail == "delta-V 1.000 m/s"
 
 
@@ -87,9 +90,9 @@ def test_phasing_states_give_two_burns_and_the_drift_between_them():
     state = [0, 1, 1, 2, 2, 2, 3, 0, 0, 0]  # idle, burn out, drift, burn restore
     result = _result(**{"f1__phasing_keeping__state": (("state",), state)})
     found = [(e.kind, e.label, e.start_s, e.end_s) for e in events.extract_events(result)]
-    assert found == [(events.BURN, "phasing burn (start drift)", 60.0, 120.0),
-                     (events.MODE, "phasing drift", 180.0, 300.0),
-                     (events.BURN, "phasing burn (stop drift)", 360.0, 360.0)]
+    assert found == [(events.BURN, "phasing burn (start drift)", 30.0, 150.0),
+                     (events.MODE, "phasing drift", 150.0, 330.0),
+                     (events.BURN, "phasing burn (stop drift)", 330.0, 390.0)]
 
 
 def test_comms_pointing_alternates_sun_and_ground_station_pointing():
@@ -97,8 +100,8 @@ def test_comms_pointing_alternates_sun_and_ground_station_pointing():
     ground-station-pointing modes."""
     result = _result(**{"sat__comms_pointing__active_mode": (("active_mode",), [0, 0, 1, 1, 1, 0, 0, 0, 0, 0])})
     found = [(e.label, e.start_s, e.end_s) for e in events.extract_events(result)]
-    assert found == [("Sun pointing", 0.0, 60.0), ("ground-station pointing", 120.0, 240.0),
-                     ("Sun pointing", 300.0, 540.0)]
+    assert found == [("Sun pointing", 0.0, 90.0), ("ground-station pointing", 90.0, 270.0),
+                     ("Sun pointing", 270.0, 540.0)]
 
 
 def test_thruster_firings_name_the_thrusters_that_fired():
@@ -109,8 +112,42 @@ def test_thruster_firings_name_the_thrusters_that_fired():
     on_time[4, 0] = 0.1
     result = _result(**{"sat__thruster_on_time": (("thruster_0", "thruster_1"), on_time)})
     (event,) = events.extract_events(result)
-    assert (event.kind, event.start_s, event.end_s, event.detail) == (events.THRUSTER, 180.0, 240.0,
+    assert (event.kind, event.start_s, event.end_s, event.detail) == (events.THRUSTER, 150.0, 270.0,
                                                                       "thruster_0, thruster_1")
+
+
+@pytest.mark.parametrize("step_s", [1.0, 10.0, 30.0, 60.0, 90.0])
+def test_a_pass_duration_is_not_short_by_a_sample_at_any_recording_interval(step_s):
+    """Audit 2026-12 SIM-05: a pass from 100 s to 400 s was reported 240 s
+    long at 60 s sampling (first to last sample in view) and a pass seen in
+    one sample lasted 0 s. Edges midway between samples are each within
+    half an interval of the truth, so the duration is within one interval."""
+    time_s = np.arange(0.0, 1000.0 + step_s / 2, step_s)
+    in_view = ((time_s >= 100.0) & (time_s <= 400.0)).astype(float)
+    result = ResultSet("test")
+    result.add(TimeSeries("gs.access_to_sat.has_access", time_s, ("has_access",), in_view))
+    (found,) = events.extract_events(result)
+    assert abs(found.start_s - 100.0) <= step_s / 2 and abs(found.end_s - 400.0) <= step_s / 2
+    assert abs(found.duration_s - 300.0) <= step_s
+
+
+def test_a_one_sample_pass_lasts_one_sample_interval():
+    """A pass seen in a single sample spans the interval around it, not 0 s."""
+    result = _result(**{"gs__access_to_sat__has_access": (("has_access",), [0, 0, 0, 1, 0, 0, 0, 0, 0, 0])})
+    (found,) = events.extract_events(result)
+    assert (found.start_s, found.end_s, found.duration_s) == (150.0, 210.0, 60.0)
+
+
+def test_an_event_s_trace_gives_its_edges_between_the_samples_either_side():
+    """The span trace gives the four samples and the two midpoints it used,
+    and finds the event again from its times (events.trace_of)."""
+    result = _result(**{"gs__access_to_sat__has_access": (("has_access",), [0, 0, 1, 1, 1, 0, 0, 0, 0, 0])})
+    (found,) = events.extract_events(result)
+    span = events.trace_of(result, found)[0]
+    values = {q.symbol: q.value for q in span.inputs + span.intermediates}
+    assert values == {"t_first": 120.0, "t_last": 240.0, "t_before": 60.0, "t_after": 300.0, "t_start": 90.0,
+                      "t_end": 270.0}
+    assert span.value == 180.0
 
 
 def test_events_are_sorted_and_an_empty_or_missing_result_gives_none():
@@ -138,7 +175,7 @@ def test_csv_export_has_seconds_and_utc_columns(tmp_path):
     path = events.write_csv(events.extract_events(result), tmp_path / "events.csv", "2026-01-01T00:00:00")
     rows = list(csv.DictReader(open(path, encoding="utf-8")))
     assert rows[0]["kind"] == "pass" and rows[0]["ground_station"] == "gs"
-    assert (rows[0]["start_s"], rows[0]["end_s"], rows[0]["duration_s"]) == ("60.000", "120.000", "60.000")
+    assert (rows[0]["start_s"], rows[0]["end_s"], rows[0]["duration_s"]) == ("30.000", "150.000", "120.000")
     assert rows[0]["start_utc"].startswith("2026-01-01")
     plain = events.write_csv(events.extract_events(result), tmp_path / "plain.csv")
     assert "start_utc" not in open(plain, encoding="utf-8").readline()

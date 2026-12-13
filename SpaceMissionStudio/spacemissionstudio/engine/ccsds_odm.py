@@ -884,7 +884,14 @@ def oem_from_result(result, epoch_utc: str, central_body: str, spacecraft: Seque
     series: EME2000, centre = central body, UTC epochs converted from the
     run's TDB time (engine.time_system), suggested interpolation
     ``interpolation`` of degree 7 ("HERMITE" or "LAGRANGE"; GMAT R2026a
-    reads only Lagrange, Phase 3 finding F-08). Returns ``{spacecraft: text}``."""
+    reads only Lagrange, Phase 3 finding F-08). Returns ``{spacecraft: text}``.
+
+    Each impulsive burn the run recorded (``<spacecraft>.impulsive_burn.*``,
+    a Mission Sequence's maneuver or Lambert transfer) ends a segment with
+    the state just before it and starts the next with the state just after
+    it, at the same epoch, so that no reader interpolates across the burn
+    (CCSDS 502.0-B-3 5.2.4; audit 2026-12 SIM-04). ``stride`` applies
+    within each segment, whose first and last states are always kept."""
     interpolation = interpolation.upper()
     if interpolation not in ("HERMITE", "LAGRANGE"):
         raise OdmError(f"OEM interpolation {interpolation!r} must be HERMITE or LAGRANGE")
@@ -896,22 +903,76 @@ def oem_from_result(result, epoch_utc: str, central_body: str, spacecraft: Seque
         velocity = result.series[f"{name}.velocity_N"]
         if not len(position.time_s):
             raise OdmError(f"{name}: the run recorded no states, so there is no OEM to write")
-        index = np.arange(0, len(position.time_s), max(1, int(stride)))
-        if index[-1] != len(position.time_s) - 1:
-            index = np.append(index, len(position.time_s) - 1)
-        epochs = ts.elapsed_to_utc(epoch_utc, position.time_s[index])
-        segment = {"object_name": name, "object_id": (object_ids or {}).get(name, "UNKNOWN"),
-                   "center_name": central_body, "ref_frame": "EME2000", "time_system": "UTC", "epochs": epochs,
-                   "r_km": np.asarray(position.data)[index] / 1e3, "v_km_s": np.asarray(velocity.data)[index] / 1e3,
-                   "interpolation": interpolation, "interpolation_degree": 7,
-                   "comments": ["Produced by a SpaceMissionStudio (Basilisk) simulation; EME2000 is SPICE J2000",
-                                "Planetary ephemeris DE430; positions in km, velocities in km/s, as recorded"]}
+        arcs = _coast_arcs(result, name, np.asarray(position.time_s, dtype=float), np.asarray(position.data, dtype=float),
+                           np.asarray(velocity.data, dtype=float), max(1, int(stride)))
+        segments = []
+        for number, (time_s, r_m, v_m_s) in enumerate(arcs, 1):
+            comments = ["Produced by a SpaceMissionStudio (Basilisk) simulation; EME2000 is SPICE J2000",
+                        "Planetary ephemeris DE430; positions in km, velocities in km/s, as recorded"]
+            if len(arcs) > 1:
+                comments.append(f"Coast arc {number} of {len(arcs)}: the segments are split at impulsive burns, "
+                                "with the states before and after each burn at the same epoch")
+            segments.append({"object_name": name, "object_id": (object_ids or {}).get(name, "UNKNOWN"),
+                             "center_name": central_body, "ref_frame": "EME2000", "time_system": "UTC",
+                             "epochs": ts.elapsed_to_utc(epoch_utc, time_s), "r_km": r_m / 1e3, "v_km_s": v_m_s / 1e3,
+                             "interpolation": interpolation, "interpolation_degree": 7, "comments": comments})
         header = dict(kwargs)
         provenance = getattr(result, "provenance", None)
         if provenance is not None and "comments" not in header:
             header["comments"] = provenance.summary_lines()  # provenance on every output (UX/UI guidelines)
-        messages[name] = write_oem([segment], **header)
+        messages[name] = write_oem(segments, **header)
     return messages
+
+
+def _coast_arcs(result, name: str, time_s: np.ndarray, r_m: np.ndarray, v_m_s: np.ndarray,
+                stride: int) -> list[tuple[np.ndarray, np.ndarray, np.ndarray]]:
+    """``[(t [s], r [m], v [m/s])]``, one per coast arc of ``name``'s record:
+    split at each impulsive burn strictly inside the record, the burn's
+    state before it closing one arc and the state after it opening the
+    next (a recorded sample at the burn's time, the state before it, is
+    replaced by the burn's own). Burns at one time count as one."""
+    burns = _burns_by_time(result, name)
+    breaks = [t for t in burns if time_s[0] < t < time_s[-1]]
+    arcs, opening = [], None  # opening: the state after the previous burn
+    for low, high in zip([None] + breaks, breaks + [None]):
+        inside = np.ones(time_s.size, dtype=bool)
+        if low is not None:
+            inside &= time_s > low
+        if high is not None:
+            inside &= time_s < high
+        index = np.flatnonzero(inside)
+        if index.size:
+            kept = index[::stride]
+            if kept[-1] != index[-1]:
+                kept = np.append(kept, index[-1])
+            t, r, v = time_s[kept], r_m[kept], v_m_s[kept]
+        else:
+            t, r, v = np.zeros(0), np.zeros((0, 3)), np.zeros((0, 3))
+        if opening is not None:
+            t, r, v = np.r_[low, t], np.vstack([opening[0], r]), np.vstack([opening[1], v])
+        if high is not None:
+            position, before, after = burns[high]
+            t, r, v = np.r_[t, high], np.vstack([r, position]), np.vstack([v, before])
+            opening = (position, after)
+        arcs.append((t, r, v))
+    return arcs
+
+
+def _burns_by_time(result, name: str) -> dict[float, tuple[np.ndarray, np.ndarray, np.ndarray]]:
+    """``{t [s]: (r [m], v before [m/s], v after [m/s])}`` of the impulsive
+    burns ``name`` recorded; several at one time give the velocity before
+    the first and after the last."""
+    series = [result.series.get(f"{name}.impulsive_burn.{leaf}")
+              for leaf in ("position_at_burn_N", "velocity_before_burn_N", "delta_v_N")]
+    if any(s is None for s in series):
+        return {}
+    position, before, delta_v = series
+    burns: dict[float, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
+    for k, t in enumerate(np.asarray(position.time_s, dtype=float)):
+        r, v0, dv = position.data[k], before.data[k], delta_v.data[k]
+        t = float(t)
+        burns[t] = (burns[t][0], burns[t][1], v0 + dv) if t in burns else (r, v0, v0 + dv)
+    return dict(sorted(burns.items()))
 
 
 def orbit_ic_from_odm(text: str, central_body: str | None = None):

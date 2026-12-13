@@ -79,7 +79,7 @@
   "events": [
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 3495.0,
+    "end_s": 3494.5,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -91,11 +91,11 @@
      ]
     ],
     "spacecraft": "sat-1",
-    "start_s": 1384.0
+    "start_s": 1382.5
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 9229.0,
+    "end_s": 9228.5,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -107,11 +107,11 @@
      ]
     ],
     "spacecraft": "sat-1",
-    "start_s": 7118.0
+    "start_s": 7116.5
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 14964.000000000002,
+    "end_s": 14963.500000000002,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -123,11 +123,11 @@
      ]
     ],
     "spacecraft": "sat-1",
-    "start_s": 12853.0
+    "start_s": 12851.5
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 20698.0,
+    "end_s": 20697.5,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -139,7 +139,7 @@
      ]
     ],
     "spacecraft": "sat-1",
-    "start_s": 18587.0
+    "start_s": 18585.5
    }
   ],
   "provenance": {
@@ -582,19 +582,19 @@
     ],
     "data": [
      {
-      "first": 37.83225590950529,
+      "first": 37.832267896310654,
       "last": 118.23392339595267,
       "max": 118.23867850623628,
-      "mean": 72.05911247477921,
+      "mean": 72.06069705147203,
       "min": 0.0,
       "non_finite": 0,
       "samples": [
-       37.83225590950529,
+       37.832267896310654,
        0.0,
-       118.23275275935117,
-       118.23077885115374,
+       118.23276306556019,
+       118.23076767970713,
        0.0,
-       118.23817166821763,
+       118.23817472659148,
        0.0,
        118.22543891534615,
        118.23710267614692,
@@ -605,9 +605,9 @@
     ],
     "time_s": {
      "first": 0.0,
-     "last": 21600.0,
-     "max": 21600.0,
-     "mean": 10800.0,
+     "last": 21599.0,
+     "max": 21599.0,
+     "mean": 10799.5,
      "min": 0.0,
      "non_finite": 0,
      "samples": [
@@ -617,11 +617,11 @@
       6480.0,
       8640.0,
       10800.0,
-      12960.0,
-      15120.000000000002,
-      17280.0,
-      19440.0,
-      21600.0
+      12959.0,
+      15119.000000000002,
+      17279.0,
+      19439.0,
+      21599.0
      ]
     },
     "units": "W"
@@ -823,7 +823,7 @@
       "first": 1.0,
       "last": 1.0,
       "max": 1.0,
-      "mean": 0.6105912652772046,
+      "mean": 0.6105732370950415,
       "min": 0.0,
       "non_finite": 0,
       "samples": [
@@ -843,9 +843,9 @@
     ],
     "time_s": {
      "first": 0.0,
-     "last": 21600.0,
-     "max": 21600.0,
-     "mean": 10800.0,
+     "last": 21599.0,
+     "max": 21599.0,
+     "mean": 10799.5,
      "min": 0.0,
      "non_finite": 0,
      "samples": [
@@ -855,11 +855,11 @@
       6480.0,
       8640.0,
       10800.0,
-      12960.0,
-      15120.000000000002,
-      17280.0,
-      19440.0,
-      21600.0
+      12959.0,
+      15119.000000000002,
+      17279.0,
+      19439.0,
+      21599.0
      ]
     },
     "units": "-"
@@ -2250,6 +2250,7 @@
     "decimals": 2,
     "key": "run_length",
     "label": "Run length",
+    "note": "",
     "unit": "h",
     "value": 6.0
    },
@@ -2257,6 +2258,7 @@
     "decimals": 3,
     "key": "sat-1.mean_sma_change",
     "label": "Mean semi-major axis change",
+    "note": "",
     "unit": "km",
     "value": -0.00013390555046498775
    },
@@ -2264,6 +2266,7 @@
     "decimals": 2,
     "key": "sat-1.lowest_battery_charge",
     "label": "Lowest battery charge",
+    "note": "",
     "unit": "W*h",
     "value": 80.0
    },
@@ -2271,6 +2274,7 @@
     "decimals": 0,
     "key": "sat-1.eclipses",
     "label": "Eclipses",
+    "note": "",
     "unit": "-",
     "value": 4.0
    },
@@ -2278,8 +2282,9 @@
     "decimals": 1,
     "key": "sat-1.eclipse_time",
     "label": "Eclipse time",
+    "note": "each eclipse edge \u00b10.5 s",
     "unit": "min",
-    "value": 140.73333333333338
+    "value": 140.80000000000004
    }
   ],
   "warnings": [

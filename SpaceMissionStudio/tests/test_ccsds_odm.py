@@ -265,6 +265,86 @@ def test_oem_from_a_run_conforms_and_carries_the_ephemeris(tmp_path):
     assert any("SpaceMissionStudio" in c for c in segment.comments)  # provenance comment (7.8.1, 7.8.2)
 
 
+def _burn_result(burn_t_s: float = 50.0):
+    """A straight-line coast sampled every 10 s from 0 to 100 s with one 5 m/s
+    impulsive burn at ``burn_t_s`` (the recorded sample there is the state
+    before it, as a Mission Sequence records it)."""
+    from spacemissionstudio.engine.results import ResultSet, TimeSeries
+
+    time_s = np.arange(0.0, 101.0, 10.0)
+    v_before, dv = np.array([7000.0, 0.0, 0.0]), np.array([0.0, 5.0, 0.0])  # [m/s]
+    velocity = np.where(time_s[:, None] > burn_t_s, v_before + dv, v_before)
+    position = np.array([7.0e6, 0.0, 0.0]) + v_before * time_s[:, None] \
+        + np.where(time_s[:, None] > burn_t_s, dv * (time_s[:, None] - burn_t_s), 0.0)
+    result = ResultSet("burn")
+    result.add(TimeSeries("sat-1.position_N", time_s, ("x", "y", "z"), position, units="m"))
+    result.add(TimeSeries("sat-1.velocity_N", time_s, ("x", "y", "z"), velocity, units="m/s"))
+    at = np.array([7.0e6, 0.0, 0.0]) + v_before * burn_t_s
+    for leaf, value, unit in (("position_at_burn_N", at, "m"), ("velocity_before_burn_N", v_before, "m/s"),
+                              ("delta_v_N", dv, "m/s")):
+        result.add(TimeSeries(f"sat-1.impulsive_burn.{leaf}", [burn_t_s], ("x", "y", "z"), value.reshape(1, 3),
+                              units=unit))
+    return result
+
+
+@pytest.mark.parametrize("burn_t_s", [50.0, 55.0])  # on a recorded sample, between two
+def test_an_oem_starts_a_new_segment_at_each_impulsive_burn(burn_t_s):
+    """Audit 2026-12 SIM-04: one segment per spacecraft made readers
+    interpolate across a burn (143 m off next to a 50 m/s burn). The OEM now
+    ends a segment with the state just before each burn and starts the next
+    with the state just after it, at the same epoch, and still conforms."""
+    result = _burn_result(burn_t_s)
+    text = odm.oem_from_result(result, "2030-01-01T00:00:00", "earth", ["sat-1"])["sat-1"]
+    assert _errors(text) == []
+    first, second = odm.read(text).segments
+    assert first.epochs[-1] == second.epochs[0] == first.get("STOP_TIME") == second.get("START_TIME")
+    np.testing.assert_allclose(first.states[-1][3:], [7.0, 0.0, 0.0])  # [km/s] before the burn
+    np.testing.assert_allclose(second.states[0][3:], [7.0, 0.005, 0.0])  # [km/s] after it
+    np.testing.assert_allclose(first.states[-1][:3], second.states[0][:3])  # one position
+    assert len(first.epochs) + len(second.epochs) == 11 + (burn_t_s != 50.0) + 1
+    assert all(c in "".join(first.comments) for c in ("Coast arc 1 of 2", "impulsive burns"))
+
+
+def test_an_oem_without_burns_or_with_one_at_the_record_s_ends_has_one_segment():
+    """No burn, or a burn at the first or last recorded sample (before any
+    propagate, or after the last), does not split the record."""
+    from spacemissionstudio.engine.results import ResultSet
+
+    plain = ResultSet("plain")
+    for name in ("sat-1.position_N", "sat-1.velocity_N"):
+        plain.add(_burn_result().series[name])
+    for result in (plain, _burn_result(0.0), _burn_result(100.0)):
+        text = odm.oem_from_result(result, "2030-01-01T00:00:00", "earth", ["sat-1"], stride=3)["sat-1"]
+        assert len(odm.read(text).segments) == 1 and "Coast arc" not in text
+
+
+@pytest.mark.requires_basilisk
+def test_template_08_s_oem_interpolates_well_next_to_its_burn():
+    """Template 08 (a 50 m/s burn): the run records the burn, and an 8-point
+    Lagrange fit inside each segment of its OEM recovers every state left
+    out to well under a metre, next to the burn too (143 m before the fix)."""
+    from spacemissionstudio import api
+
+    scenario = api.load(api.template("08_mission_sequence_orbit_raise"))
+    result = api.run(scenario)
+    burn = result.series["sat-1.impulsive_burn.delta_v_N"]
+    assert burn.time_s.size >= 1 and np.linalg.norm(burn.data[0]) == pytest.approx(50.0, rel=1e-6)  # [m/s]
+    segments = odm.read(odm.oem_from_result(result, scenario.epoch_utc, "earth", ["sat-1"],
+                                            interpolation="LAGRANGE")["sat-1"]).segments
+    assert len(segments) == burn.time_s.size + 1
+    worst = 0.0  # [m]
+    for segment in segments:
+        epochs = np.array([(odm._parse_time(e) - odm._parse_time(segment.epochs[0])).total_seconds()
+                           for e in segment.epochs])
+        states = np.array(segment.states)[:, :3] * 1e3  # [m]
+        for k in range(4, len(epochs) - 4):
+            nodes = [i for i in range(k - 4, k + 5) if i != k]
+            fit = sum(states[j] * np.prod([(epochs[k] - epochs[m]) / (epochs[j] - epochs[m])
+                                           for m in nodes if m != j]) for j in nodes)
+            worst = max(worst, float(np.linalg.norm(fit - states[k])))
+    assert worst < 0.1  # [m]
+
+
 def test_cli_validate_reports_conformance(capsys, tmp_path):
     """ccsds-validate exits 0 for the examples and 1 for a broken file."""
     from spacemissionstudio import cli

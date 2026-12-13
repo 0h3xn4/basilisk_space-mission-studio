@@ -87,7 +87,7 @@ from ..config import models as model_registry, registry
 from ..schema.scenario import (ALBEDO_MAPS, PLANETARY_EPHEMERIS_SPAN, SMALL_BODY_EPHEMERIS_SPAN, OrbitIC, Scenario,
                                import_records, preset_records, value_mark_records)
 from . import (atmosphere_tables, build_journal, data_handling, disturbance_recorder, earth_orientation, effective_config, environment_models, formation_control, frames, fsw,
-               gaseous_attenuation, geodesy, geodetic_atmosphere, gravity_field, kernels, landmark_navigation, lineage, link_budget, long_run,
+               gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, kernels, landmark_navigation, lineage, link_budget, long_run,
                optical_navigation, orbit_maintenance, pipeline, pipeline_export, planet_rotation, polyhedron, roe_formation, seeds,
                shadows, small_bodies, solar_arrays, solar_degradation, time_system, tle)
 from .findings import Finding
@@ -731,9 +731,10 @@ def _journal_ground_station(location, index: int, central_link: str) -> None:
 
 def _access_links(ground_locations: dict, sc_objects: list, sc_object) -> dict[str, str]:
     """The journal's name of each station's access message to
-    ``sc_object``: ``groundStation_<name>.accessOutMsgs[<index>]``."""
+    ``sc_object``: ``geodeticAccess_<name>.accessOutMsgs[<index>]``
+    (engine.geodetic_access re-publishes the station's)."""
     index = next(k for k, other in enumerate(sc_objects) if other is sc_object)
-    return {name: f"{location.ModelTag}.accessOutMsgs[{index}]" for name, location in ground_locations.items()}
+    return {name: f"geodeticAccess_{name}.accessOutMsgs[{index}]" for name in ground_locations}
 
 
 def _fsw_links(sc_config, index: int, body_names, eclipse_link: str | None) -> dict:
@@ -1053,6 +1054,22 @@ class _SpacecraftHandle:
     density_recorder: object | None = None  # the drag's density, for the atomic oxygen (model analyses)
 
 
+def state_sample_times(times_ns, step_ns: int) -> tuple[np.ndarray, np.ndarray]:
+    """``(t [s], kept)`` for the samples of a module that runs before the
+    spacecraft in the dynamics task: at tick t it reads the state the
+    spacecraft wrote at the previous tick, t - step, so each sample is
+    stamped one step earlier (audit 2026-12 SIM-06). The sample of the first
+    tick (t = 0) read the initial state, which the spacecraft writes when it
+    is reset, so it stays at 0; when the next sample then also falls on 0
+    (recording every step), the first is dropped: both came from the initial
+    state. ``kept`` selects the rows kept."""
+    times_ns = np.asarray(times_ns, dtype=np.int64).reshape(-1)
+    shifted = np.where(times_ns > 0, times_ns - int(step_ns), times_ns)
+    kept = np.ones(times_ns.size, dtype=bool)
+    kept[:-1] = shifted[:-1] < shifted[1:]
+    return shifted[kept] * 1e-9, kept
+
+
 class SimulationService:
     """One instance per run -- create a fresh :class:`SimulationService`
     for each :class:`Scenario` you execute rather than reusing one across
@@ -1166,6 +1183,7 @@ class SimulationService:
         self._access_recorders: dict[tuple, object] = {}  # (ground_station_name, spacecraft_name) -> recorder
         self._ground_station_latitudes: dict[str, tuple] = {}  # name -> (geocentric, geodetic) [rad]
         self._access_out_msgs: dict[tuple, object] = {}  # (ground_station_name, spacecraft_name) -> accessOutMsg
+        self._geodetic_access: dict[str, object] = {}  # ground station -> engine.geodetic_access.GeodeticAccess
         self._eclipse_object = None  # Phase 4: only built if some spacecraft has power or station_keeping configured
         self._own_eclipses: list = []  # dynamics.shadowing_bodies "tracked_bodies": one eclipse module per other body
         self._combined_eclipses: list = []  # their CombinedEclipse, one per spacecraft (kept alive)
@@ -1174,6 +1192,30 @@ class SimulationService:
         # the solar panels' time in orbit (power.degradation).
         self.mission_elapsed_offset_s = 0.0
         self._record_eclipses = False  # built anyway when the Sun is tracked: every spacecraft's eclipses are recorded
+        # The Mission Sequence's impulsive burns (record_impulsive_burn): spacecraft -> [(t [s], r [m],
+        # v before [m/s], delta-V [m/s])], recorded as the {sc}.impulsive_burn.* series (audit 2026-12 SIM-04).
+        self._impulsive_burns: dict[str, list[tuple[float, np.ndarray, np.ndarray, np.ndarray]]] = {}
+
+    def _state_times(self, times_ns) -> tuple[np.ndarray, np.ndarray]:
+        """``(t [s], kept)`` of a recorder of a module that runs before the
+        spacecraft in the dynamics task (the eclipse, the solar panels, the
+        battery's power): :func:`state_sample_times` with this run's step."""
+        return state_sample_times(times_ns, macros.sec2nano(self.scenario.sim_settings.dynamics_task_rate_s))
+
+    def record_impulsive_burn(self, spacecraft: str, r_m, v_before_m_s, delta_v_m_s) -> None:
+        """Keeps an impulsive burn that ``engine.mission_engine`` applied now:
+        the position, the velocity before it and the delta-V executed, all
+        in N. They become the ``<spacecraft>.impulsive_burn.*`` series, where
+        a CCSDS OEM starts a new segment (audit 2026-12 SIM-04). A burn
+        before the first recorded sample (a maneuver ahead of any propagate)
+        is not a break in the record: it is left out."""
+        handle = self._handles.get(spacecraft)
+        if handle is None or not len(handle.recorder.times()):
+            return
+        t_s = float(self.scSim.TotalSim.CurrentNanos) * macros.NANO2SEC  # [s]
+        self._impulsive_burns.setdefault(spacecraft, []).append(
+            (t_s, np.array(r_m, dtype=float), np.array(v_before_m_s, dtype=float), np.array(delta_v_m_s, dtype=float)))
+
     @property
     def spacecraft_handles(self) -> dict[str, _SpacecraftHandle]:
         """Read-only view of this run's per-spacecraft handles (``sc_object``,
@@ -1494,6 +1536,14 @@ class SimulationService:
             # elevation/azimuth; the recorded series are geodetic.
             self._ground_station_latitudes[gs_config.name] = (geodesy.geocentric_latitude(r_LP_P),
                                                               math.radians(gs_config.latitude_deg))
+            # Access is decided on the geodetic elevation (engine.geodetic_access, audit 2026-12 SIM-08):
+            # Basilisk's geocentric test passes every sample.
+            ground_location.minimumElevation = -math.pi / 2.0  # [rad]
+            if build_journal.enabled():
+                build_journal.record(ground_location, "minimumElevation", ground_location.minimumElevation,
+                                     build_journal.ENGINE_DEFAULT, "engine.geodetic_access: -90 deg; geodeticAccess_"
+                                     f"{gs_config.name} applies ground_stations[{scenario.ground_stations.index(gs_config)}]"
+                                     ".min_elevation_deg to the geodetic elevation", unit="rad")
         self._check_atmospheric_loss(scenario)
 
         # Model analyses after the run (analyses.run_analyses): the central body's, the Sun's and the
@@ -2573,12 +2623,26 @@ class SimulationService:
             fsw.add_access_analysis(observer, sc_objects_in_order)
         for gs_name, ground_location in self._ground_locations.items():
             fsw.add_access_analysis(ground_location, sc_objects_in_order)
+            gs_index = next(k for k, gs in enumerate(scenario.ground_stations) if gs.name == gs_name)
+            access = geodetic_access.build(self.scSim, dyn_task_name, ground_location, len(sc_objects_in_order),
+                                           scenario.ground_stations[gs_index].min_elevation_deg,
+                                           self._ground_station_latitudes[gs_name], f"geodeticAccess_{gs_name}")
+            self._geodetic_access[gs_name] = access
             if build_journal.enabled():
                 for index, sc_object in enumerate(sc_objects_in_order):
                     build_journal.record(ground_location, f"scStateInMsgs[{index}]", f"{sc_object.ModelTag}.scStateOutMsg",
                                          build_journal.ENGINE_DEFAULT, "engine.service: every spacecraft, for access")
+                    build_journal.record(access, f"accessInMsgs[{index}]",
+                                         f"{ground_location.ModelTag}.accessOutMsgs[{index}]",
+                                         build_journal.ENGINE_DEFAULT, "engine.geodetic_access: the station's access")
+                build_journal.record(access, "minimumElevation", access.minimumElevation, build_journal.FIELD,
+                                     f"ground_stations[{gs_index}].min_elevation_deg (deg to rad)", unit="rad")
+                at = f"ground_stations[{gs_index}]"
+                build_journal.record(access, "latitudes", list(access.latitudes), build_journal.FIELD,
+                                     f"{at}.latitude_deg, {at}.longitude_deg, {at}.altitude_m, gravity.central_body "
+                                     "(the site's geocentric and geodetic latitudes, engine.geodesy)", unit="rad")
             for index, sc_object in enumerate(sc_objects_in_order):
-                access_out_msg = ground_location.accessOutMsgs[index]
+                access_out_msg = access.accessOutMsgs[index]
                 recorder = self._record(access_out_msg)
                 self.scSim.AddModelToTask(dyn_task_name, recorder)
                 self._access_recorders[(gs_name, sc_object.ModelTag)] = recorder
@@ -3148,6 +3212,13 @@ class SimulationService:
             t_s = handle.recorder.times() * macros.NANO2SEC
             result.add(TimeSeries(f"{name}.position_N", t_s, ("x", "y", "z"), handle.recorder.r_BN_N, units="m"))
             result.add(TimeSeries(f"{name}.velocity_N", t_s, ("x", "y", "z"), handle.recorder.v_BN_N, units="m/s"))
+            burns = self._impulsive_burns.get(name)
+            if burns:  # audit 2026-12 SIM-04: where an OEM starts a new segment
+                burn_t_s = [burn[0] for burn in burns]
+                for leaf, index, unit in (("position_at_burn_N", 1, "m"), ("velocity_before_burn_N", 2, "m/s"),
+                                          ("delta_v_N", 3, "m/s")):
+                    result.add(TimeSeries(f"{name}.impulsive_burn.{leaf}", burn_t_s, ("x", "y", "z"),
+                                          np.array([burn[index] for burn in burns]).reshape(-1, 3), units=unit))
             altitude_m = np.linalg.norm(np.asarray(handle.recorder.r_BN_N).reshape(-1, 3), axis=1) - self.central_radius_m
             reentry_km = rule("reentry_altitude_km", self.scenario)  # [km]
             below = np.nonzero(altitude_m < reentry_km * 1000.0)[0] if self.small_body is None else []
@@ -3296,9 +3367,11 @@ class SimulationService:
                 # 1 in full Sun, 0 in umbra; the older field name on builds without
                 # illuminationFactor (see orbit_maintenance._eclipse_illumination_fraction)
                 sunlight = getattr(recorder, "illuminationFactor", None)
-                result.add(TimeSeries(f"{name}.eclipse.illumination_factor", recorder.times() * macros.NANO2SEC,
-                                       ("illumination_factor",),
-                                       recorder.shadowFactor if sunlight is None else sunlight, units="-"))
+                # The eclipse runs before the spacecraft: stamped with the time of the state it read (SIM-06).
+                eclipse_t_s, kept = self._state_times(recorder.times())
+                result.add(TimeSeries(f"{name}.eclipse.illumination_factor", eclipse_t_s, ("illumination_factor",),
+                                       np.asarray(recorder.shadowFactor if sunlight is None else sunlight,
+                                                  dtype=float).reshape(-1)[kept], units="-"))
 
             if handle.density_recorder is not None:
                 result.add(TimeSeries(f"{name}.atmosphere.density", handle.density_recorder.times() * macros.NANO2SEC,
@@ -3314,8 +3387,12 @@ class SimulationService:
                 battery_t_s = handle.battery_recorder.times() * macros.NANO2SEC
                 result.add(TimeSeries(f"{name}.battery_charge", battery_t_s, ("charge",),
                                        np.asarray(handle.battery_recorder.storageLevel) / 3600.0, units="W*hr"))
-                result.add(TimeSeries(f"{name}.battery_net_power", battery_t_s, ("net_power",),
-                                       handle.battery_recorder.currentNetPower, units="W"))
+                # The net power is the panels' and loads' of the state the panels read, one step earlier (SIM-06);
+                # the charge integrates it up to the tick, so it keeps the tick's time.
+                power_t_s, kept = self._state_times(handle.battery_recorder.times())
+                result.add(TimeSeries(f"{name}.battery_net_power", power_t_s, ("net_power",),
+                                       np.asarray(handle.battery_recorder.currentNetPower, dtype=float).reshape(-1)[kept],
+                                       units="W"))
 
             if handle.station_keeping_controller is not None:
                 controller = handle.station_keeping_controller
@@ -3420,9 +3497,10 @@ class SimulationService:
                                            np.asarray(recorder.theta, dtype=float), units="rad"))
                     result.add(TimeSeries(f"{prefix}.deflection_rate", array_t_s, ("deflection_rate",),
                                            np.asarray(recorder.thetaDot, dtype=float), units="rad/s"))
-                    if power_recorder is not None:
-                        result.add(TimeSeries(f"{prefix}.power", power_recorder.times() * macros.NANO2SEC,
-                                               ("power",), np.asarray(power_recorder.netPower, dtype=float),
+                    if power_recorder is not None:  # the panel runs before the spacecraft (SIM-06)
+                        power_t_s, kept = self._state_times(power_recorder.times())
+                        result.add(TimeSeries(f"{prefix}.power", power_t_s, ("power",),
+                                               np.asarray(power_recorder.netPower, dtype=float).reshape(-1)[kept],
                                                units="W"))
 
             if handle.link_gate is not None:
