@@ -354,7 +354,7 @@ def test_a_missing_file_is_marked_and_not_opened(home, tmp_path, qtbot, reported
     recent_files.remember(gone)
     gone.unlink()
     home.refresh_recent()
-    texts = [home.recent_list.item(row).text() for row in range(home.recent_list.count())]
+    texts = [home.recent_list.item(row).text().split("\n")[0] for row in range(home.recent_list.count())]
     assert texts == ["gone.json (missing)", "present.json"]
     assert home.recent_list.item(0).data(Qt.ItemDataRole.UserRole + 1) is True
     assert not home.recent_list.item(0).icon().isNull()
@@ -366,6 +366,29 @@ def test_a_missing_file_is_marked_and_not_opened(home, tmp_path, qtbot, reported
     assert reported and reported[-1][1] == "warning" and "missing" in reported[-1][0]
     home.recent_list.itemActivated.emit(home.recent_list.item(1))
     assert opened == [present.resolve()]
+
+
+def test_recent_scenarios_name_their_folder_and_last_save(home, tmp_path):
+    """Audit UX-17: two studies' scenario.json do not look the same; each
+    recent entry names its folder and when it was last saved."""
+    import os
+    from datetime import datetime
+
+    from spacemissionstudio.gui import recent_files
+
+    for folder in ("study_a", "study_b"):
+        (tmp_path / folder).mkdir()
+    first = _scenario_file(tmp_path / "study_a", "scenario.json")
+    second = _scenario_file(tmp_path / "study_b", "scenario.json")
+    stamp = datetime(2026, 12, 1, 9, 30).timestamp()
+    os.utime(first, (stamp, stamp))
+    recent_files.remember(first)
+    recent_files.remember(second)
+    home.refresh_recent()
+    texts = [home.recent_list.item(row).text() for row in range(home.recent_list.count())]
+    assert texts[0] != texts[1]
+    assert texts[1].split("\n") == ["scenario.json", f"{recent_files.folder_text(first.resolve())} · saved 01 Dec 2026 09:30"]
+    assert "study_b" in texts[0].split("\n")[1] and "saved" in texts[0]
 
 
 def test_delete_takes_a_scenario_off_the_list_and_clear_empties_it(home, tmp_path, qtbot):

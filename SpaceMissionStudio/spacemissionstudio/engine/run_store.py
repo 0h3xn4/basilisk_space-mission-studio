@@ -24,7 +24,10 @@ Each run is one folder under the store's root (by default
     run-0007-20261014T084230/
         run.json     the scenario as it ran, the epoch, when it finished,
                      whether it was cancelled, the provenance, the
-                     warnings and each series' name, columns and units
+                     warnings, each series' name, columns and units, and
+                     the scenario file it ran from ("scenario_path", ""
+                     for none; absent in a run saved by 2.25.0 or
+                     earlier; audit HF-06)
         series.npz   each series' time and data arrays (numpy, no pickle)
         trace.json   the figures' traces and the series' lineage (engine.trace_export;
                      a run saved by 2.21.0 or earlier has none)
@@ -39,7 +42,10 @@ Reading is bounded: ``run.json`` at most :data:`MAX_RUN_JSON_BYTES`, the
 arrays through ``numpy.load(allow_pickle=False)`` (no code runs from a
 file), and only folder names this module writes are opened or deleted.
 :func:`prune` keeps the newest :data:`MAX_SAVED_RUNS` runs and at most
-:data:`MAX_STORE_BYTES` in all.
+:data:`MAX_STORE_BYTES` in all. A pinned run (``"pinned": true`` in its
+``run.json``, :func:`set_pinned`; audit HF-07) is never pruned and does
+not count toward the number kept; a version before the key reads the run
+as before and does not know the pin.
 
 Basilisk-free: it reads and writes :class:`engine.results.ResultSet` only.
 """
@@ -48,6 +54,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import shutil
 import zipfile
@@ -94,10 +101,47 @@ class SavedRun:
     provenance: dict | None = None
     warnings: list[str] = field(default_factory=list)
     size_bytes: int = 0  # [byte] the folder on disk
+    pinned: bool = False  # never pruned (audit HF-07)
+    # The scenario file it ran from, "" for none (a new scenario); None in a
+    # run saved before this was kept (2.25.0 and earlier; audit HF-06).
+    scenario_path: str | None = None
 
     @property
     def scenario_name(self) -> str:
         return str(self.scenario.get("name", ""))
+
+
+def same_file(first, second) -> bool:
+    """Two paths of one file: resolved, and case-blind on Windows."""
+    try:
+        a, b = str(Path(first).expanduser().resolve()), str(Path(second).expanduser().resolve())
+    except (OSError, RuntimeError, ValueError):
+        return False
+    return a.casefold() == b.casefold() if Path("A") == Path("a") else a == b
+
+
+def belongs_to(run_scenario: dict, run_path: str | None, ids: set, path, file_has_id: bool,
+               legacy_name: str | None) -> bool:
+    """Whether a run (its scenario as it ran and the file it ran from:
+    ``run_path``, "" for none, None when not recorded) is a run of the
+    scenario whose IDs are ``ids`` (the file's, and one given to it before
+    its first save), whose file is ``path`` (None for none; ``file_has_id``:
+    the file holds the ID) and whose name is ``legacy_name`` (audit HF-06):
+
+    1. a run with a scenario ID is the scenario's when the IDs match;
+    2. else, or when the file has no ID yet, a run from the same file is;
+    3. a run saved by 2.25.0 or earlier (no ID, no file recorded) is the
+       scenario's when the names match, as those versions listed it.
+    """
+    run_id = run_scenario.get("scenario_id", "") if isinstance(run_scenario, dict) else ""
+    run_id = run_id if isinstance(run_id, str) else ""
+    if run_id and run_id in ids:
+        return True
+    if run_path and path is not None and (not run_id or not file_has_id) and same_file(run_path, path):
+        return True
+    if run_path is None and not run_id:  # recorded by 2.25.0 or earlier: by its name, as then
+        return legacy_name is not None and str(run_scenario.get("name", "")).strip() == legacy_name
+    return False
 
 
 def _run_id(number: int, finished: datetime) -> str:
@@ -117,8 +161,9 @@ def _folder_size(folder: Path) -> int:
 
 
 def save(root: str | Path, number: int, scenario: dict, result: ResultSet, epoch_utc: str,
-         finished: datetime, cancelled: bool = False) -> SavedRun:
-    """Write ``result`` and what produced it as run ``number``. Raises
+         finished: datetime, cancelled: bool = False, scenario_path: str = "") -> SavedRun:
+    """Write ``result`` and what produced it as run ``number``;
+    ``scenario_path`` is the file it ran from ("" for none). Raises
     :class:`RunStoreError` (the folder is left out) when it cannot."""
     root = Path(root)
     run_id = _run_id(number, finished)
@@ -132,6 +177,7 @@ def save(root: str | Path, number: int, scenario: dict, result: ResultSet, epoch
         "epoch_utc": epoch_utc or "",
         "finished": finished.isoformat(timespec="seconds"),
         "cancelled": bool(cancelled),
+        "scenario_path": str(scenario_path or ""),
         "series": [{"name": name, "columns": [str(c) for c in result.series[name].columns],
                     "units": result.series[name].units} for name in names],
         "provenance": result.provenance.to_dict() if result.provenance is not None else None,
@@ -199,7 +245,8 @@ def _saved_run(run_id: str, record: dict, size_bytes: int) -> SavedRun:
                         datetime.fromisoformat(str(record["finished"])), bool(record.get("cancelled", False)),
                         series, record.get("provenance"),
                         _warnings(record.get("warnings", []), record.get("warning_rules")),
-                        size_bytes)
+                        size_bytes, record.get("pinned") is True,
+                        str(record["scenario_path"]) if isinstance(record.get("scenario_path"), str) else None)
     except (KeyError, TypeError, ValueError) as exc:
         raise RunStoreError(f"{run_id}: {exc}") from exc
 
@@ -264,6 +311,33 @@ def load_result(root: str | Path, saved: SavedRun) -> ResultSet:
     return result
 
 
+def set_pinned(root: str | Path, run_id: str, pinned: bool) -> SavedRun:
+    """Pin ``run_id`` (never pruned) or unpin it: ``"pinned"`` in its
+    ``run.json``, written to a temporary file and renamed over the old one,
+    so a crash leaves the old or the new file, never half of one. Raises
+    :class:`RunStoreError` when the run cannot be read or written."""
+    folder = _folder(Path(root), run_id)
+    path = folder / _RUN_JSON
+    temporary = folder / f".{_RUN_JSON}.partial"
+    try:
+        if path.stat().st_size > MAX_RUN_JSON_BYTES:
+            raise RunStoreError(f"{run_id}: {_RUN_JSON} is larger than {MAX_RUN_JSON_BYTES} bytes")
+        record = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(record, dict):
+            raise RunStoreError(f"{run_id}: {_RUN_JSON} is not an object")
+        _saved_run(run_id, record, 0)  # only a run this version reads is changed
+        if pinned:
+            record["pinned"] = True
+        else:
+            record.pop("pinned", None)  # an unpinned run's file is as an older version writes it
+        temporary.write_text(json.dumps(record), encoding="utf-8")
+        os.replace(temporary, path)
+    except (OSError, ValueError) as exc:
+        temporary.unlink(missing_ok=True)
+        raise RunStoreError(f"could not {'pin' if pinned else 'unpin'} {run_id}: {exc}") from exc
+    return _read_record(folder)
+
+
 def delete(root: str | Path, run_id: str) -> None:
     """Remove one saved run (nothing else: the name must be a run's)."""
     folder = _folder(Path(root), run_id)
@@ -272,17 +346,24 @@ def delete(root: str | Path, run_id: str) -> None:
 
 
 def prune(root: str | Path, keep: int = MAX_SAVED_RUNS, max_bytes: int = MAX_STORE_BYTES) -> list[str]:
-    """Delete the oldest runs until at most ``keep`` remain and they take
-    at most ``max_bytes``; the newest run always stays. Returns the
+    """Delete the oldest runs that are not pinned until at most ``keep``
+    unpinned runs remain and all the runs take at most ``max_bytes``; the
+    newest run and every pinned run always stay (audit HF-07). Returns the
     deleted runs' names."""
     runs = load_index(root)
+    newest = runs[-1] if runs else None
+    candidates = [r for r in runs if not r.pinned and r is not newest]  # oldest first
+    unpinned = sum(1 for r in runs if not r.pinned)
+    total = sum(r.size_bytes for r in runs)  # [byte]
     deleted = []
-    while len(runs) > 1 and (len(runs) > keep or sum(r.size_bytes for r in runs) > max_bytes):
-        oldest = runs.pop(0)
+    while candidates and (unpinned > keep or total > max_bytes):
+        oldest = candidates.pop(0)
         try:
             delete(root, oldest.run_id)
             deleted.append(oldest.run_id)
         except OSError as exc:
             logger.warning("Could not delete the saved run %s: %s", oldest.run_id, exc)
             break
+        unpinned -= 1
+        total -= oldest.size_bytes
     return deleted

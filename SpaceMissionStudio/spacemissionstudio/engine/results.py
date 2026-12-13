@@ -358,6 +358,11 @@ class ResultSet:
     # SimulationService._extract_results; empty for a hand-built ResultSet
     # and for a simulation without a connection graph.
     pipeline: dict = field(default_factory=dict)
+    # Whether the app's editor holds the scenario this run was made from
+    # (audit HF-05 (b)): set by the GUI while it shows the run, so an export
+    # of a run older than the editor says so; None (the command line, the
+    # API) leaves it out of every record.
+    scenario_matches_editor: bool | None = field(default=None, compare=False)
 
     def add(self, series: TimeSeries) -> None:
         if series.name in self.series:
@@ -370,7 +375,17 @@ class ResultSet:
         2026-10-29 (transparency audit, Phase 2f). Empty without provenance."""
         if self.provenance is None:
             return {}
-        return dict(self.provenance.to_dict(), run_warnings=list(self.warnings))
+        return dict(self.provenance_dict(), run_warnings=list(self.warnings))
+
+    def provenance_dict(self) -> dict:
+        """:attr:`provenance` as a dict, with ``scenario_matches_editor``
+        when the GUI set it (audit HF-05 (b)); empty without provenance."""
+        if self.provenance is None:
+            return {}
+        record = self.provenance.to_dict()
+        if self.scenario_matches_editor is not None:
+            record["scenario_matches_editor"] = bool(self.scenario_matches_editor)
+        return record
 
     def csv_comments(self, name: str) -> list[str]:
         """The ``# `` lines a series' CSV starts with, so that a file sent

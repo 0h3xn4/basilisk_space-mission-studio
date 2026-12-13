@@ -194,3 +194,30 @@ def test_the_window_fits_1280_by_720_with_provenance_and_warning_lines(app_theme
         least = read_layout_item(rw.layout(), lambda item: item.minimumSize(), rw.layout().indexOf(note))
         assert least.height() <= 2 * note.fontMetrics().lineSpacing() + 4, note.text()  # [px]
         assert note.height() >= note.fontMetrics().height()  # still shown in full at the window's width
+
+
+def test_exports_of_a_run_older_than_the_editor_say_so(window):
+    """Audit HF-05 (b): after an edit, the shown run's provenance records
+    "scenario_matches_editor": false, an exported image's footer starts with
+    STALE and Reports › Exports says so; editing back clears all three."""
+    from spacemissionstudio.engine.results import ResultSet, RunProvenance
+
+    window._last_run_scenario = window.scenario_editor.to_scenario()
+    window._on_run_finished(ResultSet(scenario_name=window._last_run_scenario.name,
+                                      provenance=RunProvenance("3.0.0", "2.12.0", "2026-12-01T00:00:00Z", "rk4", 10.0)))
+    window.finish_run_end()
+    result = window.results_widget._result
+    assert result.scenario_matches_editor is True
+    assert result.provenance_record()["scenario_matches_editor"] is True
+    assert not window.exports_page.stale_note.isVisibleTo(window.exports_page)
+    name = window.scenario_editor.name_edit
+    original = name.text()
+    name.setText(original + " (edited)")
+    assert result.scenario_matches_editor is False
+    assert result.provenance_record()["scenario_matches_editor"] is False
+    assert window.exports_page.stale_note.isVisibleTo(window.exports_page)
+    assert window.results_widget.export_footer_lines()[0].startswith("STALE")
+    name.setText(original)
+    assert result.scenario_matches_editor is True and not window.results_widget.export_footer_lines()[0].startswith(
+        "STALE")
+    assert not window.exports_page.stale_note.isVisibleTo(window.exports_page)

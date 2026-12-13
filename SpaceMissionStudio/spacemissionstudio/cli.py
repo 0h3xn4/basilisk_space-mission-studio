@@ -360,7 +360,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     if any(sc.constant_thrust is not None for sc in scenario.spacecraft):
         print("Constant-thrust summary:")
         _print_constant_thrust_summary(scenario, result)
-    status = _save_to_run_store(args.store, scenario, result) if args.save else 0
+    status = _save_to_run_store(args.store, scenario, result, args.scenario) if args.save else 0
     from .engine.findings import results_affected
 
     affected = results_affected(result.warnings)
@@ -404,9 +404,10 @@ def cmd_pipeline(args: argparse.Namespace) -> int:
     return 0
 
 
-def _save_to_run_store(root, scenario, result) -> int:
+def _save_to_run_store(root, scenario, result, path=None) -> int:
     """The run into the run store, as the app keeps its runs (``runs``,
-    ``compare``, Results > Compare)."""
+    ``compare``, Results > Compare), with the scenario file it ran from
+    (the app lists a file's runs by its ID and file, audit HF-06)."""
     from datetime import UTC, datetime
 
     from .engine import run_store
@@ -415,7 +416,8 @@ def _save_to_run_store(root, scenario, result) -> int:
     number = max((saved.number for saved in run_store.load_index(root)), default=0) + 1
     try:
         saved = run_store.save(root, number, scenario.to_dict(), result, scenario.epoch_utc,
-                               datetime.now(UTC).replace(tzinfo=None))
+                               datetime.now(UTC).replace(tzinfo=None),
+                               scenario_path=str(Path(path).resolve()) if path is not None else "")
     except run_store.RunStoreError as exc:
         print(f"ERROR: could not save the run: {exc}", file=sys.stderr)
         return 3

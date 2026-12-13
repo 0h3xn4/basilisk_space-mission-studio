@@ -80,7 +80,7 @@ from .thermal import ThermalConfig
 from .tle_format import TLEError, check_lines
 from .command import Command, command_dict, report_before_propagate_errors, runs_sequence
 
-CURRENT_SCHEMA_VERSION = 9
+CURRENT_SCHEMA_VERSION = 10
 
 # Limits on what a scenario may ask for (audit R9): far above any template
 # (at most 6 spacecraft, 27 kB) and the editor's own ranges, so that a shared
@@ -4034,6 +4034,13 @@ class Scenario:
     fsw_exports: list = field(default_factory=list)  # list[FswExportRecord], at most one per spacecraft
     description: str = ""
     schema_version: int = CURRENT_SCHEMA_VERSION
+    # Which study this file is (audit HF-06, schema 10): a random ID
+    # (:func:`new_scenario_id`) the app writes on a file's first save and
+    # gives anew on Save As, so a copy is a study of its own. The app lists
+    # a file's earlier runs by it, not by the scenario's name. Written only
+    # when set; left out of the scenario's hash and of comparisons, as it
+    # says nothing about what is flown.
+    scenario_id: str = ""
     # The project configuration file this scenario uses (transparency audit,
     # Phase 3b; spacemissionstudio.config.files): YAML naming parameters
     # and the values the project gives them. Absolute, or relative to the
@@ -4100,6 +4107,9 @@ class Scenario:
 
     def validate(self) -> None:
         _require(bool(self.name), "scenario.name must not be empty")
+        _require(isinstance(self.scenario_id, str) and (self.scenario_id == "" or re.fullmatch(
+                     r"[A-Za-z0-9_-]{1,64}", self.scenario_id) is not None),
+                 "scenario.scenario_id must be 1 to 64 letters, digits, '-' or '_' (the app writes it), or absent")
         _require(self.config_file is None or (isinstance(self.config_file, str) and self.config_file.strip() != ""),
                  "scenario.config_file must name a file, or be null for the default parameters")
         error = getattr(self.configuration, "error", "")
@@ -4504,6 +4514,8 @@ class Scenario:
         data = asdict(self)
         data["mission_sequence"] = [command_dict(command) for command in self.mission_sequence]
         data.pop("configuration")  # read from config_file where the scenario is loaded, never saved
+        if not data["scenario_id"]:  # written only when set (audit HF-06): a file without one saves as before
+            del data["scenario_id"]
         if data["config_file"] is None:  # written only when set: a scenario without one saves, and hashes, as before
             del data["config_file"]
         if data["space_weather"]["atmosphere_model"] != "tabular":  # the same: only a tabular run names a table
@@ -4865,6 +4877,14 @@ class ScenarioJSONError(ScenarioValidationError):
     def __init__(self, message: str, line: int, column: int, reason: str) -> None:
         super().__init__(message)
         self.line, self.column, self.reason = line, column, reason
+
+
+def new_scenario_id() -> str:
+    """A fresh :attr:`Scenario.scenario_id`: 32 random hexadecimal digits
+    (a UUID 4), so two files never get the same one by chance."""
+    import uuid
+
+    return uuid.uuid4().hex
 
 
 def scenario_text(scenario: Scenario) -> str:

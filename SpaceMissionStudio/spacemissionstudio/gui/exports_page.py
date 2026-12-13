@@ -178,6 +178,13 @@ class ExportsPage(QWidget):
                                "a double-click opens the view that makes one."), tone="secondary")
         note.setWordWrap(True)
         layout.addWidget(note)
+        # A run older than the editor (audit HF-05 (b)): what is exported of it says so.
+        self.stale_note = set_role(QLabel("The scenario in the editor was changed after the run shown. What you "
+                                          "export of this run is marked: STALE in the footer of an image, "
+                                          "\"scenario_matches_editor\": false in its provenance."), tone="caution")
+        self.stale_note.setWordWrap(True)
+        self.stale_note.setVisible(False)
+        layout.addWidget(self.stale_note)
         row = QHBoxLayout()
         self.report_button = QPushButton("Calculation report...")
         self.report_button.setToolTip("The shown run's figures, how each was computed, and what made each series, "
@@ -196,6 +203,10 @@ class ExportsPage(QWidget):
         export_log.signals.changed.connect(self._on_logged)
         self._stale = False
         self.refresh()
+
+    def set_editor_differs(self, differs: bool) -> None:
+        """Whether the editor's scenario differs from the shown run's (audit HF-05 (b))."""
+        self.stale_note.setVisible(differs)
 
     def set_run(self, result, title: str = "") -> None:
         """The run whose calculation report the page writes (None: none)."""

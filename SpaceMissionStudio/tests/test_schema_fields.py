@@ -240,3 +240,17 @@ def test_used_by_gives_a_field_s_module_attributes_and_those_of_the_objects_abov
         ("hub.r_CN_NInit", "spacecraft[].orbit"), ("hub.v_CN_NInit", "spacecraft[].orbit")}
     assert all("gravity.central_body" in entry["with"] for entry in raan if entry["module"] == "Spacecraft")
     assert fields.used_by("spacecraft[0].name") == [] and fields.used_by("") == []
+
+
+def test_a_path_reads_as_its_words_and_unit():
+    """Audit UX-11: Compare › Inputs and the Undo messages name a field by
+    its words and unit, not its path in the file; named and numbered list
+    items both resolve."""
+    assert fields.readable("spacecraft[my-sat].orbit.semi_major_axis_km") == ("Semi-major axis (my-sat › Orbit)",
+                                                                              "km")
+    assert fields.readable("spacecraft[0].orbit.raan_deg") == ("RAAN (Spacecraft 1 › Orbit)", "deg")
+    assert fields.readable("sim_settings.duration_days") == ("Duration (Sim settings)", "day")
+    assert fields.readable("ground_stations[Kiruna].min_elevation_deg") == ("Min elevation (Kiruna)", "deg")
+    assert fields.readable("spacecraft[0].inertia_kg_m2[2]") == ("Inertia[2] (Spacecraft 1)", "kg·m²")
+    assert fields.readable("name") == ("Name", "")
+    assert fields.readable("") == ("", "")

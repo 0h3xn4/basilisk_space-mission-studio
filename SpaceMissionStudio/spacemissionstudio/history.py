@@ -50,7 +50,7 @@ from pathlib import Path
 FORMAT = 1
 SUFFIX = ".history.jsonl"
 # The scenario's own records of its values (Phase 5b), not values: left out.
-_NOT_VALUES = ("value_marks", "presets")
+_NOT_VALUES = ("value_marks", "presets", "scenario_id")  # the ID says which file it is (audit HF-06)
 
 
 def history_path(scenario_path) -> Path:
@@ -225,13 +225,15 @@ def describe(changed: list[tuple[str, object, object]]) -> tuple[str, str]:
 
     if not changed:
         return "the value marks", "the value marks (no value)"
+    from .schema.fields import readable
+
     if len(changed) == 1:
+        # The field's words and unit, not its path in the file (audit UX-11).
         path, old, new = changed[0]
-        leaf = path.rsplit(".", 1)[-1] or path
-        where = spacecraft_of(path)
-        return (f"{leaf} ({where})" if where and leaf != path else leaf,
-                f"{path}: {shorten(old, 40)} -> {shorten(new, 40)}")
-    names = ", ".join(path for path, _old, _new in changed[:3]) + (", ..." if len(changed) > 3 else "")
+        label, unit = readable(path)
+        unit = f" {unit}" if unit else ""
+        return label, f"{label}: {shorten(old, 40)}{unit} -> {shorten(new, 40)}{unit}"
+    names = ", ".join(readable(path)[0] for path, _old, _new in changed[:3]) + (", ..." if len(changed) > 3 else "")
     return f"{len(changed)} changes", f"{len(changed)} changes: {names}"
 
 

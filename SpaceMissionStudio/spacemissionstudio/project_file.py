@@ -156,13 +156,16 @@ def _plugins() -> list[dict]:
             for p in plugins.records()]
 
 
-def _last_run(runs_root, scenario_name: str):
-    """The newest finished (not cancelled) saved run of ``scenario_name``,
-    or None."""
+def _last_run(runs_root, scenario, path):
+    """The newest finished (not cancelled) saved run of ``scenario``, the
+    file at ``path``: by its scenario ID and file, not its name (audit
+    HF-06, :func:`engine.run_store.belongs_to`), or None."""
     from .engine import run_store
 
+    ids = {scenario.scenario_id} if scenario.scenario_id else set()
     runs = [run for run in run_store.load_index(runs_root)
-            if run.scenario_name == scenario_name and not run.cancelled]
+            if not run.cancelled and run_store.belongs_to(run.scenario, run.scenario_path, ids, path,
+                                                         bool(scenario.scenario_id), scenario.name.strip() or None)]
     return max(runs, key=lambda run: run.finished) if runs else None
 
 
@@ -253,10 +256,11 @@ def _add_scenario(archive: _Archive, folder: Path, path: Path, scenario, report:
     return record
 
 
-def _add_results(archive: _Archive, runs_root, name: str, scenario, report: ExportReport) -> dict | None:
+def _add_results(archive: _Archive, runs_root, name: str, scenario, report: ExportReport,
+                 path=None) -> dict | None:
     from .engine import run_store
 
-    run = _last_run(runs_root, scenario.name)
+    run = _last_run(runs_root, scenario, path)
     if run is None:
         return None
     stem = PurePosixPath(name).stem
@@ -304,7 +308,7 @@ def export_project(folder, out_path=None, *, include_results: bool = False, runs
         for index, (path, scenario) in enumerate(found):
             record = _add_scenario(archive, folder, path, scenario, report)
             if include_results:
-                results = _add_results(archive, runs_root, path.name, scenario, report)
+                results = _add_results(archive, runs_root, path.name, scenario, report, path)
                 if results is not None:
                     record["results"] = results
             scenarios.append(record)

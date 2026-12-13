@@ -125,7 +125,10 @@ def test_every_page_of_an_operations_template_saves_it_byte_for_byte(window, qtb
     assert window.width() == 1280  # [px]
     assert not window.top_bar.detail_label.text().startswith("Unsaved changes")
     out = tmp_path / path.name
-    editor.to_scenario().save(out)
+    scenario = editor.to_scenario()
+    assert scenario.scenario_id  # a template is given its ID when opened; its first save writes it (audit HF-06)
+    scenario.scenario_id = ""  # the values are what is compared
+    scenario.save(out)
     assert out.read_bytes().replace(b"\r\n", b"\n") == path.read_bytes().replace(b"\r\n", b"\n")
 
 

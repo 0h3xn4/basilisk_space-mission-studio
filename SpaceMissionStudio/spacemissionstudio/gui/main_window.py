@@ -68,7 +68,7 @@ from ..engine.findings import level as warning_level, not_flyable, results_affec
 from ..engine.series_names import device_column_labels, featured_series
 from ..logging_setup import get_log_file_path
 from ..schema.command import runs_sequence, script_blocks
-from ..schema.scenario import Scenario, ScenarioValidationError, load_scenario
+from ..schema.scenario import Scenario, ScenarioValidationError, load_scenario, new_scenario_id
 from . import autosave
 from . import export_log
 from .actions import ActionRegistry
@@ -109,7 +109,7 @@ from .shell import AreaPage, AreaStack, Shell
 from .spacecraft_editor import prepare_labels
 from .time_cursor import TimeCursor, describe as describe_time
 from .undo_history import ScenarioHistory
-from .run_history import RunHistory
+from .run_history import RunHistory, belongs_to, same_file
 from .run_history_view import HistoryEntry, RunHistoryView, run_entry, utc_text
 from .results_overview import ResultsOverview
 from ..engine.live_view import LiveFeed
@@ -279,9 +279,15 @@ class MainWindow(QMainWindow):
         # autosave opens one (_set_scenario_open).
         self._scenario_open = False
         # Which kept runs are listed (Results, Run > History, Compare): those
-        # of the open scenario, by its name (docs/DECISIONS.md, "earlier runs
-        # only with their scenario"), and the runs made since it was opened.
-        self._runs_scenario_name: str | None = None  # None: no earlier runs (nothing open, or New)
+        # of the open scenario (docs/DECISIONS.md, "earlier runs only with
+        # their scenario"), by its scenario ID and file (audit HF-06,
+        # gui.run_history.belongs_to), and the runs made since it was opened.
+        self._runs_scenario_name: str | None = None  # a run of 2.25.0 or earlier is matched by name; None: none
+        self._runs_ids: set[str] = set()  # the open scenario's ID (the file's, or the one given it)
+        self._runs_path: Path | None = None  # its file (None: a new scenario)
+        self._runs_file_has_id = False  # the file holds the ID (else runs of the same file are its too)
+        self._opened_name = ""  # the scenario's name as opened: Save As from a template names it after its file
+        self._last_run_path: Path | None = None  # the file the last run started from (audit HF-06)
         self._open_serial = 0  # [-] counts the scenarios opened in this session
         self._run_open_serial = 0  # [-] _open_serial when the last run started
         self._runs_since_open: set[int] = set()  # numbers of the runs kept since the scenario was opened
@@ -299,6 +305,7 @@ class MainWindow(QMainWindow):
         self.run_history = RunHistory(store_root=run_store.default_root(), background=True, parent=self)
         self.run_history.loaded.connect(self._on_runs_loaded)
         self.run_history.saved.connect(self._on_run_saved)
+        self.run_history.pruned.connect(self._on_runs_pruned)
         self._compare_stale = False  # Compare is refreshed when next shown (M5a)
         self._last_run_scenario: Scenario | None = None  # set in on_run(); fed to mission_dashboard_widget
         self._last_run_file: dict | None = None  # the unchanged file run (output_provenance.scenario_file_record)
@@ -466,6 +473,7 @@ class MainWindow(QMainWindow):
         self.mission_output_widget.sequence_requested.connect(self._show_mission_sequence)
         self.mission_dashboard_widget.template_requested.connect(self._open_template_named)
         self.history_view.show_requested.connect(self._show_history_run)
+        self.history_view.pin_requested.connect(self._pin_run)
         self._run_modes: dict = {}  # run number -> "Single" or "SIL" (this session's runs)
         self._run_seconds: dict = {}  # run number -> [s] how long it took (this session's runs)
         self._history_extra: list = []  # HistoryEntry: failed runs and batches, this session only
@@ -1283,27 +1291,46 @@ class MainWindow(QMainWindow):
         """A single run or a Monte Carlo batch is going."""
         return any(worker is not None and worker.isRunning() for worker in (self._run_worker, self._mc_worker))
 
-    def _begin_scenario(self, runs_name: str | None) -> None:
-        """A scenario is being opened: the runs listed from now on are those
-        of ``runs_name`` (its name; None for a new scenario, which has none
-        yet) and the runs made from now on (docs/DECISIONS.md, "earlier runs
-        only with their scenario")."""
+    def _begin_scenario(self, scenario: Scenario | None, path: Path | None = None,
+                        file_has_id: bool | None = None) -> None:
+        """A scenario is being opened (None: New): the runs listed from now
+        on are its earlier runs and the runs made from now on
+        (docs/DECISIONS.md, "earlier runs only with their scenario"). Its
+        earlier runs are found by its scenario ID and file (audit HF-06,
+        :func:`gui.run_history.belongs_to`); a scenario without an ID is
+        given one now when it has no file of its own (New, a template, a
+        customized template): its first save writes it, so the runs made
+        before go with the file. A file without an ID gets one when it is
+        next saved; until then its runs are found by the file.
+        ``file_has_id``: whether the file holds the ID (default: whether
+        ``scenario`` has one)."""
         self._open_serial += 1
         if not self._run_going():  # a run still going belongs to the scenario it started with
             self._run_open_serial = self._open_serial
-        self._runs_scenario_name = (runs_name or "").strip() or None
+        scenario_id = scenario.scenario_id if scenario is not None else ""
+        if file_has_id is None:
+            file_has_id = bool(scenario_id)
+        if not scenario_id and (path is None or _is_template(Path(path))):
+            scenario_id = new_scenario_id()
+            self.scenario_editor.set_scenario_id(scenario_id)  # not an edit: the scenario stays clean
+        self._runs_ids = {scenario_id} if scenario_id else set()
+        self._runs_file_has_id = file_has_id
+        self._runs_path = Path(path) if path is not None else None
+        self._runs_scenario_name = (scenario.name.strip() or None) if scenario is not None else None
+        self._opened_name = scenario.name if scenario is not None else self.scenario_editor.name_edit.text()
         self._runs_since_open = set()
         self._extras_since_open = set()
 
-    def _of_open_scenario(self, scenario_name) -> bool:
-        """Whether a run of the scenario named ``scenario_name`` belongs to the open scenario."""
-        return self._runs_scenario_name is not None and str(scenario_name or "").strip() == self._runs_scenario_name
+    def _of_open_scenario(self, record) -> bool:
+        """Whether the kept run ``record`` (a gui.run_history.RunRecord) is one
+        of the open scenario's (audit HF-06)."""
+        return belongs_to(record, self._runs_ids, self._runs_path, self._runs_file_has_id, self._runs_scenario_name)
 
     def _listed_runs(self) -> list:
         """The kept runs Results, Run › History and Compare list: the open
         scenario's earlier runs and the runs made since it was opened."""
         return [record for record in self.run_history.runs
-                if record.number in self._runs_since_open or self._of_open_scenario(record.scenario.get("name"))]
+                if record.number in self._runs_since_open or self._of_open_scenario(record)]
 
     def _on_area_changed(self, _area_id: str) -> None:
         self._apply_stale_banner()
@@ -2779,7 +2806,8 @@ class MainWindow(QMainWindow):
         self._customized_from = None
         if hasattr(self, "run_page"):
             self._recall_archive_dir()  # this scenario's Monte Carlo archive folder (M5b)
-        self._begin_scenario(info.scenario.name)  # restoring opens it, with its runs
+        # Restoring opens it, with its runs; whether its file holds the ID is not known, so its file counts too.
+        self._begin_scenario(info.scenario, info.original_path, file_has_id=False)
         self._clear_run_views()
         self.plan_widget.clear()  # another scenario: its plan goes too
         self._set_scenario_open(True)
@@ -2815,7 +2843,9 @@ class MainWindow(QMainWindow):
         from scratch is invalid until it has a spacecraft); None if the form
         cannot be read at all."""
         try:
-            return self.scenario_editor.draft_scenario().to_dict()
+            state = self.scenario_editor.draft_scenario().to_dict()
+            state.pop("scenario_id", None)  # which file it is, not an edit (audit HF-06): Undo never changes it
+            return state
         except Exception:  # noqa: BLE001 -- a half-edited form must never break undo
             _logger.debug("Undo: the edited scenario could not be read", exc_info=True)
             return None
@@ -2865,8 +2895,10 @@ class MainWindow(QMainWindow):
         if state is None:
             return
         self._restoring_history = True
+        kept_id = self.scenario_editor.scenario_id  # the states leave it out (_editor_state)
         try:
             self.scenario_editor.from_scenario(Scenario.from_dict(state))
+            self.scenario_editor.set_scenario_id(kept_id)
         finally:
             self._restoring_history = False
         self._history_timer.stop()
@@ -2895,7 +2927,19 @@ class MainWindow(QMainWindow):
             self._stale_state = "valid"
         else:
             self._stale_state = None
+        self._mark_shown_run_exports()
         self._apply_stale_banner()
+
+    def _mark_shown_run_exports(self) -> None:
+        """What is exported of the shown run says whether the editor holds its
+        scenario (audit HF-05 (b)): ``scenario_matches_editor`` in its
+        provenance, STALE in an image's footer, a line on Reports › Exports."""
+        differs = self._shown_run_sha256 is not None and bool(getattr(self, "_stale_state", None))
+        result = getattr(self.results_widget, "_result", None) if hasattr(self, "results_widget") else None
+        if result is not None and self._shown_run_sha256 is not None:
+            result.scenario_matches_editor = not differs
+        if hasattr(self, "exports_page"):
+            self.exports_page.set_editor_differs(differs)
 
     def _apply_stale_banner(self, *_args) -> None:
         """The stale-results banner (U-20) and the run-problems banner
@@ -2964,6 +3008,8 @@ class MainWindow(QMainWindow):
         self.finish_run_end()
         self._shown_run_sha256 = None
         self._stale_state = None  # else the next change of view showed the banner again (audit 2026-12 UX-05)
+        if hasattr(self, "exports_page"):
+            self.exports_page.set_editor_differs(False)
         self.stale_results_banner.hide()
         self.results_widget.set_result(None)
         self.results_overview.set_run(None)
@@ -2980,8 +3026,10 @@ class MainWindow(QMainWindow):
         """Keep the run for comparison (gui.run_history) and offer the earlier ones."""
         if self._last_run_scenario is None:
             return
+        run_path = self._last_run_path
         record = self.run_history.add(self._last_run_scenario.to_dict(), result, self._last_run_epoch_utc or "",
-                                      cancelled=cancelled)  # saved in a worker: _on_run_saved
+                                      cancelled=cancelled,  # saved in a worker: _on_run_saved
+                                      scenario_path=str(Path(run_path).resolve()) if run_path is not None else "")
         if self._run_open_serial == self._open_serial:  # not when another scenario was opened since it started
             self._runs_since_open.add(record.number)
         listed = self._listed_runs()
@@ -3011,6 +3059,30 @@ class MainWindow(QMainWindow):
         self._refresh_compare_tab()
         self._refresh_history()
 
+    def _pin_run(self, record, pinned: bool) -> None:
+        """Run › History's Pin: the run is kept whatever the limits (audit HF-07)."""
+        try:
+            self.run_history.set_pinned(record, pinned)
+        except (ValueError, run_store.RunStoreError) as exc:
+            show_toast(self, f"Could not {'pin' if pinned else 'unpin'} {record.name}: {exc}", kind="warning")
+            return
+        _run_logger.info("Run %d %s", record.number, "pinned: never deleted to make room" if pinned else "unpinned")
+        show_toast(self, f"{record.name} {'is pinned: it is never deleted to make room' if pinned else 'is unpinned'}",
+                   kind="info")
+        self._refresh_history()
+        self._refresh_compare_tab()
+
+    def _on_runs_pruned(self, names: list) -> None:
+        """The run store's limits deleted saved runs: say which, in a toast
+        and the Log, never silently (audit HF-07)."""
+        limits = (f"{run_store.MAX_SAVED_RUNS} runs and {run_store.MAX_STORE_BYTES / 1024 ** 3:.0f} GB")
+        _run_logger.warning("Deleted %d saved run(s) to stay within %s (a pinned run is never deleted): %s",
+                            len(names), limits, "; ".join(names))
+        first = (names[0].split("): ", 1)[0] + ")" if "): " in names[0] else names[0]) if names else ""
+        more = f" and {len(names) - 1} more" if len(names) > 1 else ""
+        show_toast(self, f"Deleted the oldest saved run, {first}{more}, to stay within {limits}. "
+                   "Pin a run in Run › History to keep it; the Log names each one.", kind="info")
+
     def _on_run_saved(self, record) -> None:
         """A run's save ended: a run that could not be saved stays for this
         session only, and says so."""
@@ -3024,6 +3096,8 @@ class MainWindow(QMainWindow):
 
     # -- Run > History (M5a) ---------------------------------------------------------
     def _saved_text(self, record) -> str:
+        if getattr(record, "pinned", False):
+            return "Saved, pinned"
         if record.saved is not None or record.earlier_session:
             return "Saved"
         return "Saving..." if self.run_history.is_saving(record) else "This session only"
@@ -3032,7 +3106,7 @@ class MainWindow(QMainWindow):
         entries = [run_entry(record, self._saved_text(record), self._run_modes.get(record.number, ""),
                              self._run_seconds.get(record.number)) for record in self._listed_runs()]
         extras = [entry for entry in self._history_extra
-                  if id(entry) in self._extras_since_open or self._of_open_scenario(entry.scenario)]
+                  if id(entry) in self._extras_since_open or entry.extra.get("scenario_id") in self._runs_ids]
         self.history_view.set_entries(entries + extras)
 
     def _add_history_extra(self, status: str, mode: str, detail: str) -> None:
@@ -3043,6 +3117,8 @@ class MainWindow(QMainWindow):
             status=status, scenario=scenario, mode=mode, started_utc=utc_text(self._run_started_at),
             duration_s=self.last_run_seconds, saved="Not kept" if status == "failed" else "",
             detail=detail, order=now.timestamp())
+        if self._last_run_scenario is not None:  # listed again with its scenario, by its ID (audit HF-06)
+            entry.extra["scenario_id"] = self._last_run_scenario.scenario_id
         self._history_extra.append(entry)
         if self._run_open_serial == self._open_serial:
             self._extras_since_open.add(id(entry))
@@ -3127,7 +3203,7 @@ class MainWindow(QMainWindow):
         self._customized_from = None
         if hasattr(self, "run_page"):
             self._recall_archive_dir()  # this scenario's Monte Carlo archive folder (M5b)
-        self._begin_scenario(None)  # a new scenario has no earlier runs
+        self._begin_scenario(None)  # a new scenario has no earlier runs; it gets its ID
         self._clear_run_views()
         self._forget_shown_run()
         self.plan_widget.clear()  # another scenario: its plan goes too
@@ -3230,7 +3306,7 @@ class MainWindow(QMainWindow):
         if hasattr(self, "run_page"):
             self._recall_archive_dir()  # this scenario's Monte Carlo archive folder (M5b)
         self._restore_project_layout()
-        self._begin_scenario(scenario.name)  # its earlier runs are listed, and only its
+        self._begin_scenario(scenario, current_path)  # its earlier runs are listed, and only its
         self._clear_run_views()
         self._forget_shown_run()
         self.plan_widget.clear()  # another scenario: its plan goes too
@@ -3269,11 +3345,24 @@ class MainWindow(QMainWindow):
         self._save_to(path)
 
     def _save_to(self, path: Path) -> None:
+        first_save = self._current_path is None or _is_template(self._current_path)
+        named_after_file = ""
+        if first_save and self.scenario_editor.name_edit.text().strip() == self._opened_name.strip():
+            # From a template or New, the name is still the template's: the file's name tells studies
+            # apart in Compare and Run › History (audit HF-06). An edit, so Undo takes it back.
+            named_after_file = path.stem
+            self.scenario_editor.name_edit.setText(named_after_file)
         try:
             scenario: Scenario = self.scenario_editor.to_scenario()
         except ScenarioValidationError as exc:
             self._open_problem(f"Cannot save: {self.scenario_editor.problem_display(str(exc))}", str(exc))
             return
+        # Which study the file is (audit HF-06): a copy of a file that holds an ID (Save As to another file)
+        # is a study of its own, with a new ID; otherwise the file keeps, or now gets, the scenario's ID.
+        copy_of_study = (not first_save and self._runs_file_has_id and self._current_path is not None
+                         and not same_file(self._current_path, path))
+        scenario_id = new_scenario_id() if copy_of_study or not scenario.scenario_id else scenario.scenario_id
+        scenario.scenario_id = scenario_id
         # Into another folder, the scenario's own files go with it (decision SAF-1).
         files_from = self._current_path.parent if self._current_path is not None else self._customized_from
         plan = scenario_files.plan_copy(scenario, files_from, path.parent) if files_from is not None else None
@@ -3303,6 +3392,14 @@ class MainWindow(QMainWindow):
             return
         if history_problem:
             report(self, f"Saved {path.name}, but {history_problem}.", kind="warning")
+        self.scenario_editor.set_scenario_id(scenario_id)
+        if copy_of_study:  # a study of its own: the runs made from now on are its, those before stay listed
+            self._runs_ids = {scenario_id}
+        else:
+            self._runs_ids.add(scenario_id)
+        # The file holds the ID now; its runs from before (no ID, this file) stay its by the file.
+        self._runs_file_has_id = True
+        self._runs_path = path
         self._current_path = path
         self._customized_from = None
         if plan is not None and plan.moved:
@@ -3316,6 +3413,10 @@ class MainWindow(QMainWindow):
         self._mark_clean()
         self._remember_recent(path)
         self._show_file_message("Saved", path)
+        if named_after_file:  # a toast: the status bar keeps "Saved <file>" with its path
+            show_toast(self, f"The scenario is named {named_after_file!r} after its file, so two studies made from "
+                             "one template do not look the same in Compare and Run › History. Undo takes it back.",
+                       kind="info")
         if copied:
             names = "\n".join(str(item.target) for item in copied)
             show_status(self, f"Saved {path.name}; copied {len(copied)} of its files with it",
@@ -3787,6 +3888,7 @@ class MainWindow(QMainWindow):
         # needs to recompute a live link-budget breakdown.
         self._last_run_epoch_utc = scenario.epoch_utc
         self._last_run_scenario = scenario
+        self._last_run_path = self._current_path  # the file it runs from (audit HF-06)
         self._last_run_file = self._unchanged_file_record()
         self.results_widget.scenario_folder = self._current_path.parent if self._current_path is not None else None
         self.results_widget.set_featured_series(featured_series(scenario))

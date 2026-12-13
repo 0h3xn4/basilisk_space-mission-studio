@@ -17,6 +17,25 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-13: run identity, pins and environment differences (audit 2026-12 HF-06, HF-07, HF-10, HF-05 (b))
+
+**No number changes.** What changes is what is recorded with a run:
+
+- Scenario files: schema version 10 adds the optional `scenario_id`; the
+  47 templates change only on their `schema_version` line. As at every
+  schema step, that line changes each template's saved text and
+  `scenario_sha256` (`tests/data/scenario_hashes.json` is recorded again,
+  94 values). The ID itself is left out of `scenario_sha256`, so a save
+  that writes it changes no hash.
+- `run.json` in the run store: `"scenario_path"` (the file the run ran
+  from) and, for a pinned run, `"pinned": true`.
+- The comparison JSON: `environment_differences` (additive).
+- A run's provenance exported from the app: `scenario_matches_editor`
+  (true or false). The command line and the API do not write it.
+- Outputs affected: the scenario hash of every template run; nothing in
+  the regression baseline (it leaves the scenario hash out). Checked with
+  the full suite.
+
 ## 2026-12-12: event timing, station access and exported data (audit 2026-12 SIM-04, SIM-05, SIM-06, SIM-08, HF-15)
 
 **Every event's start and end, Contact time and Eclipse time change;

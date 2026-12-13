@@ -135,10 +135,13 @@ def test_the_last_run_is_included_only_when_asked(tmp_path):
     name = json.loads((folder / "01_two_body_circular_orbit.json").read_text(encoding="utf-8"))["name"]
     runs = tmp_path / "runs"
     t = np.arange(0.0, 120.0, 60.0)  # [s]
-    for number, hour in ((1, 9), (2, 10)):
+    path = folder / "01_two_body_circular_orbit.json"
+    for number, hour, source in ((1, 9, path), (2, 10, path), (3, 11, tmp_path / "elsewhere.json")):
         result = ResultSet(name)
         result.add(TimeSeries("sat.position_N", t, ("x", "y", "z"), np.zeros((t.size, 3)), "m"))
-        run_store.save(runs, number, {"name": name}, result, "2030-01-01T00:00:00", datetime(2026, 12, 7, hour))
+        # Run 3 is of another file with the same scenario name: not this scenario's (audit HF-06).
+        run_store.save(runs, number, {"name": name}, result, "2030-01-01T00:00:00", datetime(2026, 12, 7, hour),
+                       scenario_path=str(source))
     without = project_file.export_project(folder, tmp_path / "a.smsproj", runs_root=runs, reference_data=REFERENCE)
     assert without.results == []
     report = project_file.export_project(folder, tmp_path / "b.smsproj", include_results=True, runs_root=runs,

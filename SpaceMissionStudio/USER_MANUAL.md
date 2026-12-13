@@ -1339,7 +1339,9 @@ JSON** copies the record as `provenance.json` holds it.
 
   An exported image has a footer that names its run. A copy in a slide
   still shows where it came from. **Settings › Appearance › Exported
-  plots** turns the footer off.
+  plots** turns the footer off. When you changed the scenario after the
+  run, the footer starts with "STALE", and the provenance of what you
+  export says `"scenario_matches_editor": false`.
 
   When you zoom or pan one plot, the others do the same: their
   time axes are linked. The access timeline is not linked. It is always
@@ -1405,20 +1407,31 @@ the scroll wheel to zoom, and drag to pan.
   the same series from that run, dashed, in the same colours. **Input
   differences...** lists each scenario input that is different between
   the two runs, for example `spacecraft[sat-1].orbit.semi_major_axis_km`.
+  Point at a run in the list to see which file it ran from.
 
 **Compare** (a view of **Results**, after **Output**) puts two or more
 runs side by side.
 
 - The app saves each run when it ends, in `~/.spacemissionstudio/runs`.
 - When you open a scenario, the list also shows its runs of earlier
-  sessions ("Run 7, 13 Oct 17:30"). These are the saved runs of a
-  scenario with the same name. The runs of a template show when you open
-  that template. **New Scenario** starts with none.
+  sessions ("Run 7, 13 Oct 17:30"). These are the saved runs of that
+  file. **New Scenario** starts with none.
+- The app writes a scenario ID into the file when you first save it.
+  Each run records the ID and the file. A copy made with **Save As** is
+  a study of its own, with a new ID. Two studies made from one template
+  do not show each other's runs. A run saved by version 2.25.0 or
+  earlier shows with a scenario of the same name.
+- Each run in the list shows its file.
+- **Save As** from a template or a new scenario names the scenario
+  after its file. It does so only if you kept the name. **Undo** takes
+  it back.
 - When you open another scenario, the list shows the runs of that
   scenario. The other runs stay saved. The run numbers continue from the
   last run.
 - The app keeps the newest 20 runs, at most 2 GB together. The oldest
-  go first.
+  go first, and the app tells you which (a message and the **Log**). To
+  keep a run, select it in **Run › History** and click **Pin**. A pinned
+  run is never deleted to make room and does not count toward the 20.
 
 Tick the runs to compare. `Space` ticks the selected run. After a run,
 the app ticks it and the run before it. The oldest ticked run is the
@@ -1427,7 +1440,8 @@ the app ticks it and the run before it. The oldest ticked run is the
 | Tab | What it shows |
 |---|---|
 | **Summary** | The run length, the delta-V, the propellant used, the change of the mean semi-major axis (averaged over the first and the last orbit), the lowest link margin, the lowest battery charge, the passes and contact time, the eclipses and eclipse time, and the data downlinked. Each figure has its unit, for each run, with a **Δ** column for each run. A figure shows only when the run recorded it. The orbital lifetime is not a run result: see the End of Life analysis |
-| **Inputs** | Each input that is different from the base, old to new; "(same)" where a run matches the base |
+| **Inputs** | Each input that is different from the base, by its name on the form and its unit, old to new; "(same)" where a run matches the base. Point at an input to see its place in the scenario file |
+| **Environment** | What else is different from the base: the SpaceMissionStudio and Basilisk versions, the other libraries, each reference data file with a different SHA-256, the configuration file and its values, and the plugins |
 | **Events** | Each kind of event ("pass over berlin-gs", "eclipse (umbra)") counted, with its total time, and the difference |
 | **Plots** | One series of each ticked run on one plot, the base solid and the others dashed |
 

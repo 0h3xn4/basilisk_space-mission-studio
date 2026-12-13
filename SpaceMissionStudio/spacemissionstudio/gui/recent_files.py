@@ -24,6 +24,7 @@ theme choice is kept), not in any scenario or project file.
 
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 
 MAX_RECENT = 10  # the plan's "last 10"
@@ -70,3 +71,31 @@ def forget(path: Path) -> list[Path]:
 
 def clear() -> list[Path]:
     return _store([])
+
+
+def folder_text(path: Path) -> str:
+    """The folder of ``path`` as Home shows it: ``~/studies/a`` under the
+    home folder, else the full folder (audit UX-17: two ``scenario.json``
+    of two studies must not look the same)."""
+    folder = Path(path).parent
+    try:
+        return str(Path("~") / folder.relative_to(Path.home()))
+    except ValueError:
+        return str(folder)
+
+
+def saved_text(path: Path) -> str:
+    """When ``path`` was last written ("saved 12 Dec 2026 14:03", local
+    time), or "" when it cannot be read (a missing file)."""
+    try:
+        when = datetime.fromtimestamp(Path(path).stat().st_mtime)
+    except OSError:
+        return ""
+    return f"saved {when:%d %b %Y %H:%M}"
+
+
+def describe(path: Path) -> str:
+    """The second line of a recent scenario: its folder and when it was
+    last saved (audit UX-17)."""
+    saved = saved_text(path)
+    return folder_text(path) + (f" · {saved}" if saved else "")

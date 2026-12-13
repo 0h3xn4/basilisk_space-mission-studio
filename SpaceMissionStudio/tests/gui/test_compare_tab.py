@@ -104,9 +104,11 @@ def test_the_inputs_that_differ_from_the_base_old_to_new(compare):
     widget, _history = compare
     widget.set_checked([1, 2, 3])
     table = widget.inputs_table
-    drag, duration = _row(table, "drag"), _row(table, "sim_settings.duration_days")
-    assert [table.cell(drag, c) for c in range(1, 4)] == ["0.0", "2.2", "(same)"]
-    assert [table.cell(duration, c) for c in range(1, 4)] == ["1.0", "(same)", "2.0"]
+    drag, duration = _row(table, "Drag"), _row(table, "Duration (Sim settings)")
+    assert [table.cell(drag, c) for c in range(2, 5)] == ["0.0", "2.2", "(same)"]
+    # The words and the unit, the path in the tooltip (audit UX-11).
+    assert [table.cell(duration, c) for c in range(1, 5)] == ["day", "1.0", "(same)", "2.0"]
+    assert table.cell_tooltip(duration, 0) == "sim_settings.duration_days"
     widget.set_checked([1, 1])
     assert "Tick two or more" in widget.status_label.text() and table.row_count() == 0
 
@@ -147,8 +149,11 @@ def test_runs_of_an_earlier_session_are_listed_and_read_back_when_ticked(qtbot, 
     from spacemissionstudio.schema.scenario import load_scenario
 
     earlier = RunHistory(store_root=run_store.default_root())  # under the test's home folder
-    earlier.add(_scenario(1.0), _result(1.0), "", finished=datetime(2026, 10, 13, 17, 0))
-    earlier.add(_scenario(2.0), _result(2.0), "", finished=datetime(2026, 10, 13, 17, 30))
+    # Run from the file opened below (a file without an ID: its runs are found by the file, audit HF-06).
+    earlier.add(_scenario(1.0), _result(1.0), "", finished=datetime(2026, 10, 13, 17, 0),
+                scenario_path=str(tmp_path / "demo.json"))
+    earlier.add(_scenario(2.0), _result(2.0), "", finished=datetime(2026, 10, 13, 17, 30),
+                scenario_path=str(tmp_path / "demo.json"))
     window = MainWindow(prompt_startup_fetch=False, check_autosave_recovery=False)
     qtbot.addWidget(window)
     demo = load_scenario(TEMPLATES_DIR / "01_two_body_circular_orbit.json")
@@ -188,3 +193,30 @@ def test_the_shown_run_cannot_be_deleted_and_an_unreadable_one_is_named(compare)
     (history.store_root / old.saved.run_id / "series.npz").write_bytes(b"not a zip file")
     widget.set_checked([1, 2, 3])
     assert "Run 1, 09:00 could not be read back" in widget.status_label.text()
+
+
+def test_the_environment_tab_lists_what_differs_outside_the_scenario(qtbot, tmp_path):
+    """Audit HF-10: two runs of the same scenario made with different data
+    files show the difference under Environment; the same environment says so."""
+    from spacemissionstudio.engine.results import RunProvenance
+    from spacemissionstudio.gui.compare_widget import CompareWidget
+
+    def provenance(digest):
+        return RunProvenance("3.0.0", "2.12.0", "2026-12-01T00:00:00Z", "rk4", 10.0,
+                             data_files={"space_weather": {"path": "/d/sw.csv", "size_bytes": 5, "sha256": digest}})
+
+    widget = CompareWidget()
+    qtbot.addWidget(widget)
+    history = RunHistory(store_root=tmp_path / "runs")
+    for minute, digest in ((0, "a" * 64), (5, "a" * 64), (10, "b" * 64)):
+        result = _result(1.0)
+        result.provenance = provenance(digest)
+        history.add(_scenario(1.0), result, "2030-01-01T00:00:00", finished=datetime(2026, 10, 14, 9, minute))
+    widget.set_runs(history.runs, history.runs[-1], None, history.store_root)
+    widget.set_checked([1, 3])
+    table = widget.environment_table
+    row = _row(table, "Data file space_weather")
+    assert [table.cell(row, c) for c in range(1, 3)] == ["sw.csv, SHA-256 aaaaaaaaaaaa", "sw.csv, SHA-256 bbbbbbbbbbbb"]
+    assert widget.views.tabText(widget.views.indexOf(table)) == "Environment (1)"
+    widget.set_checked([1, 2])
+    assert table.cell(0, 0) == "The same versions, data files and configuration."

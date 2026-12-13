@@ -749,7 +749,9 @@ class LoadScenarioWidget(QWidget):
         self.recent_list.clear()
         for path in recent_files.recent():
             missing = not path.is_file()
-            item = QListWidgetItem(f"{path.name} (missing)" if missing else path.name)
+            # Two lines: the name, then the folder and the last save (audit UX-17).
+            item = QListWidgetItem((f"{path.name} (missing)" if missing else path.name) + "\n"
+                                   + recent_files.describe(path))
             item.setData(Qt.ItemDataRole.UserRole, str(path))
             item.setData(Qt.ItemDataRole.UserRole + 1, missing)
             item.setToolTip(f"{path}\nMissing: it was moved or deleted. Delete takes it off the list."

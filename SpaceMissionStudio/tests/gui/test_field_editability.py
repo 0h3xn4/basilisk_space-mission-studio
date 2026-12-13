@@ -594,6 +594,7 @@ PAGES: dict[str, tuple] = {
 _RECORD = "a record the app writes, not an input"
 NOT_IN_A_FORM: dict[tuple, str] = {
     ("Scenario", "schema_version"): "the file format's version, written on save",
+    ("Scenario", "scenario_id"): "which study the file is (audit HF-06): the app gives it, a save writes it",
     ("Scenario", "configuration"): "not in the file: read from the configuration file config_file names",
     ("Scenario", "config_file"): "Scenario › Assumptions picks the file in a file dialog "
                                  "(tests/gui/test_assumptions_page.py::test_the_editor_takes_the_pages_file_and_its_values)",

@@ -568,3 +568,69 @@ def used_by(text: str) -> list[dict]:
         key = usage_path(key)
         found += [{**entry, "field": key} for entry in usage.get(key, ())]
     return found
+
+
+# -- a path as a person reads it (audit UX-11) ---------------------------------------------------
+
+#: Words a field name spells in lower case that a form writes otherwise.
+_WORDS = {"raan": "RAAN", "ltan": "LTAN", "tle": "TLE", "fsw": "FSW", "rw": "RW", "id": "ID", "utc": "UTC",
+          "srp": "SRP", "j2": "J2", "gps": "GPS", "imu": "IMU", "css": "CSS", "mrp": "MRP", "rng": "RNG",
+          "dv": "Δv", "eol": "EOL", "bol": "BOL", "soc": "SoC", "fov": "FOV", "ra": "RA", "dec": "Dec",
+          "spice": "SPICE", "cg": "CG", "msis": "MSIS", "ap": "Ap", "f107": "F10.7", "mc": "MC"}
+#: Field names a form labels in other words than the name says.
+_LABELS = {"semi_major_axis_km": "Semi-major axis", "arg_periapsis_deg": "Argument of periapsis",
+           "true_anomaly_deg": "True anomaly", "epoch_utc": "Epoch (UTC)", "dry_mass_kg": "Dry mass",
+           "duration_days": "Duration", "dynamics_task_rate_s": "Dynamics step",
+           "record_interval_s": "Record every", "central_body": "Central body"}
+
+
+def _words(name: str) -> str:
+    """``"semi_major_axis_km"`` as ``"Semi major axis"``: the unit ending
+    dropped, the words spaced, the first one capitalised."""
+    if name in _LABELS:
+        return _LABELS[name]
+    stem = next((name[:-len(ending)] for ending, _unit in NAME_UNITS if name.endswith(ending) and len(name) > len(ending)),
+                name)
+    words = [_WORDS.get(word, word) for word in stem.split("_") if word]
+    if not words:
+        return name
+    first = words[0]
+    words[0] = first if first in _WORDS.values() else first[:1].upper() + first[1:]
+    return " ".join(words)
+
+
+def readable(path: str, root: str = "Scenario") -> tuple[str, str]:
+    """``(label, unit)`` of a scenario path as a person reads it (audit
+    UX-11: Compare › Inputs and the Undo messages showed
+    ``spacecraft[my-sat].orbit.semi_major_axis_km``). The label is the
+    field's words, then where it sits ("Semi-major axis (my-sat › orbit)");
+    the unit is the field's (:func:`unit_of`), "" when it has none. List
+    items may be named (``[my-sat]``, as :func:`engine.scenario_diff.diff`
+    and the change history write them) or numbered."""
+    text = path or ""
+    parts = re.findall(r"([^.\[\]]+)|\[([^\]]*)\]", text)
+    if not parts:
+        return text, ""
+    # The record lookup takes indices: a named item stands for any item of its list.
+    numbered = "".join(f"[{item if item.isdigit() else 0}]" if not key else (f".{key}" if i else key)
+                       for i, (key, item) in enumerate(parts))
+    found = field_at(numbered, root)
+    index = None
+    if parts[-1][0] == "" and parts[-1][1].isdigit() and found is not None and found.index is not None:
+        index = int(parts[-1][1])
+        parts = parts[:-1]
+    leaf = parts[-1][0] or parts[-1][1]
+    where = []
+    for key, item in parts[:-1]:
+        if key:
+            if key not in DICT_FIELDS:
+                where.append(_words(key))
+        elif item.isdigit():  # an unnamed list item: "spacecraft 1" (counted from 1)
+            where[-1:] = [f"{where[-1] if where else ''} {int(item) + 1}".strip()]
+        else:  # a named one stands for its list: "my-sat", not "spacecraft my-sat"
+            where[-1:] = [item]
+    label = _words(leaf) + (f"[{index}]" if index is not None else "")
+    if where:
+        label += f" ({' › '.join(where)})"
+    unit = found.unit if found is not None else unit_of(leaf)
+    return label, "" if unit == "-" else unit

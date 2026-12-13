@@ -24,6 +24,26 @@ fixes bugs.
 
 ### Changed
 
+- **A scenario's runs are found by its file, not its name** (audit
+  2026-12 HF-06). The app writes a scenario ID into a file when it is
+  first saved (schema version 10; Save As of a saved study gives the copy
+  a new ID), and each run records its file. Two studies made from one
+  template no longer list and compare each other's runs. Compare, Run ›
+  History and Compare with name each run's file. Save As from a template
+  or New names the scenario after its file. Files of version 10 do not
+  open in 2.25.0 and earlier.
+- **No saved run is deleted silently; Pin keeps one** (HF-07). A toast
+  and the Log name each run that the 20-run limit deletes. Run › History
+  has **Pin**: a pinned run is never deleted to make room.
+- **Compare › Environment** (HF-10): versions, data files, configuration
+  and plugins that differ between the runs; the command line prints them
+  and the comparison JSON has `environment_differences`.
+- **Compare › Inputs and Undo use the field's words and a unit**
+  ("Semi-major axis (my-sat › Orbit)", km) (UX-11).
+- **Recent scenarios show their folder and last save** (UX-17).
+- **An export of a run older than the editor says so** (HF-05 (b)):
+  STALE in an image's footer, `"scenario_matches_editor": false` in its
+  provenance, a line on Reports › Exports.
 - **A run whose results are not valid says so** (audit 2026-12 HF-01).
   A run that re-entered (at its start, or later) or hit a small body is
   "Done with problems" in the status chip, the top bar and Run ›

@@ -88,6 +88,47 @@ def test_prune_keeps_the_newest_runs_within_the_limits(tmp_path):
     assert [r.number for r in run_store.load_index(tmp_path)] == [5]
 
 
+def test_a_pinned_run_is_never_pruned_and_does_not_count(tmp_path):
+    """Audit HF-07: a pinned run stays whatever the limits, and the runs
+    kept besides it are as many as without a pin; unpinned, it goes again.
+    The pin is one key in run.json; an unpinned run's file has none."""
+    for number in range(1, 6):
+        run_store.save(tmp_path, number, {"name": f"s{number}"}, _result(), "", _WHEN)
+    pinned = run_store.set_pinned(tmp_path, "run-0001-20261013T121905", True)
+    assert pinned.pinned and pinned.number == 1
+    assert json.loads((tmp_path / pinned.run_id / "run.json").read_text())["pinned"] is True
+    assert run_store.prune(tmp_path, keep=3) == ["run-0002-20261013T121905"]
+    assert [(r.number, r.pinned) for r in run_store.load_index(tmp_path)] == [(1, True), (3, False), (4, False),
+                                                                             (5, False)]
+    run_store.prune(tmp_path, keep=10, max_bytes=1)  # [byte] too small: the newest and the pinned stay
+    assert [r.number for r in run_store.load_index(tmp_path)] == [1, 5]
+    run_store.set_pinned(tmp_path, "run-0001-20261013T121905", False)
+    assert "pinned" not in json.loads((tmp_path / pinned.run_id / "run.json").read_text())
+    assert run_store.prune(tmp_path, keep=1) == ["run-0001-20261013T121905"]
+    with pytest.raises(run_store.RunStoreError):
+        run_store.set_pinned(tmp_path, "run-0001-20261013T121905", True)  # gone
+    assert not list(tmp_path.rglob(".*partial"))
+
+
+def test_the_history_names_each_pruned_run(tmp_path):
+    """Audit HF-07: pruning is never silent; the history names each run it
+    deleted, with its scenario, and a pinned run is kept."""
+    history = RunHistory(store_root=tmp_path)
+    gone = []
+    history.pruned.connect(gone.append)
+    first = history.add({"name": "baseline"}, _result(), "", finished=_WHEN)
+    history.set_pinned(first, True)
+    assert first.pinned
+    for _ in range(run_store.MAX_SAVED_RUNS + 1):
+        history.add({"name": "other"}, _result(), "", finished=_WHEN)
+    assert gone == [["Run 2 (12:19): other"]]
+    assert history.find(1) is not None and history.find(2) is None
+    assert RunHistory(store_root=tmp_path).find(1).pinned  # on disk
+    unsaved = RunHistory()
+    with pytest.raises(ValueError, match="not saved"):
+        unsaved.set_pinned(unsaved.add({"name": "x"}, _result(), "", finished=_WHEN), True)
+
+
 def test_the_history_lists_earlier_sessions_and_numbers_on(tmp_path):
     """A new session sees yesterday's runs, named with their date, and
     reads their series only when asked; numbering continues."""

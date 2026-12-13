@@ -81,11 +81,15 @@ def _scenario_file(folder: Path, name: str) -> Path:
     return path
 
 
-def _store_runs(*names):
-    """One saved run per scenario name, in the run store under the test's home folder."""
+def _store_runs(*names, folder: Path | None = None):
+    """One saved run per scenario name, in the run store under the test's
+    home folder, run from ``folder / <name>.json`` (audit HF-06: a run is
+    listed with its file; without ``folder`` none is recorded, as 2.25.0
+    and earlier saved a run)."""
     earlier = RunHistory(store_root=run_store.default_root())
     for minute, name in enumerate(names):
-        earlier.add({"name": name}, _result(), "", finished=datetime(2026, 11, 9, 17, minute))
+        earlier.add({"name": name}, _result(), "", finished=datetime(2026, 11, 9, 17, minute),
+                    scenario_path=str(folder / f"{name}.json") if folder is not None else "")
 
 
 def _listed(window):
@@ -213,7 +217,7 @@ def test_a_stored_run_comes_back_with_its_scenario_only(qtbot, monkeypatch, tmp_
     """No stored run is listed at start; opening scenario A lists A's stored
     run (Results, Run › History, Compare) and not B's; opening B lists
     B's instead; New lists none. Nothing is deleted from the store."""
-    _store_runs("A", "B")  # Run 1 of A, Run 2 of B
+    _store_runs("A", "B", folder=tmp_path)  # Run 1 of A, Run 2 of B
     path_a, path_b = _scenario_file(tmp_path, "A"), _scenario_file(tmp_path, "B")
     window = _new_window(qtbot, monkeypatch)
     window.run_history.wait_loaded()
@@ -235,7 +239,7 @@ def test_a_stored_run_comes_back_with_its_scenario_only(qtbot, monkeypatch, tmp_
 def test_a_run_made_since_opening_stays_listed_until_another_scenario_is_opened(qtbot, monkeypatch, tmp_path):
     """A run made with the scenario open is listed while it is open, even
     after a rename; opening another scenario hides it, and reopening its
-    scenario lists it again (from the store, by its name)."""
+    scenario lists it again (from the store, by its file: audit HF-06)."""
     from spacemissionstudio.schema.scenario import load_scenario
 
     path_a, path_b = _scenario_file(tmp_path, "A"), _scenario_file(tmp_path, "B")
@@ -244,7 +248,7 @@ def test_a_run_made_since_opening_stays_listed_until_another_scenario_is_opened(
     assert window.open_path(path_a)
     window._start_busy("Running A...")
     window._stop_busy("Run 1 complete.", "done", "Done")
-    window._last_run_scenario = load_scenario(path_a)
+    window._last_run_scenario, window._last_run_path = load_scenario(path_a), path_a
     window._keep_run(_result(), cancelled=False)
     window.run_history.wait_for_saves()
     window.scenario_editor.name_edit.setText("A renamed")
