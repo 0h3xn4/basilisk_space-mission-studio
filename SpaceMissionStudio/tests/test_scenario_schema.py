@@ -3256,3 +3256,49 @@ def test_the_thermal_monte_carlo_confidence_is_optional_and_checked():
         thermal.monte_carlo.confidence = bad
         with pytest.raises(ScenarioValidationError, match="confidence must be empty or a number between 0 and 1"):
             sc.validate()
+
+
+# Boundary values of the classical elements (coding standard C-9: n-1, n,
+# n+1 at each limit; audit CQ-17: changing ``e < 1`` to ``e <= 1`` passed
+# every test). The eccentricity steps are 1e-6, small against the limit but
+# far above the rounding of a float near 1.
+_ELEMENT_BOUNDARIES = [
+    ("eccentricity", -1e-6, "0 <= eccentricity < 1"),
+    ("eccentricity", 0.0, None),
+    ("eccentricity", 1e-6, None),
+    ("eccentricity", 1.0 - 1e-6, None),
+    ("eccentricity", 1.0, "0 <= eccentricity < 1"),
+    ("eccentricity", 1.0 + 1e-6, "0 <= eccentricity < 1"),
+    ("semi_major_axis_km", -1e-6, "semi_major_axis_km > 0"),
+    ("semi_major_axis_km", 0.0, "semi_major_axis_km > 0"),
+    ("semi_major_axis_km", 1e-6, None),
+]
+
+
+@pytest.mark.parametrize("name, value, refused", _ELEMENT_BOUNDARIES,
+                         ids=[f"{name}={value!r}" for name, value, _ in _ELEMENT_BOUNDARIES])
+def test_classical_elements_at_and_beside_each_limit(name, value, refused):
+    """Each limit of the classical elements, at the limit and one step to
+    either side: the orbit validates, or it is refused with the limit's
+    message (``refused``). The schema checks only the range here; whether
+    such an orbit flies (periapsis below the surface) is the checks' work."""
+    orbit = _minimal_scenario().spacecraft[0].orbit
+    setattr(orbit, name, value)
+    if refused is None:
+        orbit.validate()
+    else:
+        with pytest.raises(ScenarioValidationError, match=refused):
+            orbit.validate()
+
+
+@pytest.mark.parametrize("inclination_deg, warned", [(-1e-6, True), (0.0, False), (1e-6, False),
+                                                      (180.0 - 1e-6, False), (180.0, False), (180.0 + 1e-6, True)])
+def test_inclination_warning_at_and_beside_0_and_180_deg(inclination_deg, warned):
+    """Audit SIM-11's warning, at each end of 0 to 180 deg and one step to
+    either side: only the values outside the range are warned about."""
+    from spacemissionstudio.engine.scenario_checks import plausibility_warnings
+
+    scenario = _minimal_scenario()
+    scenario.spacecraft[0].orbit.inclination_deg = inclination_deg
+    scenario.validate()
+    assert any("inclination" in text.lower() and "180" in text for text in plausibility_warnings(scenario)) is warned

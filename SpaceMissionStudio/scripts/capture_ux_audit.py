@@ -105,8 +105,14 @@ def main(out: Path) -> int:
             yield dock.widget(), "panel_" + dock.windowTitle().split(" (")[0]
 
     def tab_shots(prefix: str) -> None:
+        from PySide6.QtWidgets import QTreeWidgetItem
+
         for index, (widget, label) in enumerate(pages()):
-            window.show_view(widget)
+            if isinstance(widget, QTreeWidgetItem):  # a scenario-tree node: select it, as capture_ui_screens does
+                window.show_view(window.scenario_editor)
+                window.scenario_editor.page_tree.tree.setCurrentItem(widget)
+            else:
+                window.show_view(widget)
             spin(1.5)  # [s]
             save(window, f"{prefix}_{index:02d}_{label.lower().replace(' ', '_')}.png")
 
