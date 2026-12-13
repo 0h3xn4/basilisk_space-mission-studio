@@ -911,6 +911,8 @@ The quickest way to a mission of your own is a starter template (22 or
 10. For an Earth-observation orbit, press **Compute Sun-sync
     inclination for this altitude**.
 11. Press **Compute RAAN for LTAN...**. 10:30 is the usual local time.
+    The local time is mean solar time, as LTAN is usually given. The
+    RAAN that it sets is in EME2000.
 12. If you have the TLE of a real satellite, choose the TLE orbit type
     and paste it.
 13. Set the **Dry mass**.
@@ -2585,6 +2587,17 @@ used), and the form tells why.
 * a TLE, the format in which the orbits of tracked satellites are
   published.
 
+**The frame of the elements.** The classical elements and the
+Cartesian state are in EME2000 (SPICE J2000): Earth's mean equator and
+equinox of J2000, centred on the central body. This is so for every
+central body, and for the `orbit_elements` result series.
+
+Around Mars, the Moon or Eros, the inclination is not measured from the
+body's own equator. Mars' pole is 37° from Earth's. Thus an orbit around
+Mars with an inclination of 90° and a RAAN of 0° is 66° from Mars'
+equator, not polar. For an orbit over the poles of the body, turn the
+plane to its pole by hand. Template 31 does this for Eros (RAAN 11.35°).
+
 Use the form of the data that you have. When you change the form, the
 app asks first:
 
@@ -3685,7 +3698,7 @@ have not worked with spacecraft:
 | Term | Meaning |
 |---|---|
 | **Epoch** | The calendar date and time at which a simulation starts (for example `2030-01-01T00:00:00` UTC). The gravity of the Sun and the Moon, the atmospheric density and the position of a satellite relative to the ground all depend on *when* you simulate, not only on the duration |
-| **Orbit (classical) elements** | Six numbers that describe the size, shape and orientation of an orbit: the semi-major axis (approximately the average size of the orbit), the eccentricity (how elliptical it is), the inclination (the angle to the equator), the RAAN and the argument of periapsis (the orientation), and an anomaly (where the spacecraft starts on the orbit) |
+| **Orbit (classical) elements** | Six numbers that describe the size, shape and orientation of an orbit: the semi-major axis (approximately the average size of the orbit), the eccentricity (how elliptical it is), the inclination (the angle to Earth's mean equator of J2000, EME2000, whatever the central body), the RAAN and the argument of periapsis (the orientation), and an anomaly (where the spacecraft starts on the orbit) |
 | **TLE** | "Two-Line Element set": the short text format in which the orbits of tracked satellites are published (for example by [celestrak.org](https://celestrak.org)). It is a second way to give an initial orbit, if you have one |
 | **Operations plan** | The activities of each spacecraft over a horizon (images, contacts with ground stations, calibrations), with their times, checked against the battery, the memory and the slews. **Run › Plan** makes one. An *opportunity* is a time when an activity can occur: a target *window* (the target is in reach and lit) or a station *pass* (the station sees the spacecraft). A *contact* is a pass that the plan uses to send data down. *Replanning* keeps what already occurred and plans the remaining time again |
 | **Attitude** | The direction in which a spacecraft *points*, not where it *is*. "Attitude control" keeps a spacecraft pointed at a target (the ground, the Sun, a planet or other targets) |

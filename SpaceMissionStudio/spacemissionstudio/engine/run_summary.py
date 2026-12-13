@@ -403,13 +403,15 @@ def orbit_figures(result: ResultSet) -> list[Figure]:
         source = f"last run: {sc}.position_N, its finite samples"
         if f"{low:.1f}" == f"{high:.1f}":
             mean = float(distance_km.mean()) - radius_km  # [km]
-            add(sc, "altitude", "Altitude", "km", mean, 1, _sum_trace(
-                "Altitude", "h", mean, "[km]", "h = mean of |r| over the run - R", [
+            add(sc, "altitude", "Altitude above equatorial radius", "km", mean, 1, _sum_trace(
+                "Altitude above equatorial radius", "h", mean, "[km]", "h = mean of |r| over the run - R", [
                     _q("mean distance from the centre", "|r|", float(distance_km.mean()), "[km]", source), radius],
                 sphere, equation_id="run_summary.mean_altitude"))
             continue
-        for key, label, value, word in (("lowest_altitude", "Lowest altitude", low, "min"),
-                                        ("highest_altitude", "Highest altitude", high, "max")):
+        # The labels say what the altitude is measured from: read as
+        # geodetic, it is up to 21 km off over the poles (audit 2026-12 HF-13).
+        for key, label, value, word in (("lowest_altitude", "Lowest altitude above equatorial radius", low, "min"),
+                                        ("highest_altitude", "Highest altitude above equatorial radius", high, "max")):
             add(sc, key, label, "km", value, 1, _sum_trace(
                 label, "h", value, "[km]", f"h = {word} of |r| over the run - R", [
                     _q(f"distance from the centre at its {word}imum", "|r|", value + radius_km, "[km]", source),

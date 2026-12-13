@@ -210,13 +210,14 @@ def test_the_scene_carries_what_the_page_draws():
     np.testing.assert_allclose(craft.altitude_km, _RADIUS_M / 1000.0 - EARTH_EQUATORIAL_RADIUS_M / 1000.0,
                                atol=0.5)  # an equatorial orbit; frames between samples are on chords
     assert craft.ground_track_deg.shape == (len(craft.path_km), 2)
-    np.testing.assert_allclose(craft.ground_track_deg[:, 0], 0.0, atol=1e-9)
+    # J2000's equator, not the Earth's: precession tilts it by about 0.17 deg by 2030 (audit 2026-12 SIM-12)
+    np.testing.assert_allclose(craft.ground_track_deg[:, 0], 0.0, atol=0.2)
     assert craft.face_rgb.shape == (12, 3) and craft.equipment == []
     assert scene.moon_position_km.shape == (200, 3)
     assert 356000.0 < np.linalg.norm(scene.moon_position_km[0]) < 407000.0  # [km] perigee to apogee
     assert scene.station_min_elevation_deg == [10.0] and scene.station_visible.shape == (1, 1, 200)
     (_station, point), = scene.stations
-    elevation = scene3d.elevation_deg(point, scene3d.geodetic_up(0.0, 0.0), scene.body_rotation_rad,
+    elevation = scene3d.elevation_deg(point, scene3d.geodetic_up(0.0, 0.0), scene.body_dcm_FN,
                                       craft.position_km)
     np.testing.assert_array_equal(scene.station_visible[0, 0], elevation >= 10.0)
     assert scene.station_visible.any() and not scene.station_visible.all()
@@ -231,3 +232,58 @@ def test_the_mounted_equipment_is_placed_in_the_body_frame():
     for item in items.values():
         assert np.linalg.norm(item["boresight"]) == pytest.approx(1.0)
         assert np.all(np.abs(item["position_km"]) < 0.01)  # [km] on a small satellite
+
+
+# The geocentric latitude and longitude [deg] under r_N = (4000, 3000, 5000)
+# km and the Sun's subpoint, from SPICE: pxform("J2000", "ITRF93") with
+# earth_latest_high_prec.bpc and naif0012.tls, and spkezr("SUN", ...,
+# "J2000", "NONE", "EARTH") with de430.bsp, at 2026-02-11 00:00 UTC + t.
+_SPICE_TRACK = (  # t [s], lat, lon, Sun lat, Sun lon
+    (0.0, 45.1179, -103.7818, -14.0900, -176.4512),
+    (21600.0, 45.1181, 165.9719, -14.0077, 93.5490),
+    (43200.0, 45.1181, 75.7253, -13.9254, 3.5491),
+)
+
+
+def _angle_gap_deg(a: float, b: float) -> float:
+    return abs((a - b + 180.0) % 360.0 - 180.0)
+
+
+def test_the_ground_track_and_the_sun_are_in_the_runs_earth_fixed_frame(monkeypatch):
+    """The ground map and the 3D track turn J2000 into the Earth-fixed
+    frame the run uses (ITRF93 with the IERS files: precession, nutation
+    and the Earth rotation angle), and take the Sun in J2000. Turning by
+    the Earth rotation angle alone about J2000's z put the map up to 21 km
+    off in 2030 (audit 2026-12 SIM-12); here 0.12 deg in 2026."""
+    import os
+    from pathlib import Path
+
+    from spacemissionstudio.engine import earth_orientation
+
+    # this user's files ('earth-orientation --fetch', as CI runs it); conftest hides them from other tests
+    real = Path(os.path.expanduser("~")) / ".cache" / "SpaceMissionStudio" / "earth_orientation"
+    if not earth_orientation.covering(earth_orientation.installed(real), datetime(2026, 2, 11),
+                                      datetime(2026, 2, 11, 12)):
+        pytest.skip("the IERS Earth orientation files (earth-orientation --fetch) are not installed")
+    monkeypatch.setattr(earth_orientation, "DEFAULT_DIR", real)
+    times = np.array([row[0] for row in _SPICE_TRACK])
+    frames = scene3d.earth_fixed_frames("2026-02-11T00:00:00", times)
+    track = scene3d.ground_track_deg(np.tile([4000.0, 3000.0, 5000.0], (len(times), 1)), frames.dcm_FN)
+    sun = scene3d.ground_track_deg(frames.sun_direction_N, frames.dcm_FN)
+    for k, (_t, lat, lon, sun_lat, sun_lon) in enumerate(_SPICE_TRACK):
+        assert track[k, 0] == pytest.approx(lat, abs=0.005) and _angle_gap_deg(track[k, 1], lon) < 0.005, k
+        assert sun[k, 0] == pytest.approx(sun_lat, abs=0.005) and _angle_gap_deg(sun[k, 1], sun_lon) < 0.005, k
+
+
+def test_the_earth_fixed_frame_is_the_one_a_run_flies_in():
+    """The scene's frame is operations.geometry.earth_dcm (ITRS with the
+    IERS files, IAU_EARTH without them, as engine.service chooses), and the
+    3D view's rotation angle is the turn of its x axis about N's z."""
+    from spacemissionstudio.operations import geometry
+
+    times = np.array([0.0, 600.0, 7200.0])
+    frames = scene3d.earth_fixed_frames("2030-01-01T00:00:00", times)
+    np.testing.assert_allclose(frames.dcm_FN, geometry.earth_dcm("2030-01-01T00:00:00", times), atol=1e-12)
+    np.testing.assert_allclose(np.cos(frames.rotation_rad), frames.dcm_FN[:, 0, 0]
+                               / np.hypot(frames.dcm_FN[:, 0, 0], frames.dcm_FN[:, 0, 1]), atol=1e-12)
+    np.testing.assert_allclose(np.linalg.norm(frames.sun_direction_N, axis=1), 1.0)

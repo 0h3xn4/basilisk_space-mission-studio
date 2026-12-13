@@ -3686,3 +3686,19 @@ Changed, for the two new provenance keys (`record_interval_s`,
 | `tests/test_results.py::test_result_set_export_csv_with_provenance_writes_sidecar_json` | the exact provenance record | the same, with the two keys (None) | the record holds every provenance field |
 | `tests/gui/test_export_files.py::_NEW_PROVENANCE_KEYS` | 14 keys added since 1.1.0 | 16 | keys added since 1.1.0 are removed before the byte comparison |
 | `tests/golden/*` (the regression baseline) | provenance without the keys | with them | rewritten with `scripts/update_golden_outputs.py --write`; only the two new keys differ (`docs/changes.md`, 2026-12-12) |
+
+## Audit 2026-12, fix thread F8: angles, frames and the LTAN helper (2026-12-12)
+
+The owner decided HF-09, SIM-03, SIM-07 and HF-13 as recommended; SIM-12
+is display only (`docs/DECISIONS.md`, F8-1 to F8-6). Seven existing tests
+asserted the old values or labels; each now asserts the new one, and
+their other assertions do not change.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `test_orbit_design.py::test_raan_for_ltan_at_noon_matches_known_sun_right_ascension` | at a 12:00 LTAN the RAAN is the true Sun's RA at the 2030 equinoxes and solstice, within 0.25 deg | replaced by `test_raan_for_ltan_at_noon_is_the_mean_suns_right_ascension_in_j2000`: the mean Sun's RA in J2000 from SPICE (ITRF93) on three dates, within 0.01 deg | SIM-03: LTAN is mean solar time; the old reference was the true Sun |
+| `test_value_rows.py::test_the_overview_adds_the_period_and_the_altitudes`, `::test_an_elliptical_orbit_gives_the_lowest_and_highest_altitude` | labels "Altitude", "Lowest altitude" | "... above equatorial radius" | HF-13 |
+| `gui/test_value_sheets.py::test_the_overview_has_the_orbit_cards_one_height_and_wh` | third card "Altitude" | "Altitude above equatorial radius" (the cards still have one height) | HF-13 |
+| `test_monte_carlo_requirements.py::test_the_outcomes_are_the_run_summarys_figures` | the Monte Carlo outcome titles equal the cards' labels | equal once the cards' " above equatorial radius" is left out | HF-13: the cards say it; the outcome titles head the columns of a batch's exported tables, so they stay as they are (no file change) |
+| `test_scene3d.py::test_the_scene_carries_what_the_page_draws` | an equatorial J2000 orbit's ground track at latitude 0 within 1e-9 deg; elevation from `body_rotation_rad` | within 0.2 deg (the J2000 equator is 0.17 deg from the Earth's in 2030); elevation from `body_dcm_FN` | SIM-12: the track is in the run's Earth-fixed frame |
+| `gui/test_mission_view.py::test_a_live_run_is_drawn_as_it_is_computed` | the globe's rotation is the Earth rotation angle; the Sun is the Almanac's | both from `scene3d.earth_fixed_frames` | SIM-12 |

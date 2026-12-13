@@ -367,6 +367,27 @@ def test_the_map_says_its_latitude_is_geocentric_and_credits_the_image(qtbot):
     assert "NASA" in gmap.canvas.toolTip() and gmap.canvas.accessibleName() == "Ground track map"
 
 
+def test_the_map_s_subpoints_are_in_the_runs_earth_fixed_frame():
+    """The spacecraft's and the Sun's subpoints on the map use the scene's
+    Earth-fixed DCMs (the frame the run flies in), not a turn about J2000's
+    z (audit 2026-12 SIM-12), so they are the 3D view's ground track."""
+    from spacemissionstudio.engine import scene3d
+    from spacemissionstudio.gui import ground_map_widget
+
+    scenario, result = _run(stations=False, inclination_deg=50.0)
+    scene = scene3d.build_scene(scenario, result, max_frames=50)
+    assert scene.body_dcm_FN.shape == (50, 3, 3)
+    for frame in (0, 20, 49):
+        orientation = ground_map_widget._orientation_at(scene, frame)
+        np.testing.assert_array_equal(orientation, scene.body_dcm_FN[frame])
+        lat, lon = ground_map_widget.subpoint_deg(scene.crafts[0].position_km[frame], orientation)
+        expected = scene3d.ground_track_deg(scene.crafts[0].position_km[frame:frame + 1],
+                                            scene.body_dcm_FN[frame:frame + 1])[0]
+        assert (lat, lon) == pytest.approx(tuple(expected), abs=1e-9)
+    # a body-fixed point (a station) is its own subpoint
+    assert ground_map_widget.subpoint_deg(np.array([0.0, 6378.0, 0.0]), 0.0) == pytest.approx((0.0, 90.0))
+
+
 # -- the globe: the ground track and the stations -------------------------------------------------------------
 
 def test_the_ground_track_is_on_by_default_flown_solid_and_to_come_dashed(qtbot):

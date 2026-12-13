@@ -859,6 +859,14 @@ def _osculating_elements(mu: float, r_bn_n: np.ndarray, v_bn_n: np.ndarray,
 
 
 _MEAN_ELEMENTS_MIN_INCLINATION_RAD = 1.0e-9  # [rad]
+_TWO_PI = 2.0 * math.pi  # [rad]
+
+
+def _wrap_two_pi(angle_rad: float) -> float:
+    """``angle_rad`` in [0, 2 pi) [rad] (a tiny negative angle modulo 2 pi
+    rounds to 2 pi itself; that is 0)."""
+    wrapped = angle_rad % _TWO_PI
+    return 0.0 if wrapped >= _TWO_PI else wrapped
 
 
 def _mean_elements(oe: dict[str, np.ndarray], req: float, j2: float) -> dict[str, np.ndarray]:
@@ -920,9 +928,13 @@ def _mean_elements(oe: dict[str, np.ndarray], req: float, j2: float) -> dict[str
         a[k] = mean.a
         e[k] = mean.e
         i[k] = mean.i
-        raan[k] = mean.Omega
-        argp[k] = mean.omega
-        true_anomaly[k] = mean.f
+        # clMeanOscMap returns the angles unwrapped (a mean RAAN of
+        # -100.6 deg next to an osculating 259.4 deg, a mean argument of
+        # periapsis up to 920 deg): put them in [0, 2 pi), the range of the
+        # osculating set and of the inputs (audit 2026-12 HF-09, SIM-09).
+        raan[k] = _wrap_two_pi(mean.Omega)
+        argp[k] = _wrap_two_pi(mean.omega)
+        true_anomaly[k] = _wrap_two_pi(mean.f)
     return {"a": a, "e": e, "i": i, "raan": raan, "argp": argp, "true_anomaly": true_anomaly}
 
 

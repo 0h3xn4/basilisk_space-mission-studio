@@ -63,6 +63,18 @@ fixes bugs.
 
 ### Fixed
 
+- **Mean orbital elements read 0 to 360°** (audit 2026-12 HF-09). The
+  mean RAAN, argument of periapsis and true anomaly were not wrapped: a
+  mean RAAN of −100.6° next to an osculating 259.4°, a mean argument of
+  periapsis up to 920°.
+- **Compute RAAN for LTAN uses the mean Sun in J2000** (SIM-03). It used
+  the true Sun of date: up to 4° (16 min of LTAN) off, plus 0.4° of
+  precession. The bundled templates keep their RAAN values.
+- **The Orbit page says that elements around Mars, the Moon or Eros are
+  Earth-equator (EME2000) elements** (SIM-07), and the altitude cards
+  say "above equatorial radius" (HF-13).
+- **The ground map and the 3D View's track are in the run's Earth-fixed
+  frame** (SIM-12): up to 21 km off before; the Sun is ERFA's.
 - **Re-run during a run no longer freezes the window** (UX-01). The
   banner's Re-run started a second run and the window waited for the
   first to end; now Run says that a run is going and starts nothing.

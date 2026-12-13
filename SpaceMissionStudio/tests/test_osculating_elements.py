@@ -246,3 +246,28 @@ def test_incremental_nan_error_reports_the_recorded_sample_index():
     service._orbit_elements("sat", r[:4], v[:4])
     with pytest.raises(SimulationServiceError, match="sample 6 of 8"):
         service._orbit_elements("sat", r, v)
+
+
+@pytest.mark.parametrize("raan_deg, argp_deg, true_anomaly_deg", [
+    (259.42, 90.0, 10.0),   # template 22: mean RAAN came back as -100.6 deg (audit HF-09)
+    (359.99, 359.9, 359.9),  # just below 360 deg: the map can carry each angle across 0
+    (0.01, 0.1, 0.1),        # just above 0 deg: the map can carry each angle below 0
+])
+def test_mean_element_angles_are_in_the_osculating_range(raan_deg, argp_deg, true_anomaly_deg):
+    """The mean RAAN, argument of periapsis and true anomaly are in
+    [0, 2 pi), the range of the osculating set and of the inputs (audit
+    2026-12 HF-09 / SIM-09): clMeanOscMap returns them unwrapped, so one
+    plane read as -100.6 deg next to an osculating 259.4 deg."""
+    from Basilisk.utilities import orbitalMotion
+
+    from spacemissionstudio.engine.service import _mean_elements
+
+    osc = {key: np.array([value]) for key, value in dict(
+        a=6928.0e3, e=1.0e-3, i=np.radians(97.5), raan=np.radians(raan_deg), argp=np.radians(argp_deg),
+        true_anomaly=np.radians(true_anomaly_deg)).items()}  # [m], [rad]
+    mean = _mean_elements(osc, orbitalMotion.REQ_EARTH * 1000.0, orbitalMotion.J2_EARTH)
+    for key in ("raan", "argp", "true_anomaly"):
+        assert 0.0 <= mean[key][0] < 2.0 * np.pi, (key, mean[key][0])
+    # the same plane: the mean RAAN is within a degree of the osculating one, across 0/360
+    difference = (mean["raan"][0] - osc["raan"][0] + np.pi) % (2.0 * np.pi) - np.pi
+    assert abs(difference) < np.radians(1.0)

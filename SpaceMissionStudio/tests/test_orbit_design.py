@@ -55,20 +55,37 @@ def test_sun_synchronous_inclination_accepts_nonzero_eccentricity():
     assert eccentric == pytest.approx(circular, abs=0.1)
 
 
+# The right ascension in J2000 of the Greenwich meridian at 12:00 UTC, from
+# SPICE: pxform("ITRF93", "J2000") with earth_latest_high_prec.bpc and
+# naif0012.tls, applied to ITRF93's x axis. At 12:00 UT the mean Sun is on
+# the Greenwich meridian (UT is mean solar time at Greenwich; UT1 - UTC is
+# under 0.9 s, 0.004 deg), so this is the mean Sun's right ascension in
+# J2000: the RAAN of a 12:00 LTAN (audit 2026-12 SIM-03).
 @pytest.mark.parametrize("epoch_utc,expected_ra_deg", [
-    ("2000-03-20T12:00:00", 0.0),    # vernal equinox
-    ("2030-06-21T12:00:00", 90.0),   # summer solstice
-    ("2030-09-23T06:00:00", 180.0),  # autumnal equinox
+    ("2026-02-11T12:00:00", 321.2308),  # the true Sun is 3.9 deg (15 min) ahead here
+    ("2026-06-21T12:00:00", 89.3603),
+    ("2026-11-03T12:00:00", 222.4177),  # and 3.8 deg (15 min) behind here
 ])
-def test_raan_for_ltan_at_noon_matches_known_sun_right_ascension(epoch_utc, expected_ra_deg):
-    """At a 12:00 LTAN the RAAN is the Sun's right ascension at the equinoxes
-    and the solstice, within 0.25 deg."""
-    # RAAN at a 12:00 (noon) LTAN equals the Sun's own right ascension
-    # exactly, by definition of local solar time -- the real,
-    # independently-known reference points this module's own docstring
-    # claims accuracy against (within 0.25 deg).
+def test_raan_for_ltan_at_noon_is_the_mean_suns_right_ascension_in_j2000(epoch_utc, expected_ra_deg):
+    """At a 12:00 LTAN the RAAN is the mean Sun's right ascension in J2000
+    (LTAN in mean solar time; the RAAN is a J2000 element), within 0.01 deg.
+    The helper used the true Sun of date: up to 4.5 deg off."""
     got = raan_for_ltan_deg(epoch_utc, ltan_hour=12.0)
-    assert got == pytest.approx(expected_ra_deg % 360.0, abs=0.25)
+    assert got == pytest.approx(expected_ra_deg, abs=0.01)
+
+
+def test_raan_for_ltan_follows_the_mean_sun_through_the_day():
+    """The mean Sun moves 360 deg per tropical year, about 0.041 deg per
+    hour, so the RAAN for one LTAN moves by that over a day, not by the
+    Earth's rotation."""
+    morning = raan_for_ltan_deg("2026-02-11T00:00:00", ltan_hour=10.5)
+    evening = raan_for_ltan_deg("2026-02-12T00:00:00", ltan_hour=10.5)
+    assert (evening - morning) % 360.0 == pytest.approx(0.9856, abs=0.011)
+
+
+def test_raan_for_ltan_reads_an_offset_epoch_as_utc():
+    """An epoch with a UTC offset is the same instant as its UTC time."""
+    assert raan_for_ltan_deg("2026-02-11T14:00:00+02:00", 12.0) == raan_for_ltan_deg("2026-02-11T12:00:00Z", 12.0)
 
 
 def test_raan_for_ltan_default_matches_1030_am():
