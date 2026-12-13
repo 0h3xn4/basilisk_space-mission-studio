@@ -223,7 +223,7 @@ def test_the_exported_flight_software_in_the_loop_sees_the_same_noisy_navigation
     build = tmp_path / "build"
     for args in (["-S", str(tmp_path / "export"), "-B", str(build), "-DCMAKE_BUILD_TYPE=Release"],
                  ["--build", str(build), "--config", "Release", "-j", "4"]):
-        done = subprocess.run(["cmake", *args], capture_output=True, text=True)  # noqa: S603,S607
+        done = subprocess.run(["cmake", *args], capture_output=True, text=True, timeout=1800)  # noqa: S603,S607
         assert done.returncode == 0, done.stdout + done.stderr
     program = next(p for p in build.rglob("fsw_host*") if p.is_file() and p.suffix in ("", ".exe"))
     normal = SimulationService(copy.deepcopy(scenario)).run()

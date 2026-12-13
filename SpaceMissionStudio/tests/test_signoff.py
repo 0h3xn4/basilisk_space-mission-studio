@@ -48,7 +48,7 @@ def repo(tmp_path, monkeypatch):
     for key, value in env.items():
         monkeypatch.setenv(key, value)
     monkeypatch.chdir(tmp_path)
-    subprocess.run(["git", "init", "-q", "-b", "main"], check=True)
+    subprocess.run(["git", "init", "-q", "-b", "main"], check=True, timeout=600)
     commit("README", "base")
     return tmp_path
 
@@ -57,12 +57,12 @@ def commit(path: str, message: str, *, signoff: bool = False, email: str | None 
     file = Path(path)
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text(file.read_text() + "x\n" if file.exists() else "x\n")
-    subprocess.run(["git", "add", path], check=True)
+    subprocess.run(["git", "add", path], check=True, timeout=600)
     env = dict(os.environ)
     if email:
         env["GIT_AUTHOR_EMAIL"] = email
     args = ["git", "commit", "-q", "-m", message] + (["-s"] if signoff else [])
-    subprocess.run(args, check=True, env=env)
+    subprocess.run(args, check=True, env=env, timeout=600)
 
 
 def test_signed_off_commits_pass(signoff, repo, capsys):
