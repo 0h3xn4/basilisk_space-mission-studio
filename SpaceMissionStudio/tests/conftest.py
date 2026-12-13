@@ -58,6 +58,52 @@ C_TOOLCHAIN_AVAILABLE = shutil.which("cmake") is not None and any(
     shutil.which(compiler) for compiler in ("cc", "gcc", "clang", "cl"))
 
 
+#: Set to 1 to run the suite although the check below finds the environment incomplete.
+SKIP_ENVIRONMENT_CHECK = "SMS_TESTS_WITHOUT_SUPPORT_DATA"
+
+
+def environment_problems() -> list[str]:
+    """What a fresh environment lacks that would make many tests fail for
+    no fault of the code (audit 2026-12 X-04): Basilisk's support data
+    (about 300 failures without it) and, on Linux, the Qt system libraries
+    (without libEGL even the non-GUI tests stop with an INTERNALERROR)."""
+    import subprocess
+
+    problems = []
+    if GUI_AVAILABLE and sys.platform.startswith("linux"):
+        probe = subprocess.run([sys.executable, "-c", "import PySide6.QtGui"], capture_output=True, text=True,
+                               check=False)
+        if probe.returncode != 0:
+            last = (probe.stderr.strip().splitlines() or ["?"])[-1]
+            problems.append(f"Qt's system libraries are missing ({last}). Install them as CI does:\n"
+                            "  sudo apt-get install libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libdbus-1-3 "
+                            "libfontconfig1 libnss3 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libasound2t64")
+    if BASILISK_AVAILABLE:
+        from spacemissionstudio.engine import kernels
+
+        missing = [s.filename for s in kernels.cached_statuses() if not s.available]
+        if missing:
+            problems.append(f"Basilisk's support data is not installed ({', '.join(missing)}). Fetch it once, "
+                            "with the other reference data CI fetches:\n"
+                            "  spacemissionstudio kernels-status\n"
+                            "  spacemissionstudio earth-orientation --fetch\n"
+                            "  spacemissionstudio small-bodies --fetch\n"
+                            "  spacemissionstudio gaseous-attenuation --fetch")
+    return problems
+
+
+def pytest_sessionstart(session):
+    """Stop once, with what to do, instead of hundreds of failures that look
+    like bugs (X-04). Checked in the main process only; set
+    SMS_TESTS_WITHOUT_SUPPORT_DATA=1 to run anyway."""
+    if hasattr(session.config, "workerinput") or os.environ.get(SKIP_ENVIRONMENT_CHECK) == "1":
+        return
+    problems = environment_problems()
+    if problems:
+        pytest.exit("The test environment is incomplete (CLAUDE.md, \"Install\"):\n\n" + "\n\n".join(problems)
+                    + f"\n\nSet {SKIP_ENVIRONMENT_CHECK}=1 to run the tests anyway.", returncode=4)
+
+
 def pytest_addoption(parser):
     parser.addoption(
         "--shard", default="", metavar="K/N",
