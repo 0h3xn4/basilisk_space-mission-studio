@@ -154,6 +154,24 @@ def test_open_recent_lists_the_recent_files_and_opens_one(window, tmp_path):
     assert [action.text() for action in menu.actions() if not action.isSeparator()][0] == "No recent scenarios"
 
 
+def test_open_recent_names_the_folder_of_two_files_with_one_name(window, tmp_path):
+    """Audit UX-17: two studies' scenario.json in Open Recent say which folder each is in."""
+    import shutil
+
+    from spacemissionstudio.gui import recent_files
+    from spacemissionstudio.gui.load_scenario_widget import TEMPLATES_DIR
+
+    for folder in ("study_a", "study_b"):
+        (tmp_path / folder).mkdir()
+        shutil.copy(TEMPLATES_DIR / "22_starter_first_leo_satellite.json", tmp_path / folder / "scenario.json")
+        recent_files.remember(tmp_path / folder / "scenario.json")
+    menu = window.menus["Open Recent"]
+    menu.aboutToShow.emit()
+    texts = [action.text() for action in menu.actions() if action.data()]
+    assert texts[0].startswith("&1 scenario.json (") and texts[0].endswith("study_b)")
+    assert texts[1].startswith("&2 scenario.json (") and texts[1].endswith("study_a)")
+
+
 def test_open_recent_says_so_when_the_file_has_gone(window, tmp_path, reported):
     from PySide6.QtGui import QAction
 

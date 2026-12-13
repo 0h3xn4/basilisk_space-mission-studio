@@ -158,8 +158,12 @@ class RecentMenu:
     def refresh(menu: QMenu) -> None:
         menu.clear()
         paths = [path for path in recent_files.recent() if path.is_file()]
+        names = [path.name for path in paths]
         for number, path in enumerate(paths, start=1):
-            name = path.name.replace("&", "&&")  # a literal ampersand, not a mnemonic
+            shown = path.name
+            if names.count(path.name) > 1:  # two studies' scenario.json: say which folder (audit UX-17)
+                shown += f" ({recent_files.folder_text(path)})"
+            name = shown.replace("&", "&&")  # a literal ampersand, not a mnemonic
             action = menu.addAction(f"&{number} {name}" if number < 10 else name)
             action.setStatusTip(str(path))
             action.setToolTip(str(path))
