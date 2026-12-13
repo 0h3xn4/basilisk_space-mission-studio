@@ -1738,7 +1738,8 @@ class ResultsWidget(QWidget):
         self.compare_combo.addItem("(no comparison)", None)
         for record in reversed(others):
             self.compare_combo.addItem(record.label, record.number)
-            self.compare_combo.setItemData(self.compare_combo.count() - 1, record.label, Qt.ItemDataRole.ToolTipRole)
+            tip = record.label + (f"\nFrom {record.file_text}" if hasattr(record, "file_text") else "")  # HF-06
+            self.compare_combo.setItemData(self.compare_combo.count() - 1, tip, Qt.ItemDataRole.ToolTipRole)
         index = self.compare_combo.findData(chosen) if chosen is not None else 0
         self.compare_combo.setCurrentIndex(max(index, 0))
         self.compare_combo.blockSignals(False)

@@ -24,7 +24,10 @@ Each run is one folder under the store's root (by default
     run-0007-20261014T084230/
         run.json     the scenario as it ran, the epoch, when it finished,
                      whether it was cancelled, the provenance, the
-                     warnings and each series' name, columns and units
+                     warnings, each series' name, columns and units, and
+                     the scenario file it ran from ("scenario_path", ""
+                     for none; absent in a run saved by 2.25.0 or
+                     earlier; audit HF-06)
         series.npz   each series' time and data arrays (numpy, no pickle)
         trace.json   the figures' traces and the series' lineage (engine.trace_export;
                      a run saved by 2.21.0 or earlier has none)
@@ -99,10 +102,46 @@ class SavedRun:
     warnings: list[str] = field(default_factory=list)
     size_bytes: int = 0  # [byte] the folder on disk
     pinned: bool = False  # never pruned (audit HF-07)
+    # The scenario file it ran from, "" for none (a new scenario); None in a
+    # run saved before this was kept (2.25.0 and earlier; audit HF-06).
+    scenario_path: str | None = None
 
     @property
     def scenario_name(self) -> str:
         return str(self.scenario.get("name", ""))
+
+
+def same_file(first, second) -> bool:
+    """Two paths of one file: resolved, and case-blind on Windows."""
+    try:
+        a, b = str(Path(first).expanduser().resolve()), str(Path(second).expanduser().resolve())
+    except (OSError, RuntimeError, ValueError):
+        return False
+    return a.casefold() == b.casefold() if Path("A") == Path("a") else a == b
+
+
+def belongs_to(run_scenario: dict, run_path: str | None, ids: set, path, file_has_id: bool,
+               legacy_name: str | None) -> bool:
+    """Whether a run (its scenario as it ran and the file it ran from:
+    ``run_path``, "" for none, None when not recorded) is a run of the
+    scenario whose IDs are ``ids`` (the file's, and one given to it before
+    its first save), whose file is ``path`` (None for none; ``file_has_id``:
+    the file holds the ID) and whose name is ``legacy_name`` (audit HF-06):
+
+    1. a run with a scenario ID is the scenario's when the IDs match;
+    2. else, or when the file has no ID yet, a run from the same file is;
+    3. a run saved by 2.25.0 or earlier (no ID, no file recorded) is the
+       scenario's when the names match, as those versions listed it.
+    """
+    run_id = run_scenario.get("scenario_id", "") if isinstance(run_scenario, dict) else ""
+    run_id = run_id if isinstance(run_id, str) else ""
+    if run_id and run_id in ids:
+        return True
+    if run_path and path is not None and (not run_id or not file_has_id) and same_file(run_path, path):
+        return True
+    if run_path is None and not run_id:  # recorded by 2.25.0 or earlier: by its name, as then
+        return legacy_name is not None and str(run_scenario.get("name", "")).strip() == legacy_name
+    return False
 
 
 def _run_id(number: int, finished: datetime) -> str:
@@ -122,8 +161,9 @@ def _folder_size(folder: Path) -> int:
 
 
 def save(root: str | Path, number: int, scenario: dict, result: ResultSet, epoch_utc: str,
-         finished: datetime, cancelled: bool = False) -> SavedRun:
-    """Write ``result`` and what produced it as run ``number``. Raises
+         finished: datetime, cancelled: bool = False, scenario_path: str = "") -> SavedRun:
+    """Write ``result`` and what produced it as run ``number``;
+    ``scenario_path`` is the file it ran from ("" for none). Raises
     :class:`RunStoreError` (the folder is left out) when it cannot."""
     root = Path(root)
     run_id = _run_id(number, finished)
@@ -137,6 +177,7 @@ def save(root: str | Path, number: int, scenario: dict, result: ResultSet, epoch
         "epoch_utc": epoch_utc or "",
         "finished": finished.isoformat(timespec="seconds"),
         "cancelled": bool(cancelled),
+        "scenario_path": str(scenario_path or ""),
         "series": [{"name": name, "columns": [str(c) for c in result.series[name].columns],
                     "units": result.series[name].units} for name in names],
         "provenance": result.provenance.to_dict() if result.provenance is not None else None,
@@ -204,7 +245,8 @@ def _saved_run(run_id: str, record: dict, size_bytes: int) -> SavedRun:
                         datetime.fromisoformat(str(record["finished"])), bool(record.get("cancelled", False)),
                         series, record.get("provenance"),
                         _warnings(record.get("warnings", []), record.get("warning_rules")),
-                        size_bytes, record.get("pinned") is True)
+                        size_bytes, record.get("pinned") is True,
+                        str(record["scenario_path"]) if isinstance(record.get("scenario_path"), str) else None)
     except (KeyError, TypeError, ValueError) as exc:
         raise RunStoreError(f"{run_id}: {exc}") from exc
 

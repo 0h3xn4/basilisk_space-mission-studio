@@ -339,15 +339,18 @@ class CompareWidget(QWidget):
         for record in reversed(self._runs):
             shown = current is not None and record.number == current.number
             # two lines, so a narrow column holds them: "Run 2, 09:09 (shown)" over the scenario's name
+            # The file too (audit HF-06): two studies made from one template have one scenario name.
+            path = getattr(record, "scenario_path", None)
             text = (f"{record.name}{', cancelled' if record.cancelled else ''}{' (shown)' if shown else ''}\n"
-                    f"{record.scenario.get('name', '')}")
+                    f"{record.scenario.get('name', '')}" + (f" · {Path(path).name}" if path else ""))
             item = QListWidgetItem(text)
             item.setData(Qt.ItemDataRole.UserRole, record.number)
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(Qt.CheckState.Checked if record.number in self._checked else Qt.CheckState.Unchecked)
             saved = getattr(record, "saved", None)
-            item.setToolTip(record.label + "\n" + (f"Saved as {saved.run_id}" if saved is not None
-                                                     else "Not saved: kept for this session only")
+            item.setToolTip(record.label + (f"\nFrom {record.file_text}" if hasattr(record, "file_text") else "")
+                            + "\n" + (f"Saved as {saved.run_id}" if saved is not None
+                                      else "Not saved: kept for this session only")
                             + ("\nPinned: never deleted to make room" if getattr(record, "pinned", False) else ""))
             self.run_list.addItem(item)
         self._updating = False

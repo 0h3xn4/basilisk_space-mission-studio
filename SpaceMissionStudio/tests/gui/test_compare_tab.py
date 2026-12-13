@@ -149,8 +149,11 @@ def test_runs_of_an_earlier_session_are_listed_and_read_back_when_ticked(qtbot, 
     from spacemissionstudio.schema.scenario import load_scenario
 
     earlier = RunHistory(store_root=run_store.default_root())  # under the test's home folder
-    earlier.add(_scenario(1.0), _result(1.0), "", finished=datetime(2026, 10, 13, 17, 0))
-    earlier.add(_scenario(2.0), _result(2.0), "", finished=datetime(2026, 10, 13, 17, 30))
+    # Run from the file opened below (a file without an ID: its runs are found by the file, audit HF-06).
+    earlier.add(_scenario(1.0), _result(1.0), "", finished=datetime(2026, 10, 13, 17, 0),
+                scenario_path=str(tmp_path / "demo.json"))
+    earlier.add(_scenario(2.0), _result(2.0), "", finished=datetime(2026, 10, 13, 17, 30),
+                scenario_path=str(tmp_path / "demo.json"))
     window = MainWindow(prompt_startup_fetch=False, check_autosave_recovery=False)
     qtbot.addWidget(window)
     demo = load_scenario(TEMPLATES_DIR / "01_two_body_circular_orbit.json")

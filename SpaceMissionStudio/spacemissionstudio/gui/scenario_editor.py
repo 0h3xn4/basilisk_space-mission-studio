@@ -399,6 +399,9 @@ class ScenarioEditorWidget(QWidget):
         # The project configuration file the scenario names: the Assumptions
         # page sets it (and the JSON view); read again at each to_scenario().
         self._config_file: str | None = None
+        # Which study the scenario is (audit HF-06): kept as loaded, set by the
+        # main window (set_scenario_id) for a scenario that has none yet.
+        self._scenario_id = ""
         self._sim_settings = SimSettings()
         self._space_weather = SpaceWeatherConfig()
         page = QWidget()
@@ -1073,6 +1076,7 @@ class ScenarioEditorWidget(QWidget):
             mission_sequence=self.mission_sequence_editor.to_command_list(),
             fsw_exports=list(self._fsw_exports),
             config_file=self._config_file,
+            scenario_id=self._scenario_id,
         )
         scenario.operations = copy.deepcopy(self._operations)
         # A mark goes with what it marked: a spacecraft removed, an orbit given another way.
@@ -1081,6 +1085,16 @@ class ScenarioEditorWidget(QWidget):
         scenario.presets = [copy.copy(record) for record in self._presets if record.spacecraft in names]
         scenario.imports = [copy.copy(record) for record in self._imports if record.spacecraft in names]
         return scenario
+
+    @property
+    def scenario_id(self) -> str:
+        """The scenario's ID (audit HF-06), "" while it has none."""
+        return self._scenario_id
+
+    def set_scenario_id(self, scenario_id: str) -> None:
+        """Give the scenario its ID (audit HF-06): not an edit, so the
+        scenario stays clean and Undo does not see it; the next save writes it."""
+        self._scenario_id = scenario_id
 
     def set_fsw_exports(self, records: list) -> None:
         """Replaces the recorded flight-software exports (Flight Software
@@ -1252,6 +1266,7 @@ class ScenarioEditorWidget(QWidget):
         self._presets = [copy.copy(record) for record in scenario.presets]
         self._imports = [copy.copy(record) for record in scenario.imports]
         self._config_file = scenario.config_file
+        self._scenario_id = scenario.scenario_id
         self.assumptions_page.set_config_file(scenario.config_file)
         if not self._applying_json:  # another scenario: the JSON page forgets an edit it held
             self.json_view.reset()

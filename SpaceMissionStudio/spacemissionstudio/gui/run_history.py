@@ -63,9 +63,12 @@ class RunRecord:
 
     def __init__(self, number: int, scenario: dict, result: ResultSet | None, epoch_utc: str,
                  finished: datetime, cancelled: bool = False, saved: run_store.SavedRun | None = None,
-                 earlier_session: bool = False, loader: Callable[[RunRecord], ResultSet] | None = None):
+                 earlier_session: bool = False, loader: Callable[[RunRecord], ResultSet] | None = None,
+                 scenario_path: str | None = ""):
         self.number = number  # 1 for the first run kept
         self.scenario = scenario  # Scenario.to_dict() as it ran
+        # The file it ran from: "" for none, None when not recorded (a run of 2.25.0 or earlier; audit HF-06).
+        self.scenario_path = scenario_path
         self.epoch_utc = epoch_utc
         self.finished = finished
         self.cancelled = cancelled
@@ -107,10 +110,40 @@ class RunRecord:
         return f"Run {self.number}, {when}"
 
     @property
+    def scenario_id(self) -> str:
+        """The ID of the scenario file it ran from (audit HF-06), "" for none."""
+        value = self.scenario.get("scenario_id", "")
+        return value if isinstance(value, str) else ""
+
+    @property
+    def file_text(self) -> str:
+        """Which file it ran from, as Compare and Run › History say it:
+        ``study_a.json in ~/studies`` (audit HF-06)."""
+        if self.scenario_path is None:
+            return "file not recorded (a run of 2.25.0 or earlier)"
+        if not self.scenario_path:
+            return "not saved to a file"
+        path = Path(self.scenario_path)
+        try:
+            folder = str(Path("~") / path.parent.relative_to(Path.home()))
+        except ValueError:
+            folder = str(path.parent)
+        return f"{path.name} in {folder}"
+
+    @property
     def label(self) -> str:
         name = self.scenario.get("name", "")
         when = f"{self.finished:%d %b %H:%M}" if self.earlier_session else f"{self.finished:%H:%M}"
         return f"Run {self.number} ({when}{', cancelled' if self.cancelled else ''}): {name}"
+
+
+def belongs_to(record: RunRecord, ids: set, path: Path | None, file_has_id: bool, legacy_name: str | None) -> bool:
+    """Whether ``record`` is a run of the open scenario (audit HF-06):
+    :func:`engine.run_store.belongs_to` with the record's scenario and file."""
+    return run_store.belongs_to(record.scenario, record.scenario_path, ids, path, file_has_id, legacy_name)
+
+
+same_file = run_store.same_file
 
 
 class _LoadWorker(QThread):
@@ -146,7 +179,7 @@ class _SaveWorker(QThread):
         record, saved, error = self.record, None, ""
         try:
             saved = run_store.save(self._root, record.number, record.scenario, record._result, record.epoch_utc,
-                                   record.finished, record.cancelled)
+                                   record.finished, record.cancelled, record.scenario_path or "")
         except run_store.RunStoreError as exc:
             error = str(exc)
         except Exception as exc:  # noqa: BLE001 -- the run stays in memory, never a crashed thread
@@ -192,7 +225,8 @@ class RunHistory(QObject):
 
     def _list(self, index: list) -> None:
         earlier = [RunRecord(saved.number, saved.scenario, None, saved.epoch_utc, saved.finished, saved.cancelled,
-                             saved, earlier_session=True, loader=self._load) for saved in index]
+                             saved, earlier_session=True, loader=self._load, scenario_path=saved.scenario_path)
+                   for saved in index]
         self.runs[:0] = earlier  # before any run of this session
         self._count = max([self._count] + [r.number for r in self.runs])
 
@@ -222,11 +256,13 @@ class RunHistory(QObject):
         return run_store.load_result(self.store_root, record.saved)
 
     def add(self, scenario: dict, result: ResultSet, epoch_utc: str, cancelled: bool = False,
-            finished: datetime | None = None) -> RunRecord:
+            finished: datetime | None = None, scenario_path: str = "") -> RunRecord:
+        """Keep a run; ``scenario_path`` is the file it ran from ("" for none)."""
         self.wait_loaded()
         self._count += 1
         finished = (finished or datetime.now()).replace(microsecond=0)
-        record = RunRecord(self._count, scenario, result, epoch_utc, finished, cancelled, loader=self._load)
+        record = RunRecord(self._count, scenario, result, epoch_utc, finished, cancelled, loader=self._load,
+                           scenario_path=str(scenario_path or ""))
         self.runs.append(record)
         self.last_save_error = ""
         if self.store_root is None:
@@ -241,7 +277,8 @@ class RunHistory(QObject):
             return record
         saved, error = None, ""
         try:
-            saved = run_store.save(self.store_root, record.number, scenario, result, epoch_utc, finished, cancelled)
+            saved = run_store.save(self.store_root, record.number, scenario, result, epoch_utc, finished, cancelled,
+                                   record.scenario_path or "")
         except run_store.RunStoreError as exc:
             error = str(exc)
         self._apply_save(record, saved, error, list(run_store.prune(self.store_root)))
@@ -303,7 +340,7 @@ class RunHistory(QObject):
             saved, error = None, ""
             try:
                 saved = run_store.save(self.store_root, record.number, record.scenario, record._result,
-                                       record.epoch_utc, record.finished, record.cancelled)
+                                       record.epoch_utc, record.finished, record.cancelled, record.scenario_path or "")
             except run_store.RunStoreError as exc:
                 error = str(exc)
             self._apply_save(record, saved, error, list(run_store.prune(self.store_root)))

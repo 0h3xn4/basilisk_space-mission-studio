@@ -193,6 +193,8 @@ class HistoryModel(QAbstractTableModel):
                 return entry.detail
             if name == "Mode" and not entry.mode:
                 return "Not recorded for a run of an earlier session"
+            if name == "Scenario" and entry.record is not None and hasattr(entry.record, "file_text"):
+                return f"From {entry.record.file_text}\nDouble-click to show this run in Results"  # audit HF-06
             return "Double-click to show this run in Results" if entry.record is not None else ""
         if role == ENTRY_ROLE:
             return entry

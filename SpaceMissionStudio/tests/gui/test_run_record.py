@@ -183,7 +183,7 @@ def test_history_lists_earlier_runs_read_in_a_worker(qtbot, monkeypatch, tmp_pat
 
     earlier = RunHistory(store_root=run_store.default_root())
     earlier.add({"name": "yesterday"}, ResultSet(scenario_name="yesterday"), "",
-                finished=datetime(2026, 10, 13, 17, 0))
+                finished=datetime(2026, 10, 13, 17, 0), scenario_path=str(tmp_path / "yesterday.json"))
     threads = []
     real = run_store.load_index
     monkeypatch.setattr(run_store, "load_index", lambda root: (threads.append(threading.current_thread()),
