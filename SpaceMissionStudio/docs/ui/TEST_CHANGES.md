@@ -3702,3 +3702,16 @@ their other assertions do not change.
 | `test_monte_carlo_requirements.py::test_the_outcomes_are_the_run_summarys_figures` | the Monte Carlo outcome titles equal the cards' labels | equal once the cards' " above equatorial radius" is left out | HF-13: the cards say it; the outcome titles head the columns of a batch's exported tables, so they stay as they are (no file change) |
 | `test_scene3d.py::test_the_scene_carries_what_the_page_draws` | an equatorial J2000 orbit's ground track at latitude 0 within 1e-9 deg; elevation from `body_rotation_rad` | within 0.2 deg (the J2000 equator is 0.17 deg from the Earth's in 2030); elevation from `body_dcm_FN` | SIM-12: the track is in the run's Earth-fixed frame |
 | `gui/test_mission_view.py::test_a_live_run_is_drawn_as_it_is_computed` | the globe's rotation is the Earth rotation angle; the Sun is the Almanac's | both from `scene3d.earth_fixed_frames` | SIM-12 |
+
+## The compiler-search Cancel test no longer depends on launch speed (2026-12-13)
+
+`test_fil_compilers.py::test_a_search_can_be_cancelled_and_reports_each_step`
+failed on Windows (`platforms (windows-latest, 2/3)`, on develop and on
+PRs #437 and #438): its Cancel said yes as soon as "Identifying" was
+reported, but a running compiler is asked about Cancel every
+`CANCEL_POLL_S` (0.1 s), and the fake compiler's Python launcher often
+takes longer than that on a Windows runner, so the search stopped
+during `--version`. Cancel now says yes only once both identification
+calls were made, and the test asks every 1 ms, so it would fail the old
+way on every platform. Assertions unchanged: the two steps reported,
+`--version` and `-dumpmachine` called, no probe.
