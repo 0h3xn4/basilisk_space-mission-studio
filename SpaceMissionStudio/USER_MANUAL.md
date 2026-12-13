@@ -180,8 +180,13 @@ space weather, Earth orientation).
 
 1. Tick the data that you want.
 2. Press **Fetch now**.
-   The download runs while you work. When it ends, a note at the bottom
-   right gives a summary.
+   The download runs while you work, and the status bar shows
+   "Reference data: fetching...". **Cancel** starts no further item; the
+   file that downloads at that time is finished first. When it ends, a
+   note at the bottom right gives a summary, and the status bar shows the
+   new state of the files.
+3. If an item failed, the card stays and lists the failed items first.
+   Press **Try again**, or **Dismiss** to hide the card.
 
 **Not now** hides the card, and the app downloads nothing. You can
 download later in **Settings › Reference data**.
@@ -514,7 +519,7 @@ it.
 
 | Section | What it holds |
 |---|---|
-| **Appearance** | **Theme**: **System** (light or dark, as your desktop; the default), **Light** or **Dark**. A new theme applies at once to each open view. **View › Theme** is the same choice. **UI scale**: 90, 100, 110 or 125 %, from the next start, unless the `QT_SCALE_FACTOR` environment variable sets one. **Reduce motion**: notifications come and go without a fade. **Plot units**: see below. **Exported plots**: a footer under each exported PNG or SVG plot that names the scenario and its file, the run and when it ran (UTC), the app and Basilisk versions and the start of the scenario's SHA-256 (on by default). **Draw plots without GPU compositing**: for a computer on which the plots stay blank, from the next start ([Troubleshooting](docs/troubleshooting.md#the-results-plot-stays-blank)) |
+| **Appearance** | **Theme**: **System** (light or dark, as your desktop; the default), **Light** or **Dark**. A new theme applies at once to each open view. **View › Theme** is the same choice. **UI scale**: 90, 100, 110, 125, 150, 175 or 200 %, from the next start, unless the `QT_SCALE_FACTOR` environment variable sets one. **Restart now**, shown after a change, closes the app (it asks about unsaved changes first) and starts it again with the new scale. **Reduce motion**: notifications come and go without a fade. **Plot units**: see below. **Exported plots**: a footer under each exported PNG or SVG plot that names the scenario and its file, the run and when it ran (UTC), the app and Basilisk versions and the start of the scenario's SHA-256 (on by default). **Draw plots without GPU compositing**: for a computer on which the plots stay blank, from the next start ([Troubleshooting](docs/troubleshooting.md#the-results-plot-stays-blank)) |
 | **Reference data** | The reference data files |
 | **Network** | **Work offline: no downloads**: no download can start. It is locked, with the reason, when your administrator or the `SPACEMISSIONSTUDIO_OFFLINE` environment variable sets it. The hosts that each download can contact. **Open the network log**: each network use, allowed or refused ([Network use and offline mode](docs/reference/network.md)) |
 | **Change history** | **Author**: the name that each save records in the change history of the scenario. The command line uses it too. Empty: your user name |
@@ -605,16 +610,17 @@ A message that names a file shows the name of the file. The status
 bar shortens a longer message in the middle, so that you can see its
 end. Hold the pointer on the bar to see all of it.
 
-These entries show only when they need your attention. **View ›
+The status bar always shows the frames that runs use (EME2000 for
+orbits and results, ITRF93 or IAU_EARTH for ground stations, UTC for
+dates). These entries show only when they need your attention. **View ›
 Status Bar: All Details** shows them always:
 
 * the Basilisk version ("(not qualified)" when it is not the verified
   2.12.0);
 * the reference data ("all OK", or how many files need attention;
-  click it to open the **Reference data** window);
-* up to when the Earth orientation data has high accuracy;
-* the frames that runs use (EME2000 for orbits and results, ITRF93 or
-  IAU_EARTH for ground stations, UTC for dates).
+  "fetching..." while a fetch runs; click it to open the **Reference
+  data** window);
+* up to when the Earth orientation data has high accuracy.
 
 ### Menus
 

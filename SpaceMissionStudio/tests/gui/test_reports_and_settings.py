@@ -136,7 +136,7 @@ def test_the_ui_scale_is_kept_for_the_next_start(window, monkeypatch):
     assert ui_scale_setting() == 125 and settings.ui_scale_note.text() == "Applies at the next start."
     environ = {}
     app.apply_ui_scale(environ)
-    assert environ == {"QT_SCALE_FACTOR": "1.25"}
+    assert environ == {"QT_SCALE_FACTOR": "1.25", app.SCALE_FROM_SETTING_ENV: "1"}
     environ = {"QT_SCALE_FACTOR": "2"}
     app.apply_ui_scale(environ)
     assert environ == {"QT_SCALE_FACTOR": "2"}  # the user's own wins
@@ -144,6 +144,37 @@ def test_the_ui_scale_is_kept_for_the_next_start(window, monkeypatch):
     environ = {}
     app.apply_ui_scale(environ)
     assert environ == {}
+
+
+def test_the_ui_scale_goes_to_200_percent_and_restart_now_applies_it(window, monkeypatch):
+    """UI scale up to 200 %, and Restart now (shown after a change) closes
+    the window and starts the app again (audit 2026-12 HF-18). The new app
+    reads the setting again, not the scale the old one set from it; a
+    scale of the user's own environment still wins."""
+    from spacemissionstudio.gui import app
+    from spacemissionstudio.gui.theme import ui_scale_setting
+
+    settings = window.settings_page
+    assert [settings.ui_scale.itemText(i) for i in range(settings.ui_scale.count())] == \
+        ["90 %", "100 %", "110 %", "125 %", "150 %", "175 %", "200 %"]
+    assert settings.restart_button.isHidden()
+    settings.ui_scale.setCurrentIndex(settings.ui_scale.findText("200 %"))
+    assert ui_scale_setting() == 200 and not settings.restart_button.isHidden()
+    environ = {"QT_SCALE_FACTOR": "1.25", app.SCALE_FROM_SETTING_ENV: "1"}  # as the old app left it
+    app.apply_ui_scale(environ)
+    assert environ == {"QT_SCALE_FACTOR": "2", app.SCALE_FROM_SETTING_ENV: "1"}
+
+    started = []
+    monkeypatch.setattr(app, "start_again", lambda: started.append(True) or True)
+    monkeypatch.setattr(window, "close", lambda: False)  # the user kept the window (unsaved changes)
+    settings.restart_button.click()
+    assert started == []
+    monkeypatch.setattr(window, "close", lambda: True)
+    settings.restart_button.click()
+    assert started == [True]
+    program, arguments = app.restart_command()
+    assert arguments == ["-m", "spacemissionstudio.gui.app"]
+    settings.ui_scale.setCurrentIndex(settings.ui_scale.findText("100 %"))
 
 
 def test_toasts_fade_unless_motion_is_reduced(window, qtbot):

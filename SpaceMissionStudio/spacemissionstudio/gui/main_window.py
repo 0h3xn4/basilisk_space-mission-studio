@@ -663,6 +663,9 @@ class MainWindow(QMainWindow):
         self.status_items.data_clicked.connect(self._show_data_panel)
         self.data_panel_widget.refreshed.connect(self._on_reference_data_read)
         self.data_panel_widget.read_failed.connect(self.status_items.show_data_read_failure)
+        # A fetch from Home's card: the status bar shows the job, then the files read again (audit 2026-12 UX-07).
+        self.load_scenario_widget.reference_card.fetch_started.connect(self.status_items.show_fetching)
+        self.load_scenario_widget.reference_card.fetched.connect(self.data_panel_widget.refresh_in_background)
         # The files are read in a worker once the window is up (M9: 1.5 s
         # of start-up); the status bar fills in when they are.
         QTimer.singleShot(0, self.data_panel_widget, self.data_panel_widget.read_at_start_up)  # not once closed
@@ -1045,9 +1048,9 @@ class MainWindow(QMainWindow):
                 "keeps its shortcut and stays in the command palette (Ctrl+K).")
         self.status_details_action = add(
             "view.status_details", "Status Bar: All Details", self._on_status_details_toggled, category="View",
-            area="global", checkable=True, keywords=("Basilisk version", "frames", "Earth orientation"),
-            tip="Show every status-bar entry (the Basilisk version, reference data, Earth orientation, the "
-                "frames), or only those that need attention.")
+            area="global", checkable=True, keywords=("Basilisk version", "reference data", "Earth orientation"),
+            tip="Show every status-bar entry (the Basilisk version, reference data, Earth orientation), or only "
+                "those that need attention. The frames always show.")
         self.reset_layout_action = add("view.reset_layout", "&Reset Layout", self.reset_layout, category="View",
                                        area="settings", tip="Put the panels back where they start.")
         self.rail_collapse_action = add(
