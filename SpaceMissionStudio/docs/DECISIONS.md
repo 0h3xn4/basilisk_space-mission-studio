@@ -11286,6 +11286,61 @@ HF-05 and HF-12 (2026-12-11).
   field keeps its value from before the edit, not the prefix typed on the
   way (6.92).
 
+## Plots, exports and epoch (audit 2026-12, fix thread F5, 2026-12-12)
+
+- **F5-1 Save PNG goes through a slot without parameters** (UX-03).
+  PySide gives a slot with a parameter the button's `checked`, so
+  `_on_save_plot_png(fmt="png")` got `False`. **Why:** the smallest fix;
+  the new test clicks the button (CQ-10), as a user does.
+- **F5-2 An uncaught exception is said in the window** (UX-03).
+  `logging_setup` keeps its hook and calls listeners after it logs;
+  `gui/feedback.install_uncaught_report` shows a toast and a status-bar
+  line, "Something went wrong: ... The details are in the Log", at most
+  one every 2 s and only on the GUI thread. **Why:** `logging_setup`
+  stays free of Qt (the CLI uses it); a crash loop must not stack toasts.
+- **F5-3 The epoch is read as UTC wherever it is shown** (HF-08):
+  `schema.epochs.parse_epoch_utc` in the plots' subtitle and in the
+  click on an epoch axis. **On leaving the Epoch (UTC) field**, an epoch
+  with an offset is written as the same moment in UTC with `Z`, and a
+  line under the field says what was typed (the owner's decision: rewrite
+  and show the conversion). **Why on leaving, not on opening:** opening a
+  file changes nothing in it; the run already converted the offset, so no
+  result changes.
+- **F5-4 A visible provenance footer on exported plot images, on by
+  default** (HF-11, the owner's decision "yes, with a setting to turn it
+  off"). Two lines under the plot: the scenario and its file, the run and
+  its start (UTC), the app and Basilisk versions and the first 8
+  characters of the scenario's SHA-256. Drawn by Plotly on a copy of the
+  figure (`Plotly.toImage({data, layout})`) with a taller image, so the
+  plot on screen does not change and SVG keeps the text as text. The
+  image keeps the size Plotly gave it before (700 x 450 at scale 2) plus
+  the band. Setting `export/plot_footer` in `settings.ini`
+  (`gui/export_settings.py`). No footer for a result without provenance.
+  **Not done:** "STALE" in the footer and `scenario_matches_editor` in
+  the provenance (HF-05 (b)) need the run-matches-editor state, which
+  `gui/main_window.py` holds; that file is another thread's now, so
+  HF-05 (b) stays deferred to the thread that next changes it (F7).
+- **F5-5 Blank plots are found by looking at them** (UX-06). One, two
+  and four seconds after Plotly drew, the plot view is grabbed; when
+  every pixel on an 8 px grid has one colour after the last check,
+  Results › Plots shows a warning that names the new setting. **Why
+  this test:** in the audit's Xvfb + llvmpipe set-up the page, the DOM
+  and `Plotly.toImage` all work while the compositor shows nothing
+  ("Compositor returned null texture"); only the pixels show it.
+  Measured there: the grab had 1 colour with the default flags and 185
+  with the fix; offscreen (CI) 185. **Fix:** Settings › Appearance ›
+  "Draw plots without GPU compositing" (`appearance/software_plots`) or
+  `SMS_SOFTWARE_PLOTS=1` adds only `--disable-gpu-compositing`, which
+  was enough there (the audit's `--disable-gpu` is not needed). Off by
+  default: a machine with a working GPU keeps it. Not checked on real
+  Windows or Linux desktops; the Windows CI shards run the "no false
+  warning" test.
+- **F5-6 An event note is listed once and cleared with the result**
+  (UX-16).
+- **F5-7 An unreadable epoch skips the data-coverage check without a
+  traceback** (X-02, in `_data_coverage_warnings` only; agreed with F6,
+  which owns `engine/scenario_checks.py`). Validation already names the
+  epoch.
 ## Help links to pages that are not bundled (audit 2026-12 BLD-03, 2026-12-12)
 
 The December 2026 audit found that 86 links of the bundled help (83 in
@@ -11371,6 +11426,54 @@ file does not change. The golden files are byte-identical.
   - Not done: a keyed hash (HMAC) on each pickle the tool writes. **Why:**
     it stops a colleague from extending a batch made by another account;
     the audit recommends it for later.
+
+## Validation and integrator accuracy (audit 2026-12, fix thread F6, SIM-01, SIM-02, SIM-10, SIM-11, 2026-12-12)
+
+The owner approved the audit's recommendations (2026-12-12, "Do as per
+your recommendations").
+
+- **SIM-01: euler and rk2 stay listed, with a warning per integrator.**
+  Measured as E3 (one day, 7000 km circular, two-body, against Kepler):
+  rk2 130 km off at 10 s, 1.05 km at 1 s, 10 m at 0.1 s, 0.9 m at 0.03 s;
+  euler 16 000 km at 10 s and 8 900 km at 0.1 s; rkf45 3.8 m at 60 s and
+  2 cm at 10 s; rkf78 2 cm at 60 s. `step.low_order` flags rk2 above
+  `checks.long_step_rk2_s` (0.03 s, about a metre a day, the order of what
+  rkf45 gives at 60 s without a warning). `step.euler` flags euler at
+  every step: no step this app accepts makes it accurate for an orbit.
+  For rk2 and euler these replace `step.long`, which stays for rkf45 and
+  rkf78. **Not done:** a tighter `dynamics.conservation_tolerance` for
+  two-body runs. It would add run warnings to existing runs (a change of
+  results status), and the pre-run warning already covers the case.
+  (The rule id has no digit: the rules test finds ids by `[a-z_]` only.)
+- **SIM-02: the planetary ephemeris span is checked in
+  `Scenario.validate`** when a body other than the central body is
+  tracked (`gravity.third_body_perturbers`). A run with the central body
+  alone asks SPICE for no state from DE430 (`zeroBase` is the central
+  body) and ran at 2700 in the audit, so it is not refused. The span,
+  1550-01-01 to 2650-01-24 UTC, is a day or more inside the kernel's
+  segments (1549-12-31 to 2650-01-25 TDB): SPICE reads dates before
+  1582-10-15 as Julian (ten days later), and TDB is about a minute ahead
+  of UTC. A test reads the installed kernel's DAF summaries to keep the
+  constant inside it. A Mission Sequence can run past the Duration, so
+  `SimulationService.check_stop_time` stops it at the same date (and at
+  the small body's ephemeris end) with an error, as it does for the
+  Earth orientation files.
+- **SIM-11: a warning, not a refusal** (`orbit.inclination_range`, a
+  plausibility check, any central body). Refusing would make existing
+  files fail to load. In the GUI the editor also marks a file value
+  outside the field's range, so Problems can show both lines for one
+  value; they say different things (the field's range; what the run
+  flies).
+- **SIM-10: a warning and the provenance**, no snapping of the field.
+  `SimSettings.effective_record_interval_s()` rounds up to whole steps in
+  integer nanoseconds, as Basilisk's recorder does. `recording.rounded`
+  says the interval used; the coarse-recording check now compares passes
+  with that interval. `RunProvenance` gains `record_interval_s` and
+  `effective_record_interval_s` (None in a record from before), shown in
+  the provenance window's Run group. Snapping the field would change a
+  value the user typed. The owner approved the two new provenance fields
+  on 2026-12-12 ("Continue as per your recommendations", in answer to
+  whether they may be added to the file).
 
 ## Event timing and exported data (audit 2026-12, fix thread F9: SIM-04, SIM-05, SIM-06, SIM-08, HF-15, 2026-12-12)
 

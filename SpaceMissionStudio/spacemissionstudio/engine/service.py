@@ -84,7 +84,8 @@ from ..schema.epochs import parse_epoch_utc
 from .. import __version__ as _SPACEMISSIONSTUDIO_VERSION
 from .. import constants, dependencies, output_provenance, plugins
 from ..config import models as model_registry, registry
-from ..schema.scenario import ALBEDO_MAPS, OrbitIC, Scenario, import_records, preset_records, value_mark_records
+from ..schema.scenario import (ALBEDO_MAPS, PLANETARY_EPHEMERIS_SPAN, SMALL_BODY_EPHEMERIS_SPAN, OrbitIC, Scenario,
+                               import_records, preset_records, value_mark_records)
 from . import (atmosphere_tables, build_journal, data_handling, disturbance_recorder, earth_orientation, effective_config, environment_models, formation_control, frames, fsw,
                gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, kernels, landmark_navigation, lineage, link_budget, long_run,
                optical_navigation, orbit_maintenance, pipeline, pipeline_export, planet_rotation, polyhedron, roe_formation, seeds,
@@ -426,6 +427,27 @@ def _journal_gravity_bodies(grav_bodies: dict, gravity, small_body) -> None:
         else:
             build_journal.record(tag, "isCentralBody", bool(body.isCentralBody), build_journal.BASILISK_DEFAULT,
                                  "a third body")
+
+
+def _ephemeris_span(scenario) -> tuple | None:
+    """(run start, the end of the ephemeris the run asks SPICE for, its
+    name) [naive UTC], or None when it asks for no state from a file (the
+    central body alone, a planet). Scenario.validate keeps the Duration
+    inside it; this is for a Mission Sequence that runs longer (audit SIM-02)."""
+    ends = []
+    gravity = scenario.gravity
+    if set(gravity.third_body_perturbers) - {gravity.central_body}:
+        ends.append((datetime.fromisoformat(PLANETARY_EPHEMERIS_SPAN[1]), "planetary ephemeris (DE430)"))
+    if gravity.central_body in SMALL_BODY_EPHEMERIS_SPAN:
+        ends.append((datetime.fromisoformat(SMALL_BODY_EPHEMERIS_SPAN[gravity.central_body][1]),
+                     f"ephemeris of {gravity.central_body}"))
+    if not ends:
+        return None
+    start_utc = parse_epoch_utc(scenario.epoch_utc)
+    if start_utc.tzinfo is not None:
+        start_utc = start_utc.astimezone(UTC).replace(tzinfo=None)
+    until_utc, name = min(ends)
+    return start_utc, until_utc, name
 
 
 def _spice_link(body_names, name: str) -> str:
@@ -1092,6 +1114,11 @@ class SimulationService:
         # past it Basilisk holds the last day's values, so check_stop_time()
         # keeps a run inside it too
         self._space_weather_span: tuple | None = None
+        # (run start, end of the ephemeris it asks SPICE for, its name) [naive
+        # UTC] when a body other than the central one is tracked, or a small
+        # body is central: past it SPICE stops the process (audit SIM-02), so
+        # check_stop_time() keeps a Mission Sequence inside it
+        self._ephemeris_span: tuple | None = None
         self._recorded_params: list = []  # effective_config.RecordedParams of this build
         self._device_parameters: dict = {}  # Basilisk factory values of its wheels and thrusters
         self._space_weather_warnings: list[str] = []  # what the resolved space weather is built from
@@ -1356,6 +1383,7 @@ class SimulationService:
                                  "gravity.central_body (the SPK of engine.small_bodies)")
             self._data_files[f"spice:{spk_path.name}"] = dependencies.installed_file_record(
                 installed_spk.path, installed_spk.sha256, source=installed_spk.source)
+        self._ephemeris_span = _ephemeris_span(scenario)
         # Earth-fixed frame: ITRF93 from the IERS-based NAIF Earth PCKs when
         # installed (engine.earth_orientation, ECSS-E-ST-10-09C 5.4.9f),
         # else Basilisk's default IAU_EARTH. Combined file first, so the
@@ -2806,6 +2834,12 @@ class SimulationService:
                     f"the run would go past {until_utc:%Y-%m-%d %H:%M} UTC, where the installed Earth orientation "
                     f"files ({earth_orientation.EARTH_FIXED_FRAME}) end -- shorten it, or install newer files in "
                     "Settings > Reference data")
+        if self._ephemeris_span is not None:
+            start_utc, until_utc, name = self._ephemeris_span
+            if stop_ns * macros.NANO2SEC > (until_utc - start_utc).total_seconds():
+                raise SimulationServiceError(
+                    f"the run would go past {until_utc:%Y-%m-%d %H:%M} UTC, where the {name} ends -- shorten the "
+                    "Mission Sequence, or move the epoch")
         if space_weather:
             self.check_space_weather(stop_ns, ahead=True)
 
@@ -3097,6 +3131,8 @@ class SimulationService:
                                                                 self.scenario)[0],
             integrator_absolute_tolerance=integrator_tolerances(self.scenario.sim_settings.integrator,
                                                                 self.scenario)[1],
+            record_interval_s=self.scenario.sim_settings.record_interval_s,
+            effective_record_interval_s=self.scenario.sim_settings.effective_record_interval_s(),
             rng_seed=self.scenario.sim_settings.seed,
             rng_seeds=dict(self._rng_seeds),
             rng_seed_note=RNG_SEED_NOTE,

@@ -69,6 +69,21 @@ By the owner's decisions of 2026-12-12 (fix thread F9, decisions
   `tests/test_ccsds_odm.py` (the OEM tests) and `tests/test_results.py`;
   the regression baseline is rewritten for all 47 templates.
 
+## 2026-12-12: the recording interval in the provenance (audit 2026-12 SIM-10, PR #434)
+
+**No number changes. The run's provenance gains two entries.** By the
+owner's decision of 2026-12-12, the provenance records 'Record every' as
+asked (`record_interval_s`) and as done (`effective_record_interval_s`).
+Basilisk records on dynamics steps only, so it rounds the interval up to
+whole steps: 45 s at a 30 s step records every 60 s.
+
+- Outputs affected: `provenance.json` of every run and export, and the
+  provenance part of the regression baseline (`/run/provenance/...`: two
+  new keys, no value changed). A record from before has neither (None).
+- Not affected: every series, summary and event of every template.
+- Checked by `tests/test_validation_integrators.py::test_the_provenance_records_the_interval_asked_and_used`
+  and the baseline's comparison (only the two new keys).
+
 ## 2026-12-11: the Run length of a run that stopped at its start (audit 2026-12 HF-01)
 
 **Only a run whose series have no sample changes: its Run length is now

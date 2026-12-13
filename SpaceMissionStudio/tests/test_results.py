@@ -175,6 +175,9 @@ def test_result_set_export_csv_with_provenance_writes_sidecar_json(tmp_path):
         # the integrator's tolerances (E3), None when not filled by engine.service
         "integrator_relative_tolerance": None,
         "integrator_absolute_tolerance": None,
+        # 'Record every' asked and used (audit SIM-10), None when not filled by engine.service
+        "record_interval_s": None,
+        "effective_record_interval_s": None,
         # the run's seeds (E5), None and empty when not filled by engine.service
         "rng_seed": None,
         "rng_seeds": {},

@@ -30,6 +30,25 @@ fixes bugs.
   Reports, and the top bar says when the run shown is older than the
   scenario.
 
+- **RK2 and Euler are flagged** (audit 2026-12 SIM-01). They stay in the
+  Integrator list, but Problems, `validate` and a note under Integrator
+  now warn: rk2 above a 0.03 s step (new parameter
+  `checks.long_step_rk2_s`; a one-day LEO orbit was 130 km off at the
+  default 10 s step) and euler at every step. The manual no longer says
+  that 60 s is safe with every integrator.
+- **A scenario with third bodies must stay inside the planetary
+  ephemeris** (SIM-02): an epoch and Duration outside 1550-01-01 to
+  2650-01-24 is refused at validation (rule `schema.ephemeris_span`), and
+  a Mission Sequence that runs past it stops with an error. Before, SPICE
+  ended the whole process, the window with it. A run with the central
+  body alone keeps any epoch.
+- **An inclination outside 0 to 180 deg is warned about** (SIM-11, rule
+  `orbit.inclination_range`); the file still loads.
+- **'Record every' that is not a whole number of steps is warned about**
+  (SIM-10, rule `recording.rounded`), with the interval used, in
+  Problems and under the field. The run's provenance adds
+  `record_interval_s` and `effective_record_interval_s`.
+
 ### Fixed
 
 - **Re-run during a run no longer freezes the window** (UX-01). The
@@ -40,6 +59,35 @@ fixes bugs.
   and New or Open clears the chip and the top bar of the run before.
 - **Undo back to the saved state no longer says "Unsaved changes"**
   (UX-10).
+- **Save PNG... saves the plot again** (audit 2026-12 UX-03). A click
+  did nothing: the button gave the save its own state in place of the
+  format. An error that nothing catches now shows "Something went
+  wrong: ..." in the window and the status bar, with the details in the
+  Log, in place of only a line in the log file.
+- **An epoch with a UTC offset** (HF-08). The plots' "t0 = ... UTC" and
+  a click on a plot with the Epoch (UTC) axis now use the time in UTC:
+  `2030-01-01T08:30:00+02:00` is 06:30 UTC, not 08:30. When you leave
+  the **Epoch (UTC)** field, a time with an offset changes to the same
+  time in UTC (`2030-01-01T06:30:00Z`), and a line below the field says
+  what you typed. The run was already right; a file you only open does
+  not change.
+- **Exported plot images name their run where you can see it** (HF-11):
+  Save PNG, Save SVG and Export all add a footer with the scenario and
+  its file, the run and when it ran (UTC), the app and Basilisk versions
+  and the first 8 characters of the scenario's SHA-256. A copy pasted
+  into a slide keeps it. **Settings › Appearance › Exported plots**
+  turns it off. The record inside the file does not change.
+- **Plots that do not draw say so** (UX-06). Where the graphics give the
+  plot view no usable GPU compositor (a virtual machine, a remote
+  desktop), the plot area stayed white with no message. Results › Plots
+  now says so, and the new **Settings › Appearance › Draw plots without
+  GPU compositing** (or `SMS_SOFTWARE_PLOTS=1`) makes them draw from the
+  next start.
+- **An event note shows once, and goes with the result** (UX-16): two
+  plots of one spacecraft gave "Eclipses ... too many to draw" twice, and
+  it stayed after New.
+- **Typing an epoch no longer fills the log** (X-02): each keystroke of
+  a half-typed epoch wrote a traceback.
 - **The links of the Help window lead somewhere you can read**
   (audit 2026-12 BLD-03). 86 links of the manual and of the model pages,
   to the how-to guides, troubleshooting and the reference, ended at

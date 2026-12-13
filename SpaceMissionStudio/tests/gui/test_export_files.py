@@ -80,7 +80,8 @@ _NEW_FILES = ("monte_carlo_runs.csv.provenance.json",)
 _NEW_PROVENANCE_KEYS = ("integrator_relative_tolerance", "integrator_absolute_tolerance", "rng_seed", "rng_seeds",
                         "central_body", "central_body_mu_m3_s2", "scenario_file", "scenario_file_sha256",
                         "run_warnings", "effective_defaults", "effective_config_note", "device_parameters",
-                        "scenario_file_migrations", "configuration")
+                        "scenario_file_migrations", "configuration", "record_interval_s",
+                        "effective_record_interval_s")
 
 
 def _without_new_keys(content: bytes, name: str) -> bytes:

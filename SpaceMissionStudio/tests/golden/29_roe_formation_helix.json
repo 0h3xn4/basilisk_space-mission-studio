@@ -810,6 +810,7 @@
    "dynamics_task_rate_s": 30.0,
    "effective_config_note": "effective_defaults: each key the engine read that the file does not give, with the value it used; null: the engine set nothing, so the Basilisk module keeps its own value or the option is off. device_parameters: the values Basilisk's factories gave each wheel and thruster, in Basilisk's SI units (kg, kg*m^2, rad/s, N*m, N, s, W)",
    "effective_defaults": {},
+   "effective_record_interval_s": 60.0,
    "frames": {
     "B": {
      "axes": "fixed to the spacecraft structure, as given by inertia_kg_m2 and device axes",
@@ -869,6 +870,7 @@
    "integrator": "rkf78",
    "integrator_absolute_tolerance": 1e-08,
    "integrator_relative_tolerance": 1e-10,
+   "record_interval_s": 60.0,
    "rng_seed": 0,
    "rng_seed_note": "each model's RNGSeed is derived from the scenario's seed (sim_settings.seed) and the model's name (SHA-256); a navigation error's own seed is kept, and a Monte Carlo run disperses them per run",
    "rng_seeds": {

@@ -34,13 +34,14 @@ import re
 from datetime import UTC, datetime
 
 import shiboken6
-from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFormLayout,
     QFrame,
     QGroupBox,
     QHBoxLayout,
+    QLabel,
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
@@ -54,6 +55,7 @@ from ..engine.findings import explanation_lines
 from ..engine.value_consequences import consequences
 from ..engine.scenario_checks import plausibility_warnings
 from ..engine.series_names import expected_series_names
+from ..schema.epochs import parse_epoch_utc
 from ..schema.scenario import (
     GravityConfig,
     Scenario,
@@ -84,7 +86,7 @@ from .problem_location import (GROUND_STATION, JSON_VIEW, MISSION_SEQUENCE, OPER
                                SPACECRAFT, locate)
 from .spacecraft_editor import SpacecraftEditorDialog, SpacecraftLabels, SpacecraftListWidget, tab_titles
 from .shell import INSET_INSIDE, inset_page, inset_stack
-from .theme import CONTENT_MAX_WIDTH_PX
+from .theme import CONTENT_MAX_WIDTH_PX, set_role
 from .widgets import ComboBox, connect_while_alive, finish_form, out_of_range_boxes, typed_problem_boxes
 from .workspace_panels import field_label
 
@@ -340,6 +342,19 @@ class ScenarioEditorWidget(QWidget):
         )
         self.epoch_edit.textChanged.connect(self.changed)
         form.addRow("Epoch (UTC)", self.epoch_edit)
+        # An epoch typed with a UTC offset is converted to UTC when the field
+        # is left, and this line says from what (audit 2026-12 HF-08, the
+        # owner's decision: the field is labelled UTC, and a kept "+02:00"
+        # was read as UTC on the plots).
+        self.epoch_note = set_role(QLabel(""), role="small", tone="secondary")
+        self.epoch_note.setWordWrap(True)
+        self.epoch_note.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        form.addRow(self.epoch_note)
+        self._epoch_form = form
+        form.setRowVisible(self.epoch_note, False)
+        self._epoch_converted_to = ""  # the text the last conversion wrote
+        self.epoch_edit.editingFinished.connect(self._convert_epoch_to_utc)
+        self.epoch_edit.textChanged.connect(self._on_epoch_text_changed)
 
         # The guide to a first run and to everything else the tool does
         # (mission_guide), before the description: on a blank scenario the
@@ -1177,6 +1192,38 @@ class ScenarioEditorWidget(QWidget):
             self.revalidate()
         finally:
             self.opening = opening
+
+    def _convert_epoch_to_utc(self) -> None:
+        """The epoch field was left: an epoch with a UTC offset
+        ("2030-01-01T08:30:00+02:00") becomes the same moment in UTC
+        ("2030-01-01T06:30:00Z"), and the note says what was typed. Text in
+        UTC, without an offset, or that does not parse stays as typed
+        (Problems names an unreadable one). Audit 2026-12 HF-08."""
+        typed = self.epoch_edit.text().strip()
+        if not typed or typed[-1:] in ("Z", "z"):
+            return
+        try:
+            offset = datetime.fromisoformat(typed).utcoffset()
+            moment = parse_epoch_utc(typed)
+        except (ValueError, TypeError):
+            return
+        if offset is None:
+            return
+        converted = moment.isoformat() + "Z"
+        sign, offset = ("-", -offset) if offset.total_seconds() < 0 else ("+", offset)
+        hours, rest = divmod(int(offset.total_seconds()), 3600)
+        offset_text = f"{sign}{hours:02d}:{rest // 60:02d}"
+        self._epoch_converted_to = converted
+        self.epoch_edit.setText(converted)
+        self.epoch_note.setText(f"Converted to UTC from {typed} (UTC offset {offset_text}).")
+        self._epoch_form.setRowVisible(self.epoch_note, True)
+
+    def _on_epoch_text_changed(self, text: str) -> None:
+        """The next edit of the epoch: the conversion note has said its piece."""
+        if text != self._epoch_converted_to and not self.epoch_note.isHidden():
+            self._epoch_converted_to = ""
+            self.epoch_note.setText("")
+            self._epoch_form.setRowVisible(self.epoch_note, False)
 
     def _fill_from(self, scenario: Scenario) -> None:
         self.name_edit.setText(scenario.name)

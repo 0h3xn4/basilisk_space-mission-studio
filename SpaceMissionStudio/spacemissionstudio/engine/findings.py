@@ -175,6 +175,11 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
          "The orbit passes through the Earth.", "Raise the perigee (the semi-major axis or the eccentricity)."),
     Rule("orbit.perigee_reentry", "An initial perigee below the re-entry altitude re-enters within about an orbit.",
          "The run ends almost at once.", "Raise the perigee.", parameter="lifetime.reentry_altitude_km"),
+    Rule("orbit.inclination_range", "An initial inclination is from 0 to 180 deg.",
+         "Outside it the run flies the equivalent orbit (200 deg is 160 deg with the node and periapsis turned "
+         "180 deg; -10 deg is 10 deg mirrored), so its results show another inclination than the file; a sign "
+         "slip goes unnoticed (audit SIM-11).",
+         "Set the inclination from 0 to 180 deg (above 90 deg is retrograde), and the node and periapsis to match."),
     Rule("space_weather.unreadable", "Drag with NRLMSISE-00 needs readable space-weather data.",
          "The run is refused without it.", "Download the data in Reference data, or choose another source.",
          override="The run cannot start without it."),
@@ -298,6 +303,16 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
     Rule("step.long", "A dynamics step above the limit is flagged.",
          "The orbit loses accuracy whatever the integrator tolerance (audit E3).",
          "Use a shorter step, and 'Record every' to keep fewer samples.", parameter="checks.long_step_s"),
+    Rule("step.low_order", "With the rk2 integrator, a dynamics step above the limit is flagged.",
+         "rk2 is a fixed-step, second-order method: at the default 10 s step a one-day LEO orbit was 130 km off, "
+         "and the run's energy check does not catch it (audit SIM-01).",
+         "Use rkf78 (or rkf45), or a step at or below the limit.", parameter="checks.long_step_rk2_s"),
+    Rule("step.euler", "The euler integrator is flagged for any orbit.",
+         "euler is a first-order method: a one-day LEO orbit was thousands of km off even at a 0.1 s step "
+         "(audit SIM-01).", "Use rkf78 (or rkf45)."),
+    Rule("recording.rounded", "A recording interval that is not a whole number of dynamics steps is flagged.",
+         "Results are recorded on dynamics steps only, so the interval is rounded up to the next whole number of "
+         "steps (audit SIM-10).", "Set 'Record every' to a multiple of the dynamics step."),
     Rule("monte_carlo.processes", "Monte Carlo runs at most one process per CPU.",
          "Asking for more does not run more at once.", "Ask for no more processes than CPUs."),
     Rule("monte_carlo.nominal_outside", "A Monte Carlo dispersion of an absolute value (dry mass, drag or SRP "
@@ -405,6 +420,10 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
     Rule("schema.step_min", "The dynamics step is at least 0.001 s, the editor's least.",
          "A smaller step was accepted and asked for 86 400 billion steps a day (audit R9).",
          "Use a step of 0.001 s or more.", override=_REFUSED),
+    Rule("schema.ephemeris_span", "A run with bodies other than the central one stays inside the planetary "
+         "ephemeris (DE430): 1550-01-01 to 2650-01-24.",
+         "Outside it SPICE stops the whole process, the window with it, and unsaved work is lost (audit SIM-02).",
+         "Check the epoch's year; or shorten the run; or remove the third bodies.", override=_REFUSED),
     Rule("schema.spacecraft_max", "A scenario has at most 1000 spacecraft.",
          "Far above any real scenario (the templates have at most 6): the limit stops a mistyped or damaged "
          "input (audit R9).", "Check the count; split a larger constellation into several scenarios.",
