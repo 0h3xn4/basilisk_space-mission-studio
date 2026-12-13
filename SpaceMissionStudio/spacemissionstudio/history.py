@@ -50,7 +50,7 @@ from pathlib import Path
 FORMAT = 1
 SUFFIX = ".history.jsonl"
 # The scenario's own records of its values (Phase 5b), not values: left out.
-_NOT_VALUES = ("value_marks", "presets")
+_NOT_VALUES = ("value_marks", "presets", "scenario_id")  # the ID says which file it is (audit HF-06)
 
 
 def history_path(scenario_path) -> Path:

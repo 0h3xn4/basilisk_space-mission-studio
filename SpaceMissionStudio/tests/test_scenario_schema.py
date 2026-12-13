@@ -1455,7 +1455,7 @@ def test_a_density_scale_has_no_spacecraft_validates_with_each_atmosphere_model_
         sc.space_weather.atmosphere_model = model
         sc.validate()
         saved = json.loads(scenario_text(sc))
-        assert saved["schema_version"] == CURRENT_SCHEMA_VERSION == 9
+        assert saved["schema_version"] == CURRENT_SCHEMA_VERSION >= 9
         assert saved["monte_carlo"]["dispersions"][0]["spacecraft"] == ""
         assert Scenario.from_dict(saved).monte_carlo.dispersions == sc.monte_carlo.dispersions
 
@@ -1512,7 +1512,7 @@ def test_a_burn_error_validates_and_round_trips(quantity, fields):
     sc = _with_burn_error(quantity, **fields)
     sc.validate()
     saved = json.loads(scenario_text(sc))
-    assert saved["schema_version"] == CURRENT_SCHEMA_VERSION == 9
+    assert saved["schema_version"] == CURRENT_SCHEMA_VERSION >= 9
     assert Scenario.from_dict(saved).monte_carlo.dispersions == sc.monte_carlo.dispersions
 
 
@@ -3159,7 +3159,7 @@ def test_a_requirement_has_its_fields_and_round_trips():
     sc = _with_requirement(max_probability=0.01)
     sc.validate()
     saved = json.loads(scenario_text(sc))
-    assert saved["schema_version"] == CURRENT_SCHEMA_VERSION == 9
+    assert saved["schema_version"] == CURRENT_SCHEMA_VERSION >= 9
     assert saved["monte_carlo"]["requirements"] == [
         {"name": "R-ALT-01", "spacecraft": "sat-1", "outcome": "lowest_altitude", "at_least": 400.0,
          "at_most": None, "confidence": 0.95, "max_probability": 0.01}]
@@ -3220,7 +3220,7 @@ def test_the_batch_seed_is_optional_and_saved_only_when_set():
     sc.monte_carlo.seed = 12345
     sc.validate()
     saved = json.loads(scenario_text(sc))
-    assert saved["monte_carlo"]["seed"] == 12345 and saved["schema_version"] == 9
+    assert saved["monte_carlo"]["seed"] == 12345 and saved["schema_version"] == CURRENT_SCHEMA_VERSION >= 9
     assert Scenario.from_dict(saved).monte_carlo.seed == 12345
     assert scenario_sha256(sc) != before  # the seed is part of the scenario: a case is checked against it
 

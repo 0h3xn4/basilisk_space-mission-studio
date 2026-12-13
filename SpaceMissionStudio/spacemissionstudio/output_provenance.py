@@ -118,8 +118,11 @@ def _utc_minutes(timestamp: str) -> str:
 
 def scenario_sha256(scenario) -> str:
     """SHA-256 of the scenario as it is run (its canonical JSON); the same
-    hash the run provenance records."""
-    return hashlib.sha256(json.dumps(scenario.to_dict(), sort_keys=True).encode("utf-8")).hexdigest()
+    hash the run provenance records. The scenario's ID (which file it is,
+    audit HF-06) is left out: two copies that fly the same have one hash."""
+    data = scenario.to_dict()
+    data.pop("scenario_id", None)
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode("utf-8")).hexdigest()
 
 
 def scenario_record(scenario) -> dict:

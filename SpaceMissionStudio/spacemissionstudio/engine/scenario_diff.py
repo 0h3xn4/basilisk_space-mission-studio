@@ -31,6 +31,7 @@ from __future__ import annotations
 from typing import Any
 
 _MISSING = "(none)"
+_NOT_INPUTS = ("scenario_id",)
 
 
 def _key(item: Any, index: int) -> str:
@@ -61,7 +62,8 @@ def diff(a: dict, b: dict) -> list[tuple[str, Any, Any]]:
     ``"(none)"`` where one side does not have it."""
     out: list[tuple[str, Any, Any]] = []
     _walk("", a, b, out)
-    return out
+    # Which file it is, not an input (audit HF-06): Compare names each run's file on its own.
+    return [entry for entry in out if entry[0] not in _NOT_INPUTS]
 
 
 def short(value: Any, limit: int = 60) -> str:

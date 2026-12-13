@@ -452,3 +452,46 @@ def test_monte_carlo_sampling_is_random_in_an_older_file_and_kept_when_set(tmp_p
     old.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(Exception, match="monte_carlo.sampling must be one of"):
         load_scenario(old)
+
+
+def test_the_step_from_9_to_10_only_sets_the_version(tmp_path):
+    """Version 10 adds the optional ``scenario_id`` (audit HF-06). A version
+    9 file opens as it was, without an ID: the step sets the version and
+    changes nothing else."""
+    from spacemissionstudio import output_provenance
+
+    template = _TESTS.parent / "spacemissionstudio" / "scenarios" / "templates" / "22_starter_first_leo_satellite.json"
+    data = json.loads(template.read_text(encoding="utf-8"))
+    data["schema_version"] = 9
+    assert MIGRATIONS[9](json.loads(json.dumps(data)))["schema_version"] == 10
+    changes: list = []
+    migrated = migrate(json.loads(json.dumps(data)), changes)
+    assert changes == [] and migrated["schema_version"] == CURRENT_SCHEMA_VERSION
+    path = tmp_path / "v9.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    scenario = load_scenario(path)
+    assert scenario.scenario_id == "" and "scenario_id" not in scenario.to_dict()
+    assert scenario.to_dict() == load_scenario(template).to_dict()
+    assert output_provenance.scenario_file_record(path)["scenario_file_migrations"] == []
+
+
+def test_a_scenario_id_is_kept_and_left_out_of_the_hash_and_the_diff(tmp_path):
+    """The ID is saved and read back, refused when it is not one the app
+    writes, and two copies that fly the same have one hash and no input
+    difference (audit HF-06)."""
+    from spacemissionstudio import output_provenance
+    from spacemissionstudio.engine import scenario_diff
+    from spacemissionstudio.schema.scenario import new_scenario_id
+
+    template = _TESTS.parent / "spacemissionstudio" / "scenarios" / "templates" / "22_starter_first_leo_satellite.json"
+    first, second = load_scenario(template), load_scenario(template)
+    first.scenario_id, second.scenario_id = new_scenario_id(), new_scenario_id()
+    assert len(first.scenario_id) == 32 and first.scenario_id != second.scenario_id
+    first.save(tmp_path / "a.json")
+    assert load_scenario(tmp_path / "a.json").scenario_id == first.scenario_id
+    assert output_provenance.scenario_sha256(first) == output_provenance.scenario_sha256(second) == \
+        output_provenance.scenario_sha256(load_scenario(template))
+    assert scenario_diff.diff(first.to_dict(), second.to_dict()) == []
+    first.scenario_id = "not an id!"
+    with pytest.raises(ScenarioValidationError, match="scenario_id"):
+        first.validate()
