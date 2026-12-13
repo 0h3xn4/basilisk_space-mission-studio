@@ -84,7 +84,11 @@ def footer_lines(record: dict, scenario_name: str = "", run_name: str = "") -> l
     ``record`` (``RunProvenance.to_dict``): the scenario and its file, the
     run and when it ran (UTC), the tool and Basilisk versions and the first
     8 characters of the scenario's SHA-256. What the record does not hold
-    is left out."""
+    is left out. A run whose scenario differs from the editor's
+    (``"scenario_matches_editor": false``, audit HF-05 (b)) gets a first
+    line that says so."""
+    stale = (["STALE: the scenario in the editor was changed after this run"]
+             if record.get("scenario_matches_editor") is False else [])
     first = []
     scenario_file = str(record.get("scenario_file") or "")
     if scenario_name or scenario_file:
@@ -102,7 +106,7 @@ def footer_lines(record: dict, scenario_name: str = "", run_name: str = "") -> l
         second.append(f"Basilisk {record['basilisk_version']}")
     if record.get("scenario_sha256"):
         second.append(f"scenario {str(record['scenario_sha256'])[:8]}")
-    return [" · ".join(part) for part in (first, second) if part]
+    return stale + [" · ".join(part) for part in (first, second) if part]
 
 
 def _utc_minutes(timestamp: str) -> str:

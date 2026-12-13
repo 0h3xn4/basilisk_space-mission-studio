@@ -117,3 +117,18 @@ def test_sidecar_sits_beside_the_output(tmp_path):
     sidecar = output_provenance.write_sidecar(output, {"scenario_sha256": "ef" * 32})
     assert sidecar == tmp_path / "table.csv.provenance.json"
     assert json.loads(sidecar.read_text(encoding="utf-8"))["scenario_sha256"] == "ef" * 32
+
+
+def test_a_run_older_than_the_editor_is_marked_stale():
+    """Audit HF-05 (b): the GUI's mark goes into the provenance record and
+    the image footer; without the GUI's mark (the command line) neither
+    changes."""
+    from spacemissionstudio.engine.results import ResultSet, RunProvenance
+
+    result = ResultSet("s", provenance=RunProvenance("3.0.0", "2.12.0", "2026-12-01T00:00:00Z", "rk4", 10.0))
+    assert "scenario_matches_editor" not in result.provenance_record()
+    assert not output_provenance.footer_lines(result.provenance_dict())[0].startswith("STALE")
+    result.scenario_matches_editor = False
+    assert result.provenance_record()["scenario_matches_editor"] is False
+    lines = output_provenance.footer_lines(result.provenance_dict(), scenario_name="s")
+    assert lines[0] == "STALE: the scenario in the editor was changed after this run" and len(lines) == 3

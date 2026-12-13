@@ -2361,8 +2361,8 @@ class ResultsWidget(QWidget):
         if provenance is None or not export_settings.plot_footer():
             return []
         run_name = self._current_run.name if self._current_run is not None else ""
-        return output_provenance.footer_lines(provenance.to_dict(), scenario_name=result.scenario_name,
-                                              run_name=run_name)
+        return output_provenance.footer_lines(result.provenance_dict(), scenario_name=result.scenario_name,
+                                              run_name=run_name)  # with STALE when the editor differs (HF-05 b)
 
     def _image_js(self, plot_expr: str, fmt: str) -> str:
         """A JS expression: the promise of ``Plotly.toImage`` of the plot
@@ -2413,6 +2413,7 @@ class ResultsWidget(QWidget):
                   if result is not None and name in result.series]
         provenance = result.provenance if result is not None else None
         record = result.provenance_record() if result is not None else {}
+        matches_editor = result.scenario_matches_editor if result is not None else None
         decode = self._decode_image
 
         def job(step) -> tuple[int, int]:
@@ -2421,7 +2422,7 @@ class ResultsWidget(QWidget):
             total = len(urls) + len(series) + 1 + (provenance is not None)
             for index, url in enumerate(urls):
                 step(index, total)
-                content = decode(url, fmt, provenance)
+                content = decode(url, fmt, provenance, matches_editor)
                 path = output_path(out_dir, f"{stems[index]}.{fmt}")
                 if isinstance(content, str):
                     path.write_text(content, encoding="utf-8")
@@ -2451,27 +2452,33 @@ class ResultsWidget(QWidget):
 
     _CURRENT = object()  # _decode_image: the shown result's provenance
 
-    def _decode_image(self, data_url: object, fmt: str, provenance=_CURRENT):
+    def _decode_image(self, data_url: object, fmt: str, provenance=_CURRENT, matches_editor=_CURRENT):
         """A rendered plot's file content: PNG bytes or SVG text, with the
         run's provenance embedded (``provenance``: the shown result's, or one
-        taken when an export started). Raises ValueError when it is not one."""
+        taken when an export started; ``matches_editor``: whether the editor
+        holds the run's scenario, audit HF-05 (b)). Raises ValueError when it
+        is not one."""
         if provenance is self._CURRENT:
             provenance = self._result.provenance if self._result is not None else None
+        if matches_editor is self._CURRENT:
+            matches_editor = self._result.scenario_matches_editor if self._result is not None else None
+        record = provenance.to_dict() if provenance is not None else {}
+        if matches_editor is not None:
+            record["scenario_matches_editor"] = bool(matches_editor)
         if fmt == "svg":
             prefix = "data:image/svg+xml,"
             if not isinstance(data_url, str) or not data_url.startswith(prefix):
                 raise ValueError("Could not render the plot to an SVG image.")
             svg_text = urllib.parse.unquote(data_url[len(prefix):])
             if provenance is not None:  # provenance on every output (UX/UI guidelines)
-                svg_text = output_provenance.svg_with_provenance(svg_text, provenance.summary_lines(),
-                                                                 provenance.to_dict())
+                svg_text = output_provenance.svg_with_provenance(svg_text, provenance.summary_lines(), record)
             return svg_text
         prefix = "data:image/png;base64,"
         if not isinstance(data_url, str) or not data_url.startswith(prefix):
             raise ValueError("Could not render the plot to a PNG image.")
         png_bytes = base64.b64decode(data_url[len(prefix):])
         if provenance is not None:  # provenance on every output (UX/UI guidelines)
-            png_bytes = output_provenance.png_with_provenance(png_bytes, provenance.to_dict())
+            png_bytes = output_provenance.png_with_provenance(png_bytes, record)
         return png_bytes
 
     def _on_save_png_clicked(self) -> None:

@@ -2927,7 +2927,19 @@ class MainWindow(QMainWindow):
             self._stale_state = "valid"
         else:
             self._stale_state = None
+        self._mark_shown_run_exports()
         self._apply_stale_banner()
+
+    def _mark_shown_run_exports(self) -> None:
+        """What is exported of the shown run says whether the editor holds its
+        scenario (audit HF-05 (b)): ``scenario_matches_editor`` in its
+        provenance, STALE in an image's footer, a line on Reports › Exports."""
+        differs = self._shown_run_sha256 is not None and bool(getattr(self, "_stale_state", None))
+        result = getattr(self.results_widget, "_result", None) if hasattr(self, "results_widget") else None
+        if result is not None and self._shown_run_sha256 is not None:
+            result.scenario_matches_editor = not differs
+        if hasattr(self, "exports_page"):
+            self.exports_page.set_editor_differs(differs)
 
     def _apply_stale_banner(self, *_args) -> None:
         """The stale-results banner (U-20) and the run-problems banner
@@ -2996,6 +3008,8 @@ class MainWindow(QMainWindow):
         self.finish_run_end()
         self._shown_run_sha256 = None
         self._stale_state = None  # else the next change of view showed the banner again (audit 2026-12 UX-05)
+        if hasattr(self, "exports_page"):
+            self.exports_page.set_editor_differs(False)
         self.stale_results_banner.hide()
         self.results_widget.set_result(None)
         self.results_overview.set_run(None)
