@@ -176,3 +176,19 @@ def test_the_committed_data_files_are_consistent(licences):
             if pattern.startswith("licenses/"):
                 assert (texts / Path(pattern).name).is_file(), pattern
     json.loads((TOOL.parent / "overrides.json").read_text())
+
+
+def test_a_file_replaced_by_a_link_stays_claimed_by_its_distribution(licences, tmp_path):
+    """The bundle replaces identical copies of a library with links
+    (BLD-12); the distribution's RECORD still claims the link by name, so
+    the gate does not call it unclaimed."""
+    site = tmp_path / "lib" / "site-packages"
+    info = site / "pkg-1.0.dist-info"
+    info.mkdir(parents=True)
+    (info / "METADATA").write_text("Name: pkg\nVersion: 1.0\nLicense-Expression: MIT\n", encoding="utf-8")
+    (site / "libx.so.1.2").write_bytes(b"x")
+    (site / "libx.so").symlink_to("libx.so.1.2")
+    (info / "RECORD").write_text("libx.so.1.2,,\nlibx.so,,\npkg-1.0.dist-info/METADATA,,\npkg-1.0.dist-info/RECORD,,\n",
+                                encoding="utf-8")
+    sbom = licences.build_sbom(tmp_path, "t")
+    assert not [p for p in sbom["properties"] if p["name"] == "smstudio:unclaimed"]

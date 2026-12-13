@@ -27,6 +27,11 @@
 .PARAMETER Prefix
     Where to create the venv. Default: $env:LOCALAPPDATA\spacemissionstudio
 
+.PARAMETER Python
+    The Python to make the venv with: 3.14 or later (default: `py -3.14`
+    if the Python launcher has it, else `python`). Checked before anything
+    is installed.
+
 .PARAMETER BasiliskWheel
     Path or URL to a prebuilt Basilisk wheel to vendor into the venv.
     Omit this and the script installs spacemissionstudio only, with a clear
@@ -49,6 +54,7 @@
 
 param(
     [string]$Prefix = "$env:LOCALAPPDATA\spacemissionstudio",
+    [string]$Python = "",
     [string]$BasiliskWheel = "",
     [string]$SpaceMissionStudioWheel = "",
     [switch]$NoShortcut
@@ -59,11 +65,58 @@ $ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ProjectDir = Split-Path -Parent $ScriptDir
 
-$VenvDir = Join-Path $Prefix "venv"
-Write-Host "Creating virtualenv at $VenvDir ..."
-python -m venv $VenvDir
+# The Python first (audit 2026-12 BLD-04): before, a too-old Python built
+# the wheel and the venv and only then stopped in pip, leaving both behind.
+# The minimum is pyproject.toml's requires-python.
+$MinPython = "3.14"
+$Match = Select-String -Path (Join-Path $ProjectDir "pyproject.toml") -Pattern '^requires-python = ">=([0-9.]+)"$'
+if ($Match) {
+    $MinPython = $Match.Matches[0].Groups[1].Value
+}
+$PythonArgs = @()
+if (-not $Python) {
+    $Python = "python"
+    if (Get-Command py -ErrorAction SilentlyContinue) {
+        & py "-$MinPython" -c "pass" 2>$null
+        if ($LASTEXITCODE -eq 0) {
+            $Python = "py"
+            $PythonArgs = @("-$MinPython")
+        }
+    }
+}
+if (-not (Get-Command $Python -ErrorAction SilentlyContinue)) {
+    throw "$Python not found. SpaceMissionStudio needs Python $MinPython or later: install it and pass it with -Python PATH."
+}
+$Found = & $Python @PythonArgs -c "import sys; print(sys.version.split()[0])"
+$MinParts = $MinPython.Split(".") | ForEach-Object { [int]$_ }
+& $Python @PythonArgs -c "import sys; sys.exit(0 if sys.version_info >= ($($MinParts -join ',')) else 1)"
 if ($LASTEXITCODE -ne 0) {
-    throw "python -m venv failed (exit code $LASTEXITCODE) -- is Python installed and on PATH?"
+    throw ("$Python is Python $Found; SpaceMissionStudio needs Python $MinPython or later. Install Python " +
+        "$MinPython and run again with -Python PATH, or use the setup program from the releases page, " +
+        "which brings its own Python. Nothing was installed.")
+}
+
+$VenvDir = Join-Path $Prefix "venv"
+# A failed install removes what this run created (the venv, the built
+# wheel), so a second attempt starts clean; a folder that was there before
+# is left as it was.
+$Created = @()
+if (-not (Test-Path $VenvDir)) { $Created += $VenvDir }
+if (-not (Test-Path (Join-Path $Prefix "dist"))) { $Created += (Join-Path $Prefix "dist") }
+trap {
+    if ($Created.Count -gt 0) {
+        Write-Host "Installation failed; removing what it created: $($Created -join ', ')"
+        foreach ($Path in $Created) {
+            if (Test-Path $Path) { Remove-Item -Recurse -Force $Path }
+        }
+    }
+    break
+}
+
+Write-Host "Creating virtualenv at $VenvDir with Python $Found ..."
+& $Python @PythonArgs -m venv $VenvDir
+if ($LASTEXITCODE -ne 0) {
+    throw "python -m venv failed (exit code $LASTEXITCODE)"
 }
 
 $VenvPython = Join-Path $VenvDir "Scripts\python.exe"

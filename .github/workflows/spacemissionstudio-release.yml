@@ -73,10 +73,10 @@ jobs:
       run:
         working-directory: SpaceMissionStudio
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
         with:
           ref: ${{ env.SOURCE }}
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: "3.14"
       - name: The tag matches the version files and the CHANGELOG
@@ -206,7 +206,7 @@ jobs:
           sha256sum "spacemissionstudio-$VERSION-py3-none-any.whl" "spacemissionstudio-$VERSION.tar.gz" \
             "spacemissionstudio_${VERSION}_amd64.deb" "$sbom" > SHA256SUMS-linux
           cat SHA256SUMS-linux
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         with:
           name: packages-linux
           if-no-files-found: error
@@ -228,13 +228,13 @@ jobs:
         shell: pwsh
         working-directory: SpaceMissionStudio
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
         with:
           ref: ${{ env.SOURCE }}
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: "3.14"
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53  # v6
         with:
           name: packages-linux
           path: linux
@@ -337,7 +337,7 @@ jobs:
           '@ | Set-Content -Path smoke_gui.py -Encoding utf8
           & $env:INSTALLED_PYTHON -I smoke_gui.py $version
           if ($LASTEXITCODE -ne 0) { throw "GUI smoke test failed" }
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         with:
           name: packages-windows
           if-no-files-found: error
@@ -345,7 +345,7 @@ jobs:
             SpaceMissionStudio/packaging/windows/Output/*.exe
             SpaceMissionStudio/packaging/windows/Output/*.cdx.json
             SpaceMissionStudio/packaging/windows/Output/SHA256SUMS-windows
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         if: always()
         with:
           name: windows-install-log
@@ -382,10 +382,10 @@ jobs:
       run:
         working-directory: SpaceMissionStudio
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
         with:
           ref: ${{ env.SOURCE }}
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53  # v6
         with:
           pattern: packages-*
           path: release
@@ -435,7 +435,7 @@ jobs:
         # for a public repository; docs/legal/RISK_REGISTER.md R8). Anyone can
         # check a downloaded file with
         #   gh attestation verify <file> --repo 0h3xn4/basilisk_space-mission-studio
-        uses: actions/attest@v4
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4
         with:
           subject-path: |
             ${{ github.workspace }}/release/*.whl

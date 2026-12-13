@@ -51,7 +51,7 @@ jobs:
 
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
         with:
           ref: ${{ github.ref }}
       - name: Free runner disk for heavy optional Linux wheel
@@ -77,7 +77,7 @@ jobs:
           save-conan-cache: ${{ matrix.save-conan-cache }}
 
       - name: Upload wheel input
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         with:
           name: cibw-wheel-input-${{ matrix.os }}-${{ matrix.wheel-kind }}
           path: ${{ matrix.output-dir }}/*.whl
@@ -100,25 +100,25 @@ jobs:
 
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
         with:
           ref: ${{ github.ref }}
 
       - name: Setup system dependencies
         uses: ./.github/actions/setup
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: "3.15"
 
       - name: Download core wheel input
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53  # v6
         with:
           name: cibw-wheel-input-${{ matrix.os }}-core
           path: wheelhouse-core
 
       - name: Download opNav-enabled wheel input
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53  # v6
         with:
           name: cibw-wheel-input-${{ matrix.os }}-opnav-full
           path: wheelhouse-opnav-full
@@ -141,7 +141,7 @@ jobs:
           cp wheelhouse-optional/*.whl wheelhouse-publish/
 
       - name: Upload wheels
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         with:
           name: cibw-wheels-${{ matrix.os }}
           path: ./wheelhouse-publish/*.whl
@@ -151,18 +151,18 @@ jobs:
     name: Make SDist
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
         with:
           ref: ${{ github.ref }}
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: 3.14
 
       - name: Build SDist
         run: pipx run build --sdist
 
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         with:
           name: cibw-sdist
           path: dist/*.tar.gz
@@ -172,16 +172,16 @@ jobs:
     needs: make_sdist
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
 
       - uses: ./.github/actions/setup
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: "3.15"
 
       - name: Download sdist
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53  # v6
         with:
           name: cibw-sdist
           path: dist
@@ -201,9 +201,9 @@ jobs:
     outputs:
       tag: ${{ steps.source.outputs.tag }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: 3.14
 
@@ -218,7 +218,7 @@ jobs:
         run: python .github/scripts/recover_wheel_release.py run "$RECOVERY_RUN_ID"
 
       - name: Download original tested wheels
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53  # v6
         with:
           artifact-ids: ${{ steps.source.outputs.wheel_artifact_ids }}
           run-id: ${{ inputs.recovery_run_id }}
@@ -227,7 +227,7 @@ jobs:
           path: dist
 
       - name: Download original source archive
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53  # v6
         with:
           artifact-ids: ${{ steps.source.outputs.sdist_artifact_id }}
           run-id: ${{ inputs.recovery_run_id }}
@@ -251,7 +251,7 @@ jobs:
           python -c 'import os, Basilisk; from importlib.metadata import version; expected = os.environ["RELEASE_VERSION"]; assert version("bsk") == expected; assert Basilisk.getBuildInfo()["artifact"]["basiliskVersion"] == expected'
 
       - name: Retain validated original distributions
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         with:
           name: recovered-release-dist
           path: dist/*
@@ -274,7 +274,7 @@ jobs:
     steps:
       - name: Download wheels
         if: ${{ needs.recover-release.result != 'success' }}
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53  # v6
         with:
           pattern: cibw-wheels-*
           merge-multiple: true
@@ -282,14 +282,14 @@ jobs:
 
       - name: Download sdist
         if: ${{ needs.recover-release.result != 'success' }}
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53  # v6
         with:
           name: cibw-sdist
           path: dist
 
       - name: Download validated recovery distributions
         if: ${{ needs.recover-release.result == 'success' }}
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53  # v6
         with:
           name: recovered-release-dist
           path: dist
@@ -326,7 +326,7 @@ jobs:
           fi
 
       - name: Publish
-        uses: pypa/gh-action-pypi-publish@release/v1
+        uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33  # release/v1
         with:
           repository-url: ${{ steps.config.outputs.repo-url }}
           packages-dir: dist

@@ -44,6 +44,7 @@ import argparse
 import fnmatch
 import hashlib
 import json
+import os
 import re
 import sys
 import zipfile
@@ -223,13 +224,17 @@ def owned_files(info: Path, root: Path) -> list[str]:
     if not record.is_file():
         return []
     base = info.parent
+    top = Path(os.path.normpath(os.path.abspath(root)))
     owned = []
     for line in record.read_text(encoding="utf-8", errors="replace").splitlines():
         path = line.split(",", 1)[0]
         if not path:
             continue
+        # Normalised, not resolved: a file the bundle replaced with a link to
+        # an identical copy (bundle_python.link_duplicate_libraries) stays
+        # claimed under its own name.
         try:
-            owned.append((base / path).resolve().relative_to(root.resolve()).as_posix())
+            owned.append(Path(os.path.normpath(os.path.abspath(base / path))).relative_to(top).as_posix())
         except ValueError:
             continue
     return owned
