@@ -25,6 +25,8 @@ not keep, are listed for the session. The duration and the start come
 from the run's provenance (``run_started_utc``) and its end: no field is
 added to a saved run. A run's provenance opens in a popover; a
 double-click shows the run in Results; Ctrl+C copies the selected rows.
+Pin keeps a saved run whatever the store's limits (audit HF-07); its
+Saved column says "Saved, pinned".
 """
 
 from __future__ import annotations
@@ -281,6 +283,7 @@ class RunHistoryView(QWidget):
 
     run_requested = Signal()
     show_requested = Signal(object)
+    pin_requested = Signal(object, bool)  # a gui.run_history.RunRecord, pin (True) or unpin (False)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -293,7 +296,13 @@ class RunHistoryView(QWidget):
         self.copy_button = QPushButton("Copy")
         self.copy_button.setToolTip("Copy the selected runs, or all of them, as tab-separated text (Ctrl+C)")
         self.copy_button.clicked.connect(self.copy)
+        self.pin_button = QPushButton("Pin")
+        self.pin_button.setToolTip("Keep the selected run: a pinned run is never deleted to make room "
+                                   "for newer runs")
+        self.pin_button.setEnabled(False)
+        self.pin_button.clicked.connect(self._on_pin)
         row.addStretch(1)
+        row.addWidget(self.pin_button)
         row.addWidget(self.provenance_button)
         row.addWidget(self.copy_button)
         layout.addLayout(row)
@@ -343,7 +352,27 @@ class RunHistoryView(QWidget):
         return rows[0].data(ENTRY_ROLE) if rows else None
 
     def _on_selection(self, *_args) -> None:
-        self.provenance_button.setEnabled(self.selected() is not None)
+        entry = self.selected()
+        self.provenance_button.setEnabled(entry is not None)
+        record = entry.record if entry is not None else None
+        pinned = bool(getattr(record, "pinned", False))
+        self.pin_button.setText("Unpin" if pinned else "Pin")
+        saved = record is not None and getattr(record, "saved", None) is not None
+        self.pin_button.setEnabled(saved)
+        if record is None:
+            reason = "Select a run to pin it."
+        elif not saved:
+            reason = "Only a saved run can be pinned: this one is not saved (yet)."
+        elif pinned:
+            reason = "Unpin the selected run: the oldest runs past the limit are deleted again."
+        else:
+            reason = "Keep the selected run: a pinned run is never deleted to make room for newer runs."
+        self.pin_button.setToolTip(reason)
+
+    def _on_pin(self) -> None:
+        entry = self.selected()
+        if entry is not None and entry.record is not None:
+            self.pin_requested.emit(entry.record, not bool(getattr(entry.record, "pinned", False)))
 
     def _on_provenance(self) -> None:
         entry = self.selected()

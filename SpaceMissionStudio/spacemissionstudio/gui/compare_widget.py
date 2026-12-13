@@ -347,7 +347,8 @@ class CompareWidget(QWidget):
             item.setCheckState(Qt.CheckState.Checked if record.number in self._checked else Qt.CheckState.Unchecked)
             saved = getattr(record, "saved", None)
             item.setToolTip(record.label + "\n" + (f"Saved as {saved.run_id}" if saved is not None
-                                                     else "Not saved: kept for this session only"))
+                                                     else "Not saved: kept for this session only")
+                            + ("\nPinned: never deleted to make room" if getattr(record, "pinned", False) else ""))
             self.run_list.addItem(item)
         self._updating = False
         self.empty_label.setVisible(len(self._runs) < 2)

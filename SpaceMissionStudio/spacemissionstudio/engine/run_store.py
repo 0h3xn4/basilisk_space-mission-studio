@@ -39,7 +39,10 @@ Reading is bounded: ``run.json`` at most :data:`MAX_RUN_JSON_BYTES`, the
 arrays through ``numpy.load(allow_pickle=False)`` (no code runs from a
 file), and only folder names this module writes are opened or deleted.
 :func:`prune` keeps the newest :data:`MAX_SAVED_RUNS` runs and at most
-:data:`MAX_STORE_BYTES` in all.
+:data:`MAX_STORE_BYTES` in all. A pinned run (``"pinned": true`` in its
+``run.json``, :func:`set_pinned`; audit HF-07) is never pruned and does
+not count toward the number kept; a version before the key reads the run
+as before and does not know the pin.
 
 Basilisk-free: it reads and writes :class:`engine.results.ResultSet` only.
 """
@@ -48,6 +51,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import shutil
 import zipfile
@@ -94,6 +98,7 @@ class SavedRun:
     provenance: dict | None = None
     warnings: list[str] = field(default_factory=list)
     size_bytes: int = 0  # [byte] the folder on disk
+    pinned: bool = False  # never pruned (audit HF-07)
 
     @property
     def scenario_name(self) -> str:
@@ -199,7 +204,7 @@ def _saved_run(run_id: str, record: dict, size_bytes: int) -> SavedRun:
                         datetime.fromisoformat(str(record["finished"])), bool(record.get("cancelled", False)),
                         series, record.get("provenance"),
                         _warnings(record.get("warnings", []), record.get("warning_rules")),
-                        size_bytes)
+                        size_bytes, record.get("pinned") is True)
     except (KeyError, TypeError, ValueError) as exc:
         raise RunStoreError(f"{run_id}: {exc}") from exc
 
@@ -264,6 +269,33 @@ def load_result(root: str | Path, saved: SavedRun) -> ResultSet:
     return result
 
 
+def set_pinned(root: str | Path, run_id: str, pinned: bool) -> SavedRun:
+    """Pin ``run_id`` (never pruned) or unpin it: ``"pinned"`` in its
+    ``run.json``, written to a temporary file and renamed over the old one,
+    so a crash leaves the old or the new file, never half of one. Raises
+    :class:`RunStoreError` when the run cannot be read or written."""
+    folder = _folder(Path(root), run_id)
+    path = folder / _RUN_JSON
+    temporary = folder / f".{_RUN_JSON}.partial"
+    try:
+        if path.stat().st_size > MAX_RUN_JSON_BYTES:
+            raise RunStoreError(f"{run_id}: {_RUN_JSON} is larger than {MAX_RUN_JSON_BYTES} bytes")
+        record = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(record, dict):
+            raise RunStoreError(f"{run_id}: {_RUN_JSON} is not an object")
+        _saved_run(run_id, record, 0)  # only a run this version reads is changed
+        if pinned:
+            record["pinned"] = True
+        else:
+            record.pop("pinned", None)  # an unpinned run's file is as an older version writes it
+        temporary.write_text(json.dumps(record), encoding="utf-8")
+        os.replace(temporary, path)
+    except (OSError, ValueError) as exc:
+        temporary.unlink(missing_ok=True)
+        raise RunStoreError(f"could not {'pin' if pinned else 'unpin'} {run_id}: {exc}") from exc
+    return _read_record(folder)
+
+
 def delete(root: str | Path, run_id: str) -> None:
     """Remove one saved run (nothing else: the name must be a run's)."""
     folder = _folder(Path(root), run_id)
@@ -272,17 +304,24 @@ def delete(root: str | Path, run_id: str) -> None:
 
 
 def prune(root: str | Path, keep: int = MAX_SAVED_RUNS, max_bytes: int = MAX_STORE_BYTES) -> list[str]:
-    """Delete the oldest runs until at most ``keep`` remain and they take
-    at most ``max_bytes``; the newest run always stays. Returns the
+    """Delete the oldest runs that are not pinned until at most ``keep``
+    unpinned runs remain and all the runs take at most ``max_bytes``; the
+    newest run and every pinned run always stay (audit HF-07). Returns the
     deleted runs' names."""
     runs = load_index(root)
+    newest = runs[-1] if runs else None
+    candidates = [r for r in runs if not r.pinned and r is not newest]  # oldest first
+    unpinned = sum(1 for r in runs if not r.pinned)
+    total = sum(r.size_bytes for r in runs)  # [byte]
     deleted = []
-    while len(runs) > 1 and (len(runs) > keep or sum(r.size_bytes for r in runs) > max_bytes):
-        oldest = runs.pop(0)
+    while candidates and (unpinned > keep or total > max_bytes):
+        oldest = candidates.pop(0)
         try:
             delete(root, oldest.run_id)
             deleted.append(oldest.run_id)
         except OSError as exc:
             logger.warning("Could not delete the saved run %s: %s", oldest.run_id, exc)
             break
+        unpinned -= 1
+        total -= oldest.size_bytes
     return deleted

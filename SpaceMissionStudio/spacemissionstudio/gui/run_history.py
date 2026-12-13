@@ -28,6 +28,11 @@ its series back from disk the first time it is compared. Without a store
 (tests, or a store that cannot be written) the runs stay in memory, the
 last :data:`MAX_RUNS` of them.
 
+Pruning (:func:`run_store.prune`) is never silent (audit HF-07):
+:attr:`RunHistory.pruned` names each run it deleted, and the main window
+says so in a toast and the Log. A pinned run (:meth:`RunHistory.set_pinned`)
+is never pruned.
+
 In the main window (``background=True``, UI overhaul M5a) the earlier
 sessions' runs are read, and each run is saved and the store pruned, in a
 worker thread, so the end of a run does not wait for the disk. A run is
@@ -83,6 +88,11 @@ class RunRecord:
     @property
     def in_memory(self) -> bool:
         return self._result is not None
+
+    @property
+    def pinned(self) -> bool:
+        """Kept on disk whatever the limits (audit HF-07); only a saved run can be."""
+        return self.saved is not None and self.saved.pinned
 
     def forget_series(self) -> None:
         """Drop the series from memory; they stay on disk (only when saved)."""
@@ -157,6 +167,7 @@ class RunHistory(QObject):
 
     loaded = Signal()  # the earlier sessions' runs are listed
     saved = Signal(object)  # a run's save ended (its ``saved`` is set, or ``last_save_error`` says why not)
+    pruned = Signal(list)  # [str]: each run the store's limits deleted, named as Compare names it (HF-07)
 
     def __init__(self, max_runs: int = MAX_RUNS, store_root: str | Path | None = None,
                  background: bool = False, parent: QObject | None = None):
@@ -257,6 +268,9 @@ class RunHistory(QObject):
         if error:
             logger.warning("%s", error)
         deleted = set(deleted)
+        if deleted:  # never silent (audit HF-07): each one by its name and scenario, else its folder
+            named = {r.saved.run_id: r.label for r in self.runs if r.saved is not None}
+            self.pruned.emit([named.get(run_id, run_id) for run_id in sorted(deleted)])
         self.runs = [r for r in self.runs if r.saved is None or r.saved.run_id not in deleted]
         unsaved = [r for r in self.runs if r.saved is None]  # only in memory: the last few
         pending = set(id(r) for r in self._to_save)  # not saved yet, not forgotten
@@ -294,6 +308,14 @@ class RunHistory(QObject):
                 error = str(exc)
             self._apply_save(record, saved, error, list(run_store.prune(self.store_root)))
             self.saved.emit(record)
+
+    def set_pinned(self, record: RunRecord, pinned: bool) -> None:
+        """Pin ``record`` (never pruned) or unpin it, on disk at once.
+        Raises :class:`run_store.RunStoreError` when it cannot be written,
+        and ValueError for a run that is not saved."""
+        if record.saved is None or self.store_root is None:
+            raise ValueError(f"{record.name} is not saved, so it cannot be pinned")
+        record.saved = run_store.set_pinned(self.store_root, record.saved.run_id, pinned)
 
     def delete(self, record: RunRecord) -> None:
         """Forget ``record`` and delete it from disk."""

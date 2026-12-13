@@ -254,3 +254,46 @@ def test_the_log_copies_what_it_shows(window, caplog):
     logging.getLogger("spacemissionstudio.run").info("Run 9 done in 1.0 s: test, 0 series")
     window.log_widget.copy()
     assert "Run 9 done in 1.0 s" in QApplication.clipboard().text()
+
+
+# -- pinned runs and the pruning notice (audit HF-07) ----------------------------------------------
+
+
+def test_run_history_pins_a_saved_run(window, qtbot, monkeypatch):
+    """Run › History's Pin keeps the selected run whatever the limits: its
+    Saved column says so and the button turns into Unpin."""
+    from spacemissionstudio.gui import main_window as module
+
+    toasts = []
+    monkeypatch.setattr(module, "show_toast", lambda _w, text, kind="info", **_k: toasts.append((text, kind)))
+    _finish_a_run(window)
+    view = window.history_view
+    view.table.selectRow(0)
+    assert not view.pin_button.isEnabled() or window.run_history.saving  # not on disk yet: nothing to pin
+    _saved(window, qtbot)
+    view.table.selectRow(0)
+    assert view.pin_button.isEnabled() and view.pin_button.text() == "Pin"
+    view.pin_button.click()
+    record = window.run_history.runs[-1]
+    assert record.pinned and view.entries()[0].saved == "Saved, pinned"
+    assert toasts[-1][0].endswith("is pinned: it is never deleted to make room")
+    view.table.selectRow(0)
+    assert view.pin_button.text() == "Unpin"
+    view.pin_button.click()
+    assert not record.pinned and view.entries()[0].saved == "Saved"
+
+
+def test_pruned_runs_are_named_in_a_toast_and_the_log(window, monkeypatch, caplog):
+    """The run store's limits never delete a run silently: a toast names the
+    oldest and how many more, the Log names each one."""
+    import logging
+
+    from spacemissionstudio.gui import main_window as module
+
+    toasts = []
+    monkeypatch.setattr(module, "show_toast", lambda _w, text, kind="info", **_k: toasts.append((text, kind)))
+    with caplog.at_level(logging.INFO):
+        window.run_history.pruned.emit(["Run 1 (13 Oct 12:19): baseline", "Run 2 (13 Oct 12:20): other"])
+    assert toasts and "Run 1 (13 Oct 12:19) and 1 more" in toasts[-1][0] and "Pin a run" in toasts[-1][0]
+    assert any("Run 1 (13 Oct 12:19): baseline; Run 2 (13 Oct 12:20): other" in r.getMessage()
+               for r in caplog.records)

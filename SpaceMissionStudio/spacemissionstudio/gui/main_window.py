@@ -299,6 +299,7 @@ class MainWindow(QMainWindow):
         self.run_history = RunHistory(store_root=run_store.default_root(), background=True, parent=self)
         self.run_history.loaded.connect(self._on_runs_loaded)
         self.run_history.saved.connect(self._on_run_saved)
+        self.run_history.pruned.connect(self._on_runs_pruned)
         self._compare_stale = False  # Compare is refreshed when next shown (M5a)
         self._last_run_scenario: Scenario | None = None  # set in on_run(); fed to mission_dashboard_widget
         self._last_run_file: dict | None = None  # the unchanged file run (output_provenance.scenario_file_record)
@@ -466,6 +467,7 @@ class MainWindow(QMainWindow):
         self.mission_output_widget.sequence_requested.connect(self._show_mission_sequence)
         self.mission_dashboard_widget.template_requested.connect(self._open_template_named)
         self.history_view.show_requested.connect(self._show_history_run)
+        self.history_view.pin_requested.connect(self._pin_run)
         self._run_modes: dict = {}  # run number -> "Single" or "SIL" (this session's runs)
         self._run_seconds: dict = {}  # run number -> [s] how long it took (this session's runs)
         self._history_extra: list = []  # HistoryEntry: failed runs and batches, this session only
@@ -3011,6 +3013,30 @@ class MainWindow(QMainWindow):
         self._refresh_compare_tab()
         self._refresh_history()
 
+    def _pin_run(self, record, pinned: bool) -> None:
+        """Run › History's Pin: the run is kept whatever the limits (audit HF-07)."""
+        try:
+            self.run_history.set_pinned(record, pinned)
+        except (ValueError, run_store.RunStoreError) as exc:
+            show_toast(self, f"Could not {'pin' if pinned else 'unpin'} {record.name}: {exc}", kind="warning")
+            return
+        _run_logger.info("Run %d %s", record.number, "pinned: never deleted to make room" if pinned else "unpinned")
+        show_toast(self, f"{record.name} {'is pinned: it is never deleted to make room' if pinned else 'is unpinned'}",
+                   kind="info")
+        self._refresh_history()
+        self._refresh_compare_tab()
+
+    def _on_runs_pruned(self, names: list) -> None:
+        """The run store's limits deleted saved runs: say which, in a toast
+        and the Log, never silently (audit HF-07)."""
+        limits = (f"{run_store.MAX_SAVED_RUNS} runs and {run_store.MAX_STORE_BYTES / 1024 ** 3:.0f} GB")
+        _run_logger.warning("Deleted %d saved run(s) to stay within %s (a pinned run is never deleted): %s",
+                            len(names), limits, "; ".join(names))
+        first = (names[0].split("): ", 1)[0] + ")" if "): " in names[0] else names[0]) if names else ""
+        more = f" and {len(names) - 1} more" if len(names) > 1 else ""
+        show_toast(self, f"Deleted the oldest saved run, {first}{more}, to stay within {limits}. "
+                   "Pin a run in Run › History to keep it; the Log names each one.", kind="info")
+
     def _on_run_saved(self, record) -> None:
         """A run's save ended: a run that could not be saved stays for this
         session only, and says so."""
@@ -3024,6 +3050,8 @@ class MainWindow(QMainWindow):
 
     # -- Run > History (M5a) ---------------------------------------------------------
     def _saved_text(self, record) -> str:
+        if getattr(record, "pinned", False):
+            return "Saved, pinned"
         if record.saved is not None or record.earlier_session:
             return "Saved"
         return "Saving..." if self.run_history.is_saving(record) else "This session only"
