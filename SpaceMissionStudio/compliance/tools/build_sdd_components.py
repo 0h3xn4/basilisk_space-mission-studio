@@ -88,7 +88,7 @@ SRS_TO_COMPONENTS = {
                  "fsw_export/capture", "fsw_export/generate", "fsw_export/documents", "fsw_export/digest",
                  "fsw_export/records", "fsw_export/traceability", "gui/fsw_workbench_widget", "engine/service"],
     "SRS-F-19": ["sil/contract", "sil/transport", "sil/session", "sil/report", "sil/runner", "fsw_export/capture",
-                 "gui/sil_dialog", "gui/sil_comparison_widget", "gui/fsw_workbench_widget", "gui/run_worker",
+                 "fil/compilers", "gui/sil_dialog", "gui/sil_comparison_widget", "gui/fsw_workbench_widget", "gui/run_worker",
                  "engine/service"],
     "SRS-F-20": ["model3d/geometry", "model3d/shapes", "model3d/mass_properties", "model3d/obj_io",
                  "model3d/surfaces", "model3d/model", "model3d/mass_import", "engine/service",
