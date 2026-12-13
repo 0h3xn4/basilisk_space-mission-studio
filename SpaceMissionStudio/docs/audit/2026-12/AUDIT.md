@@ -87,32 +87,32 @@ finding says which part). **Thread** is the proposed Phase 2 fix thread (see
 | 1 | HF-01 (UX-02, HF-O2) | Critical | A run that re-entered at t = 0 or went through the Earth is shown as a green "done"; the CLI exits 0 | reproduced | Partly | In progress (#428) | F1 |
 | 2 | HF-02 | Critical | End of Life (5/25-year verdict) and Design Checks stay on screen after the design changes | reproduced | No | In progress (#429; Thermal in #428); Plan Deferred | F2 |
 | 3 | UX-01 | Critical | Re-run on the stale banner during a run freezes the GUI, then a hidden second run overwrites the plots | reproduced | No | In progress (#428) | F1 |
-| 4 | HF-05 (UX-04) | High | No stale-results banner on Results › Overview (the default tab), 3D View, Model Analyses, Reports › Exports | reproduced | Partly | In progress (#428); (b) Deferred to F5 | F1, F5 |
+| 4 | HF-05 (UX-04) | High | No stale-results banner on Results › Overview (the default tab), 3D View, Model Analyses, Reports › Exports | reproduced | Partly | In progress (#428); (b) Fixed (#438, F7) | F1, F5, F7 |
 | 5 | HF-03 | High | A typed out-of-range value is silently stored as another number (inclination 197.59 → 19.0) | reproduced | No | In progress (#429) | F2 |
 | 6 | HF-04 (HF-O4) | High | A comma is always a decimal point: "6,928" km becomes 6.928 km | reproduced | Yes | In progress (#429), decided: refuse | F2 |
-| 7 | SIM-01 | High | RK2 and Euler give orbits kilometres wrong at the default 10 s step, with no warning | reproduced | Yes | Needs decision | F6 |
-| 8 | HF-06 | High | Runs are matched to a scenario by its name: another study's runs are listed and compared as this one's | reproduced | Yes | Needs decision | F7 |
-| 9 | BLD-01 | High | `monte-carlo --add-cases` unpickles files from a handed-over batch folder: code runs | reproduced | Partly | Needs decision | F4 |
-| 10 | CQ-01 | High | GUI test workers crash in native code on Windows (and Linux); the Windows crash dump never works. Now failing CI on draft PR #424 | CI evidence | No | In progress (#427) | F3 |
-| 11 | UX-03 | High | Results › Plots › Save PNG does nothing; uncaught exceptions are never shown to the user | reproduced | No | Open | F5 |
-| 12 | HF-08 (UX-09, HF-O3) | Medium | An epoch with a UTC offset is kept in the "Epoch (UTC)" field and plots show a wrong "t0 = ... UTC" | reproduced | Partly | Needs decision | F5 |
-| 13 | HF-09 (UX-08, SIM-09) | Medium | One angle in two ranges: RAAN 259.42° in, mean RAAN −100.6° out; mean argp to 920° | reproduced | Yes | Needs decision | F8 |
-| 14 | SIM-05 | Medium | Pass and eclipse durations and "Contact time" are short by about one sample (−12 % to −26 %) | reproduced | Yes | Needs decision | F9 |
-| 15 | SIM-06 | Medium | Eclipse and solar-panel series are one dynamics step late against the position | reproduced | Yes | Needs decision | F9 |
-| 16 | SIM-03 | Medium | "Compute RAAN for LTAN" is off by 0.4° (frame of date) plus up to 4° (true vs mean Sun) | measured | Yes | Needs decision | F8 |
-| 17 | SIM-07 | Medium | Classical elements around Mars, the Moon or a small body are referred to Earth's J2000 equator | code reading + computed | Partly | Needs decision | F8 |
-| 18 | SIM-04 | Medium | OEM export interpolates across impulsive burns (143 m error next to a 50 m/s burn) | reproduced | Yes | Needs decision | F9 |
+| 7 | SIM-01 | High | RK2 and Euler give orbits kilometres wrong at the default 10 s step, with no warning | reproduced | Yes | Fixed (#434) | F6 |
+| 8 | HF-06 | High | Runs are matched to a scenario by its name: another study's runs are listed and compared as this one's | reproduced | Yes | Fixed (#438); decided 2026-12-13 as built (ID in file, path fallback) | F7 |
+| 9 | BLD-01 | High | `monte-carlo --add-cases` unpickles files from a handed-over batch folder: code runs | reproduced | Partly | Fixed (#431) | F4 |
+| 10 | CQ-01 | High | GUI test workers crash in native code on Windows (and Linux); the Windows crash dump never works. Now failing CI on draft PR #424 | CI evidence | No | Fixed (#435) | F3 |
+| 11 | UX-03 | High | Results › Plots › Save PNG does nothing; uncaught exceptions are never shown to the user | reproduced | No | Fixed (#433) | F5 |
+| 12 | HF-08 (UX-09, HF-O3) | Medium | An epoch with a UTC offset is kept in the "Epoch (UTC)" field and plots show a wrong "t0 = ... UTC" | reproduced | Partly | Fixed (#433; decided: rewrite and show the conversion) | F5 |
+| 13 | HF-09 (UX-08, SIM-09) | Medium | One angle in two ranges: RAAN 259.42° in, mean RAAN −100.6° out; mean argp to 920° | reproduced | Yes | Fixed (#436) | F8 |
+| 14 | SIM-05 | Medium | Pass and eclipse durations and "Contact time" are short by about one sample (−12 % to −26 %) | reproduced | Yes | Fixed (#437) | F9 |
+| 15 | SIM-06 | Medium | Eclipse and solar-panel series are one dynamics step late against the position | reproduced | Yes | Fixed (#437) | F9 |
+| 16 | SIM-03 | Medium | "Compute RAAN for LTAN" is off by 0.4° (frame of date) plus up to 4° (true vs mean Sun) | measured | Yes | Fixed (#436) | F8 |
+| 17 | SIM-07 | Medium | Classical elements around Mars, the Moon or a small body are referred to Earth's J2000 equator | code reading + computed | Partly | Fixed (#436) | F8 |
+| 18 | SIM-04 | Medium | OEM export interpolates across impulsive burns (143 m error next to a 50 m/s burn) | reproduced | Yes | Fixed (#437) | F9 |
 | 19 | HF-12 | Medium | Routine warnings on every run (4 per normal run) hide the important ones | reproduced | Yes | In progress (#428) | F1 |
-| 20 | HF-10 | Medium | Compare shows only scenario differences, not data-file, version or configuration differences | code reading | Partly | Needs decision | F7 |
-| 21 | HF-07 | Medium | The oldest runs are deleted silently (20-run limit, across all scenarios) | code reading | Partly | Needs decision | F7 |
-| 22 | SIM-02 | Medium | An epoch outside DE430 passes validation, then SPICE ends the process (the GUI with it) | reproduced (CLI) | Yes | Needs decision | F6 |
-| 23 | HF-11 | Medium | Exported plot images carry provenance only invisibly (lost when pasted) | code reading | Yes | Needs decision | F5 |
-| 24 | HF-13 | Medium | "Lowest altitude" is above the equatorial radius; the card does not say so (up to 21 km) | code reading | Partly | Needs decision | F8 |
+| 20 | HF-10 | Medium | Compare shows only scenario differences, not data-file, version or configuration differences | code reading | Partly | Fixed (#438); additive JSON key decided 2026-12-13 | F7 |
+| 21 | HF-07 | Medium | The oldest runs are deleted silently (20-run limit, across all scenarios) | code reading | Partly | Fixed (#438); notice plus pinning, decided 2026-12-13 | F7 |
+| 22 | SIM-02 | Medium | An epoch outside DE430 passes validation, then SPICE ends the process (the GUI with it) | reproduced (CLI) | Yes | Fixed (#434) | F6 |
+| 23 | HF-11 | Medium | Exported plot images carry provenance only invisibly (lost when pasted) | code reading | Yes | Fixed (#433; decided: on by default, with a setting) | F5 |
+| 24 | HF-13 | Medium | "Lowest altitude" is above the equatorial radius; the card does not say so (up to 21 km) | code reading | Partly | Fixed (#436) | F8 |
 | 25 | HF-14 | Medium | One quantity in different units on different pages (altitude km/m, rate deg/s and rad/s) | code reading | Yes | Needs decision | F11 |
 | 26 | UX-05 | Medium | Run status in the header, status bar and banner is wrong during a live run and after New | reproduced | No | In progress (#428) | F1 |
 | 27 | UX-07 | Medium | Reference-data fetch: a failure hides behind a success line, the status bar stays stale, no Cancel | reproduced | No | Open | F11 |
-| 28 | UX-06 | Medium | Plots stay blank, with no message, when WebEngine cannot draw (software GL) | reproduced (this environment) | No | Open | F5 |
-| 29 | BLD-03 | Medium | In-app Help: 83 links end at "read it in the SpaceMissionStudio folder", which installer users do not have | reproduced (link check) | No | Open | F10 |
+| 28 | UX-06 | Medium | Plots stay blank, with no message, when WebEngine cannot draw (software GL) | reproduced (this environment) | No | Fixed (#433) | F5 |
+| 29 | BLD-03 | Medium | In-app Help: 83 links end at "read it in the SpaceMissionStudio folder", which installer users do not have | reproduced (link check) | No | Fixed (#432) | F10 |
 | 30 | CQ-05 | Medium | The GUI and the CLI write a run folder with two functions; the GUI bundle lacks two files | reproduced | Yes | Needs decision | F13 |
 | 31 | CQ-06 | Medium | Golden tests hold Windows to 1 % and see 11 samples of the first 6 hours | code reading | No | Open | F12 |
 | 32 | CQ-07 | Medium | Wall-clock and pixel-exact GUI tests fail on loaded CI runners | CI evidence | No | Fixed (#427) | F3 |
@@ -121,22 +121,22 @@ finding says which part). **Thread** is the proposed Phase 2 fix thread (see
 | 35 | CQ-09 | Medium | `cli.py` is the least-tested large module (74 %); `plot_categories.py` 76 % | measured | No | Open | F12 |
 | 36 | CQ-03 | Medium | Complexity rule C-7 is not enforced; `compliance/metrics.md` is two months stale | measured, CI evidence | No | Open | F12 |
 | 37 | CQ-08 | Medium | Very large modules and classes (`MainWindow` 241 methods, `schema/scenario.py` 4,901 lines) | measured | No | Open | F13 |
-| 38 | HF-15 | Low | A CSV sent alone has no frame, epoch or time scale; "ECI" vs "EME2000" | reproduced | Yes | Needs decision | F9 |
-| 39 | SIM-08 | Low | Station access uses geocentric elevation; the elevation series is geodetic | reproduced | Yes | Needs decision | F9 |
-| 40 | SIM-11 | Low | Inclination outside 0 to 180° is accepted in a file without a warning | reproduced | Partly | Needs decision | F6 |
-| 41 | SIM-12 | Low | Ground map and 3D ground track are up to 21 km off the run's Earth-fixed frame | measured | No | Open | F8 |
-| 42 | SIM-10 | Low | "Record every" is silently rounded up to a multiple of the step | reproduced | Partly | Needs decision | F6 |
+| 38 | HF-15 | Low | A CSV sent alone has no frame, epoch or time scale; "ECI" vs "EME2000" | reproduced | Yes | Fixed (#437) | F9 |
+| 39 | SIM-08 | Low | Station access uses geocentric elevation; the elevation series is geodetic | reproduced | Yes | Fixed (#437) | F9 |
+| 40 | SIM-11 | Low | Inclination outside 0 to 180° is accepted in a file without a warning | reproduced | Partly | Fixed (#434) | F6 |
+| 41 | SIM-12 | Low | Ground map and 3D ground track are up to 21 km off the run's Earth-fixed frame | measured | No | Fixed (#436) | F8 |
+| 42 | SIM-10 | Low | "Record every" is silently rounded up to a multiple of the step | reproduced | Partly | Fixed (#434) | F6 |
 | 43 | HF-16 | Low | Defaults that look like real inputs (epoch 2030-01-01 in every new scenario) | code reading | Partly | Needs decision | F11 |
 | 44 | HF-17 | Low | Run state, frames and Inspector are hidden or cut on small screens | reproduced | No | Open | F11 |
 | 45 | HF-18 | Low | Text size capped at 125 % and applied only after a restart | code reading | No | Open | F11 |
 | 46 | UX-10 | Low | Undo back to the saved state still says "Unsaved changes" | reproduced | No | In progress (#428) | F1 |
-| 47 | UX-11 | Low | Compare › Inputs and Undo messages use raw field paths and no unit column | reproduced | No | Open | F7 |
+| 47 | UX-11 | Low | Compare › Inputs and Undo messages use raw field paths and no unit column | reproduced | No | Fixed (#438) | F7 |
 | 48 | UX-12 | Low | Run mode set in two places, three Run buttons, "Reports" is an export list | reproduced | Yes | Needs decision | F11 |
 | 49 | UX-13 | Low | Empty states offer actions that do not fill them (Dashboard "Run") | reproduced | No | Open | F11 |
 | 50 | UX-14 | Low | Weak keyboard focus ring on link buttons | reproduced | No | Open | F11 |
 | 51 | UX-15 | Low | Raw enum values and Python messages in the UI | reproduced | No | Open | F11 |
-| 52 | UX-16 | Low | Duplicated and leftover info lines on Plots | reproduced | No | Open | F5 |
-| 53 | UX-17 | Low | Recent scenarios show only a file name | reproduced | No | Open | F7 |
+| 52 | UX-16 | Low | Duplicated and leftover info lines on Plots | reproduced | No | Fixed (#433) | F5 |
+| 53 | UX-17 | Low | Recent scenarios show only a file name | reproduced | No | Fixed (#438) | F7 |
 | 54 | UX-18 | Low | The "complete" starter template has an empty Budgets area | reproduced | Yes | Needs decision | F11 |
 | 55 | SIM-13 | Low | Stale accuracy claim in `planet_rotation.py` | measured | No | Open | F12 |
 | 56 | CQ-10 | Low | GUI tests drive private slots and attributes, not the controls | measured | No | Open | F13 |
@@ -160,7 +160,7 @@ finding says which part). **Thread** is the proposed Phase 2 fix thread (see
 | 74 | BLD-13 | Low | `network.log` grows without bound | code reading | No | Open | F10 |
 | 75 | BLD-14 | Low | `SpaceMissionStudio/AUDIT.md` is stale (a "3.0.0" release check that never shipped) | code reading | Yes | Needs decision | F10 |
 | 76 | X-01 | Low | A scenario cannot be opened from the file manager (`gui my.json` rejected, no `%f`, no file association) | reproduced | Yes | Needs decision | F10 |
-| 77 | X-02 | Low | Typing in the epoch field writes a DEBUG traceback per keystroke | reproduced | No | Open | F5 |
+| 77 | X-02 | Low | Typing in the epoch field writes a DEBUG traceback per keystroke | reproduced | No | Fixed (#433) | F5 |
 | 78 | X-03 | Low | Template 22 says "drag from real space weather" for a 2030 epoch (an MSFC prediction) | reproduced | Yes | Needs decision | F11 |
 | 79 | X-04 (HF-O6) | Low | A fresh dev environment gives ~300 false test failures without the support data; non-GUI tests need the Qt libraries; CLAUDE.md does not say so | reproduced | No | Open | F10 |
 | 80 | HF-O1 | Low | `scripts/capture_ux_audit.py` crashes (`breakout.detached_at` gets a `QTreeWidgetItem`) | reproduced | No | Open | F12 |
@@ -210,8 +210,9 @@ reproduction steps are in the source reports.
 - **Confirmed:** reproduced by both threads; Overview is the tab Results opens on.
 - **Task, error, consequence:** edit, then copy the Overview headline figures (run length, altitudes, passes, eclipses, delta-V) or make a calculation report; the only hint is "Unsaved changes" in the top bar. Headline numbers of an earlier design go into a report.
 - **Proposed fix:** show the banner on every view that shows a run, including their own windows (better: for the whole Results, Timeline and Reports areas); mark the header's "Run N ... done" as older than the editor.
-- **Status (2026-12-11):** the banner part is in PR #428 (F1). Part (b) is approved but deferred to F5, which owns `output_provenance.py` and the export code in `gui/results_widget.py`.
+- **Status (2026-12-11):** the banner part is in PR #428 (F1). Part (b) is approved but deferred to F5, which owns `output_provenance.py` and the export code in `gui/results_widget.py`. **2026-12-12:** F5 (#433) left (b) out: it needs the run-matches-editor state in `gui/main_window.py`, which another thread was changing; deferred to F7. F5's footer (HF-11) is where a "STALE" mark would go.
 - **Decision (partly):** (b) marking exports of a run whose scenario differs from the editor (a line in the export dialog and `"scenario_matches_editor": false` in the provenance) changes the provenance file format. The banner itself: no.
+- **Status (2026-12-13, F7):** (b) Fixed (#438, merged 2026-12-13): STALE first footer line, `scenario_matches_editor` in GUI-exported provenance, a line on Reports › Exports.
 
 #### HF-03: a typed out-of-range value is silently stored as a different number
 
@@ -236,6 +237,7 @@ reproduction steps are in the source reports.
 - **Task, error, consequence:** an analyst picks rk2 "because it is faster" and gets a plausible orbit a full arc wrong, with nothing in Problems.
 - **Proposed fix:** remove euler and rk2 from the GUI list (keep them for the API and the file format), or add a per-integrator step warning measured as for rkf78; correct the manual sentence; consider a tighter conservation tolerance for two-body runs.
 - **Decision:** yes: removing the choice, or a new warning that can appear on existing scenarios, is public behaviour.
+- **Status (F6, 2026-12-12):** Fixed (#434, merged 2026-12-12). Decided as recommended (Burki, 2026-12-12): both kept in the list, warned per integrator. rk2 is flagged above the new `checks.long_step_rk2_s` (0.03 s; measured: 130 km off after a day at 10 s, 0.9 m at 0.03 s), euler at every step; in Problems, `validate` and under Integrator. Manual corrected. Tighter conservation tolerance not done (would add run warnings to existing runs).
 
 #### HF-06: runs are matched to a scenario by its name, not its file
 
@@ -244,6 +246,7 @@ reproduction steps are in the source reports.
 - **Task, error, consequence:** compare "my last two runs" (Compare ticks the new run and the one before it automatically) when one belongs to another study or a colleague's copy; a difference is attributed to the wrong change, or another study's result is reported.
 - **Proposed fix:** match runs by the scenario file (path, or better a scenario ID written in the file); show each run's file in Compare, History and "Compare with"; ask for a name on Save As from a template or a new scenario.
 - **Decision:** yes: a scenario ID is a file-format change, and the matching rule is documented behaviour.
+- **Status (2026-12-13, F7):** Fixed (#438, merged 2026-12-13): schema 10 `scenario_id`, runs matched by ID, then file, then (runs of 2.25.0 and earlier) name; each run's file shown; Save As from a template names the scenario after its file. Burki chose "ID in file, path fallback" (as built), 2026-12-13.
 
 #### BLD-01: `monte-carlo --add-cases` unpickles files from the batch folder, so a shared batch can run code
 
@@ -252,6 +255,7 @@ reproduction steps are in the source reports.
 - **Task, error, consequence:** handing a Monte Carlo batch to a colleague is normal and the manual recommends `--add-cases`; the colleague's account runs whatever the folder holds, with no warning. CLI only; the GUI has no "add cases".
 - **Proposed fix:** never unpickle a file this call did not write: take old runs from the pickle-free summary (`batch_results.npz` with `allow_pickle=False`, `batch_results.json`); do not join old and new message files by unpickling the old one; test with a poisoned folder (fails today); correct S-04 and say in the manual which batch files are safe to receive. Second layer: an HMAC per pickle with a per-user key.
 - **Decision (partly):** reading old runs from the summary is a fix. Keeping added cases' message files beside the batch's (`<name>.added-<first>.data`) changes the batch folder layout, and the HMAC stops extending another account's batch: both need Burki's decision.
+- **Status (F4, 2026-12-11):** In progress (#431, draft). Old cases now come from the pickle-free summary only; a batch without a summary that holds its cases is refused; only the added cases' own files (this call's output) are unpickled; S-04, the SUM and the manual are corrected; two new tests (a poisoned run file and a poisoned message file) failed before and pass now. Decision (Burki, 2026-12-12): the message-file layout as recommended (`<name>.added-<first>.data`, listed in the provenance; DECISIONS MC-53), built in #431. HMAC: deferred, as recommended. CI on #431 is green. #431 merged into develop 2026-12-12 (Burki approved the merge; 6d7456e): BLD-01 **Fixed (#431)**; HMAC stays deferred.
 
 #### CQ-01: GUI test workers crash in native code on Windows (and Linux); the Windows crash dump never works
 
@@ -260,7 +264,7 @@ reproduction steps are in the source reports.
 - **Why it matters:** Windows is a shipped platform and a crash loses the user's unsaved work; the re-run policy turns each crash green, and without a dump the cause cannot be found. It now blocks unrelated PRs.
 - **Proposed fix:** read the crash-evidence artifacts of the crashed jobs (they could not be downloaded from the audit container); make the Windows dump work (ProcDump `-ma -e -x` if WER stays off) and make a failed self-check fail the job; record every crashed-worker re-run in K-44; loop the seven tests 50 times with `-n 0` nightly on Windows and Linux.
 - **Decision:** no.
-- **Status (F3, 2026-12-11):** In progress (#427). Done in #427: crash evidence in the job log (Qt's fatal message, Python stacks, exit code); ProcDump dumps on Windows with a self-check that fails the job; the nightly crash loop; the K-44 re-run record. Cause found for the most frequent crash (`test_thermal_views.py`): Run › Thermal's worker threads were Qt children of the page, and deleting the page while one ran made Qt end the process ("QThread: Destroyed while thread '' is still running"; the app could crash the same way when a window closed mid-solve). Fixed in #427 with two tests that crash without the fix. Still open: a second Windows crash (access violation during the app-wide restyle in `test_json_view.py`'s teardown, job 150002098969), whose native stack the next dump should show; 14 other modules own their workers the same way (DECISIONS K44-9), several in F1 and F2 files.
+- **Status (F3, 2026-12-12):** In progress. #427 merged 2026-12-12 with: crash evidence in the job log (Qt's fatal message, Python stacks, exit code); ProcDump dumps on Windows with a self-check that fails the job; the nightly crash loop; the K-44 re-run record. Cause found for the most frequent crash (`test_thermal_views.py`): Run › Thermal's worker threads were Qt children of the page, and deleting the page while one ran made Qt end the process ("QThread: Destroyed while thread '' is still running"; the app could crash the same way when a window closed mid-solve). Fixed in #427 with two tests that crash without the fix. Still open: a second Windows crash (access violation during the app-wide restyle in `test_json_view.py`'s teardown, job 150002098969), whose native stack the next dump should show; the same worker fix is merged in #427 for the 8 other modules outside F1/F2 files (run_history, fsw_workbench_widget, mission_view_widget, data_panel_widget, operations_editor, idm_import_dialog, scenario_explainer_widget, startup_fetch_dialog; DECISIONS K44-10). Remaining part of CQ-01: results_overview, reentry_section, lifetime_widget, design_checks_widget, budget_widget, plan_widget and main_window get the same change after #428 and #429 merge. **Update (2026-12-12, draft PR #435, DECISIONS K44-11):** those seven (main_window: its ProjectJob) and the startup download helper now start their workers with `start_detached`, with no parent; no `QThread` in `gui/` has a widget parent any more. 10 new tests in `tests/gui/test_detached_workers.py` (the 7 detach checks fail before the fix). Still open: the restyle crash. Linux `test (2/2)` on develop cc9a9ea (job 150607585347) died with SIGSEGV at the same line as the Windows one (`qapp.setStyleSheet` in `restored_theme`), native stack `QWidget::style()` under `QApplication.setStyleSheet`: the restyle reads a widget that is gone. **Cause found later the same day (DECISIONS K44-12, also in #435):** the fixtures set the saved style sheet straight over the theme's; Qt then re-polished its style-rule cache, which still held widgets the theme switch had replaced and the fixture had just deleted. It only happens when an earlier test in the process left a sheet set. Reproduced every time locally; fixed with `theme.set_app_style_sheet` (clears the sheet first, as `apply_theme` always did), used by every fixture that restores a sheet; new `tests/gui/test_style_sheet_swap.py` crashes without the fix. The app itself never swapped sheets directly, so no user path changes. The `test_json_view.py` Windows crash is the same fault. #435 merged by Burki 2026-12-12: CQ-01 **Fixed (#435)**.
 
 #### UX-03: Save PNG is dead, and uncaught exceptions are silent
 
@@ -287,6 +291,7 @@ reproduction steps are in the source reports.
 - **Task, error, consequence:** read and compare orbital elements; a 360° difference or −100° is read as a different plane; a wrong RAAN in a report or a constellation phasing check.
 - **Proposed fix:** wrap RAAN, argument of periapsis and anomaly to [0°, 360°) like the osculating set and the inputs; unwrap continuous angles on plots; give the range in the axis title.
 - **Decision:** yes: changes output series values and golden files.
+- **Status (F8, 2026-12-12):** Fixed (#436, merged 2026-12-13). Decided as recommended (Burki, 2026-12-12): mean RAAN, argument of periapsis and true anomaly wrapped to [0°, 360°) in `_mean_elements`; golden files rewritten (only templates 08 and 23 differ beyond the modulo-2π comparison). Not done: unwrapping on plots and the range in the axis title (plot code, `plot_categories.py`, owned by F9); left for later.
 
 #### SIM-05: pass and eclipse durations, and "Contact time", are short by about one sample
 
@@ -310,6 +315,7 @@ reproduction steps are in the source reports.
 - **Task, error, consequence:** design a Sun-synchronous orbit; the analyst trusts the button, the LTAN is off by up to 17 minutes.
 - **Proposed fix:** use the mean Sun's RA rotated into J2000; state the LTAN convention in the tooltip and manual.
 - **Decision:** yes: changes the helper's computed value (not a saved one).
+- **Status (F8, 2026-12-12):** Fixed (#436, merged 2026-12-13). Decided as recommended: the mean Sun's RA in J2000 (ERFA GMST and IAU 2006 precession), within 0.001° of SPICE ITRF93; tooltips and manual state mean solar time and EME2000. The bundled templates keep their RAAN values (frozen copy in the generator).
 
 #### SIM-07: classical elements around other bodies are referred to Earth's J2000 equator
 
@@ -318,6 +324,7 @@ reproduction steps are in the source reports.
 - **Task, error, consequence:** set up a Mars, Moon or small-body orbit; a "polar" orbit is not polar.
 - **Proposed fix:** offer "body equator of date (IAU)" as the element frame for non-Earth central bodies; until then say on the Orbit page and in the result series that the elements are Earth-equator J2000 elements.
 - **Decision (partly):** the label is not. A new frame option is a file-format change.
+- **Status (F8, 2026-12-12):** Fixed (#436, merged 2026-12-13). Decided "label now, frame later": Orbit page note for a non-Earth central body, tooltips, manual and glossary. Frame option deferred.
 
 #### SIM-04: OEM export interpolates across impulsive burns
 
@@ -343,6 +350,7 @@ reproduction steps are in the source reports.
 - **Task, error, consequence:** review a colleague's run or explain why a number changed; Compare says nothing differs, the change is blamed on noise or an edit, a non-reproducible result is accepted.
 - **Proposed fix:** "Environment differences" in Compare and in the comparison JSON (app and Basilisk versions, each data file whose SHA-256 differs, space-weather file and percentile, configuration file and hash).
 - **Decision (partly):** the GUI section is not; adding to the comparison JSON changes an output format.
+- **Status (2026-12-13, F7):** Fixed (#438, merged 2026-12-13): Compare › Environment tab, CLI lines, `environment_differences` in the JSON (additive key, decided 2026-12-13 as built).
 
 #### HF-07: the oldest runs are deleted silently, across all scenarios
 
@@ -351,6 +359,7 @@ reproduction steps are in the source reports.
 - **Task, error, consequence:** keep a baseline run, make 20 runs in any scenario; the baseline is gone without a word, and a comparison is made against the wrong run or not at all.
 - **Proposed fix:** pinned runs that are never pruned; a toast and Log line naming what was pruned; limits as a setting; prune per scenario.
 - **Decision (partly):** the notice is not; pinning, per-scenario pruning and settings change public behaviour (and maybe the run store's files).
+- **Status (2026-12-13, F7):** Fixed (#438, merged 2026-12-13): toast + Log name each pruned run; Pin/Unpin in Run › History (`"pinned": true` in run.json; "notice now, plus pinning" decided 2026-12-13 as built). Not done: per-scenario limits, limits as a setting.
 
 #### SIM-02: an epoch outside the DE430 ephemeris passes validation, then SPICE ends the process
 
@@ -359,6 +368,7 @@ reproduction steps are in the source reports.
 - **Task, error, consequence:** a typo in a year closes the app.
 - **Proposed fix:** in `Scenario.validate`, refuse a span (epoch to epoch + duration, and the Mission Sequence's span) outside the loaded planetary ephemeris when any SPICE body is tracked, or always.
 - **Decision:** yes: refusing such files at load is a behaviour change.
+- **Status (F6, 2026-12-12):** Fixed (#434, merged 2026-12-12). Decided as recommended: with any body other than the central one tracked, an epoch to epoch + Duration outside 1550-01-01 to 2650-01-24 UTC is refused at validation (`schema.ephemeris_span`); a Mission Sequence past it stops with an error in `check_stop_time`. A central-body-only run keeps any epoch.
 
 #### HF-11: exported plot images carry their provenance only invisibly
 
@@ -375,6 +385,7 @@ reproduction steps are in the source reports.
 - **Task, error, consequence:** read the altitude for drag, imaging or a requirement; read as geodetic, it is up to about 21 km off over the poles.
 - **Proposed fix:** label the cards "above equatorial radius"; or add the geodetic (WGS-84) altitude and label both.
 - **Decision (partly):** the label is not; a new geodetic figure adds to the summary output.
+- **Status (F8, 2026-12-12):** Fixed (#436, merged 2026-12-13). Decided "label only": the Overview cards say "above equatorial radius". Monte Carlo outcome titles unchanged (they head exported table columns). No geodetic figure.
 
 #### HF-14: one quantity, different units on different pages
 
@@ -415,6 +426,7 @@ reproduction steps are in the source reports.
 - **Task, error, consequence:** users new to the tool follow the manual's links to the how-to guides and troubleshooting and reach a dead end.
 - **Proposed fix:** map each non-bundled path to its PDF and section (`scripts/build_pdf_docs.py --list`) and open the PDF, or bundle the how-to pages; at least name the PDF; a test that every Help link resolves.
 - **Decision:** no.
+- **Status (2026-12-12):** Fixed (#432, merged into develop 2026-12-12, 4028eec; DECISIONS HLP-1..3). A link to a page in a PDF edition opens that PDF and the note names document, chapter and section; a page in no PDF shows its GitHub address; `help/page_map.json` is written by `sync_help.py`.
 
 #### CQ-05: two writers of a run folder have already drifted
 
@@ -439,7 +451,7 @@ reproduction steps are in the source reports.
 - **Why it matters:** red builds that go green on re-run teach everyone to re-run, which is how CQ-01 stays hidden.
 - **Proposed fix:** a `timing` mark run in its own `-n 0` step after the parallel suite (keeping the 50 ms limits); a stated pixel tolerance; wait on the worker's finished signal instead of a fixed 30 s.
 - **Decision:** no.
-- **Status (F3, 2026-12-11):** Fixed (#427). Twelve timing tests carry the `timing` marker and run alone (`-n 0`) after the parallel suite on Linux and Windows; limits unchanged. The pixel tolerance (8 px, `test_shell_chrome.py`) and the thermal waits (on the worker's state) were already fixed on 2026-12-08, so #427 leaves them.
+- **Status (F3, 2026-12-12):** Fixed (#427, merged 2026-12-12). Twelve timing tests carry the `timing` marker and run alone (`-n 0`) after the parallel suite on Linux and Windows; limits unchanged. The pixel tolerance (8 px, `test_shell_chrome.py`) and the thermal waits (on the worker's state) were already fixed on 2026-12-08, so #427 leaves them.
 
 #### CQ-02: `SimulationService.build` is one 1,486-line method
 
@@ -485,7 +497,7 @@ reproduction steps are in the source reports.
 | HF-15 | `engine/results.py` CSV writer (header `time_s,x_m,y_m,z_m`); `plot_categories.py:101` ("ECI" vs "EME2000") | reproduced | Task: hand over data. Error: a colleague with one CSV takes `time_s` as UTC seconds or the frame as Earth-fixed; wrong frame or epoch in the next tool. Fix: one frame name (EME2000) everywhere; write the frame, t0 (UTC) and "TDB seconds since t0" in a commented CSV header. | Yes (CSV format) |
 | SIM-08 | `engine/fsw.py:1429` (`minimumElevation` is geocentric), `engine/service.py:3412-3428` | reproduced | Access uses geocentric elevation (up to 0.19°), the plotted elevation is geodetic: samples at 10.03° geodetic without access. Fix: compute access from the geodetic elevation in a small module after `groundLocation`. | Yes (access results) |
 | SIM-11 | `schema/scenario.py:524-545` | reproduced | Inclination 200° or −10° validates; Basilisk builds the equivalent orbit, so results show another inclination. Related: HF-03. Fix: refuse outside [0, 180]°, or warn. | Partly (refusing is a behaviour change; a warning is not) |
-| SIM-12 | `engine/scene3d.py:126-144`, `:229-236`; `gui/ground_map_widget.py` | measured | Ground map and 3D track rotate J2000 by the Earth rotation angle (no precession or nutation) and a mean-of-date Sun: up to 21 km off. Fix: use the run's own Earth-fixed rotation (SPICE `pxform`) and the SPICE Sun. | No (display only; it moves what the map shows) |
+| SIM-12 | `engine/scene3d.py:126-144`, `:229-236`; `gui/ground_map_widget.py` | measured | Ground map and 3D track rotate J2000 by the Earth rotation angle (no precession or nutation) and a mean-of-date Sun: up to 21 km off. Fix: use the run's own Earth-fixed rotation (SPICE `pxform`) and the SPICE Sun. **Fixed (#436):** the run's Earth-fixed frame via `operations.geometry.earth_dcm` and the ERFA Sun, 0.005° from SPICE ITRF93. | No (display only; it moves what the map shows) |
 | SIM-10 | `engine/service.py:2764-2768`, `schema/scenario.py:3488`, `gui/propagation_setup_dialog.py:420-430` | reproduced | "Record every" 45 s at a 30 s step gives 60 s, silently. Fix: a validation warning or snap the field; state the effective interval in the provenance. | Partly (the provenance field) |
 | HF-16 | `gui/scenario_editor.py:331`, `:1219-1224` | code reading | Task: set up. Error: the epoch 2030-01-01 is never set; eclipses, beta angle, space weather, lifetime are for the wrong date. Fix: list untouched key defaults "to check" on Scenario › Overview; or start with an empty epoch that must be set. | Partly (an empty required epoch) |
 | HF-17 | top bar, Inspector, status bar | reproduced | Task: all, on a laptop. Error: not noticing which run is shown or that it is stale (adds to HF-05). UX adds: when all reference data are fine, the status bar hides the "Frames: EME2000 · ITRF93 · UTC" item. Fix: run state before the source file in the top bar; keep the frames visible. | No |
@@ -548,28 +560,28 @@ full or in part. The questions, with a recommendation each:
 | HF-01 | (a) A distinct CLI exit code for "completed, results affected"? (b) Perigee below the surface, inside Earth, escape: block Run, or ask "Run anyway?" | (a) yes; (b) ask "Run anyway?" in the GUI, and a non-zero `validate` exit for these cases |
 | HF-04 | Refuse "6,928"-style ambiguous input? | Yes |
 | HF-05 | Add `scenario_matches_editor` to export provenance and the export dialog? | Yes (additive) |
-| SIM-01 | Remove euler and rk2 from the GUI list, or warn per integrator? | Warn per integrator, keep them listed |
+| SIM-01 | Remove euler and rk2 from the GUI list, or warn per integrator? | Warn per integrator, keep them listed. **Decided 2026-12-12 as recommended** (#434) |
 | HF-06 | Scenario ID in the scenario file, and match runs by it? | Yes, with a migration for files without one |
-| BLD-01 | New layout for added cases' message files; HMAC on pickles? | Layout yes; HMAC later |
+| BLD-01 | New layout for added cases' message files; HMAC on pickles? | Layout yes; HMAC later. **Decided 2026-12-12 as recommended** |
 | HF-08 | Rewrite an offset epoch to UTC `Z` on leaving the field, or refuse offsets? | Rewrite and show the conversion |
-| HF-09 | Wrap mean-element angles to [0°, 360°)? | Yes (golden files change) |
-| SIM-05 | Event edges at the midpoint between samples (changes `events.csv`, Contact time)? | Yes |
-| SIM-06 | Restamp eclipse and panel series one step earlier? | Yes |
-| SIM-03 | Mean Sun in J2000 for the LTAN helper? | Yes, and state the convention |
-| SIM-07 | Add a body-equator element frame for non-Earth bodies? | Label now, frame option later |
-| SIM-04 | Split OEM segments at impulsive burns? | Yes |
+| HF-09 | Wrap mean-element angles to [0°, 360°)? | Yes (golden files change). **Decided 2026-12-12 as recommended** (#436) |
+| SIM-05 | Event edges at the midpoint between samples (changes `events.csv`, Contact time)? | Yes. **Decided 2026-12-12 as recommended** (#437) |
+| SIM-06 | Restamp eclipse and panel series one step earlier? | Yes. **Decided 2026-12-12 as recommended** (#437) |
+| SIM-03 | Mean Sun in J2000 for the LTAN helper? | Yes, and state the convention. **Decided 2026-12-12 as recommended** (#436) |
+| SIM-07 | Add a body-equator element frame for non-Earth bodies? | Label now, frame option later. **Decided 2026-12-12 as recommended** (#436) |
+| SIM-04 | Split OEM segments at impulsive burns? | Yes. **Decided 2026-12-12 as recommended** (#437) |
 | HF-12 | Three warning levels; the status bar counts only two? | Yes |
 | HF-10 | Environment differences in the comparison JSON? | Yes (additive) |
 | HF-07 | Pinned runs, per-scenario pruning, limits as a setting? | Notice now; pinning yes |
-| SIM-02 | Refuse a span outside the planetary ephemeris at validation? | Yes |
+| SIM-02 | Refuse a span outside the planetary ephemeris at validation? | Yes. **Decided 2026-12-12 as recommended** (#434) |
 | HF-11 | A visible provenance footer on exported images, on by default? | Yes, with a setting to turn it off |
-| HF-13 | Add a geodetic altitude figure? | Label now; figure optional |
+| HF-13 | Add a geodetic altitude figure? | Label now; figure optional. **Decided 2026-12-12: label only** (#436) |
 | HF-14 | One display unit per quantity (ground station altitude in km)? | Yes, fields convert, file unchanged |
 | CQ-05 | The GUI bundle gains `command_summary.csv` and `pipeline.json`? | Yes |
-| HF-15 | Commented header with frame, t0 and time scale in each CSV? | Yes, if no consumer breaks on `#` lines |
-| SIM-08 | Station access from geodetic elevation? | Yes |
-| SIM-11 | Refuse an inclination outside [0, 180]°, or warn? | Warn |
-| SIM-10 | Effective recording interval in the provenance? | Yes (additive) |
+| HF-15 | Commented header with frame, t0 and time scale in each CSV? | Yes, if no consumer breaks on `#` lines. **Decided 2026-12-12 as recommended** (#437) |
+| SIM-08 | Station access from geodetic elevation? | Yes. **Decided 2026-12-12 as recommended** (#437) |
+| SIM-11 | Refuse an inclination outside [0, 180]°, or warn? | Warn. **Decided 2026-12-12 as recommended** (#434) |
+| SIM-10 | Effective recording interval in the provenance? | Yes (additive). **Decided 2026-12-12 as recommended** (#434) |
 | HF-16 | A new scenario starts with no epoch? | No; list untouched defaults instead |
 | UX-12 | One run-mode selector; rename "Reports" to "Exports"? | Yes |
 | UX-18 | Add budgets to template 23? | Yes |
