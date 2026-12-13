@@ -11497,7 +11497,9 @@ your recommendations").
   input differences, the change history and Undo:** it says which file it
   is, not what is flown; two copies that fly the same keep one hash, so a
   save never makes results stale. Older versions refuse a version 10 file
-  ("upgrade SpaceMissionStudio"), as for every schema step.
+  ("upgrade SpaceMissionStudio"), as for every schema step; the templates
+  change only on their `schema_version` line and
+  `tests/data/scenario_hashes.json` is recorded again (94 values).
 - **F7-2 Save As from a template or New names the scenario after its
   file** while the name is still the one it opened with (HF-06's "ask for
   a name"). **Why not a dialog:** the file dialog has just asked for a

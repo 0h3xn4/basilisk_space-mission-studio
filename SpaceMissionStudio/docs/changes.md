@@ -22,15 +22,19 @@ Newest first.
 **No number changes.** What changes is what is recorded with a run:
 
 - Scenario files: schema version 10 adds the optional `scenario_id`; the
-  templates declare 10. The ID is left out of `scenario_sha256`, so no
-  run's hash changes.
+  47 templates change only on their `schema_version` line. As at every
+  schema step, that line changes each template's saved text and
+  `scenario_sha256` (`tests/data/scenario_hashes.json` is recorded again,
+  94 values). The ID itself is left out of `scenario_sha256`, so a save
+  that writes it changes no hash.
 - `run.json` in the run store: `"scenario_path"` (the file the run ran
   from) and, for a pinned run, `"pinned": true`.
 - The comparison JSON: `environment_differences` (additive).
 - A run's provenance exported from the app: `scenario_matches_editor`
   (true or false). The command line and the API do not write it.
-- Outputs affected: none of the regression baseline (it compares no
-  scenario hash and records no run store). Checked with the full suite.
+- Outputs affected: the scenario hash of every template run; nothing in
+  the regression baseline (it leaves the scenario hash out). Checked with
+  the full suite.
 
 ## 2026-12-12: the recording interval in the provenance (audit 2026-12 SIM-10, PR #434)
 

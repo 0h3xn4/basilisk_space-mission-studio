@@ -287,7 +287,10 @@ def test_every_page_of_the_template(window, path, tmp_path):
     assert problems == []
     assert window.width() == 1280  # [px]
     out = tmp_path / path.name
-    window.scenario_editor.to_scenario().save(out)
+    scenario = window.scenario_editor.to_scenario()
+    assert scenario.scenario_id  # a template is given its ID when opened; its first save writes it (audit HF-06)
+    scenario.scenario_id = ""  # the values are what is compared
+    scenario.save(out)
     assert out.read_bytes().replace(b"\r\n", b"\n") == path.read_bytes().replace(b"\r\n", b"\n")
 
 

@@ -3413,11 +3413,10 @@ class MainWindow(QMainWindow):
         self._mark_clean()
         self._remember_recent(path)
         self._show_file_message("Saved", path)
-        if named_after_file:
-            show_status(self, f"Saved {path.name}; the scenario is named {named_after_file!r} after its file",
-                        tooltip="A scenario saved from a template or New takes its file's name, so two studies "
-                                "made from one template do not look the same in Compare and Run › History. "
-                                "Undo takes the name back.")
+        if named_after_file:  # a toast: the status bar keeps "Saved <file>" with its path
+            show_toast(self, f"The scenario is named {named_after_file!r} after its file, so two studies made from "
+                             "one template do not look the same in Compare and Run › History. Undo takes it back.",
+                       kind="info")
         if copied:
             names = "\n".join(str(item.target) for item in copied)
             show_status(self, f"Saved {path.name}; copied {len(copied)} of its files with it",

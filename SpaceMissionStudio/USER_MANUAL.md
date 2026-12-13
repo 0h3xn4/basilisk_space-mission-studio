@@ -1413,15 +1413,16 @@ runs side by side.
 - The app saves each run when it ends, in `~/.spacemissionstudio/runs`.
 - When you open a scenario, the list also shows its runs of earlier
   sessions ("Run 7, 13 Oct 17:30"). These are the saved runs of that
-  file: the app writes a scenario ID into the file when you first save
-  it, and each run records the ID and the file. A copy made with **Save
-  As** is a study of its own, with a new ID. Two studies made from one
-  template do not show each other's runs. A run saved by version 2.25.0
-  or earlier has neither, so it shows with a scenario of the same name.
-  **New Scenario** starts with none.
-- Each run in the list shows its file. **Save As** from a template or a
-  new scenario names the scenario after its file, if you did not change
-  the name (**Undo** takes it back).
+  file. **New Scenario** starts with none.
+- The app writes a scenario ID into the file when you first save it.
+  Each run records the ID and the file. A copy made with **Save As** is
+  a study of its own, with a new ID. Two studies made from one template
+  do not show each other's runs. A run saved by version 2.25.0 or
+  earlier shows with a scenario of the same name.
+- Each run in the list shows its file.
+- **Save As** from a template or a new scenario names the scenario
+  after its file. It does so only if you kept the name. **Undo** takes
+  it back.
 - When you open another scenario, the list shows the runs of that
   scenario. The other runs stay saved. The run numbers continue from the
   last run.
