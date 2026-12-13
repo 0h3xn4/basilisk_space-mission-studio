@@ -182,10 +182,21 @@ def test_third_body_perturbers_round_trip(qtbot):
 def test_space_weather_local_file_field_enabled_only_for_local_file_source(dialog):
     """The file field is enabled only for the local_file source."""
     assert not dialog.local_file_edit.isEnabled()
-    dialog.space_weather_source_combo.setCurrentText("local_file")
+    dialog.space_weather_source_combo.setCurrentText("Your own file")
     assert dialog.local_file_edit.isEnabled()
-    dialog.space_weather_source_combo.setCurrentText("bundled")
+    dialog.space_weather_source_combo.setCurrentText("Bundled with the app")
     assert not dialog.local_file_edit.isEnabled()
+
+
+def test_the_source_shows_display_labels_and_keeps_the_file_values(dialog):
+    """Source shows words, not the file's values "bundled" and "local_file";
+    the scenario still gets the values (audit 2026-12 UX-15)."""
+    combo = dialog.space_weather_source_combo
+    assert [combo.itemText(i) for i in range(combo.count())] == ["Bundled with the app", "Your own file"]
+    assert "local_file" not in dialog.local_file_edit.placeholderText()
+    assert dialog.to_space_weather().source == "bundled"
+    combo.setCurrentText("Your own file")
+    assert dialog.to_space_weather().source == "local_file"
 
 
 def test_local_file_field_prefills_from_a_cached_startup_fetch_when_empty(qtbot, monkeypatch, tmp_path):
@@ -219,7 +230,7 @@ def test_cached_fetch_is_suggested_only_once_the_source_is_local_file(qtbot, mon
     assert d.local_file_edit.text() == ""
     assert d.to_space_weather().local_file_path is None  # open + OK changes nothing
 
-    d.space_weather_source_combo.setCurrentText("local_file")
+    d.space_weather_source_combo.setCurrentText("Your own file")
     assert d.local_file_edit.text() == str(cached)
 
 
@@ -357,7 +368,7 @@ def test_exponential_atmosphere_model_disables_space_weather_controls(dialog):
     dependence at all should visibly grey out the controls that only
     apply to NRLMSISE-00, not leave them looking live but silently unused.
     """
-    dialog.space_weather_source_combo.setCurrentText("local_file")
+    dialog.space_weather_source_combo.setCurrentText("Your own file")
     assert dialog.local_file_edit.isEnabled()
 
     dialog.atmosphere_model_combo.setCurrentIndex(1)  # exponential
