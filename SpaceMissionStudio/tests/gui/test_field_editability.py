@@ -583,7 +583,7 @@ PAGES: dict[str, tuple] = {
           "PointingContributorConfig.kind", "PointingContributorConfig.behaviour",
           "PointingContributorConfig.distribution", "PointingContributorConfig.mean_arcsec",
           "PointingContributorConfig.spread_arcsec", "PointingContributorConfig.group")),
-    "budgets_add": ("budgets", "23", 0, None,
+    "budgets_add": ("budgets", "22", 0, None,
          ("SpacecraftConfig.budgets",)),
     "budgets_add_pointing": ("budgets", "38", 3, _no_pointing_budget,
          ("BudgetsConfig.pointing",)),

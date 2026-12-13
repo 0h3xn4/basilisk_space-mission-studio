@@ -3737,3 +3737,7 @@ that named "Reports ›" now name "Exports ›" (about 20 files, text only).
 | `gui/test_display_units.py` | the omega tooltip and the no-unit label list | the new labels (the Basilisk names in the tooltip) | HF-14 |
 | `gui/test_reports_and_settings.py` | `apply_ui_scale` sets only `QT_SCALE_FACTOR` | it also sets the setting marker | HF-18 |
 | `gui/test_results_widget.py::test_wrapping_angle_breaks_its_line_instead_of_drawing_a_vertical_jump` | (no title check) | adds: the axis title is "True anomaly [°] (0 to 360)" | HF-09 |
+| `gui/test_frame_tags.py::test_spacecraft_editor_vector_inputs_name_their_frame` | finds the attitude and rate rows by labels starting "sigma_BN", "omega_BN_B" | by "Initial attitude", "Initial body rate"; the frame assertions are the same | HF-14: the labels name the quantity; the Basilisk names moved to the tooltips |
+| `gui/test_field_editability.py` case `budgets_add` | proves "Add budgets" on template 23 | on template 22 | UX-18: template 23 now has budgets, so it cannot show adding them |
+| `test_budgets_schema.py::test_a_scenario_without_budgets_saves_as_before` | only template 38 has a budgets section | templates 38 and 23 | UX-18 |
+| `test_budgets_mass_and_findings.py::test_no_template_gives_a_budget_finding_or_an_equipment_list_line` | no template has an "equipment list" mass line | none but template 23, whose equipment list is its budget and adds up to its dry mass (150 kg); the no-finding check is the same for all | UX-18 |

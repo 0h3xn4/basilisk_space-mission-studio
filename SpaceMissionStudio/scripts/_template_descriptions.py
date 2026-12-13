@@ -373,7 +373,7 @@ Try changing:
     "23": """\
 A complete small-satellite mission to copy and edit: the 150 kg microsatellite preset (star tracker, IMU, \
 sun sensor, wheels unloaded by torque rods, solar array, battery) in Sun-safe pointing, with a radio link \
-to Berlin, and its budgets: an equipment list of 14 items with three system modes.
+to Berlin. Its budgets list 14 items of equipment in three system modes.
 
 A Mission Sequence stops at the start and end of the first pass (about 10 and 18 min in), reports both, \
 then coasts on for an hour.

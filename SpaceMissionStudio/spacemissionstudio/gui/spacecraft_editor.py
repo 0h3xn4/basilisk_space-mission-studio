@@ -856,7 +856,7 @@ class SpacecraftEditorDialog(QDialog):
             "spacecraft is tumbling/spinning at the epoch. All zeros means it starts perfectly "
             "at rest relative to inertial space. A nonzero value here is exactly how a "
             "'detumble' scenario is set up: start fast, watch the chosen FSW mode slow it down.\n"
-            "Shown in deg/s, saved in the scenario in rad/s (omega_bn_b_init_rad_s); Basilisk's omega_BN_B."
+            "Shown in °/s, saved in the scenario in rad/s (omega_bn_b_init_rad_s); Basilisk's omega_BN_B."
         )
         for box in (self.omega1, self.omega2, self.omega3):
             box.setToolTip(_omega_tip)

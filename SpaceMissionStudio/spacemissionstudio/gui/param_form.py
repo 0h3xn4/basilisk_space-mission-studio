@@ -198,7 +198,7 @@ class ParamForm(QWidget):
         tooltip = f"{spec.key}: {spec.help_text}"
         if _factor(spec) != 1.0:
             shown = DISPLAY_UNITS[unit][0]
-            tooltip += f"\nShown in {shown}, saved in the scenario in {unit} ({spec.key})."
+            tooltip += f"\nShown in {units.plot_unit(shown)}, saved in the scenario in {unit} ({spec.key})."
             unit = shown
         widget = self._make_widget(spec, unit, option)
         self._set_value(spec, widget, params.get(spec.key, spec.example))

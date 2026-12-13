@@ -3211,7 +3211,7 @@ Levels: *unit* runs without Basilisk or Qt; *integration* runs a Basilisk simula
 
 | Test case | Purpose | Requirements | Level |
 |---|---|---|---|
-| `test_no_template_gives_a_budget_finding_or_an_equipment_list_line` (parametrized) | The templates have no section: no ``budget.*`` finding in their warnings (so the golden texts are unchanged) and no line of kind "equipment list" in their mass budgets. | - | unit |
+| `test_no_template_gives_a_budget_finding_or_an_equipment_list_line` (parametrized) | No template gives a ``budget.*`` finding in its warnings (so the golden texts are unchanged), and none but template 23 has a line of kind "equipment list" in its mass budget. | - | unit |
 | `test_a_section_without_listed_items_changes_no_mass_line` | Items whose mass the 3D model holds add no line: template 32's budget is the same with them as without the section. | - | unit |
 | `test_without_a_model_the_equipment_list_replaces_the_dry_mass_line` | The design note's items by hand: the OBC (1.2 kg, existing, electronics up to 5 kg: 3 %), the camera (3.0 kg, estimated, no column: the row's largest, 55 %) and the harness, whose mass is a placeholder: a line with no ma | - | unit |
 | `test_an_unknown_electronics_mass_takes_the_largest_bracket` | - | - | unit |
