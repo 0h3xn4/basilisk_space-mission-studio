@@ -340,7 +340,7 @@ jobs:
           os._exit(0)  # skip Qt WebEngine's teardown at exit
           '@ | Set-Content -Path smoke_gui.py -Encoding utf8
           & $env:INSTALLED_PYTHON -I smoke_gui.py $version
-          if ($LASTEXITCODE -ne 0) { throw "GUI smoke test failed" }
+          if ($LASTEXITCODE -ne 0) { throw ("GUI smoke test failed, exit code {0} (0x{0:X8})" -f $LASTEXITCODE) }
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         with:
           name: packages-windows
