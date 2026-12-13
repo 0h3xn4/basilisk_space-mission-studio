@@ -3,7 +3,10 @@
 # and install.ps1 had never run). On a change to the scripts or to what
 # they install, each script installs the tool with the qualified Basilisk
 # into a temporary prefix; the installed tool then prints its version,
-# fetches the reference data and validates and runs template 01. The Linux
+# fetches the support data and validates and runs template 01 (which needs
+# no space weather). The space weather download is not run here: NASA's
+# site answers GitHub's shared runner addresses with HTTP 429 at times, and
+# tests/test_spaceweather_unshipped.py covers the fetch. The Linux
 # job also checks that a too-old Python is refused before anything is
 # installed (BLD-04).
 
@@ -78,7 +81,6 @@ jobs:
           sms="$RUNNER_TEMP/sms/spacemissionstudio"
           "$sms" --version
           python scripts/retry_download.py -- "$sms" kernels-status
-          python scripts/retry_download.py -- "$sms" spaceweather-download
           template=spacemissionstudio/scenarios/templates/01_two_body_circular_orbit.json
           "$sms" validate "$template"
           "$sms" run "$template" --out-dir "$RUNNER_TEMP/run01"
@@ -113,8 +115,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "--version failed" }
           python scripts/retry_download.py -- $sms kernels-status
           if ($LASTEXITCODE -ne 0) { throw "kernels-status failed" }
-          python scripts/retry_download.py -- $sms spaceweather-download
-          if ($LASTEXITCODE -ne 0) { throw "spaceweather-download failed" }
           $template = "spacemissionstudio\scenarios\templates\01_two_body_circular_orbit.json"
           & $sms validate $template
           if ($LASTEXITCODE -ne 0) { throw "validate failed" }

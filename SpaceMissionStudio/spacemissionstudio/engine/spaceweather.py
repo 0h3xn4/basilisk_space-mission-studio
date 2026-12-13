@@ -319,8 +319,12 @@ def fetch(dataset: str = "SW-All", cache_dir: Path | None = None, force: bool = 
         )
 
     installed = _install(dest, data, url)
-    if dataset == "SW-All" and not MSFC_BUNDLED_PATH.exists():
-        fetch_msfc(cache_dir, force=force, timeout_s=timeout_s)  # a package without the shipped table (Q-02)
+    if dataset == "SW-All" and not MSFC_BUNDLED_PATH.exists():  # a package without the shipped table (Q-02)
+        try:
+            fetch_msfc(cache_dir, force=force, timeout_s=timeout_s)
+        except SpaceWeatherError as exc:
+            raise SpaceWeatherError(f"{dataset} is installed ({installed}), but the NASA MSFC prediction "
+                                    f"could not be fetched: {exc}. Try again later.") from exc
     return installed
 
 

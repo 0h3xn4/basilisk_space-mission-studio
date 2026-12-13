@@ -133,6 +133,31 @@ def test_the_space_weather_fetch_also_gets_msfc_when_none_is_shipped(no_shipped_
     assert calls == [(tmp_path, True)]
 
 
+
+def test_a_failed_msfc_fetch_says_the_space_weather_file_is_installed(no_shipped_msfc, monkeypatch, tmp_path):
+    """NASA's site can refuse a download (HTTP 429) while CelesTrak's
+    succeeds; the error then says that the space weather file is in place
+    and only the MSFC prediction is missing."""
+
+    class Response:
+        def read(self, n=-1):
+            return b"DATE,BSRN\n"
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def refuse(cache_dir=None, force=False, timeout_s=30.0):
+        raise spaceweather.SpaceWeatherError("could not fetch https://www.nasa.gov/: HTTP Error 429")
+
+    monkeypatch.setattr(spaceweather.network, "open_url", lambda url, purpose, **kwargs: Response())
+    monkeypatch.setattr(spaceweather, "_install", lambda dest, data, url: dest)
+    monkeypatch.setattr(spaceweather, "fetch_msfc", refuse)
+    with pytest.raises(spaceweather.SpaceWeatherError, match=r"SW-All is installed .* MSFC prediction could not be fetched.*429"):
+        spaceweather.fetch("SW-All", cache_dir=tmp_path, force=True)
+
 def test_with_the_shipped_table_the_fetch_leaves_msfc_alone(monkeypatch, tmp_path):
     """A source checkout keeps its table: nothing about MSFC is fetched."""
     calls = []
