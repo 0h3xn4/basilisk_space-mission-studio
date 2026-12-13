@@ -193,8 +193,14 @@ def _space_weather_files(today: date) -> list[ReferenceFile]:
 
     files = []
     record = spaceweather.installed_record()
-    used = spaceweather.real_data_path("bundled")
-    for path, source in ((spaceweather.BUNDLED_DATA_PATH, "bundled with SpaceMissionStudio (CelesTrak SW-All)"),
+    try:
+        used = spaceweather.real_data_path("bundled")
+    except spaceweather.SpaceWeatherError as exc:  # a package that ships none, nothing fetched yet (Q-02)
+        files.append(ReferenceFile("space weather", "SW-All", "missing", spaceweather.CELESTRAK_URLS["SW-All"],
+                                   note=str(exc)))
+        used = None
+    shipped = spaceweather.BUNDLED_DATA_PATH if spaceweather.BUNDLED_DATA_PATH.exists() else None
+    for path, source in ((shipped, "bundled with SpaceMissionStudio (CelesTrak SW-All)"),
                          (Path(record["path"]) if record else None, record["source"] if record else "")):
         if path is None:
             continue
@@ -205,16 +211,22 @@ def _space_weather_files(today: date) -> list[ReferenceFile]:
             continue
         observed = max((d for d, r in data.days.items() if r.kind == "observed"), default=None)
         stale = observed is not None and (today - observed).days > SPACE_WEATHER_STALE_DAYS
-        note = "in use" if Path(path) == Path(used) else "not in use (the other file is newer)"
+        in_use = used is not None and Path(path) == Path(used)
+        note = "in use" if in_use else "not in use (the other file is newer)"
         files.append(ReferenceFile(
-            "space weather", path.name, "out of date" if stale and Path(path) == Path(used) else "ok", source,
+            "space weather", path.name, "out of date" if stale and in_use else "ok", source,
             str(path), path.stat().st_size, (record or {}).get("sha256", "") if path != spaceweather.BUNDLED_DATA_PATH
             else _sha256(path), _mtime_utc(path), f"{data.first_date} to {data.last_date} (observed to {observed})",
             note + (f"; observed data end {observed}" if stale else "")))
-    msfc = spaceweather.MSFC_BUNDLED_PATH
-    files.append(ReferenceFile("solar-activity prediction", msfc.name, "ok" if msfc.exists() else "missing",
-                               "bundled with SpaceMissionStudio (NASA MSFC, December 2026)", str(msfc),
-                               msfc.stat().st_size if msfc.exists() else None, _sha256(msfc), _mtime_utc(msfc),
+    msfc = spaceweather.installed_msfc_path()
+    if msfc is None:
+        files.append(ReferenceFile("solar-activity prediction", "NASA MSFC prediction", "missing",
+                                   spaceweather.MSFC_PAGE_URL, note=f"not installed; {spaceweather.NO_DATA_HINT}"))
+        return files
+    source = ("bundled with SpaceMissionStudio (NASA MSFC, December 2026)" if msfc == spaceweather.MSFC_BUNDLED_PATH
+              else f"NASA MSFC, fetched from {spaceweather.MSFC_PAGE_URL}")
+    files.append(ReferenceFile("solar-activity prediction", msfc.name, "ok", source, str(msfc), msfc.stat().st_size,
+                               _sha256(msfc), _mtime_utc(msfc),
                                note="95th, 50th and 5th percentiles (ESA AD10 Sec. 5.9)"))
     return files
 

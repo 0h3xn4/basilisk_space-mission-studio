@@ -21,7 +21,6 @@
 # of packaging. This has been run for real in this project's development
 # sandbox (no Basilisk build there, but none is needed for this step):
 #
-#     python3 -m pip install build
 #     ./packaging/build_wheel.sh
 #     # -> dist/spacemissionstudio-<version>-py3-none-any.whl
 #     # -> dist/spacemissionstudio-<version>.tar.gz
@@ -59,13 +58,30 @@ cd "$project_dir"
 # hypothetical -- always start from a clean slate here.
 rm -rf "$project_dir/build"
 
-if ! python3 -m pip show build >/dev/null 2>&1; then
-    echo "Installing the PEP 517 'build' frontend (python3 -m pip install build)..."
-    python3 -m pip install --quiet build
+# The build tools come pinned and hash-checked (constraints-build-hashes.txt,
+# audit 2026-12 BLD-06) into a private environment, and the build runs
+# there without isolation: the release is built with exactly these
+# setuptools and build versions, never the newest on PyPI that day. The
+# environment is made with the standard venv module, or with uv where
+# python3 has no pip (a `uv venv`, as CLAUDE.md sets up: audit BLD-07).
+tools_dir="$(mktemp -d)"
+trap 'rm -rf "$tools_dir"' EXIT
+tools_python="$tools_dir/venv/bin/python"
+hashed_tools="$script_dir/constraints-build-hashes.txt"
+if python3 -m pip --version >/dev/null 2>&1 && python3 -m venv "$tools_dir/venv" >/dev/null 2>&1; then
+    "$tools_python" -m pip install --quiet --disable-pip-version-check --require-hashes --only-binary :all: \
+        --no-deps -r "$hashed_tools"
+elif command -v uv >/dev/null 2>&1; then
+    uv venv --quiet -p "$(command -v python3)" "$tools_dir/venv"
+    uv pip install --quiet -p "$tools_python" --require-hashes --only-binary :all: --no-deps -r "$hashed_tools"
+else
+    echo "ERROR: python3 has no pip (or no venv module) and uv is not installed;" >&2
+    echo "       install one of them (for example: sudo apt install python3-venv, or https://docs.astral.sh/uv/)." >&2
+    exit 1
 fi
 
 echo "Building spacemissionstudio wheel + sdist into $dist_dir ..."
-python3 -m build --wheel --sdist --outdir "$dist_dir"
+"$tools_python" -m build --no-isolation --wheel --sdist --outdir "$dist_dir"
 
 echo
 echo "Built:"

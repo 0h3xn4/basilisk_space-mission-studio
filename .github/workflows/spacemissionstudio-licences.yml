@@ -64,8 +64,7 @@ jobs:
           python -m pytest tests/test_licences_tool.py -q -p no:cacheprovider --rootdir=. -c /dev/null
       - name: Build the wheel
         run: |
-          python -m pip install build
-          python -m build --wheel --outdir "$RUNNER_TEMP/dist" .
+          packaging/build_wheel.sh "$RUNNER_TEMP/dist"  # the pinned build tools (BLD-06)
       - name: List the wheel's files and check every licence
         run: |
           python -m zipfile -e "$RUNNER_TEMP"/dist/spacemissionstudio-*.whl "$RUNNER_TEMP/wheelx"

@@ -120,20 +120,42 @@ def test_the_notices_file_must_name_every_component(licences, tmp_path):
     assert "Permission is hereby granted" in notices.read_text()
 
 
-def test_open_redistribution_is_a_warning_and_fails_only_when_strict(licences):
-    """Data whose redistribution right is still open warns; --strict makes it fail."""
+def test_open_redistribution_fails_unless_allowed_or_waived(licences):
+    """Data whose redistribution right is still open stops the gate (owner
+    decision Q-02, audit 2026-12); --allow-open makes it a warning again,
+    and a recorded decision (waived_by) clears it."""
+    props = [{"name": "smstudio:text-source", "value": "docs"},
+             {"name": "smstudio:redistribution-status", "value": "open"}]
     sbom = {"components": [{
         "bom-ref": "dataset@1", "name": "dataset", "version": "1", "licenses": [{"expression": "MIT"}],
-        "properties": [{"name": "smstudio:text-source", "value": "docs"},
-                       {"name": "smstudio:redistribution-status", "value": "open"}],
+        "properties": props,
     }], "properties": []}
-    soft = licences.check(sbom, None, None)
+    assert licences.check(sbom, None, None)[0].startswith("dataset@1: redistribution right still open")
+    soft = licences.check(sbom, None, None, allow_open=True)
     assert soft and soft[0].startswith("WARN")
-    assert licences.check(sbom, None, None, strict=True)[0].startswith("dataset@1: redistribution right still open")
+    props.append({"name": "smstudio:waived-by", "value": "docs/DECISIONS.md D-X"})
+    assert licences.check(sbom, None, None) == []
+
+
+def test_the_files_of_unclear_data_sets_are_found(licences, tmp_path):
+    """``unclear_data_files`` names every file of a data set whose right is
+    open or restricted (components.json), and nothing else: the packages
+    leave exactly these out."""
+    for name in ("python/lib/site-packages/supportData/LocalGravData/GGM03S.txt",
+                 "python/lib/site-packages/supportData/AtmosphereData/EarthGRAMNominal.txt",
+                 "python/lib/site-packages/supportData/AlbedoData/Earth_ALB_2018_CERES_All_5x5.csv",
+                 "python/lib/site-packages/supportData/EphemerisData/de430.bsp",
+                 "python/lib/site-packages/spacemissionstudio/data/spaceweather/SW-All.txt",
+                 "python/lib/site-packages/spacemissionstudio/data/spaceweather/README.md"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("x")
+    unclear = licences.unclear_data_files(tmp_path)
+    assert sorted(Path(f).name for f in unclear) == ["EarthGRAMNominal.txt", "Earth_ALB_2018_CERES_All_5x5.csv",
+                                                "GGM03S.txt", "SW-All.txt"]
 
 
 def test_a_restricted_data_set_fails_until_a_decision_is_recorded(licences):
-    """A provider that forbids redistribution without permission stops the gate, even without --strict."""
+    """A provider that forbids redistribution without permission stops the gate."""
     props = [{"name": "smstudio:text-source", "value": "docs"},
              {"name": "smstudio:redistribution-status", "value": "restricted"}]
     sbom = {"components": [{"bom-ref": "file@1", "name": "file", "version": "1", "licenses": [{"expression": "MIT"}],

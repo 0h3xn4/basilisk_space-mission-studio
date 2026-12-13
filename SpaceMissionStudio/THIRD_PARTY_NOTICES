@@ -10,12 +10,6 @@ packaging/legal/licences.py from the package's contents; do not edit it by hand.
   Source: https://github.com/AVSLab/basilisk
   Licence text: LICENSE inside spacemissionstudio/fsw_export/basilisk_fsw_sources.zip
 
-* CelesTrak space-weather file SW-All.txt 2026-10-25
-  Licence: LicenseRef-CelesTrak-terms
-  Copyright: CelesTrak (Dr. T.S. Kelso); data by NOAA/SWPC and others
-  Source: https://celestrak.org/SpaceData/
-  Redistribution: README of the data folder: CelesTrak asks only that its URL is given
-
 * Inter 4.1
   Licence: OFL-1.1
   Copyright: 2016 The Inter Project Authors (https://github.com/rsms/inter)
@@ -33,11 +27,6 @@ packaging/legal/licences.py from the package's contents; do not edit it by hand.
   Copyright: 2026 Lucide Icons and Contributors; for the icons derived from Feather: 2013-present Cole Bemis
   Source: https://www.npmjs.com/package/lucide-static/v/1.52.0
   Licence text: spacemissionstudio/gui/assets/icons/lucide/LICENSE
-
-* NASA MSFC solar-cycle prediction dec2026f10-prd.txt 2026-12
-  Licence: LicenseRef-NASA-public-work
-  Copyright: NASA Marshall Space Flight Center
-  Source: https://www.nasa.gov/solar-cycle-progression-and-forecast/
 
 * NASA SVS images: Blue Marble (SVS 2915) and Deep Star Maps 2020 (SVS 4851) 2004 and 2020 releases, prepared 2026-11-10
   Licence: LicenseRef-NASA-public-work

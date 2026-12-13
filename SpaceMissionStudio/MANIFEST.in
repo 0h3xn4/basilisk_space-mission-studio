@@ -1,0 +1,5 @@
+# The sdist carries what the wheel carries. Two data files stay out of
+# every package (owner decision Q-02, audit 2026-12): no provider page
+# states that they may be redistributed (docs/legal/DATA_TERMS.md D2, D6).
+exclude spacemissionstudio/data/spaceweather/SW-All.txt
+exclude spacemissionstudio/data/spaceweather/dec2026f10-prd.txt

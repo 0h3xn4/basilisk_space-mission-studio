@@ -58,10 +58,9 @@ jobs:
       - name: The wheel built from this commit (push)
         if: github.event_name == 'push'
         run: |
-          python -m pip install --quiet build
-          if ($LASTEXITCODE -ne 0) { throw "pip install build failed" }
-          python -m build --wheel --outdir packaging\windows\dist
-          if ($LASTEXITCODE -ne 0) { throw "python -m build failed" }
+          # The pinned build tools (constraints-build-hashes.txt, audit 2026-12 BLD-06).
+          powershell -File packaging\build_wheel.ps1 packaging\windows\dist
+          if ($LASTEXITCODE -ne 0) { throw "packaging\build_wheel.ps1 failed" }
           $wheel = Get-ChildItem packaging\windows\dist\spacemissionstudio-*.whl | Select-Object -First 1
           $version = (Select-String -Path packaging\windows\spacemissionstudio.iss -Pattern '#define MyAppVersion "([^"]+)"').Matches[0].Groups[1].Value
           if ($wheel.Name -notlike "spacemissionstudio-$version-*") { throw "$($wheel.Name) is not version $version of the .iss" }

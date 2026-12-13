@@ -85,7 +85,8 @@ class Purpose:
 PURPOSES: dict[str, Purpose] = {p.key: p for p in (
     Purpose("support_data", "Basilisk support data (SPICE kernels, gravity, magnetic field, albedo, atmosphere)",
             ("raw.githubusercontent.com", "naif.jpl.nasa.gov", "lambda.gsfc.nasa.gov", "hanspeterschaub.info")),
-    Purpose("space_weather", "Space weather (CelesTrak)", ("celestrak.org",)),
+    Purpose("space_weather", "Space weather (CelesTrak; NASA MSFC's solar-cycle prediction)",
+            ("celestrak.org", "www.nasa.gov")),
     Purpose("earth_orientation", "Earth orientation files (NAIF)", ("naif.jpl.nasa.gov",)),
     Purpose("small_bodies", "Small-body ephemerides (NAIF)", ("naif.jpl.nasa.gov",)),
     Purpose("itu_p676", "ITU-R P.676 tables (ITU)", ("www.itu.int",)),

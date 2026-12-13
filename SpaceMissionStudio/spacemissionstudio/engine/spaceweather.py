@@ -90,6 +90,7 @@ import csv
 import hashlib
 import json
 import os
+import re
 import tempfile
 import time
 import urllib.error
@@ -140,6 +141,18 @@ BUNDLED_DATA_PATH = Path(__file__).resolve().parent.parent / "data" / "spaceweat
 # 95th/50th/5th percentiles), the source ESA's AD10 guideline
 # (EOP-FM/2024-07-177 v3.0, Sec. 5.9) prescribes for future solar activity.
 MSFC_BUNDLED_PATH = BUNDLED_DATA_PATH.parent / "dec2026f10-prd.txt"
+# The packages (wheel, sdist, .deb, Windows setup) leave the two files
+# above out: no provider page states that they may be redistributed
+# (docs/legal/DATA_TERMS.md D2, D6; owner decision Q-02, audit 2026-12).
+# There, the user fetches them once: :func:`fetch` ("SW-All") gets
+# CelesTrak's file and, when no MSFC table is shipped, MSFC's current one
+# (:func:`fetch_msfc`). A source checkout keeps its copies.
+NO_DATA_HINT = ("fetch the space-weather data once: Home › Fetch or update reference data, the Reference data "
+                "window (Tools › Reference Data...), or `spacemissionstudio spaceweather-download`")
+# NASA's page that links the current issue of MSFC's prediction table.
+MSFC_PAGE_URL = "https://www.nasa.gov/solar-cycle-progression-and-forecast/"
+_MSFC_TABLE_LINK = re.compile(r"https://www\.nasa\.gov/wp-content/uploads/\d{4}/\d{2}/([a-z]{3}\d{4}f10-prd)\.txt")
+_MSFC_DIR = "msfc"  # under the cache folder: the fetched table, one at a time
 MSFC_PERCENTILES = (95.0, 50.0, 5.0)  # [%] the columns MSFC publishes, in file order
 _MSFC_MIN_MONTHS = 132  # [month] one solar cycle: a shorter table is not an MSFC prediction
 _PAD_DAYS = 10  # [day] around a run: MSIS reads the previous days' Ap and F10.7
@@ -305,7 +318,80 @@ def fetch(dataset: str = "SW-All", cache_dir: Path | None = None, force: bool = 
             f"{url} response exceeded {_MAX_DOWNLOAD_BYTES} bytes -- refusing to buffer an unbounded download"
         )
 
-    return _install(dest, data, url)
+    installed = _install(dest, data, url)
+    if dataset == "SW-All" and not MSFC_BUNDLED_PATH.exists():
+        fetch_msfc(cache_dir, force=force, timeout_s=timeout_s)  # a package without the shipped table (Q-02)
+    return installed
+
+
+def _download(url: str, timeout_s: float) -> bytes:
+    try:
+        with network.open_url(url, "space_weather", timeout_s=timeout_s,
+                              headers={"User-Agent": _USER_AGENT}) as response:
+            data = response.read(_MAX_DOWNLOAD_BYTES + 1)
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise SpaceWeatherError(f"could not fetch {url}: {exc}") from exc
+    if len(data) > _MAX_DOWNLOAD_BYTES:
+        raise SpaceWeatherError(f"{url} response exceeded {_MAX_DOWNLOAD_BYTES} bytes")
+    return data
+
+
+def fetch_msfc(cache_dir: Path | None = None, force: bool = False, timeout_s: float = 30.0) -> Path:
+    """Download the current issue of NASA MSFC's solar-cycle prediction
+    (the table its page :data:`MSFC_PAGE_URL` links, for example
+    ``dec2026f10-prd.txt``) into ``<cache>/msfc/`` and return its path.
+
+    For a package that does not ship the table (Q-02). Like :func:`fetch`,
+    only on the user's request; a no-op when a table is already there and
+    ``force`` is False. The table must parse as an MSFC prediction
+    (:func:`load_msfc`), or nothing changes. One table is kept: an older
+    issue is removed once the new one is in place.
+    """
+    folder = (Path(cache_dir) if cache_dir else DEFAULT_CACHE_DIR) / _MSFC_DIR
+    current = cached_msfc_path(cache_dir)
+    if current is not None and not force:
+        return current
+    page = _download(MSFC_PAGE_URL, timeout_s).decode("utf-8", errors="replace")
+    match = _MSFC_TABLE_LINK.search(page)
+    if match is None:
+        raise SpaceWeatherError(f"{MSFC_PAGE_URL} links no MSFC prediction table (*f10-prd.txt); download it "
+                                "yourself and set it as the MSFC prediction of the study (Scenario › Environment)")
+    url, name = match.group(0), match.group(1) + ".txt"
+    data = _download(url, timeout_s)
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        tmp = folder / (name + ".part")
+        tmp.write_bytes(data)
+        try:
+            load_msfc(tmp)
+        except SpaceWeatherError as exc:
+            tmp.unlink()
+            raise SpaceWeatherError(f"{url} is not a usable MSFC prediction table: {exc}") from exc
+        dest = folder / name
+        tmp.replace(dest)
+        (folder / (name + ".manifest.json")).write_text(json.dumps({
+            "source": url, "sha256": hashlib.sha256(data).hexdigest(), "size_bytes": len(data),
+            "installed_utc": datetime.now(UTC).isoformat(timespec="seconds")}, indent=2) + "\n", encoding="utf-8")
+        for older in folder.glob("*f10-prd.txt*"):
+            if older.name not in (name, name + ".manifest.json"):
+                older.unlink()
+    except OSError as exc:
+        raise SpaceWeatherError(f"could not write the MSFC table into {folder}: {exc}") from exc
+    return dest
+
+
+def cached_msfc_path(cache_dir: Path | None = None) -> Path | None:
+    """The MSFC table :func:`fetch_msfc` installed, if there is one (no
+    network)."""
+    folder = (Path(cache_dir) if cache_dir else DEFAULT_CACHE_DIR) / _MSFC_DIR
+    tables = sorted(folder.glob("*f10-prd.txt"), key=lambda path: path.stat().st_mtime) if folder.is_dir() else []
+    return tables[-1] if tables else None
+
+
+def installed_msfc_path(cache_dir: Path | None = None) -> Path | None:
+    """The MSFC table runs use when the study names none: the one shipped
+    with the app, else the fetched one, else None."""
+    return MSFC_BUNDLED_PATH if MSFC_BUNDLED_PATH.exists() else cached_msfc_path(cache_dir)
 
 
 def _manifest_of(path: Path) -> Path:
@@ -643,17 +729,22 @@ def real_data_path(source: str, local_file_path: str | None = None, cache_dir: P
         return Path(local_file_path)
     if source != "bundled":
         raise SpaceWeatherError(f"unknown space_weather.source {source!r}")
-    best, best_last = BUNDLED_DATA_PATH, None
+    best, best_last = None, None
     for candidate in (BUNDLED_DATA_PATH, cached_fetch_path("SW-All", cache_dir)):
-        if candidate is None:
+        if candidate is None or not candidate.exists():
             continue
         try:
             data = load_celestrak(candidate)
         except SpaceWeatherError:
             continue
         last_observed = data.last_observed
-        if last_observed is not None and (best_last is None or last_observed > best_last):
+        if best is None or (last_observed is not None and (best_last is None or last_observed > best_last)):
             best, best_last = candidate, last_observed
+    if best is None:
+        if BUNDLED_DATA_PATH.exists():
+            return BUNDLED_DATA_PATH  # unreadable: loading it says why
+        raise SpaceWeatherError(f"no space-weather data is installed (this package does not ship CelesTrak's "
+                                f"file); {NO_DATA_HINT}")
     return best
 
 
@@ -663,15 +754,17 @@ def data_coverage(source: str, local_file_path: str | None = None, cache_dir: Pa
     None when an MSFC prediction extends it without end (its last 132
     months repeat, AD10 Sec. 5.9)."""
     data = load_celestrak(real_data_path(source, local_file_path, cache_dir))
-    msfc = _msfc_or_none(msfc_file_path)
+    msfc = _msfc_or_none(msfc_file_path, cache_dir)
     return data.first_date, None if msfc is not None else data.last_date
 
 
-def _msfc_or_none(msfc_file_path: str | None) -> MsfcForecast | None:
-    """The MSFC prediction: the user's file, else the shipped one."""
+def _msfc_or_none(msfc_file_path: str | None, cache_dir: Path | None = None) -> MsfcForecast | None:
+    """The MSFC prediction: the user's file, else the shipped one, else the
+    fetched one (:func:`installed_msfc_path`)."""
     if msfc_file_path:
         return load_msfc(msfc_file_path)
-    return load_msfc(MSFC_BUNDLED_PATH) if MSFC_BUNDLED_PATH.exists() else None
+    installed = installed_msfc_path(cache_dir)
+    return load_msfc(installed) if installed is not None else None
 
 
 def _span_days(data: CelestrakData, msfc: MsfcForecast | None, percentile: float, first, last,
@@ -784,7 +877,7 @@ def _resolve_real(source: str, start_utc: datetime, end_utc: datetime, local_fil
         raise SpaceWeatherError(f"forecast_percentile {forecast_percentile!r} must be one of {MSFC_PERCENTILES}")
     path = real_data_path(source, local_file_path, cache_dir)
     data = load_celestrak(path)
-    msfc = _msfc_or_none(msfc_file_path)
+    msfc = _msfc_or_none(msfc_file_path, cache_dir)
     first = (start_utc - timedelta(days=_PAD_DAYS)).date()
     last = (end_utc + timedelta(days=_PAD_DAYS)).date()
     if first < data.first_date or (msfc is None and last > data.last_date):
@@ -796,6 +889,14 @@ def _resolve_real(source: str, start_utc: datetime, end_utc: datetime, local_fil
         raise SpaceWeatherError(f"{msfc.path.name} has {len(msfc.months)} months; space_weather.msfc_repeat_months "
                                 f"asks to repeat its last {repeat_months}")
     days = _span_days(data, msfc, forecast_percentile, first, last, repeat_months)
+    monthly = sorted(day for day, rec in days.items() if rec.kind == "monthly_forecast")
+    if msfc is None and monthly:
+        # A package without the shipped table and none fetched (Q-02): the
+        # days past CelesTrak's forecast would silently come from NOAA's
+        # monthly F10.7 instead of the MSFC prediction ESA AD10 prescribes.
+        raise SpaceWeatherError(f"this run needs solar activity from {monthly[0]} on and no NASA MSFC "
+                                f"prediction is installed; {NO_DATA_HINT}, or set the study's own MSFC "
+                                "prediction (Scenario › Environment)")
     kinds = {rec.kind for day, rec in days.items() if start_utc.date() <= day <= end_utc.date()}
     stamp = f", updated {data.updated}" if data.updated else ""
     if "daily_forecast" in kinds:
