@@ -33,6 +33,7 @@ import multiprocessing
 import queue
 
 _POLL_S = 0.1  # [s] how often the waiting thread checks for a result or a stop
+_EXIT_WAIT_S = 2.0  # [s] how long a child that sent its result has to end by itself before it is ended
 
 
 class InventoryReadError(Exception):
@@ -68,10 +69,13 @@ class InventoryReader:
         self._process = self._context.Process(target=_child, name="spacemissionstudio-reference-data",
                                               args=(result_queue,), daemon=True)
         self._process.start()
+        received = False
         try:
             while not self._stopped:
                 try:
-                    return _result(result_queue.get(timeout=_POLL_S))
+                    item = result_queue.get(timeout=_POLL_S)
+                    received = True
+                    return _result(item)
                 except queue.Empty:
                     if not self._process.is_alive():
                         try:  # the result can arrive just after the child exits
@@ -84,6 +88,8 @@ class InventoryReader:
                             ) from None
             return None
         finally:
+            if received:  # it sent its result: let it end by itself (its exit handlers run; audit CQ-13)
+                self._process.join(_EXIT_WAIT_S)
             if self._process.is_alive():
                 self._process.terminate()  # it only reads files: nothing is left half-written
             self._process.join()

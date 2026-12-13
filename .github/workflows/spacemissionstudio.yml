@@ -329,6 +329,14 @@ jobs:
           python -m pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt -e ".[dev,gui]" pip-audit
       - name: Lint (coding standard C-8)
         run: python -m ruff check spacemissionstudio tests scripts compliance/tools
+      # mypy on schema/ and engine/ (pyproject [tool.mypy]); a new type
+      # error fails, the ones known when the check began are counted in
+      # compliance/type_check_baseline.json (audit CQ-14). Pinned here, as
+      # compliance/tools/type_check.py's MYPY_VERSION says.
+      - name: Static type check against its baseline (CQ-14)
+        run: |
+          python -m pip install mypy==2.4.1
+          python compliance/tools/type_check.py
       # appstreamcli fails on a warning; installed before the tests, so
       # tests/test_metainfo.py also runs it.
       - name: The desktop entry and the AppStream metadata validate
@@ -365,9 +373,9 @@ jobs:
           ET.ElementTree(root).write("test-report.xml", encoding="utf-8", xml_declaration=True)
           print(len(root), "test suites merged")
           PY
-      - name: Metrics and statement coverage >= 90 % (C-7, C-10)
+      - name: Metrics, complexity baseline (C-7) and statement coverage >= 90 % (C-10)
         if: always()
-        run: python compliance/tools/metrics.py --coverage coverage.json --junit test-report.xml --fail-under 90 --fail-under-branch 80
+        run: python compliance/tools/metrics.py --coverage coverage.json --junit test-report.xml --fail-under 90 --fail-under-branch 80 --check-complexity
       # Every package the installers ship (constraints.txt) and every tool CI
       # runs (constraints-dev.txt) against the Python packaging advisory
       # databases; a known vulnerability fails the job (audit R10), except
@@ -477,9 +485,12 @@ jobs:
       # The step changes no test and no result.
       - name: Keep crash evidence of test processes (SRelD K-44)
         run: pwsh scripts/windows_crash_evidence.ps1
+      # Coverage of the modules with Windows-only branches, printed in this
+      # log (audit CQ-13: Linux CI never runs those branches). Only these
+      # modules are measured, so the run is hardly slower.
       - name: Tests, shard ${{ matrix.shard }} of 3
         id: tests
-        run: python -m pytest tests -q -n auto -p no:cacheprovider -o faulthandler_timeout=600 --shard ${{ matrix.shard }}/3 -m "not timing" --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py --junitxml=test-report-${{ matrix.os }}-${{ matrix.shard }}.xml
+        run: python -m pytest tests -q -n auto -p no:cacheprovider -o faulthandler_timeout=600 --shard ${{ matrix.shard }}/3 -m "not timing" --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py --junitxml=test-report-${{ matrix.os }}-${{ matrix.shard }}.xml --cov=spacemissionstudio.temp_folders --cov=spacemissionstudio.network --cov=spacemissionstudio.gui.monte_carlo_process --cov=spacemissionstudio.fil.compilers --cov=spacemissionstudio.sil.transport --cov=spacemissionstudio.fsw_export.capture --cov-branch --cov-report=term-missing
       # The timing tests alone in one process after the parallel suite
       # (marker "timing", audit CQ-07), as on Linux.
       - name: Timing tests alone, shard ${{ matrix.shard }} of 3
