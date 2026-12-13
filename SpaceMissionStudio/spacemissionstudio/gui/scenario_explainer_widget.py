@@ -155,6 +155,29 @@ def _badge_button(text: str, kind: str) -> QPushButton:
     return button
 
 
+# The start values of every new scenario (ScenarioEditorWidget.reset_to_default, SimSettings).
+NEW_SCENARIO_EPOCH_UTC = "2030-01-01T00:00:00"
+TO_CHECK_TITLE = "To check"
+
+
+def defaults_to_check(scenario: Scenario) -> list[str]:
+    """The key values that are still the start values of a new scenario
+    (audit 2026-12 HF-16): they look like inputs, but nobody chose them.
+    The epoch is kept (decided as recommended: no empty epoch); the page
+    lists it instead."""
+    from ..schema.scenario import SimSettings
+
+    found = []
+    if scenario.epoch_utc.strip() == NEW_SCENARIO_EPOCH_UTC:
+        found.append("Epoch: 2030-01-01 00:00 UTC is the start value of every new scenario. Eclipses, the beta "
+                     "angle, space weather and lifetime depend on the date: set the one of your mission "
+                     "(Scenario › Epoch).")
+    if scenario.sim_settings.duration_days == SimSettings().duration_days:
+        found.append(f"Duration: {SimSettings().duration_days:g} day is the start value. Set how long the run "
+                     "must be (Scenario › Environment).")
+    return found
+
+
 class _ExplainWorker(QThread):
     """``explain(scenario)`` off the GUI thread; ``done`` carries the
     request's number and the explanation, or None when it failed (logged)."""
@@ -245,6 +268,21 @@ class ScenarioExplainerWidget(QWidget):
         self._tiles_row = FlowLayout(tiles_box, spacing=8)
         self._content_layout.addWidget(tiles_box)
 
+        # The start values nobody changed (audit 2026-12 HF-16), above the sections.
+        self.to_check: list[str] = []
+        self._to_check_box = QWidget()
+        self._to_check_box.setObjectName("explainSection")
+        to_check_layout = QVBoxLayout(self._to_check_box)
+        to_check_layout.setContentsMargins(0, 0, 0, SPACE["sm"])
+        to_check_layout.setSpacing(4)
+        to_check_layout.addWidget(set_role(QLabel(TO_CHECK_TITLE), role="heading"))
+        self._to_check_label = QLabel()
+        self._to_check_label.setWordWrap(True)
+        set_role(self._to_check_label, tone="caution")
+        to_check_layout.addWidget(self._to_check_label)
+        self._to_check_box.setVisible(False)
+        self._content_layout.addWidget(self._to_check_box)
+
         self._sections_layout = QVBoxLayout()
         self._sections_layout.setSpacing(10)
         self._content_layout.addLayout(self._sections_layout)
@@ -291,6 +329,7 @@ class ScenarioExplainerWidget(QWidget):
 
     def set_scenario(self, scenario: Scenario | None) -> None:
         self.warning_count = 0  # pre-run warnings shown (see engine.scenario_checks)
+        self._show_to_check(scenario)
         if scenario is None:
             self.model_buttons = []
             self.tiles, self.tile_frames, self.tile_traces = [], [], {}
@@ -352,8 +391,14 @@ class ScenarioExplainerWidget(QWidget):
         if explanation is None:
             self.set_scenario(None)
         else:
+            self._show_to_check(self._requested)
             self._show_explanation(*explanation)
         self.explained.emit()
+
+    def _show_to_check(self, scenario: Scenario | None) -> None:
+        self.to_check = defaults_to_check(scenario) if scenario is not None else []
+        self._to_check_label.setText("\n".join(f"• {line}" for line in self.to_check))
+        self._to_check_box.setVisible(bool(self.to_check))
 
     def _on_worker_finished(self) -> None:
         self._worker = None

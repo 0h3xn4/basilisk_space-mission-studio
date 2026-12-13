@@ -17,7 +17,7 @@
 #
 
 
-"""Reports › Exports and the M8 settings (UI overhaul M8): every export in
+"""Exports › All exports and the M8 settings (UI overhaul M8): every export in
 one table with the time this machine last wrote it, a row opening the view
 that makes it; the UI scale for the next start and reduce motion for the
 toasts."""

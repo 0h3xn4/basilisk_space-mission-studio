@@ -25,9 +25,9 @@ chosen, on one page instead of menus and dialogs.
 - SIL: the spacecraft whose flight software runs, and the run's options
   (the SIL dialog's form, embedded).
 
-:class:`RunModeControl` is the mode as a segmented control (the Run
-area's header). The main window owns the run; this page only holds the
-choices it reads.
+The mode is chosen beside the top bar's Run, the one place to choose it
+(audit 2026-12 UX-12); the page names it. The main window owns the run;
+this page only holds the choices it reads.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ from pathlib import Path
 from collections.abc import Callable
 
 from PySide6.QtCore import QSettings, Signal
-from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QFileDialog, QFormLayout, QFrame, QHBoxLayout, QLabel,
+from PySide6.QtWidgets import (QCheckBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
                                QLineEdit, QPushButton, QScrollArea, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
 from ..engine.live_view import PACING
@@ -45,42 +45,12 @@ from .shell import INSET_INSIDE
 from .theme import CONTENT_MAX_WIDTH_PX, PAGE_INSET, set_role
 from .widgets import ComboBox, finish_form, set_off_reason
 
-MODES = (("single", "Single"), ("monte_carlo", "Monte Carlo"), ("sil", "SIL"))
 _LIVE_VIEW_KEY = "run/live_3d"  # QSettings: Show in 3D View while running
 _LIVE_PACING_KEY = "run/live_3d_pacing"  # QSettings: its pace, simulated seconds per real second (0: as fast as possible)
 
 
 def _settings() -> QSettings:
     return QSettings(str(Path.home() / ".spacemissionstudio" / "settings.ini"), QSettings.Format.IniFormat)
-
-
-class RunModeControl(QFrame):
-    """Single · Monte Carlo · SIL, a segmented control (as the orbit type's,
-    U-14). ``chosen`` carries the mode clicked."""
-
-    chosen = Signal(str)
-
-    def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self.setObjectName("segmentedControl")
-        row = QHBoxLayout(self)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(0)
-        self.group = QButtonGroup(self)
-        self.buttons = {}
-        for mode, label in MODES:
-            button = QPushButton(label)
-            button.setObjectName("segmentButton")
-            button.setCheckable(True)
-            button.setProperty("runMode", mode)
-            self.group.addButton(button)
-            self.buttons[mode] = button
-            row.addWidget(button)
-        self.buttons["single"].setChecked(True)
-        self.group.buttonClicked.connect(lambda button: self.chosen.emit(button.property("runMode")))
-
-    def set_mode(self, mode: str) -> None:
-        self.buttons[mode].setChecked(True)
 
 
 def _section(title: str, layout: QVBoxLayout) -> None:
@@ -240,7 +210,7 @@ class RunPage(QWidget):
         row.addRow(self.sil_label, self.sil_combo)
         layout.addWidget(self.sil_row)
         self.sil_row.setVisible(False)  # until set_sil_spacecraft gives it names
-        self.sil_none_label = set_role(QLabel("No spacecraft's flight software can be exported: Reports › Flight "
+        self.sil_none_label = set_role(QLabel("No spacecraft's flight software can be exported: Exports › Flight "
                                               "Software says why."), tone="secondary")
         self.sil_none_label.setWordWrap(True)
         layout.addWidget(self.sil_none_label)
@@ -254,18 +224,20 @@ class RunPage(QWidget):
         """Show the "Monte Carlo is off" note with Enable while it is off."""
         self.monte_carlo_off.setVisible(not enabled)
 
-    def show_mode(self, mode: str) -> None:
+    def show_mode(self, mode: str, label: str = "") -> None:
+        """Show the options of ``mode``; ``label`` is its name as the top bar's mode button says it."""
         # The stack is as tall as the page shown, not its tallest page.
         for name, page in self.pages.items():
             policy = QSizePolicy.Policy.Preferred if name == mode else QSizePolicy.Policy.Ignored
             page.setSizePolicy(policy, policy)
         self.stack.setCurrentWidget(self.pages[mode])
         self.stack.adjustSize()
-        self.mode_label.setText({
+        doing = {
             "single": "Run builds the scenario in Basilisk and runs it once.",
             "monte_carlo": "Run runs the scenario's Monte Carlo batch.",
             "sil": "Run runs the scenario with a spacecraft's flight software as a program in the loop.",
-        }[mode])
+        }[mode]
+        self.mode_label.setText(f"Mode: {label}, chosen beside Run in the top bar. {doing}" if label else doing)
 
     # -- Monte Carlo ----------------------------------------------------------------------------
     def archive_dir(self) -> str:

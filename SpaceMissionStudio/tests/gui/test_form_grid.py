@@ -383,14 +383,14 @@ def _silent_disabled(page):
                                   "28_octagonal_bus_3d_model.json"], ids=["07", "30", "28"])
 def test_every_disabled_input_on_the_main_pages_says_why(window, qtbot, name):
     """Every disabled input on the Scenario tree's pages and the tabs of the
-    Run and Reports areas has a tooltip: why it is off and what turns it on
+    Run and Exports areas has a tooltip: why it is off and what turns it on
     (Pace, Degree/order, Gravity from the shape model, Dry mass and the
     re-entry Estimate had none)."""
     _open(window, qtbot, name)
     problems = [f"Scenario › {path}: {what}" for path, page in _tree_pages(window, qtbot)
                 for what in _silent_disabled(page)]
     problems += [f"{area}: {what}" for area, page in _area_pages(window, qtbot)
-                 if area.startswith(("Run", "Reports")) for what in _silent_disabled(page)]
+                 if area.startswith(("Run", "Exports")) for what in _silent_disabled(page)]
     assert problems == [], "\n".join(problems)
 
 

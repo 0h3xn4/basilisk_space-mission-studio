@@ -1371,6 +1371,7 @@ def build_23_starter_complete_small_satellite() -> Scenario:
                                    spacecraft.power.panel_normal_b, drag_coeff=OPERATIONS_DRAG_COEFF)
     spacecraft.rf_link = RFLinkConfig(tx_power_w=5.0, frequency_hz=2.2e9, data_rate_bps=5.0e6,  # [W], [Hz], [bit/s]
                                       tx_antenna_gain_dbi=6.0, required_ebno_db=10.0)  # [dBi], [dB]
+    spacecraft.budgets = _t23_budgets()  # audit 2026-12 UX-18: the "complete" starter had an empty Budgets area
     return Scenario(
         name="23 - Starter: complete small-satellite mission",
         description=DESCRIPTIONS["23"],
@@ -1392,6 +1393,69 @@ def build_23_starter_complete_small_satellite() -> Scenario:
             Command(kind="report", label="Pass end", params={"series": []}),
             Command(kind="propagate", label="Coast on", params={"duration_days": 0.04}),  # [day] about an hour
         ],
+    )
+
+
+# Template 23's equipment list: the microsatellite preset's hardware and a payload allocation, 150 kg in all
+# (its dry mass). name: (subsystem, S-120 column, maturity, mass [kg], ((power mode, average [W], peak [W] or
+# None, duty), ...)). Synthetic example values, like template 38's.
+_T23_EQUIPMENT = {
+    "structure": ("structure", "structure", "layout", 45.0, ()),
+    "solar array": ("power", "solar_array", "pre_release", 10.0, ()),
+    "battery": ("power", "battery", "existing", 8.0, ()),
+    "PCDU": ("power", "electronics", "released", 4.0, (("on", 8.0, 10.0, 1.0),)),
+    "OBC": ("OBC", "electronics", "existing", 2.0, (("on", 6.0, 8.0, 1.0),)),
+    "star tracker": ("ADCS", "electronics", "existing", 1.2, (("on", 3.0, 4.0, 1.0),)),
+    "IMU": ("ADCS", "electronics", "existing", 0.8, (("on", 2.0, None, 1.0),)),
+    "sun sensor": ("ADCS", "electronics", "existing", 0.3, (("on", 0.2, None, 1.0),)),
+    "reaction wheels": ("ADCS", "mechanisms", "existing", 6.0, (("idle", 8.0, 10.0, 1.0),
+                                                                ("slewing", 20.0, 40.0, 1.0))),
+    "torque rods": ("ADCS", "mechanisms", "existing", 1.5, (("on", 3.0, 5.0, 0.5),)),
+    "S-band transceiver": ("comms", "electronics", "released", 1.5, (("receive", 4.0, 5.0, 1.0),
+                                                                     ("transmit", 20.0, 24.0, 1.0))),
+    "harness": ("harness", "wire_harness", "estimated", 9.0, ()),
+    "thermal hardware": ("thermal", "thermal", "layout", 4.7, ()),
+    "payload allocation": ("payload", "instrumentation", "estimated", 56.0, (("off", 0.0, None, 1.0),
+                                                                             ("on", 25.0, 30.0, 1.0))),
+}
+# mode: (duty cycle, {item: power mode}); the duty cycles add up to 1.
+_T23_ALWAYS_ON = {"PCDU": "on", "OBC": "on", "star tracker": "on", "IMU": "on", "sun sensor": "on",
+                  "torque rods": "on"}
+_T23_MODES = {
+    "safe": (0.1, {**_T23_ALWAYS_ON, "reaction wheels": "idle", "S-band transceiver": "receive",
+                   "payload allocation": "off"}),
+    "nominal": (0.8, {**_T23_ALWAYS_ON, "reaction wheels": "idle", "S-band transceiver": "receive",
+                      "payload allocation": "on"}),
+    "downlink": (0.1, {**_T23_ALWAYS_ON, "reaction wheels": "slewing", "S-band transceiver": "transmit",
+                       "payload allocation": "off"}),
+}
+
+
+def _t23_budgets():
+    """Template 23's budgets section: the equipment list of the microsatellite
+    preset with three system modes and a power budget, each number with its
+    source (audit 2026-12 UX-18)."""
+    from spacemissionstudio.schema.budgets import (BudgetBusConfig, BudgetEquipmentConfig, BudgetModeConfig,
+                                                   BudgetPowerModeConfig, BudgetsConfig, PowerMarginConfig,
+                                                   SourcedValue)
+
+    def sourced(value):
+        return SourcedValue(value, _T38_SOURCE)
+
+    equipment = [BudgetEquipmentConfig(
+        name=name, subsystem=subsystem, mass_column=column, bus="platform" if modes else "", maturity=maturity,
+        mass_kg=sourced(mass),
+        power_modes=[BudgetPowerModeConfig(mode, sourced(average), None if peak is None else sourced(peak), duty)
+                     for mode, average, peak, duty in modes])
+        for name, (subsystem, column, maturity, mass, modes) in _T23_EQUIPMENT.items()]
+    return BudgetsConfig(
+        buses=[BudgetBusConfig("platform", sourced(0.92))],  # [-] converter efficiency
+        distribution_loss=sourced(0.02),  # [-]
+        power_margins=[PowerMarginConfig(maturity, sourced(percent))
+                       for maturity, percent in _T38_POWER_MARGINS.items()],
+        system_power_margin_percent=sourced(12.0),  # [%]
+        equipment=equipment,
+        modes=[BudgetModeConfig(name, duty, dict(units)) for name, (duty, units) in _T23_MODES.items()],
     )
 
 

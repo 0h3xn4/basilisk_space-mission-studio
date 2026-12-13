@@ -46,6 +46,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..schema.scenario import GroundStationConfig, ScenarioValidationError
+from .display_units import M_TO_KM, file_value, set_file_value
 from .field_paths import tag
 from .field_text import field_title, labelled
 from .feedback import (ProblemBanner, bring_into_view, clear_field_error, clear_invalid, clear_on_edit,
@@ -98,9 +99,12 @@ class GroundStationEditorDialog(QDialog):
         self.lon_deg = _spin(-180.0, 180.0, decimals=6, step=1.0, value=config.longitude_deg if config else 0.0)
         self.lon_deg.setToolTip("Longitude, east positive from the prime meridian of the body-fixed frame.")
         form.addRow("Longitude [deg] (WGS-84, east positive)", self.lon_deg)
-        self.alt_m = _spin(-500.0, 9000.0, decimals=1, step=10.0, value=config.altitude_m if config else _DEFAULTS["altitude_m"])
-        self.alt_m.setToolTip("Height above the WGS-84 ellipsoid (not above sea level: they differ by up to ~100 m).")
-        form.addRow("Height [m] (above the WGS-84 ellipsoid)", self.alt_m)
+        # In km, as every altitude of the app; the file keeps altitude_m in m (audit 2026-12 HF-14).
+        self.alt_km = _spin(-0.5, 9.0, decimals=3, step=0.01)
+        set_file_value(self.alt_km, config.altitude_m if config else _DEFAULTS["altitude_m"], M_TO_KM)
+        self.alt_km.setToolTip("Height above the WGS-84 ellipsoid (not above sea level: they differ by up to "
+                               "~100 m). Shown in km, saved in the scenario in m (altitude_m).")
+        form.addRow("Height [km] (above the WGS-84 ellipsoid)", self.alt_km)
         self.min_elev_deg = _spin(0.0, 89.9, decimals=2, step=1.0,
                                    value=config.min_elevation_deg if config else _DEFAULTS["min_elevation_deg"])
         self.min_elev_deg.setToolTip(
@@ -184,7 +188,7 @@ class GroundStationEditorDialog(QDialog):
             name=self.name_edit.text().strip(),
             latitude_deg=self.lat_deg.value(),
             longitude_deg=self.lon_deg.value(),
-            altitude_m=self.alt_m.value(),
+            altitude_m=file_value(self.alt_km),
             min_elevation_deg=self.min_elev_deg.value(),
             rx_antenna_gain_dbi=self.rx_antenna_gain_dbi.value(),
             system_noise_temp_k=self.system_noise_temp_k.value(),
@@ -195,7 +199,7 @@ class GroundStationEditorDialog(QDialog):
 
     # Where a ground station field's widget is (docs/ux-audit.md U-12).
     _FIELD_WIDGETS = {"name": "name_edit", "latitude_deg": "lat_deg", "longitude_deg": "lon_deg",
-                      "altitude_m": "alt_m", "min_elevation_deg": "min_elev_deg",
+                      "altitude_m": "alt_km", "min_elevation_deg": "min_elev_deg",
                       "rx_antenna_gain_dbi": "rx_antenna_gain_dbi", "system_noise_temp_k": "system_noise_temp_k"}
 
     def field_widget(self, path: str):

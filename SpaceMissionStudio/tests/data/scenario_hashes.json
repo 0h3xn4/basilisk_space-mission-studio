@@ -84,12 +84,12 @@
   "scenario_sha256": "cf8efd8bd6514673ed12f259bee079729d83f0215fee863a264fd5cdf790dcdf"
  },
  "22_starter_first_leo_satellite": {
-  "saved_text_sha256": "75e1ee75fc6577f914c99f6604fa0d9fa03fbe139499163fe1b80fed1f9e794e",
-  "scenario_sha256": "1814cd8346053fd76b4635985980516978bdff7b716a15c0c4b0fadcbf13b14a"
+  "saved_text_sha256": "f3bd9ca2177217ebb215e0c5d0cdb2468aaa9645cad63834817c59cadd899779",
+  "scenario_sha256": "54a442f67118620568f5e8285248f70792d0624fba0707e383951f3a53788850"
  },
  "23_starter_complete_small_satellite": {
-  "saved_text_sha256": "1a204cea93652e2c646dfde91be3ae8192246bcc8d5aaedb0ded6e1065dedfe7",
-  "scenario_sha256": "ae1ead8a61e2566adaa456e376a8bfcc3d5e1ce313301a6cd48b298a2da0528e"
+  "saved_text_sha256": "9a00b8981b5c8a933c019572639bee7978a0da5d62998200fd80ed631ff8a6ad",
+  "scenario_sha256": "5dbf41bfbc6c9ae06f44079e3c963de88e5f47aa1cc2ad269466736fe37915b6"
  },
  "24_formation_mean_element_control": {
   "saved_text_sha256": "c8f77968bbe59c5b30030c8176185dc79196c5d6ff1978decd15935abbe4356f",

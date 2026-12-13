@@ -33,6 +33,7 @@ from dataclasses import dataclass
 from collections.abc import Callable
 
 from ..schema import operations as schema
+from .display_units import M_TO_KM
 from .operations_inputs import Spec
 
 _DAY_S = 86400.0  # [s] the longest activity, setup or teardown
@@ -108,8 +109,9 @@ TARGET = (
          high=90.0, decimals=4, when=_is("kind", "point"), clear=None),
     Spec("longitude_deg", "Longitude [deg] (east)", "number", "Longitude, east positive.", low=-180.0, high=360.0,
          decimals=4, when=_is("kind", "point"), clear=None),
-    Spec("altitude_m", "Altitude [m] (above the ellipsoid)", "number", "Height above the WGS-84 ellipsoid.",
-         low=-500.0, high=9000.0, decimals=1, step=10.0),
+    # In km, as every altitude of the app; the file keeps altitude_m (audit 2026-12 HF-14).
+    Spec("altitude_m", "Altitude [km] (above the ellipsoid)", "number", "Height above the WGS-84 ellipsoid. Shown in "
+         "km, saved in the scenario in m (altitude_m).", low=-0.5, high=9.0, decimals=3, step=0.01, scale=M_TO_KM),
     Spec("vertices_deg", "Outline", "pairs", "The polygon's corners, at least three, one per line. It must not "
          "cross the antimeridian.", when=_is("kind", "polygon"), clear=None, empty=None,
          hint="One corner per line: latitude, longitude in degrees"),

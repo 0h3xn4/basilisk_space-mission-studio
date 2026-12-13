@@ -368,7 +368,408 @@
       "navigation_error": null,
       "fuel_tank": null,
       "propellant_budget": null,
-      "model": null
+      "model": null,
+      "budgets": {
+        "version": 3,
+        "buses": [
+          {
+            "name": "platform",
+            "converter_efficiency": {
+              "value": 0.92,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            }
+          }
+        ],
+        "distribution_loss": {
+          "value": 0.02,
+          "source": "Synthetic example value; not from a data sheet or a standard."
+        },
+        "power_margins": [
+          {
+            "maturity": "estimated",
+            "percent": {
+              "value": 25.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            }
+          },
+          {
+            "maturity": "layout",
+            "percent": {
+              "value": 20.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            }
+          },
+          {
+            "maturity": "pre_release",
+            "percent": {
+              "value": 15.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            }
+          },
+          {
+            "maturity": "released",
+            "percent": {
+              "value": 8.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            }
+          },
+          {
+            "maturity": "existing",
+            "percent": {
+              "value": 4.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            }
+          },
+          {
+            "maturity": "measured",
+            "percent": {
+              "value": 2.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            }
+          }
+        ],
+        "system_power_margin_percent": {
+          "value": 12.0,
+          "source": "Synthetic example value; not from a data sheet or a standard."
+        },
+        "equipment": [
+          {
+            "name": "structure",
+            "subsystem": "structure",
+            "mass_column": "structure",
+            "maturity": "layout",
+            "mass_kg": {
+              "value": 45.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            }
+          },
+          {
+            "name": "solar array",
+            "subsystem": "power",
+            "mass_column": "solar_array",
+            "maturity": "pre_release",
+            "mass_kg": {
+              "value": 10.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            }
+          },
+          {
+            "name": "battery",
+            "subsystem": "power",
+            "mass_column": "battery",
+            "maturity": "existing",
+            "mass_kg": {
+              "value": 8.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            }
+          },
+          {
+            "name": "PCDU",
+            "subsystem": "power",
+            "mass_column": "electronics",
+            "bus": "platform",
+            "maturity": "released",
+            "mass_kg": {
+              "value": 4.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "power_modes": [
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 8.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 10.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "OBC",
+            "subsystem": "OBC",
+            "mass_column": "electronics",
+            "bus": "platform",
+            "maturity": "existing",
+            "mass_kg": {
+              "value": 2.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "power_modes": [
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 6.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 8.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "star tracker",
+            "subsystem": "ADCS",
+            "mass_column": "electronics",
+            "bus": "platform",
+            "maturity": "existing",
+            "mass_kg": {
+              "value": 1.2,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "power_modes": [
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 3.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 4.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "IMU",
+            "subsystem": "ADCS",
+            "mass_column": "electronics",
+            "bus": "platform",
+            "maturity": "existing",
+            "mass_kg": {
+              "value": 0.8,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "power_modes": [
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 2.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "sun sensor",
+            "subsystem": "ADCS",
+            "mass_column": "electronics",
+            "bus": "platform",
+            "maturity": "existing",
+            "mass_kg": {
+              "value": 0.3,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "power_modes": [
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 0.2,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "reaction wheels",
+            "subsystem": "ADCS",
+            "mass_column": "mechanisms",
+            "bus": "platform",
+            "maturity": "existing",
+            "mass_kg": {
+              "value": 6.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "power_modes": [
+              {
+                "name": "idle",
+                "average_w": {
+                  "value": 8.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 10.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              },
+              {
+                "name": "slewing",
+                "average_w": {
+                  "value": 20.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 40.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "torque rods",
+            "subsystem": "ADCS",
+            "mass_column": "mechanisms",
+            "bus": "platform",
+            "maturity": "existing",
+            "mass_kg": {
+              "value": 1.5,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "power_modes": [
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 3.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 5.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "duty_cycle": 0.5
+              }
+            ]
+          },
+          {
+            "name": "S-band transceiver",
+            "subsystem": "comms",
+            "mass_column": "electronics",
+            "bus": "platform",
+            "maturity": "released",
+            "mass_kg": {
+              "value": 1.5,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "power_modes": [
+              {
+                "name": "receive",
+                "average_w": {
+                  "value": 4.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 5.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              },
+              {
+                "name": "transmit",
+                "average_w": {
+                  "value": 20.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 24.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "harness",
+            "subsystem": "harness",
+            "mass_column": "wire_harness",
+            "maturity": "estimated",
+            "mass_kg": {
+              "value": 9.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            }
+          },
+          {
+            "name": "thermal hardware",
+            "subsystem": "thermal",
+            "mass_column": "thermal",
+            "maturity": "layout",
+            "mass_kg": {
+              "value": 4.7,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            }
+          },
+          {
+            "name": "payload allocation",
+            "subsystem": "payload",
+            "mass_column": "instrumentation",
+            "bus": "platform",
+            "maturity": "estimated",
+            "mass_kg": {
+              "value": 56.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "power_modes": [
+              {
+                "name": "off",
+                "average_w": {
+                  "value": 0.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              },
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 25.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 30.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          }
+        ],
+        "modes": [
+          {
+            "name": "safe",
+            "duty_cycle": 0.1,
+            "units": {
+              "PCDU": "on",
+              "OBC": "on",
+              "star tracker": "on",
+              "IMU": "on",
+              "sun sensor": "on",
+              "torque rods": "on",
+              "reaction wheels": "idle",
+              "S-band transceiver": "receive",
+              "payload allocation": "off"
+            }
+          },
+          {
+            "name": "nominal",
+            "duty_cycle": 0.8,
+            "units": {
+              "PCDU": "on",
+              "OBC": "on",
+              "star tracker": "on",
+              "IMU": "on",
+              "sun sensor": "on",
+              "torque rods": "on",
+              "reaction wheels": "idle",
+              "S-band transceiver": "receive",
+              "payload allocation": "on"
+            }
+          },
+          {
+            "name": "downlink",
+            "duty_cycle": 0.1,
+            "units": {
+              "PCDU": "on",
+              "OBC": "on",
+              "star tracker": "on",
+              "IMU": "on",
+              "sun sensor": "on",
+              "torque rods": "on",
+              "reaction wheels": "slewing",
+              "S-band transceiver": "transmit",
+              "payload allocation": "off"
+            }
+          }
+        ]
+      }
     }
   ],
   "ground_stations": [
@@ -453,6 +854,6 @@
     }
   ],
   "fsw_exports": [],
-  "description": "A complete small-satellite mission to copy and edit: the 150 kg microsatellite preset (star tracker, IMU, sun sensor, wheels unloaded by torque rods, solar array, battery) in Sun-safe pointing, with a radio link to Berlin.\n\nA Mission Sequence stops at the start and end of the first pass (about 10 and 18 min in), reports both, then coasts on for an hour.\n\nWhat to look at:\n- Results > Output: the two reports.\n- berlin-gs.access_to_smallsat-1.link_margin_db: 11 dB at the 10 deg edge of the pass, 21 dB at its peak.\n- smallsat-1.rw_speeds: up to ~300 RPM while turning to the Sun, then the torque rods bring them back near zero.\n- smallsat-1.battery_charge: full in sunlight, about 35 Wh used in the 35 min eclipse.\n\nTry changing:\n- Pointing mode locationPointing at berlin-gs, to aim at the station.\n- The transmitter power or data rate (Power/propulsion tab).\n- Add a station-keeping thruster (template 18 shows how).",
+  "description": "A complete small-satellite mission to copy and edit: the 150 kg microsatellite preset (star tracker, IMU, sun sensor, wheels unloaded by torque rods, solar array, battery) in Sun-safe pointing, with a radio link to Berlin, and its budgets: an equipment list of 14 items with three system modes.\n\nA Mission Sequence stops at the start and end of the first pass (about 10 and 18 min in), reports both, then coasts on for an hour.\n\nWhat to look at:\n- Results > Output: the two reports.\n- berlin-gs.access_to_smallsat-1.link_margin_db: 11 dB at the 10 deg edge of the pass, 21 dB at its peak.\n- smallsat-1.rw_speeds: up to ~300 RPM while turning to the Sun, then the torque rods bring them back near zero.\n- smallsat-1.battery_charge: full in sunlight, about 35 Wh used in the 35 min eclipse.\n- Budgets: the mass and power budgets of the equipment list (synthetic example values, each with its source; template 38 shows the budgets in full).\n\nTry changing:\n- Pointing mode locationPointing at berlin-gs, to aim at the station.\n- The transmitter power or data rate (Power/propulsion tab).\n- Add a station-keeping thruster (template 18 shows how).",
   "schema_version": 10
 }

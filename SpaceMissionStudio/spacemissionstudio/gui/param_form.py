@@ -63,6 +63,7 @@ from PySide6.QtWidgets import (
 from .field_paths import scope, tag
 from .theme import set_role
 from . import units
+from .display_units import RAD_TO_DEG, file_value, set_file_value
 from .widgets import VECTOR_FIELD_MAX_WIDTH_PX, ComboBox, PreciseDoubleSpinBox, style_number
 
 
@@ -82,6 +83,19 @@ def short_label(spec) -> tuple[str, str]:
         first = first[:first.rfind("[")]
     text = getattr(spec, "label", "") or first.split(",")[0].strip().rstrip(":") or spec.key
     return text[:1].upper() + text[1:], ("" if unit in ("-", "") else unit)
+
+
+# A rate is shown in deg/s, as everywhere else in the app; the file keeps
+# rad/s (audit 2026-12 HF-14). {file unit: (shown unit, factor)}.
+DISPLAY_UNITS = {"rad/s": ("deg/s", RAD_TO_DEG)}
+
+
+def _factor(spec) -> float:
+    """The factor from the file's value to the value a number box shows."""
+    if isinstance(spec.example, (bool, str)) or (isinstance(spec.example, int) and not is_vector(spec)):
+        return 1.0
+    _text, unit = short_label(spec)
+    return DISPLAY_UNITS.get(unit, (unit, 1.0))[1]
 
 
 def choices(spec) -> list[str]:
@@ -182,6 +196,10 @@ class ParamForm(QWidget):
     def _add_row(self, spec, params: dict, option) -> None:
         text, unit = short_label(spec)
         tooltip = f"{spec.key}: {spec.help_text}"
+        if _factor(spec) != 1.0:
+            shown = DISPLAY_UNITS[unit][0]
+            tooltip += f"\nShown in {shown}, saved in the scenario in {unit} ({spec.key})."
+            unit = shown
         widget = self._make_widget(spec, unit, option)
         self._set_value(spec, widget, params.get(spec.key, spec.example))
         widget.setToolTip(tooltip)
@@ -254,6 +272,14 @@ class ParamForm(QWidget):
         return box
 
     def _set_value(self, spec, widget, value) -> None:
+        factor = _factor(spec)
+        if factor != 1.0 and is_vector(spec):
+            for box, component in zip(self.vector_boxes[spec.key], value):
+                set_file_value(box, float(component), factor)
+            return
+        if factor != 1.0:
+            set_file_value(widget, float(value), factor)
+            return
         if isinstance(spec.example, bool):
             widget.setChecked(bool(value))
         elif isinstance(spec.example, str):
@@ -274,11 +300,12 @@ class ParamForm(QWidget):
             return widget.isChecked()
         if isinstance(spec.example, str):
             return widget.currentText().strip()
+        factor = _factor(spec)
         if is_vector(spec):
-            return [box.value() for box in vector_boxes[spec.key]]
+            return [file_value(box, factor) for box in vector_boxes[spec.key]]
         if isinstance(spec.example, int):
             return int(round(widget.value()))
-        return widget.value()
+        return file_value(widget, factor)
 
     # -- access --------------------------------------------------------
     def include_box(self, key: str) -> QCheckBox | None:

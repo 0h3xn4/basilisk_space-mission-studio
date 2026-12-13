@@ -55,6 +55,7 @@ from PySide6.QtWidgets import (QCheckBox, QFormLayout, QHBoxLayout, QLabel, QLin
 from . import units
 from .field_paths import tag
 from .theme import FIELD_WIDTH, ROW_HEIGHT, SPACE, set_role
+from .display_units import file_value, set_file_value
 from .widgets import (ComboBox, PreciseDoubleSpinBox, RowHeightDelegate, SpinBox, exact_number_text, finish_form,
                       set_off_reason)
 
@@ -99,6 +100,7 @@ class Spec:
     empty: object = dataclasses.field(default_factory=list)  # what an empty "pairs" or "windows" field holds
     suffix: str = ""  # a unit units.py does not know ("µm"), shown as the box's suffix
     hint: str = ""  # a "pairs" or "windows" field's placeholder: how to write an entry
+    scale: float = 1.0  # a "number" box shows the record's value times this (display_units, audit 2026-12 HF-14)
 
 
 # -- reading and writing a record by its key -------------------------------------------------------------------------
@@ -309,7 +311,10 @@ class _Numbers(_Input):
         values = [value] if len(self.boxes) == 1 else (list(value) if isinstance(value, (list, tuple)) else [])
         for index, box in enumerate(self.boxes):
             if index < len(values) and isinstance(values[index], (int, float)) and math.isfinite(values[index]):
-                box.setValue(int(values[index]) if self.spec.kind == "int" else values[index])
+                if self.spec.scale != 1.0:
+                    set_file_value(box, values[index], self.spec.scale)
+                else:
+                    box.setValue(int(values[index]) if self.spec.kind == "int" else values[index])
             else:
                 box.setValue(max(box.minimum(), min(0, box.maximum())))
         self._show_off()
@@ -317,7 +322,7 @@ class _Numbers(_Input):
     def value(self):
         if not self.tick.isHidden() and not self.tick.isChecked():
             return None
-        numbers = [box.value() for box in self.boxes]
+        numbers = [file_value(box, self.spec.scale) if self.spec.scale != 1.0 else box.value() for box in self.boxes]
         if self.spec.kind in ("int", "bigint"):
             numbers = [int(round(n)) for n in numbers]
         return numbers[0] if len(numbers) == 1 else numbers

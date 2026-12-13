@@ -620,10 +620,10 @@ The app shell (`gui/shell.py`, `gui/app_shell.py`; M2a) has a menu bar
   column each) can. The thermal model's ten kinds of record are six tabs
   that fit 1280 x 720: Nodes, Faces, Couplings, Heat loads, Cases and
   Solver.
-- **Run › Run (M5b):** the run mode is a segmented control in the Run
-  area's header (`gui.run_page.RunModeControl`). It has the same
-  `segmentedControl` look as Form · JSON. The Run page (`RunPage`) shows
-  what the next run uses for the mode chosen:
+- **Run › Run (M5b):** the run mode is chosen in one place, the mode
+  button beside the top bar's Run (audit 2026-12 UX-12; until then also
+  a segmented control in the Run area's header). The Run page
+  (`RunPage`) names the mode and shows what the next run uses for it:
   - for a single run, Live plot;
   - for a Monte Carlo batch, the archive folder (a field and Browse...,
     remembered for each scenario);
