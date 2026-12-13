@@ -162,7 +162,9 @@ jobs:
           python=/opt/spacemissionstudio/python/bin/python3
           spacemissionstudio --version | tee version.txt
           grep -q "SpaceMissionStudio $VERSION" version.txt
-          spacemissionstudio kernels-status
+          # Every support file is in the package except those left out under
+          # Q-02 (kernels-status would try to download those).
+          "$python" -I "$RUNNER_TEMP/check_installed_data.py"
           templates=$("$python" -I -c "import pathlib, spacemissionstudio; print(pathlib.Path(spacemissionstudio.__file__).parent / 'scenarios' / 'templates')")
           for f in "$templates"/*.json; do spacemissionstudio validate "$f" >/dev/null || { echo "::error::$f does not validate"; exit 1; }; done
           spacemissionstudio run "$templates/01_two_body_circular_orbit.json" --out-dir "$RUNNER_TEMP/run01"
@@ -185,6 +187,7 @@ jobs:
           os._exit(0)  # skip Qt WebEngine's teardown at exit
           EOF
           SCRIPT
+          cp "$GITHUB_WORKSPACE/SpaceMissionStudio/packaging/check_installed_data.py" "$RUNNER_TEMP/"
           # An empty support-data cache too: the kernels must come from the package.
           sudo unshare --net sudo -u "$USER" env HOME="$HOME" RUNNER_TEMP="$RUNNER_TEMP" VERSION="$VERSION" \
             BSK_SUPPORT_DATA_CACHE="$RUNNER_TEMP/empty-support-data-cache" QT_QPA_PLATFORM=offscreen bash installed_check.sh
@@ -308,8 +311,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "import failed" }
           $out = $out | Select-Object -Last 1
           if ($out -ne "SpaceMissionStudio $version") { throw "installed: $out, expected $version" }
-          & $env:INSTALLED_PYTHON -I -m spacemissionstudio.cli kernels-status
-          if ($LASTEXITCODE -ne 0) { throw "kernels-status failed" }
+          # Every support file is in the setup except those left out under Q-02.
+          & $env:INSTALLED_PYTHON -I (Join-Path $env:GITHUB_WORKSPACE "SpaceMissionStudio\packaging\check_installed_data.py")
+          if ($LASTEXITCODE -ne 0) { throw "the setup's support data is not as expected" }
           $templates = & $env:INSTALLED_PYTHON -I -c "import pathlib, spacemissionstudio; print(pathlib.Path(spacemissionstudio.__file__).parent / 'scenarios' / 'templates')"
           $template = Join-Path $templates "01_two_body_circular_orbit.json"
           & $env:INSTALLED_PYTHON -I -m spacemissionstudio.cli validate $template

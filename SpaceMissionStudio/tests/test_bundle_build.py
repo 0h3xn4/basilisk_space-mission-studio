@@ -153,3 +153,24 @@ def test_the_hashed_build_tools_are_the_pinned_ones():
     for script in ("build_wheel.sh", "build_wheel.ps1"):
         text = (_PACKAGING / script).read_text(encoding="utf-8")
         assert "--require-hashes" in text and "constraints-build-hashes.txt" in text and "--no-isolation" in text
+
+
+def test_the_installed_data_check_wants_exactly_the_left_out_files_missing():
+    """The release workflows check an installed package offline: every
+    support file is there except those left out under Q-02, and a left-out
+    file that is there anyway is an error too
+    (``packaging/check_installed_data.py``)."""
+    spec = importlib.util.spec_from_file_location("check_installed_data_f10", _PACKAGING / "check_installed_data.py")
+    check = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(check)
+
+    def status(name, available):
+        return type("S", (), {"filename": name, "available": available, "path": f"/p/{name}",
+                              "error": None if available else "not found via pooch"})()
+
+    left_out = {"GGM03S.txt"}
+    assert check.problems([status("de430.bsp", True), status("GGM03S.txt", False)], left_out) == []
+    missing = check.problems([status("de430.bsp", False), status("GGM03S.txt", False)], left_out)
+    assert len(missing) == 1 and "de430.bsp is not in the package" in missing[0]
+    left_in = check.problems([status("de430.bsp", True), status("GGM03S.txt", True)], left_out)
+    assert len(left_in) == 1 and "GGM03S.txt was left out" in left_in[0]

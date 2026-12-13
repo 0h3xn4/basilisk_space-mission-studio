@@ -26,6 +26,7 @@ on:
       - "SpaceMissionStudio/packaging/constraints-build-hashes.txt"
       - "SpaceMissionStudio/packaging/legal/**"
       - "SpaceMissionStudio/packaging/pdf_editions.py"
+      - "SpaceMissionStudio/packaging/check_installed_data.py"
       - ".github/workflows/spacemissionstudio-windows-installer.yml"
   workflow_dispatch:
     inputs:
@@ -131,8 +132,9 @@ jobs:
           $env:BSK_SUPPORT_DATA_CACHE = Join-Path $env:RUNNER_TEMP "empty-support-data-cache"
           & $env:INSTALLED_PYTHON -I -c "import spacemissionstudio, Basilisk; print('SpaceMissionStudio', spacemissionstudio.__version__, spacemissionstudio.__file__)"
           if ($LASTEXITCODE -ne 0) { throw "import failed" }
-          & $env:INSTALLED_PYTHON -I -m spacemissionstudio.cli kernels-status
-          if ($LASTEXITCODE -ne 0) { throw "kernels-status failed" }
+          # Every support file is in the setup except those left out under Q-02.
+          & $env:INSTALLED_PYTHON -I (Join-Path $env:GITHUB_WORKSPACE "SpaceMissionStudio\packaging\check_installed_data.py")
+          if ($LASTEXITCODE -ne 0) { throw "the setup's support data is not as expected" }
           $templates = & $env:INSTALLED_PYTHON -I -c "import pathlib, spacemissionstudio; print(pathlib.Path(spacemissionstudio.__file__).parent / 'scenarios' / 'templates')"
           $template = Join-Path $templates "01_two_body_circular_orbit.json"
           & $env:INSTALLED_PYTHON -I -m spacemissionstudio.cli validate $template
