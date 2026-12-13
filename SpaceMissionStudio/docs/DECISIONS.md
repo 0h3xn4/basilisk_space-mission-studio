@@ -11740,3 +11740,100 @@ The owner decided each fix as the audit recommended (decision cards,
   Results › Plots › Export all writes beside the images still have no
   header (`results_widget.py`, held by another fix thread); it is one
   call to pass `csv_comments`.
+
+## Tests and records (audit 2026-12, fix thread F12, 2026-12-13)
+
+Fix thread F12 takes the open test findings of the December audit (CQ-03,
+CQ-06, CQ-09, CQ-13, CQ-14, CQ-16, CQ-17, BLD-10, SIM-13, HF-O1) and
+three CI flakes seen while the earlier fix PRs merged. No computed value
+changes; the golden files of the templates are unchanged.
+
+- **F12-1. A time limit on every child a test starts.** The build-journal
+  coverage child once hung on a Windows runner for 75 minutes. Each
+  child now has 300 s (it takes about 10 s); a hang fails the test with
+  the value the child read last and its stacks (faulthandler, 15 s before
+  the limit). Every `subprocess.run` in `tests/` passes a `timeout`
+  (600 s, 1800 s for CMake and CTest builds); `tests/test_test_rules.py`
+  keeps it so. **Why a test, not pytest-timeout:** no new dependency, and
+  a missing limit is found before CI.
+- **F12-2. The Monte Carlo cancel test cancels once a run file is
+  complete.** Basilisk's controller opens `run<i>.data`, then pickles
+  into it, so a file is there before it is written. A cancel at the first
+  file could stop the only case mid-write: no complete run, no summary
+  (CI 2026-12-12, `test (2/2)`). The test now waits until a file's whole
+  gzip stream reads back (nothing is unpickled). `finished_cases`, the
+  GUI's progress count, still counts files as they appear (it can count a
+  case still being written); not changed here (display, cost of reading
+  every file at each poll).
+- **F12-3. The qt_fatal probe destroys its thread with
+  `shiboken6.delete`.** `del thread` destroyed the running `QThread` only
+  when it came before the new thread entered `run()`: `run()`'s frame
+  holds the wrapper. When the thread won, the probe passed ("2 passed",
+  CI 2026-12-12). Reproduced with a 0.5 s pause before the `del`.
+- **F12-4. C-9's docstring rule is a test with a list that only
+  shrinks** (CQ-16). The 281 tests without a docstring today are in
+  `tests/data/tests_without_docstring.txt`; a new test needs one, and an
+  entry that got a docstring, was renamed or removed must leave the list.
+  **Why a list:** writing 281 docstrings means reading 281 tests; the
+  audit's fix was "add when touched; a meta-test".
+- **F12-5. Rule C-7 against a committed baseline** (CQ-03).
+  `compliance/complexity_baseline.json` lists the 61 functions above 15
+  by `path::Qualified.name` (no line numbers, so moving code changes
+  nothing). `metrics.py --check-complexity` (CI quality job) and
+  `tests/test_complexity_baseline.py` fail for a function new above 15,
+  one more complex than listed, and an entry that got simpler or is gone
+  (`--write-complexity-baseline` writes it again). The same test fails
+  when `compliance/metrics.md` lists other functions than the baseline or
+  records a package size more than 10 % from today's: the record is
+  rewritten as the code moves on.
+- **F12-6. mypy on `schema/` and `engine/` with a baseline** (CQ-14).
+  mypy 2.4.1, settings in `pyproject.toml` (`[tool.mypy]`, untyped
+  packages as Any). The 519 errors of today are counted per file and
+  error code in `compliance/type_check_baseline.json`;
+  `compliance/tools/type_check.py` (a CI quality step, which installs
+  mypy itself) fails when a count goes up or down. **Why counts, not
+  messages:** a message changes with unrelated edits; a count per file
+  and code is stable and still catches a new error. **Why not in
+  `constraints-dev.txt`:** packaging is another fix thread's (F10); the
+  version is pinned in the workflow and in `type_check.py`.
+- **F12-7. A child that sent its result ends by itself** (CQ-13). The
+  pipeline build and the reference-data read ended their child at once
+  after its result arrived, so its exit handlers never ran and coverage
+  lost everything the child ran (`pipeline_process.py` 53 %, its child's
+  body unmeasured; 69 % with the change, locally). The parent now waits
+  for the child to end (up to 5 s and 2 s; it ends in milliseconds), and
+  ends it only after that. Cancel and a stop still end it at once. The
+  Windows shards measure the modules with Windows-only branches and
+  print their coverage in the log (combining it with Linux's would need
+  the artifacts, which cannot be read where this was done).
+- **F12-8. Long golden cases and a measured cross-library tolerance**
+  (CQ-06). Templates 02, 18 and 45 are fingerprinted over their whole
+  span (3, 14 and 110 days) in `tests/golden/long/`, marked slow. The
+  audit proposed a second baseline written on Windows; no developer can
+  write one without a Windows machine, and every intended result change
+  would then need a CI round trip. Instead the golden test on another
+  standard library warns how far each template is from the baseline
+  ("golden spread": numbers beyond 1e-6 and the largest difference), and
+  `golden_capture.CROSS_LIBRARY_TOLERANCES` holds each measured template
+  to about ten times its spread instead of 1 %.
+- **F12-9. CLI smoke tests and a series category table** (CQ-09). Every
+  subcommand answers `--help`, each command that reads a scenario refuses
+  a missing file with exit 1, and the commands no test ran (`plan` and its
+  seven subcommands, `reentry`, `model-analyses`, `earth-orientation`,
+  `generate-phasing-formation`) run once. `history` on a missing file
+  says "no change recorded" and exits 0; left so (it reads the history,
+  not the scenario). 23 recorded series have no plot category and are
+  shown with the fallback display (raw name, unit unconverted: the
+  disturbance torques, `earth.dcm_PN`, the impulsive-burn series, the ROE
+  formation series, shading, `phasing_keeping.force`); a table test lists
+  them and fails for a new one. Giving them categories changes the plots,
+  so it is a change of its own.
+- **F12-10. Smaller items.** CQ-17: the eccentricity and semi-major axis
+  limits and the SIM-11 inclination warning at each limit and one step to
+  either side (`e <= 1` instead of `e < 1` now fails). SIM-13: the
+  planet-rotation note gives the re-measured figures (0.10 m for template
+  01's orbit, rkf78, 10 s, one day; 0.03 m for e = 0.3 at 60 s). HF-O1:
+  `scripts/capture_ux_audit.py` selected scenario-tree items with
+  `show_view`, which takes widgets; it now selects them in the tree, as
+  `capture_ui_screens.py` does (96 screenshots, exit 0). BLD-10:
+  `compliance/performance.md` measured again on Python 3.14.

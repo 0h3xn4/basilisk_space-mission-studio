@@ -3715,3 +3715,11 @@ during `--version`. Cancel now says yes only once both identification
 calls were made, and the test asks every 1 ms, so it would fail the old
 way on every platform. Assertions unchanged: the two steps reported,
 `--version` and `-dumpmachine` called, no probe.
+
+## Fix thread F12: three flaky tests fixed at their cause (audit 2026-12, 2026-12-13)
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `gui/test_run_worker.py::test_a_monte_carlo_batch_can_be_cancelled_keeping_the_runs_finished` | cancel once `finished_cases` counts a run file | cancel once a run file's whole gzip stream reads back (`_written_runs`); assertions unchanged | a file is there before Basilisk has written it; a cancel then left no complete run (CI 2026-12-12), decision F12-2 |
+| `test_crash_evidence.py::test_a_qt_fatal_error_leaves_its_message_the_stacks_and_a_report_in_the_log` | the probe destroyed its running `QThread` with `del` | the probe waits until `run()` has started, then `shiboken6.delete`; assertions unchanged | `del` lost the race with `run()` and the probe passed, decision F12-3 |
+| `test_build_journal.py::test_every_attribute_that_a_template_s_build_sets_has_a_journal_entry` | its coverage children had no time limit | 300 s per child; assertions unchanged | a hung child held a Windows shard 75 minutes, decision F12-1 |

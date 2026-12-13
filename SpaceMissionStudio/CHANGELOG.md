@@ -83,6 +83,18 @@ fixes bugs.
 
 ### Fixed
 
+- **Tests and records** (audit 2026-12, fix thread F12, decisions
+  F12-1 to F12-10). A test's child process that hangs now fails in
+  minutes instead of holding CI; three flaky tests (Monte Carlo cancel,
+  the Qt fatal-error probe, the build-journal child) are fixed at their
+  cause. Coding standard rules C-7 (complexity) and C-9 (test docstrings)
+  are enforced by tests against lists that only shrink; mypy checks
+  `schema/` and `engine/` against a baseline; every CLI subcommand has a
+  smoke test; three templates have long golden cases (3, 14, 110 days);
+  the metrics and performance records are current. The pipeline-build
+  and reference-data processes now end by themselves after their result,
+  so coverage sees them. No computed value changes.
+
 - **Mean orbital elements read 0 to 360°** (audit 2026-12 HF-09). The
   mean RAAN, argument of periapsis and true anomaly were not wrapped: a
   mean RAAN of −100.6° next to an osculating 259.4°, a mean argument of
