@@ -26,11 +26,13 @@ changed: its README is [below](#original-basilisk-readme).
 |---|---|---|
 | Linux x86_64 | The `.deb` from the [releases page](https://github.com/0h3xn4/basilisk_space-mission-studio/releases) | `sudo apt install ./spacemissionstudio_<version>_amd64.deb` |
 | Windows 10 or 11 | The setup program from the [releases page](https://github.com/0h3xn4/basilisk_space-mission-studio/releases) | Double-click `spacemissionstudio-<version>-setup.exe` |
-| From source, Python 3.14 | A clone of this repository, in its `SpaceMissionStudio` folder | `pip install "bsk[all]==2.12.0" -e ".[gui]"` |
+| From source, Python 3.14 | A clone of this repository, in its `SpaceMissionStudio` folder | `pip install -c packaging/constraints.txt "bsk[all]==2.12.0" -e ".[gui]"` |
 
-The installers contain Python, Basilisk and the reference data. They
-need no internet. The full steps, and the reference data for a source
-install, are in [Getting started](SpaceMissionStudio/docs/getting-started.md).
+The installers contain Python, Basilisk and most of the reference data.
+Some files it may not pass on: gravity fields, albedo maps, atmosphere
+tables and space weather. On the first start, the app asks to download
+them (about 30 MB), one time. The full steps, and the reference data
+for a source install, are in [Getting started](SpaceMissionStudio/docs/getting-started.md).
 
 ## Your first mission
 

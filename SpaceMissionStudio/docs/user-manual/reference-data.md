@@ -12,16 +12,23 @@ disk on a computer without internet, and undo an update.
 | Magnetic model (WMM2025) | Torque rods, magnetometers | the Basilisk repository | |
 | Albedo maps (Earth CERES, Mars TES) | Reflected sunlight on the sun sensors | the Basilisk repository | |
 | Atmosphere profiles (U.S. Standard Atmosphere 1976, Earth-GRAM 2016 and NRLMSISE-00 nominal profiles) | The tabular atmosphere (`atmosphere_model` "tabular") | the Basilisk repository | |
-| Space weather (observed F10.7 and Ap) | Atmospheric density, and so drag | CelesTrak; the app includes a copy | about 3 MB |
-| Solar-activity prediction | Drag after the end of the observed record | NASA MSFC; the app includes it | small |
+| Space weather (observed F10.7 and Ap) | Atmospheric density, and so drag | CelesTrak | about 3 MB |
+| Solar-activity prediction | Drag after the end of the observed record | NASA MSFC; downloaded with the space weather | small |
 | Earth orientation (IERS-based NAIF Earth PCKs) | The measured rotation of the Earth | NAIF | about 36 MB |
 | 433 Eros ephemeris and shape model | A run around Eros ([small bodies](small-body-navigation.md)) | NAIF and the Basilisk repository; downloaded when you ask | about 5 MB |
 | ITU-R P.676-13, data file Part 1 | The attenuation of the radio link by the gases of the atmosphere, when a project chooses it (`link.atmospheric_loss`) | the ITU; downloaded when you ask | 44 kB |
 
 A run never downloads data. The space weather is always real data: the
 observed record, then the MSFC prediction. The app has no synthetic
-profile. The installers do not include the ITU file: the ITU permits its
-reproduction only with permission.
+profile.
+
+The installers do not include the ITU file: the ITU permits its
+reproduction only with permission. They also leave out the files whose
+providers do not state that we may pass them on (owner decision Q-02).
+These are the gravity fields, the albedo maps, the atmosphere profiles,
+the space weather and the solar-activity prediction. Download them once,
+on the first start. A run that needs one of them before then stops and
+tells you how to get it.
 
 ## Check what you have
 
@@ -105,7 +112,8 @@ byte. Its size and SHA-256 are in the code.
 
 To let the downloads through a firewall, allow these hosts:
 `naif.jpl.nasa.gov`, `raw.githubusercontent.com`, `celestrak.org`,
-`www.itu.int`, and `pypi.org` for the install itself. **Settings ›
+`www.nasa.gov` (the solar-activity prediction), `www.itu.int`, and
+`pypi.org` for the install itself. **Settings ›
 Network** lists each host with its purpose.
 
 ## Work offline

@@ -23,8 +23,8 @@ of failures that look like bugs (audit 2026-12 X-04;
 
 import sys
 
-import conftest
 import pytest
+import sms_tests_conftest as conftest
 
 from spacemissionstudio.engine import kernels
 

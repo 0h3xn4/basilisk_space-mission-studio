@@ -23,19 +23,30 @@ git clone https://github.com/0h3xn4/basilisk_space-mission-studio.git
 cd basilisk_space-mission-studio/SpaceMissionStudio
 python3 -m venv .venv
 source .venv/bin/activate              # Windows PowerShell: .venv\Scripts\Activate.ps1
-pip install "bsk[all]==2.12.0"         # Basilisk, the version the tool is verified against
-pip install -e ".[dev,gui]"            # the tool, its GUI, and pytest, pytest-qt, pytest-cov, pytest-xdist, ruff
+pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt "bsk[all]==2.12.0" -e ".[dev,gui]"
+                                       # Basilisk at the verified version; the tool, its GUI and the test tools,
+                                       # at the versions CI tests (packaging/constraints*.txt)
 spacemissionstudio kernels-status      # downloads the reference data once (about 116 MB)
 spacemissionstudio earth-orientation --fetch
-spacemissionstudio small-bodies --fetch          # optional: the Eros files, for the small-body tests
-spacemissionstudio gaseous-attenuation --fetch   # optional: the ITU-R P.676-13 file, for the gaseous-attenuation tests
+spacemissionstudio small-bodies --fetch          # the Eros files, for the small-body tests
+spacemissionstudio gaseous-attenuation --fetch   # the ITU-R P.676-13 file, for the gaseous-attenuation tests
 ```
 
-On a minimal Debian or Ubuntu system, Qt needs a few system libraries:
+On Linux, Qt needs system libraries, also for the tests that open no
+window (without `libEGL.so.1` pytest stops with an INTERNALERROR). The
+list that CI installs:
 
 ```bash
-sudo apt-get install libegl1 libopengl0 libxcb-cursor0 libgl1 libxkbcommon0 libnss3 libatk-bridge2.0-0 libgbm1
+sudo apt-get install libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libdbus-1-3 libfontconfig1 libnss3 \
+    libxcomposite1 libxdamage1 libxrandr2 libxtst6 libasound2t64
 ```
+
+Without the support data (`kernels-status`) about 300 tests fail with
+"support-data file ... is not installed", which looks like a bug. So
+`tests/conftest.py` checks both at the start and stops once with the
+commands above (audit 2026-12 X-04). Set
+`SMS_TESTS_WITHOUT_SUPPORT_DATA=1` to run the tests anyway, for example
+one file that needs no data.
 
 **Basilisk comes from PyPI, not from this repository.** The tool imports
 the `bsk` wheel installed above. The Basilisk sources in `../src` (the

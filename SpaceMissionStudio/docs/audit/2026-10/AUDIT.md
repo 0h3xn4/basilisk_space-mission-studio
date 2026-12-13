@@ -1,5 +1,11 @@
 # Pre-release audit
 
+> **Superseded.** This is the October 2026 pre-release audit, kept as a record.
+> It moved here from `SpaceMissionStudio/AUDIT.md` in December 2026 (audit
+> finding BLD-14). Its file and line references are from `f2f0ce140` and are
+> not kept current. The current audit is the December 2026 one
+> (`docs/audit/2026-12/AUDIT.md`); see [the audit index](../README.md).
+
 A final-gate audit of everything this fork adds to Basilisk: the
 SpaceMissionStudio application and its CLI, the exported flight software,
 the scripts, packaging, compliance tools, examples, CI and documentation.

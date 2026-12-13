@@ -5,10 +5,13 @@
 ;
 ; Self-contained: the setup program carries a private CPython 3.14
 ; (python-build-standalone) with Basilisk, SpaceMissionStudio and every
-; Python package installed, plus the support data (SPICE kernels, gravity
-; fields, magnetic field model, albedo maps, tabular atmosphere profiles) and the Earth orientation
-; files -- the folder packaging/bundle_python.py builds. Installing needs
-; no Python on the machine and no internet. The PDF editions of the
+; Python package installed, plus the support data (SPICE kernels, magnetic
+; field model) and the Earth orientation files -- the folder
+; packaging/bundle_python.py builds. Installing needs no Python on the
+; machine and no internet. Data whose redistribution terms are unclear
+; (two gravity fields, the albedo maps, the atmosphere tables, the space
+; weather files) are left out; the app fetches them on first start, with
+; the user's consent (audit Q-02, docs/legal/DATA_TERMS.md). The PDF editions of the
 ; documents (docs\pdf\SMS-*.pdf) go to {app}\docs, with a Start Menu
 ; shortcut to that folder (decision PDF-29).
 ;

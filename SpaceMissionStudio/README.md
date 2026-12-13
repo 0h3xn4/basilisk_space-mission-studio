@@ -22,8 +22,10 @@ the plots, the checks and the analyses.
 | Windows 10 or 11, x86_64 | The setup program from the [releases page](https://github.com/0h3xn4/basilisk_space-mission-studio/releases) | Double-click `spacemissionstudio-<version>-setup.exe` |
 | From source, Python 3.14 | A clone of this repository | The commands below |
 
-The installers contain Python 3.14, Basilisk 2.12.0 and the reference
-data. They need no internet.
+The installers contain Python 3.14, Basilisk 2.12.0 and most of the
+reference data. On the first start, the app asks to download, one time,
+the files whose licence does not let us pass them on (see
+[Getting started](docs/getting-started.md)).
 
 To install from source on Linux, use these commands. For Windows, and
 for each step, see [Getting started](docs/getting-started.md).
@@ -33,7 +35,7 @@ git clone https://github.com/0h3xn4/basilisk_space-mission-studio.git
 cd basilisk_space-mission-studio/SpaceMissionStudio
 python3 -m venv .venv
 source .venv/bin/activate
-pip install "bsk[all]==2.12.0" -e ".[gui]"
+pip install -c packaging/constraints.txt "bsk[all]==2.12.0" -e ".[gui]"
 spacemissionstudio kernels-status
 spacemissionstudio earth-orientation --fetch
 spacemissionstudio gui
@@ -41,7 +43,8 @@ spacemissionstudio gui
 
 `kernels-status` and `earth-orientation --fetch` download the reference
 data one time. If a command says that Basilisk is not installed, activate
-the environment and type `pip install "bsk[all]==2.12.0"`.
+the environment and type `pip install -c packaging/constraints.txt "bsk[all]==2.12.0"`.
+`-c packaging/constraints.txt` installs the versions that the tests use.
 
 ## Your first mission
 

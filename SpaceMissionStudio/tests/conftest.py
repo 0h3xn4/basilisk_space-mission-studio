@@ -59,6 +59,11 @@ C_TOOLCHAIN_AVAILABLE = shutil.which("cmake") is not None and any(
 
 
 #: Set to 1 to run the suite although the check below finds the environment incomplete.
+# pytest drops the name "conftest" from sys.modules before it imports
+# tests/gui/conftest.py, so a test that needs this module imports it by
+# this name instead (tests/test_environment_check.py).
+sys.modules["sms_tests_conftest"] = sys.modules[__name__]
+
 SKIP_ENVIRONMENT_CHECK = "SMS_TESTS_WITHOUT_SUPPORT_DATA"
 
 

@@ -135,3 +135,21 @@ def test_identical_shared_libraries_become_links(bundle, tmp_path):
     assert (lib / "libavcodec.so").is_symlink() and (lib / "libavcodec.so").readlink() == Path("libavcodec.so.61.19.101")
     assert (lib / "libavcodec.so.61").read_bytes() == b"codec" * 100
     assert not (lib / "libfoo.so.1").is_symlink() and not (lib / "libbar.so.1").is_symlink()
+
+
+def test_the_hashed_build_tools_are_the_pinned_ones():
+    """BLD-06: constraints-build-hashes.txt holds exactly the pins of
+    constraints-build.txt, each with a SHA-256; build_wheel.sh and .ps1
+    install from it with --require-hashes and build without isolation."""
+    sys.path.insert(0, str(_PACKAGING))
+    try:
+        spec = importlib.util.spec_from_file_location("hash_constraints_f10", _PACKAGING / "hash_constraints.py")
+        hashes = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hashes)
+    finally:
+        sys.path.remove(str(_PACKAGING))
+    assert hashes.check(hashes.BUILD_CONSTRAINTS, hashes.BUILD_HASHED) == []
+    assert {"build", "setuptools"} <= set(hashes.read_pins(hashes.BUILD_CONSTRAINTS))
+    for script in ("build_wheel.sh", "build_wheel.ps1"):
+        text = (_PACKAGING / script).read_text(encoding="utf-8")
+        assert "--require-hashes" in text and "constraints-build-hashes.txt" in text and "--no-isolation" in text

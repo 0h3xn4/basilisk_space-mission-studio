@@ -66,6 +66,7 @@ All SpaceMissionStudio documents, in groups. If you are new, start with
 | [Keeping up with upstream Basilisk](developer/upstream-sync.md) | Merge upstream Basilisk; update the upstream part of the root README |
 | [Development log](../HISTORY.md) | See why each change was made |
 | [Documentation audit](DOCS_AUDIT.md) | See the audit of this documentation set, and what changed |
+| [Audits](audit/README.md) | See the December 2026 audit and the superseded October 2026 pre-release audit |
 
 ## Upstream Basilisk documentation
 
