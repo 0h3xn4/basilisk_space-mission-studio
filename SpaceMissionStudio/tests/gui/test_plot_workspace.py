@@ -449,3 +449,19 @@ def test_the_catalog_tree_has_its_levels(qtbot):
     assert catalog.label("a.orbit_elements.raan") == "a: Osculating RAAN"
     catalog.search.setText("inclination")
     assert catalog.visible_names() == ["a.orbit_elements.inclination"] and a_group.isExpanded()
+
+
+def test_unwrapped_angles_and_their_range_note():
+    """A slowly drifting angle unwraps from its first sample; a step of a
+    quarter turn or more makes the direction uncertain, so it does not;
+    the range note names the period, 2 pi in recorded radians (HF-09)."""
+    from spacemissionstudio.plot_categories import range_note, unwrapped
+
+    np.testing.assert_allclose(unwrapped([358.0, 359.5, 1.0, 2.5], 360.0), [358.0, 359.5, 361.0, 362.5])
+    np.testing.assert_allclose(unwrapped([1.0, 359.0], 360.0), [1.0, -1.0])
+    assert unwrapped([0.0, 100.0, 200.0], 360.0) is None
+    assert unwrapped([5.0], 360.0) is None
+    line = unwrapped([6.2, np.nan, 0.1], 2 * np.pi)
+    assert np.isnan(line[1]) and line[2] == pytest.approx(0.1 + 2 * np.pi)
+    assert range_note(360.0, False) == "(0 to 360)"
+    assert range_note(2 * np.pi, True) == "(unwrapped, read modulo 2π)"

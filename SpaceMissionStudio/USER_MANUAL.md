@@ -1358,6 +1358,16 @@ JSON** copies the record as `provenance.json` holds it.
   series that almost does not change gets an axis that is at least a
   millionth of its value wide. So the tick labels stay short
   ("97.03001"). The values do not change.
+* **Angles that wrap at 360°** (RAAN, argument of periapsis, true
+  anomaly) are saved and exported in 0° to 360°. The axis title gives
+  the range a plot shows. "(0 to 360)": the line breaks where the angle
+  passes 360°, so no vertical jump is drawn. "(unwrapped, read modulo
+  360)": a RAAN or argument of periapsis that drifts slowly through
+  360° is drawn as one line that goes on past 360° (or below 0°);
+  subtract 360° to compare it with a value in a field. The hover and the
+  readout still give the value in 0° to 360°. The true anomaly is never
+  unwrapped, and neither is an angle that jumps by a quarter turn or
+  more between two samples.
 * **The readout** lists the value of each shown series, with its unit.
   It gives the value at the time under the pointer while the pointer is
   on a plot, or else at the time cursor. The app interpolates values

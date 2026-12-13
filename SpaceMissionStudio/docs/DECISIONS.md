@@ -11740,3 +11740,66 @@ The owner decided each fix as the audit recommended (decision cards,
   Results › Plots › Export all writes beside the images still have no
   header (`results_widget.py`, held by another fix thread); it is one
   call to pass `csv_comments`.
+
+## UI consistency and comfort (audit 2026-12, fix thread F11: HF-14, HF-16, HF-17, HF-18, UX-07, UX-12, UX-13, UX-14, UX-15, UX-18, X-03, HF-09 plots, 2026-12-13)
+
+The December 2026 audit (`docs/audit/2026-12/AUDIT.md`) found one
+quantity in two units, untouched start values that look decided, a
+status bar that hides the frames, a UI scale that stops at 150 %, a
+reference-data fetch that hides its failures, two run-mode selectors, and
+smaller gaps. The owner chose "All five as recommended" for HF-14, HF-16,
+UX-12, UX-18 and X-03 (2026-12-13); the others are display fixes.
+
+- **F11-1. One display unit per quantity** (HF-14, `gui/display_units.py`).
+  Altitudes and heights show in km (ground station, model observers, the
+  operation targets) and rates in deg/s (sensor and actuator parameters
+  in rad/s, the initial body rate, the Sun-pointing spin rate). The
+  scenario file keeps m and rad/s; the field converts. **Why:** owner. A
+  value the user did not edit goes back to the file bit for bit, so
+  opening and saving a file changes nothing. Not changed: reaction-wheel
+  speed biases (rad/s, RPM is their own field), durations (CQ-12, F13).
+- **F11-2. "To check" on Scenario › Overview** (HF-16). It lists the
+  start values a new scenario took by default and the user has not
+  changed: the epoch (2030-01-01T00:00:00Z) and the duration (one day).
+  The epoch stays set. **Why:** owner; an empty epoch would stop every
+  run. The default orbit is not listed: every template sets its own.
+- **F11-3. The frames always show in the status bar; the top bar says
+  the run state before the source** (HF-17). **Why:** the frame is part
+  of every number; a narrow bar now cuts the file name, not the state.
+- **F11-4. UI scale up to 200 %, with Restart now** (HF-18). Qt reads
+  `QT_SCALE_FACTOR` only when it starts, so the new scale needs a
+  restart; the button closes the window (which asks about unsaved work)
+  and starts the app again. A scale set in the environment wins unless
+  the app set it itself (`SPACEMISSIONSTUDIO_SCALE_FROM_SETTING`).
+- **F11-5. The reference-data fetch says failures first and can be
+  cancelled** (UX-07). Cancel takes effect between items: the file that
+  downloads at that moment is finished, so no half-written file is left.
+  The card stays with "Try again" and "Dismiss" while anything failed.
+- **F11-6. One run-mode selector, beside Run in the top bar; the Reports
+  area is "Exports"** (UX-12). **Why:** owner. The top bar's menu stays
+  (it is beside the Run it changes and has the shortcuts); the Run
+  area's segmented control is gone, and its page says where the mode is
+  chosen. The area id stays `reports`, so saved layouts still open; its
+  first tab is "All exports".
+- **F11-7. Template 23 has budgets; template 22 says what it is**
+  (UX-18, X-03). **Why:** owner. Template 23 ("the complete starter")
+  gets a 150 kg mass and power budget with three modes, built the same
+  way as template 38's; template 22's description names its models and
+  the 2030 space-weather prediction. The golden fingerprints of 22 and
+  23 do not change (the budgets are not simulated); their saved-text
+  and scenario hashes do.
+- **F11-8. Smaller fixes:** the Dashboard after a run without comms
+  pointing offers only template 19 (UX-13); link buttons have the focus
+  ring (UX-14); the space-weather source shows "Bundled with the app" /
+  "Your own file" and saves `bundled` / `local_file` (UX-15); a bad epoch
+  no longer shows Python's "Invalid isoformat string" (UX-15).
+- **F11-9. Wrapping angles on plots** (HF-09, the part F8 left). The
+  axis title gives the range: "(0 to 360)", or "(unwrapped, read modulo
+  360)". RAAN and argument of periapsis are drawn unwrapped, as one line,
+  when no step between samples is a quarter turn or more; the hover and
+  the readout still give 0 to 360. **Why:** a slow drift through 360
+  was two broken lines at the top and bottom of the plot. The true
+  anomaly is never unwrapped (it would climb a turn each orbit), nor is
+  a noisy angle (a near-circular orbit's argument of periapsis), where
+  the direction of a step is a guess. Display only: the series, the CSV
+  and the reports keep [0, 360).
