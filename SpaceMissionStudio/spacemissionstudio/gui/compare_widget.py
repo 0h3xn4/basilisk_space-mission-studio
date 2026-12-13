@@ -24,7 +24,10 @@ The oldest ticked run is the base; every other is compared with it
 - **Summary**: each run's headline figures (:mod:`engine.run_summary`)
   with a delta column per run;
 - **Inputs**: every input that differs from the base
-  (:mod:`engine.scenario_diff`);
+  (:mod:`engine.scenario_diff`), by its words and unit (audit UX-11);
+- **Environment**: what else differs from the base: the versions, the
+  reference data files, the configuration and the plugins
+  (:func:`engine.run_comparison.environment`, audit HF-10);
 - **Events**: each kind of event counted, with its total time, and the
   difference;
 - **Plots**: one series of every ticked run, overlaid.
@@ -200,7 +203,7 @@ class CompareWidget(QWidget):
         # As compare --out writes it (FA-11); secondary: the top bar's Run is the one accent (UI-03).
         self.export_button = QPushButton("Export JSON...")
         self.export_button.setToolTip("Write the comparison of the two ticked runs as JSON: the scenario "
-                                      "differences, the figures with b - a, the events and both provenances, "
+                                      "and environment differences, the figures with b - a, the events and both provenances, "
                                       "as 'spacemissionstudio compare --out' writes it.")
         self.export_button.clicked.connect(self.on_export)
         status_row.addWidget(self.export_button, 0, Qt.AlignmentFlag.AlignTop)
@@ -211,10 +214,13 @@ class CompareWidget(QWidget):
         self.summary_table.setAccessibleName("Summary")
         self.inputs_table = _table()
         self.inputs_table.setAccessibleName("Inputs that differ")
+        self.environment_table = _table()
+        self.environment_table.setAccessibleName("Environment differences")
         self.events_table = _table()
         self.events_table.setAccessibleName("Events")
         self.views.addTab(self.summary_table, "Summary")
         self.views.addTab(self.inputs_table, "Inputs")
+        self.views.addTab(self.environment_table, "Environment")
         self.views.addTab(self.events_table, "Events")
         plots = QWidget()
         plots_layout = QVBoxLayout(plots)
@@ -520,7 +526,7 @@ class CompareWidget(QWidget):
     def _refresh(self) -> None:
         self._update_export_button()
         runs = self.checked_runs()
-        for table in (self.summary_table, self.inputs_table, self.events_table):
+        for table in (self.summary_table, self.inputs_table, self.environment_table, self.events_table):
             table.clear()
         if len(runs) < 2:
             self.status_label.setText("Tick two or more runs to compare them; the oldest ticked is the base.")
@@ -537,6 +543,7 @@ class CompareWidget(QWidget):
             return
         self._fill_summary(base, others)
         self._fill_inputs(base, others)
+        self._fill_environment(base, others)
         self._fill_events(base, others)
         self._fill_series(runs)
 
@@ -582,6 +589,35 @@ class CompareWidget(QWidget):
         if not paths:
             headings, rows = ["Input"], [Row(["The inputs are the same."])]
         self.inputs_table.set_table(headings, rows, stretch=-1)
+
+    def _fill_environment(self, base, others) -> None:
+        """What differs outside the scenario (audit HF-10): one row per item
+        that differs between the base and any other run."""
+        base_record = run_provenance(base)
+        diffs = [{item: (mine, theirs) for item, mine, theirs in
+                  run_comparison.environment(base_record, run_provenance(other))} for other in others]
+        items = list(dict.fromkeys(item for diff in diffs for item in diff))
+        headings = ["Item", f"{_short(base)} (base)"] + [_short(other) for other in others]
+        rows = []
+        for item in items:
+            base_value = next(diff[item][0] for diff in diffs if item in diff)
+            cells, tooltips, muted = [item, base_value], {1: base_value}, set()
+            for column, diff in enumerate(diffs, start=2):
+                if item in diff:
+                    cells.append(diff[item][1])
+                    tooltips[column] = diff[item][1]
+                else:
+                    cells.append("(same)")
+                    muted.add(column)
+            rows.append(Row(cells, tooltips=tooltips, muted=frozenset(muted)))
+        if not items:
+            recorded = base_record is not None or any(run_provenance(other) is not None for other in others)
+            headings = ["Item"]
+            rows = [Row(["The same versions, data files and configuration." if recorded else
+                         "Not recorded: these runs have no provenance."])]
+        self.environment_table.set_table(headings, rows, stretch=-1)
+        index = self.views.indexOf(self.environment_table)
+        self.views.setTabText(index, f"Environment ({len(items)})" if items else "Environment")
 
     def _fill_events(self, base, others) -> None:
         for record in [base] + others:

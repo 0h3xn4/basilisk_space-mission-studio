@@ -190,3 +190,30 @@ def test_the_shown_run_cannot_be_deleted_and_an_unreadable_one_is_named(compare)
     (history.store_root / old.saved.run_id / "series.npz").write_bytes(b"not a zip file")
     widget.set_checked([1, 2, 3])
     assert "Run 1, 09:00 could not be read back" in widget.status_label.text()
+
+
+def test_the_environment_tab_lists_what_differs_outside_the_scenario(qtbot, tmp_path):
+    """Audit HF-10: two runs of the same scenario made with different data
+    files show the difference under Environment; the same environment says so."""
+    from spacemissionstudio.engine.results import RunProvenance
+    from spacemissionstudio.gui.compare_widget import CompareWidget
+
+    def provenance(digest):
+        return RunProvenance("3.0.0", "2.12.0", "2026-12-01T00:00:00Z", "rk4", 10.0,
+                             data_files={"space_weather": {"path": "/d/sw.csv", "size_bytes": 5, "sha256": digest}})
+
+    widget = CompareWidget()
+    qtbot.addWidget(widget)
+    history = RunHistory(store_root=tmp_path / "runs")
+    for minute, digest in ((0, "a" * 64), (5, "a" * 64), (10, "b" * 64)):
+        result = _result(1.0)
+        result.provenance = provenance(digest)
+        history.add(_scenario(1.0), result, "2030-01-01T00:00:00", finished=datetime(2026, 10, 14, 9, minute))
+    widget.set_runs(history.runs, history.runs[-1], None, history.store_root)
+    widget.set_checked([1, 3])
+    table = widget.environment_table
+    row = _row(table, "Data file space_weather")
+    assert [table.cell(row, c) for c in range(1, 3)] == ["sw.csv, SHA-256 aaaaaaaaaaaa", "sw.csv, SHA-256 bbbbbbbbbbbb"]
+    assert widget.views.tabText(widget.views.indexOf(table)) == "Environment (1)"
+    widget.set_checked([1, 2])
+    assert table.cell(0, 0) == "The same versions, data files and configuration."
