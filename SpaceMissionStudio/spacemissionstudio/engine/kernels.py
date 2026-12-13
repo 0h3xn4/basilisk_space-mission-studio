@@ -120,6 +120,45 @@ ALL_SUPPORT_DATA_FILES: tuple = DEFAULT_KERNELS + (
 )
 
 
+#: SHA-256 of the four NAIF kernels as NAIF publishes them (the same as in
+#: tests/data/bundles/linux_two_body/provenance.json). Basilisk's registry
+#: has no checksum for a file it fetches from NAIF ("they may change without
+#: notice"), so its fetch takes any file; these generic kernels have not
+#: changed since they were published, and NAIF's rules say a modified kernel
+#: must say so. A different file is reported by `kernels-status` (audit
+#: 2026-12 HF-O5); it is not refused, as NAIF could publish a corrected one.
+KNOWN_SHA256: dict[str, str] = {
+    "naif0012.tls": "678e32bdb5a744117a467cd9601cd6b373f0e9bc9bbde1371d5eee39600a039b",
+    "de430.bsp": "6e1b277c5f07135a84950604b83e56b736be696a7f3560bcddb1d4aeb944fca1",
+    "de-403-masses.tpc": "5cd68fcd3f59ddc21ed8bbad3a341126b8e092a29ac8f0ae585db718af8e7468",
+    "pck00010.tpc": "59468328349aa730d18bf1f8d7e86efe6e40b75dfb921908f99321b3a7a701d2",
+}
+
+
+def known_hash_warning(filename: str, path: Path) -> str | None:
+    """A warning when ``path`` is not the file :data:`KNOWN_SHA256` records
+    for ``filename``; None when it is, or when no hash is recorded."""
+    import hashlib
+
+    expected = KNOWN_SHA256.get(filename)
+    if expected is None or not path.is_file():
+        return None
+    stat = path.stat()
+    key = (str(path), stat.st_size, stat.st_mtime_ns, expected)
+    if key in _VERIFIED:
+        return None
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(block)
+    if digest.hexdigest() == expected:
+        _VERIFIED.add(key)
+        return None
+    return (f"{filename} is not the file NAIF published (SHA-256 {digest.hexdigest()[:16]}..., expected "
+            f"{expected[:16]}...): download it again in the Reference data window or with "
+            "`spacemissionstudio kernels-status` after deleting it, and check where it came from")
+
+
 class KernelError(Exception):
     """Raised when a required kernel could not be fetched -- carries the
     specific kernel name(s) and underlying error, never a bare Basilisk
@@ -139,6 +178,7 @@ class KernelStatus:
     # rather than trusted forever: a leap-second kernel in particular needs
     # periodic refresh as new leap seconds are announced (roughly every
     # few years), and this app must not hide that from the user.
+    warning: str | None = None  # the file differs from the one NAIF published (KNOWN_SHA256, HF-O5)
 
 
 def ensure_kernels(kernels: Iterable = ALL_SUPPORT_DATA_FILES) -> list[KernelStatus]:
@@ -172,7 +212,8 @@ def _ensure(kernels) -> list[KernelStatus]:
                 datetime.fromtimestamp(path.stat().st_mtime, tz=UTC).isoformat()
                 if path.exists() else None
             )
-            statuses.append(KernelStatus(kernel.name, kernel.value, path, True, None, modified_utc))
+            statuses.append(KernelStatus(kernel.name, kernel.value, path, True, None, modified_utc,
+                                         known_hash_warning(kernel.value, Path(path))))
         except Exception as exc:  # deliberately broad: report ANY fetch failure, not just FileNotFoundError
             statuses.append(KernelStatus(kernel.name, kernel.value, None, False, str(exc), None))
     return statuses
@@ -229,7 +270,8 @@ def cached_statuses(kernels: Iterable = ALL_SUPPORT_DATA_FILES) -> list[KernelSt
         try:
             path = cached_path(kernel)
             modified_utc = datetime.fromtimestamp(path.stat().st_mtime, tz=UTC).isoformat()
-            statuses.append(KernelStatus(kernel.name, kernel.value, path, True, None, modified_utc))
+            statuses.append(KernelStatus(kernel.name, kernel.value, path, True, None, modified_utc,
+                                         known_hash_warning(kernel.value, path)))
         except KernelError as exc:
             statuses.append(KernelStatus(kernel.name, kernel.value, None, False, str(exc), None))
     return statuses

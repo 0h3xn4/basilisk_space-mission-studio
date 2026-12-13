@@ -2162,6 +2162,8 @@ def cmd_kernels_status(args: argparse.Namespace) -> int:
         if status.available:
             cached_note = f" (cached, last modified {status.modified_utc})" if status.modified_utc else ""
             print(f"  OK    {status.filename}: {status.path}{cached_note}")
+            if status.warning:
+                print(f"  WARN  {status.warning}")
         else:
             print(f"  FAIL  {status.filename}: {status.error}")
     return 0 if all(s.available for s in statuses) else 2  # a missing component (ICD-02); 1 in 1.3.1 and earlier

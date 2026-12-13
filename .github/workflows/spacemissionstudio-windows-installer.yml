@@ -22,6 +22,8 @@ on:
       - "SpaceMissionStudio/packaging/constraints.txt"
       - "SpaceMissionStudio/packaging/constraints-hashes.txt"
       - "SpaceMissionStudio/packaging/hash_constraints.py"
+      - "SpaceMissionStudio/packaging/build_wheel.ps1"
+      - "SpaceMissionStudio/packaging/constraints-build-hashes.txt"
       - "SpaceMissionStudio/packaging/legal/**"
       - "SpaceMissionStudio/packaging/pdf_editions.py"
       - ".github/workflows/spacemissionstudio-windows-installer.yml"
