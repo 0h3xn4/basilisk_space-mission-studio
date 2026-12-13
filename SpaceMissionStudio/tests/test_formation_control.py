@@ -135,7 +135,7 @@ def test_firings_of_a_basilisk_law_become_burn_events():
                           np.array([0, 0.1, 0.2, 0.2, 0.3, 0.3])))
     burns = [e for e in events.extract_events(result) if e.kind == events.BURN]
     assert [(e.label, e.start_s, e.end_s) for e in burns] == [
-        ("formation control firing", 60.0, 120.0), ("formation control firing", 240.0, 240.0)]
+        ("formation control firing", 30.0, 150.0), ("formation control firing", 210.0, 270.0)]
     assert burns[0].detail == "delta-V 0.200 m/s"
 
 

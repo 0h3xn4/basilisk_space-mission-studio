@@ -173,6 +173,11 @@ RULES: tuple[Rule, ...] = (
     # The spacecraft hub: its state message.
     Rule(rf"^{_SC}\.position_N$", "basilisk_message", _HUB, "{sc}", "scStateOutMsg", "r_BN_N", docs=_DOCS_DYNAMICS),
     Rule(rf"^{_SC}\.velocity_N$", "basilisk_message", _HUB, "{sc}", "scStateOutMsg", "v_BN_N", docs=_DOCS_DYNAMICS),
+    Rule(rf"^{_SC}\.impulsive_burn\.(?:position_at_burn_N|velocity_before_burn_N|delta_v_N)$", "python_post",
+         derived_from=("{sc}.position_N", "{sc}.velocity_N"),
+         function="engine.mission_engine.apply_burn", docs=_DOCS_RESULTS,
+         note="each impulsive burn of the Mission Sequence (maneuver, lambert_transfer), read from the hub's state "
+              "when it was applied; where an OEM starts a new segment"),
     *_elements("orbit_elements", _OSC, "osculating elements of the recorded state, about the central body"),
     *_elements("orbit_elements_mean", _MEAN, "first-order J2 mean elements of the osculating elements"),
     Rule(rf"^{_SC}\.position_P$", "python_post", derived_from=("{sc}.position_N",),
@@ -223,7 +228,8 @@ RULES: tuple[Rule, ...] = (
     # Environment.
     Rule(rf"^{_SC}\.eclipse\.illumination_factor$", "basilisk_message", "eclipse.Eclipse", "eclipse",
          "eclipseOutMsgs", "shadowFactor", alternate_tags=("combinedEclipse_{sc}",), docs=_DOCS_ENV,
-         note="with every tracked body as a shadow: shadows.CombinedEclipse, illuminationFactor"),
+         note="with every tracked body as a shadow: shadows.CombinedEclipse, illuminationFactor; stamped with the "
+              "time of the state it read, one step before the tick (audit 2026-12 SIM-06)"),
     Rule(rf"^{_SC}\.atmosphere\.density$", "basilisk_message", "msisAtmosphere.MsisAtmosphere", "msisAtmosphere",
          "envOutMsgs", "neutralDensity", alternate_tags=("exponentialAtmosphere", "tabularAtmosphere"),
          docs=_DOCS_ENV, note="the module follows space_weather.atmosphere_model: msis, exponential or tabular"),
@@ -236,14 +242,15 @@ RULES: tuple[Rule, ...] = (
          "batPowerOutMsg", "storageLevel", docs=_DOCS_LINK,
          note="storageLevel [W*s] / 3600"),
     Rule(rf"^{_SC}\.battery_net_power$", "basilisk_message", "simpleBattery.SimpleBattery", "{sc}Battery",
-         "batPowerOutMsg", "currentNetPower", docs=_DOCS_LINK),
+         "batPowerOutMsg", "currentNetPower", docs=_DOCS_LINK,
+         note="stamped with the time of the state the panels read, one step before the tick (audit 2026-12 SIM-06)"),
     Rule(rf"^{_SC}\.solar_array\.(?P<name>[^.]+)\.(?:deflection|deflection_rate)$", "basilisk_message",
          "spinningBodyOneDOFStateEffector.SpinningBodyOneDOFStateEffector", "{sc}Array_{name}",
          "spinningBodyOutMsg", "theta", docs=_DOCS_LINK,
          note="a state effector of the hub, not a module of the task; theta and thetaDot"),
     Rule(rf"^{_SC}\.solar_array\.(?P<name>[^.]+)\.power$", "basilisk_message", "simpleSolarPanel.SimpleSolarPanel",
-         "{sc}ArrayPower_{name}", "nodePowerOutMsg", "netPower",
-         docs=_DOCS_LINK),
+         "{sc}ArrayPower_{name}", "nodePowerOutMsg", "netPower", docs=_DOCS_LINK,
+         note="stamped with the time of the state it read, one step before the tick (audit 2026-12 SIM-06)"),
     Rule(rf"^{_SC}\.shading\.[^.]+(?: [^.]+)?$", "python_post", function="analyses.run_analyses.add_to",
          derived_from=("{sc}.attitude_sigma_BN", "{sc}.position_N"),
          docs=_DOCS_ANALYSES),
@@ -277,9 +284,14 @@ RULES: tuple[Rule, ...] = (
          function="engine.data_handling",
          docs=_DOCS_LINK),
     # Ground stations: access, and the link gate's margin.
-    Rule(rf"^{_GS}\.access_to_{_SC}\.(?:has_access|slant_range|elevation|azimuth)$", "basilisk_message",
+    Rule(rf"^{_GS}\.access_to_{_SC}\.has_access$", "sms_module", "geodetic_access.GeodeticAccess",
+         "geodeticAccess_{gs}", function="engine.geodetic_access", docs=_DOCS_LINK,
+         note="1 when the geodetic elevation of groundLocation's r_BL_L is at least the station's mask "
+              "(audit 2026-12 SIM-08)"),
+    Rule(rf"^{_GS}\.access_to_{_SC}\.(?:slant_range|elevation|azimuth)$", "basilisk_message",
          "groundLocation.GroundLocation", "groundStation_{gs}", "accessOutMsgs", "", docs=_DOCS_LINK,
-         note="the field is the series' last part (hasAccess, slantRange, elevation, azimuth)"),
+         note="the field is the series' last part (slantRange; elevation and azimuth made geodetic from r_BL_L); "
+              "re-published unchanged by geodeticAccess_{gs}"),
     Rule(rf"^{_GS}\.access_to_{_SC}\.(?:link_margin_db|antenna_off_boresight|link_closed)$", "sms_module",
          "data_handling._DownlinkGate", "{sc}DownlinkGate", function="engine.link_budget",
          docs=_DOCS_LINK, note="with no data handling: computed after the run from the access series"),

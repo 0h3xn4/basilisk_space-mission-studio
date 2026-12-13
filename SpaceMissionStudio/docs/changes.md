@@ -36,6 +36,102 @@ Newest first.
   the regression baseline (it leaves the scenario hash out). Checked with
   the full suite.
 
+## 2026-12-12: event timing, station access and exported data (audit 2026-12 SIM-04, SIM-05, SIM-06, SIM-08, HF-15)
+
+**Every event's start and end, Contact time and Eclipse time change;
+the eclipse and power series move one step earlier; access follows the
+geodetic elevation; OEMs split at burns; series CSVs gain a header.**
+By the owner's decisions of 2026-12-12 (fix thread F9, decisions
+"Event timing and exported data"):
+
+- **Event edges midway between samples** (SIM-05). An event ran from its
+  first to its last sample, so each duration was short by about one
+  interval. Each edge is now midway between the samples either side of
+  it. Template 22's first pass over Berlin (30 s recording): 630 to
+  1080 s (450 s) before, 615 to 1095 s (480 s) after. Template 01 over
+  Berlin (10 deg mask, one day): Contact time 930 s before and 1050 s
+  after at a 30 s step, 780 s and 1020 s recording every 60 s, against
+  1068 s at a 1 s step. A burn's delta-V and a downlink's data do not
+  change. Results › Overview shows the edge resolution under Contact
+  time and Eclipse time (a new `note` of the figures, also in the
+  baseline).
+- **Eclipse and power series stamped with the state they read**
+  (SIM-06). `<sc>.eclipse.illumination_factor`, `<sc>.battery_net_power`
+  and `<sc>.solar_array.<array>.power` move one dynamics step earlier and
+  end one step before the run. Eclipse events move with them: template
+  08's first eclipse, 1300 to 3440 s before, is 1285 to 3435 s after
+  (one 10 s step earlier, then the midpoints). At a 10 s step against a
+  1 s run, the penumbra sunlight of template 06 differed by up to 0.45
+  before and 8e-5 after. Forces, SRP, the battery charge and every other
+  series are unchanged.
+- **Access from the geodetic elevation** (SIM-08). `has_access` was
+  Basilisk's test on the geocentric elevation, up to 0.19 deg off the
+  plotted geodetic one. Now it is set from the geodetic elevation. Over
+  Berlin (template 01, one day) 2 of 2,881 samples change. A Mission
+  Sequence's `pass_start` and `pass_end` fire on the geodetic edge:
+  template 23's report at the pass start moves from 622 s to 624 s, and
+  everything after it in that template moves too. The link budget's
+  inputs (slant range, elevation) are unchanged.
+- **OEM segments at impulsive burns** (SIM-04). A run with a Mission
+  Sequence `maneuver` or `lambert_transfer` records the series
+  `<sc>.impulsive_burn.position_at_burn_N`, `velocity_before_burn_N` and
+  `delta_v_N` (templates 08 and 16 gain them), and
+  its OEM has one segment per coast arc. Template 08 (one 50 m/s burn):
+  the leave-one-out interpolation error next to the burn was 143 m and
+  is now under 0.1 m.
+- **CSV header** (HF-15). Each series CSV of a run with provenance
+  starts with `#` lines: the series and unit, `time_s` as TDB seconds
+  since t0 with t0 in UTC, and the frame. The plots say EME2000 instead
+  of ECI. No number changes.
+- Checked by `tests/test_events.py`, `tests/test_run_summary.py`,
+  `tests/test_state_timing.py`, `tests/test_geodesy.py::test_station_access_follows_the_geodetic_elevation_that_is_plotted`,
+  `tests/test_ccsds_odm.py` (the OEM tests) and `tests/test_results.py`;
+  the regression baseline is rewritten for all 47 templates.
+
+## 2026-12-12: angles, frames and the LTAN helper (audit 2026-12 HF-09, SIM-03, SIM-12; fix thread F8)
+
+**Mean elements: the angle range only (HF-09, owner decision).**
+`engine.service._mean_elements` now wraps the mean RAAN, argument of
+periapsis and true anomaly to [0, 2 pi), as the osculating elements;
+`clMeanOscMap` returned them unwrapped. No orbit changes.
+
+- Outputs affected: `{spacecraft}.orbit_elements_mean.raan`,
+  `.arg_periapsis` and `.true_anomaly` (series, CSV, reports of a Mission
+  Sequence, the mean-element point traces).
+- Before and after: template 22, mean RAAN −100.6° → 259.4° (osculating
+  259.4°); template 23, the report value
+  `smallsat-1.orbit_elements_mean.arg_periapsis` 15.693 rad → 3.127 rad
+  (15.693 − 4 pi).
+- Checked: `tests/test_osculating_elements.py::test_mean_element_angles_are_in_the_osculating_range`
+  (failed before). The golden baseline compares wrapping angles modulo
+  2 pi, so only the Mission Sequence report values of templates 08 and 23
+  differed; `scripts/update_golden_outputs.py --write` rewrote the stored
+  mean-angle numbers of 34 of the 47 files.
+
+**The LTAN helper (SIM-03, owner decision).**
+`engine.orbit_design.raan_for_ltan_deg` uses the mean Sun's right
+ascension in J2000 instead of the true Sun's of date. It writes the RAAN
+field only when the user presses **Compute RAAN for LTAN...**; no saved
+file changes, and the bundled templates keep their RAAN values (frozen
+in `scripts/_generate_templates.py`).
+
+- Before and after: 2030-01-01T00:00 UTC, 10:30 LTAN: 259.03° → 257.81°;
+  2030-11-03T00:00 UTC, 10:30: 195.69° → 199.40°.
+- Checked: against SPICE, the J2000 right ascension of ITRF93's
+  Greenwich meridian at 12:00 UTC on three dates in 2026, within 0.001°
+  (`tests/test_orbit_design.py`; the old helper was 3.9° off on
+  2026-02-11).
+
+**The ground map and the 3D View (SIM-12, display only).**
+`engine.scene3d` turns J2000 into the run's Earth-fixed frame
+(`operations.geometry.earth_dcm`) instead of by the Earth rotation angle
+about J2000's z, and takes the Sun from ERFA. No result file changes.
+
+- Before and after: 2026-02-11T00:00 UTC, r_N = (4000, 3000, 5000) km:
+  latitude 45.0000° → 45.1180°, longitude −103.8679° → −103.7815°
+  (SPICE ITRF93: 45.1179°, −103.7818°).
+- Checked: `tests/test_scene3d.py::test_the_ground_track_and_the_sun_are_in_the_runs_earth_fixed_frame`.
+
 ## 2026-12-12: the recording interval in the provenance (audit 2026-12 SIM-10, PR #434)
 
 **No number changes. The run's provenance gains two entries.** By the

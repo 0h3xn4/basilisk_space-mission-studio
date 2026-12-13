@@ -212,7 +212,7 @@ def test_each_link_window_that_sent_data_is_one_downlink_event():
     sent."""
     found = [e for e in events.extract_events(_synthetic_result()) if e.kind == events.DOWNLINK]
     assert [(e.start_s, e.end_s, e.detail, e.other) for e in found] == [
-        (10.0, 30.0, "0.03 Gbit", "gs"), (60.0, 70.0, "0.01 Gbit", "gs")]
+        (5.0, 35.0, "0.03 Gbit", "gs"), (55.0, 75.0, "0.01 Gbit", "gs")]  # edges midway between samples (SIM-05)
     assert events.DOWNLINK not in events.missing_kinds(_synthetic_result())
 
 

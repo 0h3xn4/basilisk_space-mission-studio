@@ -232,7 +232,7 @@ def test_the_overview_has_the_orbit_cards_one_height_and_wh(qtbot):
     overview.set_run(result, "Run 1")
     qtbot.waitUntil(lambda: not overview.pending, timeout=20000)
     labels = [card.figure.label for card in overview.cards]
-    assert labels[:3] == ["Run length", "Orbital period", "Altitude"]
+    assert labels[:3] == ["Run length", "Orbital period", "Altitude above equatorial radius"]  # HF-13
     battery = next(card for card in overview.cards if card.figure.label == "Lowest battery charge")
     assert battery.unit.text() == "Wh" and battery.status == "Battery empty"
     qtbot.wait(50)

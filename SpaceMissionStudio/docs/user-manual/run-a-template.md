@@ -20,7 +20,7 @@ Run a ready-made mission (a template) and look at its results.
 5. Wait for the end of the run.
    You should see **Results › Plots**.
 6. Click a plot in the catalog at the left, for example
-   **Inertial Position (ECI)**, or click a button after **Suggested:**.
+   **Inertial Position (EME2000)**, or click a button after **Suggested:**.
 7. Tick more plots to show them side by side.
 8. Press `Ctrl+6` to open the **Timeline**.
    You should see the ground-station passes and the eclipses.

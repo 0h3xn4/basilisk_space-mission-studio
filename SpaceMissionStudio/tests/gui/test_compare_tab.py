@@ -119,9 +119,9 @@ def test_the_events_are_counted_with_their_total_time(compare):
     widget, _history = compare
     table = widget.events_table
     row = _row(table, "pass over gs")
-    assert table.cell(row, 1) == "2 × 18.0 min"  # Run 2, the base here
-    assert table.cell(row, 2) == "3 × 27.0 min"
-    assert table.cell(row, 3) == "+1 × +9.0 min"
+    assert table.cell(row, 1) == "2 × 20.0 min"  # Run 2, the base here
+    assert table.cell(row, 2) == "3 × 30.0 min"
+    assert table.cell(row, 3) == "+1 × +10.0 min"
 
 
 def test_the_plots_overlay_one_series_of_every_ticked_run(compare):

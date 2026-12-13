@@ -104,7 +104,7 @@ class Scene:
     times_s: np.ndarray  # (n,)
     body: str
     body_radius_km: float
-    body_rotation_rad: np.ndarray | None  # (n,) angle of the body-fixed frame about N's z, or None
+    body_rotation_rad: np.ndarray | None  # (n,) angle of the body-fixed frame's x axis about N's z, or None
     crafts: list[Craft]
     stations: list[tuple[str, np.ndarray]]  # name, body-fixed position [km]
     sun_direction_N: np.ndarray | None  # (n, 3) unit vectors, or None
@@ -115,6 +115,9 @@ class Scene:
     station_visible: np.ndarray | None = None  # (stations, crafts, n) line of sight
     station_up: list[np.ndarray] = field(default_factory=list)  # [-] each station's local vertical, body-fixed
     flattening: float = 0.0  # [-] of the central body's ellipsoid
+    # (n, 3, 3) [FN] of the Earth-fixed frame the run flies in (earth_fixed_frames), or None: the ground
+    # track, the stations' line of sight and the map's subpoints use it (audit 2026-12 SIM-12)
+    body_dcm_FN: np.ndarray | None = None
 
 
 def julian_date(epoch: datetime, seconds: np.ndarray) -> np.ndarray:
@@ -142,6 +145,58 @@ def sun_direction_eci(jd: np.ndarray) -> np.ndarray:
     obliquity = np.radians(23.439 - 0.0000004 * n)
     return np.column_stack([np.cos(ecliptic_longitude), np.cos(obliquity) * np.sin(ecliptic_longitude),
                             np.sin(obliquity) * np.sin(ecliptic_longitude)])
+
+
+@dataclass
+class EarthFixedFrames:
+    """The Earth's orientation and the Sun at a run's times."""
+
+    dcm_FN: np.ndarray  # (n, 3, 3) [-] J2000 (N) to the Earth-fixed frame the run uses
+    rotation_rad: np.ndarray  # (n,) [rad] the turn of that frame's x axis about N's z (the 3D view's globe)
+    sun_direction_N: np.ndarray  # (n, 3) [-] unit vectors from the Earth to the Sun, J2000
+
+
+def earth_fixed_frames(epoch_utc: str, times_s: np.ndarray) -> EarthFixedFrames:
+    """The Earth-fixed frame a run flies in, at ``times_s`` [s] past
+    ``epoch_utc``: ITRF93's rotation (ERFA IAU 2006/2000A, UT1 as UTC) when
+    the IERS Earth orientation files cover the run, IAU_EARTH otherwise, as
+    engine.service chooses (``operations.geometry.earth_dcm``); and the Sun
+    in J2000 from ERFA (``operations.geometry.erfa_sun``).
+
+    The map used to turn J2000 by the Earth rotation angle alone about
+    J2000's z, which leaves out precession and nutation since 2000, and a
+    Sun of date: up to 21 km off on the ground in 2030 (audit 2026-12
+    SIM-12). Now within 30 m of the run's ITRF93 (0.4 km of UT1 - UTC at
+    most), or of its IAU_EARTH."""
+    from ..operations import geometry
+
+    times_s = np.asarray(times_s, dtype=float)
+    if not len(times_s):
+        return EarthFixedFrames(np.zeros((0, 3, 3)), np.zeros(0), np.zeros((0, 3)))
+    dcm = np.asarray(geometry.earth_dcm(epoch_utc, times_s), dtype=float).reshape(-1, 3, 3)
+    sun = np.asarray(geometry.erfa_sun(epoch_utc, times_s), dtype=float)
+    return EarthFixedFrames(dcm, np.arctan2(dcm[:, 0, 1], dcm[:, 0, 0]),
+                            sun / np.linalg.norm(sun, axis=1, keepdims=True))
+
+
+def to_body_fixed(vectors: np.ndarray, rotation) -> np.ndarray:
+    """Each of ``vectors`` (n, 3, frame N) in the body-fixed frame:
+    ``rotation`` is either the frame's DCMs ``[FN]`` (n, 3, 3) or its
+    angles about N's z (n,) [rad]."""
+    vectors = np.asarray(vectors, dtype=float)
+    rotation = np.asarray(rotation, dtype=float)
+    if rotation.ndim == 3:
+        return np.einsum("nij,nj->ni", rotation, vectors)
+    return rotate_z(vectors, -rotation)
+
+
+def to_inertial(vectors: np.ndarray, rotation) -> np.ndarray:
+    """The inverse of :func:`to_body_fixed`: body-fixed ``vectors`` (n, 3) in N."""
+    vectors = np.asarray(vectors, dtype=float)
+    rotation = np.asarray(rotation, dtype=float)
+    if rotation.ndim == 3:
+        return np.einsum("nji,nj->ni", rotation, vectors)
+    return rotate_z(vectors, rotation)
 
 
 def moon_ecliptic(jd: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -229,8 +284,9 @@ def mesh_normals(vertices: np.ndarray, triangles: np.ndarray,
 def ground_track_deg(position_km: np.ndarray, rotation_rad: np.ndarray) -> np.ndarray:
     """Geocentric latitude and longitude [deg] (n, 2), longitude in
     [-180, 180), of the points under ``position_km`` (n, 3, frame N) on a
-    body turned by ``rotation_rad`` (n,)."""
-    fixed = rotate_z(position_km, -np.asarray(rotation_rad, dtype=float))
+    body whose orientation ``rotation_rad`` is its DCMs ``[FN]`` (n, 3, 3)
+    or its angles about N's z (n,) [rad] (:func:`to_body_fixed`)."""
+    fixed = to_body_fixed(position_km, rotation_rad)
     latitude = np.degrees(np.arctan2(fixed[:, 2], np.hypot(fixed[:, 0], fixed[:, 1])))
     longitude = np.mod(np.degrees(np.arctan2(fixed[:, 1], fixed[:, 0])) + 180.0, 360.0) - 180.0
     return np.column_stack([latitude, longitude])
@@ -247,10 +303,11 @@ def elevation_deg(station_km: np.ndarray, up: np.ndarray, rotation_rad: np.ndarr
                   position_km: np.ndarray) -> np.ndarray:
     """Elevation [deg] (n,) of ``position_km`` (n, 3, frame N) above the
     horizon of a station at body-fixed ``station_km`` with local vertical
-    ``up``, the body turned by ``rotation_rad`` (n,)."""
+    ``up``, the body's orientation ``rotation_rad`` its DCMs ``[FN]``
+    (n, 3, 3) or its angles about N's z (n,) [rad]."""
     count = len(position_km)
-    site = rotate_z(np.tile(station_km, (count, 1)), rotation_rad)
-    vertical = rotate_z(np.tile(up, (count, 1)), rotation_rad)
+    site = to_inertial(np.tile(station_km, (count, 1)), rotation_rad)
+    vertical = to_inertial(np.tile(up, (count, 1)), rotation_rad)
     line = np.asarray(position_km, dtype=float) - site
     distance = np.linalg.norm(line, axis=1)
     sine = np.divide(np.einsum("ij,ij->i", line, vertical), distance, out=np.zeros(count), where=distance > 0.0)
@@ -383,14 +440,14 @@ def equipment(sc) -> list[dict]:
     return found
 
 
-def _body_frames(central: str, epoch: datetime, times_s: np.ndarray):
-    """The central body's rotation angle [rad] (Earth only, else None),
-    the Sun direction and the Moon's position [km] (Earth-centred runs
+def _body_frames(central: str, epoch_utc: str, times_s: np.ndarray):
+    """The central body's Earth-fixed frames (:class:`EarthFixedFrames`,
+    Earth only, else None) and the Moon's position [km] (Earth-centred runs
     only, else None) at ``times_s``."""
     if central != "earth":
-        return None, None, None
-    jd = julian_date(epoch, times_s)
-    return earth_rotation_angle(jd), sun_direction_eci(jd), moon_position_eci(jd)
+        return None, None
+    jd = julian_date(parse_epoch_utc(epoch_utc), times_s)
+    return earth_fixed_frames(epoch_utc, times_s), moon_position_eci(jd)
 
 
 def empty_scene(scenario, crafts: list[tuple[object, bool]], *, base_dir=None) -> Scene:
@@ -438,7 +495,7 @@ def empty_scene(scenario, crafts: list[tuple[object, bool]], *, base_dir=None) -
                  sun_direction_N=np.zeros((0, 3)) if earth else None, extent_km=1.1 * radius_km, notes=notes,
                  moon_position_km=np.zeros((0, 3)) if earth else None, station_min_elevation_deg=minimum,
                  station_visible=np.zeros((len(stations), len(built), 0), dtype=bool), station_up=ups,
-                 flattening=ellipsoid.flattening)
+                 flattening=ellipsoid.flattening, body_dcm_FN=np.zeros((0, 3, 3)) if earth else None)
 
 
 def extend_scene(scene: Scene, times_s: np.ndarray, position_km: np.ndarray, velocity_km_s: np.ndarray,
@@ -453,11 +510,14 @@ def extend_scene(scene: Scene, times_s: np.ndarray, position_km: np.ndarray, vel
     times_s = np.asarray(times_s, dtype=float)
     position_km = np.asarray(position_km, dtype=float).reshape(len(times_s), len(scene.crafts), 3)
     velocity_km_s = np.asarray(velocity_km_s, dtype=float).reshape(len(times_s), len(scene.crafts), 3)
-    rotation, sun, moon = _body_frames(scene.body, parse_epoch_utc(scene.epoch_utc), times_s)
+    earth, moon = _body_frames(scene.body, scene.epoch_utc, times_s)
+    rotation = None if earth is None else earth.dcm_FN
     scene.times_s = np.concatenate([scene.times_s, times_s])
-    if rotation is not None:
-        scene.body_rotation_rad = np.concatenate([scene.body_rotation_rad, rotation])
-        scene.sun_direction_N = np.concatenate([scene.sun_direction_N, sun])
+    if earth is not None:
+        scene.body_rotation_rad = np.concatenate([scene.body_rotation_rad, earth.rotation_rad])
+        scene.body_dcm_FN = np.concatenate([scene.body_dcm_FN if scene.body_dcm_FN is not None
+                                            else np.zeros((0, 3, 3)), earth.dcm_FN])
+        scene.sun_direction_N = np.concatenate([scene.sun_direction_N, earth.sun_direction_N])
         scene.moon_position_km = np.concatenate([scene.moon_position_km, moon])
     extent = scene.extent_km / 1.1  # [km]
     for k, craft in enumerate(scene.crafts):
@@ -525,15 +585,14 @@ def build_scene(scenario, result, *, base_dir=None, max_frames: int = MAX_FRAMES
     extend_scene(scene, times, np.stack(positions, axis=1), np.stack(velocities, axis=1),
                  [None if attitude is None else _attitude(attitude, times) for attitude in attitudes], grow_path=False)
 
-    epoch = parse_epoch_utc(scenario.epoch_utc)
     extent = scene.body_radius_km  # [km]
     for craft, (_sc, position) in zip(scene.crafts, crafts_series):
         stride = max(1, len(position.time_s) // MAX_PATH_POINTS)
         craft.path_km = position.data[::stride, :3] / 1000.0
         craft.path_times_s = np.asarray(position.time_s[::stride], dtype=float)
         if scene.body_rotation_rad is not None:
-            path_jd = julian_date(epoch, position.time_s[::stride])
-            craft.ground_track_deg = ground_track_deg(craft.path_km, earth_rotation_angle(path_jd))
+            frames = earth_fixed_frames(scenario.epoch_utc, craft.path_times_s)
+            craft.ground_track_deg = ground_track_deg(craft.path_km, frames.dcm_FN)
         extent = max(extent, float(np.max(np.linalg.norm(craft.path_km, axis=1))))
     scene.extent_km = 1.1 * extent
     return scene

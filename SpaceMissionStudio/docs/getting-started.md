@@ -195,7 +195,7 @@ The run is one day, with a ground station in Berlin.
 5. Read **Overview** at the top of the tree. It predicts `berlin-gs: 4 passes`.
 6. Click **Run** in the top bar (`Ctrl+R`). The run takes a few seconds.
 7. Look at the **Results** area. It opens when the run ends.
-8. Click the **Plots** tab. In the plot list, click **Inertial Position (ECI)**.
+8. Click the **Plots** tab. In the plot list, click **Inertial Position (EME2000)**.
 9. Open the **Timeline** (`Ctrl+6`). It shows four Berlin passes and fifteen eclipses of about 35 minutes.
 10. Click **File › Save As...** (`Ctrl+Shift+S`). Save your own copy before you change it.
 

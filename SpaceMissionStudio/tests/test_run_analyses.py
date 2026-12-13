@@ -266,7 +266,7 @@ def test_the_analyses_series_give_timeline_events_with_their_traces():
                           ("obstruction", "antenna obstructed"), ("visible", "visible")}
     assert found[("blinding", "st-1 blinded")].detail == "by sun"
     assert (found[("obstruction", "antenna obstructed")].start_s, found[("obstruction", "antenna obstructed")].other) \
-        == (1.0, "gs")
+        == (0.5, "gs")
     assert found[("visible", "visible")].quantity("magnitude") == 3.9
     for event in found.values():
         span = events.trace_of(result, event)[0]

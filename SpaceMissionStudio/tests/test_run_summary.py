@@ -69,8 +69,9 @@ def test_the_figures_come_from_the_recorded_series_and_events():
     assert figures["run_length"].value > 4.0  # [h] the SMA series runs longest
     assert figures["sat.lowest_link_margin"].value == 3.5  # [dB] only while in view
     assert figures["sat.lowest_battery_charge"].value == 30.0  # [W*h]
-    assert figures["sat.passes"].value == 2 and math.isclose(figures["sat.contact_time"].value, 18.0)  # [min]
-    assert figures["sat.eclipses"].value == 1 and math.isclose(figures["sat.eclipse_time"].value, 34.0)  # [min]
+    assert figures["sat.passes"].value == 2 and math.isclose(figures["sat.contact_time"].value, 20.0)  # [min]
+    assert figures["sat.contact_time"].note == "each pass edge ±30 s"  # half the 60 s interval (SIM-05)
+    assert figures["sat.eclipses"].value == 1 and math.isclose(figures["sat.eclipse_time"].value, 35.0)  # [min]
     assert math.isclose(figures["sat.data_downlinked"].value, 2.5)  # [Gbit]
     assert figures["sat.delta_v"].label == "Delta-V" and figures["sat.delta_v"].text() == "1.750"
     assert "gs.delta_v" not in figures  # a ground station is not a spacecraft
@@ -108,8 +109,8 @@ def test_the_event_table_counts_each_kind_with_its_total_time():
     from spacemissionstudio.engine import events
 
     table = run_summary.event_table(events.extract_events(_run()))
-    assert table["pass over gs"] == (2, 18.0)  # [min]
-    assert table["eclipse (umbra)"] == (1, 34.0)  # [min]
+    assert table["pass over gs"] == (2, 20.0)  # [min] each edge midway between samples (SIM-05)
+    assert table["eclipse (umbra)"] == (1, 35.0)  # [min]
 
 
 def test_the_delta_v_includes_the_roe_formation_controller():

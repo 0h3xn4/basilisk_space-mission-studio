@@ -1002,6 +1002,7 @@
     "decimals": 2,
     "key": "run_length",
     "label": "Run length",
+    "note": "",
     "unit": "h",
     "value": 37.2
    },
@@ -1009,6 +1010,7 @@
     "decimals": 3,
     "key": "raise-sat.delta_v",
     "label": "Delta-V",
+    "note": "",
     "unit": "m/s",
     "value": 11.710464967128551
    },
@@ -1016,6 +1018,7 @@
     "decimals": 3,
     "key": "raise-sat.propellant_used",
     "label": "Propellant used",
+    "note": "",
     "unit": "kg",
     "value": 0.12334487312205056
    }

@@ -169,3 +169,32 @@ def test_the_semi_major_axis_help_gives_the_right_altitude_and_period(widget):
     assert abs(sma_km - 6378.137 - altitude_km) < 1.0  # [km] Earth's equatorial radius
     period = 2.0 * math.pi * math.sqrt((sma_km * 1e3) ** 3 / MU_EARTH_M3_S2) / 60.0  # [min]
     assert abs(period - period_min) < 0.05  # [min]
+
+
+def test_the_frame_note_warns_that_elements_around_another_body_are_earth_equator_elements(widget):
+    """Around Mars, the Moon or Eros the classical elements are still
+    measured from Earth's mean equator of J2000, so the Orbit page says so
+    for a non-Earth central body, and the inclination's help does too
+    (audit 2026-12 SIM-07: an inclination of 90 deg around Mars is 66 deg
+    from Mars' equator)."""
+    assert "Earth's mean equator" in widget.inc_deg.toolTip()
+    assert "whatever the central body" in widget.inc_deg.toolTip()
+    body = {"value": "earth"}
+    widget.set_central_body_provider(lambda: body["value"])
+    widget.refresh_frame_note()
+    assert widget.body_frame_note.isHidden()
+    body["value"] = "mars barycenter"
+    widget.refresh_frame_note()
+    assert not widget.body_frame_note.isHidden()
+    text = widget.body_frame_note.text()
+    assert "Mars" in text and "Earth's equator" in text and "not polar" in text
+    body["value"] = "earth"
+    widget.refresh_frame_note()
+    assert widget.body_frame_note.isHidden()
+
+
+def test_the_ltan_help_states_mean_solar_time_and_j2000(widget):
+    """The LTAN the button uses is mean solar time and the RAAN it writes
+    is a J2000 element (audit 2026-12 SIM-03)."""
+    help_text = widget.sso_ltan_hour.toolTip() + widget.sso_raan_button.toolTip()
+    assert "mean solar time" in help_text and "EME2000" in help_text

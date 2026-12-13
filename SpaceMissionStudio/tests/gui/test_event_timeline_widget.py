@@ -115,7 +115,7 @@ def test_a_click_on_the_timeline_or_a_row_moves_the_shared_cursor(qtbot):
     assert "eclipse (umbra) (sat)" in widget.cursor_label.text()
     widget.table.sort_by(0, Qt.SortOrder.AscendingOrder)
     widget._on_row_clicked(2)  # the second pass
-    assert cursor.time_s == 60 * 60.0
+    assert cursor.time_s == 59.5 * 60.0  # midway between the samples either side of the edge
     assert "pass over gs (sat)" in widget.cursor_label.text()
     cursor.clear()
     assert gantt.cursor_s is None
@@ -174,9 +174,9 @@ def test_headings_carry_the_time_system_and_units_and_numbers_align_right(qtbot)
         "Start (UTC)", "End (UTC)", "Duration [min]", "Event", "Station",
         "Max elevation [deg]", "Lowest sunlight [%]"]  # one spacecraft: no Spacecraft column
     assert widget.table.header_text(2) == "Duration\n[min]"  # the unit under the name
-    assert widget.table.cell(0, 0) == "2026-01-01 00:10:00"
+    assert widget.table.cell(0, 0) == "2026-01-01 00:09:30"
     duration = _column(widget, "Duration [min]")
-    assert widget.table.cell(0, duration) == "9.00"
+    assert widget.table.cell(0, duration) == "10.00"
     assert widget.table.cell_alignment(0, duration) & Qt.AlignmentFlag.AlignRight
     sunlight = _column(widget, "Lowest sunlight [%]")
     assert widget.table.cell(1, sunlight) == "0" and widget.table.cell_alignment(1, sunlight) & Qt.AlignmentFlag.AlignRight
@@ -188,7 +188,7 @@ def test_headings_carry_the_time_system_and_units_and_numbers_align_right(qtbot)
     assert "Spacecraft" in widget.columns(widget.visible_events())
     widget.set_result(_result())  # no epoch: elapsed hours, and no column without a value
     assert widget.columns(widget.visible_events())[:2] == ["Start [h]", "End [h]"]
-    assert widget.table.cell(0, 0) == "0.1667"
+    assert widget.table.cell(0, 0) == "0.1583"
     assert "Max elevation [deg]" not in widget.columns(widget.visible_events())
 
 
@@ -227,7 +227,7 @@ def test_ctrl_c_copies_the_selected_rows_as_tsv_with_headings(qtbot):
     qtbot.keyClick(widget.table.view, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
     lines = QApplication.clipboard().text().splitlines()
     assert lines[0].split("\t") == widget.columns(widget.visible_events())
-    assert lines[1].split("\t")[:4] == ["0.1667", "0.3167", "9.00", "pass over gs"]
+    assert lines[1].split("\t")[:4] == ["0.1583", "0.3250", "10.00", "pass over gs"]
     assert "Duration [min]" in lines[0]  # the heading on one line again
     assert len(lines) == 2
 
@@ -244,9 +244,9 @@ def test_arrow_keys_on_the_table_move_the_cursor_and_ctrl_f_finds(qtbot):
     qtbot.waitExposed(widget)
     widget.table.view.setFocus()
     widget.table.view.setCurrentIndex(widget.table.view.model().index(0, 0))
-    assert cursor.time_s == 10 * 60.0
+    assert cursor.time_s == 9.5 * 60.0
     qtbot.keyClick(widget.table.view, Qt.Key.Key_Down)
-    assert cursor.time_s == 30 * 60.0  # the eclipse
+    assert cursor.time_s == 29.5 * 60.0  # the eclipse
     widget._pick_time(5.0)  # [s] set on the timeline
     widget.table.sort_by(2, Qt.SortOrder.DescendingOrder)  # the current row moves with its event
     assert cursor.time_s == 5.0  # a sort does not move the cursor

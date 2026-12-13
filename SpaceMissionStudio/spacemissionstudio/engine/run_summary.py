@@ -94,6 +94,8 @@ class Figure:
     decimals: int  # shown at this many decimals
     trace: Trace | None = field(default=None, compare=False, repr=False)  # how it was computed
     related: tuple[Trace, ...] = field(default=(), compare=False, repr=False)  # traces its trace opens
+    # What the card shows under the value, e.g. the timing resolution of Contact time (audit 2026-12 SIM-05).
+    note: str = field(default="", compare=False)
 
     def text(self) -> str:
         return f"{self.value:.{self.decimals}f}"
@@ -155,6 +157,15 @@ def _at_time(series: TimeSeries, index: int) -> float:
     return float(series.time_s[index])  # [s]
 
 
+def edge_resolution_note(series: list[TimeSeries], what: str) -> str:
+    """"each pass edge +/- 30 s": how far an event edge can be from the truth,
+    half the longest interval between samples of ``series`` (event edges are
+    midway between samples, engine.events.edge_times; audit 2026-12 SIM-05).
+    Empty when no series has two samples."""
+    steps = [float(np.max(np.diff(s.time_s))) for s in series if s.time_s.size > 1]
+    return f"each {what} edge ±{max(steps) / 2.0:.3g} s" if steps else ""
+
+
 def summarize(result: ResultSet | None, events: list[event_model.Event] | None = None) -> list[Figure]:
     """The headline figures of ``result`` (``events`` from
     :func:`engine.events.extract_events`, read here when not given)."""
@@ -168,12 +179,12 @@ def summarize(result: ResultSet | None, events: list[event_model.Event] | None =
 
     @helper
     def add(sc: str, key: str, label: str, unit: str, value: float | None, decimals: int,
-            trace=None, related=()) -> None:
+            trace=None, related=(), note: str = "") -> None:
         """``trace``: a function of the value giving its trace."""
         if value is not None and math.isfinite(value):
             figures.append(Figure(f"{sc}.{key}" if sc else key, f"{sc}: {label}" if several and sc else label,
                                   unit, float(value), decimals, trace(float(value)) if trace else None,
-                                  tuple(related)))
+                                  tuple(related), note))
 
     window_orbits = registry.value_of_run("results.sma_window_orbits", result)  # [orbit]
     ends = [(float(s.time_s[-1]), name) for name, s in result.series.items() if s.time_s.size]
@@ -284,8 +295,9 @@ def _summarize_spacecraft(result: ResultSet, events, sc: str, window_orbits: flo
     if access_names:
         per_station = [(name, [e for e in passes if f"{e.other}.access_to_{sc}.has_access" == name])
                        for name in access_names]
-        sampled = ("A pass runs from its first recorded sample in view to its last, so its time is known to "
-                   "within a recording interval at each end.",)
+        sampled = ("Each pass starts midway between the last sample out of view and the first in view, and ends "
+                   "midway between the last in view and the next out of view, so each end is known to within half "
+                   "a recording interval (Pass timing resolution).",)
         add(sc, "passes", "Passes", "-", float(len(passes)), 0,
             lambda v: _sum_trace("Passes", "N", v, "[-]", "N = number of passes over every station", [
                 _q(f"passes over {name.split('.access_to_')[0]}", f"N_{k}", len(found), "[-]",
@@ -295,12 +307,13 @@ def _summarize_spacecraft(result: ResultSet, events, sc: str, window_orbits: flo
             lambda v: _sum_trace("Contact time", "T_c", v, "[min]", "T_c = sum of the passes' durations / 60", [
                 _q(f"time over {name.split('.access_to_')[0]} ({len(found)} passes)", f"T_{k}",
                    sum(e.duration_s for e in found), "[s]", f"last run: {name}, each run of samples in view")
-                for k, (name, found) in enumerate(per_station, 1)], sampled, equation_id="run_summary.contact_time"))
+                for k, (name, found) in enumerate(per_station, 1)], sampled, equation_id="run_summary.contact_time"),
+            note=edge_resolution_note([result.series[name] for name in access_names], "pass"))
     eclipse_name = f"{sc}.eclipse.illumination_factor"
     if eclipse_name in result.series:
         umbra = sum(1 for e in eclipses if e.label == "eclipse (umbra)")
         shaded = ("Any shading counts: an eclipse is a run of samples whose illumination factor is below 1, "
-                  "from its first such sample to its last.",)
+                  "from midway before its first such sample to midway after its last.",)
         add(sc, "eclipses", "Eclipses", "-", float(len(eclipses)), 0,
             lambda v: _sum_trace("Eclipses", "N", v, "[-]", "N = N_umbra + N_penumbra", [
                 _q("umbra eclipses (lowest sunlight below results.umbra_sunlight_fraction)", "N_umbra", umbra,
@@ -312,7 +325,8 @@ def _summarize_spacecraft(result: ResultSet, events, sc: str, window_orbits: flo
             lambda v: _sum_trace("Eclipse time", "T_e", v, "[min]", "T_e = sum of the eclipses' durations / 60", [
                 _q(f"time in the {len(eclipses)} eclipses", "T", sum(e.duration_s for e in eclipses), "[s]",
                    f"last run: {eclipse_name}, each run of samples below 1")], shaded,
-                   equation_id="run_summary.eclipse_time"))
+                   equation_id="run_summary.eclipse_time"),
+            note=edge_resolution_note([result.series[eclipse_name]], "eclipse"))
     downlinked_name = f"{sc}.data_handling.data_downlinked"
     downlinked = result.series.get(downlinked_name)
     if downlinked is not None and _last(downlinked) is not None:
@@ -389,13 +403,15 @@ def orbit_figures(result: ResultSet) -> list[Figure]:
         source = f"last run: {sc}.position_N, its finite samples"
         if f"{low:.1f}" == f"{high:.1f}":
             mean = float(distance_km.mean()) - radius_km  # [km]
-            add(sc, "altitude", "Altitude", "km", mean, 1, _sum_trace(
-                "Altitude", "h", mean, "[km]", "h = mean of |r| over the run - R", [
+            add(sc, "altitude", "Altitude above equatorial radius", "km", mean, 1, _sum_trace(
+                "Altitude above equatorial radius", "h", mean, "[km]", "h = mean of |r| over the run - R", [
                     _q("mean distance from the centre", "|r|", float(distance_km.mean()), "[km]", source), radius],
                 sphere, equation_id="run_summary.mean_altitude"))
             continue
-        for key, label, value, word in (("lowest_altitude", "Lowest altitude", low, "min"),
-                                        ("highest_altitude", "Highest altitude", high, "max")):
+        # The labels say what the altitude is measured from: read as
+        # geodetic, it is up to 21 km off over the poles (audit 2026-12 HF-13).
+        for key, label, value, word in (("lowest_altitude", "Lowest altitude above equatorial radius", low, "min"),
+                                        ("highest_altitude", "Highest altitude above equatorial radius", high, "max")):
             add(sc, key, label, "km", value, 1, _sum_trace(
                 label, "h", value, "[km]", f"h = {word} of |r| over the run - R", [
                     _q(f"distance from the centre at its {word}imum", "|r|", value + radius_km, "[km]", source),

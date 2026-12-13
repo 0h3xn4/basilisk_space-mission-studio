@@ -444,11 +444,10 @@ def test_a_live_run_is_drawn_as_it_is_computed(qtbot):
     assert view.following and view.slider.maximum() == 119 and view.slider.value() == 119
     assert view.play_button.text() == "Pause" and not view.live_button.isEnabled()
     rotation = json.loads(_js(qtbot, view, "JSON.stringify(MV.data.body.rotation)"))
-    epoch = datetime.fromisoformat(view.scene.epoch_utc.replace("Z", ""))
-    expected = scene3d.earth_rotation_angle(scene3d.julian_date(epoch, np.arange(120) * 20.0))
-    np.testing.assert_allclose(rotation, expected, atol=1e-6)
-    np.testing.assert_allclose(view.scene.sun_direction_N, scene3d.sun_direction_eci(
-        scene3d.julian_date(epoch, np.arange(120) * 20.0)))
+    # the Earth-fixed frame the run flies in and the Sun in J2000 (audit 2026-12 SIM-12)
+    expected = scene3d.earth_fixed_frames(view.scene.epoch_utc, np.arange(120) * 20.0)
+    np.testing.assert_allclose(rotation, expected.rotation_rad, atol=1e-6)
+    np.testing.assert_allclose(view.scene.sun_direction_N, expected.sun_direction_N)
     np.testing.assert_allclose(view.scene.crafts[0].dcm_BN[60], scene3d.mrp_to_dcm(
         np.array([[0.0, 0.0, math.tan(2.0 * math.pi * 1200.0 / 5800.0 / 4.0)]]))[0], atol=1e-12)
 

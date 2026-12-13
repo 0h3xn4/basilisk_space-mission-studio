@@ -334,12 +334,17 @@ def test_the_choice_is_kept_and_an_empty_one_means_automatic(tmp_path):
     assert compilers.chosen_compiler() == ""
 
 
-def test_a_search_can_be_cancelled_and_reports_each_step(tmp_path):
+def test_a_search_can_be_cancelled_and_reports_each_step(tmp_path, monkeypatch):
     gcc = fake(tmp_path / "a", "gcc", GCC_VERSION)
     steps = []
+    # A running program is asked about Cancel every CANCEL_POLL_S. Ask so
+    # often that every launch outlasts a poll, as a Python launcher on a
+    # Windows runner often does (0.1 s): Cancel is pressed only once both
+    # identification calls were made, so the search stops before the probe.
+    monkeypatch.setattr(compilers, "CANCEL_POLL_S", 0.001)
     with pytest.raises(compilers.Cancelled):
         compilers.find_compilers("", candidate_list=([compilers.Candidate((str(gcc),), "path")], []),
-                                 progress=steps.append, cancelled=lambda: len(steps) >= 2)
+                                 progress=steps.append, cancelled=lambda: len(steps) >= 2 and len(calls(gcc)) >= 2)
     assert steps == ["Looking for C compilers", f"Identifying {gcc}"]
     assert calls(gcc) == ["--version", "-dumpmachine"]  # stopped before the probe
 

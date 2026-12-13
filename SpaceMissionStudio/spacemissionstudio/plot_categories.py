@@ -98,9 +98,9 @@ def _vector_display(name: str) -> SeriesDisplay | None:
     (:func:`shown`). Torque and the other series keep Basilisk's units.
     """
     if name.endswith(".position_N"):
-        return SeriesDisplay("Inertial Position (ECI)", "Position", "m", 1.0, dict(_XYZ_LABELS))
+        return SeriesDisplay("Inertial Position (EME2000)", "Position", "m", 1.0, dict(_XYZ_LABELS))
     if name.endswith(".velocity_N"):
-        return SeriesDisplay("Inertial Velocity (ECI)", "Velocity", "m/s", 1.0, dict(_XYZ_LABELS))
+        return SeriesDisplay("Inertial Velocity (EME2000)", "Velocity", "m/s", 1.0, dict(_XYZ_LABELS))
     if name.endswith(".position_P"):
         return SeriesDisplay("Position in the Small Body's Frame", "Position", "km", 1e-3, dict(_XYZ_LABELS))
     if name.endswith(".small_body.distance"):
@@ -574,7 +574,7 @@ def catalog_path(name: str, label: str, group: str) -> tuple[str, str | None, st
     and its title with the spacecraft and the group's prefix left out."""
     if name.startswith("ephemeris."):
         body = name.split(".")[1]
-        return group, None, "Sun, Moon and planets", f"{body.capitalize()} position (ECI)"
+        return group, None, "Sun, Moon and planets", f"{body.capitalize()} position (EME2000)"
     spacecraft, _sep, _rest = name.partition(".")
     for part, topic in _GROUP_OVERRIDES:
         if part in name:

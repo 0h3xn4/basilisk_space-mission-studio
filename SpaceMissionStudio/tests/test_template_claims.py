@@ -183,22 +183,33 @@ def test_13_torque_rods_steer_the_wheels_to_their_target_speeds():
     assert np.abs(speeds_rpm - targets_rpm).max() < 0.5  # [RPM] "within ~0.5 RPM"
 
 
+def _sunlight_as_sensed(result, scenario, times_s):
+    """The illumination factor the sun sensors read at ``times_s``: that of
+    the state one dynamics step earlier. The illumination series is stamped
+    with the time of the state it read (audit 2026-12 SIM-06), the sensors
+    keep Basilisk's one-step lag (DECISIONS "Event timing and exported data")."""
+    illumination = result.series["sat-1.eclipse.illumination_factor"]
+    step_s = scenario.sim_settings.dynamics_task_rate_s
+    return np.interp(np.asarray(times_s) - step_s, illumination.time_s, illumination.data.ravel())
+
+
 def test_14_css_estimate_settles_on_the_sun_axis_and_is_lost_in_the_shadow():
     """The estimate settles near [0, 0, 1]; in Earth's shadow (minutes
     10 to 44) every sensor reads zero and the estimate is [0, 0, 0], and
     out of it the estimate is back at the end of the orbit."""
-    result = _run(_template("14"))
+    scenario = _template("14")
+    result = _run(scenario)
     estimate = result.series["sat-1.sun_heading_body_estimated"]
     assert estimate.data[-1][2] / np.linalg.norm(estimate.data[-1]) > 0.98  # near [0, 0, 1]
     illumination = result.series["sat-1.eclipse.illumination_factor"]
     dark = illumination.data.ravel() == 0.0
     shadow_min = illumination.time_s[dark] / 60.0  # [min]
     assert 9.0 < shadow_min.min() < 11.0 and 43.0 < shadow_min.max() < 45.0  # [min]
-    in_shadow = np.isin(estimate.time_s, illumination.time_s[dark])
+    in_shadow = _sunlight_as_sensed(result, scenario, estimate.time_s) == 0.0
     assert in_shadow.any() and not estimate.data[in_shadow].any()
     for i in range(1, 9):
         sensor = result.series[f"sat-1.sensor.css-{i}"]
-        assert not sensor.data[np.isin(sensor.time_s, illumination.time_s[dark])].any()
+        assert not sensor.data[_sunlight_as_sensed(result, scenario, sensor.time_s) == 0.0].any()
 
 
 def test_14_earths_albedo_pulls_the_estimate_off_the_sun():
@@ -209,9 +220,9 @@ def test_14_earths_albedo_pulls_the_estimate_off_the_sun():
     scenario.gravity.albedo = True
     result = _run(scenario)
     true = result.series["sat-1.sun_heading_body"]
-    estimate = result.series["sat-1.sun_heading_body_estimated"].data
-    lit = (np.linalg.norm(estimate, axis=1) > 0.0) & (result.series["sat-1.eclipse.illumination_factor"].data.ravel()
-                                                      == 1.0)
+    estimated = result.series["sat-1.sun_heading_body_estimated"]
+    estimate = estimated.data
+    lit = (np.linalg.norm(estimate, axis=1) > 0.0) & (_sunlight_as_sensed(result, scenario, estimated.time_s) == 1.0)
     error_deg = np.degrees(np.arccos(np.clip(np.einsum(
         "ij,ij->i", estimate[lit] / np.linalg.norm(estimate[lit], axis=1)[:, None],
         true.data[lit] / np.linalg.norm(true.data[lit], axis=1)[:, None]), -1.0, 1.0)))
