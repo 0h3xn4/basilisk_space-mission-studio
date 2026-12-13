@@ -44,7 +44,10 @@ computer.
   and :func:`open_url` refuse, so no download can start.
 
 Every network use allowed, and every attempt refused, is written to
-``~/.spacemissionstudio/logs/network.log`` (:func:`log_path`).
+``~/.spacemissionstudio/logs/network.log`` (:func:`log_path`). When the
+log reaches :data:`LOG_MAX_BYTES`, it becomes ``network.log.1`` (which
+replaces the older one) and a new log starts, so the log cannot grow
+without limit (audit 2026-12 BLD-13).
 
 The guard covers Python code. The web views' Chromium processes are kept
 to the app's own pages by ``gui.webengine_setup``'s request interceptor
@@ -129,6 +132,10 @@ def log_path() -> Path:
     return Path.home() / ".spacemissionstudio" / "logs" / "network.log"
 
 
+#: The size at which the network log is rotated: about 10,000 lines.
+LOG_MAX_BYTES = 1_000_000
+
+
 def _read_offline(path: Path) -> bool | None:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -177,10 +184,22 @@ def _log(outcome: str, purpose: str, detail: str) -> None:
         with _log_lock:
             path = log_path()
             path.parent.mkdir(parents=True, exist_ok=True)
+            _rotate_if_full(path)
             with path.open("a", encoding="utf-8") as handle:
                 handle.write(line)
     except OSError:
         pass  # the log is a record, never a reason for a download or a refusal to fail differently
+
+
+def _rotate_if_full(path: Path) -> None:
+    """Keep the log and one older generation, ``network.log.1``: each at
+    most :data:`LOG_MAX_BYTES` plus one line."""
+    try:
+        if path.stat().st_size < LOG_MAX_BYTES:
+            return
+    except FileNotFoundError:
+        return
+    os.replace(path, path.with_name(path.name + ".1"))
 
 
 # -- permits ------------------------------------------------------------
