@@ -539,6 +539,11 @@ parameters:
   # Limits: 1 to 3600 [s]
   # checks.long_step_s: 60.0  # [s]
 
+  # With the rk2 integrator, a dynamics step longer than this is flagged: the fixed-step, second-order method loses far more per step than rkf45 or rkf78.
+  # Source: SpaceMissionStudio's measurement (audit SIM-01, 2026-12-12). In a one-day two-body run at 7000 km against Kepler, as for checks.long_step_s, rk2 was 130 km off at 10 s, 1.05 km at 1 s, 10 m at 0.1 s and 0.9 m at 0.03 s (rkf45 was 3.8 m off at 60 s).
+  # Limits: 0.001 to 3600 [s]
+  # checks.long_step_rk2_s: 0.03  # [s]
+
   # A station whose first pass comes later than this fraction of the run is flagged.
   # Source: SpaceMissionStudio's own choice. No derivation recorded.
   # Limits: 0 to 1 [-]

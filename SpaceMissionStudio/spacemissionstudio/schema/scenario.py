@@ -109,6 +109,15 @@ SMALL_BODY_CENTRAL_BODIES = ("eros",)
 # map's file stem (DataFile.AlbedoData): CERES 2018, all-sky, for Earth;
 # MGS TES for Mars. 5 x 5 deg cells.
 ALBEDO_MAPS = {"earth": "Earth_ALB_2018_CERES_All_5x5", "mars barycenter": "Mars_ALB_TES_5x5"}
+# The span of the planetary ephemeris (DE430, engine.kernels), UTC, a
+# little inside the kernel's own coverage (1549-12-31 to 2650-01-25 TDB, as
+# its segments say; tests/test_validation_integrators.py reads them): SPICE
+# takes a date before 1582-10-15 as Julian, and TDB runs about a minute
+# ahead of UTC. Past it SPICE stops the whole process (GUI included) with
+# SPICE(SPKINSUFFDATA) as soon as a body other than the central one is
+# asked for (audit SIM-02); a run that tracks the central body alone asks
+# for no state from the file.
+PLANETARY_EPHEMERIS_SPAN = ("1550-01-01T00:00:00", "2650-01-24T00:00:00")
 # The span the small bodies' ephemeris kernels cover (eros_1900_2100.bsp), UTC.
 SMALL_BODY_EPHEMERIS_SPAN = {"eros": ("1900-01-01T00:00:00", "2100-01-01T00:00:00")}
 # Central bodies optical navigation can use: the ones Basilisk's
@@ -3474,6 +3483,18 @@ class SimSettings:
     _MAX_SINGLE_RUN_DAYS = 100.0  # [day]
     _MAX_DURATION_DAYS = 3660.0  # [day] about 10 years
 
+    def effective_record_interval_s(self) -> float:
+        """[s] How often results are actually recorded: Basilisk records on
+        dynamics steps only, so ``record_interval_s`` is rounded up to the
+        next whole number of steps (45 s at a 30 s step records every 60 s;
+        audit SIM-10); 0 records every step. In nanoseconds, as Basilisk
+        counts time."""
+        if self.record_interval_s <= 0.0:
+            return float(self.dynamics_task_rate_s)
+        step_ns = max(1, round(self.dynamics_task_rate_s * 1e9))
+        interval_ns = round(self.record_interval_s * 1e9)
+        return -(-interval_ns // step_ns) * step_ns / 1e9
+
     def validate(self) -> None:
         _require(self.duration_days > 0, "sim_settings.duration_days must be > 0")
         _require(self.duration_days <= self._MAX_DURATION_DAYS,
@@ -4053,6 +4074,30 @@ class Scenario:
         _require(not self.ground_stations,
                   f"gravity.central_body {body!r}: ground stations are only for planets, remove them")
 
+    def _validate_planetary_ephemeris(self) -> None:
+        """A run that asks SPICE for a body other than its central one stays
+        inside the planetary ephemeris (:data:`PLANETARY_EPHEMERIS_SPAN`):
+        outside it SPICE ends the process (audit SIM-02). A Mission Sequence
+        that runs past the Duration is stopped at the same date when it
+        gets there (engine.service.SimulationService.check_stop_time)."""
+        others = sorted(set(self.gravity.third_body_perturbers) - {self.gravity.central_body})
+        if not others:
+            return
+        first, last = (datetime.fromisoformat(part) for part in PLANETARY_EPHEMERIS_SPAN)
+        start = parse_epoch_utc(self.epoch_utc)
+        if start.tzinfo is not None:
+            start = start.astimezone(UTC).replace(tzinfo=None)
+        try:
+            end = start + timedelta(days=self.sim_settings.duration_days)
+        except OverflowError:
+            end = datetime.max
+        _require(first <= start and end <= last,
+                  f"scenario.epoch_utc: the planetary ephemeris (DE430) that gives {', '.join(others)} covers "
+                  f"{first:%Y-%m-%d} to {last:%Y-%m-%d}; this run goes from {start:%Y-%m-%d} to {end:%Y-%m-%d} -- "
+                  "check the epoch's year, or remove the third bodies",
+                  "schema.ephemeris_span", actual=f"{start:%Y-%m-%d} to {end:%Y-%m-%d}",
+                  limit=f"{first:%Y-%m-%d} to {last:%Y-%m-%d}")
+
     def validate(self) -> None:
         _require(bool(self.name), "scenario.name must not be empty")
         _require(self.config_file is None or (isinstance(self.config_file, str) and self.config_file.strip() != ""),
@@ -4337,6 +4382,7 @@ class Scenario:
                                   "sunlight heats the spacecraft")
         self.space_weather.validate()
         self.sim_settings.validate()
+        self._validate_planetary_ephemeris()
         self.monte_carlo.validate()
         by_name = {sc.name: sc for sc in self.spacecraft}
         for dispersion in self.monte_carlo.dispersions:

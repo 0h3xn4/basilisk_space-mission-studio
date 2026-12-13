@@ -27,6 +27,7 @@ gives:
 | A run's length | 3660 days (about 10 years) | `schema.duration_max` | Runs past 100 days are chains of shorter simulations (`engine/long_run.py`); no derivation recorded for the 10 years |
 | A run that cannot be split | 100 days | `schema.single_run` | One Basilisk run keeps time in nanoseconds in a double, exact to about 104 days. A run around a small body, or with a mission sequence, phasing keeping, an ROE formation or optical navigation, is one simulation |
 | The dynamics step | at least 0.001 s | `schema.step_min` | The least step that the **Scenario** area accepts; a smaller step was accepted and asked for 86 400 billion steps a day (audit R9) |
+| The epoch and duration, with third bodies | from 1550-01-01 to 2650-01-24 (UTC) | `schema.ephemeris_span` | The planetary ephemeris DE430 covers 1549-12-31 to 2650-01-25 (TDB); outside it SPICE stops the whole process, the window with it (audit SIM-02). A run with the central body alone asks SPICE for no state and is not limited |
 | Spacecraft in a scenario, or a generated constellation | at most 1000 | `schema.spacecraft_max` | Far above any real scenario (the templates have at most 6): it stops a mistyped or damaged input (audit R9) |
 | The description | at most 100 000 characters | `schema.description_max` | It stops a damaged input (audit R9) |
 | The scenario file | at most 20 MB | `schema.file_size_max` | The templates are at most 30 KB; a larger file is refused after reading one byte past the limit, never whole (audit R9) |

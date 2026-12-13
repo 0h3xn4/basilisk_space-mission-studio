@@ -85,6 +85,11 @@ class RunProvenance:
     # INTEGRATOR_*_TOLERANCE); None for the fixed-step Euler and RK2.
     integrator_relative_tolerance: float | None = None  # [-]
     integrator_absolute_tolerance: float | None = None  # [state units]
+    # [s] 'Record every' as asked (schema SimSettings.record_interval_s, 0:
+    # every step) and as done: Basilisk records on dynamics steps, so it is
+    # rounded up to whole steps (audit SIM-10). None in a record from before.
+    record_interval_s: float | None = None
+    effective_record_interval_s: float | None = None
     # The scenario's seed (schema SimSettings.seed) and each model's
     # RNGSeed derived from it (engine.seeds.assign_rng_seeds); None and
     # empty in a record made before 2.0.0, whose rng_seed_note says why.

@@ -2305,6 +2305,7 @@
      "bias_walk_bound_arcsec": null
     }
    },
+   "effective_record_interval_s": 10.0,
    "frames": {
     "B": {
      "axes": "fixed to the spacecraft structure, as given by inertia_kg_m2 and device axes",
@@ -2364,6 +2365,7 @@
    "integrator": "rkf78",
    "integrator_absolute_tolerance": 1e-08,
    "integrator_relative_tolerance": 1e-10,
+   "record_interval_s": 10.0,
    "rng_seed": 0,
    "rng_seed_note": "each model's RNGSeed is derived from the scenario's seed (sim_settings.seed) and the model's name (SHA-256); a navigation error's own seed is kept, and a Monte Carlo run disperses them per run",
    "rng_seeds": {
