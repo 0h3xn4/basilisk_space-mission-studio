@@ -225,12 +225,18 @@ def test_a_batch_reads_its_bound_and_refuses_one_it_does_not_know(tmp_path):
 def test_the_outcomes_are_the_run_summarys_figures():
     """schema.scenario.MONTE_CARLO_OUTCOMES, their titles and units are the
     figures engine.run_summary adds (read from its source), with
-    "altitude" kept as the lowest and the highest altitude."""
+    "altitude" kept as the lowest and the highest altitude. The cards say
+    what the altitudes are measured from, "above equatorial radius" (audit
+    2026-12 HF-13); the outcome titles stay short, since they head the
+    columns of a batch's exported tables."""
     source = _RUN_SUMMARY.read_text(encoding="utf-8")
     found = {key: (title, unit) for key, title, unit in
              re.findall(r'add\((?:sc|""), "(\w+)", "([^"]+)", "([^"]+)"', source)}
     for key, title, _value, _word in re.findall(r'\("(\w+_altitude)", "([^"]+)", (\w+), "(\w+)"\)', source):
         found[key] = (title, "km")  # the loop of orbit_figures: add(sc, key, label, "km", ...)
+    qualifier = " above equatorial radius"  # [-] the cards' own, HF-13
+    found = {key: (title.removesuffix(qualifier) if key.endswith("altitude") else title, unit)
+             for key, (title, unit) in found.items()}
     assert found.pop("altitude") == ("Altitude", "km")
     assert set(found) == set(MONTE_CARLO_OUTCOMES)
     for key, (title, unit) in found.items():

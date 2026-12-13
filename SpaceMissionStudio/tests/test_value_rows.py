@@ -156,7 +156,7 @@ def test_the_overview_adds_the_period_and_the_altitudes():
     assert list(figures)[:3] == ["run_length", "sat.orbital_period", "sat.altitude"]
     assert figures["sat.orbital_period"].unit == "min"
     assert math.isclose(figures["sat.orbital_period"].value, 92.56, abs_tol=0.01)
-    assert figures["sat.altitude"].label == "Altitude" and math.isclose(figures["sat.altitude"].value, 400.0,
+    assert figures["sat.altitude"].label == "Altitude above equatorial radius" and math.isclose(figures["sat.altitude"].value, 400.0,
                                                                             abs_tol=0.1)
     assert figures["sat.orbital_period"].trace is not None and figures["sat.altitude"].trace is not None
     # Compare, run --explain and the golden files read summarize(): it gains no figure.
@@ -167,7 +167,10 @@ def test_an_elliptical_orbit_gives_the_lowest_and_highest_altitude():
     """At perigee and apogee: the lowest and highest distance over the run."""
     figures = run_summary.by_key(run_summary.overview_figures(_orbit_run(300.0, 1500.0)))
     assert "sat.altitude" not in figures
-    assert figures["sat.lowest_altitude"].label == "Lowest altitude"
+    # the cards say what the altitude is measured from (audit 2026-12 HF-13): read as geodetic,
+    # it is up to 21 km off over the poles
+    assert figures["sat.lowest_altitude"].label == "Lowest altitude above equatorial radius"
+    assert figures["sat.highest_altitude"].label == "Highest altitude above equatorial radius"
     assert math.isclose(figures["sat.lowest_altitude"].value, 300.0, abs_tol=0.5)
     assert math.isclose(figures["sat.highest_altitude"].value, 1500.0, abs_tol=0.5)
 

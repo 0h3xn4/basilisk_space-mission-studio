@@ -16,7 +16,7 @@
 #
 #
 
-"""Sun-synchronous orbit design helpers -- pure ``math``/``datetime``,
+"""Sun-synchronous orbit design helpers -- ``math``, ``datetime`` and ERFA,
 Basilisk-free (same "independently-testable, no Basilisk import needed"
 precedent as :mod:`engine.constellation`'s own docstring describes about
 itself).
@@ -37,7 +37,10 @@ the bundled templates and whatever the GUI computes.
 from __future__ import annotations
 
 import math
-from datetime import datetime, UTC
+from datetime import UTC
+
+import erfa
+import numpy as np
 
 from .. import constants
 from ..schema.epochs import parse_epoch_utc
@@ -114,41 +117,48 @@ def orbital_period_s(semi_major_axis_km: float) -> float:
     return 2.0 * math.pi * math.sqrt(semi_major_axis_km**3 / _EARTH_MU_KM3_S2)
 
 
-def _sun_right_ascension_deg(epoch_utc: str) -> float:
-    """The Sun's real right ascension (deg, J2000-ish mean-of-date frame)
-    at ``epoch_utc`` -- the Astronomical Almanac's own "low precision
-    formula for the Sun" (accurate to about 0.01 deg through 2050;
-    e.g. Vallado section 5.1 reproduces the identical formula), not a
-    guess: verified directly here against three real, independently-known
-    reference points before being trusted -- the Sun's RA is 0 deg at the
-    vernal equinox, 90 deg at the summer solstice, and 180 deg at the
-    autumnal equinox, and this function reproduces all three to within
-    0.25 deg (``2000-03-20T12:00``, ``2030-06-21T12:00``,
-    ``2030-09-23T06:00``).
+def mean_sun_right_ascension_j2000_deg(epoch_utc: str) -> float:
+    """The right ascension [deg] of the mean Sun in J2000 at ``epoch_utc``.
+
+    Local mean solar time, the time LTAN is stated in, is the hour angle of
+    the mean Sun plus 12 h. Universal Time is mean solar time at Greenwich,
+    so the mean Sun's hour angle at Greenwich is ``15 deg/h * (UT - 12 h)``
+    and its right ascension of date is ``GMST - 15 deg/h * (UT - 12 h)``
+    (GMST: IAU 2006, ``erfa.gmst06``; UT1 taken as UTC, under 0.9 s or
+    0.004 deg apart). The point on the mean equator of date is then turned
+    into J2000 with the IAU 2006 precession (``erfa.pmat06``): the RAAN it
+    sets is a J2000 element.
+
+    Matches SPICE (the J2000 right ascension of the ITRF93 Greenwich
+    meridian at 12:00 UTC) to 0.001 deg (``tests/test_orbit_design.py``).
+    The earlier helper used the true Sun of date (the Astronomical
+    Almanac's low-precision formula): it was off by the equation of time
+    (up to 4 deg, 16 min of LTAN) plus the precession since 2000 (0.4 deg
+    in 2030; audit 2026-12 SIM-03).
     """
-    days_since_j2000 = (parse_epoch_utc(epoch_utc) - datetime(2000, 1, 1, 12, 0, 0)).total_seconds() / 86400.0
-    mean_longitude_deg = (280.460 + 0.9856474 * days_since_j2000) % 360.0
-    mean_anomaly_rad = math.radians((357.528 + 0.9856003 * days_since_j2000) % 360.0)
-    ecliptic_longitude_rad = math.radians((
-        mean_longitude_deg
-        + 1.915 * math.sin(mean_anomaly_rad)
-        + 0.020 * math.sin(2.0 * mean_anomaly_rad)
-    ) % 360.0)
-    obliquity_rad = math.radians(23.439 - 0.0000004 * days_since_j2000)
-    ra_rad = math.atan2(math.cos(obliquity_rad) * math.sin(ecliptic_longitude_rad), math.cos(ecliptic_longitude_rad))
-    return math.degrees(ra_rad) % 360.0
+    epoch = time_system._naive_utc(epoch_utc)
+    seconds = epoch.second + epoch.microsecond / 1.0e6  # [s]
+    utc1, utc2 = time_system._quiet(erfa.dtf2d, "UTC", epoch.year, epoch.month, epoch.day, epoch.hour,
+                                    epoch.minute, seconds)
+    tai1, tai2 = time_system._quiet(erfa.utctai, utc1, utc2)
+    tt1, tt2 = erfa.taitt(tai1, tai2)
+    gmst_rad = erfa.gmst06(utc1, utc2, tt1, tt2)  # [rad] UT1 ~ UTC
+    ut_hour = epoch.hour + epoch.minute / 60.0 + seconds / 3600.0  # [h]
+    ra_of_date_rad = gmst_rad - math.radians(15.0 * (ut_hour - 12.0))  # [rad]
+    on_equator_of_date = np.array([math.cos(ra_of_date_rad), math.sin(ra_of_date_rad), 0.0])
+    in_j2000 = erfa.pmat06(tt1, tt2).T @ on_equator_of_date  # pmat06: J2000 (GCRS) -> mean of date
+    return math.degrees(math.atan2(in_j2000[1], in_j2000[0])) % 360.0
 
 
 def raan_for_ltan_deg(epoch_utc: str, ltan_hour: float = DEFAULT_LTAN_HOUR) -> float:
-    """RAAN (deg) that gives an ascending node at local time of ascending
-    node ``ltan_hour`` (24h clock) at ``epoch_utc`` -- standard relation
-    ``RAAN = RA_sun + 15 deg/hr * (LTAN - 12h)`` (RAAN equals the Sun's own
-    RA exactly at a 12:00/noon LTAN, by definition of local solar time).
+    """RAAN [deg, J2000] that puts the ascending node at local time of
+    ascending node ``ltan_hour`` (24 h clock, local MEAN solar time) at
+    ``epoch_utc``: ``RAAN = RA_mean_sun + 15 deg/h * (LTAN - 12 h)``, with
+    the mean Sun's right ascension in J2000
+    (:func:`mean_sun_right_ascension_j2000_deg`). Rounded to 0.01 deg.
     """
-    raan = (_sun_right_ascension_deg(epoch_utc) + 15.0 * (ltan_hour - 12.0)) % 360.0
-    return round(raan, 2)
-
-
+    raan = (mean_sun_right_ascension_j2000_deg(epoch_utc) + 15.0 * (ltan_hour - 12.0)) % 360.0
+    return round(raan, 2) % 360.0
 
 
 def geostationary_elements_deg(epoch_utc: str, east_longitude_deg: float):

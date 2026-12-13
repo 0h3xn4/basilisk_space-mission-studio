@@ -43,7 +43,7 @@ from an empty scenario.
    | Orbit input | How |
    |---|---|
    | **Classical elements** | Set **Semi-major axis [km]** to 6378 km plus the altitude: 6928 km for 550 km |
-   | A Sun-synchronous orbit | Click **Compute Sun-sync inclination for this altitude**, then **Compute RAAN for LTAN...** (10:30 is usual) |
+   | A Sun-synchronous orbit | Click **Compute Sun-sync inclination for this altitude**, then **Compute RAAN for LTAN...** (10:30 is usual; mean solar time) |
    | **Two-Line Element (TLE)** | Paste the two lines of a real satellite |
    | A CCSDS OPM or OMM file | Click **Import CCSDS OPM/OMM...** ([Orbit files](orbit-files.md#in-the-app)) |
 

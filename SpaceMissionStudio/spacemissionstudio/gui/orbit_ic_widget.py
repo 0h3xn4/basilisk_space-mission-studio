@@ -47,6 +47,7 @@ from ..engine import orbit_conversion, tle
 from ..engine.orbit_design import DEFAULT_LTAN_HOUR, raan_for_ltan_deg, sun_synchronous_inclination_deg
 from ..schema.scenario import ANOMALY_TYPES, ORBIT_IC_TYPES, OrbitIC
 from .feedback import report
+from .field_text import body_label
 from .field_paths import tag, tag_fields
 from .theme import SPACE, set_role
 from .value_mark_note import ValueMarkNote
@@ -81,8 +82,22 @@ def _frame_label(kind: str) -> QLabel:
     """Frame and time scale of an orbit input (ECSS-E-ST-10-09C 5.4.1)."""
     label = QLabel("EME2000 (SPICE J2000), central body, at the scenario epoch (UTC)")
     label.setToolTip(f"The {kind} are given in the inertial frame N: Earth mean equator and equinox of "
-                     "J2000 (SPICE J2000), centred on the scenario's central body, at the scenario epoch.")
+                     "J2000 (SPICE J2000), centred on the scenario's central body, at the scenario epoch. "
+                     "This is so for every central body: around Mars, the Moon or Eros the angles are "
+                     "measured from Earth's equator, not the body's own.")
     return label
+
+
+def body_frame_note_text(central_body: str) -> str:
+    """The Orbit page's note for a central body other than Earth: its
+    classical elements are Earth-equator J2000 elements (audit 2026-12
+    SIM-07); "" for Earth."""
+    if (central_body or "earth").lower() == "earth":
+        return ""
+    name = body_label(central_body.lower()).removesuffix(" barycentre")
+    return (f"Around {name}, these elements are measured from Earth's equator (EME2000), not from "
+            f"{name}'s own equator. An inclination of 90° is not polar to {name}: turn the plane to its "
+            "pole with the RAAN and inclination, as template 31 does for Eros.")
 
 
 # The field of the orbit (OrbitIC) each widget edits (gui.field_paths,
@@ -211,8 +226,26 @@ class OrbitIcWidget(QWidget):
 
     def set_central_body_provider(self, provider) -> None:
         """``provider`` returns the scenario's central body, for converting
-        between orbit types; Earth when unset."""
+        between orbit types and for the frame note; Earth when unset."""
         self._central_body_provider = provider
+        self.refresh_frame_note()
+
+    def refresh_frame_note(self) -> None:
+        """Show, for a central body other than Earth, that the classical
+        elements are Earth-equator J2000 elements (audit 2026-12 SIM-07).
+        Called when the page is shown: the central body is set on another
+        page."""
+        try:
+            body = self._central_body_provider() if self._central_body_provider else "earth"
+        except Exception:  # noqa: BLE001 -- a provider of a half-built editor; the note is a hint only
+            body = "earth"
+        text = body_frame_note_text(body or "earth")
+        self.body_frame_note.setText(text)
+        self.body_frame_note.setVisible(bool(text))
+
+    def showEvent(self, event) -> None:  # noqa: N802 -- Qt's name
+        self.refresh_frame_note()
+        super().showEvent(event)
 
     def _sync_type_buttons(self) -> None:
         button = self.type_buttons.get(self.type_combo.currentData())
@@ -344,7 +377,9 @@ class OrbitIcWidget(QWidget):
             "so this field is capped below 1."
         )
         self.inc_deg.setToolTip(
-            "Tilt of the orbit plane relative to Earth's equator. 0° = equatorial (orbits "
+            "Tilt of the orbit plane relative to Earth's mean equator of J2000 (EME2000), whatever the "
+            "central body: around Mars, the Moon or Eros it is not the angle to that body's equator. "
+            "0° = equatorial (orbits "
             "directly above the equator); 90° = polar (passes over both poles); around "
             "97-98° at low altitude gives a Sun-synchronous orbit (see the RAAN field below) "
             "that revisits the same local solar time on every pass."
@@ -363,6 +398,11 @@ class OrbitIcWidget(QWidget):
             "0), since a circle has no distinct closest point."
         )
         form.addRow("Frame", _frame_label("osculating Keplerian elements"))
+        self.body_frame_note = QLabel()
+        self.body_frame_note.setWordWrap(True)
+        set_role(self.body_frame_note, tone="caution")
+        self.body_frame_note.setVisible(False)
+        form.addRow(self.body_frame_note)
         form.addRow("Semi-major axis [km]", self.sma_km)
         form.addRow("Eccentricity [-]", self.ecc)
         form.addRow("Inclination [deg]", self.inc_deg)
@@ -393,16 +433,19 @@ class OrbitIcWidget(QWidget):
 
         raan_ltan_row = QHBoxLayout()
         sso_raan_button = QPushButton("Compute RAAN for LTAN...")
+        self.sso_raan_button = sso_raan_button
         sso_raan_button.setToolTip(
             "Overwrites RAAN below with the value that puts this orbit's ascending node at "
             "the local time of ascending node (LTAN) entered here, at this scenario's own "
-            "epoch (engine.orbit_design.raan_for_ltan_deg())."
+            "epoch: the mean Sun's right ascension in EME2000 (J2000) + 15°/h × (LTAN − 12 h) "
+            "(engine.orbit_design.raan_for_ltan_deg())."
         )
         sso_raan_button.clicked.connect(self._on_compute_sso_raan)
         self.sso_ltan_hour = _spin(0.0, 24.0, decimals=2, step=0.5, value=DEFAULT_LTAN_HOUR)
         self.sso_ltan_hour.setSuffix(" h LTAN")
         self.sso_ltan_hour.setToolTip(
-            "Local time of ascending node (24h clock) – 10.5 (10:30 AM) is the most common "
+            "Local time of ascending node (24h clock), in local mean solar time (the mean Sun, "
+            "as LTAN is usually given) – 10.5 (10:30 AM) is the most common "
             "real choice for an Earth-observation/commercial smallsat."
         )
         raan_ltan_row.addWidget(sso_raan_button)

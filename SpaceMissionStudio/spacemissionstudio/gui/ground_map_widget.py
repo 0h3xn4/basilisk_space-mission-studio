@@ -201,11 +201,23 @@ def night_polygon(sun_lat_deg: float, sun_lon_deg: float, points: int = TERMINAT
     return np.vstack([np.column_stack([lat, lon]), [[pole, 180.0], [pole, -180.0]]])
 
 
-def subpoint_deg(position_km: np.ndarray, rotation_rad: float) -> tuple[float, float]:
-    """Geocentric latitude and longitude [deg] under ``position_km`` (frame N)."""
-    lat, lon = scene3d.ground_track_deg(np.asarray(position_km, dtype=float).reshape(1, 3),
-                                        np.array([float(rotation_rad)]))[0]
+def subpoint_deg(position_km: np.ndarray, rotation) -> tuple[float, float]:
+    """Geocentric latitude and longitude [deg] under ``position_km`` (frame
+    N); ``rotation`` is the body-fixed frame's DCM ``[FN]`` (3, 3) or its
+    angle about N's z [rad] (0 for a body-fixed point)."""
+    rotation = np.asarray(rotation, dtype=float)
+    rotation = rotation.reshape(1, 3, 3) if rotation.size == 9 else rotation.reshape(1)
+    lat, lon = scene3d.ground_track_deg(np.asarray(position_km, dtype=float).reshape(1, 3), rotation)[0]
     return float(lat), float(lon)
+
+
+def _orientation_at(scene, frame: int):
+    """The Earth-fixed frame of ``scene`` at ``frame``: its DCM ``[FN]``
+    (the run's own frame, audit 2026-12 SIM-12), else its angle about N's
+    z, else 0."""
+    if getattr(scene, "body_dcm_FN", None) is not None and len(scene.body_dcm_FN) > frame:
+        return scene.body_dcm_FN[frame]
+    return 0.0 if scene.body_rotation_rad is None else float(scene.body_rotation_rad[frame])
 
 
 def _polygon(xy: np.ndarray) -> QPolygonF:
@@ -315,7 +327,7 @@ def render_map(request: MapRequest, cache: dict) -> QImage:
     frame = min(max(request.frame, 0), frames - 1) if frames else 0
     if frames and "night" in request.show and scene.sun_direction_N is not None and \
             scene.body_rotation_rad is not None:
-        sun_lat, sun_lon = subpoint_deg(scene.sun_direction_N[frame], scene.body_rotation_rad[frame])
+        sun_lat, sun_lon = subpoint_deg(scene.sun_direction_N[frame], _orientation_at(scene, frame))
         night = night_polygon(sun_lat, sun_lon)
         x, y = to_pixels(night[:, 0], night[:, 1], width, height)
         painter.setPen(Qt.PenStyle.NoPen)
@@ -714,7 +726,7 @@ class GroundMapWidget(QWidget):
     def _crafts_now(self, scene, frame: int) -> list[tuple[float, float, float | None]]:
         """Each spacecraft's latitude, longitude [deg] and altitude [km] at ``frame``."""
         found = []
-        rotation = 0.0 if scene.body_rotation_rad is None else float(scene.body_rotation_rad[frame])
+        rotation = _orientation_at(scene, frame)
         for craft in scene.crafts:
             lat, lon = subpoint_deg(craft.position_km[frame], rotation)
             altitude = None if craft.altitude_km is None else float(craft.altitude_km[frame])

@@ -412,15 +412,17 @@ item was checked against Basilisk's own source.
     1,500 frames spread over the run (playback picks the nearest). The
     attitude of each spacecraft is the nearest recorded one: an MRP that
     switches to its shadow set cannot be interpolated.
-  * The Earth turns by the IERS Earth rotation angle, with UT1 taken as
-    UTC and no precession. That is about 0.4 degrees from the true
-    Earth-fixed frame in 2030.
-  * The ground track, the stations and their line of sight use the same
-    angle. Thus the line of sight of a station can start or end a few
-    seconds from the access events of the run.
+  * The ground track, the map, the stations and their line of sight use
+    the Earth-fixed frame of the run (`operations.geometry.earth_dcm`;
+    audit 2026-12 SIM-12). With the Earth orientation files, it is
+    ITRF93's rotation from ERFA (IAU 2006/2000A, UT1 taken as UTC, no
+    polar motion; within 0.4 km). Without them, it is IAU_EARTH. Before, the
+    Earth turned by the Earth rotation angle about J2000's pole: up to
+    21 km off in 2030.
+  * The globe itself turns about J2000's pole by the same frame's angle;
+    the Earth's pole is about 0.17 degrees from it in 2030.
   * Only for Earth-centred runs, the view draws these:
-    * the direction of the Sun (the formula of the Astronomical Almanac,
-      about 0.01 degrees);
+    * the direction of the Sun (ERFA's `epv00`, in J2000);
     * the Moon (its low-precision formula: about 0.3 degrees, 0.3 % in
       distance).
   * Other central bodies are plain spheres that do not turn, and the
