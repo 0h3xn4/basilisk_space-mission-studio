@@ -25,8 +25,8 @@ Each layer uses only the layers below it.
 ```
 
 `tests/test_import_layers.py` checks this from the source: `schema/` and
-`config/` import no layer above them, and there is no import cycle, but
-for the few that it lists with their reason (audit CQ-04).
+`config/` import no layer above them. It also finds every import cycle;
+only the few that it lists, each with its reason, may exist (audit CQ-04).
 
 Some packages are beside `engine/`, at its level: `model3d/`,
 `analyses/`, `thermal/`, `operations/`, `idm/`, the IDM-CIC mapping

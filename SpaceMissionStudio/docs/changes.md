@@ -17,6 +17,16 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-14: code structure, part 2 (audit 2026-12 CQ-04, CQ-08, CQ-10)
+
+**No number changes.** `MainWindow`, `schema/scenario.py` and `cli.py`
+are split into modules, and the two large import cycles are broken
+(decisions SR-6 to SR-9); every name stays importable from its old place.
+Outputs affected: none. Checked as for part 1: every template gave
+bit-identical series, warnings, build journal and pipeline before and
+after; the generated field help and ICD files and every command's
+`--help` text are unchanged.
+
 ## 2026-12-14: the app's reproduction bundle holds every file of a run folder (audit 2026-12 CQ-05)
 
 **No number changes.** Results › Export › Reproduction bundle writes the
