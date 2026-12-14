@@ -295,6 +295,46 @@ def test_robustness_export_save_and_open(qtbot, planned_scenario, tmp_path):
     assert page.plan is None and page.chart_group.isHidden()
 
 
+def test_a_plan_of_an_earlier_scenario_says_it_is_not_current(qtbot, planned_scenario, tmp_path):
+    """Audit 2026-12 HF-02 (the Plan part): after the scenario changes,
+    a banner says the plan is not current and offers Plan, and Save plan
+    and Export are off; undoing the change hides it again. The page's
+    own Lock and Unlock do not make the plan stale, and a plan opened
+    from a file (no scenario to compare with) never shows the banner."""
+    import copy
+
+    page, holder, _events, _sections, _problems = _page(qtbot, copy.deepcopy(planned_scenario))
+    page.set_scenario(holder["scenario"])
+    _plan(qtbot, page)
+    assert page.stale_banner.isHidden() and page.export_button.isEnabled() and page.save_button.isEnabled()
+    image = next(a for a in page.plan.activities if a.kind == "acquisition")
+    page.lock(image.id)
+    page.set_scenario(holder["scenario"])  # as the main window does after the section changed
+    assert page.stale_banner.isHidden() and not page.is_stale()
+    page.unlock(image.id)
+    page.set_scenario(holder["scenario"])
+    assert page.stale_banner.isHidden() and page.export_button.isEnabled()
+
+    edited = copy.deepcopy(holder["scenario"])
+    edited.operations.spacecraft[0].min_soc = 0.5  # a planning input: the plan shown was made with 0.3
+    page.set_scenario(edited)
+    assert page.is_stale() and not page.stale_banner.isHidden()
+    assert "not current" in page.stale_banner.label.text() and page.stale_banner.rerun_button.text() == "Plan"
+    assert page.stale_banner.rerun_button.isEnabled()
+    assert not page.export_button.isEnabled() and "not current" in page.export_button.toolTip()
+    assert not page.save_button.isEnabled() and "not current" in page.save_button.toolTip()
+    assert page.fly_button.isEnabled()  # flies the plan shown against the scenario as it is now
+    page.set_scenario(None)  # the edit leaves a scenario that does not validate
+    assert not page.stale_banner.isHidden() and not page.stale_banner.rerun_button.isEnabled()
+    page.set_scenario(copy.deepcopy(holder["scenario"]))  # undone
+    assert page.stale_banner.isHidden() and page.export_button.isEnabled() and page.save_button.isEnabled()
+
+    path = page.plan.save(tmp_path / "plan.json")
+    page.set_scenario(edited)
+    page.load_plan(path)
+    assert page.stale_banner.isHidden() and not page.is_stale() and page.save_button.isEnabled()
+
+
 def test_a_scenario_without_a_section_says_so(qtbot):
     from spacemissionstudio.gui.plan_widget import PlanWidget
     from spacemissionstudio.schema import load_scenario

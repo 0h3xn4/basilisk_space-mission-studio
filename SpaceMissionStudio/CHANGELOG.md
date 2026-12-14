@@ -452,6 +452,22 @@ changes. The scenario file stays at schema version 9, so 2.24.0 and
 
 ### Fixed
 
+- **Run › Plan says when the plan is older than the scenario** (audit
+  2026-12 HF-02, the part left open). After a change to the scenario, a
+  bar above the plan says it was made for an earlier version, with
+  **Plan** to plan again; **Save plan...** and **Export...** are off
+  until then. Undo back, and the bar goes. Lock, Unlock, a move or a
+  delete on the page does not make the plan old. A plan opened from a
+  file has no bar.
+- **A view of a run in its own window has the run's banners** (HF-05,
+  the part left open). The 3D View, the 2D map and Run › Thermal in
+  their own window showed an older run, or a run done with problems,
+  with no banner. Each such window now has both banners at its top,
+  whatever the main window shows.
+- **The CSV files of Export all say their time scale, epoch and frame**
+  (HF-15, the part left open). The CSV files that Results › Plots ›
+  Export all writes beside the images now start with the same `#` lines
+  as those of Export CSV. No number changes.
 - **An analysis is no longer shown as current after the design changed**
   (audit 2026-12, HF-02). End of Life, its re-entry casualty estimate,
   Design Checks and the propellant budget compute when you ask and kept
