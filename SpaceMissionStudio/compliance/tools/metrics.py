@@ -85,7 +85,7 @@ def complexities():
     for item in json.loads(out):
         match = re.match(r"`(.+)` is too complex \((\d+) > 0\)", item["message"])
         if match:
-            where = f"{Path(item['filename']).relative_to(TOOL)}:{item['location']['row']}"
+            where = f"{Path(item['filename']).relative_to(TOOL).as_posix()}:{item['location']['row']}"  # one key on Windows too
             result.append((f"{where} {match.group(1)}", int(match.group(2))))
     return result
 

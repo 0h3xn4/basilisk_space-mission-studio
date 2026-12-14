@@ -485,12 +485,12 @@ jobs:
       # The step changes no test and no result.
       - name: Keep crash evidence of test processes (SRelD K-44)
         run: pwsh scripts/windows_crash_evidence.ps1
-      # With coverage, so that the next step can print the coverage of the
-      # modules with Windows-only branches (audit CQ-13: Linux CI never
-      # runs those branches).
+      # With coverage of the modules with Windows-only branches only (audit
+      # CQ-13: Linux CI never runs those branches); the next step prints it.
+      # Measuring the whole package doubled the shard's time (43 min).
       - name: Tests, shard ${{ matrix.shard }} of 3
         id: tests
-        run: python -m pytest tests -q -n auto -p no:cacheprovider -o faulthandler_timeout=600 --shard ${{ matrix.shard }}/3 -m "not timing" --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py --junitxml=test-report-${{ matrix.os }}-${{ matrix.shard }}.xml --cov=spacemissionstudio --cov-branch --cov-report=
+        run: python -m pytest tests -q -n auto -p no:cacheprovider -o faulthandler_timeout=600 --shard ${{ matrix.shard }}/3 -m "not timing" --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py --junitxml=test-report-${{ matrix.os }}-${{ matrix.shard }}.xml --cov=spacemissionstudio.temp_folders --cov=spacemissionstudio.network --cov=spacemissionstudio.gui.monte_carlo_process --cov=spacemissionstudio.fil.compilers --cov=spacemissionstudio.sil.transport --cov=spacemissionstudio.fsw_export.capture --cov-branch --cov-report=
       - name: Coverage of the modules with Windows-only branches, shard ${{ matrix.shard }} of 3
         if: (success() || failure()) && steps.tests.conclusion != 'skipped'
         run: python -m coverage report --include="*temp_folders.py,*spacemissionstudio?network.py,*monte_carlo_process.py,*fil?compilers.py,*sil?transport.py,*fsw_export?capture.py"
