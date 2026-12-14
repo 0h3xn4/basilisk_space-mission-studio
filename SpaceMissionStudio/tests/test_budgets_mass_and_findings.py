@@ -40,15 +40,23 @@ def _rules(warnings) -> list[str]:
 
 @pytest.mark.parametrize("path", sorted(fx.TEMPLATES.glob("*.json")), ids=lambda p: p.stem)
 def test_no_template_gives_a_budget_finding_or_an_equipment_list_line(path):
-    """The templates have no section: no ``budget.*`` finding in their
-    warnings (so the golden texts are unchanged) and no line of kind
-    "equipment list" in their mass budgets."""
+    """No template gives a ``budget.*`` finding in its warnings (so the
+    golden texts are unchanged), and none but template 23 has a line of
+    kind "equipment list" in its mass budget. Template 23 has budgets and
+    no 3D model (audit 2026-12 UX-18): its equipment list is its budget
+    and adds up to the dry mass the run uses."""
     scenario = load_scenario(path)
     warnings = scenario_checks.plausibility_warnings(scenario, path.parent) + scenario_checks.scenario_warnings(
         scenario)
     assert not [w for w in warnings if (getattr(w, "rule_id", "") or "").startswith("budget.")]
     for sc in scenario.spacecraft:
-        assert all(line.kind != "equipment list" for line in mass_budget.mass_budget(sc).lines)
+        lines = mass_budget.mass_budget(sc).lines
+        if path.stem == "23_starter_complete_small_satellite":
+            assert lines and all(line.kind == "equipment list" for line in lines)
+            assert sum(row["basic_mass_kg"] for row in mass_budget.mass_budget(sc).rows()) == pytest.approx(
+                sc.dry_mass_kg)  # [kg]
+        else:
+            assert all(line.kind != "equipment list" for line in lines)
 
 
 def test_a_section_without_listed_items_changes_no_mass_line():

@@ -280,7 +280,7 @@ Click **Save...** in the top row. Its menu has each export of the page:
 
 | Item | What it writes |
 |---|---|
-| **Everything to a folder...** | `thermal.json` (the record: the inputs, the results of each case, the findings, the provenance), the tables and each series as CSV, and the plots as SVG and PNG. Each file has a `.provenance.json` beside it. **Reports › Exports** lists it |
+| **Everything to a folder...** | `thermal.json` (the record: the inputs, the results of each case, the findings, the provenance), the tables and each series as CSV, and the plots as SVG and PNG. Each file has a `.provenance.json` beside it. **Exports › All exports** lists it |
 | **Temperature plot as SVG...**, **Temperature plot as PNG...** | The temperature plot of the case and node shown, at 900 x 420 on white |
 
 On the command line:

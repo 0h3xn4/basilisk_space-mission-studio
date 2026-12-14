@@ -54,7 +54,8 @@ its own explicit enable control here:
   docstring (Basilisk has no Jacchia-Roberts model to offer, checked
   directly against its source). This dialog
   makes no network calls -- the sources are "bundled" (CelesTrak data
-  shipped with the app) and "local_file" -- but its Local file field
+  shipped with the app) and "local_file" (shown as
+  :data:`SPACE_WEATHER_SOURCE_LABELS`) -- but its Local file field
   pre-fills with the path of the most recent
   startup-time fetch (``gui.startup_fetch_dialog``, a real CelesTrak CSV,
   only ever downloaded after the user explicitly agreed to it) when one
@@ -115,6 +116,9 @@ from .problem_location import PROPAGATION, locate
 from .space_weather_file import SpaceWeatherFileView
 from .theme import PAGE_INSET, ROW_HEIGHT, set_role
 from .widgets import ComboBox, PreciseDoubleSpinBox, RowHeightDelegate, SpinBox, finish_form, own_tooltip, set_off_reason
+
+# The Source choices as the form shows them; the scenario file keeps the values (audit 2026-12 UX-15).
+SPACE_WEATHER_SOURCE_LABELS = {"bundled": "Bundled with the app", "local_file": "Your own file"}
 
 # The minimum spherical-harmonics degree/order that's actually meaningful
 # ("spherical harmonics" starting below this is just point-mass again) --
@@ -562,25 +566,30 @@ class PropagationSetupDialog(QDialog):
             "every time, and 0 above its top. Basilisk ships these tables; hover an item for its source.")
         form.addRow("Atmosphere table", self.atmosphere_table_combo)
 
+        # Display labels; the scenario file keeps "bundled" and "local_file" (audit 2026-12 UX-15).
         self.space_weather_source_combo = ComboBox()
-        self.space_weather_source_combo.addItems(list(SUPPORTED_SPACE_WEATHER_SOURCES))
-        self.space_weather_source_combo.setCurrentText(space_weather.source)
+        for source in SUPPORTED_SPACE_WEATHER_SOURCES:
+            self.space_weather_source_combo.addItem(SPACE_WEATHER_SOURCE_LABELS.get(source, source), source)
+        self.space_weather_source_combo.setCurrentIndex(
+            max(self.space_weather_source_combo.findData(space_weather.source), 0))
         self.space_weather_source_combo.setToolTip(
-            "Where NRLMSISE-00's observed F10.7 and Ap come from – real data only. 'bundled': "
-            "CelesTrak's record shipped with the app (since 1957, plus a 45-day forecast); a newer "
-            "copy from the startup download is used automatically. 'local_file': your own CelesTrak "
-            "file. Later days use NASA MSFC's prediction (below)."
+            f"Where NRLMSISE-00's observed F10.7 and Ap come from – real data only. "
+            f"{SPACE_WEATHER_SOURCE_LABELS['bundled']}: CelesTrak's record shipped with the app (since 1957, plus a "
+            f"45-day forecast); a newer copy from the startup download is used automatically. "
+            f"{SPACE_WEATHER_SOURCE_LABELS['local_file']}: a CelesTrak file of yours. Later days use NASA MSFC's "
+            f"prediction (below)."
         )
-        self.space_weather_source_combo.currentTextChanged.connect(self._on_space_weather_source_changed)
+        self.space_weather_source_combo.currentIndexChanged.connect(self._on_space_weather_source_index)
         form.addRow("Source", self.space_weather_source_combo)
 
         local_file_row = QHBoxLayout()
         self.local_file_edit = QLineEdit(space_weather.local_file_path or "")
         self.local_file_edit.setToolTip(
             "A CelesTrak space-weather file (SW-All.txt or .csv) you downloaded yourself – "
-            "only read when Source above is 'local_file'. This app never fetches it at run time."
+            f"only read when Source above is {SPACE_WEATHER_SOURCE_LABELS['local_file']}. This app never fetches it "
+            "at run time."
         )
-        self.local_file_edit.setPlaceholderText("only used when Source is local_file")
+        self.local_file_edit.setPlaceholderText(f"only used when Source is {SPACE_WEATHER_SOURCE_LABELS['local_file']}")
         self.local_file_browse_button = QPushButton("Browse...")
         self.local_file_browse_button.clicked.connect(self._on_browse_local_file)
         local_file_row.addWidget(self.local_file_edit)
@@ -637,13 +646,13 @@ class PropagationSetupDialog(QDialog):
         # epoch (ScenarioEditorWidget), found again 250 ms after a change, in a worker.
         self.space_weather_file = SpaceWeatherFileView()
         group_layout.addWidget(self.space_weather_file)
-        for signal in (self.space_weather_source_combo.currentTextChanged, self.local_file_edit.textChanged,
+        for signal in (self.space_weather_source_combo.currentIndexChanged, self.local_file_edit.textChanged,
                        self.forecast_percentile_combo.currentIndexChanged, self.msfc_file_edit.textChanged,
                        self.cache_dir_edit.textChanged, self.atmosphere_model_combo.currentIndexChanged):
             signal.connect(self.space_weather_file.refresh)
 
         self._on_atmosphere_model_changed(self.atmosphere_model_combo.currentIndex())
-        self._on_space_weather_source_changed(self.space_weather_source_combo.currentText())
+        self._on_space_weather_source_changed(self._space_weather_source())
         return group
 
     def _on_atmosphere_model_changed(self, _index: int) -> None:
@@ -656,7 +665,7 @@ class PropagationSetupDialog(QDialog):
         for widget in (self.space_weather_source_combo, self.forecast_percentile_combo, self.msfc_file_edit,
                        self.msfc_browse_button):
             set_off_reason(widget, is_msis, _NOT_MSIS)
-        self._show_local_file(self.space_weather_source_combo.currentText())
+        self._show_local_file(self._space_weather_source())
         set_off_reason(self.atmosphere_table_combo, self._selected_atmosphere_model() == "tabular",
                        "Off: the atmosphere model is not the tabular one. Choose Tabular as the Atmosphere model "
                        "to pick a table.")
@@ -664,13 +673,21 @@ class PropagationSetupDialog(QDialog):
     def _show_local_file(self, source: str) -> None:
         """The local file and its Browse...: on for NRLMSISE-00 with the local_file source."""
         is_msis = self._selected_atmosphere_model() == "nrlmsise00"
-        reason = _NOT_MSIS if not is_msis else ("Off: the space weather comes from the Source chosen. Choose "
-                                                "local_file as the Source to give a file.")
+        reason = _NOT_MSIS if not is_msis else (f"Off: the space weather comes from the Source chosen. Choose "
+                                                f"{SPACE_WEATHER_SOURCE_LABELS['local_file']} as the Source to give "
+                                                f"a file.")
         for widget in (self.local_file_edit, self.local_file_browse_button):
             set_off_reason(widget, is_msis and source == "local_file", reason)
 
+    def _space_weather_source(self) -> str:
+        """The Source chosen, as the scenario file names it ("bundled" or "local_file")."""
+        return self.space_weather_source_combo.currentData() or SUPPORTED_SPACE_WEATHER_SOURCES[0]
+
     def _selected_atmosphere_model(self) -> str:
         return self._atmosphere_model_items[self.atmosphere_model_combo.currentIndex()][1]
+
+    def _on_space_weather_source_index(self, _index: int) -> None:
+        self._on_space_weather_source_changed(self._space_weather_source())
 
     def _on_space_weather_source_changed(self, source: str) -> None:
         self._show_local_file(source)
@@ -739,7 +756,7 @@ class PropagationSetupDialog(QDialog):
 
     def to_space_weather(self) -> SpaceWeatherConfig:
         return SpaceWeatherConfig(
-            source=self.space_weather_source_combo.currentText(),
+            source=self._space_weather_source(),
             local_file_path=self.local_file_edit.text().strip() or None,
             cache_dir=self.cache_dir_edit.text().strip() or None,
             atmosphere_model=self._selected_atmosphere_model(),

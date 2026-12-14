@@ -22,6 +22,7 @@ Checked: the spacecraft keeps a ``model_analyses``; unchecked: none."""
 
 from __future__ import annotations
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QFormLayout,
@@ -35,6 +36,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..schema.scenario import ModelAnalysesConfig, ObserverSiteConfig
+from .display_units import M_TO_KM, file_from_text, text_from_file
 from .field_paths import tag
 from .widgets import NumberField, SpinBox, set_table_look, style_number
 
@@ -44,7 +46,9 @@ _SWITCHES = (("sensor_blinding", "Sensor blinding by the Sun, Earth and Moon"),
              ("array_shading", "Solar-cell shading and its power"),
              ("surface_exposure", "Atomic oxygen and sun hours per face"),
              ("brightness", "Brightness from the ground"))
-_OBSERVER_COLUMNS = ("Name", "Latitude [deg]", "Longitude [deg]", "Altitude [m]", "Min. elevation [deg]")
+# The altitude in km, as every altitude of the app; the file keeps altitude_m (audit 2026-12 HF-14).
+_OBSERVER_COLUMNS = ("Name", "Latitude [deg]", "Longitude [deg]", "Altitude [km]", "Min. elevation [deg]")
+_ALTITUDE_COLUMN = 3
 
 
 class ModelAnalysesGroup(QGroupBox):
@@ -114,7 +118,12 @@ class ModelAnalysesGroup(QGroupBox):
         self.observers.insertRow(row)
         for column, value in enumerate((site.name, site.latitude_deg, site.longitude_deg, site.altitude_m,
                                         site.min_elevation_deg)):
-            self.observers.setItem(row, column, QTableWidgetItem(value if isinstance(value, str) else f"{value:g}"))
+            if column == _ALTITUDE_COLUMN:
+                item = QTableWidgetItem(text_from_file(value, M_TO_KM))
+                item.setData(Qt.ItemDataRole.UserRole, value)  # the file's metres, kept while the text is unchanged
+            else:
+                item = QTableWidgetItem(value if isinstance(value, str) else f"{value:g}")
+            self.observers.setItem(row, column, item)
 
     def field_widget(self, name: str) -> QWidget | None:
         """The widget for the field ``name`` ("samples"), or None."""
@@ -139,6 +148,9 @@ class ModelAnalysesGroup(QGroupBox):
                      for c in range(len(_OBSERVER_COLUMNS))]
             try:
                 numbers = [float(text) for text in cells[1:]]
+                item = self.observers.item(row, _ALTITUDE_COLUMN)
+                original = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
+                numbers[_ALTITUDE_COLUMN - 1] = file_from_text(cells[_ALTITUDE_COLUMN], M_TO_KM, original)
             except ValueError as exc:
                 raise ValueError(f"model_analyses.observers: row {row + 1}: a number does not read ({exc})") from exc
             observers.append(ObserverSiteConfig(cells[0], *numbers))

@@ -10,7 +10,7 @@ the loop, SIL).
 ([Attitude and hardware](attitude-and-hardware.md)). To build the
 result, you need a C compiler and CMake.
 
-1. Click **Reports** on the navigation rail, then the tab
+1. Click **Exports** on the navigation rail, then the tab
    **Flight Software** (or **Tools › Flight Software**).
    You should see one card for each spacecraft.
 2. On the card of the spacecraft, click **Export...**.
@@ -65,7 +65,7 @@ The export does not include:
 6. Tick **I trust this program: it runs on this computer with my user's
    rights.**
 7. Click **Run**.
-   At the end, you should see **Reports › Flight Software** with the
+   At the end, you should see **Exports › Flight Software** with the
    comparison.
 
 The comparison holds each command that the program sent, against the

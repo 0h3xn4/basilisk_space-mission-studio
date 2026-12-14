@@ -258,13 +258,13 @@ def test_a_crowded_header_keeps_its_height(qtbot, restored_theme):
 
 
 def test_the_breadcrumb_names_the_page_in_every_area(window, qtbot):
-    """Reports › Exports and Reports › Flight Software, as Run and Results
+    """Exports › All exports and Exports › Flight Software, as Run and Results
     name their tab."""
     assert window.open_path(_T01)
     window.show_view(window.exports_page)
-    assert window.top_bar.breadcrumb_label.text() == "Reports › Exports"
+    assert window.top_bar.breadcrumb_label.text() == "Exports › All exports"
     window.show_view(window.flight_software_widget)
-    assert window.top_bar.breadcrumb_label.text() == "Reports › Flight Software"
+    assert window.top_bar.breadcrumb_label.text() == "Exports › Flight Software"
     window.show_view(window.history_view)
     assert window.top_bar.breadcrumb_label.text() == "Run › History"
 

@@ -279,7 +279,7 @@ def _scenario_with_semi_major_axis(window, semi_major_axis_km: float):
 @pytest.mark.parametrize("view", ["results_overview", "mission_view_widget", "exports_page", "thermal_widget"])
 def test_the_stale_banner_shows_over_every_view_of_a_run(window, view):
     """HF-05: Results › Overview (the tab Results opens on), the 3D View and
-    Reports › Exports showed an older run's figures with no banner, and so
+    Exports › All exports showed an older run's figures with no banner, and so
     did Run › Thermal, which is solved on the last run (HF-02). The
     header also says that the run shown is older than the scenario."""
     _finish_a_run(window)
@@ -287,6 +287,29 @@ def test_the_stale_banner_shows_over_every_view_of_a_run(window, view):
     window.show_view(getattr(window, view))
     assert window.stale_results_banner.isVisibleTo(window)
     assert "older than the scenario" in window.top_bar.detail_label.text()
+
+
+@pytest.mark.parametrize("view_id", ["3d_view", "map", "thermal"])
+def test_a_view_of_a_run_in_its_own_window_carries_the_banners(window, view_id):
+    """HF-05 (the part #428 left): the 3D View, the Map and Run › Thermal
+    in their own window showed an older or affected run with no banner,
+    since the main window's banners sit above its own work area. Now each
+    such window has both, whatever the main window shows, and they go
+    when the view is back in the main window."""
+    _finish_a_run(window, warnings=[_reentry()])
+    view = window.breakouts.detach(view_id)
+    stale, problems = window.window_banners[view_id]
+    assert problems.isVisibleTo(view) and "re-entered" in problems.label.text()
+    assert not stale.isVisibleTo(view)
+    window.show_view(window.scenario_editor)
+    window.scenario_editor.name_edit.setText("edited")
+    assert not window.stale_results_banner.isVisibleTo(window)  # not above the editor in the main window
+    assert stale.isVisibleTo(view) and stale.rerun_button.isEnabled()
+    assert "previous version" in stale.label.text()
+    assert all(banner.isHidden() for other, pair in window.window_banners.items() if other != view_id
+               for banner in pair)  # the docked views' own pairs: the main window's pair is theirs
+    window.breakouts.attach(view_id)
+    assert not stale.isVisibleTo(view) and not problems.isVisibleTo(view)
 
 
 # -- UX-10: Undo back to the saved state ----------------------------------------------------------

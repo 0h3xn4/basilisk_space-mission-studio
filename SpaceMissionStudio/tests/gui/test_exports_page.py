@@ -91,7 +91,7 @@ def test_a_run_opened_from_disk_shows_its_recorded_lineage(tmp_path):
 
 
 def test_the_calculation_report_is_written_from_the_exports_page(qtbot, tmp_path, monkeypatch):
-    """Reports › Exports › Calculation report... is off without a run; with
+    """Exports › All exports › Calculation report... is off without a run; with
     one, it writes both files in a worker and logs the export."""
     from test_plot_workspace import _result
 

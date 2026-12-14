@@ -118,6 +118,7 @@ from .problem_location import SPACECRAFT, locate
 from .sensor_actuator_editor import SensorActuatorListWidget
 from .theme import PAGE_INSET, set_role
 from . import units
+from .display_units import RAD_TO_DEG, file_value, set_file_value
 from .value_sheet import NoteList, ValueSheet
 from .widgets import (ComboBox, EmptyStack, EmptyState, PreciseDoubleSpinBox, SpinBox, TabWidget, connect_while_alive,
                       finish_form, flow_row, set_off_reason)
@@ -155,8 +156,8 @@ _FSW_MODE_PARAM_SPECS: dict[str, list[_FswParamSpec]] = {
                       label="Axis to point at the Sun"),
         _FswParamSpec("min_unit_mag", False, 0.1, "minimum sun-sensor signal magnitude to trust [-]",
                       label="Min. sun-sensor signal"),
-        _FswParamSpec("sun_axis_spin_rate_rad_s", False, 0.0, "commanded spin rate about sHatBdyCmd [rad/s]",
-                      label="Spin rate about the Sun axis"),
+        _FswParamSpec("sun_axis_spin_rate_rad_s", False, 0.0, "commanded spin rate about the Sun axis [rad/s] – "
+                      "Basilisk: sunSafePoint's omega about sHatBdyCmd", label="Spin rate about the Sun axis"),
         _FswParamSpec("use_css_estimation", False, False,
                       "true: estimate sun heading from this spacecraft's own 'coarse_sun_sensor' "
                       "sensors (cssWlsEst) instead of simpleNav's noise-free truth – requires at "
@@ -835,16 +836,18 @@ class SpacecraftEditorDialog(QDialog):
         self.sigma1 = _spin(-1.0, 1.0, decimals=6, step=0.01, value=sigma0[0])
         self.sigma2 = _spin(-1.0, 1.0, decimals=6, step=0.01, value=sigma0[1])
         self.sigma3 = _spin(-1.0, 1.0, decimals=6, step=0.01, value=sigma0[2])
-        self.omega1 = _spin(-10.0, 10.0, decimals=6, step=0.001, value=omega0[0])
-        self.omega2 = _spin(-10.0, 10.0, decimals=6, step=0.001, value=omega0[1])
-        self.omega3 = _spin(-10.0, 10.0, decimals=6, step=0.001, value=omega0[2])
+        # In deg/s, as every rate of the app; the file keeps omega_bn_b_init_rad_s (audit 2026-12 HF-14).
+        self.omega1, self.omega2, self.omega3 = (_spin(-600.0, 600.0, decimals=4, step=0.1) for _axis in range(3))
+        for box, value in zip((self.omega1, self.omega2, self.omega3), omega0):
+            set_file_value(box, value, RAD_TO_DEG)
         _sigma_tip = (
             "Starting attitude, as a Modified Rodrigues Parameter (MRP) set – Basilisk's own "
             "compact 3-number attitude representation (no gimbal lock, unlike Euler angles; no "
             "redundant 4th component, unlike quaternions). All zeros means the body frame starts "
             "exactly aligned with the inertial frame. A magnitude close to 1 means close to a "
             "180° rotation; MRPs switch to an equivalent 'shadow set' past that to stay "
-            "numerically well-behaved, which is why the range here is capped at +/-1."
+            "numerically well-behaved, which is why the range here is capped at +/-1.\n"
+            "Basilisk: sigma_BN (sigma_bn_init in the scenario file)."
         )
         for box in (self.sigma1, self.sigma2, self.sigma3):
             box.setToolTip(_sigma_tip)
@@ -852,13 +855,15 @@ class SpacecraftEditorDialog(QDialog):
             "Starting angular velocity about each BODY axis (not inertial) – how fast the "
             "spacecraft is tumbling/spinning at the epoch. All zeros means it starts perfectly "
             "at rest relative to inertial space. A nonzero value here is exactly how a "
-            "'detumble' scenario is set up: start fast, watch the chosen FSW mode slow it down."
+            "'detumble' scenario is set up: start fast, watch the chosen FSW mode slow it down.\n"
+            "Shown in °/s, saved in the scenario in rad/s (omega_bn_b_init_rad_s); Basilisk's omega_BN_B."
         )
         for box in (self.omega1, self.omega2, self.omega3):
             box.setToolTip(_omega_tip)
-        attitude_form.addRow("sigma_BN [-] (MRP, body B relative to EME2000 N)",
+        # Words in the labels, Basilisk's names in the tooltips (audit 2026-12 HF-14).
+        attitude_form.addRow("Initial attitude [-] (MRP, body B relative to EME2000 N)",
                               _hbox(self.sigma1, self.sigma2, self.sigma3))
-        attitude_form.addRow("omega_BN_B [rad/s] (body frame B)",
+        attitude_form.addRow("Initial body rate [deg/s] (body frame B)",
                               _hbox(self.omega1, self.omega2, self.omega3))
         layout.addWidget(attitude_group)
 
@@ -2332,7 +2337,7 @@ class SpacecraftEditorDialog(QDialog):
             center_of_mass_b_m=[self.com_x.value(), self.com_y.value(), self.com_z.value()],
             model=copy.deepcopy(self._model),
             sigma_bn_init=[self.sigma1.value(), self.sigma2.value(), self.sigma3.value()],
-            omega_bn_b_init_rad_s=[self.omega1.value(), self.omega2.value(), self.omega3.value()],
+            omega_bn_b_init_rad_s=[file_value(box) for box in (self.omega1, self.omega2, self.omega3)],
             sensors=sensors,
             actuators=actuators,
             fsw_mode=fsw_mode,

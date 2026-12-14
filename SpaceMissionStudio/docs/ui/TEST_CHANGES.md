@@ -3724,3 +3724,29 @@ way on every platform. Assertions unchanged: the two steps reported,
 | `test_crash_evidence.py::test_a_qt_fatal_error_leaves_its_message_the_stacks_and_a_report_in_the_log` | the probe destroyed its running `QThread` with `del` | the probe waits until `run()` has started, then `shiboken6.delete`; assertions unchanged | `del` lost the race with `run()` and the probe passed, decision F12-3 |
 | `test_build_journal.py::test_every_attribute_that_a_template_s_build_sets_has_a_journal_entry` | its coverage children had no time limit | 300 s per child; assertions unchanged | a hung child held a Windows shard 75 minutes, decision F12-1 |
 | `gui/test_readable_values.py::test_a_dialog_grows_to_fit_its_wrapped_text` | its `themed` fixture called `apply_theme` on whatever style an earlier test left | the fixture clears the sheet (`set_app_style_sheet`) before `apply_theme`, so the theme goes on `AppStyle` again; check moved to a helper, assertions unchanged; new test `test_a_dialog_grows_after_an_earlier_test_left_the_theme_sheet_set` | with the theme's sheet left set and plain Fusion under it, `apply_theme` kept that style, no dialog grew and `waitUntil` timed out (Windows crash-loop workflow, job 151343499722, 2026-12-14), decision F12-11 |
+
+## UI consistency and comfort (audit 2026-12, fix thread F11, 2026-12-13)
+
+The F11 fixes change labels, one control and a few displayed units by
+decision (`docs/DECISIONS.md`, F11-1 to F11-9). The existing tests below
+asserted the old text or reached the removed control; each now asserts
+the new behaviour. No other assertion changed. Docstrings and comments
+that named "Reports ›" now name "Exports ›" (about 20 files, text only).
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `gui/test_app_shell.py` (three detail-label tests) | "Unchanged · from template 22 · not run yet" | "Unchanged · not run yet · from template 22" | HF-17: state before source |
+| `gui/test_calm_home.py` | the frames label is hidden in the calm status bar | it is visible | HF-17 |
+| `gui/test_home.py` fetch-card test | the card closes after a fetch with a failure; the toast lists "Support-data kernels: 2/2 available." | the card stays and shows the failure; the toast starts with the failure ("Reference data: ...") | UX-07 |
+| `gui/test_main_window.py`, `gui/test_shell_reachability.py`, `gui/test_landing_page.py` | reach `window.run_mode_control` (the Run area's segmented control) | reach `window.run_mode_button` (the top bar's selector); assert no selector in the Run header | UX-12: the control is removed |
+| `gui/test_run_page.py::test_the_segmented_control_and_the_mode_follow_each_other` | clicks segments | replaced by `test_the_mode_is_chosen_in_one_place_and_the_page_follows`: the top bar's menu sets the mode, the page names it | UX-12 |
+| `gui/test_workspace.py`, `gui/test_form_grid.py` | "Reports › Exports", tab "Exports" | "Exports › All exports", tab "All exports" | UX-12 |
+| `gui/test_out_of_range.py` | `form.alt_m`, "is 12000 in the file", "-500 to 9000" | `form.alt_km`, "is 12 in the file", "-0.5 to 9" | HF-14: the height shows in km |
+| `gui/test_sensor_actuator_editor.py` | "rad/s" suffix, set 1e-4 | "°/s" suffix, set 0.01, the file gets `radians(0.01)` | HF-14 |
+| `gui/test_display_units.py` | the omega tooltip and the no-unit label list | the new labels (the Basilisk names in the tooltip) | HF-14 |
+| `gui/test_reports_and_settings.py` | `apply_ui_scale` sets only `QT_SCALE_FACTOR` | it also sets the setting marker | HF-18 |
+| `gui/test_results_widget.py::test_wrapping_angle_breaks_its_line_instead_of_drawing_a_vertical_jump` | (no title check) | adds: the axis title is "True anomaly [°] (0 to 360)" | HF-09 |
+| `gui/test_frame_tags.py::test_spacecraft_editor_vector_inputs_name_their_frame` | finds the attitude and rate rows by labels starting "sigma_BN", "omega_BN_B" | by "Initial attitude", "Initial body rate"; the frame assertions are the same | HF-14: the labels name the quantity; the Basilisk names moved to the tooltips |
+| `gui/test_field_editability.py` case `budgets_add` | proves "Add budgets" on template 23 | on template 22 | UX-18: template 23 now has budgets, so it cannot show adding them |
+| `test_budgets_schema.py::test_a_scenario_without_budgets_saves_as_before` | only template 38 has a budgets section | templates 38 and 23 | UX-18 |
+| `test_budgets_mass_and_findings.py::test_no_template_gives_a_budget_finding_or_an_equipment_list_line` | no template has an "equipment list" mass line | none but template 23, whose equipment list is its budget and adds up to its dry mass (150 kg); the no-finding check is the same for all | UX-18 |

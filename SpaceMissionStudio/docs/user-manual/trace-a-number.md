@@ -94,7 +94,7 @@ Click into a field of the scenario. The **Inspector** shows:
 - Each run folder of `spacemissionstudio run --out-dir DIR` holds
   `trace.json`: each headline figure with its trace, and how each series
   was made. **Export all** and the app's saved runs hold it too.
-- **Reports › Exports › Calculation report...** writes the same as two
+- **Exports › All exports › Calculation report...** writes the same as two
   files that a person can read: `calculation_report.md` and
   `calculation_report.html`. The HTML file opens offline in any browser.
 - `spacemissionstudio run --out-dir DIR --explain` writes the report too,

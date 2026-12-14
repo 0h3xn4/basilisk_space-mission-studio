@@ -72,7 +72,7 @@ and last state. The run records each burn as the series
 **Check.** A window of its own tells whether the file conforms. Then it
 lists each issue with its line and the clause of the standard.
 
-**Reports › Exports** lists the orbit and ephemeris exports, with the
+**Exports › All exports** lists the orbit and ephemeris exports, with the
 last time that the app wrote each.
 
 ### On the command line: write

@@ -290,3 +290,38 @@ def test_the_simulation_section_shows_values_tables_and_notes(qtbot):
     assert widget.task_table is None and widget.module_table is None
     widget.set_scenario(None)
     assert widget.simulation_sheet is None and widget.not_modelled_list is None
+
+
+def test_untouched_start_values_are_listed_to_check(qtbot):
+    """The epoch and the duration that every new scenario starts with are
+    listed under "To check" until they are changed (audit 2026-12 HF-16):
+    before, 2030-01-01 looked like a chosen date."""
+    import dataclasses
+
+    from spacemissionstudio.gui.scenario_explainer_widget import ScenarioExplainerWidget
+    from spacemissionstudio.schema.scenario import SimSettings
+
+    widget = ScenarioExplainerWidget()
+    qtbot.addWidget(widget)
+    scenario = _trivial_scenario()
+    widget.set_scenario(scenario)
+    assert [line.split(":")[0] for line in widget.to_check] == ["Epoch", "Duration"]
+    assert not widget._to_check_box.isHidden() and "2030-01-01 00:00 UTC" in widget._to_check_label.text()
+    widget.set_scenario(dataclasses.replace(scenario, epoch_utc="2031-06-21T12:00:00",
+                                            sim_settings=SimSettings(duration_days=3.0)))
+    assert widget.to_check == [] and widget._to_check_box.isHidden()
+    widget.set_scenario(None)
+    assert widget._to_check_box.isHidden()
+
+
+def test_a_requested_explanation_lists_the_values_to_check(qtbot):
+    """The page in the window is filled through request() and its worker:
+    the list follows there too."""
+    from spacemissionstudio.gui.scenario_explainer_widget import ScenarioExplainerWidget
+
+    widget = ScenarioExplainerWidget()
+    qtbot.addWidget(widget)
+    with qtbot.waitSignal(widget.explained, timeout=30000):
+        widget.request(_trivial_scenario())
+    assert widget.to_check and not widget._to_check_box.isHidden()
+    widget.shut_down()

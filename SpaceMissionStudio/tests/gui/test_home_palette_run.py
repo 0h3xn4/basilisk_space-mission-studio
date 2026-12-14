@@ -34,7 +34,7 @@ audit B12), measured in a shown window with the app's theme:
   licences' and manual's commands; a confirmation shows the theme's
   caution sign, not Qt's question mark;
 - UI-50: Problems lists the warnings with an error, errors first;
-- from B9's review: Reports › Exports wraps its text columns so every entry
+- from B9's review: Exports › All exports wraps its text columns so every entry
   reads whole at 1280 px, the Inspector open or closed, without a sideways
   scroll; the Budgets grids fit their width at 1280 px.
 
@@ -474,11 +474,11 @@ def test_problems_list_the_warnings_with_an_error_errors_first(window, qtbot):
     assert len([word for word in severities if word != "Error"]) >= len(warnings_before)
 
 
-# -- B9 review: Reports › Exports wraps; the Budgets grids fit ---------------------------------------
+# -- B9 review: Exports › All exports wraps; the Budgets grids fit ---------------------------------------
 
 @pytest.mark.parametrize("inspector", (False, True))
 def test_every_export_reads_whole_without_hover(window, qtbot, inspector):
-    """At 1280 x 720, the Inspector open or closed, Reports › Exports does
+    """At 1280 x 720, the Inspector open or closed, Exports › All exports does
     not scroll sideways and no cell is elided: the text columns wrap and a
     row grows to its tallest cell, never below the table-row height; with
     the Inspector open some rows are taller."""

@@ -382,7 +382,7 @@ and [the operations model](../models/operations.md).
 
 ### Flight-software export
 
-The **Flight Software** page (**Reports › Flight Software**) and
+The **Flight Software** page (**Exports › Flight Software**) and
 `spacemissionstudio export-fsw` write the attitude flight software of a
 spacecraft as a standalone C99 project (`spacemissionstudio.fsw_export`).
 The project has these parts:

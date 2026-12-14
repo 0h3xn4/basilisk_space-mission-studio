@@ -81,6 +81,25 @@ fixes bugs.
   Problems and under the field. The run's provenance adds
   `record_interval_s` and `effective_record_interval_s`.
 
+- **One unit per quantity in the editors** (audit 2026-12 HF-14).
+  Heights and altitudes show in km and rates in deg/s everywhere; the
+  scenario file keeps m and rad/s, and a value you do not edit is saved
+  as it was.
+- **Scenario › Overview lists the start values to check** (HF-16): the
+  default epoch and duration of a new scenario, until you change them.
+- **One run-mode selector, beside Run in the top bar; the Reports area is
+  now Exports** (UX-12), with the tabs All exports and Flight Software.
+- **The status bar always shows the frames; the top bar gives the run
+  state before the file** (HF-17). **UI scale up to 200 %, with Restart
+  now** (HF-18).
+- **The reference-data fetch has Cancel and lists what failed first**
+  (UX-07); the card stays with Try again and Dismiss.
+- **Template 23 has a mass and power budget; template 22's description
+  says what it models** (UX-18, X-03).
+- **Plots of RAAN and argument of periapsis are unwrapped when they drift
+  slowly through 360°, and each wrapping angle's axis gives its range**
+  (HF-09). Saved and exported values stay in 0 to 360°.
+
 ### Fixed
 
 - **Tests and records** (audit 2026-12, fix thread F12, decisions
@@ -168,6 +187,12 @@ fixes bugs.
   and Qt then read widgets that were already deleted. They now clear the
   sheet first, as the app always did (`theme.set_app_style_sheet`). No
   app behaviour changes.
+
+- **Smaller interface fixes** (audit 2026-12 UX-13, UX-14, UX-15): the
+  Dashboard after a run no longer offers Run again for a missing comms
+  view; link buttons show the focus ring; the space-weather source reads
+  "Bundled with the app" or "Your own file"; a bad epoch no longer shows
+  Python's own error text.
 
 ### Security
 
@@ -439,6 +464,22 @@ changes. The scenario file stays at schema version 9, so 2.24.0 and
 
 ### Fixed
 
+- **Run › Plan says when the plan is older than the scenario** (audit
+  2026-12 HF-02, the part left open). After a change to the scenario, a
+  bar above the plan says it was made for an earlier version, with
+  **Plan** to plan again; **Save plan...** and **Export...** are off
+  until then. Undo back, and the bar goes. Lock, Unlock, a move or a
+  delete on the page does not make the plan old. A plan opened from a
+  file has no bar.
+- **A view of a run in its own window has the run's banners** (HF-05,
+  the part left open). The 3D View, the 2D map and Run › Thermal in
+  their own window showed an older run, or a run done with problems,
+  with no banner. Each such window now has both banners at its top,
+  whatever the main window shows.
+- **The CSV files of Export all say their time scale, epoch and frame**
+  (HF-15, the part left open). The CSV files that Results › Plots ›
+  Export all writes beside the images now start with the same `#` lines
+  as those of Export CSV. No number changes.
 - **An analysis is no longer shown as current after the design changed**
   (audit 2026-12, HF-02). End of Life, its re-entry casualty estimate,
   Design Checks and the propellant budget compute when you ask and kept

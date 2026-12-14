@@ -193,6 +193,35 @@ def test_apply_theme_sets_the_palette_and_one_sheet(restored_theme):
         assert restored_theme.styleSheet() == sheet != ""
 
 
+def test_a_link_button_has_the_focus_ring_of_every_button(qtbot, restored_theme):
+    """A link (ghost) button with the keyboard focus draws the 2 px ring in
+    border.focus, as the other buttons do, not Qt's faint dotted box
+    (audit 2026-12 UX-14)."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QPushButton, QVBoxLayout, QWidget
+
+    from spacemissionstudio.gui.theme import TOKENS, apply_theme, set_role
+
+    apply_theme(restored_theme, "light")
+    holder = QWidget()
+    qtbot.addWidget(holder)
+    layout = QVBoxLayout(holder)
+    other = QPushButton("Other")
+    link = set_role(QPushButton("Go to Environment"), variant="ghost")
+    layout.addWidget(other)
+    layout.addWidget(link)
+    holder.show()
+    qtbot.waitExposed(holder)
+    holder.activateWindow()
+    link.setFocus(Qt.FocusReason.TabFocusReason)
+    qtbot.waitUntil(link.hasFocus)
+    image = link.grab().toImage()
+    middle = image.height() // 2
+    ring = TOKENS["border.focus"]
+    assert {image.pixelColor(x, middle).name().upper() for x in (0, 1)} == {ring}
+    assert {image.pixelColor(image.width() // 2, y).name().upper() for y in (0, 1)} == {ring}
+
+
 def test_a_live_switch_restyles_once(restored_theme, monkeypatch):
     """A theme switch does not set the Fusion style again: with a sheet set,
     app.style() is Qt's style-sheet style, whose name() is empty, and

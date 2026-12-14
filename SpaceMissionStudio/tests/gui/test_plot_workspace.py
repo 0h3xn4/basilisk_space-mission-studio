@@ -380,6 +380,35 @@ def test_export_all_writes_every_plot_its_data_and_the_provenance(widget, qtbot,
     assert json.loads((tmp_path / "provenance.json").read_text())["basilisk_version"] == "2.12.0"
 
 
+def test_export_all_csvs_say_their_time_scale_epoch_and_frame(widget, qtbot, tmp_path, monkeypatch):
+    """Audit 2026-12 HF-15 (the part F9 left): the CSVs that Export all
+    writes beside the images had no header, unlike Export CSV's. Each now
+    starts with the same ``#`` lines (time scale, t0 in UTC, frame), and
+    the app's own reader still reads its rows."""
+    from spacemissionstudio import reproduction
+    from spacemissionstudio.engine.results import RunProvenance
+    from spacemissionstudio.gui import feedback
+
+    monkeypatch.setattr(feedback, "show_toast", lambda *a, **k: None)
+    result = _result()
+    result.provenance = RunProvenance("test", "2.12.0", "2030-01-01T00:00:00+00:00", "rk4", 1.0,
+                                      time_system={"epoch_utc": "2030-01-01T00:00:00Z"},
+                                      series_frames={"sat-1.position_N": "N"})
+    widget.set_result(result, _EPOCH)
+    qtbot.waitUntil(lambda: bool(widget.shown_plots()), timeout=_PAGE_LOAD_TIMEOUT_MS)
+    widget.raise_()
+    widget.activateWindow()
+    widget.export_all(tmp_path, "svg")
+    qtbot.waitUntil(lambda: (tmp_path / "provenance.json").exists() and widget._export_worker is None, timeout=30000)
+    text = (tmp_path / "sat-1.position_N.csv").read_text(encoding="utf-8")
+    expected = "".join(f"# {line}\n" for line in result.csv_comments("sat-1.position_N"))
+    assert text.startswith(expected) and "TDB seconds since t0; t0 = 2030-01-01T00:00:00Z UTC" in text
+    assert "# frame: " in text
+    with (tmp_path / "sat-1.position_N.csv").open(newline="", encoding="utf-8") as stream:
+        rows = reproduction.series_rows(stream)
+    assert rows[0][0] == "time_s" and len(rows) - 1 == len(result.series["sat-1.position_N"].time_s)
+
+
 def test_a_live_run_reads_its_events_only_for_drawn_chunks(widget, monkeypatch):
     """Chunks that are not drawn (throttled) reuse the events read
     shortly before; a drawn chunk, and the final result, read them fresh."""
@@ -449,3 +478,19 @@ def test_the_catalog_tree_has_its_levels(qtbot):
     assert catalog.label("a.orbit_elements.raan") == "a: Osculating RAAN"
     catalog.search.setText("inclination")
     assert catalog.visible_names() == ["a.orbit_elements.inclination"] and a_group.isExpanded()
+
+
+def test_unwrapped_angles_and_their_range_note():
+    """A slowly drifting angle unwraps from its first sample; a step of a
+    quarter turn or more makes the direction uncertain, so it does not;
+    the range note names the period, 2 pi in recorded radians (HF-09)."""
+    from spacemissionstudio.plot_categories import range_note, unwrapped
+
+    np.testing.assert_allclose(unwrapped([358.0, 359.5, 1.0, 2.5], 360.0), [358.0, 359.5, 361.0, 362.5])
+    np.testing.assert_allclose(unwrapped([1.0, 359.0], 360.0), [1.0, -1.0])
+    assert unwrapped([0.0, 100.0, 200.0], 360.0) is None
+    assert unwrapped([5.0], 360.0) is None
+    line = unwrapped([6.2, np.nan, 0.1], 2 * np.pi)
+    assert np.isnan(line[1]) and line[2] == pytest.approx(0.1 + 2 * np.pi)
+    assert range_note(360.0, False) == "(0 to 360)"
+    assert range_note(2 * np.pi, True) == "(unwrapped, read modulo 2π)"

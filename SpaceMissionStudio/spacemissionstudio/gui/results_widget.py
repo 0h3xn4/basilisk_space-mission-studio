@@ -191,6 +191,8 @@ from ..plot_categories import categorize as _categorize  # noqa: F401 -- tests a
 from ..plot_categories import shown as _shown_in
 from ..plot_categories import parse_access_pair as _parse_access_pair
 from ..plot_categories import plot_group
+from ..plot_categories import range_note as _range_note
+from ..plot_categories import unwrapped as _unwrapped
 from ..schema.epochs import parse_epoch_utc
 from . import plot_page, units
 from .background_threads import wait_for_pandas
@@ -349,6 +351,36 @@ def _break_at_wraps(x: np.ndarray, y: np.ndarray, period: float):
     if not len(jumps):
         return x, y
     return np.insert(x, jumps, x[jumps - 1]), np.insert(y.astype(float), jumps, np.nan)
+
+
+def _angle_columns(data: np.ndarray, period: float, unwrap: bool | None = None):
+    """``(lines, any_unwrapped)`` for the columns of a wrapping angle
+    (``data``, samples x columns, in display units): each column's
+    unwrapped line, or None where it stays wrapped (drawn broken at the
+    wraps, as is a column that never wraps). With ``unwrap`` None every
+    column is unwrapped when all of them change slowly enough
+    (``plot_categories.unwrapped``), else none; True unwraps each column
+    that can be; False none (HF-09)."""
+    if unwrap is False:
+        return [None] * data.shape[1], False
+    lines = [_unwrapped(data[:, i], period) for i in range(data.shape[1])]
+    if unwrap is None and any(line is None for line in lines):
+        return [None] * data.shape[1], False
+    # a line that never leaves [0, period) is the same unwrapped: drawn and titled as wrapped
+    lines = [None if line is None or np.allclose(line, data[:, i], equal_nan=True) else line
+             for i, line in enumerate(lines)]
+    return lines, any(line is not None for line in lines)
+
+
+def _angle_trace_points(x: np.ndarray, wrapped: np.ndarray, line: np.ndarray | None, period: float):
+    """``(x, y, hover)`` of one wrapping-angle line, decimated: an
+    unwrapped ``line`` as it is, with its [0, period) values for the
+    hover; without one, ``wrapped`` broken at each wrap and no hover."""
+    keep = _wrapping_display_indices(len(wrapped))
+    if line is None:
+        x_shown, y_shown = _break_at_wraps(x[keep], wrapped[keep], period)
+        return x_shown, y_shown, None
+    return x[keep], line[keep], np.mod(wrapped[keep], period)
 
 
 def _least_y_span(traces: list) -> list[float] | None:
@@ -1377,15 +1409,23 @@ class ResultsWidget(QWidget):
         # Compared with another run, each trace says which run it is (U-22).
         own_run = (f" (Run {self._current_run.number})"
                    if self._current_run is not None and self.comparison_run() is not None else "")
+        angle_unwrapped = False
+        if display.wrap_period:
+            drawn_columns, angle_unwrapped = _angle_columns(display_data, display.wrap_period,
+                                                            unwrap=None if display.unwraps else False)
         for i, column in enumerate(series.columns):
+            hover = None
             if display.wrap_period:
-                keep = _wrapping_display_indices(len(display_data))
-                x_shown, y_shown = _break_at_wraps(x_array[keep], display_data[keep, i], display.wrap_period)
+                x_shown, y_shown, hover = _angle_trace_points(x_array, display_data[:, i], drawn_columns[i],
+                                                              display.wrap_period)
             else:
                 keep = _display_indices(display_data[:, i])  # see _MAX_PLOT_POINTS_PER_LINE
                 x_shown, y_shown = x_array[keep], display_data[keep, i]
             traces.append(go.Scatter(
                 x=list(x_shown) if x_array.dtype == object else x_shown, y=y_shown, mode="lines",
+                # an unwrapped angle's hover gives the value in [0, 360), as the readout (HF-09)
+                **(dict(customdata=hover, hovertemplate="%{customdata:.4g}")
+                   if hover is not None and not ensemble else {}),
                 name=(f"Each run ({len(series.columns)})" if ensemble
                       else f"{column_labels.get(column, column)}{own_run}"),
                 line=(dict(color=_SERIES_COLORS[0], width=1) if ensemble
@@ -1393,10 +1433,12 @@ class ResultsWidget(QWidget):
                 **(dict(opacity=0.45, legendgroup="runs", showlegend=i == 0,
                         hovertemplate=f"Run {str(column)[4:]}: %{{y:.4g}}<extra></extra>") if ensemble else {}),
             ))
-        traces += self._comparison_traces(name, display)
+        traces += self._comparison_traces(name, display, angle_unwrapped)
 
         axis_common = pt.axis(TOKENS)
         y_title = units.axis_title(display.y_label, display.unit)  # "Inclination [°]" (UI audit B10)
+        if display.wrap_period and y_title:  # "RAAN [°] (0 to 360)" (HF-09)
+            y_title = f"{y_title} {_range_note(display.wrap_period, angle_unwrapped)}"
         y_axis = dict(axis_common, title_text=y_title)
         steady = _least_y_span(traces)
         if steady is not None:
@@ -1798,8 +1840,10 @@ class ResultsWidget(QWidget):
         self.input_differences_window = dialog
         show_window(dialog)
 
-    def _comparison_traces(self, name: str, display) -> list:
-        """The compared run's copy of ``name``, dashed, in the same colours."""
+    def _comparison_traces(self, name: str, display, angle_unwrapped: bool = False) -> list:
+        """The compared run's copy of ``name``, dashed, in the same colours.
+        A wrapping angle is unwrapped where it can be when the shown run's
+        is (``angle_unwrapped``), so both lines read on one axis."""
         other = self.comparison_run()
         series = other.result.series.get(name) if other is not None else None
         if series is None or series.data.shape[0] == 0:
@@ -1811,15 +1855,19 @@ class ResultsWidget(QWidget):
         data = series.data * display.factor
         labels = self._column_labels(name, display, other.scenario)
         traces = []
+        if display.wrap_period:  # drawn as the shown run: unwrapped, or broken at the 0/360 wraps
+            drawn_columns, _any = _angle_columns(data, display.wrap_period, unwrap=angle_unwrapped)
         for i, column in enumerate(series.columns):
-            if display.wrap_period:  # broken at the 0/360 wraps, as the shown run
-                keep = _wrapping_display_indices(len(data))
-                x_shown, y_shown = _break_at_wraps(x_values[keep], data[keep, i], display.wrap_period)
+            hover = None
+            if display.wrap_period:
+                x_shown, y_shown, hover = _angle_trace_points(x_values, data[:, i], drawn_columns[i],
+                                                              display.wrap_period)
             else:
                 keep = _display_indices(data[:, i])
                 x_shown, y_shown = x_values[keep], data[keep, i]
             traces.append(go.Scatter(
                 x=list(x_shown) if x_values.dtype == object else x_shown, y=y_shown, mode="lines",
+                **(dict(customdata=hover, hovertemplate="%{customdata:.4g}") if hover is not None else {}),
                 name=f"{labels.get(column, column)} (Run {other.number})", opacity=0.75,
                 line=dict(color=_SERIES_COLORS[i % len(_SERIES_COLORS)], width=2, dash="dash"),
             ))
@@ -2409,7 +2457,9 @@ class ResultsWidget(QWidget):
         # page may change (the decoding and writing are what took the time).
         stems = [self._plot_file_stem(index) for index in range(len(urls))]
         result = self._result
-        series = [(name, result.series[name]) for name in self._shown
+        # Each CSV starts with the lines that say its time scale, epoch and frame, as Export CSV's do (audit
+        # 2026-12 HF-15): a plot's data sent alone is read the same way.
+        series = [(name, result.series[name], result.csv_comments(name)) for name in self._shown
                   if result is not None and name in result.series]
         provenance = result.provenance if result is not None else None
         record = result.provenance_record() if result is not None else {}
@@ -2428,9 +2478,9 @@ class ResultsWidget(QWidget):
                     path.write_text(content, encoding="utf-8")
                 else:
                     path.write_bytes(content)
-            for index, (name, one) in enumerate(series):
+            for index, (name, one, comments) in enumerate(series):
                 step(len(urls) + index, total)
-                one.to_csv(output_path(out_dir, f"{name}.csv"))
+                one.to_csv(output_path(out_dir, f"{name}.csv"), comments)
             if result is not None:  # how the run's numbers were computed (TR-R1a-24, ICD 5.3.3.11)
                 from ..engine import events, trace_export
 

@@ -69,16 +69,17 @@ def test_source_of_names_templates_files_and_new_scenarios(tmp_path):
 
 
 def test_the_top_bar_names_the_scenario_and_its_state(window):
-    """Template 22 as shipped reads "Unchanged · from template 22 · not run
-    yet". An edit makes it "Unsaved changes" and renames the scenario in
-    the bar."""
+    """Template 22 as shipped reads "Unchanged · not run yet · from
+    template 22": the run state before the source, so a narrow bar cuts the
+    file name first (audit 2026-12 HF-17). An edit makes it "Unsaved
+    changes" and renames the scenario in the bar."""
     bar = window.top_bar
     assert bar.name_label.text() == window.scenario_editor.name_edit.text().strip()
-    assert bar.detail_label.text() == "Unchanged · from template 22 · not run yet"
+    assert bar.detail_label.text() == "Unchanged · not run yet · from template 22"
 
     window.scenario_editor.name_edit.setText("My first satellite")
     assert bar.name_label.text() == "My first satellite"
-    assert bar.detail_label.text().startswith("Unsaved changes · from template 22")
+    assert bar.detail_label.text() == "Unsaved changes · not run yet · from template 22"
 
 
 def test_the_top_bar_says_saved_for_a_saved_file(window, tmp_path):
@@ -86,7 +87,7 @@ def test_the_top_bar_says_saved_for_a_saved_file(window, tmp_path):
     and names that file."""
     path = tmp_path / "my_mission.json"
     window._save_to(path)
-    assert window.top_bar.detail_label.text() == "Saved · from my_mission.json · not run yet"
+    assert window.top_bar.detail_label.text() == "Saved · not run yet · from my_mission.json"
 
 
 def test_the_chip_follows_a_finished_run(window):
