@@ -293,12 +293,12 @@ def test_a_new_window_on_a_small_screen_starts_without_the_inspector(qtbot, monk
     on a wider one the Inspector is shown. Problems starts hidden on both."""
     from PySide6.QtWidgets import QApplication
 
-    from spacemissionstudio.gui import main_window
     from spacemissionstudio.gui.main_window import MainWindow
 
     screen_width = QApplication.primaryScreen().availableGeometry().width()  # [px]
     for limit, shown in ((screen_width + 1, False), (screen_width, True)):  # [px]
-        monkeypatch.setattr(main_window, "_INSPECTOR_MIN_SCREEN_PX", limit)
+        from spacemissionstudio.gui import main_window_layout  # the code moved there (audit 2026-12 CQ-08)
+        monkeypatch.setattr(main_window_layout, "_INSPECTOR_MIN_SCREEN_PX", limit)
         window = MainWindow(prompt_startup_fetch=False, check_autosave_recovery=False)
         qtbot.addWidget(window)
         window.show()

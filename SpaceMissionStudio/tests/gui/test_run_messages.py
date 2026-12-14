@@ -62,7 +62,8 @@ def toasts(monkeypatch):
 
     shown = []
     real = main_window.show_toast
-    monkeypatch.setattr(main_window, "show_toast",
+    from spacemissionstudio.gui import main_window_run  # the code moved there (audit 2026-12 CQ-08)
+    monkeypatch.setattr(main_window_run, "show_toast",
                         lambda parent, message, kind="success", **k: shown.append((message, kind))
                         or real(parent, message, kind, **k))
     return shown
@@ -98,9 +99,8 @@ def test_events_summary_counts_each_kind(monkeypatch):
 def test_a_finished_run_says_its_name_length_and_events(window, toasts, monkeypatch):
     """The toast names the run, how long it took and what happened in it;
     the chip and the status bar name the run too."""
-    from spacemissionstudio.gui import main_window
-
-    monkeypatch.setattr(main_window, "events_summary", lambda result: "4 passes, 15 eclipses")
+    from spacemissionstudio.gui import main_window_run  # the code moved there (audit 2026-12 CQ-08)
+    monkeypatch.setattr(main_window_run, "events_summary", lambda result: "4 passes, 15 eclipses")
     window._start_busy("Running")
     window._last_run_scenario = window.scenario_editor.to_scenario()
     window._on_run_finished(_result(window._last_run_scenario.name))

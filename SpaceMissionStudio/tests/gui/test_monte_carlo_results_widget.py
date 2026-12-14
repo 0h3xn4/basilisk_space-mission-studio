@@ -450,7 +450,8 @@ def test_the_main_window_runs_a_case_again_or_says_why_not(qtbot, tmp_path, monk
     assert monte_carlo.run_monte_carlo(scenario, scenario.monte_carlo, folder) == []
     toasts = []
     real_toast = main_window_module.show_toast
-    monkeypatch.setattr(main_window_module, "show_toast",
+    from spacemissionstudio.gui import main_window_run  # the code moved there (audit 2026-12 CQ-08)
+    monkeypatch.setattr(main_window_run, "show_toast",
                         lambda window, message, kind="success", **k: toasts.append((message, kind))
                         or real_toast(window, message, kind, **k))
 
