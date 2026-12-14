@@ -12,6 +12,17 @@ fixes bugs.
 
 ### Added
 
+- **Open a scenario from the file manager** (audit 2026-12 X-01).
+  `spacemissionstudio gui my.json` opens the file; a missing file stops
+  with status 2. The Linux desktop entries pass the file (`%f`, MIME type
+  `application/json`), and the Windows setup program adds the app to
+  **Open with** for `.json` files without making it the default.
+- **`kernels-status` warns when a NAIF kernel differs from the published
+  file** (HF-O5): the four SPICE kernels are compared with their known
+  SHA-256 and a changed file is named with a `WARN` line.
+- **Install script checks in CI** (BLD-05) and a weekly run of the suite
+  with the newest dependency versions (BLD-02), both on their own
+  workflows.
 - **Settings › Firmware: the C compiler for firmware in the loop**
   (slice FIL-02, decision FIL-1). Type or browse to a compiler, or leave
   it empty for automatic. **Find Compilers** lists the C compilers of
@@ -30,6 +41,35 @@ fixes bugs.
   that the app still holds, `command_summary.csv`, as
   `spacemissionstudio run --out-dir` does. Both write the run folder with
   one function. No value in any file changes.
+- **Packages leave out data whose redistribution right is not clear**
+  (owner's rule, audit 2026-12 Q-02; BLD-08). The wheel no longer carries
+  CelesTrak's `SW-All.txt` and NASA MSFC's solar-cycle prediction; the
+  `.deb` and the Windows setup program also leave out two gravity fields,
+  the albedo maps and the atmosphere tables. On first start the app asks
+  to fetch them (about 30 MB). The space weather download also fetches
+  the newest MSFC prediction from NASA's page. A run that needs space
+  weather or an MSFC forecast that is not installed stops with the
+  command that fetches it. The licence gate now fails on any data set
+  marked `open` that a package carries.
+- **The from-source install is pinned** (BLD-02): the README files and
+  Getting started install with `-c packaging/constraints.txt`.
+- **The install scripts check Python before anything else** (BLD-04):
+  `install.sh --python PATH` and `install.ps1 -Python`, a clear error
+  for a Python older than the one `pyproject.toml` requires, and a failed
+  install removes what it created.
+- **Smaller installers** (BLD-12): the bundle drops Qt translations,
+  Basilisk's static libraries, bokeh and tornado, and links identical
+  shared libraries. The `.deb` is 447 MB (was 469 MB) and 1.51 GB
+  installed (was 1.66 GB).
+- **The support link of the Windows setup program** points to the
+  project's issues (BLD-11).
+- **The network log is kept below 1 MB** (BLD-13): a full log moves to
+  `network.log.1`.
+- **The October 2026 pre-release audit moved** to
+  `docs/audit/2026-10/AUDIT.md`, marked as superseded (BLD-14).
+- **A test run without the support data or the Qt libraries stops at
+  once** with the commands that install them (X-04), instead of about 300
+  failures. `SMS_TESTS_WITHOUT_SUPPORT_DATA=1` skips the check.
 - **A scenario's runs are found by its file, not its name** (audit
   2026-12 HF-06). The app writes a scenario ID into a file when it is
   first saved (schema version 10; Save As of a saved study gives the copy
@@ -207,6 +247,15 @@ fixes bugs.
 
 ### Security
 
+- **The package build tools are pinned with hashes** (BLD-06, BLD-07):
+  `build_wheel.sh` and `build_wheel.ps1` install `build` and `setuptools`
+  from `packaging/constraints-build-hashes.txt` with `--require-hashes`
+  and build without isolation, so no unpinned tool is fetched.
+- **Every GitHub Action the project's workflows use is pinned to a commit**
+  (BLD-09), and Dependabot proposes updates weekly. Two actions used only
+  by upstream Basilisk's disabled workflow are not pinned.
+- **The installer build retries its downloads** and a failed step prints
+  its exit status and error output (BLD-08).
 - **Adding cases to a Monte Carlo batch no longer loads the batch's
   pickle files** (audit 2026-12 BLD-01). `monte-carlo --add-cases`
   loaded the `run<N>.data` and message files of the batch folder. These

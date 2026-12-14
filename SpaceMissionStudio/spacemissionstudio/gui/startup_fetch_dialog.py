@@ -195,12 +195,12 @@ def choice_boxes() -> tuple[QCheckBox, QCheckBox, QCheckBox]:
     kernels.setChecked(True)
     kernels.setToolTip(
         f"From {support.source}: {', '.join(support.files)}. "
-        "Normally only needed once, ever (every packaging/ installer already pre-fetches these) – "
-        "this is a safety net for a dev checkout or a corrupted/cleared cache, and a no-op (no "
-        "network touched) if everything is already cached."
+        "Normally only needed once, ever. The installers carry most of these files; they leave out the ones "
+        "whose providers do not state that they may be passed on (gravity fields, albedo maps, atmosphere "
+        "tables), which this gets. A no-op (no network touched) if everything is already cached."
     )
 
-    space_weather = QCheckBox(f"Space weather from CelesTrak (SW-All.csv) – {weather.approx_size}")
+    space_weather = QCheckBox(f"Space weather from CelesTrak and NASA MSFC's solar-cycle prediction – {weather.approx_size}")
     space_weather.setChecked(True)
     space_weather.setToolTip(
         f"From {weather.source}. The file is checked before it replaces the current one, which is kept "

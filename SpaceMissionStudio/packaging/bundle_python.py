@@ -30,10 +30,15 @@ reference data runs read:
 
 ITU-R P.676-13's data file is not bundled: ITU allows its reproduction only
 with written permission, and the owner decided not to ask
-(docs/legal/DATA_TERMS.md, D1).
+(docs/legal/DATA_TERMS.md, D1). Nor is any data set whose redistribution
+right is still open (owner decision Q-02, audit 2026-12): Basilisk's
+gravity fields, albedo maps and atmosphere tables are fetched, then removed
+again (:func:`leave_out_unclear_data`), and the wheel carries no
+space-weather file. The licence gate fails if one is left.
 
 The installers then copy that folder as it is: installing needs no Python
-on the machine and no internet.
+on the machine and no internet. Those left-out files are fetched once, on
+the user's request, on the first start.
 
 Every package is installed with ``pip install --require-hashes
 --only-binary=:all:``: each file must have the SHA-256 recorded in
@@ -69,6 +74,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.request
 import uuid
 from pathlib import Path
@@ -268,10 +274,44 @@ def sbom(platform: str, manifest: dict, report: list[dict]) -> dict:
     }
 
 
+class StepFailed(RuntimeError):
+    """A step in the bundled Python failed; the message holds its exit status and the end of its
+    error output (audit 2026-12 BLD-08: the build showed only a traceback of ``subprocess.run``)."""
+
+
 def run_python(python: Path, code: str, env: dict | None = None) -> str:
-    """Run ``code`` in the bundled Python, isolated from this checkout."""
-    return subprocess.run([str(python), "-I", "-c", code],  # noqa: S603 -- no shell
-                          check=True, capture_output=True, text=True, env=dict(os.environ, **(env or {}))).stdout
+    """Run ``code`` in the bundled Python, isolated from this checkout. Raises :class:`StepFailed`
+    with the child's error output when it fails."""
+    done = subprocess.run([str(python), "-I", "-c", code],  # noqa: S603 -- no shell
+                          check=False, capture_output=True, text=True, env=dict(os.environ, **(env or {})))
+    if done.returncode != 0:
+        first = next((line for line in code.strip().splitlines() if line.strip()), "")
+        tail = "\n".join((done.stderr or done.stdout or "(no output)").strip().splitlines()[-30:])
+        raise StepFailed(f"a step in the bundled Python failed (exit status {done.returncode}; "
+                         f"code starting {first!r}):\n{tail}")
+    return done.stdout
+
+
+#: A download step that fails runs again, as CI's scripts/retry_download.py does: four attempts in all,
+#: a minute apart (two of three local .deb builds once stopped on one dropped connection, BLD-08).
+DOWNLOAD_ATTEMPTS = 4
+DOWNLOAD_PAUSE_S = 60.0  # [s]
+
+
+def run_download(python: Path, code: str, env: dict | None = None, attempts: int = DOWNLOAD_ATTEMPTS,
+                 pause_s: float = DOWNLOAD_PAUSE_S, sleep=time.sleep) -> str:
+    """:func:`run_python` for a step that downloads: again after a failure, ``attempts`` times in
+    all; the last failure is raised with its error output."""
+    for attempt in range(1, attempts + 1):
+        try:
+            return run_python(python, code, env)
+        except StepFailed as exc:
+            if attempt == attempts:
+                raise StepFailed(f"{exc}\n(all {attempts} attempts failed)") from exc
+            print(f"Download step failed (attempt {attempt} of {attempts}), again in {pause_s:g} s:\n{exc}",
+                  flush=True)
+            sleep(pause_s)
+    raise AssertionError("unreachable")
 
 
 def make_readable(folder: Path) -> None:
@@ -288,11 +328,11 @@ def add_support_data(python: Path, dest: Path) -> list:
         # Basilisk's own fetch (registry checksums) into an empty cache,
         # then moved to the folder dataFetcher.find_local_support_data()
         # finds: a "supportData" folder in a parent of the Basilisk package.
-        site = Path(run_python(python, _SUPPORT_DATA_FETCH, {"BSK_SUPPORT_DATA_CACHE": scratch}).strip())
+        site = Path(run_download(python, _SUPPORT_DATA_FETCH, {"BSK_SUPPORT_DATA_CACHE": scratch}).strip())
         target = site / "supportData"
         shutil.move(str(Path(scratch) / "supportData"), str(target))
     make_readable(target)
-    eop_dir = Path(run_python(python, _EOP_FETCH).strip())
+    eop_dir = Path(run_download(python, _EOP_FETCH).strip())
     make_readable(eop_dir)
     return [{"path": path.relative_to(dest).as_posix(),
              "size_bytes": path.stat().st_size, "sha256": sha256_of(path)}
@@ -316,9 +356,10 @@ print(earth_orientation.SYSTEM_DIR)
 """
 
 #: Run with an empty download cache and no network: every support-data file
-#: and the Earth orientation files must come from the bundle.
+#: (but those left out for their licence, SMS_LEFT_OUT) and the Earth
+#: orientation files must come from the bundle.
 _OFFLINE_CHECK = """
-import socket
+import json, os, socket
 def _refuse(*args, **kwargs):
     raise OSError("network access during the bundle check")
 socket.socket.connect = _refuse
@@ -327,7 +368,10 @@ from pathlib import Path
 from Basilisk.utilities.supportDataTools import dataFetcher
 from spacemissionstudio.engine import earth_orientation, kernels
 local = Path(dataFetcher.LOCAL_SUPPORT)
+left_out = set(json.loads(os.environ.get("SMS_LEFT_OUT", "[]")))
 for data_file in kernels.ALL_SUPPORT_DATA_FILES:
+    if data_file.value in left_out:
+        continue
     assert local in kernels.cached_path(data_file).parents, data_file
 assert earth_orientation.installed(earth_orientation.SYSTEM_DIR), "no Earth orientation files"
 """
@@ -374,6 +418,15 @@ PRUNE_PYTHON = re.compile(
     r"|^(lib/python3\.\d+/lib-dynload/|DLLs/)(_tkinter|_dbm|tcl\d|tk\d|libtommath)"
     r"|^lib/(tcl\d|tk\d|itcl\d|thread\d|libtcl\d|libtk\d)|^tcl/|^bin/idle", re.IGNORECASE)
 
+#: Files the app never reads, removed for size (audit 2026-12 BLD-12): Qt's translations (the app loads no
+#: QTranslator; Qt WebEngine's own locales in ``qtwebengine_locales/`` stay), Basilisk's static libraries
+#: (only a C++ build links them), and bokeh with tornado, its web server: Basilisk requires bokeh only for
+#: ``utilities/MonteCarlo/AnalysisBaseClass``, which the app does not import
+#: (tests/test_bundle_build.py checks that no module of the app imports them).
+PRUNE_SIZE = re.compile(
+    r"site-packages/PySide6/(Qt/)?translations/[^/]+\.qm$"
+    r"|site-packages/Basilisk/.*\.a$"
+    r"|site-packages/(bokeh|tornado)/", re.IGNORECASE)
 
 #: The texts of the libraries that :data:`PRUNE_PYTHON` removes with ``_tkinter`` and
 #: ``_dbm`` (Tcl/Tk, Tix, the X11 client libraries, Berkeley DB): not copied into the bundle.
@@ -384,13 +437,13 @@ LINUX_ONLY_LIBRARY_TEXTS = {"LICENSE.libedit.txt", "LICENSE.ncurses.txt", "LICEN
 
 
 def prune_unused(dest: Path) -> list[str]:
-    """Delete the files of :data:`PRUNE_QT` and :data:`PRUNE_PYTHON` under ``dest``; return their
-    relative paths. Their ``RECORD`` entries stay, as after a manual deletion; the licence
+    """Delete the files of :data:`PRUNE_QT`, :data:`PRUNE_PYTHON` and :data:`PRUNE_SIZE` under ``dest``;
+    return their relative paths. Their ``RECORD`` entries stay, as after a manual deletion; the licence
     gate only looks at files that exist."""
     removed = []
     for path in sorted(dest.rglob("*"), reverse=True):  # files before the folders that hold them
         relative = path.relative_to(dest).as_posix()
-        if not (PRUNE_QT.search(relative) or PRUNE_PYTHON.search(relative)):
+        if not (PRUNE_QT.search(relative) or PRUNE_PYTHON.search(relative) or PRUNE_SIZE.search(relative)):
             continue
         if path.is_dir() and not path.is_symlink():
             if not any(path.iterdir()):
@@ -401,18 +454,63 @@ def prune_unused(dest: Path) -> list[str]:
     return removed
 
 
-def licence_gate(platform: str, dest: Path, mode: str) -> None:
-    """Write the licence texts, the licence SBOM and THIRD_PARTY_NOTICES into the bundle, and run
-    the gate (packaging/legal/licences.py check). ``mode`` is ``fail`` (a problem stops the build),
-    ``warn`` (a problem is printed) or ``off``. Both platforms default to ``fail``: the first full
-    Windows build with the Windows component list (2026-11-10) reported only the open data rights,
-    which are warnings (docs/legal/OBLIGATIONS.md)."""
-    if mode == "off":
-        return
+def link_duplicate_libraries(dest: Path) -> list[str]:
+    """Linux only: replace each byte-identical copy of a shared library in the same folder with a
+    symbolic link to the copy with the longest name (``libavcodec.so`` and ``libavcodec.so.61`` ->
+    ``libavcodec.so.61.19.101``). A wheel cannot hold links, so PySide6's carries three copies of each
+    FFmpeg library (audit 2026-12 BLD-12). Returns the relative paths that became links."""
+    groups: dict[tuple, list[Path]] = {}
+    for path in dest.rglob("*.so*"):
+        if path.is_file() and not path.is_symlink() and re.search(r"\.so(\.\d+)*$", path.name):
+            groups.setdefault((path.parent, path.stat().st_size), []).append(path)
+    linked = []
+    for paths in groups.values():
+        by_digest: dict[str, list[Path]] = {}
+        for path in paths if len(paths) > 1 else []:
+            by_digest.setdefault(sha256_of(path), []).append(path)
+        for same in by_digest.values():
+            if len(same) < 2:
+                continue
+            keep = max(same, key=lambda p: (len(p.name), p.name))
+            for copy in same:
+                if copy != keep:
+                    copy.unlink()
+                    copy.symlink_to(keep.name)
+                    linked.append(copy.relative_to(dest).as_posix())
+    return sorted(linked)
+
+
+def _licences_tool():
+    """``packaging/legal/licences.py``, loaded from this checkout."""
     import importlib.util
     spec = importlib.util.spec_from_file_location("smstudio_licences", _LEGAL / "licences.py")
     licences = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(licences)
+    return licences
+
+
+def leave_out_unclear_data(dest: Path) -> list[str]:
+    """Delete the files of every data set whose redistribution right is open or restricted
+    (``components.json``, no ``waived_by``) from the bundle; return their relative paths.
+
+    Owner decision Q-02 (audit 2026-12): a package carries a data file only where its licence allows
+    redistribution; anything unclear is left out. Today: Basilisk's gravity fields, albedo maps and
+    atmosphere tables (docs/legal/DATA_TERMS.md D4). The user fetches them once on the first start
+    (Home › Fetch or update reference data, or ``spacemissionstudio kernels-status``)."""
+    unclear = _licences_tool().unclear_data_files(dest)
+    for relative in unclear:
+        (dest / relative).unlink()
+    return unclear
+
+
+def licence_gate(platform: str, dest: Path, mode: str) -> None:
+    """Write the licence texts, the licence SBOM and THIRD_PARTY_NOTICES into the bundle, and run
+    the gate (packaging/legal/licences.py check). ``mode`` is ``fail`` (a problem stops the build),
+    ``warn`` (a problem is printed) or ``off``. Both platforms default to ``fail``. Data whose redistribution right is open fails
+    too (Q-02); :func:`leave_out_unclear_data` has removed those files before (docs/legal/OBLIGATIONS.md)."""
+    if mode == "off":
+        return
+    licences = _licences_tool()
     target = dest / "licenses"
     target.mkdir(exist_ok=True)
     for text in sorted(QT_LICENCE_TEXTS.glob("*.txt")):  # PySide6's wheels carry no licence text
@@ -456,17 +554,26 @@ def bundle(platform: str, dest: Path, wheel: Path, constraints: Path, cache: Pat
         raise SystemExit("installed but not pinned in " + constraints.name + ": " + "; ".join(problems))
     print("Fetching the support data and the Earth orientation files ...", flush=True)
     data = add_support_data(python, dest)
+    left_out = leave_out_unclear_data(dest)
+    data = [entry for entry in data if entry["path"] not in left_out]
+    print(f"Left out {len(left_out)} data files whose redistribution right is not clear (Q-02): "
+          + ", ".join(sorted({Path(path).name for path in left_out})), flush=True)
     removed = prune_unused(dest)
-    print(f"Removed {len(removed)} files of modules the app does not use (GPL-only Qt modules, Tcl/Tk, dbm)",
-          flush=True)
+    print(f"Removed {len(removed)} files the app does not use (GPL-only Qt modules, Tcl/Tk, dbm, Qt translations, "
+          "Basilisk's static libraries, bokeh and tornado)", flush=True)
+    if platform == "linux":
+        linked = link_duplicate_libraries(dest)
+        print(f"Replaced {len(linked)} duplicate shared libraries with links", flush=True)
     with tempfile.TemporaryDirectory() as empty_cache:
-        run_python(python, _OFFLINE_CHECK, {"BSK_SUPPORT_DATA_CACHE": empty_cache})
+        run_python(python, _OFFLINE_CHECK, {"BSK_SUPPORT_DATA_CACHE": empty_cache,
+                                            "SMS_LEFT_OUT": json.dumps(sorted({Path(p).name for p in left_out}))})
     check = json.loads(run_python(
         python, "import json, sys, Basilisk, PySide6, spacemissionstudio; "
         "print(json.dumps({'python': sys.version.split()[0], "
         "'spacemissionstudio': spacemissionstudio.__version__, 'PySide6': PySide6.__version__}))"))
     manifest = {"python_build": url, "python_build_sha256": expected, **check,
-                "packages": sorted(installed(python), key=str.lower), "data_files": data, "sbom": SBOM_NAME}
+                "packages": sorted(installed(python), key=str.lower), "data_files": data,
+                "data_files_left_out": left_out, "sbom": SBOM_NAME}
     if prefix:
         print(f"Compiling the bytecode for {prefix} ...", flush=True)
         recompile(python, dest, prefix)

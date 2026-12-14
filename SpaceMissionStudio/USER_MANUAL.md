@@ -122,12 +122,18 @@ The installers contain all that the app needs:
 
 - their own Python (3.14);
 - the Basilisk simulation engine;
-- its reference data: planet positions, leap seconds, the gravity
-  fields of Earth and Mars, the magnetic field of Earth, and the
-  Earth orientation.
+- most of its reference data: planet positions, leap seconds, the
+  magnetic field of Earth, and the Earth orientation.
 
-They need no Python on the computer and no internet. The app works
-offline from the start.
+They need no Python on the computer. Some reference data has no licence
+that lets us pass it on. These are the gravity fields of Earth and Mars,
+the albedo maps, the atmosphere tables, the space weather and the
+solar-activity prediction.
+
+On the first start, the card **Fetch or
+update reference data?** on **Home** asks to download them, one time
+(about 30 MB). After that, the app works offline. Without internet, copy
+them from another computer ([Reference data](docs/user-manual/reference-data.md#work-offline)).
 
 **No installer, or do you want to run it from source?**
 [Getting started](docs/getting-started.md) gives each way to install

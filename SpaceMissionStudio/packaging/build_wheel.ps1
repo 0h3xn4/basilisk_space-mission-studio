@@ -45,19 +45,32 @@ if (Test-Path $BuildDir) {
     Remove-Item -Recurse -Force $BuildDir
 }
 
-$null = python -m pip show build 2>$null
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "Installing the PEP 517 'build' frontend (python -m pip install build)..."
-    python -m pip install --quiet build
+# The build tools come pinned and hash-checked (constraints-build-hashes.txt,
+# audit 2026-12 BLD-06) into a private environment, and the build runs
+# there without isolation: the release is built with exactly these
+# setuptools and build versions.
+$ToolsDir = Join-Path ([System.IO.Path]::GetTempPath()) ("sms-build-tools-" + [guid]::NewGuid())
+try {
+    python -m venv (Join-Path $ToolsDir "venv")
     if ($LASTEXITCODE -ne 0) {
-        throw "pip install build failed (exit code $LASTEXITCODE)"
+        throw "python -m venv failed (exit code $LASTEXITCODE)"
     }
-}
+    $ToolsPython = Join-Path $ToolsDir "venv\Scripts\python.exe"
+    & $ToolsPython -m pip install --quiet --disable-pip-version-check --require-hashes --only-binary :all: `
+        --no-deps -r (Join-Path $ScriptDir "constraints-build-hashes.txt")
+    if ($LASTEXITCODE -ne 0) {
+        throw "installing the pinned build tools failed (exit code $LASTEXITCODE)"
+    }
 
-Write-Host "Building spacemissionstudio wheel + sdist into $DistDir ..."
-python -m build --wheel --sdist --outdir $DistDir
-if ($LASTEXITCODE -ne 0) {
-    throw "python -m build failed (exit code $LASTEXITCODE)"
+    Write-Host "Building spacemissionstudio wheel + sdist into $DistDir ..."
+    & $ToolsPython -m build --no-isolation --wheel --sdist --outdir $DistDir
+    if ($LASTEXITCODE -ne 0) {
+        throw "python -m build failed (exit code $LASTEXITCODE)"
+    }
+} finally {
+    if (Test-Path $ToolsDir) {
+        Remove-Item -Recurse -Force $ToolsDir
+    }
 }
 
 Write-Host ""

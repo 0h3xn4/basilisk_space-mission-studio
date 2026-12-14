@@ -2,7 +2,8 @@
 
 The licence report for what the GUI bundles or needs (the brief's
 "SBOM/licence report", `docs/ui/UI_OVERHAUL.md`). Everything listed is
-used offline: nothing is fetched at run time. Since milestone M1 of the legal work,
+used offline: nothing is fetched at run time. (The reference data that
+the packages leave out is listed under "In the installers" below.) Since milestone M1 of the legal work,
 the packages are also checked by `packaging/legal/licences.py`, which lists
 every file and every licence text (`docs/legal/OBLIGATIONS.md`,
 `docs/legal/DATA_TERMS.md`); this table stays the hand-written overview. A change to any row is
@@ -168,9 +169,20 @@ Reference data dialog download:
 | Data | Files | Source |
 |---|---|---|
 | SPICE kernels | `naif0012.tls`, `de430.bsp`, `de-403-masses.tpc`, `pck00010.tpc` | NASA NAIF, `naif.jpl.nasa.gov/pub/naif/generic_kernels/` (the URLs Basilisk's registry gives) |
-| Gravity fields, magnetic field (WMM-2025), albedo maps, tabular atmosphere profiles | `GGM03S.txt`, `GGM2BData.txt`, `WMM2025.COF`, `Earth_ALB_2018_CERES_All_5x5.csv`, `Mars_ALB_TES_5x5.csv`, `USStandardAtmosphere1976.csv`, `EarthGRAMNominal.txt`, `NRLMSISE00Nominal.txt` | Basilisk's `supportData` folder (`raw.githubusercontent.com/AVSLab/basilisk/.../supportData/`), the files Basilisk itself downloads |
+| Magnetic field (WMM-2025) | `WMM2025.COF` | Basilisk's `supportData` folder (`raw.githubusercontent.com/AVSLab/basilisk/.../supportData/`), the files Basilisk itself downloads |
 | Earth orientation | the current `earth_*_combined.bpc` and `earth_latest_high_prec.bpc`, with their comment files | NASA NAIF, `naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/` |
 
 ITU-R P.676-13's data file Part 1 is not in the installers (owner's decision,
 `docs/legal/DATA_TERMS.md` D1); a user who chooses that model downloads it
 from ITU.
+
+Left out of every package (owner's rule Q-02, 2026-12-11: only data whose
+licence allows redistribution; `DATA_TERMS.md` D2, D4, D6): the gravity
+fields `GGM03S.txt` and `GGM2BData.txt`, the albedo maps
+`Earth_ALB_2018_CERES_All_5x5.csv` and `Mars_ALB_TES_5x5.csv`, the
+atmosphere tables `USStandardAtmosphere1976.csv`, `EarthGRAMNominal.txt`
+and `NRLMSISE00Nominal.txt`, CelesTrak's `SW-All.txt` and NASA MSFC's
+solar-cycle prediction. The app fetches them on first start, with the
+user's consent. `bundle_python.py` takes the list from
+`packaging/legal/components.json` (every data set marked `open` without a
+`waived_by` record), so a data set marked `verified` later comes back in.

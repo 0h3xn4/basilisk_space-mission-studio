@@ -8909,7 +8909,7 @@ readable there; if not, it warns.
 ## Pre-release audit and release 3.0.0 (2026-10-12)
 
 **What was done.** A full audit before the release, written up in
-[`AUDIT.md`](AUDIT.md): every module, CLI command and GUI path, run
+[`AUDIT.md`](docs/audit/2026-10/AUDIT.md): every module, CLI command and GUI path, run
 where it could be. No finding was critical. There were five high, 17
 medium and 30 low findings; H5 and M17 were found while fixing. The
 user decided the open questions: Monte Carlo flies the Mission

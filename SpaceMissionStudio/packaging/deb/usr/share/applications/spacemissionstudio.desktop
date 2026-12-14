@@ -2,9 +2,10 @@
 Type=Application
 Name=SpaceMissionStudio
 Comment=Mission-analysis GUI built on the Basilisk astrodynamics framework
-Exec=spacemissionstudio gui
+Exec=spacemissionstudio gui %f
 Icon=spacemissionstudio
 Terminal=false
 Categories=Science;Education;
 StartupNotify=true
 StartupWMClass=spacemissionstudio
+MimeType=application/json;

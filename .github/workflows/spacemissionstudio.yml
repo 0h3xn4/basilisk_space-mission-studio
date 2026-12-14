@@ -52,7 +52,7 @@ jobs:
       code: ${{ steps.classify.outputs.code }}
       base: ${{ steps.classify.outputs.base }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
         with:
           ref: ${{ inputs.ref }}
           fetch-depth: 0
@@ -88,11 +88,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
         with:
           ref: ${{ inputs.ref }}
           fetch-depth: 0
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: "3.14"
       - name: Install pre-commit
@@ -120,11 +120,11 @@ jobs:
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
         with:
           ref: ${{ inputs.ref }}
           fetch-depth: 0
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: "3.14"
       - name: Install Qt runtime libraries
@@ -173,11 +173,11 @@ jobs:
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
         with:
           ref: ${{ inputs.ref }}
           fetch-depth: 0  # metrics.py counts corrective commits
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: "3.14"
       - name: Install Qt runtime libraries
@@ -303,14 +303,14 @@ jobs:
         if: always()
         timeout-minutes: 15
         run: scripts/print_core_backtraces.sh /tmp/cores
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         if: always()
         with:
           name: test-shard-${{ matrix.shard }}
           path: SpaceMissionStudio/shard-results/
           include-hidden-files: true
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         if: always()
         with:
           name: native-stacks-${{ matrix.shard }}
@@ -332,11 +332,11 @@ jobs:
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
         with:
           ref: ${{ inputs.ref }}
           fetch-depth: 0  # metrics.py counts corrective commits
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: "3.14"
       - name: Install Qt runtime libraries
@@ -375,7 +375,7 @@ jobs:
           python compliance/tools/build_sdd_components.py
           python compliance/tools/build_test_specs.py
           git diff --exit-code -- compliance/docs
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53  # v6
         with:
           pattern: test-shard-*
           path: SpaceMissionStudio/shard-results
@@ -414,7 +414,7 @@ jobs:
           python compliance/tools/build_traceability.py
           python compliance/tools/build_ics.py
           python compliance/tools/build_matrix.py
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         if: always()
         with:
           name: spacemissionstudio-quality
@@ -468,10 +468,10 @@ jobs:
         --disable-background-networking --disable-component-update --disable-domain-reliability
         --no-pings --dns-prefetch-disable
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
         with:
           ref: ${{ inputs.ref }}
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: "3.14"
       - name: Install the tool, the qualified Basilisk release and the dev tools
@@ -562,7 +562,7 @@ jobs:
       - name: Network audit of a full CLI and GUI session (guard log)
         if: matrix.shard == 1
         run: python scripts/network_audit.py --out network-audit --method guard
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         if: always()
         with:
           name: spacemissionstudio-tests-${{ matrix.os }}-${{ matrix.shard }}
@@ -574,7 +574,7 @@ jobs:
             SpaceMissionStudio/network-audit/report.md
       # The crash evidence (above), also when the tests failed or the job
       # was cancelled at its limit. Kept a short time: a full dump is large.
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         if: always()
         with:
           name: spacemissionstudio-crash-evidence-${{ matrix.os }}-${{ matrix.shard }}

@@ -137,8 +137,14 @@ pull request. The hard rules above still apply.
 - Install (once per container; skip it when `/opt/sms-venv` exists):
   `uv venv -p 3.14 /opt/sms-venv`, then from `SpaceMissionStudio/`
   `uv pip install -p /opt/sms-venv/bin/python -c packaging/constraints.txt bsk==2.12.0 -e ".[dev,gui]" pre-commit`.
-  The GUI tests also need the Qt runtime libraries that
-  `.github/workflows/spacemissionstudio.yml` installs with `apt-get`.
+  All tests (not only the GUI ones) need the Qt runtime libraries that
+  `.github/workflows/spacemissionstudio.yml` installs with `apt-get`
+  (`docs/developer/README.md` lists them). Then fetch the reference data
+  as CI does, before the first test run, with
+  `/opt/sms-venv/bin/python scripts/retry_download.py -- /opt/sms-venv/bin/spacemissionstudio <command>`
+  for each of `kernels-status`, `earth-orientation --fetch`,
+  `small-bodies --fetch` and `gaseous-attenuation --fetch`. Without them
+  `tests/conftest.py` stops the run with this hint (audit 2026-12 X-04).
 - Lint (from `SpaceMissionStudio/`):
   `/opt/sms-venv/bin/python -m ruff check spacemissionstudio tests scripts compliance/tools`
 - Test (from `SpaceMissionStudio/`):
@@ -146,7 +152,10 @@ pull request. The hard rules above still apply.
   (about 35 minutes; run the affected test files first, then the suite;
   `--shard K/N` runs one of N parts, as CI does).
 - Build (from `SpaceMissionStudio/`): `packaging/build_wheel.sh dist`
-  (the wheel and the sdist); the release workflow builds the rest.
+  (the wheel and the sdist, with the pinned build tools of
+  `packaging/constraints-build-hashes.txt`; it works with the uv
+  environment above, which has no pip); the release workflow builds the
+  rest. `packaging/build_deb.sh dist` builds the `.deb` (about 10 minutes).
 - The checks on a pull request: "SpaceMissionStudio" (`changes`,
   `pre-commit`, `test (1/2)`, `test (2/2)`, `quality`,
   `platforms (windows-latest, 1/3)` to `3/3`, `docs`),

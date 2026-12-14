@@ -2,7 +2,9 @@
 # postinst: runs after dpkg unpacks this package. Everything the tool needs
 # is in the package itself (/opt/spacemissionstudio/python: Python,
 # Basilisk, the Python packages, the support data and the Earth orientation
-# files), so nothing is installed or downloaded here.
+# files), so nothing is installed or downloaded here. Data whose
+# redistribution terms are unclear are left out of the package; the app
+# fetches them on first start, with the user's consent (audit Q-02).
 set -e
 
 case "$1" in

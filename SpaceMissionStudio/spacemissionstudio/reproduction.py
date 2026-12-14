@@ -272,16 +272,24 @@ def _use_bundled_space_weather(scenario, bundle: Path, manifest: dict, recorded:
     by_role = {entry["role"]: entry for entry in manifest.get("inputs", [])}
     if weather.source == "bundled":
         entry = by_role.get("data_files.space_weather")
-        here = spaceweather.real_data_path("bundled", None, weather.cache_dir)
-        if entry and here.is_file() and _sha256(here) != recorded.get("space_weather", {}).get("sha256"):
+        try:
+            here = spaceweather.real_data_path("bundled", None, weather.cache_dir)
+        except spaceweather.SpaceWeatherError:  # none installed here (a package without it, Q-02): the bundle's
+            here = None
+        if entry and here is None:
+            weather.source, weather.local_file_path = "local_file", str((bundle / entry["file"]).resolve())
+            substitutions.append(f"space weather: the bundle's {entry['file']}, as this computer has none installed")
+        elif entry and here.is_file() and _sha256(here) != recorded.get("space_weather", {}).get("sha256"):
             weather.source, weather.local_file_path = "local_file", str((bundle / entry["file"]).resolve())
             substitutions.append(f"space weather: the bundle's {entry['file']}, as this computer's {here.name} "
                                  "differs from the one the run read")
     entry = by_role.get("data_files.space_weather_forecast")
-    if entry and not weather.msfc_file_path and spaceweather.MSFC_BUNDLED_PATH.is_file() and \
-            _sha256(spaceweather.MSFC_BUNDLED_PATH) != recorded.get("space_weather_forecast", {}).get("sha256"):
+    installed = spaceweather.installed_msfc_path(weather.cache_dir)
+    if entry and not weather.msfc_file_path and (
+            installed is None or _sha256(installed) != recorded.get("space_weather_forecast", {}).get("sha256")):
         weather.msfc_file_path = str((bundle / entry["file"]).resolve())
-        substitutions.append(f"MSFC prediction: the bundle's {entry['file']}, as this computer's differs")
+        why = "differs" if installed is not None else "is not installed"
+        substitutions.append(f"MSFC prediction: the bundle's {entry['file']}, as this computer's {why}")
 
 
 def series_rows(stream) -> list[list[str]]:

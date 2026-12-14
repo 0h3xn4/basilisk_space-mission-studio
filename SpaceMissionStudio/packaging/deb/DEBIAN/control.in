@@ -17,7 +17,9 @@ Description: GUI mission-analysis application built on Basilisk
  .
  Self-contained: the package carries its own Python 3.14 with Basilisk
  2.12.0, PySide6 and every other Python package the tool uses, plus the
- SPICE kernels, gravity fields and Earth orientation files runs read. It
- needs no system Python and no internet to install. The libraries it
+ SPICE kernels and Earth orientation files runs read. It needs no system
+ Python and no internet to install. Data whose redistribution terms are
+ unclear (two gravity fields, albedo maps, atmosphere tables, space
+ weather) are fetched on first start, with the user's consent. The libraries it
  depends on are the X11, OpenGL and font libraries of a desktop system,
  which Qt loads from the system.

@@ -56,8 +56,17 @@ version. Linux on ARM (aarch64) has no installer: use path B or C.
 5. Open **SpaceMissionStudio** from the application menu or the Start Menu.
 6. Go to [section 6](#6-check-that-it-works).
 
-The installers contain Python, Basilisk and the reference data. The
-computer needs no Python and no internet.
+The installers contain Python, Basilisk and most of the reference data.
+The computer needs no Python. Some data files have no licence that lets
+us pass them on, so the installers do not contain them ([data
+terms](legal/DATA_TERMS.md)). These are the gravity fields, the albedo
+maps, the atmosphere tables, CelesTrak's space weather and NASA MSFC's
+solar-activity prediction.
+
+On the first start, the card
+**Fetch or update reference data?** on **Home** asks to download them,
+one time (about 30 MB). Without internet, copy them from another
+computer ([Work offline](user-manual/reference-data.md#work-offline)).
 
 **Linux** (x86_64; Ubuntu 22.04, Debian 12 or newer): double-click
 `spacemissionstudio_<version>_amd64.deb`, or type:
@@ -93,8 +102,13 @@ packaging\install.ps1 -BasiliskWheel "bsk[all]==2.12.0"             # Windows Po
 
 The script makes a private Python environment. It installs the two
 parts and the reference data, and adds a launcher: a desktop entry on
-Linux, a Start Menu shortcut on Windows. The Linux script was run from
-start to end. The Windows script was not run on a real Windows computer.
+Linux, a Start Menu shortcut on Windows. It needs Python 3.14 or later,
+and checks that first: it uses `python3.14` (Windows: `py -3.14`) when
+there is one, else `python3` (`python`). Give another Python with
+`--python PATH` (`-Python PATH`). If a step fails, the script removes
+the environment that it made. CI runs both scripts from start to end
+on Ubuntu and on Windows when they change
+(`.github/workflows/spacemissionstudio-install-scripts.yml`).
 
 ## 5. Path C: from source, step by step
 
@@ -119,13 +133,18 @@ start to end. The Windows script was not run on a real Windows computer.
 3. Install Basilisk. The wheel is prebuilt, so you need no compiler. This step takes 1.5 to 7 minutes.
 
    ```bash
-   pip install "bsk[all]==2.12.0"
+   pip install -c packaging/constraints.txt "bsk[all]==2.12.0"
    ```
+
+   `-c packaging/constraints.txt` installs the versions of the other
+   packages that CI tests. Without it, pip takes the newest versions,
+   which no test has run yet (a weekly CI job tries them:
+   `.github/workflows/spacemissionstudio-latest-deps.yml`).
 
 4. Install SpaceMissionStudio with its GUI. This step takes about a minute.
 
    ```bash
-   pip install -e ".[gui]"
+   pip install -c packaging/constraints.txt -e ".[gui]"
    ```
 
    To run the tests too, use `".[dev,gui]"`.

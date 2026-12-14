@@ -1,0 +1,122 @@
+# SpaceMissionStudio: the from-source install scripts, run end to end
+# (audit 2026-12 BLD-05: no job ran packaging/install.sh or install.ps1,
+# and install.ps1 had never run). On a change to the scripts or to what
+# they install, each script installs the tool with the qualified Basilisk
+# into a temporary prefix; the installed tool then prints its version,
+# fetches the support data and validates and runs template 01 (which needs
+# no space weather). The space weather download is not run here: NASA's
+# site answers GitHub's shared runner addresses with HTTP 429 at times, and
+# tests/test_spaceweather_unshipped.py covers the fetch. The Linux
+# job also checks that a too-old Python is refused before anything is
+# installed (BLD-04).
+
+name: "SpaceMissionStudio install scripts"
+
+on:
+  pull_request:
+    paths:
+      - "SpaceMissionStudio/packaging/install.sh"
+      - "SpaceMissionStudio/packaging/install.ps1"
+      - "SpaceMissionStudio/packaging/build_wheel.sh"
+      - "SpaceMissionStudio/packaging/build_wheel.ps1"
+      - "SpaceMissionStudio/packaging/constraints*.txt"
+      - "SpaceMissionStudio/packaging/spacemissionstudio.desktop.in"
+      - "SpaceMissionStudio/pyproject.toml"
+      - ".github/workflows/spacemissionstudio-install-scripts.yml"
+  push:
+    branches: [develop]
+    paths:
+      - "SpaceMissionStudio/packaging/install.sh"
+      - "SpaceMissionStudio/packaging/install.ps1"
+      - "SpaceMissionStudio/packaging/build_wheel.sh"
+      - "SpaceMissionStudio/packaging/build_wheel.ps1"
+      - "SpaceMissionStudio/packaging/constraints*.txt"
+      - "SpaceMissionStudio/packaging/spacemissionstudio.desktop.in"
+      - "SpaceMissionStudio/pyproject.toml"
+      - ".github/workflows/spacemissionstudio-install-scripts.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: install.sh (Ubuntu 24.04)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: SpaceMissionStudio
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+      - name: A too-old Python is refused before anything is installed
+        run: |
+          # Ubuntu 24.04's own python3 is 3.12.
+          if packaging/install.sh --prefix "$RUNNER_TEMP/old" --python /usr/bin/python3 --no-desktop-entry; then
+            echo "::error::install.sh accepted $(/usr/bin/python3 --version)"; exit 1
+          fi
+          test ! -e "$RUNNER_TEMP/old/venv" || { echo "::error::a venv was left behind"; exit 1; }
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        id: python
+        with:
+          python-version: "3.14"
+      - name: Qt runtime libraries
+        run: |
+          sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d | sudo xargs -0r rm -f
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 \
+            libdbus-1-3 libfontconfig1 libnss3 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libasound2t64
+      - name: install.sh with the qualified Basilisk
+        run: |
+          packaging/install.sh --prefix "$RUNNER_TEMP/sms" --python "${{ steps.python.outputs.python-path }}" \
+            --basilisk-wheel "bsk[all]==2.12.0"
+      - name: The installed tool
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          sms="$RUNNER_TEMP/sms/spacemissionstudio"
+          "$sms" --version
+          python scripts/retry_download.py -- "$sms" kernels-status
+          template=spacemissionstudio/scenarios/templates/01_two_body_circular_orbit.json
+          "$sms" validate "$template"
+          "$sms" run "$template" --out-dir "$RUNNER_TEMP/run01"
+          test -s "$HOME/.local/share/applications/spacemissionstudio.desktop"
+          grep -q "gui %f" "$HOME/.local/share/applications/spacemissionstudio.desktop"
+
+  windows:
+    name: install.ps1 (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: SpaceMissionStudio
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        id: python
+        with:
+          python-version: "3.14"
+      - name: install.ps1 with the qualified Basilisk
+        run: |
+          .\packaging\install.ps1 -Prefix "$env:RUNNER_TEMP\sms" -Python "${{ steps.python.outputs.python-path }}" `
+            -BasiliskWheel "bsk[all]==2.12.0" -NoShortcut
+          if ($LASTEXITCODE -ne 0) { throw "install.ps1 failed (exit code $LASTEXITCODE)" }
+      - name: The installed tool
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $sms = Join-Path $env:RUNNER_TEMP "sms\spacemissionstudio.bat"
+          & $sms --version
+          if ($LASTEXITCODE -ne 0) { throw "--version failed" }
+          python scripts/retry_download.py -- $sms kernels-status
+          if ($LASTEXITCODE -ne 0) { throw "kernels-status failed" }
+          $template = "spacemissionstudio\scenarios\templates\01_two_body_circular_orbit.json"
+          & $sms validate $template
+          if ($LASTEXITCODE -ne 0) { throw "validate failed" }
+          & $sms run $template --out-dir (Join-Path $env:RUNNER_TEMP "run01")
+          if ($LASTEXITCODE -ne 0) { throw "run failed" }

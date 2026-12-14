@@ -17,9 +17,16 @@ what is in it, under which licence, and does every licence text travel with it.
 `sbom --root TREE` walks every file under `TREE`. A Python distribution owns the files in its `RECORD`;
 a declared component owns the files its patterns match. A file nobody owns is listed as **unclaimed**.
 `check` fails on: a component with no known licence; a licence not on the allowlist; a component with no
-licence text in the package; an unclaimed file; a component missing from the notices file; a data set whose
-provider forbids redistribution (`redistribution_status: restricted`) with no `waived_by` decision.
-Data whose redistribution right is `open` warns; `--strict` makes it fail. `notices` writes
+licence text in the package; an unclaimed file; a component missing from the notices file. It also fails on a
+data set that is `restricted` or still `open` (`redistribution_status`) and has no `waived_by` decision.
+The owner's rule (Q-02, audit 2026-12): a package carries a data file only where its licence allows
+redistribution; anything unclear is left out.
+
+`--allow-open` turns the `open` failures back into
+warnings. `unclear_data_files(root)` lists the files of those data sets; `bundle_python.py` removes them
+from the bundle before the gate runs, and `pyproject.toml` keeps them out of the wheel and the sdist.
+
+`notices` writes
 `THIRD_PARTY_NOTICES`: one entry per component, then each distinct licence text once.
 
 The tool decides nothing about the law. An entry whose licence is not clear is **left out**. The check

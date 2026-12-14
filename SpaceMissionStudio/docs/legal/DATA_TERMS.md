@@ -7,19 +7,27 @@ NAIF, ITU) and they match. `VERIFIED` means the provider's page states the
 term. `OPEN` means no term was found or the page could not be read.
 
 The same facts are in `packaging/legal/components.json` (field
-`redistribution_status`); the licence gate warns on `open` and fails on
-`restricted` (`packaging/legal/README.md`).
+`redistribution_status`). The licence gate fails on `open` and on
+`restricted` unless the entry has a `waived_by` record
+(`packaging/legal/README.md`).
+
+**Owner's rule (Burki, 2026-12-11, audit question Q-02):** a package
+carries a data file only where its licence allows redistribution; anything
+unclear is left out. So D2, D4 and D6 are decided below: the wheel, the
+`.deb` and the Windows setup program leave those files out, and the app
+fetches them on first start, with the user's consent. The repository keeps
+its copies for the tests.
 
 ## Decisions needed from you
 
 | # | Item | Why | Options |
 |---|---|---|---|
 | D1 | **DECIDED 2026-11-10: not bundled, no contact with ITU** (owner). Before: **ITU-R P.676-13 data file, bundled in both installers** | ITU: "No part of this publication may be reproduced, by any means whatsoever, without written permission of ITU." The data file is "an integral part of this Recommendation". Status: `restricted`. | (a) Write to `jur@itu.int` for permission and keep the file; (b) stop bundling it: the app already fetches it on request (`gaseous-attenuation --fetch`), but the installers are meant to work offline, so this changes what the installers do. Until you decide, the Linux bundle build **fails the licence gate**. |
-| D2 | **CelesTrak `SW-All.txt`, in the repository and the wheel** | No CelesTrak page states a licence or redistribution term. The data folder's README says CelesTrak permits it, but the pages I could read do not say so. | Ask CelesTrak (Dr. T.S. Kelso) in writing, or stop bundling and use the fetch. |
+| D2 | **DECIDED 2026-12-13: not in any package, fetched on first start** (Q-02). Before: **CelesTrak `SW-All.txt`, in the repository and the wheel** | No CelesTrak page states a licence or redistribution term. The data folder's README says CelesTrak permits it, but the pages I could read do not say so. | Ask CelesTrak (Dr. T.S. Kelso) in writing, or stop bundling and use the fetch. |
 | D3 | **ECSS requirement text in `compliance/requirements/*.csv`** | ESA holds the copyright; "No ECSS document may be reproduced in any form without the explicit consent of ESA." See §8. | **Done 2026-11-11:** the wording is replaced by a reference to the standard and the requirement (clause and ID) in the four ECSS lists and the compliance matrix; the extraction tool writes the reference itself (risk register R4). |
-| D4 | **Seven Basilisk support-data files** (GGM03S, GGM2B, two albedo maps, US 1976, Earth-GRAM, NRLMSISE-00 tables) | No term found for any of them. | Read the providers' pages (more hosts needed), ask, or drop files the app does not need. |
+| D4 | **DECIDED 2026-12-13: left out of the installers, fetched on first start** (Q-02; `packaging/bundle_python.py`, `leave_out_unclear_data`). Before: **Seven Basilisk support-data files** (GGM03S, GGM2B, two albedo maps, US 1976, Earth-GRAM, NRLMSISE-00 tables) | No term found for any of them. | Read the providers' pages (more hosts needed), ask, or drop files the app does not need. |
 | D5 | **CCSDS 502.0-B-3 example messages** (`tests/data/ccsds/*.txt`) and requirement text | The CCSDS site could not be read from this sandbox. | Allow `public.ccsds.org` or paste the Blue Book's copyright notice. |
-| D6 | **MSFC solar-cycle table** | NASA says its content is "generally not subject to copyright in the United States" (media guideline); no statement for this data file; its inputs come from SILSO, Environment Canada and GFZ. | Write to the MSFC contact on the page. |
+| D6 | **DECIDED 2026-12-13: not in any package; fetched from NASA's page with the space weather file** (Q-02). Before: **MSFC solar-cycle table** | NASA says its content is "generally not subject to copyright in the United States" (media guideline); no statement for this data file; its inputs come from SILSO, Environment Canada and GFZ. | Write to the MSFC contact on the page. |
 | D7 | **IERS C04 excerpt in `tests/data/validation/`** | No licence or citation term on any Paris Observatory page read. | Ask the EOP Product Centre; the excerpt is a test fixture, so it can also be replaced by synthetic data. |
 
 ## 1. NASA/JPL NAIF SPICE kernels: VERIFIED

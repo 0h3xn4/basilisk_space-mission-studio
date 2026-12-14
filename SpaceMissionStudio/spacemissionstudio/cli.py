@@ -2151,6 +2151,8 @@ def cmd_kernels_status(args: argparse.Namespace) -> int:
         if status.available:
             cached_note = f" (cached, last modified {status.modified_utc})" if status.modified_utc else ""
             print(f"  OK    {status.filename}: {status.path}{cached_note}")
+            if status.warning:
+                print(f"  WARN  {status.warning}")
         else:
             print(f"  FAIL  {status.filename}: {status.error}")
     return 0 if all(s.available for s in statuses) else 2  # a missing component (ICD-02); 1 in 1.3.1 and earlier
@@ -2855,7 +2857,12 @@ def cmd_gui(args: argparse.Namespace) -> int:
         print(f"ERROR: the GUI needs PySide6 and plotly installed "
               f"(pip install -e '.[gui]') -- {exc}", file=sys.stderr)
         return 2
-    return gui_main([])
+    scenario = getattr(args, "scenario", None)
+    if scenario is not None and not Path(scenario).is_file():
+        # Worded and numbered as every command that reads a scenario file.
+        print(f"INVALID: {scenario}: could not read file (no such file)", file=sys.stderr)
+        return 1
+    return gui_main([], scenario=Path(scenario) if scenario else None)
 
 
 # What ``spacemissionstudio --help`` shows: for users, unlike the module
@@ -3519,6 +3526,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_roe.set_defaults(func=cmd_generate_roe_formation)
 
     p_gui = subparsers.add_parser("gui", help="launch the PySide6 GUI shell")
+    p_gui.add_argument("scenario", nargs="?", default=None,
+                       help="a scenario file to open (what a file manager's Open with passes)")
     p_gui.set_defaults(func=cmd_gui)
 
     return parser

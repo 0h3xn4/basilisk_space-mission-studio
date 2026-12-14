@@ -51,9 +51,12 @@ Windows. Details: [Getting started, section 1](getting-started.md#1-what-you-nee
 
 ## Does it need the internet?
 
-Not with the installers: they contain Python, Basilisk and the reference
-data. From source, you need the internet one time, to install and to get
-the reference data. After that, the app works offline:
+Once. The installers contain Python, Basilisk and most of the reference
+data. Some data files they may not pass on: space weather, two gravity
+fields, albedo maps and atmosphere tables. On the first start, the app
+asks to fetch them (about 30 MB). From source, you need the internet one
+time, to install and to get the reference data. After that, the app works
+offline:
 
 - A run never downloads. If a file is missing, the run stops and names
   the file.

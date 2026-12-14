@@ -13,17 +13,17 @@ jobs:
   pre-commit:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
       - uses: ./.github/actions/pre-commit
 
   clang-format:
     name: C/C++ formatting
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: '3.11'
       - name: Select formatting scope
@@ -50,7 +50,7 @@ jobs:
     needs: [pre-commit, clang-format]
     name: Linux (MAX Python)
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
       - uses: ./.github/actions/data-cache
       - name: Set up current stable Rust
         run: |
@@ -122,7 +122,7 @@ jobs:
     env:
       MPLBACKEND: agg
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
       - uses: ./.github/actions/data-cache
       - uses: ./.github/actions/build
         with:
@@ -197,7 +197,7 @@ jobs:
 
     name: macOS (${{ matrix.python_label }}) ${{ matrix.job_suffix }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
       - uses: ./.github/actions/data-cache
       - uses: ./.github/actions/build
         with:
@@ -228,7 +228,7 @@ jobs:
     # This fork: Ubuntu, as before the sync (the docs action installs with apt-get).
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
       - uses: ./.github/actions/data-cache
       - name: Build Basilisk
         uses: ./.github/actions/build

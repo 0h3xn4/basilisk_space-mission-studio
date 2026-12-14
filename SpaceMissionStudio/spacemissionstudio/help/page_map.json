@@ -162,7 +162,9 @@
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
    "part": "chapter 30, Manage the reference data, and work offline",
-   "sections": {}
+   "sections": {
+    "work-offline": "Work offline"
+   }
   },
   "docs/user-manual/roe-formation.md": {
    "pdf": "SMS-HOWTO.pdf",
