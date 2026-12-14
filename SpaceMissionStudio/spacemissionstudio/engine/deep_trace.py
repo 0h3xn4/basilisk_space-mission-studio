@@ -248,15 +248,6 @@ def _first_segment(scenario):
     return segment, lengths[0]
 
 
-def _module_objects(sim) -> dict[str, object]:
-    """Each module of the tasks by its ModelTag (the first of a tag)."""
-    out: dict[str, object] = {}
-    for task in sim.TaskList:
-        for model in task.TaskModels:
-            out.setdefault(getattr(model, "ModelTag", ""), model)
-    return out
-
-
 def _apply_seeds(sim, recorded: dict) -> list[str]:
     """Gives each model the seed the run recorded for it, before the
     models are initialised (``seeds.assign_rng_seeds`` keeps a seed that is

@@ -35,6 +35,12 @@ fixes bugs.
 
 ### Changed
 
+- **A reproduction bundle from the app holds every file of a command-line
+  run folder** (audit 2026-12 CQ-05). Results › Export › Reproduction
+  bundle now also writes `pipeline.json` and, for a Mission Sequence run
+  that the app still holds, `command_summary.csv`, as
+  `spacemissionstudio run --out-dir` does. Both write the run folder with
+  one function. No value in any file changes.
 - **Packages leave out data whose redistribution right is not clear**
   (owner's rule, audit 2026-12 Q-02; BLD-08). The wheel no longer carries
   CelesTrak's `SW-All.txt` and NASA MSFC's solar-cycle prediction; the
@@ -142,6 +148,11 @@ fixes bugs.
 
 ### Fixed
 
+- **A 3D model's checks see an edited mesh file** (audit 2026-12 CQ-15).
+  After an `.obj` file was saved again, the checks kept the mass
+  properties of a part as first read from it, and kept every saved
+  version in memory. The cache now keeps only the newest version of each
+  file and reads its parts again.
 - **Tests and records** (audit 2026-12, fix thread F12, decisions
   F12-1 to F12-14). A test's child process that hangs now fails in
   minutes instead of holding CI; four flaky tests (Monte Carlo cancel,

@@ -48,7 +48,7 @@ from ..engine.orbit_design import sun_synchronous_inclination_deg
 from ..schema.scenario import ScenarioValidationError
 from .feedback import show_dialog_error
 from .field_text import attribute_title, labelled
-from .widgets import ComboBox, PreciseDoubleSpinBox, SpinBox, finish_form
+from .widgets import ComboBox, precise_spin, SpinBox, finish_form
 
 # The phasing-keeping laws, as the phasing formation dialog names them.
 _PHASING_LAWS = (("Drift orbit (occasional burns)", "drift_orbit"),
@@ -69,12 +69,7 @@ def _int_spin(minimum: int, maximum: int, value: int) -> QSpinBox:
 
 
 def _double_spin(minimum: float, maximum: float, decimals: int, step: float, value: float) -> QDoubleSpinBox:
-    box = PreciseDoubleSpinBox()
-    box.setRange(minimum, maximum)
-    box.setDecimals(decimals)
-    box.setSingleStep(step)
-    box.setValue(value)
-    return box
+    return precise_spin(minimum, maximum, value, decimals=decimals, step=step)
 
 
 class WalkerConstellationDialog(QDialog):

@@ -50,7 +50,7 @@ from ..engine.roe import ROE_LABELS, min_radial_normal_separation, safe_formatio
 from ..schema.scenario import SpacecraftConfig
 from .feedback import show_dialog_error
 from .theme import set_role
-from .widgets import ComboBox, PreciseDoubleSpinBox, finish_form
+from .widgets import ComboBox, precise_spin, finish_form
 
 # Each element by what it does to the formation, its symbol after it: the
 # symbols alone ("a·δex [m]") said nothing to most readers (the owner,
@@ -79,12 +79,7 @@ def _form_group(title: str) -> tuple[QGroupBox, QFormLayout]:
 
 
 def _double_spin(minimum: float, maximum: float, decimals: int, step: float, value: float) -> QDoubleSpinBox:
-    box = PreciseDoubleSpinBox()
-    box.setRange(minimum, maximum)
-    box.setDecimals(decimals)
-    box.setSingleStep(step)
-    box.setValue(value)
-    return box
+    return precise_spin(minimum, maximum, value, decimals=decimals, step=step)
 
 
 class RoeFormationDialog(QDialog):

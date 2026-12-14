@@ -44,7 +44,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import export_log, trace_affordance, units
+from . import export_log, trace_affordance
 from .. import output_provenance
 from ..schema.scenario import SUPPORTED_DISPOSALS, PropellantBudgetConfig
 from .analysis_staleness import StaleAnalysisBanner, scenario_key
@@ -55,7 +55,7 @@ from .data_table import DataTable, Row
 from .field_paths import tag
 from .theme import SPACE, set_role
 from .value_sheet import NoteList, ValueSheet
-from .widgets import ComboBox, PreciseDoubleSpinBox, set_off_reason
+from .widgets import ComboBox, precise_spin, set_off_reason
 
 _DISPOSAL_LABELS = {
     "uncontrolled_reentry": "Uncontrolled re-entry (lower perigee)",
@@ -66,13 +66,7 @@ _DISPOSAL_LABELS = {
 
 
 def _spin(minimum, maximum, value, decimals=2, suffix=""):
-    box = PreciseDoubleSpinBox()
-    box.setRange(minimum, maximum)
-    box.setDecimals(decimals)
-    box.setValue(value)
-    if suffix:
-        box.setSuffix(units.suffix(suffix))  # " deg" shows "°" (UI-35)
-    return box
+    return precise_spin(minimum, maximum, value, decimals=decimals, suffix=suffix)  # " deg" shows "°" (UI-35)
 
 
 class _OptionalValue(QWidget):

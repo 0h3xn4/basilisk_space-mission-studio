@@ -40,7 +40,7 @@ from PySide6.QtWidgets import (
 
 from ..engine.facets import box_facets
 from ..schema.scenario import FacetConfig
-from .widgets import PreciseDoubleSpinBox, finish_form, set_table_look
+from .widgets import PreciseDoubleSpinBox, precise_spin, finish_form, set_table_look
 
 # (header, FacetConfig attribute, vector index or None)
 _COLUMNS = [
@@ -55,11 +55,7 @@ _COLUMNS = [
 
 
 def _spin(low: float, high: float, value: float, decimals: int = 3) -> PreciseDoubleSpinBox:
-    box = PreciseDoubleSpinBox()
-    box.setRange(low, high)
-    box.setDecimals(decimals)
-    box.setValue(value)
-    return box
+    return precise_spin(low, high, value, decimals=decimals)
 
 
 class BoxFacetDialog(QDialog):

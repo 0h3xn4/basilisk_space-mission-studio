@@ -24,17 +24,9 @@
   "tool": "ruff C901 (mccabe)",
   "functions": 7292,
   "median": 2,
-  "max": 156,
+  "max": 50,
   "limit": 15,
   "above_limit": [
-   [
-    "spacemissionstudio/engine/service.py::SimulationService.build",
-    156
-   ],
-   [
-    "spacemissionstudio/engine/service.py::SimulationService._extract_results",
-    66
-   ],
    [
     "spacemissionstudio/idm_import.py::_merge",
     50

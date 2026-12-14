@@ -52,7 +52,6 @@ from __future__ import annotations
 import bisect
 import dataclasses
 import functools
-import hashlib
 import json
 import math
 import shutil
@@ -61,6 +60,8 @@ import urllib.error
 from dataclasses import asdict, dataclass
 from datetime import datetime, UTC
 from pathlib import Path
+
+from ..hashing import file_sha256
 from .. import network
 
 CHOICE = "link.atmospheric_loss"
@@ -301,17 +302,9 @@ class InstalledFile:
     installed_utc: str
 
 
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def _check(path: Path) -> None:
     size = path.stat().st_size
-    if size != PART1_SIZE_BYTES or _sha256(path) != PART1_SHA256:
+    if size != PART1_SIZE_BYTES or file_sha256(path) != PART1_SHA256:
         raise GaseousAttenuationError(f"{path.name} is not the ITU's P.676-13 Part 1 ({size} bytes, its SHA-256 "
                                       f"{'differs' if size == PART1_SIZE_BYTES else 'not checked'}; the ITU's has "
                                       f"{PART1_SIZE_BYTES} bytes, SHA-256 {PART1_SHA256})")
@@ -339,7 +332,7 @@ def _install(staged: Path, source: str, directory: Path) -> InstalledFile:
     _check(staged)
     destination = directory / PART1_NAME
     shutil.move(str(staged), str(destination))
-    found = InstalledFile(str(destination), source, destination.stat().st_size, _sha256(destination),
+    found = InstalledFile(str(destination), source, destination.stat().st_size, file_sha256(destination),
                           datetime.now(UTC).replace(microsecond=0).isoformat())
     (directory / _MANIFEST).write_text(json.dumps(asdict(found), indent=2), encoding="utf-8")
     return found

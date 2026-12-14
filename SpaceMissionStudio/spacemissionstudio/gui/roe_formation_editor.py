@@ -29,9 +29,8 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
 
 from ..engine.roe import min_radial_normal_separation, safe_formation
 from ..schema.scenario import RoeTargetConfig
-from . import units
 from .data_handling_editor import _TableEditor
-from .widgets import PreciseDoubleSpinBox, flow_row
+from .widgets import PreciseDoubleSpinBox, precise_spin, flow_row
 
 ROE_TARGET_HEADERS = ("Start [day]", "a·δa [m]", "a·δλ [m]", "a·δex [m]", "a·δey [m]", "a·δix [m]", "a·δiy [m]")
 
@@ -43,12 +42,8 @@ def _text(value: float) -> str:
 
 
 def _spin(minimum: float, maximum: float, value: float, suffix: str) -> PreciseDoubleSpinBox:
-    box = PreciseDoubleSpinBox()
-    box.setRange(minimum, maximum)
-    box.setDecimals(1)
-    box.setValue(value)
-    box.setSuffix(units.suffix(suffix))  # "deg" shows "°" (UI-35); "m radial" as it is
-    return box
+    # "deg" shows "°" (UI-35); "m radial" as it is
+    return precise_spin(minimum, maximum, value, decimals=1, suffix=suffix)
 
 
 class RoeTargetTableWidget(_TableEditor):

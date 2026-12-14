@@ -54,9 +54,9 @@ from datetime import datetime, UTC
 from pathlib import Path
 
 from . import scenario_files
+from .engine.run_folder import SCENARIO_AS_RUN
 
 MANIFEST = "bundle.json"
-SCENARIO_AS_RUN = "scenario_as_run.json"
 INPUTS = "inputs"
 FORMAT = 1
 # Files of a run folder that are not series.
@@ -135,23 +135,20 @@ def write_bundle(out_dir, scenario, result, base_dir=None) -> Path:
     return path
 
 
-def export_bundle(out_dir, scenario, result, base_dir=None, epoch_utc: str | None = None, progress=None) -> Path:
-    """A bundle written from a run held in memory (the GUI's): the series
-    CSVs and ``provenance.json`` (``ResultSet.export_csv``, with
-    ``progress``), ``events.csv``, ``trace.json``, the scenario as run, then
-    :func:`write_bundle`. ``out_dir`` should be empty: a file an earlier
-    export left there would be compared too. Returns the manifest's path."""
-    from .engine import events, trace_export
-    from .engine.results import output_path
-    from .schema.scenario import scenario_text
+def export_bundle(out_dir, scenario, result, base_dir=None, epoch_utc: str | None = None, progress=None,
+                  command_summary=None) -> Path:
+    """A bundle written from a run held in memory (the GUI's): the files
+    ``spacemissionstudio run --out-dir`` writes
+    (``engine.run_folder.write_run_folder``: the series CSVs and
+    ``provenance.json`` with ``progress``, ``events.csv``, ``trace.json``,
+    ``pipeline.json``, ``command_summary.csv`` from ``command_summary``, the
+    scenario as run), then :func:`write_bundle`. ``out_dir`` should be
+    empty: a file an earlier export left there would be compared too.
+    Returns the manifest's path."""
+    from .engine.run_folder import write_run_folder
 
     out_dir = Path(out_dir)
-    result.export_csv(out_dir, progress=progress)
-    found = events.extract_events(result)
-    if found:
-        events.write_csv(found, out_dir / "events.csv", epoch_utc or scenario.epoch_utc)
-    trace_export.write(out_dir, result, found, scenario)  # as run --out-dir writes it (TR-R1a-23)
-    output_path(out_dir, SCENARIO_AS_RUN).write_text(scenario_text(scenario), encoding="utf-8")
+    write_run_folder(out_dir, scenario, result, command_summary, epoch_utc=epoch_utc, progress=progress)
     return write_bundle(out_dir, scenario, result, base_dir)
 
 

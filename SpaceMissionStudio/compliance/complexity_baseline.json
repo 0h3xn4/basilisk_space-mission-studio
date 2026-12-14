@@ -30,8 +30,6 @@
   "spacemissionstudio/engine/propellant_budget.py::compute_budget": 32,
   "spacemissionstudio/engine/propellant_budget.py::launch_delay_sweep": 20,
   "spacemissionstudio/engine/series_names.py::_spacecraft_series": 36,
-  "spacemissionstudio/engine/service.py::SimulationService._extract_results": 66,
-  "spacemissionstudio/engine/service.py::SimulationService.build": 156,
   "spacemissionstudio/fsw_export/capture.py::read_graph": 39,
   "spacemissionstudio/gui/budgets_area.py::PointingPage._contributor_columns": 16,
   "spacemissionstudio/gui/data_table.py::DataModel.data": 18,

@@ -39,7 +39,6 @@ checked against the size and SHA-256 recorded here before it is used.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import math
 import shutil
@@ -48,6 +47,8 @@ import urllib.error
 from dataclasses import asdict, dataclass
 from datetime import datetime, UTC
 from pathlib import Path
+
+from ..hashing import file_sha256
 from .. import network
 
 _DAF_SPK_MAGIC = b"DAF/SPK "
@@ -122,14 +123,6 @@ def covers(small_body: SmallBody, start: datetime, end: datetime) -> bool:
     return first <= start and end <= last
 
 
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def _check(small_body: SmallBody, path: Path) -> None:
     with open(path, "rb") as handle:
         if handle.read(len(_DAF_SPK_MAGIC)) != _DAF_SPK_MAGIC:
@@ -138,7 +131,7 @@ def _check(small_body: SmallBody, path: Path) -> None:
     if size != small_body.spk_size_bytes:
         raise SmallBodyError(f"{path.name} has {size} bytes, {small_body.spk_name} has "
                              f"{small_body.spk_size_bytes}")
-    if _sha256(path) != small_body.spk_sha256:
+    if file_sha256(path) != small_body.spk_sha256:
         raise SmallBodyError(f"{path.name} is not NAIF's {small_body.spk_name} (its SHA-256 differs)")
 
 
@@ -172,7 +165,7 @@ def _install(small_body: SmallBody, staged: Path, source: str, directory: Path) 
     destination = directory / small_body.spk_name
     shutil.move(str(staged), str(destination))
     kernel = InstalledKernel(small_body.name, str(destination), source, destination.stat().st_size,
-                             _sha256(destination),
+                             file_sha256(destination),
                              datetime.now(UTC).replace(microsecond=0).isoformat())
     entries = [entry for entry in _entries(directory) if entry.get("body") != small_body.name]
     (directory / _MANIFEST).write_text(json.dumps(entries + [asdict(kernel)], indent=2), encoding="utf-8")

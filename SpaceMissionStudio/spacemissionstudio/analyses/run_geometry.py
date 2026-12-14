@@ -31,18 +31,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..constants import CENTRAL_BODY_EQUATORIAL_RADIUS_KM
-
-
-def mrp_to_dcm(sigma: np.ndarray) -> np.ndarray:
-    """``[BN]`` of each MRP set in ``sigma`` (n, 3) (Schaub & Junkins, the
-    form Basilisk's ``MRP2C`` uses)."""
-    sigma = np.asarray(sigma, dtype=float).reshape(-1, 3)
-    s2 = np.einsum("ij,ij->i", sigma, sigma)
-    tilde = np.zeros((len(sigma), 3, 3))
-    tilde[:, 0, 1], tilde[:, 0, 2], tilde[:, 1, 2] = -sigma[:, 2], sigma[:, 1], -sigma[:, 0]
-    tilde[:, 1, 0], tilde[:, 2, 0], tilde[:, 2, 1] = sigma[:, 2], -sigma[:, 1], sigma[:, 0]
-    square = tilde @ tilde
-    return np.eye(3) + (8.0 * square - 4.0 * (1.0 - s2)[:, None, None] * tilde) / ((1.0 + s2) ** 2)[:, None, None]
+from ..engine.attitude import mrp_to_dcm  # (run_geometry.mrp_to_dcm, as callers import it)
 
 
 def nearest_sample(source_t: np.ndarray, t: np.ndarray) -> np.ndarray:

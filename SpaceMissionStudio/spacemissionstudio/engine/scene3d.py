@@ -59,6 +59,7 @@ from datetime import datetime
 import numpy as np
 
 from ..constants import CENTRAL_BODY_EQUATORIAL_RADIUS_KM
+from .attitude import mrp_to_dcm  # scene3d.mrp_to_dcm, as the 3D view calls it
 from ..schema.epochs import parse_epoch_utc
 
 #: At most this many frames are kept for playback (spread evenly over the
@@ -229,17 +230,6 @@ def moon_position_eci(jd: np.ndarray) -> np.ndarray:
     y = np.cos(obliquity) * np.cos(beta) * np.sin(lam) - np.sin(obliquity) * np.sin(beta)
     z = np.sin(obliquity) * np.cos(beta) * np.sin(lam) + np.cos(obliquity) * np.sin(beta)
     return distance[:, None] * np.column_stack([x, y, z])
-
-
-def mrp_to_dcm(sigma: np.ndarray) -> np.ndarray:
-    """``[BN]`` of each MRP set in ``sigma`` (n, 3) (Schaub & Junkins)."""
-    sigma = np.asarray(sigma, dtype=float).reshape(-1, 3)
-    s2 = np.einsum("ij,ij->i", sigma, sigma)
-    tilde = np.zeros((len(sigma), 3, 3))
-    tilde[:, 0, 1], tilde[:, 0, 2], tilde[:, 1, 2] = -sigma[:, 2], sigma[:, 1], -sigma[:, 0]
-    tilde[:, 1, 0], tilde[:, 2, 0], tilde[:, 2, 1] = sigma[:, 2], -sigma[:, 1], sigma[:, 0]
-    square = tilde @ tilde
-    return np.eye(3) + (8.0 * square - 4.0 * (1.0 - s2)[:, None, None] * tilde) / ((1.0 + s2) ** 2)[:, None, None]
 
 
 def rotate_z(vectors: np.ndarray, angle_rad: np.ndarray) -> np.ndarray:

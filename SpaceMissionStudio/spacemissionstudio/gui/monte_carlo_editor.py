@@ -92,16 +92,12 @@ from .field_text import field_title, labelled
 from .theme import set_role
 from .field_paths import scope, tag, tag_fields
 from .inline_form import InlineForm
-from .widgets import ComboBox, EmptyStack, EmptyState, PreciseDoubleSpinBox, SpinBox, finish_form, layout_widgets
+from .widgets import (ComboBox, EmptyStack, EmptyState, PreciseDoubleSpinBox, SpinBox, finish_form, layout_widgets,
+                      precise_spin)
 
 
 def _spin(minimum: float, maximum: float, decimals: int = 4, step: float = 1.0, value: float = 0.0) -> QDoubleSpinBox:
-    box = PreciseDoubleSpinBox()
-    box.setRange(minimum, maximum)
-    box.setDecimals(decimals)
-    box.setSingleStep(step)
-    box.setValue(value)
-    return box
+    return precise_spin(minimum, maximum, value, decimals=decimals, step=step)
 
 
 # What the numbers below mean for each quantity (DispersionConfig field comments).

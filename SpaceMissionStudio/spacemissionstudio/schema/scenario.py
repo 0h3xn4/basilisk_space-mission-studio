@@ -3824,16 +3824,13 @@ def model_import_values(model) -> dict:
 def file_state(path: str, sha256: str) -> str:
     """"unchanged", "changed" or "missing": the file at ``path`` against
     the SHA-256 it had when it was imported."""
-    import hashlib
+    from ..hashing import file_sha256
 
     try:
-        with Path(path).expanduser().open("rb") as stream:
-            digest = hashlib.sha256()
-            for block in iter(lambda: stream.read(1 << 20), b""):
-                digest.update(block)
+        digest = file_sha256(Path(path).expanduser())
     except OSError:
         return "missing"
-    return "unchanged" if digest.hexdigest() == sha256 else "changed"
+    return "unchanged" if digest == sha256 else "changed"
 
 
 def import_status(scenario, record: ImportRecord) -> dict:

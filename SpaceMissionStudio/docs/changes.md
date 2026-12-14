@@ -17,6 +17,19 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-14: the app's reproduction bundle holds every file of a run folder (audit 2026-12 CQ-05)
+
+**No number changes.** Results › Export › Reproduction bundle writes the
+run folder with the same function as `spacemissionstudio run --out-dir`
+(`engine/run_folder.py`), so a bundle now also holds `pipeline.json` and,
+for a Mission Sequence run the app still holds, `command_summary.csv`.
+Every file the bundle wrote before is the same. The refactors of the same
+pull request (decisions SR-1 to SR-5) move no number: every template gave
+bit-identical series, warnings, build journal and pipeline before and
+after. Outputs affected: the bundle's file list only; nothing in the
+regression baseline. Checked by `tests/test_run_folder.py` and
+`tests/gui/test_results_widget.py::test_a_bundle_holds_the_shown_runs_command_summary`.
+
 ## 2026-12-14: the CSV files of Export all get the commented header (audit 2026-12 HF-15, the part left open)
 
 **No number changes.** The CSV files that Results › Plots › Export all
