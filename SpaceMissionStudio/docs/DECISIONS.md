@@ -12135,3 +12135,45 @@ hashed, run with the golden test's span and home).
   version's mass properties for that part. Dropping the parts with the
   old version fixes that too; it changes no run (a run derives its model
   with a fresh cache).
+- **SR-6. `MainWindow` is five mixins along its own seams** (CQ-08,
+  `gui/main_window.py`). `LayoutMixin` (areas, panels, menus, docks),
+  `ExportsMixin`, `DocumentMixin` (open, save, undo, history),
+  `RunViewsMixin` (the result views a run fills) and `RunMixin` (start,
+  progress, end of a run) are each a module `gui/main_window_*.py`;
+  `main_window_support.py` holds the module constants and helpers, with
+  the logger's old name. `MainWindow` keeps its constructor and what ties
+  the parts together. The methods moved without change, so every signal
+  connection and attribute is the same. **Why:** the audit's
+  "pure moves along existing seams". Mixins, not controller objects: a
+  controller would change every `self.` in the moved code and the tests'
+  way to reach it. Tests that replaced a module global (`show_toast`,
+  `RunWorker`, ...) now replace it in the module that uses it (logged in
+  `docs/ui/TEST_CHANGES.md`).
+- **SR-7. Import structure: the two large cycles broken, the rest
+  listed and checked** (CQ-04). Moves, each re-exported from its old
+  place so no caller changes: `Finding` and the rule tables to
+  `schema/findings.py` (the scenario's validation raises them; engine
+  modules keep importing `engine.findings`, the same objects);
+  `ScenarioValidationError`, the check helpers, the name rules and
+  `CURRENT_SCHEMA_VERSION` to `schema/base.py`, so the schema's section
+  modules no longer import `schema.scenario` back;
+  `rename_in_value_marks` to `schema/references.py`; the device values an
+  IDM-CIC import record compares (`device_import_values`) from
+  `idm_devices` into the schema, which checks the records;
+  `value_mark_records` to `engine/value_consequences.py`, the module it
+  called back (two tests now import it from there); the initial-state
+  set-up of a run (`_orbit_ic_to_rv`) to `engine/initial_orbit.py` and the
+  service's two errors to `engine/service_errors.py`, so `lifetime` and
+  `propellant_budget` no longer import the service. The 13-module schema
+  cycle is now 7 modules and the 10-module engine cycle 2.
+  `tests/test_import_layers.py` reads every import (also inside
+  functions) and fails on a cycle or an upward import from `schema/` or
+  `config/` that is not in its lists; a broken one fails too, so the lists
+  only shrink. **Left:** `schema.operations` checks that an activity's
+  equipment is mounted with a boresight, which only `model3d.equipment`
+  can place (the audit's "check registry" would turn that check into a
+  hook, a behaviour change); `engine.long_run` and `engine.service` call
+  each other by design (the audit's "inject the plan executor" named an
+  import that is no longer there); seven small cycles of two to four
+  modules, each through a local import of a sibling. **Why:** pure moves first,
+  as the audit asks; the test keeps it from growing back.

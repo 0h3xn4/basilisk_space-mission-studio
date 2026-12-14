@@ -37,7 +37,7 @@ runs a simulation; the formulas are first-order J2 and two-body
 from __future__ import annotations
 
 from ..config import registry
-from ..schema.scenario import resolve_value_path
+from ..schema.scenario import resolve_value_path, value_mark_status
 from . import orbit_design
 
 
@@ -104,3 +104,18 @@ def consequences(scenario, mark) -> list[str]:
     except (ValueError, ArithmeticError):
         return [difference.capitalize()]
     return [difference.capitalize()]
+
+
+def value_mark_records(scenario) -> list[dict]:
+    """Each mark with its status and the value the scenario uses, as the
+    provenance records them, with its :func:`consequences`. (It was in
+    ``schema.scenario``, which then imported this module back: audit
+    CQ-04.)"""
+    records = []
+    for mark in scenario.value_marks:
+        record, name = resolve_value_path(scenario, mark.path)
+        records.append({"path": mark.path, "status": value_mark_status(scenario, mark),
+                        "value_used": getattr(record, name), "value": mark.value, "source": mark.source,
+                        "reason": mark.reason, "author": mark.author, "time_utc": mark.time_utc,
+                        "consequences": consequences(scenario, mark)})
+    return records

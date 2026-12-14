@@ -61,10 +61,11 @@ from datetime import timedelta, UTC
 from .. import constants
 from ..config import registry
 from ..schema.epochs import parse_epoch_utc
-from ..schema.scenario import preset_records, value_mark_records
+from ..schema.scenario import preset_records
 from . import earth_orientation, landmarks, opnav, small_bodies
 from .orbit_design import sun_synchronous_inclination_deg
 from .roe import min_radial_normal_separation
+from .value_consequences import value_mark_records
 from .scenario_checks import (gravity_fidelity_notes, pass_summary, scenario_warnings, sequence_length_text,
                               sequence_span)
 

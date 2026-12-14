@@ -152,7 +152,7 @@ class RunProvenance:
     # parameter at its default. Empty in a record from before it was kept.
     configuration: dict[str, object] = field(default_factory=dict)
     # The scenario's computed and overridden values (the transparency plan,
-    # Phase 5b; schema.scenario.value_mark_records): each one's path,
+    # Phase 5b; engine.value_consequences.value_mark_records): each one's path,
     # status ("computed", "edited", "overridden"), the value used, the
     # value computed, its source and, for an override, the reason. Empty
     # when the scenario marks none, and in a record from before.

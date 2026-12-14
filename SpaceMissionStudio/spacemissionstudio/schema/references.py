@@ -236,8 +236,6 @@ def rename_spacecraft(scenario: Scenario, old_name: str, new_name: str) -> int:
             record.spacecraft = new_name
             updated += 1
     updated += _rename_in_commands(scenario.mission_sequence, "spacecraft", old_name, new_name)
-    from .scenario import rename_in_value_marks  # local: this module imports schema.scenario for types only
-
     updated += rename_in_value_marks(scenario.value_marks, "spacecraft", old_name, new_name)
     for record in scenario.presets:  # a preset record names its spacecraft (Phase 5b)
         if record.spacecraft == old_name:
@@ -274,8 +272,6 @@ def rename_ground_station(scenario: Scenario, old_name: str, new_name: str) -> i
             sc.comms_pointing.target_ground_station = new_name
             updated += 1
     updated += _rename_in_commands(scenario.mission_sequence, "ground_station", old_name, new_name)
-    from .scenario import rename_in_value_marks  # local: this module imports schema.scenario for types only
-
     updated += rename_in_value_marks(scenario.value_marks, "ground_stations", old_name, new_name)
     from . import operations
 
@@ -410,3 +406,14 @@ def rename_part(sc, old_name: str, new_name: str) -> int:
             updated += 1
     target.name = new_name
     return updated
+
+
+def rename_in_value_marks(marks: list, collection: str, old_name: str, new_name: str) -> int:
+    """Point the marks of ``collection[old_name]`` (``"spacecraft"`` or
+    ``"ground_stations"``) at ``new_name``; returns how many changed."""
+    old, new, renamed = f"{collection}[{old_name}].", f"{collection}[{new_name}].", 0
+    for mark in marks:
+        if mark.path.startswith(old):
+            mark.path = new + mark.path[len(old):]
+            renamed += 1
+    return renamed

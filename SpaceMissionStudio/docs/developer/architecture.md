@@ -24,6 +24,10 @@ Each layer uses only the layers below it.
    data/    bundled data files (space weather)
 ```
 
+`tests/test_import_layers.py` checks this from the source: `schema/` and
+`config/` import no layer above them, and there is no import cycle, but
+for the few that it lists with their reason (audit CQ-04).
+
 Some packages are beside `engine/`, at its level: `model3d/`,
 `analyses/`, `thermal/`, `operations/`, `idm/`, the IDM-CIC mapping
 modules and `ccsds_files.py`. The GUI and the CLI both call them. They
@@ -34,7 +38,7 @@ the app shows (`help/`).
 
 | Package | What it holds | Needs Basilisk |
 |---|---|---|
-| `schema/` | The scenario model (`Scenario`, `SpacecraftConfig`, `OrbitIC`, ...) as dataclasses, its validation, file migrations, the Mission Sequence commands and reference checks, and what the file can hold at each place for the JSON page's completion and help (`fields.py`, with each field's help generated into `field_help.json` by `scripts/build_field_help.py`, and the module attributes each field sets in the templates' builds into `field_usage.json` by `scripts/build_field_usage.py`) | No |
+| `schema/` | The scenario model (`Scenario`, `SpacecraftConfig`, `OrbitIC`, ...) as dataclasses (`scenario.py`, with sections in their own modules: `model.py` the 3D model, `thermal.py`, `budgets.py`, `operations.py`; `base.py` the error and helpers they share), its validation and its warnings with their rules (`findings.py`; `engine.findings` re-exports it), file migrations, the Mission Sequence commands and reference checks, and what the file can hold at each place for the JSON page's completion and help (`fields.py`, with each field's help generated into `field_help.json` by `scripts/build_field_help.py`, and the module attributes each field sets in the templates' builds into `field_usage.json` by `scripts/build_field_usage.py`) | No |
 | `engine/` | `service.SimulationService` builds and runs a Basilisk simulation; `long_run` chains runs past 100 days; `mission_engine` runs a Mission Sequence; analyses (lifetime, budgets, Monte Carlo, link budget, formations, constellations); data and exchange (space weather, Earth orientation, kernels, CCSDS, TLE, results, events) | Only the modules that build a simulation, and they import it inside functions |
 | `gui/` | The PySide6 application: the shell (navigation rail, areas, top bar, status bar, command registry), the theme package (`gui/theme/`), the editors (the JSON page's code editor among them: `code_editor.py`, `json_positions.py`, `json_assist.py`, `json_refactor.py`; design: [The JSON page as a code editor](json-editor.md)), the Run, Results, Budgets, Timeline and Reports views, the workers that run things in the background | No (it opens without Basilisk; runs need it) |
 | `config/` | The registry of named parameters (value, unit, source, limits: `registry.py`, `parameters.py`), the selectable models (`models.py`), and the YAML project configuration files a scenario names in `config_file` (`files.py`; `defaults.yaml` is generated) | No |
