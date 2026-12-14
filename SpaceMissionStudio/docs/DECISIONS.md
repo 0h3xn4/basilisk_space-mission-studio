@@ -12092,6 +12092,18 @@ and passed on a re-run; a fourth (F12-13's own) timed out once.
   suite 3, job 151796176536). It starts at 10× (864 s), goes to 100× once
   the page is ready and to as fast as possible once LIVE is seen; a
   change of pace applies during a run. Its checks are unchanged.
+- **F12-20. A fresh object's state pointers are not read at all.** The
+  members that point to Eigen matrices (`Eigen::MatrixXd*`, or lists of
+  them) point into the spacecraft's states only after `linkInStates`; in
+  a fresh object they hold whatever memory had. Reading them crashed,
+  ran on (F12-15's `GravityGradientEffector.m_SC`), or once gave three
+  equal garbage matrices that passed for a default, so the build's
+  `ThrusterDynamicEffector.inertialAttitudeProperty` counted as a setting
+  without a journal entry (#445's SIL stress suite 6, job 152025615578).
+  The fresh walk now leaves them out, by class, from Basilisk's headers
+  under `src/` (`_eigen_pointer_members`). They read as `_UNSET`, as a
+  crashed read did, so no check is lost. Without the sources (an
+  installed copy) the walk is as before.
 
 ## Structure refactors (audit 2026-12, fix thread F13, 2026-12-14)
 

@@ -1205,12 +1205,42 @@ _RUN_VALUES = {
 }
 
 
-def _value_leaves(obj, guard, depth: int = 2) -> tuple[dict, dict]:
+_BASILISK_SRC = Path(__file__).resolve().parents[2] / "src"
+
+
+def _eigen_pointer_members() -> dict[str, frozenset]:
+    """C++ class name -> its members that point to Eigen matrices (or
+    are lists of such pointers), from Basilisk's headers. They point into
+    the spacecraft's states once ``linkInStates`` has run; in a fresh
+    object they hold whatever memory had, and a read follows that: it
+    crashed, ran on for minutes (``GravityGradientEffector.m_SC``) or gave
+    three equal garbage matrices that passed for a default
+    (``ThrusterDynamicEffector.inertialAttitudeProperty``, SIL stress
+    2026-12-14). Empty without the Basilisk sources (an installed copy)."""
+    found: dict[str, set] = {}
+    if not _BASILISK_SRC.is_dir():
+        return {}
+    member = re.compile(r"^\s*(?:std::vector<\s*)?Eigen::\w+\s*\*\s*>?\s*(\w+)\s*;", re.M)
+    declared = re.compile(r"^\s*class\s+([\w\s]+?)\s*(?::[^{;]*)?\{", re.M)  # "class X final : public Y {"
+    for header in _BASILISK_SRC.rglob("*.h"):
+        text = header.read_text(encoding="utf-8", errors="replace")
+        classes = list(declared.finditer(text))
+        for k, cls in enumerate(classes):
+            body = text[cls.end():classes[k + 1].start() if k + 1 < len(classes) else len(text)]
+            names = member.findall(body)
+            if names:
+                name = [word for word in cls.group(1).split() if word != "final"][-1]
+                found.setdefault(name, set()).update(names)
+    return {name: frozenset(members) for name, members in found.items()}
+
+
+def _value_leaves(obj, guard, depth: int = 2, pointers: dict | None = None) -> tuple[dict, dict]:
     """``({path: plain value}, {path: [class module, class name, item]})``
     of ``obj``'s data attributes and of the objects that hold them (``item``
     is True for an item of a list; see the section comment).
     ``guard(path)`` is called before each read; True skips the path (its
-    value is ``_UNSET``)."""
+    value is ``_UNSET``). ``pointers`` (:func:`_eigen_pointer_members`)
+    names members that are not read either."""
     from spacemissionstudio.engine import pipeline
 
     leaves: dict = {}
@@ -1223,7 +1253,7 @@ def _value_leaves(obj, guard, depth: int = 2) -> tuple[dict, dict]:
             if name.startswith("_") or name in ("this", "thisown"):
                 continue
             path = f"{prefix}.{name}" if prefix else name
-            if guard(path):
+            if name in (pointers or {}).get(type(owner).__name__, ()) or guard(path):
                 leaves[path] = _UNSET
                 continue
             try:
@@ -1309,6 +1339,7 @@ def _coverage_child() -> None:
         # The modules that the build imports, then the classes' own: SWIG gives a type its proxy class only
         # when the module that declares it is imported, so the reads match those of the build.
         importlib.import_module("spacemissionstudio.engine.service")
+        pointers = _eigen_pointer_members()
         for module, _ in spec["classes"]:
             importlib.import_module(module)
         for module, name in spec["classes"]:
@@ -1318,7 +1349,7 @@ def _coverage_child() -> None:
             except TypeError:  # a class that needs arguments has no default
                 print(_LINE_MARK + json.dumps([module, name, None]), file=out, flush=True)
                 continue
-            reads = [_value_leaves(obj, guard_for(f"{module}.{name}"))[0] for obj in made]
+            reads = [_value_leaves(obj, guard_for(f"{module}.{name}"), pointers=pointers)[0] for obj in made]
             print(_LINE_MARK + json.dumps([module, name, reads]), file=out, flush=True)
         return
 
@@ -1683,6 +1714,34 @@ def test_a_read_that_runs_on_is_left_out_like_a_crash(tmp_path):
     (module, name, reads), = lines
     assert (module, name) == ("Basilisk.architecture.sysModel", "SysModel")
     assert all(read["ModelTag"] == _UNSET for read in reads)
+
+
+@pytest.mark.skipif(not _BASILISK_SRC.is_dir(), reason="the Basilisk sources are not here")
+def test_the_state_pointers_of_a_fresh_object_are_not_read():
+    """The members that point into a spacecraft's states are found in
+    Basilisk's headers, one list per class, and a fresh object's walk does
+    not read them (they hold garbage until ``linkInStates``)."""
+    pointers = _eigen_pointer_members()
+    assert {"ISCPntB_B", "c_B", "m_SC", "r_PN_N", "muPlanet"} <= pointers["GravityGradientEffector"]
+    assert {"inertialPositionProperty", "inertialAttitudeProperty",
+            "inertialAngVelocityProperty"} <= pointers["ThrusterDynamicEffector"]
+    assert "thrForceScale" not in pointers.get("ThrusterDynamicEffector", ())
+
+    read: list = []
+
+    class ThrusterDynamicEffector:  # a stand-in that notes each read of its pointer member
+        def __init__(self):
+            self.mass = 2.0
+
+        @property
+        def inertialAttitudeProperty(self):
+            read.append("inertialAttitudeProperty")
+            return [[0.0]]
+
+    leaves, _ = _value_leaves(ThrusterDynamicEffector(), lambda path: False, pointers=pointers)
+    assert read == [] and leaves["mass"] == 2.0
+    _value_leaves(ThrusterDynamicEffector(), lambda path: False)
+    assert read == ["inertialAttitudeProperty"]  # without the list it is read
 
 
 @pytest.mark.slow
