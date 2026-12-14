@@ -101,7 +101,7 @@ def test_a_device_added_is_named_by_its_code_and_listed_by_its_label(qtbot):
 
     widget = SensorActuatorListWidget(SensorConfig, SUPPORTED_SENSOR_KINDS)
     qtbot.addWidget(widget)
-    widget._on_add()
+    widget.add_button.click()
     assert widget.to_list()[0].kind == "star_tracker" and widget.to_list()[0].name == "star_tracker-1"
     assert widget.list_widget.item(0).text() == "Star tracker: star_tracker-1"
 

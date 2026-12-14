@@ -1229,13 +1229,13 @@ def test_list_widget_add_and_remove_show_a_toast(qtbot, monkeypatch):
         return QDialog.DialogCode.Accepted
 
     monkeypatch.setattr(SpacecraftEditorDialog, "exec", fake_exec)
-    lw._on_add()
+    lw.add_button.click()
 
     toasts = getattr(lw.window(), "_spacemissionstudio_active_toasts", [])
     assert any("toasted-sat" in t.text() for t in toasts)
 
     lw.list_widget.setCurrentRow(0)
-    lw._on_remove()
+    lw.remove_button.click()
 
     toasts = getattr(lw.window(), "_spacemissionstudio_active_toasts", [])
     assert any("toasted-sat" in t.text() and "Removed" in t.text() for t in toasts)
@@ -1358,7 +1358,7 @@ def test_list_widget_edit_and_remove(qtbot, monkeypatch):
     assert lw.to_list()[0].dry_mass_kg == 321.0
 
     lw.list_widget.setCurrentRow(0)
-    lw._on_remove()
+    lw.remove_button.click()
     assert lw.to_list() == []
 
 
@@ -1381,7 +1381,7 @@ def test_list_widget_rejects_duplicate_name_on_add(qtbot, monkeypatch, reported)
 
     monkeypatch.setattr(SpacecraftEditorDialog, "exec", fake_exec)
 
-    lw._on_add()
+    lw.add_button.click()
     assert len(lw.to_list()) == 1  # not added
     assert reported == [("Not added: a spacecraft named 'dup' already exists", "warning")]
 

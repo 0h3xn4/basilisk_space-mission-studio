@@ -96,7 +96,7 @@ def test_list_widget_add_via_dialog(qtbot, monkeypatch):
         return QDialog.DialogCode.Accepted
 
     monkeypatch.setattr(GroundStationEditorDialog, "exec", fake_exec)
-    lw._on_add()
+    lw.add_button.click()
     assert lw.to_list()[0].name == "boulder"
     assert lw.to_list()[0].latitude_deg == 40.0
     assert lw.list_widget.currentRow() == 0
@@ -146,7 +146,7 @@ def test_list_widget_remove_shows_a_toast(qtbot):
     lw.from_list([GroundStationConfig(name="svalbard", latitude_deg=78.23, longitude_deg=15.38)])
     lw.list_widget.setCurrentRow(0)
 
-    lw._on_remove()
+    lw.remove_button.click()
 
     toasts = getattr(lw.window(), "_spacemissionstudio_active_toasts", [])
     assert any("svalbard" in t.text() and "Removed" in t.text() for t in toasts)

@@ -3763,3 +3763,23 @@ that named "Reports ›" now name "Exports ›" (about 20 files, text only).
 | `gui/test_run_state.py::blocking_worker` | patch `main_window.RunWorker` | patch `main_window_run.RunWorker` | `_launch_run` moved to the run mixin |
 | `gui/test_run_messages.py`, `gui/test_run_page.py`, `gui/test_monte_carlo_results_widget.py` | patch `main_window.show_toast` / `events_summary` | patch them in `main_window_run` | the run's end and refusals moved to the run mixin |
 | `test_history.py` | patch `main_window.report` | patch `main_window_document.report` | `_save_to` moved to the document mixin |
+
+### Through the control, not the handler (audit 2026-12 CQ-10, fix thread F13, 2026-12-14)
+
+A test that called a list's Add or Remove handler directly stayed green
+if the button was no longer connected. These tests now click the button
+(`add_button.click()`, `remove_button.click()`), which is connected to the
+same handler, so they also check that it is. What each test checks after
+the click is unchanged. `tests/test_gui_tests_use_controls.py` counts the
+direct handler calls left in `tests/gui/` (160) and fails if the number
+goes up.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `gui/test_sensor_actuator_editor.py` (3 tests) | `widget._on_add()`, `widget._on_remove()` | `widget.add_button.click()`, `widget.remove_button.click()` | reach the handler through its button (CQ-10) |
+| `gui/test_editing_flow.py` (5 tests) | `widget._on_add()`, `widget._on_remove()`, `devices._on_add()` | the same widgets' `add_button.click()`, `remove_button.click()` | as above |
+| `gui/test_labels.py::test_a_device_added_is_named_by_its_code_and_listed_by_its_label` | `widget._on_add()` | `widget.add_button.click()` | as above |
+| `gui/test_mission_sequence_editor.py` (2 tests) | `widget._on_remove()` | `widget.remove_button.click()` | as above |
+| `gui/test_monte_carlo_editor.py` (6 tests) | `widget._on_add()`, `widget._on_remove()`, `widget.requirement_list._on_add()` | the same widgets' `add_button.click()`, `remove_button.click()` | as above |
+| `gui/test_spacecraft_editor.py` (3 list tests) | `lw._on_add()`, `lw._on_remove()` | `lw.add_button.click()`, `lw.remove_button.click()` | as above |
+| `gui/test_ground_station_editor.py` (2 tests) | `lw._on_add()`, `lw._on_remove()` | `lw.add_button.click()`, `lw.remove_button.click()` | as above |
