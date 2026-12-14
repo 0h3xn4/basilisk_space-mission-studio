@@ -108,6 +108,11 @@ fixes bugs.
 
 ### Fixed
 
+- **A 3D model's checks see an edited mesh file** (audit 2026-12 CQ-15).
+  After an `.obj` file was saved again, the checks kept the mass
+  properties of a part as first read from it, and kept every saved
+  version in memory. The cache now keeps only the newest version of each
+  file and reads its parts again.
 - **Mean orbital elements read 0 to 360°** (audit 2026-12 HF-09). The
   mean RAAN, argument of periapsis and true anomaly were not wrapped: a
   mean RAAN of −100.6° next to an osculating 259.4°, a mean argument of

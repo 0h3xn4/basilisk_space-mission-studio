@@ -14,9 +14,11 @@
 #
 #
 #
-"""Attitude conversions (audit 2026-12 CQ-12: one copy of each, not three):
-MRP to direction cosine matrix for one set and for many, and back.
-Schaub and Junkins, the forms Basilisk's ``MRP2C`` and ``C2MRP`` use."""
+"""Attitude conversions: MRP to direction cosine matrix and back.
+
+For one MRP set and for many; Schaub and Junkins, the forms Basilisk's
+``MRP2C`` and ``C2MRP`` use. One copy of each, where three modules had
+their own (audit 2026-12 CQ-12)."""
 
 from __future__ import annotations
 

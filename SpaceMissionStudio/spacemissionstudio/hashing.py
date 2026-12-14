@@ -14,7 +14,9 @@
 #
 #
 #
-"""The SHA-256 of a file (audit 2026-12 CQ-12: one copy, not five)."""
+"""The SHA-256 of a file.
+
+One copy, where seven modules had their own (audit 2026-12 CQ-12)."""
 
 from __future__ import annotations
 
