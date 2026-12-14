@@ -339,7 +339,11 @@ jobs:
           assert app.font().family() == "Inter", app.font().family()
           os._exit(0)  # skip Qt WebEngine's teardown at exit
           '@ | Set-Content -Path smoke_gui.py -Encoding utf8
-          & $env:INSTALLED_PYTHON -I smoke_gui.py $version
+          # Qt writes its messages (a qFatal's among them) to the debugger,
+          # not to a piped stderr, unless told to; faulthandler shows a
+          # Python fault. Both only add to the log.
+          $env:QT_FORCE_STDERR_LOGGING = "1"
+          & $env:INSTALLED_PYTHON -I -X faulthandler smoke_gui.py $version
           if ($LASTEXITCODE -ne 0) { throw ("GUI smoke test failed, exit code {0} (0x{0:X8})" -f $LASTEXITCODE) }
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         with:
