@@ -7,7 +7,8 @@ transparency plan, Phase 5b):
 - a value that replaces such a value on purpose.
 
 **Code:** `spacemissionstudio/schema/scenario.py` (`ValueMark`,
-`resolve_value_path`, `value_mark_status`, `value_mark_records`).
+`resolve_value_path`, `value_mark_status`) and
+`spacemissionstudio/engine/value_consequences.py` (`value_mark_records`).
 
 ## A value mark
 

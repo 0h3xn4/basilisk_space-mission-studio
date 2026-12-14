@@ -29,10 +29,10 @@ import pytest
 from spacemissionstudio import output_provenance
 from spacemissionstudio.engine import long_run
 from spacemissionstudio.engine.results import RunProvenance
+from spacemissionstudio.engine.value_consequences import value_mark_records
 from spacemissionstudio.schema import load_scenario
 from spacemissionstudio.schema.scenario import (ScenarioValidationError, ValueMark, parse_scenario_text,
-                                                resolve_value_path, scenario_text, value_mark_records,
-                                                value_mark_status)
+                                                resolve_value_path, scenario_text, value_mark_status)
 
 _TEMPLATES = Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates"
 _INCLINATION = "spacecraft[leo-comms-1].orbit.inclination_deg"

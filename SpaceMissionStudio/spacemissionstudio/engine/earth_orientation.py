@@ -46,7 +46,6 @@ from __future__ import annotations
 
 import dataclasses
 import functools
-import hashlib
 import json
 import os
 import re
@@ -57,6 +56,8 @@ import urllib.error
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, UTC
 from pathlib import Path
+
+from ..hashing import file_sha256
 from collections.abc import Iterable
 
 from .findings import Finding
@@ -113,14 +114,6 @@ def parse_last_datum(comment: str) -> datetime | None:
     if not match:
         return None
     return datetime.strptime(match.group(1).title(), "%Y %b %d %H:%M:%S")
-
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _check_pck(path: Path) -> None:
@@ -187,7 +180,7 @@ def _install(directory: Path, sources: Iterable[tuple]) -> list[EOPKernel]:
             dest.with_suffix(".cmt").write_text(comment, encoding="utf-8")
         last = parse_last_datum(comment or "")
         kernels.append(EOPKernel(role=_role(name), path=str(dest), source=source, size_bytes=dest.stat().st_size,
-                                 sha256=_sha256(dest), installed_utc=now,
+                                 sha256=file_sha256(dest), installed_utc=now,
                                  last_datum_utc=last.isoformat() if last else None))
     _manifest_path(directory).write_text(json.dumps([asdict(k) for k in kernels], indent=2), encoding="utf-8")
     return installed(directory)

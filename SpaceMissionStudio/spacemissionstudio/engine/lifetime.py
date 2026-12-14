@@ -516,7 +516,7 @@ def held_orbit(spacecraft) -> MeanOrbit:
     """The mean orbit a spacecraft keeps: its initial orbit, with the
     semi-major axis set so the orbit's mean radius is the station-keeping
     target (Req + ``target_altitude_km``, as the controller holds it)."""
-    from .service import _orbit_ic_to_rv  # the same orbit set-up a run uses
+    from .initial_orbit import orbit_ic_to_rv as _orbit_ic_to_rv  # the same orbit set-up a run uses
 
     orbit = mean_orbit_from_state(*_orbit_ic_to_rv(MU_EARTH_M3_S2, spacecraft.orbit))
     if spacecraft.station_keeping is not None:
@@ -704,7 +704,7 @@ def start_state(scenario, spacecraft_name: str, result=None) -> StartState:
     state_source = (f"last run: {spacecraft_name}.position_N and velocity_N, last sample" if r_m is not None
                     else f"scenario: orbit ({spacecraft.orbit.type})")
     if r_m is None:
-        from .service import _orbit_ic_to_rv  # the same orbit set-up a run uses
+        from .initial_orbit import orbit_ic_to_rv as _orbit_ic_to_rv  # the same orbit set-up a run uses
 
         r_m, v_m_s = _orbit_ic_to_rv(MU_EARTH_M3_S2, spacecraft.orbit, scenario.epoch_utc)
     return StartState(r_m, v_m_s, elapsed_s, state_source, propellant_kg, propellant_source, tank_kg, tank_source,

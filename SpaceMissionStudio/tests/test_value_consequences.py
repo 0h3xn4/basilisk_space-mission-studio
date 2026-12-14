@@ -24,9 +24,9 @@ from pathlib import Path
 import pytest
 
 from spacemissionstudio.engine import orbit_design
-from spacemissionstudio.engine.value_consequences import consequences
+from spacemissionstudio.engine.value_consequences import consequences, value_mark_records
 from spacemissionstudio.schema import load_scenario
-from spacemissionstudio.schema.scenario import ValueMark, value_mark_records
+from spacemissionstudio.schema.scenario import ValueMark
 
 _TEMPLATES = Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates"
 _ORBIT = "spacecraft[leo-comms-1].orbit."

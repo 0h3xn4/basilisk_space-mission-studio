@@ -198,6 +198,12 @@ class MissionOutputWidget(QWidget):
         self.export_button.setEnabled(bool(summary.reports))
         self._refresh_table()
 
+    def summary_of(self, result: ResultSet | None) -> CommandSummary | None:
+        """The command summary shown, when it is the one of ``result``'s
+        run (the same object as :meth:`set_command_summary` was given); else
+        None."""
+        return self._summary if result is not None and self._result is result else None
+
     def set_time_cursor(self, cursor) -> None:
         """Mark the last report at or before ``cursor`` (a
         :class:`gui.time_cursor.TimeCursor`); a click on a report's header sets it."""

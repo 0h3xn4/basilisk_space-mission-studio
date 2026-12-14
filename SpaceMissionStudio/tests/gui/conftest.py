@@ -80,9 +80,8 @@ def wide_screen(monkeypatch):
     """A main window made after this starts with the Inspector shown, as on
     a screen of 1600 px or more (the offscreen screen is 800 px wide; G8
     hides the Inspector of a new window on a narrower one)."""
-    from spacemissionstudio.gui import main_window
-
-    monkeypatch.setattr(main_window, "_INSPECTOR_MIN_SCREEN_PX", 0)
+    from spacemissionstudio.gui import main_window_layout  # the code moved there (audit 2026-12 CQ-08)
+    monkeypatch.setattr(main_window_layout, "_INSPECTOR_MIN_SCREEN_PX", 0)
 
 
 @pytest.fixture(autouse=True)

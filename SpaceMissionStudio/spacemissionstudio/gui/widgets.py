@@ -473,6 +473,25 @@ class PreciseDoubleSpinBox(_IgnoreWheel, _KeepsOutOfRange, QDoubleSpinBox):
         return QValidator.State.Intermediate, text, pos
 
 
+def precise_spin(minimum: float, maximum: float, value: float = 0.0, *, decimals: int, step: float | None = None,
+                 suffix: str = "") -> PreciseDoubleSpinBox:
+    """A :class:`PreciseDoubleSpinBox` with its range, decimals, step (Qt's
+    default when None), value and unit suffix (``units.suffix``: "deg" shows
+    "°"), set in that order. The one factory of the forms' number fields
+    (audit 2026-12 CQ-12); each form keeps its own default decimals."""
+    from . import units
+
+    box = PreciseDoubleSpinBox()
+    box.setRange(minimum, maximum)
+    box.setDecimals(decimals)
+    if step is not None:
+        box.setSingleStep(step)
+    box.setValue(value)
+    if suffix:
+        box.setSuffix(units.suffix(suffix))
+    return box
+
+
 def exact_number_text(value: float) -> str:
     """Shortest text that parses back to exactly ``value`` (``repr``-based),
     minus a redundant trailing ``.0`` -- for numbers edited as free text

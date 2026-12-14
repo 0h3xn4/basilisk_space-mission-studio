@@ -12092,3 +12092,165 @@ and passed on a re-run; a fourth (F12-13's own) timed out once.
   suite 3, job 151796176536). It starts at 10× (864 s), goes to 100× once
   the page is ready and to as fast as possible once LIVE is seen; a
   change of pace applies during a run. Its checks are unchanged.
+
+## Structure refactors (audit 2026-12, fix thread F13, 2026-12-14)
+
+The last wave of the December 2026 audit: code structure, no result
+change. The owner gave standing permission to finish open audit work
+(2026-12-13), taking the audit's recommendation where a choice comes up.
+Every template gives bit-identical series, warnings, build journal and
+pipeline before and after these moves (each series' time and data bytes
+hashed, run with the golden test's span and home).
+
+- **SR-1. `SimulationService.build` is a sequence of private steps**
+  (CQ-02, `engine/service.py`). The method of about 1,500 lines
+  (complexity 155) calls one `_build_*` method per section that its own
+  comments named; one spacecraft is `_build_spacecraft`, itself a
+  sequence of steps. `_BuildContext` and `_SpacecraftBuild` (dataclasses)
+  carry the values the steps share; each step reads the fields it needs
+  into locals of the old names, so the statements moved without change.
+  `_extract_results` (complexity 66) is split the same way into
+  `_add_*_results`. No step is above complexity 15. **Why:** the audit's
+  fix, "split along its own section comments into private builders". One
+  PR, not one per section: the bit-identical check covers every step at
+  once, and the build journal test covers every attribute. With #442's
+  ratchets: `complexity_baseline.json` and `compliance/metrics.md` lose
+  `build` (156) and `_extract_results` (66); the mypy baseline goes from
+  519 errors to 442. `service.py` has 26 more `union-attr` (a step reads
+  `self.scSim`, which mypy narrows only inside the method that set it)
+  and 81 fewer `attr-defined`, among others; the shared fields that hold
+  Basilisk objects are typed `Any`, as the locals they replace were.
+- **SR-2. One writer of a run folder** (CQ-05, `engine/run_folder.py`).
+  `write_run_folder` writes the series CSVs, `provenance.json`, the
+  scenario as run, `events.csv`, `trace.json`, `pipeline.json` and
+  `command_summary.csv`; `cli.py` and `reproduction.export_bundle` both
+  call it. The app's bundle gains `pipeline.json` and, when Mission
+  output still holds the summary of the run shown
+  (`MissionOutputWidget.summary_of`, the same result object),
+  `command_summary.csv`. A run reopened from Run › History has no summary
+  kept, so its bundle has none, as before. What only the command line
+  writes (OEMs, the calculation report) and `reproduce`'s own output
+  folder stay as they were. **Why:** the audit's recommendation (decision
+  "yes: the GUI bundle gains two files"), taken under the standing
+  permission. `reproduce` already leaves `command_summary.csv` out of the
+  series it compares, and it compares only CSVs, so an older bundle and a
+  new one reproduce the same.
+- **SR-3. Dead code removed; test-only functions kept with a reason**
+  (CQ-11). Deleted, never called: `engine/deep_trace._module_objects`,
+  `gui/results_widget._clicked_x`, `engine/ccsds_adm.aem_from_result`
+  (it also wrote `EARTH` as the centre of every body). The 17 functions
+  that only tests call stay: they are reference computations that tests
+  check the product against (`roe.secular_j2_rates`, `burn_effect`,
+  `minimum_in_plane_dv`, `opnav.position_from_circle`,
+  `landmarks.landmark_count_in_view`,
+  `brightness.lambert_sphere_magnitude`), readers of what the product
+  writes (`output_provenance.png_provenance`, `pipeline.has_output`,
+  `trace_export.traces_of`) or test hooks on widgets
+  (`trace_affordance.icon_of`, `ground_map_widget.from_pixels`,
+  `workspace_panels.model_problem_spacecraft`), like the `sil/contract`
+  encoders the audit already left out. Five are features not wired
+  (`spaceweather.validate_file`, `whatif.plan_with`,
+  `monte_carlo_statistics.statistics_traces`,
+  `orbit_ic_widget.describe_orbit`, `results_widget._empty_state_html`):
+  wiring one changes what the app does, so each waits for work on its
+  feature. **Why:** deleting them would delete their tests too, and the
+  hard rules keep every test.
+- **SR-4. One copy of each shared helper** (CQ-12). `engine/attitude.py`
+  holds the MRP conversions (`mrp_to_dcm` for many sets, `mrp_to_dcm_one`
+  and `dcm_to_mrp` for one); `scene3d`, `analyses/run_geometry` and
+  `opnav` import them under their old names, the statements unchanged, so
+  no result moves by a bit. `hashing.file_sha256` replaces seven copies
+  (`dependencies`, `earth_orientation`, `small_bodies`,
+  `gaseous_attenuation`, `scenario_files`, `model3d.model`, `sil.runner`,
+  and the import status of `schema/scenario.py`).
+  `gui/widgets.precise_spin` is the one number-field factory; each form's
+  `_spin` keeps its own default decimals and calls it, so no field
+  changes. **Left open:** the three duration formats ("1.5 h", "90.0
+  min", "1 h 30 min"). One format changes text the app shows and the GUI
+  tests' expected strings, which the hard rules allow only with the
+  owner's choice of format; the audit names no format.
+- **SR-5. The mesh cache keeps only the newest version of a file**
+  (CQ-15, `model3d.MeshCache`). Reading a file that changed on disk drops
+  its older versions and every part read from it. **Found on the way:** a
+  part's properties were keyed by the file's path only, so after an
+  edited `.obj` was saved, the checks' long-lived cache kept the first
+  version's mass properties for that part. Dropping the parts with the
+  old version fixes that too; it changes no run (a run derives its model
+  with a fresh cache).
+- **SR-6. `MainWindow` is five mixins along its own seams** (CQ-08,
+  `gui/main_window.py`). `LayoutMixin` (areas, panels, menus, docks),
+  `ExportsMixin`, `DocumentMixin` (open, save, undo, history),
+  `RunViewsMixin` (the result views a run fills) and `RunMixin` (start,
+  progress, end of a run) are each a module `gui/main_window_*.py`;
+  `main_window_support.py` holds the module constants and helpers, with
+  the logger's old name. `MainWindow` keeps its constructor and what ties
+  the parts together. The methods moved without change, so every signal
+  connection and attribute is the same. **Why:** the audit's
+  "pure moves along existing seams". Mixins, not controller objects: a
+  controller would change every `self.` in the moved code and the tests'
+  way to reach it. Tests that replaced a module global (`show_toast`,
+  `RunWorker`, ...) now replace it in the module that uses it (logged in
+  `docs/ui/TEST_CHANGES.md`).
+- **SR-7. Import structure: the two large cycles broken, the rest
+  listed and checked** (CQ-04). Moves, each re-exported from its old
+  place so no caller changes: `Finding` and the rule tables to
+  `schema/findings.py` (the scenario's validation raises them; engine
+  modules keep importing `engine.findings`, the same objects);
+  `ScenarioValidationError`, the check helpers, the name rules and
+  `CURRENT_SCHEMA_VERSION` to `schema/base.py`, so the schema's section
+  modules no longer import `schema.scenario` back;
+  `rename_in_value_marks` to `schema/references.py`; the device values an
+  IDM-CIC import record compares (`device_import_values`) from
+  `idm_devices` into the schema, which checks the records;
+  `value_mark_records` to `engine/value_consequences.py`, the module it
+  called back (two tests now import it from there); the initial-state
+  set-up of a run (`_orbit_ic_to_rv`) to `engine/initial_orbit.py` and the
+  service's two errors to `engine/service_errors.py`, so `lifetime` and
+  `propellant_budget` no longer import the service. The 13-module schema
+  cycle is now 7 modules and the 10-module engine cycle 2.
+  `tests/test_import_layers.py` reads every import (also inside
+  functions) and fails on a cycle or an upward import from `schema/` or
+  `config/` that is not in its lists; a broken one fails too, so the lists
+  only shrink. **Left:** `schema.operations` checks that an activity's
+  equipment is mounted with a boresight, which only `model3d.equipment`
+  can place (the audit's "check registry" would turn that check into a
+  hook, a behaviour change); `engine.long_run` and `engine.service` call
+  each other by design (the audit's "inject the plan executor" named an
+  import that is no longer there); seven small cycles of two to four
+  modules, each through a local import of a sibling. **Why:** pure moves first,
+  as the audit asks; the test keeps it from growing back. The C-7 and mypy baselines
+  follow the moved code: the same functions and the same 442 errors,
+  under their new modules' names.
+- **SR-8. `schema/scenario.py` and `cli.py` split along their sections**
+  (CQ-08). Out of `schema/scenario.py` (4,901 lines, now about 3,540),
+  each re-exported from it so every import stays valid:
+  `schema/model.py` (the 3D model records), `schema/formations.py`
+  (phasing keeping, ROE formations, optical and landmark navigation),
+  `schema/records.py` (value marks, import and preset records) and
+  `schema/base.py` (SR-7). `scripts/build_field_help.py` and
+  `compliance/tools/build_icd_schema.py` read the new modules too; what
+  they write is unchanged. Out of `cli.py` (3,559 lines, now about
+  1,830): the package `spacemissionstudio/commands/` with one module per
+  command group (`monte_carlo`, `design`, `planning`, `analyses`,
+  `generators`) and `support` (the exit statuses and the helpers the
+  groups share). `cli.py` keeps `main`, the run, data and exchange
+  commands, and `build_parser`, which is now one `_add_*` function per
+  group, called in the old order: every command's `--help` text is the
+  same (hashed before and after). `spacemissionstudio.cli` stays a
+  module, so `python -m spacemissionstudio.cli` and the entry point are
+  unchanged. **Left:** the Monte Carlo records stay in `scenario.py`:
+  tests replace `DISPERSION_QUANTITIES` and its neighbours in that module,
+  and a move would make those replacements miss. `Scenario.validate` and
+  `SpacecraftConfig.validate` keep their length; splitting them is a
+  change of the validation order's code, not a move.
+- **SR-9. GUI tests reach the handler through its control, ratcheted**
+  (CQ-10). The 26 direct calls of a list's `_on_add` / `_on_remove` in
+  `tests/gui/` now click its Add or Remove button, so a button that is no
+  longer connected fails them (logged in `docs/ui/TEST_CHANGES.md`).
+  `tests/test_gui_tests_use_controls.py` counts the direct handler calls
+  left (160 of 186) and fails if the number goes up or down without the
+  count in it following. **Why:** the audit's fix is incremental ("when
+  a test is next touched"); the ratchet makes every later change to a
+  test move the same way. The run-worker handlers (`_on_run_finished`
+  and the like) are most of the rest: a test calls them with a result it
+  built, where emitting the worker's signal needs a worker.

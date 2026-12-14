@@ -28,13 +28,14 @@ records it. Importing this module does not import Basilisk.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import platform
 import sys
 from importlib import metadata
 from pathlib import Path
+
+from .hashing import file_sha256
 
 QUALIFIED_BASILISK_VERSION = "2.12.0"
 
@@ -88,14 +89,6 @@ def hash_cache_path() -> Path:
     return Path.home() / ".cache" / "SpaceMissionStudio" / "file_hashes.json"
 
 
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def _cached_sha256(path: Path, stat) -> tuple[str, bool]:
     """SHA-256 of a large file and whether it came from the cache. The
     cache trusts a file whose path, size and modification time are
@@ -114,7 +107,7 @@ def _cached_sha256(path: Path, stat) -> tuple[str, bool]:
     if isinstance(cached.get(name), str):
         _large_file_hashes[key] = cached[name]
         return cached[name], True
-    sha256 = _sha256(path)
+    sha256 = file_sha256(path)
     _large_file_hashes[key] = cached[name] = sha256
     try:  # written whole and swapped in: parallel Monte Carlo runs may write at once
         cache_file.parent.mkdir(parents=True, exist_ok=True)
@@ -140,7 +133,7 @@ def file_record(path) -> dict[str, object]:
     record["size_bytes"] = stat.st_size
     try:
         if stat.st_size <= _HASH_LIMIT_BYTES:
-            record["sha256"] = _sha256(path)
+            record["sha256"] = file_sha256(path)
         else:
             record["sha256"], record["sha256_cached"] = _cached_sha256(path, stat)
     except OSError as exc:  # a folder, or no read permission: recorded, not raised (audit L26)

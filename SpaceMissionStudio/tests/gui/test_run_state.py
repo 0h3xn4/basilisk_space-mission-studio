@@ -115,11 +115,10 @@ class _BlockingWorker(QThread):
 
 @pytest.fixture
 def blocking_worker(monkeypatch):
-    from spacemissionstudio.gui import main_window
-
     _BlockingWorker.instances = []
     _BlockingWorker.release = threading.Event()
-    monkeypatch.setattr(main_window, "RunWorker", _BlockingWorker)
+    from spacemissionstudio.gui import main_window_run  # the code moved there (audit 2026-12 CQ-08)
+    monkeypatch.setattr(main_window_run, "RunWorker", _BlockingWorker)
     yield _BlockingWorker
     _BlockingWorker.release.set()
     for worker in _BlockingWorker.instances:

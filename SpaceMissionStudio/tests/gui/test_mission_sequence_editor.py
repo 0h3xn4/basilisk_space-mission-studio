@@ -340,7 +340,7 @@ def test_widget_add_and_remove_show_a_toast(qtbot):
     assert any("Propagate for 1 day" in t.text() for t in toasts)
 
     widget.tree.setCurrentItem(widget.tree.topLevelItem(0))
-    widget._on_remove()
+    widget.remove_button.click()
     toasts = getattr(widget.window(), "_spacemissionstudio_active_toasts", [])
     assert any("Removed" in t.text() for t in toasts)
 
@@ -366,7 +366,7 @@ def test_widget_add_edit_remove_top_level(qtbot):
     assert widget.to_command_list()[0].label == "renamed"  # flushed, no wait
 
     widget.tree.setCurrentItem(widget.tree.topLevelItem(0))
-    widget._on_remove()
+    widget.remove_button.click()
     assert widget.to_command_list() == []
 
 

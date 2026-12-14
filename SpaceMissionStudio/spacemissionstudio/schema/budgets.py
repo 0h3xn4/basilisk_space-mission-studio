@@ -64,7 +64,7 @@ _MAX_MARGIN_PERCENT = 1000.0  # [%] the SBS limit of a margin ratio, 10, in perc
 
 
 def _fail(message: str) -> None:
-    from .scenario import ScenarioValidationError
+    from .base import ScenarioValidationError
 
     raise ScenarioValidationError(message)
 
@@ -592,7 +592,7 @@ def from_dict(data, where: str, record, records, fields_of) -> BudgetsConfig:
 
 def _list(data, where: str) -> list:
     if not isinstance(data, list):
-        from .scenario import _StructureError
+        from .base import _StructureError
 
         raise _StructureError(f"{where} must be a list ([...])")
     return data

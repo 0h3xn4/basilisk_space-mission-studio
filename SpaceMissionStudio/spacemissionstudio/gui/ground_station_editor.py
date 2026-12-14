@@ -53,7 +53,7 @@ from .feedback import (ProblemBanner, bring_into_view, clear_field_error, clear_
                        mark_invalid, report, show_field_error, show_toast)
 from .problem_location import GROUND_STATION, locate
 from .theme import PAGE_INSET
-from .widgets import EmptyStack, EmptyState, PreciseDoubleSpinBox, finish_form, set_off_reason
+from .widgets import EmptyStack, EmptyState, precise_spin, finish_form, set_off_reason
 
 # A new station starts from the schema's defaults, so a station made here and
 # one written in a file without these fields are the same station.
@@ -64,12 +64,7 @@ _DEFAULTS = {f.name: f.default for f in dataclasses.fields(GroundStationConfig)
 
 
 def _spin(minimum: float, maximum: float, decimals: int = 4, step: float = 1.0, value: float = 0.0) -> QDoubleSpinBox:
-    box = PreciseDoubleSpinBox()
-    box.setRange(minimum, maximum)
-    box.setDecimals(decimals)
-    box.setSingleStep(step)
-    box.setValue(value)
-    return box
+    return precise_spin(minimum, maximum, value, decimals=decimals, step=step)
 
 
 class GroundStationEditorDialog(QDialog):

@@ -44,7 +44,6 @@ from __future__ import annotations
 
 import copy
 import ctypes
-import hashlib
 import os
 import secrets
 import subprocess
@@ -54,6 +53,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from collections.abc import Callable
 
+from ..hashing import file_sha256  # sil.runner.file_sha256, as callers import it
 from .. import output_provenance
 from .contract import CONTRACT_VERSION, SESSION_VARIABLE, UNKNOWN_DIGEST, PortSpec, SilError
 from .report import Comparator, SilReport, timing_summary
@@ -87,13 +87,6 @@ class SilRunError(SilError):
         super().__init__(message)
         self.report = report
 
-
-def file_sha256(path) -> str:
-    digest = hashlib.sha256()
-    with Path(path).open("rb") as handle:
-        for block in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
 
 
 def check_binary(path) -> Path:

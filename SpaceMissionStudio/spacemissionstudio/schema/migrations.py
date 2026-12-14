@@ -42,7 +42,7 @@ file still loads even after several schema versions have shipped.
 import copy
 from collections.abc import Callable
 
-from .scenario import CURRENT_SCHEMA_VERSION, ScenarioValidationError
+from .base import CURRENT_SCHEMA_VERSION, ScenarioValidationError
 
 
 def _migrate_1_to_2(data: dict) -> dict:

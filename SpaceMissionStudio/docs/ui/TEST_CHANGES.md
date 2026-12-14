@@ -3760,3 +3760,36 @@ that named "Reports ›" now name "Exports ›" (about 20 files, text only).
 | `gui/test_style_sheet_swap.py::test_a_sheet_put_back_after_a_theme_switch_does_not_crash` | a timeout showed only the command | the child dumps its stacks every 60 s; a timeout shows its output and stacks; limit and assertions unchanged | it timed out once at 300 s without output (job 151606535070), decision F12-18 |
 | `gui/test_pipeline_view.py::test_1000_spacecraft_stay_responsive` | unchanged | unchanged; the crash-loop and SIL stress workflows now run it alone (`-n 0`) after the parallel run | it measured 51 to 58 ms against 50 ms beside other workers, decision F12-16 |
 | `gui/test_breakout.py::test_a_live_run_goes_on_in_the_3d_view_s_own_window` | the run went at 1000× real time (8.6 s) from the start | 10× until the page is ready, 100× until LIVE is seen, then as fast as possible; assertions unchanged | on a loaded runner the run ended before the LIVE check (job 151796176536), decision F12-19 |
+
+## Structure refactors (audit 2026-12 CQ-08, fix thread F13, 2026-12-14)
+
+`MainWindow`'s methods moved, unchanged, into five mixins (`gui/main_window_layout.py`, `main_window_exports.py`, `main_window_document.py`, `main_window_run_views.py`, `main_window_run.py`) and its module constants and helpers into `gui/main_window_support.py`. A test that replaces a module name now replaces it in the module that uses it; what it checks is the same.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `gui/conftest.py::wide_screen`, `gui/test_panels.py` | patch `main_window._INSPECTOR_MIN_SCREEN_PX` | patch `main_window_layout._INSPECTOR_MIN_SCREEN_PX` | the Inspector check moved to the layout mixin |
+| `gui/test_main_window.py` (three log-hint tests) | patch `main_window.get_log_file_path` | patch `main_window_support.get_log_file_path` | `_with_log_file_hint` moved there |
+| `gui/test_run_state.py::blocking_worker` | patch `main_window.RunWorker` | patch `main_window_run.RunWorker` | `_launch_run` moved to the run mixin |
+| `gui/test_run_messages.py`, `gui/test_run_page.py`, `gui/test_monte_carlo_results_widget.py` | patch `main_window.show_toast` / `events_summary` | patch them in `main_window_run` | the run's end and refusals moved to the run mixin |
+| `test_history.py` | patch `main_window.report` | patch `main_window_document.report` | `_save_to` moved to the document mixin |
+| `gui/test_run_record.py` (pin and pruned-runs toasts) | patch `main_window.show_toast` | patch `main_window_run_views.show_toast` | Run › History's pin and prune handlers moved to the run-views mixin |
+
+### Through the control, not the handler (audit 2026-12 CQ-10, fix thread F13, 2026-12-14)
+
+A test that called a list's Add or Remove handler directly stayed green
+if the button was no longer connected. These tests now click the button
+(`add_button.click()`, `remove_button.click()`), which is connected to the
+same handler, so they also check that it is. What each test checks after
+the click is unchanged. `tests/test_gui_tests_use_controls.py` counts the
+direct handler calls left in `tests/gui/` (160) and fails if the number
+goes up.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `gui/test_sensor_actuator_editor.py` (3 tests) | `widget._on_add()`, `widget._on_remove()` | `widget.add_button.click()`, `widget.remove_button.click()` | reach the handler through its button (CQ-10) |
+| `gui/test_editing_flow.py` (5 tests) | `widget._on_add()`, `widget._on_remove()`, `devices._on_add()` | the same widgets' `add_button.click()`, `remove_button.click()` | as above |
+| `gui/test_labels.py::test_a_device_added_is_named_by_its_code_and_listed_by_its_label` | `widget._on_add()` | `widget.add_button.click()` | as above |
+| `gui/test_mission_sequence_editor.py` (2 tests) | `widget._on_remove()` | `widget.remove_button.click()` | as above |
+| `gui/test_monte_carlo_editor.py` (6 tests) | `widget._on_add()`, `widget._on_remove()`, `widget.requirement_list._on_add()` | the same widgets' `add_button.click()`, `remove_button.click()` | as above |
+| `gui/test_spacecraft_editor.py` (3 list tests) | `lw._on_add()`, `lw._on_remove()` | `lw.add_button.click()`, `lw.remove_button.click()` | as above |
+| `gui/test_ground_station_editor.py` (2 tests) | `lw._on_add()`, `lw._on_remove()` | `lw.add_button.click()`, `lw.remove_button.click()` | as above |

@@ -58,7 +58,7 @@ _EARTH_SURFACE_ALTITUDE_M = (-500.0, 9000.0)  # [m] a target's altitude, below s
 
 
 def _fail(message: str) -> None:
-    from .scenario import ScenarioValidationError
+    from .base import ScenarioValidationError
 
     raise ScenarioValidationError(message)
 
@@ -730,7 +730,7 @@ def from_dict(data, where: str, record, records, fields_of) -> OperationsConfig:
     planned = []
     items = data.pop("spacecraft", [])
     if not isinstance(items, list):
-        from .scenario import _StructureError
+        from .base import _StructureError
 
         raise _StructureError(f"{where}.spacecraft must be a list ([...])")
     for k, item in enumerate(items):
@@ -743,7 +743,7 @@ def from_dict(data, where: str, record, records, fields_of) -> OperationsConfig:
         planned.append(record(SpacecraftPlanningConfig, item, here))
     data["spacecraft"] = planned
     if "horizon" not in data:
-        from .scenario import _StructureError
+        from .base import _StructureError
 
         raise _StructureError(f"{where}: missing field 'horizon'")
     data["horizon"] = record(HorizonConfig, data["horizon"], f"{where}.horizon")

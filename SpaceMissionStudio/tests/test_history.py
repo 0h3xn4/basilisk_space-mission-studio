@@ -293,7 +293,6 @@ def test_the_history_view_shows_the_saves_newest_first(qtbot, tmp_path, monkeypa
 
     from PySide6.QtWidgets import QMessageBox
 
-    from spacemissionstudio.gui import main_window as main_window_module
     from spacemissionstudio.gui.change_history_dialog import ChangeHistoryDialog
     from spacemissionstudio.gui.main_window import MainWindow
 
@@ -302,7 +301,8 @@ def test_the_history_view_shows_the_saves_newest_first(qtbot, tmp_path, monkeypa
     qtbot.addWidget(window)
     window.on_new()  # the window starts with nothing open (the landing page): New opens a scenario
     reported = []
-    monkeypatch.setattr(main_window_module, "report", lambda widget, text, kind="error": reported.append(text))
+    from spacemissionstudio.gui import main_window_document  # the code moved there (audit 2026-12 CQ-08)
+    monkeypatch.setattr(main_window_document, "report", lambda widget, text, kind="error": reported.append(text))
     window.change_history_action.trigger()
     assert reported and "starts with its first save" in reported[0]
 

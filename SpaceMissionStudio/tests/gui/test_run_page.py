@@ -127,11 +127,12 @@ def test_an_empty_monte_carlo_folder_falls_back_to_the_picker(window, monkeypatc
 def test_sil_without_a_program_says_what_to_do(window, monkeypatch):
     """A SIL run whose program is not chosen and confirmed does not start;
     a toast says where to choose it and the page shows the form."""
-    from spacemissionstudio.gui import fsw_workbench_widget, main_window
+    from spacemissionstudio.gui import fsw_workbench_widget
 
     monkeypatch.setattr(fsw_workbench_widget, "exportable_reason", lambda scenario, spacecraft: None)
     toasts, runs = [], []
-    monkeypatch.setattr(main_window, "show_toast", lambda parent, text, **k: toasts.append(text))
+    from spacemissionstudio.gui import main_window_run  # the code moved there (audit 2026-12 CQ-08)
+    monkeypatch.setattr(main_window_run, "show_toast", lambda parent, text, **k: toasts.append(text))
     monkeypatch.setattr(window, "_launch_run", lambda sil=None: runs.append(sil))
     window.set_run_mode("sil")
     window.on_run()

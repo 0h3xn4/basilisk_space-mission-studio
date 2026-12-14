@@ -1575,6 +1575,38 @@ def test_the_shown_run_exports_as_a_reproduction_bundle(widget, tmp_path, report
     assert reported and "is not empty" in reported[-1][0]
 
 
+
+def test_a_bundle_holds_the_shown_runs_command_summary(widget, tmp_path, reported, qtbot):
+    """Audit 2026-12 CQ-05: the app's reproduction bundle writes the files
+    that ``spacemissionstudio run --out-dir`` writes, the Mission Sequence's
+    command_summary.csv too, when Mission output still holds the summary of
+    the run shown (MissionOutputWidget.summary_of)."""
+    from datetime import datetime, UTC
+
+    from spacemissionstudio.engine.results import CommandSummary, ReportEntry
+    from spacemissionstudio.gui.mission_output_widget import MissionOutputWidget
+    from spacemissionstudio.gui.run_history import RunRecord
+    from spacemissionstudio.schema import OrbitIC, Scenario, SpacecraftConfig
+
+    scenario = Scenario(name="demo", epoch_utc="2030-01-01T00:00:00", spacecraft=[SpacecraftConfig(
+        name="sat-1", orbit=OrbitIC(type="cartesian", position_km=[7000.0, 0.0, 0.0],
+                                    velocity_km_s=[0.0, 7.5, 0.0]))])
+    result = _sample_result_set()
+    summary = CommandSummary(reports=[ReportEntry(label="end", t_s=10.0, values={
+        "sat-1.position_N": np.array([1.0, 2.0, 3.0])})], commands_executed=2)
+    output = MissionOutputWidget()
+    qtbot.addWidget(output)
+    output.set_command_summary(summary, result)
+    assert output.summary_of(result) is summary and output.summary_of(_sample_result_set()) is None
+    widget.command_summary_of = output.summary_of
+    widget.set_result(result, scenario.epoch_utc)
+    widget._current_run = RunRecord(1, scenario.to_dict(), result, scenario.epoch_utc, datetime.now(UTC))
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    widget.export_bundle(bundle)
+    qtbot.waitUntil(lambda: bool(reported), timeout=10000)
+    assert (bundle / "command_summary.csv").is_file()
+
 def test_a_run_warnings_tooltip_gives_each_warnings_rule(widget):
     """Structured warnings (Phase 5a): hovering over the run warnings shows
     each one's rule, what it found against its limit, why and the fix; the

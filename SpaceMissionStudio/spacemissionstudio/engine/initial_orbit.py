@@ -1,0 +1,84 @@
+#
+#  SpaceMissionStudio
+#
+#  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+#
+#  Licensed under the EUPL
+#
+#  SPDX-License-Identifier: EUPL-1.2
+#
+#  The European Union Public Licence v. 1.2 is in the files LICENSE
+#  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+#  of every package. Third-party components, each under its own licence,
+#  are listed in THIRD_PARTY_NOTICES.
+#
+#
+#
+#
+
+r"""A spacecraft's initial state from its orbit in the scenario: the one
+set-up a run uses (``engine.service`` imports it as ``_orbit_ic_to_rv``)
+and the analyses that start from the same state (lifetime, propellant
+budget). It is here so those analyses do not import the service (audit
+CQ-04)."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import numpy as np
+
+from . import tle
+from .service_errors import SimulationServiceError
+
+if TYPE_CHECKING:
+    from ..schema.scenario import OrbitIC
+
+
+def orbit_ic_to_rv(mu: float, orbit: OrbitIC, epoch_utc: str | None = None):
+    """(r_N, v_N) [m], [m/s] from a schema.OrbitIC, for any of its three
+    forms. ``orbit.validate()`` is assumed to have already been called
+    (Scenario.validate() does this) -- this function trusts the fields for
+    ``orbit.type`` are populated.
+
+    A TLE is propagated by SGP4 to ``epoch_utc`` (the scenario epoch) and
+    rotated from TEME to EME2000 (:mod:`engine.tle`); without ``epoch_utc``
+    its state at the TLE's own epoch is returned (only for callers that use
+    the orbit's shape, not its timing).
+    """
+    if orbit.type == "classical_elements":
+        from Basilisk.utilities import orbitalMotion  # here: importing this module needs no Basilisk
+
+
+        oe = orbitalMotion.ClassicElements()
+        oe.a = orbit.semi_major_axis_km * 1000.0
+        oe.e = orbit.eccentricity
+        oe.i = np.radians(orbit.inclination_deg)
+        oe.Omega = np.radians(orbit.raan_deg)
+        oe.omega = np.radians(orbit.arg_periapsis_deg)
+        if orbit.anomaly_type == "mean":
+            # elem2rv only accepts true anomaly -- solve Kepler's equation
+            # (mean -> eccentric, via orbitalMotion's own Newton iteration)
+            # then map eccentric -> true, both directly from orbitalMotion
+            # rather than reimplementing either conversion here.
+            eccentric_anomaly = orbitalMotion.M2E(np.radians(orbit.mean_anomaly_deg), orbit.eccentricity)
+            oe.f = orbitalMotion.E2f(eccentric_anomaly, orbit.eccentricity)
+        else:
+            oe.f = np.radians(orbit.true_anomaly_deg)
+        return orbitalMotion.elem2rv(mu, oe)
+
+    if orbit.type == "cartesian":
+        r_N = np.array(orbit.position_km, dtype=float) * 1000.0
+        v_N = np.array(orbit.velocity_km_s, dtype=float) * 1000.0
+        return r_N, v_N
+
+    if orbit.type == "tle":
+        try:
+            if epoch_utc is None:
+                epoch_utc = tle.tle_epoch_utc(tle.parse(orbit.tle_line1, orbit.tle_line2)).isoformat()
+            state = tle.state_at(orbit.tle_line1, orbit.tle_line2, epoch_utc)
+        except tle.TLEError as exc:
+            raise SimulationServiceError(str(exc)) from exc
+        return state.r_m, state.v_m_s
+
+    raise SimulationServiceError(f"unknown orbit IC type {orbit.type!r}")  # unreachable if orbit.validate() passed

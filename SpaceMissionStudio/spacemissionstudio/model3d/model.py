@@ -44,13 +44,13 @@ still has its mass and faces.
 
 from __future__ import annotations
 
-import hashlib
 import math
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
 
+from ..hashing import file_sha256  # model3d.model.file_sha256, as callers import it
 from ..schema.scenario import FacetConfig
 from . import mass_properties as mp
 from . import obj_io, shapes, surfaces
@@ -96,13 +96,6 @@ class DerivedModel:
                 np.max([m.vertices.max(axis=0) for m in meshes], axis=0))
 
 
-def file_sha256(path) -> str:
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for block in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
 
 def mesh_path(mesh_config, base_dir) -> Path:
     """A model mesh file's path: as written if absolute, else relative to
@@ -117,7 +110,13 @@ class MeshCache:
     """Read ``.obj`` files once per (path, size, modification time, units,
     up axis), and each mesh part's unit-mass properties and faces once per
     (file, group, scale, distribution). An editor keeps one for its
-    lifetime; :func:`derive` makes a fresh one when given none."""
+    lifetime; :func:`derive` makes a fresh one when given none.
+
+    Only the newest version of each file is kept: reading a file that
+    changed on disk drops its older versions and their parts (audit 2026-12
+    CQ-15). Before, the cache kept every saved version for the life of the
+    process, and a part's properties, keyed by the file's path only, stayed
+    those of the version first read."""
 
     def __init__(self) -> None:
         self._files: dict[tuple, obj_io.ObjFile] = {}
@@ -125,10 +124,23 @@ class MeshCache:
 
     def read(self, path: Path, units: str, up_axis: str) -> obj_io.ObjFile:
         stat = path.stat()
-        key = (str(path.resolve()), stat.st_size, stat.st_mtime_ns, units, up_axis)
+        resolved = str(path.resolve())
+        key = (resolved, stat.st_size, stat.st_mtime_ns, units, up_axis)
         if key not in self._files:
+            self._forget_older(resolved, key[1:3])
             self._files[key] = obj_io.read_obj(path, units=units, up_axis=up_axis)
         return self._files[key]
+
+    def _forget_older(self, resolved: str, version: tuple) -> None:
+        """Drop the versions of the file ``resolved`` other than ``version``
+        (size, modification time), and every part read from that file."""
+        older = [key for key in self._files if key[0] == resolved and key[1:3] != version]
+        if not older:
+            return
+        for key in older:
+            del self._files[key]
+        self._parts = {key: value for key, value in self._parts.items()
+                       if str(Path(key[0][0]).resolve()) != resolved}
 
     def mesh_part(self, file_key: tuple, group: obj_io.ObjGroup, scale: tuple, shell: bool):
         """``(scaled_mesh, unit-mass properties or MassPropertiesError, local faces)``."""
