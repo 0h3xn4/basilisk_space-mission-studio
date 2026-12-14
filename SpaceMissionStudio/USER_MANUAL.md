@@ -1178,6 +1178,12 @@ so, and **Re-run** waits until you fix it. While a run goes, the banner
 does not show: the views fill from the run that goes, and **Run**
 starts nothing until it ends.
 
+A view of the run in its own window has the banner at its top too. These
+are the **3D View**, the 2D map and **Run › Thermal**
+([Open a view in its own window](#open-a-view-in-its-own-window)). The
+banner shows there whatever the main window shows. The banner of the
+next section does the same.
+
 ### A run that is done with problems
 
 Some findings make the results of a run invalid or partial. A
@@ -1188,7 +1194,8 @@ time are not physical. Or a spacecraft hit a small body. Such a run is
 - the status chip, the top bar and **Run › History** say "Done with
   problems", with an icon and an orange colour;
 - an orange banner above every view of the run names the finding, and
-  **Show problems** opens the **Problems** panel;
+  **Show problems** opens the **Problems** panel. In a view's own
+  window, it also brings the main window to the front;
 - **Results › Overview** always has the **Run length** card. When the
   run stopped before the end of its duration, the card says "Stopped at
   0.00 of 24.00 h", for example.
@@ -3149,6 +3156,15 @@ It lists each request that it could not place, with the reason.
   next activity, the mode, the resources and the progress.
 - Its activities are on the **Timeline**, and its problems in the
   **Problems** panel.
+
+When you change the scenario after a plan, a bar above the plan says
+that it was made for an earlier version of the scenario. **Save plan...**
+and **Export...** are off until you press **Plan** on the bar. When you
+undo back to the scenario of the plan, the bar goes.
+
+A lock, an unlock, a move or a delete on this page does not make the
+plan old: the plan shows it already. A plan opened from a file has no
+bar.
 
 You can lock, move (in its window) or delete an activity. The commands:
 

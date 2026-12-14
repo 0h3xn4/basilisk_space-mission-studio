@@ -11804,6 +11804,48 @@ UX-12, UX-18 and X-03 (2026-12-13); the others are display fixes.
   the direction of a step is a guess. Display only: the series, the CSV
   and the reports keep [0, 360).
 
+## Deferred audit items (audit 2026-12 follow-up: HF-02 Plan, HF-05 own windows, HF-15 plot CSVs, 2026-12-14)
+
+Earlier fix threads left three parts of approved findings open. The owner
+gave standing permission to finish open audit work (2026-12-13), taking
+the audit's recommendation where a choice comes up.
+
+- **DA-1. Run › Plan shows the stale bar** (HF-02, `gui/plan_widget.py`).
+  The page keeps `plan_key` of the scenario the plan was made for
+  (`Planning.scenario`, the run provenance's hash) and shows
+  `StaleAnalysisBanner("Plan")` while the edited scenario differs; Save
+  plan and Export are off with the reason, as Save and Export are on the
+  other analysis pages. **Why:** the audit's fix for HF-02. The page's
+  own Lock and Unlock change `operations.locked`, but the plan shown has
+  them already, so the key moves with them when the plan was current; a
+  drag and Delete re-plan or check the plan shown again. Fly, Replan and
+  Robustness stay on: they use the scenario as it is now, which is what
+  a what-if after a change asks. A plan opened from a file has no
+  scenario to compare with: no bar.
+- **DA-2. The views of a run carry both banners into their own window**
+  (HF-05, `gui/main_window.py` `window_banners`). The 3D View, the Map
+  and Run › Thermal each get a stale-results and a run-problems banner
+  at the top of their own layout, hidden while docked and shown from the
+  same state as the main window's pair whenever the view is in its own
+  window. **Why:** a view in its own window is the same widget (no
+  wrapper, `gui.breakout`), so the banner has to be in the view; the
+  main window's pair sits above its work area. Budgets is not a view of
+  a run; its Propellant page has its own bar (HF-02). Show problems
+  from such a window brings the main window to the front.
+- **DA-3. The CSVs of Results › Plots › Export all start with
+  `csv_comments`** (HF-15, `gui/results_widget.py`). **Why:** the owner
+  decided a commented header "in each CSV" (2026-12-12); F9 left these
+  out only because another thread held the file. The comments are taken
+  with the series when the export starts, so a page that changes during
+  the export does not mix runs.
+- **DA-4. Left deferred, with the reason.** The one-step lag of the
+  atmosphere density, magnetic field, coarse Sun sensor and power-sink
+  series (SIM-06's note): the audit asked only to check them and gives
+  no recommendation, and restamping changes output timestamps, so it
+  needs a decision. SIM-07's body-equator element frame: decided "frame
+  option later". BLD-01's HMAC: decided "later". The F13 refactors are
+  their own wave.
+
 ## Packaging, dependencies and data licences (audit 2026-12, fix thread F10: BLD-02, BLD-04 to BLD-09, BLD-11 to BLD-14, X-01, X-04, HF-O5, 2026-12-13)
 
 The owner gave standing permission on 2026-12-13 to finish the open audit
