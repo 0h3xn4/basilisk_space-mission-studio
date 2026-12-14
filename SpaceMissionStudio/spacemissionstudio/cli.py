@@ -73,7 +73,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from .schema.epochs import parse_epoch_utc
-from . import __version__, ccsds_files, dependencies, network, output_provenance
+from . import __version__, ccsds_files, dependencies, network
 # The scenario as run, beside its results (transparency audit, Phase 2a); tests read it here.
 from .engine.run_folder import SCENARIO_AS_RUN  # noqa: F401
 from .logging_setup import configure_logging, get_log_file_path
@@ -81,21 +81,16 @@ from .schema import ScenarioValidationError, load_scenario
 from .schema.command import runs_sequence, script_blocks
 from .schema.migrations import RETIRED_STEP
 from .schema.scenario import PHASING_CONTROL_LAWS, ROE_CONTROL_LAWS
-
-# The exit status of a fault in SpaceMissionStudio itself, as opposed to the
-# input (1), a missing component or usage (2) or a failed run (3): ICD-02.
-EXIT_INTERNAL_ERROR = 4
-# The command ran and its check did not pass (a flight-software export no
-# longer current, SIL residuals over --max-error, a Monte Carlo requirement
-# not shown met): ICD-02. In 1.3.1 and earlier these
-# returned 2, the status of a missing component or a usage error (audit 3.2).
-EXIT_CHECK_FAILED = 5
-# The run ran to its end or stopped early, but a finding makes its results
-# invalid or partial (engine.findings.RESULTS_AFFECTED_RULES: a re-entry, a
-# small-body impact): ICD-02. In 2.24.0 and earlier such a run exited 0, so
-# a script went on with results that are not those of a flown orbit (audit
-# 2026-12 HF-01).
-EXIT_RESULTS_AFFECTED = 6
+# The command groups (audit CQ-08); the parser below names their commands,
+# and tests and scripts reach them here.
+from .commands.analyses import cmd_budget, cmd_lifetime, cmd_link_budget, cmd_reentry
+from .commands.design import cmd_budgets, cmd_check_design, cmd_model, cmd_model_analyses, cmd_thermal
+from .commands.generators import cmd_generate_constellation, cmd_generate_phasing_formation, cmd_generate_roe_formation
+from .commands.monte_carlo import _monte_carlo_processes_arg, _monte_carlo_runs_arg, cmd_monte_carlo
+from .commands.planning import cmd_plan
+from .commands.support import (EXIT_CHECK_FAILED, EXIT_INTERNAL_ERROR, EXIT_RESULTS_AFFECTED,  # noqa: F401
+                               _copy_own_files, _load_hashed, _output_folder_error, _print_run_warnings, _save,
+                               _saved_runs, _write_run_outputs)
 
 
 def cmd_validate(args: argparse.Namespace) -> int:
@@ -157,126 +152,6 @@ def _run_argument_error(scenario, args: argparse.Namespace):
         return (f"{len(blocks)} script_block(s) ({', '.join(path for path, _ in blocks)}) run unrestricted "
                 "Python from the scenario file. Read the code first, then pass --allow-scripts to run it.")
     return None
-
-
-def _output_folder_error(out_dir: Path) -> str | None:
-    """Why a run's results could not be written to ``out_dir``, found before
-    the run: a folder under a file, or one without write access, used to
-    fail only after the whole simulation (audit R8)."""
-    import tempfile
-
-    try:
-        out_dir.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryFile(dir=out_dir):
-            pass
-    except OSError as exc:
-        return f"could not write the results to {out_dir}: {exc}"
-    return None
-
-
-def _print_run_warnings(warnings, explain: bool) -> None:
-    """A result's warnings on stderr; with ``--explain`` each is followed by
-    its rule (engine.findings), indented."""
-    from .engine.findings import explanation_lines
-
-    for warning in warnings:
-        print(f"WARNING: {warning}", file=sys.stderr)
-        if explain:
-            for line in explanation_lines(warning):
-                print(f"  {line}", file=sys.stderr)
-
-
-def _write_run_outputs(args, scenario, result, command_summary) -> None:
-    """The CSV files, OEMs, events and Mission Sequence summary of a run,
-    and the scenario as run: after loading and migration, as the app saves
-    it, so ``spacemissionstudio run`` on it runs the same scenario
-    (its hash is the provenance's ``scenario_sha256``)."""
-    from .engine import data_budget, run_summary
-    from .engine.results import output_path
-    from .engine.run_folder import write_run_folder
-
-    before = {entry.name for entry in Path(args.out_dir).iterdir()} if Path(args.out_dir).is_dir() else set()
-    # The files every run folder holds, as the app's reproduction bundle writes them (audit 2026-12 CQ-05).
-    folder = write_run_folder(args.out_dir, scenario, result, command_summary)
-    paths = folder.series
-    written = folder.written
-    print(f"Wrote {len(paths)} result file(s) to {args.out_dir}:")
-    for name, path in sorted(paths.items()):
-        print(f"  {name}: {path}")
-    print(f"  scenario as run: {folder.scenario_as_run}")
-    if args.oem:
-        for name, text in ccsds_files.oem_messages(result, scenario, stride=args.oem_stride,
-                                                   interpolation=args.oem_interpolation).items():
-            oem_path = output_path(args.out_dir, f"{name}.oem")
-            oem_path.write_text(text, encoding="ascii")
-            written.add(oem_path.name)
-            print(f"  CCSDS OEM: {oem_path}")
-
-    for line in data_budget.summary_lines(result):
-        print(f"  data: {line}")
-    found = folder.events  # the GUI's Events tab, headless (provenance.json covers it)
-    if folder.events_csv is not None:
-        print(f"  events ({len(found)}): {folder.events_csv}")
-    # How each headline number was computed, and what made each series (TR-R1a-23, ICD 5.3.3.11).
-    print(f"  traces and lineage: {folder.trace}")
-    # The modules, tasks and connections of the run (TR-R2-12, ICD 5.3.3.12); none without a connection graph.
-    if folder.pipeline is not None:
-        print(f"  pipeline: {folder.pipeline}")
-
-    # Informational only -- never affects the exit code (see
-    # ResultSet.warnings's own docstring: a non-empty list here is a
-    # numerical-health diagnostic, not a validation failure).
-    _print_run_warnings(result.warnings, getattr(args, "explain", False))
-
-    if command_summary is not None:
-        print(f"Mission sequence: executed {command_summary.commands_executed} command(s), "
-              f"{len(command_summary.reports)} report(s).")
-        if folder.command_summary is not None:
-            print(f"  command_summary: {folder.command_summary}")
-
-    if getattr(args, "explain", False):
-        from .engine import trace_report
-
-        report_md, report_html = trace_report.write(args.out_dir, result, found, scenario, scenario.name)
-        written.update({report_md.name, report_html.name})
-        print(f"  calculation report: {report_md}, {report_html}")
-        print()
-        print("Headline figures, and how each was computed:")
-        print("\n".join(run_summary.explain_lines(run_summary.summarize(result, found))))
-        for budget in data_budget.budgets(result):
-            print()
-            print(f"Data handling of {budget.spacecraft}, and how each total was read:")
-            for trace in budget.traces.values():
-                print("\n".join(f"  {line}" for line in trace.text()))
-
-    # Files an earlier run left: not this run's, though they sit beside it
-    # (a stale events.csv and another spacecraft's series, audit R7).
-    stale = sorted(before - written)
-    if stale:
-        shown = ", ".join(stale[:5]) + (f" and {len(stale) - 5} more" if len(stale) > 5 else "")
-        print(f"WARNING: {args.out_dir} also holds {len(stale)} file(s) this run did not write: {shown}. They are "
-              "not this run's results; use an empty --out-dir to keep runs apart.", file=sys.stderr)
-
-
-def _load_hashed(path: Path, explain: bool = False) -> tuple | int:
-    """(scenario, the file's record: ``output_provenance.scenario_file_record``)
-    from ``path``, for the provenance of what is made from it (transparency
-    audit, Phase 2b, 2c); or exit status 1, the reason printed, when the
-    file is invalid or cannot be read."""
-    try:
-        return load_scenario(path), output_provenance.scenario_file_record(path)
-    except ScenarioValidationError as exc:
-        print(f"INVALID: {exc}", file=sys.stderr)
-        if explain:  # the limit it is past (engine.findings), when it names one
-            from .engine.findings import explanation_lines
-            from .schema.scenario import problem_text
-
-            for line in explanation_lines(problem_text(exc)):
-                print(f"  {line}", file=sys.stderr)
-        return 1
-    except OSError as exc:  # removed or unreadable between the load and the hash
-        print(f"INVALID: {path}: could not read file ({exc.strerror or exc})", file=sys.stderr)
-        return 1
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -412,13 +287,6 @@ def _save_to_run_store(root, scenario, result, path=None) -> int:
         return 3
     print(f"  saved as run {saved.number} ({saved.run_id}) in {root}: 'spacemissionstudio compare' compares it")
     return 0
-
-
-def _saved_runs(root):
-    from .engine import run_store
-
-    root = root or run_store.default_root()
-    return root, run_store.load_index(root)
 
 
 def cmd_runs(args: argparse.Namespace) -> int:
@@ -622,1269 +490,6 @@ def cmd_reproduce(args: argparse.Namespace) -> int:
     return 0 if report.reproduced else EXIT_CHECK_FAILED
 
 
-def _monte_carlo_usage_error(args: argparse.Namespace) -> str:
-    """Why the ``monte-carlo`` options do not go together ("" when they
-    do): exit status 2, a usage error (ICD-02), before anything is read."""
-    summarize, case = getattr(args, "summarize", None), args.case
-    if summarize is not None:
-        if args.scenario is not None:
-            return ("--summarize reads the batch in DIR and runs nothing: give no scenario with it (the batch "
-                    "records the settings it ran with)")
-        named = [flag for flag, value in (("--case", case), ("--out-dir", args.out_dir), ("--runs", args.runs),
-                                          ("--processes", args.processes), ("--add-cases", args.add_cases))
-                 if value is not None]
-        named += [flag for flag, value in (("--overwrite", args.overwrite), ("--allow-scripts", args.allow_scripts))
-                  if value]
-        if named:
-            return f"--summarize runs nothing: {', '.join(named)} cannot go with it"
-    elif args.scenario is None:
-        return "give the scenario file, or --summarize DIR to show an earlier batch"
-    if case is None and args.out_dir is not None:
-        return "--out-dir is where --case writes its run: give --case N with it"
-    if args.add_cases is not None:
-        named = [flag for flag, value in (("--case", case), ("--runs", args.runs)) if value is not None]
-        named += ["--overwrite"] if args.overwrite else []
-        if named:
-            return (f"--add-cases adds cases to the batch in --archive-dir: {', '.join(named)} cannot go with it "
-                    "(the batch has its own number of cases)")
-    if case is not None:
-        if args.overwrite:
-            return "--case runs one case of the batch in --archive-dir and changes nothing there; --overwrite is for a new batch"
-        named = [flag for flag, value in (("--runs", args.runs), ("--processes", args.processes),
-                                          ("--report", args.report), ("--csv", args.csv)) if value is not None]
-        if named:
-            return f"--case runs one case as a plain run: {', '.join(named)} are for a batch"
-    if args.report is not None:
-        from .engine.monte_carlo_report import suffix_error
-
-        problem = suffix_error(args.report)
-        if problem:
-            return problem
-    return ""
-
-
-def cmd_monte_carlo(args: argparse.Namespace) -> int:
-    usage = _monte_carlo_usage_error(args)
-    if usage:
-        print(f"ERROR: {usage}", file=sys.stderr)
-        return 2
-    if args.summarize is not None:
-        return _monte_carlo_summarize(args)
-    loaded = _load_hashed(args.scenario)
-    if isinstance(loaded, int):
-        return loaded
-    scenario, file_record = loaded
-    if args.case is not None:
-        return _monte_carlo_case(args, scenario, file_record)
-
-    if args.add_cases is not None:
-        return _monte_carlo_add_cases(args, scenario, file_record)
-    if not scenario.monte_carlo.enabled:
-        print("ERROR: scenario.monte_carlo.enabled is false in this scenario file -- "
-              "set it true (and configure dispersions) before running Monte Carlo", file=sys.stderr)
-        return 1
-
-    try:
-        from .engine.monte_carlo import MonteCarloError, run_monte_carlo
-    except ImportError as exc:
-        print(f"ERROR: Basilisk is not installed/built ({exc}) -- see SpaceMissionStudio/README.md", file=sys.stderr)
-        return 2
-
-    # --runs and --processes change this batch only: the scenario object and its file stay as they are, so its
-    # hash (and Run This Case) is the file's; the provenance records both values (decision MC-33).
-    mc_config = dataclasses.replace(
-        scenario.monte_carlo, num_runs=args.runs if args.runs is not None else scenario.monte_carlo.num_runs,
-        thread_count=args.processes if args.processes is not None else scenario.monte_carlo.thread_count)
-    print(f"Running {mc_config.num_runs} Monte Carlo case(s) of {scenario.name!r} "
-          f"({len(mc_config.dispersions)} dispersion(s), {mc_config.thread_count} thread(s))...")
-    for flag, key in (("--runs", "num_runs"), ("--processes", "thread_count")):
-        if getattr(mc_config, key) != getattr(scenario.monte_carlo, key):
-            print(f"{flag} {getattr(mc_config, key)}: for this batch only (the scenario file has "
-                  f"monte_carlo.{key} {getattr(scenario.monte_carlo, key)} and is not changed)")
-    if mc_config.seed is not None:  # without one, Basilisk's own seeding, as before (decision MC-20)
-        print(f"Batch seed: {mc_config.seed} (monte_carlo.seed)")
-    if mc_config.sampling != "random":  # decision MC-52
-        print(f"Sampling: {mc_config.sampling} (monte_carlo.sampling): one run in each stratum of each "
-              "one-number uniform or normal dispersion")
-    try:
-        failures = run_monte_carlo(scenario, mc_config, args.archive_dir,
-                                   allow_scripts=args.allow_scripts, overwrite=args.overwrite,
-                                   scenario_file=file_record)
-    except MonteCarloError as exc:
-        print(f"ERROR: Monte Carlo run failed: {exc}", file=sys.stderr)
-        return 3
-    except OSError as exc:
-        print(f"ERROR: could not write the Monte Carlo results: {exc}", file=sys.stderr)
-        return 3
-
-    print(f"Archived results to {args.archive_dir}")
-    from .engine import monte_carlo_results
-
-    not_shown = []
-    if monte_carlo_results.has_summary(args.archive_dir):
-        batch = monte_carlo_results.load(args.archive_dir)
-        not_shown = _print_batch(batch)
-        if _write_batch_files(args, batch, args.archive_dir, args.csv):
-            return 3
-    if failures:
-        print(f"FAILED runs: {failures}", file=sys.stderr)
-        return 3  # runs failed (ICD-02); 4 in 1.3.1 and earlier, the status of an internal error (audit 3.2)
-    print(f"All {mc_config.num_runs} run(s) succeeded.")
-    if not_shown:  # the batch ran; its check did not pass (decision MC-10)
-        _print_not_shown(not_shown)
-        return EXIT_CHECK_FAILED
-    return 0
-
-
-def _monte_carlo_add_cases(args: argparse.Namespace, scenario, file_record: dict) -> int:
-    """``monte-carlo SCENARIO --add-cases M``: run M more cases of the batch
-    in ``--archive-dir`` (Monte Carlo plan C3, decision MC-49) and print the
-    bigger batch as after a batch. 1 when the folder holds no batch of this
-    scenario as it is, or no summary that holds its cases (``AddCasesRefused``);
-    3 when the cases cannot run, be read or be written, or runs failed; 5 as
-    after a batch."""
-    try:
-        from .engine.monte_carlo import AddCasesRefused, MonteCarloError, add_cases, batch_case_count
-    except ImportError as exc:
-        print(f"ERROR: Basilisk is not installed/built ({exc}) -- see SpaceMissionStudio/README.md", file=sys.stderr)
-        return 2
-    try:
-        first = batch_case_count(args.archive_dir)
-    except MonteCarloError as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        return 1
-    print(f"Adding {args.add_cases} case(s) to the batch of {first} in {args.archive_dir}: cases {first} to "
-          f"{first + args.add_cases - 1}, each with the draws a batch of {first + args.add_cases} gives it...")
-    try:
-        failures = add_cases(scenario, args.archive_dir, args.add_cases, allow_scripts=args.allow_scripts,
-                             scenario_file=file_record, thread_count=args.processes)
-    except MonteCarloError as exc:
-        print(f"ERROR: Monte Carlo cases not added: {exc}", file=sys.stderr)
-        return 1 if isinstance(exc, AddCasesRefused) else 3
-    from .engine import monte_carlo_results
-
-    not_shown = []
-    if monte_carlo_results.has_summary(args.archive_dir):
-        batch = monte_carlo_results.load(args.archive_dir)
-        not_shown = _print_batch(batch)
-        if _write_batch_files(args, batch, args.archive_dir, args.csv):
-            return 3
-    if failures:
-        print(f"FAILED runs: {failures}", file=sys.stderr)
-        return 3
-    print(f"All {first + args.add_cases} run(s) succeeded.")
-    if not_shown:
-        _print_not_shown(not_shown)
-        return EXIT_CHECK_FAILED
-    return 0
-
-
-# Where --summarize writes the Runs table without --csv: the GUI's own default file name (decision MC-33).
-DEFAULT_RUNS_CSV = Path("monte_carlo_runs.csv")
-# The strongest correlations the command line prints; the report (--report) has every pair.
-SENSITIVITY_ROWS = 10
-
-
-def _monte_carlo_summarize(args: argparse.Namespace) -> int:
-    """``monte-carlo --summarize DIR``: an earlier batch's summary, printed
-    as after the batch, and its Runs table as CSV (``--csv``, default
-    :data:`DEFAULT_RUNS_CSV`), with ``--report`` its report too. Runs
-    nothing and changes nothing in DIR. 1 for a folder without a summary
-    that can be read; 3 when a file cannot be written; 5 when a
-    requirement with an allowed probability is not shown met (the check,
-    as after the batch)."""
-    from .engine import monte_carlo_results
-
-    folder = args.summarize
-    try:
-        batch = monte_carlo_results.load(folder)
-    except monte_carlo_results.MonteCarloResultsError as exc:
-        print(f"INVALID: {exc}", file=sys.stderr)
-        return 1
-    print(f"Monte Carlo batch in {folder} ({batch.scenario_name!r}); nothing is run")
-    not_shown = _print_batch(batch)
-    if _write_batch_files(args, batch, folder, args.csv if args.csv is not None else DEFAULT_RUNS_CSV):
-        return 3
-    if not_shown:
-        _print_not_shown(not_shown)
-        return EXIT_CHECK_FAILED
-    return 0
-
-
-def _print_not_shown(not_shown) -> None:
-    print(f"NOT SHOWN MET: {', '.join(result.name for result in not_shown)} (the upper bound is above the "
-          "allowed probability)", file=sys.stderr)
-
-
-def _print_batch(batch) -> list:
-    """What ``monte-carlo`` prints of a batch: its summary lines, each
-    outcome's range, the requirements, a thermal batch's node limits, the
-    outcome statistics and the strongest correlations (Monte Carlo plan
-    B7). Returns the requirements not shown met."""
-    from .engine import monte_carlo_requirements, monte_carlo_results
-
-    for line in monte_carlo_results.summary_lines(batch) + [monte_carlo_results.statistic_line(batch)]:
-        print(f"  {line}")
-    _print_outcome_ranges(batch)
-    results = monte_carlo_requirements.evaluate(batch)
-    _print_requirements(batch, results)
-    _print_node_limits(batch)
-    _print_insight(batch)
-    return monte_carlo_requirements.not_shown_met(results)
-
-
-def _print_insight(batch) -> None:
-    """The outcome statistics and the :data:`SENSITIVITY_ROWS` strongest
-    correlations, the Statistics and Sensitivity tabs' text (plan B2, B3)."""
-    from .config import models
-    from .engine import monte_carlo_statistics as mcs
-
-    if not batch.runs:
-        return
-    insight = mcs.insight(batch)
-    if insight.statistics:
-        method = models.model(mcs.PERCENTILE_CHOICE, insight.method)
-        print(f"  Outcome statistics ({mcs.PERCENTILE_CHOICE}: {method.name}; N is the runs that recorded it):")
-        _print_table(*mcs.statistics_table(insight), left=2)
-    if insight.sensitivity:
-        shown = min(SENSITIVITY_ROWS, len(insight.sensitivity))
-        more = len(insight.sensitivity) - shown
-        print(f"  Sensitivity ({mcs.SENSITIVITY_CHOICE}: {insight.measure}; the {shown} strongest of "
-              f"{len(insight.sensitivity)} pairs{', --report lists them all' if more else ''}; "
-              "a correlation is not a cause):")
-        _print_table(*mcs.sensitivity_table(insight, SENSITIVITY_ROWS), left=2)
-
-
-def _write_batch_files(args: argparse.Namespace, batch, folder, csv_path) -> bool:
-    """The Runs table (``csv_path``, when given) and the report
-    (``--report``) of a batch; True when one could not be written (said)."""
-    from .engine import monte_carlo_report
-
-    if csv_path is not None:
-        try:
-            monte_carlo_report.write_runs_csv(batch, csv_path, folder=folder)
-        except OSError as exc:
-            print(f"ERROR: could not write the Runs table to {csv_path}: {exc}", file=sys.stderr)
-            return True
-        several = batch.items[1:]
-        note = (f" (for {batch.items[0]}; the window's Runs table exports {', '.join(several)})"
-                if several else "")
-        print(f"Wrote the Runs table to {csv_path}{note}")
-    if args.report is not None:
-        try:
-            monte_carlo_report.write(batch, args.report, folder=folder)
-        except (OSError, monte_carlo_report.MonteCarloReportError) as exc:
-            print(f"ERROR: could not write the report to {args.report}: {exc}", file=sys.stderr)
-            return True
-        print(f"Wrote the Monte Carlo report to {args.report}")
-    return False
-
-
-def _monte_carlo_case(args: argparse.Namespace, scenario, file_record) -> int:
-    """``monte-carlo --case N``: case N of the batch in --archive-dir, run
-    again as a plain run (Monte Carlo plan A3), and what ``run --out-dir``
-    writes. 1 when the case is refused (the scenario or a reference data
-    file changed since the batch, or the batch has no such case), 3 when
-    the run fails. The data files are known only once the case is built,
-    so that refusal comes after --out-dir is checked (decision MC-19)."""
-    try:
-        from .engine.monte_carlo import MonteCarloCaseRefused, MonteCarloError, case_parameters, replay_case
-    except ImportError as exc:
-        print(f"ERROR: Basilisk is not installed/built ({exc}) -- see SpaceMissionStudio/README.md", file=sys.stderr)
-        return 2
-    version_note = dependencies.basilisk_check()
-    if version_note:
-        print(f"WARNING: {version_note}", file=sys.stderr)
-    try:  # refused before --out-dir is made: nothing is written for a case that does not run
-        case_parameters(scenario, args.archive_dir, args.case)
-    except MonteCarloCaseRefused as exc:
-        print(f"INVALID: {exc}", file=sys.stderr)
-        return 1
-    out_dir = args.out_dir if args.out_dir is not None else Path("results")
-    folder_error = _output_folder_error(out_dir)
-    if folder_error:
-        print(f"ERROR: {folder_error}", file=sys.stderr)
-        return 3
-    print(f"Running case {args.case} of the Monte Carlo batch in {args.archive_dir} again ({scenario.name!r})...")
-    try:
-        result, command_summary = replay_case(scenario, args.archive_dir, args.case, allow_scripts=args.allow_scripts)
-    except MonteCarloCaseRefused as exc:
-        print(f"INVALID: {exc}", file=sys.stderr)
-        return 1
-    except MonteCarloError as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        return 1
-    except Exception as exc:  # noqa: BLE001 -- the case's own error, as run reports a run's (a crashed case)
-        print(f"ERROR: run failed: {exc}", file=sys.stderr)
-        return 3
-    if result.provenance is not None:  # the file as read, before migration (transparency audit, Phase 2b)
-        result.provenance = dataclasses.replace(result.provenance, **file_record)
-    outputs = argparse.Namespace(out_dir=out_dir, oem=False, explain=False)
-    try:
-        _write_run_outputs(outputs, scenario, result, command_summary)
-    except (OSError, ValueError) as exc:  # a write that failed, or a path refused by results.output_path
-        print(f"ERROR: could not write the results to {out_dir}: {exc}", file=sys.stderr)
-        return 3
-    print(f"Case {args.case} ran again: the same draws and seeds as in the batch.")
-    return 0
-
-
-def _print_table(header: tuple, rows: list, left: int = 1) -> None:
-    """A text table: the first ``left`` columns left-aligned, the others
-    right-aligned (numbers), two spaces apart."""
-    table = [tuple(header)] + [tuple(row) for row in rows]
-    widths = [max(len(row[k]) for row in table) for k in range(len(header))]
-    for row in table:
-        print("  " + "  ".join(cell.ljust(w) if k < left else cell.rjust(w)
-                               for k, (cell, w) in enumerate(zip(row, widths))).rstrip())
-
-
-def _print_outcome_ranges(batch) -> None:
-    """Each outcome's lowest and highest value over the runs (Monte Carlo
-    plan A1): a short table, not a sentence."""
-    from .engine import monte_carlo_results
-
-    ranges = monte_carlo_results.outcome_ranges(batch)
-    if not ranges:
-        return
-    print("  Outcomes over the runs:")
-    _print_table(("Outcome", "Lowest", "Highest", "Unit"),
-                 [(label, f"{low:.6g}", f"{high:.6g}", unit) for label, low, high, unit in ranges])
-
-
-def _print_requirements(batch, results) -> None:
-    """The requirements table (Monte Carlo plan A2)."""
-    from .engine import monte_carlo_requirements
-
-    if not results:
-        return
-    model = batch.probability_bound
-    print(f"  Requirements ({monte_carlo_requirements.BOUND_CHOICE}: {model}; a crashed run counts as not meeting "
-          "every requirement):")
-    _print_table(monte_carlo_requirements.TABLE_HEADER,
-                 monte_carlo_requirements.table_rows(results, len(batch.spacecraft) > 1), left=3)
-    from .engine import monte_carlo_statistics
-
-    headers, rows = monte_carlo_statistics.convergence_table(batch)
-    if rows:  # how the estimate and the bound settle as cases are added (plan C3, decision MC-49)
-        print("  Convergence (the estimate and the bound after part of the cases, in case order; the runs to "
-              "show met assume that no more runs fail):")
-        _print_table(headers, rows, left=1)
-
-
-def _print_node_limits(batch) -> None:
-    """A thermal batch's nodes against their limits (Monte Carlo plan B4)."""
-    from .engine import monte_carlo_requirements
-
-    results = [monte_carlo_requirements.NodeLimitResult.from_dict(row) for row in batch.node_limits]
-    if not results:
-        return
-    print(f"  Node limits ({monte_carlo_requirements.BOUND_CHOICE}: {batch.probability_bound}; a failed run counts "
-          "as leaving every range):")
-    _print_table(monte_carlo_requirements.NODE_LIMITS_HEADER, monte_carlo_requirements.node_limit_rows(results),
-                 left=2)
-
-
-def _copy_own_files(scenario, source, path) -> bool:
-    """When ``path`` is in another folder than ``source`` (the scenario file
-    read), copy the files the scenario names relative to its folder into
-    the new folder (decision SAF-1). A different file in the way stops it:
-    an error, and False. A file not found, or outside the folder, is a
-    warning."""
-    from . import scenario_files
-
-    try:
-        plan, copied = scenario_files.copy_for_save(scenario, Path(source).expanduser().parent,
-                                                    Path(path).expanduser().parent)
-    except scenario_files.FileCopyError as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        return False
-    except OSError as exc:
-        print(f"ERROR: could not copy the scenario's files: {exc}; the scenario was not saved", file=sys.stderr)
-        return False
-    for item in copied:
-        print(f"copied {item.source} -> {item.target}")
-    for problem in plan.problems():
-        print(f"WARNING: {problem}", file=sys.stderr)
-    return True
-
-
-def _save(scenario, path, command: str, source=None) -> bool:
-    """Save ``scenario`` to ``path`` and record what changed in its change
-    history (transparency plan, Phase 7: ``spacemissionstudio.history``);
-    a history that cannot be written is a warning, the scenario saved all
-    the same. With ``source``, the scenario file read, the scenario's own
-    files go with it into another folder first (:func:`_copy_own_files`);
-    False, and nothing saved, when they cannot."""
-    from . import history
-
-    if source is not None and not _copy_own_files(scenario, source, path):
-        return False
-    _entries, problem = history.save(scenario, path, author=history.current_author(),
-                                     source=f"spacemissionstudio {command}")
-    if problem:
-        print(f"WARNING: {problem}", file=sys.stderr)
-    return True
-
-
-def cmd_model(args: argparse.Namespace) -> int:
-    """Report a spacecraft's 3D model: its parts, the mass properties and
-    facets it gives, and whether the spacecraft's stored values match;
-    optionally apply them to the file, or export the model as .obj."""
-    try:
-        scenario = load_scenario(args.scenario)
-    except ScenarioValidationError as exc:
-        print(f"INVALID: {exc}", file=sys.stderr)
-        return 1
-    from .model3d import model as model3d
-    from .model3d.obj_io import write_obj
-
-    with_model = [sc for sc in scenario.spacecraft if sc.model is not None]
-    if args.spacecraft:
-        with_model = [sc for sc in with_model if sc.name == args.spacecraft]
-        if not with_model:
-            print(f"ERROR: no spacecraft {args.spacecraft!r} with a 3D model", file=sys.stderr)
-            return 1
-    if not with_model:
-        print("No spacecraft in this scenario has a 3D model.")
-        return 0
-    if args.export_obj and len(with_model) > 1:
-        print("ERROR: --export-obj writes one model; name it with --spacecraft", file=sys.stderr)
-        return 1
-    base_dir = args.scenario.resolve().parent
-    orbit_only = scenario.simulation_mode == "orbit_only"
-    failed = False
-    for sc in with_model:
-        derived = model3d.derive(sc.model, base_dir)
-        parts = ", ".join(f"{p.name} ({p.shape}, {p.mass_kg:g} kg{'' if p.counts_toward_mass else ', not counted'})"
-                          for p in sc.model.parts)
-        print(f"{sc.name}: 3D model, {len(sc.model.parts)} part(s): {parts}")
-        props = derived.mass_properties
-        if props is not None:
-            print(f"  mass properties ({sc.model.mass_properties_source}):")
-            for line in model3d.principal_summary(props):
-                print(f"    {line}")
-        if derived.faces:
-            areas = derived.projected_areas_m2()
-            seen = ", ".join(f"{axis} {area:.3g}" for axis, area in areas.items())
-            print(f"  facets: {len(derived.faces)}, {sum(f.area_m2 for f in derived.faces):.3g} m^2 in all; "
-                  f"seen from {seen} m^2")
-        for message in derived.errors:
-            print(f"  ERROR: {message}")
-            failed = True
-        for message in derived.warnings:
-            print(f"  WARNING: {message}")
-        if args.apply:
-            written = model3d.apply(sc, derived, orbit_only=orbit_only)
-            print(f"  applied: {', '.join(written) if written else 'nothing (applying is switched off)'}")
-        else:
-            stale = model3d.stale_fields(sc, derived, orbit_only=orbit_only)
-            print(f"  stored values: {'differ in ' + ', '.join(stale) if stale else 'match the model'}")
-        if args.export_obj:
-            groups = model3d.obj_groups(derived)
-            if not groups:
-                print("ERROR: the model has no part that can be drawn", file=sys.stderr)
-                return 1
-            path = write_obj(args.export_obj, groups)
-            print(f"  wrote {path} and {path.with_suffix('.mtl').name} (body frame, metres, +z up)")
-    if args.apply:
-        try:
-            scenario.validate()
-        except ScenarioValidationError as exc:
-            print(f"INVALID after applying, not saved: {exc}", file=sys.stderr)
-            return 1
-        _save(scenario, args.scenario, "model --apply")
-        print(f"Saved {args.scenario}")
-    return 1 if failed else 0
-
-
-def cmd_check_design(args: argparse.Namespace) -> int:
-    """The static design checks of a spacecraft's 3D model (fields of view,
-    thrusters and plumes, mass budget, launcher envelope), their findings,
-    and optionally the record and the tables (analyses.design_checks)."""
-    loaded = _load_hashed(args.scenario)
-    if isinstance(loaded, int):
-        return loaded
-    scenario, file_record = loaded
-    from .analyses import common, design_checks, records
-
-    base_dir = args.scenario.resolve().parent
-    try:
-        sc = common.spacecraft(scenario, args.spacecraft)
-        report = design_checks.design_checks(sc, samples=args.samples, base_dir=base_dir)
-    except common.AnalysisError as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        return 1
-    print(f"{sc.name}: design checks{'' if sc.model is not None else ' (no 3D model: the mass budget only)'}")
-    for row in report.fov.rows() if report.fov is not None else []:
-        print(f"  field of view: {row['item']} ({row['configuration']}, {row['field_of_view_deg']:g} deg): "
-              f"{row['blocked_percent']:.1f} % blocked +- {row['standard_error_percent']:.1f} %"
-              + (f" by {row['blocking_parts']}" if row["blocking_parts"] else ""))
-    if report.authority is not None:
-        authority = report.authority
-        print(f"  thrusters: {len(authority.columns)}, authority rank {authority.rank('bol')} of 6 "
-              f"(beginning of life), {authority.rank('eol')} (end)")
-        for row in authority.rows():
-            torque = ", ".join(f"{v:.4g}" for v in row["torque_bol_n_m"])
-            print(f"    {row['thruster']}: {row['thrust_n']:g} N, torque [{torque}] N*m, arm moves "
-                  f"{1000.0 * row['arm_change_m']:.1f} mm to the end of life")
-    for p in report.plumes:
-        print(f"  plume: {p.thruster} ({p.half_angle_deg:g} deg): {100.0 * p.blocked_fraction:.1f} % of the cone "
-              "meets " + (", ".join(p.by_part) if p.by_part else "nothing"))
-    mass = report.mass
-    print(f"  mass budget ({mass.policy}): basic dry {mass.basic_dry_kg:.2f} kg, growth {mass.growth_kg:.2f} kg, "
-          f"system margin {mass.system_margin_kg:.2f} kg, propellant {mass.propellant_kg:.2f} kg, launch "
-          f"{mass.launch_mass_kg:.2f} kg"
-          + ("" if mass.mass_limit_kg is None else f" against {mass.mass_limit_kg:g} kg ({mass.limit_source})")
-          + (f"; incomplete: {len(mass.unknown)} line(s) of unknown mass" if mass.unknown else ""))
-    if report.launcher is not None:
-        check = report.launcher
-        print(f"  launcher ({check.envelope}, {check.configuration}): "
-              + ("fits" if check.fits else f"{len(check.protrusions)} part(s) outside")
-              + f"; faceting error up to {1000.0 * check.largest_faceting_error_m:.2f} mm. {check.out_of_scope}")
-    findings = report.findings()
-    for finding in findings:
-        print(f"FINDING: {finding}")
-    if args.explain:
-        from .engine.findings import explanation_lines
-
-        for finding in findings:
-            print(f"{finding}:")
-            for line in explanation_lines(finding):
-                print(f"  {line}")
-    if not findings:
-        print("No design finding.")
-    record = None
-    if args.out is not None or args.tables is not None:
-        record = records.design_record(scenario, report)
-        record["provenance"].update(file_record)
-    if args.tables is not None:
-        try:
-            paths = records.write_tables(records.design_tables(report), args.tables, record)
-        except OSError as exc:
-            print(f"ERROR: could not write {args.tables}: {exc}", file=sys.stderr)
-            return 3
-        print(f"wrote {len(paths)} table(s) to {args.tables}")
-    if args.out is not None:
-        return _write_record(args, record, {})
-    return 0
-
-
-def _watts(value, unit: str = "") -> str:
-    """A power of the budgets command [W] (with ``unit`` after it), or
-    "unknown"."""
-    return "unknown" if value is None else f"{value:.6g}{unit}"
-
-
-def cmd_budgets(args: argparse.Namespace) -> int:
-    """The static power budget of a spacecraft's ``budgets`` section per
-    system mode (analyses.power_budget): the totals, each bus, the
-    duty-cycle average and the findings; ``--csv`` prints the totals as CSV."""
-    loaded = _load_hashed(args.scenario)
-    if isinstance(loaded, int):
-        return loaded
-    scenario, _file_record = loaded
-    from .analyses import common, power_budget
-
-    try:
-        sc = common.spacecraft(scenario, args.spacecraft)
-    except common.AnalysisError as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        return 1
-    if sc.budgets is None:
-        print(f"ERROR: {sc.name} has no budgets section (idm-import --budgets makes one from an IDM-CIC model)",
-              file=sys.stderr)
-        return 1
-    if args.run is not None and not args.pointing:
-        print("ERROR: --run needs --pointing: it measures the pointing errors of a saved run", file=sys.stderr)
-        return 1
-    if args.pointing:
-        return _print_pointing_budget(sc, args.csv, args.run, args.store)
-    budget = power_budget.power_budget(sc)
-    if args.csv:
-        import csv
-
-        rows = budget.mode_rows()
-        names = list(rows[0]) if rows else ["mode", "duty_cycle"]
-        writer = csv.DictWriter(sys.stdout, fieldnames=names, lineterminator="\n")
-        writer.writeheader()
-        writer.writerows({k: ("" if v is None else v) for k, v in row.items()} for row in rows)
-        return 0
-    items = sum(1 for m in budget.modes[:1] for _ in m.rows)
-    print(f"{sc.name}: power budget, {len(budget.modes)} system mode(s), {items} item(s) with power modes"
-          + ("" if budget.complete else "; incomplete (unknown values below)"))
-    header = ("Mode", "Duty [-]", "Load [W]", "With unit margins [W]", "With system margin [W]", "Source [W]",
-              "Source with margins [W]", "Peak [W]", "Peak source with margins [W]")
-    table = [header] + [(m.mode, "" if m.duty_cycle is None else f"{m.duty_cycle:g}", _watts(m.average.load_w),
-                         _watts(m.average.unit_margined_w), _watts(m.average.system_margined_w),
-                         _watts(m.average.source_w), _watts(m.average.source_margined_w), _watts(m.peak.load_w),
-                         _watts(m.peak.source_margined_w)) for m in budget.modes]
-    widths = [max(len(row[k]) for row in table) for k in range(len(header))]
-    for row in table:
-        print("  " + "  ".join(cell.ljust(w) if k == 0 else cell.rjust(w) for k, (cell, w) in
-                               enumerate(zip(row, widths))))
-    for m in budget.modes:
-        for bus in m.buses:
-            efficiency = "unknown" if bus.converter_efficiency is None else f"{bus.converter_efficiency:g}"
-            print(f"  {m.mode}, bus {bus.bus} (efficiency {efficiency}): load {_watts(bus.average.load_w, ' W')}, "
-                  f"with margins {_watts(bus.average.system_margined_w, ' W')}, at the source with margins "
-                  f"{_watts(bus.average.source_margined_w, ' W')}")
-    average = budget.duty_cycle_average()
-    if average is not None:
-        print(f"  duty-cycle average: load {_watts(average.load_w, ' W')}, at the source with margins "
-              f"{_watts(average.source_margined_w, ' W')}")
-    for finding in budget.findings:
-        print(f"FINDING: {finding}")
-    if args.explain:
-        from .engine.findings import explanation_lines
-
-        for finding in budget.findings:
-            print(f"{finding}:")
-            for line in explanation_lines(finding):
-                print(f"  {line}")
-    return 0
-
-
-def _print_pointing_budget(sc, as_csv: bool, run: int | None = None, store=None) -> int:
-    """The pointing error budget of ``sc``'s ``budgets.pointing`` section
-    (engine.pointing_budget): per requirement the value at its probability,
-    the margin and its status, then the contributors that enter it; with
-    ``as_csv``, the same as CSV. Angles in arcsec. With ``run`` (a saved
-    run's number in the run store ``store``), the indices measured from
-    that run follow, beside the budget's values (PE-33)."""
-    from .engine import pointing_budget
-
-    if sc.budgets.pointing is None:
-        print(f"ERROR: {sc.name} has no pointing budget (budgets.pointing; the Budgets area's Pointing tab makes one)",
-              file=sys.stderr)
-        return 1
-    measured = None
-    if run is not None:
-        from .engine import run_store
-
-        root, saved = _saved_runs(store)
-        by_number = {entry.number: entry for entry in saved}
-        if run not in by_number:
-            print(f"ERROR: no saved run {run} in {root} ('spacemissionstudio runs' lists them)", file=sys.stderr)
-            return 1
-        try:
-            result = run_store.load_result(root, by_number[run])
-        except run_store.RunStoreError as exc:
-            print(f"ERROR: {exc}", file=sys.stderr)
-            return 1
-        measured = pointing_budget.measured_indices(sc, result)
-    budget = pointing_budget.pointing_budget(sc)
-    if as_csv:
-        import csv
-
-        rows = pointing_budget.csv_rows(budget)
-        if measured is not None:
-            rows += [()] + pointing_budget.measured_csv_rows(measured)
-        writer = csv.writer(sys.stdout, lineterminator="\n")
-        writer.writerows(["" if value is None else value for value in row] for row in rows)
-        return 0
-    for line in pointing_budget.report_lines(budget):
-        print(line)
-    if measured is not None:
-        for line in pointing_budget.measured_lines(measured, f"run {run}"):
-            print(line)
-    return 0
-
-
-def _print_rows(title: str, rows: list) -> None:
-    if not rows:
-        return
-    print(f"  {title}:")
-    for row in rows:
-        print("    " + ", ".join(f"{k} {v:.4g}" if isinstance(v, float) else f"{k} {v}" for k, v in row.items()
-                                if v is not None and v != ""))
-
-
-def cmd_model_analyses(args: argparse.Namespace) -> int:
-    """Run the scenario and report each spacecraft's model analyses
-    (disturbance torques, blinding, antenna obstruction, array shading,
-    exposure, brightness: analyses.run_analyses)."""
-    loaded = _load_hashed(args.scenario)
-    if isinstance(loaded, int):
-        return loaded
-    scenario, file_record = loaded
-    chosen = [sc for sc in scenario.spacecraft if sc.model_analyses is not None
-              and (args.spacecraft is None or sc.name == args.spacecraft)]
-    if not chosen:
-        print("ERROR: no spacecraft " + (f"{args.spacecraft!r} " if args.spacecraft else "")
-              + "with model_analyses set", file=sys.stderr)
-        return 1
-    if args.out is not None and len(chosen) > 1:
-        print("ERROR: --out writes one spacecraft's record; name it with --spacecraft", file=sys.stderr)
-        return 2
-    try:
-        from . import api
-        from .analyses import records, run_analyses
-    except ImportError as exc:  # pragma: no cover - depends on the install
-        print(f"ERROR: Basilisk is not installed/built ({exc}) -- see SpaceMissionStudio/README.md", file=sys.stderr)
-        return 2
-    print(f"Running {scenario.name!r}...")
-    try:
-        result = api.run(scenario)
-    except Exception as exc:  # noqa: BLE001 -- report ANY run failure with a specific message
-        print(f"ERROR: run failed: {exc}", file=sys.stderr)
-        return 3
-    for sc in chosen:
-        report = run_analyses.report(result, scenario, sc, args.scenario.resolve().parent)
-        print(f"{sc.name}: model analyses")
-        budget = report.disturbances
-        if budget is not None:
-            _print_rows("disturbance torques [N*m]", budget.rows())
-            per_orbit = budget.required_momentum_n_m_s()
-            print(f"    momentum: {budget.momentum_max_n_m_s:.4g} N*m*s largest over the run, per body axis "
-                  f"{', '.join(f'{v:.4g}' for v in per_orbit)} N*m*s "
-                  + ("per orbit" if budget.momentum_per_orbit_n_m_s is not None else "over the run"))
-        for title, rows in (("blinding", report.blinding), ("antenna obstruction", report.obstruction),
-                            ("array shading", report.shading), ("surface exposure", report.exposure),
-                            ("brightness", report.brightness)):
-            _print_rows(title, rows)
-        for note in report.notes + (budget.notes if budget is not None else []):
-            print(f"NOTE: {note}")
-        for finding in report.findings():
-            print(f"FINDING: {finding}")
-        if args.tables is not None or args.out is not None:
-            record = records.run_record(scenario, report, result)
-            record["provenance"].update(file_record)
-            if args.tables is not None:
-                folder = args.tables / sc.name if len(chosen) > 1 else args.tables
-                try:
-                    paths = records.write_tables(report.tables(), folder, record)
-                except OSError as exc:
-                    print(f"ERROR: could not write {folder}: {exc}", file=sys.stderr)
-                    return 3
-                print(f"wrote {len(paths)} table(s) to {folder}")
-            if args.out is not None:
-                code = _write_record(args, record, {})
-                if code:
-                    return code
-    return 0
-
-
-def cmd_thermal(args: argparse.Namespace) -> int:
-    """The thermal analysis (thermal.analysis): with ``--generate``, write
-    the scenario with a starting thermal model built from each chosen
-    spacecraft's 3D model; otherwise run the scenario and solve each
-    spacecraft's thermal cases on the run."""
-    loaded = _load_hashed(args.scenario)
-    if isinstance(loaded, int):
-        return loaded
-    scenario, file_record = loaded
-    base_dir = args.scenario.resolve().parent
-    if args.generate is not None:
-        from .schema.scenario import scenario_text
-        from .thermal import generate
-
-        chosen = [sc for sc in scenario.spacecraft if args.spacecraft is None or sc.name == args.spacecraft]
-        made = 0
-        for sc in chosen:
-            if sc.model is None or (sc.thermal is not None and not args.replace):
-                print(f"{sc.name}: " + ("has no 3D model" if sc.model is None else
-                                         "has a thermal model already (--replace to overwrite)"))
-                continue
-            built = generate.generate(sc, base_dir)
-            sc.thermal = built.thermal
-            made += 1
-            print(f"{sc.name}: {len(built.thermal.nodes)} nodes, {len(built.thermal.conductors)} conductors")
-            for note in built.notes:
-                print(f"    {note}")
-        if not made:
-            print("ERROR: no thermal model was generated", file=sys.stderr)
-            return 1
-        try:
-            scenario.validate()
-            args.generate.write_text(scenario_text(scenario), encoding="utf-8")
-        except (OSError, ValueError) as exc:
-            print(f"ERROR: could not write {args.generate}: {exc}", file=sys.stderr)
-            return 3
-        print(f"wrote {args.generate}")
-        return 0
-    chosen = [sc for sc in scenario.spacecraft if sc.thermal is not None
-              and (args.spacecraft is None or sc.name == args.spacecraft)]
-    if not chosen:
-        print("ERROR: no spacecraft " + (f"{args.spacecraft!r} " if args.spacecraft else "")
-              + "with a thermal model (make one with --generate OUT.json)", file=sys.stderr)
-        return 1
-    if args.out is not None and len(chosen) > 1:
-        print("ERROR: --out writes one spacecraft's record; name it with --spacecraft", file=sys.stderr)
-        return 2
-    try:
-        from . import api
-        from .thermal import analysis as thermal_analysis
-        from .thermal import records
-    except ImportError as exc:  # pragma: no cover - depends on the install
-        print(f"ERROR: Basilisk is not installed/built ({exc}) -- see SpaceMissionStudio/README.md", file=sys.stderr)
-        return 2
-    print(f"Running {scenario.name!r}...")
-    try:
-        result = api.run(scenario)
-    except Exception as exc:  # noqa: BLE001 -- report ANY run failure with a specific message
-        print(f"ERROR: run failed: {exc}", file=sys.stderr)
-        return 3
-    for sc in chosen:
-        try:
-            done = thermal_analysis.analyse(scenario, result, sc.name, base_dir, args.case or None,
-                                            size_heaters=not args.no_sizing,
-                                            progress=lambda text: print(f"  {text}..."))
-        except thermal_analysis.ThermalAnalysisError as exc:
-            print(f"ERROR: {exc}", file=sys.stderr)
-            return 1
-        env = done.prepared.environment
-        print(f"{sc.name}: thermal analysis, {env.central_body}, inclination {env.inclination_deg:.1f} deg "
-              f"({env.band}), beta {env.beta_deg.min():.1f} to {env.beta_deg.max():.1f} deg, "
-              f"period {env.period_s / 60:.1f} min")
-        for case in done.cases:
-            sol = case.solution
-            start = (f"periodic after {sol.periodic.orbits} orbits ({sol.periodic.residual_k:.2g} K)"
-                     if sol.periodic is not None else sol.start)
-            print(f"  case {case.name}: {start}; energy balance {sol.energy_residual_j:.3g} J of "
-                  f"{sol.energy_throughput_j:.3g} J; step check {sol.step_check_k or 0.0:.3g} K")
-            for node in case.summary:
-                limits = "" if node.operating_c is None else \
-                    f"  operating {node.operating_c[0]:g} to {node.operating_c[1]:g} degC"
-                print(f"    {node.name}: {node.min_c:.1f} to {node.max_c:.1f} degC{limits}")
-            for heater in case.heaters:
-                sized = "" if heater.sized_w is None else f", sized {heater.sized_w:.1f} W"
-                print(f"    heater {heater.name}: duty {heater.duty:.0%}, {heater.energy_wh:.1f} W*h, "
-                      f"orbit average {heater.orbit_average_w:.1f} W{sized}")
-            for radiator in case.radiators:
-                print(f"    radiator {radiator.node}: {radiator.area_m2:.3f} m^2 rejects {radiator.rejected_w:.1f} W "
-                      "(orbit average)")
-        for finding in done.findings():
-            print(f"FINDING: {finding}")
-        code = _thermal_studies(args, done, sc.name)
-        if code:
-            return code
-        if args.tables is not None or args.out is not None:
-            record = records.record(scenario, done, result)
-            record["provenance"].update(file_record)
-            if args.tables is not None:
-                folder = args.tables / sc.name if len(chosen) > 1 else args.tables
-                try:
-                    paths = records.write_tables(done, folder, record)
-                    paths += records.write_plots(done, folder, record)
-                except OSError as exc:
-                    print(f"ERROR: could not write {folder}: {exc}", file=sys.stderr)
-                    return 3
-                print(f"wrote {len(paths)} file(s) to {folder}")
-            if args.out is not None:
-                code = _write_record(args, record, {})
-                if code:
-                    return code
-    return 0
-
-
-def _plan_scenario(args: argparse.Namespace):
-    """The scenario of a ``plan`` command, with its overrides; or an exit
-    status."""
-    loaded = _load_hashed(args.scenario)
-    if isinstance(loaded, int):
-        return loaded
-    scenario, file_record = loaded
-    if scenario.operations is None:
-        print("ERROR: the scenario has no 'operations' section to plan from", file=sys.stderr)
-        return 1
-    if getattr(args, "geometry", None):
-        scenario.operations.geometry.source = args.geometry
-    if getattr(args, "seed", None) is not None:
-        scenario.operations.scheduler.seed = args.seed
-    if getattr(args, "iterations", None) is not None:
-        scenario.operations.scheduler.improvement_iterations = args.iterations
-    return scenario, file_record
-
-
-def _plan_result(args, scenario):
-    """A full run first when ``--from-run`` asks for it (the geometry then
-    comes from it), else None; or an exit status."""
-    if not getattr(args, "from_run", False):
-        return None
-    from . import api
-
-    print(f"Running {scenario.name!r} for its geometry...")
-    try:
-        return api.run(scenario)
-    except Exception as exc:  # noqa: BLE001 -- report ANY run failure with a specific message
-        print(f"ERROR: run failed: {exc}", file=sys.stderr)
-        return 3
-
-
-def cmd_plan(args: argparse.Namespace) -> int:
-    """Mission operations planning (operations/): opportunities, a plan,
-    the plan flown and verified, its products."""
-    loaded = _plan_scenario(args)
-    if isinstance(loaded, int):
-        return loaded
-    scenario, file_record = loaded
-    try:
-        from .operations import analysis, exports
-        from .operations.plan import Plan
-    except ImportError as exc:  # pragma: no cover - depends on the install
-        print(f"ERROR: Basilisk is not installed/built ({exc}) -- see SpaceMissionStudio/README.md", file=sys.stderr)
-        return 2
-    result = _plan_result(args, scenario)
-    if isinstance(result, int):
-        return result
-    try:
-        planning = analysis.prepare(scenario, result)
-    except analysis.PlanningError as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        return 1
-    except Exception as exc:  # noqa: BLE001 -- the planning propagation is a run
-        print(f"ERROR: the planning geometry could not be built: {exc}", file=sys.stderr)
-        return 3
-    base = planning.timebase
-    found = planning.opportunities
-    if args.action == "opportunities":
-        print(f"{scenario.name}: geometry {planning.geometry.source}, {len(planning.geometry.time_s)} samples every "
-              f"{planning.geometry.step_s:g} s ({planning.seconds['geometry']:.2f} s)")
-        for target in scenario.operations.targets:
-            windows = found.windows_of(target.name)
-            best = min((w.min_off_nadir_deg for w in windows), default=None)
-            print(f"  target {target.name}: {len(windows)} window(s)"
-                  + (f", best off-nadir {best:.1f} deg" if best is not None else ""))
-        for item in found.passes:
-            print(f"  pass {item.station} {item.spacecraft}: AOS {base.text(item.aos_s)}, {item.duration_s / 60:.1f} "
-                  f"min, max elevation {item.max_elevation_deg:.1f} deg")
-        if args.csv is not None:
-            plan = Plan(scenario.epoch_utc, float(planning.geometry.time_s[0]), float(planning.geometry.time_s[-1]))
-            plan.provenance = analysis.provenance(planning)
-            try:
-                path = exports.write_passes_csv(args.csv / "passes.csv", plan, found, base)
-                rows = [[w.target, w.spacecraft, base.text(w.start_s), base.text(w.end_s),
-                         f"{w.end_s - w.start_s:.1f}", f"{w.min_off_nadir_deg:.3f}",
-                         f"{w.at(w.best_s, 'sun_elevation_deg'):.3f}"] for w in found.windows]
-                exports._write_csv(args.csv / "windows.csv", ["target", "spacecraft", "start_utc", "end_utc",
-                                                               "duration_s", "min_off_nadir_deg",
-                                                               "sun_elevation_deg"], rows,
-                                   exports.record(plan, "target windows") | file_record)
-            except OSError as exc:
-                print(f"ERROR: could not write {args.csv}: {exc}", file=sys.stderr)
-                return 3
-            print(f"wrote {path.parent}")
-        return 0
-    if args.action == "schedule":
-        plan = analysis.schedule(planning)
-        plan.provenance.update(file_record)
-        _print_plan(plan)
-        return _write_plan_outputs(args, planning, plan, None)
-    try:
-        plan = Plan.load(args.plan)
-    except (OSError, ValueError, TypeError) as exc:
-        print(f"ERROR: cannot read the plan {args.plan}: {exc}", file=sys.stderr)
-        return 1
-    planning.plan = plan
-    if args.action == "export":
-        return _write_plan_outputs(args, planning, plan, None)
-    if args.action == "replan":
-        from .operations import whatif
-
-        try:
-            moment = args.from_utc
-            replanned = whatif.replan(scenario, plan, moment, planning=planning)
-        except (ValueError, KeyError) as exc:
-            print(f"ERROR: {exc}", file=sys.stderr)
-            return 1
-        new = replanned.plan
-        new.provenance.update(file_record)
-        print(f"replanned from {new.provenance['replanned_from_utc']} with "
-              f"{len(scenario.operations.what_if)} what-if event(s); kept {len(new.provenance['kept'])} activities")
-        _print_plan(new)
-        return _write_plan_outputs(args, replanned, new, None)
-    if args.action == "robustness":
-        from .engine import monte_carlo_results
-        from .operations import robustness
-
-        settings = {"lost_pass_probability": args.lost_pass_probability, "margin_sigma_db": args.margin_sigma_db,
-                    "slew_spread": args.slew_spread, "replan": args.replan}
-        if args.soc_range:
-            settings["soc_range"] = tuple(args.soc_range)
-        draws = robustness.run(planning, plan, args.runs, args.seed, **settings)
-        batch = robustness.to_batch(planning, plan, draws, args.seed, settings)
-        for line in monte_carlo_results.summary_lines(batch):
-            print(line)
-        acquisitions = [d.acquisitions for d in draws]
-        print(f"acquisitions per draw: {min(acquisitions)} to {max(acquisitions)}, mean "
-              f"{sum(acquisitions) / len(acquisitions):.2f}; lowest state of charge "
-              f"{100 * min(d.min_soc for d in draws):.1f} %")
-        if args.out is not None:
-            try:
-                monte_carlo_results.save(batch, args.out)
-            except OSError as exc:
-                print(f"ERROR: could not write {args.out}: {exc}", file=sys.stderr)
-                return 3
-            print(f"wrote the batch to {args.out} (the Monte Carlo view opens it)")
-        return 0
-    if args.action == "compare":
-        from .operations import robustness
-
-        try:
-            other = Plan.load(args.other)
-        except (OSError, ValueError, TypeError) as exc:
-            print(f"ERROR: cannot read the plan {args.other}: {exc}", file=sys.stderr)
-            return 1
-        compared = robustness.compare(plan, other)
-        print(f"score: {compared['score']['a']} against {compared['score']['b']}")
-        for row in compared["spacecraft"]:
-            a, b = row["a"], row["b"]
-            print(f"{row['spacecraft']}: activities {a['activities']} / {b['activities']}, acquisitions "
-                  f"{a['acquisitions']} / {b['acquisitions']}, contact {a['contact_s'] / 60:.1f} / "
-                  f"{b['contact_s'] / 60:.1f} min")
-        for row in compared["only_in_a"]:
-            print(f"only in the first: {row['request']} ({row['spacecraft']})")
-        for row in compared["only_in_b"]:
-            print(f"only in the second: {row['request']} ({row['spacecraft']})")
-        if args.out is not None:
-            import json as _json
-
-            try:
-                args.out.parent.mkdir(parents=True, exist_ok=True)
-                args.out.write_text(_json.dumps(compared, indent=1, default=str) + "\n", encoding="utf-8")
-            except OSError as exc:
-                print(f"ERROR: could not write {args.out}: {exc}", file=sys.stderr)
-                return 3
-            print(f"wrote {args.out}")
-        return 0
-    if args.action == "verify":
-        from .operations import verify
-
-        print(f"Flying the plan ({len(plan.activities)} activities)...")
-        try:
-            flown = analysis.fly(scenario, plan)
-        except Exception as exc:  # noqa: BLE001 -- report ANY run failure with a specific message
-            print(f"ERROR: run failed: {exc}", file=sys.stderr)
-            return 3
-        checked = verify.check(scenario, plan, flown)
-        for line in checked.markdown():
-            print(line)
-        for flag in checked.flags:
-            print(f"FLAG: {flag}")
-        code = _write_plan_outputs(args, planning, plan, checked)
-        if code:
-            return code
-        if args.out is not None:
-            try:
-                verify.write_csv(args.out / "verification.csv", checked, plan.provenance | file_record)
-            except OSError as exc:
-                print(f"ERROR: could not write {args.out}: {exc}", file=sys.stderr)
-                return 3
-        return 1 if checked.flags and args.strict else 0
-    return 2  # pragma: no cover - argparse limits the actions
-
-
-def _print_plan(plan) -> None:
-    for name, resources in plan.resources.items():
-        mine = plan.of(name)
-        print(f"{name}: {len(mine)} activities, lowest state of charge {100 * resources['min_soc']:.1f} %, most "
-              f"memory {resources['max_memory_bit'] / 1e9:.3f} Gbit, lost {resources['lost_bit'] / 1e9:.3f} Gbit")
-    for activity in plan.activities:
-        print(f"  {activity.id} {activity.spacecraft} {activity.type} {activity.start_utc} "
-              f"{activity.duration_s:.0f} s {activity.target or activity.station}")
-    for item in plan.unscheduled:
-        print(f"NOT SCHEDULED: {item.request} ({item.spacecraft}, priority {item.priority}): {item.text}")
-    print(f"score ({plan.score.get('objective')}): {plan.score.get('value')}")
-
-
-def _write_plan_outputs(args, planning, plan, verification) -> int:
-    from .operations import exports
-
-    try:
-        if getattr(args, "plan_out", None) is not None:
-            plan.save(args.plan_out)
-            print(f"wrote {args.plan_out}")
-        if args.out is not None:
-            paths = exports.write_all(args.out, planning, plan, verification)
-            print(f"wrote {len(paths)} file(s) to {args.out}")
-    except OSError as exc:
-        print(f"ERROR: could not write: {exc}", file=sys.stderr)
-        return 3
-    return 0
-
-
-def _thermal_studies(args: argparse.Namespace, done, sc_name: str) -> int:
-    """``thermal --sweep / --sensitivity / --monte-carlo`` on the prepared
-    fluxes of ``done`` (thermal.sweeps): nothing is rerun in Basilisk."""
-    if not (args.sweep or args.sensitivity is not None or args.monte_carlo is not None):
-        return 0
-    from .engine import monte_carlo_results
-    from .thermal import cases as thermal_cases
-    from .thermal import sweeps
-
-    prepared = done.prepared
-    case_name = (args.case or ["nominal"])[0]
-    case = next((c for c in thermal_cases.cases_of(prepared.spacecraft.thermal) if c.name == case_name), None)
-    if case is None:
-        print(f"ERROR: {sc_name}: no thermal case named {case_name!r}", file=sys.stderr)
-        return 1
-    try:
-        for item in args.sweep or []:
-            path, _sep, text = item.partition("=")
-            values = [float(v) for v in text.split(",") if v.strip()]
-            print(f"  sweep of {path} in case {case.name}:")
-            for point in sweeps.sweep(prepared, case, path, values):
-                extremes = ", ".join(f"{n.name} {n.min_c:.1f} to {n.max_c:.1f}" for n in point.summary)
-                print(f"    {point.value:g}: {extremes} degC")
-        if args.sensitivity is not None:
-            paths = [p for p in args.sensitivity.split(",") if p.strip()] or None
-            rows, notes = sweeps.sensitivity(prepared, case, paths, args.relative)
-            print(f"  sensitivity in case {case.name} (each parameter +-{args.relative:.0%}), largest first:")
-            for row in rows:
-                worst = max(row.changes, key=lambda n: max(abs(v) for v in row.changes[n]))
-                d_min, d_max, _d_mean = row.changes[worst]
-                print(f"    {row.path} = {row.value:g} +- {row.step:.3g}: up to {row.largest_k:.2f} K "
-                      f"({worst}: min {d_min:+.2f} K, max {d_max:+.2f} K)")
-            for note in notes:
-                print(f"    left out: {note}")
-        if args.monte_carlo is not None:
-            config = prepared.spacecraft.thermal.monte_carlo
-            if config is None:
-                print(f"ERROR: {sc_name}: the thermal model has no monte_carlo section", file=sys.stderr)
-                return 1
-            batch = sweeps.monte_carlo(prepared, config, progress=lambda text: None)
-            monte_carlo_results.save(batch, args.monte_carlo)
-            for line in monte_carlo_results.summary_lines(batch):
-                print(f"  {line}")
-            _print_node_limits(batch)
-            print(f"wrote the thermal Monte Carlo to {args.monte_carlo}")
-    except (sweeps.SweepError, ValueError) as exc:
-        print(f"ERROR: {sc_name}: {exc}", file=sys.stderr)
-        return 1
-    except OSError as exc:
-        print(f"ERROR: could not write {args.monte_carlo}: {exc}", file=sys.stderr)
-        return 3
-    return 0
-
-
-def cmd_reentry(args: argparse.Namespace) -> int:
-    """The preliminary re-entry casualty estimate of a spacecraft's 3D
-    model (analyses.reentry)."""
-    loaded = _load_hashed(args.scenario)
-    if isinstance(loaded, int):
-        return loaded
-    scenario, file_record = loaded
-    from .analyses import common, records, reentry
-
-    try:
-        sc = common.spacecraft(scenario, args.spacecraft)
-        estimate = reentry.reentry_estimate(sc, args.scenario.resolve().parent, args.population_density, scenario)
-    except common.AnalysisError as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        return 1
-    except ImportError as exc:  # pragma: no cover - depends on the install
-        print(f"ERROR: Basilisk is not installed/built ({exc}) -- see SpaceMissionStudio/README.md", file=sys.stderr)
-        return 2
-    print(f"{sc.name}: {estimate.label}")
-    print(f"  break-up at {estimate.breakup_altitude_km:g} km; survival-prone (eps = 1), demise-prone (eps = 0) "
-          "beside it")
-    for row in estimate.rows():
-        fate = (f"demises at {row['demise_altitude_km']:.1f} km" if row["demise_altitude_km"] is not None
-                else f"lands, {row['surviving_mass_kg']:.2f} kg, {row['impact_energy_j']:.3g} J")
-        print(f"    {row['part']} ({row['material'] or 'no material'}, {row['mass_kg']:g} kg): {fate}; casualty area "
-              f"{row['casualty_area_m2']:.3f} m^2 (demise-prone {row['demise_prone_casualty_area_m2']:.3f})"
-              + (f" -- {row['note']}" if row["note"] else ""))
-    print(f"  casualty area {estimate.casualty_area_m2:.3f} m^2 (demise-prone {estimate.casualty_area_demise_prone_m2:.3f})")
-    if estimate.risk is not None:
-        print(f"  casualty risk {estimate.risk:.3g} at {estimate.population_density_per_km2:g} people/km^2, limit "
-              f"{estimate.risk_limit:g}: {'within' if estimate.compliant else 'OVER'}")
-    for note in estimate.notes:
-        print(f"NOTE: {note}")
-    if args.out is not None:
-        record = records.reentry_record(scenario, estimate)
-        return _write_record(args, record, file_record)
-    return 0
-
-
-def cmd_lifetime(args: argparse.Namespace) -> int:
-    loaded = _load_hashed(args.scenario)
-    if isinstance(loaded, int):
-        return loaded
-    scenario, file_record = loaded
-    name = args.spacecraft or scenario.spacecraft[0].name
-    try:
-        from .engine import lifetime
-    except ImportError as exc:
-        print(f"ERROR: Basilisk is not installed/built ({exc}) -- see SpaceMissionStudio/README.md", file=sys.stderr)
-        return 2
-    # Unset options take the scenario's defaults (lifetime.default_*: config.parameters).
-    max_years = lifetime.rule("default_horizon_years", scenario) if args.max_years is None else args.max_years
-    percentile = (lifetime.rule("default_forecast_percentile", scenario) if args.forecast_percentile is None
-                  else args.forecast_percentile)
-    drag_coeff = (lifetime.rule("default_drag_coeff", scenario) if args.drag_coeff is None
-                  else None if args.drag_coeff == "own" else float(args.drag_coeff))
-    try:
-        end = lifetime.end_of_life(scenario, name, deorbit_perigee_km=args.deorbit_perigee_km,
-                                   max_years=max_years, forecast_percentile=percentile, drag_coeff=drag_coeff)
-    except lifetime.LifetimeError as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        return 3
-    result = end.lifetime
-    if end.deorbit is not None:
-        plan = end.deorbit
-        print(f"Deorbit burn: {plan.delta_v_m_s:.1f} m/s, {plan.propellant_kg:.2f} kg of "
-              f"{plan.propellant_available_kg:.2f} kg -> perigee {plan.perigee_km:.0f} km")
-    if result.reentered:
-        print(f"{name}: re-entry {result.reentry_utc:%Y-%m-%d}, {result.lifetime_years:.2f} years from "
-              f"{result.start_utc:%Y-%m-%d}")
-    else:
-        print(f"{name}: still in orbit after {result.horizon_years:.1f} years")
-    for years, label, _key in lifetime.disposal_rules(scenario):
-        verdict = ("met" if result.meets(years) else "not met") if result.known(years) else "not known"
-        print(f"  {label}: {verdict}")
-    _print_run_warnings(result.warnings, args.explain)
-    if args.explain:
-        print()
-        print("How each figure was computed:")
-        for trace in end.traces.values():
-            print()
-            print("\n".join(trace.text()))
-    if args.out is not None:
-        from .engine import analysis_records
-
-        record = analysis_records.lifetime_record(scenario, name, end, max_years, percentile, drag_coeff,
-                                                  args.deorbit_perigee_km)
-        return _write_record(args, record, file_record)
-    return 0
-
-
-def _write_record(args: argparse.Namespace, record: dict, file_record: dict) -> int:
-    """A lifetime's or a budget's ``--out`` file (engine.analysis_records),
-    naming the scenario file as ``run`` does (``file_record``)."""
-    from .engine import analysis_records
-
-    record["provenance"].update(file_record)
-    try:
-        analysis_records.write(args.out, record)
-    except OSError as exc:
-        print(f"ERROR: could not write {args.out}: {exc}", file=sys.stderr)
-        return 3
-    print(f"wrote {args.out}")
-    return 0
-
-
-def _print_altitude_trade(pb, scenario, name, result, altitudes):
-    """(exit status, the trade or None)."""
-    print(f"{name}: launch-delay sweep per altitude (several minutes; altitudes run in parallel)...")
-    try:
-        trade = pb.altitude_trade(scenario, name, altitudes or None, result)
-    except pb.BudgetError as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        return 3, None
-    print(f"{'Altitude':>8} {'Incl.':>6} {'Worst launch':<12} {'In-plane dV':>12} {'Disposal dV':>12} "
-          f"{'Prop. [kg]':>10}  Fits tank")
-    for case in trade.altitudes:
-        worst = case.worst
-        fits = {True: "yes", False: "no", None: "-"}[trade.fits(case)]
-        print(f"{case.altitude_km:>6g}km {case.inclination_deg:>6.2f} {worst.launch_utc:%Y-%m-%d}   "
-              f"{worst.delta_v_of('Operations', 'In-plane'):>12.2f} {worst.delta_v_of('End of life', ''):>12.2f} "
-              f"{worst.budget.total_propellant_kg:>10.3f}  {fits}")
-    for note in trade.notes:
-        print(f"NOTE: {note}")
-    return 0, trade
-
-
 def _finite_float_arg(text: str) -> float:
     """A number argument: ``nan`` and ``inf``, which ``float()`` accepts,
     are refused here, before they reach Basilisk's element conversions
@@ -1925,30 +530,6 @@ def _positive_int_arg(text: str) -> int:
     return value
 
 
-def _bounded_int(text: str, low: int, high: int) -> int:
-    try:
-        value = int(text)
-    except ValueError:
-        raise argparse.ArgumentTypeError(f"{text!r}: a whole number from {low} to {high}") from None
-    if not low <= value <= high:
-        raise argparse.ArgumentTypeError(f"{text!r}: a whole number from {low} to {high}")
-    return value
-
-
-def _monte_carlo_runs_arg(text: str) -> int:
-    """``--runs``: the scenario file's limits on ``monte_carlo.num_runs``."""
-    from .schema.scenario import MAX_MONTE_CARLO_RUNS
-
-    return _bounded_int(text, 1, MAX_MONTE_CARLO_RUNS)
-
-
-def _monte_carlo_processes_arg(text: str) -> int:
-    """``--processes``: the scenario file's limits on ``monte_carlo.thread_count``."""
-    from .schema.scenario import MAX_MONTE_CARLO_THREADS
-
-    return _bounded_int(text, 1, MAX_MONTE_CARLO_THREADS)
-
-
 def _non_negative_int_arg(text: str) -> int:
     """A whole number of 0 or more (a Monte Carlo case: Basilisk numbers them from 0)."""
     try:
@@ -1980,141 +561,6 @@ def _drag_coeff_arg(text: str) -> str:
         except ValueError:
             raise argparse.ArgumentTypeError(f"{text!r}: a drag coefficient in (0, 10], or 'own'") from None
     return text
-
-
-def cmd_budget(args: argparse.Namespace) -> int:
-    loaded = _load_hashed(args.scenario)
-    if isinstance(loaded, int):
-        return loaded
-    scenario, file_record = loaded
-    name = args.spacecraft or scenario.spacecraft[0].name
-    if args.explain and (args.launch_delays or args.altitudes is not None):
-        print("ERROR: --explain explains the budget itself; it does not go with --launch-delays or --altitudes",
-              file=sys.stderr)
-        return 2
-    try:
-        from .engine import propellant_budget as pb
-        from .engine.service import SimulationService
-    except ImportError as exc:
-        print(f"ERROR: Basilisk is not installed/built ({exc}) -- see SpaceMissionStudio/README.md", file=sys.stderr)
-        return 2
-    result = None
-    if args.run:
-        print(f"Running {scenario.name!r} for the simulated contributors...")
-        try:
-            result = SimulationService(scenario).run()
-        except Exception as exc:  # noqa: BLE001 -- report ANY run failure with a specific message
-            print(f"ERROR: run failed: {exc}", file=sys.stderr)
-            return 3
-    if args.altitudes is not None or args.launch_delays:  # --out writes the sweep or the trade (Phase 9a)
-        from .engine import analysis_records
-
-        if args.altitudes is not None:
-            code, trade = _print_altitude_trade(pb, scenario, name, result, args.altitudes)
-            record = analysis_records.trade_record(scenario, name, trade, result) if trade is not None else None
-        else:
-            code, sweep = _print_launch_delays(pb, scenario, name, result)
-            record = analysis_records.sweep_record(scenario, name, sweep, result) if sweep is not None else None
-        if code or args.out is None:
-            return code
-        return _write_record(args, record, file_record)
-    try:
-        budget = pb.compute_budget(scenario, name, result)
-    except pb.BudgetError as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        return 3
-    print(f"{name}: dry mass {budget.dry_mass_kg:.1f} kg, Isp {budget.isp_s:g} s, efficiency {budget.efficiency:.3f}")
-    print(f"{'Phase':<18} {'Contributor':<52} {'dV [m/s]':>9} {'Prop. [kg]':>10}  Margin")
-    for row in budget.rows:
-        dv = "" if row.delta_v_m_s is None else f"{row.delta_v_m_s:.2f}"
-        print(f"{row.phase:<18} {row.contributor:<52} {dv:>9} {row.propellant_kg:>10.3f}  {row.margin} ({row.source})")
-    print(f"{'Total':<71} {budget.total_delta_v_m_s:>9.2f} {budget.total_propellant_kg:>10.3f}")
-    for note in budget.notes:
-        print(f"NOTE: {note}")
-    if args.explain:
-        _print_budget_traces(budget)
-    if args.out is not None:
-        from .engine import analysis_records
-
-        return _write_record(args, analysis_records.budget_record(scenario, name, budget, result), file_record)
-    return 0
-
-
-def cmd_link_budget(args: argparse.Namespace) -> int:
-    loaded = _load_hashed(args.scenario)
-    if isinstance(loaded, int):
-        return loaded
-    scenario, file_record = loaded
-    from .engine import link_budget
-
-    try:  # the app's Link Budget at a Geometry computes it the same way (decision FA-13)
-        found = link_budget.budget_at_geometry(scenario, args.spacecraft, args.station, args.range_km,
-                                               args.elevation_deg, args.pointing_deg)
-    except link_budget.GeometryError as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        return exc.status
-    traces = found.traces
-    print(f"{found.spacecraft.name} to {found.station.name}, {found.where}:")
-    for key in link_budget.FIGURES:
-        if key not in traces:
-            continue
-        trace = traces[key]
-        print(f"  {trace.quantity:<36} {trace.value:>10.2f} {trace.unit}")
-    required = traces["closes"].input("M_req")
-    verdict = "closes" if traces["closes"].value == "yes" else "does not close"
-    print(f"The link {verdict} (required margin {required:g} dB, link.required_margin_db)")
-    if args.explain:
-        print()
-        print("How each figure was computed:")
-        for trace in traces.values():
-            print()
-            print("\n".join(trace.text()))
-    if args.out is not None:
-        from .engine import analysis_records
-
-        record = analysis_records.link_budget_record(scenario, found.spacecraft.name, found.station.name,
-                                                     found.range_m, found.range_source, args.pointing_deg, traces,
-                                                     found.elevation_deg)
-        return _write_record(args, record, file_record)
-    return 0
-
-
-def _print_budget_traces(budget) -> None:
-    """How each number of ``budget`` was computed (``engine.trace``): the
-    budget-wide values, then each row's delta-V and propellant."""
-    print()
-    print("How each number was computed:")
-    for key in ("efficiency", "exhaust_speed", "dry_mass"):
-        print()
-        print("\n".join(budget.traces[key].text()))
-    for row in budget.rows:
-        for trace in (row.delta_v_trace, row.propellant_trace):
-            if trace is not None:
-                print()
-                print("\n".join(trace.text()))
-    print()
-    print("\n".join(budget.traces["total_propellant"].text()))
-
-
-def _print_launch_delays(pb, scenario, name, result):
-    """(exit status, the sweep or None)."""
-    print(f"{name}: budget for the planned launch and up to 5 years late (ESA AD10 Sec. 5.5)...")
-    try:
-        sweep = pb.launch_delay_sweep(scenario, name, result)
-    except pb.BudgetError as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        return 3, None
-    print(f"{'Launch':<11} {'Delay':>6} {'In-plane dV':>12} {'Disposal dV':>12} {'Total dV':>9} {'Prop. [kg]':>10}")
-    worst = sweep.worst
-    for case in sweep.cases:
-        in_plane = case.delta_v_of("Operations", "In-plane")
-        disposal = case.delta_v_of("End of life", "")
-        mark = "  <- worst" if case is worst else ""
-        print(f"{case.launch_utc:%Y-%m-%d} {case.delay_years:>5g}y {in_plane:>12.2f} {disposal:>12.2f} "
-              f"{case.budget.total_delta_v_m_s:>9.2f} {case.budget.total_propellant_kg:>10.3f}{mark}")
-    for note in sweep.notes:
-        print(f"NOTE: {note}")
-    return 0, sweep
 
 
 def cmd_network(args: argparse.Namespace) -> int:
@@ -2655,201 +1101,6 @@ def cmd_spaceweather_resolve(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_generate_constellation(args: argparse.Namespace) -> int:
-    try:
-        scenario = load_scenario(args.scenario)
-    except ScenarioValidationError as exc:
-        print(f"INVALID: {exc}", file=sys.stderr)
-        return 1
-
-    if args.template_spacecraft is not None:
-        template = next((sc for sc in scenario.spacecraft if sc.name == args.template_spacecraft), None)
-        if template is None:
-            print(f"ERROR: no spacecraft named {args.template_spacecraft!r} in {args.scenario} -- "
-                  f"this scenario has: {[sc.name for sc in scenario.spacecraft]}", file=sys.stderr)
-            return 1
-    elif len(scenario.spacecraft) == 1:
-        template = scenario.spacecraft[0]
-    else:
-        print(f"ERROR: {args.scenario} has {len(scenario.spacecraft)} spacecraft -- pass "
-              "--template-spacecraft NAME to say which one to clone into the constellation", file=sys.stderr)
-        return 1
-
-    from .engine.constellation import WalkerConstellationRequest, generate_walker_constellation, simulated_j2
-
-    # central_body always comes from the scenario itself, never an
-    # independent flag -- see gui.constellation_dialog's docstring for why
-    # a mismatch there would silently produce satellites at the wrong
-    # altitude relative to whatever body actually gets simulated.
-    request = WalkerConstellationRequest(
-        total_satellites=args.total_satellites, num_planes=args.planes, phasing_factor=args.phasing_factor,
-        altitude_km=args.altitude_km, inclination_deg=args.inclination_deg,
-        central_body=scenario.gravity.central_body, eccentricity=args.eccentricity,
-        arg_periapsis_deg=args.arg_periapsis_deg, pattern=args.pattern,
-        raan_offset_deg=args.raan_offset_deg, name_prefix=args.name_prefix,
-        phasing_keeping=args.phasing_keeping, phasing_control_law=args.phasing_control_law,
-    )
-    try:
-        generated = generate_walker_constellation(
-            request, template, j2=simulated_j2(scenario.gravity.central_body, scenario.gravity.central_body_degree))
-    except ScenarioValidationError as exc:
-        print(f"INVALID: {exc}", file=sys.stderr)
-        return 1
-
-    scenario.spacecraft = (scenario.spacecraft + generated) if args.append else generated
-    try:
-        if not _save(scenario, args.out, "generate-constellation", source=args.scenario):
-            return 1
-    except ScenarioValidationError as exc:
-        print(f"INVALID: {exc}", file=sys.stderr)
-        return 1
-
-    print(f"Generated {len(generated)} spacecraft ({args.planes} plane(s), {request.pattern} pattern) "
-          f"from template {template.name!r}, wrote {len(scenario.spacecraft)}-spacecraft scenario to {args.out}")
-    if request.phasing_keeping:
-        held = sum(1 for sc in generated if sc.phasing_keeping is not None)
-        print(f"{held} of them hold their separation from their plane's first satellite "
-              f"({request.phasing_control_law})")
-    return 0
-
-
-def cmd_generate_phasing_formation(args: argparse.Namespace) -> int:
-    try:
-        scenario = load_scenario(args.scenario)
-    except ScenarioValidationError as exc:
-        print(f"INVALID: {exc}", file=sys.stderr)
-        return 1
-
-    chief = next((sc for sc in scenario.spacecraft if sc.name == args.chief), None)
-    if chief is None:
-        print(f"ERROR: no spacecraft named {args.chief!r} in {args.scenario} -- "
-              f"this scenario has: {[sc.name for sc in scenario.spacecraft]}", file=sys.stderr)
-        return 1
-    if args.template_spacecraft is not None:
-        template = next((sc for sc in scenario.spacecraft if sc.name == args.template_spacecraft), None)
-        if template is None:
-            print(f"ERROR: no spacecraft named {args.template_spacecraft!r} in {args.scenario} -- "
-                  f"this scenario has: {[sc.name for sc in scenario.spacecraft]}", file=sys.stderr)
-            return 1
-    else:
-        template = chief
-
-    # engine.formation itself has no Basilisk import at module level (see
-    # its own docstring) -- the real Basilisk import is lazy, INSIDE
-    # generate_phasing_follower() below, so the ImportError this needs to
-    # catch can only happen around that call, not this one.
-    from .engine.constellation import simulated_j2
-    from .engine.formation import PhasingFormationRequest, generate_phasing_follower
-
-    request = PhasingFormationRequest(
-        chief_name=chief.name, follower_name=args.follower_name,
-        radial_km=args.radial_km, along_track_km=args.along_track_km, cross_track_km=args.cross_track_km,
-        reconfiguration_interval_days=args.reconfiguration_interval_days,
-        tolerance_fraction=args.tolerance_fraction, restore_tolerance_fraction=args.restore_tolerance_fraction,
-        correction_window_days=args.correction_window_days, max_drift_days=args.max_drift_days,
-        max_delta_semi_major_axis_km=args.max_delta_semi_major_axis_km,
-        station_keeping_target_altitude_km=args.station_keeping_target_altitude_km,
-        station_keeping_deadband_km=args.station_keeping_deadband_km,
-        thrust_n=args.thrust_n, isp_s=args.isp_s, propellant_kg=args.propellant_kg,
-        eclipse_sunlit_threshold=args.eclipse_sunlit_threshold,
-        min_on_time_s=args.min_on_time_s,
-        eccentricity_neutral_burns=args.eccentricity_neutral_burns,
-        control_law=args.control_law,
-    )
-    try:
-        follower = generate_phasing_follower(
-            request, chief, template, scenario.gravity.central_body,
-            j2=simulated_j2(scenario.gravity.central_body, scenario.gravity.central_body_degree))
-    except ImportError as exc:
-        print(f"ERROR: Basilisk is not installed/built ({exc}) -- generating a phasing formation needs a real "
-              f"Basilisk build (it computes the follower's orbit via a real Hill-frame state-vector transform) "
-              f"-- see SpaceMissionStudio/README.md", file=sys.stderr)
-        return 2
-    except ScenarioValidationError as exc:
-        print(f"INVALID: {exc}", file=sys.stderr)
-        return 1
-
-    if follower.name in {sc.name for sc in scenario.spacecraft}:
-        print(f"ERROR: a spacecraft named {follower.name!r} already exists in {args.scenario}", file=sys.stderr)
-        return 1
-    scenario.spacecraft = scenario.spacecraft + [follower]
-    try:
-        if not _save(scenario, args.out, "generate-phasing-formation", source=args.scenario):
-            return 1
-    except ScenarioValidationError as exc:
-        print(f"INVALID: {exc}", file=sys.stderr)
-        return 1
-
-    print(f"Generated follower {follower.name!r} (target along-track separation "
-          f"{follower.phasing_keeping.target_separation_km[0]:.3f} km from chief {chief.name!r}), wrote "
-          f"{len(scenario.spacecraft)}-spacecraft scenario to {args.out}")
-    return 0
-
-
-def _numbers(text: str, counts, what: str):
-    try:
-        values = [float(x) for x in text.split(",")]
-    except ValueError:
-        raise ValueError(f"{what} must be comma-separated numbers, got {text!r}") from None
-    if len(values) not in counts:
-        raise ValueError(f"{what} takes {' or '.join(str(c) for c in counts)} numbers, got {len(values)}")
-    if not all(math.isfinite(x) for x in values):
-        raise ValueError(f"{what} must be finite numbers, got {text!r}")
-    return values
-
-
-def cmd_generate_roe_formation(args: argparse.Namespace) -> int:
-    try:
-        scenario = load_scenario(args.scenario)
-    except ScenarioValidationError as exc:
-        print(f"INVALID: {exc}", file=sys.stderr)
-        return 1
-    names = [sc.name for sc in scenario.spacecraft]
-    chief = next((sc for sc in scenario.spacecraft if sc.name == args.chief), None)
-    template = next((sc for sc in scenario.spacecraft if sc.name == (args.template_spacecraft or args.chief)), None)
-    if chief is None or template is None:
-        missing = args.chief if chief is None else args.template_spacecraft
-        print(f"ERROR: no spacecraft named {missing!r} in {args.scenario} -- this scenario has: {names}",
-              file=sys.stderr)
-        return 1
-    if args.follower_name in names:
-        print(f"ERROR: a spacecraft named {args.follower_name!r} already exists in {args.scenario}", file=sys.stderr)
-        return 1
-    from .engine.roe import min_radial_normal_separation, safe_formation  # numpy only
-    try:
-        if args.roe is not None:
-            roe_m = _numbers(args.roe, (6,), "--roe")
-        else:
-            along, radial, cross, *phase = _numbers(args.safe, (3, 4), "--safe")
-            if radial < 0.0 or cross < 0.0:
-                raise ValueError(f"--safe: the radial and cross-track sizes are half-sizes of the ellipse and "
-                                 f"cannot be negative, got {radial:g} and {cross:g} m (the phase sets the direction)")
-            roe_m = [round(float(x), 9) + 0.0  # cos(90 deg) as 0, not 6e-17; + 0.0 drops -0.0
-                     for x in safe_formation(along, radial, cross, phase[0] if phase else 90.0, 1.0)]
-    except ValueError as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        return 1
-    try:
-        from .engine.roe_formation import generate_roe_follower
-    except ImportError as exc:
-        print(f"ERROR: Basilisk is not installed/built ({exc}) -- placing an ROE follower needs its mean/osculating "
-              f"element mapping -- see SpaceMissionStudio/README.md", file=sys.stderr)
-        return 2
-    try:
-        follower = generate_roe_follower(chief, template, args.follower_name, roe_m, args.control_law)
-        scenario.spacecraft = scenario.spacecraft + [follower]
-        if not _save(scenario, args.out, "generate-roe-formation", source=args.scenario):
-            return 1
-    except ScenarioValidationError as exc:
-        print(f"INVALID: {exc}", file=sys.stderr)
-        return 1
-    margin = min_radial_normal_separation(roe_m, 1.0)  # [m] the ROE are in metres
-    print(f"Generated follower {follower.name!r} at ROE {', '.join(f'{x:g}' for x in roe_m)} m from chief "
-          f"{chief.name!r} ({args.control_law} law; closest radial/cross-track approach {margin:.1f} m), wrote "
-          f"{len(scenario.spacecraft)}-spacecraft scenario to {args.out}")
-    return 0
-
-
 def cmd_gui(args: argparse.Namespace) -> int:
     try:
         from .gui.app import main as gui_main
@@ -2912,13 +1163,8 @@ class _VersionAction(argparse.Action):
         parser.exit()
 
 
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="spacemissionstudio", description=_HELP_DESCRIPTION,
-                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("-V", "--version", action=_VersionAction,
-                        help="show the SpaceMissionStudio, Basilisk and Python versions and exit")
-    subparsers = parser.add_subparsers(dest="command", required=True)
-
+def _add_run_commands(subparsers) -> None:
+    """``validate``, ``run``, ``pipeline``, ``runs``, ``compare``, ``assumptions``, ``reproduce``."""
     p_validate = subparsers.add_parser("validate", help="validate a scenario file (no Basilisk needed)")
     p_validate.add_argument("scenario", type=Path)
     p_validate.add_argument("--explain", action="store_true",
@@ -2996,6 +1242,9 @@ def build_parser() -> argparse.ArgumentParser:
                                   "bundles you trust and have read)")
     p_reproduce.set_defaults(func=cmd_reproduce)
 
+
+def _add_monte_carlo_command(subparsers) -> None:
+    """``monte-carlo``."""
     p_mc = subparsers.add_parser(
         "monte-carlo", help="run a Monte Carlo batch and archive retained results",
         description="Run a Monte Carlo batch, archive its retained results and print each outcome's range over "
@@ -3044,6 +1293,9 @@ def build_parser() -> argparse.ArgumentParser:
                            "provenance)")
     p_mc.set_defaults(func=cmd_monte_carlo)
 
+
+def _add_lifetime_command(subparsers) -> None:
+    """``lifetime``."""
     p_life = subparsers.add_parser("lifetime", help="estimate when a spacecraft re-enters (orbit-averaged drag)")
     p_life.add_argument("scenario", type=Path)
     p_life.add_argument("--spacecraft", help="spacecraft name (default: the first)")
@@ -3066,6 +1318,9 @@ def build_parser() -> argparse.ArgumentParser:
                              "units and sources; each warning is followed by its rule")
     p_life.set_defaults(func=cmd_lifetime)
 
+
+def _add_design_commands(subparsers) -> None:
+    """``model``, ``check-design``, ``budgets``, ``model-analyses``, ``thermal``."""
     p_model = subparsers.add_parser("model", help="report a spacecraft's 3D model: mass properties and facets")
     p_model.add_argument("scenario", type=Path)
     p_model.add_argument("--spacecraft", help="spacecraft name (default: every one with a model)")
@@ -3139,6 +1394,9 @@ def build_parser() -> argparse.ArgumentParser:
                            "Carlo view opens it)")
     p_thermal.set_defaults(func=cmd_thermal)
 
+
+def _add_plan_command(subparsers) -> None:
+    """``plan`` and its actions."""
     p_plan = subparsers.add_parser("plan", help="mission operations planning: opportunities, a plan, the plan flown "
                                    "and verified, operations products")
     plan_actions = p_plan.add_subparsers(dest="action", required=True)
@@ -3196,6 +1454,9 @@ def build_parser() -> argparse.ArgumentParser:
                          help="write the operations products (and the verification) to DIR")
         sub.set_defaults(func=cmd_plan)
 
+
+def _add_analysis_commands(subparsers) -> None:
+    """``reentry``, ``budget``, ``link-budget``."""
     p_reentry = subparsers.add_parser("reentry", help="a preliminary re-entry casualty estimate from the 3D model "
                                       "(DAS-like, simplified)")
     p_reentry.add_argument("scenario", type=Path)
@@ -3245,6 +1506,10 @@ def build_parser() -> argparse.ArgumentParser:
                         help="also write the budget as JSON: inputs, figures, traces, the provenance")
     p_link.set_defaults(func=cmd_link_budget)
 
+
+def _add_data_commands(subparsers) -> None:
+    """The data and set-up commands: ``network``, ``kernels-status``, ``earth-orientation``,
+    ``plugins``, ``history``, ``project``, ``small-bodies``, ``gaseous-attenuation``."""
     p_network = subparsers.add_parser("network", help="the network policy: offline or online, what each download "
                                                        "may contact, the log; --offline on|off")
     p_network.add_argument("--offline", choices=("on", "off"), default=None,
@@ -3307,6 +1572,9 @@ def build_parser() -> argparse.ArgumentParser:
                               help="install Part 1 (R11010000020001TXTM.txt, the ITU's file) from disk")
     p_gases.set_defaults(func=cmd_gaseous_attenuation)
 
+
+def _add_exchange_commands(subparsers) -> None:
+    """The exchange commands: CCSDS messages, IDM-CIC models, the flight-software export, SIL."""
     p_ccsds = subparsers.add_parser("ccsds-validate", help="check CCSDS OPM/OMM/OEM (KVN) files (no Basilisk needed)")
     p_ccsds.add_argument("files", nargs="+", type=Path)
     p_ccsds.set_defaults(func=cmd_ccsds_validate)
@@ -3412,6 +1680,9 @@ def build_parser() -> argparse.ArgumentParser:
                        help="exit with status 5 if any residual is larger, or an output was never written")
     p_sil.set_defaults(func=cmd_sil)
 
+
+def _add_space_weather_commands(subparsers) -> None:
+    """``spaceweather-resolve``, ``spaceweather-download``."""
     p_sw = subparsers.add_parser("spaceweather-resolve",
                                   help="resolve space weather for a scenario without running it (no Basilisk needed)")
     p_sw.add_argument("scenario", type=Path)
@@ -3424,6 +1695,9 @@ def build_parser() -> argparse.ArgumentParser:
                        help="the CelesTrak file (default: SW-All)")
     p_swd.set_defaults(func=cmd_spaceweather_download)
 
+
+def _add_generator_commands(subparsers) -> None:
+    """The scenario generators."""
     p_const = subparsers.add_parser(
         "generate-constellation",
         help="generate a Walker-pattern constellation from a template scenario (no Basilisk needed)",
@@ -3525,11 +1799,33 @@ def build_parser() -> argparse.ArgumentParser:
                             "meanOEFeedback)")
     p_roe.set_defaults(func=cmd_generate_roe_formation)
 
+
+def _add_gui_command(subparsers) -> None:
+    """``gui``."""
     p_gui = subparsers.add_parser("gui", help="launch the PySide6 GUI shell")
     p_gui.add_argument("scenario", nargs="?", default=None,
                        help="a scenario file to open (what a file manager's Open with passes)")
     p_gui.set_defaults(func=cmd_gui)
 
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="spacemissionstudio", description=_HELP_DESCRIPTION,
+                                      formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("-V", "--version", action=_VersionAction,
+                        help="show the SpaceMissionStudio, Basilisk and Python versions and exit")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    _add_run_commands(subparsers)
+    _add_monte_carlo_command(subparsers)
+    _add_lifetime_command(subparsers)
+    _add_design_commands(subparsers)
+    _add_plan_command(subparsers)
+    _add_analysis_commands(subparsers)
+    _add_data_commands(subparsers)
+    _add_exchange_commands(subparsers)
+    _add_space_weather_commands(subparsers)
+    _add_generator_commands(subparsers)
+    _add_gui_command(subparsers)
     return parser
 
 

@@ -12177,3 +12177,36 @@ hashed, run with the golden test's span and home).
   import that is no longer there); seven small cycles of two to four
   modules, each through a local import of a sibling. **Why:** pure moves first,
   as the audit asks; the test keeps it from growing back.
+- **SR-8. `schema/scenario.py` and `cli.py` split along their sections**
+  (CQ-08). Out of `schema/scenario.py` (4,901 lines, now about 3,540),
+  each re-exported from it so every import stays valid:
+  `schema/model.py` (the 3D model records), `schema/formations.py`
+  (phasing keeping, ROE formations, optical and landmark navigation),
+  `schema/records.py` (value marks, import and preset records) and
+  `schema/base.py` (SR-7). `scripts/build_field_help.py` and
+  `compliance/tools/build_icd_schema.py` read the new modules too; what
+  they write is unchanged. Out of `cli.py` (3,559 lines, now about
+  1,830): the package `spacemissionstudio/commands/` with one module per
+  command group (`monte_carlo`, `design`, `planning`, `analyses`,
+  `generators`) and `support` (the exit statuses and the helpers the
+  groups share). `cli.py` keeps `main`, the run, data and exchange
+  commands, and `build_parser`, which is now one `_add_*` function per
+  group, called in the old order: every command's `--help` text is the
+  same (hashed before and after). `spacemissionstudio.cli` stays a
+  module, so `python -m spacemissionstudio.cli` and the entry point are
+  unchanged. **Left:** the Monte Carlo records stay in `scenario.py`:
+  tests replace `DISPERSION_QUANTITIES` and its neighbours in that module,
+  and a move would make those replacements miss. `Scenario.validate` and
+  `SpacecraftConfig.validate` keep their length; splitting them is a
+  change of the validation order's code, not a move.
+- **SR-9. GUI tests reach the handler through its control, ratcheted**
+  (CQ-10). The 26 direct calls of a list's `_on_add` / `_on_remove` in
+  `tests/gui/` now click its Add or Remove button, so a button that is no
+  longer connected fails them (logged in `docs/ui/TEST_CHANGES.md`).
+  `tests/test_gui_tests_use_controls.py` counts the direct handler calls
+  left (160 of 186) and fails if the number goes up or down without the
+  count in it following. **Why:** the audit's fix is incremental ("when
+  a test is next touched"); the ratchet makes every later change to a
+  test move the same way. The run-worker handlers (`_on_run_finished`
+  and the like) are most of the rest: a test calls them with a result it
+  built, where emitting the worker's signal needs a worker.

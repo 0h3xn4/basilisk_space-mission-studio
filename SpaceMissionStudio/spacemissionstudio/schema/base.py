@@ -16,7 +16,7 @@
 #
 #
 
-r"""What every module of the scenario schema shares: the error a check
+"""What every module of the scenario schema shares: the error a check
 raises, the helpers that raise it, the name rules and the file's schema
 version. ``schema.scenario`` re-exports every name; the section modules
 (``budgets``, ``thermal``, ``operations``, ``model``, ``migrations``)

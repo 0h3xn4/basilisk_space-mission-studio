@@ -16,7 +16,7 @@
 #
 #
 
-r"""A spacecraft's 3D model in the scenario file (``spacecraft[i].model``):
+"""A spacecraft's 3D model in the scenario file (``spacecraft[i].model``):
 its parts and meshes, mass properties, mounted equipment, face
 properties, materials, mass budget, launcher envelope, observer sites
 and model analyses. The geometry itself is ``model3d``'s; these records
