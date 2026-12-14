@@ -85,16 +85,19 @@ from ..schema.epochs import parse_epoch_utc
 from .. import __version__ as _SPACEMISSIONSTUDIO_VERSION
 from .. import constants, dependencies, output_provenance, plugins
 from ..config import models as model_registry, registry
-from ..schema.scenario import (ALBEDO_MAPS, PLANETARY_EPHEMERIS_SPAN, SMALL_BODY_EPHEMERIS_SPAN, OrbitIC, Scenario,
-                               import_records, preset_records, value_mark_records)
+from ..schema.scenario import (ALBEDO_MAPS, PLANETARY_EPHEMERIS_SPAN, SMALL_BODY_EPHEMERIS_SPAN, Scenario,
+                               import_records, preset_records)
 from . import (atmosphere_tables, build_journal, data_handling, disturbance_recorder, earth_orientation, effective_config, environment_models, formation_control, frames, fsw,
                gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, kernels, landmark_navigation, lineage, link_budget, long_run,
                optical_navigation, orbit_maintenance, pipeline, pipeline_export, planet_rotation, polyhedron, roe_formation, seeds,
                shadows, small_bodies, solar_arrays, solar_degradation, time_system, tle)
 from .findings import Finding
+from .initial_orbit import orbit_ic_to_rv as _orbit_ic_to_rv
 from .mean_elements import cl_mean_osc_map
+from .value_consequences import value_mark_records
 from .results import ResultSet, RunProvenance, TimeSeries, conservation_drift_warnings
 from .seeds import RNG_SEED_NOTE, assign_rng_seeds, link_seeds
+from .service_errors import SimulationCancelled, SimulationServiceError  # noqa: F401 -- re-exported
 
 # Maps schema.SimSettings.integrator -> the svIntegrator* class it selects.
 # Every entry here is a class this Basilisk checkout actually ships (see
@@ -179,15 +182,6 @@ _logger = logging.getLogger(__name__)
 # dynamics.reentry_near_check_s (300 s) once a perigee is below dynamics.reentry_near_perigee_km (200 km).
 
 
-class SimulationServiceError(Exception):
-    """Raised on anything that prevents building or running the
-    simulation -- an unsupported configuration, a kernel fetch failure
-    (see :mod:`engine.kernels`), a malformed orbit IC, etc. Always carries
-    a specific, actionable message; this service never silently skips a
-    requested feature.
-    """
-
-
 def raise_clear_execution_error(exc: Exception) -> None:
     """Re-raises a ``RuntimeError`` out of ``scSim.ExecuteSimulation()`` as
     a :class:`SimulationServiceError` with an actual explanation, instead
@@ -241,22 +235,6 @@ def raise_clear_execution_error(exc: Exception) -> None:
         f"trying to shrink its step size below tolerance, exhausting memory rather than raising a "
         f"clear error itself."
     ) from exc
-
-
-class SimulationCancelled(Exception):
-    """Raised by :meth:`SimulationService.run_live` when the
-    ``should_cancel`` callback it was given starts returning ``True``
-    mid-run (see ``gui.run_worker.RunWorker.request_cancel`` -- the "abort
-    a running simulation" GUI feature). Carries ``partial_result``, the
-    :class:`~spacemissionstudio.engine.results.ResultSet` extracted at the
-    point of cancellation, so the caller can keep/show whatever was
-    simulated before the user aborted instead of losing it -- an aborted
-    run is meant to end cleanly with partial data, not act like a crash.
-    """
-
-    def __init__(self, partial_result: ResultSet):
-        super().__init__("Simulation cancelled by the user")
-        self.partial_result = partial_result
 
 
 def _runs_model_analyses(sc_config) -> bool:
@@ -317,52 +295,6 @@ def _is_two_body_only(scenario: Scenario, sc_config) -> bool:
     if any(actuator.kind == "thruster" for actuator in sc_config.actuators):
         return False
     return True
-
-
-def _orbit_ic_to_rv(mu: float, orbit: OrbitIC, epoch_utc: str | None = None):
-    """(r_N, v_N) [m], [m/s] from a schema.OrbitIC, for any of its three
-    forms. ``orbit.validate()`` is assumed to have already been called
-    (Scenario.validate() does this) -- this function trusts the fields for
-    ``orbit.type`` are populated.
-
-    A TLE is propagated by SGP4 to ``epoch_utc`` (the scenario epoch) and
-    rotated from TEME to EME2000 (:mod:`engine.tle`); without ``epoch_utc``
-    its state at the TLE's own epoch is returned (only for callers that use
-    the orbit's shape, not its timing).
-    """
-    if orbit.type == "classical_elements":
-        oe = orbitalMotion.ClassicElements()
-        oe.a = orbit.semi_major_axis_km * 1000.0
-        oe.e = orbit.eccentricity
-        oe.i = np.radians(orbit.inclination_deg)
-        oe.Omega = np.radians(orbit.raan_deg)
-        oe.omega = np.radians(orbit.arg_periapsis_deg)
-        if orbit.anomaly_type == "mean":
-            # elem2rv only accepts true anomaly -- solve Kepler's equation
-            # (mean -> eccentric, via orbitalMotion's own Newton iteration)
-            # then map eccentric -> true, both directly from orbitalMotion
-            # rather than reimplementing either conversion here.
-            eccentric_anomaly = orbitalMotion.M2E(np.radians(orbit.mean_anomaly_deg), orbit.eccentricity)
-            oe.f = orbitalMotion.E2f(eccentric_anomaly, orbit.eccentricity)
-        else:
-            oe.f = np.radians(orbit.true_anomaly_deg)
-        return orbitalMotion.elem2rv(mu, oe)
-
-    if orbit.type == "cartesian":
-        r_N = np.array(orbit.position_km, dtype=float) * 1000.0
-        v_N = np.array(orbit.velocity_km_s, dtype=float) * 1000.0
-        return r_N, v_N
-
-    if orbit.type == "tle":
-        try:
-            if epoch_utc is None:
-                epoch_utc = tle.tle_epoch_utc(tle.parse(orbit.tle_line1, orbit.tle_line2)).isoformat()
-            state = tle.state_at(orbit.tle_line1, orbit.tle_line2, epoch_utc)
-        except tle.TLEError as exc:
-            raise SimulationServiceError(str(exc)) from exc
-        return state.r_m, state.v_m_s
-
-    raise SimulationServiceError(f"unknown orbit IC type {orbit.type!r}")  # unreachable if orbit.validate() passed
 
 
 # The scenario blocks whose propellant engine.solar_arrays.hub_mass_offset_kg adds to hub.mHub.

@@ -56,7 +56,7 @@ _MAX_CONDUCTANCE_W_K = 1.0e6  # [W/K]
 
 
 def _fail(message: str) -> None:
-    from .scenario import ScenarioValidationError
+    from .base import ScenarioValidationError
 
     raise ScenarioValidationError(message)
 
@@ -534,7 +534,7 @@ class ThermalContext(NamedTuple):
 def shape_face_names(part) -> tuple | None:
     """The face names and face groups of a model part (``model3d.shapes``),
     or None for an imported mesh."""
-    from .scenario import MODEL_SHAPE_FACES
+    from .model import MODEL_SHAPE_FACES
 
     shape = part.shape
     groups = tuple(MODEL_SHAPE_FACES.get(shape, ()))

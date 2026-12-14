@@ -273,7 +273,7 @@ def _operational_sma_m(spacecraft) -> float:
     orbit = spacecraft.orbit
     if orbit.type == "classical_elements":
         return orbit.semi_major_axis_km * 1e3
-    from .service import _orbit_ic_to_rv
+    from .initial_orbit import orbit_ic_to_rv as _orbit_ic_to_rv
 
     r_m, v_m_s = _orbit_ic_to_rv(MU_EARTH_M3_S2, orbit)
     r = math.sqrt(sum(x * x for x in r_m))
@@ -290,7 +290,7 @@ def uncontrolled_reentry_delta_v(scenario, spacecraft, eol_utc, mass_kg: float, 
     the space-weather files read (:func:`.lifetime.space_weather_files`);
     a replacement solver may return the first four only."""
     from . import lifetime as lt
-    from .service import _orbit_ic_to_rv
+    from .initial_orbit import orbit_ic_to_rv as _orbit_ic_to_rv
 
     r_m, v_m_s = _orbit_ic_to_rv(lt.MU_EARTH_M3_S2, spacecraft.orbit)
     orbit = lt.mean_orbit_from_state(r_m, v_m_s)

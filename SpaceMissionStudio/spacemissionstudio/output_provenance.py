@@ -134,7 +134,8 @@ def scenario_record(scenario) -> dict:
     run (an OPM export, a budget, a lifetime, a Monte Carlo archive)."""
     from . import __version__, dependencies
 
-    from .schema.scenario import preset_records, value_mark_records
+    from .engine.value_consequences import value_mark_records
+    from .schema.scenario import preset_records
 
     record = {"spacemissionstudio_version": __version__, "basilisk_version": dependencies.basilisk_version(),
               "qualified_basilisk_version": dependencies.QUALIFIED_BASILISK_VERSION,

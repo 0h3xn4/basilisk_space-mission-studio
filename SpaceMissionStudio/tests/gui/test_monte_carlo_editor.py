@@ -227,7 +227,7 @@ def test_dispersion_list_add_edit_remove(qtbot, monkeypatch):
     changed_count = []
     widget.changed.connect(lambda: changed_count.append(1))
 
-    widget._on_add()
+    widget.add_button.click()
     assert len(widget.to_list()) == 1
     assert changed_count == [1]
 
@@ -242,7 +242,7 @@ def test_dispersion_list_add_edit_remove(qtbot, monkeypatch):
     assert widget.to_list()[0].quantity == "dry_mass_kg" and widget.to_list()[0].bounds == [1.0, 2.0]
 
     widget.list_widget.setCurrentRow(0)
-    widget._on_remove()
+    widget.remove_button.click()
 
 
 def test_dispersion_list_add_and_remove_show_a_toast(qtbot, monkeypatch):
@@ -264,14 +264,14 @@ def test_dispersion_list_add_and_remove_show_a_toast(qtbot, monkeypatch):
         return QDialog.DialogCode.Accepted
 
     monkeypatch.setattr(_DispersionEditorDialog, "exec", fake_exec)
-    widget._on_add()
+    widget.add_button.click()
 
     assert widget.list_widget.currentRow() == 0
     toasts = getattr(widget.window(), "_spacemissionstudio_active_toasts", [])
     assert any("dry_mass_kg" in t.text() and "Added" in t.text() for t in toasts)
 
     widget.list_widget.setCurrentRow(0)
-    widget._on_remove()
+    widget.remove_button.click()
 
     toasts = getattr(widget.window(), "_spacemissionstudio_active_toasts", [])
     assert any("Removed" in t.text() for t in toasts)
@@ -298,7 +298,7 @@ def test_a_new_dispersion_starts_at_the_spacecrafts_own_value_with_no_spread(qtb
     widget = DispersionListWidget()
     qtbot.addWidget(widget)
     widget.set_spacecraft_names(["sat-1"], {"sat-1": {"dry_mass_kg": 150.0, "drag_coeff": 2.2, "srp_coeff": 1.3}})
-    widget._on_add()
+    widget.add_button.click()
     item = widget.to_list()[0]
     assert item.quantity == "dry_mass_kg"
     if item.kind == "uniform":
@@ -356,7 +356,7 @@ def test_a_new_requirement_has_no_limit_or_confidence_until_given(qtbot):
     widget = RequirementListWidget()
     qtbot.addWidget(widget)
     widget.set_spacecraft_names(["sat-1", "sat-2"])
-    widget._on_add()
+    widget.add_button.click()
     item = widget.to_list()[0]
     assert (item.name, item.spacecraft, item.outcome) == ("R-1", "sat-1", "lowest_altitude")
     assert item.at_least is None and item.at_most is None and item.confidence is None
@@ -390,7 +390,7 @@ def test_an_incomplete_requirement_is_a_problem_of_the_scenario_not_of_the_form(
     widget = MonteCarloGroupWidget()
     qtbot.addWidget(widget)
     widget.set_spacecraft_names(["sat-1"])
-    widget.requirement_list._on_add()
+    widget.requirement_list.add_button.click()
     config = widget.to_dataclass()
     assert config.requirements[0].confidence is None
     scenario = Scenario(name="s", epoch_utc="2030-01-01T00:00:00", gravity=GravityConfig(central_body="earth"),
@@ -686,7 +686,7 @@ def test_a_custom_outcome_is_added_edited_and_removed_through_its_form(qtbot):
     widget = OutcomeListWidget()
     qtbot.addWidget(widget)
     widget.set_spacecraft_names(["sat-1", "sat-2"])
-    widget._on_add()
+    widget.add_button.click()
     added = widget.to_list()
     assert [item.name for item in added] == ["outcome_1"]
     added[0].validate()
@@ -700,7 +700,7 @@ def test_a_custom_outcome_is_added_edited_and_removed_through_its_form(qtbot):
     assert dialog.to_dataclass() == MonteCarloOutcomeConfig("final_x", "sat-2", "attitude_sigma_BN", "minimum")
 
     widget.list_widget.setCurrentRow(0)
-    widget._on_remove()
+    widget.remove_button.click()
     assert widget.to_list() == []
 
 

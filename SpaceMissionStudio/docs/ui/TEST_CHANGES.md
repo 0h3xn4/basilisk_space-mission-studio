@@ -3751,3 +3751,36 @@ that named "Reports ›" now name "Exports ›" (about 20 files, text only).
 | `gui/test_field_editability.py` case `budgets_add` | proves "Add budgets" on template 23 | on template 22 | UX-18: template 23 now has budgets, so it cannot show adding them |
 | `test_budgets_schema.py::test_a_scenario_without_budgets_saves_as_before` | only template 38 has a budgets section | templates 38 and 23 | UX-18 |
 | `test_budgets_mass_and_findings.py::test_no_template_gives_a_budget_finding_or_an_equipment_list_line` | no template has an "equipment list" mass line | none but template 23, whose equipment list is its budget and adds up to its dry mass (150 kg); the no-finding check is the same for all | UX-18 |
+
+## Structure refactors (audit 2026-12 CQ-08, fix thread F13, 2026-12-14)
+
+`MainWindow`'s methods moved, unchanged, into five mixins (`gui/main_window_layout.py`, `main_window_exports.py`, `main_window_document.py`, `main_window_run_views.py`, `main_window_run.py`) and its module constants and helpers into `gui/main_window_support.py`. A test that replaces a module name now replaces it in the module that uses it; what it checks is the same.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `gui/conftest.py::wide_screen`, `gui/test_panels.py` | patch `main_window._INSPECTOR_MIN_SCREEN_PX` | patch `main_window_layout._INSPECTOR_MIN_SCREEN_PX` | the Inspector check moved to the layout mixin |
+| `gui/test_main_window.py` (three log-hint tests) | patch `main_window.get_log_file_path` | patch `main_window_support.get_log_file_path` | `_with_log_file_hint` moved there |
+| `gui/test_run_state.py::blocking_worker` | patch `main_window.RunWorker` | patch `main_window_run.RunWorker` | `_launch_run` moved to the run mixin |
+| `gui/test_run_messages.py`, `gui/test_run_page.py`, `gui/test_monte_carlo_results_widget.py` | patch `main_window.show_toast` / `events_summary` | patch them in `main_window_run` | the run's end and refusals moved to the run mixin |
+| `test_history.py` | patch `main_window.report` | patch `main_window_document.report` | `_save_to` moved to the document mixin |
+| `gui/test_run_record.py` (pin and pruned-runs toasts) | patch `main_window.show_toast` | patch `main_window_run_views.show_toast` | Run › History's pin and prune handlers moved to the run-views mixin |
+
+### Through the control, not the handler (audit 2026-12 CQ-10, fix thread F13, 2026-12-14)
+
+A test that called a list's Add or Remove handler directly stayed green
+if the button was no longer connected. These tests now click the button
+(`add_button.click()`, `remove_button.click()`), which is connected to the
+same handler, so they also check that it is. What each test checks after
+the click is unchanged. `tests/test_gui_tests_use_controls.py` counts the
+direct handler calls left in `tests/gui/` (160) and fails if the number
+goes up.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `gui/test_sensor_actuator_editor.py` (3 tests) | `widget._on_add()`, `widget._on_remove()` | `widget.add_button.click()`, `widget.remove_button.click()` | reach the handler through its button (CQ-10) |
+| `gui/test_editing_flow.py` (5 tests) | `widget._on_add()`, `widget._on_remove()`, `devices._on_add()` | the same widgets' `add_button.click()`, `remove_button.click()` | as above |
+| `gui/test_labels.py::test_a_device_added_is_named_by_its_code_and_listed_by_its_label` | `widget._on_add()` | `widget.add_button.click()` | as above |
+| `gui/test_mission_sequence_editor.py` (2 tests) | `widget._on_remove()` | `widget.remove_button.click()` | as above |
+| `gui/test_monte_carlo_editor.py` (6 tests) | `widget._on_add()`, `widget._on_remove()`, `widget.requirement_list._on_add()` | the same widgets' `add_button.click()`, `remove_button.click()` | as above |
+| `gui/test_spacecraft_editor.py` (3 list tests) | `lw._on_add()`, `lw._on_remove()` | `lw.add_button.click()`, `lw.remove_button.click()` | as above |
+| `gui/test_ground_station_editor.py` (2 tests) | `lw._on_add()`, `lw._on_remove()` | `lw.add_button.click()`, `lw.remove_button.click()` | as above |

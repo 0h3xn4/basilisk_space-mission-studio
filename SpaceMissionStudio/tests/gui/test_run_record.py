@@ -262,7 +262,7 @@ def test_the_log_copies_what_it_shows(window, caplog):
 def test_run_history_pins_a_saved_run(window, qtbot, monkeypatch):
     """Run › History's Pin keeps the selected run whatever the limits: its
     Saved column says so and the button turns into Unpin."""
-    from spacemissionstudio.gui import main_window as module
+    from spacemissionstudio.gui import main_window_run_views as module
 
     toasts = []
     monkeypatch.setattr(module, "show_toast", lambda _w, text, kind="info", **_k: toasts.append((text, kind)))
@@ -288,7 +288,7 @@ def test_pruned_runs_are_named_in_a_toast_and_the_log(window, monkeypatch, caplo
     oldest and how many more, the Log names each one."""
     import logging
 
-    from spacemissionstudio.gui import main_window as module
+    from spacemissionstudio.gui import main_window_run_views as module
 
     toasts = []
     monkeypatch.setattr(module, "show_toast", lambda _w, text, kind="info", **_k: toasts.append((text, kind)))

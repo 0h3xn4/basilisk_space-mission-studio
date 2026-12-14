@@ -35,6 +35,13 @@ fixes bugs.
 
 ### Changed
 
+- **For developers: the main window, the scenario schema and the command
+  line are split into smaller modules** (audit 2026-12 CQ-04, CQ-08,
+  CQ-10). `gui/main_window_*.py`, `schema/base.py`, `model.py`,
+  `formations.py`, `records.py`, `schema/findings.py` and the package
+  `spacemissionstudio/commands/`; every name is still importable from its
+  old module. A test now fails on a new import cycle, and GUI tests click
+  a list's Add and Remove buttons. The app and every result are unchanged.
 - **A reproduction bundle from the app holds every file of a command-line
   run folder** (audit 2026-12 CQ-05). Results › Export › Reproduction
   bundle now also writes `pipeline.json` and, for a Mission Sequence run

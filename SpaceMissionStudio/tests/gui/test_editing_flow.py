@@ -262,7 +262,7 @@ def test_a_devices_new_kind_has_its_fields_followed(qtbot):
 
     widget = SensorActuatorListWidget(ActuatorConfig, SUPPORTED_ACTUATOR_KINDS)
     qtbot.addWidget(widget)
-    widget._on_add()
+    widget.add_button.click()
     form = widget.inline.form
     form.kind_combo.setCurrentIndex(form.kind_combo.findData("reaction_wheel"))
     qtbot.waitUntil(lambda: not widget.inline.pending, timeout=5000)
@@ -285,7 +285,7 @@ def test_remove_and_reload_drop_an_edit_not_applied(qtbot):
     widget.from_list([SensorConfig(kind="imu", name="a", params={}), SensorConfig(kind="imu", name="b", params={})])
     widget.list_widget.setCurrentRow(0)
     widget.inline.form.name_edit.setText("a-renamed")
-    widget._on_remove()
+    widget.remove_button.click()
     assert [item.name for item in widget.to_list()] == ["b"]
 
     widget.list_widget.setCurrentRow(0)
@@ -302,7 +302,7 @@ def test_a_dispersion_needs_a_spacecraft_to_be_added(qtbot, monkeypatch, reporte
     _no_dialog(monkeypatch)
     widget = DispersionListWidget()
     qtbot.addWidget(widget)
-    widget._on_add()
+    widget.add_button.click()
     assert widget.to_list() == []
     assert reported and reported[0][1] == "warning" and "no spacecraft" in reported[0][0]
 
@@ -318,7 +318,7 @@ def test_a_device_edited_in_a_spacecraft_page_reaches_the_scenario(window, qtbot
     node = editor._spacecraft_nodes[0]
     devices = node.form.sensor_list
     before = len(editor.to_scenario().spacecraft[0].sensors)
-    devices._on_add()
+    devices.add_button.click()
     devices.inline.form.name_edit.setText("st-inline")
     devices.inline.flush()
     qtbot.waitUntil(lambda: any(s.name == "st-inline" for s in editor.to_scenario().spacecraft[0].sensors),
@@ -364,7 +364,7 @@ def test_the_inline_device_form_shows_its_card_only_for_a_picked_device(qtbot):
     widget = SensorActuatorListWidget(SensorConfig, SUPPORTED_SENSOR_KINDS)
     qtbot.addWidget(widget)
     widget.show()
-    widget._on_add()  # a star tracker, which the catalog has
+    widget.add_button.click()  # a star tracker, which the catalog has
     qtbot.waitUntil(lambda: not widget.inline.form.findChildren(QScrollArea), timeout=5000)  # the old ones deleted
     form = widget.inline.form
     assert form.catalog_combo.count() > 1 and form.catalog_combo.currentIndex() == 0

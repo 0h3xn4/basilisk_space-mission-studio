@@ -74,12 +74,16 @@ from .idm import frames
 from .schema.scenario import (SUPPORTED_ACTUATOR_KINDS, SUPPORTED_SENSOR_KINDS, ActuatorConfig, MountConfig,
                               MountedEquipmentConfig,
                               SensorConfig)
+# What an import record of devices is compared with: in the schema, which
+# checks the records (audit CQ-04); re-exported here.
+from .schema.scenario import (IMPORTED_EQUIPMENT_KINDS, device_import_values, device_values,  # noqa: F401
+                              equipment_values)
 
 #: The kinds :func:`build_devices` adds to the spacecraft.
 ADDABLE_KINDS = ("star_tracker", "imu", "coarse_sun_sensor", "magnetometer", "reaction_wheel",
                  "magnetic_torque_rod", "thruster")
 #: The kinds added to the 3D model's equipment rather than to the sensors and actuators (decision IDM-32).
-EQUIPMENT_KINDS = ("thruster",)
+EQUIPMENT_KINDS = IMPORTED_EQUIPMENT_KINDS
 #: The kinds found and listed only (see the module docstring).
 LISTED_KINDS = ("solar_array", "battery")
 KIND_LABELS = {"star_tracker": "Star tracker", "imu": "Gyro / IMU", "coarse_sun_sensor": "Sun sensor",
@@ -514,23 +518,6 @@ def _model_equipment(finding: DeviceFinding, choice: str, axis: list, params: di
     return item, detail
 
 
-def equipment_values(item) -> dict:
-    """A thruster's 3D model equipment (``MountedEquipmentConfig``) by
-    path (``model.equipment[NAME].KEY``), as an import record of devices
-    keeps it."""
-    where = f"model.equipment[{item.name}]"
-    values = {f"{where}.kind": item.kind}
-    for key in ("position_m", "boresight"):
-        vector = getattr(item.mount, key)
-        if vector is not None:
-            values.update({f"{where}.mount.{key}[{i}]": float(v) for i, v in enumerate(vector)})
-    if item.mount.plume_half_angle_deg is not None:
-        values[f"{where}.mount.plume_half_angle_deg"] = float(item.mount.plume_half_angle_deg)
-    if item.thrust_n is not None:
-        values[f"{where}.thrust_n"] = float(item.thrust_n)
-    return values
-
-
 def axis_text(finding: DeviceFinding, choice: str) -> str:
     """Where the axis ``choice`` of ``finding`` comes from, in words."""
     if choice == MODEL_AXIS and finding.model_axis is not None:
@@ -619,46 +606,6 @@ def keep_fitting(config, result: DeviceResult) -> DeviceResult:
             kept.details[path] = result.details[path]
             kept.values.update({k: v for k, v in result.values.items() if k.startswith(f"{path}.")})
     return kept
-
-
-def device_values(device, source: str) -> dict:
-    """``device``'s kind, its mount and its numeric and text parameters, by
-    path (``sensors[NAME].params.KEY``, a vector's components as
-    ``KEY[i]``), as an import record keeps them."""
-    where = f"{source}[{device.name}]"
-    values = {f"{where}.kind": device.kind}
-    for key, value in sorted(device.params.items()):
-        if isinstance(value, bool):
-            values[f"{where}.params.{key}"] = "true" if value else "false"
-        elif isinstance(value, (int, float)):
-            values[f"{where}.params.{key}"] = float(value)
-        elif isinstance(value, str):
-            values[f"{where}.params.{key}"] = value
-        elif isinstance(value, (list, tuple)) and all(isinstance(v, (int, float)) and not isinstance(v, bool)
-                                                      for v in value):
-            values.update({f"{where}.params.{key}[{i}]": float(v) for i, v in enumerate(value)})
-    mount = getattr(device, "mount", None)
-    if mount is not None:
-        for key in ("position_m", "boresight"):
-            vector = getattr(mount, key)
-            if vector is not None:
-                values.update({f"{where}.mount.{key}[{i}]": float(v) for i, v in enumerate(vector)})
-    return values
-
-
-def device_import_values(config) -> dict:
-    """Every device of spacecraft ``config`` by :func:`device_values`, and
-    its model's thrusters by :func:`equipment_values`: what an import
-    record of its devices is compared with."""
-    values = {}
-    for source in ("sensors", "actuators"):
-        for device in getattr(config, source, None) or []:
-            values.update(device_values(device, source))
-    model = getattr(config, "model", None)
-    for item in getattr(model, "equipment", None) or []:
-        if item.kind in EQUIPMENT_KINDS and not item.source_id:  # those of the model import have a source
-            values.update(equipment_values(item))
-    return values
 
 
 def unset_devices(scenario) -> list[tuple[str, str, str]]:

@@ -64,11 +64,12 @@ from ..config import registry
 from ..schema.command import runs_sequence
 from ..schema.epochs import parse_epoch_utc
 from ..schema.scenario import (SMALL_BODY_CENTRAL_BODIES, OrbitIC, Scenario, SimSettings, SpaceWeatherConfig,
-                               import_records, preset_records, value_mark_records)
+                               import_records, preset_records)
 from . import time_system
 from .findings import Finding
 from .results import ResultSet, TimeSeries
 from .seeds import derived_seed
+from .value_consequences import value_mark_records
 
 SEGMENT_DAYS = 90.0  # [day] safely under Basilisk's ~104.25-day nanoToSec() limit
 _RAD_S_TO_RPM = 30.0 / math.pi

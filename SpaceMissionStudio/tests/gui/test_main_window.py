@@ -882,10 +882,10 @@ def test_run_failed_dialog_mentions_the_log_file_when_configured(window, monkeyp
     """
     from pathlib import Path
 
-    from spacemissionstudio.gui import main_window
 
     fake_log_path = Path("/tmp/fake/spacemissionstudio_20300101T000000Z.log")
-    monkeypatch.setattr(main_window, "get_log_file_path", lambda: fake_log_path)
+    from spacemissionstudio.gui import main_window_support  # the code moved there (audit 2026-12 CQ-08)
+    monkeypatch.setattr(main_window_support, "get_log_file_path", lambda: fake_log_path)
 
     window._on_run_failed("boom")
 
@@ -898,9 +898,8 @@ def test_run_failed_dialog_mentions_the_log_file_when_configured(window, monkeyp
 
 def test_run_failed_dialog_omits_the_log_hint_when_logging_was_never_configured(window, monkeypatch):
     """Without a log file there is no path to name: the message is just the error."""
-    from spacemissionstudio.gui import main_window
-
-    monkeypatch.setattr(main_window, "get_log_file_path", lambda: None)
+    from spacemissionstudio.gui import main_window_support  # the code moved there (audit 2026-12 CQ-08)
+    monkeypatch.setattr(main_window_support, "get_log_file_path", lambda: None)
 
     window._on_run_failed("boom")
 
@@ -911,10 +910,10 @@ def test_monte_carlo_failed_dialog_mentions_the_log_file_when_configured(window,
     """A failed Monte Carlo batch names the log file, like a failed run."""
     from pathlib import Path
 
-    from spacemissionstudio.gui import main_window
 
     fake_log_path = Path("/tmp/fake/spacemissionstudio_20300101T000000Z.log")
-    monkeypatch.setattr(main_window, "get_log_file_path", lambda: fake_log_path)
+    from spacemissionstudio.gui import main_window_support  # the code moved there (audit 2026-12 CQ-08)
+    monkeypatch.setattr(main_window_support, "get_log_file_path", lambda: fake_log_path)
 
     window._on_monte_carlo_failed("boom")
 

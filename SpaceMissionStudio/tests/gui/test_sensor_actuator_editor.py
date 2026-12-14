@@ -91,7 +91,7 @@ def test_edit_and_remove(qtbot, monkeypatch):
     assert widget.to_list()[0].name == "renamed"
 
     widget.list_widget.setCurrentRow(0)
-    widget._on_remove()
+    widget.remove_button.click()
     assert widget.to_list() == []
 
 
@@ -105,7 +105,7 @@ def test_rejects_duplicate_name_on_add(qtbot, monkeypatch, reported):
     qtbot.addWidget(widget)
     widget.from_list([SensorConfig(kind="imu", name="dup", params={})])
 
-    widget._on_add()
+    widget.add_button.click()
     widget.inline.form.name_edit.setText("dup")
     widget.inline.flush()
     assert [item.name for item in widget.to_list()] == ["dup", "star_tracker-1"]  # the new one keeps its name
@@ -180,7 +180,7 @@ def test_add_via_dialog_shows_a_toast_and_selects_the_row(qtbot, monkeypatch):
 
     widget = SensorActuatorListWidget(SensorConfig, SUPPORTED_SENSOR_KINDS)
     qtbot.addWidget(widget)
-    widget._on_add()  # named before it is added (M4b): "star_tracker-1"
+    widget.add_button.click()  # named before it is added (M4b): "star_tracker-1"
 
     assert widget.list_widget.currentRow() == 0
     toasts = getattr(widget.window(), "_spacemissionstudio_active_toasts", [])
