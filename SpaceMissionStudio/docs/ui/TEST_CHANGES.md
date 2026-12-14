@@ -3763,6 +3763,7 @@ that named "Reports ›" now name "Exports ›" (about 20 files, text only).
 | `gui/test_run_state.py::blocking_worker` | patch `main_window.RunWorker` | patch `main_window_run.RunWorker` | `_launch_run` moved to the run mixin |
 | `gui/test_run_messages.py`, `gui/test_run_page.py`, `gui/test_monte_carlo_results_widget.py` | patch `main_window.show_toast` / `events_summary` | patch them in `main_window_run` | the run's end and refusals moved to the run mixin |
 | `test_history.py` | patch `main_window.report` | patch `main_window_document.report` | `_save_to` moved to the document mixin |
+| `gui/test_run_record.py` (pin and pruned-runs toasts) | patch `main_window.show_toast` | patch `main_window_run_views.show_toast` | Run › History's pin and prune handlers moved to the run-views mixin |
 
 ### Through the control, not the handler (audit 2026-12 CQ-10, fix thread F13, 2026-12-14)
 
