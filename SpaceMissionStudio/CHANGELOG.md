@@ -84,10 +84,10 @@ fixes bugs.
 ### Fixed
 
 - **Tests and records** (audit 2026-12, fix thread F12, decisions
-  F12-1 to F12-10). A test's child process that hangs now fails in
-  minutes instead of holding CI; three flaky tests (Monte Carlo cancel,
-  the Qt fatal-error probe, the build-journal child) are fixed at their
-  cause. Coding standard rules C-7 (complexity) and C-9 (test docstrings)
+  F12-1 to F12-11). A test's child process that hangs now fails in
+  minutes instead of holding CI; four flaky tests (Monte Carlo cancel,
+  the Qt fatal-error probe, the build-journal child, the dialog-growth
+  test) are fixed at their cause. Coding standard rules C-7 (complexity) and C-9 (test docstrings)
   are enforced by tests against lists that only shrink; mypy checks
   `schema/` and `engine/` against a baseline; every CLI subcommand has a
   smoke test; three templates have long golden cases (3, 14, 110 days);

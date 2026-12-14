@@ -11845,3 +11845,14 @@ changes; the golden files of the templates are unchanged.
   `show_view`, which takes widgets; it now selects them in the tree, as
   `capture_ui_screens.py` does (96 screenshots, exit 0). BLD-10:
   `compliance/performance.md` measured again on Python 3.14.
+- **F12-11. The dialog test applies the theme on AppStyle whatever ran
+  before.** `apply_theme` installs `AppStyle` (which grows a dialog to its
+  wrapped text) only while no style sheet is set, which holds at
+  application start. In the test process an earlier test can leave the
+  theme's sheet set and a teardown can set plain Fusion under it; the
+  dialog then never grew and `test_a_dialog_grows_to_fit_its_wrapped_text`
+  timed out (Windows crash-loop workflow, 2026-12-14). Reproduced; the
+  application itself is not affected, so the fix is in the test's
+  `themed` fixture: clear the sheet with `set_app_style_sheet` (K44-12),
+  then `apply_theme`. A new test sets up that state and failed before the
+  fix.
