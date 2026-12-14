@@ -197,7 +197,7 @@ def test_the_field_usage_map_is_what_its_script_writes(tmp_path):
 
     written = tmp_path / "field_usage.json"
     child = subprocess.run([sys.executable, str(_ROOT / "scripts" / "build_field_usage.py"), "--output", str(written)],
-                           capture_output=True, text=True, cwd=_ROOT)
+                           capture_output=True, text=True, cwd=_ROOT, timeout=600)
     assert child.returncode == 0, child.stderr[-3000:]
     assert written.read_text(encoding="utf-8") == fields.USAGE_FILE.read_text(encoding="utf-8"), (
         "run python scripts/build_field_usage.py")

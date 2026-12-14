@@ -60,7 +60,7 @@ def _export_and_build(scenario, spacecraft, folder: Path, edit=None) -> Path:
     build = folder / "build"
     for args in (["-S", str(folder / "export"), "-B", str(build), "-DCMAKE_BUILD_TYPE=Release"],
                  ["--build", str(build), "--config", "Release", "-j", "4"]):
-        done = subprocess.run(["cmake", *args], capture_output=True, text=True)  # noqa: S603,S607
+        done = subprocess.run(["cmake", *args], capture_output=True, text=True, timeout=1800)  # noqa: S603,S607
         assert done.returncode == 0, done.stdout + done.stderr
     return build
 
@@ -151,7 +151,7 @@ def test_an_error_in_a_module_reaches_the_simulation_and_stops_the_run(tmp_path)
     assert "BSK_ERROR: Error: mrpFeedback.guidInMsg wasn't connected" in failed.value.report.log_tail
     replay = subprocess.run([str(_program(build, "fsw_host")), "replay",  # noqa: S603
                              str(tmp_path / "export" / "tests" / "data" / "replay_inputs.trace"),
-                             str(tmp_path / "out.trace")], capture_output=True, text=True)
+                             str(tmp_path / "out.trace")], capture_output=True, text=True, timeout=600)
     assert replay.returncode == 70 and "guidInMsg wasn't connected" in replay.stderr
 
 
@@ -166,7 +166,7 @@ def test_fsw_host_replay_refuses_options_it_cannot_honour(built_07, tmp_path):
 
     def replay(*extra):
         return subprocess.run([str(host), "replay", str(inputs), str(out), *extra],  # noqa: S603
-                              capture_output=True, text=True)
+                              capture_output=True, text=True, timeout=600)
 
     for extra, reason in ((["--expect"], "--expect needs a value"),
                           (["--expect", str(expected), "--rtol", "abc"], "--rtol abc is not a number >= 0"),
@@ -177,7 +177,8 @@ def test_fsw_host_replay_refuses_options_it_cannot_honour(built_07, tmp_path):
     port_count = int.from_bytes(header[12:16], "little")
     empty = tmp_path / "empty.trace"
     empty.write_bytes(header[:16] + bytes(4) + header[20:20 + 20 * port_count])  # the same ports, no records
-    done = subprocess.run([str(host), "replay", str(empty), str(out)], capture_output=True, text=True)  # noqa: S603
+    done = subprocess.run([str(host), "replay", str(empty), str(out)], capture_output=True, text=True,  # noqa: S603
+                          timeout=600)
     assert done.returncode == 2 and "has no reset record" in done.stderr, done.stderr
     done = replay("--expect", str(expected), "--rtol", "1e-9")
     assert done.returncode == 0 and "all outputs match" in done.stdout, done.stdout + done.stderr
@@ -206,7 +207,7 @@ def test_the_c_harness_refuses_frames_that_break_the_contract(built_07):
     from spacemissionstudio.sil.transport import Listener
 
     program = _program(built_07, "fsw_host")
-    info = subprocess.run([str(program), "info"], capture_output=True, text=True)  # noqa: S603
+    info = subprocess.run([str(program), "info"], capture_output=True, text=True, timeout=600)  # noqa: S603
     assert "inputs (2)" in info.stdout
     for frame, reason in ((c.encode_frame(c.Frame(c.FrameType.STEP, 1, 0, b"")), "STEP before RESET"),
                           (None, "version 2")):

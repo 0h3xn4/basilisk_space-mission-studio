@@ -1279,6 +1279,10 @@ def _coverage_child() -> None:
     import tempfile
 
     spec = json.loads(sys.stdin.read())
+    if spec.get("hang_s"):  # only the test of the time limit: a child that hangs
+        import time
+
+        time.sleep(spec["hang_s"])
     skip = {tuple(entry) for entry in spec["skip"]}
     where = os.open(spec["where"], os.O_WRONLY | getattr(os, "O_BINARY", 0))  # Windows: no "\r\n"
     # The JSON lines get their own copy of the output; the output itself
@@ -1358,12 +1362,30 @@ def _crashed(returncode: int, platform: str) -> bool:
     return returncode < 0
 
 
-def _in_child(mode: str, spec: dict, tmp_path, skip: list) -> list:
+_CHILD_TIMEOUT_S = 300.0
+"""How long one coverage child may run, in seconds. A child takes about
+10 s on a developer machine; a child that hung on a Windows runner held
+its test (and the shard) for 75 minutes. With this limit a hang fails the
+test within minutes and names the value the child read last."""
+
+
+def _text(output) -> str:
+    """The text of a child's captured output: ``subprocess.TimeoutExpired``
+    gives bytes (or None) even when the call asked for text."""
+    if output is None:
+        return ""
+    return output.decode("utf-8", "replace") if isinstance(output, bytes) else output
+
+
+def _in_child(mode: str, spec: dict, tmp_path, skip: list, timeout_s: float = _CHILD_TIMEOUT_S) -> list:
     """The JSON lines of a child (see :func:`_coverage_child`); after a
     crash, the child starts again without the path it read last, which
     then reads as ``_UNSET`` (``skip`` keeps these ``[class, path]``
     pairs). The spec lists ``classes`` or ``templates``; each line names
-    the one it is for (its first two items or its ``template``)."""
+    the one it is for (its first two items or its ``template``). A child
+    that runs longer than ``timeout_s`` is stopped and the test fails with
+    the place where the child was and its stacks (faulthandler writes them
+    to the child's stderr shortly before the limit)."""
     import subprocess
     import sys
 
@@ -1371,13 +1393,21 @@ def _in_child(mode: str, spec: dict, tmp_path, skip: list) -> list:
     key_of = (lambda line: tuple(line[:2])) if mode == "fresh" else (lambda line: line["template"])
     todo = list(spec[mode if mode == "templates" else "classes"])
     done: list = []
-    code = (f"import sys; sys.path.insert(0, {str(Path(__file__).parent)!r}); "
+    code = (f"import faulthandler; faulthandler.dump_traceback_later({max(timeout_s - 15.0, timeout_s / 2)!r}); "
+            f"import sys; sys.path.insert(0, {str(Path(__file__).parent)!r}); "
             "import test_build_journal; test_build_journal._coverage_child()")
     for _ in range(200):
         where.write_bytes(b" " * 2048)
-        child = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=_TOOL,
-                               input=json.dumps({**spec, "mode": mode, "skip": skip, "where": str(where),
-                                                 mode if mode == "templates" else "classes": todo}))
+        try:
+            child = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=_TOOL,
+                                   input=json.dumps({**spec, "mode": mode, "skip": skip, "where": str(where),
+                                                     mode if mode == "templates" else "classes": todo}),
+                                   timeout=timeout_s)
+        except subprocess.TimeoutExpired as hung:
+            location = where.read_bytes().decode().split("\n")[:2]
+            raise AssertionError(f"the coverage child ({mode}) ran longer than {timeout_s:g} s and was stopped; "
+                                 f"it last read {' '.join(location).strip() or 'nothing'}:\n"
+                                 f"{_text(hung.stderr)[-6000:]}") from None
         # Only the marked lines: Basilisk's SWIG wrappers can write their own
         # lines ("swig/python detected a memory leak ...") to the same stream.
         lines = [json.loads(line[len(_LINE_MARK):]) for line in child.stdout.splitlines()
@@ -1517,6 +1547,19 @@ def _coverage_report(rows: list[dict]) -> str:
         lines.append(f"{row['template']:50} {row['modules']:7d} {row['set']:5d} {row['journaled']:9d} "
                      f"{share:6.1f}%  {kinds}")
     return "\n".join(lines)
+
+
+def test_a_coverage_child_that_hangs_fails_the_test_within_its_time_limit(tmp_path):
+    """A coverage child that stops responding fails the test once its time
+    limit has passed, naming the limit and what the child read last,
+    instead of holding the shard until the job's own timeout (a Windows
+    runner waited 75 minutes, 2026-12-13)."""
+    import time
+
+    start = time.monotonic()
+    with pytest.raises(AssertionError, match=r"ran longer than 5 s and was stopped; it last read nothing"):
+        _in_child("templates", {"templates": [str(_TEMPLATES[0])], "hang_s": 120}, tmp_path, [], timeout_s=5.0)
+    assert time.monotonic() - start < 60.0  # [s] the 120 s sleep was cut short
 
 
 @pytest.mark.slow

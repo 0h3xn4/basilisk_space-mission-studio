@@ -252,13 +252,13 @@ def test_the_exported_logging_stops_on_errors_as_basilisk_does(tmp_path):
                                             "target_include_directories(probe PRIVATE .)\n")
     build = tmp_path / "build"
     for args in (["-S", str(project), "-B", str(build)], ["--build", str(build), "--config", "Release"]):
-        done = subprocess.run(["cmake", *args], capture_output=True, text=True)  # noqa: S603,S607
+        done = subprocess.run(["cmake", *args], capture_output=True, text=True, timeout=1800)  # noqa: S603,S607
         assert done.returncode == 0, done.stdout + done.stderr
     probe = next(p for p in build.rglob("probe*") if p.is_file() and p.suffix in ("", ".exe"))
-    plain = subprocess.run([str(probe)], capture_output=True, text=True)  # noqa: S603
+    plain = subprocess.run([str(probe)], capture_output=True, text=True, timeout=600)  # noqa: S603
     assert plain.returncode == 0 and "nothrow null 0, error -1, warning 0" in plain.stdout
     assert "BSK_WARNING: just a warning" in plain.stderr
-    error = subprocess.run([str(probe), "log-error"], capture_output=True, text=True)  # noqa: S603
+    error = subprocess.run([str(probe), "log-error"], capture_output=True, text=True, timeout=600)  # noqa: S603
     assert error.returncode == 70 and "handled: wheel model diverged" in error.stdout
     assert "continued" not in error.stdout and "BSK_ERROR: wheel model diverged" in error.stderr
 

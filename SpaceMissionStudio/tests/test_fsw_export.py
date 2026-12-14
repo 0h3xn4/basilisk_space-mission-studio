@@ -168,7 +168,7 @@ def test_the_cli_records_a_relative_export_folder_so_it_is_found_again(tmp_path,
     assert "CURRENT" in capsys.readouterr().out
 
 def _cmake(*args, cwd=None):
-    return subprocess.run(["cmake", *args], cwd=cwd, capture_output=True, text=True)  # noqa: S603,S607
+    return subprocess.run(["cmake", *args], cwd=cwd, capture_output=True, text=True, timeout=1800)  # noqa: S603,S607
 
 
 @pytest.mark.requires_c_toolchain
@@ -193,7 +193,7 @@ def test_every_attitude_template_exports_builds_and_reproduces_the_simulation(tm
     assert not ours, "\n".join(ours)
     ctest = shutil.which("ctest")
     tested = subprocess.run([ctest, "--test-dir", str(build), "-C", "Release", "--output-on-failure"],  # noqa: S603
-                            capture_output=True, text=True)
+                            capture_output=True, text=True, timeout=1800)
     assert tested.returncode == 0, tested.stdout + tested.stderr
     assert "100% tests passed" in tested.stdout
 
@@ -231,7 +231,7 @@ def test_names_from_a_shared_scenario_cannot_put_code_into_the_export(tmp_path):
     built = _cmake("--build", str(build), "--config", "Release")
     assert built.returncode == 0, built.stdout + built.stderr
     host = next(p for p in build.rglob("fsw_host*") if p.is_file() and p.suffix in ("", ".exe"))
-    info = subprocess.run([str(host), "info"], capture_output=True)  # noqa: S603
+    info = subprocess.run([str(host), "info"], capture_output=True, timeout=600)  # noqa: S603
     assert scenario.spacecraft[0].name.encode() in info.stdout
 
 

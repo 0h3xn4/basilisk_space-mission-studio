@@ -106,6 +106,15 @@ spacemissionstudio = ["scenarios/*.json", "scenarios/templates/*.json", "scenari
                       "fsw_export/templates/*", "config/defaults.yaml", "schema/field_help.json",
                       "schema/field_usage.json"]
 
+# Static type check of the schema and the engine (audit CQ-14), run by
+# compliance/tools/type_check.py against compliance/type_check_baseline.json.
+# Basilisk and the other untyped packages read as Any.
+[tool.mypy]
+python_version = "3.14"
+files = ["spacemissionstudio/schema", "spacemissionstudio/engine"]
+ignore_missing_imports = true
+follow_imports = "silent"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 qt_api = "pyside6"

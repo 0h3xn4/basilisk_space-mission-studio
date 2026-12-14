@@ -9991,7 +9991,6 @@ numbers after them.
   **Why:** the numbers that the page computes have their trace; the
   others are named here with their reason.
 
-
 ## Run › Thermal on Windows CI: the look, a hidden page and a plot's height (2.22.0, 2026-12-08)
 
 PR #384 (job 147116614588) and #378's head `e72e6c2` (job
@@ -11623,7 +11622,6 @@ Firmware.
   comes with slice FIL-24. The feature-access page links Settings ›
   Firmware to the design until then.
 
-
 ## Angles, frames and the LTAN helper (audit 2026-12, fix thread F8, 2026-12-12)
 
 The December 2026 audit (`docs/audit/2026-12/AUDIT.md`) found mean
@@ -11740,6 +11738,153 @@ The owner decided each fix as the audit recommended (decision cards,
   Results › Plots › Export all writes beside the images still have no
   header (`results_widget.py`, held by another fix thread); it is one
   call to pass `csv_comments`.
+
+## Tests and records (audit 2026-12, fix thread F12, 2026-12-13)
+
+Fix thread F12 takes the open test findings of the December audit (CQ-03,
+CQ-06, CQ-09, CQ-13, CQ-14, CQ-16, CQ-17, BLD-10, SIM-13, HF-O1) and
+three CI flakes seen while the earlier fix PRs merged. No computed value
+changes; the golden files of the templates are unchanged.
+
+- **F12-1. A time limit on every child a test starts.** The build-journal
+  coverage child once hung on a Windows runner for 75 minutes. Each
+  child now has 300 s (it takes about 10 s); a hang fails the test with
+  the value the child read last and its stacks (faulthandler, 15 s before
+  the limit). Every `subprocess.run` in `tests/` passes a `timeout`
+  (600 s, 1800 s for CMake and CTest builds); `tests/test_test_rules.py`
+  keeps it so. **Why a test, not pytest-timeout:** no new dependency, and
+  a missing limit is found before CI.
+- **F12-2. The Monte Carlo cancel test cancels once a run file is
+  complete.** Basilisk's controller opens `run<i>.data`, then pickles
+  into it, so a file is there before it is written. A cancel at the first
+  file could stop the only case mid-write: no complete run, no summary
+  (CI 2026-12-12, `test (2/2)`). The test now waits until a file's whole
+  gzip stream reads back (nothing is unpickled). `finished_cases`, the
+  GUI's progress count, still counts files as they appear (it can count a
+  case still being written); not changed here (display, cost of reading
+  every file at each poll).
+- **F12-3. The qt_fatal probe destroys its thread with
+  `shiboken6.delete`.** `del thread` destroyed the running `QThread` only
+  when it came before the new thread entered `run()`: `run()`'s frame
+  holds the wrapper. When the thread won, the probe passed ("2 passed",
+  CI 2026-12-12). Reproduced with a 0.5 s pause before the `del`.
+- **F12-4. C-9's docstring rule is a test with a list that only
+  shrinks** (CQ-16). The 281 tests without a docstring today are in
+  `tests/data/tests_without_docstring.txt`; a new test needs one, and an
+  entry that got a docstring, was renamed or removed must leave the list.
+  **Why a list:** writing 281 docstrings means reading 281 tests; the
+  audit's fix was "add when touched; a meta-test".
+- **F12-5. Rule C-7 against a committed baseline** (CQ-03).
+  `compliance/complexity_baseline.json` lists the 61 functions above 15
+  by `path::Qualified.name` (no line numbers, so moving code changes
+  nothing). `metrics.py --check-complexity` (CI quality job) and
+  `tests/test_complexity_baseline.py` fail for a function new above 15,
+  one more complex than listed, and an entry that got simpler or is gone
+  (`--write-complexity-baseline` writes it again). The same test fails
+  when `compliance/metrics.md` lists other functions than the baseline or
+  records a package size more than 10 % from today's: the record is
+  rewritten as the code moves on.
+- **F12-6. mypy on `schema/` and `engine/` with a baseline** (CQ-14).
+  mypy 2.4.1, settings in `pyproject.toml` (`[tool.mypy]`, untyped
+  packages as Any). The 519 errors of today are counted per file and
+  error code in `compliance/type_check_baseline.json`;
+  `compliance/tools/type_check.py` (a CI quality step, which installs
+  mypy itself) fails when a count goes up or down. **Why counts, not
+  messages:** a message changes with unrelated edits; a count per file
+  and code is stable and still catches a new error. **Why not in
+  `constraints-dev.txt`:** packaging is another fix thread's (F10); the
+  version is pinned in the workflow and in `type_check.py`.
+- **F12-7. A child that sent its result ends by itself** (CQ-13). The
+  pipeline build and the reference-data read ended their child at once
+  after its result arrived, so its exit handlers never ran and coverage
+  lost everything the child ran (`pipeline_process.py` 53 %, its child's
+  body unmeasured; 69 % with the change, locally). The parent now waits
+  for the child to end (up to 5 s and 2 s; it ends in milliseconds), and
+  ends it only after that. Cancel and a stop still end it at once. The
+  Windows shards measure the modules with Windows-only branches and
+  print their coverage in the log (combining it with Linux's would need
+  the artifacts, which cannot be read where this was done).
+- **F12-8. Long golden cases and a measured cross-library tolerance**
+  (CQ-06). Templates 02, 18 and 45 are fingerprinted over their whole
+  span (3, 14 and 110 days) in `tests/golden/long/`, marked slow. The
+  audit proposed a second baseline written on Windows; no developer can
+  write one without a Windows machine, and every intended result change
+  would then need a CI round trip. Instead the golden test on another
+  standard library warns how far each template is from the baseline
+  ("golden spread": numbers beyond 1e-6 and the largest difference).
+  Measured on this PR's Windows CI: 46 of the 50 fingerprints (long cases
+  included) within 1e-6 of the Linux baseline; template 27 1.67e-6,
+  template 36 1.31e-6, template 23 1.47e-5, template 41 1.35e-3. So on
+  another library a template is now held to 1e-5
+  (`CROSS_LIBRARY_DEFAULT_TOLERANCE`), template 23 to 2e-4, and templates
+  41 and 21 keep 1 % (`CROSS_LIBRARY_TOLERANCES`; 21's switching
+  controller moved 7.6e-4 between two Windows commits before). Three
+  existing comparison tests that assumed 1 % for any template now name
+  template 21 or 41; none is weakened. A new template is held to 1e-5 on
+  Windows; if it is farther, the spread warning says by how much.
+- **F12-9. CLI smoke tests and a series category table** (CQ-09). Every
+  subcommand answers `--help`, each command that reads a scenario refuses
+  a missing file with exit 1, and the commands no test ran (`plan` and its
+  seven subcommands, `reentry`, `model-analyses`, `earth-orientation`,
+  `generate-phasing-formation`) run once. `history` on a missing file
+  says "no change recorded" and exits 0; left so (it reads the history,
+  not the scenario). 23 recorded series have no plot category and are
+  shown with the fallback display (raw name, unit unconverted: the
+  disturbance torques, `earth.dcm_PN`, the impulsive-burn series, the ROE
+  formation series, shading, `phasing_keeping.force`); a table test lists
+  them and fails for a new one. Giving them categories changes the plots,
+  so it is a change of its own.
+- **F12-10. Smaller items.** CQ-17: the eccentricity and semi-major axis
+  limits and the SIM-11 inclination warning at each limit and one step to
+  either side (`e <= 1` instead of `e < 1` now fails). SIM-13: the
+  planet-rotation note gives the re-measured figures (0.10 m for template
+  01's orbit, rkf78, 10 s, one day; 0.03 m for e = 0.3 at 60 s). HF-O1:
+  `scripts/capture_ux_audit.py` selected scenario-tree items with
+  `show_view`, which takes widgets; it now selects them in the tree, as
+  `capture_ui_screens.py` does (96 screenshots, exit 0). BLD-10:
+  `compliance/performance.md` measured again on Python 3.14.
+- **F12-11. The dialog test applies the theme on AppStyle whatever ran
+  before.** `apply_theme` installs `AppStyle` (which grows a dialog to its
+  wrapped text) only while no style sheet is set, which holds at
+  application start. In the test process an earlier test can leave the
+  theme's sheet set and a teardown can set plain Fusion under it; the
+  dialog then never grew and `test_a_dialog_grows_to_fit_its_wrapped_text`
+  timed out (Windows crash-loop workflow, 2026-12-14). Reproduced; the
+  application itself is not affected, so the fix is in the test's
+  `themed` fixture: clear the sheet with `set_app_style_sheet` (K44-12),
+  then `apply_theme`. A new test sets up that state and failed before the
+  fix.
+- **F12-12. CI keeps the ITU-R P.676-13 Part 1 file in its Actions
+  cache.** On 2026-12-14 itu.int answered some GitHub runners with a
+  246-byte page instead of the file, on all four attempts (#440's test
+  (2/2), job 151372838957), while other runners and this container got
+  the right file. A checked-in fixture is not allowed: the ITU permits
+  copies only with written permission (`docs/legal/DATA_TERMS.md`, D1).
+  The repository's Actions cache is read only by its own workflow runs,
+  so nothing is published. Each workflow that needs the file restores
+  it (key with the file's SHA-256 prefix and the runner OS), downloads
+  it only on a miss and saves it straight away, then checks size and
+  SHA-256 with `load_part1`. Caches saved on develop reach every
+  branch; a PR's own cache reaches only that PR. A test checks the four
+  steps in each workflow.
+- **F12-13. The style-sheet swap test's child skips Qt WebEngine's exit
+  teardown.** In #442's SIL stress run (Windows, job 151391700981) the
+  child process of `test_a_sheet_put_back_after_a_theme_switch_does_not_crash`
+  ended with an access violation on the CrBrowserMain thread with no
+  Python frame, so after its script had finished. This is the exit
+  teardown F10 found in the release GUI smoke test (DLL detach of Qt's
+  statics). The child now prints `restyled` and ends with
+  `TerminateProcess` on Windows, `os._exit` elsewhere; the test checks
+  `restyled` before the exit code. With `app.setStyleSheet` in place of
+  `set_app_style_sheet` it still fails (segmentation fault, Linux,
+  2026-12-14).
+- **F12-14. The SIL stress suite job may run 120 minutes.** It runs the
+  whole suite on one Windows runner. On 2026-12-14 its suites took 44 to
+  83 minutes on #440 and 63 to 78 on #442 (F12's new tests add a few
+  minutes); one #442 suite (job for head 7ef30fe, suite 3) was cancelled
+  by the 90-minute limit at 95 % with tests still finishing, no hang in
+  the log. The limit was inside the normal spread, so it goes to 120; a
+  hung test still ends at the 600 s faulthandler timeout.
 
 ## UI consistency and comfort (audit 2026-12, fix thread F11: HF-14, HF-16, HF-17, HF-18, UX-07, UX-12, UX-13, UX-14, UX-15, UX-18, X-03, HF-09 plots, 2026-12-13)
 
