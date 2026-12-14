@@ -4,9 +4,11 @@ The combined, deduplicated result of the five read-only Phase 1 audits of
 SpaceMissionStudio, ranked by severity, with a status for each finding so
 that Phase 2 (fixes) can track it. No code was changed in Phase 1.
 
-This file does not replace the October 2026 audit in
-`SpaceMissionStudio/AUDIT.md`; what to do with that file is a decision
-(BLD-14).
+This file does not replace the October 2026 audit. BLD-14 was decided as
+recommended (2026-12-13, owner's standing permission): PR #440 moves that
+file from `SpaceMissionStudio/AUDIT.md` to
+`SpaceMissionStudio/docs/audit/2026-10/AUDIT.md`, marked as superseded,
+with an index in `docs/audit/README.md`.
 
 | | |
 |---|---|
@@ -86,9 +88,9 @@ finding says which part). **Thread** is the proposed Phase 2 fix thread (see
 | # | ID (merged with) | Sev. | Finding | Confirmed | Decision | Status | Thread |
 |---|---|---|---|---|---|---|---|
 | 1 | HF-01 (UX-02, HF-O2) | Critical | A run that re-entered at t = 0 or went through the Earth is shown as a green "done"; the CLI exits 0 | reproduced | Partly | Fixed (#428) | F1 |
-| 2 | HF-02 | Critical | End of Life (5/25-year verdict) and Design Checks stay on screen after the design changes | reproduced | No | Partly fixed (#429; Thermal banner in #428); Plan Deferred | F2 |
+| 2 | HF-02 | Critical | End of Life (5/25-year verdict) and Design Checks stay on screen after the design changes | reproduced | No | Fixed (#429, #443; Thermal banner in #428) | F2 |
 | 3 | UX-01 | Critical | Re-run on the stale banner during a run freezes the GUI, then a hidden second run overwrites the plots | reproduced | No | Fixed (#428) | F1 |
-| 4 | HF-05 (UX-04) | High | No stale-results banner on Results › Overview (the default tab), 3D View, Model Analyses, Reports › Exports | reproduced | Partly | Partly fixed (#428; (b) in #438); breakout windows Deferred | F1, F5, F7 |
+| 4 | HF-05 (UX-04) | High | No stale-results banner on Results › Overview (the default tab), 3D View, Model Analyses, Reports › Exports | reproduced | Partly | Fixed (#428, #438, #443) | F1, F5, F7 |
 | 5 | HF-03 | High | A typed out-of-range value is silently stored as another number (inclination 197.59 → 19.0) | reproduced | No | Fixed (#429) | F2 |
 | 6 | HF-04 (HF-O4) | High | A comma is always a decimal point: "6,928" km becomes 6.928 km | reproduced | Yes | Fixed (#429), decided: refuse | F2 |
 | 7 | SIM-01 | High | RK2 and Euler give orbits kilometres wrong at the default 10 s step, with no warning | reproduced | Yes | Fixed (#434) | F6 |
@@ -97,7 +99,7 @@ finding says which part). **Thread** is the proposed Phase 2 fix thread (see
 | 10 | CQ-01 | High | GUI test workers crash in native code on Windows (and Linux); the Windows crash dump never works. Now failing CI on draft PR #424 | CI evidence | No | Fixed (#435) | F3 |
 | 11 | UX-03 | High | Results › Plots › Save PNG does nothing; uncaught exceptions are never shown to the user | reproduced | No | Fixed (#433) | F5 |
 | 12 | HF-08 (UX-09, HF-O3) | Medium | An epoch with a UTC offset is kept in the "Epoch (UTC)" field and plots show a wrong "t0 = ... UTC" | reproduced | Partly | Fixed (#433; decided: rewrite and show the conversion) | F5 |
-| 13 | HF-09 (UX-08, SIM-09) | Medium | One angle in two ranges: RAAN 259.42° in, mean RAAN −100.6° out; mean argp to 920° | reproduced | Yes | Fixed (#436) | F8 |
+| 13 | HF-09 (UX-08, SIM-09) | Medium | One angle in two ranges: RAAN 259.42° in, mean RAAN −100.6° out; mean argp to 920° | reproduced | Yes | Fixed (#436, #441) | F8 |
 | 14 | SIM-05 | Medium | Pass and eclipse durations and "Contact time" are short by about one sample (−12 % to −26 %) | reproduced | Yes | Fixed (#437) | F9 |
 | 15 | SIM-06 | Medium | Eclipse and solar-panel series are one dynamics step late against the position | reproduced | Yes | Fixed (#437) | F9 |
 | 16 | SIM-03 | Medium | "Compute RAAN for LTAN" is off by 0.4° (frame of date) plus up to 4° (true vs mean Sun) | measured | Yes | Fixed (#436) | F8 |
@@ -109,63 +111,63 @@ finding says which part). **Thread** is the proposed Phase 2 fix thread (see
 | 22 | SIM-02 | Medium | An epoch outside DE430 passes validation, then SPICE ends the process (the GUI with it) | reproduced (CLI) | Yes | Fixed (#434) | F6 |
 | 23 | HF-11 | Medium | Exported plot images carry provenance only invisibly (lost when pasted) | code reading | Yes | Fixed (#433; decided: on by default, with a setting) | F5 |
 | 24 | HF-13 | Medium | "Lowest altitude" is above the equatorial radius; the card does not say so (up to 21 km) | code reading | Partly | Fixed (#436) | F8 |
-| 25 | HF-14 | Medium | One quantity in different units on different pages (altitude km/m, rate deg/s and rad/s) | code reading | Yes | Needs decision | F11 |
+| 25 | HF-14 | Medium | One quantity in different units on different pages (altitude km/m, rate deg/s and rad/s) | code reading | Yes | Fixed (#441) | F11 |
 | 26 | UX-05 | Medium | Run status in the header, status bar and banner is wrong during a live run and after New | reproduced | No | Fixed (#428) | F1 |
-| 27 | UX-07 | Medium | Reference-data fetch: a failure hides behind a success line, the status bar stays stale, no Cancel | reproduced | No | Open | F11 |
+| 27 | UX-07 | Medium | Reference-data fetch: a failure hides behind a success line, the status bar stays stale, no Cancel | reproduced | No | Fixed (#441) | F11 |
 | 28 | UX-06 | Medium | Plots stay blank, with no message, when WebEngine cannot draw (software GL) | reproduced (this environment) | No | Fixed (#433) | F5 |
 | 29 | BLD-03 | Medium | In-app Help: 83 links end at "read it in the SpaceMissionStudio folder", which installer users do not have | reproduced (link check) | No | Fixed (#432) | F10 |
 | 30 | CQ-05 | Medium | The GUI and the CLI write a run folder with two functions; the GUI bundle lacks two files | reproduced | Yes | Needs decision | F13 |
-| 31 | CQ-06 | Medium | Golden tests hold Windows to 1 % and see 11 samples of the first 6 hours | code reading | No | Open | F12 |
+| 31 | CQ-06 | Medium | Golden tests hold Windows to 1 % and see 11 samples of the first 6 hours | code reading | No | In progress (#442) | F12 |
 | 32 | CQ-07 | Medium | Wall-clock and pixel-exact GUI tests fail on loaded CI runners | CI evidence | No | Fixed (#427) | F3 |
 | 33 | CQ-02 | Medium | `SimulationService.build` is one 1,486-line method (complexity 155) | measured | No | Open | F13 |
 | 34 | CQ-04 | Medium | Import cycles break the documented layering | measured | No | Open | F13 |
-| 35 | CQ-09 | Medium | `cli.py` is the least-tested large module (74 %); `plot_categories.py` 76 % | measured | No | Open | F12 |
-| 36 | CQ-03 | Medium | Complexity rule C-7 is not enforced; `compliance/metrics.md` is two months stale | measured, CI evidence | No | Open | F12 |
+| 35 | CQ-09 | Medium | `cli.py` is the least-tested large module (74 %); `plot_categories.py` 76 % | measured | No | In progress (#442) | F12 |
+| 36 | CQ-03 | Medium | Complexity rule C-7 is not enforced; `compliance/metrics.md` is two months stale | measured, CI evidence | No | In progress (#442) | F12 |
 | 37 | CQ-08 | Medium | Very large modules and classes (`MainWindow` 241 methods, `schema/scenario.py` 4,901 lines) | measured | No | Open | F13 |
-| 38 | HF-15 | Low | A CSV sent alone has no frame, epoch or time scale; "ECI" vs "EME2000" | reproduced | Yes | Fixed (#437) | F9 |
+| 38 | HF-15 | Low | A CSV sent alone has no frame, epoch or time scale; "ECI" vs "EME2000" | reproduced | Yes | Fixed (#437, #443) | F9 |
 | 39 | SIM-08 | Low | Station access uses geocentric elevation; the elevation series is geodetic | reproduced | Yes | Fixed (#437) | F9 |
 | 40 | SIM-11 | Low | Inclination outside 0 to 180° is accepted in a file without a warning | reproduced | Partly | Fixed (#434) | F6 |
 | 41 | SIM-12 | Low | Ground map and 3D ground track are up to 21 km off the run's Earth-fixed frame | measured | No | Fixed (#436) | F8 |
 | 42 | SIM-10 | Low | "Record every" is silently rounded up to a multiple of the step | reproduced | Partly | Fixed (#434) | F6 |
-| 43 | HF-16 | Low | Defaults that look like real inputs (epoch 2030-01-01 in every new scenario) | code reading | Partly | Needs decision | F11 |
-| 44 | HF-17 | Low | Run state, frames and Inspector are hidden or cut on small screens | reproduced | No | Open | F11 |
-| 45 | HF-18 | Low | Text size capped at 125 % and applied only after a restart | code reading | No | Open | F11 |
+| 43 | HF-16 | Low | Defaults that look like real inputs (epoch 2030-01-01 in every new scenario) | code reading | Partly | Fixed (#441) | F11 |
+| 44 | HF-17 | Low | Run state, frames and Inspector are hidden or cut on small screens | reproduced | No | Fixed (#441) | F11 |
+| 45 | HF-18 | Low | Text size capped at 125 % and applied only after a restart | code reading | No | Fixed (#441) | F11 |
 | 46 | UX-10 | Low | Undo back to the saved state still says "Unsaved changes" | reproduced | No | Fixed (#428) | F1 |
 | 47 | UX-11 | Low | Compare › Inputs and Undo messages use raw field paths and no unit column | reproduced | No | Fixed (#438) | F7 |
-| 48 | UX-12 | Low | Run mode set in two places, three Run buttons, "Reports" is an export list | reproduced | Yes | Needs decision | F11 |
-| 49 | UX-13 | Low | Empty states offer actions that do not fill them (Dashboard "Run") | reproduced | No | Open | F11 |
-| 50 | UX-14 | Low | Weak keyboard focus ring on link buttons | reproduced | No | Open | F11 |
-| 51 | UX-15 | Low | Raw enum values and Python messages in the UI | reproduced | No | Open | F11 |
+| 48 | UX-12 | Low | Run mode set in two places, three Run buttons, "Reports" is an export list | reproduced | Yes | Fixed (#441) | F11 |
+| 49 | UX-13 | Low | Empty states offer actions that do not fill them (Dashboard "Run") | reproduced | No | Fixed (#441) | F11 |
+| 50 | UX-14 | Low | Weak keyboard focus ring on link buttons | reproduced | No | Fixed (#441) | F11 |
+| 51 | UX-15 | Low | Raw enum values and Python messages in the UI | reproduced | No | Fixed (#441) | F11 |
 | 52 | UX-16 | Low | Duplicated and leftover info lines on Plots | reproduced | No | Fixed (#433) | F5 |
 | 53 | UX-17 | Low | Recent scenarios show only a file name | reproduced | No | Fixed (#438) | F7 |
-| 54 | UX-18 | Low | The "complete" starter template has an empty Budgets area | reproduced | Yes | Needs decision | F11 |
-| 55 | SIM-13 | Low | Stale accuracy claim in `planet_rotation.py` | measured | No | Open | F12 |
+| 54 | UX-18 | Low | The "complete" starter template has an empty Budgets area | reproduced | Yes | Fixed (#441) | F11 |
+| 55 | SIM-13 | Low | Stale accuracy claim in `planet_rotation.py` | measured | No | In progress (#442) | F12 |
 | 56 | CQ-10 | Low | GUI tests drive private slots and attributes, not the controls | measured | No | Open | F13 |
 | 57 | CQ-11 | Low | Dead and test-only code (incl. `aem_from_result` naming EARTH for every centre) | measured | No | Open | F13 |
 | 58 | CQ-12 | Low | Small duplicated helpers, some already inconsistent (three duration formats) | measured | No | Open | F13 |
-| 59 | CQ-13 | Low | Coverage does not see spawned child processes or Windows-only branches | measured | No | Open | F12 |
-| 60 | CQ-14 | Low | No static type check, though the code is annotated | measured | No | Open | F12 |
+| 59 | CQ-13 | Low | Coverage does not see spawned child processes or Windows-only branches | measured | No | In progress (#442) | F12 |
+| 60 | CQ-14 | Low | No static type check, though the code is annotated | measured | No | In progress (#442) | F12 |
 | 61 | CQ-15 | Low | Module-level mesh cache grows for the life of the process | code reading | No | Open | F13 |
-| 62 | CQ-16 | Low | 234 tests without a docstring (rule C-9) | measured | No | Open | F12 |
-| 63 | CQ-17 | Low | Boundary value eccentricity = 1 is not tested | reproduced | No | Open | F12 |
-| 64 | BLD-02 | Low | The documented from-source install is unpinned and gets versions CI does not test | reproduced | No | Open | F10 |
-| 65 | BLD-04 | Low | `install.sh` / `install.ps1` do not check the Python version and fail late | reproduced (Linux) | No | Open | F10 |
-| 66 | BLD-05 | Low | Neither install script runs in CI; `install.ps1` has never run | code reading | No | Open | F10 |
-| 67 | BLD-06 | Low | The build tools of the release wheel are not pinned | reproduced | No | Open | F10 |
-| 68 | BLD-07 | Low | CLAUDE.md's build command fails in the environment CLAUDE.md sets up | reproduced | No | Open | F10 |
-| 69 | BLD-08 | Low | `bundle_python.py` hides why a step failed and does not retry downloads | reproduced | No | Open | F10 |
-| 70 | BLD-09 | Low | GitHub Actions pinned by tag, not commit; no Dependabot for Actions | code reading | No | Open | F10 |
-| 71 | BLD-10 | Low | The performance record is two months old (Python 3.11) | code reading + measured | No | Open | F12 |
-| 72 | BLD-11 | Low | Windows "Apps & features" links support to upstream Basilisk | code reading | No | Open | F10 |
-| 73 | BLD-12 | Low | Installer size: 470 MB `.deb`, 1.66 GB installed; duplicate and unused files | reproduced | No | Open | F10 |
-| 74 | BLD-13 | Low | `network.log` grows without bound | code reading | No | Open | F10 |
-| 75 | BLD-14 | Low | `SpaceMissionStudio/AUDIT.md` is stale (a "3.0.0" release check that never shipped) | code reading | Yes | Needs decision | F10 |
-| 76 | X-01 | Low | A scenario cannot be opened from the file manager (`gui my.json` rejected, no `%f`, no file association) | reproduced | Yes | Needs decision | F10 |
+| 62 | CQ-16 | Low | 234 tests without a docstring (rule C-9) | measured | No | In progress (#442) | F12 |
+| 63 | CQ-17 | Low | Boundary value eccentricity = 1 is not tested | reproduced | No | In progress (#442) | F12 |
+| 64 | BLD-02 | Low | The documented from-source install is unpinned and gets versions CI does not test | reproduced | No | In progress (#440) | F10 |
+| 65 | BLD-04 | Low | `install.sh` / `install.ps1` do not check the Python version and fail late | reproduced (Linux) | No | In progress (#440) | F10 |
+| 66 | BLD-05 | Low | Neither install script runs in CI; `install.ps1` has never run | code reading | No | In progress (#440) | F10 |
+| 67 | BLD-06 | Low | The build tools of the release wheel are not pinned | reproduced | No | In progress (#440) | F10 |
+| 68 | BLD-07 | Low | CLAUDE.md's build command fails in the environment CLAUDE.md sets up | reproduced | No | In progress (#440) | F10 |
+| 69 | BLD-08 | Low | `bundle_python.py` hides why a step failed and does not retry downloads | reproduced | No | In progress (#440) | F10 |
+| 70 | BLD-09 | Low | GitHub Actions pinned by tag, not commit; no Dependabot for Actions | code reading | No | In progress (#440) | F10 |
+| 71 | BLD-10 | Low | The performance record is two months old (Python 3.11) | code reading + measured | No | In progress (#442) | F12 |
+| 72 | BLD-11 | Low | Windows "Apps & features" links support to upstream Basilisk | code reading | No | In progress (#440) | F10 |
+| 73 | BLD-12 | Low | Installer size: 470 MB `.deb`, 1.66 GB installed; duplicate and unused files | reproduced | No | In progress (#440) | F10 |
+| 74 | BLD-13 | Low | `network.log` grows without bound | code reading | No | In progress (#440) | F10 |
+| 75 | BLD-14 | Low | `SpaceMissionStudio/AUDIT.md` is stale (a "3.0.0" release check that never shipped) | code reading | Yes | In progress (#440) | F10 |
+| 76 | X-01 | Low | A scenario cannot be opened from the file manager (`gui my.json` rejected, no `%f`, no file association) | reproduced | Yes | In progress (#440) | F10 |
 | 77 | X-02 | Low | Typing in the epoch field writes a DEBUG traceback per keystroke | reproduced | No | Fixed (#433) | F5 |
-| 78 | X-03 | Low | Template 22 says "drag from real space weather" for a 2030 epoch (an MSFC prediction) | reproduced | Yes | Needs decision | F11 |
-| 79 | X-04 (HF-O6) | Low | A fresh dev environment gives ~300 false test failures without the support data; non-GUI tests need the Qt libraries; CLAUDE.md does not say so | reproduced | No | Open | F10 |
-| 80 | HF-O1 | Low | `scripts/capture_ux_audit.py` crashes (`breakout.detached_at` gets a `QTreeWidgetItem`) | reproduced | No | Open | F12 |
-| 81 | HF-O5 | Low | Basilisk's data fetcher downloads the NAIF kernels without a hash check (upstream) | code reading | No | Open | F10 |
+| 78 | X-03 | Low | Template 22 says "drag from real space weather" for a 2030 epoch (an MSFC prediction) | reproduced | Yes | Fixed (#441) | F11 |
+| 79 | X-04 (HF-O6) | Low | A fresh dev environment gives ~300 false test failures without the support data; non-GUI tests need the Qt libraries; CLAUDE.md does not say so | reproduced | No | In progress (#440) | F10 |
+| 80 | HF-O1 | Low | `scripts/capture_ux_audit.py` crashes (`breakout.detached_at` gets a `QTreeWidgetItem`) | reproduced | No | In progress (#442) | F12 |
+| 81 | HF-O5 | Low | Basilisk's data fetcher downloads the NAIF kernels without a hash check (upstream) | code reading | No | In progress (#440) | F10 |
 
 ## Findings
 
@@ -194,6 +196,7 @@ reproduction steps are in the source reports.
 - **Proposed fix:** store the scenario hash with each computed analysis; when the editor's hash differs, show the stale banner on that page with Recompute and set the verdict badges to a neutral "not current" state; or recompute automatically (debounced, in a worker) where cheap.
 - **Decision:** no for the page. Marking an export made from a stale result adds to an output: include it only if approved with HF-05 (b).
 - **Status (F2, #429):** Partly fixed (#429, merged 2026-12-12, 87c14d3). End of Life, its re-entry section, Design Checks and Propellant show a stale banner with their compute button, verdicts read "not current", and Export/Save/Copy is off while stale (no file format change). Deferred: Plan (the page edits the operations section itself, so which edits make a plan stale needs a design). Thermal (solved on a run) gets the run views' stale banner in F1's #428.
+- **Status (2026-12-14):** Fixed (#429, #443; #443 merged 2026-12-14, a7e5701). Plan: a stale bar with Plan, Save plan and Export off while it shows; the page's own Lock/Unlock/drag/Delete do not make the plan stale; a plan opened from a file has no bar (DECISIONS DA-1).
 
 #### UX-01: Re-run during a run freezes the GUI, then a hidden second run overwrites the plots
 
@@ -215,6 +218,7 @@ reproduction steps are in the source reports.
 - **Decision (partly):** (b) marking exports of a run whose scenario differs from the editor (a line in the export dialog and `"scenario_matches_editor": false` in the provenance) changes the provenance file format. The banner itself: no.
 - **Status (2026-12-13, F7):** (b) Fixed (#438, merged 2026-12-13): STALE first footer line, `scenario_matches_editor` in GUI-exported provenance, a line on Reports › Exports.
 - **Status (2026-12-13):** Partly fixed. The banner part merged in #428 (2026-12-12, cc9a9ea) and (b) in #438. Deferred: the views' own breakout windows do not carry the banners yet (stated in #428).
+- **Status (2026-12-14):** Fixed (#443 merged 2026-12-14, a7e5701). Breakout windows: the 3D View, the Map and Run › Thermal carry both banners (stale results, run problems) at the top of their own window (DECISIONS DA-2).
 
 #### HF-03: a typed out-of-range value is silently stored as a different number
 
@@ -293,7 +297,7 @@ reproduction steps are in the source reports.
 - **Task, error, consequence:** read and compare orbital elements; a 360° difference or −100° is read as a different plane; a wrong RAAN in a report or a constellation phasing check.
 - **Proposed fix:** wrap RAAN, argument of periapsis and anomaly to [0°, 360°) like the osculating set and the inputs; unwrap continuous angles on plots; give the range in the axis title.
 - **Decision:** yes: changes output series values and golden files.
-- **Status (F8, 2026-12-12):** Fixed (#436, merged 2026-12-13). Decided as recommended (Burki, 2026-12-12): mean RAAN, argument of periapsis and true anomaly wrapped to [0°, 360°) in `_mean_elements`; golden files rewritten (only templates 08 and 23 differ beyond the modulo-2π comparison). Not done: unwrapping on plots and the range in the axis title (plot code, `plot_categories.py`, owned by F9); left for later.
+- **Status (F8, 2026-12-12):** Fixed (#436, merged 2026-12-13). Decided as recommended (Burki, 2026-12-12): mean RAAN, argument of periapsis and true anomaly wrapped to [0°, 360°) in `_mean_elements`; golden files rewritten (only templates 08 and 23 differ beyond the modulo-2π comparison). Not done: unwrapping on plots and the range in the axis title (plot code, `plot_categories.py`, owned by F9); left for later. **Plot part (F11, #441, merged 2026-12-14):** each wrapping angle's axis title gives its range ("(0 to 360)" or "(unwrapped, read modulo 360)"); RAAN and argument of periapsis are drawn unwrapped when no step is a quarter turn or more; display only.
 
 #### SIM-05: pass and eclipse durations, and "Contact time", are short by about one sample
 
@@ -309,6 +313,7 @@ reproduction steps are in the source reports.
 - **Confirmed:** reproduced exactly (template 08: the recorded illumination at t equals an independent computation at t − 10 s). Forces are not affected.
 - **Proposed fix:** keep the module order (it would change SRP and power); stamp those recordings with the time of the state they came from, or record them after the spacecraft. Check atmosphere density, magnetic field, CSS and power sinks for the same shift (code reading says yes, not measured).
 - **Decision:** yes: changes output timestamps and event times.
+- **Status (2026-12-14):** Fixed (#437) for eclipse and panel series. Deferred, not decided: atmosphere density, magnetic field, CSS and power-sink series have the same one-step lag (F9 did not restamp them; the audit only asks to check them and gives no recommendation, and restamping changes output timestamps, so it needs Burki's decision).
 
 #### SIM-03: "Compute RAAN for LTAN" is off by 0.4° plus up to 4°
 
@@ -549,8 +554,8 @@ coordinator):
 
 | ID | Question | Why it matters | Answer |
 |---|---|---|---|
-| Q-01 | The repository is public, with 35 public releases, and its README calls the app "an independent personal project"; the brief describes an internal tool for colleagues. Will the app, its scenarios or its device catalogue carry company data? | Decide visibility and distribution before the first internal release. | Answered: this is Burki's personal project built on open-source repositories, so a public repository is fine. No action. |
-| Q-02 | The installer build prints "redistribution right still open" for the CelesTrak and NASA MSFC space-weather files and the Basilisk gravity, albedo and atmosphere tables it bundles (`docs/legal/DATA_TERMS.md`); the licence gate warns and goes on. | A legal question for an internal distribution. | Answered: ship a bundled data file only where its licence allows redistribution, and leave out anything unclear. Follow-up for F10: make the installers leave out (or the licence gate refuse) every file whose redistribution right is open, and say in the docs how users fetch it instead. Not yet a numbered finding or approved fix. |
+| Q-01 | The repository is public, with 35 public releases, and its README calls the app "an independent personal project"; the brief describes an internal tool for colleagues. Will the app, its scenarios or its device catalogue carry company data? | Decide visibility and distribution before the first internal release. | Answered: this is Burki's personal project built on open-source repositories, so a public repository is fine. No action (recorded in PR #440's description). |
+| Q-02 | The installer build prints "redistribution right still open" for the CelesTrak and NASA MSFC space-weather files and the Basilisk gravity, albedo and atmosphere tables it bundles (`docs/legal/DATA_TERMS.md`); the licence gate warns and goes on. | A legal question for an internal distribution. | Answered: ship a bundled data file only where its licence allows redistribution, and leave out anything unclear. Done in F10 (PR #440): no package carries CelesTrak `SW-All.txt` or the MSFC table (wheel, sdist, installers), and the installers also leave out GGM03S, GGM2B, both albedo maps and the three atmosphere tables; the app fetches them on first start with consent (the space weather fetch also gets MSFC's newest table from NASA). The licence gate now fails on `open` data without `waived_by`. Recorded in `docs/legal/DATA_TERMS.md` (D2, D4, D6 decided) and DECISIONS PKG-Q02-1/2. Repo copies stay as test fixtures. |
 
 ## Decisions needed
 
@@ -578,18 +583,18 @@ full or in part. The questions, with a recommendation each:
 | SIM-02 | Refuse a span outside the planetary ephemeris at validation? | Yes. **Decided 2026-12-12 as recommended** (#434) |
 | HF-11 | A visible provenance footer on exported images, on by default? | Yes, with a setting to turn it off |
 | HF-13 | Add a geodetic altitude figure? | Label now; figure optional. **Decided 2026-12-12: label only** (#436) |
-| HF-14 | One display unit per quantity (ground station altitude in km)? | Yes, fields convert, file unchanged |
+| HF-14 | One display unit per quantity (ground station altitude in km)? | Yes, fields convert, file unchanged. **Decided 2026-12-13 as recommended** (#441) |
 | CQ-05 | The GUI bundle gains `command_summary.csv` and `pipeline.json`? | Yes |
 | HF-15 | Commented header with frame, t0 and time scale in each CSV? | Yes, if no consumer breaks on `#` lines. **Decided 2026-12-12 as recommended** (#437) |
 | SIM-08 | Station access from geodetic elevation? | Yes. **Decided 2026-12-12 as recommended** (#437) |
 | SIM-11 | Refuse an inclination outside [0, 180]°, or warn? | Warn. **Decided 2026-12-12 as recommended** (#434) |
 | SIM-10 | Effective recording interval in the provenance? | Yes (additive). **Decided 2026-12-12 as recommended** (#434) |
-| HF-16 | A new scenario starts with no epoch? | No; list untouched defaults instead |
-| UX-12 | One run-mode selector; rename "Reports" to "Exports"? | Yes |
-| UX-18 | Add budgets to template 23? | Yes |
-| BLD-14 | Mark the October `AUDIT.md` as superseded, or move it? | Move it to `docs/audit/2026-10/` with a pointer |
-| X-01 | `gui <file>` argument and file associations? | Yes |
-| X-03 | Reword template 22's description? | Yes |
+| HF-16 | A new scenario starts with no epoch? | No; list untouched defaults instead. **Decided 2026-12-13 as recommended** (#441) |
+| UX-12 | One run-mode selector; rename "Reports" to "Exports"? | Yes. **Decided 2026-12-13 as recommended** (#441) |
+| UX-18 | Add budgets to template 23? | Yes. **Decided 2026-12-13 as recommended** (#441) |
+| BLD-14 | Mark the October `AUDIT.md` as superseded, or move it? | Move it to `docs/audit/2026-10/` with a pointer. **Decided 2026-12-13 as recommended** (#440) |
+| X-01 | `gui <file>` argument and file associations? | Yes. **Decided 2026-12-13 as recommended** (#440; Windows: an Open-with entry, not the default handler) |
+| X-03 | Reword template 22's description? | Yes. **Decided 2026-12-13 as recommended** (#441) |
 
 ## Proposed Phase 2 grouping
 
