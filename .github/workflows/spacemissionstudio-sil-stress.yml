@@ -103,7 +103,11 @@ jobs:
       matrix:
         run: ${{ fromJSON(needs.plan.outputs.runs) }}
     runs-on: windows-latest
-    timeout-minutes: 90
+    # One runner takes the whole suite. Measured on 2026-12-14: 44 to 83
+    # minutes on #440's runs, 63 to 78 on #442's with its added tests, and
+    # one #442 suite was stopped at 90 minutes with 95 % done and no test
+    # hung (decision F12-14). A hung test still ends at faulthandler's 600 s.
+    timeout-minutes: 120
     defaults:
       run:
         working-directory: SpaceMissionStudio

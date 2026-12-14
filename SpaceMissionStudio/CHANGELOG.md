@@ -103,7 +103,7 @@ fixes bugs.
 ### Fixed
 
 - **Tests and records** (audit 2026-12, fix thread F12, decisions
-  F12-1 to F12-13). A test's child process that hangs now fails in
+  F12-1 to F12-14). A test's child process that hangs now fails in
   minutes instead of holding CI; four flaky tests (Monte Carlo cancel,
   the Qt fatal-error probe, the build-journal child, the dialog-growth
   test) are fixed at their cause. Coding standard rules C-7 (complexity) and C-9 (test docstrings)

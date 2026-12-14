@@ -11878,6 +11878,13 @@ changes; the golden files of the templates are unchanged.
   `restyled` before the exit code. With `app.setStyleSheet` in place of
   `set_app_style_sheet` it still fails (segmentation fault, Linux,
   2026-12-14).
+- **F12-14. The SIL stress suite job may run 120 minutes.** It runs the
+  whole suite on one Windows runner. On 2026-12-14 its suites took 44 to
+  83 minutes on #440 and 63 to 78 on #442 (F12's new tests add a few
+  minutes); one #442 suite (job for head 7ef30fe, suite 3) was cancelled
+  by the 90-minute limit at 95 % with tests still finishing, no hang in
+  the log. The limit was inside the normal spread, so it goes to 120; a
+  hung test still ends at the 600 s faulthandler timeout.
 
 ## UI consistency and comfort (audit 2026-12, fix thread F11: HF-14, HF-16, HF-17, HF-18, UX-07, UX-12, UX-13, UX-14, UX-15, UX-18, X-03, HF-09 plots, 2026-12-13)
 
