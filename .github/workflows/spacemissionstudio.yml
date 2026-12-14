@@ -485,12 +485,15 @@ jobs:
       # The step changes no test and no result.
       - name: Keep crash evidence of test processes (SRelD K-44)
         run: pwsh scripts/windows_crash_evidence.ps1
-      # Coverage of the modules with Windows-only branches, printed in this
-      # log (audit CQ-13: Linux CI never runs those branches). Only these
-      # modules are measured, so the run is hardly slower.
+      # With coverage, so that the next step can print the coverage of the
+      # modules with Windows-only branches (audit CQ-13: Linux CI never
+      # runs those branches).
       - name: Tests, shard ${{ matrix.shard }} of 3
         id: tests
-        run: python -m pytest tests -q -n auto -p no:cacheprovider -o faulthandler_timeout=600 --shard ${{ matrix.shard }}/3 -m "not timing" --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py --junitxml=test-report-${{ matrix.os }}-${{ matrix.shard }}.xml --cov=spacemissionstudio.temp_folders --cov=spacemissionstudio.network --cov=spacemissionstudio.gui.monte_carlo_process --cov=spacemissionstudio.fil.compilers --cov=spacemissionstudio.sil.transport --cov=spacemissionstudio.fsw_export.capture --cov-branch --cov-report=term-missing
+        run: python -m pytest tests -q -n auto -p no:cacheprovider -o faulthandler_timeout=600 --shard ${{ matrix.shard }}/3 -m "not timing" --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py --junitxml=test-report-${{ matrix.os }}-${{ matrix.shard }}.xml --cov=spacemissionstudio --cov-branch --cov-report=
+      - name: Coverage of the modules with Windows-only branches, shard ${{ matrix.shard }} of 3
+        if: (success() || failure()) && steps.tests.conclusion != 'skipped'
+        run: python -m coverage report --include="*temp_folders.py,*spacemissionstudio?network.py,*monte_carlo_process.py,*fil?compilers.py,*sil?transport.py,*fsw_export?capture.py"
       # The timing tests alone in one process after the parallel suite
       # (marker "timing", audit CQ-07), as on Linux.
       - name: Timing tests alone, shard ${{ matrix.shard }} of 3

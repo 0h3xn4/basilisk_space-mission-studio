@@ -94,8 +94,10 @@ computer that wrote the baseline disagreed on 22 templates, Windows on all
   0.54 mrad/s took the difference. They have the same tolerance as
   template 27's, and no other series has a wider one.
 - On another standard library (another platform: the baseline is written
-  on Linux), every number is held to :data:`CROSS_LIBRARY_RELATIVE_TOLERANCE`
-  only. A spacecraft whose attitude loop closes through noisy sensors
+  on Linux), every number is held to :data:`CROSS_LIBRARY_DEFAULT_TOLERANCE`
+  (1e-5, measured on Windows, audit CQ-06), and the templates in
+  :data:`CROSS_LIBRARY_TOLERANCES` to their own value, at most
+  :data:`CROSS_LIBRARY_RELATIVE_TOLERANCE` (1 %). A spacecraft whose attitude loop closes through noisy sensors
   carries the other noise into its wheels (4.8e-6 of their scale on
   Windows), and template 21's switching magnetorquer controller moved by
   up to 7.6e-4 of scale between two commits on Windows whose only engine
@@ -147,12 +149,23 @@ AMPLIFIED_SERIES = {
 # On another C++ standard library (platform) than the one that recorded the
 # baseline (module docstring): 7.6e-4 measured, in a switching controller.
 CROSS_LIBRARY_RELATIVE_TOLERANCE = 1e-2  # [-]
-# Each template's own tolerance on another standard library, where it is
-# tighter than the one above (audit CQ-06: 1 % let a Windows regression
-# under 1 % pass). The golden test reports on Windows how far each template
-# is from the baseline (a "golden spread" warning in the log); a template
-# listed here is held to its value, about ten times what was measured.
-CROSS_LIBRARY_TOLERANCES: dict[str, float] = {}
+# On another standard library, a template not listed below is held to
+# this (audit CQ-06: 1 % for every template let a Windows regression under
+# 1 % pass). Measured on Windows CI (PR #442, 2026-12-14; the golden test
+# warns a "golden spread" in the log on another library): 46 of the 50
+# fingerprints, the long cases included, were within 1e-6 of the Linux
+# baseline, and 1.67e-6 (template 27) and 1.31e-6 (template 36) were the
+# largest of the others below 1e-5. About ten times that, as for the
+# amplified series.
+CROSS_LIBRARY_DEFAULT_TOLERANCE = 1e-5  # [-]
+# The templates held to more on another library: the measured spread on
+# Windows, about ten times, at most the 1 % above.
+CROSS_LIBRARY_TOLERANCES: dict[str, float] = {
+    # switching magnetorquer controller: 7.6e-4 between two Windows commits (module docstring); 0 on PR #442
+    "21_disturbance_torques": CROSS_LIBRARY_RELATIVE_TOLERANCE,
+    "23_starter_complete_small_satellite": 2e-4,  # [-] 1.47e-5 measured (14 numbers beyond 1e-6)
+    "41_velocity_pointing_with_navigation_errors": CROSS_LIBRARY_RELATIVE_TOLERANCE,  # [-] 1.35e-3 measured
+}
 
 # The long cases (audit CQ-06): a few templates run over their whole span,
 # so that effects that build up over days are seen (drag decay, station
@@ -494,7 +507,7 @@ def _is_noise(name: str) -> bool:
 def cross_library_tolerance(template: str) -> float:
     """The relative tolerance of ``template`` (a file name) on another
     standard library than the recording one."""
-    return CROSS_LIBRARY_TOLERANCES.get(Path(template).stem, CROSS_LIBRARY_RELATIVE_TOLERANCE)
+    return CROSS_LIBRARY_TOLERANCES.get(Path(template).stem, CROSS_LIBRARY_DEFAULT_TOLERANCE)
 
 
 def compare(golden, actual, path: str = "", rule: _Rule | None = None,

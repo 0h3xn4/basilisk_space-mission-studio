@@ -11813,9 +11813,17 @@ changes; the golden files of the templates are unchanged.
   write one without a Windows machine, and every intended result change
   would then need a CI round trip. Instead the golden test on another
   standard library warns how far each template is from the baseline
-  ("golden spread": numbers beyond 1e-6 and the largest difference), and
-  `golden_capture.CROSS_LIBRARY_TOLERANCES` holds each measured template
-  to about ten times its spread instead of 1 %.
+  ("golden spread": numbers beyond 1e-6 and the largest difference).
+  Measured on this PR's Windows CI: 46 of the 50 fingerprints (long cases
+  included) within 1e-6 of the Linux baseline; template 27 1.67e-6,
+  template 36 1.31e-6, template 23 1.47e-5, template 41 1.35e-3. So on
+  another library a template is now held to 1e-5
+  (`CROSS_LIBRARY_DEFAULT_TOLERANCE`), template 23 to 2e-4, and templates
+  41 and 21 keep 1 % (`CROSS_LIBRARY_TOLERANCES`; 21's switching
+  controller moved 7.6e-4 between two Windows commits before). Three
+  existing comparison tests that assumed 1 % for any template now name
+  template 21 or 41; none is weakened. A new template is held to 1e-5 on
+  Windows; if it is farther, the spread warning says by how much.
 - **F12-9. CLI smoke tests and a series category table** (CQ-09). Every
   subcommand answers `--help`, each command that reads a scenario refuses
   a missing file with exit 1, and the commands no test ran (`plan` and its
