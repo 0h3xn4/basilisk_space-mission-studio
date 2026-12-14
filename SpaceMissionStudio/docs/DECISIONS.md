@@ -11867,6 +11867,17 @@ changes; the golden files of the templates are unchanged.
   SHA-256 with `load_part1`. Caches saved on develop reach every
   branch; a PR's own cache reaches only that PR. A test checks the four
   steps in each workflow.
+- **F12-13. The style-sheet swap test's child skips Qt WebEngine's exit
+  teardown.** In #442's SIL stress run (Windows, job 151391700981) the
+  child process of `test_a_sheet_put_back_after_a_theme_switch_does_not_crash`
+  ended with an access violation on the CrBrowserMain thread with no
+  Python frame, so after its script had finished. This is the exit
+  teardown F10 found in the release GUI smoke test (DLL detach of Qt's
+  statics). The child now prints `restyled` and ends with
+  `TerminateProcess` on Windows, `os._exit` elsewhere; the test checks
+  `restyled` before the exit code. With `app.setStyleSheet` in place of
+  `set_app_style_sheet` it still fails (segmentation fault, Linux,
+  2026-12-14).
 
 ## UI consistency and comfort (audit 2026-12, fix thread F11: HF-14, HF-16, HF-17, HF-18, UX-07, UX-12, UX-13, UX-14, UX-15, UX-18, X-03, HF-09 plots, 2026-12-13)
 
