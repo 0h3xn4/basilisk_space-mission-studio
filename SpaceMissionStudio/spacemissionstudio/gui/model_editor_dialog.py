@@ -65,7 +65,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QColorDialog, QDialog, Q
                                QMenu, QMessageBox, QPushButton, QRadioButton, QScrollArea, QSplitter, QToolButton,
                                QVBoxLayout, QWidget)
 
-from . import export_log, units
+from . import export_log
 from ..model3d import equipment as equipment_module
 from ..model3d import mass_import, obj_io
 from ..model3d import model as model3d
@@ -82,7 +82,8 @@ from .model_view_widget import ModelViewWidget
 from .theme import SPACE, set_role
 from .theme.palettes import swatch_style
 from .value_sheet import NoteList, ValueSheet, ValueTable
-from .widgets import ComboBox, PreciseDoubleSpinBox, SpinBox, TabWidget, finish_form, make_window, show_window
+from .widgets import (ComboBox, PreciseDoubleSpinBox, SpinBox, TabWidget, finish_form, make_window, precise_spin,
+                      show_window)
 
 _RECOMPUTE_DELAY_MS = 150  # [ms] after the last edit
 
@@ -105,14 +106,7 @@ _UP_AXIS_LABELS = {"z": "Z up (as the body frame)", "y": "Y up (most modelling t
 
 def _spin(minimum: float, maximum: float, value: float, decimals: int = 3, step: float = 0.1,
           suffix: str = "") -> PreciseDoubleSpinBox:
-    box = PreciseDoubleSpinBox()
-    box.setRange(minimum, maximum)
-    box.setDecimals(decimals)
-    box.setSingleStep(step)
-    box.setValue(value)
-    if suffix:
-        box.setSuffix(units.suffix(suffix))
-    return box
+    return precise_spin(minimum, maximum, value, decimals=decimals, step=step, suffix=suffix)
 
 
 def _row(*widgets) -> QWidget:

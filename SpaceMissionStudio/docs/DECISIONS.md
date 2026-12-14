@@ -11882,3 +11882,45 @@ hashed, run with the golden test's span and home).
   permission. `reproduce` already leaves `command_summary.csv` out of the
   series it compares, and it compares only CSVs, so an older bundle and a
   new one reproduce the same.
+- **SR-3. Dead code removed; test-only functions kept with a reason**
+  (CQ-11). Deleted, never called: `engine/deep_trace._module_objects`,
+  `gui/results_widget._clicked_x`, `engine/ccsds_adm.aem_from_result`
+  (it also wrote `EARTH` as the centre of every body). The 17 functions
+  that only tests call stay: they are reference computations that tests
+  check the product against (`roe.secular_j2_rates`, `burn_effect`,
+  `minimum_in_plane_dv`, `opnav.position_from_circle`,
+  `landmarks.landmark_count_in_view`,
+  `brightness.lambert_sphere_magnitude`), readers of what the product
+  writes (`output_provenance.png_provenance`, `pipeline.has_output`,
+  `trace_export.traces_of`) or test hooks on widgets
+  (`trace_affordance.icon_of`, `ground_map_widget.from_pixels`,
+  `workspace_panels.model_problem_spacecraft`), like the `sil/contract`
+  encoders the audit already left out. Five are features not wired
+  (`spaceweather.validate_file`, `whatif.plan_with`,
+  `monte_carlo_statistics.statistics_traces`,
+  `orbit_ic_widget.describe_orbit`, `results_widget._empty_state_html`):
+  wiring one changes what the app does, so each waits for work on its
+  feature. **Why:** deleting them would delete their tests too, and the
+  hard rules keep every test.
+- **SR-4. One copy of each shared helper** (CQ-12). `engine/attitude.py`
+  holds the MRP conversions (`mrp_to_dcm` for many sets, `mrp_to_dcm_one`
+  and `dcm_to_mrp` for one); `scene3d`, `analyses/run_geometry` and
+  `opnav` import them under their old names, the statements unchanged, so
+  no result moves by a bit. `hashing.file_sha256` replaces seven copies
+  (`dependencies`, `earth_orientation`, `small_bodies`,
+  `gaseous_attenuation`, `scenario_files`, `model3d.model`, `sil.runner`,
+  and the import status of `schema/scenario.py`).
+  `gui/widgets.precise_spin` is the one number-field factory; each form's
+  `_spin` keeps its own default decimals and calls it, so no field
+  changes. **Left open:** the three duration formats ("1.5 h", "90.0
+  min", "1 h 30 min"). One format changes text the app shows and the GUI
+  tests' expected strings, which the hard rules allow only with the
+  owner's choice of format; the audit names no format.
+- **SR-5. The mesh cache keeps only the newest version of a file**
+  (CQ-15, `model3d.MeshCache`). Reading a file that changed on disk drops
+  its older versions and every part read from it. **Found on the way:** a
+  part's properties were keyed by the file's path only, so after an
+  edited `.obj` was saved, the checks' long-lived cache kept the first
+  version's mass properties for that part. Dropping the parts with the
+  old version fixes that too; it changes no run (a run derives its model
+  with a fresh cache).

@@ -53,7 +53,7 @@ from ..engine.formation import PhasingFormationRequest
 from ..schema.scenario import ScenarioValidationError, SpacecraftConfig, StationKeepingConfig
 from .feedback import show_dialog_error
 from .field_text import attribute_title, labelled
-from .widgets import ComboBox, PreciseDoubleSpinBox, ScrollBody, finish_form
+from .widgets import ComboBox, precise_spin, ScrollBody, finish_form
 
 
 def _form_group(title: str) -> tuple[QGroupBox, QFormLayout]:
@@ -62,12 +62,7 @@ def _form_group(title: str) -> tuple[QGroupBox, QFormLayout]:
 
 
 def _double_spin(minimum: float, maximum: float, decimals: int, step: float, value: float) -> QDoubleSpinBox:
-    box = PreciseDoubleSpinBox()
-    box.setRange(minimum, maximum)
-    box.setDecimals(decimals)
-    box.setSingleStep(step)
-    box.setValue(value)
-    return box
+    return precise_spin(minimum, maximum, value, decimals=decimals, step=step)
 
 
 

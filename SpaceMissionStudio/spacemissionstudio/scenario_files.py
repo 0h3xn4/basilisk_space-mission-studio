@@ -43,11 +43,12 @@ relative path, so the saved scenario finds them (:func:`plan_copy`,
 
 from __future__ import annotations
 
-import hashlib
 import os
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path, PurePath
+
+from .hashing import file_sha256
 
 #: :attr:`OwnFile.state` values.
 COPY = "copy"  # not in the new folder yet: copied
@@ -63,12 +64,8 @@ class FileCopyError(Exception):
 
 
 def sha256(path) -> str:
-    """The SHA-256 of the file at ``path``, as hex digits."""
-    digest = hashlib.sha256()
-    with Path(path).open("rb") as stream:
-        for block in iter(lambda: stream.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
+    """The SHA-256 of the file at ``path``, as hex digits (``hashing.file_sha256``)."""
+    return file_sha256(path)
 
 
 def resolve(given: str, base_dir) -> Path:

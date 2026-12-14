@@ -154,6 +154,32 @@ def test_mesh_parts_come_from_the_obj_file(tmp_path):
     assert any("changed since it was imported" in w for w in model3d.derive(model, base_dir=tmp_path).warnings)
 
 
+
+def test_a_mesh_cache_keeps_only_the_newest_version_of_a_file(tmp_path):
+    """Audit 2026-12 CQ-15: one MeshCache, as the checks and an editor keep
+    for the life of the app, holds only the newest version of a file it
+    read, and a part read from an edited file takes the edited geometry
+    (before, the part's properties stayed those of the first version)."""
+    import os
+
+    path = tmp_path / "parts.obj"
+
+    def write(size_mm: float, mtime_ns: int) -> None:
+        obj_io.write_obj(path, [obj_io.ObjGroup("body", shapes.mesh("box", {"x": size_mm, "y": size_mm,
+                                                                             "z": size_mm}))])
+        os.utime(path, ns=(mtime_ns, mtime_ns))
+
+    model = SpacecraftModelConfig(
+        meshes=[ModelMeshConfig(path="parts.obj", units="mm")],
+        parts=[ModelPartConfig(name="body", shape="mesh", mesh_index=0, mesh_group="body", mass_kg=60.0)])
+    cache = model3d.MeshCache()
+    write(1000.0, 1_000_000_000)  # [mm] a 1 m cube
+    first = model3d.derive(model, base_dir=tmp_path, cache=cache).computed.inertia_kg_m2[0, 0]
+    write(2000.0, 2_000_000_000)  # [mm] a 2 m cube, saved later
+    second = model3d.derive(model, base_dir=tmp_path, cache=cache).computed.inertia_kg_m2[0, 0]
+    assert second == pytest.approx(4.0 * first)  # I = m a^2 / 6: twice the edge, four times the inertia
+    assert len(cache._files) == 1 and len(cache._parts) == 1
+
 def test_derive_reports_problems_without_raising(tmp_path):
     """A missing mesh file and an unknown group are errors on their parts;
     the other parts still count."""

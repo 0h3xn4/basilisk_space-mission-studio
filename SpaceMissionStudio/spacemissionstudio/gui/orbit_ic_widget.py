@@ -53,7 +53,7 @@ from .theme import SPACE, set_role
 from .value_mark_note import ValueMarkNote
 from .value_sheet import ValueSheet
 from . import units
-from .widgets import ComboBox, PreciseDoubleSpinBox, finish_form
+from .widgets import ComboBox, precise_spin, finish_form
 
 _ANOMALY_TYPE_LABELS = {
     "true": "True anomaly [deg]",
@@ -70,12 +70,7 @@ ANOMALY_LABELS = {f"{key}_anomaly_deg": label for key, label in _ANOMALY_TYPE_LA
 
 
 def _spin(minimum: float, maximum: float, decimals: int = 6, step: float = 1.0, value: float = 0.0) -> QDoubleSpinBox:
-    box = PreciseDoubleSpinBox()
-    box.setRange(minimum, maximum)
-    box.setDecimals(decimals)
-    box.setSingleStep(step)
-    box.setValue(value)
-    return box
+    return precise_spin(minimum, maximum, value, decimals=decimals, step=step)
 
 
 def _frame_label(kind: str) -> QLabel:

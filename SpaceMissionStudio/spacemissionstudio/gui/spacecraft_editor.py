@@ -120,7 +120,7 @@ from .theme import PAGE_INSET, set_role
 from . import units
 from .display_units import RAD_TO_DEG, file_value, set_file_value
 from .value_sheet import NoteList, ValueSheet
-from .widgets import (ComboBox, EmptyStack, EmptyState, PreciseDoubleSpinBox, SpinBox, TabWidget, connect_while_alive,
+from .widgets import (ComboBox, EmptyStack, EmptyState, precise_spin, SpinBox, TabWidget, connect_while_alive,
                       finish_form, flow_row, set_off_reason)
 
 _FSW_MODE_NONE_LABEL = "(none – no attitude control)"
@@ -236,12 +236,7 @@ def _fsw_hint_text(fsw_mode: str | None) -> str:
 
 
 def _spin(minimum: float, maximum: float, decimals: int = 4, step: float = 1.0, value: float = 0.0) -> QDoubleSpinBox:
-    box = PreciseDoubleSpinBox()
-    box.setRange(minimum, maximum)
-    box.setDecimals(decimals)
-    box.setSingleStep(step)
-    box.setValue(value)
-    return box
+    return precise_spin(minimum, maximum, value, decimals=decimals, step=step)
 
 
 def _scrollable(content: QWidget) -> QScrollArea:
