@@ -46,11 +46,13 @@ def no_shipped_msfc(monkeypatch, tmp_path):
 
 
 def test_without_any_data_a_run_says_how_to_fetch_it(no_shipped_files):
+    """With no space-weather file installed, a run says how to fetch one (Q-02)."""
     with pytest.raises(spaceweather.SpaceWeatherError, match="no space-weather data is installed.*Fetch or update"):
         spaceweather.real_data_path("bundled")
 
 
 def test_a_fetched_file_is_used_when_none_is_shipped(no_shipped_files, monkeypatch, tmp_path):
+    """A fetched space-weather file is used when the package ships none (Q-02)."""
     fetched = tmp_path / "SW-All.csv"
     fetched.write_text("fetched", encoding="utf-8")
     monkeypatch.setattr(spaceweather, "cached_fetch_path", lambda dataset, cache_dir=None: fetched)
@@ -67,6 +69,7 @@ def test_without_an_msfc_table_a_run_past_the_forecast_is_refused(no_shipped_msf
 
 
 def test_without_an_msfc_table_a_run_in_the_observations_still_runs(no_shipped_msfc):
+    """Without the MSFC table, a run inside the observed days still runs (Q-02)."""
     resolved = spaceweather.resolve("bundled", datetime(2020, 6, 1, tzinfo=UTC), datetime(2020, 6, 2, tzinfo=UTC))
     assert resolved.forecast_file is None and resolved.path.is_file()
 
@@ -104,6 +107,7 @@ def test_fetch_msfc_installs_the_table_the_page_links(no_shipped_msfc, monkeypat
 
 
 def test_fetch_msfc_refuses_a_file_that_is_not_a_prediction_table(no_shipped_msfc, monkeypatch, tmp_path):
+    """fetch_msfc refuses a download that is not an MSFC prediction table (Q-02)."""
     _fake_downloads(monkeypatch, b"<html>moved</html>")
     with pytest.raises(spaceweather.SpaceWeatherError, match="not a usable MSFC prediction table"):
         spaceweather.fetch_msfc(tmp_path, force=True)
@@ -180,6 +184,7 @@ def test_with_the_shipped_table_the_fetch_leaves_msfc_alone(monkeypatch, tmp_pat
 
 
 def test_the_reference_data_list_shows_both_files_as_missing(no_shipped_files):
+    """The reference-data list shows both space-weather files as missing when none is installed (Q-02)."""
     files = reference_data._space_weather_files(datetime(2026, 12, 13, tzinfo=UTC).date())
     states = {(f.kind, f.status) for f in files}
     assert ("space weather", "missing") in states and ("solar-activity prediction", "missing") in states

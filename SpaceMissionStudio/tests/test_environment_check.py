@@ -30,11 +30,13 @@ from spacemissionstudio.engine import kernels
 
 
 def test_this_environment_is_complete():
+    """The environment running the tests has the support data and Qt libraries (X-04)."""
     assert conftest.environment_problems() == []
 
 
 @pytest.mark.skipif(not conftest.BASILISK_AVAILABLE, reason="needs Basilisk")
 def test_missing_support_data_names_the_fetch_commands(monkeypatch):
+    """Missing support data is reported with the commands that fetch it (X-04)."""
     missing = kernels.KernelStatus("GGM03S", "GGM03S.txt", None, False, "not installed", None)
     monkeypatch.setattr(kernels, "cached_statuses", lambda *a: [missing])
     problems = conftest.environment_problems()
@@ -44,6 +46,7 @@ def test_missing_support_data_names_the_fetch_commands(monkeypatch):
 
 @pytest.mark.skipif(not sys.platform.startswith("linux") or not conftest.GUI_AVAILABLE, reason="Linux with PySide6")
 def test_missing_qt_libraries_name_the_apt_packages(monkeypatch):
+    """Missing Qt system libraries are reported with the apt packages to install (X-04)."""
     import subprocess
 
     real_run = subprocess.run

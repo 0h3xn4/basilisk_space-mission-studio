@@ -36,9 +36,11 @@ orientation is the one at the middle of the step being integrated
 ``t``, so the middle is ``t - h/2``), re-orthonormalised, and the rate is
 zero, so Basilisk uses that one rotation for the whole step. The
 remaining error is the orientation's deviation from the mid-step value,
-of order ``omega h / 2`` for the tesseral terms only. One-day results: two-body at
-10 s within 1 mm of Kepler; degree 10 at 10 s within 2 cm of a 0.25 s
-reference (66 m without the workaround).
+of order ``omega h / 2`` for the tesseral terms only. One-day results: two-body
+(template 01's circular orbit, a = 6778 km, rkf78 at 10 s) within 0.10 m of
+Kepler, and e = 0.3 at 60 s within 0.03 m (measured 2026-12-13, audit
+SIM-13; an earlier "within 1 mm" was not reproduced); degree 10 at 10 s
+within 2 cm of a 0.25 s reference (66 m without the workaround).
 
 Ground stations, the atmosphere and attitude guidance keep reading the
 unmodified SPICE message.

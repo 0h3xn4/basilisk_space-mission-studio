@@ -72,6 +72,7 @@ def test_a_download_step_runs_again_after_a_failure(bundle, monkeypatch):
 
 
 def test_a_download_step_that_always_fails_stops_the_build_with_the_last_reason(bundle, monkeypatch):
+    """A download step that fails on every retry stops the build and names the last reason (BLD-07)."""
     def run_python(python, code, env=None):
         raise bundle.StepFailed("HTTP 503 from naif.jpl.nasa.gov")
 

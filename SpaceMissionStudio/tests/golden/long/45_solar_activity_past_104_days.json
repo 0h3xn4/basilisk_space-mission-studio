@@ -1,0 +1,1174 @@
+{
+ "budget": {
+  "sat-1": {
+   "refused": "BudgetError: sat-1: set propellant_budget.isp_s, or give it an orbit thruster"
+  }
+ },
+ "explain": {
+  "explanation": {
+   "formation_diagrams": [],
+   "headline": "45 - Solar activity at the 95th percentile, past 104 days",
+   "roe_diagrams": [],
+   "sections": [
+    {
+     "badges": [
+      {
+       "kind": "accent",
+       "label": "Sun-synchronous",
+       "spacecraft": ""
+      },
+      {
+       "kind": "accent",
+       "label": "Drag",
+       "spacecraft": ""
+      }
+     ],
+     "notes": [
+      "Earth orientation: IAU rotation model, no IERS data installed"
+     ],
+     "title": "Environment"
+    }
+   ],
+   "spacecraft_table": [],
+   "stat_tiles": [
+    {
+     "label": "Spacecraft",
+     "value": "1"
+    },
+    {
+     "label": "Duration",
+     "value": "110 d"
+    },
+    {
+     "label": "Gravity",
+     "value": "Degree-2 Earth"
+    },
+    {
+     "label": "Orbit",
+     "value": "SSO 97.03 deg, 400 km alt"
+    },
+    {
+     "label": "Mode",
+     "value": "Orbit only"
+    }
+   ]
+  },
+  "passes": [],
+  "plausibility": [
+   "Earth orientation: no IERS files installed -- the Earth-fixed frame is IAU_EARTH (about 160 m/day of error at 400 km); Settings > Reference data downloads them"
+  ],
+  "warnings": []
+ },
+ "lifetime": {
+  "sat-1/cd_2.2": {
+   "area_m2": 0.8,
+   "deorbit": null,
+   "drag_coeff": 2.2,
+   "from_end_of_run": false,
+   "lifetime": {
+    "apogee_altitude_km": {
+     "first": 393.60427187228294,
+     "last": 374.4850317629231,
+     "max": 393.60427187228294,
+     "mean": 384.7450896360002,
+     "min": 374.4850317629231,
+     "non_finite": 0,
+     "samples": [
+      393.60427187228294,
+      392.1704764344655,
+      390.1894112409651,
+      388.33755192349105,
+      386.2787603775235,
+      384.6836094923923,
+      383.43533503288216,
+      381.59286878865305,
+      379.4775750854509,
+      377.21784625806566,
+      374.4850317629231
+     ]
+    },
+    "horizon_years": 1.0,
+    "lifetime_s": 31557600.0,
+    "perigee_altitude_km": {
+     "first": 386.9213789693015,
+     "last": 369.1315506054955,
+     "max": 386.9213789693015,
+     "mean": 378.37237209412405,
+     "min": 369.1315506054955,
+     "non_finite": 0,
+     "samples": [
+      386.9213789693015,
+      385.0826596057611,
+      383.6267242669426,
+      381.52830358031764,
+      379.8907355545275,
+      378.45335093283467,
+      377.0333893139958,
+      375.715507162286,
+      373.47624884391854,
+      370.92730062926375,
+      369.1315506054955
+     ]
+    },
+    "reentered": "np.False_",
+    "start_utc": "2030-01-01T00:00:00",
+    "time_s": {
+     "first": 0.0,
+     "last": 31557600.0,
+     "max": 31557600.0,
+     "mean": 15811023.433242507,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      3196800.0,
+      6307200.0,
+      9504000.0,
+      12614400.0,
+      15811200.0,
+      19008000.0,
+      22118400.0,
+      25315200.0,
+      28425600.0,
+      31557600.0
+     ]
+    },
+    "warnings": [
+     "space weather uses MSFC's prediction (dec2026f10-prd.txt), 50th percentile F10.7 and Ap"
+    ]
+   },
+   "mass_kg": 150.0
+  },
+  "sat-1/own_cd": {
+   "area_m2": 0.8,
+   "deorbit": null,
+   "drag_coeff": 3.0,
+   "from_end_of_run": false,
+   "lifetime": {
+    "apogee_altitude_km": {
+     "first": 393.60427187228294,
+     "last": 364.96459441642554,
+     "max": 393.60427187228294,
+     "mean": 380.82728109406503,
+     "min": 364.96459441642554,
+     "non_finite": 0,
+     "samples": [
+      393.60427187228294,
+      391.6350551510099,
+      388.87811385146904,
+      386.2582269761804,
+      383.2978537410591,
+      380.96157582647635,
+      379.0980679960344,
+      376.30930166467186,
+      373.05309190912357,
+      369.43237559955287,
+      364.96459441642554
+     ]
+    },
+    "horizon_years": 1.0,
+    "lifetime_s": 31557600.0,
+    "perigee_altitude_km": {
+     "first": 386.9213789693015,
+     "last": 360.32556353107003,
+     "max": 386.9213789693015,
+     "mean": 374.60231570869473,
+     "min": 360.32556353107003,
+     "non_finite": 0,
+     "samples": [
+      386.9213789693015,
+      384.3994437083956,
+      382.3727751979027,
+      379.40604173741957,
+      377.04562647012716,
+      374.936390247575,
+      372.81926519164443,
+      370.81609349494056,
+      367.331609643979,
+      363.29903800575437,
+      360.32556353107003
+     ]
+    },
+    "reentered": "np.False_",
+    "start_utc": "2030-01-01T00:00:00",
+    "time_s": {
+     "first": 0.0,
+     "last": 31557600.0,
+     "max": 31557600.0,
+     "mean": 15811023.433242507,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      3196800.0,
+      6307200.0,
+      9504000.0,
+      12614400.0,
+      15811200.0,
+      19008000.0,
+      22118400.0,
+      25315200.0,
+      28425600.0,
+      31557600.0
+     ]
+    },
+    "warnings": [
+     "space weather uses MSFC's prediction (dec2026f10-prd.txt), 50th percentile F10.7 and Ap"
+    ]
+   },
+   "mass_kg": 150.0
+  }
+ },
+ "mission_output": null,
+ "rng_library": "libstdc++",
+ "run": {
+  "events": [],
+  "provenance": {
+   "basilisk_qualified": true,
+   "central_body": "earth",
+   "central_body_mu_m3_s2": 398600436000000.0,
+   "configuration": {
+    "file": null,
+    "overrides": {}
+   },
+   "device_parameters": {},
+   "dynamics_task_rate_s": 60.0,
+   "effective_config_note": "effective_defaults: each key the engine read that the file does not give, with the value it used; null: the engine set nothing, so the Basilisk module keeps its own value or the option is off. device_parameters: the values Basilisk's factories gave each wheel and thruster, in Basilisk's SI units (kg, kg*m^2, rad/s, N*m, N, s, W)",
+   "effective_defaults": {},
+   "effective_record_interval_s": 600.0,
+   "frames": {
+    "B": {
+     "axes": "fixed to the spacecraft structure, as given by inertia_kg_m2 and device axes",
+     "epoch": "-",
+     "mnemonic": "B",
+     "name": "Spacecraft body",
+     "origin": "spacecraft body point B (Basilisk hub frame origin)",
+     "realisation": "-",
+     "time_scale": "-"
+    },
+    "H": {
+     "axes": "x radial out, z orbit normal, y completes (along-track)",
+     "epoch": "-",
+     "mnemonic": "H",
+     "name": "Hill (orbit)",
+     "origin": "spacecraft",
+     "realisation": "-",
+     "time_scale": "-"
+    },
+    "L": {
+     "axes": "South-East-Zenith; elevation/azimuth from the geodetic horizon, azimuth from North to East",
+     "epoch": "-",
+     "mnemonic": "L",
+     "name": "Topocentric (ground station)",
+     "origin": "ground station site (WGS-84 geodetic, engine.geodesy)",
+     "realisation": "-",
+     "time_scale": "-"
+    },
+    "N": {
+     "axes": "Earth mean equator and equinox of J2000 (SPICE J2000, treated as ICRF-aligned by SPICE)",
+     "epoch": "J2000.0 = 2000-01-01T12:00:00 TT",
+     "mnemonic": "N",
+     "name": "Inertial (EME2000 / SPICE J2000)",
+     "origin": "Earth centre of mass",
+     "realisation": "SPICE with DE430",
+     "time_scale": "TDB (ephemerides, propagation)"
+    },
+    "P": {
+     "axes": "IAU_EARTH: Earth-fixed, z = rotation pole, x = prime meridian",
+     "epoch": "-",
+     "mnemonic": "P",
+     "name": "Earth-fixed",
+     "origin": "Earth centre of mass",
+     "realisation": "SPICE PCK (engine.earth_orientation for Earth)",
+     "time_scale": "TDB"
+    },
+    "TEME": {
+     "axes": "SGP4 output frame, converted to N at the scenario epoch (engine.tle)",
+     "epoch": "-",
+     "mnemonic": "TEME",
+     "name": "True equator, mean equinox of date (TLE input only)",
+     "origin": "Earth centre of mass",
+     "realisation": "-",
+     "time_scale": "UTC"
+    }
+   },
+   "integrator": "rkf78",
+   "integrator_absolute_tolerance": 1e-08,
+   "integrator_relative_tolerance": 1e-10,
+   "record_interval_s": 600.0,
+   "rng_seed": 0,
+   "rng_seed_note": "each model's RNGSeed is derived from the scenario's seed (sim_settings.seed) and the model's name (SHA-256); a navigation error's own seed is kept, and a Monte Carlo run disperses them per run",
+   "rng_seeds": {
+    "Rec:SCStatesMsg": 455511093,
+    "Rec:SCStatesMsg (segment 1)": 2531260190,
+    "SpiceInterfaceData": 193139944,
+    "SpiceInterfaceData (segment 1)": 1032526500,
+    "geodeticProxy_sat-1": 757385222,
+    "geodeticProxy_sat-1 (segment 1)": 3212107103,
+    "midStepOrientation_earth": 2740032469,
+    "midStepOrientation_earth (segment 1)": 869559598,
+    "msisAtmosphere": 177801070,
+    "msisAtmosphere (segment 1)": 1663747385,
+    "sat-1": 232435509,
+    "sat-1 (segment 1)": 1361949198,
+    "sat-1Drag": 3058776556,
+    "sat-1Drag (segment 1)": 1016157556,
+    "spaceWeatherData": 3328266330,
+    "spaceWeatherData (segment 1)": 1083479199,
+    "zeroWind": 507670478,
+    "zeroWind (segment 1)": 3164555126
+   },
+   "scenario_file": "",
+   "scenario_file_migrations": [],
+   "scenario_file_sha256": "",
+   "series_frames": {
+    "sat-1.orbit_elements.arg_periapsis": "N",
+    "sat-1.orbit_elements.eccentricity": "N",
+    "sat-1.orbit_elements.inclination": "N",
+    "sat-1.orbit_elements.raan": "N",
+    "sat-1.orbit_elements.semi_major_axis": "N",
+    "sat-1.orbit_elements.true_anomaly": "N",
+    "sat-1.orbit_elements_mean.arg_periapsis": "N",
+    "sat-1.orbit_elements_mean.eccentricity": "N",
+    "sat-1.orbit_elements_mean.inclination": "N",
+    "sat-1.orbit_elements_mean.raan": "N",
+    "sat-1.orbit_elements_mean.semi_major_axis": "N",
+    "sat-1.orbit_elements_mean.true_anomaly": "N",
+    "sat-1.position_N": "N",
+    "sat-1.velocity_N": "N"
+   },
+   "time_system": {
+    "conversions": "ERFA (SOFA): dat, utctai, taitt, dtdb",
+    "epoch_tdb_seconds_past_j2000": 946728069.1839262,
+    "epoch_utc": "2030-01-01T00:00:00",
+    "last_leap_second_utc": "2017-01-01",
+    "tai_minus_utc_s": 37.0,
+    "tdb_minus_tt_s": -7.380966890522468e-05,
+    "time_variable": "TDB seconds since the scenario epoch",
+    "tt_minus_tai_s": 32.184
+   },
+   "transformations": {
+    "N -> B": "dcm_BN from the spacecraft MRP sigma_BN (integrated by Basilisk)",
+    "N -> H": "dcm_HN from r_BN_N, v_BN_N (Basilisk hillFrame convention)",
+    "N -> P": "dcm_PN = J20002Pfix from SPICE pxform(J2000, P frame, ET) each step; time dependent; SPICE evaluates the PCK Chebyshev/rotation model at ET (no further interpolation)",
+    "P -> L": "dcm_LP from the site's geodetic latitude and longitude (engine.geodesy)",
+    "TEME -> N": "P^T N^T R3(-Eq) at the scenario epoch, IAU 1976/1980 (engine.tle)"
+   }
+  },
+  "series": {
+   "sat-1.orbit_elements.arg_periapsis": {
+    "columns": [
+     "argp"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": 5.864010075309056,
+      "max": 6.282780070623345,
+      "mean": 3.062000745019711,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       4.865572378261268,
+       0.6674020395602294,
+       0.23938297893756494,
+       5.792857885028789,
+       1.203727945540101,
+       4.331330386288909,
+       0.4994135104755237,
+       3.997150743541595,
+       1.7812479373691976,
+       5.864010075309056
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 9504000.0,
+     "max": 9504000.0,
+     "mean": 4752000.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      950400.0000000001,
+      1900800.0000000002,
+      2851200.0,
+      3801600.0000000005,
+      4752000.0,
+      5702400.0,
+      6652800.0,
+      7603200.000000001,
+      8553600.0,
+      9504000.0
+     ]
+    },
+    "units": "rad"
+   },
+   "sat-1.orbit_elements.eccentricity": {
+    "columns": [
+     "e"
+    ],
+    "data": [
+     {
+      "first": 3.5882585692153605e-16,
+      "last": 0.0007246897798578544,
+      "max": 0.0024112532789473443,
+      "mean": 0.0010908863099854177,
+      "min": 3.5882585692153605e-16,
+      "non_finite": 0,
+      "samples": [
+       3.5882585692153605e-16,
+       0.001326117459643533,
+       0.0006141375809243011,
+       0.0004775909687221514,
+       0.0016827784230283454,
+       0.0017943587587413482,
+       0.0018231825598225603,
+       0.0009779899267710987,
+       0.0020087880398442426,
+       0.002005343686467824,
+       0.0007246897798578544
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 9504000.0,
+     "max": 9504000.0,
+     "mean": 4752000.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      950400.0000000001,
+      1900800.0000000002,
+      2851200.0,
+      3801600.0000000005,
+      4752000.0,
+      5702400.0,
+      6652800.0,
+      7603200.000000001,
+      8553600.0,
+      9504000.0
+     ]
+    },
+    "units": "-"
+   },
+   "sat-1.orbit_elements.inclination": {
+    "columns": [
+     "i"
+    ],
+    "data": [
+     {
+      "first": 1.693492973210098,
+      "last": 1.6970345662801691,
+      "max": 1.697088644766687,
+      "mean": 1.6946559443268285,
+      "min": 1.6933658733457406,
+      "non_finite": 0,
+      "samples": [
+       1.693492973210098,
+       1.6936099464229621,
+       1.6935603815162823,
+       1.6936788619597616,
+       1.6940673842133223,
+       1.69446719981982,
+       1.6948793676705314,
+       1.6953641779640414,
+       1.6959260991882286,
+       1.696520739301796,
+       1.6970345662801691
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 9504000.0,
+     "max": 9504000.0,
+     "mean": 4752000.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      950400.0000000001,
+      1900800.0000000002,
+      2851200.0,
+      3801600.0000000005,
+      4752000.0,
+      5702400.0,
+      6652800.0,
+      7603200.000000001,
+      8553600.0,
+      9504000.0
+     ]
+    },
+    "units": "rad"
+   },
+   "sat-1.orbit_elements.raan": {
+    "columns": [
+     "raan"
+    ],
+    "data": [
+     {
+      "first": 4.520926361440911,
+      "last": 0.18691688060800607,
+      "max": 6.28310709303698,
+      "mean": 4.893728383857434,
+      "min": 0.00015364148778600873,
+      "non_finite": 0,
+      "samples": [
+       4.520926361440911,
+       4.715450323160073,
+       4.909894996718349,
+       5.104690522994014,
+       5.299458529391189,
+       5.494210375817676,
+       5.689096405965808,
+       5.884127914082554,
+       6.0792963609400505,
+       6.274626183071669,
+       0.18691688060800607
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 9504000.0,
+     "max": 9504000.0,
+     "mean": 4752000.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      950400.0000000001,
+      1900800.0000000002,
+      2851200.0,
+      3801600.0000000005,
+      4752000.0,
+      5702400.0,
+      6652800.0,
+      7603200.000000001,
+      8553600.0,
+      9504000.0
+     ]
+    },
+    "units": "rad"
+   },
+   "sat-1.orbit_elements.semi_major_axis": {
+    "columns": [
+     "a"
+    ],
+    "data": [
+     {
+      "first": 6778000.000000004,
+      "last": 6755564.7855483685,
+      "max": 6778000.000000004,
+      "mean": 6764051.997971865,
+      "min": 6749633.837606846,
+      "non_finite": 0,
+      "samples": [
+       6778000.000000004,
+       6758874.549721872,
+       6769424.211456852,
+       6773715.74282553,
+       6759880.235927202,
+       6754647.151688102,
+       6756548.895453158,
+       6757333.150248432,
+       6754524.50507715,
+       6750648.510835056,
+       6755564.7855483685
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 9504000.0,
+     "max": 9504000.0,
+     "mean": 4752000.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      950400.0000000001,
+      1900800.0000000002,
+      2851200.0,
+      3801600.0000000005,
+      4752000.0,
+      5702400.0,
+      6652800.0,
+      7603200.000000001,
+      8553600.0,
+      9504000.0
+     ]
+    },
+    "units": "m"
+   },
+   "sat-1.orbit_elements.true_anomaly": {
+    "columns": [
+     "true_anomaly"
+    ],
+    "data": [
+     {
+      "first": 1.4901161193847656e-08,
+      "last": 2.580193362726024,
+      "max": 6.282622750690922,
+      "mean": 3.107610903165428,
+      "min": 1.4901161193847656e-08,
+      "non_finite": 0,
+      "samples": [
+       1.4901161193847656e-08,
+       3.211968234721772,
+       3.1179565054216876,
+       5.72866891837815,
+       2.5588031208445217,
+       3.448217423660972,
+       3.1231189695565007,
+       3.696402550371393,
+       3.460161457283735,
+       2.902664765260551,
+       2.580193362726024
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 9504000.0,
+     "max": 9504000.0,
+     "mean": 4752000.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      950400.0000000001,
+      1900800.0000000002,
+      2851200.0,
+      3801600.0000000005,
+      4752000.0,
+      5702400.0,
+      6652800.0,
+      7603200.000000001,
+      8553600.0,
+      9504000.0
+     ]
+    },
+    "units": "rad"
+   },
+   "sat-1.orbit_elements_mean.arg_periapsis": {
+    "columns": [
+     "argp"
+    ],
+    "data": [
+     {
+      "first": 3.141592696961659,
+      "last": 2.2626104446948645,
+      "max": 6.282428476876429,
+      "mean": 3.0356453345266816,
+      "min": 0.0007726161930960984,
+      "non_finite": 0,
+      "samples": [
+       3.141592696961659,
+       2.398424211722954,
+       1.713173843326528,
+       1.0012160321863064,
+       0.361587505891956,
+       5.916650532704423,
+       5.191022996755519,
+       4.422730807203195,
+       3.674126840121474,
+       2.958427112037729,
+       2.2626104446948645
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 9504000.0,
+     "max": 9504000.0,
+     "mean": 4752000.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      950400.0000000001,
+      1900800.0000000002,
+      2851200.0,
+      3801600.0000000005,
+      4752000.0,
+      5702400.0,
+      6652800.0,
+      7603200.000000001,
+      8553600.0,
+      9504000.0
+     ]
+    },
+    "units": "rad"
+   },
+   "sat-1.orbit_elements_mean.eccentricity": {
+    "columns": [
+     "e"
+    ],
+    "data": [
+     {
+      "first": 0.0004936834015647809,
+      "last": 0.0005290078108549535,
+      "max": 0.000555171901717768,
+      "mean": 0.0005116378749904143,
+      "min": 0.0004639877881945948,
+      "non_finite": 0,
+      "samples": [
+       0.0004936834015647809,
+       0.0005261558408335391,
+       0.0005345510248833516,
+       0.0005477309201563609,
+       0.0005335388254153336,
+       0.0005084410968542737,
+       0.0004859332657033258,
+       0.0004767527060044015,
+       0.00048668482601903494,
+       0.0005082058153224895,
+       0.0005290078108549535
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 9504000.0,
+     "max": 9504000.0,
+     "mean": 4752000.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      950400.0000000001,
+      1900800.0000000002,
+      2851200.0,
+      3801600.0000000005,
+      4752000.0,
+      5702400.0,
+      6652800.0,
+      7603200.000000001,
+      8553600.0,
+      9504000.0
+     ]
+    },
+    "units": "-"
+   },
+   "sat-1.orbit_elements_mean.inclination": {
+    "columns": [
+     "i"
+    ],
+    "data": [
+     {
+      "first": 1.693580309779211,
+      "last": 1.6970001828779484,
+      "max": 1.6970002120295185,
+      "mean": 1.6946558377932004,
+      "min": 1.6934530962895287,
+      "non_finite": 0,
+      "samples": [
+       1.693580309779211,
+       1.6935308222999765,
+       1.6935848548726111,
+       1.6937496624278479,
+       1.6940194333126626,
+       1.6943794218140258,
+       1.6948175542807422,
+       1.6953185377895046,
+       1.6958633507405525,
+       1.6964309518362253,
+       1.6970001828779484
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 9504000.0,
+     "max": 9504000.0,
+     "mean": 4752000.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      950400.0000000001,
+      1900800.0000000002,
+      2851200.0,
+      3801600.0000000005,
+      4752000.0,
+      5702400.0,
+      6652800.0,
+      7603200.000000001,
+      8553600.0,
+      9504000.0
+     ]
+    },
+    "units": "rad"
+   },
+   "sat-1.orbit_elements_mean.raan": {
+    "columns": [
+     "raan"
+    ],
+    "data": [
+     {
+      "first": 4.520926361443533,
+      "last": 0.18683247614558837,
+      "max": 6.283141606255438,
+      "mean": 4.893728386465366,
+      "min": 7.861213636881858e-05,
+      "non_finite": 0,
+      "samples": [
+       4.520926361443533,
+       4.71541213531167,
+       4.909979668178764,
+       5.104638636271746,
+       5.299383636326079,
+       5.494221379612984,
+       5.689160416855231,
+       5.8842052900449335,
+       6.079360911093794,
+       6.274631113186551,
+       0.18683247614558837
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 9504000.0,
+     "max": 9504000.0,
+     "mean": 4752000.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      950400.0000000001,
+      1900800.0000000002,
+      2851200.0,
+      3801600.0000000005,
+      4752000.0,
+      5702400.0,
+      6652800.0,
+      7603200.000000001,
+      8553600.0,
+      9504000.0
+     ]
+    },
+    "units": "rad"
+   },
+   "sat-1.orbit_elements_mean.semi_major_axis": {
+    "columns": [
+     "a"
+    ],
+    "data": [
+     {
+      "first": 6768399.425420792,
+      "last": 6759214.392554179,
+      "max": 6768399.425420792,
+      "mean": 6764036.468677906,
+      "min": 6759109.507966469,
+      "non_finite": 0,
+      "samples": [
+       6768399.425420792,
+       6767508.921339791,
+       6766736.802701333,
+       6765949.496280744,
+       6765083.069213336,
+       6764143.487755402,
+       6763209.525270453,
+       6762242.526048866,
+       6761222.095658476,
+       6760190.98253226,
+       6759214.392554179
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 9504000.0,
+     "max": 9504000.0,
+     "mean": 4752000.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      950400.0000000001,
+      1900800.0000000002,
+      2851200.0,
+      3801600.0000000005,
+      4752000.0,
+      5702400.0,
+      6652800.0,
+      7603200.000000001,
+      8553600.0,
+      9504000.0
+     ]
+    },
+    "units": "m"
+   },
+   "sat-1.orbit_elements_mean.true_anomaly": {
+    "columns": [
+     "true_anomaly"
+    ],
+    "data": [
+     {
+      "first": 3.141592625115875,
+      "last": 6.181691205828089,
+      "max": 6.28309361410846,
+      "mean": 3.1430890458250107,
+      "min": 0.00012888313381255852,
+      "non_finite": 0,
+      "samples": [
+       3.141592625115875,
+       5.679161891634454,
+       2.07208208699055,
+       4.96689875255591,
+       1.706977821027832,
+       5.018467199058268,
+       2.2633509280679975,
+       6.056179195775811,
+       3.7831099224002633,
+       1.7254798705752017,
+       6.181691205828089
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 9504000.0,
+     "max": 9504000.0,
+     "mean": 4752000.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      950400.0000000001,
+      1900800.0000000002,
+      2851200.0,
+      3801600.0000000005,
+      4752000.0,
+      5702400.0,
+      6652800.0,
+      7603200.000000001,
+      8553600.0,
+      9504000.0
+     ]
+    },
+    "units": "rad"
+   },
+   "sat-1.position_N": {
+    "columns": [
+     "x",
+     "y",
+     "z"
+    ],
+    "data": [
+     {
+      "first": -1289819.4452904286,
+      "last": -3565157.8115142924,
+      "max": 6768883.287834591,
+      "mean": 671.7396601776593,
+      "min": -6762445.30408497,
+      "non_finite": 0,
+      "samples": [
+       -1289819.4452904286,
+       -813049.2626006708,
+       -574926.5264882763,
+       2698864.1140738833,
+       -2398995.2887016926,
+       303236.221009013,
+       1749861.0373497144,
+       -2793905.445497605,
+       2402686.5574890315,
+       -185318.48573100707,
+       -3565157.8115142924
+      ]
+     },
+     {
+      "first": -6654145.309395542,
+      "last": -1393876.1297029092,
+      "max": 6771146.828847175,
+      "mean": 79.51404685598018,
+      "min": -6771211.0080942735,
+      "non_finite": 0,
+      "samples": [
+       -6654145.309395542,
+       1497952.3601462727,
+       5410152.107813545,
+       -5850135.294706591,
+       2285406.1661556056,
+       877042.1743133791,
+       -2113367.9270868413,
+       1971071.6810530033,
+       -1292277.3044627598,
+       849409.6701641341,
+       -1393876.1297029092
+      ]
+     },
+     {
+      "first": 0.0,
+      "last": 5571392.269077437,
+      "max": 6719742.31254698,
+      "mean": 581.5105456632236,
+      "min": -6722361.846696916,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       6549688.118445211,
+       -4034985.1529066996,
+       -2082790.5928173603,
+       5903061.804723046,
+       -6702261.466525421,
+       6187826.642538286,
+       -5834933.036040624,
+       6193135.023573577,
+       -6707693.187152707,
+       5571392.269077437
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 9504000.0,
+     "max": 9504000.0,
+     "mean": 4752000.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      950400.0000000001,
+      1900800.0000000002,
+      2851200.0,
+      3801600.0000000005,
+      4752000.0,
+      5702400.0,
+      6652800.0,
+      7603200.000000001,
+      8553600.0,
+      9504000.0
+     ]
+    },
+    "units": "m"
+   },
+   "sat-1.velocity_N": {
+    "columns": [
+     "x",
+     "y",
+     "z"
+    ],
+    "data": [
+     {
+      "first": -921.4065285178738,
+      "last": -6368.323888968609,
+      "max": 7667.997614695131,
+      "mean": -0.4601621004166937,
+      "min": -7669.913601747619,
+      "non_finite": 0,
+      "samples": [
+       -921.4065285178738,
+       185.48643779271498,
+       1639.7091836566847,
+       82.20507974445502,
+       -3360.069060149301,
+       5433.69386776979,
+       -6059.354353667648,
+       6332.972865331502,
+       -7002.053819417081,
+       7665.943524525742,
+       -6368.323888968609
+      ]
+     },
+     {
+      "first": 178.60266078377256,
+      "last": -657.2772499792221,
+      "max": 7665.645747118065,
+      "mean": 0.5169017653618663,
+      "min": -7661.64538472031,
+      "non_finite": 0,
+      "samples": [
+       178.60266078377256,
+       7478.915753970466,
+       -4365.931257908477,
+       -2538.1136132388274,
+       5861.509769866151,
+       -5392.326405047373,
+       3647.59898154358,
+       -2159.895032971457,
+       1070.807371312063,
+       -37.77623651895949,
+       -657.2772499792221
+      ]
+     },
+     {
+      "first": 7610.984388498645,
+      "last": -4235.962789185123,
+      "max": 7620.290778708609,
+      "mean": 0.6698469745750062,
+      "min": -7620.443335228466,
+      "non_finite": 0,
+      "samples": [
+       7610.984388498645,
+       -1688.186699729826,
+       -6087.709865672709,
+       7241.836861890845,
+       -3626.690650557482,
+       -455.5855230551176,
+       2959.6009769797115,
+       -3757.416818520269,
+       2934.670733775131,
+       -220.25378530460762,
+       -4235.962789185123
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 9504000.0,
+     "max": 9504000.0,
+     "mean": 4752000.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      950400.0000000001,
+      1900800.0000000002,
+      2851200.0,
+      3801600.0000000005,
+      4752000.0,
+      5702400.0,
+      6652800.0,
+      7603200.000000001,
+      8553600.0,
+      9504000.0
+     ]
+    },
+    "units": "m/s"
+   }
+  },
+  "summary": [
+   {
+    "decimals": 2,
+    "key": "run_length",
+    "label": "Run length",
+    "note": "",
+    "unit": "h",
+    "value": 2640.0
+   },
+   {
+    "decimals": 3,
+    "key": "sat-1.mean_sma_change",
+    "label": "Mean semi-major axis change",
+    "note": "",
+    "unit": "km",
+    "value": -9.186513086211868
+   }
+  ],
+  "warnings": [
+   "space weather uses MSFC's prediction (dec2026f10-prd.txt), 95th percentile F10.7 and Ap",
+   "Earth orientation: IAU rotation model, no IERS data installed",
+   "Earth gravity field oriented by the IAU model (no IERS data): ~160 m/day position error at degree 20, 400 km"
+  ]
+ },
+ "span_days": 110.0,
+ "template": "45_solar_activity_past_104_days.json"
+}

@@ -53,6 +53,7 @@ def test_gui_takes_a_scenario_file(monkeypatch, tmp_path):
 
 
 def test_gui_without_a_file_starts_as_before(monkeypatch):
+    """`gui` with no file still opens the app with no scenario (X-01)."""
     calls = _gui_main_calls(monkeypatch)
     assert cli.main(["gui"]) == 0
     assert calls == [None]
@@ -114,6 +115,7 @@ def test_main_opens_the_scenario_once_the_window_is_shown(monkeypatch, tmp_path)
 
 @pytest.mark.parametrize("desktop_file", _DESKTOP_FILES, ids=lambda p: p.name)
 def test_the_desktop_entries_pass_the_file_and_offer_the_app_for_json(desktop_file):
+    """The .desktop entries pass the chosen file (%f) and list the app for JSON files (X-01)."""
     lines = desktop_file.read_text(encoding="utf-8").splitlines()
     exec_line = next(line for line in lines if line.startswith("Exec="))
     assert exec_line.endswith(" gui %f")

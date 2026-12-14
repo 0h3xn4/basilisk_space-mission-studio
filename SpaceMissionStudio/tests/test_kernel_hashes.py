@@ -29,6 +29,7 @@ from spacemissionstudio.engine import kernels
 
 
 def test_the_installed_kernels_are_the_published_ones():
+    """Every installed NAIF kernel matches its published SHA-256 (HF-O5)."""
     for status in kernels.cached_statuses(kernels.DEFAULT_KERNELS):
         assert status.available, status.error
         assert status.warning is None, status.warning
@@ -36,6 +37,7 @@ def test_the_installed_kernels_are_the_published_ones():
 
 
 def test_a_changed_kernel_is_reported(tmp_path):
+    """A kernel whose bytes differ from the published file gets a warning (HF-O5)."""
     published = kernels.cached_path(kernels.DataFile.EphemerisData.naif0012)
     copy = tmp_path / "naif0012.tls"
     shutil.copyfile(published, copy)
@@ -46,12 +48,14 @@ def test_a_changed_kernel_is_reported(tmp_path):
 
 
 def test_a_file_without_a_recorded_hash_is_not_judged(tmp_path):
+    """A file with no recorded hash gets no warning (HF-O5)."""
     other = tmp_path / "GGM03S.txt"
     other.write_text("x", encoding="utf-8")
     assert kernels.known_hash_warning("GGM03S.txt", other) is None
 
 
 def test_kernels_status_prints_the_warning(monkeypatch, capsys):
+    """`kernels-status` prints a kernel's hash warning (HF-O5)."""
     status = kernels.KernelStatus("naif0012", "naif0012.tls", Path("/x/naif0012.tls"), True, None, None,
                                   "naif0012.tls is not the file NAIF published")
     monkeypatch.setattr(kernels, "ensure_kernels", lambda: [status])

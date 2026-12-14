@@ -915,6 +915,8 @@ def test_a_drifting_raan_is_drawn_unwrapped_and_its_axis_says_so(widget):
 
 
 def test_a_raan_that_never_wraps_keeps_the_0_to_360_title(widget):
+    """A RAAN that drifts slowly and never crosses 0/360 deg is drawn as
+    recorded, and the axis title keeps its "(0 to 360)" range (HF-09)."""
     from spacemissionstudio.engine.results import ResultSet, TimeSeries
 
     t = np.arange(0.0, 86400.0, 600.0)

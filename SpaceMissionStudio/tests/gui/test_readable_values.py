@@ -152,18 +152,29 @@ def test_the_spacecraft_model_summary_is_a_sheet(qtbot):
     assert not summary.sheet.rows and not summary.problems.notes
 
 
+def _apply_light_theme(app):
+    """The light theme on ``app`` as the application starts it: on
+    :class:`theme.style.AppStyle`, which grows dialogs to their wrapped text.
+
+    apply_theme installs AppStyle only while no sheet is set. An earlier test
+    that left the theme's sheet set, followed by a teardown that set plain
+    Fusion, left a style that never grows a dialog, and the dialog test timed
+    out (Windows crash-loop workflow, job 151343499722, 2026-12-14). So the
+    sheet is cleared first, with set_app_style_sheet (decision K44-12)."""
+    from spacemissionstudio.gui.theme import apply_theme, set_app_style_sheet
+
+    set_app_style_sheet(app, "")
+    apply_theme(app, "light")
+
+
 @pytest.fixture
 def themed(restored_theme):
-    from spacemissionstudio.gui.theme import apply_theme
-
-    apply_theme(restored_theme, "light")
+    _apply_light_theme(restored_theme)
     yield restored_theme
     restored_theme.setStyle("Fusion")
 
 
-def test_a_dialog_grows_to_fit_its_wrapped_text(qtbot, themed):
-    """Made narrower than its text was laid out for, a dialog with a
-    word-wrapped label grows taller, so no line or button is cut off."""
+def _check_a_dialog_grows_to_fit_its_wrapped_text(qtbot):
     from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QVBoxLayout
 
     dialog = QDialog()
@@ -179,3 +190,25 @@ def test_a_dialog_grows_to_fit_its_wrapped_text(qtbot, themed):
     qtbot.waitUntil(lambda: dialog.height() >= layout.totalHeightForWidth(dialog.width()))
     assert dialog.minimumHeight() >= layout.totalHeightForWidth(dialog.width())
     assert label.geometry().bottom() <= dialog.height()
+
+
+def test_a_dialog_grows_to_fit_its_wrapped_text(qtbot, themed):
+    """Made narrower than its text was laid out for, a dialog with a
+    word-wrapped label grows taller, so no line or button is cut off."""
+    _check_a_dialog_grows_to_fit_its_wrapped_text(qtbot)
+
+
+def test_a_dialog_grows_after_an_earlier_test_left_the_theme_sheet_set(qtbot, restored_theme):
+    """The dialog test does not depend on test order: with the theme's sheet
+    left set and plain Fusion under it, as an earlier themed test leaves
+    them, the theme is applied on AppStyle again and the dialog grows
+    (flake in the Windows crash-loop workflow, 2026-12-14)."""
+    from spacemissionstudio.gui.theme import apply_theme
+
+    apply_theme(restored_theme, "light")
+    restored_theme.setStyle("Fusion")
+    _apply_light_theme(restored_theme)
+    try:
+        _check_a_dialog_grows_to_fit_its_wrapped_text(qtbot)
+    finally:
+        restored_theme.setStyle("Fusion")

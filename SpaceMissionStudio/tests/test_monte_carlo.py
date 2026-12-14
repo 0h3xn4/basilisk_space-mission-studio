@@ -1011,7 +1011,7 @@ def test_the_case_check_imports_no_basilisk():
 
     code = ("import sys; import spacemissionstudio.engine.monte_carlo_case as m; "
             "print(sorted(n for n in sys.modules if n.split('.')[0] == 'Basilisk'))")
-    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True, timeout=600).stdout
     assert out.strip() == "[]"
 
 

@@ -77,7 +77,7 @@ def environment_problems() -> list[str]:
     problems = []
     if GUI_AVAILABLE and sys.platform.startswith("linux"):
         probe = subprocess.run([sys.executable, "-c", "import PySide6.QtGui"], capture_output=True, text=True,
-                               check=False)
+                               check=False, timeout=120)
         if probe.returncode != 0:
             last = (probe.stderr.strip().splitlines() or ["?"])[-1]
             problems.append(f"Qt's system libraries are missing ({last}). Install them as CI does:\n"

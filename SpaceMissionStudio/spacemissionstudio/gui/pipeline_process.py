@@ -89,6 +89,7 @@ def build_record(scenario, model_base_dir: str | None = None,
     process = context.Process(target=_child, args=(scenario.to_dict(), model_base_dir, results),
                               name="spacemissionstudio-pipeline", daemon=True)
     process.start()
+    kind = None
     try:
         while True:
             if should_cancel():
@@ -106,6 +107,8 @@ def build_record(scenario, model_base_dir: str | None = None,
                     raise PipelineBuildError(f"the build process ended without a result "
                                              f"(exit code {process.exitcode})") from None
     finally:
+        if kind is not None:  # it sent its result: let it end by itself (its exit handlers run; audit CQ-13)
+            process.join(_END_WAIT_S)
         if process.is_alive():
             process.terminate()
         process.join(_END_WAIT_S)

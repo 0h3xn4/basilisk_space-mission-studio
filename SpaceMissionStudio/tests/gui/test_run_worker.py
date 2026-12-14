@@ -531,6 +531,47 @@ def test_monte_carlo_child_logs_reach_this_process(tmp_path, caplog):
                and "Monte Carlo batch failed" in record.getMessage() for record in caplog.records)
 
 
+def _written_runs(archive) -> int:
+    """How many of a batch's ``run<i>.data`` files are completely written.
+    Basilisk's controller opens the gzip file, then pickles into it, so
+    the file is there (and ``monte_carlo_results.finished_cases`` counts
+    it) while it is
+    still being written. A file is complete when its whole gzip stream,
+    end marker and checksum included, reads back. Nothing is unpickled."""
+    import gzip
+    import zlib
+
+    complete = 0
+    for path in archive.glob("run*.data"):
+        try:
+            with gzip.open(path) as stream:
+                while stream.read(1 << 20):
+                    pass
+        except (OSError, EOFError, zlib.error):  # not complete yet
+            continue
+        complete += 1
+    return complete
+
+
+def test_a_run_file_still_being_written_is_not_counted_as_written(tmp_path):
+    """The cause of the cancel test's flake, without a batch: a run file
+    whose gzip stream is not closed yet is there for ``finished_cases``
+    but not complete; once closed it is both."""
+    import gzip
+    import os
+
+    from spacemissionstudio.engine import monte_carlo_results
+
+    with open(tmp_path / "run0.data", "wb") as raw:
+        stream = gzip.GzipFile(fileobj=raw, mode="wb")
+        stream.write(os.urandom(200_000))  # incompressible: most of it reaches the file before the close
+        stream.flush()
+        assert monte_carlo_results.finished_cases(tmp_path) == 1
+        assert _written_runs(tmp_path) == 0
+        stream.close()
+    assert monte_carlo_results.finished_cases(tmp_path) == _written_runs(tmp_path) == 1
+
+
 @pytest.mark.requires_basilisk
 @pytest.mark.parametrize("threads", [1, 2])
 def test_a_monte_carlo_batch_can_be_cancelled_keeping_the_runs_finished(tmp_path, threads):
@@ -538,7 +579,11 @@ def test_a_monte_carlo_batch_can_be_cancelled_keeping_the_runs_finished(tmp_path
     close while it ran. Cancel ends the batch's child and the processes
     the controller started from it (its pool with 2 threads); the runs
     finished stay, summarized for the Monte Carlo view, with none listed as
-    failed (the ones not finished were stopped)."""
+    failed (the ones not finished were stopped).
+
+    The test cancels once one run file is completely written, not as soon
+    as one is there: a cancel while the only file was half written left no
+    complete run and no summary (CI, 2026-12-12, test (2/2))."""
     import dataclasses
 
     from spacemissionstudio.engine import monte_carlo_results
@@ -549,8 +594,7 @@ def test_a_monte_carlo_batch_can_be_cancelled_keeping_the_runs_finished(tmp_path
     scenario.monte_carlo = mc_config
     archive = tmp_path / "mc"
     with pytest.raises(BatchCancelled) as stopped:
-        run_batch(scenario, mc_config, archive,
-                  should_cancel=lambda: monte_carlo_results.finished_cases(archive) >= 1)
+        run_batch(scenario, mc_config, archive, should_cancel=lambda: _written_runs(archive) >= 1)
     batch = monte_carlo_results.load(archive)
     assert 1 <= stopped.value.finished == len(batch.runs) < 12
     assert batch.failed == []

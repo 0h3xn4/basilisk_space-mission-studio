@@ -37,7 +37,7 @@ def test_each_test_is_in_exactly_one_shard():
 def _collected(*args: str) -> set:
     out = subprocess.run([sys.executable, "-m", "pytest", "tests/test_shards.py", "tests/test_writing_style.py",
                           "--collect-only", "-q", "-p", "no:cacheprovider", "-p", "no:xdist", *args],
-                         cwd=_TOOL, capture_output=True, text=True, check=True).stdout
+                         cwd=_TOOL, capture_output=True, text=True, check=True, timeout=600).stdout
     return {line for line in out.splitlines() if "::" in line}
 
 
@@ -50,5 +50,6 @@ def test_the_shards_of_a_run_split_its_tests_without_overlap_or_loss():
 
 def test_a_wrong_shard_is_refused():
     out = subprocess.run([sys.executable, "-m", "pytest", "tests/test_shards.py", "--collect-only", "-q",
-                          "-p", "no:cacheprovider", "--shard", "3/2"], cwd=_TOOL, capture_output=True, text=True)
+                          "-p", "no:cacheprovider", "--shard", "3/2"], cwd=_TOOL, capture_output=True, text=True,
+                         timeout=600)
     assert out.returncode != 0 and "--shard 3/2" in out.stderr + out.stdout

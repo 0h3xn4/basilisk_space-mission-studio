@@ -26,6 +26,7 @@ baseline with ``python scripts/update_golden_outputs.py --write``.
 import copy
 import json
 import math
+import warnings
 
 import pytest
 
@@ -48,10 +49,33 @@ def test_every_template_gives_its_recorded_outputs(path, request):
     and Explain text, matches its stored fingerprint."""
     if path.stem.startswith("31_"):
         request.getfixturevalue("real_small_body_files")  # Eros needs the installed kernel, as its other tests do
-    stored = golden_capture.GOLDEN / f"{path.stem}.json"
+    _check(path, golden_capture.GOLDEN / f"{path.stem}.json", golden_capture.SPAN_DAYS)
+
+
+def _check(path, stored, span_days: float) -> None:
+    """Capture ``path`` over ``span_days`` and compare it with ``stored``.
+    On another standard library than the recording one, a "golden spread"
+    warning in the log says how far it is from the baseline (audit CQ-06:
+    what the template's cross-library tolerance is set from)."""
     golden = json.loads(stored.read_text(encoding="utf-8"))
-    problems = golden_capture.compare(golden, golden_capture.capture(path))
+    actual = golden_capture.capture(path, span_days)
+    if golden.get("rng_library") != golden_capture.rng_library():
+        beyond, largest = golden_capture.cross_library_spread(golden, actual)
+        warnings.warn(f"golden spread {stored.parent.name}/{stored.stem} on {golden_capture.rng_library()}: "
+                      f"{beyond} number(s) beyond {golden_capture.RELATIVE_TOLERANCE:g}, largest {largest:.3g} of "
+                      "scale", stacklevel=2)
+    problems = golden_capture.compare(golden, actual)
     assert not problems, f"{len(problems)} output(s) of {path.name} changed:\n" + "\n".join(problems[:200])
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("stem", sorted(golden_capture.LONG_SPANS))
+def test_each_long_case_gives_its_recorded_outputs(stem):
+    """The long cases (audit CQ-06): the template over its whole span
+    (3, 14 and 110 days), with its lifetime, budget and Explain text,
+    matches its stored fingerprint in ``tests/golden/long/``."""
+    _check(golden_capture.TEMPLATES / f"{stem}.json", golden_capture.LONG_GOLDEN / f"{stem}.json",
+           golden_capture.LONG_SPANS[stem])
 
 
 def test_every_template_has_a_recorded_fingerprint():
@@ -59,6 +83,25 @@ def test_every_template_has_a_recorded_fingerprint():
     templates = {p.stem for p in golden_capture.template_paths()}
     recorded = {p.stem for p in golden_capture.GOLDEN.glob("*.json")}
     assert templates == recorded
+    assert {p.stem for p in golden_capture.LONG_GOLDEN.glob("*.json")} == set(golden_capture.LONG_SPANS) <= templates
+
+
+def test_on_another_library_a_template_is_held_to_1e_5_unless_listed():
+    """Audit CQ-06: on another standard library a template is held to
+    1e-5 of scale (a 1e-4 change is caught, a 2e-6 one is not), a template
+    listed in CROSS_LIBRARY_TOLERANCES to its own value (here 1e-3); the
+    spread names how many numbers are beyond 1e-6 and the largest."""
+    golden = _fingerprint({"sat.position_N": _series("m", "x", [-7.0e6, 1.0, 7.0e6])})
+    golden["rng_library"] = "another library"
+    moved, nudged = copy.deepcopy(golden), copy.deepcopy(golden)
+    moved["run"]["series"]["sat.position_N"] = _series("m", "x", [-7.0e6, 1.0 + 7.0e6 * 1e-4, 7.0e6])
+    nudged["run"]["series"]["sat.position_N"] = _series("m", "x", [-7.0e6, 1.0 + 7.0e6 * 2e-6, 7.0e6])
+    assert len(golden_capture.compare(golden, moved)) == 2  # the sample and the mean
+    assert golden_capture.compare(golden, nudged) == []
+    assert golden_capture.cross_library_spread(golden, moved) == (2, pytest.approx(1e-4, rel=1e-6))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(golden_capture.CROSS_LIBRARY_TOLERANCES, "t", 1e-3)
+        assert golden_capture.compare(golden, moved) == []
 
 
 def _fingerprint(series: dict) -> dict:
@@ -115,9 +158,10 @@ def test_a_navigation_error_compares_value_by_value_only_on_the_library_that_rec
     """A navigation error is drawn by the same GaussMarkov as sensor noise
     (template 41): on the recording library every value is compared;
     elsewhere only its count. The attitude it steers is not noise: it is
-    still held to the other library's 1 %."""
+    still held to template 41's 1 % on the other library."""
     golden = _fingerprint({"sat-1.navigation_error.attitude": _series("deg", "angle", [0.01, 0.02, 0.03]),
                            "sat-1.attitude_sigma_BN": _series("-", "s1", [-0.2, 0.01, 0.2])})
+    golden["template"] = "41_velocity_pointing_with_navigation_errors.json"
     other = copy.deepcopy(golden)
     other["rng_library"] = "another library"
     drawn = [0.03, 0.005, 0.01]  # [deg]
@@ -128,10 +172,12 @@ def test_a_navigation_error_compares_value_by_value_only_on_the_library_that_rec
     assert _changed(other, "sat-1.attitude_sigma_BN", [-0.2, 0.01 + 0.004, 0.2])
 
 def test_on_another_library_numbers_are_held_to_one_percent():
-    """Off the recording platform every number is held to 1 % of its scale
-    (switching controllers turn last bits into shifted switches there): a
-    0.1 % change passes, a 5 % one does not, and a count still must match."""
+    """Off the recording platform every number of a template listed at
+    1 % (template 21: switching controllers turn last bits into shifted
+    switches there) is held to 1 % of its scale: a 0.1 % change passes, a
+    5 % one does not, and a count still must match."""
     golden = _fingerprint({"sat.rw_speeds": _series("rad/s", "wheel_0", [-2.0, 1.0, 2.0])})
+    golden["template"] = "21_disturbance_torques.json"
     golden["rng_library"] = "another library"
     assert _changed(golden, "sat.rw_speeds", [-2.0, 1.002, 2.0]) == []
     assert _changed(golden, "sat.rw_speeds", [-2.0, 1.1, 2.0])
