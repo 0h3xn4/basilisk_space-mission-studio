@@ -39,6 +39,10 @@ and records:
   activity, the requests not placed and why, the resource figures and the
   contested passes.
 
+A few templates are also fingerprinted over their whole span
+(:data:`LONG_SPANS`, ``tests/golden/long/``), for effects that build up
+over days (audit CQ-06).
+
 :func:`compare` reports every difference beyond what two computers can
 disagree on (see "How numbers are compared" below).
 ``scripts/update_golden_outputs.py`` rewrites the stored fingerprints; a
@@ -90,8 +94,10 @@ computer that wrote the baseline disagreed on 22 templates, Windows on all
   0.54 mrad/s took the difference. They have the same tolerance as
   template 27's, and no other series has a wider one.
 - On another standard library (another platform: the baseline is written
-  on Linux), every number is held to :data:`CROSS_LIBRARY_RELATIVE_TOLERANCE`
-  only. A spacecraft whose attitude loop closes through noisy sensors
+  on Linux), every number is held to :data:`CROSS_LIBRARY_DEFAULT_TOLERANCE`
+  (1e-5, measured on Windows, audit CQ-06), and the templates in
+  :data:`CROSS_LIBRARY_TOLERANCES` to their own value, at most
+  :data:`CROSS_LIBRARY_RELATIVE_TOLERANCE` (1 %). A spacecraft whose attitude loop closes through noisy sensors
   carries the other noise into its wheels (4.8e-6 of their scale on
   Windows), and template 21's switching magnetorquer controller moved by
   up to 7.6e-4 of scale between two commits on Windows whose only engine
@@ -143,6 +149,34 @@ AMPLIFIED_SERIES = {
 # On another C++ standard library (platform) than the one that recorded the
 # baseline (module docstring): 7.6e-4 measured, in a switching controller.
 CROSS_LIBRARY_RELATIVE_TOLERANCE = 1e-2  # [-]
+# On another standard library, a template not listed below is held to
+# this (audit CQ-06: 1 % for every template let a Windows regression under
+# 1 % pass). Measured on Windows CI (PR #442, 2026-12-14; the golden test
+# warns a "golden spread" in the log on another library): 46 of the 50
+# fingerprints, the long cases included, were within 1e-6 of the Linux
+# baseline, and 1.67e-6 (template 27) and 1.31e-6 (template 36) were the
+# largest of the others below 1e-5. About ten times that, as for the
+# amplified series.
+CROSS_LIBRARY_DEFAULT_TOLERANCE = 1e-5  # [-]
+# The templates held to more on another library: the measured spread on
+# Windows, about ten times, at most the 1 % above.
+CROSS_LIBRARY_TOLERANCES: dict[str, float] = {
+    # switching magnetorquer controller: 7.6e-4 between two Windows commits (module docstring); 0 on PR #442
+    "21_disturbance_torques": CROSS_LIBRARY_RELATIVE_TOLERANCE,
+    "23_starter_complete_small_satellite": 2e-4,  # [-] 1.47e-5 measured (14 numbers beyond 1e-6)
+    "41_velocity_pointing_with_navigation_errors": CROSS_LIBRARY_RELATIVE_TOLERANCE,  # [-] 1.35e-3 measured
+}
+
+# The long cases (audit CQ-06): a few templates run over their whole span,
+# so that effects that build up over days are seen (drag decay, station
+# keeping, solar activity past the 104-day chaining of ``long_run``).
+# Fingerprinted as the others, in ``tests/golden/long/``; marked slow.
+LONG_SPANS = {  # [day] template -> simulated span
+    "02_elliptical_orbit_with_perturbations": 3.0,
+    "18_leo_station_keeping": 14.0,
+    "45_solar_activity_past_104_days": 110.0,
+}
+LONG_GOLDEN = GOLDEN / "long"
 
 # Absolute floors by unit, each about ten times the largest last-bit
 # difference measured across Linux and Windows (module docstring).
@@ -259,12 +293,12 @@ def _result(result) -> dict:
     }
 
 
-def _capped(scenario):
+def _capped(scenario, span_days: float = SPAN_DAYS):
     from spacemissionstudio.schema.command import runs_sequence
 
     capped = copy.deepcopy(scenario)
     if not runs_sequence(capped.mission_sequence):
-        capped.sim_settings.duration_days = min(capped.sim_settings.duration_days, SPAN_DAYS)
+        capped.sim_settings.duration_days = min(capped.sim_settings.duration_days, span_days)
     return capped
 
 
@@ -359,19 +393,21 @@ def isolated():
             yield
 
 
-def capture(path: Path) -> dict:
-    """The fingerprint of the template at ``path`` (see the module docstring)."""
+def capture(path: Path, span_days: float = SPAN_DAYS) -> dict:
+    """The fingerprint of the template at ``path`` (see the module
+    docstring), its run capped at ``span_days`` (:data:`LONG_SPANS` for
+    the long cases)."""
     with isolated():
-        return _capture(path)
+        return _capture(path, span_days)
 
 
-def _capture(path: Path) -> dict:
+def _capture(path: Path, span_days: float = SPAN_DAYS) -> dict:
     from spacemissionstudio.engine.service import SimulationService
     from spacemissionstudio.schema import load_scenario
     from spacemissionstudio.schema.command import runs_sequence
 
     scenario = load_scenario(path)
-    run = _capped(scenario)
+    run = _capped(scenario, span_days)
     service = SimulationService(run)
     command_rows = None
     if runs_sequence(run.mission_sequence):
@@ -468,13 +504,26 @@ def _is_noise(name: str) -> bool:
     return ".sensor." in f".{name}" or ".navigation_error." in f".{name}"
 
 
-def compare(golden, actual, path: str = "", rule: _Rule | None = None) -> list[str]:
+def cross_library_tolerance(template: str) -> float:
+    """The relative tolerance of ``template`` (a file name) on another
+    standard library than the recording one."""
+    return CROSS_LIBRARY_TOLERANCES.get(Path(template).stem, CROSS_LIBRARY_DEFAULT_TOLERANCE)
+
+
+def compare(golden, actual, path: str = "", rule: _Rule | None = None,
+            cross_library_relative: float | None = None) -> list[str]:
     """Every difference between two fingerprints, as ``path: golden -> actual``,
-    beyond what two computers can disagree on (module docstring)."""
+    beyond what two computers can disagree on (module docstring).
+    ``cross_library_relative`` replaces the template's tolerance on another
+    standard library (:func:`cross_library_spread` measures with it)."""
     if rule is None and isinstance(golden, dict) and "template" in golden:
         other_library = golden.get("rng_library", "libstdc++") != rng_library()
-        base = _Rule(relative=CROSS_LIBRARY_RELATIVE_TOLERANCE if other_library else RELATIVE_TOLERANCE,
-                     template=str(golden.get("template", "")))
+        template = str(golden.get("template", ""))
+        relative = RELATIVE_TOLERANCE
+        if other_library:
+            relative = (cross_library_relative if cross_library_relative is not None
+                        else cross_library_tolerance(template))
+        base = _Rule(relative=relative, template=template)
         problems = []
         for key in sorted(set(golden) | set(actual)):
             if key == "rng_library":
@@ -527,6 +576,17 @@ def compare(golden, actual, path: str = "", rule: _Rule | None = None) -> list[s
     if golden != actual:
         return [f"{path}: {golden!r} -> {actual!r}"]
     return []
+
+
+def cross_library_spread(golden: dict, actual: dict) -> tuple[int, float]:
+    """On another standard library: how many numbers differ from the
+    baseline by more than :data:`RELATIVE_TOLERANCE` of their scale, and
+    the largest such difference (0.0 when none). What a template's entry
+    in :data:`CROSS_LIBRARY_TOLERANCES` is set from."""
+    problems = compare(golden, actual, cross_library_relative=RELATIVE_TOLERANCE)
+    found = [float(match.group(1)) for problem in problems
+             if (match := re.search(r"\(difference ([0-9.e+-]+|inf|nan) of its scale\)$", problem))]
+    return len(problems), max(found, default=0.0)
 
 
 def _compare_run(golden: dict, actual: dict, path: str, other_library: bool, base: _Rule) -> list[str]:

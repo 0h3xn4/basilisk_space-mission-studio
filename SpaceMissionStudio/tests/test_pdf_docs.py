@@ -241,7 +241,7 @@ def _tools_missing() -> str:
     for tool in ("pandoc", "node", "pdfinfo", "pdftotext", "qpdf"):
         if shutil.which(tool) is None:
             return f"{tool} is missing"
-    probe = subprocess.run(["node", "-e", "require('playwright')"], capture_output=True)
+    probe = subprocess.run(["node", "-e", "require('playwright')"], capture_output=True, timeout=600)
     return "the Node package playwright is missing" if probe.returncode else ""
 
 
@@ -257,7 +257,7 @@ def icd_pdf(tmp_path_factory) -> Path:
 
 
 def _pages(pdf: Path) -> int:
-    info = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True, check=True).stdout
+    info = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True, check=True, timeout=600).stdout
     return int(re.search(r"^Pages:\s+(\d+)", info, re.MULTILINE)[1])
 
 
@@ -265,7 +265,7 @@ def _text(pdf: Path, page: int | None = None, layout: bool = False) -> str:
     command = ["pdftotext"] + (["-layout"] if layout else [])
     if page:
         command += ["-f", str(page), "-l", str(page)]
-    return subprocess.run(command + [str(pdf), "-"], capture_output=True, text=True, check=True).stdout
+    return subprocess.run(command + [str(pdf), "-"], capture_output=True, text=True, check=True, timeout=600).stdout
 
 
 def _plain(text: str) -> str:
@@ -292,7 +292,7 @@ def _contents(pdf: Path) -> list[tuple[str, int]]:
 @needs_tools
 def test_the_pdf_opens_and_is_a4(icd_pdf):
     """poppler opens the PDF: A4, more than 20 pages, the title in its metadata."""
-    info = subprocess.run(["pdfinfo", str(icd_pdf)], capture_output=True, text=True, check=True).stdout
+    info = subprocess.run(["pdfinfo", str(icd_pdf)], capture_output=True, text=True, check=True, timeout=600).stdout
     assert "A4" in info and _pages(icd_pdf) > 20
     assert "Interface Control Document" in info
 
@@ -351,7 +351,8 @@ def test_the_pdf_has_bookmarks_and_internal_links(icd_pdf):
     for title in ("Document control", "Contents", "1 Introduction", "5.3.1 Scenario file (ICD-01)",
                   "Annex A Scenario file fields (RD1)", "Annex B Command-line interface (RD5)"):
         assert title in titles
-    dests = subprocess.run(["pdfinfo", "-dests", str(icd_pdf)], capture_output=True, text=True, check=True).stdout
+    dests = subprocess.run(["pdfinfo", "-dests", str(icd_pdf)], capture_output=True, text=True, check=True,
+                           timeout=600).stdout
     assert len(_contents(icd_pdf)) <= len(dests.splitlines())
 
 
@@ -375,7 +376,7 @@ def test_no_text_is_outside_the_page(icd_pdf):
     """Every word lies at least 10 mm inside the page edge: no table or
     code block runs past the margins."""
     bbox = subprocess.run(["pdftotext", "-bbox", str(icd_pdf), "-"], capture_output=True, text=True,
-                          check=True).stdout
+                          check=True, timeout=600).stdout
     margin = 10 / 25.4 * 72  # [pt]
     outside = []
     for number, page in enumerate(re.findall(r"<page (.*?)</page>", bbox, re.DOTALL), start=1):
@@ -461,7 +462,7 @@ def _outline_titles(pdf: Path) -> set[str]:
 
 def _words_outside(pdf: Path, margin_mm: float = 10) -> list[tuple[int, str]]:
     bbox = subprocess.run(["pdftotext", "-bbox", str(pdf), "-"], capture_output=True, text=True,
-                          check=True).stdout
+                          check=True, timeout=600).stdout
     margin = margin_mm / 25.4 * 72  # [pt]
     outside = []
     for number, page in enumerate(re.findall(r"<page (.*?)</page>", bbox, re.DOTALL), start=1):
@@ -519,7 +520,8 @@ def _check_the_pages(document, built, pages: list[str], header: str) -> None:
     assert built.figures == images
     for figure in range(1, images + 1):
         assert f"Figure{figure}." in body
-    listed = subprocess.run(["pdfimages", "-list", str(pdf)], capture_output=True, text=True, check=True).stdout
+    listed = subprocess.run(["pdfimages", "-list", str(pdf)], capture_output=True, text=True, check=True,
+                            timeout=600).stdout
     placed = [line for line in listed.splitlines()[2:] if line.split()[2] == "image"]
     assert len(placed) == images + 1  # and the icon on the cover
 
@@ -539,7 +541,7 @@ def test_the_pdf_edition(key, tmp_path):
     pages = _text(pdf, layout=True).split("\f")[:-1]
     total = _pages(pdf)
     assert len(pages) == total and total > 5
-    info = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True, check=True).stdout
+    info = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True, check=True, timeout=600).stdout
     assert "A4" in info and document.title in info
 
     # The cover: the title, the ID, the version and the audience; no page number.
@@ -698,7 +700,7 @@ def test_the_ecss_pdf_edition(key, tmp_path):
     pages = _text(pdf, layout=True).split("\f")[:-1]
     assert len(pages) == _pages(pdf) and len(pages) > 5
     title = build_pdf_docs.display_title(source.title)
-    info = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True, check=True).stdout
+    info = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True, check=True, timeout=600).stdout
     assert "A4" in info and _squeezed(title) in _squeezed(info)
 
     cover = _squeezed(pages[0])
@@ -759,10 +761,10 @@ def test_the_build_refuses_a_pdf_at_the_size_limit(icd_pdf, tmp_path, monkeypatc
 def test_the_compressed_pdf_keeps_its_tags_and_passes_qpdf_check(icd_pdf):
     """qpdf's object streams keep the tagged structure (for screen
     readers), and ``qpdf --check`` finds no problem."""
-    info = subprocess.run(["pdfinfo", str(icd_pdf)], capture_output=True, text=True, check=True).stdout
+    info = subprocess.run(["pdfinfo", str(icd_pdf)], capture_output=True, text=True, check=True, timeout=600).stdout
     assert re.search(r"^Tagged:\s+yes", info, re.MULTILINE)
     assert b"/Type /ObjStm" in icd_pdf.read_bytes()
-    subprocess.run(["qpdf", "--check", str(icd_pdf)], capture_output=True, check=True)
+    subprocess.run(["qpdf", "--check", str(icd_pdf)], capture_output=True, check=True, timeout=600)
 
 
 def test_every_pdf_edition_is_committed_and_under_the_size_limit():

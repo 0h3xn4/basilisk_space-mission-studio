@@ -22,6 +22,9 @@
     python scripts/update_golden_outputs.py --write      # rewrite every fingerprint
     python scripts/update_golden_outputs.py 01_two_body  # only templates whose name starts so
 
+The long cases (``golden_capture.LONG_SPANS``, in ``tests/golden/long/``)
+are compared and written with their templates.
+
 Rewrite only for a change that is meant: each number that changes needs an
 entry in ``docs/changes.md`` with its before and after values. The comparison
 printed before writing lists them.
@@ -45,23 +48,27 @@ def main(argv=None) -> int:
     parser.add_argument("--write", action="store_true", help="rewrite the stored fingerprints")
     args = parser.parse_args(argv)
     paths = [p for p in golden_capture.template_paths() if not args.only or any(p.stem.startswith(o) for o in args.only)]
+    cases = [(path, golden_capture.GOLDEN, golden_capture.SPAN_DAYS) for path in paths]
+    cases += [(path, golden_capture.LONG_GOLDEN, golden_capture.LONG_SPANS[path.stem]) for path in paths
+              if path.stem in golden_capture.LONG_SPANS]
     changed = 0
-    for path in paths:
+    for path, folder, span_days in cases:
         started = time.perf_counter()
-        actual = golden_capture.capture(path)
-        stored = golden_capture.GOLDEN / f"{path.stem}.json"
+        actual = golden_capture.capture(path, span_days)
+        stored = folder / f"{path.stem}.json"
         problems = (golden_capture.compare(json.loads(stored.read_text(encoding="utf-8")), actual)
                     if stored.exists() else ["no stored fingerprint"])
-        print(f"{path.stem}: {len(problems)} difference(s), {time.perf_counter() - started:.1f} s")
+        label = path.stem if folder == golden_capture.GOLDEN else f"{path.stem} ({span_days:g} days)"
+        print(f"{label}: {len(problems)} difference(s), {time.perf_counter() - started:.1f} s")
         for problem in problems[:20]:
             print(f"    {problem}")
         if len(problems) > 20:
             print(f"    ... and {len(problems) - 20} more")
         changed += bool(problems)
         if args.write:
-            golden_capture.GOLDEN.mkdir(exist_ok=True)
+            folder.mkdir(parents=True, exist_ok=True)
             stored.write_text(json.dumps(actual, indent=1, sort_keys=True) + "\n", encoding="utf-8")
-    print(f"{changed} of {len(paths)} template(s) differ" + (" (rewritten)" if args.write else ""))
+    print(f"{changed} of {len(cases)} fingerprint(s) differ" + (" (rewritten)" if args.write else ""))
     return 1 if changed and not args.write else 0
 
 

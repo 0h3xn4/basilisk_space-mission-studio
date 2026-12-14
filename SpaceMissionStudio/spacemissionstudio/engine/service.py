@@ -71,6 +71,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, UTC
 from pathlib import Path
 from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 
@@ -1077,20 +1078,20 @@ class _BuildContext:
     and sets the ones it makes; nothing is kept after ``build`` returns."""
 
     scenario: Scenario
-    gravity: object
-    sim_settings: object
-    degradation: object | None  # solar_degradation.Degradation, or None
+    gravity: Any
+    sim_settings: Any
+    degradation: Any  # solar_degradation.Degradation, or None
     integrator_cls: type
-    dyn_process: object | None = None
+    dyn_process: Any = None
     dyn_task_name: str = ""
     body_names: list = field(default_factory=list)  # the SPICE-tracked bodies, the central body first
-    small_body: object | None = None  # small_bodies.SmallBody when one is central
-    grav_factory: object | None = None
-    central_body: object | None = None  # the central body's GravBodyData
-    mu: float | None = None  # [m^3/s^2]
-    central_body_state_out_msg: object | None = None
-    atmo_module: object | None = None  # the shared atmosphere of the drag
-    wind_model: object | None = None  # the shared wind model of the drag
+    small_body: Any = None  # small_bodies.SmallBody when one is central
+    grav_factory: Any = None
+    central_body: Any = None  # the central body's GravBodyData
+    mu: Any = None  # [m^3/s^2]
+    central_body_state_out_msg: Any = None
+    atmo_module: Any = None  # the shared atmosphere of the drag
+    wind_model: Any = None  # the shared wind model of the drag
     sc_objects_in_order: list = field(default_factory=list)  # every spacecraft.Spacecraft, in scenario order
     eclipse_index: int = 0  # incremented for each spacecraft added to the eclipse model
     drag_index: int = 0  # incremented for each spacecraft that has enable_drag
@@ -1103,16 +1104,16 @@ class _SpacecraftBuild:
     while they build one spacecraft (audit 2026-12 CQ-02)."""
 
     sc_index: int
-    sc_config: object
-    sc_object: object | None = None
-    handle: _SpacecraftHandle | None = None
-    r_N: object | None = None  # [m] initial position
-    v_N: object | None = None  # [m/s] initial velocity
-    fsw_inertia: object | None = None  # [kg*m^2] the hub's plus the undeflected arrays'
-    sc_eclipse_out_msg: object | None = None
-    eclipse_link: str | None = None  # the journal's name of sc_eclipse_out_msg
+    sc_config: Any
+    sc_object: Any = None
+    handle: Any = None
+    r_N: Any = None  # [m] initial position
+    v_N: Any = None  # [m/s] initial velocity
+    fsw_inertia: Any = None  # [kg*m^2] the hub's plus the undeflected arrays'
+    sc_eclipse_out_msg: Any = None
+    eclipse_link: Any = None  # the journal's name of sc_eclipse_out_msg
     sensor_models: dict = field(default_factory=dict)  # {name: module} of the sun sensors and magnetometers
-    fsw_links: dict | None = None  # the journal's names of the flight software's inputs
+    fsw_links: Any = None  # the journal's names of the flight software's inputs
 
 
 class SimulationService:

@@ -3716,6 +3716,16 @@ calls were made, and the test asks every 1 ms, so it would fail the old
 way on every platform. Assertions unchanged: the two steps reported,
 `--version` and `-dumpmachine` called, no probe.
 
+## Fix thread F12: three flaky tests fixed at their cause (audit 2026-12, 2026-12-13)
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `gui/test_run_worker.py::test_a_monte_carlo_batch_can_be_cancelled_keeping_the_runs_finished` | cancel once `finished_cases` counts a run file | cancel once a run file's whole gzip stream reads back (`_written_runs`); assertions unchanged | a file is there before Basilisk has written it; a cancel then left no complete run (CI 2026-12-12), decision F12-2 |
+| `test_crash_evidence.py::test_a_qt_fatal_error_leaves_its_message_the_stacks_and_a_report_in_the_log` | the probe destroyed its running `QThread` with `del` | the probe waits until `run()` has started, then `shiboken6.delete`; assertions unchanged | `del` lost the race with `run()` and the probe passed, decision F12-3 |
+| `test_build_journal.py::test_every_attribute_that_a_template_s_build_sets_has_a_journal_entry` | its coverage children had no time limit | 300 s per child; assertions unchanged | a hung child held a Windows shard 75 minutes, decision F12-1 |
+| `gui/test_readable_values.py::test_a_dialog_grows_to_fit_its_wrapped_text` | its `themed` fixture called `apply_theme` on whatever style an earlier test left | the fixture clears the sheet (`set_app_style_sheet`) before `apply_theme`, so the theme goes on `AppStyle` again; check moved to a helper, assertions unchanged; new test `test_a_dialog_grows_after_an_earlier_test_left_the_theme_sheet_set` | with the theme's sheet left set and plain Fusion under it, `apply_theme` kept that style, no dialog grew and `waitUntil` timed out (Windows crash-loop workflow, job 151343499722, 2026-12-14), decision F12-11 |
+| `gui/test_style_sheet_swap.py::test_a_sheet_put_back_after_a_theme_switch_does_not_crash` | its child process ended through normal interpreter exit | the child prints `restyled`, then ends with `TerminateProcess` on Windows (`os._exit` elsewhere); the test checks `restyled` first, then exit code 0; docstring added | on Windows, Qt WebEngine's exit teardown crashed at times after the restyle had passed (access violation on CrBrowserMain, no Python frame; SIL stress job 151391700981, 2026-12-14). With `app.setStyleSheet` in place of the helper the child still crashes (checked on Linux), decision F12-13 |
+
 ## UI consistency and comfort (audit 2026-12, fix thread F11, 2026-12-13)
 
 The F11 fixes change labels, one control and a few displayed units by

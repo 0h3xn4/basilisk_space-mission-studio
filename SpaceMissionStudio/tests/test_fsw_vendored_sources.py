@@ -87,7 +87,7 @@ def test_the_manifest_matches_the_basilisk_tag_when_its_objects_are_here():
     the hash test above still holds there."""
     try:
         listing = subprocess.run(["git", "-C", str(_REPO), "ls-tree", "-r", catalog.BASILISK_REVISION, "src"],  # noqa: S603,S607
-                                 check=True, capture_output=True, text=True).stdout
+                                 check=True, capture_output=True, text=True, timeout=600).stdout
     except (OSError, subprocess.CalledProcessError):
         pytest.skip(f"this checkout does not have Basilisk {catalog.BASILISK_REVISION[:9]}'s objects")
     tree = {line.split("\t")[1][len("src/"):]: line.split()[2] for line in listing.splitlines()}

@@ -38,6 +38,9 @@ import pytest
 pytestmark = pytest.mark.requires_gui
 
 _CHILD = """
+import os
+import sys
+
 from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtWidgets import QApplication
 
@@ -52,16 +55,29 @@ apply_theme(app, "dark")  # the switch replaces some widgets and gives them to d
 QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)  # deleted now
 set_app_style_sheet(app, before)
 assert app.styleSheet() == before
-print("restyled")
+print("restyled", flush=True)
+# The restyle is what this checks. At interpreter exit on Windows, Qt
+# WebEngine's teardown (DLL detach) crashed at times on the CrBrowserMain
+# thread after the line above (access violation, no Python frame; SIL stress
+# job 151391700981, 2026-12-14). TerminateProcess skips that teardown, as
+# os._exit does on Linux (F10 did the same for the release GUI smoke test).
+if sys.platform == "win32":
+    import ctypes
+    kernel32 = ctypes.windll.kernel32
+    kernel32.TerminateProcess(kernel32.GetCurrentProcess(), 0)
+os._exit(0)
 """
 
 
 def test_a_sheet_put_back_after_a_theme_switch_does_not_crash(tmp_path):
+    """Putting the earlier sheet back after a theme switch that deleted
+    widgets finishes without a crash; the child then ends without Qt
+    WebEngine's exit teardown, which is not what this checks (F12-13)."""
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=str(tmp_path), USERPROFILE=str(tmp_path))
     child = subprocess.run([sys.executable, "-X", "faulthandler", "-c", _CHILD], cwd=tmp_path, env=env,
                            capture_output=True, text=True, timeout=300)  # [s]
+    assert "restyled" in child.stdout, child.stderr[-4000:]
     assert child.returncode == 0, child.stderr[-4000:]
-    assert "restyled" in child.stdout
 
 
 def test_set_app_style_sheet_sets_the_sheet(qapp, restored_theme):

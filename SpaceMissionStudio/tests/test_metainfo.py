@@ -176,5 +176,5 @@ def test_appstreamcli_accepts_it(tmp_path, rendered):
     path = tmp_path / f"{metainfo.COMPONENT_ID}.metainfo.xml"
     path.write_text(rendered, encoding="utf-8")
     result = subprocess.run(["appstreamcli", "validate", "--no-net", "--explain", str(path)],  # noqa: S603, S607
-                            capture_output=True, text=True, check=False)
+                            capture_output=True, text=True, check=False, timeout=600)
     assert result.returncode == 0, result.stdout + result.stderr

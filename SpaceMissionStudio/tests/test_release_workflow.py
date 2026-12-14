@@ -65,7 +65,7 @@ def _step(job: str, name: str) -> dict:
 
 def _listed_pdfs() -> list[str]:
     out = subprocess.run([sys.executable, str(ROOT / "scripts" / "build_pdf_docs.py"), "--list"],
-                         check=True, capture_output=True, text=True).stdout
+                         check=True, capture_output=True, text=True, timeout=600).stdout
     return [line.rsplit(" -> ", 1)[1] for line in out.splitlines() if " -> " in line]
 
 
@@ -187,10 +187,11 @@ def test_the_linux_job_checks_the_pdfs_of_the_deb(tmp_path):
         (tree / "DEBIAN" / "control").write_text("Package: spacemissionstudio\nVersion: 9.9.9\nArchitecture: amd64\n"
                                                  "Maintainer: test <test@example.invalid>\nDescription: test\n")
         subprocess.run(["dpkg-deb", "--build", "-Znone", str(tree), str(work / "dist" / "spacemissionstudio_9.9.9_amd64.deb")],
-                       check=True, capture_output=True)
+                       check=True, capture_output=True, timeout=600)
         env = dict(os.environ, VERSION="9.9.9", RUNNER_TEMP=str(tmp_path / "runner"),
                    PATH=str(Path(sys.executable).parent) + os.pathsep + os.environ.get("PATH", ""))
-        return subprocess.run(["bash", "-eo", "pipefail", "-c", run], cwd=work, env=env, capture_output=True, text=True)
+        return subprocess.run(["bash", "-eo", "pipefail", "-c", run], cwd=work, env=env, capture_output=True, text=True,
+                              timeout=600)
 
     result = build()
     assert result.returncode == 0, result.stdout + result.stderr
@@ -250,9 +251,10 @@ def test_the_attach_check_refuses_a_pdf_among_the_release_files(tmp_path):
 
     def run():
         for which, files in (("linux", names[:3] + names[4:5]), ("windows", [names[3], names[5]])):
-            subprocess.run(f"cd {release} && sha256sum {' '.join(files)} > SHA256SUMS-{which}", shell=True, check=True)
+            subprocess.run(f"cd {release} && sha256sum {' '.join(files)} > SHA256SUMS-{which}", shell=True, check=True,
+                           timeout=600)
         return subprocess.run(["bash", "-eo", "pipefail", "-c", _step("attach", CHECK_STEP)["run"]],
-                              cwd=work, capture_output=True, text=True)
+                              cwd=work, capture_output=True, text=True, timeout=600)
 
     result = run()
     assert result.returncode == 0, result.stdout + result.stderr

@@ -28,7 +28,7 @@ from collections.abc import Sequence
 import numpy as np
 
 
-def tilde(v: Sequence[float]) -> np.ndarray:
+def tilde(v: Sequence[float] | np.ndarray) -> np.ndarray:
     """The cross-product matrix of ``v``: ``tilde(v) @ w == cross(v, w)``."""
     x, y, z = v
     return np.array([[0.0, -z, y], [z, 0.0, -x], [-y, x, 0.0]])

@@ -64,18 +64,25 @@ def test_before():
 def test_qt_ends_the_process():
     import threading
 
+    import shiboken6
     from PySide6.QtCore import QThread
 
-    gate = threading.Event()
+    gate, entered = threading.Event(), threading.Event()
 
     class Busy(QThread):
         def run(self):
+            entered.set()
             gate.wait(60)
 
     thread = Busy()
     thread.setObjectName("probe")
     thread.start()
-    del thread  # the running thread destroyed: Qt's fatal error, as in K-44
+    assert entered.wait(30)
+    # The running thread destroyed: Qt's fatal error, as in K-44. Not
+    # "del thread": once run() has started, its frame holds the wrapper,
+    # so a del destroyed the thread only when it came before run() did
+    # (a race; the probe then passed, CI 2026-12-12).
+    shiboken6.delete(thread)
 """
 
 _QT_WARNING = """

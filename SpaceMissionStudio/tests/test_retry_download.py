@@ -152,3 +152,25 @@ def test_every_reference_data_download_in_the_workflows_runs_through_the_script(
                     missing.append(f"{path.name}:{number}: {line.strip()}")
     assert found >= 9
     assert missing == []
+
+
+@pytest.mark.skipif(not _WORKFLOWS.is_dir(), reason="the repository's workflows are not here")
+def test_the_itu_file_is_restored_from_the_actions_cache_before_it_is_fetched():
+    """itu.int answered some GitHub runners with a 246-byte page instead of
+    ITU-R P.676-13 Part 1 (2026-12-14). Every workflow that fetches it first
+    restores it from the repository's Actions cache, fetches only on a miss,
+    saves it at once and then checks it (decision F12-12)."""
+    found = 0
+    for path in sorted(_WORKFLOWS.glob("spacemissionstudio*.yml")):
+        text = path.read_text(encoding="utf-8")
+        for match in re.finditer(r"gaseous-attenuation --fetch", text):
+            if text[:match.start()].rstrip().endswith("#"):
+                continue
+            found += 1
+            before, after = text[:match.start()], text[match.end():]
+            step = before[before.rindex("- name:"):]
+            assert "if: steps.itu-p676.outputs.cache-hit != 'true'" in step, path.name
+            assert "actions/cache/restore@" in before[-1500:], path.name
+            following = after[:1500]
+            assert "actions/cache/save@" in following and "load_part1()" in following, path.name
+    assert found >= 4
