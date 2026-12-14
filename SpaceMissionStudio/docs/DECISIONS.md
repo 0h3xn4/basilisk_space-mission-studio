@@ -12062,7 +12062,9 @@ and passed on a re-run; a fourth (F12-13's own) timed out once.
   set; platforms 3/3, job 151646494297). Such reads already crash at
   times and are then left out. The child is now stopped when neither the
   path it reads nor its output has changed for 120 s, and starts again
-  without that path, with a warning. A stall before the first read, or a
+  without that path, with a warning (the limit runs from the child's
+  first read; imports and a first build get the same 120 s before it).
+  A stall before the first read, or a
   call longer than 1800 s in all, still fails the test. Faulthandler dumps
   the child's stacks every 60 s.
 - **F12-16. The crash-loop and SIL stress workflows run the timing tests

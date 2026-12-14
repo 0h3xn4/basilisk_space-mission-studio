@@ -1401,12 +1401,13 @@ class _Stalled(Exception):
         self.reason, self.stderr = reason, stderr
 
 
-def _run_child(code: str, payload: str, where: Path, tmp_path, stall_s: float, deadline: float,
-               timeout_s: float) -> tuple[int, str, str]:
+def _run_child(code: str, payload: str, where: Path, tmp_path, stall_s: float, startup_s: float,
+               deadline: float, timeout_s: float) -> tuple[int, str, str]:
     """``(exit code, stdout, stderr)`` of one coverage child. The child is
     stopped, and :class:`_Stalled` raised, once neither ``where`` nor its
-    output has changed for ``stall_s`` or ``deadline`` (``time.monotonic``)
-    has passed (``timeout_s`` after the call began)."""
+    output has changed for ``stall_s`` (``startup_s`` until the first
+    change: imports and a first build come before it) or ``deadline``
+    (``time.monotonic``) has passed (``timeout_s`` after the call began)."""
     import os
     import subprocess
     import sys
@@ -1418,7 +1419,8 @@ def _run_child(code: str, payload: str, where: Path, tmp_path, stall_s: float, d
         try:
             process.stdin.write(payload.encode())
             process.stdin.close()
-            seen, since = None, time.monotonic()
+            first = (where.read_bytes(), 0)
+            seen, since = first, time.monotonic()
             while True:
                 try:
                     process.wait(timeout=0.5)  # [s]
@@ -1429,11 +1431,12 @@ def _run_child(code: str, payload: str, where: Path, tmp_path, stall_s: float, d
                 progress = (where.read_bytes(), os.fstat(out.fileno()).st_size)
                 if progress != seen:
                     seen, since = progress, now
-                if now - since > stall_s or now > deadline:
+                limit = startup_s if seen == first else stall_s
+                if now - since > limit or now > deadline:
                     process.kill()
                     process.wait()
                     err.seek(0)
-                    reason = (f"made no progress for {stall_s:g} s" if now - since > stall_s
+                    reason = (f"made no progress for {limit:g} s" if now - since > limit
                               else f"ran longer than {timeout_s:g} s in all")
                     raise _Stalled(reason, _text(err.read()))
         finally:
@@ -1446,14 +1449,15 @@ def _run_child(code: str, payload: str, where: Path, tmp_path, stall_s: float, d
 
 
 def _in_child(mode: str, spec: dict, tmp_path, skip: list, stall_s: float = _CHILD_STALL_S,
-              timeout_s: float = _CHILD_TIMEOUT_S) -> list:
+              timeout_s: float = _CHILD_TIMEOUT_S, startup_s: float | None = None) -> list:
     """The JSON lines of a child (see :func:`_coverage_child`); after a
     crash, the child starts again without the path it read last, which
     then reads as ``_UNSET`` (``skip`` keeps these ``[class, path]``
     pairs). The spec lists ``classes`` or ``templates``; each line names
     the one it is for (its first two items or its ``template``). A read
     that makes no progress for ``stall_s`` counts as a crash at that path
-    (:data:`_CHILD_STALL_S`). A child that stalls before its first read, or
+    (:data:`_CHILD_STALL_S`; ``startup_s``, by default the same, before the
+    child's first read). A child that stalls before its first read, or
     a call longer than ``timeout_s``, fails the test with the place where
     the child was and its stacks (faulthandler writes them to the child's
     stderr every ``stall_s / 2``)."""
@@ -1474,8 +1478,9 @@ def _in_child(mode: str, spec: dict, tmp_path, skip: list, stall_s: float = _CHI
         payload = json.dumps({**spec, "mode": mode, "skip": skip, "where": str(where),
                               mode if mode == "templates" else "classes": todo})
         try:
-            returncode, stdout, stderr = _run_child(code, payload, where, tmp_path, stall_s, deadline,
-                                                     timeout_s)
+            returncode, stdout, stderr = _run_child(code, payload, where, tmp_path, stall_s,
+                                                     stall_s if startup_s is None else startup_s,
+                                                     deadline, timeout_s)
             stalled = None
         except _Stalled as stop:
             stdout = (tmp_path / "child-out.txt").read_bytes().decode("utf-8", "replace")
@@ -1668,9 +1673,12 @@ def test_a_read_that_runs_on_is_left_out_like_a_crash(tmp_path):
     start = time.monotonic()
     with pytest.warns(UserWarning, match=r"made no progress for 5 s reading Basilisk.architecture.sysModel.SysModel "
                                          r"ModelTag; that path is left out"):
+        # The imports before the first read took longer than 5 s on a loaded
+        # Windows runner (#445): they get the usual limit.
         lines = _in_child("fresh", {"classes": [["Basilisk.architecture.sysModel", "SysModel"]],
-                                    "hang_at": "ModelTag", "hang_at_s": 120}, tmp_path, skip, stall_s=5.0)
-    assert time.monotonic() - start < 90.0  # [s]
+                                    "hang_at": "ModelTag", "hang_at_s": 600}, tmp_path, skip, stall_s=5.0,
+                          startup_s=_CHILD_STALL_S)
+    assert time.monotonic() - start < 400.0  # [s] the 600 s read was cut short
     assert skip == [["Basilisk.architecture.sysModel.SysModel", "ModelTag"]]
     (module, name, reads), = lines
     assert (module, name) == ("Basilisk.architecture.sysModel", "SysModel")
