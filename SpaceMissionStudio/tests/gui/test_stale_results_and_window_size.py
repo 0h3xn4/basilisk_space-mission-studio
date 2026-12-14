@@ -199,7 +199,7 @@ def test_the_window_fits_1280_by_720_with_provenance_and_warning_lines(app_theme
 def test_exports_of_a_run_older_than_the_editor_say_so(window):
     """Audit HF-05 (b): after an edit, the shown run's provenance records
     "scenario_matches_editor": false, an exported image's footer starts with
-    STALE and Reports › Exports says so; editing back clears all three."""
+    STALE and Exports › All exports says so; editing back clears all three."""
     from spacemissionstudio.engine.results import ResultSet, RunProvenance
 
     window._last_run_scenario = window.scenario_editor.to_scenario()

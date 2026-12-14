@@ -19,6 +19,8 @@
 import html
 import json
 
+import math
+
 import pytest
 
 pytestmark = pytest.mark.requires_gui
@@ -416,13 +418,13 @@ def test_parameter_rows_show_units_and_optional_checkboxes(qtbot):
     qtbot.addWidget(dialog)
     dialog.kind_combo.setCurrentIndex(dialog.kind_combo.findData("imu"))
     box = dialog.param_form.widget("gyro_noise_rad_s")
-    assert isinstance(box, QDoubleSpinBox) and "rad/s" in box.suffix()
+    assert isinstance(box, QDoubleSpinBox) and "°/s" in box.suffix()  # a rate in deg/s (audit 2026-12 HF-14)
     include = dialog.param_form.include_box("gyro_noise_rad_s")
     assert not include.isChecked() and not box.isEnabled()
     include.setChecked(True)
-    box.setValue(1.0e-4)  # [rad/s]
+    box.setValue(0.01)  # [deg/s]
     dialog.name_edit.setText("imu-1")
-    assert dialog.to_dataclass().params["gyro_noise_rad_s"] == pytest.approx(1.0e-4)
+    assert dialog.to_dataclass().params["gyro_noise_rad_s"] == pytest.approx(math.radians(0.01))  # the file: rad/s
 
 
 # -- Device catalog picker: direct user feedback -- "the user should be

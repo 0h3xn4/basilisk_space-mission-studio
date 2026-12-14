@@ -44,7 +44,7 @@ def test_spacecraft_editor_vector_inputs_name_their_frame(qtbot):
     dialog = SpacecraftEditorDialog()
     qtbot.addWidget(dialog)
     labels = _form_labels(dialog)
-    for start, frame in (("sigma_BN", "EME2000"), ("omega_BN_B", "body frame"),
+    for start, frame in (("Initial attitude", "EME2000"), ("Initial body rate", "body frame"),
                          ("Antenna boresight", "body frame"), ("Axis to point at the Sun", "body frame"),
                          ("Tank position", "body frame"), ("Panel normal", "body frame")):
         matching = [label for label in labels if label.startswith(start)]

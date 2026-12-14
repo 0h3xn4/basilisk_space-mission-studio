@@ -470,7 +470,9 @@ def test_the_card_offers_what_the_dialog_offered(home):
 def test_fetch_now_runs_in_a_worker_and_reports_the_summary(home, qtbot, monkeypatch):
     """Fetch now starts the worker with the ticked items, shows that it runs
     (its controls disabled) and, when done, reports one line per item as a
-    toast and hides the card."""
+    toast. A failure comes first, in the toast's line too, and the card
+    stays with the failure listed, Try again and Dismiss (audit 2026-12
+    UX-07: before, the toast said only the support data's success)."""
     from spacemissionstudio.gui import startup_fetch_dialog as module
 
     shown = []
@@ -483,15 +485,75 @@ def test_fetch_now_runs_in_a_worker_and_reports_the_summary(home, qtbot, monkeyp
     card.ask()
     card.checkboxes[2].setChecked(False)  # not the Earth orientation files
     assert card.selected() == (True, True, False)
-    with qtbot.waitSignal(card.finished, timeout=10000):
+    with qtbot.waitSignal(card.fetched, timeout=10000):
         card.fetch_button.click()
-        assert not card.fetch_button.isEnabled() and card.progress.isVisible()
-    assert not card.isVisible() and not card.is_running()
+        assert not card.fetch_button.isEnabled() and card.progress.isVisible() and card.cancel_button.isVisible()
+    assert not card.is_running()
     assert len(shown) == 1
     kind, text = shown[0]
     assert kind == "warning"
-    assert "Support-data kernels: 2/2 available." in text and "Space weather: could not fetch (no network)" in text
-    assert "Earth orientation" not in text
+    assert text.splitlines()[0] == "Reference data: Space weather: could not fetch (no network)"
+    assert "Support data: 2/2 available." in text and "Earth orientation" not in text
+    assert card.isVisible() and card.result_label.isVisible()
+    assert "Space weather: could not fetch (no network)" in card.result_label.text()
+    assert "Support data" not in card.result_label.text()  # only the failures stay
+    assert (card.fetch_button.text(), card.skip_button.text()) == ("Try again", "Dismiss")
+    assert card.fetch_button.isEnabled() and not card.cancel_button.isVisible()
+    with qtbot.waitSignal(card.finished, timeout=1000):
+        card.skip_button.click()
+    assert not card.isVisible()
+
+
+def test_a_fetch_without_failures_hides_the_card(home, qtbot, monkeypatch):
+    """Every item fetched: a success toast, and the card goes."""
+    from spacemissionstudio.gui import startup_fetch_dialog as module
+
+    shown = []
+    monkeypatch.setattr(module, "report", lambda parent, text, kind="error": shown.append((kind, text)))
+    monkeypatch.setattr(module.StartupFetchWorker, "_fetch_kernels", staticmethod(lambda: (True, "2/2 available.")))
+    home.show()
+    card = home.reference_card
+    card.ask()
+    for box in card.checkboxes[1:]:
+        box.setChecked(False)
+    with qtbot.waitSignal(card.finished, timeout=10000):
+        card.fetch_button.click()
+    assert not card.isVisible() and shown == [("success", "Reference data: Support data: 2/2 available.")]
+
+
+def test_cancel_starts_no_further_item(home, qtbot, monkeypatch):
+    """Cancel while the first item runs: it ends, the next item does not
+    start, and the summary says which items were not fetched (UX-07)."""
+    import threading
+
+    from spacemissionstudio.gui import startup_fetch_dialog as module
+
+    release = threading.Event()
+    started = []
+
+    def slow_kernels():
+        started.append("kernels")
+        release.wait(10)
+        return True, "2/2 available."
+
+    monkeypatch.setattr(module.StartupFetchWorker, "_fetch_kernels", staticmethod(slow_kernels))
+    monkeypatch.setattr(module.StartupFetchWorker, "_fetch_space_weather",
+                        staticmethod(lambda: pytest.fail("cancelled before it started")))
+    shown = []
+    monkeypatch.setattr(module, "report", lambda parent, text, kind="error": shown.append((kind, text)))
+    home.show()
+    card = home.reference_card
+    card.ask()
+    card.checkboxes[2].setChecked(False)
+    card.fetch_button.click()
+    qtbot.waitUntil(lambda: started == ["kernels"])
+    card.cancel_button.click()
+    assert not card.cancel_button.isEnabled() and "Cancelling" in card.progress_label.text()
+    with qtbot.waitSignal(card.fetched, timeout=10000):
+        release.set()
+    kind, text = shown[0]
+    assert kind == "warning" and text.splitlines()[0] == "Reference data: Cancelled: Space weather not fetched"
+    assert "Support data: 2/2 available." in text
 
 
 def test_fetch_now_with_nothing_ticked_fetches_nothing(home, monkeypatch):
@@ -571,3 +633,21 @@ def test_the_card_text_follows_a_live_theme_switch(home, restored_theme):
         for widget, token in ((card.title_label, "text.primary"), (card.type_label, "text.secondary")):
             seen = ink(widget)
             assert distance(seen, rgb(mode, token)) < distance(seen, rgb(other, token)), (mode, token, seen)
+
+
+def test_the_status_bar_follows_a_reference_data_fetch(window, qtbot):
+    """While Home's card fetches, the status bar's data entry says so and
+    shows; when it ends, the files are read again and the entry says their
+    state, not the one from before the fetch (audit 2026-12 UX-07)."""
+    card = window.load_scenario_widget.reference_card
+    panel = window.data_panel_widget
+    items = window.status_items
+    items.set_details(False)
+    qtbot.waitUntil(lambda: panel._reader is None or not panel._reader.isRunning(), timeout=60000)
+    card.fetch_started.emit()
+    assert items.data_button.text() == "Reference data: fetching..." and items.data_button.isVisibleTo(window)
+    before = panel._reader
+    with qtbot.waitSignal(panel.refreshed, timeout=60000):
+        card.fetched.emit()
+        assert panel._reader is not before  # read again
+    assert items.data_button.text().startswith("Reference data: ") and "fetching" not in items.data_button.text()

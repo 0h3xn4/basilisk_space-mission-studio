@@ -17,7 +17,7 @@
 #
 
 
-"""Reports › Exports (UI overhaul M8, plan §5.3): every export the app
+"""Exports › All exports (UI overhaul M8, plan §5.3): every export the app
 makes, in one table, with its format, where it is made, its default
 destination, the provenance written with it and when this machine last
 wrote one (:mod:`gui.export_log`). Enter or a double-click opens the view
@@ -111,9 +111,9 @@ EXPORTS = (
     Export("reentry_json", "Re-entry estimate", "JSON", "Run › End of Life › Re-entry casualty (preliminary) › Save...",
            "reentry.json", "In the file", "In the file: the rules in effect, each part's fate and the scenario's "
            "SHA-256"),
-    Export("fsw_project", "Flight software", "C project (CMake)", "Reports › Flight Software › Export...",
+    Export("fsw_project", "Flight software", "C project (CMake)", "Exports › Flight Software › Export...",
            "Folder chosen", "manifest.json", "manifest.json in the folder"),
-    Export("sil_report", "SIL report", "JSON, residuals CSV", "Reports › Flight Software › Save report...",
+    Export("sil_report", "SIL report", "JSON, residuals CSV", "Exports › Flight Software › Save report...",
            "File chosen", "In the report", "In the report: the binary's and the configurations' SHA-256"),
     Export("ccsds_orbits", "Starting orbits", "CCSDS OPM, or OMM for a TLE", "File › Export Orbits as CCSDS...",
            "Folder chosen", "In the file", "COMMENT lines: the scenario's name and hash"),
@@ -121,7 +121,7 @@ EXPORTS = (
            "Results › Plots › Export all... › CCSDS ephemeris (OEM)...", "Folder chosen", "In the file",
            "COMMENT lines: the run's provenance"),
     Export("calculation_report", "Calculation report", "Markdown and HTML",
-           "Reports › Exports › Calculation report...", "Folder chosen", "In the report",
+           "Exports › All exports › Calculation report...", "Folder chosen", "In the report",
            "In the report: the run's versions, start time and scenario SHA-256; each figure's trace and the series' "
            "lineage, as in trace.json"),
     Export("model_obj", "3D model", "OBJ and MTL", "Tools › 3D Model... › Export .obj...", "<spacecraft>.obj",

@@ -81,6 +81,25 @@ fixes bugs.
   Problems and under the field. The run's provenance adds
   `record_interval_s` and `effective_record_interval_s`.
 
+- **One unit per quantity in the editors** (audit 2026-12 HF-14).
+  Heights and altitudes show in km and rates in deg/s everywhere; the
+  scenario file keeps m and rad/s, and a value you do not edit is saved
+  as it was.
+- **Scenario › Overview lists the start values to check** (HF-16): the
+  default epoch and duration of a new scenario, until you change them.
+- **One run-mode selector, beside Run in the top bar; the Reports area is
+  now Exports** (UX-12), with the tabs All exports and Flight Software.
+- **The status bar always shows the frames; the top bar gives the run
+  state before the file** (HF-17). **UI scale up to 200 %, with Restart
+  now** (HF-18).
+- **The reference-data fetch has Cancel and lists what failed first**
+  (UX-07); the card stays with Try again and Dismiss.
+- **Template 23 has a mass and power budget; template 22's description
+  says what it models** (UX-18, X-03).
+- **Plots of RAAN and argument of periapsis are unwrapped when they drift
+  slowly through 360°, and each wrapping angle's axis gives its range**
+  (HF-09). Saved and exported values stay in 0 to 360°.
+
 ### Fixed
 
 - **Mean orbital elements read 0 to 360°** (audit 2026-12 HF-09). The
@@ -156,6 +175,12 @@ fixes bugs.
   and Qt then read widgets that were already deleted. They now clear the
   sheet first, as the app always did (`theme.set_app_style_sheet`). No
   app behaviour changes.
+
+- **Smaller interface fixes** (audit 2026-12 UX-13, UX-14, UX-15): the
+  Dashboard after a run no longer offers Run again for a missing comms
+  view; link buttons show the focus ring; the space-weather source reads
+  "Bundled with the app" or "Your own file"; a bad epoch no longer shows
+  Python's own error text.
 
 ### Security
 

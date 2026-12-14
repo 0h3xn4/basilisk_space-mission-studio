@@ -182,7 +182,7 @@ def test_an_import_on_a_spacecraft_page_reaches_the_scenario(window, tmp_path):
 @pytest.mark.requires_basilisk
 def test_export_orbits_writes_a_conforming_opm_per_spacecraft(window, tmp_path):
     """File › Export Orbits as CCSDS... writes each spacecraft's starting
-    state as an OPM that conforms, and Reports › Exports records it."""
+    state as an OPM that conforms, and Exports › All exports records it."""
     from spacemissionstudio.gui import export_log
 
     folder = tmp_path / "orbits"
@@ -255,7 +255,7 @@ def test_the_shown_run_exports_its_ephemeris_as_oem(qtbot, tmp_path, reported):
 
 
 def test_reports_exports_lists_the_ccsds_files(qtbot):
-    """Reports › Exports has the starting orbits and the ephemeris."""
+    """Exports › All exports has the starting orbits and the ephemeris."""
     from spacemissionstudio.gui.exports_page import EXPORTS
 
     keys = {export.key: export for export in EXPORTS}

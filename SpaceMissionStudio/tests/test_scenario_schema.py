@@ -131,6 +131,18 @@ def test_scenario_level_validation_errors(bad_field, bad_value, match):
         scenario.validate()
 
 
+def test_an_epoch_error_says_no_python_text():
+    """An epoch that is not ISO 8601: the message names the value and the
+    form, without Python's "Invalid isoformat string" (audit 2026-12
+    UX-15); a reason Python gives beyond that (a month out of range) stays."""
+    with pytest.raises(ScenarioValidationError) as caught:
+        _minimal_scenario(epoch_utc="01/02/2030 08:30").validate()
+    assert str(caught.value) == ("scenario.epoch_utc '01/02/2030 08:30' is not a valid ISO 8601 datetime "
+                                 "(e.g. '2030-01-01T00:00:00')")
+    with pytest.raises(ScenarioValidationError, match=r"\(e\.g\. '2030-01-01T00:00:00'\): month must be in 1\.\.12"):
+        _minimal_scenario(epoch_utc="2030-13-01T00:00:00").validate()
+
+
 def test_duration_days_at_the_100_day_cap_validates():
     """A 100-day run validates."""
     scenario = _minimal_scenario(sim_settings=SimSettings(duration_days=100.0))

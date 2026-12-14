@@ -133,7 +133,7 @@ def test_the_scenario_commands_are_disabled_until_a_scenario_is_open(window):
     for command_id in ("file.new", "file.open", "file.quit", "help.manual", "help.palette", "help.about",
                        "go.home", "go.results", "run.check_data", "tools.ccsds_check", "view.theme.dark"):
         assert window.commands.action(command_id).isEnabled(), command_id
-    assert not window.run_mode_button.isEnabled() and not window.run_mode_control.isEnabled()
+    assert not window.run_mode_button.isEnabled()
 
     entries = {entry.label: entry for entry in window.palette_entries()}
     assert not entries["File > Save"].enabled and not entries["Run > Run"].enabled

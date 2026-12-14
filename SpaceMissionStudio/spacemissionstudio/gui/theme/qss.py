@@ -287,6 +287,13 @@ QPushButton[variant="ghost"], QPushButton#rowCustomizeButton {{
     min-height: 0px;
 }}
 QPushButton[variant="ghost"]:hover, QPushButton#rowCustomizeButton:hover {{ background-color: {t['bg.hover']}; }}
+/* A link button's keyboard focus is the 2 px ring of every other button,
+   not Qt's faint 1 px dotted box (audit 2026-12 UX-14); its padding gives
+   the ring's extra width back, so the text does not move. */
+QPushButton[variant="ghost"]:focus, QPushButton#rowCustomizeButton:focus {{
+    border: {px(FOCUS_RING)} solid {t['border.focus']};
+    padding: {px(max(1 - ring, 0))} {px(SPACE['sm'] - ring)};
+}}
 QPushButton[variant="danger"] {{
     color: {t['status.critical.text']};
     border-color: {t['status.critical']};

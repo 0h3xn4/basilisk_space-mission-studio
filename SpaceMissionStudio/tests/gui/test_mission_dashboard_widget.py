@@ -279,6 +279,28 @@ def test_no_comms_pointing_series_leaves_the_empty_state(widget):
     assert widget._state_box.isHidden()
 
 
+def test_after_a_run_without_comms_pointing_the_empty_state_offers_only_template_19(widget):
+    """Before a run the empty state offers Run and Open Template 19. After a
+    run without a Comms pointing spacecraft, Run would leave it empty again:
+    only Open Template 19 is offered, and the text says why (audit 2026-12
+    UX-13). A cleared result brings Run back."""
+    from PySide6.QtWidgets import QPushButton
+
+    from spacemissionstudio.engine.results import ResultSet, TimeSeries
+
+    assert not widget.empty_run_button.isHidden()
+    rs = ResultSet(scenario_name="template 22")
+    rs.add(TimeSeries("sat-1.position_N", np.array([0.0, 1.0]), ("x", "y", "z"), np.zeros((2, 3)), units="m"))
+    widget.set_result(rs, None)
+    assert widget.empty_run_button.isHidden()
+    buttons = [b.text() for b in widget._placeholder.findChildren(QPushButton) if not b.isHidden()]
+    assert buttons == ["Open Template 19"]
+    assert "has no spacecraft with Comms pointing" in widget._placeholder.text_label.text()
+    widget.set_result(None)
+    assert not widget.empty_run_button.isHidden()
+    assert widget._placeholder.text_label.text().startswith("Run a scenario with Comms pointing")
+
+
 def test_cards_fit_their_content_and_stack_when_narrow(qtbot):
     """Real user feedback on clutter: every card stretched to the full tab
     height (~85% empty) and badges stretched into full-width bars. Cards

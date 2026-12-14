@@ -352,9 +352,9 @@ Limitations:
 - Facets are fixed to the body: the array does not rotate to track the Sun.""",
 
     "22": """\
-Start here for your own mission: one 150 kg satellite in a 550 km Sun-synchronous orbit with the \
-environment every LEO mission needs -- detailed gravity, Sun and Moon, drag from real space weather and \
-solar pressure -- and the Berlin ground station. No attitude, so a day runs in seconds.
+Start here for your own mission: one 150 kg satellite in a 550 km Sun-synchronous orbit with what every \
+LEO mission needs -- fine gravity, Sun and Moon, drag (2030 space weather is NASA MSFC's prediction) \
+and solar pressure -- and the Berlin ground station. No attitude, so a day runs in seconds.
 
 What to look at:
 - The Timeline: four Berlin passes (the first 10-18 min in) and 15 eclipses of about 35 min.
@@ -373,7 +373,7 @@ Try changing:
     "23": """\
 A complete small-satellite mission to copy and edit: the 150 kg microsatellite preset (star tracker, IMU, \
 sun sensor, wheels unloaded by torque rods, solar array, battery) in Sun-safe pointing, with a radio link \
-to Berlin.
+to Berlin. Its budgets list 14 items of equipment in three system modes.
 
 A Mission Sequence stops at the start and end of the first pass (about 10 and 18 min in), reports both, \
 then coasts on for an hour.
@@ -384,6 +384,8 @@ What to look at:
 - smallsat-1.rw_speeds: up to ~300 RPM while turning to the Sun, then the torque rods bring them back \
 near zero.
 - smallsat-1.battery_charge: full in sunlight, about 35 Wh used in the 35 min eclipse.
+- Budgets: the mass and power budgets of the equipment list (synthetic example values, each with its \
+source; template 38 shows the budgets in full).
 
 Try changing:
 - Pointing mode locationPointing at berlin-gs, to aim at the station.

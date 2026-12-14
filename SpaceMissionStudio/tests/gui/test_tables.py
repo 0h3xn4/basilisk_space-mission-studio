@@ -19,7 +19,7 @@
 """One table style and no cut headings (UI audit B9), measured in a shown
 1280 x 720 window with the app's theme, the Inspector open and closed:
 
-- UI-27: Reports › Exports fits the page: no sideways scroll, every heading
+- UI-27: Exports › All exports fits the page: no sideways scroll, every heading
   whole, a long cell elided and whole on hover, rows at the table-row
   height, no developer remark;
 - UI-49: each reference data file's kind comes from its Basilisk registry
@@ -150,7 +150,7 @@ def _not_centred(view) -> bool:
                for c in range(view.model().columnCount()))
 
 
-# -- UI-27: Reports › Exports --------------------------------------------------------------------
+# -- UI-27: Exports › All exports --------------------------------------------------------------------
 
 @pytest.mark.parametrize("inspector", _INSPECTOR)
 def test_the_exports_fit_the_page_with_every_heading_whole(window, qtbot, inspector):

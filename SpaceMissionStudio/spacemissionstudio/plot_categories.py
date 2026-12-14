@@ -46,6 +46,8 @@ import math
 import re
 from dataclasses import dataclass, replace
 
+import numpy as np
+
 from .engine.results import TimeSeries
 
 _RAD2DEG = 180.0 / math.pi
@@ -73,7 +75,11 @@ class SeriesDisplay:
     prefixed automatically by the caller. ``wrap_period`` (in display
     units, e.g. 360 for an angle in [0, 360) deg) marks a series that
     wraps around, so a plot breaks its line at each wrap instead of
-    drawing a false vertical jump.
+    drawing a false vertical jump; its axis title gives the range
+    (:func:`range_note`). ``unwraps`` marks a wrapping angle that drifts
+    slowly (RAAN, argument of periapsis): a plot draws it unwrapped, as
+    one continuous line, when it can (:func:`unwrapped`). An anomaly
+    never is: unwrapped it would climb by a turn every orbit.
     """
 
     title: str
@@ -83,6 +89,50 @@ class SeriesDisplay:
     columns: dict[str, str] | None = None
     standalone_title: bool = False
     wrap_period: float | None = None
+    unwraps: bool = False
+
+
+# A slowly drifting angle is drawn unwrapped (one continuous line) only
+# when no step between neighbouring samples comes near half a turn: then
+# the direction of every step is certain. A noisy one (the ill-defined
+# argument of periapsis of a near-circular orbit) keeps its [0, period)
+# range and its line breaks at each wrap (HF-09, decision F11-9).
+_UNWRAP_MAX_STEP_SHARE = 0.25
+
+
+def unwrapped(values, period: float):
+    """``values`` (one column of a wrapping angle, in display units)
+    unwrapped into one continuous line, the first sample unchanged; None
+    when a step between samples is a quarter ``period`` or more (the
+    angle is too fast or too noisy to unwrap without guessing). For
+    display only: the series itself keeps its [0, period) values."""
+    data = np.asarray(values, dtype=float)
+    finite = data[np.isfinite(data)]
+    if finite.size < 2:
+        return None
+    steps = np.diff(finite)
+    shortest = (steps + period / 2.0) % period - period / 2.0
+    if np.any(np.abs(shortest) >= _UNWRAP_MAX_STEP_SHARE * period):
+        return None
+    out = data.copy()
+    mask = np.isfinite(data)
+    out[mask] = np.unwrap(finite, period=period)
+    return out
+
+
+def _period_text(period: float) -> str:
+    if math.isclose(period, 2.0 * math.pi, rel_tol=1e-9):
+        return "2π"
+    return f"{period:g}"
+
+
+def range_note(period: float, is_unwrapped: bool) -> str:
+    """What a wrapping angle's value axis title says about its range:
+    "(0 to 360)" for values kept in [0, 360), "(unwrapped, read modulo
+    360)" for a line drawn past 360 or below 0 (HF-09)."""
+    if is_unwrapped:
+        return f"(unwrapped, read modulo {_period_text(period)})"
+    return f"(0 to {_period_text(period)})"
 
 
 def _vector_display(name: str) -> SeriesDisplay | None:
@@ -168,13 +218,16 @@ def _orbit_element_display(name: str) -> SeriesDisplay | None:
         ("true_anomaly", "True Anomaly", "True anomaly", "deg", _RAD2DEG),
     ]
     wrapping = ("raan", "arg_periapsis", "true_anomaly")  # [0, 360) deg; inclination stays in [0, 180]
+    drifting = ("raan", "arg_periapsis")  # plotted unwrapped where they can be (HF-09)
     for field, title_suffix, y_label, unit, factor in specs:
         wrap_period = 360.0 if field in wrapping else None  # [deg]
+        unwraps = field in drifting
         if name.endswith(f".orbit_elements.{field}"):
-            return SeriesDisplay(f"Osculating {title_suffix}", y_label, unit, factor, wrap_period=wrap_period)
+            return SeriesDisplay(f"Osculating {title_suffix}", y_label, unit, factor, wrap_period=wrap_period,
+                                 unwraps=unwraps)
         if name.endswith(f".orbit_elements_mean.{field}"):
             return SeriesDisplay(f"Mean (first-order J2) {title_suffix}", y_label, unit, factor,
-                                 wrap_period=wrap_period)
+                                 wrap_period=wrap_period, unwraps=unwraps)
     return None
 
 

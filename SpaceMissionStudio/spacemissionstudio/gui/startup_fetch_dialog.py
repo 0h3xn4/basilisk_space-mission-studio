@@ -106,6 +106,12 @@ class StartupFetchWorker(QThread):
         self.fetch_kernels = fetch_kernels
         self.fetch_space_weather = fetch_space_weather
         self.fetch_earth_orientation = fetch_earth_orientation
+        self._cancelled = False
+
+    def cancel(self) -> None:
+        """Start no further item (audit 2026-12 UX-07). The item that runs
+        now ends first: a download is not cut off mid-file."""
+        self._cancelled = True
 
     def run(self) -> None:
         # finished_all MUST be emitted no matter what -- maybe_run_startup_fetch()
@@ -120,12 +126,18 @@ class StartupFetchWorker(QThread):
         # than something that merely holds today.
         result = {}
         try:
-            if self.fetch_kernels:
-                result["kernels"] = self._fetch_kernels()
-            if self.fetch_space_weather:
-                result["space_weather"] = self._fetch_space_weather()
-            if self.fetch_earth_orientation:
-                result["earth_orientation"] = self._fetch_earth_orientation()
+            # Cancel is checked between items: an item that has started ends
+            # (its own network timeouts apply), the items after it do not start.
+            for key, wanted, fetch in (("kernels", self.fetch_kernels, self._fetch_kernels),
+                                       ("space_weather", self.fetch_space_weather, self._fetch_space_weather),
+                                       ("earth_orientation", self.fetch_earth_orientation,
+                                        self._fetch_earth_orientation)):
+                if not wanted:
+                    continue
+                if self._cancelled:
+                    result.setdefault("cancelled", []).append(key)
+                    continue
+                result[key] = fetch()
         except Exception as exc:  # noqa: BLE001 -- see the comment above: this signal must always fire
             _logger.exception("Startup fetch failed unexpectedly")
             result["error"] = (False, str(exc))
@@ -148,7 +160,7 @@ class StartupFetchWorker(QThread):
         if ok_count == len(statuses):
             return True, f"{ok_count}/{len(statuses)} support-data file(s) available."
         failed = "; ".join(f"{s.name} ({s.error})" for s in statuses if not s.available)
-        return False, f"{ok_count}/{len(statuses)} support-data file(s) available – failed: {failed}"
+        return False, f"{len(statuses) - ok_count} of {len(statuses)} file(s) missing: {failed}"
 
     @staticmethod
     def _fetch_earth_orientation() -> tuple[bool, str]:
@@ -304,35 +316,54 @@ def maybe_run_startup_fetch(parent: QWidget) -> None:
         report(parent, *result)
 
 
-def summary(outcome: dict) -> tuple[str, str] | None:
-    """One line per item fetched, and the toast's kind: ``(text, kind)``,
-    or None when nothing was fetched."""
-    lines = []
+_ITEM_NAMES = {"kernels": "Support data", "space_weather": "Space weather",
+               "earth_orientation": "Earth orientation"}
+
+
+def summary_lines(outcome: dict) -> tuple[list[str], list[str]]:
+    """The fetch's outcome as ``(failures, successes)``, one line per item
+    (audit 2026-12 UX-07: a failure must not hide behind a success)."""
+    failures, successes = [], []
     if "kernels" in outcome:
-        _ok, message = outcome["kernels"]
-        lines.append(f"Support-data kernels: {message}")
+        ok, message = outcome["kernels"]
+        (successes if ok else failures).append(
+            f"Support data: {message}" if ok else f"Support data: could not fetch ({message})")
     if "space_weather" in outcome:
         ok, message = outcome["space_weather"]
-        if ok:
-            lines.append(f"Space weather: fetched and cached at {message}")
-        else:
-            lines.append(f"Space weather: could not fetch ({message})")
+        (successes if ok else failures).append(
+            f"Space weather: fetched and cached at {message}" if ok else f"Space weather: could not fetch ({message})")
     if "earth_orientation" in outcome:
         ok, message = outcome["earth_orientation"]
-        lines.append(f"Earth orientation: {message}" if ok else f"Earth orientation: could not fetch ({message})")
+        (successes if ok else failures).append(
+            f"Earth orientation: {message}" if ok else f"Earth orientation: could not fetch ({message})")
     if "error" in outcome:
         # See StartupFetchWorker.run()'s own comment: this key only
         # appears if something unexpected (not one of the specific,
         # already-handled failure modes above) blew up mid-fetch -- still
         # surfaced here rather than silently dropped, even though it
-        # can't be attributed to "kernels" or "space weather" specifically.
+        # can't be attributed to one item specifically.
         _ok, message = outcome["error"]
-        lines.append(f"Fetch/update failed unexpectedly: {message}")
+        failures.append(f"Fetch/update failed unexpectedly: {message}")
+    if outcome.get("cancelled"):
+        names = ", ".join(_ITEM_NAMES[key] for key in outcome["cancelled"])
+        failures.append(f"Cancelled: {names} not fetched")
+    return failures, successes
 
+
+def summary(outcome: dict) -> tuple[str, str] | None:
+    """One line per item fetched, failures first, and the toast's kind:
+    ``(text, kind)``, or None when nothing was fetched. The first line is
+    the one a toast and the status bar show, so a failure is never hidden
+    behind a success (audit 2026-12 UX-07)."""
+    failures, successes = summary_lines(outcome)
+    lines = failures + successes
     if not lines:
         return None
-    failed = any("could not" in line or "failed" in line for line in lines)
-    return "Reference data: " + "\n".join(lines), "warning" if failed else "success"
+    if failures:
+        more = len(failures) - 1
+        head = f"Reference data: {failures[0]}" + (f" (and {more} more)" if more else "")
+        return head + "\n" + "\n".join(lines), "warning"
+    return "Reference data: " + "\n".join(lines), "success"
 
 
 class ReferenceDataCard(QFrame):
@@ -340,9 +371,13 @@ class ReferenceDataCard(QFrame):
     instead of in a modal dialog at start-up (UI overhaul plan §5.2, M3).
     Nothing is fetched until Fetch now; Not now hides the card for this
     session. The fetch runs in :class:`StartupFetchWorker`, the card
-    showing that it runs, and its summary is a toast."""
+    showing that it runs, with Cancel, and its summary is a toast. When an
+    item failed, the card stays with the failures listed first until it
+    is dismissed (audit 2026-12 UX-07)."""
 
     finished = Signal()  # the card is done: fetched or dismissed
+    fetch_started = Signal()  # a fetch began: the status bar shows the job
+    fetched = Signal()  # a fetch ended (with or without failures): read the files again
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -369,6 +404,9 @@ class ReferenceDataCard(QFrame):
         buttons.addWidget(self.fetch_button)
         buttons.addWidget(self.skip_button)
         buttons.addStretch(1)
+        self.cancel_button = QPushButton("Cancel")
+        self.cancel_button.setToolTip("Start no further item. The file that downloads now is finished first.")
+        self.cancel_button.clicked.connect(self.cancel_fetch)
         self.progress_label = set_role(QLabel("Fetching... the summary follows when it is done."), tone="secondary")
         self.progress = QProgressBar()
         self.progress.setRange(0, 0)  # how long is not known: each item reports only when done
@@ -377,6 +415,13 @@ class ReferenceDataCard(QFrame):
         progress_row = QHBoxLayout()
         progress_row.addWidget(self.progress_label, 1)
         progress_row.addWidget(self.progress)
+        progress_row.addWidget(self.cancel_button)
+        # The failures of the last fetch, first (UX-07): they stay until Dismiss.
+        self.result_label = set_role(QLabel(), tone="caution")
+        self.result_label.setObjectName("referenceDataResult")
+        self.result_label.setWordWrap(True)
+        self.result_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.result_label.setVisible(False)
         self._buttons = buttons
         self._progress_row = progress_row
         self._built = False
@@ -395,9 +440,22 @@ class ReferenceDataCard(QFrame):
             self.checkboxes = choice_boxes()
             for checkbox in self.checkboxes:
                 self._layout.addWidget(checkbox)
+            self._layout.addWidget(self.result_label)
             self._layout.addLayout(self._buttons)
             self._layout.addLayout(self._progress_row)
             self._built = True
+        self._show_running(False)
+        self.setVisible(True)
+
+    def show_failures(self, lines: list[str]) -> None:
+        """Keep the card, with the failed items said first, Try again and
+        Dismiss (UX-07: a failure is not only a toast that goes away)."""
+        if not self._built:
+            self.ask()
+        self.result_label.setText("Not everything was fetched:\n" + "\n".join(f"• {line}" for line in lines))
+        self.result_label.setVisible(True)
+        self.fetch_button.setText("Try again")
+        self.skip_button.setText("Dismiss")
         self._show_running(False)
         self.setVisible(True)
 
@@ -416,8 +474,17 @@ class ReferenceDataCard(QFrame):
         self._worker = StartupFetchWorker(kernels, space_weather,  # no parent (K-44)
                                           fetch_earth_orientation=earth_orientation)
         self._worker.finished_all.connect(self._on_finished)
+        self.result_label.setVisible(False)
         self._show_running(True)
         start_detached(self._worker)
+        self.fetch_started.emit()
+
+    def cancel_fetch(self) -> None:
+        """Cancel: no further item starts; the one running ends first."""
+        if self._worker is not None:
+            self._worker.cancel()
+            self.cancel_button.setEnabled(False)
+            self.progress_label.setText("Cancelling... the file that downloads now is finished first.")
 
     def dismiss(self) -> None:
         self.setVisible(False)
@@ -433,6 +500,10 @@ class ReferenceDataCard(QFrame):
             widget.setEnabled(not running)
         self.progress_label.setVisible(running)
         self.progress.setVisible(running)
+        self.cancel_button.setVisible(running)
+        self.cancel_button.setEnabled(running)
+        if running:
+            self.progress_label.setText("Fetching... the summary follows when it is done.")
 
     def _on_finished(self, outcome: dict) -> None:
         worker, self._worker = self._worker, None
@@ -441,4 +512,9 @@ class ReferenceDataCard(QFrame):
         result = summary(outcome)
         if result is not None:
             report(self.window(), *result)
+        self.fetched.emit()
+        failures, _successes = summary_lines(outcome)
+        if failures:
+            self.show_failures(failures)
+            return
         self.dismiss()

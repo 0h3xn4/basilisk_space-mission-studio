@@ -49,8 +49,8 @@
   UI-27): the columns share the width of the view, the longest texts
   elided first and never a heading cut (:func:`fit_widths`); it scrolls
   sideways only when even its headings do not fit. A short table of text
-  can name its ``wrap`` columns instead (UI audit B12, Reports ›
-  Exports): their text wraps at word boundaries, never narrower than its
+  can name its ``wrap`` columns instead (UI audit B12, Exports ›
+  All exports): their text wraps at word boundaries, never narrower than its
   longest word, and each row grows to its tallest cell, so every entry
   reads whole without hover; the other columns keep their whole text;
 - a cell whose text is elided shows it whole on hover (its own tooltip
@@ -564,8 +564,8 @@ class DataTable(QWidget):
         is left; only a table whose headings alone are too wide scrolls
         sideways.
 
-        ``wrap`` (UI audit B12, for a short table of text such as Reports ›
-        Exports): these columns' text wraps instead of being elided, never
+        ``wrap`` (UI audit B12, for a short table of text such as Exports ›
+        All exports): these columns' text wraps instead of being elided, never
         narrower than its longest word; the others keep their whole text;
         each row is as tall as its tallest cell. Every entry then reads
         whole without hover."""

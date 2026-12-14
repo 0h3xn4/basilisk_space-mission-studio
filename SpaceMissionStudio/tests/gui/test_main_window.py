@@ -173,7 +173,8 @@ def test_toolbar_actions_are_all_visible(window, qtbot):
     for action in (window.run_action, window.abort_action, window.check_kernels_action):
         assert action in header, f"{action.text()!r} is missing from the Run area"
         assert header[action].isVisibleTo(window), f"{action.text()!r}'s button is not visible"
-    assert window.run_mode_control.isVisibleTo(window)
+    # One mode selector, beside the top bar's Run (audit 2026-12 UX-12): none in the Run area's header.
+    assert not window.shell.page("run").header.findChildren(type(window.run_mode_button), "runModeButton")
     # M5b: Live plot is on Run > Run
     window.show_view(window.run_page)
     assert window.run_page.live_plot_check.isVisibleTo(window)
@@ -182,7 +183,6 @@ def test_toolbar_actions_are_all_visible(window, qtbot):
     assert home.start_from_scratch.button.isVisibleTo(window) and home.browse_button.isVisibleTo(window)
     # The run modes (Monte Carlo among them) are in the mode buttons' menu, beside Run (U-18).
     assert window.run_mode_button.menu().actions() == window.run_mode_group.actions()
-    assert sorted(window.run_mode_control.buttons) == sorted(a.data() for a in window.run_mode_group.actions())  # M5b
     assert window.monte_carlo_action in window.run_mode_group.actions()
 
 

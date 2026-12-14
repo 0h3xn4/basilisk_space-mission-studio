@@ -81,8 +81,8 @@ def set_trace_tip_shown(shown: bool) -> None:
 
 # (key, title, what it is for)
 _SECTIONS: tuple[tuple[str, str, str], ...] = (
-    ("appearance", "Appearance", "The theme applies at once, to every open view; the UI scale at the next "
-                                 "start."),
+    ("appearance", "Appearance", "The theme applies at once, to every open view; the UI scale when the app "
+                                 "starts again (Restart now)."),
     ("reference_data", "Reference data", "The SPICE kernels, gravity fields, magnetic model, space weather and "
                                          "Earth orientation files, with their sources, dates and checksums."),
     ("network", "Network", "SpaceMissionStudio reaches the network only for a download you start, and "
@@ -298,11 +298,19 @@ class SettingsPage(QScrollArea):
         for percent in UI_SCALES:
             self.ui_scale.addItem(f"{percent} %", percent)
         self.ui_scale.setCurrentIndex(UI_SCALES.index(ui_scale_setting()))
-        self.ui_scale.setToolTip("The size of text and controls, from the next start")
+        self.ui_scale.setToolTip("The size of text and controls, up to 200 %. It applies when SpaceMissionStudio "
+                                 "starts: Restart now applies it at once.")
         self.ui_scale.setAccessibleName("UI scale")
         self.ui_scale.currentIndexChanged.connect(self._on_ui_scale)
         self.ui_scale_note = set_role(QLabel(""), tone="secondary")
-        form.addRow("UI scale", self._holder(self.ui_scale, self.ui_scale_note))
+        # Qt reads the scale only when the app starts; a restart applies it at once (audit 2026-12 HF-18).
+        self.restart_button = QPushButton("Restart now")
+        self.restart_button.setToolTip("Close SpaceMissionStudio (it asks about unsaved changes first) and start it "
+                                       "again with the new UI scale")
+        self.restart_button.setAccessibleName("Restart now with the new UI scale")
+        self.restart_button.setVisible(False)
+        self.restart_button.clicked.connect(self.restart_now)
+        form.addRow("UI scale", self._holder(self.ui_scale, self.restart_button, self.ui_scale_note))
         self.reduce_motion = QCheckBox("Reduce motion")
         self.reduce_motion.setToolTip("Notifications appear and go at once, without fading")
         self.reduce_motion.setChecked(reduce_motion())
@@ -356,6 +364,15 @@ class SettingsPage(QScrollArea):
     def _on_ui_scale(self, index: int) -> None:
         set_ui_scale_setting(self.ui_scale.itemData(index))
         self.ui_scale_note.setText("Applies at the next start.")
+        self.restart_button.setVisible(True)
+
+    def restart_now(self) -> None:
+        """Close the window, as File > Exit does (unsaved changes, a run
+        still going), and start the app again with the new UI scale."""
+        from . import app
+
+        if self.window().close():
+            app.start_again()
 
     def _build_history(self) -> None:
         form = self._form()

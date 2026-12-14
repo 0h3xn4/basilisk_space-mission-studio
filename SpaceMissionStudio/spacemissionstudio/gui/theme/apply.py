@@ -75,7 +75,9 @@ def set_theme_setting(value: str) -> None:
     settings.sync()
 
 
-UI_SCALES = (90, 100, 110, 125)  # [%] the Settings > Appearance choices, applied at the next start
+# [%] the Settings > Appearance choices, applied when the app starts (Restart now applies one at once).
+# Up to 200 % for long sessions and reduced vision (audit 2026-12 HF-18).
+UI_SCALES = (90, 100, 110, 125, 150, 175, 200)
 
 
 def ui_scale_setting() -> int:

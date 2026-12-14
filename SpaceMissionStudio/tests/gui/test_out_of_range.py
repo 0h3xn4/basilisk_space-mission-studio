@@ -85,7 +85,7 @@ def test_a_range_set_after_the_value_shows_it(qtbot):
 
 
 def test_an_out_of_range_value_is_kept_said_and_opened(window):
-    """A station 12000 m up (the schema takes it; the box goes to 9000 m):
+    """A station 12000 m up (the schema takes it; the box goes to 9 km):
     the box is marked, Problems has a warning naming the field that opens
     it, and an edit to another field of the form keeps 12000 m."""
     from spacemissionstudio.gui.feedback import field_error_text
@@ -96,8 +96,9 @@ def test_an_out_of_range_value_is_kept_said_and_opened(window):
     editor.show_station(0)
     form = editor._station_nodes[0].form
     warning = next(text for _severity, text in editor.problems if "outside this field's range" in text)
-    assert warning.startswith("berlin-gs: ") and "is 12000 in the file" in warning and "-500 to 9000" in warning
-    assert field_error_text(form.alt_m) == warning and form.alt_m.property("state") == "warning"
+    # The box is in km (audit 2026-12 HF-14): its label says so, and the numbers are in it.
+    assert warning.startswith("berlin-gs: Height [km]") and "is 12 in the file" in warning and "-0.5 to 9" in warning
+    assert field_error_text(form.alt_km) == warning and form.alt_km.property("state") == "warning"
     assert not [text for severity, text in editor.problems if severity == "error"]  # a warning: the run may go
 
     form.name_edit.setText("berlin-gs-2")
@@ -132,7 +133,7 @@ def test_changing_the_box_ends_the_warning(window):
     stations.from_list([dataclasses.replace(stations.to_list()[0], altitude_m=12000.0)])  # [m]
     editor.show_station(0)
     form = editor._station_nodes[0].form
-    form.alt_m.setValue(8000.0)  # [m]
+    form.alt_km.setValue(8.0)  # [km]
     editor.flush_forms()
     assert not any("outside this field's range" in text for _severity, text in editor.problems)
     assert stations.to_list()[0].altitude_m == 8000.0  # [m]

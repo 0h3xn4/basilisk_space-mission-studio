@@ -249,7 +249,7 @@ class SteadyToolButton(QToolButton):
 
 class TopBar(QWidget):
     """Scenario name, then the save state (its icon and its words) ·
-    source · last run, the breadcrumbs under them; on the right, while the
+    last run · source, the breadcrumbs under them; on the right, while the
     scenario has any, its problem count, then the window's commands
     (:meth:`add_commands`). The subtitle elides, its whole text in its
     tooltip."""
@@ -439,11 +439,12 @@ class TopBar(QWidget):
             state = "Saved"
         else:
             state = "Not saved yet"
-        parts = [state]
+        # The run state before the source: on a narrow bar the end elides, and
+        # which run is shown matters more than the file (audit 2026-12 HF-17).
+        parts = [state, (self._last_run or "not run yet")
+                 + (" (older than the scenario)" if self._run_stale and self._last_run else "")]
         if self._source:
             parts.append(f"from {self._source}")
-        parts.append((self._last_run or "not run yet")
-                     + (" (older than the scenario)" if self._run_stale and self._last_run else ""))
         self.detail_label.setText(" · ".join(parts))
         self._show_state(state)
 
@@ -509,9 +510,9 @@ class StatusBarItems:
         self._items = items
         # Calm by default (the owner, 2026-11-12): an entry that is only
         # "all is well" (Basilisk qualified, reference data OK, Earth
-        # orientation installed, the frames) is shown only with all
-        # details (View > Status Bar: All Details); one that needs attention
-        # always is. Each tooltip says the rest.
+        # orientation installed) is shown only with all details (View >
+        # Status Bar: All Details); one that needs attention always is, and
+        # so are the frames (audit 2026-12 HF-17). Each tooltip says the rest.
         self.details = False
         self._needs_attention: set = set()
         # The problem count means nothing while no scenario is open (UI audit B8): it is hidden then.
@@ -533,6 +534,8 @@ class StatusBarItems:
         for item in self._items:
             if item is self.problems_button:
                 visible = self.scenario_open
+            elif item is self.frames_label:
+                visible = True  # the frames and time system of every number: always in view (audit 2026-12 HF-17)
             else:
                 visible = self.details or item in self._needs_attention
             item.setVisible(visible)
@@ -564,6 +567,17 @@ class StatusBarItems:
         self.data_button.setToolTip(f"Could not read the reference data files: {message}. "
                                     "Open Reference data to retry.")
         self.data_button.setProperty("state", "warning")
+        _repolish(self.data_button)
+        self._attention(self.data_button, True)
+        self._apply_visibility()
+
+    def show_fetching(self) -> None:
+        """A reference-data fetch runs (audit 2026-12 UX-07): the data
+        entry says so, and always shows, until :meth:`refresh` reads the
+        files again after it."""
+        self.data_button.setText("Reference data: fetching...")
+        self.data_button.setToolTip("Fetching reference data. " + _DATA_BUTTON_TIP)
+        self.data_button.setProperty("state", "")
         _repolish(self.data_button)
         self._attention(self.data_button, True)
         self._apply_visibility()

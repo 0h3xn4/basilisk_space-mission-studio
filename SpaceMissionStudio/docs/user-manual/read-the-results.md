@@ -28,8 +28,8 @@ cursor and the exported files.
 | **Budgets › Mass** | The mass budget with the equipment list and the AIAA S-120 growth allowances | No |
 | **Budgets › Pointing** | The pointing error budget | No |
 | **Budgets › Propellant** | The delta-V and propellant budget | No (better after a run) |
-| **Reports › Exports** | Every export of the app, where the app makes it, and when this computer last wrote one | No |
-| **Reports › Flight Software** | Export the flight software, or fly it in the loop | No |
+| **Exports › All exports** | Every export of the app, where the app makes it, and when this computer last wrote one | No |
+| **Exports › Flight Software** | Export the flight software, or fly it in the loop | No |
 | **Inspector** (at the right, `Ctrl+I`) | The field that you are in: its value, its allowed range and its help | No |
 | **Trace** panel (at the right) | How a number was computed: its equation, and its inputs with units and sources. **Show calculation** opens it | No |
 | **Scenario › Overview** | What the scenario does, and the warnings before you run | No |
@@ -99,7 +99,7 @@ provenance of the two runs.
 A reproduction bundle is a folder that runs a result again. To run one
 again on this computer and compare it with its results:
 
-1. Click **Reports › Reproduce a Bundle...** (or **File › Reproduce a
+1. Click **Exports › Reproduce a Bundle...** (or **File › Reproduce a
    Bundle...**).
 2. Choose the folder of the bundle.
    The app checks `bundle.json` and the SHA-256 of each file.
@@ -195,7 +195,7 @@ one line always has a legend, so colour is never the only sign.
 | **Results › Output** | **Export CSV...** | Every report, in SI units |
 | **Results › Compare** | **Export JSON...** (or **File › Export Run Comparison...**) | The comparison of two ticked runs, as `compare --out` writes it |
 
-**Reports › Exports** lists every export with the view that makes it,
+**Exports › All exports** lists every export with the view that makes it,
 and when the app last wrote it.
 
 ### What each export records
