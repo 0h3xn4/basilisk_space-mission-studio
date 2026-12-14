@@ -104,9 +104,9 @@
       }
      ],
      "notes": [
-      "svalbard-gs: 99 passes, first at 24 min for 6 min (peak 11 deg)",
-      "berlin-gs: 35 passes, first at 2.1 h for 2 min (peak 11 deg)",
-      "santiago-gs: 25 passes, first at 7.3 h for 4 min (peak 14 deg)"
+      "svalbard-gs: 99 passes, first at 23 min 30 s for 6 min (peak 11 deg)",
+      "berlin-gs: 35 passes, first at 2 h 9 min for 1 min 30 s (peak 11 deg)",
+      "santiago-gs: 25 passes, first at 7 h 19 min for 4 min (peak 14 deg)"
      ],
      "title": "Ground stations"
     }
@@ -132,9 +132,9 @@
    ]
   },
   "passes": [
-   "svalbard-gs: 99 passes, first at 24 min for 6 min (peak 11 deg)",
-   "berlin-gs: 35 passes, first at 2.1 h for 2 min (peak 11 deg)",
-   "santiago-gs: 25 passes, first at 7.3 h for 4 min (peak 14 deg)"
+   "svalbard-gs: 99 passes, first at 23 min 30 s for 6 min (peak 11 deg)",
+   "berlin-gs: 35 passes, first at 2 h 9 min for 1 min 30 s (peak 11 deg)",
+   "santiago-gs: 25 passes, first at 7 h 19 min for 4 min (peak 14 deg)"
   ],
   "plausibility": [
    "Earth orientation: no IERS files installed -- the Earth-fixed frame is IAU_EARTH (about 160 m/day of error at 400 km); Settings > Reference data downloads them"

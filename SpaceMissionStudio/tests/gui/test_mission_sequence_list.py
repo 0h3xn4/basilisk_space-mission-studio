@@ -50,8 +50,8 @@ def widget(qtbot):
 
 
 @pytest.mark.parametrize("command, sentence", [
-    (_propagate(1.0), "Propagate for 1 day"),  # [day]
-    (_propagate(2.5), "Propagate for 2.5 days"),  # [day]
+    (_propagate(1.0), "Propagate for 1 d"),  # [day]
+    (_propagate(2.5), "Propagate for 2 d 12 h"),  # [day]
     (_propagate(0.25), "Propagate for 6 h"),  # [day]
     (Command(kind="propagate", params={"stop_condition": "epoch", "stop_epoch_utc": "2030-01-05T00:00:00"}),
      "Propagate until 2030-01-05T00:00:00 UTC"),
@@ -83,7 +83,7 @@ def test_a_step_shows_its_label_its_icon_and_its_checkbox(widget):
 
     widget.from_command_list([_propagate(label="Coast"), _propagate(enabled=False)])
     first, second = widget.tree.topLevelItem(0), widget.tree.topLevelItem(1)
-    assert first.text(0) == "Coast: Propagate for 1 day" and not first.icon(0).isNull()
+    assert first.text(0) == "Coast: Propagate for 1 d" and not first.icon(0).isNull()
     assert first.checkState(0) == Qt.CheckState.Checked
     assert second.checkState(0) == Qt.CheckState.Unchecked and second.font(0).italic()
 

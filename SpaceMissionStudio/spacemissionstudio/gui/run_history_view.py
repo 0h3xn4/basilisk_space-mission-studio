@@ -39,6 +39,7 @@ from PySide6.QtGui import QColor, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (QAbstractItemView, QFrame, QHBoxLayout, QHeaderView, QLabel, QPushButton,
                                QTableView, QVBoxLayout, QWidget)
 
+from .. import durations
 from ..engine.findings import results_affected
 from .theme import TOKENS, icon, mono_font, set_role
 from .widgets import EmptyState, set_table_look, show_window
@@ -93,16 +94,11 @@ def parse_utc(text: str) -> datetime | None:
 
 
 def duration_text(seconds: float | None) -> str:
-    """ "4.2 s", "3 min 05 s", "1 h 02 min" ("" when not known)."""
+    """ "4.2 s", "3 min 5 s", "1 h 2 min" ("" when not known); the format
+    is durations.duration_text's."""
     if seconds is None or seconds < 0:
         return ""
-    if seconds < 60:  # [s]
-        return f"{seconds:.1f} s"
-    minutes, rest = divmod(int(round(seconds)), 60)
-    if minutes < 60:
-        return f"{minutes} min {rest:02d} s"
-    hours, minutes = divmod(minutes, 60)
-    return f"{hours} h {minutes:02d} min"
+    return durations.duration_text(seconds)
 
 
 def run_entry(record, saved: str, mode: str = "", seconds: float | None = None) -> HistoryEntry:

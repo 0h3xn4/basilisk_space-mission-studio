@@ -113,7 +113,7 @@ def test_a_segmented_run_warns_that_navigation_errors_restart():
 
     long_noisy = _template("07", 200 * 1440, **_ERRORS)  # 200 days: segments of 90, 90 and 20 days
     assert restart_warnings(long_noisy) == ["sat-1: navigation errors restart at zero at each of the 2 segment "
-                                            "starts, then take about 3 min to build up again"]
+                                            "starts, then take about 2 min 44 s to build up again"]
     assert restart_warnings(_template("07", 60, **_ERRORS)) == []
     assert restart_warnings(_template("07", 200 * 1440)) == []
 

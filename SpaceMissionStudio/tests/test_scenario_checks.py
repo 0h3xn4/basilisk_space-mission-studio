@@ -49,7 +49,7 @@ def test_template_19_passes_match_an_independent_propagation():
         assert got.start_s / 60 == pytest.approx(start_min, abs=1.0)  # [min]
         assert got.end_s / 60 == pytest.approx(end_min, abs=1.0)  # [min]
         assert got.peak_elevation_deg == pytest.approx(peak_deg, abs=2.0)  # [deg]
-    assert pass_summary(_template("19")) == ["berlin-gs: 2 passes, first at 10 min for 8 min (peak 60 deg)"]
+    assert pass_summary(_template("19")) == ["berlin-gs: 2 passes, first at 10 min 30 s for 7 min 30 s (peak 60 deg)"]
 
 
 def test_a_cartesian_orbit_predicts_the_same_passes():
@@ -89,7 +89,7 @@ def test_a_late_first_pass_and_no_pass_at_all_are_both_flagged():
     scenario = _template("19")
     scenario.epoch_utc = "2030-01-01T00:00:00"  # the old epoch: first pass ~8.2 h in
     scenario.sim_settings.duration_days = 0.5
-    assert scenario_warnings(scenario) == ["berlin-gs: the first pass only comes at 8.2 h of a 12.0 h run"]
+    assert scenario_warnings(scenario) == ["berlin-gs: the first pass only comes at 8 h 11 min of a 12 h run"]
     scenario.sim_settings.duration_days = 0.25
     assert scenario_warnings(scenario) == [
         "berlin-gs: no pass in this run -- the first comes at 8.2 h; change the epoch or lengthen the run"]
@@ -195,12 +195,12 @@ def test_a_mission_sequence_sets_the_run_length_overview_reports():
     assert sequence_span(_template("08")) == SequenceSpan(14.4 * 3600.0, 0)
     assert sequence_span(_template("16")) == SequenceSpan(4980.0, 0)
     assert sequence_span(_template("23")) == SequenceSpan(0.04 * 86400.0, 2)
-    assert sequence_length_text(sequence_span(_template("23"))) == "58 min + 2 event or condition stops"
+    assert sequence_length_text(sequence_span(_template("23"))) == "57 min 36 s + 2 event or condition stops"
     assert sequence_length_text(SequenceSpan(0.0, 1)) == "1 event or condition stop"
     tiles = {t.label: t.value for t in explain(_template("23")).stat_tiles}
-    assert tiles["Duration"] == "58 min + 2 event or condition stops (sequence)"
+    assert tiles["Duration"] == "57 min 36 s + 2 event or condition stops (sequence)"
     assert {t.label: t.value for t in explain(_template("19")).stat_tiles}["Duration"] == "2.25 h"
-    assert pass_summary(_template("23")) == ["berlin-gs: 2 passes in the Duration, first at 10 min for 8 min (peak 60 deg)"]
+    assert pass_summary(_template("23")) == ["berlin-gs: 2 passes in the Duration, first at 10 min 30 s for 7 min 30 s (peak 60 deg)"]
 
 
 def test_an_epoch_stop_and_disabled_or_nested_steps_count_as_they_run():

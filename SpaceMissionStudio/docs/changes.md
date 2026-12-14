@@ -17,6 +17,19 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-14: one format for every length of time shown (audit 2026-12 CQ-12)
+
+**No number changes.** Every length of time now reads as its largest
+unit and the next one down ("1 h 30 min"; decision SR-10). The golden
+files change only in text: the explainer's Duration tile and the
+predicted-pass notes. Before and after for template 19: Duration "2.25 h"
+becomes "2 h 15 min"; "first at 10 min for 8 min" becomes "first at
+10 min 30 s for 7 min 30 s". The pass times themselves are unchanged
+(630 s and 450 s); the old format rounded them to whole minutes.
+Outputs affected: the Duration tile and pass notes of 32 golden files.
+Checked with `scripts/update_golden_outputs.py`, which listed every
+difference before writing: all were these two texts.
+
 ## 2026-12-14: code structure, part 2 (audit 2026-12 CQ-04, CQ-08, CQ-10)
 
 **No number changes.** `MainWindow`, `schema/scenario.py` and `cli.py`
