@@ -24,6 +24,12 @@ fixes bugs.
 
 ### Changed
 
+- **A reproduction bundle from the app holds every file of a command-line
+  run folder** (audit 2026-12 CQ-05). Results › Export › Reproduction
+  bundle now also writes `pipeline.json` and, for a Mission Sequence run
+  that the app still holds, `command_summary.csv`, as
+  `spacemissionstudio run --out-dir` does. Both write the run folder with
+  one function. No value in any file changes.
 - **A scenario's runs are found by its file, not its name** (audit
   2026-12 HF-06). The app writes a scenario ID into a file when it is
   first saved (schema version 10; Save As of a saved study gives the copy

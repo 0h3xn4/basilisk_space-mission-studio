@@ -822,6 +822,9 @@ class ResultsWidget(QWidget):
         # run of this session, dashed, and the inputs that differ.
         self._runs: list = []  # gui.run_history.RunRecord, oldest first
         self._current_run = None  # the RunRecord shown, when it is one
+        # The Mission Sequence summary of a run, when the app still holds it (MainWindow sets it to
+        # MissionOutputWidget.summary_of): a reproduction bundle writes it as command_summary.csv (CQ-05).
+        self.command_summary_of = lambda _result: None
         self.compare_label = QLabel("Compare with:")
         self.compare_combo = ComboBox()
         self.compare_combo.setToolTip("Draws the same series from an earlier run of this session, dashed.")
@@ -2322,6 +2325,7 @@ class ResultsWidget(QWidget):
             return
         result, scenario = self._result, Scenario.from_dict(self._current_run.scenario)
         base_dir, epoch_utc = self.scenario_folder, self._epoch_utc
+        command_summary = self.command_summary_of(result)
 
         def done(manifest) -> None:
             export_log.record("bundle", folder)
@@ -2333,7 +2337,8 @@ class ResultsWidget(QWidget):
                 report(self, f"Exported a reproduction bundle to {folder}", kind="success")
 
         self._start_export(lambda step: reproduction.export_bundle(folder, scenario, result, base_dir, epoch_utc,
-                                                                   progress=step), done,
+                                                                   progress=step, command_summary=command_summary),
+                           done,
                            lambda message: report(self, f"Could not export the bundle to {folder}: {message}"),
                            str(folder))
 

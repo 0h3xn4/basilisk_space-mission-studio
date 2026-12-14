@@ -338,6 +338,8 @@ class MainWindow(QMainWindow):
         self.results_widget = ResultsWidget()
         self.mission_dashboard_widget = MissionDashboardWidget()
         self.mission_output_widget = MissionOutputWidget()
+        # A reproduction bundle holds the shown run's Mission Sequence summary too (audit 2026-12 CQ-05).
+        self.results_widget.command_summary_of = self.mission_output_widget.summary_of
         self.data_panel_widget = DataPanelWidget(load=False)  # read in a worker below (M9)
         self.event_timeline_widget = EventTimelineWidget()
         # One time cursor for every view of a run (UX/UI guidelines).

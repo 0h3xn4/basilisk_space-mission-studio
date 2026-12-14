@@ -11845,3 +11845,40 @@ the audit's recommendation where a choice comes up.
   needs a decision. SIM-07's body-equator element frame: decided "frame
   option later". BLD-01's HMAC: decided "later". The F13 refactors are
   their own wave.
+
+## Structure refactors (audit 2026-12, fix thread F13, 2026-12-14)
+
+The last wave of the December 2026 audit: code structure, no result
+change. The owner gave standing permission to finish open audit work
+(2026-12-13), taking the audit's recommendation where a choice comes up.
+Every template gives bit-identical series, warnings, build journal and
+pipeline before and after these moves (each series' time and data bytes
+hashed, run with the golden test's span and home).
+
+- **SR-1. `SimulationService.build` is a sequence of private steps**
+  (CQ-02, `engine/service.py`). The method of about 1,500 lines
+  (complexity 155) calls one `_build_*` method per section that its own
+  comments named; one spacecraft is `_build_spacecraft`, itself a
+  sequence of steps. `_BuildContext` and `_SpacecraftBuild` (dataclasses)
+  carry the values the steps share; each step reads the fields it needs
+  into locals of the old names, so the statements moved without change.
+  `_extract_results` (complexity 66) is split the same way into
+  `_add_*_results`. No step is above complexity 15. **Why:** the audit's
+  fix, "split along its own section comments into private builders". One
+  PR, not one per section: the bit-identical check covers every step at
+  once, and the build journal test covers every attribute.
+- **SR-2. One writer of a run folder** (CQ-05, `engine/run_folder.py`).
+  `write_run_folder` writes the series CSVs, `provenance.json`, the
+  scenario as run, `events.csv`, `trace.json`, `pipeline.json` and
+  `command_summary.csv`; `cli.py` and `reproduction.export_bundle` both
+  call it. The app's bundle gains `pipeline.json` and, when Mission
+  output still holds the summary of the run shown
+  (`MissionOutputWidget.summary_of`, the same result object),
+  `command_summary.csv`. A run reopened from Run › History has no summary
+  kept, so its bundle has none, as before. What only the command line
+  writes (OEMs, the calculation report) and `reproduce`'s own output
+  folder stay as they were. **Why:** the audit's recommendation (decision
+  "yes: the GUI bundle gains two files"), taken under the standing
+  permission. `reproduce` already leaves `command_summary.csv` out of the
+  series it compares, and it compares only CSVs, so an older bundle and a
+  new one reproduce the same.

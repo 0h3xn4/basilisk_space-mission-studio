@@ -1421,9 +1421,10 @@ the scroll wheel to zoom, and drag to pan.
   * **CCSDS ephemeris (OEM)...** writes the trajectory of each
     spacecraft as a CCSDS orbit file for another tool
     ([Exchange orbits with other tools](docs/user-manual/orbit-files.md)).
-  * **Reproduction bundle...** saves the shown run as a folder: each
-    series, the provenance, the scenario as run, and copies of the files
-    that it refers to. `spacemissionstudio reproduce <folder>` runs it
+  * **Reproduction bundle...** saves the shown run as a folder: the files
+    of a command-line run folder (each series, the provenance, the
+    scenario as run, events, traces, the pipeline and a Mission Sequence's
+    command summary) and copies of the files that it refers to. `spacemissionstudio reproduce <folder>` runs it
     again on each computer and tells what is different
     ([Use the command line](docs/user-manual/command-line.md#reproduce-a-result)).
 

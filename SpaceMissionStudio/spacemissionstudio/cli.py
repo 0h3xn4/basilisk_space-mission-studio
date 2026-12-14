@@ -74,6 +74,8 @@ from pathlib import Path
 
 from .schema.epochs import parse_epoch_utc
 from . import __version__, ccsds_files, dependencies, network, output_provenance
+# The scenario as run, beside its results (transparency audit, Phase 2a); tests read it here.
+from .engine.run_folder import SCENARIO_AS_RUN  # noqa: F401
 from .logging_setup import configure_logging, get_log_file_path
 from .schema import ScenarioValidationError, load_scenario
 from .schema.command import runs_sequence, script_blocks
@@ -172,10 +174,6 @@ def _output_folder_error(out_dir: Path) -> str | None:
     return None
 
 
-# The scenario as run, beside its results (transparency audit, Phase 2a).
-SCENARIO_AS_RUN = "scenario_as_run.json"
-
-
 def _print_run_warnings(warnings, explain: bool) -> None:
     """A result's warnings on stderr; with ``--explain`` each is followed by
     its rule (engine.findings), indented."""
@@ -193,20 +191,19 @@ def _write_run_outputs(args, scenario, result, command_summary) -> None:
     and the scenario as run: after loading and migration, as the app saves
     it, so ``spacemissionstudio run`` on it runs the same scenario
     (its hash is the provenance's ``scenario_sha256``)."""
-    from .engine import data_budget, events, pipeline_export, run_summary, trace_export
+    from .engine import data_budget, run_summary
     from .engine.results import output_path
-    from .schema.scenario import scenario_text
+    from .engine.run_folder import write_run_folder
 
     before = {entry.name for entry in Path(args.out_dir).iterdir()} if Path(args.out_dir).is_dir() else set()
-    paths = result.export_csv(args.out_dir)
-    written = {Path(path).name for path in paths.values()}
+    # The files every run folder holds, as the app's reproduction bundle writes them (audit 2026-12 CQ-05).
+    folder = write_run_folder(args.out_dir, scenario, result, command_summary)
+    paths = folder.series
+    written = folder.written
     print(f"Wrote {len(paths)} result file(s) to {args.out_dir}:")
     for name, path in sorted(paths.items()):
         print(f"  {name}: {path}")
-    as_run = output_path(args.out_dir, SCENARIO_AS_RUN)
-    as_run.write_text(scenario_text(scenario), encoding="utf-8")
-    written.add(as_run.name)
-    print(f"  scenario as run: {as_run}")
+    print(f"  scenario as run: {folder.scenario_as_run}")
     if args.oem:
         for name, text in ccsds_files.oem_messages(result, scenario, stride=args.oem_stride,
                                                    interpolation=args.oem_interpolation).items():
@@ -217,20 +214,14 @@ def _write_run_outputs(args, scenario, result, command_summary) -> None:
 
     for line in data_budget.summary_lines(result):
         print(f"  data: {line}")
-    found = events.extract_events(result)  # the GUI's Events tab, headless (provenance.json covers it)
-    if found:
-        events_path = events.write_csv(found, args.out_dir / "events.csv", scenario.epoch_utc)
-        written.add(Path(events_path).name)
-        print(f"  events ({len(found)}): {events_path}")
+    found = folder.events  # the GUI's Events tab, headless (provenance.json covers it)
+    if folder.events_csv is not None:
+        print(f"  events ({len(found)}): {folder.events_csv}")
     # How each headline number was computed, and what made each series (TR-R1a-23, ICD 5.3.3.11).
-    trace_path = trace_export.write(args.out_dir, result, found, scenario)
-    written.add(trace_path.name)
-    print(f"  traces and lineage: {trace_path}")
+    print(f"  traces and lineage: {folder.trace}")
     # The modules, tasks and connections of the run (TR-R2-12, ICD 5.3.3.12); none without a connection graph.
-    if getattr(result, "pipeline", None):
-        pipeline_path = pipeline_export.write(args.out_dir, result.pipeline)
-        written.add(pipeline_path.name)
-        print(f"  pipeline: {pipeline_path}")
+    if folder.pipeline is not None:
+        print(f"  pipeline: {folder.pipeline}")
 
     # Informational only -- never affects the exit code (see
     # ResultSet.warnings's own docstring: a non-empty list here is a
@@ -240,10 +231,8 @@ def _write_run_outputs(args, scenario, result, command_summary) -> None:
     if command_summary is not None:
         print(f"Mission sequence: executed {command_summary.commands_executed} command(s), "
               f"{len(command_summary.reports)} report(s).")
-        if command_summary.reports:
-            summary_path = command_summary.export_csv(args.out_dir / "command_summary.csv")
-            written.add(Path(summary_path).name)
-            print(f"  command_summary: {summary_path}")
+        if folder.command_summary is not None:
+            print(f"  command_summary: {folder.command_summary}")
 
     if getattr(args, "explain", False):
         from .engine import trace_report
