@@ -240,4 +240,3 @@ def read(text: str) -> AemMessage:
     if state != "after_data" or not segments:
         raise AdmError("the message ends inside a segment, or has none")
     return AemMessage(header, segments, comments)
-
