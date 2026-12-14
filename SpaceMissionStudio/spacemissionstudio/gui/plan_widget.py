@@ -49,6 +49,14 @@ and the status's state of charge, memory and time to the next activity
 have **How was this computed?** (slice TR-R1b-10): the current cell opens
 its trace (``operations.traces``) in the Trace panel
 (``calculation_requested``).
+
+**Stale plan** (audit 2026-12 HF-02): the page records the scenario the
+plan was made for (:func:`plan_key`). While the edited scenario differs,
+a banner above the plan says the plan is not current and offers Plan;
+Save plan and Export are off, as on the other analysis pages. The
+page's own edits (Lock, Unlock, Delete, a drag) do not make the plan
+stale: the plan shown has them already. A plan opened from a file has no
+scenario to compare with and never shows the banner.
 """
 
 from __future__ import annotations
@@ -70,6 +78,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import analysis_traces, export_log
+from .analysis_staleness import StaleAnalysisBanner, scenario_key
 from .background_threads import start_detached
 from .data_table import DataTable, Row
 from .feedback import report
@@ -80,6 +89,20 @@ from .widgets import EmptyState, PreciseDoubleSpinBox, SpinBox, set_off_reason
 
 # The template the empty state opens: a week of an Earth observation microsatellite (User Manual, operations).
 PLAN_TEMPLATE = "35_eo_operations_week.json"
+
+
+def plan_key(scenario, operations=None) -> str | None:
+    """The scenario a plan is made for, as :func:`analysis_staleness.scenario_key`
+    (None: no scenario); with ``operations``, of the scenario with that
+    operations section instead of its own (a lock or an unlock the page
+    has just made)."""
+    if scenario is None or operations is None:
+        return scenario_key(scenario)
+    import copy
+
+    changed = copy.copy(scenario)  # shallow: only the section is swapped
+    changed.operations = operations
+    return scenario_key(changed)
 
 
 class _Worker(QThread):
@@ -141,6 +164,9 @@ class PlanWidget(QWidget):
         self._cancel = False
         self._done = None  # what the running job's result goes to (_job_done)
         self._has_operations: bool | None = None  # the edited scenario has an operations section (None: unknown)
+        self._planned_key: str | None = None  # plan_key of the scenario the plan shown is for (HF-02)
+        self._edited = None  # the edited scenario, as set_scenario last gave it (None: not valid)
+        self._edited_known = False  # set_scenario has been called (otherwise staleness is not judged)
 
         layout = QVBoxLayout(self)
         top = QHBoxLayout()
@@ -168,6 +194,9 @@ class PlanWidget(QWidget):
         self.export_button.clicked.connect(self._export_clicked)
         top.addWidget(self.export_button)
         layout.addLayout(top)
+        self.stale_banner = StaleAnalysisBanner("Plan")  # made for an earlier version of the scenario (HF-02)
+        self.stale_banner.rerun_requested.connect(self.make_plan)
+        layout.addWidget(self.stale_banner)
         self.status_label = set_role(QLabel(""), tone="secondary")
         self.status_label.setWordWrap(True)
         layout.addWidget(self.status_label)
@@ -373,9 +402,26 @@ class PlanWidget(QWidget):
         """The edited scenario (None while it does not validate): whether it
         has an operations section decides what the empty state offers."""
         has = None if scenario is None else getattr(scenario, "operations", None) is not None
+        self._edited, self._edited_known = scenario, True
         if has != self._has_operations:
             self._has_operations = has
             self._show_empty()
+        self._apply_staleness()
+
+    def is_stale(self) -> bool:
+        """Whether the plan shown was made for an earlier version of the
+        edited scenario (a plan from a file, or no plan: never)."""
+        if self.plan is None or self._planned_key is None or not self._edited_known:
+            return False
+        return plan_key(self._edited) != self._planned_key
+
+    def _apply_staleness(self) -> None:
+        """The banner, and Save plan and Export, for the plan shown (HF-02)."""
+        if self.plan is None or not self._edited_known:
+            self.stale_banner.hide()
+        else:
+            self.stale_banner.set_stale(self._planned_key, self._edited)
+        self._show_buttons()
 
     def _show_empty(self) -> None:
         """The empty state while there is no plan: with an operations
@@ -420,6 +466,7 @@ class PlanWidget(QWidget):
     def clear(self) -> None:
         """Forget the plan, the run and what was made from them (another scenario)."""
         self.planning = self.plan = self.other_plan = self.flown = self.verification = None
+        self._planned_key = None
         self.draws = self.batch = None
         self._scenario = self._result = None
         self.gantt.set_plan(None)
@@ -493,6 +540,7 @@ class PlanWidget(QWidget):
     def show_planning(self, planning) -> None:
         """Show what a planning run built (operations.analysis.Planning)."""
         self.planning = planning
+        self._planned_key = plan_key(planning.scenario)
         self.flown = self.verification = None
         self.draws = self.batch = None
         self._set_plan(planning.plan)
@@ -521,6 +569,7 @@ class PlanWidget(QWidget):
 
         plan = Plan.load(path)
         self.planning = None
+        self._planned_key = None  # a file: no scenario to compare with
         self.flown = self.verification = None
         self._set_plan(plan)
         self.status_label.setText(f"Plan file {Path(path).name}: {len(plan.activities)} activities.")
@@ -579,6 +628,7 @@ class PlanWidget(QWidget):
                                                    activity.start_utc, activity.end_utc, activity.target,
                                                    activity.station, request))
         activity.locked = True
+        self._own_edit(section)
         self.operations_changed.emit(section)
         self._refresh_plan_view(activity.id)
 
@@ -589,6 +639,7 @@ class PlanWidget(QWidget):
         section = self._section()
         section.locked = [item for item in section.locked if item.id != activity.id]
         activity.locked = False
+        self._own_edit(section)
         self.operations_changed.emit(section)
         self._refresh_plan_view(activity.id)
 
@@ -620,6 +671,17 @@ class PlanWidget(QWidget):
                                                    activity.station, request))
         self.operations_changed.emit(section)
         self.make_plan()
+
+    def _own_edit(self, section) -> None:
+        """The page changes the scenario's operations section itself (a
+        lock or an unlock): the plan shown has that change already, so it
+        stays current if it was (HF-02)."""
+        if self._planned_key is None or self.is_stale():
+            return
+        try:
+            self._planned_key = plan_key(self.scenario(), section)
+        except Exception:  # noqa: BLE001 -- a scenario that does not validate: the banner says so
+            return
 
     def _refresh_plan_view(self, selected: str) -> None:
         self._set_plan(self.plan)
@@ -849,12 +911,19 @@ class PlanWidget(QWidget):
         editable = selected is not None and self.planning is not None and not busy
         self.plan_button.setEnabled(not busy)
         self.from_run_check.setEnabled(self._result is not None)
-        for button in (self.save_button, self.compare_button):  # off with the reason (UI audit UI-42)
-            set_off_reason(button, has_plan and not busy, "Off: planning is running." if busy else
-                           "Off: there is no plan yet. Press Plan first.")
+        set_off_reason(self.compare_button, has_plan and not busy, "Off: planning is running." if busy else
+                       "Off: there is no plan yet. Press Plan first.")  # off with the reason (UI audit UI-42)
+        stale = self.is_stale()
+        set_off_reason(self.save_button, has_plan and not busy and not stale,
+                       "Off: planning is running." if busy else "Off: there is no plan yet. Press Plan first."
+                       if not has_plan else "Off: the plan is not current. Press Plan again first.")
         planned = has_plan and self.planning is not None and not busy
-        for button in (self.export_button, self.fly_button, self.replan_button, self.robustness_button):
+        for button in (self.fly_button, self.replan_button, self.robustness_button):
             button.setEnabled(planned)
+        # What is exported is made for one scenario: not a plan of an earlier version (HF-02).
+        set_off_reason(self.export_button, planned and not stale,
+                       "Off: the plan is not current. Press Plan again first." if planned and stale else
+                       "Off: there is no plan made here yet. Press Plan first.")
         self.stop_button.setEnabled(busy)
         self.lock_button.setEnabled(editable and not selected.locked)
         self.unlock_button.setEnabled(editable and selected.locked)
@@ -874,7 +943,7 @@ class PlanWidget(QWidget):
             self.status_label.setText("" if self._worker is None else self.status_label.text())
             self.notes_list.set_notes([])
             self.unscheduled_group.setVisible(False)
-            self._show_buttons()
+            self._apply_staleness()
             return
         self.notes_list.set_notes(list(plan.notes))
         self.unscheduled_group.setVisible(bool(plan.unscheduled))
@@ -900,7 +969,7 @@ class PlanWidget(QWidget):
         self.compare_table.setVisible(self.other_plan is not None)
         self.robustness_table.setVisible(self.draws is not None)
         self._show_status()
-        self._show_buttons()
+        self._apply_staleness()
 
     # -- resources and their traces (TR-R1b-10) ------------------------------------------------------------------
 

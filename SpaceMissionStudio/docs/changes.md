@@ -17,6 +17,16 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-14: the CSV files of Export all get the commented header (audit 2026-12 HF-15, the part left open)
+
+**No number changes.** The CSV files that Results › Plots › Export all
+writes beside the images start with the same `#` lines as the CSV files
+of Export CSV (2026-12-12 entry): the series and unit, `time_s` as TDB
+seconds since t0 with t0 in UTC, and the frame. Rows and header are as
+before; the app's readers skip `#` lines. Outputs affected: those CSV
+files only; nothing in the regression baseline. Checked by
+`tests/gui/test_plot_workspace.py::test_export_all_csvs_say_their_time_scale_epoch_and_frame`.
+
 ## 2026-12-13: run identity, pins and environment differences (audit 2026-12 HF-06, HF-07, HF-10, HF-05 (b))
 
 **No number changes.** What changes is what is recorded with a run:

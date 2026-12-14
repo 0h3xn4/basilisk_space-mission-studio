@@ -2457,7 +2457,9 @@ class ResultsWidget(QWidget):
         # page may change (the decoding and writing are what took the time).
         stems = [self._plot_file_stem(index) for index in range(len(urls))]
         result = self._result
-        series = [(name, result.series[name]) for name in self._shown
+        # Each CSV starts with the lines that say its time scale, epoch and frame, as Export CSV's do (audit
+        # 2026-12 HF-15): a plot's data sent alone is read the same way.
+        series = [(name, result.series[name], result.csv_comments(name)) for name in self._shown
                   if result is not None and name in result.series]
         provenance = result.provenance if result is not None else None
         record = result.provenance_record() if result is not None else {}
@@ -2476,9 +2478,9 @@ class ResultsWidget(QWidget):
                     path.write_text(content, encoding="utf-8")
                 else:
                     path.write_bytes(content)
-            for index, (name, one) in enumerate(series):
+            for index, (name, one, comments) in enumerate(series):
                 step(len(urls) + index, total)
-                one.to_csv(output_path(out_dir, f"{name}.csv"))
+                one.to_csv(output_path(out_dir, f"{name}.csv"), comments)
             if result is not None:  # how the run's numbers were computed (TR-R1a-24, ICD 5.3.3.11)
                 from ..engine import events, trace_export
 

@@ -517,6 +517,18 @@ class MainWindow(QMainWindow):
                                        ("map", self.mission_view_widget.ground_map, "Map")):
             self.breakouts.register(view_id, widget, title)
             widget.add_tool_button(self.breakouts.button(view_id))
+        # The views of a run carry the stale-results and run-problems banners into their own window (audit
+        # 2026-12 HF-05): the main window's pair is above its work area, which that window is not in. Hidden
+        # while the view is docked; _apply_stale_banner shows them.
+        self.window_banners: dict[str, tuple[StaleResultsBanner, RunProblemsBanner]] = {}
+        for view_id in self._RUN_VIEW_WINDOWS:
+            stale, problems = StaleResultsBanner(), RunProblemsBanner()
+            stale.rerun_requested.connect(self.on_run)
+            problems.problems_requested.connect(self._show_problems_from_window)
+            layout = self.breakouts.widget(view_id).layout()
+            layout.insertWidget(0, problems)
+            layout.insertWidget(0, stale)
+            self.window_banners[view_id] = (stale, problems)
         self.breakouts.changed.connect(self._on_breakout_changed)
         # No run is listed until a scenario is open; then its own (U-33, landing page).
         self.results_widget.set_runs(self._listed_runs(), None)
@@ -1643,6 +1655,9 @@ class MainWindow(QMainWindow):
         self.mission_view_widget.set_layout(self.sender().data())
         self.show_view(self.mission_view_widget)
 
+    #: The views of a run that can open in their own window, each with its own pair of banners there (HF-05).
+    _RUN_VIEW_WINDOWS = ("3d_view", "map", "thermal")
+
     def _on_breakout_changed(self, view_id: str, detached: bool) -> None:
         """A view moved: the commands say what they do now; Budgets takes its
         spacecraft picker along (the area's header stays here)."""
@@ -1656,6 +1671,7 @@ class MainWindow(QMainWindow):
                 self.shell.page("budgets").add_widget(selector)
             selector.setVisible(self.budgets_views.spacecraft_combo.count() > 1)
         self._refresh_breakout_commands()
+        self._apply_stale_banner()  # a view of a run in its own window carries the banners (HF-05)
 
     def _refresh_breakout_commands(self, *_args) -> None:
         if not hasattr(self, "commands") or "view.breakout" not in self.commands:
@@ -2967,6 +2983,35 @@ class MainWindow(QMainWindow):
             self.run_problems_banner.show_problems(name, affected)
         else:
             self.run_problems_banner.hide()
+        self._apply_window_banners(running)
+
+    def _apply_window_banners(self, running: bool) -> None:
+        """The banners in the own windows of the views of a run (3D View,
+        Map, Thermal; audit 2026-12 HF-05): the same state as the main
+        window's pair, in every such window that is open, whichever area
+        the main window shows. Hidden while the view is docked."""
+        banners = getattr(self, "window_banners", None)
+        if not banners:
+            return
+        detached = [view_id for view_id in banners if self.breakouts.is_detached(view_id)]
+        name, affected = self._shown_run_problems() if detached and not running else ("", [])
+        stale = getattr(self, "_stale_state", None)
+        for view_id, (stale_banner, problems_banner) in banners.items():
+            if view_id in detached and stale and not running:
+                stale_banner.show_stale(scenario_valid=stale == "valid")
+            else:
+                stale_banner.hide()
+            if view_id in detached and affected:
+                problems_banner.show_problems(name, affected)
+            else:
+                problems_banner.hide()
+
+    def _show_problems_from_window(self) -> None:
+        """Show problems on a view's own window: the main window in front,
+        with its Problems panel."""
+        self.raise_()
+        self.activateWindow()
+        self._show_problems_panel()
 
     def _showing_run_views(self) -> bool:
         """An area that shows a run is on screen: Results, Timeline or
@@ -3014,6 +3059,7 @@ class MainWindow(QMainWindow):
         if hasattr(self, "exports_page"):
             self.exports_page.set_editor_differs(False)
         self.stale_results_banner.hide()
+        self._apply_window_banners(running=False)  # the views' own windows: no run, no banner
         self.results_widget.set_result(None)
         self.results_overview.set_run(None)
         self.exports_page.set_run(None)
