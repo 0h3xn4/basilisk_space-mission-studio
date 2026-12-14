@@ -1,0 +1,21 @@
+# Keeps the GitHub Actions current (audit 2026-12 BLD-09). Every action is
+# pinned to a full commit SHA, with its version in a comment; Dependabot
+# opens a pull request when a new version is published and updates both.
+# Python dependencies are not here: they are pinned and hash-checked in
+# SpaceMissionStudio/packaging/constraints*.txt and updated by hand with a
+# full test run (packaging/README.md).
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directories:
+      - "/"
+      - "/.github/actions/*"
+    schedule:
+      interval: "weekly"
+    target-branch: "develop"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "ci"

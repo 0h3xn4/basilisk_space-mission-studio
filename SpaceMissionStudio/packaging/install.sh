@@ -30,9 +30,11 @@
 # directory's README.md for the full picture.
 #
 # Usage:
-#   ./install.sh [--prefix DIR] [--basilisk-wheel PATH_OR_URL] [--spacemissionstudio-wheel PATH] [--no-desktop-entry]
+#   ./install.sh [--prefix DIR] [--python PATH] [--basilisk-wheel PATH_OR_URL] [--spacemissionstudio-wheel PATH] [--no-desktop-entry]
 #
 #   --prefix DIR               Where to create the venv (default: ~/.local/share/spacemissionstudio)
+#   --python PATH              The Python to make the venv with: 3.14 or later (default: python3.14 if it
+#                               is on PATH, else python3). Checked before anything is installed.
 #   --basilisk-wheel PATH      Path or URL to a prebuilt Basilisk wheel to vendor into the venv.
 #                               Omit this and the script installs spacemissionstudio only, with a
 #                               clear note that Run/Check Kernels/Monte Carlo won't work until
@@ -47,6 +49,7 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 project_dir="$(dirname "$script_dir")"
 
 prefix="${HOME}/.local/share/spacemissionstudio"
+python_cmd=""
 basilisk_wheel=""
 spacemissionstudio_wheel=""
 install_desktop_entry=1
@@ -54,6 +57,7 @@ install_desktop_entry=1
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --prefix) prefix="$2"; shift 2 ;;
+        --python) python_cmd="$2"; shift 2 ;;
         --basilisk-wheel) basilisk_wheel="$2"; shift 2 ;;
         --spacemissionstudio-wheel) spacemissionstudio_wheel="$2"; shift 2 ;;
         --no-desktop-entry) install_desktop_entry=0; shift ;;
@@ -65,9 +69,49 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
+# The Python first (audit 2026-12 BLD-04): before, a too-old python3 built
+# the wheel and the venv and only then stopped in pip, leaving both behind.
+# The minimum is pyproject.toml's requires-python.
+min_python=$(sed -n 's/^requires-python = ">=\([0-9.]*\)"$/\1/p' "$project_dir/pyproject.toml")
+min_python=${min_python:-3.14}
+if [[ -z "$python_cmd" ]]; then
+    if command -v "python$min_python" >/dev/null 2>&1; then
+        python_cmd="python$min_python"
+    else
+        python_cmd="python3"
+    fi
+fi
+if ! command -v "$python_cmd" >/dev/null 2>&1; then
+    echo "ERROR: $python_cmd not found. SpaceMissionStudio needs Python $min_python or later:" >&2
+    echo "       install it (for example python$min_python) and pass it with --python PATH." >&2
+    exit 1
+fi
+if ! "$python_cmd" -c "import sys; sys.exit(0 if sys.version_info >= tuple(map(int, '$min_python'.split('.'))) else 1)"; then
+    found=$("$python_cmd" -c 'import sys; print(sys.version.split()[0])' 2>/dev/null || echo "unknown")
+    echo "ERROR: $python_cmd is Python $found; SpaceMissionStudio needs Python $min_python or later." >&2
+    echo "       Install Python $min_python (for example python$min_python) and run again with --python PATH," >&2
+    echo "       or use the .deb from the releases page, which brings its own Python. Nothing was installed." >&2
+    exit 1
+fi
+
 venv_dir="$prefix/venv"
-echo "Creating virtualenv at $venv_dir ..."
-python3 -m venv "$venv_dir"
+# A failed install removes what this run created (the venv, the built
+# wheel), so a second attempt starts clean; a folder that was there before
+# is left as it was.
+created=()
+[[ -e "$venv_dir" ]] || created+=("$venv_dir")
+[[ -e "$prefix/dist" ]] || created+=("$prefix/dist")
+cleanup_on_failure() {
+    local status=$?
+    if [[ $status -ne 0 && ${#created[@]} -gt 0 ]]; then
+        echo "Installation failed (exit status $status); removing what it created: ${created[*]}" >&2
+        rm -rf "${created[@]}"
+    fi
+}
+trap cleanup_on_failure EXIT
+
+echo "Creating virtualenv at $venv_dir with $python_cmd ..."
+"$python_cmd" -m venv "$venv_dir"
 # shellcheck source=/dev/null
 source "$venv_dir/bin/activate"
 python3 -m pip install --quiet --upgrade pip

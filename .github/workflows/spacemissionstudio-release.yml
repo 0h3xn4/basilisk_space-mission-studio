@@ -73,10 +73,10 @@ jobs:
       run:
         working-directory: SpaceMissionStudio
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
         with:
           ref: ${{ env.SOURCE }}
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: "3.14"
       - name: The tag matches the version files and the CHANGELOG
@@ -101,8 +101,7 @@ jobs:
             libdbus-1-3 libfontconfig1 libnss3 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libasound2t64
       - name: Build the wheel, the sdist and the .deb
         run: |
-          python -m pip install --quiet build
-          packaging/build_wheel.sh dist
+          packaging/build_wheel.sh dist  # the pinned build tools (constraints-build-hashes.txt, BLD-06)
           packaging/build_deb.sh dist
           ls -l dist
       - name: The wheel holds the bundled fonts and icons
@@ -163,7 +162,9 @@ jobs:
           python=/opt/spacemissionstudio/python/bin/python3
           spacemissionstudio --version | tee version.txt
           grep -q "SpaceMissionStudio $VERSION" version.txt
-          spacemissionstudio kernels-status
+          # Every support file is in the package except those left out under
+          # Q-02 (kernels-status would try to download those).
+          "$python" -I "$RUNNER_TEMP/check_installed_data.py"
           templates=$("$python" -I -c "import pathlib, spacemissionstudio; print(pathlib.Path(spacemissionstudio.__file__).parent / 'scenarios' / 'templates')")
           for f in "$templates"/*.json; do spacemissionstudio validate "$f" >/dev/null || { echo "::error::$f does not validate"; exit 1; }; done
           spacemissionstudio run "$templates/01_two_body_circular_orbit.json" --out-dir "$RUNNER_TEMP/run01"
@@ -186,6 +187,7 @@ jobs:
           os._exit(0)  # skip Qt WebEngine's teardown at exit
           EOF
           SCRIPT
+          cp "$GITHUB_WORKSPACE/SpaceMissionStudio/packaging/check_installed_data.py" "$RUNNER_TEMP/"
           # An empty support-data cache too: the kernels must come from the package.
           sudo unshare --net sudo -u "$USER" env HOME="$HOME" RUNNER_TEMP="$RUNNER_TEMP" VERSION="$VERSION" \
             BSK_SUPPORT_DATA_CACHE="$RUNNER_TEMP/empty-support-data-cache" QT_QPA_PLATFORM=offscreen bash installed_check.sh
@@ -207,7 +209,7 @@ jobs:
           sha256sum "spacemissionstudio-$VERSION-py3-none-any.whl" "spacemissionstudio-$VERSION.tar.gz" \
             "spacemissionstudio_${VERSION}_amd64.deb" "$sbom" > SHA256SUMS-linux
           cat SHA256SUMS-linux
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         with:
           name: packages-linux
           if-no-files-found: error
@@ -229,13 +231,13 @@ jobs:
         shell: pwsh
         working-directory: SpaceMissionStudio
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
         with:
           ref: ${{ env.SOURCE }}
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: "3.14"
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53  # v6
         with:
           name: packages-linux
           path: linux
@@ -309,8 +311,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "import failed" }
           $out = $out | Select-Object -Last 1
           if ($out -ne "SpaceMissionStudio $version") { throw "installed: $out, expected $version" }
-          & $env:INSTALLED_PYTHON -I -m spacemissionstudio.cli kernels-status
-          if ($LASTEXITCODE -ne 0) { throw "kernels-status failed" }
+          # Every support file is in the setup except those left out under Q-02.
+          & $env:INSTALLED_PYTHON -I (Join-Path $env:GITHUB_WORKSPACE "SpaceMissionStudio\packaging\check_installed_data.py")
+          if ($LASTEXITCODE -ne 0) { throw "the setup's support data is not as expected" }
           $templates = & $env:INSTALLED_PYTHON -I -c "import pathlib, spacemissionstudio; print(pathlib.Path(spacemissionstudio.__file__).parent / 'scenarios' / 'templates')"
           $template = Join-Path $templates "01_two_body_circular_orbit.json"
           & $env:INSTALLED_PYTHON -I -m spacemissionstudio.cli validate $template
@@ -334,11 +337,21 @@ jobs:
           window.show()
           print("GUI started:", spacemissionstudio.__file__, "font", app.font().family(), flush=True)
           assert app.font().family() == "Inter", app.font().family()
-          os._exit(0)  # skip Qt WebEngine's teardown at exit
+          # os._exit still runs every DLL's detach code on Windows: Qt's statics
+          # and the Direct3D vsync thread then crash at times ("QDxgiVSyncService
+          # not destroyed in time", an access violation, exit 0xC0000409).
+          # TerminateProcess skips that teardown, as os._exit does on Linux.
+          import ctypes
+          kernel32 = ctypes.windll.kernel32
+          kernel32.TerminateProcess(kernel32.GetCurrentProcess(), 0)
           '@ | Set-Content -Path smoke_gui.py -Encoding utf8
-          & $env:INSTALLED_PYTHON -I smoke_gui.py $version
-          if ($LASTEXITCODE -ne 0) { throw "GUI smoke test failed" }
-      - uses: actions/upload-artifact@v6
+          # Qt writes its messages (a qFatal's among them) to the debugger,
+          # not to a piped stderr, unless told to; faulthandler shows a
+          # Python fault. Both only add to the log.
+          $env:QT_FORCE_STDERR_LOGGING = "1"
+          & $env:INSTALLED_PYTHON -I -X faulthandler smoke_gui.py $version
+          if ($LASTEXITCODE -ne 0) { throw ("GUI smoke test failed, exit code {0} (0x{0:X8})" -f $LASTEXITCODE) }
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         with:
           name: packages-windows
           if-no-files-found: error
@@ -346,7 +359,7 @@ jobs:
             SpaceMissionStudio/packaging/windows/Output/*.exe
             SpaceMissionStudio/packaging/windows/Output/*.cdx.json
             SpaceMissionStudio/packaging/windows/Output/SHA256SUMS-windows
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         if: always()
         with:
           name: windows-install-log
@@ -383,10 +396,10 @@ jobs:
       run:
         working-directory: SpaceMissionStudio
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
         with:
           ref: ${{ env.SOURCE }}
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53  # v6
         with:
           pattern: packages-*
           path: release
@@ -436,7 +449,7 @@ jobs:
         # for a public repository; docs/legal/RISK_REGISTER.md R8). Anyone can
         # check a downloaded file with
         #   gh attestation verify <file> --repo 0h3xn4/basilisk_space-mission-studio
-        uses: actions/attest@v4
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4
         with:
           subject-path: |
             ${{ github.workspace }}/release/*.whl

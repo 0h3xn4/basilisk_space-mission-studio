@@ -28,7 +28,7 @@ this list:
 | Download | Hosts | Started by |
 |---|---|---|
 | Basilisk support data (SPICE kernels, gravity, magnetic field, albedo, atmosphere) | raw.githubusercontent.com, naif.jpl.nasa.gov, lambda.gsfc.nasa.gov, hanspeterschaub.info (Basilisk's backup) | **Download...** in the **Reference data** window, the start-up card, `kernels-status` |
-| Space weather | celestrak.org | the same, and `spaceweather-download` |
+| Space weather (CelesTrak; NASA MSFC's solar-cycle prediction) | celestrak.org, www.nasa.gov (only when the package has no MSFC table) | the same, and `spaceweather-download` |
 | Earth orientation files | naif.jpl.nasa.gov | the same, and `earth-orientation --fetch` |
 | Small-body ephemerides (433 Eros) | naif.jpl.nasa.gov | **Download...**, `small-bodies --fetch` |
 | ITU-R P.676 tables | www.itu.int | **Download...**, `gaseous-attenuation --fetch` |
@@ -96,7 +96,9 @@ reason.
 ## The network log
 
 The tool writes each allowed network use, and each refused attempt, to
-`~/.spacemissionstudio/logs/network.log`. Each line has these items:
+`~/.spacemissionstudio/logs/network.log`. At 1 MB (about 10,000 lines)
+the log becomes `network.log.1`, which replaces the older one, and a new
+log starts. Each line has these items:
 
 - the time (UTC);
 - `permit` or `refused`;

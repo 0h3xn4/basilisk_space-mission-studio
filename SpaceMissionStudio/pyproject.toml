@@ -92,6 +92,11 @@ include = ["spacemissionstudio*"]
 # fsw_export/ ships the Basilisk sources the flight-software export
 # packages (a zip of Basilisk's own files, ISC licence included, and the
 # manifest of their git hashes) and the C/CMake templates it fills in.
+# data/spaceweather/ ships only its README: CelesTrak's SW-All.txt and
+# NASA MSFC's prediction table stay in the source checkout (tests,
+# development) but no package carries them, because no provider page states
+# that they may be redistributed (owner decision Q-02, audit 2026-12;
+# docs/legal/DATA_TERMS.md D2 and D6). An installed app fetches them once.
 [tool.setuptools.package-data]
 spacemissionstudio = ["scenarios/*.json", "scenarios/templates/*.json", "scenarios/templates/README.md",
                       "scenarios/meshes/*.obj",
@@ -99,12 +104,17 @@ spacemissionstudio = ["scenarios/*.json", "scenarios/templates/*.json", "scenari
                       "gui/assets/fonts/*/*.ttf", "gui/assets/fonts/*/OFL.txt",
                       "gui/assets/mission_view/*.html", "gui/assets/mission_view/*.js",
                       "gui/assets/mission_view/*.jpg", "gui/assets/mission_view/*.txt",
-                      "data/spaceweather/SW-All.txt", "data/spaceweather/dec2026f10-prd.txt",
                       "data/spaceweather/README.md", "help/USER_MANUAL.md", "help/docs/images/*.png",
                       "help/models/*.md", "help/page_map.json",
                       "fsw_export/basilisk_fsw_sources.zip", "fsw_export/basilisk_fsw_sources.json",
                       "fsw_export/templates/*", "config/defaults.yaml", "schema/field_help.json",
                       "schema/field_usage.json"]
+
+# The two space-weather files again (see above): a checkout's egg-info
+# lists them, so they are excluded by name too; MANIFEST.in does the same
+# for the sdist.
+[tool.setuptools.exclude-package-data]
+spacemissionstudio = ["data/spaceweather/SW-All.txt", "data/spaceweather/dec2026f10-prd.txt"]
 
 # Static type check of the schema and the engine (audit CQ-14), run by
 # compliance/tools/type_check.py against compliance/type_check_baseline.json.

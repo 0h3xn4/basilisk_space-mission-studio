@@ -11990,3 +11990,63 @@ the audit's recommendation where a choice comes up.
   needs a decision. SIM-07's body-equator element frame: decided "frame
   option later". BLD-01's HMAC: decided "later". The F13 refactors are
   their own wave.
+
+## Packaging, dependencies and data licences (audit 2026-12, fix thread F10: BLD-02, BLD-04 to BLD-09, BLD-11 to BLD-14, X-01, X-04, HF-O5, 2026-12-13)
+
+The owner gave standing permission on 2026-12-13 to finish the open audit
+items without asking, taking the audit's recommendation where a decision
+was open. BLD-14 and X-01 were open decisions; both follow the
+recommendation.
+
+- **PKG-Q02-1: a package carries only data whose licence allows
+  redistribution** (owner's rule, Q-02, 2026-12-11). Left out: CelesTrak
+  `SW-All.txt` and NASA MSFC's solar-cycle prediction (wheel and
+  installers), and Basilisk's GGM03S, GGM2B, both albedo maps and the
+  three atmosphere tables (installers). **Why:** no page of these
+  publishers states a redistribution term (`docs/legal/DATA_TERMS.md` D2,
+  D4, D6); the CelesTrak permission quoted in the data README is not on
+  any CelesTrak page. **How:** `packaging/legal/licences.py`
+  (`unclear_data_files`) reads the list from `components.json` (every data
+  set marked `open` without `waived_by`), so the list and the gate cannot
+  drift; `bundle_python.leave_out_unclear_data` deletes those files and
+  the manifest names them (`data_files_left_out`). The gate fails on
+  `open` as well as `restricted`; `--allow-open` is there for a local
+  look. The repository keeps its copies as test fixtures.
+- **PKG-Q02-2: the MSFC prediction is fetched with the space weather
+  file.** `spaceweather.fetch_msfc` reads NASA's solar-cycle page, takes
+  the newest `*f10-prd.txt` link, checks it with the same reader a run
+  uses, and keeps it under the cache's `msfc/` folder with a manifest.
+  **Why:** a package without the MSFC table would run every month past
+  NOAA's monthly forecast on the mean-cycle fallback. Instead a run that
+  needs MSFC days and has no table stops with the fetch command. Not done:
+  a checkbox of its own in the start-up card (`www.nasa.gov` is listed
+  under the space weather purpose).
+- **PKG-X01: `gui [scenario]`, `%f` and an Open-with entry.** The Windows
+  setup program registers a ProgId under HKCU and adds it to
+  `.json\OpenWithProgids`; it does not take the default handler for
+  `.json`, which many programs use.
+- **PKG-BLD14: the October audit moved to `docs/audit/2026-10/`** with a
+  superseded note and an index (`docs/audit/README.md`), not deleted:
+  `HISTORY.md`, the SRelD and H05 cite it.
+- **PKG-BLD06: the build tools have their own hashed constraints**
+  (`packaging/constraints-build.txt`, `hash_constraints.py --build-tools`).
+  The wheel build installs them into a temporary environment with
+  `--require-hashes` and builds with `--no-isolation`. **Why:** an isolated
+  build fetches `setuptools` unpinned at build time.
+- **PKG-BLD09: Actions by commit SHA, with the tag in a comment.** The
+  SHAs come from this repository's own CI logs. Dependabot (weekly,
+  grouped) keeps them current. `tj-actions/changed-files` and
+  `pre-commit/action` are only in upstream Basilisk's disabled workflow
+  and stay on tags.
+- **PKG-BLD12: prune by name, link duplicates.** Qt `.qm` translations,
+  Basilisk `.a` files, bokeh and tornado go (a test checks that the app
+  imports none of them). On Linux, identical `.so` files in one folder
+  become links to the longest name. The licence gate claims a link by its
+  own path, not its target.
+- **PKG-X04: a session check in `tests/conftest.py`** stops the run once,
+  status 4, with the install commands, when the NAIF kernels are not
+  cached or `PySide6.QtGui` cannot load. It runs on the controller only
+  (not on xdist workers). `SMS_TESTS_WITHOUT_SUPPORT_DATA=1` skips it.
+- **PKG-HFO5: known hashes for the four SPICE kernels**, checked once per
+  file and process; a mismatch is a warning, not a refusal, because NAIF
+  may republish a file. Not done: the upstream report to Basilisk.

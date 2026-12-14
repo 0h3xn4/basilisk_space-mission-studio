@@ -3,6 +3,14 @@
 The two files in this folder are real data from their publishers. A
 run records the SHA-256 of the file that it used in its provenance.
 
+The packages do not carry these files. Neither publisher states that the
+file may be passed on, and the owner's rule is to leave out anything
+unclear (`docs/legal/DATA_TERMS.md`, D2 and D6). The wheel, the `.deb` and
+the Windows setup program fetch both files on first start, with your
+consent; the space weather download also fetches the newest MSFC
+prediction from NASA's page. The copies here serve a run from the
+repository and the tests.
+
 ## `SW-All.txt`
 
 CelesTrak's space weather file (CSSI format, version 1.2).

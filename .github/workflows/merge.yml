@@ -29,7 +29,7 @@ jobs:
             os: windows-2025-vs2026
             conan-args: --opNav True --mujoco True --rustModules True
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
         with:
           ref: ${{ github.ref }}
       - uses: ./.github/actions/data-cache
@@ -44,7 +44,7 @@ jobs:
     name: Docs Deployment
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
         with:
           ref: ${{ github.ref }}
           fetch-depth: 0
@@ -58,7 +58,7 @@ jobs:
         uses: ./.github/actions/docs
       - name: Deploy non-develop branch merges to /
         if: success() && github.ref_name != 'develop'
-        uses: peaceiris/actions-gh-pages@v3
+        uses: peaceiris/actions-gh-pages@373f7f263a76c20808c831209c920827a82a2847  # v3
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./docs/build/html
@@ -66,7 +66,7 @@ jobs:
           force_orphan: true
       - name: Deploy develop branch merges to /develop
         if: success() && github.ref_name == 'develop'
-        uses: peaceiris/actions-gh-pages@v3
+        uses: peaceiris/actions-gh-pages@373f7f263a76c20808c831209c920827a82a2847  # v3
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./docs/build/html

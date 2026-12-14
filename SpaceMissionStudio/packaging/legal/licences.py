@@ -44,6 +44,7 @@ import argparse
 import fnmatch
 import hashlib
 import json
+import os
 import re
 import sys
 import zipfile
@@ -223,13 +224,17 @@ def owned_files(info: Path, root: Path) -> list[str]:
     if not record.is_file():
         return []
     base = info.parent
+    top = Path(os.path.normpath(os.path.abspath(root)))
     owned = []
     for line in record.read_text(encoding="utf-8", errors="replace").splitlines():
         path = line.split(",", 1)[0]
         if not path:
             continue
+        # Normalised, not resolved: a file the bundle replaced with a link to
+        # an identical copy (bundle_python.link_duplicate_libraries) stays
+        # claimed under its own name.
         try:
-            owned.append((base / path).resolve().relative_to(root.resolve()).as_posix())
+            owned.append(Path(os.path.normpath(os.path.abspath(base / path))).relative_to(top).as_posix())
         except ValueError:
             continue
     return owned
@@ -261,6 +266,20 @@ def declared_components(files: list[str]) -> list[dict]:
             item["origin"] = "declared"
             declared.append(item)
     return declared
+
+
+def unclear_data_files(root: Path) -> list[str]:
+    """The files under ``root`` that belong to a data set whose
+    redistribution right is ``open`` or ``restricted`` and that no decision
+    waives: the packages leave them out (owner decision Q-02, audit
+    2026-12: "bundle data files only where their licence allows
+    redistribution, and leave out anything unclear")."""
+    files = all_files(root)
+    unclear = []
+    for entry in load_json("components.json")["components"]:
+        if entry.get("redistribution_status") in ("open", "restricted") and not entry.get("waived_by"):
+            unclear += [f for f in files if matches(f, entry.get("match", [])) and not matches(f, entry.get("exclude", []))]
+    return sorted(set(unclear))
 
 
 def build_sbom(root: Path, name: str) -> dict:
@@ -330,9 +349,10 @@ def licence_text_present(component: dict, root: Path | None) -> bool:
     return any(p["name"] == "smstudio:licence-file" for p in component["properties"])
 
 
-def check(sbom: dict, root: Path | None, notices: Path | None, strict: bool = False) -> list[str]:
-    """Problems that fail the gate. ``WARN`` lines (data whose redistribution right is still open)
-    fail only with ``strict``."""
+def check(sbom: dict, root: Path | None, notices: Path | None, allow_open: bool = False) -> list[str]:
+    """Problems that fail the gate. Data whose redistribution right is still open fails too (owner
+    decision Q-02, audit 2026-12: a package carries only data its licence lets us redistribute), unless a
+    decision waives it; ``allow_open`` turns those failures into ``WARN`` lines (the gate before Q-02)."""
     allowed = load_allowlist()
     problems: list[str] = []
     warnings: list[str] = []
@@ -347,14 +367,14 @@ def check(sbom: dict, root: Path | None, notices: Path | None, strict: bool = Fa
         if not licence_text_present(component, root):
             problems.append(f"{ref}: no licence text in the package and no text source declared")
         status = {p["name"]: p["value"] for p in component["properties"]}.get("smstudio:redistribution-status")
-        if status == "restricted":
-            waived = {p["name"]: p["value"] for p in component["properties"]}.get("smstudio:waived-by")
-            if not waived:
-                problems.append(f"{ref}: the provider does not allow redistribution without permission; "
-                                "get the permission, stop bundling it, or record a decision (waived_by)")
-        elif status == "open" and strict:
-            problems.append(f"{ref}: redistribution right still open (docs/legal/DATA_TERMS.md)")
-        elif status == "open":
+        waived = {p["name"]: p["value"] for p in component["properties"]}.get("smstudio:waived-by")
+        if status == "restricted" and not waived:
+            problems.append(f"{ref}: the provider does not allow redistribution without permission; "
+                            "get the permission, stop bundling it, or record a decision (waived_by)")
+        elif status == "open" and not waived and not allow_open:
+            problems.append(f"{ref}: redistribution right still open (docs/legal/DATA_TERMS.md); leave it out of "
+                            "the package (unclear_data_files) or record the right")
+        elif status == "open" and not waived:
             warnings.append(f"WARN {ref}: redistribution right still open (docs/legal/DATA_TERMS.md)")
     for prop in sbom["properties"]:
         if prop["name"] == "smstudio:unclaimed":
@@ -436,7 +456,8 @@ def main(argv: list[str] | None = None) -> int:
     two.add_argument("--sbom", type=Path, required=True)
     two.add_argument("--root", type=Path)
     two.add_argument("--notices", type=Path)
-    two.add_argument("--strict", action="store_true", help="fail on open redistribution rights too")
+    two.add_argument("--allow-open", action="store_true",
+                     help="only warn on data whose redistribution right is open (they fail by default, Q-02)")
     three = sub.add_parser("notices")
     three.add_argument("--sbom", type=Path, required=True)
     three.add_argument("--root", type=Path)
@@ -452,7 +473,7 @@ def main(argv: list[str] | None = None) -> int:
         write_notices(sbom, args.root, args.out)
         print(f"{args.out} written")
         return 0
-    lines = check(sbom, args.root, args.notices, args.strict)
+    lines = check(sbom, args.root, args.notices, args.allow_open)
     failures = [line for line in lines if not line.startswith("WARN")]
     for line in lines:
         print(line if line.startswith("WARN") else "FAIL " + line)

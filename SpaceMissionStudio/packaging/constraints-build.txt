@@ -1,0 +1,15 @@
+# The tools that build SpaceMissionStudio's wheel and sdist (audit
+# 2026-12 BLD-06): the PEP 517 frontend `build`, the build backend
+# setuptools and what they need. build_wheel.sh and build_wheel.ps1
+# install them hash-checked from constraints-build-hashes.txt into a
+# private environment and build without isolation, so every release is
+# built with these versions and nothing else from PyPI.
+#
+# To update: change a version here, run
+#   python packaging/hash_constraints.py --build-tools
+# and build the wheel once (packaging/build_wheel.sh).
+build==1.6.1
+colorama==0.4.6
+packaging==26.3
+pyproject_hooks==1.3.3
+setuptools==84.2.1

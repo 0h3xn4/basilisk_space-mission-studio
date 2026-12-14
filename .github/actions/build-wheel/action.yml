@@ -45,7 +45,7 @@ runs:
 
     - name: Setup Python for Conan cache context
       if: ${{ runner.os != 'Linux' }}
-      uses: actions/setup-python@v6
+      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
       with:
         python-version: "3.14"
 
@@ -60,7 +60,7 @@ runs:
       run: python .github/scripts/setup_macos_rust.py
 
     - name: Setup sccache
-      uses: mozilla-actions/sccache-action@v0.0.10
+      uses: mozilla-actions/sccache-action@9e7fa8a12102821edf02ca5dbea1acd0f89a2696  # v0.0.10
       continue-on-error: true
       with:
         disable_annotations: true
@@ -120,7 +120,7 @@ runs:
     - name: Restore Conan cache
       id: conan-cache
       continue-on-error: true
-      uses: actions/cache/restore@v5
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25  # v5
       with:
         path: ~/.conan2
         key: conan-wheel-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.conan-context.outputs.fingerprint }}-${{ hashFiles('conan.lock', 'conanfile.py', 'libs/**', 'pyproject.toml', '.github/actions/build-wheel/action.yml', '.github/scripts/configure_conan_profile.py') }}
@@ -134,7 +134,7 @@ runs:
 
     - name: Build wheel
       if: ${{ inputs.cibw-build == '' }}
-      uses: pypa/cibuildwheel@v4.3.5
+      uses: pypa/cibuildwheel@f9b966cfadf4109556cadc5bb39ddb72d0ce664e  # v4.3.5
       with:
         output-dir: ${{ inputs.output-dir }}
       env:
@@ -143,7 +143,7 @@ runs:
 
     - name: Build selected wheel
       if: ${{ inputs.cibw-build != '' }}
-      uses: pypa/cibuildwheel@v4.3.5
+      uses: pypa/cibuildwheel@f9b966cfadf4109556cadc5bb39ddb72d0ce664e  # v4.3.5
       with:
         output-dir: ${{ inputs.output-dir }}
       env:
@@ -165,7 +165,7 @@ runs:
     - name: Save Conan cache
       if: ${{ success() && inputs.save-conan-cache == 'true' && steps.conan-cache.outcome == 'success' && steps.conan-cache.outputs.cache-hit != 'true' && (runner.os != 'Linux' || steps.conan-cache-ownership.outcome == 'success') }}
       continue-on-error: true
-      uses: actions/cache/save@v5
+      uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25  # v5
       with:
         path: ~/.conan2
         key: ${{ steps.conan-cache.outputs.cache-primary-key }}

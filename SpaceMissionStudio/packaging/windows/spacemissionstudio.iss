@@ -5,10 +5,13 @@
 ;
 ; Self-contained: the setup program carries a private CPython 3.14
 ; (python-build-standalone) with Basilisk, SpaceMissionStudio and every
-; Python package installed, plus the support data (SPICE kernels, gravity
-; fields, magnetic field model, albedo maps, tabular atmosphere profiles) and the Earth orientation
-; files -- the folder packaging/bundle_python.py builds. Installing needs
-; no Python on the machine and no internet. The PDF editions of the
+; Python package installed, plus the support data (SPICE kernels, magnetic
+; field model) and the Earth orientation files -- the folder
+; packaging/bundle_python.py builds. Installing needs no Python on the
+; machine and no internet. Data whose redistribution terms are unclear
+; (two gravity fields, the albedo maps, the atmosphere tables, the space
+; weather files) are left out; the app fetches them on first start, with
+; the user's consent (audit Q-02, docs/legal/DATA_TERMS.md). The PDF editions of the
 ; documents (docs\pdf\SMS-*.pdf) go to {app}\docs, with a Start Menu
 ; shortcut to that folder (decision PDF-29).
 ;
@@ -34,7 +37,11 @@
 #define MyAppName "SpaceMissionStudio"
 #define MyAppVersion "2.25.0"
 #define MyAppPublisher "SpaceMissionStudio contributors"
-#define MyAppURL "https://github.com/AVSLab/basilisk"
+; This app's own repository: its issues are where users get support
+; (audit 2026-12 BLD-11; it pointed at upstream Basilisk, which does not
+; support this app).
+#define MyAppURL "https://github.com/0h3xn4/basilisk_space-mission-studio"
+#define MySupportURL "https://github.com/0h3xn4/basilisk_space-mission-studio/issues"
 ; The bundled Python folder; CI passes a short path (ISCC /DPythonDir=...)
 ; to stay clear of Windows' 260-character path limit while building.
 #ifndef PythonDir
@@ -60,7 +67,7 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
-AppSupportURL={#MyAppURL}
+AppSupportURL={#MySupportURL}
 ; Installs under the current user's local app data by default -- no admin
 ; rights/UAC prompt needed, matching install.ps1's own default
 ; ($env:LOCALAPPDATA\spacemissionstudio) and philosophy (a per-user tool, not
@@ -87,6 +94,8 @@ UninstallDisplayIcon={app}\spacemissionstudio.ico
 ; ../../docs/source/Install.rst's "Prebuilt wheel availability" table) --
 ; this installer targets the same.
 MinVersion=10.0
+; Explorer reads the "Open with" entry below without a sign-in again.
+ChangesAssociations=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -121,6 +130,16 @@ Name: "{group}\SpaceMissionStudio"; Filename: "{app}\python\pythonw.exe"; Parame
 Name: "{group}\SpaceMissionStudio Documents (PDF)"; Filename: "{app}\docs"
 Name: "{group}\Uninstall SpaceMissionStudio"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\SpaceMissionStudio"; Filename: "{app}\python\pythonw.exe"; Parameters: "-I -m spacemissionstudio.cli gui"; WorkingDir: "{app}"; IconFilename: "{app}\spacemissionstudio.ico"; Tasks: desktopicon
+
+[Registry]
+; "Open with > SpaceMissionStudio" for scenario files (.json), for this
+; user only (audit 2026-12 X-01). The app is offered, not made the default
+; for every .json file: the user chooses it in Explorer. Removed on
+; uninstall.
+Root: HKCU; Subkey: "Software\Classes\SpaceMissionStudio.Scenario"; ValueType: string; ValueName: ""; ValueData: "SpaceMissionStudio scenario"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\SpaceMissionStudio.Scenario\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\spacemissionstudio.ico"
+Root: HKCU; Subkey: "Software\Classes\SpaceMissionStudio.Scenario\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\python\pythonw.exe"" -I -m spacemissionstudio.cli gui ""%1"""
+Root: HKCU; Subkey: "Software\Classes\.json\OpenWithProgids"; ValueType: string; ValueName: "SpaceMissionStudio.Scenario"; ValueData: ""; Flags: uninsdeletevalue
 
 [Run]
 ; Bytecode for the folder chosen here, so tracebacks name the installed

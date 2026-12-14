@@ -27,6 +27,7 @@ import logging
 import os
 import sys
 import threading
+from pathlib import Path
 
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
@@ -114,7 +115,11 @@ def freeze_start_up_objects() -> None:
     gc.freeze()
 
 
-def main(argv: list | None = None) -> int:
+def main(argv: list | None = None, scenario: Path | None = None) -> int:
+    """Start the app; ``scenario`` is a file to open once the window is up
+    (``spacemissionstudio gui my.json``, a file manager's Open with:
+    audit 2026-12 X-01). A file that does not open is reported in the
+    window, as File > Open does."""
     # First thing, before anything else can fail -- see logging_setup's
     # own module docstring for why (direct user feedback: a crash whose
     # only information anywhere was one bare line in a GUI error dialog).
@@ -162,6 +167,8 @@ def main(argv: list | None = None) -> int:
     window = MainWindow()
     window.setWindowIcon(icon)
     window.show()
+    if scenario is not None:
+        window.open_path(Path(scenario))
     QTimer.singleShot(0, freeze_start_up_objects)  # once the window is up
     return app.exec()
 

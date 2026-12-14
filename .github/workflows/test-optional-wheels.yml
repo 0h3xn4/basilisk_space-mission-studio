@@ -33,7 +33,7 @@ jobs:
 
     steps:
       - name: Checkout source
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
 
       - name: Remove runner-provided Microsoft apt sources
         if: runner.os == 'Linux'
@@ -68,7 +68,7 @@ jobs:
           save-conan-cache: ${{ matrix.save-conan-cache }}
 
       - name: Upload wheel input
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         with:
           name: optional-wheel-input-${{ matrix.os }}-${{ matrix.wheel-kind }}
           path: ${{ matrix.output-dir }}/*.whl
@@ -91,7 +91,7 @@ jobs:
 
     steps:
       - name: Checkout source
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
 
       - name: Remove runner-provided Microsoft apt sources
         if: runner.os == 'Linux'
@@ -106,18 +106,18 @@ jobs:
         uses: ./.github/actions/setup
 
       - name: Setup Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: "3.15"
 
       - name: Download core wheel input
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53  # v6
         with:
           name: optional-wheel-input-${{ matrix.os }}-core
           path: wheelhouse-core
 
       - name: Download opNav-enabled wheel input
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53  # v6
         with:
           name: optional-wheel-input-${{ matrix.os }}-opnav-full
           path: wheelhouse-opnav-full
@@ -134,7 +134,7 @@ jobs:
 
       - name: Upload wheel artifacts
         if: ${{ always() }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         with:
           name: optional-wheel-test-${{ matrix.os }}
           path: |

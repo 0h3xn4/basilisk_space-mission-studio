@@ -491,3 +491,4 @@ launch the PySide6 GUI shell
 
 | Argument | Help |
 |---|---|
+| `scenario` | a scenario file to open (what a file manager's Open with passes) |
