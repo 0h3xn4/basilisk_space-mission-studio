@@ -77,7 +77,7 @@ def test_a_finding_reads_as_its_warning_and_carries_its_rule():
     """The warnings of a flagged scenario are the same text as before, each
     with its rule, what it found and the limit it was compared with."""
     warnings = scenario_checks.scenario_warnings(_flagged_scenario())
-    assert "berlin-gs: the first pass only comes at 8.2 h of a 12.0 h run" in warnings
+    assert "berlin-gs: the first pass only comes at 8 h 11 min of a 12 h run" in warnings
     by_rule = {w.rule_id: w for w in warnings}
     late, step = by_rule["passes.late_first"], by_rule["step.long"]
     assert (late.actual, late.limit) == ("0.68 of the run", "0.5")
@@ -121,7 +121,7 @@ def test_validate_explain_prints_each_warnings_rule(tmp_path, capsys):
     _flagged_scenario().save(path)
     assert cli.main(["validate", str(path)]) == 0
     plain = capsys.readouterr().out
-    assert "WARNING: berlin-gs: the first pass only comes at 8.2 h" in plain and "rule " not in plain
+    assert "WARNING: berlin-gs: the first pass only comes at 8 h 11 min" in plain and "rule " not in plain
     assert cli.main(["validate", str(path), "--explain"]) == 0
     explained = capsys.readouterr().out
     assert "  rule passes.late_first: " in explained and "  found 0.68 of the run; limit 0.5" in explained

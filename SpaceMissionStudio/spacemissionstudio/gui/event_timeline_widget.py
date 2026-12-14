@@ -53,6 +53,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, Q
 
 from . import export_log, trace_affordance
 from .. import output_provenance
+from ..durations import duration_text
 from ..engine import events as event_model
 from ..engine.results import ResultSet
 from .calculation_panel import Explanation
@@ -98,14 +99,6 @@ def _plural(kind: str, count: int) -> str:
     if count == 1:
         return f"1 {kind}"
     return f"{count} {kind}{'es' if kind.endswith('ss') else 's'}"
-
-
-def _duration_text(seconds: float) -> str:
-    if seconds < 120.0:
-        return f"{seconds:.0f} s"
-    if seconds < 7200.0:
-        return f"{seconds / 60.0:.1f} min"
-    return f"{seconds / 3600.0:.2f} h"
 
 
 def _event_text(event: event_model.Event) -> str:
@@ -454,7 +447,7 @@ class GanttView(QWidget):
         if hit is None:
             QToolTip.hideText()
             return
-        text = f"{hit.label} ({hit.spacecraft})\n{_duration_text(hit.duration_s)}" + (
+        text = f"{hit.label} ({hit.spacecraft})\n{duration_text(hit.duration_s)}" + (
             f"\n{hit.detail}" if hit.detail else "")
         QToolTip.showText(event.globalPosition().toPoint(), text, self)
 

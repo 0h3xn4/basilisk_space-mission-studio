@@ -77,6 +77,7 @@ from ..schema.command import (
     SUPPORTED_STOP_CONDITIONS,
     Command,
 )
+from ..durations import duration_text
 from . import units
 from .feedback import ProblemBanner, show_dialog_error, show_toast
 from .field_paths import scope, tag, tag_fields
@@ -653,12 +654,8 @@ _CONTAINER_KINDS = ("if", "while")
 
 
 def _duration_text(days: float) -> str:
-    """ "1 day", "2.5 days", "6 h", "30 min"."""
-    if days >= 1.0:
-        return f"{days:g} day" + ("" if days == 1.0 else "s")
-    if days * 24.0 >= 1.0:
-        return f"{days * 24.0:.3g} h"
-    return f"{days * 1440.0:.3g} min"
+    """ "1 d", "2 d 12 h", "6 h", "30 min" (durations.duration_text)."""
+    return duration_text(days * 86400.0)
 
 
 def step_sentence(command: Command) -> str:

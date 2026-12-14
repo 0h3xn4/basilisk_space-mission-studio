@@ -337,7 +337,7 @@ def test_widget_add_and_remove_show_a_toast(qtbot):
     widget.set_spacecraft_names_provider(lambda: ["sat-1"])
     widget.add_step("propagate")
     toasts = getattr(widget.window(), "_spacemissionstudio_active_toasts", [])
-    assert any("Propagate for 1 day" in t.text() for t in toasts)
+    assert any("Propagate for 1 d" in t.text() for t in toasts)
 
     widget.tree.setCurrentItem(widget.tree.topLevelItem(0))
     widget.remove_button.click()
@@ -360,7 +360,7 @@ def test_widget_add_edit_remove_top_level(qtbot):
     commands = widget.to_command_list()
     assert len(commands) == 1 and commands[0].kind == "propagate"
     assert commands[0].params["duration_days"] == 1.5  # [day]
-    assert widget.tree.topLevelItem(0).text(0) == "Propagate for 1.5 days"
+    assert widget.tree.topLevelItem(0).text(0) == "Propagate for 1 d 12 h"
 
     widget.form.label_edit.setText("renamed")
     assert widget.to_command_list()[0].label == "renamed"  # flushed, no wait

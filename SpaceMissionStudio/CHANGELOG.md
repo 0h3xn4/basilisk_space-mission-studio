@@ -35,6 +35,12 @@ fixes bugs.
 
 ### Changed
 
+- **Every length of time reads the same way** (audit 2026-12 CQ-12):
+  the largest unit and the next one down, "45 s", "1 h 30 min",
+  "3 d 4 h". This covers the run's length, Run › History, the event
+  timeline and Gantt, the mission sequence, Mission output, the
+  Duration tile and the pass and check messages. Before, one length
+  could read "1.5 h", "90.0 min" or "1 h 30 min". No result changes.
 - **For developers: the main window, the scenario schema and the command
   line are split into smaller modules** (audit 2026-12 CQ-04, CQ-08,
   CQ-10). `gui/main_window_*.py`, `schema/base.py`, `model.py`,

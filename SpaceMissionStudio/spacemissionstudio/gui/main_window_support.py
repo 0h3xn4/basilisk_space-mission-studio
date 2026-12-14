@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from ..durations import duration_text
 from ..logging_setup import get_log_file_path
 from .load_scenario_widget import TEMPLATES_DIR
 from .theme import (INSPECTOR_MIN_WINDOW_PX)
@@ -72,13 +73,9 @@ _INSPECTOR_MIN_SCREEN_PX = INSPECTOR_MIN_WINDOW_PX  # [px]
 
 
 def _duration_text(seconds: float) -> str:
-    """A run's length for the top bar: "6 s", "2 min 05 s", "1 h 03 min"."""
-    seconds = int(round(seconds))
-    if seconds < 60:
-        return f"{seconds} s"
-    if seconds < 3600:
-        return f"{seconds // 60} min {seconds % 60:02d} s"
-    return f"{seconds // 3600} h {seconds % 3600 // 60:02d} min"
+    """A run's length for the top bar: "6 s", "2 min 5 s", "1 h 3 min"
+    (durations.duration_text)."""
+    return duration_text(seconds)
 
 
 def _with_log_file_hint(message: str) -> str:

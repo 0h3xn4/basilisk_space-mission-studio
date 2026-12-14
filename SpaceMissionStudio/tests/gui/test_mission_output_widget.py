@@ -66,7 +66,7 @@ def test_summary_shows_one_column_per_report_and_one_row_per_value(qtbot):
 
     assert widget.summary_label.text() == "7 commands run · 2 reports"
     header = text.splitlines()[0]
-    assert header == "Quantity\tcheckpoint 100 s\tReport 2 2 h\tChange"
+    assert header == "Quantity\tcheckpoint 1 min 40 s\tReport 2 2 h\tChange"
     assert "Inertial Position (EME2000) X [m]\t1\t–\t–" in text  # named like its plot; absent in report 2
     assert "Inertial Position (EME2000) Z [m]\t3\t–\t–" in text
     assert "sat-1.mass_kg\t–\t500\t–" in text  # an uncategorized series keeps its code name
@@ -92,7 +92,7 @@ def test_values_use_display_units_and_change_column_for_two_reports(qtbot):
     result.add(TimeSeries("sat-1.orbit_elements.inclination", np.zeros(1), ("value",), np.zeros((1, 1)), units="rad"))
     text = _widget(qtbot, summary, result).table_text()
 
-    assert "Before burn 2.4 h\tAfter burn 14.4 h\tChange" in text
+    assert "Before burn 2 h 24 min\tAfter burn 14 h 24 min\tChange" in text
     assert "Osculating elements" in text  # a group header row
     assert "Semi-Major Axis [km]\t6878.14\t7071.99\t+193.85" in text
     assert "Inclination [deg]\t51.6057\t51.6057\t0" in text

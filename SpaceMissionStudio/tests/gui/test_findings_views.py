@@ -75,7 +75,7 @@ def test_explain_shows_a_warnings_rule_on_hover(qtbot):
     widget.set_scenario(_flagged_scenario())
     widget.wait_for_worker()
     labels = {label.text(): label for label in widget.findChildren(QLabel)}
-    late = labels["berlin-gs: the first pass only comes at 8.2 h of a 12.0 h run"]
+    late = labels["berlin-gs: the first pass only comes at 8 h 11 min of a 12 h run"]
     assert late.toolTip().startswith("rule passes.late_first: ")
     assert "found 0.68 of the run; limit 0.5" in late.toolTip()
     assert late.accessibleDescription() == late.toolTip()
