@@ -205,8 +205,30 @@ jobs:
         run: python scripts/retry_download.py -- spacemissionstudio earth-orientation --fetch
       - name: 433 Eros ephemeris (NAIF) and shape model for the small-body runs
         run: python scripts/retry_download.py -- spacemissionstudio small-bodies --fetch
+      # itu.int answers some GitHub runners with a 246-byte page instead of
+      # the Part 1 file (2026-12-14, every attempt on the runner). The file is
+      # kept in this repository's Actions cache, which only its own workflow
+      # runs read; no copy is published or checked in (the ITU allows copies
+      # only with written permission, docs/legal/DATA_TERMS.md D1). A runner
+      # that restores it does not ask the ITU; one that does not, downloads
+      # it and saves it at once, so a later failed job still leaves it there.
+      - name: ITU-R P.676-13 data file Part 1 from this repository's Actions cache
+        id: itu-p676
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25  # v5
+        with:
+          path: ~/.cache/SpaceMissionStudio/itu_p676
+          key: itu-p676-13-part1-9c38d278-${{ runner.os }}
       - name: ITU-R P.676-13 data file Part 1 for the gaseous attenuation (link.atmospheric_loss)
+        if: steps.itu-p676.outputs.cache-hit != 'true'
         run: python scripts/retry_download.py -- spacemissionstudio gaseous-attenuation --fetch
+      - name: Keep the ITU-R P.676-13 data file Part 1 in the Actions cache
+        if: steps.itu-p676.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25  # v5
+        with:
+          path: ~/.cache/SpaceMissionStudio/itu_p676
+          key: ${{ steps.itu-p676.outputs.cache-primary-key }}
+      - name: ITU-R P.676-13 data file Part 1 installed and the ITU's (size and SHA-256)
+        run: python -c "from spacemissionstudio.engine import gaseous_attenuation as g; g.load_part1(); print(g.installed())"
       # A test worker that crashes in native code shows only "<no Python
       # frame>" in faulthandler's output. Python's faulthandler re-raises the
       # signal, so with core dumps on, the kernel writes a core that
@@ -470,8 +492,30 @@ jobs:
         run: python scripts/retry_download.py -- spacemissionstudio earth-orientation --fetch
       - name: 433 Eros ephemeris (NAIF) and shape model for the small-body runs
         run: python scripts/retry_download.py -- spacemissionstudio small-bodies --fetch
+      # itu.int answers some GitHub runners with a 246-byte page instead of
+      # the Part 1 file (2026-12-14, every attempt on the runner). The file is
+      # kept in this repository's Actions cache, which only its own workflow
+      # runs read; no copy is published or checked in (the ITU allows copies
+      # only with written permission, docs/legal/DATA_TERMS.md D1). A runner
+      # that restores it does not ask the ITU; one that does not, downloads
+      # it and saves it at once, so a later failed job still leaves it there.
+      - name: ITU-R P.676-13 data file Part 1 from this repository's Actions cache
+        id: itu-p676
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25  # v5
+        with:
+          path: ~/.cache/SpaceMissionStudio/itu_p676
+          key: itu-p676-13-part1-9c38d278-${{ runner.os }}
       - name: ITU-R P.676-13 data file Part 1 for the gaseous attenuation (link.atmospheric_loss)
+        if: steps.itu-p676.outputs.cache-hit != 'true'
         run: python scripts/retry_download.py -- spacemissionstudio gaseous-attenuation --fetch
+      - name: Keep the ITU-R P.676-13 data file Part 1 in the Actions cache
+        if: steps.itu-p676.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25  # v5
+        with:
+          path: ~/.cache/SpaceMissionStudio/itu_p676
+          key: ${{ steps.itu-p676.outputs.cache-primary-key }}
+      - name: ITU-R P.676-13 data file Part 1 installed and the ITU's (size and SHA-256)
+        run: python -c "from spacemissionstudio.engine import gaseous_attenuation as g; g.load_part1(); print(g.installed())"
       # Test workers crash here in native code now and then, in different
       # GUI tests (SRelD K-44). From here on each pytest process writes the
       # order of its tests, faulthandler's output and Qt's fatal message to

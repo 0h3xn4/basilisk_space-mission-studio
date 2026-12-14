@@ -11854,6 +11854,19 @@ changes; the golden files of the templates are unchanged.
   `themed` fixture: clear the sheet with `set_app_style_sheet` (K44-12),
   then `apply_theme`. A new test sets up that state and failed before the
   fix.
+- **F12-12. CI keeps the ITU-R P.676-13 Part 1 file in its Actions
+  cache.** On 2026-12-14 itu.int answered some GitHub runners with a
+  246-byte page instead of the file, on all four attempts (#440's test
+  (2/2), job 151372838957), while other runners and this container got
+  the right file. A checked-in fixture is not allowed: the ITU permits
+  copies only with written permission (`docs/legal/DATA_TERMS.md`, D1).
+  The repository's Actions cache is read only by its own workflow runs,
+  so nothing is published. Each workflow that needs the file restores
+  it (key with the file's SHA-256 prefix and the runner OS), downloads
+  it only on a miss and saves it straight away, then checks size and
+  SHA-256 with `load_part1`. Caches saved on develop reach every
+  branch; a PR's own cache reaches only that PR. A test checks the four
+  steps in each workflow.
 
 ## UI consistency and comfort (audit 2026-12, fix thread F11: HF-14, HF-16, HF-17, HF-18, UX-07, UX-12, UX-13, UX-14, UX-15, UX-18, X-03, HF-09 plots, 2026-12-13)
 
