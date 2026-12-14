@@ -60,12 +60,13 @@ def test_gui_without_a_file_starts_as_before(monkeypatch):
 
 
 def test_gui_refuses_a_file_that_is_not_there(monkeypatch, tmp_path, capsys):
-    """A wrong path is said on the terminal (status 2, as for a wrong
-    command line), before the window starts."""
+    """A wrong path is said on the terminal (status 1 and the wording of
+    every command that reads a scenario file), before the window starts."""
     calls = _gui_main_calls(monkeypatch)
-    assert cli.main(["gui", str(tmp_path / "missing.json")]) == 2
+    assert cli.main(["gui", str(tmp_path / "missing.json")]) == 1
     assert calls == []
-    assert "missing.json" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "missing.json" in err and "could not read file" in err
 
 
 def test_main_opens_the_scenario_once_the_window_is_shown(monkeypatch, tmp_path):

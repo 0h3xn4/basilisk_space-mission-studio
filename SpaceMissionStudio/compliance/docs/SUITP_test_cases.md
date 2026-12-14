@@ -1841,7 +1841,7 @@ Levels: *unit* runs without Basilisk or Qt; *integration* runs a Basilisk simula
 |---|---|---|---|
 | `test_gui_takes_a_scenario_file` | The file given on the command line reaches the app, as a path. | - | integration |
 | `test_gui_without_a_file_starts_as_before` | `gui` with no file still opens the app with no scenario (X-01). | - | integration |
-| `test_gui_refuses_a_file_that_is_not_there` | A wrong path is said on the terminal (status 2, as for a wrong command line), before the window starts. | - | integration |
+| `test_gui_refuses_a_file_that_is_not_there` | A wrong path is said on the terminal (status 1 and the wording of every command that reads a scenario file), before the window starts. | - | integration |
 | `test_main_opens_the_scenario_once_the_window_is_shown` | ``gui.app.main(scenario=...)`` opens the file in the window, the same way File > Open does (``MainWindow.open_path``), after show(). | - | integration |
 | `test_the_desktop_entries_pass_the_file_and_offer_the_app_for_json` (parametrized) | The .desktop entries pass the chosen file (%f) and list the app for JSON files (X-01). | - | integration |
 | `test_the_windows_setup_offers_open_with_for_json_files` | Explorer's "Open with" lists the app for ``.json`` (OpenWithProgids, for this user, removed on uninstall); the app is not made the default. | - | integration |

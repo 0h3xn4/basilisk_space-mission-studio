@@ -2870,8 +2870,9 @@ def cmd_gui(args: argparse.Namespace) -> int:
         return 2
     scenario = getattr(args, "scenario", None)
     if scenario is not None and not Path(scenario).is_file():
-        print(f"ERROR: no scenario file {scenario}", file=sys.stderr)
-        return 2
+        # Worded and numbered as every command that reads a scenario file.
+        print(f"INVALID: {scenario}: could not read file (no such file)", file=sys.stderr)
+        return 1
     return gui_main([], scenario=Path(scenario) if scenario else None)
 
 
