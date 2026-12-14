@@ -141,7 +141,7 @@ Every other feature has a template.
 | Lifetime with the tabular atmosphere | Run › End of Life | 42 |
 | Re-entry casualty estimate | Run › End of Life | 28, 32-34 (any template with a 3D model) |
 | Propellant budget (ESA AD10) | Budgets › Propellant, `budget` | 18 (the User Manual's example), 38 (a tank and a specific impulse) |
-| Flight-software export and software in the loop | Reports › Flight Software, `export-fsw`, `sil` | any template with an attitude mode |
+| Flight-software export and software in the loop | Exports › Flight Software, `export-fsw`, `sil` | any template with an attitude mode |
 | Assumptions: named parameters and a project configuration | Scenario › Assumptions | 44 ("Try changing" only). No template carries a configuration file: it is named relative to the scenario's folder, so a template saved elsewhere or customized would lose it and no longer validate. Shown by [Change a parameter](../user-manual/project-configuration.md) and its tests (decision TPL-B6) |
 | Plugins | Scenario › Assumptions, `plugins` | No template: a plugin is a Python package installed next to the app, which a scenario file cannot carry. [Add your own models and rules](../user-manual/plugins.md) has a complete example that `tests/test_plugins.py` runs (decision TPL-B6) |
 

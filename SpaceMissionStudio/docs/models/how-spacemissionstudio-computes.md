@@ -74,6 +74,6 @@ series: the headline figures, the events, the budgets and the analyses.
 
 Each run folder holds `provenance.json` (the versions and the data files
 used) and `trace.json` (each figure's trace and each series' lineage).
-**Reports › Exports › Calculation report...** writes the same facts as
+**Exports › All exports › Calculation report...** writes the same facts as
 a Markdown file and an HTML file. Physical constants are on
 [Constants](constants.md).

@@ -409,3 +409,26 @@ def test_monte_carlo_template_25_disperses_the_orbit_and_the_drag_coefficient():
         "semi_major_axis_km": 1.0, "inclination_deg": 0.02, "true_anomaly_deg": 0.1}
     assert by_quantity["drag_coeff"].bounds == [2.2, 3.0]
     assert scenario.spacecraft[0].enable_drag
+
+
+def test_the_complete_starter_has_budgets():
+    """Template 23, "complete small-satellite mission", has a budgets
+    section: an equipment list of its hardware with three system modes,
+    every number sourced (audit 2026-12 UX-18: its Budgets area was empty)."""
+    scenario = load_scenario(_TEMPLATES_DIR / "23_starter_complete_small_satellite.json")
+    spacecraft = scenario.spacecraft[0]
+    budgets = spacecraft.budgets
+    assert budgets is not None and len(budgets.equipment) == 14
+    assert sum(item.mass_kg.value for item in budgets.equipment) == pytest.approx(spacecraft.dry_mass_kg)
+    assert [mode.name for mode in budgets.modes] == ["safe", "nominal", "downlink"]
+    assert sum(mode.duty_cycle for mode in budgets.modes) == pytest.approx(1.0)
+    assert all(item.mass_kg.source for item in budgets.equipment)
+    assert "budgets" in scenario.description.split("\n\n")[0]
+
+
+def test_the_first_starter_does_not_call_a_prediction_real():
+    """Template 22's epoch is in 2030: its space weather is NASA MSFC's
+    prediction, which its description says, not "real space weather"
+    (audit 2026-12 X-03)."""
+    description = load_scenario(_TEMPLATES_DIR / "22_starter_first_leo_satellite.json").description
+    assert "real space weather" not in description and "MSFC's prediction" in description

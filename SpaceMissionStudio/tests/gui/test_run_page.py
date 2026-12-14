@@ -54,18 +54,20 @@ def window(qtbot, monkeypatch):
     return w
 
 
-def test_the_segmented_control_and_the_mode_follow_each_other(window):
-    """Clicking a segment sets the run mode (the top bar's menu and Run's
-    tooltip follow); a mode set elsewhere checks its segment. The page
-    shows the chosen mode's options."""
-    control, page = window.run_mode_control, window.run_page
-    assert window.shell.page("run").header.isAncestorOf(control)
-    assert control.buttons["single"].isChecked() and page.stack.currentWidget() is page.pages["single"]
-    control.buttons["monte_carlo"].click()
+def test_the_mode_is_chosen_in_one_place_and_the_page_follows(window):
+    """The run mode is chosen beside the top bar's Run only (audit 2026-12
+    UX-12: it was also a segmented control in the Run area's header). The
+    page names the mode, says where it is chosen and shows its options."""
+    page = window.run_page
+    assert not hasattr(window, "run_mode_control")
+    assert page.stack.currentWidget() is page.pages["single"]
+    assert page.mode_label.text().startswith("Mode: Single run, chosen beside Run in the top bar.")
+    window.monte_carlo_action.trigger()  # the top bar's menu
     assert window.run_mode == "monte_carlo" and window.run_mode_button.text().startswith("Monte Carlo")
-    assert page.stack.currentWidget() is page.pages["monte_carlo"]
+    assert page.stack.currentWidget() is page.pages["monte_carlo"] and page.mode_label.text().startswith(
+        "Mode: Monte Carlo")
     window.set_run_mode("sil")
-    assert control.buttons["sil"].isChecked() and page.stack.currentWidget() is page.pages["sil"]
+    assert page.stack.currentWidget() is page.pages["sil"]
 
 
 def test_live_plot_is_one_setting_on_the_page_and_in_the_palette(window):

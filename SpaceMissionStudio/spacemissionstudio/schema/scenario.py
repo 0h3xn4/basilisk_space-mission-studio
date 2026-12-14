@@ -4117,9 +4117,13 @@ class Scenario:
         try:
             parse_epoch_utc(self.epoch_utc)
         except ValueError as exc:
+            # Python's "Invalid isoformat string: ..." only repeats the value: it is
+            # left out (audit 2026-12 UX-15); a reason such as "month must be in
+            # 1..12" is kept. The whole exception stays chained, for the Log.
+            detail = "" if str(exc).startswith("Invalid isoformat string") else f": {exc}"
             raise ScenarioValidationError(
                 f"scenario.epoch_utc {self.epoch_utc!r} is not a valid ISO 8601 datetime "
-                f"(e.g. '2030-01-01T00:00:00'): {exc}"
+                f"(e.g. '2030-01-01T00:00:00'){detail}"
             ) from exc
         _require(self.simulation_mode in SUPPORTED_SIMULATION_MODES,
                   f"scenario.simulation_mode {self.simulation_mode!r} must be one of {SUPPORTED_SIMULATION_MODES}")

@@ -27,7 +27,7 @@ FA-14):
   names (Tools › Space-Weather File of the Run);
 - Tools › Link Budget at a Geometry... gives ``link-budget``'s figures and,
   with Show calculation, its ``--explain`` traces;
-- Reports › Reproduce a Bundle... prints ``reproduce``'s lines, asks before
+- Exports › Reproduce a Bundle... prints ``reproduce``'s lines, asks before
   a bundle's script blocks run, cancels, and compares the two runs.
 """
 
@@ -104,7 +104,7 @@ def _store_with_two_runs(root: Path):
 def test_compare_export_writes_what_compare_out_writes(qtbot, tmp_path, monkeypatch, reported):
     """Two saved runs ticked in Results › Compare: Export JSON... writes,
     in a worker, the same bytes as ``compare 1 2 --out``; with one or
-    three ticked it is off and says why; the export is logged for Reports ›
+    three ticked it is off and says why; the export is logged for Exports ›
     Exports."""
     from spacemissionstudio.gui import export_log
     from spacemissionstudio.gui.compare_widget import CompareWidget
@@ -319,7 +319,7 @@ def _wait_reproduced(window, qtbot):
 @pytest.mark.requires_basilisk
 def test_reproduce_a_bundle_prints_reproduces_lines_and_compares_the_runs(window, qapp, qtbot, tmp_path, monkeypatch,
                                                                          reported):
-    """Reports › Reproduce a Bundle... (its header button, the File menu,
+    """Exports › Reproduce a Bundle... (its header button, the File menu,
     the palette): the folder chosen, the bundle checked and run again in
     workers with the progress strip; the report has the lines
     ``reproduce`` prints; the new run is kept (Run › History) and Results ›

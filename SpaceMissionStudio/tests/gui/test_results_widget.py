@@ -888,6 +888,61 @@ def test_wrapping_angle_breaks_its_line_instead_of_drawing_a_vertical_jump(widge
     np.testing.assert_allclose(finite, np.degrees(nu_rad))  # every sample still drawn, still in [0, 360)
     segments = np.split(y, np.flatnonzero(np.isnan(y)))
     assert all(np.all(np.abs(np.diff(seg[np.isfinite(seg)])) < 180.0) for seg in segments)
+    assert widget.figure.layout.yaxis.title.text == "True anomaly [°] (0 to 360)"  # the range it is in (HF-09)
+
+
+def test_a_drifting_raan_is_drawn_unwrapped_and_its_axis_says_so(widget):
+    """RAAN drifting through 360 deg was two broken lines at the top and
+    the bottom of the plot; unwrapped it is one line, the axis title says
+    to read it modulo 360 and the hover still gives the value in [0, 360)
+    (HF-09)."""
+    from spacemissionstudio.engine.results import ResultSet, TimeSeries
+
+    t = np.arange(0.0, 10 * 86400.0, 600.0)  # [s] ten days
+    raan_deg = np.mod(355.0 + 0.9856 * t / 86400.0, 360.0)  # [deg] Sun-synchronous drift through 360
+    rs = ResultSet(scenario_name="demo")
+    rs.add(TimeSeries("sat-1.orbit_elements_mean.raan", t, ("raan",), np.radians(raan_deg).reshape(-1, 1),
+                       units="rad"))
+    widget.set_result(rs)
+
+    trace = widget.figure.data[0]
+    y = np.asarray(trace.y, dtype=float)
+    assert not np.any(np.isnan(y))  # one line, no break
+    assert y[0] == pytest.approx(355.0) and y[-1] == pytest.approx(355.0 + 0.9856 * t[-1] / 86400.0)
+    assert np.all(np.diff(y) > 0.0)
+    np.testing.assert_allclose(np.asarray(trace.customdata, dtype=float), raan_deg, atol=1e-9)
+    assert widget.figure.layout.yaxis.title.text == "RAAN [°] (unwrapped, read modulo 360)"
+
+
+def test_a_raan_that_never_wraps_keeps_the_0_to_360_title(widget):
+    from spacemissionstudio.engine.results import ResultSet, TimeSeries
+
+    t = np.arange(0.0, 86400.0, 600.0)
+    rs = ResultSet(scenario_name="demo")
+    rs.add(TimeSeries("sat-1.orbit_elements.raan", t, ("raan",),
+                       np.radians(100.0 + 0.9856 * t / 86400.0).reshape(-1, 1), units="rad"))
+    widget.set_result(rs)
+
+    assert widget.figure.data[0].customdata is None
+    assert widget.figure.layout.yaxis.title.text == "RAAN [°] (0 to 360)"
+
+
+def test_a_noisy_argument_of_periapsis_stays_wrapped(widget):
+    """A near-circular orbit's osculating argument of periapsis jumps
+    about at random: unwrapping it would draw a made-up drift."""
+    from spacemissionstudio.engine.results import ResultSet, TimeSeries
+
+    t = np.arange(0.0, 6000.0, 60.0)
+    argp_deg = np.mod(np.arange(len(t)) * 137.0, 360.0)  # [deg] big jumps between samples
+    rs = ResultSet(scenario_name="demo")
+    rs.add(TimeSeries("sat-1.orbit_elements.arg_periapsis", t, ("w",), np.radians(argp_deg).reshape(-1, 1),
+                       units="rad"))
+    widget.set_result(rs)
+
+    finite = np.asarray(widget.figure.data[0].y, dtype=float)
+    finite = finite[np.isfinite(finite)]
+    assert finite.min() >= 0.0 and finite.max() < 360.0
+    assert widget.figure.layout.yaxis.title.text == "Argument of periapsis [°] (0 to 360)"
 
 
 def test_long_wrapping_series_is_thinned_evenly_not_min_max():

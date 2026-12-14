@@ -83,7 +83,7 @@ def test_the_areas_and_what_they_hold(window):
     the events; Reports the flight software. Help opens the manual; Explain is the
     Scenario tree's first node, Overview (M4b)."""
     assert [area.label for area in window.shell.page_areas()] == [
-        "Home", "Scenario", "Run", "Results", "Budgets", "Timeline", "Reports", "Settings"]
+        "Home", "Scenario", "Run", "Results", "Budgets", "Timeline", "Exports", "Settings"]
     assert window.shell.areas["help"].page is None and window.shell.areas["help"].action is window.manual_action
     assert window.shell.page("home").content is window.load_scenario_widget
     assert [path for path, _page in window.scenario_editor.page_tree.paths()] == [
@@ -100,7 +100,7 @@ def test_the_areas_and_what_they_hold(window):
     assert _tab_texts(window.results_views) == ["Overview", "Plots", "3D View", "Dashboard", "Output", "Compare"]  # Overview: M6a; 3D View: SRS-F-16
     assert window.shell.page("timeline").content is window.event_timeline_widget
     assert window.shell.page("reports").content is window.reports_views  # M8: Exports, then Flight Software
-    assert _tab_texts(window.reports_views) == ["Exports", "Flight Software"]
+    assert _tab_texts(window.reports_views) == ["All exports", "Flight Software"]
     assert window.side_dock.widget() is window.inspector_widget
     assert window.scenario_editor.page_tree.item_of(window.scenario_explainer_widget) is window.overview_item
     assert window.current_view() is window.scenario_editor  # opening a template shows the editor

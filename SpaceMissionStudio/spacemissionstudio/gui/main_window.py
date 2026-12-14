@@ -114,7 +114,7 @@ from .run_history_view import HistoryEntry, RunHistoryView, run_entry, utc_text
 from .results_overview import ResultsOverview
 from ..engine.live_view import LiveFeed
 from .mission_view_widget import LAYOUTS as MAP_LAYOUTS, MissionViewWidget
-from .run_page import RunModeControl, RunPage
+from .run_page import RunPage
 from .widgets import TabWidget, connect_while_alive, make_window, show_window
 from .theme import (CONTENT_MAX_WIDTH_PX, INSPECTOR_MIN_WINDOW_PX, INSPECTOR_WIDTH, apply_theme, current_theme,
                     follow_system, icon, resolve_theme, set_theme_setting, theme_setting)
@@ -355,12 +355,13 @@ class MainWindow(QMainWindow):
         self.plan_widget = PlanWidget()  # the operations plan of the scenario (SRS-F-30)
         self.flight_software_widget = FlightSoftwareWidget()
         self.flight_software_widget.exports_changed.connect(self.scenario_editor.set_fsw_exports)
-        # Reports (M8): every export in one table, then the flight software.
+        # Exports (M8; the area was "Reports" until audit 2026-12 UX-12): every export in one table, then the
+        # flight software.
         self.exports_page = ExportsPage()
         self.exports_page.open_requested.connect(self._on_export_open_requested)
         self.reports_views = TabWidget()
         self.reports_views.setObjectName("reportsViews")
-        self.reports_views.addTab(self.exports_page, "Exports")
+        self.reports_views.addTab(self.exports_page, "All exports")
         self.reports_views.addTab(self.flight_software_widget, "Flight Software")
 
         # Above every run view: says when the results shown are from an
@@ -376,7 +377,7 @@ class MainWindow(QMainWindow):
         # (gui.shell), the top bar above them, the inspector on the right, Problems below,
         # and the reference data in a dialog opened from the status bar.
         # The Scenario area is the scenario tree with the editor's own
-        # nodes; Templates is Home, the analyses are in Run and Reports.
+        # nodes; Templates is Home, the analyses are in Run and Exports.
         # In scroll areas: the End of Life form and its results need about
         # 560 px, which kept the window from fitting 720 px (U-03); the
         # budget, launch-delay and altitude tables together outgrow short
@@ -575,7 +576,7 @@ class MainWindow(QMainWindow):
         self._about_dialog = None  # Help > About's window, once opened
         self._history_window = None  # File > Change History's window, once opened
         self._link_budget_window = None  # Tools > Link Budget at a Geometry's window, once opened (FA-13)
-        self._reproduction = None  # Reports > Reproduce a Bundle...: the one going (gui.reproduce_bundle, FA-14)
+        self._reproduction = None  # Exports > Reproduce a Bundle...: the one going (gui.reproduce_bundle, FA-14)
         self._project_job = None  # File > Export Project... or Import Project...: the one going (PROJ-04)
         self._project_report = None  # the last import's report window
         self.mission_dashboard_widget.what_if_requested.connect(self.on_link_budget_what_if)
@@ -663,6 +664,9 @@ class MainWindow(QMainWindow):
         self.status_items.data_clicked.connect(self._show_data_panel)
         self.data_panel_widget.refreshed.connect(self._on_reference_data_read)
         self.data_panel_widget.read_failed.connect(self.status_items.show_data_read_failure)
+        # A fetch from Home's card: the status bar shows the job, then the files read again (audit 2026-12 UX-07).
+        self.load_scenario_widget.reference_card.fetch_started.connect(self.status_items.show_fetching)
+        self.load_scenario_widget.reference_card.fetched.connect(self.data_panel_widget.refresh_in_background)
         # The files are read in a worker once the window is up (M9: 1.5 s
         # of start-up); the status bar fills in when they are.
         QTimer.singleShot(0, self.data_panel_widget, self.data_panel_widget.read_at_start_up)  # not once closed
@@ -808,7 +812,7 @@ class MainWindow(QMainWindow):
                  "saved to a folder you choose."),
                 ("sil", "run.mode.sil", "S&IL (flight software in the loop)", None,
                  "Run with a spacecraft's exported flight software as an external program in the loop "
-                 "(Reports › Flight Software).")):
+                 "(Exports › Flight Software).")):
             action = add(command_id, label, None, category="Run mode", area="run", qicon=qicon, checkable=True,
                          tip=tip)
             action.setData(mode)
@@ -1045,9 +1049,9 @@ class MainWindow(QMainWindow):
                 "keeps its shortcut and stays in the command palette (Ctrl+K).")
         self.status_details_action = add(
             "view.status_details", "Status Bar: All Details", self._on_status_details_toggled, category="View",
-            area="global", checkable=True, keywords=("Basilisk version", "frames", "Earth orientation"),
-            tip="Show every status-bar entry (the Basilisk version, reference data, Earth orientation, the "
-                "frames), or only those that need attention.")
+            area="global", checkable=True, keywords=("Basilisk version", "reference data", "Earth orientation"),
+            tip="Show every status-bar entry (the Basilisk version, reference data, Earth orientation), or only "
+                "those that need attention. The frames always show.")
         self.reset_layout_action = add("view.reset_layout", "&Reset Layout", self.reset_layout, category="View",
                                        area="settings", tip="Put the panels back where they start.")
         self.rail_collapse_action = add(
@@ -1119,7 +1123,8 @@ class MainWindow(QMainWindow):
     # -- areas: the navigation rail (gui.shell) ----------------------------------
     _AREAS = (("home", "house", "Home"), ("scenario", "file-text", "Scenario"), ("run", "play", "Run"),
               ("results", "chart-line", "Results"), ("budgets", "calculator", "Budgets"),
-              ("timeline", "chart-gantt", "Timeline"), ("reports", "file-output", "Reports"))
+              ("timeline", "chart-gantt", "Timeline"), ("reports", "file-output", "Exports"))
+    # "Exports", not "Reports": the area lists where each export is made (audit 2026-12 UX-12). Its id stays.
     # The palette's other words for an area (Go to > ...).
     _AREA_KEYWORDS = {"timeline": ("events",), "budgets": ("equipment list", "power budget", "mass budget",
                                                            "propellant")}
@@ -1161,10 +1166,8 @@ class MainWindow(QMainWindow):
         run = self.shell.page("run")
         # The Run area's own Run is secondary: the one accent is the top bar's Run (UI audit UI-03).
         self.run_area_run_button = run.add_command(self.run_action)
-        # The mode as a segmented control (M5b); its options are on the Run page.
-        self.run_mode_control = RunModeControl()
-        self.run_mode_control.chosen.connect(self.set_run_mode)
-        run.add_widget(self.run_mode_control)
+        # The mode is chosen in one place, beside the top bar's Run (audit 2026-12 UX-12; it was also a
+        # segmented control here, M5b); the Run page shows the options of the mode chosen.
         for action in (self.abort_action, self.open_monte_carlo_results_action, self.check_kernels_action):
             run.add_command(action)
         self.run_page.live_plot_check.setChecked(self.live_plot_action.isChecked())
@@ -1176,7 +1179,7 @@ class MainWindow(QMainWindow):
             self.shell.page(area_id).add_command(self.clear_cursor_action)
         # Budgets: the spacecraft picker (shown when there are several) in the header.
         self.shell.page("budgets").add_widget(self.budgets_views.selector)
-        # Reports: Reproduce a Bundle... (FA-14), the command line's reproduce.
+        # Exports: Reproduce a Bundle... (FA-14), the command line's reproduce.
         self.shell.page("reports").add_command(self.reproduce_bundle_action)
 
         self.shell.area_changed.connect(self._on_area_changed)
@@ -1795,7 +1798,7 @@ class MainWindow(QMainWindow):
         return CcsdsCheckDialog(path, self)
 
     def _on_export_open_requested(self, key: str) -> None:
-        """Reports › Exports: the view that makes export ``key``."""
+        """Exports › All exports: the view that makes export ``key``."""
         if key == "model_obj":
             self.on_open_3d_model()
             return
@@ -2054,7 +2057,7 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(0, self, lambda: bring_into_view(form.space_weather_file))
 
     def on_reproduce_bundle(self) -> None:
-        """Reports › Reproduce a Bundle... (``reproduce``, FA-14): choose the
+        """Exports › Reproduce a Bundle... (``reproduce``, FA-14): choose the
         bundle's folder, then :meth:`reproduce_bundle`."""
         blocker = _RUN_GOING if getattr(self, "_running", False) else ""
         if blocker:
@@ -2512,14 +2515,14 @@ class MainWindow(QMainWindow):
             entries.append(PaletteEntry("Go to > Scenario > JSON",
                                         lambda: self.show_view(self.scenario_editor.json_page), keywords="form text"))
         view_tabs = (("Results", self.results_views), ("Run", self.run_views), ("Budgets", self.budgets_views),
-                     ("Reports", self.reports_views)) if self._scenario_open else ()
+                     ("Exports", self.reports_views)) if self._scenario_open else ()
         for area_label, tabs in view_tabs:
             for index in range(tabs.count()):
                 page = tabs.widget(index)
                 entries.append(PaletteEntry(f"Go to > {area_label} > {tabs.tabText(index).replace('&', '')}",
                                             lambda page=page: self.show_view(page)))
         if self._scenario_open:
-            # Every export of Reports › Exports by name: the view that makes it, as a double-click there (FA-5).
+            # Every export of Exports › All exports by name: the view that makes it, as a double-click there (FA-5).
             from .exports_page import EXPORTS
 
             names = [export.name for export in EXPORTS]
@@ -2933,7 +2936,7 @@ class MainWindow(QMainWindow):
     def _mark_shown_run_exports(self) -> None:
         """What is exported of the shown run says whether the editor holds its
         scenario (audit HF-05 (b)): ``scenario_matches_editor`` in its
-        provenance, STALE in an image's footer, a line on Reports › Exports."""
+        provenance, STALE in an image's footer, a line on Exports › All exports."""
         differs = self._shown_run_sha256 is not None and bool(getattr(self, "_stale_state", None))
         result = getattr(self.results_widget, "_result", None) if hasattr(self, "results_widget") else None
         if result is not None and self._shown_run_sha256 is not None:
@@ -2944,7 +2947,7 @@ class MainWindow(QMainWindow):
     def _apply_stale_banner(self, *_args) -> None:
         """The stale-results banner (U-20) and the run-problems banner
         (audit 2026-12 HF-01) show over every view of a run: the Results,
-        Timeline and Reports areas (audit 2026-12 HF-05; until 2.24 not over
+        Timeline and Exports areas (audit 2026-12 HF-05; until 2.24 not over
         Results › Overview, the 3D View, Model Analyses or Exports), not
         above the editor the change is being made in. Neither shows while a
         run goes: its views fill live from the scenario as it is now, and
@@ -2967,7 +2970,7 @@ class MainWindow(QMainWindow):
 
     def _showing_run_views(self) -> bool:
         """An area that shows a run is on screen: Results, Timeline or
-        Reports (or one of their views), or Run › Thermal."""
+        Exports (or one of their views), or Run › Thermal."""
         page = self.areas.currentWidget()
         content = page.content if isinstance(page, AreaPage) else page
         if content in (self.results_views, self.event_timeline_widget, self.reports_views):
@@ -3468,9 +3471,8 @@ class MainWindow(QMainWindow):
             reason = (_RUN_GOING if running else
                       _NO_SCENARIO_OPEN if not self._scenario_open and action in needs_scenario else "")
             self.commands.set_available(self.commands.command_of(action).id, reason)
-        for button in (getattr(self, "run_mode_button", None), getattr(self, "run_mode_control", None)):
-            if button is not None:
-                button.setEnabled(not running and self._scenario_open)
+        if getattr(self, "run_mode_button", None) is not None:
+            self.run_mode_button.setEnabled(not running and self._scenario_open)
         self._refresh_run_command()
 
     def _run_blocker(self) -> str:
@@ -3727,9 +3729,8 @@ class MainWindow(QMainWindow):
     def _on_run_mode_changed(self, _action=None) -> None:
         label, doing = self._RUN_MODE_TEXT[self.run_mode]
         self.run_mode_button.setText(label)  # the top bar's: the button draws its own menu arrow
-        if hasattr(self, "run_mode_control"):
-            self.run_mode_control.set_mode(self.run_mode)
-            self.run_page.show_mode(self.run_mode)
+        if hasattr(self, "run_page") and hasattr(self, "shell"):
+            self.run_page.show_mode(self.run_mode, label)
             self._refresh_run_page()
         self.commands.refresh_tooltip("run.run", tip=f"{doing}. Pick another mode beside it. The scenario must be "
                                                      "valid first: Problems says what to fix.")

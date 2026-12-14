@@ -40,13 +40,40 @@ from .main_window import MainWindow
 from .theme import apply_theme, ui_scale_setting
 
 
+# Set with QT_SCALE_FACTOR when the scale came from the setting, not from the
+# user's environment: a restarted app (Settings > Restart now) inherits both and
+# reads the setting again (audit 2026-12 HF-18).
+SCALE_FROM_SETTING_ENV = "SPACEMISSIONSTUDIO_SCALE_FROM_SETTING"
+
+
 def apply_ui_scale(environ=os.environ) -> None:
     """Settings > Appearance > UI scale (M8) as ``QT_SCALE_FACTOR``, which
     Qt reads once, before the application exists; a scale the user's own
     environment sets wins."""
+    if environ.pop(SCALE_FROM_SETTING_ENV, None) is not None:
+        environ.pop("QT_SCALE_FACTOR", None)  # set by the app that restarted this one: read the setting again
     percent = ui_scale_setting()  # [%]
     if percent != 100 and "QT_SCALE_FACTOR" not in environ:
         environ["QT_SCALE_FACTOR"] = f"{percent / 100:g}"
+        environ[SCALE_FROM_SETTING_ENV] = "1"
+
+
+def restart_command() -> tuple[str, list[str]]:
+    """The program and arguments that start the GUI again (Settings >
+    Appearance > Restart now, audit 2026-12 HF-18): this Python, the GUI
+    module."""
+    return sys.executable, ["-m", "spacemissionstudio.gui.app"]
+
+
+def start_again() -> bool:
+    """Start a new GUI process (the window has closed). True if it started."""
+    from PySide6.QtCore import QProcess
+
+    program, arguments = restart_command()
+    started, _pid = QProcess.startDetached(program, arguments)
+    if not started:
+        logging.getLogger(__name__).error("Could not start SpaceMissionStudio again: %s %s", program, arguments)
+    return bool(started)
 
 
 def remove_left_behind_folders() -> None:

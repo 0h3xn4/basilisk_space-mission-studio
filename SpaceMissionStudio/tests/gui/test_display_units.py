@@ -55,7 +55,7 @@ _NO_UNIT = {
     "Eccentricity": "an eccentricity [-]",
     "Drag coefficient": "a coefficient [-]",
     "SRP reflectivity coefficient": "a coefficient [-]",
-    "sigma_BN (MRP, body B relative to EME2000 N)": "an MRP [-]",
+    "Initial attitude (MRP, body B relative to EME2000 N)": "an MRP [-]",
     "Number of runs": "a count",
     "Processes": "a count",
     "Batch seed": "a seed",
@@ -143,6 +143,8 @@ def test_a_field_shown_in_another_unit_says_what_is_saved(qtbot):
     qtbot.addWidget(dialog)
     assert "saved in the scenario in Hz (rf_link.frequency_hz)" in dialog.frequency_ghz.toolTip()
     assert "in bit/s (rf_link.data_rate_bps)" in dialog.data_rate_mbps.toolTip()
+    # One unit per quantity (audit 2026-12 HF-14): rates in deg/s, altitudes in km.
+    assert "saved in the scenario in rad/s (omega_bn_b_init_rad_s)" in dialog.omega1.toolTip()
     dispersion = _DispersionEditorDialog(["sat"])
     qtbot.addWidget(dispersion)
     for quantity, suffix in (("dry_mass_kg", " kg"), ("angular_rate_bn_b", "°/s"), ("inertia_kg_m2", " kg·m²"),
@@ -186,3 +188,44 @@ def test_the_plots_units_are_a_preference(qtbot):
     assert plots._x_axis_values(np.array([0.0, 7200.0]))[1] == "Elapsed time since t0, TDB [s]"
     with pytest.raises(ValueError, match="plot units"):
         units.set_plot_units("imperial")
+
+
+def test_one_unit_per_quantity_and_the_file_keeps_its_own(qtbot):
+    """A ground station's height and an observer's altitude in km, a body
+    rate and a gyro's or sunSafePoint's rate in deg/s, as everywhere else in
+    the app; the file keeps m and rad/s (audit 2026-12 HF-14). A value the
+    user does not touch goes back to the file bit for bit."""
+    import math
+
+    from spacemissionstudio.gui.ground_station_editor import GroundStationEditorDialog
+    from spacemissionstudio.gui.model_analyses_editor import ModelAnalysesGroup
+    from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
+    from spacemissionstudio.gui.display_units import RAD_TO_DEG, set_file_value
+    from spacemissionstudio.schema.scenario import GroundStationConfig, ModelAnalysesConfig, ObserverSiteConfig
+
+    station = GroundStationEditorDialog(GroundStationConfig(name="gs", latitude_deg=52.5, longitude_deg=13.4,
+                                                            altitude_m=34.567))
+    qtbot.addWidget(station)
+    widgets.units_into_fields(station)
+    assert station.alt_km.suffix() == " km" and station.alt_km.value() == pytest.approx(0.034567)
+    assert station.to_dataclass().altitude_m == 34.567  # untouched: as it came
+    station.alt_km.setValue(1.2)  # [km]
+    assert station.to_dataclass().altitude_m == pytest.approx(1200.0)
+
+    analyses = ModelAnalysesGroup(ModelAnalysesConfig(observers=[ObserverSiteConfig("obs", 48.1, 11.6, 519.123, 10.0)]))
+    qtbot.addWidget(analyses)
+    assert analyses.observers.horizontalHeaderItem(3).text() == "Altitude [km]"
+    assert analyses.observers.item(0, 3).text() == "0.519123"
+    assert analyses.to_config().observers[0].altitude_m == 519.123
+    analyses.observers.item(0, 3).setText("2")
+    assert analyses.to_config().observers[0].altitude_m == pytest.approx(2000.0)
+
+    rate = 0.0123456789  # [rad/s]: degrees and back are not always the same float
+    spacecraft = SpacecraftEditorDialog()
+    qtbot.addWidget(spacecraft)
+    set_file_value(spacecraft.omega1, rate, RAD_TO_DEG)
+    widgets.units_into_fields(spacecraft)
+    assert spacecraft.omega1.suffix() == "°/s" and spacecraft.omega1.value() == pytest.approx(math.degrees(rate))
+    assert spacecraft.to_dataclass().omega_bn_b_init_rad_s[0] == rate
+    spacecraft.omega2.setValue(1.0)  # [deg/s]
+    assert spacecraft.to_dataclass().omega_bn_b_init_rad_s[1] == pytest.approx(math.radians(1.0))

@@ -159,8 +159,7 @@ _ROWS = {
                                          _button(w, w.top_bar.run_button, w.shell.current_area(), lambda: None)),
     "Run › Run mode (Single, Monte Carlo, SIL)": lambda w: (
         _command(w, "run.mode.single", "run.mode.monte_carlo", "run.mode.sil"),
-        _in_the_header(w, w.run_mode_control, "run"), _button(
-            w, w.run_mode_control.buttons["sil"], "run", lambda: w.shell.show_area("run"))),
+        _button(w, w.run_mode_button, w.shell.current_area(), lambda: None)),
     "Run › Cancel Run (Esc)": lambda w: (_command(w, "run.cancel"), _shown(w, w.shell.page("run").buttons[
         w.abort_action], "run")),
     "Run › Live plot": lambda w: (_command(w, "run.live_plot"),

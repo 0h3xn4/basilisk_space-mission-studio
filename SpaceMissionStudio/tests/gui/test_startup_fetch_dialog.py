@@ -305,3 +305,46 @@ def test_maybe_run_reports_the_earth_orientation_fetch(qtbot, monkeypatch):
     module.maybe_run_startup_fetch(None)
 
     assert shown == [("success", "Reference data: Earth orientation: 2 file(s), ITRF93, high accuracy until 2026-12-16")]
+
+
+def test_the_summary_says_a_failure_first():
+    """A failed item is the summary's first line (the one a toast and the
+    status bar show), whatever the order of the items: before, a space
+    weather failure hid behind "12/12 support-data files available"
+    (audit 2026-12 UX-07)."""
+    from spacemissionstudio.gui.startup_fetch_dialog import summary
+
+    text, kind = summary({"kernels": (True, "12/12 support-data file(s) available."),
+                          "space_weather": (False, "HTTP 503"),
+                          "earth_orientation": (False, "timed out")})
+    lines = text.splitlines()
+    assert kind == "warning"
+    assert lines[0] == "Reference data: Space weather: could not fetch (HTTP 503) (and 1 more)"
+    assert lines[1:] == ["Space weather: could not fetch (HTTP 503)", "Earth orientation: could not fetch (timed out)",
+                         "Support data: 12/12 support-data file(s) available."]
+
+
+def test_a_support_data_failure_is_said_as_one():
+    """A missing support-data file is a failure line, like the others."""
+    from spacemissionstudio.gui.startup_fetch_dialog import summary
+
+    text, kind = summary({"kernels": (False, "1 of 12 file(s) missing: de430.bsp (timed out)")})
+    assert kind == "warning"
+    assert text.splitlines()[0] == "Reference data: Support data: could not fetch (1 of 12 file(s) missing: " \
+                                   "de430.bsp (timed out))"
+
+
+def test_a_cancelled_worker_starts_no_further_item(monkeypatch):
+    """Cancelled before it runs: no item starts, and the outcome names them."""
+    from spacemissionstudio.gui import startup_fetch_dialog as module
+
+    monkeypatch.setattr(module.StartupFetchWorker, "_fetch_kernels", staticmethod(lambda: pytest.fail("cancelled")))
+    worker = module.StartupFetchWorker(True, True, fetch_earth_orientation=False)
+    outcomes = []
+    worker.finished_all.connect(outcomes.append)
+    worker.cancel()
+    worker.run()
+    assert outcomes == [{"cancelled": ["kernels", "space_weather"]}]
+    assert module.summary(outcomes[0]) == (
+        "Reference data: Cancelled: Support data, Space weather not fetched\n"
+        "Cancelled: Support data, Space weather not fetched", "warning")

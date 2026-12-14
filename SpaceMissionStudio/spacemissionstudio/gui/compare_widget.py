@@ -40,7 +40,7 @@ Delete removes a saved run from disk (not the run shown).
 **Export JSON...** writes the comparison of exactly two ticked runs, the
 older as ``a``, as the command line's ``compare --out`` writes it
 (:func:`engine.run_comparison.json_text`, decision FA-11), in a worker
-thread. A reproduced bundle (Reports › Reproduce a Bundle..., FA-14)
+thread. A reproduced bundle (Exports › Reproduce a Bundle..., FA-14)
 lists the bundle's run as an extra run before the others: it is the base,
 and it cannot be deleted (it stays in its folder).
 """
@@ -262,7 +262,7 @@ class CompareWidget(QWidget):
     # -- a reproduced bundle (FA-14) -----------------------------------------
 
     def _build_reproduction_panel(self, layout) -> None:
-        """The answer of Reports › Reproduce a Bundle...: its verdict as a
+        """The answer of Exports › Reproduce a Bundle...: its verdict as a
         status, then the lines 'reproduce' prints, one note each (the series
         that differ and DIFFERS: lines as warnings)."""
         from .badges import MUTED, StatusBadge

@@ -360,7 +360,7 @@ def reproduce(bundle, out_dir, rtol: float = DEFAULT_RTOL, allow_scripts: bool =
     :class:`BundleError` for a bundle that does not check out, and lets a
     failed run's exception through.
 
-    The app's worker (Reports › Reproduce a Bundle..., decision FA-14)
+    The app's worker (Exports › Reproduce a Bundle..., decision FA-14)
     gives ``on_progress(partial, fraction)`` and ``should_cancel()``: the
     run then goes in chunks, as the app's Run does
     (``SimulationService.run_live``; a Mission Sequence gets

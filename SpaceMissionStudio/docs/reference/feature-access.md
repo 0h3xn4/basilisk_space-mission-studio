@@ -83,7 +83,7 @@ their path in the app (decisions FA-11 to FA-14):
 - `spaceweather-resolve`: **Scenario › Environment**, the file that the
   run reads;
 - `link-budget`: **Tools › Link Budget at a Geometry...**;
-- `reproduce`: **Reports › Reproduce a Bundle...**.
+- `reproduce`: **Exports › Reproduce a Bundle...**.
 
 "Backlog" has no rows. `pipeline` (TR-R2-12) has its page in the app,
 **Run › Pipeline** (TR-R2-13 to TR-R2-17).
@@ -125,7 +125,7 @@ targets from a CSV or GeoJSON file.
 | Where a scenario field's value came from | Click into the field: the **Inspector**'s Source sheet (origin, last change, value mark) | [Trace a number](../user-manual/trace-a-number.md#see-where-an-input-value-came-from) | `tests/gui/test_inspector.py::test_an_edited_field_names_its_history_entry` | OK |
 | The module attributes that a scenario field sets | Click into the field: the **Inspector**'s Used by table | [See the pipeline](../user-manual/see-the-pipeline.md#see-which-modules-use-a-field) | `tests/gui/test_inspector.py::test_a_spacecraft_field_names_the_module_attributes_that_use_it` | OK |
 | How the run integrates, its tasks and modules, and what it does not model | View › Explain (`view.explain`); **Scenario › Overview**: the Simulation section | [Explain](../models/explain.md#the-simulation-section) | `tests/gui/test_scenario_explainer_widget.py::test_the_simulation_section_shows_values_tables_and_notes` | OK |
-| A run's calculation report (Markdown and HTML) | **Reports › Exports › Calculation report...**; `run --out-dir DIR --explain` | [Trace a number](../user-manual/trace-a-number.md#keep-the-traces-of-a-run) | `tests/test_trace_report.py`; `tests/gui/test_exports_page.py` | OK |
+| A run's calculation report (Markdown and HTML) | **Exports › All exports › Calculation report...**; `run --out-dir DIR --explain` | [Trace a number](../user-manual/trace-a-number.md#keep-the-traces-of-a-run) | `tests/test_trace_report.py`; `tests/gui/test_exports_page.py` | OK |
 | A run's traces and series' lineage as a file (`trace.json`) | Written with every run folder, saved run and **Export all** | [Trace a number](../user-manual/trace-a-number.md#keep-the-traces-of-a-run) | `tests/test_trace_export.py` | OK |
 | How the focused number was computed; why a plotted value is what it is | View › How Was This Computed? (`view.how_computed`, `Ctrl+Shift+I`); the context menu's How was this computed? (Overview cards) and Why this value? (the readout of **Results › Plots**) | [§8](../../USER_MANUAL.md#the-trace-panel) | `tests/gui/test_trace_affordance.py` | OK |
 | Operations section: horizon, geometry, activity types, targets, requests, station and spacecraft planning, scheduler, what-if events, verification | **Scenario › Operations** and its pages, while the scenario has the section; the table pages have Add, Duplicate and Remove | [Operations](../user-manual/operations.md#edit-the-operations-section) | `tests/gui/test_operations_form.py::test_every_page_of_an_operations_template_saves_it_byte_for_byte` | OK |
@@ -280,7 +280,7 @@ targets from a CSV or GeoJSON file.
 
 | Feature | GUI path | Manual | Test | Status |
 |---|---|---|---|---|
-| Every export in one table | Go › Go to Reports (`go.reports`, `Ctrl+7`) › **Exports** | [§4](../../USER_MANUAL.md#the-timeline-and-reports-areas) | `tests/gui/test_reports_and_settings.py::test_a_row_opens_the_view_that_makes_it` | OK |
+| Every export in one table | Go › Go to Exports (`go.reports`, `Ctrl+7`) › **All exports** | [§4](../../USER_MANUAL.md#the-timeline-and-exports-areas) | `tests/gui/test_reports_and_settings.py::test_a_row_opens_the_view_that_makes_it` | OK |
 | Every export by name in the palette | palette "Export › (name)": the view that makes it | [§4](../../USER_MANUAL.md#the-command-palette) | `tests/gui/test_feature_access_gui.py::test_every_page_settings_section_and_export_of_the_palette_opens` | Fixed (FA-5) |
 | Plot data, images, every shown plot | **Results › Plots** › Export CSV..., Save PNG..., Save SVG..., Export all... | [§7](../../USER_MANUAL.md#export-the-results) | `tests/gui/test_export_files.py` | OK |
 | Reproduction bundle | File › Export Reproduction Bundle... (`file.export_bundle`); **Results › Plots** › Export all... | [§7](../../USER_MANUAL.md#export-the-results) | `tests/gui/test_feature_access_gui.py::test_the_run_exports_are_in_the_file_menu_while_a_run_is_shown` | Fixed (FA-4) |
@@ -289,10 +289,10 @@ targets from a CSV or GeoJSON file.
 | Check a CCSDS file | Tools › Check a CCSDS File... (`tools.ccsds_check`) | [Orbit files](../user-manual/orbit-files.md) | `tests/gui/test_ccsds_gui.py::test_the_check_dialog_lists_each_issue` | OK |
 | Events, mission output | **Timeline** › Export CSV...; **Results › Output** › Export CSV... | [§7](../../USER_MANUAL.md#export-the-results) | `tests/gui/test_export_files.py` | OK |
 | Flight software project | Tools › Flight Software (`tools.flight_software`) › Export... | [§16](../../USER_MANUAL.md#exporting-the-flight-software) | `tests/gui/test_fsw_workbench_widget.py` | OK |
-| A run comparison as JSON | File › Export Run Comparison... (`file.export_comparison`); **Results › Compare** › Export JSON...; Reports › Exports › Run comparison | [§7](../../USER_MANUAL.md#compare-runs) | `tests/gui/test_cli_features_gui.py::test_compare_export_writes_what_compare_out_writes` | OK |
+| A run comparison as JSON | File › Export Run Comparison... (`file.export_comparison`); **Results › Compare** › Export JSON...; Exports › All exports › Run comparison | [§7](../../USER_MANUAL.md#compare-runs) | `tests/gui/test_cli_features_gui.py::test_compare_export_writes_what_compare_out_writes` | OK |
 | A project file (.smsproj): the scenarios of a folder, their files and histories, the last runs on request | File › Export Project... (`file.export_project`) | [Send or receive a project](../user-manual/project-file.md#export-a-project) | `tests/gui/test_project_file_gui.py::test_export_project_writes_the_file_project_export_writes` | OK |
 | Read a project file into a folder, with its report | File › Import Project... (`file.import_project`) | [Send or receive a project](../user-manual/project-file.md#import-a-project) | `tests/gui/test_project_file_gui.py::test_import_project_reads_the_file_and_shows_its_report_as_a_note_list` | OK |
-| Run a reproduction bundle again and compare | File › Reproduce a Bundle... (`file.reproduce_bundle`); **Reports** › Reproduce a Bundle...; the report and both runs in **Results › Compare** | [§9](../../USER_MANUAL.md#reproduce-a-bundle) | `tests/gui/test_cli_features_gui.py::test_reproduce_a_bundle_prints_reproduces_lines_and_compares_the_runs` | OK |
+| Run a reproduction bundle again and compare | File › Reproduce a Bundle... (`file.reproduce_bundle`); **Exports** › Reproduce a Bundle...; the report and both runs in **Results › Compare** | [§9](../../USER_MANUAL.md#reproduce-a-bundle) | `tests/gui/test_cli_features_gui.py::test_reproduce_a_bundle_prints_reproduces_lines_and_compares_the_runs` | OK |
 
 ## Settings
 
@@ -356,7 +356,7 @@ result in another way. No command is CLI only (FA-15).
 | `runs` | `--store` | **Run › History** | `tests/test_cli.py` | OK |
 | `compare` | `--store` `--out` | **Results › Compare**; Export JSON... (File › Export Run Comparison...) writes the `--out` file. `--store` (another run store) is for scripts | `tests/gui/test_cli_features_gui.py::test_compare_export_writes_what_compare_out_writes` | OK |
 | `assumptions` | `--area` `--changed` `--yaml` | **Scenario › Assumptions** (the areas, the changed ones in bold, New... writes a configuration file) | `tests/test_cli.py` | OK |
-| `reproduce` | `--out-dir` `--rtol` `--allow-scripts` | Reports › Reproduce a Bundle... (File menu): the check, the run with progress and Cancel, the report, both runs in Results › Compare; script blocks run only after the dialog (`--allow-scripts`). The new run is kept in Run › History, not in a folder (`--out-dir`); the tolerance is the default 1e-6 (`--rtol` is for scripts) | `tests/gui/test_cli_features_gui.py::test_reproduce_a_bundle_prints_reproduces_lines_and_compares_the_runs` | OK |
+| `reproduce` | `--out-dir` `--rtol` `--allow-scripts` | Exports › Reproduce a Bundle... (File menu): the check, the run with progress and Cancel, the report, both runs in Results › Compare; script blocks run only after the dialog (`--allow-scripts`). The new run is kept in Run › History, not in a folder (`--out-dir`); the tolerance is the default 1e-6 (`--rtol` is for scripts) | `tests/gui/test_cli_features_gui.py::test_reproduce_a_bundle_prints_reproduces_lines_and_compares_the_runs` | OK |
 | `monte-carlo` | `--archive-dir` `--overwrite` `--allow-scripts` `--case` `--out-dir` `--runs` `--processes` `--add-cases` `--summarize` `--csv` `--report` | Run Mode › Monte Carlo (archive folder on **Run › Run**, runs and processes in **Scenario › Monte Carlo**); Run This Case; Open Monte Carlo Results...; Export table CSV..., Export report...; `--add-cases` is for the command line only (decision MC-49) | `tests/test_monte_carlo_report.py` | OK |
 | `lifetime` | `--spacecraft` `--deorbit-perigee-km` `--max-years` `--forecast-percentile` `--drag-coeff` `--out` `--explain` | **Run › End of Life**: its fields, Export JSON..., Show calculation | `tests/test_lifetime.py` | OK |
 | `model` | `--spacecraft` `--apply` `--export-obj` | Tools › 3D Model...; Apply the model; Export .obj... | `tests/test_model3d.py` | OK |
@@ -388,9 +388,9 @@ result in another way. No command is CLI only (FA-15).
 | `ccsds-import` | `--spacecraft` `--set-epoch` `--out` | **Orbit / mass** › Import CCSDS OPM/OMM... (asks before it moves the scenario epoch) | `tests/gui/test_ccsds_gui.py` | OK |
 | `idm-info` | `--configuration` `--body-element` | 3D Model... › Import IDM-CIC model... (the dialog lists the elements and configurations) | `tests/test_idm_import.py` | OK |
 | `idm-import` | `--spacecraft` `--configuration` `--stowed-configuration` `--body-element` `--apply-facets` `--origin` `--devices` `--bus-load` `--solar-panels` `--property-map` `--battery` `--budgets` `--out` | 3D Model... › Import IDM-CIC model...: each option in the dialog | `tests/gui/test_idm_import_dialog.py` | OK |
-| `export-fsw` | `--spacecraft` `--out` `--steps` `--overwrite` `--record` | **Reports › Flight Software** › Export... (recorded in the scenario) | `tests/gui/test_fsw_workbench_widget.py` | OK |
-| `fsw-status` | none | **Reports › Flight Software**: each card's status (up to date, stale) | `tests/gui/test_fsw_workbench_widget.py` | OK |
-| `sil` | `--spacecraft` `--binary` `--transport` `--deadline-ms` `--step-timeout` `--handshake-timeout` `--report` `--residuals-csv` `--max-error` | Run Mode › SIL; **Run › Run** (spacecraft, program, options); Reports › Flight Software › Save report... | `tests/gui/test_sil_widgets.py` | OK |
+| `export-fsw` | `--spacecraft` `--out` `--steps` `--overwrite` `--record` | **Exports › Flight Software** › Export... (recorded in the scenario) | `tests/gui/test_fsw_workbench_widget.py` | OK |
+| `fsw-status` | none | **Exports › Flight Software**: each card's status (up to date, stale) | `tests/gui/test_fsw_workbench_widget.py` | OK |
+| `sil` | `--spacecraft` `--binary` `--transport` `--deadline-ms` `--step-timeout` `--handshake-timeout` `--report` `--residuals-csv` `--max-error` | Run Mode › SIL; **Run › Run** (spacecraft, program, options); Exports › Flight Software › Save report... | `tests/gui/test_sil_widgets.py` | OK |
 | `spaceweather-resolve` | none | **Scenario › Environment**: the file the run reads, its days, the data file and the notes (Tools › Space-Weather File of the Run) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
 | `spaceweather-download` | `--dataset` | Tools › Reference Data... › Download... › Space weather (the full file) | `tests/test_spaceweather.py` | OK |
 | `generate-constellation` | `--out` `--template-spacecraft` `--total-satellites` `--planes` `--phasing-factor` `--altitude-km` `--inclination-deg` `--pattern` `--eccentricity` `--arg-periapsis-deg` `--raan-offset-deg` `--name-prefix` `--phasing-keeping` `--phasing-control-law` `--append` | Tools › Scenario › Generate Walker Constellation...: each option in the dialog | `tests/gui/test_constellation_dialog.py` | OK |
@@ -425,7 +425,7 @@ reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 | `schema_version`, and `version` of the thermal, budgets and operations sections | The format version: written on save, one value | OK |
 | `configuration` | Not in the file: read from the file that `config_file` names | OK |
 | `config_file` | Scenario › Assumptions picks the file in a file dialog | OK |
-| `fsw_exports[]` (`spacecraft`, `path`, `config_digest`, `exported_utc`, `basilisk_revision`, `parts`) | Written by Reports › Flight Software › Export...; a record, not an input | OK |
+| `fsw_exports[]` (`spacecraft`, `path`, `config_digest`, `exported_utc`, `basilisk_revision`, `parts`) | Written by Exports › Flight Software › Export...; a record, not an input | OK |
 | `value_marks[]` (7 fields) | Written by a form's compute buttons and Give a reason... | OK |
 | `presets[]` (4 fields) | Written by New from template... | OK |
 | `imports[]` (9 fields) | Written by an import from a CCSDS or IDM-CIC file | OK |

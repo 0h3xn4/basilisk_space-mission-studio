@@ -253,7 +253,7 @@ def _join_qthreads_started_by_the_test(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _isolated_export_log(tmp_path_factory, monkeypatch):
-    """The export log (Reports › Exports, M8) in a file of the test's own,
+    """The export log (Exports › All exports, M8) in a file of the test's own,
     outside its home (``tmp_path``): tests that export there and list the
     folder see only what the export wrote."""
     try:

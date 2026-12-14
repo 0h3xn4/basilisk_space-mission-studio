@@ -22,7 +22,7 @@ Use the file list to move data to and from other tools.
 | `F1` | The User Manual |
 | `Ctrl+Z`, `Ctrl+Shift+Z` (`Ctrl+Y` on Windows) | **Undo**, **Redo** a scenario edit. The menu names the edit. |
 | `Ctrl+J`, `Ctrl+I` | Show or hide the **Problems** panel, the **Inspector** |
-| `Ctrl+1` to `Ctrl+7` | Go to **Home**, **Scenario**, **Run**, **Results**, **Budgets**, **Timeline**, **Reports** |
+| `Ctrl+1` to `Ctrl+7` | Go to **Home**, **Scenario**, **Run**, **Results**, **Budgets**, **Timeline**, **Exports** |
 | `Ctrl+N`, `Ctrl+O`, `Ctrl+S`, `Ctrl+Shift+S` | **New Scenario**, **Open...**, **Save**, **Save As...** |
 | `Alt+Backspace` (also `Esc` in the **Timeline**) | **Clear Time Cursor** |
 | `Alt+Right`, `Alt+Left` (with `Shift`: ten samples) | Move the time cursor one sample |
@@ -45,7 +45,7 @@ On the JSON page (**Scenario**, **JSON**), when the text has the focus:
 
 **Help › Keyboard Shortcuts** (`Ctrl+/`) shows each shortcut in
 **Settings › Keyboard**. The right-click menu of the JSON page shows its
-keys. **Reports › Exports** lists each export and where you make it.
+keys. **Exports › All exports** lists each export and where you make it.
 
 ## Working habits
 
@@ -137,8 +137,8 @@ keys. **Reports › Exports** lists each export and where you make it.
 | Monte Carlo batch | `batch_results.npz` and `.json`, and Basilisk's archive | A run in **Monte Carlo** mode; `monte-carlo --archive-dir` |
 | Monte Carlo table and report | CSV; Markdown or JSON | **Results › Monte Carlo › Export table CSV...**, **Export report...** |
 | 3D model | Wavefront OBJ and `.mtl` | 3D model editor, **Export .obj...**; `model --export-obj` |
-| Flight software | A C project with CMake, `ICD.md`, `TRACEABILITY.md`, `manifest.json` | **Reports › Flight Software › Export...**; `export-fsw` |
-| SIL report | JSON and CSV | **Reports › Flight Software › Save report...**; `sil --report` |
+| Flight software | A C project with CMake, `ICD.md`, `TRACEABILITY.md`, `manifest.json` | **Exports › Flight Software › Export...**; `export-fsw` |
+| SIL report | JSON and CSV | **Exports › Flight Software › Save report...**; `sil --report` |
 | Logs | Text | `~/.spacemissionstudio/logs/` |
 | Network log | Text, one line for each network use that the app allowed or refused | `~/.spacemissionstudio/logs/network.log` |
 | Offline choice | JSON | `~/.spacemissionstudio/network.json` (**Settings › Network**) |

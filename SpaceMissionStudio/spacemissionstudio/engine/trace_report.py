@@ -28,7 +28,7 @@ fetch; its style sheet is in the file. Both files are made from the
 the record say the same.
 
 ``spacemissionstudio run --out-dir DIR --explain`` writes both into
-``DIR``; the app writes them from Reports › Exports › **Calculation
+``DIR``; the app writes them from Exports › All exports › **Calculation
 report...**.
 """
 

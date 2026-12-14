@@ -144,6 +144,10 @@ def _card_form(box: QGroupBox) -> QFormLayout:
 
 # The template the empty state opens: a Sun-pointing spacecraft with a ground-station link (Comms pointing).
 DASHBOARD_TEMPLATE = "19_sun_pointing_comms_link.json"
+_EMPTY_TEXT_BEFORE_A_RUN = "Run a scenario with Comms pointing (e.g. template 19) to see it here."
+_EMPTY_TEXT_WITHOUT_COMMS = ("The run shown has no spacecraft with Comms pointing, so running it again leaves this "
+                             "view empty. Template 19 has one; or turn on Comms pointing in a spacecraft's FSW "
+                             "settings.")
 
 
 class MissionDashboardWidget(QWidget):
@@ -169,8 +173,7 @@ class MissionDashboardWidget(QWidget):
         layout = QVBoxLayout(self)
 
         # The one empty state of the GUI (UI audit UI-15), in the middle of the tab.
-        self._placeholder = EmptyState("No live telemetry yet", "Run a scenario with Comms pointing (e.g. template "
-                                       "19) to see it here.", "Run")
+        self._placeholder = EmptyState("No live telemetry yet", _EMPTY_TEXT_BEFORE_A_RUN, "Run")
         self.empty_run_button = self._placeholder.button  # secondary: the top bar's Run is the one accent (UI-03)
         self.empty_run_button.clicked.connect(self.run_requested)
         self._placeholder.add_action("Open Template 19").clicked.connect(self._on_open_template)
@@ -338,6 +341,15 @@ class MissionDashboardWidget(QWidget):
         super().resizeEvent(event)
         self._arrange_cards(1 if event.size().width() < self._ONE_COLUMN_BELOW_PX else 2)
 
+    def _show_empty_reason(self) -> None:
+        """Before a run, Run and Open Template 19. After a run without a
+        Comms pointing spacecraft, only Open Template 19, and why: running
+        the same scenario again would leave the view empty (audit 2026-12
+        UX-13)."""
+        ran_without = self._result is not None
+        self._placeholder.text_label.setText(_EMPTY_TEXT_WITHOUT_COMMS if ran_without else _EMPTY_TEXT_BEFORE_A_RUN)
+        self.empty_run_button.setVisible(not ran_without)
+
     def _set_panels_visible(self, visible: bool) -> None:
         self._state_box.setVisible(visible)
         self._attitude_box.setVisible(visible)
@@ -436,6 +448,7 @@ class MissionDashboardWidget(QWidget):
         sc_name = _find_comms_pointing_spacecraft(self._result)
         if sc_name is None:
             self._set_panels_visible(False)
+            self._show_empty_reason()
             self._link_inputs = self._power_inputs = None
             self._sample_series = {}
             return

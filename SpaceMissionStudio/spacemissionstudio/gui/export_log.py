@@ -17,8 +17,8 @@
 #
 
 
-"""When this machine last wrote each export (UI overhaul M8): Reports ›
-Exports shows it. Each view records an export once its files are written;
+"""When this machine last wrote each export (UI overhaul M8): Exports ›
+All exports shows it. Each view records an export once its files are written;
 the time and the path go in the app's settings, never in an export file.
 """
 

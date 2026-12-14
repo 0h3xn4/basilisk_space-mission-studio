@@ -160,7 +160,7 @@ While no scenario is open:
 
 - the title says "no scenario open";
 - the areas **Scenario**, **Run**, **Results**, **Timeline** and
-  **Reports** show "No scenario is open", with **New Scenario**,
+  **Exports** show "No scenario is open", with **New Scenario**,
   **Open...** and **Go to Home**;
 - the commands that need a scenario (**Save**, **Run**, the exports)
   are off;
@@ -186,8 +186,13 @@ space weather, Earth orientation).
 
 1. Tick the data that you want.
 2. Press **Fetch now**.
-   The download runs while you work. When it ends, a note at the bottom
-   right gives a summary.
+   The download runs while you work, and the status bar shows
+   "Reference data: fetching...". **Cancel** starts no further item; the
+   file that downloads at that time is finished first. At the end, a
+   note at the bottom right gives a summary. The status bar then shows
+   the new state of the files.
+3. If an item failed, the card stays and lists the failed items first.
+   Press **Try again**, or **Dismiss** to hide the card.
 
 **Not now** hides the card, and the app downloads nothing. You can
 download later in **Settings › Reference data**.
@@ -421,7 +426,7 @@ top to bottom:
 | **Results** | Read the results of a run ([chapter 7](#7-read-the-results)) | `Ctrl+4` |
 | **Budgets** | The budgets of a spacecraft, without a run ([The budgets of a spacecraft](#the-budgets-of-a-spacecraft)) | `Ctrl+5` |
 | **Timeline** | The passes, eclipses, burns and mode changes of a run ([The Timeline](#the-timeline)) | `Ctrl+6` |
-| **Reports** | The exports and the flight software | `Ctrl+7` |
+| **Exports** | Where each export is made, and the flight software | `Ctrl+7` |
 | **Settings** | The look of the app, the reference data, the network, the layout and the keys ([Settings](#settings)) | `Ctrl+,` |
 | **Help** | This manual | `F1` |
 
@@ -437,10 +442,11 @@ The sections below tell what each area holds.
 
 ### The Run area
 
-At the top of the **Run** area are **Run**, the run mode
-(**Single · Monte Carlo · SIL**) and **Cancel Run**. Then come **Open
-Monte Carlo Results** and **Check Reference Data**. Under them are
-these tabs:
+At the top of the **Run** area are **Run** and **Cancel Run**. Then
+come **Open Monte Carlo Results** and **Check Reference Data**. You
+choose the run mode (**Single run**, **Monte Carlo** or **SIL**) in one
+place: the mode button beside **Run** in the top bar. The **Run** tab
+names the mode. Under them are these tabs:
 
 | Tab | What it holds |
 |---|---|
@@ -472,12 +478,12 @@ without a run. With more than one spacecraft, choose one at the top.
 Its tabs are in
 [The budgets of a spacecraft](#the-budgets-of-a-spacecraft).
 
-### The Timeline and Reports areas
+### The Timeline and Exports areas
 
 The **Timeline** shows the passes, eclipses, burns and mode changes of
 a run ([The Timeline](#the-timeline)).
 
-**Reports** has the tabs **Exports** and **Flight Software**:
+**Exports** has the tabs **All exports** and **Flight Software**:
 
 - **Flight Software** exports the attitude flight software and runs it
   in the loop ([chapter 16](#16-flight-software-and-software-in-the-loop)).
@@ -485,7 +491,7 @@ a run ([The Timeline](#the-timeline)).
   bundle again and compares it with the bundle
   ([Reproduce a bundle](#reproduce-a-bundle)).
 
-**Exports** lists each file that the app writes:
+**All exports** lists each file that the app writes:
 
 - the plot data (CSV) and the plot images (PNG, SVG, **Export all**);
 - the reproduction bundle (`spacemissionstudio reproduce` runs it
@@ -520,7 +526,7 @@ it.
 
 | Section | What it holds |
 |---|---|
-| **Appearance** | **Theme**: **System** (light or dark, as your desktop; the default), **Light** or **Dark**. A new theme applies at once to each open view. **View › Theme** is the same choice. **UI scale**: 90, 100, 110 or 125 %, from the next start, unless the `QT_SCALE_FACTOR` environment variable sets one. **Reduce motion**: notifications come and go without a fade. **Plot units**: see below. **Exported plots**: a footer under each exported PNG or SVG plot that names the scenario and its file, the run and when it ran (UTC), the app and Basilisk versions and the start of the scenario's SHA-256 (on by default). **Draw plots without GPU compositing**: for a computer on which the plots stay blank, from the next start ([Troubleshooting](docs/troubleshooting.md#the-results-plot-stays-blank)) |
+| **Appearance** | **Theme**: **System** (light or dark, as your desktop; the default), **Light** or **Dark**. A new theme applies at once to each open view. **View › Theme** is the same choice. **UI scale**: 90, 100, 110, 125, 150, 175 or 200 %, from the next start, unless the `QT_SCALE_FACTOR` environment variable sets one. **Restart now**, shown after a change, closes the app (it asks about unsaved changes first) and starts it again with the new scale. **Reduce motion**: notifications come and go without a fade. **Plot units**: see below. **Exported plots**: a footer under each exported PNG or SVG plot that names the scenario and its file, the run and when it ran (UTC), the app and Basilisk versions and the start of the scenario's SHA-256 (on by default). **Draw plots without GPU compositing**: for a computer on which the plots stay blank, from the next start ([Troubleshooting](docs/troubleshooting.md#the-results-plot-stays-blank)) |
 | **Reference data** | The reference data files |
 | **Network** | **Work offline: no downloads**: no download can start. It is locked, with the reason, when your administrator or the `SPACEMISSIONSTUDIO_OFFLINE` environment variable sets it. The hosts that each download can contact. **Open the network log**: each network use, allowed or refused ([Network use and offline mode](docs/reference/network.md)) |
 | **Change history** | **Author**: the name that each save records in the change history of the scenario. The command line uses it too. Empty: your user name |
@@ -611,16 +617,17 @@ A message that names a file shows the name of the file. The status
 bar shortens a longer message in the middle, so that you can see its
 end. Hold the pointer on the bar to see all of it.
 
-These entries show only when they need your attention. **View ›
+The status bar always shows the frames that runs use (EME2000 for
+orbits and results, ITRF93 or IAU_EARTH for ground stations, UTC for
+dates). These entries show only when they need your attention. **View ›
 Status Bar: All Details** shows them always:
 
 * the Basilisk version ("(not qualified)" when it is not the verified
   2.12.0);
 * the reference data ("all OK", or how many files need attention;
-  click it to open the **Reference data** window);
-* up to when the Earth orientation data has high accuracy;
-* the frames that runs use (EME2000 for orbits and results, ITRF93 or
-  IAU_EARTH for ground stations, UTC for dates).
+  "fetching..." while a fetch runs; click it to open the **Reference
+  data** window);
+* up to when the Earth orientation data has high accuracy.
 
 ### Menus
 
@@ -662,7 +669,7 @@ The palette also lists these items:
 * each page, panel and Settings section ("Go to ›");
 * each template;
 * each export ("Export ›"). It opens the view that makes the export,
-  as a double-click in **Reports › Exports** does;
+  as a double-click in **Exports › All exports** does;
 * the series of the run shown.
 
 [Feature access](docs/reference/feature-access.md) gives the place in
@@ -1161,7 +1168,7 @@ the same list, and `run --out-dir` writes it as `pipeline.json`
 
 If you change the scenario after a run, a yellow banner shows above
 every view of the run. These are **Results** (with **Overview** and the
-**3D View**), the **Timeline**, **Reports** and **Run › Thermal**. The
+**3D View**), the **Timeline**, **Exports** and **Run › Thermal**. The
 banner says that the results are from an earlier version of the
 scenario. The top bar adds "older than the scenario" to the run.
 
@@ -1240,7 +1247,7 @@ cleared cache), do these steps:
 
 After a run, the **Results** area opens on **Plots**. A Mission
 Sequence with a `report` step opens **Output**. A run shown live stays
-in the **3D View**, and a SIL run opens **Reports › Flight Software**. At the left is a
+in the **3D View**, and a SIL run opens **Exports › Flight Software**. At the left is a
 catalog of the plots of the run, with a readout under it. The plots are
 in a grid beside the catalog.
 
@@ -1357,6 +1364,18 @@ JSON** copies the record as `provenance.json` holds it.
   series that almost does not change gets an axis that is at least a
   millionth of its value wide. So the tick labels stay short
   ("97.03001"). The values do not change.
+* **Angles that wrap at 360°** (RAAN, argument of periapsis, true
+  anomaly) are saved and exported in 0° to 360°. The axis title gives
+  the range that a plot shows:
+
+  | Axis title ends with | The line |
+  |---|---|
+  | (0 to 360) | breaks where the angle passes 360°, so no vertical jump is drawn |
+  | (unwrapped, read modulo 360) | a RAAN or argument of periapsis that drifts slowly through 360° is one line that goes on past 360° (or below 0°); subtract 360° to compare it with a field |
+
+  The hover and the readout still give the value in 0° to 360°. The
+  true anomaly is never unwrapped. An angle that jumps by a quarter
+  turn or more between two samples is not unwrapped either.
 * **The readout** lists the value of each shown series, with its unit.
   It gives the value at the time under the pointer while the pointer is
   on a plot, or else at the time cursor. The app interpolates values
@@ -1782,7 +1801,7 @@ names:
 series, the record also tells how the series was made. **Export...**
 saves the same record as a `.json` file.
 
-For a whole run, **Reports › Exports › Calculation report...** writes
+For a whole run, **Exports › All exports › Calculation report...** writes
 two files into a folder that you choose: `calculation_report.md` and
 `calculation_report.html`. They hold each figure of the run with its
 calculation, and how each series was made. The HTML file opens in any
@@ -1811,7 +1830,7 @@ For a field of the scenario, the **Inspector** shows its unit, default,
 allowed values, help and where its value came from. Its **Used by**
 table names the module attributes that the field sets
 ([See the pipeline](docs/user-manual/see-the-pipeline.md#see-which-modules-use-a-field)).
-**Reports › Exports › Calculation report...** writes the traces of the
+**Exports › All exports › Calculation report...** writes the traces of the
 whole run as a Markdown file and an HTML file. The how-to
 [Trace a number](docs/user-manual/trace-a-number.md) gives each step,
 and **Help › How SpaceMissionStudio Computes** the way from a scenario
@@ -1900,7 +1919,7 @@ and the reason of an override. The scenario file itself does not change
 
 ### Reproduce a bundle
 
-**Reports › Reproduce a Bundle** (also **File › Reproduce a Bundle...**)
+**Exports › Reproduce a Bundle** (also **File › Reproduce a Bundle...**)
 runs a reproduction bundle again on this computer and compares the
 results, as `spacemissionstudio reproduce` does:
 
@@ -2233,7 +2252,7 @@ has these items:
 
 Its numbers are the numbers that the view shows, from the same code.
 The app writes the report in the background, and a message tells where
-it is. **Reports › Exports** lists it. A batch made by 2.14.2 or earlier
+it is. **Exports › All exports** lists it. A batch made by 2.14.2 or earlier
 did not keep its processes and dispersions, and its report says so.
 
 ### Bands and envelopes
@@ -3548,7 +3567,7 @@ weather: the observed record, then the prediction of NASA MSFC. After
 
 ### Exporting the flight software
 
-The **Flight Software** page (**Reports** on the navigation rail) writes
+The **Flight Software** page (**Exports** on the navigation rail) writes
 the attitude flight software of a spacecraft as a standalone C project.
 In a terminal, `spacemissionstudio export-fsw` does the same. The project
 has the Basilisk C modules that the simulation runs, with each parameter
@@ -3635,10 +3654,9 @@ To run in the loop, do these steps:
    The program is `<folder>/build/fsw_host`. For flight software of your
    own, build `fsw_adapter_host` from the `adapter/` folder of the export
    (its `ADAPTER_GUIDE.md`).
-2. Choose **SIL** in the run mode, in the **Run** area or beside **Run**
-   in the top bar.
+2. Choose **SIL** in the run mode beside **Run** in the top bar.
    The **Run** page lists the spacecraft whose flight software the app
-   can export. With none, it tells you that **Reports › Flight Software**
+   can export. With none, it tells you that **Exports › Flight Software**
    tells why.
 3. If more than one spacecraft is in the list, choose one.
 4. Keep the `fsw_host` of the export that the page finds, or choose

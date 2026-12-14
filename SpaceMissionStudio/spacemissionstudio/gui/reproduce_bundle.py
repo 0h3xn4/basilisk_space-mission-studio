@@ -16,7 +16,7 @@
 #
 #
 
-"""Reports › Reproduce a Bundle... (decision FA-14): the command line's
+"""Exports › Reproduce a Bundle... (decision FA-14): the command line's
 ``reproduce`` in the app.
 
 :class:`BundleReproduction` does it in two worker threads, with the
