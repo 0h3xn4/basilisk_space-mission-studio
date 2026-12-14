@@ -12083,3 +12083,10 @@ and passed on a re-run; a fourth (F12-13's own) timed out once.
   output. The child now dumps its stacks every 60 s, and a timeout shows
   what it printed and those stacks. The limit stays 300 s until the cause
   is known.
+- **F12-19. The detached 3D View's live-run test no longer races its
+  run.** `test_a_live_run_goes_on_in_the_3d_view_s_own_window` ran 0.1
+  day at 1000× real time (8.6 s); on a loaded runner the page took longer
+  to load and the run had ended before the LIVE check (#445's SIL stress
+  suite 3, job 151796176536). It starts at 10× (864 s), goes to 100× once
+  the page is ready and to as fast as possible once LIVE is seen; a
+  change of pace applies during a run. Its checks are unchanged.
