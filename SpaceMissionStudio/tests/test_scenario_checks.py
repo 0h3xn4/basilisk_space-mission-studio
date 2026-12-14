@@ -92,9 +92,9 @@ def test_a_late_first_pass_and_no_pass_at_all_are_both_flagged():
     assert scenario_warnings(scenario) == ["berlin-gs: the first pass only comes at 8 h 11 min of a 12 h run"]
     scenario.sim_settings.duration_days = 0.25
     assert scenario_warnings(scenario) == [
-        "berlin-gs: no pass in this run -- the first comes at 8.2 h; change the epoch or lengthen the run"]
+        "berlin-gs: no pass in this run -- the first comes at 8 h 11 min; change the epoch or lengthen the run"]
     scenario.ground_stations[0].min_elevation_deg = 89.9  # practically never
-    assert scenario_warnings(scenario)[0].startswith("berlin-gs: no pass in this run or the 2 days after it")
+    assert scenario_warnings(scenario)[0].startswith("berlin-gs: no pass in this run or the 2 d after it")
     assert scenario_warnings(_template("19")) == []
 
 
@@ -199,7 +199,7 @@ def test_a_mission_sequence_sets_the_run_length_overview_reports():
     assert sequence_length_text(SequenceSpan(0.0, 1)) == "1 event or condition stop"
     tiles = {t.label: t.value for t in explain(_template("23")).stat_tiles}
     assert tiles["Duration"] == "57 min 36 s + 2 event or condition stops (sequence)"
-    assert {t.label: t.value for t in explain(_template("19")).stat_tiles}["Duration"] == "2.25 h"
+    assert {t.label: t.value for t in explain(_template("19")).stat_tiles}["Duration"] == "2 h 15 min"
     assert pass_summary(_template("23")) == ["berlin-gs: 2 passes in the Duration, first at 10 min 30 s for 7 min 30 s (peak 60 deg)"]
 
 

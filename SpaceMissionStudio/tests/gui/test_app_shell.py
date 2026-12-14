@@ -107,9 +107,9 @@ def test_the_chip_follows_a_finished_run(window):
 
     window._last_run_scenario = window.scenario_editor.to_scenario()
     window._on_run_finished(ResultSet(scenario_name=window._last_run_scenario.name))
-    assert (chip.state, chip.text()) == ("done", "Run 1: done in 1 min 05 s")
+    assert (chip.state, chip.text()) == ("done", "Run 1: done in 1 min 5 s")
     assert "Run 1 at " in window.top_bar.detail_label.text()
-    assert ", done, 1 min 05 s" in window.top_bar.detail_label.text()
+    assert ", done, 1 min 5 s" in window.top_bar.detail_label.text()
 
 
 def test_the_chip_shows_a_live_run_percentage(window):
