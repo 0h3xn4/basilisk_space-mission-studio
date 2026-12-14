@@ -56,7 +56,7 @@
     36
    ],
    [
-    "spacemissionstudio/cli.py::cmd_plan",
+    "spacemissionstudio/commands/planning.py::cmd_plan",
     35
    ],
    [
@@ -80,7 +80,7 @@
     26
    ],
    [
-    "spacemissionstudio/cli.py::cmd_thermal",
+    "spacemissionstudio/commands/design.py::cmd_thermal",
     25
    ],
    [
@@ -164,7 +164,7 @@
     18
    ],
    [
-    "spacemissionstudio/cli.py::cmd_monte_carlo",
+    "spacemissionstudio/commands/monte_carlo.py::cmd_monte_carlo",
     18
    ],
    [
@@ -200,11 +200,11 @@
     18
    ],
    [
-    "spacemissionstudio/cli.py::cmd_check_design",
+    "spacemissionstudio/commands/design.py::cmd_check_design",
     17
    ],
    [
-    "spacemissionstudio/cli.py::cmd_model",
+    "spacemissionstudio/commands/design.py::cmd_model",
     17
    ],
    [
@@ -236,7 +236,7 @@
     17
    ],
    [
-    "spacemissionstudio/cli.py::cmd_model_analyses",
+    "spacemissionstudio/commands/design.py::cmd_model_analyses",
     16
    ],
    [
@@ -248,7 +248,7 @@
     16
    ],
    [
-    "spacemissionstudio/gui/main_window.py::MainWindow._save_to",
+    "spacemissionstudio/gui/main_window_document.py::DocumentMixin._save_to",
     16
    ],
    [

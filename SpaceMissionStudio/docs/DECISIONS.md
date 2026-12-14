@@ -12176,7 +12176,9 @@ hashed, run with the golden test's span and home).
   each other by design (the audit's "inject the plan executor" named an
   import that is no longer there); seven small cycles of two to four
   modules, each through a local import of a sibling. **Why:** pure moves first,
-  as the audit asks; the test keeps it from growing back.
+  as the audit asks; the test keeps it from growing back. The C-7 and mypy baselines
+  follow the moved code: the same functions and the same 442 errors,
+  under their new modules' names.
 - **SR-8. `schema/scenario.py` and `cli.py` split along their sections**
   (CQ-08). Out of `schema/scenario.py` (4,901 lines, now about 3,540),
   each re-exported from it so every import stays valid:
