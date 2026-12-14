@@ -51,6 +51,7 @@ import numpy as np
 
 from .. import constants
 from ..config import registry
+from ..durations import duration_text
 from ..schema.command import runs_sequence
 from ..schema.epochs import parse_epoch_utc
 from ..schema.scenario import usable_thread_count
@@ -237,12 +238,9 @@ def predict_passes(scenario, horizon_s: float | None = None) -> list[GroundPass]
 
 
 def format_elapsed(seconds: float) -> str:
-    """Short elapsed-time label: "10 min", "8.2 h", "3.5 d"."""
-    if seconds < 120 * 60:
-        return f"{seconds / 60:.0f} min"
-    if seconds < 48 * 3600:
-        return f"{seconds / 3600:.1f} h"
-    return f"{seconds / 86400:.1f} d"
+    """Elapsed-time label: "10 min", "8 h 12 min", "3 d 12 h"
+    (durations.duration_text)."""
+    return duration_text(seconds)
 
 
 @dataclass(frozen=True)
@@ -283,7 +281,7 @@ def sequence_span(scenario) -> SequenceSpan | None:
 
 
 def sequence_length_text(span: SequenceSpan) -> str:
-    """"1.5 h", "58 min + 2 event or condition stops", or "2 event or
+    """"1 h 30 min", "58 min + 2 event or condition stops", or "2 event or
     condition stops"."""
     stops = f"{span.open_steps} event or condition stop{'s' if span.open_steps != 1 else ''}"
     if span.open_steps == 0:
@@ -895,8 +893,7 @@ def _pass_warnings(scenario) -> list[str]:
                                     "passes.none_in_run", actual=f"first pass at {mine[0].start_s:g} s",
                                     limit=f"the run, {run_s:g} s"))
         else:
-            after = format_elapsed(lookahead_s) if lookahead_s % 86400.0 else (
-                f"{lookahead_s / 86400.0:g} day{'s' if lookahead_s != 86400.0 else ''}")
+            after = format_elapsed(lookahead_s)
             warnings.append(Finding(f"{gs.name}: no pass in this run or the {after} after it -- check the orbit "
                                     "and the station's minimum elevation", "passes.none_in_lookahead",
                                     limit=f"the run and {lookahead_s:g} s after it"))
@@ -973,7 +970,7 @@ def _navigation_restart_warnings(scenario) -> list[str]:
             continue
         ratio = max(bound / step for step, bound in (nav.channel(p) for p in _NAV_PREFIXES) if step > 0.0)
         build_up_s = _NAV_BUILD_UP_STEPS * ratio ** 2 * step_s  # [s]
-        took = f"{build_up_s:.0f} s" if build_up_s < 120.0 else format_elapsed(build_up_s)
+        took = format_elapsed(build_up_s)
         warnings.append(Finding(f"{sc.name}: navigation errors restart at zero at each of the {restarts} segment "
                                 f"starts, then take about {took} to build up again", "navigation.restart",
                                 actual=f"{restarts} restarts"))

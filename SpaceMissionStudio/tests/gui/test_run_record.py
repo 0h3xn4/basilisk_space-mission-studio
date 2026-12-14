@@ -223,7 +223,7 @@ def test_a_runs_provenance_opens_in_a_popover_and_rows_copy(window, qtbot):
     view.copy()
     lines = QApplication.clipboard().text().splitlines()
     assert lines[0] == "\t".join(HISTORY_COLUMNS)
-    assert lines[1].split("\t")[:6] == ["Done", "Run 4", "sat", "Single", "2026-10-22T10:00:00Z", "12.5 s"]
+    assert lines[1].split("\t")[:6] == ["Done", "Run 4", "sat", "Single", "2026-10-22T10:00:00Z", "13 s"]
 
 
 # -- the Log -----------------------------------------------------------------------------------------

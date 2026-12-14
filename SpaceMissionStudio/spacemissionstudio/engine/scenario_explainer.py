@@ -60,6 +60,7 @@ from datetime import timedelta, UTC
 
 from .. import constants
 from ..config import registry
+from ..durations import duration_text
 from ..schema.epochs import parse_epoch_utc
 from ..schema.scenario import preset_records
 from . import earth_orientation, landmarks, opnav, small_bodies
@@ -718,13 +719,9 @@ def _monte_carlo_section(scenario) -> ExplanationSection | None:
 
 
 def _duration_label(days: float) -> str:
-    """"2.25 h" rather than "0.09375 d" for short runs; minutes under an
-    hour, days from 2 d up."""
-    if days < 1.0 / 24.0:
-        return f"{round(days * 1440.0, 1):g} min"
-    if days < 2.0:
-        return f"{round(days * 24.0, 2):g} h"
-    return f"{round(days, 2):g} d"
+    """"2 h 15 min" rather than "0.09375 d" for short runs
+    (durations.duration_text)."""
+    return duration_text(days * 86400.0)
 
 
 def _run_length(scenario) -> str:

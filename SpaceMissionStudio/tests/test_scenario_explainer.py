@@ -298,7 +298,7 @@ def test_badges_use_plain_names_and_reserve_status_colours():
     assert "Sun pointing" in labels
     stations = next(s for s in explain(_template_scenario("19")).sections if s.title == "Ground stations")
     assert [b.label for b in stations.badges] == ["berlin-gs"]
-    assert stations.notes == ["berlin-gs: 2 passes, first at 10 min for 8 min (peak 60 deg)"]
+    assert stations.notes == ["berlin-gs: 2 passes, first at 10 min 30 s for 7 min 30 s (peak 60 deg)"]
 
 
 def test_sso_inclination_without_oblateness_is_not_called_sun_synchronous():
@@ -321,7 +321,7 @@ def test_checks_section_comes_first_and_flags_a_late_first_pass():
     scenario.sim_settings.duration_days = 0.5
     sections = explain(scenario).sections
     assert sections[0].title == "Check before running"
-    assert sections[0].notes == ["berlin-gs: the first pass only comes at 8.2 h of a 12.0 h run"]
+    assert sections[0].notes == ["berlin-gs: the first pass only comes at 8 h 11 min of a 12 h run"]
     assert all(s.title != "Check before running" for s in explain(_template_scenario("19")).sections)
 
 
@@ -329,9 +329,9 @@ def test_duration_tile_uses_a_readable_unit():
     """Template 19's 2 h 15 min run showed as "0.09375 d"."""
     from spacemissionstudio.engine.scenario_explainer import _duration_label
 
-    assert [_duration_label(d) for d in (0.01, 0.09375, 0.5, 14.0)] == ["14.4 min", "2.25 h", "12 h", "14 d"]
+    assert [_duration_label(d) for d in (0.01, 0.09375, 0.5, 14.0)] == ["14 min 24 s", "2 h 15 min", "12 h", "14 d"]
     tile = next(t for t in explain(_template_scenario("19")).stat_tiles if t.label == "Duration")
-    assert tile.value == "2.25 h"
+    assert tile.value == "2 h 15 min"
 
 
 def test_the_altitude_is_above_the_scenarios_own_central_body():

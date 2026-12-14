@@ -356,11 +356,11 @@ def test_the_duration_says_when_the_mission_sequence_decides(widget):
     widget.from_scenario(load_scenario(next(_TEMPLATES_DIR.glob("23_*.json"))))
     note = widget._environment_form.duration_note
     assert not note.isHidden()
-    assert note.text().startswith("The Mission Sequence decides how long the run is: 58 min + 2 event or condition "
+    assert note.text().startswith("The Mission Sequence decides how long the run is: 57 min 36 s + 2 event or condition "
                                   "stops. The Duration must still cover it")
     widget.mission_sequence_editor.from_command_list([Command(kind="propagate", params={"duration_days": 0.5})])
     widget.mission_sequence_editor.changed.emit()
-    assert "is: 12.0 h." in note.text()
+    assert "is: 12 h." in note.text()
     widget.from_scenario(load_scenario(next(_TEMPLATES_DIR.glob("19_*.json"))))
     assert widget._environment_form.duration_note.isHidden()
 

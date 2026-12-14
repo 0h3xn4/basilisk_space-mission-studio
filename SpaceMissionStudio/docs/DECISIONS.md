@@ -12266,3 +12266,23 @@ hashed, run with the golden test's span and home).
   test move the same way. The run-worker handlers (`_on_run_finished`
   and the like) are most of the rest: a test calls them with a result it
   built, where emitting the worker's signal needs a worker.
+- **SR-10. One format for every length of time shown** (CQ-12, the part
+  SR-4 left open; format chosen by Burki on 2026-12-14). The new
+  `durations.duration_text` shows the largest unit and the next one
+  down: "45 s", "2 min 5 s", "1 h 30 min", "3 d 4 h". A zero second
+  part is left out ("2 h", "1 d"). Under 10 s the seconds keep tenths
+  ("4.2 s"). The value is rounded to the smaller unit, halves up, so
+  59.6 s reads "1 min" and never "60 s". Seven formatters now call it:
+  the run's length in the top bar and messages, Run › History, the event
+  timeline and Gantt bars, the mission sequence's step sentences,
+  Mission output's report times, the explainer's Duration tile, and
+  `scenario_checks.format_elapsed` (passes, late first pass,
+  navigation build-up, sequence length). **Not changed:** time
+  coordinates that need their decimals (the time cursor's "T+1.234 h",
+  "At t = ..." in How was this computed?, Thermal's time label),
+  diagnostic messages that name a limit in days, the CLI's report
+  lines, Plan's contact-minutes column (a number under a unit header)
+  and the SIL timing in µs and ms. **Golden outputs:** 32 files change,
+  only the explainer's Duration tile and pass notes; no number moved
+  (`scripts/update_golden_outputs.py` listed every difference before
+  writing).

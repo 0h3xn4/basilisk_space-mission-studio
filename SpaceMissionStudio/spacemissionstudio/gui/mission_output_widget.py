@@ -42,6 +42,7 @@ from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QLineEdit, QPush
 
 from . import export_log
 from .. import output_provenance
+from ..durations import duration_text
 from ..engine.results import CommandSummary, ResultSet, TimeSeries
 from ..plot_categories import categorize, legacy_display
 from . import feedback
@@ -54,14 +55,8 @@ _MISSING = "–"
 
 
 def _format_time(t_s: float) -> str:
-    """Mission time in the largest unit that keeps it readable."""
-    if abs(t_s) < 120.0:  # [s]
-        return f"{t_s:.3g} s"
-    if abs(t_s) < 2 * 3600.0:  # [s]
-        return f"{t_s / 60.0:.3g} min"
-    if abs(t_s) < 2 * 86400.0:  # [s]
-        return f"{t_s / 3600.0:.3g} h"
-    return f"{t_s / 86400.0:.3g} d"
+    """Mission time as every page shows a length (durations.duration_text)."""
+    return duration_text(t_s)
 
 
 def _format_value(value: float) -> str:

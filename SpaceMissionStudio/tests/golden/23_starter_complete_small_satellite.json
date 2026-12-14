@@ -75,7 +75,7 @@
       }
      ],
      "notes": [
-      "berlin-gs: 2 passes in the Duration, first at 10 min for 8 min (peak 60 deg)"
+      "berlin-gs: 2 passes in the Duration, first at 10 min 30 s for 7 min 30 s (peak 60 deg)"
      ],
      "title": "Ground stations"
     }
@@ -88,7 +88,7 @@
     },
     {
      "label": "Duration",
-     "value": "58 min + 2 event or condition stops (sequence)"
+     "value": "57 min 36 s + 2 event or condition stops (sequence)"
     },
     {
      "label": "Gravity",
@@ -101,7 +101,7 @@
    ]
   },
   "passes": [
-   "berlin-gs: 2 passes in the Duration, first at 10 min for 8 min (peak 60 deg)"
+   "berlin-gs: 2 passes in the Duration, first at 10 min 30 s for 7 min 30 s (peak 60 deg)"
   ],
   "plausibility": [
    "Earth orientation: no IERS files installed -- the Earth-fixed frame is IAU_EARTH (about 160 m/day of error at 400 km); Settings > Reference data downloads them"

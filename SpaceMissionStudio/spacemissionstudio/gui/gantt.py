@@ -41,7 +41,8 @@ from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QToolTip
 
 from ..schema.operations import ACTIVITY_KINDS
-from .event_timeline_widget import _AXIS_HEIGHT, GanttView, _duration_text
+from ..durations import duration_text
+from .event_timeline_widget import _AXIS_HEIGHT, GanttView
 from .theme import PALETTE, SERIES_COLORS
 
 _BAR_ROW_PX = 22  # [px] a row of bars
@@ -358,7 +359,7 @@ class PlanGantt(GanttView):
         if bar is None:
             QToolTip.hideText()
             return
-        text = f"{bar.text}\n{_duration_text(bar.end_s - bar.start_s)}" + ("\nlocked" if bar.locked else "")
+        text = f"{bar.text}\n{duration_text(bar.end_s - bar.start_s)}" + ("\nlocked" if bar.locked else "")
         if bar.activity and bar.high > bar.low:
             text += "\ndrag to move it within its window"
         QToolTip.showText(event.globalPosition().toPoint(), text, self)

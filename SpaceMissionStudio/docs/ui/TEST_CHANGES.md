@@ -3793,3 +3793,21 @@ goes up.
 | `gui/test_monte_carlo_editor.py` (6 tests) | `widget._on_add()`, `widget._on_remove()`, `widget.requirement_list._on_add()` | the same widgets' `add_button.click()`, `remove_button.click()` | as above |
 | `gui/test_spacecraft_editor.py` (3 list tests) | `lw._on_add()`, `lw._on_remove()` | `lw.add_button.click()`, `lw.remove_button.click()` | as above |
 | `gui/test_ground_station_editor.py` (2 tests) | `lw._on_add()`, `lw._on_remove()` | `lw.add_button.click()`, `lw.remove_button.click()` | as above |
+
+### One duration format (audit 2026-12 CQ-12, fix thread F13, 2026-12-14)
+
+Burki chose one format for every length of time shown: the largest unit and the next one down ("1 h 30 min", DECISIONS SR-10). These tests check the same thing as before; only the text they expect follows the new format.
+
+| Test | Before | After |
+|---|---|---|
+| `test_scenario_explainer.py::test_duration_tile_uses_a_readable_unit` | "14.4 min", "2.25 h" | "14 min 24 s", "2 h 15 min" |
+| `test_scenario_explainer.py`, `test_scenario_checks.py` (pass lines) | "first at 10 min for 8 min", "at 8.2 h of a 12.0 h run" | "first at 10 min 30 s for 7 min 30 s", "at 8 h 11 min of a 12 h run" |
+| `test_scenario_checks.py::test_a_mission_sequence_sets_the_run_length_overview_reports` | "58 min + 2 event or condition stops", "2.25 h" | "57 min 36 s + 2 event or condition stops", "2 h 15 min" |
+| `test_scenario_checks.py::test_a_late_first_pass_and_no_pass_at_all_are_both_flagged` | "the first comes at 8.2 h", "the 2 days after it" | "the first comes at 8 h 11 min", "the 2 d after it" |
+| `test_findings.py` (2 tests), `gui/test_findings_views.py` (1 test) | "the first pass only comes at 8.2 h of a 12.0 h run" | "the first pass only comes at 8 h 11 min of a 12 h run" |
+| `test_navigation_error.py::test_a_segmented_run_warns_that_navigation_errors_restart` | "about 3 min" | "about 2 min 44 s" |
+| `gui/test_mission_sequence_editor.py` (2 tests), `gui/test_mission_sequence_list.py` (3 cases) | "Propagate for 1 day", "1.5 days", "2.5 days" | "Propagate for 1 d", "1 d 12 h", "2 d 12 h" |
+| `gui/test_mission_output_widget.py` (2 tests) | "checkpoint 100 s", "Before burn 2.4 h", "After burn 14.4 h" | "checkpoint 1 min 40 s", "Before burn 2 h 24 min", "After burn 14 h 24 min" |
+| `gui/test_run_record.py::test_a_runs_provenance_opens_in_a_popover_and_rows_copy` | "12.5 s" | "13 s" |
+| `gui/test_app_shell.py::test_the_chip_follows_a_finished_run` | "done in 1 min 05 s" | "done in 1 min 5 s" |
+| `gui/test_scenario_editor.py::test_the_duration_says_when_the_mission_sequence_decides` | "58 min + 2 event ...", "is: 12.0 h." | "57 min 36 s + 2 event ...", "is: 12 h." |
