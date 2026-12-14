@@ -307,12 +307,6 @@ _CURSOR_MESSAGE = plot_page.CLICK_MESSAGE
 _CURSOR_SHAPE = plot_page.CURSOR_SHAPE
 
 
-def _clicked_x(title: str) -> str | None:
-    """The x value a plot click put in the page title, or None."""
-    message = plot_page.parse_message(title)
-    return message[2] if message is not None and message[0] == "click" else None
-
-
 def _display_indices(values: np.ndarray, max_points: int = _MAX_PLOT_POINTS_PER_LINE) -> np.ndarray:
     """Indices of ``values`` to draw: all of them when there are few
     enough, otherwise the first, last, and the minimum and maximum of each

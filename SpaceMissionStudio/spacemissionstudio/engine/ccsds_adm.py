@@ -241,27 +241,3 @@ def read(text: str) -> AemMessage:
         raise AdmError("the message ends inside a segment, or has none")
     return AemMessage(header, segments, comments)
 
-
-def aem_from_result(result, epoch_utc: str, spacecraft: Sequence[str], stride: int = 1, **kwargs) -> dict[str, str]:
-    """One AEM per spacecraft from a run's ``attitude_sigma_BN`` (MRP), UTC
-    epochs from the run's TDB time."""
-    from ..analyses.run_geometry import mrp_to_dcm
-    from . import time_system as ts
-
-    messages = {}
-    for name in spacecraft:
-        series = result.series.get(f"{name}.attitude_sigma_BN")
-        if series is None or not len(series.time_s):
-            raise AdmError(f"{name}: the run recorded no attitude, so there is no AEM to write")
-        index = np.arange(0, len(series.time_s), max(1, int(stride)))
-        epochs = ts.elapsed_to_utc(epoch_utc, series.time_s[index])
-        segment = {"object_name": name, "object_id": "UNKNOWN", "center_name": "EARTH", "epochs": list(epochs),
-                   "dcm_bn": mrp_to_dcm(np.asarray(series.data)[index]), "interpolation": "LINEAR",
-                   "interpolation_degree": 1, "comments": ["Produced by a SpaceMissionStudio (Basilisk) simulation; "
-                                                           "EME2000 is SPICE J2000"]}
-        header = dict(kwargs)
-        provenance = getattr(result, "provenance", None)
-        if provenance is not None and "comments" not in header:
-            header["comments"] = provenance.summary_lines()
-        messages[name] = write_aem([segment], **header)
-    return messages
