@@ -12286,3 +12286,27 @@ hashed, run with the golden test's span and home).
   only the explainer's Duration tile and pass notes; no number moved
   (`scripts/update_golden_outputs.py` listed every difference before
   writing).
+
+## Density stamped with its state's time (audit 2026-12 SIM-06 remainder, release check, 2026-12-15)
+
+- **SIM6-1. The atmosphere density series is
+  stamped one step earlier**, as the eclipse and panel series are
+  (`service._state_times`). Burki chose "fix density now, then release"
+  on 2026-12-15. **Why:** the atmosphere (priority 390, the geodetic
+  proxy 395, the density scale 385) runs before the spacecraft (10), so
+  at tick t it reads the state of t − step. Reproduced on template 28 on
+  an eccentric orbit: at a 30 s step the density stamped t was 9.6 % off
+  the density at t, and 0.35 % off the density at t − 30 s. The drag
+  force is unchanged: it uses the density of the start of the step, as
+  before.
+- **The other three series of DA-4 stay as they are, because they do not
+  lag.** The magnetic field, the magnetometers and the coarse sun sensors
+  run after the spacecraft (priority −1), so they read the state of
+  their own tick (the order that `spacemissionstudio pipeline` prints for
+  templates 14, 22 and 47). The power sinks have no series of their own:
+  their power reaches `battery_net_power`, which is restamped already,
+  and a sink's value comes from modules that ran at the previous tick.
+  **Not changed:** the coarse sun sensors and the thermal sensor read the
+  eclipse factor of the previous tick, so their output differs only in
+  the one step of a shadow entry or exit; a fix would reorder modules
+  and change control results.
