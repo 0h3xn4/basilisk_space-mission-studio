@@ -1,0 +1,52 @@
+2026-12-15T12:31:17+0000 INFO     spacemissionstudio.logging_setup: Logging to /tmp/th-logs-mexe7qkx/spacemissionstudio_20261215T123117Z_1415.log
+QRhiGles2: Failed to create temporary context
+QRhiGles2: Failed to create context
+Failed to create RHI for backend: OpenGL
+This plugin does not support createPlatformVulkanInstance
+QVulkanInstance: Failed to initialize Vulkan
+GBM is not supported with the current configuration and Vulkan is not available. Fallback to software rendering.
+[1415:1426:1215/123117.861118:ERROR:../../../qtwebengine/src/3rdparty/chromium/dbus/bus.cc:408] Failed to connect to the bus: Failed to connect to socket /run/dbus/system_bus_socket: No such file or directory
+GPUInfo not initialized on GpuInfoUpdate
+menus: ['&File', '&Edit', '&View', '&Go', '&Run', '&Tools', '&Help']
+thermal in submenu &View > Own &Windows ['Open in Own Window', '', 'Open 3D View in Own Window', 'Open Thermal in Own Window', 'Open Budgets in Own Window', 'Open Map in Own Window']
+thermal in menu &Run ['&Run', '&Cancel Run', '', 'Run &Mode', 'Live plot: on', '', '&End of Life', '&Budget', '&Design Checks', '&Thermal', '&Plan', '', 'Open Monte Carlo &Results...', 'Run This Case']
+2026-12-15T12:31:27+0000 INFO     spacemissionstudio.run: Run 1 started: 33 - Microsatellite: thermal model (Single)
+2026-12-15T12:31:28+0000 INFO     spacemissionstudio.engine.service: Built '33 - Microsatellite: thermal model': 28 modules in 1 task(s), 1 spacecraft, 5 flight software module(s), 65 connection(s), 10 input(s) without a source module; tasks: dynTask 1 Hz (28); modules: shared 9, microsat-1 19
+no convergence in 30 svdcmp iterations
+no convergence in 30 svdcmp iterations
+no convergence in 30 svdcmp iterations
+no convergence in 30 svdcmp iterations
+2026-12-15T12:31:37+0000 INFO     spacemissionstudio.run: Run 1 done in 9.9 s: 33 - Microsatellite: thermal model, 31 series
+2026-12-15T12:31:37+0000 INFO     spacemissionstudio.run: Run 1: space weather uses MSFC's prediction (dec2026f10-prd.txt), 50th percentile F10.7 and Ap
+2026-12-15T12:31:37+0000 WARNING  spacemissionstudio.run: Run 1: the magnetic field model (WMM, epoch 2025.0) is valid from 2025.0 to 2030.0; outside those years magnetometer readings and torque-rod control use an extrapolated field
+2026-12-15T12:31:37+0000 INFO     spacemissionstudio.run: Run 1: Earth orientation: ITRF93, predicted (low accuracy) for the whole run
+2026-12-15T12:31:38+0000 INFO     spacemissionstudio.run: Run 1 saved to /tmp/th-runs-1wbs3pyk/run-0001-20261215T123137
+baseline: {'bus': 12.61, 'array +y': 84.47, 'array -y': 84.47, 'radiator': 11.94, 'battery': 22.47, 'avionics': 15.12}
+sweep s: 2
+shot 20_study_sweep
+sensitivity s: 11
+shot 21_study_sensitivity
+radiator absorptance set to 0.9 on row 5
+solve enabled while stale: True | tooltip: Solve the spacecraft's thermal cases on the last run
+stale solve: {'bus': 12.61, 'array +y': 84.47, 'array -y': 84.47, 'radiator': 11.94, 'battery': 22.47, 'avionics': 15.12} same as baseline: True
+shot 22_stale_solve
+2026-12-15T12:32:51+0000 INFO     spacemissionstudio.run: Run 2 started: 33 - Microsatellite: thermal model (Single)
+2026-12-15T12:32:51+0000 INFO     spacemissionstudio.engine.service: Built '33 - Microsatellite: thermal model': 28 modules in 1 task(s), 1 spacecraft, 5 flight software module(s), 66 connection(s), 10 input(s) without a source module; tasks: dynTask 1 Hz (28); modules: shared 9, microsat-1 19
+no convergence in 30 svdcmp iterations
+no convergence in 30 svdcmp iterations
+no convergence in 30 svdcmp iterations
+no convergence in 30 svdcmp iterations
+2026-12-15T12:33:00+0000 INFO     spacemissionstudio.run: Run 2 done in 8.5 s: 33 - Microsatellite: thermal model, 31 series
+2026-12-15T12:33:00+0000 INFO     spacemissionstudio.run: Run 2: space weather uses MSFC's prediction (dec2026f10-prd.txt), 50th percentile F10.7 and Ap
+2026-12-15T12:33:00+0000 WARNING  spacemissionstudio.run: Run 2: the magnetic field model (WMM, epoch 2025.0) is valid from 2025.0 to 2030.0; outside those years magnetometer readings and torque-rod control use an extrapolated field
+2026-12-15T12:33:00+0000 INFO     spacemissionstudio.run: Run 2: Earth orientation: ITRF93, predicted (low accuracy) for the whole run
+2026-12-15T12:33:01+0000 INFO     spacemissionstudio.run: Run 2 saved to /tmp/th-runs-1wbs3pyk/run-0002-20261215T123300
+after re-run: {'bus': 21.28, 'array +y': 84.47, 'array -y': 84.47, 'radiator': 25.46, 'battery': 31.08, 'avionics': 25.25} same as baseline: False
+shot 23_after_rerun_solve
+shot 24_no_model_3d_tab
+generate without model: Generate needs a 3D model: build or open one first.
+shot 25_no_model_generate
+shot 26_thermal_page_no_model
+shot 27_template20_sensors
+template 20 thermal model: False
+DONE

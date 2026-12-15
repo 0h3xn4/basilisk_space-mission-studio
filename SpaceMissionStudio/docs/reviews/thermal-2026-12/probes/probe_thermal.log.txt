@@ -1,0 +1,68 @@
+2026-12-15T12:19:21+0000 INFO     spacemissionstudio.logging_setup: Logging to /tmp/th-logs-fe48lfqx/spacemissionstudio_20261215T121921Z_1283.log
+QRhiGles2: Failed to create temporary context
+QRhiGles2: Failed to create context
+Failed to create RHI for backend: OpenGL
+This plugin does not support createPlatformVulkanInstance
+QVulkanInstance: Failed to initialize Vulkan
+GBM is not supported with the current configuration and Vulkan is not available. Fallback to software rendering.
+[1283:1294:1215/121923.040804:ERROR:../../../qtwebengine/src/3rdparty/chromium/dbus/bus.cc:408] Failed to connect to the bus: Failed to connect to socket /run/dbus/system_bus_socket: No such file or directory
+GPUInfo not initialized on GpuInfoUpdate
+shot 01_opened
+shot 02_palette_thermal
+palette rows: ['Analyses › Thermal', 'Go to › Run › Thermal', 'Export › Thermal analysis', 'Own Windows › Open Thermal in Own Window', 'Open template › 28 octagonal bus 3d model (Spacecraft model, thermal and budgets)', 'Open template › 43 3d model cylinders spheres and mesh (Spacecraft model, thermal and budgets)', 'Open template › 32 smallsat design checks (Spacecraft model, thermal and budgets)', 'Open template › 38 budgets equipment power mass propellant (Spacecraft model, thermal and budgets)', 'Open template › 27 flexible solar arrays (Spacecraft model, thermal and budgets)', 'Open template › 20 thermal simulation (Spacecraft model, thermal and budgets)', 'Open template › 33 microsat thermal (Spacecraft model, thermal and budgets)', 'Open template › 34 microsat flexible thermal (Spacecraft model, thermal and budgets)']
+tree: ['Overview', 'General', 'Environment', 'Spacecraft', 'Spacecraft > microsat-1', 'Spacecraft > microsat-1 > Orbit / mass', 'Spacecraft > microsat-1 > Sensors / actuators', 'Spacecraft > microsat-1 > Attitude control', 'Spacecraft > microsat-1 > Power / propulsion / link budget', 'Spacecraft > microsat-1 > 3D model', 'Spacecraft > microsat-1 > Budget (AD10)', 'Ground stations', 'Mission sequence', 'Monte Carlo', 'Assumptions']
+shot 04_spacecraft_page
+shot 05_model_tab_top
+model tab content height: 931 viewport: 742 thermal group y: 295
+shot 06_thermal_group_scrolled
+shot 07_editor_tab_0_Nodes
+shot 07_editor_tab_1_Faces
+shot 07_editor_tab_2_Couplings
+shot 07_editor_tab_3_Heat_loads
+shot 07_editor_tab_4_Cases
+shot 07_editor_tab_5_Solver
+table nodes rows 6
+table faces rows 6
+table conductors rows 3
+table heat_pipes rows 1
+table radiative_links rows 0
+table dissipations rows 2
+table heaters rows 2
+table cases rows 4
+shot 08_run_thermal_before_run
+2026-12-15T12:19:46+0000 INFO     spacemissionstudio.run: Run 1 started: 33 - Microsatellite: thermal model (Single)
+2026-12-15T12:19:47+0000 INFO     matplotlib.font_manager: Failed to extract font properties from /usr/share/fonts/truetype/noto/NotoColorEmoji.ttf: Can not load face (unknown file format; error code 0x2)
+2026-12-15T12:19:47+0000 INFO     matplotlib.font_manager: generated new fontManager
+2026-12-15T12:19:49+0000 INFO     spacemissionstudio.engine.service: Built '33 - Microsatellite: thermal model': 28 modules in 1 task(s), 1 spacecraft, 5 flight software module(s), 65 connection(s), 10 input(s) without a source module; tasks: dynTask 1 Hz (28); modules: shared 9, microsat-1 19
+no convergence in 30 svdcmp iterations
+no convergence in 30 svdcmp iterations
+no convergence in 30 svdcmp iterations
+no convergence in 30 svdcmp iterations
+2026-12-15T12:19:57+0000 INFO     spacemissionstudio.run: Run 1 done in 12 s: 33 - Microsatellite: thermal model, 31 series
+2026-12-15T12:19:57+0000 INFO     spacemissionstudio.run: Run 1: space weather uses MSFC's prediction (dec2026f10-prd.txt), 50th percentile F10.7 and Ap
+2026-12-15T12:19:57+0000 WARNING  spacemissionstudio.run: Run 1: the magnetic field model (WMM, epoch 2025.0) is valid from 2025.0 to 2030.0; outside those years magnetometer readings and torque-rod control use an extrapolated field
+2026-12-15T12:19:57+0000 INFO     spacemissionstudio.run: Run 1: Earth orientation: ITRF93, predicted (low accuracy) for the whole run
+2026-12-15T12:19:58+0000 INFO     spacemissionstudio.run: Run 1 saved to /tmp/th-runs-svzrxkre/run-0001-20261215T121957
+run took 16 s; view: ResultsWidget
+shot 09_after_run
+shot 10_thermal_ready
+solve took 19 s; status: Solved 4 cases.
+shot 11_result_tab_0_Temperatures
+shot 11_result_tab_1_Heat_flows
+shot 11_result_tab_2_Summary
+shot 11_result_tab_3_Heaters_and_radiators
+js: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently
+shot 11_result_tab_4_3D_model
+shot 11_result_tab_5_Studies
+shot 11_result_tab_6_Notes
+cases: ['nominal', 'hot', 'cold', 'cold safe mode']
+first case summary: {'bus': 12.61, 'array +y': 84.47, 'array -y': 84.47, 'radiator': 11.94, 'battery': 22.47, 'avionics': 15.12}
+face columns: None
+absorptance before: ['', '', '', '', '']
+shot 12_after_edit_editor
+shot 13_thermal_after_model_edit
+stale banner visible: True
+after edit, resolve without run: {'bus': 12.61, 'array +y': 84.47, 'array -y': 84.47, 'radiator': 11.94, 'battery': 22.47, 'avionics': 15.12}
+same result: True
+shot 14_resolved_after_edit
+DONE
