@@ -90,7 +90,9 @@ the full trajectory, add `--oem` to a run:
 spacemissionstudio run scenario.json --out-dir out --oem
 ```
 
-`--oem-stride N` keeps every Nth state.
+`--oem-stride N` keeps every Nth state. The OEM starts a new segment at
+each impulsive burn of a Mission Sequence, so no interpolation runs
+across the jump of the velocity.
 
 ### For GMAT
 

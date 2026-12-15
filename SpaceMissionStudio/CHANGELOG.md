@@ -16,6 +16,16 @@ VC-01 to VC-14): the window and every dialog fit the screen at UI scale
 
 ### Added
 
+- **For developers: a prepared release can no longer be left
+  untagged without notice** (2.25.0 was merged on 2026-12-11 and never
+  tagged). The workflow "SpaceMissionStudio release guard" checks that
+  each dated CHANGELOG section has its tag and a published release. It
+  runs every day and after each push, tag and release. Until then one
+  issue names the release for the owner; from the next day the run fails
+  and the issue gets a daily reminder. A release that will never be
+  tagged is listed with its reason in `packaging/withdrawn_releases.txt`.
+  The guard never tags or publishes, and the app is unchanged.
+
 - **A Dim theme** (VC-07). View › Theme › Dim and Settings › Appearance
   offer a calm low-light theme beside Light and Dark: grey surfaces
   (#212429) and body text at about 11:1 instead of 16:1, with its own
@@ -26,6 +36,13 @@ VC-01 to VC-14): the window and every dialog fit the screen at UI scale
   1920 x 1080.
 
 ### Changed
+
+- **The documentation matches 2.26.0.** The guides and the manual give
+  the exit codes 5 and 6, schema version 10, the comment lines of the
+  exported CSV files, the OEM segments at burns, the data that the
+  packages leave out, Settings › Firmware and Help › PDF Documents. The
+  console and Python examples were run again, and the manual's
+  screenshots show the current window. No behaviour changes.
 
 - **An error you are still typing shows at the field only** (VC-06,
   rule G8). The banner and the problem counts follow when you leave the
@@ -68,6 +85,7 @@ VC-01 to VC-14): the window and every dialog fit the screen at UI scale
   the run state; the run phase in the status bar has room for a mission
   sequence step; Home's template filters go under the title in a narrow
   column (VC-12).
+
 
 ## 2.26.0 (2026-12-15)
 

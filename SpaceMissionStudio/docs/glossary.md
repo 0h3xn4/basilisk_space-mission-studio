@@ -170,7 +170,9 @@ to 0.05. See [MLI](#m).
 
 **EME2000:** an inertial reference frame (axes fixed relative to distant
 stars) set by Earth's equator and equinox on 1 January 2000.
-SpaceMissionStudio writes CCSDS files in this frame.
+SpaceMissionStudio writes CCSDS files and the series CSV files in this
+frame, and names the inertial frame EME2000 everywhere. The elements of
+an orbit around Mars, the Moon or Eros are in this frame too.
 
 **E/i vectors:** the eccentricity and inclination parts of the
 [relative orbital elements](#r) of a formation. The eccentricity vector
@@ -183,13 +185,16 @@ with a perfect black body, from 0 to 1. It also sets how much of the
 infrared of the planet the surface absorbs.
 
 **Epoch:** the date and time at which a simulation starts, in [UTC](#u),
-for example `2030-01-01T00:00:00`. The positions of the Sun and the
-Moon, the density of the atmosphere and the position of the ground all
-depend on it.
+for example `2030-01-01T00:00:00`. A time with an offset
+(`2030-01-01T08:30:00+02:00`) changes to the same time in UTC when you
+leave the field. The positions of the Sun and the Moon, the density of
+the atmosphere and the position of the ground all depend on it.
 
 **Events:** things that occur at a time during a run: passes over ground
 stations, eclipses, burns and changes of the attitude mode. The
-**Timeline** area lists and shows them.
+**Timeline** area lists and shows them. An event starts and ends midway
+between two recorded samples, so each edge is within half a record
+interval.
 
 **Exclusion angle:** the smallest angle between the boresight of a star
 tracker or a camera and a bright body before the sensor is blinded. The
@@ -466,6 +471,15 @@ it sees mostly the night side.
 of or behind another spacecraft (the chief) on the same orbit. Phasing
 keeping holds that distance, as station keeping holds an altitude.
 
+**Pin (a run):** **Run › History › Pin** keeps a saved run. The app keeps
+the newest 20 runs and deletes the oldest to make room, but never a
+pinned run.
+
+**Pipeline:** the Basilisk modules that the app builds from a scenario,
+in the order that they run. It also gives their task, rate and priority,
+and the messages between them. **Run › Pipeline** shows it, and
+`spacemissionstudio pipeline` prints it.
+
 **Plugin:** a Python package with an entry point in the group
 `spacemissionstudio.models`. It adds its own [parameters](#p), pre-run
 rules and models, without a change to the tool. A run records the
@@ -523,7 +537,9 @@ It uses no propellant.
 
 **Reference data:** the data files that runs need: [SPICE kernels](#s),
 the gravity field, the magnetic field model, the Earth orientation files
-and the space weather. The **Reference data** window lists them.
+and the space weather. The **Reference data** window lists them. The
+installers do not carry the files whose licence does not clearly permit
+redistribution: the app asks to download them on the first start.
 
 **Relative orbital elements (ROE):** six numbers that describe the orbit
 of one spacecraft relative to another (D'Amico's quasi-nonsingular set).
@@ -541,6 +557,11 @@ Make it with `run --bundle`, or with **Results › Plots › Export all... ›
 Reproduction bundle...**. `spacemissionstudio reproduce` runs it again
 and shows the differences.
 
+**Results affected:** the highest of the three levels of a warning
+(Results affected, Warning, Note). A run with such a finding, for
+example a re-entry, is **done with problems**, and
+`spacemissionstudio run` ends with exit status 6.
+
 **RF:** radio frequency: the radio link between the spacecraft and the
 ground.
 
@@ -554,6 +575,10 @@ Normal (orbit normal) and Binormal. Both move with the spacecraft.
 spacecraft, the orbits, the ground stations, the environment, the run
 settings and, as an option, a Mission Sequence. A **template** is a
 ready-made scenario.
+
+**Scenario ID:** a number that the app writes into a scenario file when
+you first save it. Each run records it, so the runs of two studies made
+from one template stay apart. **Save As** gives the copy a new ID.
 
 **SHA-256:** a checksum of the bytes of a file. The provenance records
 one for the scenario and for each data file of a run. Thus a changed
@@ -583,6 +608,10 @@ gives more detail and needs more calculation time.
 a spacecraft. It is most important for high orbits and for large, light
 spacecraft.
 
+**Stale result:** a result or an analysis that was made from an older
+state of the scenario. A banner over its view says so, and an export of
+it says so too.
+
 **Station keeping:** small, regular burns that move a satellite back to
 its position when drag and gravity move it away.
 
@@ -604,6 +633,10 @@ satellites often use it.
 - **UT1** is time by the real rotation of Earth.
 
 [UTC](#u) follows TAI with leap seconds, and stays within 0.9 s of UT1.
+
+**TDB seconds since t0:** the time column `time_s` of a series CSV. It
+counts the seconds of Barycentric Dynamical Time since the epoch of the
+scenario (t0, in UTC). The comment lines at the top of the file name t0.
 
 **Template:** one of the 47 ready-made scenarios of the app, in nine
 categories. Each one shows one idea or a complete mission. See the

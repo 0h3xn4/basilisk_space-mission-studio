@@ -35,6 +35,7 @@ fails when they are different.
 | `constraints-dev.txt` | The exact versions of the CI tools (pytest and its plugins, ruff, pip-audit, pre-commit) |
 | `audit-exceptions.txt` | The advisories that `pip-audit` accepts, each with its ID, version and reason (pillow 12.2.0, which the qualified Basilisk caps; SRelD K-25) |
 | `release_notes.py`, `release_check.py` | The release notes from the CHANGELOG, and the checks before a release ([Releasing](../docs/developer/releasing.md)) |
+| `release_guard.py`, `withdrawn_releases.txt` | The release guard: the prepared releases that are not tagged or not published, and the ones withdrawn on purpose ([Releasing](../docs/developer/releasing.md), section 6) |
 | `legal/` | The licence texts and notices that the packages contain |
 
 CI's `test` job checks `constraints.txt` and `constraints-dev.txt`
@@ -46,12 +47,14 @@ known vulnerability that `audit-exceptions.txt` does not list.
 The app makes no network call at run time. The reference data comes
 with the installation:
 
-- **The installers** contain all support data files (117 MB) and the
-  Earth orientation files (36 MB). The support data is the SPICE
-  kernels, gravity fields, the magnetic model, albedo maps and the
-  atmosphere tables. `bundle_python.py`
-  downloads them when the installer is built. The computer that installs
-  downloads nothing.
+- **The installers** contain the SPICE kernels and the magnetic model
+  (about 117 MB) and the Earth orientation files (36 MB).
+  `bundle_python.py` downloads them when the installer is built.
+- **Data whose licence does not clearly permit redistribution** is not
+  in the installers (owner's rule, audit 2026-12 Q-02). This is the two
+  gravity fields, the albedo maps, the atmosphere tables, the space
+  weather and NASA MSFC's prediction. On the first start, the app asks
+  to download them. The wheel carries no space weather and no MSFC table.
 - **The ITU-R P.676-13 data file** is not in the installers. ITU allows
   its copy only with written permission (`docs/legal/DATA_TERMS.md`, D1).
   A user who selects this model downloads it with

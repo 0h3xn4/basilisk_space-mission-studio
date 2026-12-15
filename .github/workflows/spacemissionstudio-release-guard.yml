@@ -1,0 +1,164 @@
+# SpaceMissionStudio: no prepared release is left unfinished
+# (SpaceMissionStudio/docs/developer/releasing.md, section 6, "Unfinished
+# releases"; decision GUARD-1).
+#
+# 2.25.0 was prepared and merged into develop on 2026-12-11 (#430), but
+# the tag workflow was never started, and nothing said so for four days.
+# This workflow says so, on GitHub, until the release is finished:
+#
+#   - It reads develop's CHANGELOG, the tags and the GitHub releases
+#     (SpaceMissionStudio/packaging/release_guard.py). A dated section
+#     "## X.Y.Z (date)" is a prepared release. It is finished when the tag
+#     spacemissionstudio-vX.Y.Z exists and its release is published, or
+#     withdrawn when packaging/withdrawn_releases.txt lists it with a reason.
+#   - While a release is not finished, one open issue (label
+#     release-unfinished) names it and is assigned to the repository's
+#     owner, from the merge on. It closes itself when every release is
+#     finished or withdrawn. An issue closed by hand opens again on the
+#     next run.
+#   - From the day after the heading's date (UTC) the release is overdue:
+#     the run fails (a red mark on develop and in Actions) and the issue
+#     gets one comment a day that mentions the owner.
+#
+# It runs every day, after each push to develop, after a tag, after the tag
+# and release workflows, and when a release is published. A pull request
+# that changes the guard, the list or the CHANGELOG runs the check only: it
+# fails on a wrong list, not on an overdue release, and writes no issue.
+# It never tags, builds or publishes anything.
+name: "SpaceMissionStudio release guard"
+
+on:
+  schedule:
+    - cron: "17 7 * * *"  # every day, 07:17 UTC
+  push:
+    branches: [develop]
+    tags: ["spacemissionstudio-v*"]
+  release:
+    types: [published]
+  workflow_run:
+    workflows: ["SpaceMissionStudio tag release", "SpaceMissionStudio release"]
+    types: [completed]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/spacemissionstudio-release-guard.yml"
+      - "SpaceMissionStudio/packaging/release_guard.py"
+      - "SpaceMissionStudio/packaging/withdrawn_releases.txt"
+      - "SpaceMissionStudio/CHANGELOG.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spacemissionstudio-release-guard-${{ github.event.pull_request.number || 'develop' }}
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write  # open, update and close the issue
+    defaults:
+      run:
+        working-directory: SpaceMissionStudio
+    env:
+      GH_TOKEN: ${{ github.token }}
+      LABEL: release-unfinished
+      OWNER: ${{ github.repository_owner }}
+    steps:
+      # develop's CHANGELOG, whatever started the run (a tag, a release, the
+      # schedule); a pull request's own head on a pull request.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || 'develop' }}
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        with:
+          python-version: "3.14"
+      - name: The tags and the releases
+        run: |
+          git ls-remote --tags origin > "$RUNNER_TEMP/tags.txt"
+          : > "$RUNNER_TEMP/pages.json"
+          page=1
+          while :; do
+            gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100&page=$page" > "$RUNNER_TEMP/page.json"
+            cat "$RUNNER_TEMP/page.json" >> "$RUNNER_TEMP/pages.json"
+            [ "$(jq length "$RUNNER_TEMP/page.json")" -lt 100 ] && break
+            page=$((page + 1))
+          done
+          jq -s . "$RUNNER_TEMP/pages.json" > "$RUNNER_TEMP/releases.json"
+          echo "$(grep -c spacemissionstudio-v "$RUNNER_TEMP/tags.txt") tag lines, $(jq 'map(length) | add' "$RUNNER_TEMP/releases.json") releases"
+      - name: Unfinished releases
+        id: guard
+        run: |
+          set +e
+          python packaging/release_guard.py --tags "$(cat "$RUNNER_TEMP/tags.txt")" \
+            --releases "$RUNNER_TEMP/releases.json" --json "$RUNNER_TEMP/guard.json" > "$RUNNER_TEMP/report.md"
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/report.md" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: The issue
+        if: github.event_name != 'pull_request'
+        run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          today=$(date -u +%F)
+          guard="$RUNNER_TEMP/guard.json"
+          unfinished=$(jq '.unfinished | length' "$guard")
+          overdue=$(jq '.overdue' "$guard")
+          problems=$(jq '.problems | length' "$guard")
+          issue=$(gh api "$repo/issues?state=open&labels=$LABEL&per_page=100" \
+            --jq '[.[] | select(.pull_request == null)][0].number // empty')
+          if [ "$unfinished" -eq 0 ] && [ "$problems" -eq 0 ]; then
+            if [ -n "$issue" ]; then
+              jq -n --rawfile b "$RUNNER_TEMP/report.md" '{body: ("Closed by the release guard:\n\n" + $b)}' \
+                | gh api "$repo/issues/$issue/comments" --input - > /dev/null
+              gh api -X PATCH "$repo/issues/$issue" -f state=closed -f state_reason=completed > /dev/null
+              echo "Closed #$issue: every prepared release is finished or withdrawn."
+            fi
+            exit 0
+          fi
+          title=$(jq -r '.title' "$guard")
+          [ -n "$title" ] || title="The list of withdrawn releases is wrong"
+          if [ -z "$issue" ]; then
+            gh api "$repo/labels/$LABEL" > /dev/null 2>&1 || gh api "$repo/labels" -f name="$LABEL" -f color=b60205 \
+              -f description="A prepared release is not tagged or not published (release guard)" > /dev/null
+            issue=$(jq -n --arg t "$title" --rawfile b "$RUNNER_TEMP/report.md" --arg o "$OWNER" --arg l "$LABEL" \
+              '{title: $t, body: $b, assignees: [$o], labels: [$l]}' | gh api "$repo/issues" --input - --jq .number)
+            echo "Opened #$issue: $title"
+          else
+            jq -n --arg t "$title" --rawfile b "$RUNNER_TEMP/report.md" '{title: $t, body: $b}' \
+              | gh api -X PATCH "$repo/issues/$issue" --input - > /dev/null
+            echo "Updated #$issue: $title"
+          fi
+          if [ "$overdue" -gt 0 ] || [ "$problems" -gt 0 ]; then
+            mark="<!-- release-guard-reminder $today -->"
+            sent=$(gh api "$repo/issues/$issue/comments?since=${today}T00:00:00Z&per_page=100" \
+              --jq "[.[] | select(.body | contains(\"$mark\"))] | length")
+            if [ "$sent" -eq 0 ]; then
+              jq -n --arg m "$mark" --arg o "$OWNER" --arg t "$title" \
+                '{body: ($m + "\n@" + $o + " " + $t + ": overdue. Finish it, or withdraw it, as the description says.")}' \
+                | gh api "$repo/issues/$issue/comments" --input - > /dev/null
+              echo "Reminded on #$issue."
+            fi
+          fi
+      - name: Result
+        env:
+          STATUS: ${{ steps.guard.outputs.status }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          case "$STATUS" in
+            0)
+              if [ "$(jq '.unfinished | length' "$RUNNER_TEMP/guard.json")" -gt 0 ]; then
+                echo "::warning::$(jq -r .title "$RUNNER_TEMP/guard.json") (not overdue yet; see the summary)."
+              fi ;;
+            1)
+              if [ "$EVENT" = pull_request ]; then
+                echo "::warning::A release on this branch's CHANGELOG is overdue; develop's guard reports it."
+              else
+                echo "::error::$(jq -r .title "$RUNNER_TEMP/guard.json"): overdue. See the summary and the issue."
+                exit 1
+              fi ;;
+            *)
+              echo "::error::packaging/withdrawn_releases.txt is wrong, or the guard failed: see the summary."
+              exit 1 ;;
+          esac

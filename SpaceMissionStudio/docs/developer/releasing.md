@@ -249,6 +249,34 @@ what has been verified where.
   - the compliance assessments (then run
     `compliance/tools/build_matrix.py`).
 
+**Unfinished releases** (decision GUARD-1). A release is done when its
+tag exists and its GitHub release is published, not when its pull
+request merges. 2.25.0 was merged on 2026-12-11 and never tagged, and
+nothing said so for four days. The workflow "SpaceMissionStudio release
+guard" (`.github/workflows/spacemissionstudio-release-guard.yml`, with
+`packaging/release_guard.py`) now checks this. It runs every day and
+after each push to `develop`, each tag, each run of the tag and release
+workflows, and each published release:
+
+- Each CHANGELOG section `## X.Y.Z (date)` on `develop` is a prepared
+  release. It is finished when the tag `spacemissionstudio-vX.Y.Z`
+  exists and its release is published (not a draft).
+- While one is not finished, an open issue with the label
+  `release-unfinished`, assigned to the repository's owner, names it.
+  The issue closes itself when every release is finished or withdrawn.
+  If someone closes it by hand, the next run opens a new one.
+- From the day after the heading's date (UTC), the release is overdue.
+  Then the run fails, and the issue gets one comment a day that mentions
+  the owner. The release check wants the tag on the heading's date, so an
+  overdue release also needs its heading dated again before the tag.
+- A prepared release that will never be tagged (for example, because a
+  later release includes it) is withdrawn with a line `X.Y.Z  reason`
+  in `packaging/withdrawn_releases.txt`. 2.25.0 is listed there: its
+  changes ship in 2.26.0.
+
+The guard only reads the repository and writes the issue. It never tags,
+builds or publishes. It does not stop a tag or a merge.
+
 **Tag name: use `spacemissionstudio-vX.Y.Z`, not `vX.Y.Z`.** This fork
 keeps Basilisk's own workflows, and a `v*` tag starts two of them:
 
@@ -1145,8 +1173,19 @@ request the density timestamp of SIM-06 (decision SIM6-1, the owner's
 choice). It is a minor release: it adds features, and the scenario file
 moves to schema version 10 with a migration. The golden files changed
 by the owner's decisions (`docs/changes.md`). The space weather is not
-refreshed: since #440 no package carries it. The tag waits for the
-owner's go-ahead.
+refreshed: since #440 no package carries it. The owner then asked for the release to go ahead without another
+question.
+
+2.26.0 was published on 2026-12-15. Its release pull request #448 was
+merged at 09:54:30 UTC as `29b6ae2`. CI on `29b6ae2`
+([run 49512714095](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/49512714095)) passed at the first
+attempt, at 10:33. The tag workflow
+([run 49520667857](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/49520667857)) passed the release
+check and tagged `29b6ae2` at 10:39:10. The release workflow
+([run 49520817362](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/49520817362)) passed at the first
+attempt, attached the 11 files and published the release at 11:27:05.
+The record of the publication sets the front-page `README.md` to
+2.26.0.
 
 <!-- check-writing: on -->
 

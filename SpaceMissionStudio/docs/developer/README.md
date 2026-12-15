@@ -279,13 +279,14 @@ the loaded libraries. The output is in that step's log and in the
 crash. Before the tests, the job crashes one Python process on purpose
 to check that cores are written and readable, and warns if not.
 
-SpaceMissionStudio has seven more workflows of its own:
+SpaceMissionStudio has eight more workflows of its own:
 
 | Workflow | When | What |
 |---|---|---|
 | `spacemissionstudio-release.yml` | A tag `spacemissionstudio-v*`, or by hand | Builds the release files of a tag, tests them and attaches them (see [Releasing](releasing.md)) |
 | `spacemissionstudio-release-check.yml` | By hand, or called by the tag workflow | Checks that a commit is ready to tag (`packaging/release_check.py`) |
 | `spacemissionstudio-tag-release.yml` | By hand | Runs the release check, tags the commit and starts the release workflow ([Releasing](releasing.md), section 6) |
+| `spacemissionstudio-release-guard.yml` | Every day, a push to `develop`, a tag, a release | Keeps an issue open for the owner while a prepared release is not tagged or not published (`packaging/release_guard.py`; [Releasing](releasing.md), section 6, "Unfinished releases") |
 | `spacemissionstudio-windows-installer.yml` | A change to its files, or by hand | Builds and installs the Windows setup program |
 | `spacemissionstudio-licences.yml` | A change to the files that feed the wheel | The licence gate of the wheel ([`packaging/legal/README.md`](../../packaging/legal/README.md)) |
 | `spacemissionstudio-signoff.yml` | A pull request from a fork | Checks the `Signed-off-by:` line of each commit (`scripts/check_signoff.py`) |
