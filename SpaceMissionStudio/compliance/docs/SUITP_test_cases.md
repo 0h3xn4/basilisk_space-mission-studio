@@ -885,7 +885,7 @@ Levels: *unit* runs without Basilisk or Qt; *integration* runs a Basilisk simula
 | `test_search_and_the_station_filter_narrow_the_timeline_table_and_export` | U-32: a search box and a ground-station filter. | - | integration |
 | `test_ctrl_c_copies_the_selected_rows_as_tsv_with_headings` | U-32: Ctrl+C gives tab-separated text a spreadsheet pastes as columns. | - | integration |
 | `test_arrow_keys_on_the_table_move_the_cursor_and_ctrl_f_finds` | Keyboard-only use: the rows set the cursor as a click does, and Ctrl+F goes to the search box. | - | integration |
-| `test_a_filter_shown_on_the_hidden_timeline_page_lays_the_window_out_at_once` | Run › Thermal's limit events show the "Thermal limits" filter on the Timeline page while that page is hidden. | - | integration |
+| `test_a_filter_shown_on_the_hidden_timeline_page_leaves_the_inspector_its_width` | Run › Thermal's limit events show the "Thermal limits" filter on the Timeline page while that page is hidden. | - | integration |
 
 ### `tests/gui/test_export_files.py`
 
