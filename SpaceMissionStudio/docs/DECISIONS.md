@@ -12523,4 +12523,3 @@ changes: the report, its JSON and CSV keep the raw signal names.
   Results catalog, for `<spacecraft>.sil_residual.<port>` series; its
   axis unit is the fields' shared unit, else "see Signals". **Why:** the
   residuals were in "Other" with the raw series name as title.
-
