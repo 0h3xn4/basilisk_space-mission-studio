@@ -32,7 +32,10 @@ paragraph):
 * the CHANGELOG's newest section is that version, dated today (UTC), so
   the tagged CHANGELOG carries the release's date;
 * no ``## Unreleased`` entries are left above it, which would be left out
-  of the release;
+  of the release, and no record file waits in ``changes/`` (decision REC-1:
+  ``packaging/records.py release`` puts them into the documents);
+* the generated listings that the release refreshes (the SUITP and SVS
+  test cases, the SDD components; decision REC-4) are current;
 * the tag ``spacemissionstudio-vX.Y.Z`` does not exist yet;
 * the release notes render from the CHANGELOG section;
 * each PDF edition that ``scripts/build_pdf_docs.py --list`` names is in
@@ -66,6 +69,13 @@ def pdf_editions(root: Path = ROOT) -> list[str]:
 
 def _pdf_editions_module():
     spec = importlib.util.spec_from_file_location("pdf_editions", Path(__file__).with_name("pdf_editions.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _records():
+    spec = importlib.util.spec_from_file_location("records", Path(__file__).with_name("records.py"))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -113,11 +123,15 @@ def tag_exists(version: str, tags: str) -> bool:
 
 
 def check(root: Path = ROOT, tags: str = "", today: str | None = None,
-          pdfs: list[str] | None = None) -> tuple[str | None, list[str], list[str]]:
+          pdfs: list[str] | None = None,
+          stale: list[str] | None = None) -> tuple[str | None, list[str], list[str]]:
     """``(version, problems, passed)``: what blocks the tag, and what passed.
     ``pdfs`` are the PDF editions expected in ``root/docs/pdf``; by default
-    those of this checkout's ``scripts/build_pdf_docs.py``."""
+    those of this checkout's ``scripts/build_pdf_docs.py``. ``stale`` are the
+    generated listings that are out of date; by default what this checkout's
+    generators say (``records.stale_generated``)."""
     pdfs = pdf_editions() if pdfs is None else pdfs
+    stale = _records().stale_generated() if stale is None else stale
     today = today or datetime.now(timezone.utc).date().isoformat()
     problems, passed = [], []
     found = versions(root)
@@ -144,6 +158,17 @@ def check(root: Path = ROOT, tags: str = "", today: str | None = None,
                         f"that {version} would leave out; move them under {version}.")
     else:
         passed.append("No Unreleased entries are left out.")
+    waiting = _records().waiting(root)
+    if waiting:
+        problems.append(f"Record files still wait in changes/ ({len(waiting)}: {', '.join(waiting)}); "
+                        f"run packaging/records.py release {version}.")
+    else:
+        passed.append("No record file waits in changes/.")
+    if stale:
+        problems.append(f"Generated listings out of date: {', '.join(stale)}. Run packaging/records.py release, "
+                        "or the generators (build_test_specs.py, build_sdd_components.py).")
+    else:
+        passed.append("The generated listings the release refreshes are current.")
     if version and tag_exists(version, tags):
         problems.append(f"The tag {TAG_PREFIX}{version} already exists: raise the version for a new release.")
     elif version:
