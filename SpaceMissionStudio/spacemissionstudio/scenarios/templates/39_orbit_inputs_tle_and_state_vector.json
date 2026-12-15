@@ -552,7 +552,7 @@
         "mass_properties_source": "computed",
         "mass_properties": null,
         "apply_mass_properties": true,
-        "apply_facets": true,
+        "apply_facets": false,
         "face_properties": [
           {
             "part": "wing +y",
@@ -1132,7 +1132,7 @@
         "mass_properties_source": "computed",
         "mass_properties": null,
         "apply_mass_properties": true,
-        "apply_facets": true,
+        "apply_facets": false,
         "face_properties": [
           {
             "part": "wing +y",
@@ -1704,7 +1704,7 @@
         "mass_properties_source": "computed",
         "mass_properties": null,
         "apply_mass_properties": true,
-        "apply_facets": true,
+        "apply_facets": false,
         "face_properties": [
           {
             "part": "wing +y",

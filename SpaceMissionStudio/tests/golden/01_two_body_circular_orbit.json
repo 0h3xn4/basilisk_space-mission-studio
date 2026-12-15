@@ -9,7 +9,21 @@
    "formation_diagrams": [],
    "headline": "01 - Two-body circular orbit",
    "roe_diagrams": [],
-   "sections": [],
+   "sections": [
+    {
+     "badges": [
+      {
+       "kind": "neutral",
+       "label": "sat-1: 3D model, 16 parts",
+       "spacecraft": "sat-1"
+      }
+     ],
+     "notes": [
+      "Earth orientation: IAU rotation model, no IERS data installed"
+     ],
+     "title": "Environment"
+    }
+   ],
    "spacecraft_table": [],
    "stat_tiles": [
     {

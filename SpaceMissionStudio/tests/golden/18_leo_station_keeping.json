@@ -141,6 +141,11 @@
        "kind": "accent",
        "label": "Drag",
        "spacecraft": ""
+      },
+      {
+       "kind": "neutral",
+       "label": "leo-sat-1: 3D model, 14 parts",
+       "spacecraft": "leo-sat-1"
       }
      ],
      "notes": [

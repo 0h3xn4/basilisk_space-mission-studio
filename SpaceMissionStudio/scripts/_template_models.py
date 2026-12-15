@@ -432,7 +432,8 @@ BUILDERS = {
 
 # Templates whose run must keep the spacecraft's own flat-plate (cannonball)
 # drag and solar pressure: their facets are not applied. 44 draws the SRP
-# coefficient, which a facet model does not use.
+# coefficient, which a facet model does not use. A spacecraft with drag and
+# solar pressure both off does not apply its facets either.
 KEEP_CANNONBALL = {"44"}
 
 
@@ -444,8 +445,8 @@ def model_for(number: str, sc):
     if builder is None:
         return None
     model = builder(sc).build(sc.inertia_kg_m2)
-    if number in KEEP_CANNONBALL:
-        model.apply_facets = False
+    if number in KEEP_CANNONBALL or not (sc.enable_drag or sc.enable_srp):
+        model.apply_facets = False  # nothing for facets to shape: they would only be unused (facets.unused)
     return model
 
 

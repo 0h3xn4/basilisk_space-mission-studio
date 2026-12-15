@@ -13,6 +13,17 @@
     {
      "badges": [
       {
+       "kind": "neutral",
+       "label": "probe-1: 3D model, 17 parts",
+       "spacecraft": "probe-1"
+      }
+     ],
+     "notes": [],
+     "title": "Environment"
+    },
+    {
+     "badges": [
+      {
        "kind": "accent",
        "label": "Optical navigation (Basilisk pixelLineConverter + relativeODuKF)",
        "spacecraft": ""

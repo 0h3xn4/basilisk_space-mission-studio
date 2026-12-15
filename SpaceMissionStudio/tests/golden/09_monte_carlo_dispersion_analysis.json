@@ -13,6 +13,19 @@
     {
      "badges": [
       {
+       "kind": "neutral",
+       "label": "sat-1: 3D model, 16 parts",
+       "spacecraft": "sat-1"
+      }
+     ],
+     "notes": [
+      "Earth orientation: IAU rotation model, no IERS data installed"
+     ],
+     "title": "Environment"
+    },
+    {
+     "badges": [
+      {
        "kind": "accent",
        "label": "20 runs",
        "spacecraft": ""

@@ -22,6 +22,21 @@
        "kind": "accent",
        "label": "Sun-synchronous",
        "spacecraft": ""
+      },
+      {
+       "kind": "neutral",
+       "label": "tle-sat: 3D model, 11 parts",
+       "spacecraft": "tle-sat"
+      },
+      {
+       "kind": "neutral",
+       "label": "state-sat: 3D model, 11 parts",
+       "spacecraft": "state-sat"
+      },
+      {
+       "kind": "neutral",
+       "label": "elements-sat: 3D model, 11 parts",
+       "spacecraft": "elements-sat"
       }
      ],
      "notes": [

@@ -21,6 +21,11 @@
        "kind": "accent",
        "label": "Drag",
        "spacecraft": ""
+      },
+      {
+       "kind": "neutral",
+       "label": "low-sat: 3D model, 11 parts",
+       "spacecraft": "low-sat"
       }
      ],
      "notes": [

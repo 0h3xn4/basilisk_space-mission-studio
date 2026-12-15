@@ -424,8 +424,11 @@ def default_model(dry_mass_kg: float = DEFAULT_DRY_MASS_KG) -> SpacecraftModelCo
     bus with two three-panel solar wings (cells on +z), an S-band patch
     antenna and a camera on -z, a star tracker, a whip antenna and a
     magnetometer boom, of mass ``dry_mass_kg``. Applied, it gives the new
-    spacecraft its inertia (about 15, 4.6 and 15 kg*m^2 for 100 kg: the
-    wings add to the x and z moments) and facets."""
+    spacecraft its centre of mass and inertia (about 15, 4.6 and 15
+    kg*m^2 for 100 kg: the wings add to the x and z moments). Its facets
+    are not applied (decision MDL-3): a new spacecraft has drag and solar
+    pressure off, and facets would only be unused; "Apply the facets" in
+    the 3D model editor turns them on."""
     m = StockModel((DEFAULT_BUS_SIZE_M,) * 3, dry_mass_kg)
     m.wings(1.5, 0.6, deploy="y", normal="+z", panels=3, mass_kg=3.0)  # [m], [kg] each wing
     m.radiator("+x")
@@ -434,14 +437,16 @@ def default_model(dry_mass_kg: float = DEFAULT_DRY_MASS_KG) -> SpacecraftModelCo
     m.star_tracker("-x", offset=(0.2, 0.2), boresight=(-0.6, 0.0, 0.8))
     m.boom("+x", 0.5, offset=(0.0, -0.25))
     m.whip("+z", 0.3, offset=(0.3, 0.3))
-    return m.build()
+    built = m.build()
+    built.apply_facets = False
+    return built
 
 
 def default_spacecraft_values(orbit_only: bool = False) -> dict:
     """What a new spacecraft starts with (the spacecraft editor's fresh
     default): ``model``, :func:`default_model`, and the fields applying it
-    writes (``dry_mass_kg``, ``center_of_mass_b_m``, ``inertia_kg_m2`` and,
-    unless ``orbit_only``, ``facets``)."""
+    writes (``dry_mass_kg``, ``center_of_mass_b_m`` and ``inertia_kg_m2``;
+    ``facets`` too, unless ``orbit_only``, once its facets are applied)."""
     from types import SimpleNamespace
 
     from . import model as model3d

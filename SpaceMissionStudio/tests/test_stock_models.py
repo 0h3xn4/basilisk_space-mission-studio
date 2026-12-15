@@ -136,7 +136,7 @@ def test_default_model_is_a_spacecraft_not_a_box():
     names = {part.name for part in built.parts}
     assert {"bus", "patch antenna", "camera", "star tracker", "magnetometer"} <= names
     assert sum(1 for name in names if name.startswith("wing")) >= 6
-    assert built.apply_mass_properties and built.apply_facets
+    assert built.apply_mass_properties and not built.apply_facets  # drag and SRP start off
     derived = model3d.derive(built)
     assert derived.errors == [] and derived.warnings == []
     assert derived.mass_properties.mass_kg == pytest.approx(stock.DEFAULT_DRY_MASS_KG)
@@ -146,12 +146,12 @@ def test_default_model_is_a_spacecraft_not_a_box():
 
 def test_default_spacecraft_values_are_the_applied_model():
     """``default_spacecraft_values`` gives the new spacecraft's fields as
-    applying the default model writes them; an orbit-only scenario leaves
-    the facets out, as the 3D model editor does."""
+    applying the default model writes them: the mass properties, and no
+    facets while drag and SRP are off (the default)."""
     full = stock.default_spacecraft_values()
     orbit = stock.default_spacecraft_values(orbit_only=True)
     assert full["dry_mass_kg"] == pytest.approx(100.0)
-    assert len(full["inertia_kg_m2"]) == 9 and full["facets"]
+    assert len(full["inertia_kg_m2"]) == 9 and "facets" not in full
     assert "facets" not in orbit and orbit["model"].parts
 
 
