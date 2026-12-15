@@ -7,7 +7,7 @@
  "explain": {
   "explanation": {
    "formation_diagrams": [],
-   "headline": "20 - Thermal simulation: sensor heating/cooling + reaction-wheel motor heat",
+   "headline": "20 - Sensor and wheel-motor temperatures",
    "roe_diagrams": [],
    "sections": [
     {

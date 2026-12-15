@@ -370,7 +370,7 @@ category, or choose the template that you need:
 | Maneuvers and Mission Sequence | 08, 16, 46 | Mission Sequences: an impulsive burn, a Lambert transfer; assignments, a loop, a check and a script block |
 | Attitude and control | 06, 07, 41, 15, 10, 11, 17, 12, 13, 14, 47, 21 | Attitude control, ideal and with real hardware; velocity pointing with a magnetometer and navigation errors; pointing at the Moon; gravity-gradient torque; thrusters for pointing and the propellant they use; unloading wheels with thrusters or torque rods; finding the Sun with sun sensors; sensor faults; surface torques from a facet model |
 | Power, communications and data | 19, 26 | Power and a radio link working together; data from instrument to ground |
-| Spacecraft model, thermal and budgets | 28, 43, 32, 38, 27, 20, 33, 34 | A 3D model and the mass properties from its parts; cylinders, spheres and an imported mesh; equipment mounted, with fields of view, a plume and the mass budget checked; an equipment list with the power, mass, pointing and propellant budgets; flexible wings swinging in a turn; thermal sensors; a thermal model in hot, cold and safe-mode cases; flexible arrays in the thermal model |
+| Spacecraft model, thermal and budgets | 28, 43, 32, 38, 27, 20, 33, 34 | A 3D model and the mass properties from its parts; cylinders, spheres and an imported mesh; equipment mounted, with fields of view, a plume and the mass budget checked; an equipment list with the power, mass, pointing and propellant budgets; flexible wings swinging in a turn; sensor and wheel-motor temperatures; a thermal model in hot, cold and safe-mode cases; flexible arrays in the thermal model |
 | Operations planning | 35, 36 | A week of planned operations: targets, passes and calibrations scheduled against the battery, the memory and a contact budget, flown and checked in the simulation; three spacecraft sharing two stations |
 | Uncertainty (Monte Carlo) | 09, 25, 37, 44 | Monte Carlo batches: mass, orbit insertion, drag; requirements, statistics and sensitivity; attitude, inertia, body rate, SRP and density |
 | Deep space and navigation | 30, 31 | Estimating an orbit around Mars from camera images of the planet; flying around asteroid Eros with its shape's gravity and navigating from its landmarks |
@@ -3287,7 +3287,11 @@ On the command line: `check-design`, `model-analyses` and `reentry`.
 ### Thermal analysis
 
 A spacecraft with a 3D model can have a thermal model. It is on the
-**3D model** page of the spacecraft, group **Thermal model**. It holds:
+**Thermal model** page of the spacecraft (**Scenario › Spacecraft ›** the
+name **› Thermal model**; in the command palette, **Thermal › Edit
+Thermal Model of** the name), group **Thermal model**. In **Orbit only**
+mode the page says that thermal needs the attitude, with **Switch to Full
+attitude**. It holds:
 
 - one node for each part, made from the model with its masses,
   materials and contacts (**Generate from the 3D model**);
@@ -3335,6 +3339,7 @@ a cold case (NASA/TM-2001-211221), or in the cases that you define. It
 uses the orbit, the attitude and the eclipses of the run. It applies
 sunlight, the albedo of the planet (Basilisk's `albedo` module) and its
 infrared on each face.
+**Results › Thermal** shows the same page.
 
 It shows each of these on its own tab:
 
