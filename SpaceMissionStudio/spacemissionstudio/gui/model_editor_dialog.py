@@ -53,17 +53,19 @@ read-only folder.
 from __future__ import annotations
 
 import copy
+import dataclasses
 import os
 import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QColorDialog, QDialog, QDialogButtonBox, QFileDialog,
-                               QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QListWidget,
-                               QMenu, QMessageBox, QPushButton, QRadioButton, QScrollArea, QSplitter, QToolButton,
-                               QVBoxLayout, QWidget)
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer
+from PySide6.QtGui import QColor, QKeyEvent, QKeySequence, QShortcut
+from PySide6.QtWidgets import (QAbstractSpinBox, QApplication, QButtonGroup, QCheckBox, QColorDialog, QDialog,
+                               QDialogButtonBox, QFileDialog, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout,
+                               QLabel, QLineEdit, QListWidget, QMenu, QMessageBox, QPushButton, QRadioButton,
+                               QScrollArea, QSplitter, QToolButton, QVBoxLayout, QWidget)
+from shiboken6 import isValid
 
 from . import export_log
 from ..model3d import equipment as equipment_module
@@ -73,17 +75,18 @@ from ..schema import references
 from ..schema.scenario import (MESH_UNITS, MODEL_SHAPE_DIMENSIONS, MODEL_SHAPE_FACES, ModelMassPropertiesConfig,
                                ModelMeshConfig, ModelPartConfig, ScenarioValidationError, SpacecraftModelConfig,
                                name_error)
-from .feedback import report, show_dialog_error
+from .feedback import report, show_dialog_error, show_toast
 from .field_paths import tag
 from .load_scenario_widget import TEMPLATES_DIR
 from .model_equipment_tabs import EquipmentTab, StowedTab
 from .model_property_tabs import BudgetLauncherTab, FacePropertiesTable, MaterialsTab, fill_material_combo
+from .model_undo import SnapshotHistory
 from .model_view_widget import ModelViewWidget
-from .theme import SPACE, set_role
+from .theme import SPACE, icon, set_role
 from .theme.palettes import swatch_style
 from .value_sheet import NoteList, ValueSheet, ValueTable
-from .widgets import (ComboBox, PreciseDoubleSpinBox, SpinBox, TabWidget, finish_form, make_window, precise_spin,
-                      show_window)
+from .widgets import (ComboBox, PreciseDoubleSpinBox, SpinBox, TabWidget, finish_form, make_window, own_tooltip,
+                      precise_spin, set_off_reason, show_window)
 
 _RECOMPUTE_DELAY_MS = 150  # [ms] after the last edit
 
@@ -102,6 +105,11 @@ _DIMENSION_LABELS = {"x": "Length x", "y": "Length y", "z": "Length z", "width_a
                      "height": "Height", "diameter": "Diameter", "base_diameter": "Base diameter", "width": "Width (x)",
                      "length": "Length (y)", "thickness": "Thickness (z)"}
 _UP_AXIS_LABELS = {"z": "Z up (as the body frame)", "y": "Y up (most modelling tools)"}
+# The caption of each box of a vector row (model editor review ME-07): which component it holds.
+_XYZ = ("x", "y", "z")
+_ROLL_PITCH_YAW = ("roll", "pitch", "yaw")
+_UNDO_TOAST_MS = 4000  # [ms] "Deleted bus. Undo: Ctrl+Z." stays this long
+_DONE_TOAST_MS = 2000  # [ms] "Undone: ..." and "Redone: ..."
 
 
 def _spin(minimum: float, maximum: float, value: float, decimals: int = 3, step: float = 0.1,
@@ -120,6 +128,68 @@ def _row(*widgets) -> QWidget:
         # A tick box keeps its own width, so its text is never cut (UI audit UI-28: "Shov").
         layout.addWidget(widget, 0 if isinstance(widget, QCheckBox) else 1)
     return holder
+
+
+def _captioned_row(boxes, captions, what: str) -> QWidget:
+    """``boxes`` side by side, each with a small caption under it (x, y, z
+    or roll, pitch, yaw: model editor review ME-07) that screen readers read
+    with ``what`` as the box's name. Under, not beside: three boxes and
+    their captions in one line did not fit the form column at 1280 px."""
+    holder = QWidget()
+    grid = QGridLayout(holder)
+    grid.setContentsMargins(0, 0, 0, 0)
+    grid.setVerticalSpacing(0)
+    for column, (box, caption) in enumerate(zip(boxes, captions, strict=True)):
+        label = set_role(QLabel(caption), role="caption")
+        label.setBuddy(box)
+        box.setAccessibleName(f"{what} {caption}")
+        box.setMinimumWidth(70)  # [px] three to a row must fit the form column
+        box.setButtonSymbols(PreciseDoubleSpinBox.ButtonSymbols.NoButtons)
+        grid.addWidget(box, 0, column)
+        grid.addWidget(label, 1, column, Qt.AlignmentFlag.AlignHCenter)
+        grid.setColumnStretch(column, 1)
+    return holder
+
+
+def _shortcut_keys(standard: QKeySequence.StandardKey, *extra: str) -> list[QKeySequence]:
+    """The platform's keys for ``standard`` and ``extra``, each once; never
+    Alt+Backspace (in Undo's keys on Linux: it edits text)."""
+    keys = []
+    for sequence in [*QKeySequence.keyBindings(standard), *(QKeySequence(text) for text in extra)]:
+        if sequence != QKeySequence("Alt+Backspace") and sequence not in keys:
+            keys.append(sequence)
+    return keys
+
+
+class _FieldUndoKeys(QObject):
+    """The editor's Undo and Redo keys while a text field has the focus.
+    A field takes Ctrl+Z for its own text even when it has nothing to undo,
+    so the editor's Undo never came; with this filter on it the field keeps
+    the keys only while it has its own text to undo or redo."""
+
+    def __init__(self, parent: QObject) -> None:
+        super().__init__(parent)
+        self._undo = _shortcut_keys(QKeySequence.StandardKey.Undo)
+        self._redo = _shortcut_keys(QKeySequence.StandardKey.Redo, "Ctrl+Y", "Ctrl+Shift+Z")
+
+    def watch(self, widget: QWidget) -> None:
+        """Watch ``widget`` (a line edit, or the spin box around one), once."""
+        if not widget.property("sms_model_undo_keys"):
+            widget.setProperty("sms_model_undo_keys", True)
+            widget.installEventFilter(self)
+
+    def eventFilter(self, watched, event):  # noqa: N802 -- Qt API name
+        if event.type() != QEvent.Type.ShortcutOverride or not isinstance(event, QKeyEvent):
+            return False
+        edit = watched.lineEdit() if isinstance(watched, QAbstractSpinBox) else watched
+        if not isinstance(edit, QLineEdit):
+            return False
+        pressed = QKeySequence(event.keyCombination())
+        if pressed in self._undo:
+            return not edit.isUndoAvailable()  # True: the field does not take it, the editor's shortcut runs
+        if pressed in self._redo:
+            return not edit.isRedoAvailable()
+        return False
 
 
 def _scrolled(widget: QWidget) -> QScrollArea:
@@ -258,6 +328,9 @@ class ModelEditorDialog(QDialog):
         self.shown: model3d.DerivedModel = self.derived  # what the view draws: the deployed or stowed model
         self.items: list = []  # the mounted equipment drawn (model3d.equipment.MountedItem)
         self._loading_form = False
+        self._history: SnapshotHistory | None = None  # the undo steps (ME-02), from the end of __init__
+        self._pending_edit: tuple[str, object] = ("", None)  # (label, key) of the edit _schedule records
+        self._restoring = False  # an undo or redo is being shown: its loads record nothing
         self._recompute_timer = QTimer(self)
         self._recompute_timer.setSingleShot(True)
         self._recompute_timer.setInterval(_RECOMPUTE_DELAY_MS)
@@ -301,7 +374,16 @@ class ModelEditorDialog(QDialog):
             self._show_part_form(None)
         self.recompute_now()
         self._tag_fields()
-        finish_form(self)  # units in the fields, optional groups collapse (M4a)
+        # Units in the fields, optional groups collapse (M4a); one label column per area, not one for the
+        # whole window: the part form lined up with the Equipment tab's wide labels (review ME-03).
+        for page in self._tab_pages:
+            finish_form(page)
+        self._history = SnapshotHistory.start(self._state(), self._extra())
+        self._field_keys = _FieldUndoKeys(self)
+        self._build_shortcuts()
+        self._update_undo_buttons()
+        QApplication.instance().focusChanged.connect(self._on_focus_changed)
+        self._connect_view()
 
     # The index in inertia_kg_m2 (row-major 3 x 3) of each typed moment and product.
     _INERTIA_INDEX = {"Ixx": 0, "Iyy": 4, "Izz": 8, "Ixy": 1, "Ixz": 2, "Iyz": 5}
@@ -393,7 +475,20 @@ class ModelEditorDialog(QDialog):
         panel = QWidget()
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(QLabel("Parts"))
+        header = QHBoxLayout()
+        header.addWidget(QLabel("Parts"), 1)
+        self.undo_button = QToolButton()
+        self.undo_button.setIcon(icon("undo-2"))
+        self.undo_button.setText("Undo")
+        self.undo_button.clicked.connect(self.undo)
+        self.redo_button = QToolButton()
+        self.redo_button.setIcon(icon("redo-2"))
+        self.redo_button.setText("Redo")
+        self.redo_button.clicked.connect(self.redo)
+        for button in (self.undo_button, self.redo_button):
+            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+            header.addWidget(button)
+        layout.addLayout(header)
         self.parts_list = QListWidget()
         self.parts_list.currentRowChanged.connect(self._on_part_selected)
         layout.addWidget(self.parts_list)
@@ -404,14 +499,17 @@ class ModelEditorDialog(QDialog):
         for shape, label in _ADD_LABELS.items():
             menu.addAction(label, lambda s=shape: self.add_part(s))
         self.add_button.setMenu(menu)
+        self.add_button.setToolTip("Adds a simple shape to the model (Ctrl+N).")
         self.import_button = QPushButton("Import .obj...")
         self.import_button.clicked.connect(self._on_import_obj)
         self.import_idm_button = QPushButton("Import IDM-CIC model...")
         self.import_idm_button.setToolTip("Build or update the model from an IDM-CIC model (.idm; IDM-CIC is © CNES)")
         self.import_idm_button.clicked.connect(self._on_import_idm)
         self.duplicate_button = QPushButton("Duplicate")
+        own_tooltip(self.duplicate_button, "Copies the selected part, under a new name (Ctrl+D).")
         self.duplicate_button.clicked.connect(self.duplicate_part)
         self.delete_button = QPushButton("Delete")
+        own_tooltip(self.delete_button, "Removes the selected part (Delete). Undo brings it back (Ctrl+Z).")
         self.delete_button.clicked.connect(self.delete_part)
         grid = QGridLayout()
         grid.addWidget(self.add_button, 0, 0)
@@ -424,13 +522,36 @@ class ModelEditorDialog(QDialog):
 
     def _refresh_parts_list(self) -> None:
         row = self.parts_list.currentRow()
-        self.parts_list.blockSignals(True)
+        blocked = self.parts_list.blockSignals(True)
         self.parts_list.clear()
         for part in self._model.parts:
             self.parts_list.addItem(_part_label(part))
-        self.parts_list.blockSignals(False)
+        self.parts_list.blockSignals(blocked)  # still blocked when an undo shows its state (_restore)
         if self._model.parts:
             self.parts_list.setCurrentRow(min(max(row, 0), len(self._model.parts) - 1))
+        self._update_part_actions()
+
+    def _update_part_actions(self) -> None:
+        """Duplicate and Delete only with a part to act on, and say why not (review ME-14)."""
+        has_part = self.selected_part() is not None
+        set_off_reason(self.duplicate_button, has_part, "Add a part or import one first: there is nothing to copy.")
+        set_off_reason(self.delete_button, has_part, "Add a part or import one first: there is nothing to delete.")
+
+    def select_part(self, name: str) -> bool:
+        """Select the part called ``name``; returns whether there is one.
+        The hook for picking a part in the 3D view (review slice S4)."""
+        names = [part.name for part in self._model.parts]
+        if name not in names:
+            return False
+        self.parts_list.setCurrentRow(names.index(name))
+        return True
+
+    def _connect_view(self) -> None:
+        """A view that tells which part was clicked (a ``part_picked``
+        signal with the part's name: review slice S4) selects it."""
+        picked = getattr(self.view, "part_picked", None)
+        if picked is not None:
+            picked.connect(self.select_part)
 
     def selected_part(self) -> ModelPartConfig | None:
         row = self.parts_list.currentRow()
@@ -444,7 +565,7 @@ class ModelEditorDialog(QDialog):
         self._model.parts.append(part)
         self._refresh_parts_list()
         self.parts_list.setCurrentRow(len(self._model.parts) - 1)
-        self._schedule()
+        self._edited(f"Add {part.name}")
         return part
 
     def duplicate_part(self) -> None:
@@ -458,7 +579,7 @@ class ModelEditorDialog(QDialog):
         row = self.parts_list.currentRow() + 1
         self._refresh_parts_list()
         self.parts_list.setCurrentRow(row)
-        self._schedule()
+        self._edited(f"Duplicate {part.name}")
 
     def _holder(self) -> SimpleNamespace:
         """The model and the devices as one spacecraft (schema.references)."""
@@ -489,7 +610,9 @@ class ModelEditorDialog(QDialog):
         if not self._model.parts:
             self._show_part_form(None)
         self.equipment_tab.refresh()
-        self._schedule()
+        self._edited(f"Delete {name}")
+        # No question first: the toast says how to get it back (review ME-02).
+        show_toast(self, f"Deleted {name}. Undo: Ctrl+Z.", kind="info", duration_ms=_UNDO_TOAST_MS)
 
     def _drop_unused_meshes(self) -> None:
         used = sorted({p.mesh_index for p in self._model.parts if p.shape == "mesh"})
@@ -502,6 +625,7 @@ class ModelEditorDialog(QDialog):
     def _on_part_selected(self, row: int) -> None:
         self._show_part_form(self.selected_part())
         self.stowed_tab.show_part(self.selected_part())
+        self._update_part_actions()
         self._redraw()
 
     # -- importing ---------------------------------------------------------------------------------------------
@@ -547,7 +671,7 @@ class ModelEditorDialog(QDialog):
             names.append(name)
         self._refresh_parts_list()
         self.parts_list.setCurrentRow(len(self._model.parts) - len(names))
-        self._schedule()
+        self._edited(f"Import {Path(path).name}")
         return names
 
     def _on_import_idm(self) -> None:
@@ -620,7 +744,7 @@ class ModelEditorDialog(QDialog):
         if self._model.parts:
             self.parts_list.setCurrentRow(0)
         self.equipment_tab.refresh()
-        self._schedule()
+        self._edited("Import the IDM-CIC model")
         return summary
 
     def origin_shift(self) -> list | None:
@@ -715,7 +839,8 @@ class ModelEditorDialog(QDialog):
             form.addRow("Segments", w["segments"])
         self._vector_row(form, "Position [m]", "position_b_m", part.position_b_m, -100.0, 100.0)
         w["position_b_m"][0].parentWidget().setToolTip("x, y, z of the part's centre, from body point B.")
-        self._vector_row(form, "Rotation [deg]", "rotation_deg", part.rotation_deg, -360.0, 360.0, step=5.0)
+        self._vector_row(form, "Rotation [deg]", "rotation_deg", part.rotation_deg, -360.0, 360.0, step=5.0,
+                         captions=_ROLL_PITCH_YAW)
         w["rotation_deg"][0].parentWidget().setToolTip(
             "Roll, pitch, yaw: the part's axes turned from the body axes by yaw about z, then pitch about the new "
             "y, then roll about the new x.")
@@ -776,7 +901,7 @@ class ModelEditorDialog(QDialog):
             surface_form.addRow(label, box)
         if faces:
             w["face_properties"] = FacePropertiesTable(self._model, part)
-            w["face_properties"].changed.connect(self._schedule)
+            w["face_properties"].changed.connect(lambda: self._edited(f"Faces of {part.name}", ("faces", part.name)))
             w["face_properties"].setMinimumHeight(60 + 30 * len(faces))  # [px] every face's row in view
             surface_form.addRow("Per face", w["face_properties"])
         form.addRow(surface_group)
@@ -810,6 +935,9 @@ class ModelEditorDialog(QDialog):
         budget_form.addRow("Subsystem", w["subsystem"])
         form.addRow(budget_group)
         self._tag_part_form(part)
+        # Every part's form gets the form rules, not only the first one's (review ME-04), with a label
+        # column of its own (ME-03).
+        finish_form(form_widget)
         self._form_area.setWidget(form_widget)
         self._loading_form = False
 
@@ -840,38 +968,42 @@ class ModelEditorDialog(QDialog):
 
     def _on_materials_changed(self) -> None:
         """A material added, renamed or deleted: the part form's choices follow."""
+        if self._restoring:
+            return
         self._show_part_form(self.selected_part())
-        self._schedule()
+        self._edited("Edit the materials", ("materials",))
 
     def _on_policy_changed(self) -> None:
         """Another margin policy: its maturity categories in the part form and the Equipment tab."""
+        if self._restoring:
+            return
         self._show_part_form(self.selected_part())
         self.equipment_tab.refresh()
-        self._schedule()
+        self._edited("Edit the mass budget", ("budget",))
 
     def _vector_row(self, form, label: str, field: str, values, low: float, high: float, step: float = 0.05,
-                    decimals: int = 3) -> None:
+                    decimals: int = 3, captions=_XYZ) -> None:
         boxes = []
         for k in range(3):
             box = _spin(low, high, float(values[k]), decimals=decimals, step=step)
             box.valueChanged.connect(lambda _v, f=field: self._set_vector(f))
             boxes.append(box)
         self.part_widgets[field] = boxes
-        form.addRow(label, _row(*boxes))
+        form.addRow(label, _captioned_row(boxes, captions, label.split(" [", 1)[0]))
 
     def _set(self, field: str, value) -> None:
         part = self.selected_part()
         if part is None or self._loading_form:
             return
         setattr(part, field, value)
-        self._schedule()
+        self._edited(f"Edit {part.name}", (self.parts_list.currentRow(), field))
 
     def _set_dimension(self, key: str, value: float) -> None:
         part = self.selected_part()
         if part is None or self._loading_form:
             return
         part.dimensions_m[key] = float(value)
-        self._schedule()
+        self._edited(f"Edit {part.name}", (self.parts_list.currentRow(), "dimensions_m", key))
 
     def _set_vector(self, field: str) -> None:
         self._set(field, [float(b.value()) for b in self.part_widgets[field]])
@@ -882,7 +1014,7 @@ class ModelEditorDialog(QDialog):
             return
         part.excluded_faces = [face for face in MODEL_SHAPE_FACES[part.shape]
                                if not self.part_widgets[f"face:{face}"].isChecked()]
-        self._schedule()
+        self._edited(f"Edit {part.name}")
 
     def _on_visible_toggled(self, visible: bool) -> None:
         """Shown: the part's row says "hidden" or not. Only the row's text changes: building the list
@@ -903,12 +1035,13 @@ class ModelEditorDialog(QDialog):
             self.part_widgets["name"].setText(part.name)
             self.messages.set_notes([problem])
             return
+        old = part.name
         if name != part.name:  # the mounts, stowed pose and face properties that name it follow
             references.rename_part(self._holder(), part.name, name)
         self._refresh_parts_list()
         self.equipment_tab.refresh()
         self.stowed_tab.show_part(part)
-        self._schedule()
+        self._edited(f"Rename {old} to {name}")
 
     def _on_pick_color(self) -> None:
         part = self.selected_part()
@@ -918,7 +1051,7 @@ class ModelEditorDialog(QDialog):
         if chosen.isValid():
             part.color = [round(chosen.redF(), 4), round(chosen.greenF(), 4), round(chosen.blueF(), 4)]
             self._paint_color_button(part.color)
-            self._schedule()
+            self._edited(f"Colour of {part.name}")
 
     def _paint_color_button(self, color) -> None:
         r, g, b = (int(round(255 * c)) for c in color)
@@ -930,7 +1063,8 @@ class ModelEditorDialog(QDialog):
 
     def _build_bottom_tabs(self) -> QWidget:
         tabs = TabWidget()
-        tabs.addTab(_scrolled(self._build_mass_tab()), "Mass properties")
+        mass_tab = self._build_mass_tab()
+        tabs.addTab(_scrolled(mass_tab), "Mass properties")
         surfaces = QWidget()
         surfaces_layout = QVBoxLayout(surfaces)
         self.surfaces_label = SurfaceSummary()
@@ -938,22 +1072,26 @@ class ModelEditorDialog(QDialog):
         surfaces_layout.addStretch(1)
         tabs.addTab(_scrolled(surfaces), "Surfaces")
         self.equipment_tab = EquipmentTab(self._model, self._devices)
-        self.equipment_tab.changed.connect(self._schedule)
+        self.equipment_tab.changed.connect(lambda: self._edited("Edit the equipment", ("equipment",)))
         self.equipment_tab.list.currentRowChanged.connect(lambda _row: self._redraw())
         tabs.addTab(_scrolled(self.equipment_tab), "Equipment")
         self.stowed_tab = StowedTab(self._model)
-        self.stowed_tab.changed.connect(self._schedule)
+        self.stowed_tab.changed.connect(lambda: self._edited("Edit a stowed pose", ("stowed",)))
         self.stowed_tab.configuration_changed.connect(lambda _c: self.recompute_now())
         tabs.addTab(_scrolled(self.stowed_tab), "Stowed")
         self.materials_tab = MaterialsTab(self._model)
         self.materials_tab.changed.connect(self._on_materials_changed)
         tabs.addTab(_scrolled(self.materials_tab), "Materials")
         self.budget_tab = BudgetLauncherTab(self._model)
-        self.budget_tab.changed.connect(self._schedule)
+        self.budget_tab.changed.connect(lambda: self._edited("Edit the budget or launcher", ("budget",)))
         self.budget_tab.policy_changed.connect(self._on_policy_changed)
         tabs.addTab(_scrolled(self.budget_tab), "Budget and launcher")
-        tabs.addTab(_scrolled(self._build_use_tab()), "Use")
+        use_tab = self._build_use_tab()
+        tabs.addTab(_scrolled(use_tab), "Use")
         self.bottom_tabs = tabs
+        # Each finishes its own form (one label column each: review ME-03).
+        self._tab_pages = [mass_tab, surfaces, self.equipment_tab, self.stowed_tab, self.materials_tab,
+                           self.budget_tab, use_tab]
         return tabs
 
     def _build_mass_tab(self) -> QWidget:
@@ -987,7 +1125,7 @@ class ModelEditorDialog(QDialog):
         self.typed_mass = _spin(0.001, 1.0e6, 100.0, step=1.0, suffix=" kg")
         typed_form.addRow("Mass", self.typed_mass)
         self.typed_com = [_spin(-100.0, 100.0, 0.0, decimals=4, step=0.01) for _ in range(3)]
-        typed_form.addRow("Center of mass [m] from B", _row(*self.typed_com))
+        typed_form.addRow("Center of mass [m] from B", _captioned_row(self.typed_com, _XYZ, "Center of mass"))
         self.typed_inertia = {key: _spin(-1.0e8 if key[1] != key[2] else 0.0, 1.0e8, 0.0, decimals=4, step=1.0)
                               for key in ("Ixx", "Iyy", "Izz", "Ixy", "Ixz", "Iyz")}
         typed_form.addRow("Ixx, Iyy, Izz [kg m^2]",
@@ -1050,7 +1188,7 @@ class ModelEditorDialog(QDialog):
         if source != "computed" and self._model.mass_properties is None:
             self._copy_computed_to_typed()
         self._update_mass_controls()
-        self._schedule()
+        self._edited("Mass properties source")
 
     def _update_mass_controls(self) -> None:
         source = self._model.mass_properties_source
@@ -1066,7 +1204,7 @@ class ModelEditorDialog(QDialog):
         if self._loading_form or self._source() != "typed":
             return
         self._model.mass_properties = self._typed_from_form()
-        self._schedule()
+        self._edited("Edit the typed mass properties", ("typed",))
 
     def _copy_computed_to_typed(self) -> None:
         computed = model3d.tidy(self.derived.computed) if self.derived.computed.mass_kg > 0.0 else None
@@ -1077,7 +1215,7 @@ class ModelEditorDialog(QDialog):
             [10.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 10.0])
         self._model.mass_properties = typed
         self._show_typed(typed)
-        self._schedule()
+        self._edited("Start from the computed values")
 
     def _on_import_mass(self) -> None:
         start = str(self._base_dir) if self._base_dir else str(Path.home())
@@ -1102,7 +1240,7 @@ class ModelEditorDialog(QDialog):
         self._loading_form = False
         self._show_typed(config)
         self._update_mass_controls()
-        self._schedule()
+        self._edited(f"Import {Path(path).name}")
         return notes
 
     def _build_use_tab(self) -> QWidget:
@@ -1133,6 +1271,7 @@ class ModelEditorDialog(QDialog):
     def _set_model_flag(self, field: str, value: bool) -> None:
         if not self._loading_form:
             setattr(self._model, field, bool(value))
+            self._record_edit("Apply the mass properties" if field == "apply_mass_properties" else "Apply the facets")
 
     def _on_export(self) -> None:
         groups = model3d.obj_groups(self.derived)
@@ -1153,7 +1292,137 @@ class ModelEditorDialog(QDialog):
     # -- recomputing -------------------------------------------------------------------------------------------
 
     def _schedule(self) -> None:
+        """The model changed: an undo step (:meth:`_edited` names it), and a recompute soon."""
+        label, key = self._pending_edit
+        self._pending_edit = ("", None)
+        self._record_edit(label, key)
         self._recompute_timer.start()
+
+    # -- undo and redo (review ME-02) --------------------------------------------------------------------------
+
+    def _edited(self, label: str, key=None) -> None:
+        """The model changed by an edit called ``label``; edits with the same
+        ``key`` join one undo step while the focus stays (typing)."""
+        self._pending_edit = (label, key)
+        self._schedule()
+
+    def _state(self) -> tuple:
+        """What an undo step brings back: the model and the devices' mounts."""
+        return (self._model, self._devices)
+
+    def _extra(self) -> dict:
+        """What goes with a state but does not make a step: the selected
+        part, and what IDM-CIC imports here recorded."""
+        return {"row": self.parts_list.currentRow(),
+                "imports": (self._import_record, list(self._origin_shift), self._device_import, self._power_import)}
+
+    def _record_edit(self, label: str, key=None) -> None:
+        if self._history is None or self._restoring:
+            return
+        part = self.selected_part()
+        label = label or (f"Edit {part.name}" if part is not None else "Edit the model")
+        self._history.record(label, self._state(), self._extra(), key)
+        self._update_undo_buttons()
+
+    def close_undo_group(self) -> None:
+        """The next edit is an undo step of its own, even in the same field."""
+        if self._history is not None:
+            self._history.close_group()
+
+    def _on_focus_changed(self, _old, new) -> None:
+        """The focus moved: typing in a new field is a new undo step; a text
+        field of this window leaves Ctrl+Z to the editor while it has
+        nothing of its own to undo."""
+        if not isValid(self):
+            return
+        self.close_undo_group()
+        if isinstance(new, QLineEdit) and self.isAncestorOf(new):
+            self._field_keys.watch(new)
+            if isinstance(new.parentWidget(), QAbstractSpinBox):
+                self._field_keys.watch(new.parentWidget())
+
+    def _build_shortcuts(self) -> None:
+        """Undo, Redo, Delete, Duplicate and Add from the keyboard (design
+        rule 5, review ME-02); the buttons' tooltips name the keys."""
+        def bind(keys, slot, parent=None, context=Qt.ShortcutContext.WindowShortcut):
+            for sequence in keys:
+                shortcut = QShortcut(sequence, parent or self)
+                shortcut.setContext(context)
+                shortcut.activated.connect(slot)
+
+        bind(_shortcut_keys(QKeySequence.StandardKey.Undo), self.undo)
+        bind(_shortcut_keys(QKeySequence.StandardKey.Redo, "Ctrl+Y", "Ctrl+Shift+Z"), self.redo)
+        # Delete only from the parts list: in a field it deletes text.
+        bind(_shortcut_keys(QKeySequence.StandardKey.Delete), self._delete_from_keys, self.parts_list,
+             Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        bind([QKeySequence("Ctrl+D")], self._duplicate_from_keys)
+        bind([QKeySequence("Ctrl+N")], self.add_button.showMenu)
+
+    def _delete_from_keys(self) -> None:
+        if self.delete_button.isEnabled():
+            self.delete_part()
+
+    def _duplicate_from_keys(self) -> None:
+        if self.duplicate_button.isEnabled():
+            self.duplicate_part()
+
+    def _update_undo_buttons(self) -> None:
+        history = self._history
+        undo_label = history.undo_label() if history is not None else ""
+        redo_label = history.redo_label() if history is not None else ""
+        self.undo_button.setEnabled(bool(undo_label))
+        self.undo_button.setToolTip(f"Undo {undo_label} (Ctrl+Z)" if undo_label else "Nothing to undo (Ctrl+Z)")
+        self.redo_button.setEnabled(bool(redo_label))
+        self.redo_button.setToolTip(f"Redo {redo_label} (Ctrl+Y, Ctrl+Shift+Z)" if redo_label
+                                    else "Nothing to redo (Ctrl+Y, Ctrl+Shift+Z)")
+
+    def undo(self) -> None:
+        """Take back the last edit (Ctrl+Z)."""
+        if self._history is None or not self._history.can_undo():
+            return
+        label = self._history.undo_label()
+        self._restore(self._history.undo(), f"Undone: {label}.")
+
+    def redo(self) -> None:
+        """Make the edit just undone again (Ctrl+Y, Ctrl+Shift+Z)."""
+        if self._history is None or not self._history.can_redo():
+            return
+        label = self._history.redo_label()
+        self._restore(self._history.redo(), f"Redone: {label}.")
+
+    def _restore(self, snapshot, message: str) -> None:
+        """Show ``snapshot`` (a copy from the history): the model and the
+        devices change in place, as the tabs hold them, and every list,
+        form and tab shows them again."""
+        model, devices = snapshot.state
+        self._restoring = True
+        try:
+            for item in dataclasses.fields(self._model):
+                setattr(self._model, item.name, getattr(model, item.name))
+            if self._devices is not None and devices is not None:
+                vars(self._devices).update(vars(devices))
+            record, shift, device_import, power_import = snapshot.extra["imports"]
+            self._import_record, self._origin_shift = record, list(shift)
+            self._device_import, self._power_import = device_import, power_import
+            self.parts_list.blockSignals(True)
+            self._refresh_parts_list()
+            if self._model.parts:
+                self.parts_list.setCurrentRow(min(max(snapshot.extra["row"], 0), len(self._model.parts) - 1))
+            self.parts_list.blockSignals(False)
+            self.equipment_tab.refresh()
+            self._show_part_form(self.selected_part())
+            self.stowed_tab.show_part(self.selected_part())
+            self._update_part_actions()
+            self.materials_tab.refresh()
+            self.budget_tab.load()
+            self._load_use_tab()
+            self._load_mass_tab()
+        finally:
+            self._restoring = False
+        self._history.replace_current(self._state(), self._extra())
+        self._update_undo_buttons()
+        self.recompute_now()
+        show_toast(self, message, kind="info", duration_ms=_DONE_TOAST_MS)
 
     def recompute_now(self) -> None:
         """Derive the model now and update the view, the tabs and messages."""
