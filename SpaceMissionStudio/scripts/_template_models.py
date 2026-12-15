@@ -353,11 +353,13 @@ def le_station_keeper(sc):
 
 def velocity_microsat(sc):
     """Template 41's microsatellite in velocity pointing (y along the
-    velocity, z along the orbit normal, so +x up): wings along z with cells
-    up (+x), an S-band patch on the nadir face (-x), the star tracker up,
-    the magnetometer on a boom trailing behind (-y)."""
+    velocity, z along the orbit normal, so +x up): body-mounted cells on
+    the zenith face (+x) and no wings, so its inertia stays the bus's (the
+    template points within 0.01 deg without navigation errors), an S-band
+    patch on the nadir face (-x), the star tracker up, the magnetometer on
+    a boom trailing behind (-y)."""
     m = _model(sc)
-    m.wings(0.9, 0.6, deploy="z", normal="+x", panels=1, root_gap_m=0.06, mass_kg=3.0)  # [m], [kg] each wing
+    m.body_cells("+x", 0.5)
     m.patch("-x", 0.15, offset=(0.2, 0.3))
     m.star_tracker("+x", offset=(0.25, 0.3), boresight=(0.8, 0.0, 0.6))
     m.boom("-y", 0.5, offset=(0.2, -0.3))

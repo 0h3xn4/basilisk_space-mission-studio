@@ -451,3 +451,27 @@ def test_the_mass_budget_and_launcher_envelope_are_edited(qtbot):
     tab.budget_group.setChecked(False)
     tab.launcher_group.setChecked(False)
     assert dialog.model().mass_budget is None and dialog.model().launcher is None
+
+
+def test_a_new_spacecraft_starts_with_the_stock_model_applied(qtbot):
+    """A fresh spacecraft (no config) starts with the stock 3D model, not
+    the 1 m cube (decision MDL-3): the form shows the mass properties and
+    facets the model gives, so the spacecraft it makes has no stale field.
+    In an orbit-only scenario the facets stay out, as when the model is
+    applied there."""
+    from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
+    from spacemissionstudio.model3d import model as model3d
+
+    dialog = SpacecraftEditorDialog()
+    qtbot.addWidget(dialog)
+    config = dialog.to_dataclass()
+    assert config.model is not None and len([p for p in config.model.parts if p.visible]) > 4
+    assert config.dry_mass_kg == pytest.approx(100.0)
+    assert config.facets
+    assert model3d.stale_fields(config, model3d.derive(config.model)) == []
+
+    orbit = SpacecraftEditorDialog(simulation_mode="orbit_only")
+    qtbot.addWidget(orbit)
+    config = orbit.to_dataclass()
+    assert config.model is not None and config.facets == []
+    assert model3d.stale_fields(config, model3d.derive(config.model), orbit_only=True) == []
