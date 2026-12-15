@@ -11,6 +11,7 @@ removed or weakened.
 | `tests/gui/test_shell_reachability.py` rows "Tools › Flight Software" and "Scenario › Analyses › Flight Software" | the page shown in area `reports` | in area `software` | WS-5 |
 | `tests/gui/test_reports_and_settings.py::test_a_row_opens_the_view_that_makes_it` | the SIL report row opens the Flight Software page; it is Exports' current tab | it opens Software › SIL runs; the Flight Software page is Software's current page | WS-5 |
 | `tests/gui/test_run_page.py::test_a_refused_sil_run_shows_its_reason_on_the_flight_software_page` | the view shown at the end is the Flight Software page | it is Software › SIL runs (the reason is checked on the same comparison panel as before) | WS-5 |
+| `tests/gui/test_budgets_area.py::test_the_budgets_area_follows_results_with_its_four_pages` | the rail's area ids end at "reports" | they end "reports", "thermal", "software" (Budgets still fifth, Ctrl+5) | WS-2 |
 | `tests/gui/test_primary_action.py::test_every_area_shows_its_title_in_a_header_of_one_height` | eight areas | ten areas (Thermal, Software) | WS-2 |
 | `tests/gui/test_primary_action.py::test_the_breadcrumb_names_the_page_in_every_area` | "Exports › Flight Software" | "Software › Projects" | WS-5 |
 | `tests/gui/test_field_editability.py` (`fsw_exports` reason text) | "Exports › Flight Software › Export..." | "Software › Projects › Export..." | text of a reason, no assertion |

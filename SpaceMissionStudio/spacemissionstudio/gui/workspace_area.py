@@ -36,6 +36,7 @@ from __future__ import annotations
 from PySide6.QtWidgets import QTabWidget, QTreeWidgetItem, QWidget
 
 from .page_tree import PageTree
+from .widgets import connect_while_alive
 
 
 class _TabsPage:
@@ -73,7 +74,7 @@ class Workspace(PageTree):
             title_of_tab = tabs.tabText(index).replace("&", "")
             section = self.add_section(title_of_tab, title_of_tab, item)
             self.set_section_widget(section, tabs.widget(index))
-        tabs.currentChanged.connect(lambda index, entry=entry: self._follow_tab(entry, index))
+        connect_while_alive(tabs.currentChanged, self._follow_tab, sender=tabs)  # weakly (K-44)
         self.refresh_tab_bars()
         return item
 
@@ -125,10 +126,11 @@ class Workspace(PageTree):
         if index >= 0:
             tabs.setCurrentIndex(index)
 
-    def _follow_tab(self, entry: _TabsPage, index: int) -> None:
+    def _follow_tab(self, tabs: QTabWidget, index: int) -> None:
         """The view picked another tab itself (a link, a command): the list
         follows, while it shows that view."""
-        if index < 0 or not entry.holds() or self.current_page() is not entry.page:
+        entry = next((e for e in self._tabs_pages if e.tabs is tabs), None)
+        if entry is None or index < 0 or not entry.holds() or self.current_page() is not entry.page:
             return
         self._following = True
         try:
