@@ -21,8 +21,9 @@ result is).
 
 A widget has one parent, so the view is a tab in one place at a time. The
 other place holds a stand-in, an empty page of the same title. When a
-stand-in is shown (its tab picked, its area opened, the command palette's
-"Go to"), the view and that stand-in change places: the same widget
+stand-in's tab is picked (a click, the command palette's "Go to"), the
+view and that stand-in change places at once; when its area opens on it
+(it was the current tab there), right after the area shows. Either way the same widget
 object moves, nothing is built twice, and the view keeps its state, its
 data and its workers. A move takes about 5 ms (measured with the thermal
 page's 268 widgets), well under the 50 ms of "Never freeze".
@@ -64,14 +65,10 @@ class _StandIn(QWidget):
 
     def on_current_changed(self, _index: int) -> None:
         """Its tab widget's current tab changed: when to this stand-in, and
-        not by a move, take the view after this event (its tab was picked)."""
+        not by a move, take the view at once (its tab was picked): whoever
+        picked it reads the view as the tab's page right after."""
         tabs = _tabs_of(self)
         if not self._owner.moving and tabs is not None and tabs.currentWidget() is self:
-            QTimer.singleShot(0, self, self._claim_picked)
-
-    def _claim_picked(self) -> None:
-        tabs = _tabs_of(self)
-        if tabs is not None and tabs.currentWidget() is self:
             self._owner.move_to(tabs)
 
 

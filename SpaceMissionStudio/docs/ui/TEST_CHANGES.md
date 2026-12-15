@@ -3811,3 +3811,17 @@ Burki chose one format for every length of time shown: the largest unit and the 
 | `gui/test_run_record.py::test_a_runs_provenance_opens_in_a_popover_and_rows_copy` | "12.5 s" | "13 s" |
 | `gui/test_app_shell.py::test_the_chip_follows_a_finished_run` | "done in 1 min 05 s" | "done in 1 min 5 s" |
 | `gui/test_scenario_editor.py::test_the_duration_says_when_the_mission_sequence_decides` | "58 min + 2 event ...", "is: 12.0 h." | "57 min 36 s + 2 event ...", "is: 12 h." |
+
+## Thermal model section (thermal review TH-02, 2026-12-15)
+
+The thermal editor moved from the 3D model section to a section of its
+own, "Thermal model" (DECISIONS TF-1). These tests check the same thing
+as before; only the way they reach the editor, or the list of sections
+they expect, changes.
+
+| Test | Before | After |
+|---|---|---|
+| `gui/test_form_grid.py::test_the_thermal_editor_fits_the_page` | opened "Spacecraft > microsat-1 > 3D model" | opens "Spacecraft > microsat-1 > Thermal model" |
+| `gui/test_tables.py` (the thermal editor's tables) | opened "Spacecraft > microsat-1 > 3D model" | opens "Spacecraft > microsat-1 > Thermal model" |
+| `gui/test_tree_sections.py::test_a_spacecraft_has_a_node_per_tab_of_its_mode` | orbit-only sections without "Thermal model" | with "Thermal model" after "3D model" |
+

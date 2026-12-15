@@ -185,3 +185,18 @@ def test_template_20_is_named_for_what_it_holds():
     assert data["name"] == "20 - Sensor and wheel-motor temperatures"
     assert data["spacecraft"][0].get("thermal") is None
     assert "templates 33 and 34" in data["description"]
+
+
+def test_opening_an_area_on_its_thermal_tab_brings_the_page(qtbot, monkeypatch):
+    """Run's current tab is Thermal; the page moves to Results; opening
+    Run again shows the page there, not an empty stand-in."""
+    window = _window(qtbot, monkeypatch, "33_microsat_thermal.json")
+    window.show()
+    page, run = window.thermal_widget, window.run_views
+    window.show_view(page)
+    assert run.currentWidget() is page
+    window.show_thermal_results()
+    assert run.indexOf(page) < 0
+    window.shell.show_area("run")
+    qtbot.waitUntil(lambda: run.currentWidget() is page, timeout=5000)
+    assert page.isVisible()
