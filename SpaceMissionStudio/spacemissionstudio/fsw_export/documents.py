@@ -49,6 +49,15 @@ def payload_units(message_type: str) -> dict[str, str]:
     return {f.name: f.unit for f in _payload_fields(message_type) if f.unit}
 
 
+def payload_descriptions(message_type: str) -> dict[str, str]:
+    """``{field: description}`` of a message payload, as Basilisk's header
+    for it describes each field (the ICD's Description column); a field
+    with no description, and every field of a payload whose header is not
+    vendored, is left out. The SIL panel names signals with it
+    (``sil.names``, review FSW-UX-11)."""
+    return {f.name: f.description for f in _payload_fields(message_type) if f.description}
+
+
 def _escape(text: str) -> str:
     return text.replace("|", "\\|")
 
