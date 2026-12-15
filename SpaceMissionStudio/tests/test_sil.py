@@ -352,6 +352,7 @@ def test_a_crash_names_the_signal_the_step_and_its_inputs_and_the_cli_keeps_the_
     assert time_tag[1] == pytest.approx(30.0) and time_tag[2] == "s"  # the navigation input of that step
     assert Path(failure.log_path).is_file()
     assert not report.completed and report.steps == 30
+    assert report.failure is failure and failure.message == str(failed.value)  # the GUI reads it from the report
 
     scenario_path, report_path, csv_path = tmp_path / "s.json", tmp_path / "sil.json", tmp_path / "r.csv"
     scenario.save(scenario_path)
@@ -395,3 +396,18 @@ def test_debug_mode_runs_the_program_through_a_wrapper_and_says_how_to_attach(bu
     assert "debug mode: the flight software is process " in capsys.readouterr().out
     assert cli.main(base + ["--debug", "--deadline-ms", "5"]) == 2
     assert "--deadline-ms cannot be used in debug mode" in capsys.readouterr().err
+
+
+@pytest.mark.requires_gui
+def test_the_gui_worker_names_the_debug_process_on_the_progress_strip(built_07, qapp):
+    """FSW-UX-16 (slice SW-07): in debug mode the run's phase says which
+    process to attach a debugger to, for the whole run."""
+    from spacemissionstudio.gui.run_worker import RunWorker
+    from spacemissionstudio.sil.runner import SilOptions
+
+    phases = []
+    worker = RunWorker(_template("07", 1), sil=("sat-1", SilOptions(str(_program(built_07, "fsw_host")), debug=True)))
+    worker.phase.connect(phases.append)
+    worker.run()  # on this thread: the signals are delivered at once
+    debug = [p for p in phases if p.startswith("Debug mode: sat-1's flight software is process ")]
+    assert debug and "attach with " in debug[0] and phases[-1].startswith(debug[0])

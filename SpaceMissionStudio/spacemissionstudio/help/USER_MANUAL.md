@@ -3764,6 +3764,12 @@ representative.
 |---|---|
 | **Step deadline** (off by default) | A late answer counts as a dropped step, and the previous commands stay |
 | **Step timeout** (10 s) | The run stops when the program does not answer |
+| **Debug mode** (off) | No time limits, so the program can stop at a breakpoint. The progress strip gives its process ID and the command to attach a debugger |
+| **Start through** (debug mode only) | A command to start the program with, such as `xterm -e gdb --args` (a debugger in its own window) or `valgrind` |
+
+When a run fails, the comparison shows the step that it stopped at. The
+tab **Last inputs** lists what the program received at that step. The
+tab **Program output** says where its whole output is kept.
 
 On Linux, the link is a Unix-domain socket that only you can open. On
 Windows, it is TCP on 127.0.0.1.

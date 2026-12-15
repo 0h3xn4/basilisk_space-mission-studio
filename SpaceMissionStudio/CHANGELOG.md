@@ -48,7 +48,10 @@ fixes bugs.
   `windbg`). In a terminal it waits for Enter before the run starts.
   `--wrapper "gdb --args"` (or `"lldb --"`, `"valgrind"`) starts the
   program through that command, in your terminal. Debug mode refuses
-  `--deadline-ms`. The Run SIL dialog gets the option in a later change.
+  `--deadline-ms`. In the app, tick **Debug mode** on Run › Run (SIL);
+  **Start through** takes a debugger in a terminal window, such as
+  `xterm -e gdb --args`. The progress strip names the process to attach
+  to.
 
 - **For developers: a prepared release can no longer be left
   untagged without notice** (2.25.0 was merged on 2026-12-11 and never
@@ -75,7 +78,10 @@ fixes bugs.
   stays 1. When the program wrote no output at all, the summary says "no
   output written by the flight software" instead of "largest |residual|
   0"; when every step missed the deadline, it says so. The exit status
-  without `--max-error` is unchanged.
+  without `--max-error` is unchanged. In the app, the comparison on
+  Exports › Flight Software shows the step the run stopped at, a **Last
+  inputs** tab and where the whole output is; **Save report...** writes
+  the reason as the report's first warning too.
 
 - **The documentation matches 2.26.0.** The guides and the manual give
   the exit codes 5 and 6, schema version 10, the comment lines of the
