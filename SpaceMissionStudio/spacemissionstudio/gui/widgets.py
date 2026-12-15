@@ -44,6 +44,7 @@ import inspect
 import math
 import re
 import weakref
+from dataclasses import dataclass
 from decimal import Decimal
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt, QTimer
@@ -138,6 +139,18 @@ _PARTIAL_NUMBERS = {"", "-", "+", ".", "-.", "+."}
 _AMBIGUOUS_COMMA = re.compile(r"[+-]?[1-9][0-9]{0,2},[0-9]{3}")
 
 
+@dataclass(frozen=True)
+class _Typed:
+    """What a box's text reads as (:meth:`_KeepsOutOfRange._sms_read`)."""
+
+    value: float | int | None = None  # the number in the field's unit, or None
+    text: str = ""  # the text to show while it is held
+    unit: bool = False  # the text has a unit of its own ("12 mm")
+    problem: str | None = None  # why the text is not taken
+    still_typing: bool = False  # the unit can still become one the field takes
+    partial: bool = False  # the number is not complete yet ("-", "1e")
+
+
 class _IgnoreWheel:
     """The mouse wheel never changes this widget's value (real user
     feedback: scrolling a form changed whichever value passed under the
@@ -169,11 +182,22 @@ class _KeepsOutOfRange:
     read at all: the box shows the text, keeps the value it had before the
     edit and marks the field as an error. :meth:`typed_problem` gives the
     message, and :func:`typed_problem_boxes` finds such boxes, so the
-    Scenario Editor lists them in Problems as errors (Run stays off)."""
+    Scenario Editor lists them in Problems as errors (Run stays off).
+
+    A unit typed after the number is read too (model editor review
+    2026-12, ME-01): "12 mm" in a field in m is 0.012 m, "1 rad" in a field
+    in ° is 57.3°. The field then shows the value in its own unit (HF-14).
+    A unit the field cannot take ("12 kg" in a length, "12 qq") is never
+    dropped: the box shows the text, keeps the value it had before the edit
+    and marks the field with a message that names the units it takes
+    (``units.convert_typed``). While the text can still become a unit
+    ("3 f" on the way to "3 ft") the mark waits for the end of the edit."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._sms_typed = None  # (value held, text shown, message) while the typed text is not taken
+        self._sms_marked = True  # the field shows the held text's message (not yet while a unit is typed)
+        self._sms_hidden_suffix = None  # the suffix, while the box shows a held text with its own unit
         self._sms_editing = False
         self._sms_before = None  # the value when the edit started
         self.valueChanged.connect(self._sms_on_value_changed)
@@ -187,6 +211,7 @@ class _KeepsOutOfRange:
                 self.minimum() <= value <= self.maximum()):
             kept = value
         self._sms_drop_typed()
+        self._sms_show_suffix()
         self._sms_setting = True
         try:
             super().setValue(value)
@@ -218,6 +243,34 @@ class _KeepsOutOfRange:
         if not getattr(self, "_sms_setting", False):
             self._sms_kept = None  # changed in the box: what it shows is the value now
             self._sms_drop_typed()
+            if not self._sms_editing:
+                self._sms_show_suffix()  # stepped after a held text with a unit: the field's unit again
+
+    def suffix(self) -> str:
+        """The box's unit suffix, also while a held text with its own unit hides it."""
+        hidden = getattr(self, "_sms_hidden_suffix", None)
+        return hidden if hidden is not None else super().suffix()
+
+    def setSuffix(self, suffix: str) -> None:  # noqa: N802 -- Qt API name
+        if getattr(self, "_sms_hidden_suffix", None) is not None:
+            self._sms_hidden_suffix = suffix  # shown again when the held text goes
+        else:
+            super().setSuffix(suffix)
+
+    def _sms_hide_suffix(self) -> None:
+        """Show a held text that has its own unit ("12 kg") without the field's
+        unit after it: Qt adds the suffix to the text of a value."""
+        typed = getattr(self, "_sms_typed", None)
+        if typed is not None and typed[3] and self._sms_hidden_suffix is None:
+            suffix = super().suffix()
+            self._sms_hidden_suffix = suffix
+            super().setSuffix("")
+
+    def _sms_show_suffix(self) -> None:
+        hidden = getattr(self, "_sms_hidden_suffix", None)
+        if hidden is not None:
+            self._sms_hidden_suffix = None
+            super().setSuffix(hidden)
 
     def _sms_drop_typed(self) -> None:
         if getattr(self, "_sms_typed", None) is not None:
@@ -236,13 +289,71 @@ class _KeepsOutOfRange:
         return typed if typed is not None else super().textFromValue(value)
 
     def _sms_number_text(self, text: str) -> str:
-        """``text`` without the box's prefix and suffix."""
+        """``text`` without the box's prefix and suffix. Qt keeps the suffix
+        after what is typed ("12 mm m"): only the suffix as it is, with its
+        space, is taken off, so "12 km" in a field in m stays "12 km"."""
         text = text.strip()
         if self.prefix() and text.startswith(self.prefix()):
             text = text[len(self.prefix()):]
-        if self.suffix() and text.endswith(self.suffix().strip()):
-            text = text[:-len(self.suffix().strip())]
+        suffix = self.suffix().rstrip()
+        if suffix and text.endswith(suffix):
+            text = text[:-len(suffix)]
         return text.strip()
+
+    def _sms_read(self, text: str) -> _Typed:
+        """What the text in the box reads as: a number, alone or with a unit
+        converted to the field's own (ME-01), or why it is not taken."""
+        from . import units
+
+        text = self._sms_number_text(text)
+        split = units.split_typed(text)
+        if text in _PARTIAL_NUMBERS or (split is not None and split[0][-1] in "eE+-"):
+            return _Typed(partial=True)
+        if split is None:
+            return _Typed()
+        number, unit = split
+        field_unit = self.suffix().strip()
+        unit = "" if unit == field_unit else unit
+        if _AMBIGUOUS_COMMA.fullmatch(number):
+            whole, _, part = number.partition(",")
+            return _Typed(text=text if unit else number, unit=bool(unit), problem=(
+                f"{number} can be read as {whole}{part} or {whole}.{part}: type it without the comma, "
+                "or with a point as the decimal sign"))
+        if not unit:
+            return self._sms_number(number)
+        try:
+            value = units.convert_typed(number, unit, field_unit)
+        except units.UnitProblem as problem:
+            return _Typed(text=text, unit=True, problem=str(problem), still_typing=problem.still_typing)
+        return self._sms_whole(_Typed(value=value, text=text, unit=True))
+
+    def _sms_number(self, number: str) -> _Typed:
+        """A number typed without a unit. In a box of whole numbers, "1.5"
+        may still get a unit ("1.5 min"): it waits, and is an error if the
+        edit ends without one."""
+        value = self._sms_parse(number)
+        if value is None and isinstance(self, QSpinBox) and self._sms_parse_float(number) is not None:
+            unit = self.suffix().strip()
+            return _Typed(text=number, still_typing=True, problem=(
+                f"{number} is not a whole number: this field takes whole numbers"
+                + (f" of {unit}, or a number with another unit (\"1.5 min\")" if unit else "")))
+        return _Typed(value=value, text=number)
+
+    def _sms_parse_float(self, number: str):
+        try:
+            return float(number.replace(",", "."))
+        except ValueError:
+            return None
+
+    def _sms_whole(self, typed: _Typed) -> _Typed:
+        """``typed`` for a box of whole numbers: its converted value rounded,
+        or refused when it is not a whole number ("1.5 min" is 90 s, "0.5 s" is not)."""
+        if not isinstance(self, QSpinBox):
+            return typed
+        if abs(typed.value - round(typed.value)) > 1e-9 * max(1.0, abs(typed.value)):
+            return _Typed(text=typed.text, unit=True, problem=(
+                f"{typed.text} is {typed.value:g}{self.suffix()}: this field takes whole numbers only"))
+        return _Typed(value=int(round(typed.value)), text=typed.text, unit=True)
 
     def _sms_parse(self, number: str):
         """The number ``number`` reads as, or None."""
@@ -256,33 +367,34 @@ class _KeepsOutOfRange:
         if not self._sms_editing:
             self._sms_editing = True
             self._sms_before = self.value()
-        number = self._sms_number_text(text)
-        if number in _PARTIAL_NUMBERS:
+        typed = self._sms_read(text)
+        if typed.partial:
             return  # still being typed: nothing to take yet
-        if _AMBIGUOUS_COMMA.fullmatch(number):
-            whole, _, part = number.partition(",")
-            message = (f"{number} can be read as {whole}{part} or {whole}.{part}: type it without the comma, "
-                       "or with a point as the decimal sign")
-            self._sms_hold_typed(self._sms_before, number, message)
+        if typed.problem is not None:
+            self._sms_hold_typed(self._sms_before, typed.text, typed.problem, typed.unit, mark=not typed.still_typing)
             return
-        value = self._sms_parse(number)
+        value = typed.value
         if value is None:
             return
         if not self.minimum() <= value <= self.maximum():
-            message = f"{number} is outside this field's range ({self.minimum():g} to {self.maximum():g})"
-            self._sms_hold_typed(value, number, message)
+            shown = f"{typed.text} ({value:g}{self.suffix()})" if typed.unit else typed.text
+            message = f"{shown} is outside this field's range ({self.minimum():g} to {self.maximum():g})"
+            self._sms_hold_typed(value, typed.text, message, typed.unit)
         elif self._sms_typed is not None:
             # Back in range: Qt says nothing when its last in-range value is this one.
             self._sms_drop_typed()
             self.valueChanged.emit(value)
 
-    def _sms_hold_typed(self, value, text: str, message: str) -> None:
-        """Hold ``value``, show ``text`` and mark the field with ``message``."""
+    def _sms_hold_typed(self, value, text: str, message: str, unit: bool = False, mark: bool = True) -> None:
+        """Hold ``value``, show ``text`` (with its own ``unit``) and mark the
+        field with ``message`` (``mark``: now, else when the edit ends)."""
         from .feedback import show_field_error
 
         self._sms_kept = None
-        self._sms_typed = (value, text, message)
-        show_field_error(self, message)
+        self._sms_typed = (value, text, message, unit)
+        self._sms_marked = mark
+        if mark:
+            show_field_error(self, message)
         self._sms_setting = True
         try:
             self.valueChanged.emit(value)  # the forms read value(): the value held
@@ -290,17 +402,39 @@ class _KeepsOutOfRange:
             self._sms_setting = False
 
     def _sms_on_editing_finished(self) -> None:
+        from .feedback import show_field_error
+
         self._sms_editing = False
+        if self._sms_typed is None:
+            # A converted value ("12 mm") is shown in the field's unit again ("0.012 m").
+            if self._sms_hidden_suffix is not None:
+                self._sms_show_suffix()
+            elif self._sms_read(self.lineEdit().text()).unit:
+                super().setSuffix(super().suffix())  # Qt writes the text again
+        elif not self._sms_marked:
+            self._sms_marked = True  # "3 f" left as it is: now it is an error
+            show_field_error(self, self._sms_typed[2])
 
     def validate(self, text: str, pos: int):
-        value = self._sms_parse(self._sms_number_text(text))
-        if value is not None and not self.minimum() <= value <= self.maximum():
+        typed = self._sms_read(text)
+        if typed.partial or typed.problem is not None:
             return QValidator.State.Intermediate, text, pos  # kept as typed and marked, not refused or cut
-        return super().validate(text, pos)
+        if typed.value is None:
+            return QValidator.State.Invalid, text, pos
+        if not self.minimum() <= typed.value <= self.maximum():
+            return QValidator.State.Intermediate, text, pos  # kept as typed and marked, not refused or cut
+        return QValidator.State.Acceptable, text, pos  # also "12 mm": read by valueFromText
+
+    def valueFromText(self, text: str):  # noqa: N802 -- Qt override
+        typed = self._sms_read(text)
+        if typed.value is not None and typed.unit:
+            return typed.value
+        return super().valueFromText(text)
 
     def keyPressEvent(self, event) -> None:  # noqa: N802 -- Qt override
         if self._sms_typed is not None and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             # Enter makes Qt emit its last value in range: not a change, the typed value stays held.
+            self._sms_hide_suffix()
             self._sms_setting = True
             try:
                 super().keyPressEvent(event)
@@ -312,6 +446,7 @@ class _KeepsOutOfRange:
     def focusOutEvent(self, event) -> None:  # noqa: N802 -- Qt override
         guard = self._sms_typed is not None
         if guard:
+            self._sms_hide_suffix()
             self._sms_setting = True
         try:
             super().focusOutEvent(event)
@@ -436,14 +571,6 @@ class PreciseDoubleSpinBox(_IgnoreWheel, _KeepsOutOfRange, QDoubleSpinBox):
         fraction = fraction.rstrip("0").ljust(self._display_decimals, "0")
         return f"{whole}.{fraction}" if fraction else whole
 
-    def _number_part(self, text: str) -> str:
-        text = text.strip()
-        if self.prefix() and text.startswith(self.prefix()):
-            text = text[len(self.prefix()):]
-        if self.suffix() and text.endswith(self.suffix()):
-            text = text[:-len(self.suffix())]
-        return text.strip().replace(",", ".")
-
     def _sms_parse(self, number: str):
         return super()._sms_parse(number.replace(",", "."))
 
@@ -451,24 +578,18 @@ class PreciseDoubleSpinBox(_IgnoreWheel, _KeepsOutOfRange, QDoubleSpinBox):
         return text  # Qt's would drop a comma as a thousands separator: "6,928" became 6928 (HF-04)
 
     def valueFromText(self, text: str) -> float:  # noqa: N802 -- Qt override
-        try:
-            return float(self._number_part(text))
-        except ValueError:
-            return self.value()
+        value = self._sms_read(text).value
+        return self.value() if value is None else value
 
     def validate(self, text: str, pos: int):
-        if _AMBIGUOUS_COMMA.fullmatch(self._sms_number_text(text)):
-            return QValidator.State.Intermediate, text, pos  # kept as typed, never read (HF-04)
-        number = self._number_part(text)
-        if number in _PARTIAL_NUMBERS:
+        # An ambiguous comma (HF-04), a unit the field cannot take (ME-01) or a
+        # number out of range is kept as typed, and marked; it is never read.
+        typed = self._sms_read(text)
+        if typed.partial or typed.problem is not None:
             return QValidator.State.Intermediate, text, pos
-        try:
-            value = float(number)
-        except ValueError:
+        if typed.value is None:
             return QValidator.State.Invalid, text, pos
-        if not math.isfinite(value):
-            return QValidator.State.Invalid, text, pos
-        if self.minimum() <= value <= self.maximum():
+        if self.minimum() <= typed.value <= self.maximum():
             return QValidator.State.Acceptable, text, pos
         return QValidator.State.Intermediate, text, pos
 

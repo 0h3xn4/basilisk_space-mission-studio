@@ -26,7 +26,9 @@ their spelling.
 
 from __future__ import annotations
 
+import math
 import re
+from fractions import Fraction
 
 # The units a form label may carry, and how a field shows each. A unit
 # not listed here is left in its label: a bracket can hold other things
@@ -176,3 +178,263 @@ def in_text(text: str) -> str:
     W/m²", "beta 17 deg" -> "beta 17°". Words, paths and units that read
     the same stay as they are."""
     return _IN_TEXT.sub(lambda match: suffix(match.group("unit")), text)
+
+
+# -- typed units (model editor review 2026-12, ME-01) ---------------------------------------------
+#
+# A number field reads a unit typed after the number and converts it to the
+# field's own unit: "12 mm" in a field in m is 0.012 m, "45 deg" in a field in
+# rad is 0.785... rad. The field keeps showing its own unit (HF-14: one display
+# unit per quantity). A unit the field cannot take is refused with a message;
+# it is never dropped.
+
+# The base quantities a unit is made of: length, mass, time, angle,
+# temperature, current, information, and the units that convert to nothing
+# else (each its own quantity: "dB", "px", "%").
+_LENGTH, _MASS, _TIME, _ANGLE, _TEMPERATURE, _CURRENT, _BITS = range(7)
+
+# atom: (factor to the base units: a decimal text, or (text, n) for text times pi to the power n; {base: power}).
+# Factors are exact fractions, and pi is kept apart, so "180 deg" in rad is pi and "10 RPM" in °/s is 60.
+_ATOMS = {
+    "m": ("1", {_LENGTH: 1}), "mm": ("0.001", {_LENGTH: 1}), "cm": ("0.01", {_LENGTH: 1}),
+    "km": ("1000", {_LENGTH: 1}), "um": ("0.000001", {_LENGTH: 1}), "µm": ("0.000001", {_LENGTH: 1}),
+    "in": ("0.0254", {_LENGTH: 1}), "inch": ("0.0254", {_LENGTH: 1}), "ft": ("0.3048", {_LENGTH: 1}),
+    "mi": ("1609.344", {_LENGTH: 1}), "nmi": ("1852", {_LENGTH: 1}), "au": ("149597870700", {_LENGTH: 1}),
+    "kg": ("1", {_MASS: 1}), "g": ("0.001", {_MASS: 1}), "mg": ("0.000001", {_MASS: 1}),
+    "t": ("1000", {_MASS: 1}), "lb": ("0.45359237", {_MASS: 1}),
+    "s": ("1", {_TIME: 1}), "ms": ("0.001", {_TIME: 1}), "us": ("0.000001", {_TIME: 1}),
+    "µs": ("0.000001", {_TIME: 1}), "min": ("60", {_TIME: 1}), "h": ("3600", {_TIME: 1}),
+    "hr": ("3600", {_TIME: 1}), "day": ("86400", {_TIME: 1}), "days": ("86400", {_TIME: 1}),
+    "y": ("31557600", {_TIME: 1}), "yr": ("31557600", {_TIME: 1}), "years": ("31557600", {_TIME: 1}),
+    "rad": ("1", {_ANGLE: 1}), "mrad": ("0.001", {_ANGLE: 1}), "urad": ("0.000001", {_ANGLE: 1}),
+    "µrad": ("0.000001", {_ANGLE: 1}), "deg": (("1/180", 1), {_ANGLE: 1}), "°": (("1/180", 1), {_ANGLE: 1}),
+    "arcmin": (("1/10800", 1), {_ANGLE: 1}), "arcsec": (("1/648000", 1), {_ANGLE: 1}), "rev": (("2", 1), {_ANGLE: 1}),
+    "RPM": (("1/30", 1), {_ANGLE: 1, _TIME: -1}), "rpm": (("1/30", 1), {_ANGLE: 1, _TIME: -1}),
+    "N": ("1", {_MASS: 1, _LENGTH: 1, _TIME: -2}), "mN": ("0.001", {_MASS: 1, _LENGTH: 1, _TIME: -2}),
+    "uN": ("0.000001", {_MASS: 1, _LENGTH: 1, _TIME: -2}), "µN": ("0.000001", {_MASS: 1, _LENGTH: 1, _TIME: -2}),
+    "kN": ("1000", {_MASS: 1, _LENGTH: 1, _TIME: -2}), "lbf": ("4.4482216152605", {_MASS: 1, _LENGTH: 1, _TIME: -2}),
+    "J": ("1", {_MASS: 1, _LENGTH: 2, _TIME: -2}), "kJ": ("1000", {_MASS: 1, _LENGTH: 2, _TIME: -2}),
+    "Wh": ("3600", {_MASS: 1, _LENGTH: 2, _TIME: -2}), "kWh": ("3600000", {_MASS: 1, _LENGTH: 2, _TIME: -2}),
+    "W": ("1", {_MASS: 1, _LENGTH: 2, _TIME: -3}), "mW": ("0.001", {_MASS: 1, _LENGTH: 2, _TIME: -3}),
+    "kW": ("1000", {_MASS: 1, _LENGTH: 2, _TIME: -3}),
+    "Hz": ("1", {_TIME: -1}), "kHz": ("1000", {_TIME: -1}), "MHz": ("1000000", {_TIME: -1}),
+    "GHz": ("1000000000", {_TIME: -1}),
+    "A": ("1", {_CURRENT: 1}), "mA": ("0.001", {_CURRENT: 1}),
+    "V": ("1", {_MASS: 1, _LENGTH: 2, _TIME: -3, _CURRENT: -1}),
+    "mV": ("0.001", {_MASS: 1, _LENGTH: 2, _TIME: -3, _CURRENT: -1}),
+    "T": ("1", {_MASS: 1, _TIME: -2, _CURRENT: -1}), "mT": ("0.001", {_MASS: 1, _TIME: -2, _CURRENT: -1}),
+    "uT": ("0.000001", {_MASS: 1, _TIME: -2, _CURRENT: -1}), "µT": ("0.000001", {_MASS: 1, _TIME: -2, _CURRENT: -1}),
+    "nT": ("0.000000001", {_MASS: 1, _TIME: -2, _CURRENT: -1}), "G": ("0.0001", {_MASS: 1, _TIME: -2, _CURRENT: -1}),
+    "K": ("1", {_TEMPERATURE: 1}),
+    "bit": ("1", {_BITS: 1}), "kbit": ("1000", {_BITS: 1}), "Mbit": ("1000000", {_BITS: 1}),
+    "Gbit": ("1000000000", {_BITS: 1}),
+}
+# Temperatures with a zero of their own: (factor, offset) to kelvin. Read only
+# as a unit alone ("20 °C"), never inside a compound unit.
+_TEMPERATURES = {"°C": ("1", "273.15"), "degC": ("1", "273.15"), "C": ("1", "273.15"),
+                 "°F": ("5/9", "45967/180")}
+_TEMPERATURES["degF"] = _TEMPERATURES["°F"]
+# What each quantity is called in a message.
+_QUANTITY_NAMES = {
+    ((_LENGTH, 1),): "length", ((_MASS, 1),): "mass", ((_TIME, 1),): "time", ((_ANGLE, 1),): "angle",
+    ((_TEMPERATURE, 1),): "temperature", ((_CURRENT, 1),): "current", ((_BITS, 1),): "data volume",
+    ((_LENGTH, 2),): "area", ((_LENGTH, 3),): "volume", ((_LENGTH, 1), (_TIME, -1)): "speed",
+    ((_LENGTH, 1), (_TIME, -2)): "acceleration", ((_ANGLE, 1), (_TIME, -1)): "angular rate",
+    ((_ANGLE, 1), (_TIME, -2)): "angular acceleration", ((_TIME, -1),): "frequency",
+    ((_LENGTH, 1), (_MASS, 1), (_TIME, -2)): "force", ((_LENGTH, 2), (_MASS, 1), (_TIME, -2)): "energy or torque",
+    ((_LENGTH, 2), (_MASS, 1), (_TIME, -3)): "power", ((_LENGTH, 2), (_MASS, 1)): "moment of inertia",
+    ((_MASS, 1), (_TIME, -2), (_CURRENT, -1)): "magnetic field", ((_BITS, 1), (_TIME, -1)): "data rate",
+    ((_MASS, 1), (_TIME, -3)): "flux (power per area)", ((_MASS, 1), (_TIME, -1)): "mass flow",
+    ((_LENGTH, 2), (_MASS, 1), (_TIME, -1)): "angular momentum", ((_LENGTH, 2), (_CURRENT, 1)): "magnetic dipole",
+}
+# The units a message suggests for a quantity, in this order.
+_SUGGESTED = ("m", "mm", "cm", "km", "in", "ft", "kg", "g", "lb", "s", "ms", "min", "h", "days", "deg", "rad",
+              "arcmin", "arcsec", "N", "mN", "W", "mW", "kW", "Wh", "Hz", "kHz", "MHz", "GHz", "T", "nT", "K", "°C",
+              "bit", "kbit", "Mbit")
+_SUPERSCRIPTS = str.maketrans({"²": "^2", "³": "^3", "¹": "^1", "⁻": "^-", "·": " ", "⋅": " ", "*": " ", "μ": "µ"})
+_POWER = re.compile(r"^(?P<atom>[^\s^]+?)(?:\^?(?P<power>-?\d+))?$")
+_TYPED = re.compile(r"^(?P<number>[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d*)?)\s*(?P<unit>.*?)$")
+
+
+class UnitProblem(ValueError):
+    """A typed unit a field cannot take. ``still_typing`` is True while the
+    text may still become a unit the field takes ("3 f" on the way to "3 ft")."""
+
+    def __init__(self, message: str, still_typing: bool = False):
+        super().__init__(message)
+        self.still_typing = still_typing
+
+
+def split_typed(text: str) -> tuple[str, str] | None:
+    """("12", "mm") for a typed "12 mm" or "12mm", ("12", "") for "12", or
+    None for a text that does not start with a number."""
+    match = _TYPED.match(text.strip())
+    return None if match is None else (match.group("number"), match.group("unit").strip())
+
+
+def _atom(name: str):
+    """The (factor, powers) of one unit name, also in another letter case
+    when that case names only one unit and the name has two letters or more
+    ("MM" is mm, "KG" is kg; "k" is not K)."""
+    if name in _ATOMS or len(name) < 2:
+        return _ATOMS.get(name)
+    same = [atom for atom in _ATOMS if atom.lower() == name.lower()]
+    return _ATOMS[same[0]] if len(same) == 1 else None
+
+
+def _factor(factor) -> tuple[Fraction, int]:
+    """(exact factor, power of pi) of an atom's factor."""
+    return (Fraction(factor), 0) if isinstance(factor, str) else (Fraction(factor[0]), factor[1])
+
+
+def _multiply(total, factor, power: int):
+    return total[0] * factor[0] ** power, total[1] + factor[1] * power
+
+
+def _value(total) -> float:
+    """A factor (exact part, power of pi) as a float."""
+    return float(total[0]) * math.pi ** total[1] if total[1] else float(total[0])
+
+
+def _parse_term(term: str, sign: int, powers: dict, total):
+    for token in term.split():
+        match = _POWER.match(token)
+        atom = _atom(match.group("atom")) if match else None
+        if atom is None:
+            return None, token
+        power = sign * int(match.group("power") or 1)
+        for base, exponent in atom[1].items():
+            powers[base] = powers.get(base, 0) + exponent * power
+        total = _multiply(total, _factor(atom[0]), power)
+    return total, None
+
+
+def parse_unit(unit: str):
+    """(factor to the base units, powers of the base units) for a unit as the
+    code spells it or a field shows it ("kg*m^2", "kg·m²", "km/s", "°/s"),
+    or raises :class:`UnitProblem` naming the part that is not a unit."""
+    text = unit.strip().translate(_SUPERSCRIPTS).replace("(", " ").replace(")", " ")
+    numerator, *denominators = text.split("/")
+    powers: dict[int, int] = {}
+    total = (Fraction(1), 0)
+    for sign, term in [(1, numerator if numerator.strip() != "1" else "")] + [(-1, d) for d in denominators]:
+        total, bad = _parse_term(term, sign, powers, total)
+        if bad is not None or (sign < 0 and not term.strip()):
+            raise UnitProblem(f"{(bad or unit).strip()!s} is not a unit")
+    return total, tuple(sorted((base, power) for base, power in powers.items() if power))
+
+
+def _quantity(powers) -> str:
+    return _QUANTITY_NAMES.get(powers, "another quantity")
+
+
+def _suggestions(powers, field_unit: str) -> list[str]:
+    return [unit for unit in _SUGGESTED if unit != field_unit and _same_quantity(unit, powers)][:6]
+
+
+def _same_quantity(unit: str, powers) -> bool:
+    if unit in _TEMPERATURES:
+        return powers == ((_TEMPERATURE, 1),)
+    try:
+        return parse_unit(unit)[1] == powers
+    except UnitProblem:
+        return False
+
+
+def _still_typing(unit: str) -> bool:
+    """True while ``unit`` can still grow into a unit name ("f", "de", "kg·m", "m^")."""
+    last = unit.translate(_SUPERSCRIPTS).replace("/", " ").split()
+    if not last or unit.rstrip() != unit or unit[-1] in "^/·*⋅-":
+        return True
+    word = last[-1].split("^")[0]
+    return any(name.lower().startswith(word.lower()) and name != word for name in (*_ATOMS, *_TEMPERATURES))
+
+
+def _to_kelvin(value: Fraction, unit: str) -> Fraction | None:
+    if unit in _TEMPERATURES:
+        factor, offset = _TEMPERATURES[unit]
+        return value * Fraction(factor) + Fraction(offset)
+    return None
+
+
+def _from_kelvin(kelvin: Fraction, unit: str) -> Fraction | None:
+    if unit in _TEMPERATURES:
+        factor, offset = _TEMPERATURES[unit]
+        return (kelvin - Fraction(offset)) / Fraction(factor)
+    return None
+
+
+def _convert_temperature(number: Fraction, text: str, typed: str, field: str) -> float:
+    """A temperature typed in °C, °F or K converted to a field in one of
+    those (one of them has its own zero)."""
+    temperatures = ("K", *_TEMPERATURES)
+    if typed not in temperatures:
+        raise UnitProblem(f"{typed} is not a unit of temperature: type {text} in {field}, or in "
+                          f"{', '.join(unit for unit in ('K', '°C', '°F') if unit != field)}",
+                          still_typing=_still_typing(typed))
+    if field not in temperatures:
+        _, powers = _field_powers(field)[1] or (None, None)
+        raise UnitProblem(f"{typed} is a unit of temperature, not of {_quantity(powers)}: type {text} in {field}")
+    kelvin = _to_kelvin(number, typed)
+    kelvin = number if kelvin is None else kelvin
+    shown = _from_kelvin(kelvin, field)
+    return float(kelvin if shown is None else shown)
+
+
+def _field_powers(field_unit: str):
+    """The field's unit read as a unit, or None when it is a word of its own
+    ("px", "dB"); a field "h LTAN" reads as its first word, "h"."""
+    for text in (field_unit, field_unit.split()[0] if field_unit.split() else ""):
+        try:
+            return text, parse_unit(text)
+        except UnitProblem:
+            continue
+    return field_unit, None
+
+
+def convert_typed(number: str, typed_unit: str, field_unit: str) -> float:
+    """The value a field in ``field_unit`` (as it shows it: "m", "°", "kg·m²",
+    "" for none) reads for ``number`` typed with ``typed_unit`` ("12", "mm").
+    Raises :class:`UnitProblem` with the message for the field when the unit
+    is not one the field can take."""
+    value = Fraction(number.replace(",", "."))
+    typed_unit, field_unit = typed_unit.strip(), field_unit.strip()
+    if not typed_unit or typed_unit == field_unit:
+        return float(value)
+    if not field_unit or field_unit == "-":
+        raise UnitProblem(f"this field takes a number without a unit: type {number} without {typed_unit}",
+                          still_typing=False)
+    typed_name, field_name = _temperature_name(typed_unit), _temperature_name(field_unit)
+    if typed_name in _TEMPERATURES or field_name in _TEMPERATURES:
+        return _convert_temperature(value, number, typed_name, field_name)
+    return _convert_by_factor(value, number, typed_unit, field_unit)
+
+
+def _temperature_name(unit: str) -> str:
+    return unit.replace(" ", "").replace("deg", "°") if unit.replace(" ", "") in ("°C", "°F", "degC", "degF") else unit
+
+
+def _convert_by_factor(value: Fraction, number: str, typed_unit: str, field_unit: str) -> float:
+    shown_field, field = _field_powers(field_unit)
+    if typed_unit == shown_field:
+        return float(value)
+    try:
+        typed_factor, typed_powers = parse_unit(typed_unit)
+    except UnitProblem:
+        hint = "" if field is None else _hint(field[1], field_unit)
+        raise UnitProblem(f"{typed_unit} is not a unit this field knows: type {number} in {field_unit}{hint}",
+                          still_typing=_still_typing(typed_unit)) from None
+    if field is None:
+        raise UnitProblem(f"this field takes {field_unit} only: type {number} without {typed_unit}")
+    if typed_powers != field[1]:
+        raise UnitProblem(f"{typed_unit} is a unit of {_quantity(typed_powers)}, not of {_quantity(field[1])}: "
+                          f"type {number} in {field_unit}{_hint(field[1], field_unit)}",
+                          still_typing=_still_typing(typed_unit))
+    return _value(_multiply((value, 0), _multiply(typed_factor, field[0], -1), 1))
+
+
+def _hint(powers, field_unit: str) -> str:
+    others = _suggestions(powers, field_unit)
+    if not others:
+        return ""
+    return f", or in {others[0]}" if len(others) == 1 else f", or in {', '.join(others[:-1])} or {others[-1]}"
