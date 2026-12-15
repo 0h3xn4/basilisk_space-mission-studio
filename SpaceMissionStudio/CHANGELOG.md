@@ -10,7 +10,43 @@ fixes bugs.
 
 ## Unreleased
 
+### Fixed
+
+- **A rebuilt flight-software program no longer blocks every SIL run**
+  (review FSW-UX-01, -03, -04, -09). Before, after a rebuild, **Run**
+  said "start the run again" each time, and the only way out was to
+  pick the file again. Now **Run** reads the program again: a rebuild
+  shows "Rebuilt" with the new file's time and SHA-256 in the form and
+  clears the trust tick; tick it and run. **Run › Run** finds a build
+  made while the app is open (when the `build` folder changes, and when
+  the page is shown). Each refusal says its own cause (not built yet,
+  not a program, not ticked) and shows on the **Flight Software** page
+  as "SIL run not started" with the full reason.
+- **The export card keeps saying "Not saved" until you save** (review
+  FSW-UX-05). The hint "save the scenario to keep the record" went away
+  after a third of a second. The SIL panel now also says whether its
+  program was built from the export, with the export's time and state
+  (FSW-UX-17).
+
+### Changed
+
+- **SIL signals have names in words** (review FSW-UX-11, -12):
+  "Commanded torque, body x" instead of
+  `mrpFeedback_cmdTorqueOutMsg.torqueRequestBody[0]`, which stays in the
+  tooltip and in **Ctrl+C**. The residual plots are in a new plot group,
+  **Flight software**, with titled axes and named lines. The largest
+  residual's tile shows the value and unit, and the signal on its own
+  line. The report, its JSON and its CSV keep the message names.
+
 ### Added
+
+- **Undo and redo in the 3D model editor** (model editor review ME-02).
+  Ctrl+Z takes back the last edit in the editor window, Ctrl+Y or
+  Ctrl+Shift+Z makes it again, and the parts panel has Undo and Redo
+  buttons that name the edit. Typing a value is one step. Delete (the
+  key, in the parts list, or the button) removes the part at once and a
+  toast says "Deleted bus. Undo: Ctrl+Z.". Ctrl+D duplicates the part
+  and Ctrl+N opens the Add menu; the tooltips name the keys.
 
 - **Debug your flight software in the loop** (FSW review SW-07,
   FSW-UX-16). `spacemissionstudio sil --debug` removes the handshake
@@ -33,6 +69,13 @@ fixes bugs.
   The guard never tags or publishes, and the app is unchanged.
 
 ### Changed
+
+- **The 3D model editor's part form stays readable** (model editor
+  review ME-03, ME-04, ME-07, ME-14). With the Equipment tab open, the
+  part form's fields no longer move off to the right. Every part's form
+  has its units in the fields, not only the first part's. The position
+  and rotation boxes are captioned x, y, z and roll, pitch, yaw.
+  Duplicate and Delete are off while no part is selected.
 
 - **A failed SIL run says where, how and with which inputs** (FSW
   review SW-03, FSW-UX-08 and FSW-UX-13). A crash is named by its
