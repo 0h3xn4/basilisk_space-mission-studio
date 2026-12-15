@@ -334,6 +334,12 @@ def failures(name: str, results: list) -> list:
 
 # A template gives a page what it needs to show a field: these add what no template holds.
 
+def _without_the_model(scenario) -> None:
+    """Template 23's spacecraft without its stock 3D model (decision MDL-1),
+    so that the mass, inertia and facets are typed in on the form."""
+    scenario.spacecraft[0].model = None
+
+
 def _third_spacecraft(scenario) -> None:
     """A third spacecraft, so a chief can be picked among two."""
     extra = copy.deepcopy(scenario.spacecraft[-1])
@@ -474,7 +480,7 @@ PAGES: dict[str, tuple] = {
     "operations_36": ("editor", "36", ("operations",), None,
          ("RequestConfig.spacecraft", "OperationsConfig.spacecraft", "SpacecraftPlanningConfig.spacecraft",
           "SpacecraftPlanningConfig.detector")),
-    "spacecraft_23": ("editor", "23", ("spacecraft 0",), None,
+    "spacecraft_23": ("editor", "23", ("spacecraft 0",), _without_the_model,
          ("SpacecraftConfig.name", "SpacecraftConfig.dry_mass_kg", "SpacecraftConfig.inertia_kg_m2",
           "SpacecraftConfig.center_of_mass_b_m", "SpacecraftConfig.sigma_bn_init",
           "SpacecraftConfig.omega_bn_b_init_rad_s", "SpacecraftConfig.enable_drag",

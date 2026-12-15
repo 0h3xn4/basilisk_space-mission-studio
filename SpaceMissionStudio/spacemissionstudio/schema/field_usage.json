@@ -107,8 +107,8 @@
    {"attribute": "idealPointing", "module": "OpNavCamera", "templates": ["30"], "unit": "", "with": []}
   ],
   "space_weather.atmosphere_model": [
-   {"attribute": "atmoDensInMsg", "module": "DragDynamicEffector", "templates": ["04", "05", "07", "08", "18", "22", "24", "25", "29", "37", "38", "40", "42", "44", "45"], "unit": "", "with": []},
-   {"attribute": "atmoDensInMsg", "module": "FacetDragDynamicEffector", "templates": ["21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "", "with": []}
+   {"attribute": "atmoDensInMsg", "module": "DragDynamicEffector", "templates": ["04", "05", "08", "18", "22", "24", "25", "29", "37", "38", "40", "42", "44", "45"], "unit": "", "with": []},
+   {"attribute": "atmoDensInMsg", "module": "FacetDragDynamicEffector", "templates": ["07", "21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "", "with": []}
   ],
   "space_weather.atmosphere_table": [
    {"attribute": "altList", "module": "TabularAtmosphere", "templates": ["42"], "unit": "m", "with": []},
@@ -247,10 +247,10 @@
    {"attribute": "transmitterPowerW", "module": "_DataLedger", "templates": ["26", "35", "36"], "unit": "W", "with": []}
   ],
   "spacecraft[].drag_area_m2": [
-   {"attribute": "coreParams.projectedArea", "module": "DragDynamicEffector", "templates": ["04", "05", "07", "08", "18", "22", "24", "25", "29", "37", "38", "40", "42", "44", "45"], "unit": "m^2", "with": []}
+   {"attribute": "coreParams.projectedArea", "module": "DragDynamicEffector", "templates": ["04", "05", "08", "18", "22", "24", "25", "29", "37", "38", "40", "42", "44", "45"], "unit": "m^2", "with": []}
   ],
   "spacecraft[].drag_coeff": [
-   {"attribute": "coreParams.dragCoeff", "module": "DragDynamicEffector", "templates": ["04", "05", "07", "08", "18", "22", "24", "25", "29", "37", "38", "40", "42", "44", "45"], "unit": "", "with": []}
+   {"attribute": "coreParams.dragCoeff", "module": "DragDynamicEffector", "templates": ["04", "05", "08", "18", "22", "24", "25", "29", "37", "38", "40", "42", "44", "45"], "unit": "", "with": []}
   ],
   "spacecraft[].dry_mass_kg": [
    {"attribute": "dryMass", "module": "ConstantFrameThrustController", "templates": ["40", "46"], "unit": "kg", "with": []},
@@ -268,29 +268,29 @@
    {"attribute": "scStateInMsgs[]", "module": "ZeroWindModel", "templates": ["04", "05", "07", "08", "18", "21", "22", "23", "24", "25", "26", "27", "28", "29", "32", "33", "34", "35", "36", "37", "38", "40", "42", "43", "44", "45"], "unit": "", "with": []}
   ],
   "spacecraft[].facets": [
-   {"attribute": "numFacets", "module": "FacetDragDynamicEffector", "templates": ["21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "", "with": []},
-   {"attribute": "numFacets", "module": "FacetSRPDynamicEffector", "templates": ["21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "", "with": []}
+   {"attribute": "numFacets", "module": "FacetDragDynamicEffector", "templates": ["07", "21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "", "with": []},
+   {"attribute": "numFacets", "module": "FacetSRPDynamicEffector", "templates": ["07", "21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "", "with": []}
   ],
   "spacecraft[].facets[].area_m2": [
-   {"attribute": "scGeometry.facetAreas", "module": "FacetDragDynamicEffector", "templates": ["21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "m^2", "with": []},
-   {"attribute": "scGeometry.facetAreaList", "module": "FacetSRPDynamicEffector", "templates": ["21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "m^2", "with": []}
+   {"attribute": "scGeometry.facetAreas", "module": "FacetDragDynamicEffector", "templates": ["07", "21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "m^2", "with": []},
+   {"attribute": "scGeometry.facetAreaList", "module": "FacetSRPDynamicEffector", "templates": ["07", "21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "m^2", "with": []}
   ],
   "spacecraft[].facets[].diffuse_coeff": [
-   {"attribute": "scGeometry.facetDiffuseCoeffList", "module": "FacetSRPDynamicEffector", "templates": ["21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "", "with": []}
+   {"attribute": "scGeometry.facetDiffuseCoeffList", "module": "FacetSRPDynamicEffector", "templates": ["07", "21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "", "with": []}
   ],
   "spacecraft[].facets[].drag_coeff": [
-   {"attribute": "scGeometry.facetCoeffs", "module": "FacetDragDynamicEffector", "templates": ["21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "", "with": []}
+   {"attribute": "scGeometry.facetCoeffs", "module": "FacetDragDynamicEffector", "templates": ["07", "21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "", "with": []}
   ],
   "spacecraft[].facets[].location_b": [
-   {"attribute": "scGeometry.facetLocations_B", "module": "FacetDragDynamicEffector", "templates": ["21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "m", "with": []},
-   {"attribute": "scGeometry.facetR_CopB_BList", "module": "FacetSRPDynamicEffector", "templates": ["21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "m", "with": []}
+   {"attribute": "scGeometry.facetLocations_B", "module": "FacetDragDynamicEffector", "templates": ["07", "21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "m", "with": []},
+   {"attribute": "scGeometry.facetR_CopB_BList", "module": "FacetSRPDynamicEffector", "templates": ["07", "21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "m", "with": []}
   ],
   "spacecraft[].facets[].normal_b": [
-   {"attribute": "scGeometry.facetNormals_B", "module": "FacetDragDynamicEffector", "templates": ["21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "", "with": []},
-   {"attribute": "scGeometry.facetNHat_FList", "module": "FacetSRPDynamicEffector", "templates": ["21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "", "with": []}
+   {"attribute": "scGeometry.facetNormals_B", "module": "FacetDragDynamicEffector", "templates": ["07", "21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "", "with": []},
+   {"attribute": "scGeometry.facetNHat_FList", "module": "FacetSRPDynamicEffector", "templates": ["07", "21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "", "with": []}
   ],
   "spacecraft[].facets[].specular_coeff": [
-   {"attribute": "scGeometry.facetSpecularCoeffList", "module": "FacetSRPDynamicEffector", "templates": ["21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "", "with": []}
+   {"attribute": "scGeometry.facetSpecularCoeffList", "module": "FacetSRPDynamicEffector", "templates": ["07", "21", "23", "26", "27", "28", "32", "33", "34", "35", "36", "43"], "unit": "", "with": []}
   ],
   "spacecraft[].fsw_params.pHat_B": [
    {"attribute": "pHat_B", "module": "locationPointing", "templates": ["15"], "unit": "", "with": []}
@@ -678,10 +678,10 @@
    {"attribute": "panelArea", "module": "SimpleSolarPanel", "templates": ["27"], "unit": "m^2", "with": ["spacecraft[].solar_arrays[].span_m"]}
   ],
   "spacecraft[].srp_area_m2": [
-   {"attribute": "area", "module": "RadiationPressure", "templates": ["03", "04", "05", "07", "08", "22", "24", "29", "38", "44"], "unit": "m^2", "with": []}
+   {"attribute": "area", "module": "RadiationPressure", "templates": ["03", "04", "05", "08", "22", "24", "29", "38", "44"], "unit": "m^2", "with": []}
   ],
   "spacecraft[].srp_coeff": [
-   {"attribute": "coefficientReflection", "module": "RadiationPressure", "templates": ["03", "04", "05", "07", "08", "22", "24", "29", "38", "44"], "unit": "", "with": []}
+   {"attribute": "coefficientReflection", "module": "RadiationPressure", "templates": ["03", "04", "05", "08", "22", "24", "29", "38", "44"], "unit": "", "with": []}
   ],
   "spacecraft[].station_keeping.deadband_km": [
    {"attribute": "deadband", "module": "StationKeepingController", "templates": ["05", "18", "24", "29", "32", "38"], "unit": "m", "with": []}
