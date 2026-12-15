@@ -50,15 +50,20 @@ import dataclasses
 import json
 from collections.abc import Callable
 
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QTimer, Signal
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QCheckBox,
+    QFormLayout,
     QGroupBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QLineEdit,
     QMessageBox,
     QPushButton,
+    QStackedWidget,
     QStyledItemDelegate,
     QTableView,
     QVBoxLayout,
@@ -68,22 +73,30 @@ from PySide6.QtWidgets import (
 from ..schema import thermal as thermal_schema
 from .data_table import fit_widths
 from .field_paths import tag
-from .theme import ROW_HEIGHT, SPACE, numeric_font, set_role
-from .widgets import ComboBox, EmptyStack, EmptyState, TabWidget
+from .thermal_case_editor import CaseOverridesEditor
+from .thermal_table_editor import TemperatureTableEditor
+from .theme import FIELD_WIDTH, ROW_HEIGHT, SPACE, TOKENS, numeric_font, set_role
+from .widgets import ComboBox, EmptyStack, EmptyState, TabWidget, precise_spin
+
+_ABSOLUTE_ZERO_C = -273.15  # [degC]
+_MAX_RANGE_C = 2000.0  # [degC] the highest a range picker offers (the schema's plausibility ceiling)
 
 # Column kinds: "s" text, "f" number, "f?" number or blank, "i" whole number, "b" yes/no, "L" names "a, b",
-# "R?" a range "low, high" or blank, "R" a range, "J" JSON or blank.
+# "R?" a range "low, high" or blank, "R" a range, "J" JSON or blank, "c" a value the solver computes (read-only,
+# named "=..."; not a field of the record, TH-06). A range is picked with two numbers, a JSON table or a case's
+# overrides in their own editor (TH-07).
 # A heading is short, with its unit; _HEADING_TIPS names it in full on hover (UI audit B9).
 _NODE = (("name", "Name", "s"), ("parts", "Parts", "L"), ("capacitance_j_k", "C [J/K]", "f?"),
          ("mass_kg", "Mass [kg]", "f?"), ("specific_heat_j_kg_k", "cp [J/(kg·K)]", "f?"),
          ("material", "Material", "s"), ("specific_heat_table", "cp(T)", "J"),
-         ("operating_c", "Operating [°C]", "R?"),
+         ("=capacitance", "C used [J/K]", "c"), ("operating_c", "Operating [°C]", "R?"),
          ("survival_c", "Survival [°C]", "R?"), ("initial_c", "Initial [°C]", "f?"))
 _FACE = (("part", "Part", "s"), ("face", "Face", "s"), ("node", "Node", "s"), ("coating", "Coating", "s"),
          ("absorptance", "Absorptance", "f?"), ("emissivity", "Emissivity", "f?"),
-         ("mli_effective_emittance", "MLI e*", "f?"), ("radiator", "Radiator", "b"))
+         ("mli_effective_emittance", "MLI e*", "f?"), ("=absorptance", "α used", "c"),
+         ("=emissivity", "ε used", "c"), ("radiator", "Radiator", "b"))
 _CONDUCTOR = (("name", "Name", "s"), ("a", "Node a", "s"), ("b", "Node b", "s"), ("kind", "Kind", "s"),
-              ("conductance_w_k", "G [W/K]", "f?"), ("material", "Material", "s"),
+              ("=conductance", "G used [W/K]", "c"), ("conductance_w_k", "G [W/K]", "f?"), ("material", "Material", "s"),
               ("conductivity_w_m_k", "k [W/(m·K)]", "f?"), ("length_m", "L [m]", "f?"),
               ("section_m2", "A [m²]", "f?"), ("contact_area_m2", "Ac [m²]", "f?"),
               ("contact_coefficient_w_m2_k", "hc [W/(m²·K)]", "f?"),
@@ -97,7 +110,7 @@ _DISSIPATION = (("name", "Name", "s"), ("node", "Node", "s"), ("power_w", "Power
                 ("source", "Power-budget load", "s"))
 _HEATER = (("name", "Name", "s"), ("node", "Node", "s"), ("power_w", "Power [W]", "f"), ("on_c", "On below [°C]", "f"),
            ("off_c", "Off above [°C]", "f"), ("enabled", "Enabled", "b"))
-_CASE = (("name", "Name", "s"), ("preset", "Preset", "s"), ("overrides", "Overrides (JSON)", "J"))
+_CASE = (("name", "Name", "s"), ("preset", "Preset", "s"), ("overrides", "Overrides", "J"))
 _ENVIRONMENT = (("solar_flux_w_m2", "Solar flux at 1 AU [W/m²]", "f?"), ("albedo", "Albedo", "f?"),
                 ("planet_ir_w_m2", "Planet IR [W/m²]", "f?"), ("albedo_model", "Albedo model", "s"))
 _MONTE_CARLO = (("runs", "Runs", "i"), ("seed", "Seed", "i"), ("case", "Case", "s"),
@@ -127,6 +140,14 @@ _HEADING_TIPS = {
     "ε·A·F [m²]": "ε·A·F [m²]: the effective area (emittance, area and view factor)",
     "σ or half-width": "σ or half-width: the sigma of a normal distribution, or the half-width of a uniform one",
     "Tolerance [K]": "Tolerance [K]: the periodic tolerance (the change over an orbit that ends the solve)",
+    "C used [J/K]": ("C used [J/K]: the capacitance the solver uses, computed from the inputs (read-only; its source "
+                     "on hover)"),
+    "G used [W/K]": ("G used [W/K]: the conductance the solver uses, computed from the inputs of the conductor's kind "
+                     "(read-only; its source on hover)"),
+    "α used": ("α used: the solar absorptance the solver uses on this entry's faces, MLI included (read-only; its "
+               "source on hover)"),
+    "ε used": ("ε used: the infrared emissivity the solver uses on this entry's faces, MLI included (read-only; its "
+               "source on hover)"),
 }
 
 # What Add puts in a new row (decision FA-28): a row that validates, with a free name, the first nodes, and a
@@ -172,22 +193,23 @@ TAB_TITLES = ("Nodes", "Faces", "Couplings", "Heat loads", "Cases", "Solver")
 _NUMERIC_KINDS = ("f", "f?", "i")
 _TIPS = {
     "nodes": "One isothermal node per row: the parts it is made of, and its capacitance (or mass and specific heat, "
-             "or the material's). Ranges are 'lowest, highest'.",
+             "or the material's). C used is the value the solver takes; double-click cp(T) to give a table.",
     "faces": "Optics per face ('part', face blank for all of the part's faces): a coating from the library or the "
              "model, or absorptance and emissivity; MLI e* puts a blanket on it; a radiator is reported.",
     "conductors": "Kind 'value' (the conductance), 'material' (k, length, section: k·A/L) or 'contact' (area × "
-                  "coefficient). Select a row and press Conductance to see the value.",
+                  "coefficient). Select a row to give its kind's inputs below; G used is the value the solver "
+                  "takes.",
     "heat_pipes": "High conductance within its operating range, the small one outside it.",
     "radiative_links": "An optional radiative exchange between two nodes (effective area, view factor included).",
     "dissipations": "Heat a node dissipates: a constant power, or a load of the power budget by name.",
     "heaters": "Thermostatic heaters: on below 'on', off above 'off'. Run › Thermal sizes them for the cold case.",
-    "cases": "Cases with a preset (nominal, hot, cold) and overrides by path, e.g. {\"environment.albedo\": 0.3}. "
-             "None: nominal, hot and cold.",
+    "cases": "Cases with a preset (nominal, hot, cold) and overrides of the model's parameters: select a case to "
+             "edit its overrides below. None: nominal, hot and cold.",
 }
 
 
 def _text(value, kind: str) -> str:
-    if value is None:
+    if value is None or kind == "c":
         return ""
     if kind == "b":
         return "yes" if value else "no"
@@ -245,12 +267,19 @@ def _note(text: str) -> QLabel:
 
 class RecordModel(QAbstractTableModel):
     """The cells of a :class:`RecordTable`: one row of text per record,
-    edited in place (``ItemIsEditable``) and read by the column's kind."""
+    edited in place (``ItemIsEditable``) and read by the column's kind. A
+    computed column (kind "c") holds the value the solver uses, set by
+    :meth:`set_computed`, read-only, its source on hover (TH-06).
+    ``edited`` tells of a change the user made (a cell, a row added or
+    removed, new records), never of a computed value."""
+
+    edited = Signal()
 
     def __init__(self, columns, parent=None) -> None:
         super().__init__(parent)
         self.columns = columns
         self.rows: list[list[str]] = []
+        self.computed: dict[tuple[int, int], tuple[str, str]] = {}  # (row, column) -> (text, its source)
         self._numeric_font = numeric_font()
 
     def rowCount(self, parent=None) -> int:  # noqa: N802 -- Qt API name
@@ -262,8 +291,11 @@ class RecordModel(QAbstractTableModel):
     def data(self, index, role=Qt.ItemDataRole.DisplayRole):
         if not index.isValid():
             return None
+        kind = self.columns[index.column()][2]
+        if kind == "c":
+            return self._computed_data(index, role)
         text = self.rows[index.row()][index.column()]
-        numeric = self.columns[index.column()][2] in _NUMERIC_KINDS
+        numeric = kind in _NUMERIC_KINDS
         if role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.EditRole):
             return text
         if role == Qt.ItemDataRole.ToolTipRole:
@@ -274,6 +306,30 @@ class RecordModel(QAbstractTableModel):
             return self._numeric_font
         return None
 
+    def _computed_data(self, index, role):
+        """A computed cell: its value, right-aligned in tabular figures, in the secondary tone (it is read,
+        not typed), and its source on hover."""
+        text, source = self.computed.get((index.row(), index.column()), ("", ""))
+        if role == Qt.ItemDataRole.DisplayRole:
+            return text
+        if role == Qt.ItemDataRole.ToolTipRole:
+            return source or None
+        if role == Qt.ItemDataRole.TextAlignmentRole:
+            return int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        if role == Qt.ItemDataRole.FontRole:
+            return self._numeric_font
+        if role == Qt.ItemDataRole.ForegroundRole:
+            return QColor(TOKENS["text.secondary"])  # looked up when drawn: it follows a theme change
+        return None
+
+    def set_computed(self, name: str, values: list[tuple[str, str]]) -> None:
+        """Computed column ``name``: ``(text, source)`` per row."""
+        column = next(i for i, (field, _label, _kind) in enumerate(self.columns) if field == name)
+        for row in range(len(self.rows)):
+            self.computed[(row, column)] = values[row] if row < len(values) else ("", "")
+        if self.rows:
+            self.dataChanged.emit(self.index(0, column), self.index(len(self.rows) - 1, column))
+
     def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):  # noqa: N802 -- Qt API name
         if orientation != Qt.Orientation.Horizontal or not 0 <= section < len(self.columns):
             return None
@@ -283,39 +339,47 @@ class RecordModel(QAbstractTableModel):
         if role == Qt.ItemDataRole.ToolTipRole:
             return _HEADING_TIPS.get(label, label)
         if role == Qt.ItemDataRole.TextAlignmentRole:
-            return int((Qt.AlignmentFlag.AlignRight if kind in _NUMERIC_KINDS else Qt.AlignmentFlag.AlignLeft)
+            return int((Qt.AlignmentFlag.AlignRight if kind in (*_NUMERIC_KINDS, "c") else Qt.AlignmentFlag.AlignLeft)
                        | Qt.AlignmentFlag.AlignVCenter)
         return None
 
     def flags(self, index):
         if not index.isValid():
             return Qt.ItemFlag.NoItemFlags
+        if self.columns[index.column()][2] == "c":  # the solver's value: read, never typed
+            return Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
         return Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEditable
 
     def setData(self, index, value, role=Qt.ItemDataRole.EditRole) -> bool:  # noqa: N802 -- Qt API name
-        if not index.isValid() or role != Qt.ItemDataRole.EditRole:
+        if not index.isValid() or role != Qt.ItemDataRole.EditRole or self.columns[index.column()][2] == "c":
             return False
         text = "" if value is None else str(value)
         if self.rows[index.row()][index.column()] == text:
             return False
         self.rows[index.row()][index.column()] = text
         self.dataChanged.emit(index, index)
+        self.edited.emit()
         return True
 
     def set_rows(self, rows: list[list[str]]) -> None:
         self.beginResetModel()
         self.rows = rows
+        self.computed = {}
         self.endResetModel()
+        self.edited.emit()
 
     def append(self, row: list[str]) -> None:
         self.beginInsertRows(QModelIndex(), len(self.rows), len(self.rows))
         self.rows.append(row)
         self.endInsertRows()
+        self.edited.emit()
 
     def remove(self, row: int) -> None:
         self.beginRemoveRows(QModelIndex(), row, row)
         del self.rows[row]
+        self.computed = {(r - (r > row), c): v for (r, c), v in self.computed.items() if r != row}
         self.endRemoveRows()
+        self.edited.emit()
 
 
 class _ChoiceDelegate(QStyledItemDelegate):
@@ -344,6 +408,79 @@ class _ChoiceDelegate(QStyledItemDelegate):
         model.setData(index, editor.currentText())
 
 
+class _RangeEditor(QWidget):
+    """A range as two numbers, lowest and highest [°C] (TH-07: it was
+    typed "low, high"). A highest below the lowest is marked as out of
+    range (the field's minimum follows the lowest; a value is never changed
+    silently, HF-04); an optional range has a box that sets it, unchecked
+    for none."""
+
+    def __init__(self, optional: bool, parent=None) -> None:
+        super().__init__(parent)
+        self.setAutoFillBackground(True)  # drawn over the cell's text
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(SPACE["xs"])
+        self.set_box = QCheckBox() if optional else None
+        if self.set_box is not None:
+            self.set_box.setToolTip("Checked: the node has this range; unchecked: none.")
+            row.addWidget(self.set_box)
+        self.low = precise_spin(_ABSOLUTE_ZERO_C, _MAX_RANGE_C, 0.0, decimals=0, suffix="degC")
+        self.high = precise_spin(_ABSOLUTE_ZERO_C, _MAX_RANGE_C, 0.0, decimals=0, suffix="degC")
+        self.low.setToolTip("The lowest temperature of the range")
+        self.high.setToolTip("The highest temperature of the range (above the lowest)")
+        self.low.valueChanged.connect(lambda value: self.high.setMinimum(value))
+        row.addWidget(self.low)
+        row.addWidget(QLabel("to"))
+        row.addWidget(self.high)
+        if self.set_box is not None:
+            self.set_box.toggled.connect(self.low.setEnabled)
+            self.set_box.toggled.connect(self.high.setEnabled)
+
+    def set_text(self, text: str) -> None:
+        """Show the range of a cell's text ("-30, 50"; blank: none, or 0 to 0 °C)."""
+        try:
+            low, high = (float(v) for v in text.split(","))
+        except ValueError:
+            low = high = None
+        if self.set_box is not None:
+            self.set_box.setChecked(low is not None)
+            self.low.setEnabled(low is not None)
+            self.high.setEnabled(low is not None)
+        self.high.setMinimum(_ABSOLUTE_ZERO_C)
+        self.low.setValue(low if low is not None else 0.0)
+        self.high.setValue(high if high is not None else 0.0)
+        self.high.setMinimum(self.low.value())
+
+    def text(self) -> str:
+        """The cell's text: "lowest, highest", or blank for none."""
+        if self.set_box is not None and not self.set_box.isChecked():
+            return ""
+        return f"{_number(self.low.value())}, {_number(self.high.value())}"
+
+
+class _RangeDelegate(QStyledItemDelegate):
+    """A range cell is edited with :class:`_RangeEditor`, as wide as it needs."""
+
+    def __init__(self, optional: bool, parent=None) -> None:
+        super().__init__(parent)
+        self._optional = optional
+
+    def createEditor(self, parent, option, index):  # noqa: N802 -- Qt API name
+        return _RangeEditor(self._optional, parent)
+
+    def setEditorData(self, editor, index) -> None:  # noqa: N802 -- Qt API name
+        editor.set_text(str(index.data(Qt.ItemDataRole.EditRole) or ""))
+
+    def setModelData(self, editor, model, index) -> None:  # noqa: N802 -- Qt API name
+        model.setData(index, editor.text())
+
+    def updateEditorGeometry(self, editor, option, index) -> None:  # noqa: N802 -- Qt API name
+        rect = option.rect
+        rect.setWidth(max(rect.width(), editor.sizeHint().width()))
+        editor.setGeometry(rect)
+
+
 class RecordTable(QTableView):
     """A list of records of one dataclass, a row each, edited in place.
     Its columns share the page's width (a long value elided, whole on
@@ -353,6 +490,11 @@ class RecordTable(QTableView):
 
     _COLUMN_MAX_PX = 15 * SPACE["lg"]  # [px] the widest a column starts, before it is fitted to the page
     _COLUMN_MIN_PX = SPACE["xxl"] + SPACE["sm"]  # [px] the narrowest a column is fitted to
+
+    #: A cell edited in its own editor (a JSON table, a case's overrides; TH-07): (row, column).
+    dialog_requested = Signal(int, int)
+    _DIALOG_TRIGGERS = (QAbstractItemView.EditTrigger.DoubleClicked, QAbstractItemView.EditTrigger.EditKeyPressed,
+                        QAbstractItemView.EditTrigger.SelectedClicked)
 
     def __init__(self, cls, columns, records=(), fixed_rows: bool = False, parent=None):
         super().__init__(parent)
@@ -383,7 +525,21 @@ class RecordTable(QTableView):
         for column, (name, _label, kind) in enumerate(columns):
             if kind == "b":
                 self.set_choices(name, lambda _row: ["yes", "no"])
+            elif kind in ("R", "R?"):  # two numbers, not "low, high" typed (TH-07)
+                delegate = _RangeDelegate(kind == "R?", self)
+                self._delegates.append(delegate)
+                self.setItemDelegateForColumn(column, delegate)
         self.set_records(records)
+
+    def edit(self, index, trigger=None, event=None):  # noqa: D102 -- Qt API (both overloads)
+        """A JSON cell opens its own editor (``dialog_requested``), never a line of JSON (TH-07)."""
+        if trigger is None:
+            return super().edit(index)
+        if index.isValid() and self.columns[index.column()][2] == "J":
+            if trigger in self._DIALOG_TRIGGERS:
+                self.dialog_requested.emit(index.row(), index.column())
+            return False
+        return super().edit(index, trigger, event)
 
     def set_choices(self, name: str, choices: Callable[[int], list]) -> None:
         """The cells of column ``name`` offer ``choices(row)``."""
@@ -405,22 +561,30 @@ class RecordTable(QTableView):
         self.model_.append(self._texts(record))
 
     def _texts(self, record) -> list[str]:
-        return [_text(getattr(record, name) if record is not None else None, kind)
+        return [_text(getattr(record, name) if record is not None and kind != "c" else None, kind)
                 for name, _label, kind in self.columns]
 
     def records(self, where: str) -> list:
-        out = []
-        for row, texts in enumerate(self.model_.rows):
-            values = {}
-            for (name, _label, kind), text in zip(self.columns, texts):
-                value = _read(text, kind, f"{where}[{row}].{name}")
-                if value is not None or kind.endswith("?"):  # blank JSON: the field's default
-                    values[name] = value
-            try:
-                out.append(self.cls(**values))
-            except TypeError as exc:
-                raise ValueError(f"thermal.{where}[{row}]: {exc}") from exc
-        return out
+        return [self.record(row, where) for row in range(self.row_count())]
+
+    def record(self, row: int, where: str):
+        """The record of row ``row``. A cell that does not read is refused
+        with its place (``thermal.nodes[1].mass_kg``)."""
+        values = {}
+        for (name, _label, kind), text in zip(self.columns, self.model_.rows[row]):
+            if kind == "c":  # the solver's value, not a field
+                continue
+            value = _read(text, kind, f"{where}[{row}].{name}")
+            if value is not None or kind.endswith("?"):  # blank JSON: the field's default
+                values[name] = value
+        try:
+            return self.cls(**values)
+        except TypeError as exc:
+            raise ValueError(f"thermal.{where}[{row}]: {exc}") from exc
+
+    def column(self, name: str) -> int:
+        """The index of column ``name``."""
+        return next(i for i, (field, _label, _kind) in enumerate(self.columns) if field == name)
 
     # -- cells and rows, for the group and for tests -----------------------------------------
     def row_count(self) -> int:
@@ -462,7 +626,8 @@ class RecordTable(QTableView):
         padding = 2 * SPACE["md"]
         # The heading's own size, as the style draws it (the style sheet's font and padding, the header's margins).
         heading = max(self.horizontalHeader().sectionSizeHint(column), self._COLUMN_MIN_PX)
-        cells = max([self.fontMetrics().horizontalAdvance(row[column]) for row in self.model_.rows] + [0]) + padding
+        texts = [str(self.model_.data(self.model_.index(row, column)) or "") for row in range(self.row_count())]
+        cells = max([self.fontMetrics().horizontalAdvance(text) for text in texts] + [0]) + padding
         return heading, max(heading, min(cells, self._COLUMN_MAX_PX))
 
     def _fit(self, *_args) -> None:
@@ -473,16 +638,290 @@ class RecordTable(QTableView):
         do not fit scrolls sideways, every value whole. The height follows
         the rows, and the scroll bar when it shows."""
         room = self.viewport().width()
-        if room > 0 and self.columns:
-            pairs = [self._widths(c) for c in range(len(self.columns))]
+        shown = [c for c in range(len(self.columns)) if not self.isColumnHidden(c)]
+        if room > 0 and shown:
+            pairs = [self._widths(c) for c in shown]
             widths = fit_widths([w for _h, w in pairs], [h for h, _w in pairs], room)
-            for column, width in enumerate(widths):
+            for column, width in zip(shown, widths, strict=True):
                 self.setColumnWidth(column, max(1, width))
         header = self.horizontalHeader()
         height = header.sizeHint().height() + self.model_.rowCount() * ROW_HEIGHT + 2 * self.frameWidth()
         if room > 0 and header.length() > room:
             height += self.horizontalScrollBar().sizeHint().height()
         self.setFixedHeight(height)
+
+
+# -- the values the solver uses (TH-06) ---------------------------------------------------------
+
+_COMPUTE_DELAY_MS = 150  # [ms] after the last edit, the computed columns are filled again
+_GEOMETRY_CACHE: dict = {}  # (model, base folder, arrays) as text -> thermal.geometry.Geometry
+_GEOMETRY_CACHE_SIZE = 4
+_NONE = "—"  # a computed cell without a value (its reason on hover)
+
+
+def _shown(value: float) -> str:
+    """A computed value as the table shows it: 4 significant figures, whole numbers from 1000 on."""
+    return f"{value:.0f}" if abs(value) >= 1000.0 else f"{value:.4g}"
+
+
+def _geometry(spacecraft, base_dir):
+    """The thermal geometry of ``spacecraft``'s 3D model, built once per model (``thermal.geometry.build``)."""
+    from ..thermal import geometry
+
+    arrays = list(getattr(spacecraft, "solar_arrays", None) or [])
+    key = (repr(spacecraft.model), str(base_dir), repr(arrays))
+    if key not in _GEOMETRY_CACHE:
+        while len(_GEOMETRY_CACHE) >= _GEOMETRY_CACHE_SIZE:
+            del _GEOMETRY_CACHE[next(iter(_GEOMETRY_CACHE))]
+        _GEOMETRY_CACHE[key] = geometry.build(spacecraft.model, base_dir, arrays=arrays)
+    return _GEOMETRY_CACHE[key]
+
+
+def _capacitances(nodes: list, parts: dict, materials, name: str, model) -> list[tuple[str, str]]:
+    from ..thermal import network
+
+    out = []
+    for node in nodes:
+        if isinstance(node, str):
+            out.append((_NONE, node))
+            continue
+        missing = [part for part in node.parts if part not in parts]
+        try:
+            value, how, _table = network.node_capacitance(node, parts, materials, name)
+        except network.ThermalModelError as exc:
+            why = str(exc).removeprefix(f"{name}: ")
+            if model is None and node.parts:
+                why += ". There is no 3D model to take the parts' masses from."
+            out.append((_NONE, why))
+            continue
+        tip = f"{_shown(value)} J/K: {how}"
+        if missing:
+            tip += f". Not in the 3D model, so not counted: {', '.join(missing)}"
+        out.append((_shown(value), tip))
+    return out
+
+
+def _conductances(items: list, materials) -> list[tuple[str, str]]:
+    from ..thermal import conductors
+
+    out = []
+    for item in items:
+        if isinstance(item, str):
+            out.append((_NONE, item))
+            continue
+        try:
+            value = conductors.conductance(item, materials)
+        except (conductors.ConductorError, TypeError, ValueError) as exc:
+            why = str(exc) if isinstance(exc, conductors.ConductorError) else (
+                f"Kind '{item.kind}' needs its inputs: select the row and give them below the table.")
+            out.append((_NONE, why))
+            continue
+        tip = f"{_shown(value.value_w_k)} W/K: {value.how}"
+        if item.kind == "material" and item.conductivity_table:
+            tip += ". The solve reads k(T) at the mean temperature of the two nodes."
+        out.append((_shown(value.value_w_k), tip))
+    return out
+
+
+def _range(values: list[float]) -> str:
+    low, high = min(values), max(values)
+    return _shown(low) if _shown(low) == _shown(high) else f"{_shown(low)}–{_shown(high)}"
+
+
+def _optics(spacecraft, faces: list, nodes: list, parts: dict, materials, base_dir) -> list[tuple]:
+    """``(α text, ε text, source)`` per face entry: over the 3D model's faces
+    that take their optics from it, as ``thermal.network.build`` does."""
+    from ..thermal import network
+
+    if spacecraft is None or getattr(spacecraft, "model", None) is None:
+        return [(_NONE, _NONE, item if isinstance(item, str) else "No 3D model: an entry's faces are the 3D "
+                 "model's.") for item in faces]
+    try:
+        geometry = _geometry(spacecraft, base_dir)
+    except (ValueError, OSError, LookupError) as exc:
+        return [(_NONE, _NONE, f"The 3D model's faces cannot be built: {exc}")] * len(faces)
+    entries = {item.name: item for item in faces if not isinstance(item, str)}
+    owner = {part: node.name for node in nodes if not isinstance(node, str) for part in node.parts}
+    found: dict[str, list] = {}
+    for facet in geometry.facets:
+        entry = network._face_entry(entries, facet.part, facet.face, facet.group)
+        if entry is not None and (entry.node or owner.get(facet.part)):  # a face in no node is left out
+            found.setdefault(entry.name, []).append(network.facet_optics(entry, facet, parts, spacecraft.model,
+                                                                         materials))
+    out = []
+    for item in faces:
+        if isinstance(item, str):
+            out.append((_NONE, _NONE, item))
+        elif entries[item.name] is not item:
+            out.append((_NONE, _NONE, f"Another entry for {item.name} is used instead (the last one)."))
+        elif not found.get(item.name):
+            out.append((_NONE, _NONE, "No outer face of the 3D model takes its optics from this entry: an inner "
+                        "or covered part, no such face, a more specific entry for each face, or no node."))
+        else:
+            used = found[item.name]
+            if any(a is None or e is None for a, e, _source in used):
+                out.append(("missing", "missing", "No absorptance or emissivity on some faces: give a coating or "
+                            "values here, or a material in the 3D model."))
+                continue
+            sources = sorted({source for _a, _e, source in used})
+            tip = f"From {'; '.join(sources)}, on {len(used)} face{'s' if len(used) != 1 else ''}."
+            out.append((_range([a for a, _e, _s in used]), _range([e for _a, e, _s in used]), tip))
+    return out
+
+
+def solver_values(spacecraft, nodes: list, faces: list, conductors_: list, base_dir=None) -> dict:
+    """The values the solver uses for each row of the node, face and
+    conductor tables (TH-06): ``{"=capacitance": [(text, source), ...],
+    "=absorptance": ..., "=emissivity": ..., "=conductance": ...}``. A row
+    is its record, or the text of why it does not read (shown on hover).
+    The values come from ``thermal.network`` and ``thermal.conductors``,
+    so they are the solver's own; a cp(T) node shows C at 20 °C and a k(T)
+    conductor G at the table's first temperature, as the network does."""
+    from ..thermal import geometry
+
+    model = getattr(spacecraft, "model", None)
+    materials = list(model.materials) if model is not None else []
+    parts = {p.name: p for p in model.parts} if model is not None else {}
+    if spacecraft is not None:
+        parts.update({p.name: p for p in geometry.array_parts(spacecraft)})
+    name = getattr(spacecraft, "name", "") or ""
+    optics = _optics(spacecraft, faces, nodes, parts, materials, base_dir)
+    return {"=capacitance": _capacitances(nodes, parts, materials, name, model),
+            "=absorptance": [(a, source) for a, _e, source in optics],
+            "=emissivity": [(e, source) for _a, e, source in optics],
+            "=conductance": _conductances(conductors_, materials)}
+
+
+# -- a conductor's inputs, by its kind (TH-07) ---------------------------------------------------
+
+#: The inputs of each kind of conductor: (field, label, tip). The table shows the kind and the conductance used;
+#: the form below it shows only the selected conductor's inputs (the table had 12 columns, most of them empty).
+CONDUCTOR_INPUTS = {
+    "value": (("conductance_w_k", "G [W/K]", "The conductance"),),
+    "material": (("material", "Material", "A material of the library or the 3D model (its conductivity)"),
+                 ("conductivity_w_m_k", "k [W/(m·K)]", "The conductivity; blank: the material's"),
+                 ("length_m", "L [m]", "The length of the path"),
+                 ("section_m2", "A [m²]", "The cross-section of the path"),
+                 ("conductivity_table", "k(T)", "The conductivity by temperature; it replaces k")),
+    "contact": (("contact_area_m2", "Ac [m²]", "The contact area"),
+                ("contact_coefficient_w_m2_k", "hc [W/(m²·K)]",
+                 "The contact coefficient (a bare bolted joint: about 136 W/(m²·K))")),
+}
+_KIND_NOTES = {"value": "G is given.", "material": "G = k·A/L.", "contact": "G = Ac·hc."}
+
+
+class ConductorForm(QWidget):
+    """The inputs of the conductor selected in ``table``, only those of its
+    kind (TH-07). Each field writes its cell as an edit in the table does;
+    the table hides these columns."""
+
+    def __init__(self, table: RecordTable, materials: Callable[[], list], open_editor: Callable, parent=None):
+        super().__init__(parent)
+        self.table = table
+        self._materials = materials
+        self._open_editor = open_editor
+        self._row = -1
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        self.title = set_role(QLabel(""), role="heading")
+        layout.addWidget(self.title)
+        self.note = _note("")
+        layout.addWidget(self.note)
+        self.pages = QStackedWidget()
+        self.fields: dict[str, QWidget] = {}
+        self.kind_pages: dict[str, QWidget] = {}
+        for kind, inputs in CONDUCTOR_INPUTS.items():
+            page = QWidget()
+            form = QFormLayout(page)
+            form.setContentsMargins(0, 0, 0, 0)
+            form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.FieldsStayAtSizeHint)  # fields beside labels
+            for name, label, tip in inputs:
+                form.addRow(label, self._field(name, tip))
+            self.pages.addWidget(page)
+            self.kind_pages[kind] = page
+        self.unknown = _note("")
+        self.pages.addWidget(self.unknown)
+        layout.addWidget(self.pages)
+        for name, _label, _kind in table.columns:
+            if any(name == field for inputs in CONDUCTOR_INPUTS.values() for field, _l, _t in inputs):
+                table.setColumnHidden(table.column(name), True)
+        table.selectionModel().currentRowChanged.connect(lambda _current, _previous: self.load())
+        table.selectionModel().selectionChanged.connect(lambda *_args: self.load())
+        table.model_.edited.connect(self.load)
+        self.load()
+
+    def _field(self, name: str, tip: str) -> QWidget:
+        if name == "conductivity_table":
+            button = QPushButton("")
+            button.setToolTip(tip)
+            button.setFixedWidth(FIELD_WIDTH["number"])
+            button.clicked.connect(lambda: self._open_editor("conductors", self._row, self.table.column(name)))
+            self.fields[name] = button
+            return button
+        if name == "material":
+            combo = ComboBox()
+            combo.setEditable(True)
+            combo.setToolTip(tip)
+            combo.setFixedWidth(FIELD_WIDTH["choice"])
+            combo.lineEdit().editingFinished.connect(lambda: self._write(name, combo.currentText()))
+            combo.activated.connect(lambda _index: self._write(name, combo.currentText()))
+            self.fields[name] = combo
+            return combo
+        edit = QLineEdit()
+        edit.setToolTip(tip)
+        edit.setFixedWidth(FIELD_WIDTH["number"])
+        edit.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        edit.setFont(numeric_font())
+        edit.editingFinished.connect(lambda: self._write(name, edit.text()))
+        self.fields[name] = edit
+        return edit
+
+    def _write(self, name: str, text: str) -> None:
+        if 0 <= self._row < self.table.row_count():
+            self.table.set_cell(self._row, self.table.column(name), text.strip())
+
+    def load(self) -> None:
+        """Show the selected conductor's inputs (none selected: the form hides)."""
+        row = self.table.current_row()
+        self._row = row
+        if not 0 <= row < self.table.row_count():
+            self.hide()
+            return
+        self.show()
+        name = self.table.cell(row, self.table.column("name"))
+        kind = self.table.cell(row, self.table.column("kind"))
+        self.title.setText(f"Conductor {name}" if name else f"Conductor {row + 1}")
+        if kind not in CONDUCTOR_INPUTS:
+            self.note.setText("")
+            self.unknown.setText(f"Kind '{kind}' is not one of {', '.join(CONDUCTOR_INPUTS)}: choose one in the "
+                                 "table's Kind column.")
+            self.pages.setCurrentWidget(self.unknown)
+            return
+        self.note.setText(f"Kind '{kind}': {_KIND_NOTES[kind]}")
+        self.pages.setCurrentWidget(self.kind_pages[kind])
+        for field, widget in self.fields.items():
+            text = self.table.cell(row, self.table.column(field))
+            if isinstance(widget, QPushButton):
+                widget.setText(_table_summary(text))
+            elif isinstance(widget, ComboBox):
+                widget.blockSignals(True)
+                widget.clear()
+                widget.addItems(self._materials())
+                widget.setEditText(text)
+                widget.blockSignals(False)
+            elif widget.text() != text:
+                widget.setText(text)
+
+
+def _table_summary(text: str) -> str:
+    """A JSON table cell's button text: "Edit k(T): 3 rows" or "Add k(T)"."""
+    try:
+        rows = json.loads(text) if text else None
+    except json.JSONDecodeError:
+        rows = None
+    if not rows:
+        return "Add a k(T) table..."
+    return f"Edit k(T): {len(rows)} rows..."
 
 
 def _section(title: str) -> QLabel:
@@ -525,6 +964,8 @@ class ThermalGroup(QGroupBox):
             self.pages[title] = page
         self.tables: dict[str, RecordTable] = {}
         self.stacks: dict[str, EmptyStack] = {}  # each list's table, or its empty state
+        self.table_editors: dict[str, TemperatureTableEditor] = {}  # "nodes": cp(T), "conductors": k(T)
+        self._table_target: dict[str, tuple[int, int]] = {}  # key -> the (row, column) its table editor writes
         for key, title, cls, columns in TABLES:
             page_layout = self.pages[TAB_OF[key]].layout()
             if TAB_OF[key] != title:  # a tab of several kinds: each under its heading
@@ -544,16 +985,26 @@ class ThermalGroup(QGroupBox):
             row = QHBoxLayout()
             row.addWidget(add)
             row.addWidget(remove)
-            if key == "conductors":
-                self.conductance_button = QPushButton("Conductance")
-                self.conductance_button.setToolTip("The selected conductor's conductance from its inputs")
-                self.conductance_button.clicked.connect(self._on_conductance)
-                row.addWidget(self.conductance_button)
-                self.conductance_label = set_role(QLabel(""), tone="secondary")
-                row.addWidget(self.conductance_label, 1)
-                self.stacks[key].hide_while_empty(add, remove, self.conductance_button)
             row.addStretch(1)
             page_layout.addLayout(row)
+            table.dialog_requested.connect(lambda r, c, k=key: self.open_cell_editor(k, r, c))
+            if key == "conductors":  # the inputs of the selected conductor's kind (TH-07)
+                self.conductor_form = ConductorForm(table, self._material_names, self.open_cell_editor)
+                tag(self.conductor_form, key)
+                page_layout.addWidget(self.conductor_form)
+            if key in ("nodes", "conductors"):  # cp(T), k(T): edited under the table, not as JSON (TH-07)
+                editor = TemperatureTableEditor()
+                editor.hide()
+                editor.changed.connect(lambda text, k=key: self._table_edited(k, text))
+                editor.closed.connect(editor.hide)
+                tag(editor, key)
+                self.table_editors[key] = editor
+                for signal in (table.model_.rowsRemoved, table.model_.modelReset):  # its row may be gone
+                    signal.connect(editor.hide)
+                page_layout.addWidget(editor)
+        self.case_editor = CaseOverridesEditor(self.tables["cases"], self._case_base)
+        tag(self.case_editor, "cases")
+        self.pages["Cases"].layout().addWidget(self.case_editor)
         cases = self.pages["Cases"].layout()
         cases.addWidget(_section("Monte Carlo"))
         cases.addWidget(_note("Thermal Monte Carlo (Run › Thermal › Monte Carlo...): the runs, the seed (the "
@@ -599,6 +1050,84 @@ class ThermalGroup(QGroupBox):
         self.status_label = set_role(QLabel(""), tone="secondary")
         self.status_label.setWordWrap(True)
         layout.addWidget(self.status_label)
+        # The values the solver uses (TH-06), computed a moment after an edit, and when the group shows.
+        self._computed_timer = QTimer(self)
+        self._computed_timer.setSingleShot(True)
+        self._computed_timer.setInterval(_COMPUTE_DELAY_MS)
+        self._computed_timer.timeout.connect(self.refresh_computed)
+        for key in ("nodes", "faces", "conductors"):
+            self.tables[key].model_.edited.connect(self._computed_timer.start)
+
+    def showEvent(self, event) -> None:  # noqa: N802 -- Qt API name
+        super().showEvent(event)
+        self._computed_timer.start()  # the 3D model may have changed while the group was hidden
+
+    def refresh_computed(self) -> None:
+        """Fill the computed columns (C used, G used, α and ε used) with
+        what the solver will use for the rows as they are (TH-06)."""
+        self._computed_timer.stop()
+        spacecraft = self._spacecraft_provider() if self._spacecraft_provider else None
+        rows = {}
+        for key in ("nodes", "faces", "conductors"):
+            table = self.tables[key]
+            read = []
+            for row in range(table.row_count()):
+                try:
+                    read.append(table.record(row, key))
+                except ValueError as exc:
+                    read.append(f"This row does not read yet: {exc}")
+            rows[key] = read
+        found = solver_values(spacecraft, rows["nodes"], rows["faces"], rows["conductors"],
+                              self._base_dir_provider() if self._base_dir_provider else None)
+        for key, name in (("nodes", "=capacitance"), ("faces", "=absorptance"), ("faces", "=emissivity"),
+                          ("conductors", "=conductance")):
+            self.tables[key].model_.set_computed(name, found[name])
+            self.tables[key]._fit()
+
+    def _material_names(self) -> list[str]:
+        """The materials of the library and the 3D model, "" first (none)."""
+        found = self._context()
+        return [""] + (sorted(found.materials) if found is not None else [])
+
+    # -- a cell with its own editor (TH-07) ------------------------------------------------------
+    def open_cell_editor(self, key: str, row: int, column: int) -> QWidget:
+        """Show the editor of a JSON cell under its table: a temperature
+        table (cp(T), k(T)) or a case's overrides. Each valid change in it
+        is written to the cell. Returns the editor."""
+        table = self.tables[key]
+        table.set_current_row(row)
+        name = table.columns[column][0]
+        if name == "overrides":
+            self.case_editor.load()
+            self.case_editor.setFocus()
+            return self.case_editor
+        editor = self.table_editors[key]
+        text = table.cell(row, column)
+        try:
+            rows = json.loads(text) if text else None
+        except json.JSONDecodeError:
+            rows = None
+            self.status_label.setText(f"thermal.{key}[{row}].{name} did not read as a table: give it again.")
+        owner = table.cell(row, table.column("name")) or f"row {row + 1}"
+        editor.set_table(name, owner, rows)
+        self._table_target[key] = (row, column)
+        editor.show()
+        return editor
+
+    def _table_edited(self, key: str, text: str) -> None:
+        row, column = self._table_target.get(key, (-1, -1))
+        if 0 <= row < self.tables[key].row_count():
+            self.tables[key].set_cell(row, column, text)
+
+    def _case_base(self) -> thermal_schema.ThermalConfig | None:
+        """The model a case changes (the tables as they are, no cases), or None while a cell does not read."""
+        try:
+            config = self.to_config() if self.isChecked() else None
+        except ValueError:
+            return None
+        if config is None:
+            return None
+        return dataclasses.replace(config, cases=[], monte_carlo=None)
 
     def _offer_choices(self) -> None:
         """The cells that name a kind, a node, a part, a face, a material or a power load offer the names
@@ -792,8 +1321,7 @@ class ThermalGroup(QGroupBox):
         empty.button.clicked.connect(add.click)
         tag(empty.button, key)  # adds to the list "key" (the dispersions: to the Monte Carlo record)
         stack = EmptyStack(table, empty, fit_rows=True)
-        if key not in ("conductors",):
-            stack.hide_while_empty(add, remove)
+        stack.hide_while_empty(add, remove)
         self.stacks[key] = stack
         return stack
 
@@ -805,6 +1333,12 @@ class ThermalGroup(QGroupBox):
         if table is None:
             return None
         self.tabs.setCurrentWidget(self.pages[TAB_OF[key]])
+        index = name[len(key) + 1:name.find("]")] if name.startswith(f"{key}[") and "]" in name else ""
+        if index.isdigit() and int(index) < table.row_count() and key in self.tables:
+            table.set_current_row(int(index))  # the conductor form and the case editor follow the row
+            field = name.rpartition(".")[2]
+            if key == "conductors" and field in self.conductor_form.fields and self.conductor_form.isVisibleTo(self):
+                return self.conductor_form.fields[field]  # an input the table hides (TH-07)
         return table
 
     def set_config(self, config: thermal_schema.ThermalConfig) -> None:
@@ -863,21 +1397,3 @@ class ThermalGroup(QGroupBox):
         self.set_config(model)
         self.status_label.setText(f"Generated {len(model.nodes)} nodes, {len(model.faces)} face entries and "
                                   f"{len(model.conductors)} conductors. " + " ".join(generated.notes))
-
-    def _on_conductance(self) -> None:
-        from ..thermal import conductors
-
-        table = self.tables["conductors"]
-        row = table.current_row()
-        if row < 0:
-            self.conductance_label.setText("Select a conductor.")
-            return
-        try:
-            record = table.records("conductors")[row]
-            spacecraft = self._spacecraft_provider() if self._spacecraft_provider else None
-            materials = getattr(getattr(spacecraft, "model", None), "materials", ()) or ()
-            value = conductors.conductance(record, materials)
-        except (ValueError, TypeError, conductors.ConductorError) as exc:
-            self.conductance_label.setText(f"{exc}")
-            return
-        self.conductance_label.setText(f"{record.name}: {value.value_w_k:.4g} W/K ({value.how})")

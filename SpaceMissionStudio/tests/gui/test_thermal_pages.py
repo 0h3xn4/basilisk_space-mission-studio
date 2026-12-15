@@ -172,12 +172,12 @@ def test_the_conductance_button_shows_the_selected_conductors_value(qtbot):
     sc = load_scenario(_TEMPLATE).spacecraft[0]
     group = ThermalGroup(_thermal(sc), lambda: sc)
     qtbot.addWidget(group)
-    group._on_conductance()
-    assert group.conductance_label.text() == "Select a conductor."
+    group.refresh_computed()  # the value is in the G used column now, of every row (TEST_CHANGES.md)
     table = group.tables["conductors"]
-    table.set_current_row(table.row_count() - 1)
-    group._on_conductance()
-    assert group.conductance_label.text().startswith("strap: 0.1367 W/K")  # 410 W/(m K) * 1e-4 m^2 / 0.3 m
+    row, column = table.row_count() - 1, table.column("=conductance")
+    assert table.cell(row, table.column("name")) == "strap"
+    text, how = table.model_.computed[(row, column)]
+    assert (text, how[:10]) == ("0.1367", "0.1367 W/K")  # 410 W/(m K) * 1e-4 m^2 / 0.3 m
 
 
 def test_table_headings_carry_their_units():
