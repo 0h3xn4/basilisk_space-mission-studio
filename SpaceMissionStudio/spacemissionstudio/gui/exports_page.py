@@ -111,9 +111,9 @@ EXPORTS = (
     Export("reentry_json", "Re-entry estimate", "JSON", "Run › End of Life › Re-entry casualty (preliminary) › Save...",
            "reentry.json", "In the file", "In the file: the rules in effect, each part's fate and the scenario's "
            "SHA-256"),
-    Export("fsw_project", "Flight software", "C project (CMake)", "Exports › Flight Software › Export...",
+    Export("fsw_project", "Flight software", "C project (CMake)", "Software › Projects › Export...",
            "Folder chosen", "manifest.json", "manifest.json in the folder"),
-    Export("sil_report", "SIL report", "JSON, residuals CSV", "Exports › Flight Software › Save report...",
+    Export("sil_report", "SIL report", "JSON, residuals CSV", "Software › SIL runs › Save report...",
            "File chosen", "In the report", "In the report: the binary's and the configurations' SHA-256"),
     Export("ccsds_orbits", "Starting orbits", "CCSDS OPM, or OMM for a TLE", "File › Export Orbits as CCSDS...",
            "Folder chosen", "In the file", "COMMENT lines: the scenario's name and hash"),

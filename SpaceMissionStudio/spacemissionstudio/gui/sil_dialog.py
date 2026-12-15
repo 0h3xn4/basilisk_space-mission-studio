@@ -289,8 +289,8 @@ class SilRunDialog(QDialog):
         if not self.path_edit.text().strip():
             self.path_edit.setFocus()
             if self._export_folder is None:
-                return (f"No program chosen: export {self._spacecraft_name}'s flight software on Exports › Flight "
-                        "Software and build it, or choose a program with Browse... beside Program.")
+                return (f"No program chosen: export {self._spacecraft_name}'s flight software on Software › "
+                        "Projects and build it, or choose a program with Browse... beside Program.")
             return (f"Not built yet: build the export in {self._export_folder / 'build'} ({_MANUAL_SECTION}), or "
                     "choose a program with Browse... beside Program. The page finds the build by itself.")
         changed = self.recheck()

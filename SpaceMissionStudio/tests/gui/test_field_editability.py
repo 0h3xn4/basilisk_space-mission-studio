@@ -598,7 +598,7 @@ NOT_IN_A_FORM: dict[tuple, str] = {
     ("Scenario", "configuration"): "not in the file: read from the configuration file config_file names",
     ("Scenario", "config_file"): "Scenario › Assumptions picks the file in a file dialog "
                                  "(tests/gui/test_assumptions_page.py::test_the_editor_takes_the_pages_file_and_its_values)",
-    **{("Scenario", f): f"{_RECORD}: Exports › Flight Software › Export... (tests/gui/test_fsw_workbench_widget.py::"
+    **{("Scenario", f): f"{_RECORD}: Software › Projects › Export... (tests/gui/test_fsw_workbench_widget.py::"
                         "test_export_from_the_tab_records_it)" for f in ("fsw_exports",)},
     **{("FswExportRecord", f): f"{_RECORD}: Export... writes it (tests/gui/test_fsw_workbench_widget.py::"
                                "test_export_from_the_tab_records_it)"

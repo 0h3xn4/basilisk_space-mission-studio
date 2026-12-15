@@ -114,12 +114,13 @@ def test_a_row_opens_the_view_that_makes_it(window):
     assert window.current_view() is window.exports_page
     table = window.exports_page.table
     for key, view in (("events_csv", window.event_timeline_widget), ("plot_png", window.results_widget),
-                      ("budget_csv", window.budget_widget), ("sil_report", window.flight_software_widget)):
+                      ("budget_csv", window.budget_widget),
+                      ("sil_report", window.software_workspace.sil_runs_page)):  # Software › SIL runs (SW-10)
         index = table.proxy.index([export.key for export in EXPORTS].index(key), 0)
         table.view.activated.emit(index)
         assert window.current_view() is view, key
     window.show_view(window.flight_software_widget)
-    assert window.shell.current_area() == "reports" and window.reports_views.currentWidget() is \
+    assert window.shell.current_area() == "software" and window.software_workspace.current_page() is \
         window.flight_software_widget
 
 

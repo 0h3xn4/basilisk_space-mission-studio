@@ -430,7 +430,9 @@ top to bottom:
 | **Results** | Read the results of a run ([chapter 7](#7-read-the-results)) | `Ctrl+4` |
 | **Budgets** | The budgets of a spacecraft, without a run ([The budgets of a spacecraft](#the-budgets-of-a-spacecraft)) | `Ctrl+5` |
 | **Timeline** | The passes, eclipses, burns and mode changes of a run ([The Timeline](#the-timeline)) | `Ctrl+6` |
-| **Exports** | Where each export is made, and the flight software | `Ctrl+7` |
+| **Exports** | Where each export is made | `Ctrl+7` |
+| **Thermal** | The thermal model of each spacecraft and the thermal analysis ([Thermal analysis](#thermal-analysis)) | `Ctrl+8` |
+| **Software** | The flight software: its export and the SIL runs ([chapter 16](#16-flight-software-and-software-in-the-loop)) | `Ctrl+9` |
 | **Settings** | The look of the app, the reference data, the network, the layout and the keys ([Settings](#settings)) | `Ctrl+,` |
 | **Help** | This manual | `F1` |
 
@@ -487,13 +489,10 @@ Its tabs are in
 The **Timeline** shows the passes, eclipses, burns and mode changes of
 a run ([The Timeline](#the-timeline)).
 
-**Exports** has the tabs **All exports** and **Flight Software**:
-
-- **Flight Software** exports the attitude flight software and runs it
-  in the loop ([chapter 16](#16-flight-software-and-software-in-the-loop)).
-- The button **Reproduce a Bundle** at the top runs a reproduction
-  bundle again and compares it with the bundle
-  ([Reproduce a bundle](#reproduce-a-bundle)).
+**Exports** has the tab **All exports**. The button
+**Reproduce a Bundle** at the top runs a reproduction bundle again and
+compares it with the bundle
+([Reproduce a bundle](#reproduce-a-bundle)).
 
 **All exports** lists each file that the app writes:
 
@@ -644,7 +643,7 @@ The **menu bar** at the top holds every command:
 | **File** | **New Scenario**, **Open...**, **Open Recent** (the recent scenarios of Home), **Save**, **Save As...**, **Change History...**, **Export Orbits as CCSDS...**, **Export Ephemeris as CCSDS OEM...** and **Export Reproduction Bundle...** (of the run shown, as **Results › Plots › Export all...** does), **Export Run Comparison...** (the **Export JSON...** of **Results › Compare**), **Reproduce a Bundle...** ([Reproduce a bundle](#reproduce-a-bundle)) and **Quit** |
 | **Edit** | **Undo**, **Redo** and **Settings...** (`Ctrl+,`) |
 | **View** | The **Inspector**, **Trace** and **Problems** panels, **How Was This Computed?**, **Explain**, **Own Windows** (a view in a window of its own, below), **3D View** (**Show Globe**, **Show Map**, **Show Globe and Map**), **Menu Bar**, **Status Bar: All Details**, **Navigation: Icons Only**, the three themes, **Reset Layout** and **Command Palette...** |
-| **Go** | The seven areas (`Ctrl+1` to `Ctrl+7`) and the **Time Cursor** commands of the **Results** area |
+| **Go** | The nine areas (`Ctrl+1` to `Ctrl+9`) and the **Time Cursor** commands of the **Results** area |
 | **Run** | **Run**, **Cancel Run**, **Run Mode**, **Live plot**, **End of Life**, **Budget**, **Design Checks**, **Thermal**, **Plan**, **Open Monte Carlo Results...** and **Run This Case** (`Ctrl+Shift+R`, [Run one case again](#run-one-case-again)) |
 | **Tools** | **3D Model...**, **Flight Software**, three submenus (below), **Link Budget at a Geometry...** ([Data handling and the downlink](#data-handling-and-the-downlink)), **Check a CCSDS File...**, **Reference Data...**, **Check Reference Data** and **Space-Weather File of the Run** ([Environment](#environment)) |
 | **Help** | **User Manual**, **How SpaceMissionStudio Computes** (the way from a scenario to a number), **PDF Documents** (the folder of the PDF editions that the installer put on this computer), **Keyboard Shortcuts**, **Third-Party Licences...** and **About SpaceMissionStudio** (a small window with the version, the Basilisk version, the licence, and buttons for the third-party licences and this manual) |
@@ -1260,7 +1259,7 @@ cleared cache), do these steps:
 
 After a run, the **Results** area opens on **Plots**. A Mission
 Sequence with a `report` step opens **Output**. A run shown live stays
-in the **3D View**, and a SIL run opens **Exports › Flight Software**. At the left is a
+in the **3D View**, and a SIL run opens **Software › SIL runs**. At the left is a
 catalog of the plots of the run, with a readout under it. The plots are
 in a grid beside the catalog.
 
@@ -3286,6 +3285,14 @@ On the command line: `check-design`, `model-analyses` and `reentry`.
 
 ### Thermal analysis
 
+The **Thermal** area on the navigation rail (`Ctrl+8`) holds the
+thermal work of the scenario. Its list at the left has two pages:
+
+| Page | What it holds |
+|---|---|
+| **Thermal model** | A row for each spacecraft: the state of its thermal model, its nodes, conductors, radiative links, heaters and cases. **Edit Thermal Model** opens the model of the spacecraft that you pick |
+| **Analysis** | The thermal analysis of the last run. The list shows its tabs, from **Temperatures** to **Notes** |
+
 A spacecraft with a 3D model can have a thermal model. It is on the
 **Thermal model** page of the spacecraft (**Scenario › Spacecraft ›** the
 name **› Thermal model**; in the command palette, **Thermal › Edit
@@ -3339,7 +3346,7 @@ a cold case (NASA/TM-2001-211221), or in the cases that you define. It
 uses the orbit, the attitude and the eclipses of the run. It applies
 sunlight, the albedo of the planet (Basilisk's `albedo` module) and its
 infrared on each face.
-**Results › Thermal** shows the same page.
+**Results › Thermal** and **Thermal › Analysis** show the same page.
 
 It shows each of these on its own tab:
 
@@ -3613,7 +3620,15 @@ weather: the observed record, then the prediction of NASA MSFC. After
 
 ### Exporting the flight software
 
-The **Flight Software** page (**Exports** on the navigation rail) writes
+The **Software** area on the navigation rail (`Ctrl+9`) holds the
+flight software. Its list at the left has two pages:
+
+| Page | What it holds |
+|---|---|
+| **Projects** | A card for each spacecraft: the export of its flight software and its state |
+| **SIL runs** | The SIL runs of this session, newest first, and the comparison of the run that you pick |
+
+The **Projects** page writes
 the attitude flight software of a spacecraft as a standalone C project.
 In a terminal, `spacemissionstudio export-fsw` does the same. The project
 has the Basilisk C modules that the simulation runs, with each parameter
@@ -3622,7 +3637,7 @@ Basilisk.
 
 1. Prepare and check the spacecraft as usual (pointing mode, gains,
    actuators).
-2. On the **Flight Software** page, press **Export...** on its card.
+2. On **Software › Projects**, press **Export...** on its card.
 3. Choose an empty folder.
 4. Build and test the project:
 
@@ -3703,7 +3718,7 @@ To run in the loop, do these steps:
    (its `ADAPTER_GUIDE.md`).
 2. Choose **SIL** in the run mode beside **Run** in the top bar.
    The **Run** page lists the spacecraft whose flight software the app
-   can export. With none, it tells you that **Exports › Flight Software**
+   can export. With none, it tells you that **Software › Projects**
    tells why.
 3. If more than one spacecraft is in the list, choose one.
 4. Keep the `fsw_host` of the export that the page finds, or choose
@@ -3714,13 +3729,18 @@ To run in the loop, do these steps:
    user.
 6. Press **Run**.
    Until you choose and confirm the program, **Run** does not start.
-   It tells why: not built yet, not a program, or not ticked. The
-   **Flight Software** page shows the same reason as "SIL run not
+   It tells why: not built yet, not a program, or not ticked.
+   **Software › SIL runs** shows the same reason as "SIL run not
    started".
 7. The run then goes as each other run: the progress in the status bar,
-   the live plots, **Cancel**. At the end, the **Flight Software** page
+   the live plots, **Cancel**. At the end, **Software › SIL runs**
    shows the comparison. A line tells if the program came from the
    export of the spacecraft.
+
+**SIL runs** lists each SIL run of this session: when it ended, the
+spacecraft, the outcome and the steps. Pick a row to see the
+comparison of that run again. **Prepare a SIL Run** chooses **SIL**
+beside **Run** and opens **Run › Run**.
 
 **After a rebuild.** **Run** reads the program again. If it changed
 after you ticked the box, the page says "Rebuilt". It shows the time of

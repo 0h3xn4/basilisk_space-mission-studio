@@ -87,7 +87,9 @@ from .model_analyses_widget import ModelAnalysesWidget
 from .fsw_workbench_widget import FlightSoftwareWidget
 from .lifetime_widget import LifetimeWidget
 from .shared_tab import SharedTab
+from .software_workspace import SoftwareWorkspace
 from .thermal_widget import ThermalWidget
+from .thermal_workspace import ThermalWorkspace
 from .pipeline_view import PipelineView
 from .plan_widget import PlanWidget
 from .scenario_explainer_widget import ScenarioExplainerWidget
@@ -105,6 +107,7 @@ from .run_page import RunPage
 from .widgets import TabWidget, connect_while_alive, make_window, show_window
 from .theme import (CONTENT_MAX_WIDTH_PX, INSPECTOR_WIDTH, icon, theme_setting)
 from .compare_widget import CompareWidget
+from .workspace_area import Workspace
 from .workspace_panels import InspectorWidget, LogViewWidget, ProblemsWidget, install_log_view
 from .main_window_layout import LayoutMixin
 from .main_window_exports import ExportsMixin
@@ -223,14 +226,16 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.plan_widget = PlanWidget()  # the operations plan of the scenario (SRS-F-30)
         self.flight_software_widget = FlightSoftwareWidget()
         self.flight_software_widget.exports_changed.connect(self.scenario_editor.set_fsw_exports)
-        # Exports (M8; the area was "Reports" until audit 2026-12 UX-12): every export in one table, then the
-        # flight software.
+        # The Software area (FSW review SW-10): the flight software's projects and this session's SIL runs. It
+        # was Exports › Flight Software; Exports › All exports still names where each of its exports is made.
+        self.software_workspace = SoftwareWorkspace(self.flight_software_widget)
+        self.software_workspace.sil_runs_page.setup_requested.connect(self._prepare_sil_run)
+        # Exports (M8; the area was "Reports" until audit 2026-12 UX-12): every export in one table.
         self.exports_page = ExportsPage()
         self.exports_page.open_requested.connect(self._on_export_open_requested)
         self.reports_views = TabWidget()
         self.reports_views.setObjectName("reportsViews")
         self.reports_views.addTab(self.exports_page, "All exports")
-        self.reports_views.addTab(self.flight_software_widget, "Flight Software")
 
         # Above every run view: says when the results shown are from an
         # earlier version of the scenario (docs/ux-audit.md U-20).
@@ -369,12 +374,19 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.run_views.addTab(self.pipeline_view, "Pipeline")
         self.run_views.addTab(self.history_view, "History")
         self.run_views.addTab(self.log_widget, "Log")
-        # Thermal (thermal review TH-02): one page in Run, where it is solved, and in Results, before Compare,
-        # where every other result is. It moves to the tab shown (gui.shared_tab).
+        # Thermal (thermal review TH-02): one page in Run, where it is solved, in Results, before Compare,
+        # where every other result is, and in the Thermal area's Analysis (review R2). It moves to the place
+        # shown (gui.shared_tab).
+        self.thermal_workspace = ThermalWorkspace()
         self.thermal_tab = SharedTab(self.thermal_widget, "Thermal",
                                      [(self.run_views, self.run_views.indexOf(self.plan_scroll)),
-                                      (self.results_views, self.results_views.indexOf(self.compare_widget))],
+                                      (self.results_views, self.results_views.indexOf(self.compare_widget)),
+                                      (self.thermal_workspace.analysis_holder, 0)],
                                      self.breakouts, "thermal", self)
+        self.thermal_workspace.attach_analysis(self.thermal_widget.tabs)
+        self.thermal_workspace.analysis_requested.connect(self._move_thermal_to_workspace)
+        self.thermal_workspace.models_page.edit_requested.connect(self.open_thermal_model)
+        self.thermal_tab.moved.connect(self.thermal_workspace.refresh_tab_bars)
         # The Budgets area (System Budget Studio merge, phase 1): the equipment list,
         # the power and mass budgets, and the propellant budget, moved from Run › Budget (Q3).
         self.budgets_views = BudgetsViews()
@@ -697,7 +709,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                  "saved to a folder you choose."),
                 ("sil", "run.mode.sil", "S&IL (flight software in the loop)", None,
                  "Run with a spacecraft's exported flight software as an external program in the loop "
-                 "(Exports › Flight Software).")):
+                 "(Software › Projects).")):
             action = add(command_id, label, None, category="Run mode", area="run", qicon=qicon, checkable=True,
                          tip=tip)
             action.setData(mode)
@@ -772,8 +784,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                  "Solve the spacecraft's thermal model on the last run: temperatures, heat flows, heaters."),
                 ("analyses.plan", "Analyses", "&Plan", self.plan_widget, "run",
                  "Plan the scenario's operations: activities, passes, resources; fly, verify and export the plan."),
-                ("tools.flight_software", "Tools", "&Flight Software", self.flight_software_widget, "reports",
-                 "Export the flight software, run SIL."),
+                ("tools.flight_software", "Tools", "&Flight Software", self.flight_software_widget, "software",
+                 "Export the flight software, run SIL: Software › Projects."),
                 ("tools.reference_data", "Tools", "&Reference Data...", self.data_panel_widget, "settings",
                  "The data files, downloads and imports.")):
             # A bound method, not a lambda holding the window (see the status bar's).
@@ -1008,19 +1020,25 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
     # -- areas: the navigation rail (gui.shell) ----------------------------------
     _AREAS = (("home", "house", "Home"), ("scenario", "file-text", "Scenario"), ("run", "play", "Run"),
               ("results", "chart-line", "Results"), ("budgets", "calculator", "Budgets"),
-              ("timeline", "chart-gantt", "Timeline"), ("reports", "file-output", "Exports"))
+              ("timeline", "chart-gantt", "Timeline"), ("reports", "file-output", "Exports"),
+              ("thermal", "thermometer", "Thermal"), ("software", "cpu", "Software"))
     # "Exports", not "Reports": the area lists where each export is made (audit 2026-12 UX-12). Its id stays.
+    # Thermal and Software (thermal review R2, FSW review SW-10) come last, so Ctrl+1 to Ctrl+7 keep their areas
+    # (decision WS-2).
     # The palette's other words for an area (Go to > ...).
     _AREA_KEYWORDS = {"timeline": ("events",), "budgets": ("equipment list", "power budget", "mass budget",
-                                                           "propellant")}
+                                                           "propellant"),
+                      "thermal": ("temperatures", "heaters", "radiators", "thermal model"),
+                      "software": ("flight software", "FSW", "SIL", "firmware", "software in the loop")}
 
     def _build_areas(self) -> None:
         """The rail's areas, each hosting its screens unchanged (decision of
-        M2a), with the area's commands in its header; Ctrl+1 to Ctrl+7
-        open the seven of the top (Budgets is Ctrl+5: decision B-11)."""
+        M2a), with the area's commands in its header; Ctrl+1 to Ctrl+9
+        open the nine of the top (Budgets is Ctrl+5: decision B-11)."""
         contents = {"home": self.load_scenario_widget, "scenario": self.scenario_editor, "run": self.run_views,
                     "results": self.results_views, "budgets": self.budgets_views,
-                    "timeline": self.event_timeline_widget, "reports": self.reports_views}
+                    "timeline": self.event_timeline_widget, "reports": self.reports_views,
+                    "thermal": self.thermal_workspace, "software": self.software_workspace}
         for order, (area_id, icon_name, label) in enumerate(self._AREAS):
             keys = f"Ctrl+{order + 1}"
             self.shell.register(area_id, icon_name, label, contents[area_id], order, keys=keys)
@@ -1081,6 +1099,10 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.scenario_editor.mode_changed.connect(self._refresh_breadcrumbs)
         for tabs in (self.results_views, self.run_views, self.budgets_views, self.reports_views):
             connect_while_alive(tabs.currentChanged, self._refresh_breadcrumbs)
+        for workspace in (self.thermal_workspace, self.software_workspace):
+            workspace.tree.currentItemChanged.connect(self._refresh_breadcrumbs)
+        # The thermal page's own tab bar: hidden on Thermal › Analysis (the list names its tabs), shown elsewhere.
+        self.breakouts.changed.connect(self.thermal_workspace.refresh_tab_bars)
         # The menu bar: the same commands, by menu (gui.menu_bar).
         self.menus = build_menu_bar(self.menuBar(), self.commands, self._on_recent_menu)
         self.shell.show_area("home")  # a new user's first move is picking a template or a file
@@ -1088,7 +1110,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self._on_run_mode_changed()  # the Run area's mode button has its text too
 
     # The areas that work on an open scenario: an empty state while none is.
-    _SCENARIO_AREAS = ("scenario", "run", "results", "budgets", "timeline", "reports")
+    _SCENARIO_AREAS = ("scenario", "run", "results", "budgets", "timeline", "reports", "thermal", "software")
     # The commands that need an open scenario: disabled while none is (Settings, Help, New and Open stay).
     # Run and Clear Time Cursor have their own rules too (_refresh_run_command, _refresh_clear_cursor).
     _SCENARIO_COMMANDS = ("file.save", "file.save_as", "file.change_history", "run.run", "run.mode.single",
@@ -1263,6 +1285,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                 names.insert(0, item.text(0))
                 item = item.parent()
             parts += names
+        elif area_id in ("thermal", "software"):
+            parts += (self.thermal_workspace if area_id == "thermal" else self.software_workspace).current_path()
         elif area_id in ("results", "run", "budgets", "reports"):
             tabs = {"results": self.results_views, "run": self.run_views, "budgets": self.budgets_views,
                     "reports": self.reports_views}[area_id]
@@ -1543,6 +1567,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                 if widget.is_editor_page(page):
                     return widget
                 widget = page
+            elif isinstance(widget, Workspace):  # the Thermal and Software areas: the page picked in the list
+                widget = widget.current_page()
             else:
                 break
         return widget.widget() if isinstance(widget, QScrollArea) else widget
@@ -1913,6 +1939,17 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                                     keywords=f"{keywords} results"))
         return entries
 
+    def _move_thermal_to_workspace(self) -> None:
+        """Thermal › Analysis picked: the thermal page comes there now, so
+        the list's sections show its tabs."""
+        self.thermal_tab.move_to(self.thermal_workspace.analysis_holder)
+
+    def _prepare_sil_run(self) -> None:
+        """Software › SIL runs › Prepare a SIL Run: SIL beside Run, and Run ›
+        Run, where its program is picked (one Run, ux-audit U-18)."""
+        self.set_run_mode("sil")
+        self.show_view(self.run_page)
+
     def open_thermal_model(self, name: str) -> None:
         """Spacecraft ``name``'s thermal model: Scenario › Spacecraft ›
         (name) › Thermal model."""
@@ -2050,6 +2087,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             scenario, self._current_path.parent if self._current_path else None)
         self.flight_software_widget.set_base_dir(self._current_path.parent if self._current_path else None)
         self.flight_software_widget.set_scenario(scenario)
+        self.thermal_workspace.set_scenario(scenario)  # Thermal › Thermal model's table
         # Run > Pipeline builds it without a run when the page shows (TR-R2-17).
         self.pipeline_view.set_scenario(scenario, str(self._current_path.parent) if self._current_path else None)
         self._update_monte_carlo_tab(scenario)

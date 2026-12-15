@@ -677,7 +677,7 @@ class RunMixin:
             elif command_summary is not None:
                 self.show_view(self.mission_output_widget)
             elif getattr(self, "_last_run_sil", False):
-                self.show_view(self.flight_software_widget)
+                self.show_view(self.software_workspace.sil_runs_page)  # Software › SIL runs (SW-10)
             else:
                 self.show_view(self.results_widget)
 
@@ -697,8 +697,8 @@ class RunMixin:
                             shown], failed)
 
     def _on_run_failed(self, message: str) -> None:
-        """A failed run: the Log opens at its error (SIL: the Flight Software
-        page, with its report), and a toast says what failed (U-23)."""
+        """A failed run: the Log opens at its error (SIL: Software › SIL
+        runs, with its report), and a toast says what failed (U-23)."""
         self._stop_busy("Run failed.", "failed", "Failed")
         self._ending_live_view()
         self.mission_view_widget.end_live()
@@ -711,7 +711,7 @@ class RunMixin:
             if refused:  # stopped before a report: the comparison panel says why, not "No SIL run yet" (FSW-UX-09)
                 self.flight_software_widget.show_sil_refusal(refused, message.removeprefix("SIL run failed: "))
             self.flight_software_widget.set_sil_running(None)
-            self.show_view(self.flight_software_widget)
+            self.show_view(self.software_workspace.sil_runs_page)
         else:
             self._show_log_errors()
 

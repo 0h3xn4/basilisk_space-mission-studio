@@ -137,8 +137,8 @@ keys. **Exports › All exports** lists each export and where you make it.
 | Monte Carlo batch | `batch_results.npz` and `.json`, and Basilisk's archive | A run in **Monte Carlo** mode; `monte-carlo --archive-dir` |
 | Monte Carlo table and report | CSV; Markdown or JSON | **Results › Monte Carlo › Export table CSV...**, **Export report...** |
 | 3D model | Wavefront OBJ and `.mtl` | 3D model editor, **Export .obj...**; `model --export-obj` |
-| Flight software | A C project with CMake, `ICD.md`, `TRACEABILITY.md`, `manifest.json` | **Exports › Flight Software › Export...**; `export-fsw` |
-| SIL report | JSON and CSV | **Exports › Flight Software › Save report...**; `sil --report` |
+| Flight software | A C project with CMake, `ICD.md`, `TRACEABILITY.md`, `manifest.json` | **Software › Projects › Export...**; `export-fsw` |
+| SIL report | JSON and CSV | **Software › SIL runs › Save report...**; `sil --report` |
 | Logs | Text | `~/.spacemissionstudio/logs/` |
 | Network log | Text, one line for each network use that the app allowed or refused | `~/.spacemissionstudio/logs/network.log` |
 | Offline choice | JSON | `~/.spacemissionstudio/network.json` (**Settings › Network**) |

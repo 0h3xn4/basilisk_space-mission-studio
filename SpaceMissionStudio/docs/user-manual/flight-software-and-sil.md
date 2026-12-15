@@ -10,8 +10,8 @@ the loop, SIL).
 ([Attitude and hardware](attitude-and-hardware.md)). To build the
 result, you need a C compiler and CMake.
 
-1. Click **Exports** on the navigation rail, then the tab
-   **Flight Software** (or **Tools › Flight Software**).
+1. Click **Software** on the navigation rail, then **Projects** in its
+   list (or **Tools › Flight Software**).
    You should see one card for each spacecraft.
 2. On the card of the spacecraft, click **Export...**.
 3. Choose an empty folder.
@@ -66,11 +66,14 @@ The export does not include:
 6. Tick **I trust this program: it runs on this computer with my user's
    rights.**
 7. Click **Run**.
-   At the end, you should see **Exports › Flight Software** with the
+   At the end, you should see **Software › SIL runs** with the
    comparison.
 
-If the run does not start, the form and the **Flight Software** page
-tell why: not built yet, not a program, or not ticked.
+If the run does not start, the form and **Software › SIL runs** tell
+why: not built yet, not a program, or not ticked.
+
+**Software › SIL runs** lists each SIL run of this session, newest
+first. Click a row to see its comparison again.
 
 **After a rebuild,** click **Run** again. The form says "Rebuilt" and
 shows the new SHA-256. Tick the box again for the new build, then click

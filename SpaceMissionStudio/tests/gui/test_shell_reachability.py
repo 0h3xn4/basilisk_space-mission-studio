@@ -179,7 +179,7 @@ _ROWS = {
     "**Tools** › 3D Model…": lambda w: (_command(w, "tools.model_3d"), _shown(
         w, w.shell.page("scenario").buttons[w.model_3d_action], "scenario")),
     "Tools › Flight Software": lambda w: (_command(w, "tools.flight_software"),
-                                          _shown(w, w.flight_software_widget, "reports")),
+                                          _shown(w, w.flight_software_widget, "software")),
     "Tools › Reference Data…": lambda w: (_command(w, "tools.reference_data"),
                                           _shown(w, w.settings_page.buttons["tools.reference_data"], "settings")),
     "**View** › Side Panel, Inspector, Explain, Problems": lambda w: (
@@ -218,7 +218,7 @@ _ROWS = {
                                   _shown(w, w.scenario_editor.json_page, "scenario")),
     "Scenario › Analyses › End of Life, Budget": lambda w: (_shown(w, w.lifetime_widget, "run"),
                                                            _shown(w, w.budget_widget, "budgets")),  # Q3
-    "Scenario › Analyses › Flight Software": lambda w: _shown(w, w.flight_software_widget, "reports"),
+    "Scenario › Analyses › Flight Software": lambda w: _shown(w, w.flight_software_widget, "software"),
     "Spacecraft › Budget (AD10) inputs": lambda w: _tree(
         w, f"Spacecraft > {_spacecraft_list(w).to_list()[0].name} > Budget (AD10)"),
     "**Results** › Plots": lambda w: _shown(w, w.results_widget, "results"),

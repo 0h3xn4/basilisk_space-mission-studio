@@ -147,6 +147,8 @@ class FlightSoftwareWidget(QWidget):
     """Export status and actions, one card per spacecraft."""
 
     exports_changed = Signal(list)  # the scenario's new fsw_exports list
+    # A SIL run that ended or did not start (a software_workspace.SilRun): Software › SIL runs lists it.
+    sil_result = Signal(object)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -164,7 +166,7 @@ class FlightSoftwareWidget(QWidget):
         intro.setWordWrap(True)
         outer.addWidget(intro)
         self.sil_hint = QLabel("To fly an exported program in the loop, choose SIL beside Run in the top bar, "
-                               "then press Run.")
+                               "then press Run. Its comparison shows in Software › SIL runs.")
         self.sil_hint.setWordWrap(True)
         set_role(self.sil_hint, tone="secondary")
         outer.addWidget(self.sil_hint)
@@ -173,8 +175,9 @@ class FlightSoftwareWidget(QWidget):
         self._placeholder = QLabel("Fix the validation errors to see the flight software.")
         set_role(self._placeholder, tone="secondary")
         outer.addWidget(self._placeholder)
+        outer.addStretch(1)  # the cards at the top
+        # The last SIL run's comparison: on its own page, Software › SIL runs (review SW-10), which takes it.
         self.comparison = SilComparisonWidget()
-        outer.addWidget(self.comparison, 1)
         self._refresh_timer = QTimer(self)
         self._refresh_timer.setSingleShot(True)
         self._refresh_timer.setInterval(300)  # every keystroke re-validates; check the folders once typing pauses
@@ -310,12 +313,19 @@ class FlightSoftwareWidget(QWidget):
         origin, types = self._sil_origin(report) if report is not None else ("", {})
         self.comparison.show_report(report, failure, origin=origin, message_types=types)
         self._refresh()
+        if report is not None:
+            from .software_workspace import SilRun
+
+            self.sil_result.emit(SilRun(report.spacecraft, report, failure, origin, types))
 
     def show_sil_refusal(self, name: str, reason: str) -> None:
         """A SIL run that did not start, with its reason (review FSW-UX-09)."""
         self._sil_running = None
         self.comparison.show_refusal(name, reason)
         self._refresh()
+        from .software_workspace import SilRun
+
+        self.sil_result.emit(SilRun(name, refusal=reason))
 
     def _on_open(self, name: str) -> None:
         folder = self._folder_of(name)
