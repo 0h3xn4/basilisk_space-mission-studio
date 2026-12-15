@@ -12489,6 +12489,28 @@ audit branch, 14 findings). Burki approved the three decisions on
   reference data fetch's); the words beside it say what runs. GUI tests
   pin the system setting to "animations on" (`tests/gui/conftest.py`),
   since a Windows runner may have animations off.
+- **VC-13. In a window narrower than 1455 px the Inspector opens at
+  `theme.INSPECTOR_SHARE` (22 %) of its width.** Before VC-01 the area
+  stack was as wide as its largest page, hidden or not, which squeezed
+  the Inspector to about 277 px at 1280 px; every layout beside it was
+  made and tested at that width. With the pages scrolling (VC-01) it
+  opened at its full 320 px, and on Windows' fonts the Attitude control
+  page, the sensor and actuator forms and Budgets › Power's tables
+  scrolled sideways. **Why 22 %:** 282 px at 1280 px keeps the room those
+  pages had, and from 1455 px it is `INSPECTOR_WIDTH` as UI-56 chose. A
+  width the user drags it to, or a saved layout's, is kept; Reset Layout
+  fits it again.
+- **VC-14. Rows that keep to their room.** A vector's Normalize goes
+  under its x, y and z boxes when the line has no room, so the row is no
+  wider than its boxes and unit; the template wizard's hint goes under its
+  field where beside it would take more than two lines (an 800 px screen
+  gave it 64 px, seven lines, once the dialog stayed on the screen); the
+  pointing parameters' legend and the space-weather sheet's note wrap; the
+  project import report cuts a long folder in its middle (whole in its
+  tooltip). Two event filters (main window, Home) read their widgets with
+  `getattr`: a window that Python's garbage collector frees has its
+  attributes cleared while Qt still deletes its children, whose last
+  events still reach the filter.
 
 ## SIL failure reports and debug mode (FSW review slices SW-03 and SW-07, 2026-12-15)
 

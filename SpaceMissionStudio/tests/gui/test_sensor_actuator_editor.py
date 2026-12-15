@@ -627,3 +627,33 @@ def test_the_model_field_offers_only_basilisks_own_models(qtbot, kind, key, name
     _spec, _include, field = dialog.param_form.fields[key]
     assert not field.isEditable()
     assert [field.itemText(i) for i in range(field.count())] == list(getattr(scenario, names))
+
+
+def test_normalize_goes_under_the_boxes_when_the_line_has_no_room(qtbot):
+    """Audit 2026-12 VC-01 (Windows CI): Normalize beside a direction's x,
+    y and z boxes held the Attitude control page and this form wider than
+    the room the Inspector leaves at 1280 x 720. The row's least width is
+    now that of its boxes and unit; short of room Normalize goes under
+    them, and back beside them with room."""
+    from PySide6.QtWidgets import QApplication, QPushButton
+
+    from spacemissionstudio.gui.sensor_actuator_editor import _ItemEditorDialog
+    from spacemissionstudio.schema.scenario import SUPPORTED_ACTUATOR_KINDS, ActuatorConfig
+
+    dialog = _ItemEditorDialog(ActuatorConfig, SUPPORTED_ACTUATOR_KINDS)
+    qtbot.addWidget(dialog)
+    dialog.kind_combo.setCurrentIndex(dialog.kind_combo.findData("thruster"))
+    row = dialog.param_form.widget("tHat_B")
+    normalize = row.findChildren(QPushButton)[0]
+    x, _y, z = dialog.param_form.vector_boxes["tHat_B"]
+    line = row.sizeHint().width()  # [px] boxes, unit and Normalize on one line
+    assert row.minimumSizeHint().width() <= line - normalize.sizeHint().width()
+    dialog.show()
+    QApplication.processEvents()
+    around = dialog.width() - row.width()  # [px] the dialog's width beside the row
+    for width, beside in ((line + 40, True), (line - 20, False), (line + 40, True)):  # [px] the row's
+        dialog.resize(width + around, dialog.height())
+        QApplication.processEvents()
+        assert row.width() == width
+        assert (normalize.geometry().top() == x.geometry().top()) is beside, width
+        assert normalize.geometry().left() > z.geometry().right() if beside else normalize.geometry().top() > x.geometry().bottom()

@@ -52,6 +52,15 @@ def window(qtbot, monkeypatch, restored_theme):
     w.show()
     qtbot.waitExposed(w)
     yield w
+    # The window goes before Qt's style comes back: a restyle that reached
+    # the live window (its web views, its Home page) left Python overrides
+    # called on half-deleted widgets in a later test (test_theme.py's
+    # style-sheet test, Linux CI).
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    w.close()
+    w.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     restored_theme.setStyle("Fusion")
 
 

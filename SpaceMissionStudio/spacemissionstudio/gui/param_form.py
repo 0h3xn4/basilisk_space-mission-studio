@@ -46,15 +46,17 @@ import json
 import math
 import re
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QDoubleSpinBox,
     QFormLayout,
-    QHBoxLayout,
+    QGridLayout,
     QLabel,
+    QLayout,
     QPlainTextEdit,
     QPushButton,
+    QStyle,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -112,6 +114,77 @@ def _component_box() -> QDoubleSpinBox:
     box.setSingleStep(0.1)
     box.setFixedWidth(130)
     return box
+
+
+def _laid_out_width(widget: QWidget) -> int:
+    """[px] the width a layout gives ``widget`` on a line with room: its
+    size hint within its least and largest width (a box of fixed width)."""
+    return widget.sizeHint().expandedTo(widget.minimumSize()).boundedTo(widget.maximumSize()).width()
+
+
+class _VectorRow(QWidget):
+    """A vector's x, y and z boxes and its unit on one line, and Normalize
+    after them where the line has room, else under them. Normalize beside
+    the boxes held the Attitude control page and the sensor and actuator
+    forms wider than the room the Inspector leaves at 1280 x 720 (Windows
+    fonts, audit 2026-12 VC-01): the row's least width is now that of its
+    boxes and unit."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("vectorRow")
+        grid = QGridLayout(self)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)  # narrower than one line: see resizeEvent
+        self._items: list[QWidget] = []
+        self.extra: QWidget | None = None
+        self._wide = True
+
+    def add(self, widget: QWidget) -> None:
+        """The next widget of the first line."""
+        grid = self.layout()
+        grid.setColumnStretch(len(self._items), 0)
+        grid.addWidget(widget, 0, len(self._items))
+        self._items.append(widget)
+        grid.setColumnStretch(len(self._items) + 1, 1)  # the line keeps to the left
+
+    def set_extra(self, widget: QWidget) -> None:
+        """Normalize: beside the line where it fits, else under it."""
+        self.extra = widget
+        self._place()
+
+    def _place(self) -> None:
+        grid = self.layout()
+        grid.removeWidget(self.extra)
+        if self._wide:
+            grid.addWidget(self.extra, 0, len(self._items))
+        else:
+            grid.addWidget(self.extra, 1, 0, 1, len(self._items), Qt.AlignmentFlag.AlignLeft)
+
+    def _spacing(self) -> int:
+        spacing = self.layout().horizontalSpacing()  # [px]
+        return spacing if spacing >= 0 else self.style().pixelMetric(QStyle.PixelMetric.PM_LayoutHorizontalSpacing)
+
+    def _line_width(self, extra: bool) -> int:
+        """[px] the first line's width, with Normalize or without it."""
+        widgets = self._items + ([self.extra] if extra and self.extra is not None else [])
+        margins = self.contentsMargins()
+        return (margins.left() + margins.right() + sum(_laid_out_width(w) for w in widgets)
+                + self._spacing() * max(len(widgets) - 1, 0))
+
+    def sizeHint(self) -> QSize:  # noqa: N802 -- Qt API name
+        return QSize(self._line_width(True), super().sizeHint().height())
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 -- Qt API name
+        return QSize(self._line_width(False), self.layout().minimumSize().height())
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 -- Qt API name
+        super().resizeEvent(event)
+        wide = event.size().width() >= self._line_width(True)
+        if self.extra is not None and wide != self._wide:
+            self._wide = wide
+            self._place()
+            self.updateGeometry()  # one line more or less: a new height
 
 
 class ParamForm(QWidget):
@@ -242,25 +315,21 @@ class ParamForm(QWidget):
             return combo
         if is_vector(spec):
             boxes = tuple(_component_box() for _ in range(3))
-            holder = QWidget()
-            holder.setObjectName("vectorRow")
-            row = QHBoxLayout(holder)
-            row.setContentsMargins(0, 0, 0, 0)
+            holder = _VectorRow()
             for index, (axis, box) in enumerate(zip("xyz", boxes)):
                 tag(box, f"{spec.key}[{index}]")
                 box.setPrefix(f"{axis}  ")
                 box.valueChanged.connect(self.changed)
                 style_number(box, max_width=VECTOR_FIELD_MAX_WIDTH_PX)
-                row.addWidget(box)
+                holder.add(box)
             if unit:
-                row.addWidget(QLabel(units.display(unit) or unit))  # typeset, as the fields' suffixes are
+                holder.add(QLabel(units.display(unit) or unit))  # typeset, as the fields' suffixes are
             if getattr(spec, "normalizable", True):
                 normalize = QPushButton("Normalize")
                 normalize.setAutoDefault(False)
                 normalize.setToolTip("Rescale to a unit vector (keeps the direction).")
                 normalize.clicked.connect(lambda _checked, k=spec.key: self.normalize(k))
-                row.addWidget(normalize)
-            row.addStretch(1)
+                holder.set_extra(normalize)
             self.vector_boxes[spec.key] = boxes
             return holder
         box = PreciseDoubleSpinBox()

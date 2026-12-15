@@ -77,8 +77,8 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
-    QListWidgetItem, QScrollArea, QVBoxLayout, QWidget,
+    QBoxLayout, QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+    QListWidgetItem, QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
 )
 
 from .. import constants
@@ -2523,6 +2523,36 @@ def get_wizard_spec(template_filename: str) -> TemplateWizardSpec | None:
     return _SPECS.get(template_filename)
 
 
+class _WizardRow(QWidget):
+    """A field and its one-line hint beside it. Where the hint would wrap
+    to more than two lines beside the field, it goes under the field: on
+    a screen 800 px wide the dialog now stays on the screen (audit 2026-12
+    VC-02), and beside the field the hint had 64 px, seven lines."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        QBoxLayout(QBoxLayout.Direction.LeftToRight, self)
+        # Expanding: the form (ExpandingFieldsGrow) gives the row the whole field column, under the field too,
+        # so the row learns when there is room beside the field again.
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        self.hint: QLabel | None = None
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 -- Qt API name
+        super().resizeEvent(event)
+        layout = self.layout()
+        if self.hint is None:
+            return
+        lead = sum(layout.itemAt(i).sizeHint().width() + layout.spacing() for i in range(layout.count())
+                   if layout.itemAt(i).widget() is not self.hint)  # [px] the field(s) and the gap
+        room = event.size().width() - lead  # [px] beside the field
+        text = self.hint.fontMetrics().horizontalAdvance(self.hint.text())  # [px] on one line
+        across, down = QBoxLayout.Direction.LeftToRight, QBoxLayout.Direction.TopToBottom
+        direction = across if text <= 2 * room else down
+        if layout.direction() != direction:
+            layout.setDirection(direction)
+            layout.setGeometry(self.rect())  # the hint at its new width now; activate() here re-entered the dialog's resize
+
+
 class _WizardFieldPage(QFrame):
     """One section's fields (a curated page, or a generated one), drawn
     as a compact card on the dialog's single scrolling page."""
@@ -2607,12 +2637,12 @@ class _WizardFieldPage(QFrame):
                 # The field, then (for curated fields) its help text to the
                 # RIGHT on the same row, using the width instead of a
                 # narrow wrapped column underneath.
-                holder = QWidget()
+                holder = _WizardRow()
                 # Scoped to the holder itself: an unscoped rule cascaded to
                 # the spin box inside and erased its border, so the values
                 # no longer looked editable (real user feedback).
                 holder.setObjectName("wizardRow")
-                row_box_layout = QHBoxLayout(holder)
+                row_box_layout = holder.layout()
                 row_box_layout.setContentsMargins(0, 0, 0, 0)
                 row_box_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
                 row_box_layout.addWidget(box)
@@ -2629,6 +2659,7 @@ class _WizardFieldPage(QFrame):
                     set_role(help_label, tone="secondary")
                     row_box_layout.addSpacing(12)
                     row_box_layout.addWidget(help_label, 1)
+                    holder.hint = help_label
                 self._form.addRow(label, holder)
             previous_vector = field_spec.vector_key or None
             self._rows.append((field_row, help_row))

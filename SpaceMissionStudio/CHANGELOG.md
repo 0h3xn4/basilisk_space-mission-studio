@@ -100,6 +100,10 @@ VC-01 to VC-14): the window and every dialog fit the screen at UI scale
 - **The main window no longer grows past the screen** at UI scale 150 %
   or 200 % (VC-01): a page that needs more room scrolls inside the
   window, and so does the navigation rail.
+- **The Inspector leaves the page its room in a window narrower than
+  1455 px**: it opens at 22 % of the window (282 px at 1280 px) and keeps
+  a width you drag it to. Normalize goes under a vector's boxes, and the
+  template wizard's hints under their fields, when the line has no room.
 - **Dialogs fit the screen at every UI scale and cut off no text**
   (VC-02 to VC-04): the Walker constellation, ROE formation, IDM import,
   project import report, phasing, propagation setup, startup fetch and

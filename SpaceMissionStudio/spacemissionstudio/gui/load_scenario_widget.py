@@ -805,7 +805,10 @@ class LoadScenarioWidget(QWidget):
         if watched is getattr(self, "_templates_holder", None) and event.type() == QEvent.Type.Resize:
             self._fit_template_header()
             return False
-        if watched is self.reference_card and event.type() in (QEvent.Type.ShowToParent, QEvent.Type.HideToParent):
+        # getattr: a card's events come before the reference card exists, and after Python's garbage collector
+        # cleared this widget's attributes while Qt still deletes its children (the style-sheet test, Linux CI).
+        if (watched is getattr(self, "reference_card", None)
+                and event.type() in (QEvent.Type.ShowToParent, QEvent.Type.HideToParent)):
             self.reference_band.setVisible(event.type() == QEvent.Type.ShowToParent)
             return False
         if (watched is getattr(self, "recent_list", None) and event.type() == QEvent.Type.KeyPress

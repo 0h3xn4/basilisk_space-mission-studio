@@ -161,10 +161,11 @@ def test_a_narrow_top_bar_leaves_out_the_source_and_save_state_before_it_cuts_th
 def test_the_run_phase_shows_a_mission_sequence_step_whole(window):
     """Audit 2026-12 VC-12: the status bar's run phase was held to 320 px,
     so "Step 1 of 5: Propagate until smallsat-1's next pass over berlin-gs
-    starts" (431 px) was cut while the status bar had room."""
+    starts" (431 px) was cut while the status bar had room. A window wide
+    enough for the status bar's other items on every platform's fonts."""
     from PySide6.QtWidgets import QApplication
 
-    window.resize(1280, 720)
+    window.resize(1600, 900)
     window.show()
     strip = window.run_progress
     phase = "Step 1 of 5: Propagate until smallsat-1's next pass over berlin-gs starts"

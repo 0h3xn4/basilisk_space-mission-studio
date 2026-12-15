@@ -452,7 +452,9 @@ The app shell (`gui/shell.py`, `gui/app_shell.py`; M2a) has a menu bar
   rows, with no scroll bar.
 - **Inspector, on the right:** one dock, the focused field (Ctrl+I). No
   tabs. It opens `theme.INSPECTOR_WIDTH` (320 px) wide (UI audit UI-56;
-  it was 380 px for one line of placeholder text). A new window narrower
+  it was 380 px for one line of placeholder text). In a narrower window
+  it takes `theme.INSPECTOR_SHARE` (22 %): 282 px at 1280 px (audit
+  2026-12 VC-01). A width the user drags it to stays. A new window narrower
   than `theme.INSPECTOR_MIN_WINDOW_PX` (1440 px), or on a narrower
   screen, starts without it, so it never squeezes a 1280 px window
   (UI-06); Ctrl+I shows it.

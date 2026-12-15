@@ -102,7 +102,7 @@ from ..engine.live_view import LiveFeed
 from .mission_view_widget import LAYOUTS as MAP_LAYOUTS, MissionViewWidget
 from .run_page import RunPage
 from .widgets import TabWidget, connect_while_alive, make_window, show_window
-from .theme import (CONTENT_MAX_WIDTH_PX, INSPECTOR_WIDTH, icon, theme_setting)
+from .theme import (CONTENT_MAX_WIDTH_PX, INSPECTOR_SHARE, INSPECTOR_WIDTH, icon, theme_setting)
 from .compare_widget import CompareWidget
 from .workspace_panels import InspectorWidget, LogViewWidget, ProblemsWidget, install_log_view
 from .main_window_layout import LayoutMixin
@@ -505,6 +505,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self._build_areas()
         self._set_scenario_open(False)  # the landing page: Home, with nothing open
         self.resizeDocks([self.side_dock], [INSPECTOR_WIDTH], Qt.Orientation.Horizontal)  # [px] UI-56
+        self._inspector_width: int | None = None  # [px] the width _fit_inspector gave it; -1: the user's own
+        self.side_dock.visibilityChanged.connect(self._fit_inspector)
         self.resizeDocks([self.problems_dock], [140], Qt.Orientation.Vertical)  # [px] about four rows
         self._hide_default_panels()
         self._default_layout = self.saveState(_LAYOUT_VERSION)
@@ -1810,8 +1812,31 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         if self._compare_stale and self.compare_widget.isVisibleTo(self):
             self._refresh_compare_tab()
 
+    def _fit_inspector(self, *_args) -> None:
+        """The Inspector at :data:`theme.INSPECTOR_WIDTH`, or at
+        :data:`theme.INSPECTOR_SHARE` of a narrower window (audit 2026-12
+        VC-01): at 1280 px its 320 px took the room that the editor's pages
+        and Budgets' tables had beside it. A width the user dragged it to,
+        or a saved layout's, is kept."""
+        dock = self.side_dock
+        if not dock.isVisible() or dock.isFloating() or self._inspector_width == -1:
+            return
+        if self._inspector_width is not None and abs(dock.width() - self._inspector_width) > 2:  # [px]
+            self._inspector_width = -1  # dragged: the user's width from now on
+            return
+        width = min(INSPECTOR_WIDTH, round(self.width() * INSPECTOR_SHARE))  # [px]
+        if width != dock.width():
+            self.resizeDocks([dock], [width], Qt.Orientation.Horizontal)
+        self._inspector_width = width
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 -- Qt API name
+        super().resizeEvent(event)
+        self._fit_inspector()
+
     def eventFilter(self, watched, event):  # noqa: N802 -- Qt API name
-        if watched is self.compare_widget and event.type() == QEvent.Type.Show and self._compare_stale:
+        # getattr: a window that Python's garbage collector frees has its attributes cleared before Qt deletes
+        # its children, and their last events still come here (the style-sheet test, Linux CI).
+        if watched is getattr(self, "compare_widget", None) and event.type() == QEvent.Type.Show and self._compare_stale:
             QTimer.singleShot(0, self, self._refresh_compare_if_shown)
         return super().eventFilter(watched, event)
 
