@@ -60,7 +60,8 @@ The export does not include:
    **SIL (flight software in the loop)**.
 3. Click **Run** on the navigation rail, then the tab **Run**.
 4. Choose the **Spacecraft**.
-   The form finds `fsw_host` by itself and shows its **SHA-256**.
+   The form finds `fsw_host` by itself and shows its **SHA-256**. It
+   also finds a build that you make while the app is open.
 5. To use another program, click **Browse...** beside **Program**.
 6. Tick **I trust this program: it runs on this computer with my user's
    rights.**
@@ -68,13 +69,22 @@ The export does not include:
    At the end, you should see **Exports › Flight Software** with the
    comparison.
 
+If the run does not start, the form and the **Flight Software** page
+tell why: not built yet, not a program, or not ticked.
+
+**After a rebuild,** click **Run** again. The form says "Rebuilt" and
+shows the new SHA-256. Tick the box again for the new build, then click
+**Run**.
+
 The comparison holds each command that the program sent, against the
 value that the modules of the simulation computed:
 
 - the largest residual and the round-trip times;
 - a table of every signal with its residuals in the unit of the signal
-  (column **Unit**);
-- plots over time.
+  (column **Unit**). Known signals have a name in words, such as
+  "Commanded torque, body x". Point at a name to see the message name;
+  **Ctrl+C** copies both;
+- plots over time, in the plot group **Flight software**.
 
 To save the comparison, click **Save report...**. It writes a JSON
 report and a CSV file of the residuals.
@@ -94,6 +104,21 @@ spacemissionstudio sil scenario.json --spacecraft sat-1 --binary fsw_out/build/f
 With `--max-error`, `sil` exits with status 5 when a residual is larger,
 or when the program never wrote a command. You can use this as a check in
 CI.
+
+When a run fails, `sil` still writes `--report` and `--residuals-csv`
+for the steps run before the failure. The error names a crash by its
+signal ("segmentation fault (SIGSEGV, signal 11)"). It also gives the
+time and the step, the inputs of that step, and the file with the
+program's whole output.
+
+To debug your program in the loop, add `--debug`. Then there is no time
+limit, and `sil` prints the process ID and a command to attach a
+debugger. Or start the program through a debugger or checker:
+
+```sh
+spacemissionstudio sil scenario.json --spacecraft sat-1 --binary build/fsw_adapter_host \
+    --wrapper "gdb --args"
+```
 
 ## Limits
 

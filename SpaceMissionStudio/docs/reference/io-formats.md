@@ -18,7 +18,8 @@ row names its ICD section.
 | Inertial frame | J2000 / EME2000. A CCSDS OMM made from a TLE uses TEME. |
 | Spacecraft frame | The body frame B. The 3D model is in metres, with +z up. |
 | Text | UTF-8. A CSV file uses a comma as separator, a point as decimal mark and a header row. |
-| Versions | A scenario file has `schema_version` (now 8). A spacecraft's `budgets` section has its own `version` (now 3). Other JSON files have `format`. The app opens older files and migrates them. |
+| Comment lines in a series CSV | A series CSV that the app exports from a run starts with lines that begin with `# `: the series and its unit, `time_s: TDB seconds since t0; t0 = <epoch> UTC`, and the frame when the series has one (for example `frame: N = EME2000 (SPICE J2000), centred on earth`). The header row comes after them. A program that reads these files must skip the lines that start with `#`. `events.csv` has no comment lines. |
+| Versions | A scenario file has `schema_version` (now 10). A spacecraft's `budgets` section has its own `version` (now 3). Other JSON files have `format`. The app opens older files and migrates them. |
 | Provenance | Each result file, or a `.provenance.json` file next to it, records the app version, the scenario's SHA-256 and the data files used. |
 
 ### UTC text in the files
@@ -41,7 +42,7 @@ The app writes UTC text in five forms:
 
 | Data | Format | Standard or specification | ICD |
 |---|---|---|---|
-| Scenario (the complete mission) | JSON | The app's own schema, version 8; every field in the scenario field list | ICD-01 |
+| Scenario (the complete mission) | JSON | The app's own schema, version 10; every field in the scenario field list | ICD-01 |
 | Project configuration (named parameters) | YAML | The app's own; `format: 1` | ICD-01 |
 | Orbit, initial state | CCSDS OPM (KVN text). The app uses only the state vector. | CCSDS 502.0-B-3 (version 3.0) | ICD-04 |
 | Orbit, TLE-based | CCSDS OMM (KVN text) with `MEAN_ELEMENT_THEORY` `SGP4`, `SGP` or `SGP/SGP4`; `EARTH`, `TEME`, `UTC`. The app converts it to the two TLE lines. Earth scenarios only. | CCSDS 502.0-B-3 (version 3.0) | ICD-04 |
@@ -59,13 +60,13 @@ The app writes UTC text in five forms:
 
 | Data | Format | Standard or specification | ICD |
 |---|---|---|---|
-| Scenario | JSON | The app's own schema, version 8 | ICD-01 |
-| Time series (orbit, attitude, power, link, and so on) | CSV, one file per series | Header `time_s`, then `<column>_<unit>`; 9 significant digits | ICD-03 |
+| Scenario | JSON | The app's own schema, version 10 | ICD-01 |
+| Time series (orbit, attitude, power, link, and so on) | CSV, one file per series | `# ` comment lines (series, unit, time scale, t0, frame), then the header `time_s`, `<column>_<unit>`; 9 significant digits | ICD-03 |
 | Run provenance | `provenance.json` | The app's own | ICD-03 |
 | Events and mission output | CSV | The app's own | ICD-03 |
 | Plots | PNG, SVG, CSV | | ICD-03 |
 | Initial orbits | CCSDS OPM (KVN, EME2000, UTC), one for each spacecraft. A TLE spacecraft gets a TLE-based OMM (TEME, UTC, `MEAN_ELEMENT_THEORY` `SGP4` only). The OPM has the osculating Keplerian elements and `GM` for an Earth orbit only. | CCSDS 502.0-B-3 | ICD-04 |
-| Trajectory (ephemeris) | CCSDS OEM (KVN), EME2000, UTC. `INTERPOLATION` `HERMITE` (default) or `LAGRANGE`, degree 7. A segment of fewer than 4 states has no `INTERPOLATION`. A Lagrange segment of 4 to 7 states does not conform, and the export fails. | CCSDS 502.0-B-3 | ICD-04 |
+| Trajectory (ephemeris) | CCSDS OEM (KVN), EME2000, UTC. `INTERPOLATION` `HERMITE` (default) or `LAGRANGE`, degree 7. A segment of fewer than 4 states has no `INTERPOLATION`. A Lagrange segment of 4 to 7 states does not conform, and the export fails. A new segment starts at each impulsive burn, so no interpolation runs across a velocity jump. | CCSDS 502.0-B-3 | ICD-04 |
 | Planned trajectory and attitude | CCSDS OEM (Lagrange, degree 7); CCSDS AEM | CCSDS 502.0-B-3; CCSDS 504.0-B-2 (AEM 2.0) | Operations model |
 | Pass schedule, activity timeline, command schedule, antenna pointing | CSV and JSON; the pass schedule also as iCalendar. `pointing.csv` has `azimuth_deg`, `elevation_deg`, `range_m` and `range_rate_m_s`. | The app's own; iCalendar (RFC 5545); command terms after ECSS-E-ST-70-41C service 11 (planning products, not telecommands) | Operations model |
 | Lifetime, propellant budget, link budget | JSON | The app's own; each figure with its equation, inputs and source | ICD-03 |
@@ -90,7 +91,7 @@ inside SpaceMissionStudio.
 | Spacecraft design (equipment, masses, power modes) | IDM-CIC | The app reads it; it does not write it. |
 | Geometry | Wavefront OBJ | Agree on the unit and the up axis; the file does not contain them. |
 | Mass properties | The app's JSON or CSV (ICD-11) | SI units, body axes, from point B. |
-| Time series | CSV with the unit in each column name | Agree on the time column: the app writes TDB seconds since the epoch. Agree on the unit text: the app writes `x_m/s`, not `x_m_s`. |
+| Time series | CSV with the unit in each column name | Agree on the time column: the app writes TDB seconds since the epoch. Agree on the unit text: the app writes `x_m/s`, not `x_m_s`. The other tool must skip the `#` comment lines at the top. |
 | Ground targets | GeoJSON or CSV | |
 
 ## Points to agree between the tools

@@ -185,7 +185,7 @@ Type this command. It needs no Basilisk:
 
 ```console
 $ spacemissionstudio validate spacemissionstudio/scenarios/templates/22_starter_first_leo_satellite.json
-OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 8, epoch 2030-01-01T08:30:00
+OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 10, epoch 2030-01-01T08:30:00
 ```
 
 Then start the GUI: from the application menu, or with
@@ -227,19 +227,30 @@ Wrote 20 result file(s) to out:
   berlin-gs.access_to_my-sat.azimuth: out/berlin-gs.access_to_my-sat.azimuth.csv
   ...
   provenance: out/provenance.json
+  scenario as run: out/scenario_as_run.json
   events (19): out/events.csv
+  traces and lineage: out/trace.json
+  pipeline: out/pipeline.json
 WARNING: space weather uses MSFC's prediction (dec2026f10-prd.txt), 50th percentile F10.7 and Ap
+WARNING: Earth orientation: ITRF93, predicted (low accuracy) for the whole run
 ```
 
-The `WARNING` is normal. The mission is in 2030, after the end of the
-observed space weather. Thus the drag uses NASA MSFC's prediction.
+The two `WARNING` lines are normal. The mission is in 2030, after the
+end of the observed space weather and of the measured Earth orientation.
+Thus the drag uses NASA MSFC's prediction, and the Earth-fixed frame
+uses NAIF's prediction.
 
 The folder `out/` contains:
 
-- one CSV file for each quantity (time in seconds, values in SI units);
+- one CSV file for each quantity (time in seconds, values in SI units).
+  Each file starts with lines that begin with `#`: the series and its
+  unit, the time scale and the frame;
 - `events.csv`, the passes and eclipses;
 - `provenance.json`: the software versions, the reference files and the
-  scenario that gave the numbers.
+  scenario that gave the numbers;
+- `scenario_as_run.json`, `trace.json` and `pipeline.json`: the scenario
+  as the run used it, how each number was computed, and the modules of
+  the simulation.
 
 **From Python:** `python3 examples/build_a_scenario.py my_first_mission.json`
 makes a scenario in code. [The examples](../examples/README.md) show

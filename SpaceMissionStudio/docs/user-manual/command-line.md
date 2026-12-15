@@ -41,11 +41,11 @@ reason.
 | `monte-carlo scenario.json --archive-dir mc --add-cases 50` | Adds 50 cases to the batch in `mc`: cases N to N + 49, each with the draws that a batch of N + 50 cases gives it. The batch must be of the same scenario, unchanged, with a summary that holds its cases (status 1 if not). Then prints the bigger batch, with the convergence of each requirement. The added cases' message files go beside the batch's (`<name>.added-<first case>.data`). `archive.provenance.json` lists each addition (`added_cases`) with those files |
 | `monte-carlo --summarize mc --csv runs.csv --report mc.json` | Runs nothing. Prints the batch in `mc` (summary, requirements, outcome statistics, the strongest correlations). Writes its **Runs** table (default `monte_carlo_runs.csv`) and, with `--report`, its report |
 | `reproduce out --out-dir again` | Runs a reproduction bundle again and compares the results ([Reproduce a result](#reproduce-a-result)) |
-| `gui` | Starts the app |
+| `gui [scenario.json]` | Starts the app. With a file, opens it. A missing file stops with exit code 1 |
 
 ```console
 $ spacemissionstudio validate spacemissionstudio/scenarios/templates/22_starter_first_leo_satellite.json
-OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 9, epoch 2030-01-01T08:30:00
+OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 10, epoch 2030-01-01T08:30:00
 ```
 
 The options of `run`:
@@ -127,7 +127,7 @@ run records them (`scenario_file_migrations`):
 
 ```console
 $ spacemissionstudio validate old.json
-OK: 'old' -- 1 spacecraft, schema version 9, epoch 2030-01-01T00:00:00
+OK: 'old' -- 1 spacecraft, schema version 10, epoch 2030-01-01T00:00:00
 MIGRATED: schema 1 -> 2: space_weather.source 'celestrak' -> 'synthetic'
 MIGRATED: schema 2 -> 3: space_weather.source 'synthetic' -> 'bundled'
 ```
@@ -357,7 +357,7 @@ See [Orbit files](orbit-files.md).
 |---|---|
 | `export-fsw scenario.json --spacecraft sat-1 --out dir` | Writes the attitude flight software as a C project. `--steps N`: the flight-software steps to record for its tests (200 by default). `--overwrite` replaces an earlier export. `--record` records the export in the scenario file |
 | `fsw-status scenario.json` | Tells whether the recorded exports are up to date |
-| `sil scenario.json --spacecraft sat-1 --binary prog` | Runs an external flight-software program in the loop. Options: `--transport auto\|unix\|tcp`; `--deadline-ms` (a later answer counts as a dropped step); `--step-timeout` (default 10 s) and `--handshake-timeout` (default 30 s); `--report`; `--residuals-csv`; `--max-error` |
+| `sil scenario.json --spacecraft sat-1 --binary prog` | Runs an external flight-software program in the loop. Options: `--transport auto\|unix\|tcp`; `--deadline-ms` (a later answer counts as a dropped step); `--step-timeout` (default 10 s) and `--handshake-timeout` (default 30 s); `--report` and `--residuals-csv` (also written when the run fails); `--max-error`; `--debug` (no time limits, the process ID and an attach command); `--wrapper "gdb --args"` (start the program through a debugger or checker) |
 
 The `sil --report` file also has a `provenance` section. It holds the
 tool and Basilisk versions, the SHA-256 of the scenario, the time, and
@@ -385,11 +385,12 @@ A script can tell from the exit code what happened:
 | Code | Means |
 |---|---|
 | 0 | Done |
-| 1 | The input was refused (`INVALID:`). The message names what to correct |
+| 1 | The input was refused (`INVALID:`), or the scenario file is missing or cannot be read (also for `gui scenario.json`). The message names what to correct |
 | 2 | A component is missing (Basilisk, a SPICE kernel for `kernels-status`, PySide6 for `gui`), or the command line is wrong |
 | 3 | The run or the analysis failed. This includes a Monte Carlo batch in which a run failed |
 | 4 | An internal error of SpaceMissionStudio. Report it with the log file that it names |
-| 5 | The command ran, but its check did not pass: `fsw-status` found an export that is not up to date, `sil --max-error` found a residual over the limit, `reproduce` found a series that is different, a Monte Carlo requirement is not shown met, or `plugins` found a plugin that did not load |
+| 5 | The command ran, but its check did not pass: `fsw-status` found an export that is not up to date, `sil --max-error` found a residual over the limit, `reproduce` found a series that is different, a Monte Carlo requirement is not shown met, `plugins` found a plugin that did not load, or `validate` found an initial state that cannot be flown (`CHECK FAILED`) |
+| 6 | `run` ran, but a finding makes its results invalid or partial: a re-entry or an impact on a small body (`RESULTS AFFECTED:`). Its files are written |
 
 ## From Python
 

@@ -72,7 +72,7 @@ Each is a refactoring candidate or needs a justification under rule C-7.
 | `spacemissionstudio/analyses/power_budget.py::findings` | 19 |
 | `spacemissionstudio/engine/mission_engine.py::MissionEngine._run_propagate_event` | 19 |
 | `spacemissionstudio/engine/orbit_maintenance.py::StationKeepingController.UpdateState` | 19 |
-| `spacemissionstudio/sil/runner.py::run_sil` | 19 |
+| `spacemissionstudio/sil/runner.py::run_sil` | 18 |
 | `spacemissionstudio/analyses/run_analyses.py::_add_spacecraft` | 18 |
 | `spacemissionstudio/commands/monte_carlo.py::cmd_monte_carlo` | 18 |
 | `spacemissionstudio/engine/propellant_budget.py::altitude_trade` | 18 |

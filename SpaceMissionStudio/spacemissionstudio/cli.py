@@ -67,6 +67,7 @@ import argparse
 import dataclasses
 import logging
 import math
+import signal
 import sys
 import traceback
 from datetime import timedelta
@@ -1042,6 +1043,8 @@ def cmd_fsw_status(args: argparse.Namespace) -> int:
 
 def cmd_sil(args: argparse.Namespace) -> int:
     """Run a spacecraft's flight software as an external program, in the loop."""
+    import shlex
+
     from .sil.contract import SilError
     from .sil.runner import SilOptions, SilRunError, run_sil
     from .sil.session import Timeouts
@@ -1051,31 +1054,85 @@ def cmd_sil(args: argparse.Namespace) -> int:
     except ScenarioValidationError as exc:
         print(f"INVALID: {exc}", file=sys.stderr)
         return 1
+    wrapper = shlex.split(args.wrapper, posix=sys.platform != "win32") if args.wrapper else []
+    debug = args.debug or bool(wrapper)
+    if debug and args.deadline_ms:
+        print("ERROR: --deadline-ms cannot be used in debug mode (--debug or --wrapper): a step held at a "
+              "breakpoint would count as dropped", file=sys.stderr)
+        return 2  # a usage error (ICD-02), as argparse's own
     timeouts = Timeouts(handshake_s=args.handshake_timeout, step_s=args.step_timeout,
                         deadline_s=args.deadline_ms * 1e-3 if args.deadline_ms else None)
+    options = SilOptions(str(args.binary), timeouts, args.transport, debug=debug, wrapper=wrapper)
+
+    def started(pid: int, text: str) -> None:
+        if not text:
+            return
+        print(text, flush=True)
+        if not wrapper and sys.stdin is not None and sys.stdin.isatty():
+            # The program is waiting for its HELLO answer: attach first, so the first step is not missed.
+            input("Attach the debugger now, then press Enter to start the run... ")
+
+    previous_sigint = None
+    if wrapper:
+        # Ctrl+C in the terminal is the debugger's (stop the program): it must not end this run too. A Python
+        # handler, not SIG_IGN, so the wrapper itself starts with the default action.
+        previous_sigint = signal.signal(signal.SIGINT, lambda signum, frame: None)
     try:
-        _, report = run_sil(scenario, args.spacecraft, SilOptions(str(args.binary), timeouts, args.transport))
+        _, report = run_sil(scenario, args.spacecraft, options, on_started=started)
     except SilRunError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
+        _print_sil_failure(exc.failure)
         if exc.report is not None and exc.report.log_tail.strip():
             print("--- the program's last output ---", file=sys.stderr)
             print(exc.report.log_tail.rstrip(), file=sys.stderr)
+        if exc.failure is not None and exc.failure.log_path:
+            print(f"the program's whole output: {exc.failure.log_path}", file=sys.stderr)
+        if exc.report is not None:
+            # What the run measured before it failed, for the CI log and its artifacts (FSW-UX-08).
+            print("\n".join(exc.report.summary_lines()))
+            exc.report.warnings.insert(0, f"failed: {exc}")  # in the files: the JSON keeps its keys
+            _write_sil_outputs(args, exc.report, partial=True)
         return 1
     except SilError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
+        if args.report or args.residuals_csv:
+            print("  no report written: the run did not start", file=sys.stderr)
         return 1
+    finally:
+        if previous_sigint is not None:
+            signal.signal(signal.SIGINT, previous_sigint)
     print("\n".join(report.summary_lines()))
-    if args.report:
-        args.report.write_text(report.to_json() + "\n")
-        print(f"  report: {args.report}")
-    if args.residuals_csv:
-        report.write_residuals_csv(args.residuals_csv)
-        print(f"  residuals: {args.residuals_csv}")
+    _write_sil_outputs(args, report, partial=False)
     if args.max_error is not None and (report.max_abs_error > args.max_error or report.signals_missing):
         print(f"FAIL: largest residual {report.max_abs_error:.6g} is over {args.max_error:g}"
               if report.max_abs_error > args.max_error else "FAIL: some outputs were never written", file=sys.stderr)
         return EXIT_CHECK_FAILED
     return 0
+
+
+def _print_sil_failure(failure) -> None:
+    """The inputs of the step a SIL run failed at (FSW-UX-08); the error
+    line above already names the exit and the step."""
+    from .sil.report import fold_repeats
+
+    if failure is not None and failure.last_inputs:
+        what = "the RESET" if failure.phase == "reset" else f"step {failure.step}"
+        print(f"  inputs sent at {what}:", file=sys.stderr)
+        for name, value, unit in fold_repeats(failure.last_inputs):
+            shown = "(not written)" if value is None else f"{value:.9g}" + (f" [{unit}]" if unit else "")
+            print(f"    {name:<56} {shown}", file=sys.stderr)
+
+
+def _write_sil_outputs(args: argparse.Namespace, report, partial: bool) -> None:
+    """The report and the residual CSV where the options ask for them, also
+    of a run that failed (then marked as partial)."""
+    note = " (partial: the run did not complete)" if partial else ""
+    if args.report:
+        args.report.write_text(report.to_json() + "\n")
+        print(f"  report: {args.report}{note}")
+    if args.residuals_csv:
+        report.write_residuals_csv(args.residuals_csv)
+        print(f"  residuals: {args.residuals_csv}{note}")
 
 
 def cmd_spaceweather_resolve(args: argparse.Namespace) -> int:
@@ -1674,10 +1731,17 @@ def _add_exchange_commands(subparsers) -> None:
                        help="an answer later than this counts as a dropped step (default: none, pure lock-step)")
     p_sil.add_argument("--step-timeout", type=_finite_float_arg, default=10.0, help="seconds without any answer before failing")
     p_sil.add_argument("--handshake-timeout", type=_finite_float_arg, default=30.0, help="seconds to connect and say HELLO")
-    p_sil.add_argument("--report", type=Path, help="write the full report (JSON) here")
-    p_sil.add_argument("--residuals-csv", type=Path, help="write the sampled residuals (CSV) here")
+    p_sil.add_argument("--report", type=Path, help="write the full report (JSON) here, also when the run fails")
+    p_sil.add_argument("--residuals-csv", type=Path,
+                       help="write the sampled residuals (CSV) here, also when the run fails")
     p_sil.add_argument("--max-error", type=_finite_float_arg, default=None,
                        help="exit with status 5 if any residual is larger, or an output was never written")
+    p_sil.add_argument("--debug", action="store_true",
+                       help="debug mode: no handshake or step time limit and no deadline; prints the program's "
+                            "process id and a command to attach a debugger, and waits for Enter before the run")
+    p_sil.add_argument("--wrapper", metavar="COMMAND",
+                       help="start the program through this command, such as \"gdb --args\", \"lldb --\" or "
+                            "\"valgrind\"; implies --debug; the command gets this terminal")
     p_sil.set_defaults(func=cmd_sil)
 
 
