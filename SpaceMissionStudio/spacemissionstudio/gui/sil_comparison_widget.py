@@ -19,7 +19,13 @@
 """The SIL comparison panel (Flight Software page): the last SIL run's
 headline numbers, each signal's residual against the simulation's own
 flight software, the residual plots and the program's output.
-Results › 3D View shows the same run in 3D."""
+Results › 3D View shows the same run in 3D.
+
+Signals read as words where the ICD knows them (``sil.names``), the raw
+name in the tooltip and in Copy (review FSW-UX-11, slice SW-05). The
+panel names where the run's program came from (FSW-UX-17, SW-02), and a
+run refused before it started shows here with its reason (FSW-UX-09,
+SW-01)."""
 
 from __future__ import annotations
 
@@ -27,10 +33,12 @@ import math
 from pathlib import Path
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QAction, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (QAbstractItemView, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout,
                                QWidget)
 
 from . import export_log
+from .app_shell import ElidedLabel
 from .scenario_explainer_widget import _stat_tile
 from .feedback import report
 from .theme import set_role
@@ -39,6 +47,7 @@ from .widgets import TabWidget, set_table_look
 # "Unit": the signal's, as Basilisk's payload header writes it (SignalStats.unit); the residual, RMS and
 # reference columns are in it. Kept last so the columns before stay where they were.
 _COLUMNS = ("Signal", "Kind", "Max |residual|", "RMS", "At t [s]", "Max |reference|", "Not written [steps]", "Unit")
+_SIGNAL_NAME_MAX_PX = 280  # the worst signal's name under its value: one line, elided beyond this
 
 
 class _NumberItem(QTableWidgetItem):
@@ -58,13 +67,42 @@ def _duration(seconds: float) -> str:
 
 
 def _worst_text(report) -> str:
-    """The largest |residual| with its signal's unit and name: the signals
-    have different units, so the number alone says nothing."""
+    """The largest |residual| with its signal's unit: the signals have
+    different units, so the number alone says nothing. The signal's name
+    goes on a line of its own (:func:`_worst_tile`, review FSW-UX-12)."""
     worst = report.worst_signal
     if worst is None:
         return f"{report.max_abs_error:.3g}"
     unit = f" {worst.unit}" if worst.unit else ""
-    return f"{worst.max_abs_error:.3g}{unit} ({worst.name})"
+    return f"{worst.max_abs_error:.3g}{unit}"
+
+
+def _worst_tile(report, readable: dict[str, str]):
+    """The Max |residual| tile: value and unit, then the signal on one
+    elided line (its raw name in the tooltip), then the caption."""
+    worst = report.worst_signal
+    missing = report.signals_missing
+    tile = _stat_tile("Max |residual|", _worst_text(report))
+    parts = [readable.get(worst.name, worst.name)] if worst is not None else []
+    if missing:
+        parts.append(f"{missing} not written")
+    if parts:
+        line = ElidedLabel()
+        line.setText("; ".join(parts))
+        line.setMaximumWidth(_SIGNAL_NAME_MAX_PX)
+        set_role(line, tone="secondary")
+        if worst is not None:
+            line.setToolTip(f"{line.text()}\n{worst.name}")
+        tile.layout().insertWidget(1, line)
+    return tile
+
+
+def _message_descriptions(message_types: dict[str, str]) -> dict[str, dict[str, str]]:
+    """``{message type: {field: description}}`` from Basilisk's payload
+    headers, for the names the table does not know."""
+    from ..fsw_export.documents import payload_descriptions
+
+    return {kind: payload_descriptions(kind) for kind in set(message_types.values())}
 
 
 def _sentence(text: str) -> str:
@@ -87,6 +125,12 @@ class SilComparisonWidget(QWidget):
         self.save_button.clicked.connect(self._on_save)
         header.addWidget(self.save_button)
         layout.addLayout(header)
+        # Where the program came from (review FSW-UX-17): the export card's badge is the export's, not the run's.
+        self.origin_label = QLabel("")
+        self.origin_label.setWordWrap(True)
+        set_role(self.origin_label, tone="secondary")
+        self.origin_label.setVisible(False)
+        layout.addWidget(self.origin_label)
         self.status_label = QLabel("A run in SIL mode shows its comparison here.")
         self.status_label.setWordWrap(True)
         set_role(self.status_label, tone="secondary")
@@ -108,6 +152,15 @@ class SilComparisonWidget(QWidget):
                                                                                                      "Unit")])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         self.table.horizontalHeader().setStretchLastSection(True)
+        # Copy: the selected rows as TSV, each signal's raw name beside its readable one (review FSW-UX-11).
+        self.copy_action = QAction("Copy", self.table)
+        self.copy_action.setShortcut(QKeySequence.StandardKey.Copy)
+        self.copy_action.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
+        self.copy_action.setToolTip("Copy the selected rows, with each signal's raw name (Ctrl+C)")
+        self.copy_action.triggered.connect(self.copy)
+        self.table.addAction(self.copy_action)
+        self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
+        self._raw_names: list[str] = []
         signals_layout.addWidget(self.table, 1)
         self.views.addTab(signals_page, "Signals")
         # The plot view (a QWebEngineView) is built only when there is a
@@ -123,18 +176,36 @@ class SilComparisonWidget(QWidget):
         layout.addStretch(0)  # keeps the empty state at the top
         self.show_report(None)
 
-    def show_report(self, report, failure: str = "") -> None:
+    def show_refusal(self, spacecraft: str, reason: str) -> None:
+        """A SIL run that did not start: its spacecraft and the full reason,
+        with what to do, as a failed state (review FSW-UX-09: the panel
+        said "No SIL run yet" and only a toast, cut off, said why)."""
+        self.show_report(None)
+        self.title_label.setText(f"{spacecraft}: SIL run not started" if spacecraft else "SIL run not started")
+        self.status_label.setText(_sentence(reason))
+        set_role(self.status_label, tone="critical")
+
+    def show_report(self, report, failure: str = "", origin: str = "",
+                    message_types: dict[str, str] | None = None) -> None:
         """Shows ``report`` (a sil.report.SilReport, or None);
-        ``failure`` is the reason when the run did not finish."""
+        ``failure`` is the reason when the run did not finish; ``origin``
+        where its program came from (FSW-UX-17); ``message_types`` the
+        export's ``{port: message type}``, for signal names from the
+        payload headers (``sil.names.signal_names``)."""
         self.report = report
         has = report is not None
         self.views.setVisible(has)
         self.save_button.setEnabled(has)
         self._set_tiles([])
+        self.origin_label.setText(origin if has else "")
+        self.origin_label.setVisible(has and bool(origin))
         if not has:
             self.title_label.setText("No SIL run yet")
             self.status_label.setText("A run in SIL mode shows its comparison here.")
+            set_role(self.status_label, tone="secondary")
+            self.status_label.setToolTip("")
             self.table.setRowCount(0)
+            self._raw_names = []
             if self.plots is not None:
                 self.plots.set_result(None)
             self.log_view.setPlainText("")
@@ -151,16 +222,20 @@ class SilComparisonWidget(QWidget):
         self.status_label.setText(" ".join(lines))
         set_role(self.status_label, tone="critical" if failure else "secondary")
         self.status_label.setToolTip(f"{report.binary}\nSHA-256 {report.binary_sha256}")
-        missing = report.signals_missing
+        from ..sil.names import signal_names
+
+        types = message_types or {}
+        readable = signal_names([s.name for s in report.signals], types,
+                                _message_descriptions(types) if types else None)
         self._set_tiles([
             ("Steps", f"{report.steps}"),
             ("Dropped steps", f"{report.dropped_steps}"),
-            ("Max |residual|", _worst_text(report) + (f" ({missing} not written)" if missing else "")),
+            _worst_tile(report, readable),
             ("Round trip p99", _duration(report.round_trip.get("p99_s", 0.0))),
             ("Jitter (std)", _duration(report.round_trip.get("jitter_s", 0.0))),
             ("Flight-software step", _duration(report.execution.get("mean_s", 0.0))),
         ])
-        self._fill_table(report)
+        self._fill_table(report, readable)
         result = report.to_result_set()
         self._ensure_plots().set_result(result if result.series else None)
         self.log_view.setPlainText(report.log_tail or "(the program wrote nothing)")
@@ -170,12 +245,13 @@ class SilComparisonWidget(QWidget):
             item = self.tiles_row.takeAt(0)
             if item.widget() is not None:
                 item.widget().deleteLater()
-        for label, value in tiles:
-            self.tiles_row.addWidget(_stat_tile(label, value))
+        for tile in tiles:
+            self.tiles_row.addWidget(_stat_tile(*tile) if isinstance(tile, tuple) else tile)
         if tiles:
             self.tiles_row.addStretch(1)
 
-    def _fill_table(self, report) -> None:
+    def _fill_table(self, report, readable: dict[str, str] | None = None) -> None:
+        readable = readable or {}
         self.table.setSortingEnabled(False)
         # Zero in the reference and no error: an unused array slot (motorTorque[4..35]).
         shown = [s for s in report.signals if s.max_abs_reference or s.max_abs_error]
@@ -183,7 +259,10 @@ class SilComparisonWidget(QWidget):
         self.table.setRowCount(len(shown))
         for row, s in enumerate(shown):
             never = provided_steps > 0 and s.steps_missing >= provided_steps
-            self.table.setItem(row, 0, QTableWidgetItem(s.name))
+            name = QTableWidgetItem(readable.get(s.name, s.name))
+            name.setData(Qt.ItemDataRole.UserRole, s.name)  # the raw name, for Copy
+            name.setToolTip(s.name if name.text() == s.name else f"{name.text()}\n{s.name}")
+            self.table.setItem(row, 0, name)
             self.table.setItem(row, 1, QTableWidgetItem(s.kind))
             self.table.setItem(row, 2, _NumberItem(math.inf, "not written") if never else _NumberItem(s.max_abs_error))
             self.table.setItem(row, 3, _NumberItem(s.rms_error))
@@ -195,6 +274,23 @@ class SilComparisonWidget(QWidget):
             self.table.setItem(row, 7, unit)
         self.table.setSortingEnabled(True)
         self.table.sortItems(2, Qt.SortOrder.DescendingOrder)
+
+    def copy_text(self) -> str:
+        """The selected rows (all rows when none is selected) as TSV, with
+        a header; "Raw name" follows "Signal"."""
+        rows = sorted({index.row() for index in self.table.selectedIndexes()}) or list(range(self.table.rowCount()))
+        headers = [_COLUMNS[0], "Raw name", *_COLUMNS[1:]]
+        lines = ["\t".join(headers)]
+        for row in rows:
+            cells = [self.table.item(row, column) for column in range(self.table.columnCount())]
+            texts = [cell.text() if cell is not None else "" for cell in cells]
+            raw = cells[0].data(Qt.ItemDataRole.UserRole) if cells[0] is not None else ""
+            lines.append("\t".join([texts[0], str(raw or texts[0]), *texts[1:]]))
+        return "\n".join(lines) + "\n"
+
+    def copy(self) -> None:
+        if self.table.rowCount():
+            QGuiApplication.clipboard().setText(self.copy_text())
 
     def _ensure_plots(self):
         if self.plots is None:

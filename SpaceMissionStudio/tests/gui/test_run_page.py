@@ -22,6 +22,7 @@ for a single run, the archive folder of a Monte
 Carlo batch (remembered per scenario), the spacecraft and program of a
 SIL run."""
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -138,4 +139,42 @@ def test_sil_without_a_program_says_what_to_do(window, monkeypatch):
     window.on_run()
     assert runs == [] and window.current_view() is window.run_page
     assert window.run_page.sil_combo.currentText() == "my-sat" and window.run_page.sil_form is not None
-    assert toasts and "Run › Run" in toasts[-1]
+    assert toasts and "Browse..." in toasts[-1]  # the field on this page (review FSW-UX-04)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX executable bit")
+def test_a_refused_sil_run_shows_its_reason_on_the_flight_software_page(window, monkeypatch, tmp_path):
+    """Review FSW-UX-09 (slice SW-01): a SIL run refused on Run, or by the
+    runner before it started (its worker fails before any report), shows
+    in the comparison panel with its full reason, not "No SIL run yet"."""
+    from spacemissionstudio.gui import fsw_workbench_widget, main_window_run
+    from spacemissionstudio.gui.run_worker import RunWorker
+
+    monkeypatch.setattr(fsw_workbench_widget, "exportable_reason", lambda scenario, spacecraft: None)
+    monkeypatch.setattr(main_window_run, "show_toast", lambda parent, text, **k: None)
+    monkeypatch.setattr(RunWorker, "start", lambda self: None)  # no run is flown
+    window.set_run_mode("sil")
+    window.on_run()
+    panel = window.flight_software_widget.comparison
+    assert window._run_worker is None
+    assert panel.title_label.text() == "my-sat: SIL run not started" and "Browse..." in panel.status_label.text()
+    program = tmp_path / "fsw_host"
+    program.write_bytes(b"#!/bin/sh\nexit 0\n")
+    program.chmod(0o755)
+    window.run_page.sil_form.path_edit.setText(str(program))
+    window.run_page.sil_form.consent_check.setChecked(True)
+    window.on_run()
+    assert window._run_worker is not None and window._run_worker.sil is not None
+    window._run_worker.failed.emit(f"SIL run failed: {program} is not executable")  # as the runner refuses
+    assert panel.title_label.text() == "my-sat: SIL run not started"
+    assert panel.status_label.text() == f"{program} is not executable."
+    assert window.current_view() is window.flight_software_widget
+
+
+def test_saving_ends_the_not_saved_line_of_an_export(window, tmp_path):
+    """Review FSW-UX-05 (slice SW-02): a save (every path to a clean
+    state) tells the Flight Software page that its records are saved."""
+    widget = window.flight_software_widget
+    widget._unsaved.add("my-sat")
+    window._save_to(tmp_path / "saved.json")
+    assert not widget._unsaved
