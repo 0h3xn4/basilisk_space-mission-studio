@@ -12051,6 +12051,60 @@ recommendation.
   file and process; a mismatch is a warning, not a refusal, because NAIF
   may republish a file. Not done: the upstream report to Basilisk.
 
+## Windows timing tests hardened (audit 2026-12, F12 follow-up, 2026-12-14)
+
+Three tests failed once each on loaded Windows runners during #440's CI
+and passed on a re-run; a fourth (F12-13's own) timed out once.
+
+- **F12-15. A coverage-child read that runs on is left out like a
+  crash.** `test_build_journal`'s fresh child stopped at 300 s inside one
+  `getattr` of a freshly made `GravityGradientEffector` (`m_SC`, never
+  set; platforms 3/3, job 151646494297). Such reads already crash at
+  times and are then left out. The child is now stopped when neither the
+  path it reads nor its output has changed for 120 s, and starts again
+  without that path, with a warning (the limit runs from the child's
+  first read; imports and a first build get the same 120 s before it).
+  A stall before the first read, or a
+  call longer than 1800 s in all, still fails the test. Faulthandler dumps
+  the child's stacks every 60 s.
+- **F12-16. The crash-loop and SIL stress workflows run the timing tests
+  alone.** Both ran them among the `-n auto` workers, so
+  `test_1000_spacecraft_stay_responsive` measured 51 to 58 ms against its
+  50 ms rule (jobs 151645243125, 151644832730). As in
+  `spacemissionstudio.yml` (CQ-07), the parallel run leaves them out and
+  a step runs them with `-n 0`; the limit is unchanged. A test checks
+  every workflow (`tests/test_workflow_timing_tests.py`); the
+  newest-dependencies workflow leaves them out on purpose.
+- **F12-17. The stale-analyses tests wait up to 300 s for a worker, and a
+  failed estimate fails at once.** Template 22's lifetime did not finish
+  within 120 s in the same loaded job as F12-15 (it takes about 14 s
+  locally). The End of Life waits now stop when the worker ends and show
+  the page's message when there is no estimate.
+- **F12-18. The style-sheet swap test says where its child hung.** It
+  timed out once at 300 s (Windows GUI suite, job 151606535070) without
+  output. The child now dumps its stacks every 60 s, and a timeout shows
+  what it printed and those stacks. The limit stays 300 s until the cause
+  is known.
+- **F12-19. The detached 3D View's live-run test no longer races its
+  run.** `test_a_live_run_goes_on_in_the_3d_view_s_own_window` ran 0.1
+  day at 1000× real time (8.6 s); on a loaded runner the page took longer
+  to load and the run had ended before the LIVE check (#445's SIL stress
+  suite 3, job 151796176536). It starts at 10× (864 s), goes to 100× once
+  the page is ready and to as fast as possible once LIVE is seen; a
+  change of pace applies during a run. Its checks are unchanged.
+- **F12-20. A fresh object's state pointers are not read at all.** The
+  members that point to Eigen matrices (`Eigen::MatrixXd*`, or lists of
+  them) point into the spacecraft's states only after `linkInStates`; in
+  a fresh object they hold whatever memory had. Reading them crashed,
+  ran on (F12-15's `GravityGradientEffector.m_SC`), or once gave three
+  equal garbage matrices that passed for a default, so the build's
+  `ThrusterDynamicEffector.inertialAttitudeProperty` counted as a setting
+  without a journal entry (#445's SIL stress suite 6, job 152025615578).
+  The fresh walk now leaves them out, by class, from Basilisk's headers
+  under `src/` (`_eigen_pointer_members`). They read as `_UNSET`, as a
+  crashed read did, so no check is lost. Without the sources (an
+  installed copy) the walk is as before.
+
 ## Structure refactors (audit 2026-12, fix thread F13, 2026-12-14)
 
 The last wave of the December 2026 audit: code structure, no result

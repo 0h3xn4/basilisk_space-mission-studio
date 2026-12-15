@@ -38,8 +38,11 @@ import pytest
 pytestmark = pytest.mark.requires_gui
 
 _CHILD = """
+import faulthandler
 import os
 import sys
+
+faulthandler.dump_traceback_later(60, repeat=True)  # [s] where a slow or hung child is, in its stderr
 
 from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtWidgets import QApplication
@@ -74,8 +77,14 @@ def test_a_sheet_put_back_after_a_theme_switch_does_not_crash(tmp_path):
     widgets finishes without a crash; the child then ends without Qt
     WebEngine's exit teardown, which is not what this checks (F12-13)."""
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=str(tmp_path), USERPROFILE=str(tmp_path))
-    child = subprocess.run([sys.executable, "-X", "faulthandler", "-c", _CHILD], cwd=tmp_path, env=env,
-                           capture_output=True, text=True, timeout=300)  # [s]
+    try:
+        child = subprocess.run([sys.executable, "-X", "faulthandler", "-c", _CHILD], cwd=tmp_path, env=env,
+                               capture_output=True, text=True, timeout=300)  # [s]
+    except subprocess.TimeoutExpired as hung:  # once, on a loaded Windows runner at 300 s (2026-12-14)
+        output = [text.decode("utf-8", "replace") if isinstance(text, bytes) else text or ""
+                  for text in (hung.stdout, hung.stderr)]
+        raise AssertionError(f"the child ran longer than {hung.timeout:g} s; it printed {output[0]!r}; "
+                             f"its stacks (every 60 s):\n{output[1][-6000:]}") from None
     assert "restyled" in child.stdout, child.stderr[-4000:]
     assert child.returncode == 0, child.stderr[-4000:]
 

@@ -847,10 +847,16 @@ def test_a_live_run_goes_on_in_the_3d_view_s_own_window(window, qtbot, monkeypat
     from spacemissionstudio import api
 
     scenario = api.load(api.template("01_two_body_circular_orbit"))
-    scenario.sim_settings.duration_days = 0.1  # [day] 8.6 s at 1000× real time
+    # [day] At 10× real time it lasts 864 s, so it is still live however long
+    # the page takes to load: at 1000× (8.6 s) it had ended before the check
+    # on a loaded Windows runner (SIL stress, 2026-12-14). Once the page is
+    # ready the pace goes to 100× (frames every 0.3 s, the rest within about
+    # 86 s), and once seen live to as fast as possible: a change of pace
+    # takes effect during the run.
+    scenario.sim_settings.duration_days = 0.1
     monkeypatch.setattr(window.scenario_editor, "to_scenario", lambda: scenario)
     window.run_page.live_view_check.setChecked(True)
-    window.run_page.pacing_combo.setCurrentIndex(window.run_page.pacing_combo.findData(1000.0))
+    window.run_page.pacing_combo.setCurrentIndex(window.run_page.pacing_combo.findData(10.0))
     view = window.mission_view_widget
     window.breakouts.detach("3d_view")
     window.shell.show_area("run")
@@ -858,8 +864,10 @@ def test_a_live_run_goes_on_in_the_3d_view_s_own_window(window, qtbot, monkeypat
     assert view.is_live() and view.isWindow() and view.isVisible() and window.shell.current_area() == "run"
     qtbot.waitUntil(lambda: view.scene is not None and view._page_ready, timeout=60000)
     qtbot.waitUntil(lambda: _js(qtbot, view, "MV.ready === true") is True, timeout=60000)
+    window.run_page.pacing_combo.setCurrentIndex(window.run_page.pacing_combo.findData(100.0))
     qtbot.waitUntil(lambda: _state(qtbot, view)["frames"] >= 20, timeout=30000)
     assert _state(qtbot, view)["live"] is True
+    window.run_page.pacing_combo.setCurrentIndex(window.run_page.pacing_combo.findData(0.0))
     qtbot.waitUntil(lambda: not window._run_worker.isRunning(), timeout=60000)
     qtbot.waitUntil(lambda: not view.is_live() and view.scene is not None and view._run is None
                     and len(view.scene.times_s) == 289, timeout=60000)

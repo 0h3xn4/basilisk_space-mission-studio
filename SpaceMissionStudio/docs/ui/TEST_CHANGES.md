@@ -3752,6 +3752,15 @@ that named "Reports ›" now name "Exports ›" (about 20 files, text only).
 | `test_budgets_schema.py::test_a_scenario_without_budgets_saves_as_before` | only template 38 has a budgets section | templates 38 and 23 | UX-18 |
 | `test_budgets_mass_and_findings.py::test_no_template_gives_a_budget_finding_or_an_equipment_list_line` | no template has an "equipment list" mass line | none but template 23, whose equipment list is its budget and adds up to its dry mass (150 kg); the no-finding check is the same for all | UX-18 |
 
+## Windows timing tests hardened (F12 follow-up, 2026-12-14)
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `gui/test_stale_analyses.py` (all six) | waited 60 or 120 s for the analysis worker, End of Life until an estimate appeared | waits up to 300 s; End of Life waits for the worker to end, then requires an estimate and shows the page's message; assertions unchanged | template 22's lifetime missed 120 s once on a loaded Windows runner (job 151646494297), decision F12-17 |
+| `gui/test_style_sheet_swap.py::test_a_sheet_put_back_after_a_theme_switch_does_not_crash` | a timeout showed only the command | the child dumps its stacks every 60 s; a timeout shows its output and stacks; limit and assertions unchanged | it timed out once at 300 s without output (job 151606535070), decision F12-18 |
+| `gui/test_pipeline_view.py::test_1000_spacecraft_stay_responsive` | unchanged | unchanged; the crash-loop and SIL stress workflows now run it alone (`-n 0`) after the parallel run | it measured 51 to 58 ms against 50 ms beside other workers, decision F12-16 |
+| `gui/test_breakout.py::test_a_live_run_goes_on_in_the_3d_view_s_own_window` | the run went at 1000× real time (8.6 s) from the start | 10× until the page is ready, 100× until LIVE is seen, then as fast as possible; assertions unchanged | on a loaded runner the run ended before the LIVE check (job 151796176536), decision F12-19 |
+
 ## Structure refactors (audit 2026-12 CQ-08, fix thread F13, 2026-12-14)
 
 `MainWindow`'s methods moved, unchanged, into five mixins (`gui/main_window_layout.py`, `main_window_exports.py`, `main_window_document.py`, `main_window_run_views.py`, `main_window_run.py`) and its module constants and helpers into `gui/main_window_support.py`. A test that replaces a module name now replaces it in the module that uses it; what it checks is the same.

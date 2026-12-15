@@ -199,8 +199,15 @@ jobs:
         run: python -c "from spacemissionstudio.engine import gaseous_attenuation as g; g.load_part1(); print(g.installed())"
       - name: Keep crash evidence of test processes
         run: pwsh scripts/windows_crash_evidence.ps1
+      # The timing tests (marker "timing", design rule 6) run alone after the
+      # parallel ones, as in spacemissionstudio.yml (audit CQ-07): beside
+      # other workers a 50 ms step took 51 to 58 ms (2026-12-14).
       - name: GUI tests (run ${{ matrix.run }})
-        run: python -m pytest tests/gui -q -n auto -p no:cacheprovider -o faulthandler_timeout=600 --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py
+        id: gui-tests
+        run: python -m pytest tests/gui -q -n auto -p no:cacheprovider -o faulthandler_timeout=600 -m "not timing" --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py
+      - name: GUI timing tests alone (run ${{ matrix.run }})
+        if: (success() || failure()) && steps.gui-tests.conclusion != 'skipped'
+        run: python -m pytest tests/gui -q -n 0 -p no:cacheprovider -o faulthandler_timeout=600 -m timing --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py
       - name: Native stacks of crashed processes, if any
         if: always()
         timeout-minutes: 20

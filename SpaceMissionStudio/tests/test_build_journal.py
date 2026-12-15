@@ -1205,12 +1205,42 @@ _RUN_VALUES = {
 }
 
 
-def _value_leaves(obj, guard, depth: int = 2) -> tuple[dict, dict]:
+_BASILISK_SRC = Path(__file__).resolve().parents[2] / "src"
+
+
+def _eigen_pointer_members() -> dict[str, frozenset]:
+    """C++ class name -> its members that point to Eigen matrices (or
+    are lists of such pointers), from Basilisk's headers. They point into
+    the spacecraft's states once ``linkInStates`` has run; in a fresh
+    object they hold whatever memory had, and a read follows that: it
+    crashed, ran on for minutes (``GravityGradientEffector.m_SC``) or gave
+    three equal garbage matrices that passed for a default
+    (``ThrusterDynamicEffector.inertialAttitudeProperty``, SIL stress
+    2026-12-14). Empty without the Basilisk sources (an installed copy)."""
+    found: dict[str, set] = {}
+    if not _BASILISK_SRC.is_dir():
+        return {}
+    member = re.compile(r"^\s*(?:std::vector<\s*)?Eigen::\w+\s*\*\s*>?\s*(\w+)\s*;", re.M)
+    declared = re.compile(r"^\s*class\s+([\w\s]+?)\s*(?::[^{;]*)?\{", re.M)  # "class X final : public Y {"
+    for header in _BASILISK_SRC.rglob("*.h"):
+        text = header.read_text(encoding="utf-8", errors="replace")
+        classes = list(declared.finditer(text))
+        for k, cls in enumerate(classes):
+            body = text[cls.end():classes[k + 1].start() if k + 1 < len(classes) else len(text)]
+            names = member.findall(body)
+            if names:
+                name = [word for word in cls.group(1).split() if word != "final"][-1]
+                found.setdefault(name, set()).update(names)
+    return {name: frozenset(members) for name, members in found.items()}
+
+
+def _value_leaves(obj, guard, depth: int = 2, pointers: dict | None = None) -> tuple[dict, dict]:
     """``({path: plain value}, {path: [class module, class name, item]})``
     of ``obj``'s data attributes and of the objects that hold them (``item``
     is True for an item of a list; see the section comment).
     ``guard(path)`` is called before each read; True skips the path (its
-    value is ``_UNSET``)."""
+    value is ``_UNSET``). ``pointers`` (:func:`_eigen_pointer_members`)
+    names members that are not read either."""
     from spacemissionstudio.engine import pipeline
 
     leaves: dict = {}
@@ -1223,7 +1253,7 @@ def _value_leaves(obj, guard, depth: int = 2) -> tuple[dict, dict]:
             if name.startswith("_") or name in ("this", "thisown"):
                 continue
             path = f"{prefix}.{name}" if prefix else name
-            if guard(path):
+            if name in (pointers or {}).get(type(owner).__name__, ()) or guard(path):
                 leaves[path] = _UNSET
                 continue
             try:
@@ -1296,13 +1326,20 @@ def _coverage_child() -> None:
         def guard(path: str) -> bool:
             os.lseek(where, 0, os.SEEK_SET)  # not os.pwrite: Windows does not have it
             os.write(where, f"{key}\n{path}\n".ljust(2048).encode())
-            return (key, path) in skip
+            if (key, path) in skip:
+                return True
+            if spec.get("hang_at") == path:  # only the test of a read that runs on
+                import time
+
+                time.sleep(spec["hang_at_s"])
+            return False
         return guard
 
     if spec["mode"] == "fresh":
         # The modules that the build imports, then the classes' own: SWIG gives a type its proxy class only
         # when the module that declares it is imported, so the reads match those of the build.
         importlib.import_module("spacemissionstudio.engine.service")
+        pointers = _eigen_pointer_members()
         for module, _ in spec["classes"]:
             importlib.import_module(module)
         for module, name in spec["classes"]:
@@ -1312,7 +1349,7 @@ def _coverage_child() -> None:
             except TypeError:  # a class that needs arguments has no default
                 print(_LINE_MARK + json.dumps([module, name, None]), file=out, flush=True)
                 continue
-            reads = [_value_leaves(obj, guard_for(f"{module}.{name}"))[0] for obj in made]
+            reads = [_value_leaves(obj, guard_for(f"{module}.{name}"), pointers=pointers)[0] for obj in made]
             print(_LINE_MARK + json.dumps([module, name, reads]), file=out, flush=True)
         return
 
@@ -1362,11 +1399,20 @@ def _crashed(returncode: int, platform: str) -> bool:
     return returncode < 0
 
 
-_CHILD_TIMEOUT_S = 300.0
-"""How long one coverage child may run, in seconds. A child takes about
-10 s on a developer machine; a child that hung on a Windows runner held
-its test (and the shard) for 75 minutes. With this limit a hang fails the
-test within minutes and names the value the child read last."""
+_CHILD_STALL_S = 120.0
+"""How long a coverage child may go without reading another value (or
+printing another line), in seconds. A whole child takes about 10 s on a
+developer machine. A read of a freshly made Basilisk object can take
+garbage for a size (it was never set) and then crash, or run on: on a
+loaded Windows runner one ``getattr`` of ``GravityGradientEffector.m_SC``
+ran for more than 4 minutes (2026-12-14). Such a read is treated as a
+crash: the child is stopped and starts again without that path. Before the
+first read there is nothing to leave out, so the test fails."""
+
+_CHILD_TIMEOUT_S = 1800.0
+"""How long one call of :func:`_in_child` may take in all, in seconds: a
+child that hung on a Windows runner once held its shard for 75 minutes
+(2026-12-13)."""
 
 
 def _text(output) -> str:
@@ -1377,52 +1423,122 @@ def _text(output) -> str:
     return output.decode("utf-8", "replace") if isinstance(output, bytes) else output
 
 
-def _in_child(mode: str, spec: dict, tmp_path, skip: list, timeout_s: float = _CHILD_TIMEOUT_S) -> list:
+class _Stalled(Exception):
+    """The child made no progress for the stall limit, or the whole call
+    ran out of time; carries the reason and the child's stderr."""
+
+    def __init__(self, reason: str, stderr: str):
+        super().__init__(reason)
+        self.reason, self.stderr = reason, stderr
+
+
+def _run_child(code: str, payload: str, where: Path, tmp_path, stall_s: float, startup_s: float,
+               deadline: float, timeout_s: float) -> tuple[int, str, str]:
+    """``(exit code, stdout, stderr)`` of one coverage child. The child is
+    stopped, and :class:`_Stalled` raised, once neither ``where`` nor its
+    output has changed for ``stall_s`` (``startup_s`` until the first
+    change: imports and a first build come before it) or ``deadline``
+    (``time.monotonic``) has passed (``timeout_s`` after the call began)."""
+    import os
+    import subprocess
+    import sys
+    import time
+
+    with open(tmp_path / "child-out.txt", "w+b") as out, open(tmp_path / "child-err.txt", "w+b") as err:
+        process = subprocess.Popen([sys.executable, "-c", code], stdin=subprocess.PIPE, stdout=out, stderr=err,
+                                   cwd=_TOOL)
+        try:
+            process.stdin.write(payload.encode())
+            process.stdin.close()
+            first = (where.read_bytes(), 0)
+            seen, since = first, time.monotonic()
+            while True:
+                try:
+                    process.wait(timeout=0.5)  # [s]
+                    break
+                except subprocess.TimeoutExpired:
+                    pass
+                now = time.monotonic()
+                progress = (where.read_bytes(), os.fstat(out.fileno()).st_size)
+                if progress != seen:
+                    seen, since = progress, now
+                limit = startup_s if seen == first else stall_s
+                if now - since > limit or now > deadline:
+                    process.kill()
+                    process.wait()
+                    err.seek(0)
+                    reason = (f"made no progress for {limit:g} s" if now - since > limit
+                              else f"ran longer than {timeout_s:g} s in all")
+                    raise _Stalled(reason, _text(err.read()))
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+        out.seek(0)
+        err.seek(0)
+        return process.returncode, _text(out.read()), _text(err.read())
+
+
+def _in_child(mode: str, spec: dict, tmp_path, skip: list, stall_s: float = _CHILD_STALL_S,
+              timeout_s: float = _CHILD_TIMEOUT_S, startup_s: float | None = None) -> list:
     """The JSON lines of a child (see :func:`_coverage_child`); after a
     crash, the child starts again without the path it read last, which
     then reads as ``_UNSET`` (``skip`` keeps these ``[class, path]``
     pairs). The spec lists ``classes`` or ``templates``; each line names
-    the one it is for (its first two items or its ``template``). A child
-    that runs longer than ``timeout_s`` is stopped and the test fails with
-    the place where the child was and its stacks (faulthandler writes them
-    to the child's stderr shortly before the limit)."""
-    import subprocess
+    the one it is for (its first two items or its ``template``). A read
+    that makes no progress for ``stall_s`` counts as a crash at that path
+    (:data:`_CHILD_STALL_S`; ``startup_s``, by default the same, before the
+    child's first read). A child that stalls before its first read, or
+    a call longer than ``timeout_s``, fails the test with the place where
+    the child was and its stacks (faulthandler writes them to the child's
+    stderr every ``stall_s / 2``)."""
     import sys
+    import time
+    import warnings
 
+    deadline = time.monotonic() + timeout_s
     where = tmp_path / f"{mode}-where.txt"
     key_of = (lambda line: tuple(line[:2])) if mode == "fresh" else (lambda line: line["template"])
     todo = list(spec[mode if mode == "templates" else "classes"])
     done: list = []
-    code = (f"import faulthandler; faulthandler.dump_traceback_later({max(timeout_s - 15.0, timeout_s / 2)!r}); "
+    code = (f"import faulthandler; faulthandler.dump_traceback_later({stall_s / 2.0!r}, repeat=True); "
             f"import sys; sys.path.insert(0, {str(Path(__file__).parent)!r}); "
             "import test_build_journal; test_build_journal._coverage_child()")
     for _ in range(200):
         where.write_bytes(b" " * 2048)
+        payload = json.dumps({**spec, "mode": mode, "skip": skip, "where": str(where),
+                              mode if mode == "templates" else "classes": todo})
         try:
-            child = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=_TOOL,
-                                   input=json.dumps({**spec, "mode": mode, "skip": skip, "where": str(where),
-                                                     mode if mode == "templates" else "classes": todo}),
-                                   timeout=timeout_s)
-        except subprocess.TimeoutExpired as hung:
-            location = where.read_bytes().decode().split("\n")[:2]
-            raise AssertionError(f"the coverage child ({mode}) ran longer than {timeout_s:g} s and was stopped; "
-                                 f"it last read {' '.join(location).strip() or 'nothing'}:\n"
-                                 f"{_text(hung.stderr)[-6000:]}") from None
+            returncode, stdout, stderr = _run_child(code, payload, where, tmp_path, stall_s,
+                                                     stall_s if startup_s is None else startup_s,
+                                                     deadline, timeout_s)
+            stalled = None
+        except _Stalled as stop:
+            stdout = (tmp_path / "child-out.txt").read_bytes().decode("utf-8", "replace")
+            returncode, stderr, stalled = None, stop.stderr, stop.reason
         # Only the marked lines: Basilisk's SWIG wrappers can write their own
         # lines ("swig/python detected a memory leak ...") to the same stream.
-        lines = [json.loads(line[len(_LINE_MARK):]) for line in child.stdout.splitlines()
+        lines = [json.loads(line[len(_LINE_MARK):]) for line in stdout.splitlines()
                  if line.startswith(_LINE_MARK)]
         done += lines
         finished = {key_of(line) for line in lines}
         todo = [item for item in todo if (tuple(item) if mode == "fresh" else item) not in finished]
-        if child.returncode == 0:
-            assert not todo, child.stderr[-3000:]
+        if returncode == 0:
+            assert not todo, stderr[-3000:]
             return done
         location = where.read_bytes().decode().split("\n")
-        assert len(location) > 2, f"the child stopped before it read a value:\n{child.stderr[-3000:]}"
+        if stalled is not None:
+            read = " ".join(location[:2]).strip()
+            if len(location) <= 2 or not read or stalled.startswith("ran longer"):
+                raise AssertionError(f"the coverage child ({mode}) {stalled} and was stopped; "
+                                     f"it last read {read or 'nothing'}:\n{stderr[-6000:]}")
+            warnings.warn(f"the coverage child ({mode}) {stalled} reading {read}; that path is left out",
+                          stacklevel=2)
+        else:
+            assert len(location) > 2, f"the child stopped before it read a value:\n{stderr[-3000:]}"
         key, path = location[:2]
-        assert _crashed(child.returncode, sys.platform) and [key, path] not in skip, (
-            f"the coverage child stopped ({child.returncode}) at {key} {path}:\n{child.stderr[-3000:]}")
+        assert (stalled is not None or _crashed(returncode, sys.platform)) and [key, path] not in skip, (
+            f"the coverage child stopped ({returncode}) at {key} {path}:\n{stderr[-3000:]}")
         skip.append([key, path])
     raise AssertionError("the coverage child stopped 200 times")
 
@@ -1550,16 +1666,82 @@ def _coverage_report(rows: list[dict]) -> str:
 
 
 def test_a_coverage_child_that_hangs_fails_the_test_within_its_time_limit(tmp_path):
-    """A coverage child that stops responding fails the test once its time
-    limit has passed, naming the limit and what the child read last,
-    instead of holding the shard until the job's own timeout (a Windows
-    runner waited 75 minutes, 2026-12-13)."""
+    """A coverage child that stops responding before it reads anything
+    fails the test once it has made no progress for the stall limit,
+    naming the limit and what the child read last, instead of holding the
+    shard until the job's own timeout (a Windows runner waited 75 minutes,
+    2026-12-13)."""
     import time
 
     start = time.monotonic()
-    with pytest.raises(AssertionError, match=r"ran longer than 5 s and was stopped; it last read nothing"):
-        _in_child("templates", {"templates": [str(_TEMPLATES[0])], "hang_s": 120}, tmp_path, [], timeout_s=5.0)
+    with pytest.raises(AssertionError, match=r"made no progress for 5 s and was stopped; it last read nothing"):
+        _in_child("templates", {"templates": [str(_TEMPLATES[0])], "hang_s": 120}, tmp_path, [], stall_s=5.0)
     assert time.monotonic() - start < 60.0  # [s] the 120 s sleep was cut short
+
+
+def test_a_coverage_call_has_a_time_limit_in_all(tmp_path):
+    """However often its child makes progress, one call of the coverage
+    child stops at its time limit in all."""
+    import time
+
+    start = time.monotonic()
+    with pytest.raises(AssertionError, match=r"ran longer than 5 s in all and was stopped"):
+        _in_child("templates", {"templates": [str(_TEMPLATES[0])], "hang_s": 120}, tmp_path, [], stall_s=60.0,
+                  timeout_s=5.0)
+    assert time.monotonic() - start < 60.0  # [s]
+
+
+@pytest.mark.requires_basilisk
+def test_a_read_that_runs_on_is_left_out_like_a_crash(tmp_path):
+    """A read of a fresh object that makes no progress (a size never set,
+    read as garbage: ``GravityGradientEffector.m_SC`` ran on for minutes
+    on a loaded Windows runner, 2026-12-14) is treated as a crash: the
+    child is stopped and starts again without that path, which reads as
+    ``_UNSET``, with a warning that names it."""
+    import time
+
+    skip: list = []
+    start = time.monotonic()
+    with pytest.warns(UserWarning, match=r"made no progress for 5 s reading Basilisk.architecture.sysModel.SysModel "
+                                         r"ModelTag; that path is left out"):
+        # The imports before the first read took longer than 5 s on a loaded
+        # Windows runner (#445): they get the usual limit.
+        lines = _in_child("fresh", {"classes": [["Basilisk.architecture.sysModel", "SysModel"]],
+                                    "hang_at": "ModelTag", "hang_at_s": 600}, tmp_path, skip, stall_s=5.0,
+                          startup_s=_CHILD_STALL_S)
+    assert time.monotonic() - start < 400.0  # [s] the 600 s read was cut short
+    assert skip == [["Basilisk.architecture.sysModel.SysModel", "ModelTag"]]
+    (module, name, reads), = lines
+    assert (module, name) == ("Basilisk.architecture.sysModel", "SysModel")
+    assert all(read["ModelTag"] == _UNSET for read in reads)
+
+
+@pytest.mark.skipif(not _BASILISK_SRC.is_dir(), reason="the Basilisk sources are not here")
+def test_the_state_pointers_of_a_fresh_object_are_not_read():
+    """The members that point into a spacecraft's states are found in
+    Basilisk's headers, one list per class, and a fresh object's walk does
+    not read them (they hold garbage until ``linkInStates``)."""
+    pointers = _eigen_pointer_members()
+    assert {"ISCPntB_B", "c_B", "m_SC", "r_PN_N", "muPlanet"} <= pointers["GravityGradientEffector"]
+    assert {"inertialPositionProperty", "inertialAttitudeProperty",
+            "inertialAngVelocityProperty"} <= pointers["ThrusterDynamicEffector"]
+    assert "thrForceScale" not in pointers.get("ThrusterDynamicEffector", ())
+
+    read: list = []
+
+    class ThrusterDynamicEffector:  # a stand-in that notes each read of its pointer member
+        def __init__(self):
+            self.mass = 2.0
+
+        @property
+        def inertialAttitudeProperty(self):
+            read.append("inertialAttitudeProperty")
+            return [[0.0]]
+
+    leaves, _ = _value_leaves(ThrusterDynamicEffector(), lambda path: False, pointers=pointers)
+    assert read == [] and leaves["mass"] == 2.0
+    _value_leaves(ThrusterDynamicEffector(), lambda path: False)
+    assert read == ["inertialAttitudeProperty"]  # without the list it is read
 
 
 @pytest.mark.slow

@@ -169,8 +169,15 @@ jobs:
           key: ${{ steps.itu-p676.outputs.cache-primary-key }}
       - name: ITU-R P.676-13 data file Part 1 installed and the ITU's (size and SHA-256)
         run: python -c "from spacemissionstudio.engine import gaseous_attenuation as g; g.load_part1(); print(g.installed())"
+      # The timing tests (marker "timing", design rule 6) run alone after the
+      # parallel ones, as in spacemissionstudio.yml (audit CQ-07): beside
+      # other workers a 50 ms step took 51 to 58 ms (2026-12-14).
       - name: Tests (run ${{ matrix.run }})
-        run: python -m pytest tests -q -n auto -p no:cacheprovider -o faulthandler_timeout=600 --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py
+        id: tests
+        run: python -m pytest tests -q -n auto -p no:cacheprovider -o faulthandler_timeout=600 -m "not timing" --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py
+      - name: Timing tests alone (run ${{ matrix.run }})
+        if: (success() || failure()) && steps.tests.conclusion != 'skipped'
+        run: python -m pytest tests -q -n 0 -p no:cacheprovider -o faulthandler_timeout=600 -m timing --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py
       - name: 3D View tests (run ${{ matrix.run }}, software WebGL, own process)
         if: success() || failure()
         run: python -m pytest tests/gui/test_mission_view.py tests/gui/test_live_run_3d.py -q -p no:cacheprovider -o faulthandler_timeout=600
