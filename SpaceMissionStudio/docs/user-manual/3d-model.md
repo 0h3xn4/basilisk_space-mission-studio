@@ -81,6 +81,25 @@ first while an editor holds changes.
 | **Delete** | Removes the selected part |
 | **Shown** | Clear it to hide a part from the views. The part keeps its mass and facets |
 
+## Look at the model
+
+The view at the right shows the model in the body frame, with the body
+axes at B and the centre of mass. Drag to turn it and scroll to zoom.
+Hold the pointer on a part to see its name. Click a part to select it in
+the list.
+
+| Button or key | What it does |
+|---|---|
+| **+X**, **−X**, **+Y**, **−Y**, **+Z**, **−Z** (keys 1 to 6) | Looks from that body axis towards the model. **+Z** and **−Z** keep +y up, the others +z |
+| **Iso** (key 7) | Looks from +x, +y, +z (the view at the start) |
+| **Fit** (key F) | Shows the full model again, from the same direction |
+| **Display › Orthographic** | Parallel lines stay parallel: use it to check alignment and gaps |
+| **Display › Wireframe** | Shows the edges of each part over faint faces, so you can see parts inside other parts |
+| **Display › Facet normals** | Shows an arrow out of each facet that drag and sunlight push on. An arrow that points into the spacecraft shows a part that faces the wrong way |
+
+The keys work after you click in the view. A hidden part that you select
+shows as a dashed box.
+
 ## Import an .obj file
 
 1. Click **Import .obj...** and choose a Wavefront `.obj` file.
