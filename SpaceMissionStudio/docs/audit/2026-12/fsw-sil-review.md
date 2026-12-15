@@ -580,7 +580,7 @@ FIL-6 (where in the app), which needs the owner's yes.
 | No. | Question | Recommendation |
 |---|---|---|
 | D1 | Start wave 1 (SW-01, -02, -03, -05, -07; SW-04 optional)? | Yes. No format or results change; SW-03 and SW-07 change CLI behaviour, with records |
-| D2 | One **Software** area on the rail (SW-10), which also replaces "Reports › Firmware" in the FIL design (decision FIL-6)? | Yes: the main complaint is that the features are hidden |
+| D2 | One **Software** area on the rail (SW-10), which also replaces "Reports › Firmware" in the FIL design (decision FIL-6)? | Yes: the main complaint is that the features are hidden. The thermal review (R2, a Thermal workspace) proposes the same kind of change: do both with one shell pattern, in one decision |
 | D3 | Pull FIL-04 and FIL-05 forward to build the export in the app (SW-06)? FIL PRs merge only with your say | Yes, after wave 1 |
 | D4 | External build recipe (SW-20): may the app run the user's own build command (Make, CMake) on a snapshot? It runs the user's scripts at build time | Later; decide when FIL-08 is done |
 
