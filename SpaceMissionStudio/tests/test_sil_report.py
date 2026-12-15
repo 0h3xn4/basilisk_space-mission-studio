@@ -188,3 +188,56 @@ def test_each_signal_has_its_payload_headers_unit():
     assert {s.unit for s in SilReport.from_json(json.dumps(data)).signals} == {""}
     plain = Comparator([OUT], [], {"Demo": LAYOUT}, expected_steps=1)  # "Demo" has no header: no units
     assert {s.unit for row in plain.stats for s in row} == {""}
+
+
+def test_a_run_where_nothing_was_written_or_answered_says_so_not_residual_zero():
+    """FSW-UX-13: with every signal unwritten the summary said "largest
+    |residual| 0", which a CI log read as a perfect match. It now leads
+    with "no output written"; every step dropped, and a run that did not
+    complete, are named too (FSW-UX-08)."""
+    comparator = Comparator([OUT], [], {"Demo": LAYOUT}, expected_steps=2)
+    for t in (0.0, 1.0):
+        comparator.add(t, [None], [_payload(1.0, 0.0, 0.0, 0)])
+    report = _report(completed=True)
+    comparator.finish(report)
+    report.steps = comparator.steps
+    lines = report.summary_lines()
+    assert report.nothing_written
+    assert "no output written by the flight software" in lines[4] and "largest |residual|" not in "\n".join(lines)
+    assert "did not complete" not in lines[0]
+
+    dropped = _report(steps=5, dropped_steps=5, completed=True)
+    Comparator([OUT], [], {"Demo": LAYOUT}, expected_steps=5).finish(dropped)
+    assert not dropped.nothing_written
+    assert "every step was dropped" in dropped.summary_lines()[4]
+
+    failed = _report(fsw_name="")
+    Comparator([OUT], [], {"Demo": LAYOUT}, expected_steps=5).finish(failed)
+    lines = failed.summary_lines()
+    assert lines[0].startswith("SIL run of sat-1 against the program (") and "did not complete" in lines[0]
+    assert "nothing compared: no step was run" in lines[4]
+
+
+def test_the_inputs_of_a_failed_step_are_named_values_with_long_runs_folded():
+    """The inputs sent at the step a run failed at, as the residuals are
+    named, with units; a port not written is one row; three or more equal
+    neighbours of one array are one row (FSW-UX-08)."""
+    from spacemissionstudio.sil.report import fold_repeats, payload_values
+
+    layout = {"itemsize": 48, "fields": [{"name": "speeds", "offset": 0, "shape": [5], "kind": "<f8"},
+                                         {"name": "count", "offset": 40, "shape": [], "kind": "<i4"}]}
+    port = PortSpec("rw_speedOutMsg", "Speeds", 48, layout_hash("Speeds", layout))
+    other = PortSpec("nav_attOutMsg", "Speeds", 48, layout_hash("Speeds", layout))
+    rows = payload_values([port, other], {"Speeds": layout},
+                          [struct.pack("<5di", 2.5, 0.0, 0.0, 0.0, 1.0, 7) + bytes(4), None],
+                          {"Speeds": {"speeds": "rad/s"}})
+    assert rows == [("rw_speedOutMsg.speeds[0]", 2.5, "rad/s"), ("rw_speedOutMsg.speeds[1]", 0.0, "rad/s"),
+                    ("rw_speedOutMsg.speeds[2]", 0.0, "rad/s"), ("rw_speedOutMsg.speeds[3]", 0.0, "rad/s"),
+                    ("rw_speedOutMsg.speeds[4]", 1.0, "rad/s"), ("rw_speedOutMsg.count", 7.0, ""),
+                    ("nav_attOutMsg", None, "")]
+    assert fold_repeats(rows) == [("rw_speedOutMsg.speeds[0]", 2.5, "rad/s"),
+                                  ("rw_speedOutMsg.speeds[1..3]", 0.0, "rad/s"),
+                                  ("rw_speedOutMsg.speeds[4]", 1.0, "rad/s"), ("rw_speedOutMsg.count", 7.0, ""),
+                                  ("nav_attOutMsg", None, "")]
+    two = [("a[0]", 0.0, ""), ("a[1]", 0.0, ""), ("b[0]", 0.0, "")]
+    assert fold_repeats(two) == two  # two equal values stay two rows

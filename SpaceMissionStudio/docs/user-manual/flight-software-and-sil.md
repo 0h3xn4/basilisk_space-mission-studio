@@ -95,6 +95,21 @@ With `--max-error`, `sil` exits with status 5 when a residual is larger,
 or when the program never wrote a command. You can use this as a check in
 CI.
 
+When a run fails, `sil` still writes `--report` and `--residuals-csv`
+for the steps run before the failure. The error names a crash by its
+signal ("segmentation fault (SIGSEGV, signal 11)"). It also gives the
+time and the step, the inputs of that step, and the file with the
+program's whole output.
+
+To debug your program in the loop, add `--debug`. Then there is no time
+limit, and `sil` prints the process ID and a command to attach a
+debugger. Or start the program through a debugger or checker:
+
+```sh
+spacemissionstudio sil scenario.json --spacecraft sat-1 --binary build/fsw_adapter_host \
+    --wrapper "gdb --args"
+```
+
 ## Limits
 
 - One rate group: the dynamics step.

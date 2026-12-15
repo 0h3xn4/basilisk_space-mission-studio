@@ -46,9 +46,13 @@ import copy
 import ctypes
 import os
 import secrets
+import shlex
+import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from collections.abc import Callable
@@ -56,7 +60,7 @@ from collections.abc import Callable
 from ..hashing import file_sha256  # sil.runner.file_sha256, as callers import it
 from .. import output_provenance
 from .contract import CONTRACT_VERSION, SESSION_VARIABLE, UNKNOWN_DIGEST, PortSpec, SilError
-from .report import Comparator, SilReport, timing_summary
+from .report import Comparator, SilReport, payload_values, timing_summary
 from .session import Expected, SimulationSide, Timeouts
 from .transport import Listener
 
@@ -69,6 +73,41 @@ class SilOptions:
     timeouts: Timeouts = field(default_factory=Timeouts)
     transport: str = "auto"  # "auto", "unix" or "tcp"
     expected_sha256: str | None = None  # what the user agreed to run; checked again before launch
+    # Debug mode (FSW-UX-16): no handshake or step time limit and no deadline (``timeouts`` is not used),
+    # and the program's process id and an attach command are given to ``on_started``.
+    debug: bool = False
+    # A command the program is started through, such as ["gdb", "--args"] or ["valgrind"]; implies debug
+    # mode. The wrapper gets this process's terminal (stdin and output), so its output is not kept.
+    wrapper: list[str] = field(default_factory=list)
+    # Where the program's whole output is written and kept; None: a temporary file, kept only when the run
+    # fails (its path is in SilFailure.log_path).
+    log_path: str | None = None
+
+    @property
+    def debugging(self) -> bool:
+        return self.debug or bool(self.wrapper)
+
+
+@dataclass
+class SilFailure:
+    """Where and how a run failed (FSW-UX-08): the step, the program's
+    exit, the inputs it was sent last, and where its whole output is."""
+    phase: str  # "start" (before the RESET: start, connection, handshake), "reset" or "step"
+    step: int | None = None  # the step that failed, counted from 1; None before the first
+    time_s: float | None = None  # [s] simulation time of that step (or of the RESET)
+    exit_status: int | None = None  # the program's exit status; None while it still ran
+    exit_text: str = ""  # "segmentation fault (SIGSEGV, signal 11)", "status 3"; "" while it still ran
+    # (name, value, unit) of each scalar of the inputs sent last; value None for a port not written
+    last_inputs: list[tuple[str, float | None, str]] = field(default_factory=list)
+    log_path: str = ""  # the program's whole output; "" when it went to the terminal (a wrapper)
+
+    def where(self) -> str:
+        """"at t = 100.1 s, step 1001", "at the RESET (t = 0 s)" or ""."""
+        if self.phase == "step" and self.step is not None:
+            return f"at t = {self.time_s:.9g} s, step {self.step}"
+        if self.phase == "reset":
+            return f"at the RESET (t = {self.time_s:.9g} s)"
+        return ""
 
 
 class SilCancelled(Exception):
@@ -81,11 +120,90 @@ class SilCancelled(Exception):
 
 
 class SilRunError(SilError):
-    """The run failed; ``report`` holds what was measured and the program's output."""
+    """The run failed; ``report`` holds what was measured and the program's
+    output, ``failure`` where and how it failed."""
 
-    def __init__(self, message: str, report: SilReport | None):
+    def __init__(self, message: str, report: SilReport | None, failure: SilFailure | None = None):
         super().__init__(message)
         self.report = report
+        self.failure = failure
+
+
+# Signals a crashed program most often dies of, in words an engineer looks up less often than the number.
+_SIGNAL_WORDS = {"SIGSEGV": "segmentation fault", "SIGHUP": "hang-up", "SIGQUIT": "quit", "SIGALRM": "alarm", "SIGABRT": "abort (a failed assert or abort())",
+                 "SIGFPE": "arithmetic exception", "SIGILL": "illegal instruction", "SIGBUS": "bus error",
+                 "SIGKILL": "killed", "SIGTERM": "terminated", "SIGTRAP": "trace or breakpoint trap",
+                 "SIGINT": "interrupted", "SIGPIPE": "broken pipe", "SIGSYS": "bad system call"}
+# Signal numbers that Linux and macOS share (POSIX); others are read from this system's signal module.
+_POSIX_SIGNALS = {1: "SIGHUP", 2: "SIGINT", 3: "SIGQUIT", 4: "SIGILL", 5: "SIGTRAP", 6: "SIGABRT", 8: "SIGFPE",
+                  9: "SIGKILL", 11: "SIGSEGV", 13: "SIGPIPE", 14: "SIGALRM", 15: "SIGTERM"}
+
+
+def _signal_name(number: int, platform: str) -> str | None:
+    if number in _POSIX_SIGNALS:
+        return _POSIX_SIGNALS[number]
+    if platform != sys.platform:
+        return None
+    try:
+        return signal.Signals(number).name
+    except ValueError:
+        return None
+
+
+# Windows exception codes a crashed program exits with (NTSTATUS).
+_WINDOWS_STATUS = {0xC0000005: "access violation", 0xC00000FD: "stack overflow",
+                   0xC0000094: "integer division by zero", 0xC000001D: "illegal instruction",
+                   0xC0000409: "stack buffer overrun (a failed security check or abort())",
+                   0xC0000374: "heap corruption", 0xC000008E: "floating-point division by zero",
+                   0xC0000096: "privileged instruction", 0x80000003: "breakpoint",
+                   0xC0000135: "a DLL was not found", 0xC0000139: "an entry point was not found in a DLL",
+                   0xC000013A: "stopped by Ctrl+C"}
+
+
+def describe_exit_status(code: int | None, platform: str = sys.platform) -> str:
+    """An exit status in words: "status 3", "segmentation fault (SIGSEGV,
+    signal 11)" for -11 on POSIX, "access violation (0xC0000005)" on
+    Windows; "" for None (FSW-UX-08: a crash said "status -11" only)."""
+    if code is None:
+        return ""
+    if platform == "win32":
+        unsigned = code & 0xFFFFFFFF
+        if unsigned in _WINDOWS_STATUS:
+            return f"{_WINDOWS_STATUS[unsigned]} (0x{unsigned:08X})"
+        return f"status {code}" if unsigned < 0x80000000 else f"status 0x{unsigned:08X}"
+    if code < 0:
+        name = _signal_name(-code, platform)
+        if name is None:
+            return f"signal {-code}"
+        return f"{_SIGNAL_WORDS.get(name, name)} ({name}, signal {-code})"
+    if 128 < code < 128 + 65:  # a shell (or a wrapper) reports its child's signal N as status 128 + N
+        name = _signal_name(code - 128, platform)
+        if name is None:
+            return f"status {code}"
+        return f"status {code} (how a shell reports {_SIGNAL_WORDS.get(name, name)}, {name}, in a program it ran)"
+    return f"status {code}"
+
+
+def attach_hint(pid: int, wrapper: list[str] | None = None, platform: str = sys.platform,
+                ptrace_scope: str | None = None) -> str:
+    """What debug mode tells the engineer once the program runs: its
+    process id and how to attach a debugger to it (FSW-UX-16)."""
+    if wrapper:
+        return (f"debug mode: the flight software runs through {shlex.join(wrapper)} as process {pid}; no time "
+                "limits")
+    if platform == "win32":
+        attach = f"Visual Studio (Debug > Attach to Process), or windbg -p {pid}"
+    elif platform == "darwin":
+        attach = f"lldb -p {pid}"
+    else:
+        if ptrace_scope is None:
+            try:
+                ptrace_scope = Path("/proc/sys/kernel/yama/ptrace_scope").read_text().strip()
+            except OSError:
+                ptrace_scope = "0"
+        attach = f"gdb -p {pid}" if ptrace_scope in ("", "0") else \
+            f"sudo gdb -p {pid} (this system lets only root attach: kernel.yama.ptrace_scope is {ptrace_scope})"
+    return f"debug mode: the flight software is process {pid}; attach with: {attach}. No time limits."
 
 
 
@@ -150,6 +268,9 @@ def _make_classes():
                                      int(producer.moduleID)))
             self.held = [bytes(size) for _, _, _, size, _ in self.writers]
             self.reset_sent = False
+            # What was sent last, for the failure report: ("reset" or "step", step number, time [ns], inputs)
+            self.last_sent: tuple[str, int, int, list] | None = None
+            self.steps_sent = 0
             self.round_trips: list[int] = []
             self.executions: list[int] = []
 
@@ -164,9 +285,13 @@ def _make_classes():
 
         def _step(self, time_ns: int) -> None:
             if not self.reset_sent:
+                self.last_sent = ("reset", 0, self.reset_tap.time_ns, list(self.reset_tap.payloads))
                 self.session.reset(self.reset_tap.time_ns, self.reset_tap.payloads)
                 self.reset_sent = True
-            reply = self.session.step(time_ns, [_bytes_at(a, s) for a, s in self.inputs])
+            inputs = [_bytes_at(a, s) for a, s in self.inputs]
+            self.steps_sent += 1
+            self.last_sent = ("step", self.steps_sent, time_ns, inputs)
+            reply = self.session.step(time_ns, inputs)
             if reply is None:
                 self.report.dropped_steps += 1
                 if len(self.report.first_dropped_times_s) < 20:
@@ -222,88 +347,127 @@ def _make_classes():
 
 
 class _Program:
-    """The external flight software as a child process."""
+    """The external flight software as a child process. Its whole output
+    goes to ``log_path`` (a temporary file unless one is given), except
+    with a wrapper, which gets this process's terminal."""
 
-    def __init__(self, binary: Path, address: str, token: str):
-        self.log_dir = tempfile.TemporaryDirectory(prefix="sms-sil-log-")
-        self.log_path = Path(self.log_dir.name) / "fsw.log"
-        self._log = self.log_path.open("wb")
+    def __init__(self, binary: Path, address: str, token: str, wrapper: list[str] | None = None,
+                 log_path: str | None = None):
+        self.wrapper = list(wrapper or [])
+        self.stopped_by_us = False  # killed at the end: its exit status is ours, not the program's
+        self._temporary = None
+        self._log = None
+        self.log_path: Path | None = None
+        if not self.wrapper:
+            if log_path:
+                self.log_path = Path(log_path)
+                self.log_path.parent.mkdir(parents=True, exist_ok=True)
+            else:
+                self._temporary = Path(tempfile.mkdtemp(prefix="sms-sil-log-"))
+                self.log_path = self._temporary / "fsw.log"
+            self._log = self.log_path.open("wb")
         env = dict(os.environ)
         env[SESSION_VARIABLE] = token
-        self.process = subprocess.Popen(  # noqa: S603 -- no shell; the path the user confirmed, two fixed arguments
-            [str(binary), "sil", address], cwd=str(binary.parent), env=env, stdin=subprocess.DEVNULL,
-            stdout=self._log, stderr=subprocess.STDOUT)
+        output = {} if self.wrapper else {"stdin": subprocess.DEVNULL, "stdout": self._log, "stderr": subprocess.STDOUT}
+        # No shell; the path the user confirmed with two fixed arguments, after the wrapper the user typed.
+        self.process = subprocess.Popen(self.wrapper + [str(binary), "sil", address],  # noqa: S603
+                                        cwd=str(binary.parent), env=env, **output)
 
-    def exit_reason(self) -> str | None:
+    @property
+    def pid(self) -> int:
+        return self.process.pid
+
+    def exit_status(self, wait_s: float = 0.0) -> int | None:
+        """The exit status, waiting at most ``wait_s`` for it; None while it runs."""
         code = self.process.poll()
+        if code is None and wait_s > 0.0:
+            try:
+                code = self.process.wait(timeout=wait_s)
+            except subprocess.TimeoutExpired:
+                return None
+        return code
+
+    def exit_reason(self, wait_s: float = 0.0) -> str | None:
+        """Why the program ended, with its last line of output; None while
+        it runs. ``wait_s``: wait that long for it to end (a closed link is
+        often seen just before the exit)."""
+        code = self.exit_status(wait_s)
         if code is None:
             return None
         tail = self.log_tail().strip().splitlines()
-        return f"the program exited with status {code}" + (f" ({tail[-1]})" if tail else "")
+        last = f" ({tail[-1]})" if tail else ""
+        text = describe_exit_status(code)
+        who = f"the wrapper {Path(self.wrapper[0]).name}" if self.wrapper else "the program"
+        if text == f"status {code}":
+            return f"{who} exited with status {code}{last}"
+        return f"{who} ended with {text}{last}"
 
     def log_tail(self) -> str:
+        if self._log is None:
+            return ""
         try:
             self._log.flush()
-            data = self.log_path.read_bytes()
-        except OSError:
+            with self.log_path.open("rb") as handle:
+                handle.seek(0, os.SEEK_END)
+                handle.seek(max(0, handle.tell() - 4 * _LOG_TAIL))
+                data = handle.read()
+        except (OSError, ValueError):
             return ""
         return data[-_LOG_TAIL:].decode("utf-8", "replace")
 
-    def stop(self, wait_s: float) -> None:
-        if self.process.poll() is None:
-            try:
-                self.process.wait(timeout=wait_s)
-            except subprocess.TimeoutExpired:
+    def stop(self, wait_s: float | None, should_cancel: Callable[[], bool] | None = None) -> None:
+        """Waits ``wait_s`` (None: until it exits or ``should_cancel``) for
+        the program to exit, then kills it."""
+        end = None if wait_s is None else time.perf_counter() + wait_s
+        while self.process.poll() is None:
+            remaining = 0.2 if end is None else min(0.2, end - time.perf_counter())
+            if remaining <= 0.0 or (should_cancel is not None and should_cancel()):
+                self.stopped_by_us = True
                 self.process.kill()
                 self.process.wait(timeout=5.0)
+                return
+            try:
+                self.process.wait(timeout=remaining)
+            except subprocess.TimeoutExpired:
+                pass
 
-    def close(self) -> None:
-        self._log.close()
-        self.log_dir.cleanup()
+    def close(self, keep_log: bool) -> str:
+        """Closes the output file; deletes a temporary one unless
+        ``keep_log``. The path of the output kept, else ""."""
+        if self._log is not None:
+            self._log.close()
+        if self._temporary is not None and not keep_log:
+            shutil.rmtree(self._temporary, ignore_errors=True)
+            return ""
+        return str(self.log_path) if self.log_path is not None else ""
 
 
 def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir: str | None = None,
-            on_progress: Callable | None = None, should_cancel: Callable[[], bool] | None = None):
+            on_progress: Callable | None = None, should_cancel: Callable[[], bool] | None = None,
+            on_started: Callable[[int, str], None] | None = None):
     """Runs ``scenario`` with ``spacecraft_name``'s flight software in
     ``options.binary`` (``model_base_dir`` as for ``SimulationService``). Returns ``(ResultSet, SilReport)``; raises
-    :class:`SilRunError` (with the report so far) when the run fails, and
-    :class:`SilCancelled` when ``should_cancel`` stops it."""
+    :class:`SilRunError` (with the report so far and a :class:`SilFailure`) when the run fails, and
+    :class:`SilCancelled` when ``should_cancel`` stops it. ``on_started(pid, text)`` is called once the
+    program has started, in debug mode with the text of :func:`attach_hint`."""
     binary = check_binary(options.binary)
     sha256 = file_sha256(binary)
     if options.expected_sha256 is not None and sha256 != options.expected_sha256:
         raise SilError(f"{binary} changed after you confirmed it (SHA-256 {sha256[:16]}..., confirmed "
                        f"{options.expected_sha256[:16]}...); start the run again")
+    if options.wrapper and shutil.which(options.wrapper[0]) is None:
+        raise SilError(f"the wrapper {options.wrapper[0]} was not found")
+    timeouts = Timeouts.debug() if options.debugging else options.timeouts
+    cancel = should_cancel or (lambda: False)
 
-    from ..engine.service import SimulationCancelled, SimulationService
-    from ..fsw_export.capture import CaptureError, read_graph
+    from ..engine.service import SimulationCancelled
     from ..fsw_export.digest import fsw_config_digest
-    from ..schema.command import runs_sequence
 
     check_runnable(scenario, spacecraft_name)
-    run = copy.deepcopy(scenario)
-    notes = []
-    if runs_sequence(run.mission_sequence):
-        notes.append("mission sequence not run in SIL: the set duration only")
-    run.mission_sequence = []
-    if run.monte_carlo.enabled:
-        notes.append("Monte Carlo off in SIL: one nominal run")
-        run.monte_carlo.enabled = False
+    run, notes = _sil_copy(scenario, options)
 
     Bridge, ResetTap, simulation_class = _make_classes()
-    try:
-        dry = SimulationService(copy.deepcopy(run))
-        dry.build(initialize=False)
-        last_tag = read_graph(dry, spacecraft_name).last_tag
-        del dry
-        bridge = Bridge()
-        service = SimulationService(run, simulation_class=simulation_class(last_tag, bridge),
-                                    model_base_dir=model_base_dir)
-        service.build(initialize=False)
-        if bridge.pending:
-            raise SilError(f"the SIL bridge could not be placed after {last_tag}")
-        graph = read_graph(service, spacecraft_name)
-    except CaptureError as exc:
-        raise SilError(str(exc)) from None
+    service, bridge, graph = _build(run, spacecraft_name, model_base_dir, Bridge, simulation_class)
 
     expected = Expected(_port_specs(graph, graph.inputs), _port_specs(graph, graph.outputs),
                         _port_specs(graph, graph.telemetry), graph.rate_ns)
@@ -331,15 +495,22 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
         listener.close()
         raise SilError(f"{binary} changed after you confirmed it (while the simulation was being built); start the "
                        "run again")
-    program = _Program(binary, listener.address, token)
+    program = _start(binary, listener, token, options, on_started)
+
+    def gone() -> str | None:
+        reason = program.exit_reason()
+        return reason or ("stopped before the flight software connected" if cancel() else None)
+
     session = None
     result = None
+    failed = False
     try:
         try:
-            transport = listener.accept(options.timeouts.handshake_s, program.exit_reason)
+            transport = listener.accept(timeouts.handshake_s, gone)
         except SilError as exc:
             raise SilError(f"{binary.name} did not connect: {exc}") from None
-        session = SimulationSide(transport, token, expected, options.timeouts, program.exit_reason)
+        session = SimulationSide(transport, token, expected, timeouts, lambda: program.exit_reason(wait_s=2.0),
+                                 should_stop=cancel)
         hello = session.handshake()
         report.fsw_name = hello.name
         report.fsw_config_digest = hello.config_digest
@@ -355,7 +526,7 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
             _finish(report, bridge, comparator)
             report.warnings.append("cancelled before the end")
             session.bye()
-            program.stop(options.timeouts.bye_s)
+            program.stop(timeouts.bye_s)
             raise SilCancelled(exc.partial_result, report) from None
         except Exception as exc:  # noqa: BLE001 -- the bridge's own failure is the one to report
             if bridge.failure is not None:
@@ -370,16 +541,21 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
         # at once (fsw_transport_socket.c reads to the end before it closes,
         # so its last frame is never lost; audit M15).
         session.transport.close()
-        program.stop(options.timeouts.bye_s)
+        # A wrapper (a debugger) may stay open after the program has ended: wait until the engineer quits it.
+        program.stop(None if options.wrapper else timeouts.bye_s, cancel)
         return result, report
     except SilError as exc:
+        failed = True
         if session is not None:
             session.send_error(f"the simulation stopped the run: {exc}")
             session.transport.close()
         _finish(report, bridge, comparator)
-        program.stop(0.5)
+        program.stop(None if options.wrapper else 0.5, cancel)
         report.log_tail = program.log_tail()
-        raise SilRunError(str(exc), report) from None
+        failure = _failure(bridge, program, graph, layouts)
+        message = _failure_message(str(exc), failure, program)
+        failure.log_path = program.close(keep_log=True)
+        raise SilRunError(message, report, failure) from None
     finally:
         program.stop(0.5)
         if not report.log_tail:
@@ -387,7 +563,97 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
         if session is not None:
             session.transport.close()
         listener.close()
-        program.close()
+        if not failed:
+            program.close(keep_log=False)
+
+
+def _start(binary: Path, listener: Listener, token: str, options: SilOptions,
+           on_started: Callable[[int, str], None] | None) -> _Program:
+    """The program started (through the wrapper, if any); ``on_started``
+    told its process id, with the attach command in debug mode."""
+    try:
+        program = _Program(binary, listener.address, token, options.wrapper, options.log_path)
+    except OSError as exc:
+        listener.close()
+        raise SilError(f"could not start {binary.name}: {exc}") from None
+    if on_started is not None:
+        on_started(program.pid, attach_hint(program.pid, options.wrapper) if options.debugging else "")
+    return program
+
+
+def _sil_copy(scenario, options: SilOptions):
+    """The scenario as SIL runs it (no sequence, no Monte Carlo) and the
+    notes that say what differs."""
+    from ..schema.command import runs_sequence
+
+    run = copy.deepcopy(scenario)
+    notes = []
+    if runs_sequence(run.mission_sequence):
+        notes.append("mission sequence not run in SIL: the set duration only")
+    run.mission_sequence = []
+    if run.monte_carlo.enabled:
+        notes.append("Monte Carlo off in SIL: one nominal run")
+        run.monte_carlo.enabled = False
+    if options.debugging:
+        notes.append("debug mode: no handshake or step time limit and no deadline; the timing is not "
+                     "representative")
+    return run, notes
+
+
+def _build(run, spacecraft_name: str, model_base_dir, bridge_class, simulation_class):
+    """The simulation with the bridge after the last flight-software
+    module: ``(service, bridge, graph)``."""
+    from ..engine.service import SimulationService
+    from ..fsw_export.capture import CaptureError, read_graph
+
+    try:
+        dry = SimulationService(copy.deepcopy(run))
+        dry.build(initialize=False)
+        last_tag = read_graph(dry, spacecraft_name).last_tag
+        del dry
+        bridge = bridge_class()
+        service = SimulationService(run, simulation_class=simulation_class(last_tag, bridge),
+                                    model_base_dir=model_base_dir)
+        service.build(initialize=False)
+        if bridge.pending:
+            raise SilError(f"the SIL bridge could not be placed after {last_tag}")
+        return service, bridge, read_graph(service, spacecraft_name)
+    except CaptureError as exc:
+        raise SilError(str(exc)) from None
+
+
+def _failure_message(message: str, failure: SilFailure, program: _Program) -> str:
+    """``message`` with how the program ended and where, when it does not
+    say so yet: "... ended with segmentation fault (SIGSEGV, signal 11)
+    (at t = 100.1 s, step 1001)"."""
+    if failure.exit_text and not program.stopped_by_us and failure.exit_text not in message \
+            and f"status {failure.exit_status}" not in message:
+        message += f"; {'the wrapper' if program.wrapper else 'the program'} ended with {failure.exit_text}"
+    where = failure.where()
+    if where and "t = " not in message:
+        message += f" ({where})"
+    return message
+
+
+def _failure(bridge, program: _Program, graph, layouts: dict) -> SilFailure:
+    """Where the run failed, from what the bridge sent last."""
+    status = program.exit_status()
+    failure = SilFailure(phase="start", exit_status=status,
+                         exit_text="" if program.stopped_by_us else describe_exit_status(status))
+    last = getattr(bridge, "last_sent", None)
+    if last is None:  # before the RESET: at the start, the connection or the handshake
+        return failure
+    phase, step, time_ns, inputs = last
+    failure.phase, failure.time_s = phase, time_ns / 1e9  # [s]
+    failure.step = step if phase == "step" else None
+    try:
+        from ..fsw_export.documents import payload_units
+
+        units = {p.message_type: payload_units(p.message_type) for p in graph.inputs}
+        failure.last_inputs = payload_values(_port_specs(graph, graph.inputs), layouts, inputs, units)
+    except Exception:  # noqa: BLE001 -- the failure report must not fail itself; the inputs are extra
+        failure.last_inputs = []
+    return failure
 
 
 def _finish(report: SilReport, bridge, comparator: Comparator) -> None:
