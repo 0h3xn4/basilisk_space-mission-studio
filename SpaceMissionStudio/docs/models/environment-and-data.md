@@ -27,6 +27,15 @@ model gets is the WGS-84 geodetic altitude (`engine/geodetic_atmosphere.py`).
 | Exponential | `exponential` | 1.217 kg/m^3 at sea level, 8.5 km scale height | a quick check only: far too thin above about 150 km |
 | Tabular | `tabular` | a published profile, by altitude only | entry and low-altitude analyses within the table, a fixed reference profile |
 
+**Time of the density series:** the atmosphere runs before the
+spacecraft in each step. So at a step it reads the spacecraft's state
+of the step before. The run stamps the density series with the time of
+that state, as it does the sunlight series
+([Dynamics and run control](dynamics-run-control.md)). The drag force
+does not change: it uses the density of the start of the step. Before
+2.26.0 the series was one step late (decision SIM6-1). At a 30 s step
+on an eccentric orbit, it was up to 10 % off the density at that time.
+
 **The tabular model** interpolates linearly in altitude in one of the
 profiles that Basilisk ships (`supportData/AtmosphereData`). Basilisk's
 `readAtmTable` reads the profile, and its `TabularAtmosphere` interpolates

@@ -1421,10 +1421,13 @@ the scroll wheel to zoom, and drag to pan.
 ### Export the results
 
 * **Export CSV...** saves each series (not only the shown ones) to
-  `.csv` files in SI units, for a spreadsheet or another tool. Each file
-  starts with lines that begin with `#`: the series and its unit, the
-  time scale (`time_s` is TDB seconds since t0, with t0 in UTC) and the
-  frame (EME2000). A program that reads the files must skip these lines.
+  `.csv` files in SI units, for a spreadsheet or another tool.
+
+  Each file starts with lines that begin with `#`. They give the series
+  and its unit, the time scale and the frame (EME2000). `time_s` is TDB
+  seconds since t0, with t0 in UTC. A program that reads the files must
+  skip these lines.
+
   **Export all...** saves into one folder:
 
   * each shown plot as a PNG or SVG image, numbered in grid order;
@@ -1727,14 +1730,14 @@ it to check that a scenario that you made does what you intended.
 
 Explain also checks the scenario before you run it:
 
-* **To check** shows at the top while the epoch or the duration of a
-  new scenario still has its start value (2030-01-01 00:00 UTC, 1 day).
+* **To check** shows at the top when the epoch or the duration has the
+  start value of a new scenario (2030-01-01 00:00 UTC, 1 day).
   Nobody chose these values. Eclipses, the beta angle, the space weather
   and the lifetime depend on the date, so set the values of your
   mission.
 * **Ground stations** lists the predicted passes of each station in
-  this run, for example "berlin-gs: 5 passes, first at 10 min 30 s for
-  7 min 30 s (peak 67 deg)". The prediction uses the initial orbit of each spacecraft,
+  this run. An example is "berlin-gs: 5 passes, first at 10 min 30 s
+  for 7 min 30 s (peak 67 deg)". The prediction uses the initial orbit of each spacecraft,
   with the J2 drift of Earth when the gravity model includes it. So it
   does not include maneuvers and drag.
 * **Check before running** shows at the top when an item cannot work as
@@ -3805,8 +3808,8 @@ installers also put this manual and most of the other documents on the
 computer as PDF files. In **Help › User Manual**, a link to another
 document works in this way:
 
-- a page of a PDF edition opens that PDF in your PDF viewer, and the
-  note under the page names the document, the chapter and the section;
+- a page of a PDF edition opens that PDF in your PDF viewer. The note
+  under the page names the document, the chapter and the section;
 - a model page of the app opens in the Help window;
 - a page that is in no PDF edition shows its address on GitHub. The app
   does not open it, because it works offline.

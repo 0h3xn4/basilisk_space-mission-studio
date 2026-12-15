@@ -34,9 +34,9 @@ time.
 ## What you see
 
 Each script first prints a line `INFO ... Logging to ...`. This line is
-normal. The scripts that run Basilisk also give notes: the space
-weather uses NASA MSFC's prediction, and the Earth orientation is
-predicted, because the templates are in 2030. Your values can differ in
+normal. The scripts that run Basilisk also give two notes, because
+the templates are in 2030. The space weather uses NASA MSFC's
+prediction, and the Earth orientation is predicted. Your values can differ in
 the last digit.
 
 **`build_a_scenario.py my_first_mission.json`** prints the summary and
@@ -93,7 +93,7 @@ random but repeatable:
 20 runs; drag coefficients drawn between 2.22 and 2.98
 day  1.00: 1-sigma   150.2 km along track,  1.03 km radial,  0.70 km cross-track
 day  2.00: 1-sigma   298.7 km along track,  1.32 km radial,  1.38 km cross-track
-day  3.00: 1-sigma   448.0 km along track,  0.78 km radial,  2.00 km cross-track
+day  3.00: 1-sigma   447.9 km along track,  0.78 km radial,  2.00 km cross-track
 ```
 
 ## Where things are
