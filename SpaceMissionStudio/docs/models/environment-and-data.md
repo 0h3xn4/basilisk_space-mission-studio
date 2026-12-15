@@ -69,9 +69,10 @@ it. The scenario names the profile in `space_weather.atmosphere_table`
     the warning;
   - a lifetime reads the same table.
 - **Data:** the three files are support data (`engine.kernels`). The
-  installers include them. A source installation downloads them one time
-  with the other support data (`spacemissionstudio kernels-status`). A run
-  never downloads.
+  packages do not include them, because their licence does not clearly
+  permit redistribution (audit 2026-12 Q-02). The app downloads them one
+  time with the other support data: the reference-data card on the first
+  start, or `spacemissionstudio kernels-status`. A run never downloads.
 
 ## Space weather
 
