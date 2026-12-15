@@ -924,6 +924,9 @@ class SpacecraftEditorDialog(QDialog):
         fsw_params_header = QHBoxLayout()
         fsw_params_legend = QLabel("Unticked parameters use the default. Hover a name for details.")
         set_role(fsw_params_legend, tone="secondary")
+        # It wraps: on one line beside the button it held the Attitude control page wider than the room left
+        # by the Inspector at 1280 x 720, and the page scrolled sideways (Windows fonts, audit 2026-12 VC-01).
+        fsw_params_legend.setWordWrap(True)
         fsw_params_header.addWidget(fsw_params_legend, 1)
         self.fsw_reset_template_button = QPushButton("Reset to template")
         self.fsw_reset_template_button.setToolTip("Put this mode's parameters back to a working example.")

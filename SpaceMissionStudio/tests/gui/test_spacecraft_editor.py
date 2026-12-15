@@ -2091,3 +2091,23 @@ def test_unticked_control_gains_show_four_significant_figures_and_their_unit(qtb
         assert shown.fontMetrics().horizontalAdvance(shown.text()) <= shown.width(), key
     assert form.widget("K").cleanText() == "0.07389"
     assert "K" not in dialog.to_dataclass().control_params
+
+
+def test_the_pointing_parameters_legend_wraps_rather_than_widen_the_page(qtbot):
+    """Audit 2026-12 VC-01 (Windows CI): with the Inspector at its full
+    320 px, the Attitude control page scrolled sideways at 1280 x 720. Its
+    "Unticked parameters use the default..." legend kept one line beside
+    Reset to template, which held the page wider than the room left. The
+    legend wraps now; the group is no wider than its fields need."""
+    from PySide6.QtWidgets import QApplication, QLabel
+
+    from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
+
+    dialog = SpacecraftEditorDialog()
+    qtbot.addWidget(dialog)
+    dialog.show()
+    QApplication.processEvents()
+    group = dialog.fsw_params_group
+    legend = next(label for label in group.findChildren(QLabel) if label.text().startswith("Unticked parameters"))
+    one_line = legend.fontMetrics().horizontalAdvance(legend.text())  # [px]
+    assert group.minimumSizeHint().width() < one_line + dialog.fsw_reset_template_button.sizeHint().width()

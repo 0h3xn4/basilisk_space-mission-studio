@@ -223,3 +223,21 @@ def test_an_import_into_a_folder_with_other_files_is_refused(window, qtbot, tmp_
     assert window._project_report is None
     with zipfile.ZipFile(archive) as zf:
         assert project_file.MANIFEST in zf.namelist()
+
+
+def test_a_long_import_folder_is_cut_in_its_middle_and_kept_whole_in_its_tooltip(qtbot, tmp_path):
+    """Audit 2026-12 VC-02 (Windows CI): the import report showed its
+    folder on one line, and a long folder (Windows' temporary folders are
+    long) made the dialog 882 px wide, wider than a 1280 x 720 screen at
+    UI scale 150 % (853 px). The folder is now cut in its middle; its
+    tooltip has it whole."""
+    from spacemissionstudio.gui.project_file_dialogs import ProjectImportReport
+
+    folder = tmp_path.joinpath(*["a-long-folder-name"] * 8)
+    report = project_file.ImportReport(folder, scenarios=["01_scenario.json"], files=1)
+    dialog = ProjectImportReport(report, tmp_path / "mission.smsproj")
+    qtbot.addWidget(dialog)
+    label = dialog.sheet.value_labels[1]
+    assert label.toolTip() == str(folder)
+    assert "…" in label.text() and label.text().startswith(str(folder)[:3])
+    assert dialog.minimumSizeHint().width() <= 700  # [px]

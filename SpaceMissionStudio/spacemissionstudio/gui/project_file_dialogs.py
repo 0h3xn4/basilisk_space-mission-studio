@@ -47,6 +47,8 @@ from .theme import SPACE, set_role
 from .value_sheet import NoteList, ValueSheet
 from .widgets import ScrollBody
 
+FOLDER_WIDTH_PX = 420  # [px] the import report's folder; a longer one is cut in its middle
+
 RESULTS_TIP = ("Also put each scenario's last saved run (Run › History) in the file. Off by default: the "
                "runs can be large, and the receiver can run the scenarios again.")
 
@@ -232,6 +234,12 @@ class ProjectImportReport(QDialog):
             ("Scenarios", str(len(report.scenarios)), ""),
             ("Files", str(report.files), ""),
         ])
+        # A long folder is cut in its middle, whole in its tooltip: on one line it made the dialog wider than
+        # the screen (882 px on Windows CI, 853 px of room at UI scale 150 %; audit 2026-12 VC-02).
+        folder_label = self.sheet.value_labels[1]
+        folder_label.setText(folder_label.fontMetrics().elidedText(str(self.folder), Qt.TextElideMode.ElideMiddle,
+                                                                   FOLDER_WIDTH_PX))
+        folder_label.setToolTip(str(self.folder))
         layout.addWidget(self.sheet)
         self.scenarios = NoteList("note", report.scenarios, fold_after=8)
         layout.addWidget(set_role(QLabel("Scenarios"), tone="secondary"))
