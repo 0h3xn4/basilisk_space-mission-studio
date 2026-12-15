@@ -68,11 +68,12 @@ The objectives, in order:
 
 No project master schedule exists. Development is continuous and driven by
 the user's requests. Releases are made when the user decides, tagged, not
-signed (decision 11). The current release is 2.25.0, prepared on 2026-12-11.
+signed (decision 11). The current release is 2.26.0, prepared on 2026-12-15; 2.25.0 was prepared on 2026-12-11 and never published.
 The table gives each release with its date, newest first.
 
 | Release | Date | Contents |
 |---|---|---|
+| 2.26.0 | 2026-12-15 | The December 2026 audit: 79 of 81 findings fixed in full and 2 in part (#427 to #447, and the density timestamp in the release pull request). Runs whose results are not valid say so (CLI exit 6, `validate` exit 5); stale results and analyses show a banner; event edges midway between samples; eclipse, panel and density series stamped with their state's time; access from the geodetic elevation; OEM segments at impulsive burns; commented CSV headers; scenario IDs (schema version 10), pinned runs and Compare › Environment; packages without data of unclear redistribution right; pinned build tools and Actions; the GUI's worker threads detached; the main window, schema and command line split into modules. Includes the unpublished 2.25.0 (See the pipeline, R2 complete). Minor release. |
 | 2.25.0 | 2026-12-11 | See the pipeline, R2 complete: Run › Pipeline with its table, its graph by spacecraft and task, the module inspector and a build before the run; the `pipeline` command and `pipeline.json`; the build journal of every module that a template builds; the field-usage map and the Inspector's Used by table; Explain's Simulation section; "Configured by" from the build journal. The User Manual restructured into 18 task-first chapters, in a redesigned Help window. The PDF editions in the installers, not on the release page (11 files). CI runs once per commit, in shards. The scenario file is still at schema version 9. |
 | 2.24.0 | 2026-12-09 | See the pipeline, the engine base of R2: the pipeline model with each module's class, rate, inputs, spacecraft and device; the build journal with the dynamics and the gravity; the reader of a module's attributes and a message's payload, with the C types and units of the vendored headers. Evidence of a crashed test worker on Windows CI. Nothing that users see changes. The scenario file is still at schema version 9. |
 | 2.23.0 | 2026-12-08 | Trace every number, the rest of R1b: the traces of the design checks, the model analyses, re-entry, the operations plan's resources, the Budgets area's pages, the thermal summary, the Monte Carlo statistics with their runs and the overview's tiles; the deep trace on the ADCS template. A crash of the Exports page fixed. The space weather refreshed. |
@@ -186,7 +187,7 @@ Incremental development on the `develop` line.
 - **Versioning:** semantic version (`MAJOR.MINOR.PATCH`) in
   `spacemissionstudio/__init__.py`, `pyproject.toml` and the Inno Setup
   script, set at release (`docs/developer/releasing.md`); the current
-  release is 2.25.0, and the code is at 2.25.0.
+  release is 2.26.0, and the code is at 2.26.0.
 - **Processes covered:**
   - requirements: SRS;
   - design: SDD;

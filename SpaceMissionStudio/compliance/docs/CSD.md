@@ -48,6 +48,7 @@ What each version after 1.1.0 changed in the frames and the time scales.
 | 2.22.0 | Adds the Monte Carlo errors of burns, thrusters and reaction wheels, the propellant load and an offset of the centre of mass, and the deep trace. A burn's direction error turns the commanded delta-V, and a thruster's misalignment turns its `thrDir_B`, about the two axes across the nominal direction. The offset of the centre of mass is added to the hub's `r_BcB_B`, in the body frame B. The deep trace runs the scenario again in the same frames and at the same times as the run. No new frame or time conversion. |
 | 2.24.0 | Adds, for developers, the pipeline model with each module's class, rate, spacecraft and device, the build journal of the dynamics and the gravity, and the reader of module attributes and message payloads. The reader gives the units that Basilisk's C headers write; it converts no value. No new frame or time conversion. |
 | 2.25.0 | Adds the pipeline of a run: the `pipeline` command, `pipeline.json` and Run › Pipeline, each module with its task's period [s] and rate [Hz]. The build journal and the module inspector give each value as the build sets it on the Basilisk attribute, with its unit; they convert no value. Explain's Simulation section gives the integration step and the recording interval in seconds, and each task's rate [Hz] and period [s]. No new frame or time conversion. |
+| 2.26.0 | Corrects frames and times from the December 2026 audit. Compute RAAN for LTAN uses the mean Sun's right ascension in J2000 (EME2000), not the true Sun of date (SIM-03). Mean RAAN, argument of periapsis and true anomaly are wrapped to 0 to 360° (HF-09). The ground map and the 3D View's track use the run's Earth-fixed frame (SIM-12), and the Orbit page says that classical elements around another body are referred to Earth's J2000 equator (SIM-07). The eclipse, solar-panel, battery net-power and atmosphere-density series carry the time of the state they were computed from, one dynamics step before the tick (SIM-06). An event edge is midway between two samples (SIM-05). Exported CSV files name the frame EME2000 and give `time_s` as TDB seconds since t0, with t0 in UTC (HF-15); the frame is no longer called ECI. |
 
 ## 1 Introduction (A.2.1<1>)
 
@@ -57,7 +58,7 @@ for the tool's inputs, results and exchanged data.
 
 It was prepared during the ECSS/CCSDS audit. Remediation R02 implemented
 the frame and time layer, and R14 wrote this document. It applies to
-versions 1.1.0 to 2.25.0 of the tool. The change record gives what each
+versions 1.1.0 to 2.26.0 of the tool. The change record gives what each
 later version changed in the frames and the time scales.
 
 ## 2 Applicable and reference documents (A.2.1<2>)

@@ -1132,6 +1132,22 @@ CI-2), so the release pull request has no "Windows (MAX Python)" job.
 From this release a release has 11 files: the installers carry the PDF
 editions (decision PDF-29).
 
+2.25.0 was never tagged. The December 2026 audit started on the day it
+was prepared, and the owner wanted its fixes in the next release, so its
+work is released in 2.26.0.
+
+2.26.0 was prepared on 2026-12-15 by this checklist, on the release
+pull request's branch from `develop` at `1cb3eaa`: everything since the
+2.24.0 tag, that is the work of 2.25.0 (#430) and the fixes of the
+December 2026 audit (#427 to #429, #431 to #447), the firmware-in-the-loop
+compiler setting (#424, not a finished feature), and in the release pull
+request the density timestamp of SIM-06 (decision SIM6-1, the owner's
+choice). It is a minor release: it adds features, and the scenario file
+moves to schema version 10 with a migration. The golden files changed
+by the owner's decisions (`docs/changes.md`). The space weather is not
+refreshed: since #440 no package carries it. The tag waits for the
+owner's go-ahead.
+
 <!-- check-writing: on -->
 
 ---

@@ -10,12 +10,34 @@ fixes bugs.
 
 ## Unreleased
 
+## 2.26.0 (2026-12-15)
+
+SpaceMissionStudio 2.26.0 is the release of the December 2026 audit. A
+review of five areas (simulation, interface, code, build and human
+factors) found 81 problems, and this release fixes 79 of them in full
+and 2 in part. Results that are not valid now say so: a run that
+re-entered is "Done with problems", and the command line exits with
+status 6. Stale results and analyses show a banner. Event, pass and
+eclipse times are more exact, and the series of the eclipse, the solar
+panels and the atmosphere carry the time of the position they were
+computed for. Exported CSV files name their frame, time scale and unit.
+
+It also brings everything prepared for 2.25.0, which was never
+published: Run › Pipeline, which shows how the app builds the Basilisk
+simulation of your scenario, the `spacemissionstudio pipeline` command,
+and the User Manual in 18 task-first chapters (see 2.25.0 below). The
+scenario file moves to schema version 10. 2.26.0 opens every older
+file, but a file it saves does not open in 2.24.0. Computed results
+change where this list says so; `docs/changes.md` gives each change
+with its values before and after.
+
 ### Added
 
 - **Open a scenario from the file manager** (audit 2026-12 X-01).
   `spacemissionstudio gui my.json` opens the file; a missing file stops
-  with status 2. The Linux desktop entries pass the file (`%f`, MIME type
-  `application/json`), and the Windows setup program adds the app to
+  with status 1, as for every scenario command. The Linux desktop
+  entries pass the file (`%f`, MIME type `application/json`), and the
+  Windows setup program adds the app to
   **Open with** for `.json` files without making it the default.
 - **`kernels-status` warns when a NAIF kernel differs from the published
   file** (HF-O5): the four SPICE kernels are compared with their known
@@ -158,6 +180,33 @@ fixes bugs.
 - **Plots of RAAN and argument of periapsis are unwrapped when they drift
   slowly through 360°, and each wrapping angle's axis gives its range**
   (HF-09). Saved and exported values stay in 0 to 360°.
+- **Events start and end midway between samples** (audit 2026-12
+  SIM-05). Before, an event ran from its first to its last sample, so
+  every duration was one record interval short: Contact time −12 % at a
+  30 s interval and −26 % at 60 s, and a one-sample pass lasted 0 s. Each
+  edge is now within half an interval, and Contact time and Eclipse time
+  say so ("each pass edge ±30 s"). Pass, eclipse and mode times change.
+- **The eclipse, solar-panel and battery net-power series are stamped
+  with the time of the position they were computed for** (SIM-06). They
+  were one dynamics step late (sunlight 0.82 where it should read 0 in
+  the audit's example). The forces and the orbit do not change. Such a
+  series, recorded every step, ends one step before the run.
+- **A station's access follows the geodetic elevation that the plot
+  shows** (SIM-08). Before, Basilisk's access used the geocentric
+  elevation, so a pass could start or end at another time than the
+  elevation plot crosses the minimum. Passes, contact time, comms
+  pointing and the downlink gate change slightly.
+- **An OEM file starts a new segment at each impulsive burn** (SIM-04),
+  so no interpolation runs across a velocity jump. A run records each
+  Mission Sequence burn as `<sc>.impulsive_burn.position_at_burn_N`,
+  `velocity_before_burn_N` and `delta_v_N`.
+- **Exported CSV files start with comment lines** (HF-15): the series,
+  its unit, the frame (EME2000) and `time_s` as TDB seconds since t0,
+  with t0 in UTC. A program that reads these files must skip the lines
+  that start with `#`. The app's own readers do, and `events.csv` is
+  unchanged. The frame is named EME2000 everywhere, no longer "ECI".
+  All 47 golden files changed with these five fixes (`docs/changes.md`,
+  2026-12-12).
 
 ### Fixed
 
@@ -288,6 +337,46 @@ fixes bugs.
   files go beside the batch's, as `<name>.added-<first case>.data`, and
   `archive.provenance.json` lists them. Security analysis S-04 and the
   manual say which files of a batch are safe to receive.
+
+### Who should update
+
+- **Everyone who uses 2.24.0:** this release corrects event and pass
+  times, warns about runs and inputs that are not valid, and fixes a
+  freeze on Re-run during a run and a crash when a page closes while it
+  works. Check results
+  that you made with 2.24.0 against the list above, mainly contact
+  time, eclipse time and pass times.
+- **Users of scripts that read the app's output:** `run` exits with
+  status 6 for a run whose results are affected, `validate` with status
+  5 for an initial state that cannot be flown, and a missing scenario
+  file stops `gui` with status 1. Exported CSV files start with `#`
+  comment lines.
+- **Compatibility:** files are saved at schema version 10, which 2.24.0
+  does not open. 2.26.0 opens files of every older version, and a file
+  you only open is not changed. The 47 templates' golden outputs
+  changed with the fixes listed above.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.26.0_amd64.deb` replaces 2.24.0; on Windows, run
+  the 2.26.0 setup over 2.24.0. The installers no longer carry data
+  whose licence does not clearly allow redistribution; the app fetches
+  it on its first start. Check each file against `SHA256SUMS-linux` or
+  `SHA256SUMS-windows`, or its signed provenance with `gh attestation
+  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`.
+
+### Known limits
+
+- **Firmware in the loop is not finished.** Settings › Firmware finds
+  and tests a C compiler, but nothing builds or runs your firmware yet.
+- **Two audit findings are fixed in part.** Some import cycles are left
+  (CQ-04) and some GUI tests still call handlers directly (CQ-10); a
+  test lets each list only shrink. These do not change what the app
+  does.
+- **The coarse sun sensors and the thermal sensor read the eclipse of
+  the step before.** Their output differs only in the one step at a
+  shadow entry or exit (decision SIM6-1).
+- **Not yet done from the audit's decisions:** a signature (HMAC) on
+  Monte Carlo batches (BLD-01) and an element frame on the central
+  body's equator (SIM-07).
 
 ## 2.25.0 (2026-12-11)
 
