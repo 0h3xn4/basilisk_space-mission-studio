@@ -141,14 +141,20 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt -e ".[dev,gui]"
-      - name: Documents complete against their DRDs and generated parts current (R14)
+      - name: Documents complete against their DRDs, generated parts current, record files well formed (R14, REC-1)
         working-directory: SpaceMissionStudio
         run: |
-          python compliance/tools/check_drds.py
           python compliance/tools/build_icd_schema.py
           python compliance/tools/build_sdd_components.py
           python compliance/tools/build_test_specs.py
-          git diff --exit-code -- compliance/docs
+          python compliance/tools/check_drds.py
+          # The test-case lists and the component table change with nearly every
+          # pull request: the release refreshes them (packaging/records.py,
+          # decision REC-4), so they are generated and checked here, not compared.
+          git diff --exit-code -- compliance/docs ':!compliance/docs/SUITP_test_cases.md' \
+            ':!compliance/docs/SVS_test_cases.md' ':!compliance/docs/SDD_components.md'
+          # CHANGELOG, decisions and test changes come as files in changes/ (REC-1).
+          python packaging/records.py check
       - name: The bundled Help copy matches the manual and its links resolve
         working-directory: SpaceMissionStudio
         run: python -m pytest tests/gui/test_help.py -q -p no:cacheprovider
@@ -368,13 +374,19 @@ jobs:
           metainfo="$RUNNER_TEMP/io.github._0h3xn4.SpaceMissionStudio.metainfo.xml"
           python packaging/metainfo.py --out "$metainfo"
           appstreamcli validate --no-net --explain "$metainfo"
-      - name: Documents complete against their DRDs and generated parts current (R14)
+      - name: Documents complete against their DRDs, generated parts current, record files well formed (R14, REC-1)
         run: |
-          python compliance/tools/check_drds.py
           python compliance/tools/build_icd_schema.py
           python compliance/tools/build_sdd_components.py
           python compliance/tools/build_test_specs.py
-          git diff --exit-code -- compliance/docs
+          python compliance/tools/check_drds.py
+          # The test-case lists and the component table change with nearly every
+          # pull request: the release refreshes them (packaging/records.py,
+          # decision REC-4), so they are generated and checked here, not compared.
+          git diff --exit-code -- compliance/docs ':!compliance/docs/SUITP_test_cases.md' \
+            ':!compliance/docs/SVS_test_cases.md' ':!compliance/docs/SDD_components.md'
+          # CHANGELOG, decisions and test changes come as files in changes/ (REC-1).
+          python packaging/records.py check
       - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53  # v6
         with:
           pattern: test-shard-*

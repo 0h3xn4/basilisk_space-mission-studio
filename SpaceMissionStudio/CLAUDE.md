@@ -16,12 +16,13 @@ documents disagree, these win.
     every older file still opens;
   - the golden files of the existing templates byte-identical, unless the
     owner decides otherwise and `docs/changes.md` explains each change;
-  - a decisions entry (`docs/DECISIONS.md` or the feature's decisions
+  - a decisions entry (a new file in `changes/decisions/`, which the
+    release appends to `docs/DECISIONS.md`, or the feature's decisions
     file).
 
   Every existing test passes and none is weakened. A GUI test may change
   only how it reaches a widget, each change logged in
-  `docs/ui/TEST_CHANGES.md`.
+  `docs/ui/TEST_CHANGES.md` (as a new file in `changes/test-changes/`).
 - **Do not modify the Basilisk framework** (anything outside
   `SpaceMissionStudio/`): no edits, patches or monkey-patching.
 - **PySide6 only:** no web frontend, no Electron/Tauri, no third-party Qt
@@ -32,7 +33,8 @@ documents disagree, these win.
   pinned, in the `gui` extra only, and recorded in `docs/DECISIONS.md` and
   `docs/THIRD_PARTY_ASSETS.md`.
 - **Decisions:** where the brief is silent, take the simplest option and
-  record it in `docs/DECISIONS.md` with a one-line rationale; ask where a
+  record it in `docs/DECISIONS.md` (through `changes/decisions/`) with a
+  one-line rationale; ask where a
   choice changes a workflow users rely on.
 - **Never claim compliance without evidence;** a target that is not met
   is written down with the measured value.
@@ -116,13 +118,25 @@ very few lines, colour only where it means something.
 
 - `python -m ruff check spacemissionstudio tests scripts compliance/tools`
 - `QT_QPA_PLATFORM=offscreen python -m pytest tests -q -n auto -p no:cacheprovider`
-- the compliance generators leave `compliance/docs` unchanged
-  (`compliance/tools/build_icd_schema.py`, `build_sdd_components.py`,
-  `build_test_specs.py`) and `compliance/tools/check_drds.py` passes;
+- the compliance generators run (`compliance/tools/build_icd_schema.py`,
+  `build_sdd_components.py`, `build_test_specs.py`), leave
+  `compliance/docs` unchanged except `SUITP_test_cases.md`,
+  `SVS_test_cases.md` and `SDD_components.md` (do not commit those three:
+  the release refreshes them, decision REC-4), and
+  `compliance/tools/check_drds.py` passes;
 - `python scripts/sync_help.py` after a change to `USER_MANUAL.md`;
 - the screenshot harness (`scripts/capture_ui_screens.py`) at the end of a
   milestone, with the differences noted;
-- CHANGELOG "Unreleased" and `docs/DECISIONS.md` updated.
+- **Records as new files, never in the shared documents** (decisions
+  REC-1 to REC-6, `changes/README.md`): the CHANGELOG entry in
+  `changes/changelog/<YYYY-MM-DD>-<topic>.md` (`### Added` /
+  `### Changed` / `### Fixed` ... with `- **...**` entries), the
+  decisions section in `changes/decisions/<same name>` and a test change
+  in `changes/test-changes/<same name>` (each starting with `## `). Do
+  not edit `CHANGELOG.md`, `docs/DECISIONS.md` or
+  `docs/ui/TEST_CHANGES.md`; `python packaging/records.py check` passes.
+  Then two pull requests do not conflict, and a merge into `develop`
+  does not make the others merge again.
 
 ## Autonomous workflow
 
@@ -253,9 +267,10 @@ tags by hand.
 
 **When to release.** After each merge to `develop`, read the commits
 since the latest tag (`git log spacemissionstudio-v<latest>..origin/develop`)
-and the CHANGELOG's Unreleased section. Publish a release if they hold
+and the CHANGELOG entries waiting in `changes/changelog/`
+(`python packaging/records.py preview`). Publish a release if they hold
 a `feat`, `fix` or `perf` change or a breaking change, or (for older
-commits without a conventional type) an Unreleased entry that users
+commits without a conventional type) a waiting entry that users
 notice. Skip the release if they hold only `docs`, `chore`, `test`,
 `ci` or `style` changes.
 **Until release R2 is complete** (`BACKLOG.md` "Transparency R2: see the
@@ -272,8 +287,11 @@ not exist as a tag.
 
 **The release pull request.** Name it `chore(release): X.Y.Z`. Make it
 by `releasing.md` sections 1 to 4: set the version in the three files,
-move the Unreleased entries under `## X.Y.Z (YYYY-MM-DD)` (today in
-UTC; the release check wants the tag's day), update the records
+run `python packaging/records.py release X.Y.Z --summary-file <file>`
+(it moves the waiting CHANGELOG entries under `## X.Y.Z (YYYY-MM-DD)`,
+today in UTC, as the release check wants the tag's day; appends the
+waiting decisions and test changes; regenerates the SUITP, SVS and SDD
+listings), update the records
 (HISTORY, SRelD and the others section 3 names), rebuild the PDF
 editions, and run `python packaging/release_check.py --commit
 "$(git rev-parse HEAD)" --tags "$(git ls-remote --tags origin)"`.
@@ -375,8 +393,8 @@ relative to `SpaceMissionStudio/` unless they start with `.github/`.
   - `QT_QPA_PLATFORM=offscreen python -m pytest tests -q -n auto`
   - `pre-commit run --files <changed files>` (from the repository root;
     `pip install pre-commit` first, it is not in the `dev` extra)
-  - `python compliance/tools/check_drds.py`, the other generators in
-    "Checks before a commit", then `git diff --exit-code compliance/docs`
+  - the generators and `check_drds.py` as in "Checks before a commit",
+    and `python packaging/records.py check`
   The hard rules above still apply. The golden files stay byte-identical.
 - **Unclear or blocked items** move to `## Needs human` with a short
   reason. Examples: the fix breaks a hard rule, changes a golden file,
@@ -398,7 +416,7 @@ relative to `SpaceMissionStudio/` unless they start with `.github/`.
   step, anything else a patch.
 - **No release without done items.** If every item of this run went to
   `## Needs human`, push the moves, publish nothing and report it.
-- **No release of other work.** `CHANGELOG.md` `## Unreleased` can hold
+- **No release of other work.** `changes/changelog/` can hold
   entries of work that a person or another session merged and that is
   not finished. If it holds any entry that did not come from an item of
   this run, do not release: push the item commits, publish nothing and
@@ -418,9 +436,13 @@ relative to `SpaceMissionStudio/` unless they start with `.github/`.
      are case sensitive, and `vX.Y.Z` belongs to Basilisk upstream.
   2. Set it in `pyproject.toml`, `spacemissionstudio/__init__.py` and
      `packaging/windows/spacemissionstudio.iss`.
-  3. Move the Unreleased entries in `CHANGELOG.md` under
-     `## X.Y.Z (YYYY-MM-DD)`, dated today in UTC, with a one-paragraph
-     summary first (the release notes use it). List every item.
+  3. Write a one-paragraph summary (the release notes use it) to a
+     file and run
+     `python packaging/records.py release X.Y.Z --summary-file <file>`:
+     it moves the waiting entries of `changes/changelog/` under
+     `## X.Y.Z (YYYY-MM-DD)`, dated today in UTC, appends the waiting
+     decisions and test changes, and regenerates the SUITP, SVS and
+     SDD listings. Each item of this run has its entry there.
   4. Update the release records: HISTORY, SRelD, and the others
      `releasing.md` sections 3 and 4 name. Commit them (`-s`).
      Then rebuild the PDF editions from that commit and commit them
