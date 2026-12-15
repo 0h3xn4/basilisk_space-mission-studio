@@ -22,9 +22,11 @@ its one style sheet, and then emits :data:`signals`'s ``changed``. Widgets
 styled by the sheet restyle themselves; what paints colours itself (plots,
 diagrams, item colours in lists) connects to ``changed`` and redraws.
 
-The choice (Settings > Appearance: System, Light or Dark) is kept in
+The choice (Settings > Appearance: System, Light, Dark or Dim) is kept in
 ``~/.spacemissionstudio/settings.ini``. With System, the theme follows the
-platform's colour scheme, also when it changes while the app runs.
+platform's colour scheme, also when it changes while the app runs. Dim
+(audit 2026-12 VC-07) is a calm low-light theme for long sessions: the
+surfaces off black and body text at about 11:1.
 """
 
 from __future__ import annotations
@@ -42,11 +44,11 @@ from .fonts import load_fonts, ui_font
 from .qss import stylesheet
 from .typography import UI_FONT_FAMILY, WINDOW_MIN_SIZE
 
-THEMES = ("system", "light", "dark")  # the Settings > Appearance choices
+THEMES = ("system", "light", "dark", "dim")  # the Settings > Appearance choices
 
 
 class _Signals(QObject):
-    changed = Signal(str)  # "light" or "dark", after the new theme is in place
+    changed = Signal(str)  # "light", "dark" or "dim", after the new theme is in place
 
 
 signals = _Signals()
@@ -61,7 +63,7 @@ def _settings():
 
 
 def theme_setting() -> str:
-    """The theme choice: ``"system"`` (the default), ``"light"`` or ``"dark"``."""
+    """The theme choice: ``"system"`` (the default), ``"light"``, ``"dark"`` or ``"dim"``."""
     value = str(_settings().value("appearance/theme", "system"))
     return value if value in THEMES else "system"
 
@@ -124,9 +126,9 @@ def set_reduce_motion(on: bool) -> None:
 
 
 def resolve_theme(setting: str, app: QApplication | None = None) -> str:
-    """``"light"`` or ``"dark"`` for the setting: ``"system"`` follows the
-    platform's colour scheme (light when it does not say)."""
-    if setting in ("light", "dark"):
+    """``"light"``, ``"dark"`` or ``"dim"`` for the setting: ``"system"``
+    follows the platform's colour scheme (light when it does not say)."""
+    if setting in ("light", "dark", "dim"):
         return setting
     app = app or QApplication.instance()
     if app is not None and app.styleHints().colorScheme() == Qt.ColorScheme.Dark:
@@ -178,7 +180,7 @@ def set_app_style_sheet(app: QApplication, sheet: str) -> None:
 
 
 def apply_theme(app: QApplication, theme: str | None = None) -> str:
-    """Apply ``theme`` (``"light"`` or ``"dark"``; None: the theme
+    """Apply ``theme`` (``"light"``, ``"dark"`` or ``"dim"``; None: the theme
     setting) to ``app``, live. Returns the theme applied.
 
     "Fusion" is the base style (:class:`theme.style.AppStyle` on top): the one built-in Qt style that renders the

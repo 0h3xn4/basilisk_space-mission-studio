@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 207 |
+| OK | 208 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 226 |
+| All | 227 |
 
 The audit fixed these items:
 
@@ -302,6 +302,7 @@ targets from a CSV or GeoJSON file.
 | Theme: system | View › Theme: System (`view.theme.system`); **Settings › Appearance** | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_settings_page.py::test_the_theme_is_a_segmented_control` | OK |
 | Theme: light | View › Theme: Light (`view.theme.light`) | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_settings_page.py::test_the_theme_is_a_segmented_control` | OK |
 | Theme: dark | View › Theme: Dark (`view.theme.dark`) | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_dark_theme.py` | OK |
+| Theme: dim | View › Theme: Dim (`view.theme.dim`); **Settings › Appearance** | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_dim_theme.py::test_view_theme_dim_applies_at_once_and_settings_offers_it` | OK |
 | UI scale, reduce motion, plot units | **Settings › Appearance** | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_reports_and_settings.py::test_the_ui_scale_is_kept_for_the_next_start` | OK |
 | Work offline, the network log | **Settings › Network**; `SPACEMISSIONSTUDIO_OFFLINE` | [Network](network.md) | `tests/gui/test_network_gui.py` | OK |
 | The change history's author | **Settings › Change history** | [Change history](../user-manual/change-history.md) | `tests/gui/test_settings_page.py` | OK |

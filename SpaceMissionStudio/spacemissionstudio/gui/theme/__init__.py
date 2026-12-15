@@ -50,7 +50,7 @@ from .apply import (THEMES, UI_SCALES, apply_theme, follow_system, last_apply_ms
 from .fonts import FONTS_DIR, load_fonts, mono_font, numeric_font, tabular_figures_supported, ui_font
 from .icons import action_icon, icon, step_icon
 from .qss import stylesheet
-from .state import DARK, LIGHT, PALETTE, ROLES, SERIES_COLORS, TOKENS, current as current_theme
+from .state import DARK, DIM, LIGHT, PALETTE, ROLES, SERIES_COLORS, TOKENS, current as current_theme
 from .state import select as select_palette
 from .typography import (AREA_HEADER_HEIGHT, CONTENT_MAX_WIDTH_PX, CONTROL_HEIGHT, DIALOG_WIDTH, DOCK_TITLE_HEIGHT,
                          FIELD_WIDTH, HELP_NAV_WIDTH_PX, ICON_SIZE, INSPECTOR_MIN_WINDOW_PX, INSPECTOR_WIDTH, LABEL_COLUMN_MAX_PX,
@@ -90,7 +90,7 @@ def colour(token: str) -> str:
 
 
 __all__ = [
-    "AREA_HEADER_HEIGHT", "CONTENT_MAX_WIDTH_PX", "CONTROL_HEIGHT", "DARK", "DIALOG_WIDTH", "DOCK_TITLE_HEIGHT",
+    "AREA_HEADER_HEIGHT", "CONTENT_MAX_WIDTH_PX", "CONTROL_HEIGHT", "DARK", "DIALOG_WIDTH", "DIM", "DOCK_TITLE_HEIGHT",
     "FIELD_WIDTH", "FONTS_DIR", "HELP_NAV_WIDTH_PX",
     "ICON_SIZE", "INSPECTOR_MIN_WINDOW_PX", "INSPECTOR_WIDTH", "LABEL_COLUMN_MAX_PX", "LIGHT",
     "MONO_FONT_FAMILY", "PAGE_INSET", "PAGE_SCROLL_MIN", "PAGE_TREE_WIDTH", "PALETTE", "RADIUS", "READING_WIDTH_PX", "ROLES", "ROW_HEIGHT", "SERIES_COLORS",

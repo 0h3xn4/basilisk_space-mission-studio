@@ -55,62 +55,63 @@ from the table (`tokens.tokens(mode)`).
   raised) and spacing; borders are 1 px and subtle, for inputs, table
   headers, panels and splitters. Group boxes have no frame: their title
   is a heading.
-- **Themes:** light and dark, following the system by default, switched
+- **Themes:** light and dark, following the system by default, and dim
+  (a calm low-light theme, chosen by hand; audit 2026-12 VC-07), switched
   live (**Settings › Appearance**).
 
-| Token | Light | Dark | Use |
-|---|---|---|---|
-| `bg.canvas` | `#F7F7F8` | `#0B0D10` | window background (the brief) |
-| `bg.surface` | `#FFFFFF` | `#111418` | lists, tables, cards, plots (the brief) |
-| `bg.raised` | `#FFFFFF` | `#171B21` | menus, popups, tooltips (the brief; light: plus a border, Qt draws no shadows) |
-| `bg.hover` | `#F0F1F3` | `#1D222A` | hovered rows and controls (the brief) |
-| `border.subtle` | `#E4E5E9` | `#222832` | panel and table edges, splitters (the brief) |
-| `border.strong` | `#D0D3D9` | `#2E3540` | input borders, check boxes (the brief) |
-| `text.primary` | `#16181D` | `#E7E9EC` | body text (the brief) |
-| `text.secondary` | `#50565F` | `#A1A8B3` | hints, labels, axis text (the brief) |
-| `text.muted` | `#666D77` | `#868E9A` | placeholders, the off status (the brief; adjusted, see DECISIONS) |
-| `accent` | `#2563EB` | `#4C8DFF` | the primary action, selection and focus only (the brief) |
-| `bg.selected` | `#E9EFFD` | `#1A273D` | selected rows: the accent at 10 % (light) or 16 % (dark) over bg.surface |
-| `bg.field` | `#FFFFFF` | `#111418` | inputs: bg.surface |
-| `border.focus` | `#2563EB` | `#4C8DFF` | the 2 px focus ring: the accent |
-| `border.control` | `#88898C` | `#6B6D71` | the border of a field, a check box and a radio button: text.primary over the surface (51 % light, 42 % dark), 3:1 against every background a control sits on (WCAG 1.4.11; audit G7) |
-| `text.disabled` | `#A6A7A9` | `#626569` | disabled text: text.primary at 38 % |
-| `text.on_accent` | `#FFFFFF` | `#0B0D10` | text on the accent fill (dark: the canvas, white is 3.2:1) |
-| `text.link` | `#2563EB` | `#4C8DFF` | links: the accent |
-| `accent.hover` | `#2159D4` | `#5E98FF` | primary button hover |
-| `accent.pressed` | `#1E4FBC` | `#70A4FF` | primary button pressed |
-| `accent.soft` | `#CFDDFB` | `#253D67` | text selection in fields |
-| `status.critical` | `#FF4D4F` | `#FF4D4F` | critical: icons and indicators (3:1) |
-| `status.critical.text` | `#DA2331` | `#FF4D4F` | critical: words (4.5:1) |
-| `status.critical.soft` | `#FFF3F3` | `#371D21` | critical: tinted background |
-| `status.serious` | `#E16F18` | `#FF8A3D` | serious: icons and indicators (3:1) |
-| `status.serious.text` | `#BD4E00` | `#FF8A3D` | serious: words (4.5:1) |
-| `status.serious.soft` | `#FDF5EF` | `#37271E` | serious: tinted background |
-| `status.caution` | `#BE8400` | `#F5B83D` | caution: icons and indicators (3:1) |
-| `status.caution.text` | `#9E6500` | `#F5B83D` | caution: words (4.5:1) |
-| `status.caution.soft` | `#FAF6ED` | `#352E1E` | caution: tinted background |
-| `status.normal` | `#00A45D` | `#3DD68C` | normal: icons and indicators (3:1) |
-| `status.normal.text` | `#00833F` | `#3DD68C` | normal: words (4.5:1) |
-| `status.normal.soft` | `#EDF9F4` | `#18332B` | normal: tinted background |
-| `status.standby` | `#3496D5` | `#56B4F5` | standby: icons and indicators (3:1) |
-| `status.standby.text` | `#0077B4` | `#56B4F5` | standby: words (4.5:1) |
-| `status.standby.soft` | `#F1F8FC` | `#1C2E3B` | standby: tinted background |
-| `status.off` | `#666D77` | `#868E9A` | off: icons and indicators (3:1) |
-| `status.off.text` | `#666D77` | `#868E9A` | off: words (4.5:1) |
-| `status.off.soft` | `#F0F1F3` | `#1D222A` | off: tinted background |
-| `code.key` | `#2563EB` | `#4C8DFF` | the JSON page: a key (text.link) |
-| `code.string` | `#00833F` | `#3DD68C` | the JSON page: a string value (status.normal.text) |
-| `code.number` | `#BD4E00` | `#FF8A3D` | the JSON page: a number (status.serious.text) |
-| `code.literal` | `#0077B4` | `#56B4F5` | the JSON page: true, false, null (status.standby.text) |
-| `code.punctuation` | `#50565F` | `#A1A8B3` | the JSON page: braces, brackets, commas, colons (text.secondary) |
-| `code.current_line` | `#F8F8F8` | `#1E2125` | the JSON page: the cursor's line, text.primary at 3 % (light) or 6 % (dark) over bg.surface, every code colour 4.5:1 on it |
-| `code.bracket` | `#F4F7FE` | `#1A273D` | the JSON page: a matched bracket, the accent at 5 % (light) or 16 % (dark) over bg.surface, every code colour 4.5:1 on it |
-| `diff.added` | `#EDF9F4` | `#18332B` | diff background: normal tint |
-| `diff.removed` | `#FFF3F3` | `#371D21` | diff background: critical tint |
-| `diff.changed` | `#FAF6ED` | `#352E1E` | diff background: caution tint |
-| `shadow` | `#16181D` | `#000000` | floating elements' shadow colour |
-| `chart.band` | `#50565F` | `#A1A8B3` | a Results plot's event bands (at 16 %) and mode-change lines: text.secondary, a grey no series, status or the accent uses (SRelD K-46) |
-| `chart.event` | `#50565F` | `#A1A8B3` | a Timeline bar of the model analyses', thermal limits' and plan's events: text.secondary, never the accent (SRelD K-46) |
+| Token | Light | Dark | Dim | Use |
+|---|---|---|---|---|
+| `bg.canvas` | `#F7F7F8` | `#0B0D10` | `#1B1E23` | window background (the brief) |
+| `bg.surface` | `#FFFFFF` | `#111418` | `#212429` | lists, tables, cards, plots (the brief) |
+| `bg.raised` | `#FFFFFF` | `#171B21` | `#272B31` | menus, popups, tooltips (the brief; light: plus a border, Qt draws no shadows) |
+| `bg.hover` | `#F0F1F3` | `#1D222A` | `#2D3239` | hovered rows and controls (the brief) |
+| `border.subtle` | `#E4E5E9` | `#222832` | `#353B44` | panel and table edges, splitters (the brief) |
+| `border.strong` | `#D0D3D9` | `#2E3540` | `#434A55` | input borders, check boxes (the brief) |
+| `text.primary` | `#16181D` | `#E7E9EC` | `#CDD1D7` | body text (the brief) |
+| `text.secondary` | `#50565F` | `#A1A8B3` | `#A7AEB8` | hints, labels, axis text (the brief) |
+| `text.muted` | `#666D77` | `#868E9A` | `#9AA1AC` | placeholders, the off status (the brief; adjusted, see DECISIONS) |
+| `accent` | `#2563EB` | `#4C8DFF` | `#6FA0F7` | the primary action, selection and focus only (the brief) |
+| `bg.selected` | `#E9EFFD` | `#1A273D` | `#2D384A` | selected rows: the accent at 10 % (light) or 16 % (dark) over bg.surface |
+| `bg.field` | `#FFFFFF` | `#111418` | `#212429` | inputs: bg.surface |
+| `border.focus` | `#2563EB` | `#4C8DFF` | `#6FA0F7` | the 2 px focus ring: the accent |
+| `border.control` | `#88898C` | `#6B6D71` | `#797C82` | the border of a field, a check box and a radio button: text.primary over the surface (51 % light, 42 % dark), 3:1 against every background a control sits on (WCAG 1.4.11; audit G7) |
+| `text.disabled` | `#88898C` | `#6B6D71` | `#797C82` | disabled text: text.primary at 38 % |
+| `text.on_accent` | `#FFFFFF` | `#0B0D10` | `#1B1E23` | text on the accent fill (dark: the canvas, white is 3.2:1) |
+| `text.link` | `#2461E9` | `#4C8DFF` | `#6FA0F7` | links: the accent |
+| `accent.hover` | `#2159D4` | `#5E98FF` | `#7DAAF8` | primary button hover |
+| `accent.pressed` | `#1E4FBC` | `#70A4FF` | `#8CB3F9` | primary button pressed |
+| `accent.soft` | `#CFDDFB` | `#253D67` | `#3C4E6F` | text selection in fields |
+| `status.critical` | `#F94749` | `#FF4D4F` | `#FF4D4F` | critical: icons and indicators (3:1) |
+| `status.critical.text` | `#D9053F` | `#FF4D4F` | `#FF817A` | critical: words (4.5:1) |
+| `status.critical.soft` | `#FFF2F2` | `#371D21` | `#452B2F` | critical: tinted background |
+| `status.serious` | `#DB690E` | `#FF8A3D` | `#FF8A3D` | serious: icons and indicators (3:1) |
+| `status.serious.text` | `#B64B02` | `#FF8A3D` | `#FF8A3D` | serious: words (4.5:1) |
+| `status.serious.soft` | `#FCF4EE` | `#37271E` | `#45342C` | serious: tinted background |
+| `status.caution` | `#B57E03` | `#F5B83D` | `#F5B83D` | caution: icons and indicators (3:1) |
+| `status.caution.text` | `#956102` | `#F5B83D` | `#F5B83D` | caution: words (4.5:1) |
+| `status.caution.soft` | `#FAF6ED` | `#352E1E` | `#433C2C` | caution: tinted background |
+| `status.normal` | `#069E5B` | `#3DD68C` | `#3DD68C` | normal: icons and indicators (3:1) |
+| `status.normal.text` | `#037D3D` | `#3DD68C` | `#3DD68C` | normal: words (4.5:1) |
+| `status.normal.soft` | `#EEF8F4` | `#18332B` | `#254039` | normal: tinted background |
+| `status.standby` | `#2E90CF` | `#56B4F5` | `#56B4F5` | standby: icons and indicators (3:1) |
+| `status.standby.text` | `#0572AC` | `#56B4F5` | `#56B4F5` | standby: words (4.5:1) |
+| `status.standby.soft` | `#F0F7FC` | `#1C2E3B` | `#293B4A` | standby: tinted background |
+| `status.off` | `#666D77` | `#868E9A` | `#9AA1AC` | off: icons and indicators (3:1) |
+| `status.off.text` | `#666D77` | `#868E9A` | `#9AA1AC` | off: words (4.5:1) |
+| `status.off.soft` | `#F0F1F3` | `#1D222A` | `#2D3239` | off: tinted background |
+| `code.key` | `#2461E9` | `#4C8DFF` | `#6FA0F7` | the JSON page: a key (text.link) |
+| `code.string` | `#037D3D` | `#3DD68C` | `#3DD68C` | the JSON page: a string value (status.normal.text) |
+| `code.number` | `#B64B02` | `#FF8A3D` | `#FF8A3D` | the JSON page: a number (status.serious.text) |
+| `code.literal` | `#0572AC` | `#56B4F5` | `#56B4F5` | the JSON page: true, false, null (status.standby.text) |
+| `code.punctuation` | `#50565F` | `#A1A8B3` | `#A7AEB8` | the JSON page: braces, brackets, commas, colons (text.secondary) |
+| `code.current_line` | `#F8F8F8` | `#1E2125` | `#2B2E33` | the JSON page: the cursor's line, text.primary at 3 % (light) or 6 % (dark) over bg.surface, every code colour 4.5:1 on it |
+| `code.bracket` | `#F4F7FE` | `#1A273D` | `#2D384A` | the JSON page: a matched bracket, the accent at 5 % (light) or 16 % (dark) over bg.surface, every code colour 4.5:1 on it |
+| `diff.added` | `#EEF8F4` | `#18332B` | `#254039` | diff background: normal tint |
+| `diff.removed` | `#FFF2F2` | `#371D21` | `#452B2F` | diff background: critical tint |
+| `diff.changed` | `#FAF6ED` | `#352E1E` | `#433C2C` | diff background: caution tint |
+| `shadow` | `#16181D` | `#000000` | `#000000` | floating elements' shadow colour |
+| `chart.band` | `#50565F` | `#A1A8B3` | `#A7AEB8` | a Results plot's event bands (at 16 %) and mode-change lines: text.secondary, a grey no series, status or the accent uses (SRelD K-46) |
+| `chart.event` | `#50565F` | `#A1A8B3` | `#A7AEB8` | a Timeline bar of the model analyses', thermal limits' and plan's events: text.secondary, never the accent (SRelD K-46) |
 
 The table is checked against the theme package by
 `tests/gui/test_design_rules.py::test_the_token_table_matches_the_theme`.
@@ -1102,9 +1103,12 @@ End of Life and Budget. It found:
 
 ### Themes
 
-**Settings › Appearance** offers System, Light and Dark:
+**Settings › Appearance** offers System, Light, Dark and Dim:
 
 - **System** follows the desktop (`QStyleHints.colorScheme`).
+- **Dim** (audit 2026-12 VC-07) is a calm low-light theme: surfaces off
+  black and body text at about 11:1 (`tokens.BRIEF["dim"]`). System
+  never picks it.
 - **Storage:** `~/.spacemissionstudio/settings.ini`, key
   `appearance/theme`.
 - **When it applies:** at once. `theme.apply_theme(app, mode)` sets the

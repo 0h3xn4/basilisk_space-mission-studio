@@ -17,8 +17,8 @@
 #
 """The look of Results › 3D View's page (``gui/assets/mission_view/``),
 as data the page applies with ``MV.setStyle``: the colours of what it
-depicts (the same in both themes), each spacecraft's colour (the
-categorical palette's dark steps in order, in both themes: they are drawn
+depicts (the same in every theme), each spacecraft's colour (the
+categorical palette's dark steps in order, in every theme: they are drawn
 on black space), and the CSS of its overlays (the
 time/speed panel and the labels), which take the theme's surfaces, text
 colours, fonts, sizes and radii. The page itself holds no colour, font

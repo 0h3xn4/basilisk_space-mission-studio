@@ -65,7 +65,7 @@ def test_both_themes_have_the_same_tokens_and_the_selected_tint():
     for mode, values in (("light", light), ("dark", dark)):
         assert values["bg.selected"] == tokens.mix(values["accent"], values["bg.surface"],
                                                    tokens.SELECTED_SHARE[mode])
-    assert tokens.SELECTED_SHARE == {"light": 0.10, "dark": 0.16}
+    assert tokens.SELECTED_SHARE == {"light": 0.10, "dark": 0.16, "dim": 0.16}
     with pytest.raises(ValueError):
         tokens.tokens("sepia")
 

@@ -84,6 +84,7 @@ def role_palette(mode: str) -> dict[str, str]:
 
 LIGHT = role_palette("light")
 DARK = role_palette("dark")
+DIM = role_palette("dim")
 
 TOKENS: dict[str, str] = tokens.tokens("light")
 PALETTE: dict[str, str] = dict(LIGHT)
@@ -93,9 +94,9 @@ _current = ["light"]
 
 def select(mode: str) -> None:
     """Fill :data:`TOKENS`, :data:`PALETTE` and :data:`SERIES_COLORS` with
-    ``mode``'s values (``"light"`` or ``"dark"``)."""
+    ``mode``'s values (``"light"``, ``"dark"`` or ``"dim"``)."""
     if mode not in tokens.MODES:
-        raise ValueError(f"theme must be 'light' or 'dark', not {mode!r}")
+        raise ValueError(f"theme must be one of {tokens.MODES}, not {mode!r}")
     TOKENS.clear()
     TOKENS.update(tokens.tokens(mode))
     PALETTE.clear()
@@ -105,5 +106,5 @@ def select(mode: str) -> None:
 
 
 def current() -> str:
-    """``"light"`` or ``"dark"``: the theme in use."""
+    """``"light"``, ``"dark"`` or ``"dim"``: the theme in use."""
     return _current[0]

@@ -940,11 +940,12 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.theme_group = QActionGroup(self)
         self.theme_actions = {}
         chosen = theme_setting()
-        for value, label in (("system", "&System"), ("light", "&Light"), ("dark", "&Dark")):
+        tips = {"system": "Follow the system's light or dark setting.", "light": "The light theme.",
+                "dark": "The dark theme.",
+                "dim": "A calm low-light theme for long sessions: grey surfaces and softer text."}
+        for value, label in (("system", "&System"), ("light", "&Light"), ("dark", "&Dark"), ("dim", "D&im")):
             action = add(f"view.theme.{value}", f"Theme: {label}", None, category="View", area="settings",
-                         checkable=True, checked=value == chosen,
-                         tip="Follow the system's light or dark setting." if value == "system"
-                         else f"The {value} theme.")
+                         checkable=True, checked=value == chosen, tip=tips[value])
             action.setData(value)
             action.triggered.connect(self._on_theme_chosen)
             self.theme_group.addAction(action)

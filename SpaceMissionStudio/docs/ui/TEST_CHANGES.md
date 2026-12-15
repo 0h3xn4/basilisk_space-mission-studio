@@ -3811,3 +3811,14 @@ Burki chose one format for every length of time shown: the largest unit and the 
 | `gui/test_run_record.py::test_a_runs_provenance_opens_in_a_popover_and_rows_copy` | "12.5 s" | "13 s" |
 | `gui/test_app_shell.py::test_the_chip_follows_a_finished_run` | "done in 1 min 05 s" | "done in 1 min 5 s" |
 | `gui/test_scenario_editor.py::test_the_duration_says_when_the_mission_sequence_decides` | "58 min + 2 event ...", "is: 12.0 h." | "57 min 36 s + 2 event ...", "is: 12 h." |
+
+### Visual comfort and layout (audit 2026-12 VC-01 to VC-14, 2026-12-15)
+
+Burki approved VC-06 (an error being typed shows at the field only; the Problems panel no longer opens by itself), VC-07 (a Dim theme) and VC-09 (brighter dark plot colours) on 2026-12-15. VC-10 changed the light status colours, the light link colour and the disabled text share (DECISIONS VC-4 to VC-7). These tests check the same thing as before; only what they expect follows the approved change.
+
+| Test | Before | After |
+|---|---|---|
+| `gui/test_panels.py::test_an_edit_that_makes_the_scenario_invalid_opens_the_problems_panel` | renamed `..._leaves_the_problems_panel_closed`; expected the panel to open | expects the panel to stay closed while the status bar count shows the error (rule G8 changed, VC-06) |
+| `gui/test_theme.py::test_both_themes_have_the_same_tokens_and_the_selected_tint` | `SELECTED_SHARE == {"light": 0.10, "dark": 0.16}` | the same plus `"dim": 0.16` (VC-07) |
+| `gui/test_settings_page.py::test_the_theme_is_a_segmented_control` | segments System, Light, Dark (three checked states) | System, Light, Dark, Dim (four checked states, VC-07) |
+| `gui/test_dark_theme.py::test_item_colours_follow_a_theme_change` | light `status.critical.text` `#DA2331` | `#D9053F` (VC-10) |

@@ -99,7 +99,8 @@ _SECTIONS: tuple[tuple[str, str, str], ...] = (
 )
 
 # The theme's segments: (command, label)
-_THEMES = (("view.theme.system", "System"), ("view.theme.light", "Light"), ("view.theme.dark", "Dark"))
+_THEMES = (("view.theme.system", "System"), ("view.theme.light", "Light"), ("view.theme.dark", "Dark"),
+           ("view.theme.dim", "Dim"))
 
 # Settings › Layout: (row label, ((command, check box label), ...))
 _LAYOUT_ROWS = (
@@ -333,7 +334,6 @@ class SettingsPage(QScrollArea):
         # The largest scale at which the window fits this screen (audit 2026-12 VC-01): a larger one leaves
         # the window larger than the screen, its status bar and right edge off it.
         self.ui_scale_fit = set_role(QLabel(ui_scale_fit_text(self)), tone="secondary")
-        self.ui_scale_fit.setWordWrap(True)
         form.addRow("", self.ui_scale_fit)
         self.reduce_motion = QCheckBox("Reduce motion")
         self.reduce_motion.setToolTip("Notifications appear and go at once, without fading")

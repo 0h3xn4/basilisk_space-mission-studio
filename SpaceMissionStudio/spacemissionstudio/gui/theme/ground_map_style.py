@@ -16,9 +16,9 @@
 #
 #
 """The look of the live 2D map (``gui/ground_map_widget.py``), as data:
-the colours of what it depicts (the same in both themes, as the 3D
+the colours of what it depicts (the same in every theme, as the 3D
 View's), each spacecraft's colour (the categorical palette's dark steps
-in order, in both themes: they are drawn on the Earth's image),
+in order, in every theme: they are drawn on the Earth's image),
 the theme's surfaces and text for its labels, legend and margins, and
 its line widths and marker sizes. The map's module holds no colour or
 size of its own."""
