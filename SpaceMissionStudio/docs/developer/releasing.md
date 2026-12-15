@@ -1173,8 +1173,19 @@ request the density timestamp of SIM-06 (decision SIM6-1, the owner's
 choice). It is a minor release: it adds features, and the scenario file
 moves to schema version 10 with a migration. The golden files changed
 by the owner's decisions (`docs/changes.md`). The space weather is not
-refreshed: since #440 no package carries it. The tag waits for the
-owner's go-ahead.
+refreshed: since #440 no package carries it. The owner then asked for the release to go ahead without another
+question.
+
+2.26.0 was published on 2026-12-15. Its release pull request #448 was
+merged at 09:54:30 UTC as `29b6ae2`. CI on `29b6ae2`
+([run 49512714095](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/49512714095)) passed at the first
+attempt, at 10:33. The tag workflow
+([run 49520667857](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/49520667857)) passed the release
+check and tagged `29b6ae2` at 10:39:10. The release workflow
+([run 49520817362](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/49520817362)) passed at the first
+attempt, attached the 11 files and published the release at 11:27:05.
+The record of the publication sets the front-page `README.md` to
+2.26.0.
 
 <!-- check-writing: on -->
 
