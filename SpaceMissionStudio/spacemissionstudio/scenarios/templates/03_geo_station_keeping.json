@@ -32,15 +32,15 @@
       },
       "dry_mass_kg": 500.0,
       "inertia_kg_m2": [
-        166.7,
-        0.0,
-        0.0,
-        0.0,
-        166.7,
-        0.0,
-        0.0,
-        0.0,
-        120.0
+        265.7842283,
+        0.08036297639,
+        0.4200399213,
+        0.08036297639,
+        58.40754071,
+        -0.4200399213,
+        0.4200399213,
+        -0.4200399213,
+        255.2361718
       ],
       "center_of_mass_b_m": [
         0.0,
@@ -94,7 +94,1135 @@
       "navigation_error": null,
       "fuel_tank": null,
       "propellant_budget": null,
-      "model": null
+      "model": {
+        "parts": [
+          {
+            "name": "bus",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 1.2,
+              "y": 1.2,
+              "z": 1.6
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.85,
+              0.7,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 23.2,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139
+          },
+          {
+            "name": "wing +y yoke",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.03,
+              "height": 0.4
+            },
+            "sides": 8,
+            "segments": 8,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.8,
+              0.0
+            ],
+            "rotation_deg": [
+              -90.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "wing +y panel 1",
+            "shape": "panel",
+            "dimensions_m": {
+              "width": 1.2,
+              "length": 1.186666667,
+              "thickness": 0.025
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              1.593333333,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.15,
+              0.2,
+              0.45
+            ],
+            "visible": true,
+            "mass_kg": 4.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139
+          },
+          {
+            "name": "wing +y panel 2",
+            "shape": "panel",
+            "dimensions_m": {
+              "width": 1.2,
+              "length": 1.186666667,
+              "thickness": 0.025
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              2.8,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.15,
+              0.2,
+              0.45
+            ],
+            "visible": true,
+            "mass_kg": 4.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139
+          },
+          {
+            "name": "wing +y panel 3",
+            "shape": "panel",
+            "dimensions_m": {
+              "width": 1.2,
+              "length": 1.186666667,
+              "thickness": 0.025
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              4.006666667,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.15,
+              0.2,
+              0.45
+            ],
+            "visible": true,
+            "mass_kg": 4.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139
+          },
+          {
+            "name": "wing -y yoke",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.03,
+              "height": 0.4
+            },
+            "sides": 8,
+            "segments": 8,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              -0.8,
+              0.0
+            ],
+            "rotation_deg": [
+              90.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "wing -y panel 1",
+            "shape": "panel",
+            "dimensions_m": {
+              "width": 1.2,
+              "length": 1.186666667,
+              "thickness": 0.025
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              -1.593333333,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.15,
+              0.2,
+              0.45
+            ],
+            "visible": true,
+            "mass_kg": 4.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139
+          },
+          {
+            "name": "wing -y panel 2",
+            "shape": "panel",
+            "dimensions_m": {
+              "width": 1.2,
+              "length": 1.186666667,
+              "thickness": 0.025
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              -2.8,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.15,
+              0.2,
+              0.45
+            ],
+            "visible": true,
+            "mass_kg": 4.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139
+          },
+          {
+            "name": "wing -y panel 3",
+            "shape": "panel",
+            "dimensions_m": {
+              "width": 1.2,
+              "length": 1.186666667,
+              "thickness": 0.025
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              -4.006666667,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.15,
+              0.2,
+              0.45
+            ],
+            "visible": true,
+            "mass_kg": 4.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139
+          },
+          {
+            "name": "east reflector mast",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.05,
+              "height": 0.1
+            },
+            "sides": 8,
+            "segments": 8,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.65,
+              0.0,
+              0.2
+            ],
+            "rotation_deg": [
+              0.0,
+              90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "east reflector",
+            "shape": "cone",
+            "dimensions_m": {
+              "base_diameter": 1.2,
+              "height": 0.216
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.808,
+              0.0,
+              0.2
+            ],
+            "rotation_deg": [
+              0.0,
+              -150.11347306,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.92,
+              0.92,
+              0.9
+            ],
+            "visible": true,
+            "mass_kg": 5.0,
+            "distribution": "shell",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139
+          },
+          {
+            "name": "east reflector feed",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.04,
+              "height": 0.54
+            },
+            "sides": 8,
+            "segments": 8,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.996351305,
+              0.0,
+              0.527731271
+            ],
+            "rotation_deg": [
+              0.0,
+              29.88652694,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "west reflector mast",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.05,
+              "height": 0.1
+            },
+            "sides": 8,
+            "segments": 8,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.65,
+              0.0,
+              0.2
+            ],
+            "rotation_deg": [
+              0.0,
+              -90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "west reflector",
+            "shape": "cone",
+            "dimensions_m": {
+              "base_diameter": 1.2,
+              "height": 0.216
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.808,
+              0.0,
+              0.2
+            ],
+            "rotation_deg": [
+              0.0,
+              150.11347306,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.92,
+              0.92,
+              0.9
+            ],
+            "visible": true,
+            "mass_kg": 5.0,
+            "distribution": "shell",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139
+          },
+          {
+            "name": "west reflector feed",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.04,
+              "height": 0.54
+            },
+            "sides": 8,
+            "segments": 8,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.996351305,
+              0.0,
+              0.527731271
+            ],
+            "rotation_deg": [
+              0.0,
+              -29.88652694,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "earth deck dish mast",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.05,
+              "height": 0.15
+            },
+            "sides": 8,
+            "segments": 8,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.2,
+              0.2,
+              0.875
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "earth deck dish",
+            "shape": "cone",
+            "dimensions_m": {
+              "base_diameter": 0.6,
+              "height": 0.108
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.2,
+              0.2,
+              1.004
+            ],
+            "rotation_deg": [
+              0.0,
+              -180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.92,
+              0.92,
+              0.9
+            ],
+            "visible": true,
+            "mass_kg": 2.0,
+            "distribution": "shell",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139
+          },
+          {
+            "name": "earth deck dish feed",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.04,
+              "height": 0.27
+            },
+            "sides": 8,
+            "segments": 8,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.2,
+              0.2,
+              1.193
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "telemetry antenna",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.2,
+              "y": 0.2,
+              "z": 0.02
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.3,
+              -0.3,
+              0.812
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.92,
+              0.92,
+              0.9
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "apogee engine",
+            "shape": "cone",
+            "dimensions_m": {
+              "base_diameter": 0.3,
+              "height": 0.39
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              -0.995
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "station-keeping thruster 1",
+            "shape": "cone",
+            "dimensions_m": {
+              "base_diameter": 0.06,
+              "height": 0.084
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.54,
+              0.54,
+              -0.842
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "station-keeping thruster 2",
+            "shape": "cone",
+            "dimensions_m": {
+              "base_diameter": 0.06,
+              "height": 0.084
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.54,
+              -0.54,
+              -0.842
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "station-keeping thruster 3",
+            "shape": "cone",
+            "dimensions_m": {
+              "base_diameter": 0.06,
+              "height": 0.084
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.54,
+              0.54,
+              -0.842
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "station-keeping thruster 4",
+            "shape": "cone",
+            "dimensions_m": {
+              "base_diameter": 0.06,
+              "height": 0.084
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.54,
+              -0.54,
+              -0.842
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "internal equipment",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.6,
+              "y": 0.6,
+              "z": 0.8
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.000907441,
+              -0.000907441,
+              -0.01064802
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": false,
+            "mass_kg": 440.8,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          }
+        ],
+        "meshes": [],
+        "mass_properties_source": "computed",
+        "mass_properties": null,
+        "apply_mass_properties": true,
+        "apply_facets": true,
+        "face_properties": [
+          {
+            "part": "wing +y panel 1",
+            "face": "+z",
+            "material": "",
+            "diffuse_coeff": 0.16,
+            "specular_coeff": 0.16
+          },
+          {
+            "part": "wing +y panel 1",
+            "face": "-z",
+            "material": "",
+            "diffuse_coeff": 0.56,
+            "specular_coeff": 0.0
+          },
+          {
+            "part": "wing +y panel 2",
+            "face": "+z",
+            "material": "",
+            "diffuse_coeff": 0.16,
+            "specular_coeff": 0.16
+          },
+          {
+            "part": "wing +y panel 2",
+            "face": "-z",
+            "material": "",
+            "diffuse_coeff": 0.56,
+            "specular_coeff": 0.0
+          },
+          {
+            "part": "wing +y panel 3",
+            "face": "+z",
+            "material": "",
+            "diffuse_coeff": 0.16,
+            "specular_coeff": 0.16
+          },
+          {
+            "part": "wing +y panel 3",
+            "face": "-z",
+            "material": "",
+            "diffuse_coeff": 0.56,
+            "specular_coeff": 0.0
+          },
+          {
+            "part": "wing -y panel 1",
+            "face": "+z",
+            "material": "",
+            "diffuse_coeff": 0.16,
+            "specular_coeff": 0.16
+          },
+          {
+            "part": "wing -y panel 1",
+            "face": "-z",
+            "material": "",
+            "diffuse_coeff": 0.56,
+            "specular_coeff": 0.0
+          },
+          {
+            "part": "wing -y panel 2",
+            "face": "+z",
+            "material": "",
+            "diffuse_coeff": 0.16,
+            "specular_coeff": 0.16
+          },
+          {
+            "part": "wing -y panel 2",
+            "face": "-z",
+            "material": "",
+            "diffuse_coeff": 0.56,
+            "specular_coeff": 0.0
+          },
+          {
+            "part": "wing -y panel 3",
+            "face": "+z",
+            "material": "",
+            "diffuse_coeff": 0.16,
+            "specular_coeff": 0.16
+          },
+          {
+            "part": "wing -y panel 3",
+            "face": "-z",
+            "material": "",
+            "diffuse_coeff": 0.56,
+            "specular_coeff": 0.0
+          }
+        ]
+      }
     }
   ],
   "ground_stations": [],

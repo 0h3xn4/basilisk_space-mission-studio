@@ -37,6 +37,7 @@ from spacemissionstudio.engine.constellation import WalkerConstellationRequest, 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _template_descriptions import DESCRIPTIONS  # noqa: E402 -- short, user-facing; see that module
+from _template_models import attach as attach_stock_models  # noqa: E402 -- the stock 3D models
 from spacemissionstudio.engine.facets import box_facets
 from spacemissionstudio.config import registry
 from spacemissionstudio.engine.orbit_design import (
@@ -212,6 +213,7 @@ def _real_space_weather() -> SpaceWeatherConfig:
 
 
 def _save(scenario: Scenario, filename: str) -> None:
+    attach_stock_models(scenario, filename)  # every spacecraft gets a 3D model (decisions MDL-1, MDL-2)
     scenario.validate()  # fail loudly here, not for whoever opens the file later
     path = OUT_DIR / filename
     scenario.save(path)
