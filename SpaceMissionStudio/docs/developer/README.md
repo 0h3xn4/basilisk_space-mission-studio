@@ -142,14 +142,20 @@ script; CI fails when a generated file is out of date.
 | What a screen looks like | `QT_QPA_PLATFORM=offscreen python scripts/capture_screenshots.py docs/images` (needs Basilisk and the reference data; the Monte Carlo batch takes the longest), then `python scripts/sync_help.py` | The screenshots in `docs/images/`; four of them are also the AppStream screenshots (`packaging/linux/io.github._0h3xn4.SpaceMissionStudio.metainfo.xml.in`; `tests/test_metainfo.py` checks the names and sizes) |
 
 The compliance documents. CI runs the first four commands and fails on a
-difference in `compliance/docs`; it regenerates `build_traceability.py`'s
-file in a later step but does not compare it:
+difference in `compliance/docs`. Three listings are the exception:
+`SUITP_test_cases.md`, `SVS_test_cases.md` and `SDD_components.md`
+change with nearly every pull request. Pull requests do not commit them;
+the release regenerates them (`packaging/records.py release`, decision
+REC-4), and the release check runs their `--check`. CI regenerates
+`build_traceability.py`'s file in a later step but does not compare it:
 
 ```bash
-for t in check_drds build_icd_schema build_sdd_components build_test_specs build_traceability; do
+for t in build_icd_schema build_sdd_components build_test_specs check_drds build_traceability; do
   python compliance/tools/$t.py
 done
-git diff --exit-code -- compliance/docs
+git diff --exit-code -- compliance/docs ':!compliance/docs/SUITP_test_cases.md' \
+  ':!compliance/docs/SVS_test_cases.md' ':!compliance/docs/SDD_components.md'
+git checkout -- compliance/docs/SUITP_test_cases.md compliance/docs/SVS_test_cases.md compliance/docs/SDD_components.md
 ```
 
 **The PDF editions.** `scripts/build_pdf_docs.py` prints a document as a

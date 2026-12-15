@@ -12530,3 +12530,54 @@ changes: the report, its JSON and CSV keep the raw signal names.
   Results catalog, for `<spacecraft>.sil_residual.<port>` series; its
   axis unit is the fields' shared unit, else "see Signals". **Why:** the
   residuals were in "Other" with the raw series name as title.
+
+## 3D model editor: form fixes and undo (model editor review slices S1 and S2, 2026-12-15)
+
+The December 2026 model editor review (`docs/reviews` copy in the
+project files, findings ME-02, ME-03, ME-04, ME-07, ME-14) found that
+the editor had no undo, deleted a part at once, had no shortcut, and
+that its part form broke while the Equipment tab was open. Burki chose
+wave 1 of the review on 2026-12-15. No file format and no result
+changes. Decision IDs are ME-Sn.
+
+- **ME-S1. One label column per area, not per window.** `finish_form`
+  runs on each bottom tab and on every part form the editor builds,
+  instead of once on the whole window. **Why:** `FormGrid` lined the
+  part form up with the Equipment tab's much wider label column, so the
+  part form's fields moved 168 px to the right (ME-03); and only the
+  first part's form got its units in the fields (ME-04). The fix stays
+  in `model_editor_dialog.py`; `gui/widgets.py` is unchanged.
+- **ME-S2. The x/y/z (roll/pitch/yaw) captions go under the three boxes,
+  and are the boxes' accessible names.** **Why:** beside the boxes they
+  pushed the boxes below their least width on a 1280 x 720 screen
+  (UI-28 test); under them the row keeps its width.
+- **ME-S3. Undo keeps whole snapshots of the model and the devices'
+  mounts (`gui/model_undo.py`), at most 200 steps.** **Why:** the
+  model is a small dataclass (paths and numbers, no mesh data), so a
+  deep copy per edit is cheap and no edit needs its own inverse. Edits
+  with one key (one field, one tab) join one step while the focus stays,
+  so typing "1.25" is one step. The selected part and the records of an
+  IDM-CIC import made in the window go with each step.
+- **ME-S4. Delete asks nothing; a toast says "Deleted bus. Undo:
+  Ctrl+Z."** **Why:** the review's fix and the app's rule (modal
+  dialogs only for destructive confirmations that cannot be undone);
+  the same wording as Budgets' "Removed ... Undo: Ctrl+Z.". Toasts are
+  not clickable in this app, so the toast names the key, and the parts
+  panel has Undo and Redo buttons.
+- **ME-S5. Shortcuts of the editor window: Ctrl+Z, Ctrl+Y and
+  Ctrl+Shift+Z (and the platform's Redo keys), Delete in the parts list
+  only, Ctrl+D Duplicate, Ctrl+N the Add menu.** **Why:** the review's
+  list, minus F (fit the view): the view has no fit yet, slice S4 adds
+  it with the view toolbar. A text field keeps Ctrl+Z for its own text
+  while it has text to undo; otherwise the editor's Undo runs (a field
+  took the key even with nothing to undo).
+- **ME-S6. Duplicate and Delete are off without a selected part, and
+  their tooltips say why; Add keeps its default masses.** **Why:** the
+  review's "start new parts at 0 kg" would change what Add gives and an
+  existing test's expectation (the hard rule: no weakened test); the
+  axis labels clipped in the view are in `model_view_widget.py`, which
+  slice S4 changes. Both stay open in the review.
+- **ME-S7. The hook for picking in the 3D view (slice S4):
+  `ModelEditorDialog.select_part(name)`, and a view with a
+  `part_picked(str)` signal is connected to it at start.** **Why:** S4
+  then needs no change in the dialog.
