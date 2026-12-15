@@ -161,6 +161,13 @@ fixes bugs.
 
 ### Fixed
 
+- **The atmosphere density is stamped with the time of the position it
+  was computed for** (audit 2026-12 SIM-06). It was one dynamics step
+  late, like the eclipse and solar-panel series before 2026-12-12: at a
+  30 s step on an eccentric orbit, up to 10 % off the density at that
+  time. This moves the density series and the atomic-oxygen flux and
+  fluence of the surface exposure analysis. The drag force and the orbit
+  do not change (`docs/changes.md`, 2026-12-15).
 - **A 3D model's checks see an edited mesh file** (audit 2026-12 CQ-15).
   After an `.obj` file was saved again, the checks kept the mass
   properties of a part as first read from it, and kept every saved
