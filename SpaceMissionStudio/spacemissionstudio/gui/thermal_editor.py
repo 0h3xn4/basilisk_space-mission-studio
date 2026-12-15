@@ -692,13 +692,23 @@ def _capacitances(nodes: list, parts: dict, materials, name: str, model) -> list
             why = str(exc).removeprefix(f"{name}: ")
             if model is None and node.parts:
                 why += ". There is no 3D model to take the parts' masses from."
-            out.append((_NONE, why))
+            out.append((_NONE, why + _missing_parts(missing)))
             continue
-        tip = f"{_shown(value)} J/K: {how}"
-        if missing:
-            tip += f". Not in the 3D model, so not counted: {', '.join(missing)}"
-        out.append((_shown(value), tip))
+        out.append((_shown(value), f"{_shown(value)} J/K: {how}" + _missing_parts(missing)))
     return out
+
+
+def _missing_parts(missing: list[str]) -> str:
+    """The hover's note on a node's parts that the editor does not find."""
+    from ..thermal.geometry import ARRAY_PREFIX
+
+    if not missing:
+        return ""
+    arrays = [part for part in missing if part.startswith(ARRAY_PREFIX)]
+    note = f". Not in the 3D model here, so not counted: {', '.join(missing)}"
+    if arrays:
+        note += " (a flexible solar array's panel is counted when the model is solved)"
+    return note
 
 
 def _conductances(items: list, materials) -> list[tuple[str, str]]:
