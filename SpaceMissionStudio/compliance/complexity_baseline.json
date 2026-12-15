@@ -58,7 +58,7 @@
   "spacemissionstudio/schema/scenario.py::SpacecraftConfig.validate": 41,
   "spacemissionstudio/schema/scenario.py::_drop_unset_model_analyses": 23,
   "spacemissionstudio/sil/runner.py::_make_classes": 21,
-  "spacemissionstudio/sil/runner.py::run_sil": 19,
+  "spacemissionstudio/sil/runner.py::run_sil": 18,
   "spacemissionstudio/thermal/checks.py::checks": 18,
   "spacemissionstudio/thermal/network.py::build": 22
  }

@@ -112,18 +112,37 @@ class SilReport:
     def worst_signals(self, count: int = 10) -> list[SignalStats]:
         return sorted(self.signals, key=lambda s: (-(s.steps_missing > 0), -s.max_abs_error))[:count]
 
+    @property
+    def nothing_written(self) -> bool:
+        """The flight software wrote none of its outputs at any step it
+        answered (the adapter template as generated, a broken program)."""
+        return bool(self.signals) and self.steps > self.dropped_steps and self.signals_missing == len(self.signals)
+
     def summary_lines(self) -> list[str]:
-        lines = [f"SIL run of {self.spacecraft} against {self.fsw_name} ({self.binary})",
+        """The summary the CLI prints. Of a run that failed, too: then the
+        first line says so and the numbers cover the steps run before the
+        failure (FSW-UX-08)."""
+        lines = [f"SIL run of {self.spacecraft} against {self.fsw_name or 'the program'} ({self.binary})"
+                 + ("" if self.completed else ": did not complete, the numbers cover the steps run before it stopped"),
                  f"  {self.steps} steps, {self.dropped_steps} dropped, contract v{self.contract_version} over "
                  f"{self.address_kind}",
                  f"  round trip: mean {self.round_trip.get('mean_s', 0) * 1e3:.3f} ms, p99 "
                  f"{self.round_trip.get('p99_s', 0) * 1e3:.3f} ms, max {self.round_trip.get('max_s', 0) * 1e3:.3f} ms, "
                  f"jitter {self.round_trip.get('jitter_s', 0) * 1e3:.3f} ms",
                  f"  flight-software step: mean {self.execution.get('mean_s', 0) * 1e6:.1f} us, max "
-                 f"{self.execution.get('max_s', 0) * 1e6:.1f} us",
-                 f"  largest |residual| {self.max_abs_error:.6g}{_unit_text(self.worst_signal)} over "
-                 f"{len(self.signals)} signals"
-                 + (f"; {self.signals_missing} never written by the flight software" if self.signals_missing else "")]
+                 f"{self.execution.get('max_s', 0) * 1e6:.1f} us"]
+        if self.nothing_written:
+            # Not "largest |residual| 0": a CI log read in a hurry took that for a perfect match (FSW-UX-13).
+            lines.append(f"  no output written by the flight software: all {len(self.signals)} never written, so "
+                         "nothing was compared")
+        elif self.steps <= self.dropped_steps:
+            lines.append("  nothing compared: no step was run" if not self.steps else
+                         "  nothing compared: every step was dropped (no answer within the deadline)")
+        else:
+            lines.append(f"  largest |residual| {self.max_abs_error:.6g}{_unit_text(self.worst_signal)} over "
+                         f"{len(self.signals)} signals"
+                         + (f"; {self.signals_missing} never written by the flight software" if self.signals_missing
+                            else ""))
         for s in self.worst_signals(5):
             missing = f", not written at {s.steps_missing} steps" if s.steps_missing else ""
             lines.append(f"    {s.name:<56} max {s.max_abs_error:.6g}{_unit_text(s)} at t = {s.time_of_max_s:.6g} s, "
@@ -175,6 +194,50 @@ class SilReport:
             writer.writerow(["time_s"] + names)
             for i, t in enumerate(self.sample_times_s):
                 writer.writerow([repr(t)] + [repr(self.residuals[n][i]) for n in names])
+
+
+def payload_values(ports: Sequence[PortSpec], layouts: dict[str, dict], payloads: Sequence[bytes | None],
+                   units: dict[str, dict[str, str]] | None = None) -> list[tuple[str, float | None, str]]:
+    """Each scalar of ``payloads`` (one per port of ``ports``) as ``(name,
+    value, unit)``, named as the residuals are (``<port>.<field>[<i>]``); a
+    port not written is one row ``(port, None, "")``. For the inputs of the
+    step a run failed at (FSW-UX-08)."""
+    rows: list[tuple[str, float | None, str]] = []
+    for port, payload in zip(ports, payloads):
+        if payload is None:
+            rows.append((port.name, None, ""))
+            continue
+        reader = _PortReader(port, layouts[port.message_type], (units or {}).get(port.message_type))
+        rows += [(name, float(value), unit) for name, value, unit in zip(reader.names, reader.values(payload),
+                                                                        reader.units)]
+    return rows
+
+
+def fold_repeats(rows: Sequence[tuple[str, float | None, str]]) -> list[tuple[str, float | None, str]]:
+    """``rows`` of :func:`payload_values` with each run of three or more
+    equal elements of one array field as one row, ``"f[3..35]"``: an
+    input such as ``wheelSpeeds`` has 36 slots, most of them 0."""
+    def split(name: str) -> tuple[str, int | None]:
+        if name.endswith("]") and "[" in name:
+            base, index = name[:-1].rsplit("[", 1)
+            if index.isdigit():
+                return base, int(index)
+        return name, None
+
+    folded: list[tuple[str, float | None, str]] = []
+    i = 0
+    while i < len(rows):
+        base, first = split(rows[i][0])
+        j = i + 1
+        if first is not None:
+            while j < len(rows) and split(rows[j][0]) == (base, first + j - i) and rows[j][1] == rows[i][1]:
+                j += 1
+        if j - i >= 3:
+            folded.append((f"{base}[{first}..{first + j - i - 1}]", rows[i][1], rows[i][2]))
+        else:
+            folded.extend(rows[i:j])
+        i = j
+    return folded
 
 
 _STATS_NUMBERS = ("max_abs_error", "rms_error", "time_of_max_s", "max_abs_reference")

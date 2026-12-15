@@ -3707,7 +3707,28 @@ spacemissionstudio sil scenario.json --spacecraft sat-1 --binary <folder>/build/
 ```
 
 With `--max-error`, the exit status is 5 when a residual is larger, or
-when the program never wrote a command. Use it as a check in CI.
+when the program never wrote a command. Use it as a check in CI. When
+the program wrote no command at all, the summary says "no output written
+by the flight software", not a residual of 0.
+
+When a run fails, `sil` still writes the `--report` and
+`--residuals-csv` files, for the steps run before the failure. The
+report then has `"completed": false`, and its first warning gives the
+reason. The error names a crash by its signal or exception, such as
+"segmentation fault (SIGSEGV, signal 11)" or "access violation
+(0xC0000005)". It gives the time and the step ("at t = 30 s, step 31").
+It lists the inputs of that step and the file with the program's whole
+output.
+
+**Debug the program.** `--debug` removes the handshake and step time
+limits and the deadline, so the program can stop at a breakpoint for as
+long as you need. It prints the process ID and a command to attach a
+debugger (`gdb -p <pid>` on Linux, `lldb -p <pid>` on macOS, Visual
+Studio or `windbg -p <pid>` on Windows). In a terminal, it waits for
+Enter before the run starts. `--wrapper "gdb --args"` (or `"lldb --"`,
+`"valgrind"`) starts the program through that command, in your terminal.
+Debug mode cannot use `--deadline-ms`, and its timing is not
+representative.
 
 **Options.**
 
