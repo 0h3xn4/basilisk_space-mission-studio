@@ -253,7 +253,7 @@ def test_no_thermal_heading_is_cut(window, qtbot, inspector):
     _inspector(window, qtbot, inspector)
     editor = window.scenario_editor
     window.shell.show_area("scenario")
-    window._show_tree_item(dict(editor.page_tree.paths())["Spacecraft > microsat-1 > 3D model"])
+    window._show_tree_item(dict(editor.page_tree.paths())["Spacecraft > microsat-1 > Thermal model"])
     group = editor._spacecraft_nodes[0].form.thermal_group
     _settle(qtbot, group)
     for index in range(group.tabs.count()):

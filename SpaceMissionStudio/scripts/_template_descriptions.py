@@ -329,7 +329,10 @@ responds more slowly).
 that works hard.
 
 Limitations:
-- The thermal sensor's power draw is constant (no on/off duty cycle yet).""",
+- The thermal sensor's power draw is constant (no on/off duty cycle yet).
+- These are two sensor and wheel temperatures, not a thermal analysis of the spacecraft: for a thermal \
+model with nodes, heaters, a radiator and hot and cold cases, open templates 33 and 34 \
+(Spacecraft > (name) > Thermal model).""",
 
     "21": """\
 Two copies of one 300 kg Sun-pointing spacecraft, each built from flat plates (facets): its box and a \
@@ -580,7 +583,7 @@ heater A runs all the time (sized at about 7.6 W).
 - In that case the avionics leave their -20 degC limit: the Timeline and the Problems panel show it.
 
 Try changing:
-- Heater A's power, or its setpoints (Spacecraft > 3D model > Thermal model > Heaters).
+- Heater A's power, or its setpoints (Spacecraft > microsat-1 > Thermal model > Heaters).
 - The safe-mode case's avionics power (Cases): at 20 W they stay in range.""",
     "34": """\
 Template 33's microsatellite with its two arrays as flexible wings on hinges. Each wing is a node \
