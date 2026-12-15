@@ -3222,9 +3222,9 @@ In the editor, you build the spacecraft from boxes, prisms (an
 octagonal bus), cylinders, cones, spheres and panels. Or you import an
 `.obj` from a CAD or modelling tool. Then you give each part its mass.
 
-Every edit in the editor can be undone: `Ctrl+Z` takes it back and
-`Ctrl+Y` (or `Ctrl+Shift+Z`) makes it again, also with the Undo and
-Redo buttons above the parts. **Delete** (or the `Delete` key in the
+You can undo every edit in the editor. `Ctrl+Z` takes it back, and
+`Ctrl+Y` (or `Ctrl+Shift+Z`) makes it again. The Undo and Redo buttons
+above the parts do the same. **Delete** (or the `Delete` key in the
 parts list) removes a part at once; `Ctrl+Z` brings it back. `Ctrl+D`
 duplicates the selected part and `Ctrl+N` opens the **Add** menu.
 
