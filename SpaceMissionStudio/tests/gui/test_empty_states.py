@@ -126,6 +126,39 @@ def test_the_empty_state_has_a_compact_form_and_further_actions(qtbot):
     assert full.text() == "No plot shown" and full.button.isHidden()
 
 
+@pytest.mark.parametrize("width", [240, 200])
+@pytest.mark.parametrize("panel", ["trace", "inspector", "power modes"])
+def test_a_compact_empty_state_shows_all_its_lines_in_a_narrow_panel(qtbot, panel, width):
+    """Audit 2026-12 VC-08: a compact empty state kept the height its
+    lines need at their preferred width, so in a narrow panel its last
+    wrapped line was cut off (the Trace panel at 277 px). At 240 px wide
+    and at 200 px the Trace, Inspector and power-mode empty states show
+    every line."""
+    from PySide6.QtWidgets import QApplication
+
+    from spacemissionstudio.gui.calculation_panel import CalculationPanel
+    from spacemissionstudio.gui.workspace_panels import InspectorWidget
+    from spacemissionstudio.gui.budgets_area import EditableTable
+    from layout_checks import cut_off_text
+
+    if panel == "trace":
+        widget = CalculationPanel()
+    elif panel == "inspector":
+        widget = InspectorWidget()
+    else:
+        widget = EditableTable("Power modes", "No power mode",
+                               "An item without a power mode is in the mass budget only.", None, ())
+    qtbot.addWidget(widget)
+    widget.resize(width, 600)
+    widget.show()
+    for _ in range(5):
+        QApplication.processEvents()
+    label = widget.empty_label.text_label if panel != "power modes" else widget.empty.text_label
+    assert label.isVisible()
+    assert label.height() >= label.heightForWidth(label.width()), panel
+    assert cut_off_text(widget) == []
+
+
 # -- UI-05: lists ---------------------------------------------------------------------------------------------------
 
 def test_the_ground_station_list_has_an_empty_state_and_selection_actions(qtbot):

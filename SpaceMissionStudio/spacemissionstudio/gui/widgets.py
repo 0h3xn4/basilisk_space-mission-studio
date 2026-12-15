@@ -1143,6 +1143,24 @@ class EmptyState(QWidget):
         layout.addStretch(1)  # compact: the lines stay at the top when a stack gives it more room
         if compact:
             self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+        self._hint_width = -1  # [px] the width the compact size hint was given for
+
+    def sizeHint(self) -> QSize:
+        """Compact: as tall as its wrapped lines at its current width, not at
+        its preferred width. Its vertical policy is Maximum, so a hint for a
+        wider panel cut off its last lines in a narrow one (audit 2026-12
+        VC-08: the Trace panel at 277 px)."""
+        hint = super().sizeHint()
+        layout = self.layout()
+        if self.compact and self.width() > 0 and layout is not None and layout.hasHeightForWidth():
+            hint.setHeight(max(hint.height(), layout.totalHeightForWidth(self.width())))
+        return hint
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if self.compact and event.size().width() != self._hint_width:
+            self._hint_width = event.size().width()
+            self.updateGeometry()  # a new width: new line breaks, a new height
 
     def set_text(self, title: str, text: str = "", action: str | None = None) -> None:
         """A new title and text; ``action`` names the button, None hides it."""
