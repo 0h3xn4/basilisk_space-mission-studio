@@ -517,13 +517,34 @@ def categorize(name: str, series: TimeSeries) -> SeriesDisplay | None:
         result = fn(name)
         if result is not None:
             return result
-    return _sensor_display(name, series)
+    return _sil_residual_display(name, series) or _sensor_display(name, series)
+
+
+_SIL_RESIDUAL = ".sil_residual."
+
+
+def _sil_residual_display(name: str, series: TimeSeries) -> SeriesDisplay | None:
+    """A SIL run's residuals of one port (``<spacecraft>.sil_residual.<port>``,
+    ``sil.report.SilReport.to_result_set``): titled by the field it
+    carries, each column by its readable name (``sil.names``, review
+    FSW-UX-11). The unit is the fields' own when the table knows it; else
+    the axis points to the comparison table, which has each signal's."""
+    if _SIL_RESIDUAL not in name:
+        return None
+    from .sil.names import port_name, port_unit, signal_names
+
+    port = name.split(_SIL_RESIDUAL, 1)[1]
+    readable = signal_names(f"{port}.{column}" for column in series.columns)
+    return SeriesDisplay(title=f"Residual of {port_name(port, series.columns)}",
+                         y_label="Residual (external - reference)",
+                         unit=series.units or port_unit(port, series.columns) or "see Signals",
+                         columns={column: readable[f"{port}.{column}"] for column in series.columns})
 
 
 # The Results plot catalog's groups (docs/ux-standard.md, "Results"), in
 # the order the catalog lists them.
 PLOT_GROUPS = ("Orbit", "Attitude", "Power", "Link", "Data", "Thermal", "Propellant", "Sensors", "Monte Carlo",
-               "Other")
+               "Flight software", "Other")
 
 _PROPELLANT_ENDINGS = (".delta_v", ".propellant_remaining", ".fuel_mass_remaining", ".thruster_on_time")
 _ATTITUDE_ENDINGS = (".attitude_sigma_BN", ".body_rate_omega_BN_B", ".sun_heading_body", ".sun_heading_body_estimated",
@@ -535,6 +556,8 @@ def plot_group(name: str, series: TimeSeries) -> str:
     Results plot catalog."""
     if ".monte_carlo." in name:
         return "Monte Carlo"
+    if _SIL_RESIDUAL in name:
+        return "Flight software"
     if name.endswith(_PROPELLANT_ENDINGS):
         return "Propellant"
     if parse_access_pair(name) is not None:

@@ -20,19 +20,31 @@
 and the user's consent to start it (security analysis S-15).
 
 The program is never taken from the scenario file: the user picks it here,
-sees its full path and SHA-256, and confirms. The runner checks the hash
-again just before it starts the program.
+sees its full path and SHA-256, and confirms. Run hashes it again
+(:meth:`SilRunDialog.refusal`): a program rebuilt since the tick is named
+in place, with its new SHA-256, and needs a new tick (review FSW-UX-01).
+The runner checks the hash once more just before it starts the program.
+
+The form looks for the export's built program when its build folder
+changes (a ``QFileSystemWatcher``) and when its page is shown
+(:meth:`SilRunDialog.refresh_program`, review FSW-UX-03).
 """
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from pathlib import Path
 
+from PySide6.QtCore import QFileSystemWatcher, QTimer
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
                                QLineEdit, QPushButton, QVBoxLayout, QWidget)
 
 from .theme import SPACE, set_role
 from .widgets import ComboBox, PreciseDoubleSpinBox
+
+_WATCH_DEBOUNCE_MS = 250  # a build writes many files: look once it pauses
+_MANUAL_SECTION = 'User Manual, "Running the flight software in the loop"'
+_TICK_REASON = "Tick \"I trust this program\" under the program to run it."
 
 _TRANSPORTS = (("Automatic (Unix socket, TCP on Windows)", "auto"), ("Unix-domain socket", "unix"),
                ("TCP on 127.0.0.1", "tcp"))
@@ -49,12 +61,35 @@ def default_program(export_folder: Path | None) -> Path | None:
     return None
 
 
+def _sentence_end(text: str) -> str:
+    return text if text.endswith(".") else text + "."
+
+
+def _file_time(path: Path) -> str:
+    """The file's modification time, ISO 8601 UTC to the second."""
+    try:
+        stamp = path.stat().st_mtime
+    except OSError:
+        return "an unknown time"
+    return datetime.fromtimestamp(stamp, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 class SilRunDialog(QDialog):
     def __init__(self, spacecraft_name: str, export_folder: Path | None = None, parent: QWidget | None = None):
         super().__init__(parent)
         self.setWindowTitle(f"Run {spacecraft_name}'s flight software in the loop")
+        self._spacecraft_name = spacecraft_name
         self._export_folder = export_folder
         self._sha256: str | None = None
+        self._hashed_time = ""  # the program's file time when it was hashed
+        self._rebuilt = False  # the problem line names a rebuild (cleared by the tick)
+        self._watcher = QFileSystemWatcher(self)
+        self._watch_timer = QTimer(self)
+        self._watch_timer.setSingleShot(True)
+        self._watch_timer.setInterval(_WATCH_DEBOUNCE_MS)
+        self._watch_timer.timeout.connect(self._on_watched)
+        self._watcher.directoryChanged.connect(lambda _path: self._watch_timer.start())
+        self._watcher.fileChanged.connect(lambda _path: self._watch_timer.start())
         layout = QVBoxLayout(self)
         intro = QLabel("The program flies the spacecraft step by step. Its commands are compared with the "
                        "simulation's own flight software.")
@@ -101,7 +136,7 @@ class SilRunDialog(QDialog):
         layout.addLayout(form)
 
         self.consent_check = QCheckBox("I trust this program: it runs on this computer with my user's rights.")
-        self.consent_check.toggled.connect(self._update_ok)
+        self.consent_check.toggled.connect(self._on_consent)
         layout.addWidget(self.consent_check)
         self.problem_label = QLabel("")
         self.problem_label.setWordWrap(True)
@@ -130,6 +165,8 @@ class SilRunDialog(QDialog):
         from ..sil.runner import check_binary, file_sha256
 
         self._sha256 = None
+        self._rebuilt = False
+        set_role(self.problem_label, tone="critical")
         self.consent_check.setChecked(False)  # a new program needs a new consent
         text = self.path_edit.text().strip()
         if not text:  # nothing typed or chosen yet: Run SIL stays off, and nothing is wrong (UI audit UI-46)
@@ -139,6 +176,7 @@ class SilRunDialog(QDialog):
             try:
                 path = check_binary(text)
                 self._sha256 = file_sha256(path)
+                self._hashed_time = _file_time(path)
             except (SilError, OSError) as exc:
                 self.hash_label.setText("")
                 self.problem_label.setText(str(exc))
@@ -148,7 +186,124 @@ class SilRunDialog(QDialog):
                 self.problem_label.setText("")
         self._form.setRowVisible(self.hash_label, bool(self.hash_label.text()))  # no empty SHA-256 row
         self.problem_label.setVisible(bool(self.problem_label.text()))
+        self._watch()
         self._update_ok()
+
+    def _on_consent(self, checked: bool) -> None:
+        if checked and self._rebuilt:  # the rebuild is confirmed: its note has done its job
+            self._rebuilt = False
+            self.problem_label.setText("")
+            self.problem_label.setVisible(False)
+        self._update_ok()
+
+    # -- a rebuilt or newly built program (review FSW-UX-01, -03) ---------------------------------
+    def _watch(self) -> None:
+        """Watch the export folder, its build folder and the program, as
+        they are now (a build creates and replaces them)."""
+        wanted = []
+        if self._export_folder is not None:
+            wanted += [self._export_folder, self._export_folder / "build"]
+        text = self.path_edit.text().strip()
+        if text:
+            program = Path(text).expanduser()
+            wanted += [program.parent, program]
+        paths = sorted({str(p) for p in wanted if p.exists()})
+        old = self._watcher.files() + self._watcher.directories()
+        if old:
+            self._watcher.removePaths(old)
+        if paths:
+            self._watcher.addPaths(paths)
+
+    def _on_watched(self) -> None:
+        self._watch()
+        if self.isVisible():  # a hidden page looks again when it is shown
+            self.refresh_program()
+
+    def set_export_folder(self, export_folder: Path | None) -> None:
+        """The spacecraft's export folder changed (exported elsewhere): its
+        build is the program when none is chosen, or the old one was the
+        old export's build."""
+        if export_folder == self._export_folder:
+            return
+        old_default = default_program(self._export_folder)
+        self._export_folder = export_folder
+        text = self.path_edit.text().strip()
+        if not text or (old_default is not None and Path(text) == old_default):
+            program = default_program(export_folder)
+            self.path_edit.setText(str(program) if program is not None else "")
+        self._watch()
+
+    def refresh_program(self) -> None:
+        """Look again: the export's build when no program is chosen yet; a
+        rebuild of the chosen one (:meth:`recheck`)."""
+        if not self.path_edit.text().strip():
+            program = default_program(self._export_folder)
+            if program is not None:
+                self.path_edit.setText(str(program))
+            return
+        self.recheck()
+
+    def recheck(self) -> str:
+        """Hash the program again. "" when it is the one hashed before;
+        otherwise the form says what changed, clears the tick, and the
+        same text is returned. A rebuild shows its new SHA-256 and needs a
+        new tick; it never sends the user to start again."""
+        from ..sil.contract import SilError
+        from ..sil.runner import check_binary, file_sha256
+
+        text = self.path_edit.text().strip()
+        if not text:
+            return ""
+        try:
+            path = check_binary(text)
+            sha256 = file_sha256(path)
+        except (SilError, OSError):
+            had = self._sha256 is not None
+            self._on_path_changed()  # names the problem; Run SIL off
+            return self.problem_label.text() if had else ""
+        if self._sha256 is None:
+            self._on_path_changed()  # it can be run now (built, or made executable)
+            return ""
+        if sha256 == self._sha256:
+            return ""
+        before, self._hashed_time = self._hashed_time, _file_time(path)
+        self._sha256 = sha256
+        self.hash_label.setText(sha256)
+        self.hash_label.setToolTip(str(path))
+        self._form.setRowVisible(self.hash_label, True)
+        self.consent_check.setChecked(False)  # a new build needs a new consent
+        note = (f"Rebuilt: the program changed at {self._hashed_time} (you ticked the build of {before}). "
+                "Check its new SHA-256 and tick that you trust this build to run it.")
+        self._rebuilt = True
+        set_role(self.problem_label, tone="caution")
+        self.problem_label.setText(note)
+        self.problem_label.setVisible(True)
+        self._update_ok()
+        return note
+
+    def refusal(self) -> str:
+        """Why Run cannot start this program now, one reason per case
+        with what to do (review FSW-UX-04), or "". Hashes the program
+        again first (:meth:`recheck`), and puts the focus where the user
+        acts."""
+        if not self.path_edit.text().strip():
+            self.path_edit.setFocus()
+            if self._export_folder is None:
+                return (f"No program chosen: export {self._spacecraft_name}'s flight software on Exports › Flight "
+                        "Software and build it, or choose a program with Browse... beside Program.")
+            return (f"Not built yet: build the export in {self._export_folder / 'build'} ({_MANUAL_SECTION}), or "
+                    "choose a program with Browse... beside Program. The page finds the build by itself.")
+        changed = self.recheck()
+        if changed and self._rebuilt:
+            self.consent_check.setFocus()
+            return changed
+        if self._sha256 is None:
+            self.path_edit.setFocus()
+            return _sentence_end(f"The program cannot be run: {self.problem_label.text()}")
+        if not self.consent_check.isChecked():
+            self.consent_check.setFocus()
+            return _TICK_REASON
+        return ""
 
     def _update_ok(self) -> None:
         self.run_button.setEnabled(self._sha256 is not None and self.consent_check.isChecked())
