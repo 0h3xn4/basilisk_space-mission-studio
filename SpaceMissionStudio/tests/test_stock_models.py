@@ -117,7 +117,9 @@ def test_the_template_models_come_from_the_generator(tmp_path, monkeypatch, caps
     writes each template's spacecraft with exactly the model, mass
     properties and facets in the shipped file, so a regenerated template
     keeps them. (The generator writes template 03's orbit with other last
-    digits, so only the spacecraft's model fields are compared.)"""
+    digits, so only the spacecraft's model fields are compared; and the
+    platform's maths library can change the last digit of a facet, as it
+    did for template 28's octagon on Windows, so numbers agree to 1e-12.)"""
     import json
 
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -131,7 +133,21 @@ def test_the_template_models_come_from_the_generator(tmp_path, monkeypatch, caps
         shipped = json.loads(path.read_text(encoding="utf-8"))["spacecraft"]
         generated = json.loads((tmp_path / path.name).read_text(encoding="utf-8"))["spacecraft"]
         for one, other in zip(shipped, generated):
-            assert {k: one.get(k) for k in fields} == {k: other.get(k) for k in fields}, f"{path.name}: {one['name']}"
+            assert _close({k: one.get(k) for k in fields}, {k: other.get(k) for k in fields}), \
+                f"{path.name}: {one['name']}"
+
+
+def _close(one, other) -> bool:
+    """``one == other``, with each number to a relative 1e-12 (absolute
+    1e-12 near zero)."""
+    if isinstance(one, dict) and isinstance(other, dict):
+        return one.keys() == other.keys() and all(_close(one[k], other[k]) for k in one)
+    if isinstance(one, list) and isinstance(other, list):
+        return len(one) == len(other) and all(_close(a, b) for a, b in zip(one, other))
+    if isinstance(one, float) or isinstance(other, float):
+        return isinstance(one, (int, float)) and isinstance(other, (int, float)) and \
+            one == pytest.approx(other, rel=1e-12, abs=1e-12)
+    return one == other
 
 
 def test_default_model_is_a_spacecraft_not_a_box():
