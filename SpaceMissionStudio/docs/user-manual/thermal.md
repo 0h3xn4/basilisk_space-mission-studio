@@ -21,8 +21,12 @@ the attitude and the eclipses. It does not change the run.
 ([3D model](3d-model.md)), with a mass on each part. If possible, give
 each part its material.
 
-1. Open the spacecraft's **3D model** page in the scenario tree
-   (**Scenario › Spacecraft ›** the name **› 3D model**).
+1. Open the spacecraft's **Thermal model** page in the scenario tree
+   (**Scenario › Spacecraft ›** the name **› Thermal model**). In the
+   command palette (`Ctrl+K`), type `thermal` and choose
+   **Thermal › Edit Thermal Model of** the name.
+   In **Orbit only** mode, the page says that thermal needs the
+   attitude. Click **Switch to Full attitude** (Undo goes back).
 2. Tick the group **Thermal model**.
 3. Click **Generate from the 3D model**.
    You should see the tables filled in:
@@ -121,7 +125,8 @@ The **Thermal** page shows the beta range of the run.
 1. Run the scenario.
    A spacecraft with a thermal model records what the analysis needs.
 2. Click **Run** on the navigation rail, then the tab **Thermal** (or
-   **Run › Thermal**).
+   **Run › Thermal**). **Results › Thermal** shows the same page: it
+   moves to the area you open, with its results and settings.
 3. Choose the **Spacecraft** and click **Solve**.
    Each case takes seconds. To size the heaters takes longer: clear
    **Size the heaters** to skip it.

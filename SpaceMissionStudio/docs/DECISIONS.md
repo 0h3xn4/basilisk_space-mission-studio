@@ -12574,3 +12574,56 @@ changes. Decision IDs are ME-Sn.
   `ModelEditorDialog.select_part(name)`, and a view with a
   `part_picked(str)` signal is connected to it at start.** **Why:** S4
   then needs no change in the dialog.
+
+## 3D model view: picking, standard views and display options (model editor review slice S4: ME-05, ME-08, ME-14 axis labels, 2026-12-15)
+
+The December 2026 model editor review found that the 3D view was a
+preview only: a click selected nothing (ME-05), there were no standard
+views, no fit, no projection switch and no wireframe, and a hidden part
+that was selected showed nowhere (ME-08). The axis labels of a model
+with no parts were cut ("_B", "y_", ME-14). Burki chose all of wave 1
+(S1 to S4) on 2026-12-15. Only `gui/model_view_widget.py` changes; the
+model editor selects a picked part through the hook that S1+S2 added
+(`ModelEditorDialog.select_part`, connected to a view's `part_picked`).
+Decision IDs are S4-n.
+
+- **S4-1. The page reports a click and a turned camera through its
+  title (JSON after a prefix, a `|` and a counter), as the Results
+  plots do; no QWebChannel.** **Why:** the app has one way for a page to
+  talk to Qt (`gui.plot_page`); a channel would add a second for two
+  messages. Each part's mesh carries `meta = {"part": name}`, so a
+  click on a cone, an axis or a normal picks nothing.
+- **S4-2. Standard views are named by the body axis they look from
+  (+X, −X, +Y, −Y, +Z, −Z) and Iso (+x, +y, +z, Plotly's starting
+  direction); +Z and −Z keep +y up, the others +z. Keys 1 to 7 and F
+  (Fit) work while the view has the focus.** **Why:** a spacecraft has
+  no agreed front or top, an axis name is exact. A window-wide F or
+  digit would take the keys from the forms.
+- **S4-3. Fit keeps the direction the model is seen from and puts the
+  camera at Plotly's starting distance, centred on the model.** The
+  widget keeps the camera the user turned to (from `plotly_relayout`)
+  and puts it in each figure; a new view, Fit or a projection change
+  gives a new `uirevision`, so Plotly shows the camera asked for. **Why:**
+  editing a part must still keep the camera, as before.
+- **S4-4. Orthographic, Wireframe and Facet normals are in a Display
+  menu, not three more buttons.** **Why:** the bar fits the view at the
+  editor's smallest size (1280 x 720 screen, UI-28 test).
+- **S4-5. The wireframe draws feature edges (where the surface ends or
+  bends by more than 1°, vertices at the same place merged) over faces
+  at 12 % opacity.** **Why:** triangle diagonals of flat faces are
+  noise; the faint faces still take a click.
+- **S4-6. Facet normals are arrows from each outer face's centroid
+  (`DerivedModel.faces`, excluded faces left out), a quarter of the
+  model's size long, in the secondary text colour, hover: face, area,
+  normal.** **Why:** they show the plates drag and SRP act on, so a part
+  turned the wrong way (ME-06) is seen; colour is kept for state.
+- **S4-7. A hidden part that is selected is drawn as its dashed bounding
+  box.** **Why:** simple and cheap for any mesh size; the part stays
+  hidden.
+- **S4-8. Axis labels: the scene reaches 1.3 times each axis tip and
+  0.2 times below zero (an invisible trace).** Plotly cuts 3D text at
+  the scene's box; with no part, each label sat on its edges.
+- Left for later slices: part labels, section and clipping planes, a
+  grid, a larger default share of the editor for the view and folding
+  the bottom tabs (`model_editor_dialog.py`), move and rotate handles
+  (S5).
