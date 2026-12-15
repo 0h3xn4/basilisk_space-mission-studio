@@ -92,6 +92,7 @@ def test_a_run_is_placed_from_its_own_series():
     attitude its nearest MRP; no 3D model: a 1 m cube, said so in no note;
     the station on the Earth's surface; the scene holds every path."""
     scenario, result, name = _run(with_attitude=True)
+    scenario.spacecraft[0].model = None  # template 01's stock 3D model taken off
     scene = scene3d.build_scene(scenario, result, max_frames=100)
     assert scene.body == "earth" and scene.body_radius_km == pytest.approx(EARTH_EQUATORIAL_RADIUS_M / 1000.0)
     assert len(scene.times_s) == 100 and scene.times_s[-1] == pytest.approx(_PERIOD_S)
@@ -212,7 +213,7 @@ def test_the_scene_carries_what_the_page_draws():
     assert craft.ground_track_deg.shape == (len(craft.path_km), 2)
     # J2000's equator, not the Earth's: precession tilts it by about 0.17 deg by 2030 (audit 2026-12 SIM-12)
     np.testing.assert_allclose(craft.ground_track_deg[:, 0], 0.0, atol=0.2)
-    assert craft.face_rgb.shape == (12, 3) and craft.equipment == []
+    assert craft.face_rgb.shape == (len(craft.triangles), 3) and craft.equipment == []  # template 01's stock model
     assert scene.moon_position_km.shape == (200, 3)
     assert 356000.0 < np.linalg.norm(scene.moon_position_km[0]) < 407000.0  # [km] perigee to apogee
     assert scene.station_min_elevation_deg == [10.0] and scene.station_visible.shape == (1, 1, 200)
