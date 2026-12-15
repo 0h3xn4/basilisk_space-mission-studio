@@ -202,6 +202,74 @@ def _load_power(spacecraft, source: str) -> float:
     return float(next(i.power_w for i in spacecraft.data_handling.instruments if i.name == name))
 
 
+def facet_optics(entry, facet, parts: dict, model, materials) -> tuple[float | None, float | None, str]:
+    """``(absorptance, emissivity, source)`` of ``facet``
+    (``thermal.geometry.ThermalFacet``) with face entry ``entry`` (its
+    most specific one, or None), as the network uses them: the entry's
+    values, else its coating's, else the 3D model's material of the
+    face; then an MLI blanket. A value not found is None (the facet is
+    "missing"). ``parts``: name -> model part (flexible arrays
+    included)."""
+    alpha = entry.absorptance if entry is not None else None
+    eps = entry.emissivity if entry is not None else None
+    source = "face entry"
+    if (alpha is None or eps is None) and entry is not None and entry.coating:
+        a, e = _material_optics(entry.coating, materials)
+        alpha, eps = (a if alpha is None else alpha), (e if eps is None else eps)
+        source = f"coating {entry.coating}"
+    if alpha is None or eps is None:
+        material = _model_material(model, parts[facet.part], facet.group) if facet.part in parts else ""
+        if material:
+            a, e = _material_optics(material, materials)
+            alpha, eps = (a if alpha is None else alpha), (e if eps is None else eps)
+            source = f"model material {material}"
+    if alpha is None or eps is None:
+        return alpha, eps, source
+    if entry is not None and entry.mli_effective_emittance is not None:
+        scale = entry.mli_effective_emittance / (eps + entry.mli_effective_emittance)
+        alpha, eps = alpha * scale, eps * scale
+        source += f", MLI e* {entry.mli_effective_emittance:g}"
+    return alpha, eps, source
+
+
+def node_capacitance(node, parts: dict, materials, spacecraft_name: str) -> tuple[float, str, tuple | None]:
+    """``(C [J/K], how, table)`` of ``node`` as the network uses it: the
+    given capacitance, else mass x specific heat (the node's, its
+    material's, its parts' materials' by mass, or the default), or mass x
+    a specific-heat table (``table`` = (mass [kg], rows [[K, J/(kg*K)]]),
+    C at 20 degC; None otherwise). ``parts``: name -> model part. Raises
+    :class:`ThermalModelError` for a node without mass."""
+    if node.specific_heat_table is not None:
+        mass = node.mass_kg if node.mass_kg is not None else sum(parts[p].mass_kg for p in node.parts
+                                                                  if p in parts)
+        if mass <= 0.0:
+            raise ThermalModelError(f"{spacecraft_name}: node {node.name!r} has a specific_heat_table and no mass")
+        rows = np.array(node.specific_heat_table, dtype=float)
+        rows[:, 0] += ZERO_C_K
+        return (float(mass * np.interp(ZERO_C_K + 20.0, rows[:, 0], rows[:, 1])),
+                f"{mass:.4g} kg x a specific-heat table ({len(rows)} rows; at 20 degC shown)", (float(mass), rows))
+    if node.capacitance_j_k is not None:
+        return float(node.capacitance_j_k), "given", None
+    node_parts = [parts[p] for p in node.parts if p in parts]
+    mass = node.mass_kg if node.mass_kg is not None else sum(p.mass_kg for p in node_parts)
+    if node.specific_heat_j_kg_k is not None:
+        cp, where = float(node.specific_heat_j_kg_k), "given"
+    else:
+        found = library.specific_heat(node.material, materials) if node.material else None
+        if found is None:
+            weighted = [(p.mass_kg, library.specific_heat(p.material, materials)) for p in node_parts
+                        if p.material]
+            weighted = [(m, v) for m, v in weighted if v is not None and m > 0]
+            if weighted:
+                total = sum(m for m, _v in weighted)
+                found = library.Sourced(sum(m * v.value for m, v in weighted) / total, "the parts' materials")
+        found = found or library.default_specific_heat()
+        cp, where = found.value, found.source
+    if mass <= 0.0:
+        raise ThermalModelError(f"{spacecraft_name}: node {node.name!r} has no mass and no capacitance_j_k")
+    return mass * cp, f"{mass:.4g} kg x {cp:.4g} J/(kg*K) ({where})", None
+
+
 def build(spacecraft, thermal, geometry) -> Network:
     """The :class:`Network` of ``spacecraft`` with thermal section
     ``thermal`` (a case's, overrides applied) on ``geometry``
@@ -221,26 +289,10 @@ def build(spacecraft, thermal, geometry) -> Network:
         if node is None:
             unassigned.append(facet.key)
             continue
-        alpha = entry.absorptance if entry is not None else None
-        eps = entry.emissivity if entry is not None else None
-        source = "face entry"
-        if (alpha is None or eps is None) and entry is not None and entry.coating:
-            a, e = _material_optics(entry.coating, materials)
-            alpha, eps = (a if alpha is None else alpha), (e if eps is None else eps)
-            source = f"coating {entry.coating}"
-        if alpha is None or eps is None:
-            material = _model_material(model, parts[facet.part], facet.group) if facet.part in parts else ""
-            if material:
-                a, e = _material_optics(material, materials)
-                alpha, eps = (a if alpha is None else alpha), (e if eps is None else eps)
-                source = f"model material {material}"
+        alpha, eps, source = facet_optics(entry, facet, parts, model, materials)
         if alpha is None or eps is None:
             missing.append(facet.key)
             continue
-        if entry is not None and entry.mli_effective_emittance is not None:
-            scale = entry.mli_effective_emittance / (eps + entry.mli_effective_emittance)
-            alpha, eps = alpha * scale, eps * scale
-            source += f", MLI e* {entry.mli_effective_emittance:g}"
         area = facet.area_m2 - geometry.covered_m2(index)
         if area <= 1.0e-12:
             continue
@@ -252,42 +304,12 @@ def build(spacecraft, thermal, geometry) -> Network:
                                 "a coating or values in the thermal model's faces, or a material in the 3D model")
 
     capacitance, how, cp_tables = [], [], {}
-    default_cp = library.default_specific_heat()
     for node in thermal.nodes:
-        if node.specific_heat_table is not None:
-            mass = node.mass_kg if node.mass_kg is not None else sum(parts[p].mass_kg for p in node.parts
-                                                                      if p in parts)
-            if mass <= 0.0:
-                raise ThermalModelError(f"{spacecraft.name}: node {node.name!r} has a specific_heat_table and no mass")
-            rows = np.array(node.specific_heat_table, dtype=float)
-            rows[:, 0] += ZERO_C_K
-            cp_tables[len(capacitance)] = (float(mass), rows)
-            capacitance.append(float(mass * np.interp(ZERO_C_K + 20.0, rows[:, 0], rows[:, 1])))
-            how.append(f"{mass:.4g} kg x a specific-heat table ({len(rows)} rows; at 20 degC shown)")
-            continue
-        if node.capacitance_j_k is not None:
-            capacitance.append(float(node.capacitance_j_k))
-            how.append("given")
-            continue
-        node_parts = [parts[p] for p in node.parts if p in parts]
-        mass = node.mass_kg if node.mass_kg is not None else sum(p.mass_kg for p in node_parts)
-        if node.specific_heat_j_kg_k is not None:
-            cp, where = float(node.specific_heat_j_kg_k), "given"
-        else:
-            found = library.specific_heat(node.material, materials) if node.material else None
-            if found is None:
-                weighted = [(p.mass_kg, library.specific_heat(p.material, materials)) for p in node_parts
-                            if p.material]
-                weighted = [(m, v) for m, v in weighted if v is not None and m > 0]
-                if weighted:
-                    total = sum(m for m, _v in weighted)
-                    found = library.Sourced(sum(m * v.value for m, v in weighted) / total, "the parts' materials")
-            found = found or default_cp
-            cp, where = found.value, found.source
-        if mass <= 0.0:
-            raise ThermalModelError(f"{spacecraft.name}: node {node.name!r} has no mass and no capacitance_j_k")
-        capacitance.append(mass * cp)
-        how.append(f"{mass:.4g} kg x {cp:.4g} J/(kg*K) ({where})")
+        value, where, table = node_capacitance(node, parts, materials, spacecraft.name)
+        if table is not None:
+            cp_tables[len(capacitance)] = table
+        capacitance.append(value)
+        how.append(where)
 
     links, tables = [], {}
     for item in thermal.conductors:

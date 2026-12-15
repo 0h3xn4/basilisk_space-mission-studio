@@ -55,25 +55,29 @@ each part its material.
    - mark the radiator faces in the column **Radiator**.
 
    A thin panel has a face on each side, each with its own optics.
-6. Where a property changes with temperature, give a table on the JSON
-   page:
-   - a node's `specific_heat_table` (`[[degC, J/(kg K)], ...]`);
-   - a `material` conductor's `conductivity_table`
-     (`[[degC, W/(m K)], ...]`).
+6. Where a property changes with temperature, give a table:
+   - a node's specific heat: double-click its **cp(T)** cell;
+   - a `material` conductor's conductivity: select the conductor and
+     click **Add a k(T) table...** (or **Edit k(T)...**) under the
+     table.
 
-   The app interpolates linearly between the rows, and holds the end
-   values beyond the ends.
+   The table editor opens under the table, with a row for each
+   temperature and a plot of the table. Each valid table goes into the
+   model at once; the editor says what is wrong until the table is valid
+   (at least two rows, temperatures increasing, values above zero).
+   **Done** closes it. The app interpolates linearly between the rows,
+   and holds the end values beyond the ends. On the JSON page the tables
+   are `specific_heat_table` (`[[degC, J/(kg K)], ...]`) and
+   `conductivity_table` (`[[degC, W/(m K)], ...]`).
 7. On the tab **Couplings**, under **Conductors**, replace the contacts
-   that are not bolted joints:
+   that are not bolted joints. Choose the **Kind** in the table. Then
+   select the row: the form under it shows the inputs of that kind.
 
    | Kind | What it takes |
    |---|---|
    | `value` | A conductance in W/K (standoffs, isolating washers) |
-   | `material` | A length and a section: the app computes `k A / L` |
+   | `material` | A material or a conductivity, a length and a section: the app computes `k A / L` |
    | `contact` | An area and a coefficient |
-
-   To see the value of a conductor and how the app computed it, select
-   the row and click **Conductance**.
 8. Add what the model cannot know:
 
    | Tab | Table | What to give |
@@ -82,9 +86,21 @@ each part its material.
    | **Heat loads** | **Heaters** | The node, the power, and the on and off temperatures of the thermostat |
    | **Couplings** | **Heat pipes** | The two nodes, the conductance in W/K and the operating range |
    | **Couplings** | **Radiative links** | An effective area between two nodes, when two inner surfaces see each other |
-   | **Nodes** | Each node | Its **Operating [°C]** and **Survival [°C]** ranges (`lowest, highest`) |
+   | **Nodes** | Each node | Its **Operating [°C]** and **Survival [°C]** ranges: double-click the cell and give the lowest and the highest temperature; clear the box for no range |
 
-9. Read the **Problems** panel.
+9. Check the values the solver will use, before you solve. They are in
+   the read-only columns of the tables, in grey:
+
+   | Tab | Column | What it is |
+   |---|---|---|
+   | **Nodes** | **C used [J/K]** | The heat capacity: given, or mass × specific heat (of the node, its material, its parts' materials, or aluminium 6061-T6). A cp(T) node shows it at 20 °C |
+   | **Faces** | **α used**, **ε used** | The optics on the faces of the entry, MLI included: typed, from the coating, or from the material of the 3D model. A range where the faces differ |
+   | **Couplings** | **G used [W/K]** | The conductance of the conductor. A k(T) conductor shows it at the first temperature of the table; the solve reads the table at the mean temperature of the two nodes |
+
+   Hold the pointer over a value to see where it comes from. A cell with
+   "—" has no value; hold the pointer over it to see why (a part not in
+   the 3D model, an input missing, a cell that does not read yet).
+10. Read the **Problems** panel.
    It lists the faces in no node or without optics. It lists the nodes
    without capacity or without a path to space. It also lists the faces
    that another part can shade ([Shading](#shading)).
@@ -102,9 +118,17 @@ and planetary infrared of the NASA guideline (NASA/TM-2001-211221) for
 the inclination band of the orbit. Hot and cold use its combined pairs at
 90-minute averaging, corrected for the beta angle of the run.
 
-On the tab **Cases**, a case has a name, a preset and overrides. An
-override is any value of the thermal model, by its path, as JSON. The
-safe-mode case of template 33 is:
+On the tab **Cases**, a case has a name, a preset and overrides. Select
+a case: its overrides show under the table, one row each. Pick the
+**Parameter** by its name (as the Studies tab names it), and give the
+**Value in this case**; **Model's value** shows what the model has. Use
+**Other parameter, by its path** for a parameter that is not in the
+list. The editor reads the value by the parameter's type (a number, yes
+or no, text) and says which row is wrong; the case keeps its last valid
+overrides until then.
+
+An override is any value of the thermal model, by its path. On the JSON
+page the safe-mode case of template 33 is:
 
 ```json
 {"name": "cold safe mode", "preset": "cold",

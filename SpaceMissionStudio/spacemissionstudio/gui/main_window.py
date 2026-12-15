@@ -269,6 +269,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.thermal_widget.monte_carlo_saved.connect(self._show_thermal_monte_carlo)
         self.thermal_widget.problems_changed.connect(self._on_plan_problems_changed)
         self.thermal_widget.problems_requested.connect(self.show_problems)
+        self.thermal_widget.thermal_model_requested.connect(self.open_thermal_model)  # its empty state (TH-08)
         self.plan_scroll = QScrollArea()
         self.plan_scroll.setWidgetResizable(True)
         self.plan_scroll.setWidget(self.plan_widget)
@@ -342,7 +343,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.pipeline_view.model_page_requested.connect(self.open_model_page)  # its module inspector (TR-R2-16)
         # The run views' empty states lead to what fills them (FA-6): Run, the Mission Sequence, a template.
         for view in (self.results_widget, self.mission_view_widget, self.mission_view_widget.ground_map,
-                     self.event_timeline_widget, self.compare_widget, self.mission_dashboard_widget):
+                     self.event_timeline_widget, self.compare_widget, self.mission_dashboard_widget,
+                     self.thermal_widget):
             view.run_requested.connect(self.on_run)
         self.mission_output_widget.sequence_requested.connect(self._show_mission_sequence)
         self.mission_dashboard_widget.template_requested.connect(self._open_template_named)
@@ -1950,9 +1952,15 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.set_run_mode("sil")
         self.show_view(self.run_page)
 
-    def open_thermal_model(self, name: str) -> None:
+    def open_thermal_model(self, name: str = "") -> None:
         """Spacecraft ``name``'s thermal model: Scenario › Spacecraft ›
-        (name) › Thermal model."""
+        (name) › Thermal model. Without such a spacecraft (Run › Thermal's
+        empty state before a run, TH-08): the first one that has a thermal
+        model, else the first one."""
+        configs = self.scenario_editor.spacecraft_list.to_list()
+        names = [config.name for config in configs]
+        if name not in names:
+            name = next((config.name for config in configs if config.thermal is not None), names[0] if names else "")
         self.shell.show_area("scenario")
         self.scenario_editor.show_thermal_model(name)
 
@@ -2078,6 +2086,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self._refresh_top_bar()
         self.lifetime_widget.set_scenario(scenario)
         self.plan_widget.set_scenario(scenario)
+        self.thermal_widget.set_scenario(scenario)  # Solve solves the editor's thermal model (thermal review TH-01)
         self.budget_widget.set_scenario(scenario)
         # The Budgets area edits the section of a scenario that does not validate too.
         self.budgets_views.set_scenario(scenario, scenario if scenario is not None

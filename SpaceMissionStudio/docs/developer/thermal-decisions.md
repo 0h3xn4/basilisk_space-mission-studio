@@ -342,7 +342,9 @@ number, names, range, JSON).
 Floats are written as their shortest exact text, so an
 unchanged table gives back the section exactly. Generate from the 3D
 model replaces the nodes, faces and conductors and keeps the rest; the
-Conductance button computes the selected conductor. **Run › Thermal**
+Conductance button computes the selected conductor (replaced on
+2026-12-15 by the G used column and a form per conductor kind:
+`docs/DECISIONS.md` TE-1 to TE-9). **Run › Thermal**
 is a tab of the Run area, beside End of Life, Budget and Design Checks.
 (Budget later moved to the Budgets area as **Budgets › Propellant**.) A
 background thread solves it on demand, as for End of Life.

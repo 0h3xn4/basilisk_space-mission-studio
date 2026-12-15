@@ -28,10 +28,16 @@ The runner checks the hash once more just before it starts the program.
 The form looks for the export's built program when its build folder
 changes (a ``QFileSystemWatcher``) and when its page is shown
 (:meth:`SilRunDialog.refresh_program`, review FSW-UX-03).
+
+**Debug mode** (review FSW-UX-16, slice SW-07) lifts the time limits, and
+can start the program through a debugger or checker ("Start through").
 """
 
 from __future__ import annotations
 
+import shlex
+import shutil
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -133,6 +139,20 @@ class SilRunDialog(QDialog):
         self.timeout_spin.setSuffix(" s")
         self.timeout_spin.setToolTip("With no answer at all for this long, the run stops with an error.")
         form.addRow("Step timeout", self.timeout_spin)
+        # Debug mode (review FSW-UX-16, slice SW-07): no time limits, so the program can sit at a breakpoint;
+        # the progress strip gives its process ID and the command to attach a debugger.
+        self.debug_check = QCheckBox("No time limits, to stop the program at a breakpoint")
+        self.debug_check.setToolTip("The run shows the program's process ID and how to attach a debugger. The "
+                                    "step deadline and the step timeout do not apply, and the timing is not "
+                                    "representative.")
+        self.debug_check.toggled.connect(self._on_debug)
+        form.addRow("Debug mode", self.debug_check)
+        self.wrapper_edit = QLineEdit()
+        self.wrapper_edit.setPlaceholderText("Optional, such as: xterm -e gdb --args")
+        self.wrapper_edit.setToolTip("A command to start the program through: a debugger in a terminal window, "
+                                     "or a checker such as valgrind. Empty: the program starts as it is, and you "
+                                     "attach a debugger to its process ID.")
+        form.addRow("Start through", self.wrapper_edit)
         layout.addLayout(form)
 
         self.consent_check = QCheckBox("I trust this program: it runs on this computer with my user's rights.")
@@ -153,6 +173,22 @@ class SilRunDialog(QDialog):
         if program is not None:
             self.path_edit.setText(str(program))
         self._on_path_changed()
+        self._on_debug(False)
+
+    def _on_debug(self, checked: bool) -> None:
+        """Debug mode: the time limits do not apply (greyed); the wrapper
+        field shows."""
+        self.deadline_spin.setEnabled(not checked)
+        self.timeout_spin.setEnabled(not checked)
+        self._form.setRowVisible(self.wrapper_edit, checked)
+
+    def wrapper(self) -> list[str]:
+        """The "Start through" command as arguments; [] without debug mode
+        or when empty. ValueError when it cannot be split (an open quote)."""
+        text = self.wrapper_edit.text().strip()
+        if not self.debug_check.isChecked() or not text:
+            return []
+        return shlex.split(text, posix=sys.platform != "win32")
 
     def _on_browse(self) -> None:
         start = self.path_edit.text().strip() or str(self._export_folder or Path.home())
@@ -303,6 +339,14 @@ class SilRunDialog(QDialog):
         if not self.consent_check.isChecked():
             self.consent_check.setFocus()
             return _TICK_REASON
+        try:
+            wrapper = self.wrapper()
+        except ValueError as exc:
+            self.wrapper_edit.setFocus()
+            return f"\"Start through\" cannot be read ({exc}): check its quotes."
+        if wrapper and shutil.which(wrapper[0]) is None:
+            self.wrapper_edit.setFocus()
+            return f"\"Start through\": {wrapper[0]} was not found. Give its full path, or install it."
         return ""
 
     def _update_ok(self) -> None:
@@ -314,5 +358,10 @@ class SilRunDialog(QDialog):
 
         deadline_ms = self.deadline_spin.value()
         timeouts = Timeouts(step_s=self.timeout_spin.value(), deadline_s=deadline_ms * 1e-3 if deadline_ms else None)
+        try:
+            wrapper = self.wrapper()
+        except ValueError:
+            wrapper = []  # refusal() has said why; Run does not start
         return SilOptions(str(Path(self.path_edit.text().strip()).expanduser().resolve()), timeouts,
-                          self.transport_combo.currentData(), expected_sha256=self._sha256)
+                          self.transport_combo.currentData(), expected_sha256=self._sha256,
+                          debug=self.debug_check.isChecked(), wrapper=wrapper)

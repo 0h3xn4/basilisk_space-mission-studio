@@ -853,6 +853,22 @@ separator: `6,928` can be 6928 or 6.928. The app does not read such a
 value. The field shows what you typed, keeps its value from before, and
 says the two readings. Type `6928` or `6.928`.
 
+You can type a unit after the number. The field converts the value to
+its own unit and then shows it in that unit. In a field in metres,
+`12 mm` gives 0.012 m and `3 ft` gives 0.9144 m. In a field in degrees,
+`1 rad` gives about 57.3°. A field in °C reads `300 K` as 26.85 degrees.
+
+The field reads lengths (`mm`, `cm`, `m`, `km`, `in`, `ft`) and masses
+(`g`, `kg`, `lb`). It reads times (`ms`, `s`, `min`, `h`, `days`) and
+angles (`deg`, `rad`, `arcmin`, `arcsec`). It also reads temperatures
+(`K`, `°C`, `°F`) and the units made of them (`g*cm^2`, `km/s`, `RPM`).
+
+The field does not take a unit of another quantity (`12 kg` in a
+length) or a unit that it does not know. It shows what you typed, keeps
+its value from before, is marked as an error and says which units it
+takes. While you type a unit (`3 f` before `3 ft`), the mark waits until
+you leave the field.
+
 ### The scenario tree
 
 The **Scenario** area holds the scenario tree at the left, and the
@@ -3359,6 +3375,18 @@ It shows each of these on its own tab:
 **Show on 3D View** colours the spacecraft in **Results › 3D View** by
 the temperatures of a case.
 
+**Solve** solves the thermal model as the editor has it now. After a
+run, you can change coatings, conductors, heaters and cases and press
+**Solve** again. You do not need a re-run: the run does not use the
+thermal model. The status line then says "with the thermal model as
+edited after the run".
+
+Did something else change after the run, such as the orbit, the
+attitude or the 3D model? Then **Solve** is off, and its tooltip says
+to re-run first. Did you edit the thermal model after the result on
+screen? Then the status line says so. With nothing solved, the page has
+**Open the thermal model** and **Run** buttons.
+
 The limit violations go to the **Timeline**. The findings and checks go
 to the **Problems** panel. These include the faces that other parts can
 shade, which the model does not include.
@@ -3795,6 +3823,12 @@ representative.
 |---|---|
 | **Step deadline** (off by default) | A late answer counts as a dropped step, and the previous commands stay |
 | **Step timeout** (10 s) | The run stops when the program does not answer |
+| **Debug mode** (off) | No time limits, so the program can stop at a breakpoint. The progress strip gives its process ID and the command to attach a debugger |
+| **Start through** (debug mode only) | A command to start the program with, such as `xterm -e gdb --args` (a debugger in its own window) or `valgrind` |
+
+When a run fails, the comparison shows the step that it stopped at. The
+tab **Last inputs** lists what the program received at that step. The
+tab **Program output** says where its whole output is kept.
 
 On Linux, the link is a Unix-domain socket that only you can open. On
 Windows, it is TCP on 127.0.0.1.
