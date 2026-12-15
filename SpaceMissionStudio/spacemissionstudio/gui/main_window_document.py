@@ -50,6 +50,8 @@ class DocumentMixin:
         # What Undo and Redo compare with: back at it, nothing is unsaved (audit 2026-12 UX-10).
         self._clean_state = self._editor_state()
         self._update_window_title()
+        if hasattr(self, "flight_software_widget"):  # the export records are in the file now (review FSW-UX-05)
+            self.flight_software_widget.mark_saved()
         # Every path that reaches a clean state -- a real Save, New,
         # Open, or an explicit discard via _confirm_discard_unsaved --
         # funnels through here, so this is the one place that needs to
