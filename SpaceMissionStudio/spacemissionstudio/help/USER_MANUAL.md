@@ -3330,6 +3330,17 @@ uses the orbit, the attitude and the eclipses of the run. It applies
 sunlight, the albedo of the planet (Basilisk's `albedo` module) and its
 infrared on each face.
 
+**Solve** solves the thermal model as the editor has it now. You can
+change coatings, conductors, heaters and cases after a run and press
+**Solve** again: no re-run is needed, because the run does not use the
+thermal model. The status line then says "with the thermal model as
+edited after the run". When something else changed after the run (the
+orbit, the attitude, the 3D model or another setting), **Solve** is off
+and its tooltip says to re-run first. When you edit the thermal model
+while a result is on screen, the status line says that the result is
+not that of the model in the editor. With nothing solved, the page has
+**Open the thermal model** and **Run** buttons.
+
 It shows each of these on its own tab:
 
 - the temperatures of each node, with their limits;

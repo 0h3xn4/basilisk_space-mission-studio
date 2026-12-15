@@ -129,6 +129,23 @@ def scenario_sha256(scenario) -> str:
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode("utf-8")).hexdigest()
 
 
+def scenario_sha256_except_thermal(scenario) -> str:
+    """SHA-256 of the scenario as :func:`scenario_sha256` hashes it, with
+    each spacecraft's thermal model replaced by whether it has one. The run
+    does not read a thermal model, so two scenarios with the same value
+    give the same run, and Run › Thermal can solve the thermal model of
+    either on the run of the other (thermal review TH-01). Whether a
+    spacecraft has a thermal model stays in the hash: only then does a run
+    record the Sun's and the central body's positions that the thermal
+    analysis needs (engine.series_names._model_analyses_series)."""
+    data = scenario.to_dict()
+    data.pop("scenario_id", None)
+    for spacecraft in data.get("spacecraft", []):
+        if spacecraft.get("thermal") is not None:
+            spacecraft["thermal"] = True
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode("utf-8")).hexdigest()
+
+
 def scenario_record(scenario) -> dict:
     """Provenance of an output made from a scenario without a simulation
     run (an OPM export, a budget, a lifetime, a Monte Carlo archive)."""
