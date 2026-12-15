@@ -267,7 +267,7 @@ def test_the_status_bar_job_does_not_widen_the_window(window):
     window._start_busy("Running")
     window.run_progress.set_phase("Step 2 of 5: " + "a long phase name " * 20)
     assert window.minimumSizeHint().width() <= before + window.run_progress.sizeHint().width()
-    assert window.run_progress.phase_label.maximumWidth() < 400  # [px]
+    assert window.run_progress.phase_label.maximumWidth() <= 480  # [px] a whole mission-sequence step (VC-12)
     window._stop_busy("Done")
 
 
