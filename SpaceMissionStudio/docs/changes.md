@@ -17,6 +17,21 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-15: template 20 renamed (thermal review TH-11)
+
+No computed output changes. Template 20's name and description change
+(DECISIONS TF-5), and template 33's description names the new place of
+its heaters (Spacecraft > microsat-1 > Thermal model > Heaters).
+
+| File | Before | After |
+|---|---|---|
+| `tests/golden/20_thermal_simulation.json`, `explain.explanation.headline` | "20 - Thermal simulation: sensor heating/cooling + reaction-wheel motor heat" | "20 - Sensor and wheel-motor temperatures" |
+| `tests/data/scenario_hashes.json`, 20 (saved text, scenario) | 4103028460bb..., 9e83b6043eeb... | ad541d8ee76d..., efb8f0785749... |
+| `tests/data/scenario_hashes.json`, 33 (saved text, scenario) | 142cf216265f..., 09eb43c7f5c4... | 3faeece85819..., 07eb8ad92c68... |
+
+Checked: `tests/test_scenario_hashes.py` and the golden test of template 20
+pass with the new values; every other golden output of 20 is unchanged.
+
 ## 2026-12-15: every template spacecraft has a 3D model that sets its mass properties (decisions MDL-1 to MDL-3)
 
 **Numbers change in 20 of the 47 templates.** The 41 templates that drew

@@ -27,7 +27,7 @@ import pytest
 pytestmark = pytest.mark.requires_gui
 
 _TEMPLATES = Path(__file__).resolve().parents[2] / "spacemissionstudio" / "scenarios" / "templates"
-_ORBIT_ONLY_TABS = ["Orbit / mass", "Power / propulsion / link budget", "3D model", "Budget (AD10)"]
+_ORBIT_ONLY_TABS = ["Orbit / mass", "Power / propulsion / link budget", "3D model", "Thermal model", "Budget (AD10)"]
 
 
 @pytest.fixture(autouse=True)

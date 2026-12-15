@@ -792,7 +792,7 @@ def test_a_thermal_cell_offers_its_choices(qtbot):
     faces = group.tables["faces"]
     assert choices(faces, 0) == sorted(part.name for part in spacecraft.model.parts)
     assert "silvered_teflon_5mil" in choices(faces, 3)
-    assert choices(faces, 7) == ["yes", "no"]
+    assert choices(faces, faces.column("radiator")) == ["yes", "no"]
 
 
 @pytest.mark.requires_gui

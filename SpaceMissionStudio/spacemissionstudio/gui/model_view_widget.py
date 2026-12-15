@@ -24,28 +24,43 @@ field of view as a translucent cone along its boresight, a thruster's
 plume as a cone along minus its boresight, and any other item as a
 short line along its boresight.
 
+A bar above the view (model editor review ME-05, ME-08) gives the six
+standard views along the body axes and an isometric one (keys 1 to 7),
+**Fit** (key F: the whole model in view, in the same direction) and the
+**Display** menu: an orthographic projection, a wireframe of each part's
+edges and the outward normals of the facets drag and solar radiation
+pressure act on. The keys work while the view has the focus.
+A click on a part emits :attr:`ModelViewWidget.part_picked` with its
+name; the model editor selects it. A hidden part that is selected is
+outlined by its bounding box.
+
 :func:`model_figure` builds the Plotly figure (testable on its own); the
 widget loads one page with the local plotly.js (offline, as the Results
 tab does) and then updates it in place with ``Plotly.react``, so editing
-a part does not reset the camera.
+a part does not reset the camera. The page reports clicks and camera
+moves through its title, as the Results plots do (no QWebChannel in the
+app): :data:`PICK_MESSAGE` and :data:`CAMERA_MESSAGE`, then the JSON
+payload, a ``|`` and a counter.
 """
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
 import plotly.graph_objects as go
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import QSignalBlocker, Qt, QUrl, Signal
+from PySide6.QtGui import QAction, QKeySequence
 
 from .. import temp_folders
 from . import webengine_setup  # sets the Chromium flags, before QtWebEngine is imported
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWidgets import QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QMenu, QToolButton, QVBoxLayout, QWidget
 
 from .background_threads import wait_for_pandas
 from .results_widget import _plotlyjs_path
-from .theme import TOKENS, on_change
+from .theme import SPACE, TOKENS, on_change, set_role
 from .theme.palettes import AXIS_COLOURS
 from .theme.plotly_template import scene_axis
 
@@ -57,6 +72,34 @@ _CONE_OPACITY = 0.22  # [-] a field of view or plume cone
 _HIGHLIGHTED_CONE_OPACITY = 0.5  # [-] the selected item's
 _CONE_SEGMENTS = 32  # [-] around a cone's rim
 _CONE_LENGTH = 0.45  # [-] a cone's slant length, as a fraction of the model's largest size
+_AXIS_LENGTH = 0.6  # [-] the drawn body axes, as a fraction of the model's largest size
+# Plotly cuts a 3D label at the scene's box. With nothing but the axes drawn, an axis's label lay on the
+# box's edges (its tip at the end of one range, at the start of the two others) and was cut ("_B", "y_";
+# review ME-14): the scene reaches beyond the tips, and below zero on each axis, by these fractions.
+_AXIS_LABEL_ROOM = 1.3  # [-] times the axis length, along each axis
+_AXIS_LABEL_SIDE_ROOM = 0.2  # [-] times the axis length, below zero
+_NORMAL_LENGTH = 0.25  # [-] a facet normal's arrow, as a fraction of the model's largest size
+_NORMAL_HEAD = 0.3  # [-] the arrow head's length, as a fraction of the arrow's
+_WIREFRAME_OPACITY = 0.12  # [-] a part's faces in the wireframe (kept, so a click still picks the part)
+_FEATURE_ANGLE_DEG = 1.0  # [deg] two triangles meeting at a smaller angle are one flat face: no edge drawn
+
+PICK_MESSAGE = "spacemissionstudio-pick:"
+CAMERA_MESSAGE = "spacemissionstudio-camera:"
+
+# The standard views: (from, up) in the body frame; the camera looks from "from" towards the model's
+# centre. The six along the body axes, then the isometric one (Plotly's own starting direction).
+STANDARD_VIEWS = {
+    "+x": ((1.0, 0.0, 0.0), (0.0, 0.0, 1.0)),
+    "-x": ((-1.0, 0.0, 0.0), (0.0, 0.0, 1.0)),
+    "+y": ((0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
+    "-y": ((0.0, -1.0, 0.0), (0.0, 0.0, 1.0)),
+    "+z": ((0.0, 0.0, 1.0), (0.0, 1.0, 0.0)),
+    "-z": ((0.0, 0.0, -1.0), (0.0, 1.0, 0.0)),
+    "iso": ((1.0, 1.0, 1.0), (0.0, 0.0, 1.0)),
+}
+# Plotly's eye distance (scene units: the model's box is about 1 across) that shows the whole model: the
+# length of its default eye (1.25, 1.25, 1.25).
+FIT_DISTANCE = float(np.linalg.norm([1.25, 1.25, 1.25]))  # [-]
 
 
 def _rgb(color) -> str:
@@ -117,6 +160,112 @@ def _item_traces(items, highlight: str | None, slant_m: float) -> list:
     return traces
 
 
+def camera_for_view(name: str) -> dict:
+    """The Plotly camera of the standard view ``name`` (a key of
+    :data:`STANDARD_VIEWS`): from that direction, at :data:`FIT_DISTANCE`,
+    looking at the model's centre."""
+    direction, up = STANDARD_VIEWS[name]
+    return _camera(direction, up)
+
+
+def fitted_camera(camera: dict | None) -> dict:
+    """``camera`` (a Plotly camera; ``None``: Plotly's starting one) moved
+    so the whole model is in view: the same direction and up, at
+    :data:`FIT_DISTANCE`, looking at the model's centre."""
+    camera = camera or {}
+    eye = camera.get("eye") or {"x": 1.25, "y": 1.25, "z": 1.25}
+    up = camera.get("up") or {"x": 0.0, "y": 0.0, "z": 1.0}
+    return _camera([eye.get(k, 0.0) for k in "xyz"], [up.get(k, 0.0) for k in "xyz"])
+
+
+def _camera(direction, up) -> dict:
+    direction = np.asarray(direction, dtype=float)
+    length = float(np.linalg.norm(direction))
+    if not np.isfinite(length) or length == 0.0:
+        direction, length = np.array([1.0, 1.0, 1.0]), float(np.sqrt(3.0))
+    eye = FIT_DISTANCE * direction / length
+    up = np.asarray(up, dtype=float)
+    if not np.all(np.isfinite(up)) or np.linalg.norm(np.cross(up, eye)) < 1e-9 * max(np.linalg.norm(up), 1e-300):
+        up = np.array([0.0, 1.0, 0.0]) if abs(eye[2]) > abs(eye[1]) else np.array([0.0, 0.0, 1.0])
+    return {"eye": dict(zip("xyz", (float(v) for v in eye))), "up": dict(zip("xyz", (float(v) for v in up))),
+            "center": {"x": 0.0, "y": 0.0, "z": 0.0}}
+
+
+def feature_edges(vertices, triangles, angle_deg: float = _FEATURE_ANGLE_DEG) -> np.ndarray:
+    """The edges a wireframe draws, as ``(n, 2, 3)`` end points: where the
+    mesh ends (an edge of one triangle) or bends by more than
+    ``angle_deg``. The diagonals that split a flat face into triangles are
+    left out. Vertices at the same place count as one (an imported mesh
+    often repeats them per face)."""
+    v = np.asarray(vertices, dtype=float)
+    t = np.asarray(triangles, dtype=int).reshape(-1, 3)
+    if len(t) == 0:
+        return np.zeros((0, 2, 3))
+    points, canonical = np.unique(np.round(v, 9), axis=0, return_inverse=True)
+    tc = canonical.ravel()[t]
+    normals = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
+    lengths = np.linalg.norm(normals, axis=1)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        units = normals / lengths[:, None]  # NaN for a degenerate triangle: its edges are never a bend
+    edges = np.sort(np.concatenate([tc[:, [0, 1]], tc[:, [1, 2]], tc[:, [2, 0]]]), axis=1)
+    owners = np.tile(np.arange(len(t)), 3)
+    keys, inverse, counts = np.unique(edges, axis=0, return_inverse=True, return_counts=True)
+    inverse = inverse.ravel()
+    order = np.argsort(inverse, kind="stable")
+    starts = np.searchsorted(inverse[order], np.arange(len(keys)))
+    first = owners[order[starts]]
+    second = owners[order[np.minimum(starts + 1, len(order) - 1)]]
+    with np.errstate(invalid="ignore"):
+        bend = np.einsum("ij,ij->i", units[first], units[second]) < np.cos(np.radians(angle_deg))
+    keep = keys[(counts != 2) | ((counts == 2) & bend)]
+    keep = keep[keep[:, 0] != keep[:, 1]]
+    return points[keep]
+
+
+def _segments_xyz(segments: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """x, y, z of ``(n, 2, 3)`` segments as one line trace: each segment's
+    two ends, then a gap (NaN)."""
+    gaps = np.full((len(segments), 1, 3), np.nan)
+    points = np.concatenate([segments, gaps], axis=1).reshape(-1, 3)
+    return points[:, 0], points[:, 1], points[:, 2]
+
+
+def _box_edges(lower, upper) -> np.ndarray:
+    """The 12 edges of the box from ``lower`` to ``upper``, ``(12, 2, 3)``."""
+    corners = np.array([[(lower, upper)[i >> k & 1][k] for k in range(3)] for i in range(8)], dtype=float)
+    pairs = [(i, i | 1 << k) for i in range(8) for k in range(3) if not i >> k & 1]
+    return np.array([[corners[a], corners[b]] for a, b in pairs])
+
+
+def _normal_traces(faces, length_m: float) -> list:
+    """The outward normal of each facet (``model3d.shapes.Face``) as an
+    arrow from its centroid, ``length_m`` long: one line trace (hover:
+    face, area, normal) and one mesh of arrow heads."""
+    if not faces:
+        return []
+    color = TOKENS["text.secondary"]
+    starts = np.array([np.asarray(f.centroid_m, dtype=float) for f in faces])
+    normals = np.array([np.asarray(f.normal, dtype=float) for f in faces])
+    tips = starts + length_m * normals
+    x, y, z = _segments_xyz(np.stack([starts, tips], axis=1))
+    text = []
+    for face, n in zip(faces, normals):
+        label = (f"{face.name}<br>area {face.area_m2:.4g} m²<br>"
+                 f"normal [{n[0]:.3g}, {n[1]:.3g}, {n[2]:.3g}]")
+        text += [label, label, ""]
+    traces = [go.Scatter3d(x=x, y=y, z=z, mode="lines", name="facet normals", text=text,
+                           line={"color": color, "width": 4}, hovertemplate="%{text}<extra></extra>")]
+    vertices, triangles = [], []
+    for tip, n in zip(tips, normals):
+        v, t = cone_mesh(tip, -n, 20.0, _NORMAL_HEAD * length_m, segments=8)
+        triangles.append(t + sum(len(w) for w in vertices))
+        vertices.append(v)
+    v, t = np.vstack(vertices), np.vstack(triangles)
+    traces.append(go.Mesh3d(x=v[:, 0], y=v[:, 1], z=v[:, 2], i=t[:, 0], j=t[:, 1], k=t[:, 2],
+                            name="facet normal heads", color=color, flatshading=True, hoverinfo="skip"))
+    return traces
+
+
 TEMPERATURE_SCALE = "RdBu_r"  # cold blue to hot red (a diverging scale readable with colour-vision deficiency)
 _NO_TEMPERATURE_COLOR = "rgb(160,160,160)"  # a part in no thermal node
 
@@ -131,7 +280,8 @@ def temperature_color(value_c: float, low_c: float, high_c: float) -> str:
 
 
 def model_figure(derived, selected: str | None = None, items=(), highlight: str | None = None,
-                 temperatures: dict | None = None) -> go.Figure:
+                 temperatures: dict | None = None, *, camera: dict | None = None, orthographic: bool = False,
+                 wireframe: bool = False, normals: bool = False, revision: int = 0) -> go.Figure:
     """The figure for a :class:`~spacemissionstudio.model3d.model.DerivedModel`:
     one ``Mesh3d`` per visible part (named after it), the body axes at B and
     the center of mass. With a part ``selected``, the others are faded.
@@ -139,25 +289,48 @@ def model_figure(derived, selected: str | None = None, items=(), highlight: str 
     equipment, the one named ``highlight`` drawn stronger. ``temperatures``
     (``{part: degC}``, thermal Phase 2) colours each part by its
     temperature on :data:`TEMPERATURE_SCALE`, with a colour bar; a part
-    without one is grey."""
+    without one is grey.
+
+    The view (review ME-05, ME-08): ``camera`` (a Plotly camera: the view
+    shown), ``orthographic`` projection, ``wireframe`` (each part's
+    edges, :func:`feature_edges`, over faint faces) and ``normals`` (the
+    facets' outward normals, :func:`_normal_traces`). ``revision`` is
+    Plotly's ``uirevision``: the same one keeps the camera the user
+    turned to, a new one shows ``camera``. Each part's mesh carries
+    ``meta = {"part": name}``, which a click reports. A hidden part that
+    is ``selected`` is outlined by its bounding box."""
     wait_for_pandas()  # plotly reads pandas; a batch's worker may be importing it (SRelD K-44)
     traces = []
     low = min(temperatures.values()) if temperatures else 0.0
     high = max(temperatures.values()) if temperatures else 0.0
     for part in derived.parts:
-        if part.mesh is None or not part.visible or len(part.mesh.triangles) == 0:
+        if part.mesh is None or len(part.mesh.triangles) == 0:
             continue
         v, t = part.mesh.vertices, part.mesh.triangles
-        opacity = 1.0 if selected in (None, part.name) else _OTHER_PARTS_OPACITY
+        if not part.visible:
+            if part.name == selected:  # selected but hidden: its outline, so the selection shows (ME-08)
+                x, y, z = _segments_xyz(_box_edges(v.min(axis=0), v.max(axis=0)))
+                traces.append(go.Scatter3d(x=x, y=y, z=z, mode="lines", name=f"{part.name} (hidden)",
+                                           line={"color": TOKENS["text.primary"], "width": 3, "dash": "dash"},
+                                           hovertemplate=f"{part.name} (hidden)<extra></extra>"))
+            continue
+        chosen = selected in (None, part.name)
+        opacity = 1.0 if chosen else _OTHER_PARTS_OPACITY
         color, hover = _rgb(part.color), part.name
         if temperatures is not None:
             value = temperatures.get(part.name)
             color = _NO_TEMPERATURE_COLOR if value is None else temperature_color(value, low, high)
             hover = part.name if value is None else f"{part.name}: {value:.1f} °C"
         traces.append(go.Mesh3d(x=v[:, 0], y=v[:, 1], z=v[:, 2], i=t[:, 0], j=t[:, 1], k=t[:, 2],
-                                name=part.name, color=color, opacity=opacity, flatshading=True,
-                                hovertemplate=f"{hover}<extra></extra>",
+                                name=part.name, color=color,
+                                opacity=_WIREFRAME_OPACITY if wireframe else opacity, flatshading=True,
+                                hovertemplate=f"{hover}<extra></extra>", meta={"part": part.name},
                                 lighting={"ambient": 0.45, "diffuse": 0.8, "specular": 0.1}))
+        if wireframe:
+            x, y, z = _segments_xyz(feature_edges(v, t))
+            traces.append(go.Scatter3d(x=x, y=y, z=z, mode="lines", name=f"{part.name} edges", opacity=opacity,
+                                       line={"color": color, "width": 4 if selected == part.name else 2},
+                                       hoverinfo="skip"))
     if temperatures:
         traces.append(go.Scatter3d(x=[0.0], y=[0.0], z=[0.0], mode="markers", hoverinfo="skip", name="temperature",
                                    marker={"size": 0.1, "opacity": 0.0, "color": [low], "cmin": low,
@@ -166,7 +339,7 @@ def model_figure(derived, selected: str | None = None, items=(), highlight: str 
                                            "colorbar": {"title": {"text": "°C"}, "thickness": 14}}))
     box = derived.bounds()
     size = float(np.max(box[1] - box[0])) if box is not None else 1.0  # [m]
-    length = 0.6 * max(size, 0.1)  # [m] of the drawn axes
+    length = _AXIS_LENGTH * max(size, 0.1)  # [m] of the drawn axes
     for axis, (label, color) in enumerate(zip("xyz", _AXIS_COLORS)):
         end = [0.0, 0.0, 0.0]
         end[axis] = length
@@ -174,6 +347,12 @@ def model_figure(derived, selected: str | None = None, items=(), highlight: str 
                                    text=["", f"{label}_B"], textposition="top center", name=f"{label} axis",
                                    line={"color": color, "width": 5}, hoverinfo="skip",
                                    textfont={"color": color}))
+    room, below = _AXIS_LABEL_ROOM * length, -_AXIS_LABEL_SIDE_ROOM * length  # [m]
+    traces.append(go.Scatter3d(x=[room, 0.0, 0.0, below], y=[0.0, room, 0.0, below], z=[0.0, 0.0, room, below],
+                               mode="markers", name="axis label room", marker={"size": 1, "opacity": 0.0},
+                               hoverinfo="skip"))
+    if normals:
+        traces += _normal_traces(derived.faces, _NORMAL_LENGTH * max(size, 0.1))
     traces += _item_traces(items, highlight, _CONE_LENGTH * max(size, 0.1))
     if derived.mass_properties is not None:
         com = derived.mass_properties.center_of_mass_m
@@ -183,22 +362,60 @@ def model_figure(derived, selected: str | None = None, items=(), highlight: str 
     axis_style = scene_axis(TOKENS)
     layout = go.Layout(
         showlegend=False, margin={"l": 0, "r": 0, "t": 0, "b": 0}, paper_bgcolor=TOKENS["bg.surface"],
-        uirevision="model",  # keeps the camera when the data change
+        uirevision=f"model-{revision}",  # the same one keeps the camera when the data change
         scene={"aspectmode": "data", "xaxis": {**axis_style, "title": "x [m]"},
-               "yaxis": {**axis_style, "title": "y [m]"}, "zaxis": {**axis_style, "title": "z [m]"}})
+               "yaxis": {**axis_style, "title": "y [m]"}, "zaxis": {**axis_style, "title": "z [m]"},
+               "camera": {**(camera or {}),
+                          "projection": {"type": "orthographic" if orthographic else "perspective"}}})
     return go.Figure(data=traces, layout=layout)
 
 
+_VIEW_LABELS = {"+x": ("+X", "+x"), "-x": ("\u2212X", "\u2212x"), "+y": ("+Y", "+y"), "-y": ("\u2212Y", "\u2212y"),
+                "+z": ("+Z", "+z"), "-z": ("\u2212Z", "\u2212z"), "iso": ("Iso", None)}
+
+
+def _checked(action: QAction, on: bool) -> bool:
+    """Check ``action`` as ``on`` without triggering it again; returns ``on``."""
+    blocker = QSignalBlocker(action)
+    action.setChecked(bool(on))
+    del blocker
+    return bool(on)
+
+
+def parse_message(title: str) -> tuple[str, object] | None:
+    """``(prefix, payload)`` of a message the page put in its title
+    (:data:`PICK_MESSAGE` or :data:`CAMERA_MESSAGE`, JSON, ``|``, a
+    counter), or ``None`` for any other title."""
+    message = title.rpartition("|")[0]
+    for prefix in (PICK_MESSAGE, CAMERA_MESSAGE):
+        if message.startswith(prefix):
+            try:
+                return prefix, json.loads(message[len(prefix):])
+            except ValueError:
+                return None
+    return None
+
+
 class ModelViewWidget(QWidget):
-    """A ``QWebEngineView`` showing :func:`model_figure`; call :meth:`show_model`."""
+    """A ``QWebEngineView`` showing :func:`model_figure` under the view
+    bar (standard views, Fit, projection, wireframe, facet normals); call
+    :meth:`show_model`. :attr:`part_picked` gives the name of a part
+    clicked in the view."""
+
+    part_picked = Signal(str)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(SPACE["xs"])
+        self._camera: dict | None = None  # the view shown: the last one asked for or turned to
+        self._revision = 0
+        self._orthographic = self._wireframe = self._normals = False
+        layout.addLayout(self._build_bar())
         webengine_setup.guard_profile()  # the app's own pages only (network.md)
         self.web_view = QWebEngineView()
-        layout.addWidget(self.web_view)
+        layout.addWidget(self.web_view, 1)
         self._ready = False
         self._pending: str | None = None
         self.figure: go.Figure | None = None
@@ -206,6 +423,7 @@ class ModelViewWidget(QWidget):
         page = Path(self._page_dir.name) / "model.html"
         page.write_text(self._page_html(), encoding="utf-8")
         self.web_view.loadFinished.connect(self._on_loaded)
+        self.web_view.titleChanged.connect(self._on_title)
         self.web_view.load(QUrl.fromLocalFile(str(page)))
         self._derived = None
         self._selected: str | None = None
@@ -214,6 +432,109 @@ class ModelViewWidget(QWidget):
         self._temperatures: dict | None = None
         on_change(self._on_theme_changed)
 
+    # -- the view bar ----------------------------------------------------------------------------------------
+
+    def _action(self, text: str, tip: str, slot, key: str | None = None, checkable: bool = False) -> QAction:
+        action = QAction(text, self)
+        if key is not None:
+            action.setShortcut(QKeySequence(key))
+            action.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)  # only with the view focused
+            tip = f"{tip} ({key})"
+        action.setToolTip(tip)
+        action.setCheckable(checkable)
+        (action.toggled if checkable else action.triggered).connect(slot)
+        self.addAction(action)
+        return action
+
+    def _build_bar(self) -> QHBoxLayout:
+        bar = QHBoxLayout()
+        bar.setContentsMargins(0, 0, 0, 0)
+        bar.setSpacing(0)
+        self.view_actions: dict[str, QAction] = {}
+        for number, (name, (text, axis)) in enumerate(_VIEW_LABELS.items(), start=1):
+            tip = (f"Look from {axis}_B towards the model" if axis is not None
+                   else "Look from +x, +y, +z towards the model (isometric)")
+            action = self._action(text, tip, lambda _=False, n=name: self.set_view(n), str(number))
+            self.view_actions[name] = action
+            bar.addWidget(self._button(action, f"View from {axis}" if axis is not None else "Isometric view",
+                                       frameless=True))
+        bar.addSpacing(SPACE["sm"])
+        self.fit_action = self._action("Fit", "Show the whole model, in the same direction", self.fit_view, "F")
+        bar.addWidget(self._button(self.fit_action, "Fit the model in the view"))
+        bar.addStretch(1)
+        self.orthographic_action = self._action("Orthographic", "Orthographic projection: parallel lines stay parallel",
+                                                self.set_orthographic, checkable=True)
+        self.wireframe_action = self._action("Wireframe", "Each part's edges over faint faces",
+                                             self.set_wireframe, checkable=True)
+        self.normals_action = self._action("Facet normals", "The outward normal of each facet drag and solar "
+                                           "radiation pressure act on", self.set_normals, checkable=True)
+        # The three switches in a menu, so the bar fits the view at the editor's smallest size.
+        self.display_menu = QMenu("Display", self)
+        self.display_menu.setToolTipsVisible(True)
+        for action in (self.orthographic_action, self.wireframe_action, self.normals_action):
+            self.display_menu.addAction(action)
+        self.display_button = QToolButton()
+        self.display_button.setText("Display")
+        self.display_button.setToolTip("Projection, edges and facet normals")
+        self.display_button.setAccessibleName("Display options")
+        self.display_button.setMenu(self.display_menu)
+        self.display_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.display_button.setProperty("tertiary", True)  # a secondary button with room for its arrow (theme/qss.py)
+        bar.addSpacing(SPACE["xs"])
+        bar.addWidget(self.display_button)
+        return bar
+
+    @staticmethod
+    def _button(action: QAction, name: str, frameless: bool = False) -> QToolButton:
+        button = QToolButton()
+        button.setDefaultAction(action)
+        button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        button.setAccessibleName(name)
+        if frameless:
+            button.setAutoRaise(True)
+        else:
+            set_role(button, variant="secondary")
+        return button
+
+    def camera(self) -> dict | None:
+        """The Plotly camera shown: the last view asked for, or the one the
+        user turned to (``None`` before either)."""
+        return self._camera
+
+    def set_view(self, name: str) -> None:
+        """Show the standard view ``name`` (a key of :data:`STANDARD_VIEWS`)."""
+        self._show_camera(camera_for_view(name))
+
+    def fit_view(self) -> None:
+        """Show the whole model, from the direction it is seen from now."""
+        self._show_camera(fitted_camera(self._camera))
+
+    def set_orthographic(self, on: bool) -> None:
+        """An orthographic (``on``) or perspective projection, from the same view."""
+        self._orthographic = _checked(self.orthographic_action, on)
+        self._show_camera(self._camera)
+
+    def set_wireframe(self, on: bool) -> None:
+        """Draw each part's edges over faint faces (``on``), or shaded."""
+        self._wireframe = _checked(self.wireframe_action, on)
+        self._redraw()
+
+    def set_normals(self, on: bool) -> None:
+        """Draw the facets' outward normals (``on``) or not."""
+        self._normals = _checked(self.normals_action, on)
+        self._redraw()
+
+    def _show_camera(self, camera: dict | None) -> None:
+        self._camera = camera
+        self._revision += 1  # a new uirevision: Plotly shows this camera, not the one turned to
+        self._redraw()
+
+    def _redraw(self) -> None:
+        if self._derived is not None:
+            self.show_model(self._derived, self._selected, self._items, self._highlight, self._temperatures)
+
+    # -- the page --------------------------------------------------------------------------------------------
+
     @staticmethod
     def _page_html() -> str:
         plotly_js = QUrl.fromLocalFile(str(_plotlyjs_path())).toString()
@@ -221,8 +542,23 @@ class ModelViewWidget(QWidget):
         return (f"<!doctype html><html><head><meta charset='utf-8'><script src='{plotly_js}'></script>"
                 f"<style>html,body,#{_DIV_ID}{{margin:0;height:100%;width:100%;background:{background};"
                 f"overflow:hidden}}</style></head><body><div id='{_DIV_ID}'></div><script>"
-                f"window.smsShow = function(fig) {{ Plotly.react('{_DIV_ID}', fig.data, fig.layout, "
-                "{displaylogo: false, responsive: true}); };</script></body></html>")
+                "var sent = 0, bound = false;"
+                "function send(message) { sent += 1; document.title = message + '|' + sent; }"
+                "function bind(gd) {"
+                " if (bound) { return; } bound = true;"
+                " gd.on('plotly_click', function(ev) {"
+                "  if (!ev || !ev.points || !ev.points.length) { return; }"
+                "  var trace = ev.points[0].data || {};"
+                "  if (trace.meta && typeof trace.meta.part === 'string') {"
+                f"   send({PICK_MESSAGE!r} + JSON.stringify(trace.meta.part)); }}"
+                " });"
+                " gd.on('plotly_relayout', function(ev) {"
+                "  if (ev && ev['scene.camera']) {"
+                f"   send({CAMERA_MESSAGE!r} + JSON.stringify(ev['scene.camera'])); }}"
+                " });"
+                "}"
+                f"window.smsShow = function(fig) {{ return Plotly.react('{_DIV_ID}', fig.data, fig.layout, "
+                "{displaylogo: false, responsive: true}).then(bind); };</script></body></html>")
 
     def _on_loaded(self, ok: bool) -> None:
         self._ready = bool(ok)
@@ -230,14 +566,28 @@ class ModelViewWidget(QWidget):
             self.web_view.page().runJavaScript(self._pending)
             self._pending = None
 
+    def _on_title(self, title: str) -> None:
+        """A click on a part (:attr:`part_picked`) or a camera the user turned to."""
+        message = parse_message(title)
+        if message is None:
+            return
+        prefix, payload = message
+        if prefix == PICK_MESSAGE and isinstance(payload, str):
+            self.part_picked.emit(payload)
+        elif prefix == CAMERA_MESSAGE and isinstance(payload, dict) and isinstance(payload.get("eye"), dict):
+            self._camera = {key: payload[key] for key in ("eye", "up", "center") if isinstance(payload.get(key), dict)}
+
     def show_model(self, derived, selected: str | None = None, items=(), highlight: str | None = None,
                    temperatures: dict | None = None) -> None:
         """Draw ``derived`` (a DerivedModel), fading all but ``selected``,
         with the mounted ``items`` (``highlight`` the selected one), or
-        coloured by ``temperatures`` (``{part: degC}``)."""
+        coloured by ``temperatures`` (``{part: degC}``), in the view the
+        bar sets."""
         self._derived, self._selected, self._items, self._highlight = derived, selected, list(items), highlight
         self._temperatures = temperatures
-        self.figure = model_figure(derived, selected, self._items, highlight, temperatures)
+        self.figure = model_figure(derived, selected, self._items, highlight, temperatures, camera=self._camera,
+                                   orthographic=self._orthographic, wireframe=self._wireframe,
+                                   normals=self._normals, revision=self._revision)
         script = f"window.smsShow({self.figure.to_json()});"
         if self._ready:
             self.web_view.page().runJavaScript(script)

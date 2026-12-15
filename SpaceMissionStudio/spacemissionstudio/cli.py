@@ -1090,8 +1090,7 @@ def cmd_sil(args: argparse.Namespace) -> int:
         if exc.report is not None:
             # What the run measured before it failed, for the CI log and its artifacts (FSW-UX-08).
             print("\n".join(exc.report.summary_lines()))
-            exc.report.warnings.insert(0, f"failed: {exc}")  # in the files: the JSON keeps its keys
-            _write_sil_outputs(args, exc.report, partial=True)
+            _write_sil_outputs(args, exc.report, partial=True)  # the reason is the JSON's first warning
         return 1
     except SilError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)

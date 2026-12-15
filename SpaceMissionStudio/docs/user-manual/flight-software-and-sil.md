@@ -89,6 +89,15 @@ value that the modules of the simulation computed:
 To save the comparison, click **Save report...**. It writes a JSON
 report and a CSV file of the residuals.
 
+When a run fails, the comparison shows the step that it stopped at. The
+tab **Last inputs** lists the inputs of that step, and the tab **Program
+output** names the file that keeps the program's whole output.
+
+To debug your program, tick **Debug mode** before you click **Run**.
+There is then no time limit, and the progress strip gives the process ID
+to attach a debugger to. To start the program in a debugger, type the
+command in **Start through**, such as `xterm -e gdb --args`.
+
 On Linux, the exported `fsw_host` gives the same results as the normal
 run, bit for bit, for the templates tested (06, 12 and 13).
 

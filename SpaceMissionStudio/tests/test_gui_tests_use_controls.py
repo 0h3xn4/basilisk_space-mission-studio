@@ -27,7 +27,7 @@ from pathlib import Path
 GUI_TESTS = Path(__file__).resolve().parent / "gui"
 
 #: Direct calls of a private handler (``._on_<name>(``) in tests/gui/ now.
-HANDLER_CALLS = 160
+HANDLER_CALLS = 158
 
 
 def _handler_calls() -> int:

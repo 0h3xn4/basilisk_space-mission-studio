@@ -86,6 +86,7 @@ from .design_checks_widget import DesignChecksWidget
 from .model_analyses_widget import ModelAnalysesWidget
 from .fsw_workbench_widget import FlightSoftwareWidget
 from .lifetime_widget import LifetimeWidget
+from .shared_tab import SharedTab
 from .thermal_widget import ThermalWidget
 from .pipeline_view import PipelineView
 from .plan_widget import PlanWidget
@@ -364,11 +365,16 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.run_views.addTab(self.run_page, "Run")
         self.run_views.addTab(lifetime_scroll, "End of Life")
         self.run_views.addTab(design_scroll, "Design Checks")
-        self.run_views.addTab(self.thermal_widget, "Thermal")
         self.run_views.addTab(self.plan_scroll, "Plan")
         self.run_views.addTab(self.pipeline_view, "Pipeline")
         self.run_views.addTab(self.history_view, "History")
         self.run_views.addTab(self.log_widget, "Log")
+        # Thermal (thermal review TH-02): one page in Run, where it is solved, and in Results, before Compare,
+        # where every other result is. It moves to the tab shown (gui.shared_tab).
+        self.thermal_tab = SharedTab(self.thermal_widget, "Thermal",
+                                     [(self.run_views, self.run_views.indexOf(self.plan_scroll)),
+                                      (self.results_views, self.results_views.indexOf(self.compare_widget))],
+                                     self.breakouts, "thermal", self)
         # The Budgets area (System Budget Studio merge, phase 1): the equipment list,
         # the power and mass budgets, and the propellant budget, moved from Run › Budget (Q3).
         self.budgets_views = BudgetsViews()
@@ -1852,6 +1858,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         for path, item in scenario_pages:
             entries.append(PaletteEntry(f"Go to > Scenario > {path}", lambda item=item: self._show_tree_item(item)))
         if self._scenario_open:
+            entries += self._thermal_palette_entries()
             entries.append(PaletteEntry("Go to > Scenario > JSON",
                                         lambda: self.show_view(self.scenario_editor.json_page), keywords="form text"))
         view_tabs = (("Results", self.results_views), ("Run", self.run_views), ("Budgets", self.budgets_views),
@@ -1889,6 +1896,40 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         for name in sorted(result.series) if result is not None else []:
             entries.append(PaletteEntry(f"Show series > {name}", lambda name=name: self._show_series(name)))
         return entries
+
+    def _thermal_palette_entries(self) -> list:
+        """The palette's thermal commands (thermal review TH-02): edit each
+        spacecraft's thermal model, solve it, see its results."""
+        from .command_palette import PaletteEntry
+
+        keywords = "thermal analysis temperatures heaters radiator nodes conductors cases"
+        names = [config.name for config in self.scenario_editor.spacecraft_list.to_list()]
+        entries = [PaletteEntry(f"Thermal > Edit Thermal Model of {name}",
+                                lambda name=name: self.open_thermal_model(name), keywords=keywords)
+                   for name in names]
+        entries.append(PaletteEntry("Thermal > Solve Thermal Model", self._solve_thermal_from_palette,
+                                    keywords=f"{keywords} run solve"))
+        entries.append(PaletteEntry("Thermal > Thermal Results", self.show_thermal_results,
+                                    keywords=f"{keywords} results"))
+        return entries
+
+    def open_thermal_model(self, name: str) -> None:
+        """Spacecraft ``name``'s thermal model: Scenario › Spacecraft ›
+        (name) › Thermal model."""
+        self.shell.show_area("scenario")
+        self.scenario_editor.show_thermal_model(name)
+
+    def show_thermal_results(self) -> None:
+        """Results › Thermal: the thermal page, in the Results area."""
+        self.thermal_tab.move_to(self.results_views)
+        self.show_view(self.thermal_widget)
+
+    def _solve_thermal_from_palette(self) -> None:
+        """The thermal page, solving when Solve is on there (its tooltip
+        says why when it is off)."""
+        self.show_view(self.thermal_widget)
+        if self.thermal_widget.solve_button.isEnabled():
+            self.thermal_widget.solve_button.click()
 
     def show_settings(self, section: str = "") -> None:
         """The Settings area, at ``section`` ("keyboard", "appearance", ...)."""

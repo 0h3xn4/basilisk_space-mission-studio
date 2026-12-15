@@ -303,6 +303,16 @@ def numbers_near(value: float, low: float = -math.inf, high: float = math.inf, d
 _ISO = re.compile(r"^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?)?Z?$")
 
 
+def ranges_near(text: str) -> list:
+    """A range a user could pick in place of ``text`` ("lowest, highest"):
+    one degree narrower at each end, or -10 to 40 for none."""
+    try:
+        low, high = (float(v) for v in text.split(","))
+    except ValueError:
+        return ["-10, 40"]
+    return [f"{_fmt(low + 1)}, {_fmt(high - 1)}"] if high - low > 2 else [f"{_fmt(low - 1)}, {_fmt(high + 1)}"]
+
+
 def texts_near(text: str) -> list:
     """A few texts a user could type in place of ``text``."""
     stripped = text.strip()
@@ -785,6 +795,8 @@ class Prober:
                     values = [("line", t) for t in texts_near(probe.text())]
                 elif isinstance(probe, QCheckBox):
                     values = [("check", not probe.isChecked())]
+                elif callable(getattr(probe, "set_text", None)) and callable(getattr(probe, "text", None)):
+                    values = [("text", t) for t in ranges_near(probe.text())]  # a composite editor (a range)
                 else:
                     values = []
                     self.results.append(Result(self.surface.name, "cell", cell, None, unit, [],
@@ -809,6 +821,9 @@ class Prober:
                     elif how == "line":
                         editor.setText(value)
                         expected = value
+                    elif how == "text":
+                        editor.set_text(value)
+                        expected = editor.text()
                     else:
                         editor.setChecked(value)
                         expected = value

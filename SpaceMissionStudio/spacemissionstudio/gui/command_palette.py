@@ -87,12 +87,15 @@ def command_entries(registry) -> list[PaletteEntry]:
 def matches(query: str, entries: list[PaletteEntry]) -> list[PaletteEntry]:
     """Entries containing every word of ``query`` (any case) in their name
     or keywords; those whose command name starts with the first word first,
-    then in order."""
+    then those whose category does, then in order."""
     words = query.lower().split()
     if not words:
         return list(entries)
     found = [e for e in entries if all(w in f"{e.label} {e.shown} {e.keywords}".lower() for w in words)]
-    return sorted(found, key=lambda e: not e.label.lower().rsplit("> ", 1)[-1].startswith(words[0]))
+    # Then those whose category starts with it: "thermal" lists Thermal's commands before the templates
+    # that only mention the word (thermal review TH-02).
+    return sorted(found, key=lambda e: (not e.label.lower().rsplit("> ", 1)[-1].startswith(words[0]),
+                                        not e.label.lower().startswith(words[0])))
 
 
 class _EntryDelegate(QStyledItemDelegate):

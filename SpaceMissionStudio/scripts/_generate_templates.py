@@ -1192,7 +1192,7 @@ def build_20_thermal_simulation() -> Scenario:
     # tiny heat capacity explodes sensorThermal's explicit-Euler
     # integration at a 1 Hz task rate).
     return Scenario(
-        name="20 - Thermal simulation: sensor heating/cooling + reaction-wheel motor heat",
+        name="20 - Sensor and wheel-motor temperatures",
         description=(
             DESCRIPTIONS["20"]
         ),
