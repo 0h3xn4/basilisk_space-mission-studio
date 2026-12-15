@@ -45,18 +45,22 @@ off, elided or overlapped on every page and dialog.
 | VC-03 | Medium | ROE formation dialog: fields overlap and the last field is cut off at 150 to 200 % | reproduced | No |
 | VC-04 | Medium | Startup data-fetch consent dialog cuts off its explanation at every size, scale and theme | reproduced | No |
 | VC-05 | Medium | Error toasts disappear after 2.6 s and leave nothing in the status bar or the Log | reproduced | No |
-| VC-06 | Medium | One transient edit sets off six error signals, opens the Problems panel and moves the field being typed in | reproduced | Yes |
-| VC-07 | Medium | No calm, low-light option: light theme is 93 % near-white, dark theme is 16:1 white-on-black | measured | Yes |
+| VC-06 | Medium | One transient edit sets off six error signals, opens the Problems panel and moves the field being typed in | reproduced | Decided: as recommended |
+| VC-07 | Medium | No calm, low-light option: light theme is 93 % near-white, dark theme is 16:1 white-on-black | measured | Decided: as recommended |
 | VC-08 | Low | Compact empty states cut off their own text (Trace and Inspector panels, Budgets) | reproduced | No |
-| VC-09 | Low | Dark theme: single-series plots use the dimmest palette colour (3.2:1) | measured | Yes |
+| VC-09 | Low | Dark theme: single-series plots use the dimmest palette colour (3.2:1) | measured | Decided: as recommended |
 | VC-10 | Low | Colour pairs drawn by the GUI but not in the contrast test: hovered warning icon, link on a selected row, disabled text, surface edges | measured | No |
 | VC-11 | Low | Attitude gains show 16-digit numbers with a cut-off unit beside a 4-figure legend | reproduced | No |
 | VC-12 | Low | Elided choices and status texts (Walker type, control law, space weather, run phase, run state at 150 %) | reproduced | No |
 | VC-13 | Low | Budgets › Equipment fits four scrolling tables into a 1280 x 720 screen | reproduced | No |
 | VC-14 | Low | "Reduce motion" covers only toast fades and does not follow the system setting | code reading | No |
 
-Counts: 0 critical, 1 high, 6 medium, 7 low (14 findings). Three need
-Burki's decision: VC-06, VC-07 and VC-09.
+Counts: 0 critical, 1 high, 6 medium, 7 low (14 findings). Three needed
+Burki's decision: VC-06, VC-07 and VC-09. **Decided 2026-12-15 10:12 UTC:
+Burki chose "All three as recommended"** (inline-only errors while
+typing and no auto-open of Problems; a new Dim theme beside Light and
+Dark; dark plot palette slots 1, 3, 5 and 7 raised to at least 4.5:1,
+same order).
 
 What is already good: the dark and light text tokens pass WCAG AA
 wherever `tokens.CONTRAST_PAIRS` lists them. Nothing flashes. Motion is
