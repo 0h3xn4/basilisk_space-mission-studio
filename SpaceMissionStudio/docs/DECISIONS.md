@@ -12286,3 +12286,51 @@ hashed, run with the golden test's span and home).
   only the explainer's Duration tile and pass notes; no number moved
   (`scripts/update_golden_outputs.py` listed every difference before
   writing).
+
+## Release guard: no prepared release left untagged (2026-12-15)
+
+2.25.0 was prepared and merged on 2026-12-11 (#430). CI on the merge
+commit first failed on an intermittent test crash, so the tag waited; the
+re-run passed that afternoon, but the tag workflow was never started and
+`develop` moved on. Nothing said so until 2026-12-15. The owner asked
+that this cannot happen again.
+
+- **GUARD-1. A scheduled workflow keeps one issue open while a prepared
+  release is not finished.** "SpaceMissionStudio release guard"
+  (`packaging/release_guard.py`) reads `develop`'s CHANGELOG, the tags
+  and the GitHub releases every day at 07:17 UTC, after each push to
+  `develop`, after a tag, after the tag and release workflows, and when
+  a release is published. A dated section is a prepared release; it is
+  finished when its tag exists and its release is published (the
+  owner's rule of 2026-12-15: a release is done when it is published,
+  not when it merges). **Why:** an issue assigned to the owner sends a
+  notification and stays in the owner's list, and it closes itself, so
+  it needs no one to remember it. A check in CI alone shows only on a
+  page someone must open; a check that blocks merges would block the
+  work after the release, not the missing tag.
+- **GUARD-2. Overdue from the day after the heading's date: the run
+  fails and the issue gets one comment a day.** The release check wants
+  the tag on the heading's date, so a release not tagged by then has
+  missed its day. The issue opens at once (a to-do from the merge on);
+  the red run and the daily mention start the next day, so a release
+  tagged on its day makes no noise beyond the issue. **Why:** 2.25.0
+  would have been red on 2026-12-12, three days before anyone noticed.
+- **GUARD-3. A release that will never be tagged is withdrawn in a
+  file, with a reason.** `packaging/withdrawn_releases.txt`, one line
+  `X.Y.Z  reason`. A line without a reason, or for a version without a
+  dated section or with a tag, fails the guard (and its pull request).
+  2.25.0 is listed: its changes ship in 2.26.0 (#448). **Why:** a
+  release is never dropped in silence; skipping one is a reviewed
+  change with its reason in the repository. The alternative, ignoring
+  every section older than the newest tag, would have let 2.25.0 pass
+  without a word once 2.26.0 was tagged.
+- **GUARD-4. The guard never tags, builds or publishes, and blocks
+  nothing.** Its token can write issues only (`contents: read`). It does
+  not run in the release check or the tag workflow, so it cannot stop a
+  tag, and it is not a required check. Tagging stays the tag workflow's
+  job (releasing.md, section 6). A test checks the permissions and that
+  no step tags, pushes or calls the release API to write.
+- **GUARD-5. Every release that existed on 2026-12-15 passes.** All 35
+  tags from 1.0.0 to 2.24.0 have a published release; 2.25.0 is the only
+  dated section without a tag. So the guard starts quiet, and its first
+  issue is the next real one.

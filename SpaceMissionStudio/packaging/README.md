@@ -35,6 +35,7 @@ fails when they are different.
 | `constraints-dev.txt` | The exact versions of the CI tools (pytest and its plugins, ruff, pip-audit, pre-commit) |
 | `audit-exceptions.txt` | The advisories that `pip-audit` accepts, each with its ID, version and reason (pillow 12.2.0, which the qualified Basilisk caps; SRelD K-25) |
 | `release_notes.py`, `release_check.py` | The release notes from the CHANGELOG, and the checks before a release ([Releasing](../docs/developer/releasing.md)) |
+| `release_guard.py`, `withdrawn_releases.txt` | The release guard: the prepared releases that are not tagged or not published, and the ones withdrawn on purpose ([Releasing](../docs/developer/releasing.md), section 6) |
 | `legal/` | The licence texts and notices that the packages contain |
 
 CI's `test` job checks `constraints.txt` and `constraints-dev.txt`
