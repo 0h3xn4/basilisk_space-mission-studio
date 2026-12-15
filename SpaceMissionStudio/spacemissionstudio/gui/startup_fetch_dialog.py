@@ -85,7 +85,7 @@ from PySide6.QtWidgets import (
 )
 
 from .feedback import report
-from .theme import SPACE, set_role
+from .theme import SPACE, reduce_motion, set_role
 from .background_threads import start_detached
 
 _logger = logging.getLogger(__name__)
@@ -501,7 +501,7 @@ class ReferenceDataCard(QFrame):
         for widget in (*self.checkboxes, self.fetch_button, self.skip_button):
             widget.setEnabled(not running)
         self.progress_label.setVisible(running)
-        self.progress.setVisible(running)
+        self.progress.setVisible(running and not reduce_motion())  # reduce motion: no moving bar (VC-14)
         self.cancel_button.setVisible(running)
         self.cancel_button.setEnabled(running)
         if running:

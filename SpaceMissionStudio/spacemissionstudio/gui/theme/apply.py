@@ -115,8 +115,56 @@ def set_ui_scale_setting(percent: int) -> None:
 
 
 def reduce_motion() -> bool:
-    """Reduce motion: toasts appear and go without fading."""
-    return str(_settings().value("appearance/reduce_motion", "false")).lower() == "true"
+    """Reduce motion: toasts appear and go without fading, and a busy bar
+    that does not know how long it takes stands still (it is hidden; the
+    words beside it say what runs). Until the user sets it, it follows the
+    system's own setting (:func:`system_reduces_motion`, audit 2026-12
+    VC-14)."""
+    value = _settings().value("appearance/reduce_motion", None)
+    if value is None:
+        return system_reduces_motion()
+    return str(value).lower() == "true"
+
+
+_system_motion: list[bool] = []  # the system's setting, read once per process
+
+
+def system_reduces_motion() -> bool:
+    """Whether the system asks for less motion: Windows "Show animations in
+    Windows" off, GNOME's ``enable-animations`` off or macOS "Reduce
+    motion" on. False where it cannot tell. Read once, then kept."""
+    if not _system_motion:
+        _system_motion.append(_read_system_motion())
+    return _system_motion[0]
+
+
+def _read_system_motion() -> bool:
+    import shutil
+    import subprocess
+    import sys
+
+    try:
+        if sys.platform == "win32":
+            import ctypes
+
+            animated = ctypes.c_int(1)
+            spi_getclientareaanimation = 0x1042
+            if ctypes.windll.user32.SystemParametersInfoW(spi_getclientareaanimation, 0, ctypes.byref(animated), 0):
+                return not animated.value
+            return False
+        if sys.platform == "darwin":
+            command = ["defaults", "read", "com.apple.universalaccess", "reduceMotion"]
+            on = "1"
+        elif shutil.which("gsettings"):
+            command = ["gsettings", "get", "org.gnome.desktop.interface", "enable-animations"]
+            on = "false"
+        else:
+            return False
+        # A fixed argument list naming the platform's own settings tool, no shell.
+        result = subprocess.run(command, capture_output=True, text=True, timeout=2, check=False)  # noqa: S603
+        return result.returncode == 0 and result.stdout.strip() == on
+    except (OSError, ValueError, subprocess.SubprocessError, AttributeError):
+        return False
 
 
 def set_reduce_motion(on: bool) -> None:

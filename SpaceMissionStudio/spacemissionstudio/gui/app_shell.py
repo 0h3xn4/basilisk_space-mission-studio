@@ -54,7 +54,8 @@ from PySide6.QtGui import QAction, QPainter
 from PySide6.QtWidgets import (QDockWidget, QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QSizePolicy,
                                QToolButton, QVBoxLayout, QWidget)
 
-from .theme import CONTROL_HEIGHT, DOCK_TITLE_HEIGHT, ICON_SIZE, SPACE, TOP_BAR_COMPACT_BELOW, icon, set_role
+from .theme import (CONTROL_HEIGHT, DOCK_TITLE_HEIGHT, ICON_SIZE, SPACE, TOP_BAR_COMPACT_BELOW, icon, reduce_motion,
+                    set_role)
 from .theme.icons import keep_icon
 from .widgets import EmptyState
 
@@ -185,6 +186,7 @@ class RunProgressStrip(QFrame):
         self._elapsed.start()
         self._fraction = None
         self.bar.setRange(0, 0)  # busy until a fraction arrives
+        self.bar.setVisible(not reduce_motion())  # reduce motion: no moving bar; the time label counts (VC-14)
         self.phase_label.setText(phase)
         self.cancel_button.setEnabled(cancellable)
         self.cancel_button.setText("Cancel")
@@ -203,6 +205,7 @@ class RunProgressStrip(QFrame):
         self._fraction = fraction
         if self.bar.maximum() == 0:
             self.bar.setRange(0, 100)
+            self.bar.setVisible(True)  # a fraction: the bar moves only as the run does
         self.bar.setValue(int(round(fraction * 100)))
         self.refresh_time()
 

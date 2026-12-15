@@ -526,7 +526,7 @@ it.
 
 | Section | What it holds |
 |---|---|
-| **Appearance** | **Theme**: **System** (light or dark, as your desktop; the default), **Light**, **Dark** or **Dim** (grey surfaces and softer text, for long sessions in a dim room). A new theme applies at once to each open view. **View › Theme** is the same choice. **UI scale**: 90, 100, 110, 125, 150, 175 or 200 %, from the next start, unless the `QT_SCALE_FACTOR` environment variable sets one. **Restart now**, shown after a change, closes the app (it asks about unsaved changes first) and starts it again with the new scale. **Reduce motion**: notifications come and go without a fade. **Plot units**: see below. **Exported plots**: a footer under each exported PNG or SVG plot that names the scenario and its file, the run and when it ran (UTC), the app and Basilisk versions and the start of the scenario's SHA-256 (on by default). **Draw plots without GPU compositing**: for a computer on which the plots stay blank, from the next start ([Troubleshooting](docs/troubleshooting.md#the-results-plot-stays-blank)) |
+| **Appearance** | **Theme**: **System** (light or dark, as your desktop; the default), **Light**, **Dark** or **Dim** (grey surfaces and softer text, for long sessions in a dim room). A new theme applies at once to each open view. **View › Theme** is the same choice. **UI scale**: 90, 100, 110, 125, 150, 175 or 200 %, from the next start, unless the `QT_SCALE_FACTOR` environment variable sets one. **Restart now**, shown after a change, closes the app (it asks about unsaved changes first) and starts it again with the new scale. **Reduce motion**: notifications come and go without a fade, and a busy bar that cannot tell how long a task takes is hidden (the words beside it say what runs). Until you set it, it follows your system's animation setting. **Plot units**: see below. **Exported plots**: a footer under each exported PNG or SVG plot that names the scenario and its file, the run and when it ran (UTC), the app and Basilisk versions and the start of the scenario's SHA-256 (on by default). **Draw plots without GPU compositing**: for a computer on which the plots stay blank, from the next start ([Troubleshooting](docs/troubleshooting.md#the-results-plot-stays-blank)) |
 | **Reference data** | The reference data files |
 | **Network** | **Work offline: no downloads**: no download can start. It is locked, with the reason, when your administrator or the `SPACEMISSIONSTUDIO_OFFLINE` environment variable sets it. The hosts that each download can contact. **Open the network log**: each network use, allowed or refused ([Network use and offline mode](docs/reference/network.md)) |
 | **Change history** | **Author**: the name that each save records in the change history of the scenario. The command line uses it too. Empty: your user name |
@@ -3375,7 +3375,7 @@ With more than one spacecraft, choose one at the top.
 
 | Tab | What it holds |
 |---|---|
-| **Equipment** | Tables of the equipment list, the power modes, the system modes and the power settings, which you edit |
+| **Equipment** | Tables of the equipment list and, in tabs below it, the power modes, the system modes and the power settings, which you edit |
 | **Power** | The power budget for each system mode |
 | **Mass** | The mass budget |
 | **Pointing** | The pointing error budget ([The pointing error budget](#the-pointing-error-budget)) |

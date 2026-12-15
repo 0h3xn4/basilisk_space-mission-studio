@@ -54,6 +54,14 @@ The tab **Equipment** edits the section in tables:
 | **System modes** | Name, duty cycle, and the power mode of each item with power modes. "not listed" means that the mode gives the item no power mode: its power in that mode is unknown |
 | **Power settings** | The distribution loss, the system power margin, the converter efficiency of each bus (you can change the bus name here), and the power margin of each maturity category |
 
+The equipment list is at the top. The other three tables are tabs below
+it: **Power modes**, **System modes** and **Power settings**.
+
+When every item has the same mass source, the source is shown once
+above the list, and the **Mass source** column is hidden. To give an
+item a source of its own, choose **Edit Sources**. The column then
+shows until you choose another spacecraft.
+
 1. To change a cell, double-click it, or select it and type.
 2. Press `Enter` to keep the change, or `Esc` to cancel it.
 3. To make a number a placeholder, clear it.

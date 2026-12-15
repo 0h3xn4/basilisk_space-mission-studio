@@ -336,7 +336,8 @@ class SettingsPage(QScrollArea):
         self.ui_scale_fit = set_role(QLabel(ui_scale_fit_text(self)), tone="secondary")
         form.addRow("", self.ui_scale_fit)
         self.reduce_motion = QCheckBox("Reduce motion")
-        self.reduce_motion.setToolTip("Notifications appear and go at once, without fading")
+        self.reduce_motion.setToolTip("Notifications appear and go at once, without fading, and busy bars stand "
+                                      "still. Until you set it, it follows the system's animation setting.")
         self.reduce_motion.setChecked(reduce_motion())
         self.reduce_motion.toggled.connect(set_reduce_motion)
         form.addRow("Motion", self.reduce_motion)

@@ -59,7 +59,7 @@ from dataclasses import dataclass, fields, is_dataclass
 
 from PySide6.QtCore import QAbstractTableModel, QEvent, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QGuiApplication, QKeySequence, QValidator
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton,
                                QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QStyledItemDelegate, QTableView,
                                QToolButton, QToolTip, QVBoxLayout, QWidget)
 
@@ -405,6 +405,7 @@ class EditableTable(QWidget):
         # width when they all fit, else the widest elided (whole on hover), never below its heading.
         self._natural: list[int] = []  # [px] each column's width for its heading and content
         self._floors: list[int] = []  # [px] each column's heading width, as the style draws it
+        self._hidden: set[int] = set()  # the columns hidden (set_column_hidden): they take no width
         self._fit_timer = QTimer(self)
         self._fit_timer.setSingleShot(True)
         self._fit_timer.setInterval(0)
@@ -425,6 +426,8 @@ class EditableTable(QWidget):
         header = self.view.horizontalHeader()
         self._natural = [self.view.columnWidth(column) for column in range(self.model.columnCount())]
         self._floors = [min(header.sectionSizeHint(column), natural) for column, natural in enumerate(self._natural)]
+        for column in range(self.model.columnCount()):
+            self.view.setColumnHidden(column, column in self._hidden)
         self.fit_columns()
         self.stack.setCurrentWidget(self.view if self.model.rows else self.empty)
         if current is not None and self.model.rows:
@@ -436,18 +439,23 @@ class EditableTable(QWidget):
         room = self.view.viewport().width()
         if not self._natural or room <= 0:
             return
-        widths = fit_widths(self._natural, self._floors, room)
+        shown = [column not in self._hidden for column in range(len(self._natural))]
+        widths = fit_widths([n if on else 0 for n, on in zip(self._natural, shown)],
+                            [f if on else 0 for f, on in zip(self._floors, shown)], room)
         # Every width set here, the last taking the rest: a stretched last section never went below
         # Qt's default section size (100 px), so a narrow grid scrolled sideways by its last column.
         self.view.horizontalHeader().setStretchLastSection(False)
         for column, width in enumerate(widths):
             self.view.setColumnWidth(column, width)
 
-    def needed_width(self) -> int:
-        """[px] the least width the grid shows every heading whole at, and
-        the width its headings and content want: (floor, natural)."""
-        frame = 2 * self.view.frameWidth()
-        return sum(self._floors) + frame, sum(self._natural) + frame
+    def set_column_hidden(self, column: int, hidden: bool) -> None:
+        """Hide or show ``column``; a hidden one takes no width."""
+        if hidden:
+            self._hidden.add(column)
+        else:
+            self._hidden.discard(column)
+        self.view.setColumnHidden(column, hidden)
+        self.fit_columns()
 
     def current_row(self) -> int | None:
         index = self.view.currentIndex()
@@ -609,21 +617,29 @@ class EquipmentPage(QWidget):
         self.settings_table = EditableTable("Power settings", "No setting", "",
                                             None, (self.add_bus_action, self.remove_bus_action))
         self.settings_table.model.edited.connect(self._on_settings_edited)
-        lower = QSplitter(Qt.Orientation.Horizontal)
-        lower.setChildrenCollapsible(False)
-        for table in (self.modes_table, self.system_modes_table, self.settings_table):
-            lower.addWidget(table)
-        # The three grids share the row by what they need (UI audit B12): each its headings and
-        # content when they fit, else each its headings and a share of the rest, until the user
-        # drags a divider. Equal thirds made the power modes and settings scroll sideways at 1280 px.
+        # The three lower grids behind tabs, one at a time at the full width (audit 2026-12 VC-13: side by
+        # side they made three more scroll regions at 1280 x 720, one scrolled sideways, one cut a row).
+        lower = TabWidget()
+        lower.setDocumentMode(True)
+        for table, label in ((self.modes_table, "Power modes"), (self.system_modes_table, "System modes"),
+                             (self.settings_table, "Power settings")):
+            lower.addTab(table, label)
         self.lower = lower
-        self._lower_by_user = False
-        lower.splitterMoved.connect(self._on_lower_moved)
-        lower.installEventFilter(self)
-        self._lower_timer = QTimer(self)
-        self._lower_timer.setSingleShot(True)
-        self._lower_timer.setInterval(0)
-        self._lower_timer.timeout.connect(self.fit_lower)
+        # A mass source every item shares, once above the list instead of in every row (VC-13).
+        self.source_note = set_role(QLabel(), tone="secondary")
+        self.source_note.setWordWrap(True)
+        self.edit_sources_button = set_role(QPushButton("Edit Sources"), variant="ghost")
+        self.edit_sources_button.setToolTip("Show the Mass source column, to give an item a source of its own")
+        self.edit_sources_button.clicked.connect(self._show_source_column)
+        self.source_row = QWidget()
+        source_row = QHBoxLayout(self.source_row)
+        source_row.setContentsMargins(0, 0, 0, 0)
+        source_row.setSpacing(SPACE["sm"])
+        source_row.addWidget(self.source_note, 1)
+        source_row.addWidget(self.edit_sources_button)
+        self.source_row.setVisible(False)
+        self._sources_shown = False  # Edit Sources: the column stays until another spacecraft is shown
+        self.items_table.layout().insertWidget(1, self.source_row)
         self.splitter = QSplitter(Qt.Orientation.Vertical)
         self.splitter.setChildrenCollapsible(False)
         self.splitter.addWidget(self.items_table)
@@ -665,6 +681,8 @@ class EquipmentPage(QWidget):
         if (name, section, categories) == (self.spacecraft_name, self.section, self._categories):
             return
         picked = self._picked_item_name()
+        if name != self.spacecraft_name:
+            self._sources_shown = False
         self.spacecraft_name, self._categories = name, categories
         self.section = clone(section)
         self._show_state()
@@ -694,10 +712,27 @@ class EquipmentPage(QWidget):
             self.items_table.select_row(names.index(picked))
         elif names and self.items_table.current_row() is None:
             self.items_table.select_row(0)
+        self._show_shared_source()
         self._reload_modes()
         self._reload_system_modes()
         self._reload_settings()
-        self._lower_timer.start()  # the grids' needs changed: their widths follow
+
+    def _show_shared_source(self) -> None:
+        """One mass source shared by every item (two or more): said once
+        above the list, its column hidden; any difference shows the column."""
+        equipment = self.section.equipment if self.section is not None else []
+        sources = {item.mass_kg.source if item.mass_kg is not None else "" for item in equipment}
+        shared = next(iter(sources)) if len(equipment) > 1 and len(sources) == 1 else ""
+        if self._sources_shown:
+            shared = ""
+        column = self.items_table.headers().index("Mass source")
+        self.items_table.set_column_hidden(column, bool(shared))
+        self.source_note.setText(f"Mass source of every item: {shared}" if shared else "")
+        self.source_row.setVisible(bool(shared))
+
+    def _show_source_column(self) -> None:
+        self._sources_shown = True
+        self._show_shared_source()
 
     def _picked_item_name(self) -> str | None:
         row = self.items_table.current_row()
@@ -729,37 +764,6 @@ class EquipmentPage(QWidget):
     def _on_item_picked(self, *_args) -> None:
         if self.section is not None:
             self._reload_modes()
-
-    # -- the lower row's widths ---------------------------------------------------------------------------------
-    def _on_lower_moved(self, *_args) -> None:
-        self._lower_by_user = True  # the user's widths stay
-
-    def eventFilter(self, watched, event) -> bool:  # noqa: N802 -- Qt API name
-        if watched is getattr(self, "lower", None) and event.type() in (QEvent.Type.Resize, QEvent.Type.Show):
-            self._lower_timer.start()
-        return super().eventFilter(watched, event)
-
-    def fit_lower(self) -> None:
-        """The power modes, system modes and power settings side by side, each
-        as wide as it needs (:meth:`EditableTable.needed_width`): all their
-        content when it fits, else every heading whole and the rest shared
-        by what each still wants, else by their headings' widths."""
-        lower = self.lower
-        tables = [lower.widget(index) for index in range(lower.count())]
-        room = lower.width() - lower.handleWidth() * (len(tables) - 1)
-        if self._lower_by_user or room <= 0:
-            return
-        floors, naturals = zip(*(table.needed_width() for table in tables))
-        if sum(naturals) <= room:
-            base, weights = naturals, naturals
-        elif sum(floors) <= room:
-            base, weights = floors, [natural - floor for floor, natural in zip(floors, naturals)]
-        else:
-            base, weights = [0] * len(tables), floors
-        spare, total = room - sum(base), sum(weights) or 1
-        sizes = [int(width + spare * weight / total) for width, weight in zip(base, weights)]
-        sizes[-1] += room - sum(sizes)
-        lower.setSizes(sizes)
 
     # -- the columns ----------------------------------------------------------------------------------------------
     def _item_columns(self) -> list[Column]:
@@ -957,6 +961,7 @@ class EquipmentPage(QWidget):
             self.edited.emit(clone(self.section))
 
     def _on_items_edited(self) -> None:
+        self._show_shared_source()
         self._reload_modes()
         self._reload_system_modes()  # a renamed item, a bus or a power mode changes the system mode columns
         self._commit()

@@ -108,6 +108,17 @@ def _closed_widgets_deleted_after_the_test():
 
 
 @pytest.fixture(autouse=True)
+def _system_animations_on(monkeypatch):
+    """The system's reduce-motion setting as "animations on", whatever the
+    machine running the tests says (a Windows runner may have animations
+    off): Reduce motion follows it while unset (audit 2026-12 VC-14). A
+    test of that path patches it itself."""
+    from spacemissionstudio.gui.theme import apply
+
+    monkeypatch.setattr(apply, "system_reduces_motion", lambda: False)
+
+
+@pytest.fixture(autouse=True)
 def _no_modifier_key_held_after_the_test():
     """Releases a modifier key that a test's key click leaves held.
 
