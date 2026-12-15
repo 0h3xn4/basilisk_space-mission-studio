@@ -112,16 +112,38 @@ def test_the_chip_follows_a_finished_run(window):
     assert ", done, 1 min 5 s" in window.top_bar.detail_label.text()
 
 
-def test_a_narrow_top_bar_leaves_out_the_source_and_save_state_before_it_cuts_the_run(window):
+def test_a_narrow_top_bar_leaves_out_the_source_and_save_state_before_it_cuts_the_run(window, qtbot, monkeypatch):
     """Audit 2026-12 VC-12: at UI scale 150 % on a 1280 x 720 screen the
     top bar read "Unchanged · Run ...". Short of room it now leaves out the
     source, then the save state (its icon still shows it), and shows the
     run state whole; the whole text stays its text and tooltip."""
-    from spacemissionstudio.engine.results import ResultSet
+    from PySide6.QtCore import QThread, Signal
 
-    window._last_run_scenario = window.scenario_editor.to_scenario()
-    window._run_started_s = time.monotonic() - 7.0  # [s]
-    window._on_run_finished(ResultSet(scenario_name=window._last_run_scenario.name))
+    from spacemissionstudio.engine.results import ResultSet
+    from spacemissionstudio.gui import main_window_run
+
+    class _DoneWorker(QThread):
+        """A run worker whose run ends at once with an empty result."""
+
+        progress = Signal(object, float)
+        phase = Signal(str)
+        fraction = Signal(float)
+        finished_ok = Signal(object, object)
+        failed = Signal(str)
+        cancelled = Signal(object, object)
+        refused = Signal(str)
+        sil_report = Signal(object, str)
+
+        def __init__(self, scenario, *args, **kwargs):
+            super().__init__()
+            self.scenario = scenario
+
+        def run(self):
+            self.finished_ok.emit(ResultSet(scenario_name=self.scenario.name), None)
+
+    monkeypatch.setattr(main_window_run, "RunWorker", _DoneWorker)
+    window.on_run()
+    qtbot.waitUntil(lambda: not window._running, timeout=10000)  # [ms]
     label = window.top_bar.detail_label
     whole = label.text()
     state, run, source = whole.split(" · ")

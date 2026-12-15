@@ -212,18 +212,28 @@ def main_window(qtbot):
     return w
 
 
-def test_a_failed_calculation_report_leaves_its_error_in_the_log_and_the_status_bar(main_window, qtbot, caplog):
+def test_a_failed_calculation_report_leaves_its_error_in_the_log_and_the_status_bar(main_window, qtbot, caplog,
+                                                                                    monkeypatch, tmp_path):
     """VC-05: Exports' calculation report failed. The toast said so for
     2.6 s, and then nothing in the app did: now its text is in the Log and
     in the status bar, where it stays."""
     import logging
 
+    from test_plot_workspace import _result
+
+    from spacemissionstudio.engine import trace_report
     from spacemissionstudio.gui.exports_page import ExportsPage
 
+    def refused(*args, **kwargs):
+        raise PermissionError("Permission denied: /reports")
+
+    monkeypatch.setattr(trace_report, "write", refused)
     page = ExportsPage()
     main_window.setCentralWidget(page)
+    page.set_run(_result(), "Run 1")
     with caplog.at_level(logging.WARNING, logger="spacemissionstudio.gui"):
-        page._on_report_failed("Permission denied: /reports")
+        assert page.write_report(tmp_path)
+        qtbot.waitUntil(page.report_button.isEnabled, timeout=30000)
     assert any("Calculation report not written: Permission denied" in record.getMessage()
                for record in caplog.records if record.levelno == logging.ERROR)
     assert "Calculation report not written" in main_window.statusBar().currentMessage()
