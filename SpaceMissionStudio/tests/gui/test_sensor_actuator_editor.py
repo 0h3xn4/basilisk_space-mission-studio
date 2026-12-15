@@ -655,5 +655,6 @@ def test_normalize_goes_under_the_boxes_when_the_line_has_no_room(qtbot):
         dialog.resize(width + around, dialog.height())
         QApplication.processEvents()
         assert row.width() == width
-        assert (normalize.geometry().top() == x.geometry().top()) is beside, width
+        on_line = normalize.geometry().top() < x.geometry().bottom()  # centred beside the boxes
+        assert on_line is beside, width
         assert normalize.geometry().left() > z.geometry().right() if beside else normalize.geometry().top() > x.geometry().bottom()
