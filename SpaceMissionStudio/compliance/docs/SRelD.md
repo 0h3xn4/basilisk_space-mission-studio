@@ -7,8 +7,9 @@ Document: SMS-SRelD, issue 75, 2026-12-15. Remediation R14.
 published. It is to be tagged with the tag workflow after its release
 pull request is merged and the owner agrees. 2.26.0 is a minor release:
 it adds features. It holds the fixes of the December 2026 audit and the
-work prepared for 2.25.0, which was never tagged or published. The
-scenario file moves to schema version 10, and a spacecraft's budgets
+work prepared for 2.25.0, which was never tagged or published.
+
+The scenario file moves to schema version 10, and a spacecraft's budgets
 section stays at its own version 3. The record of this release is in
 section 8, with those of the earlier releases. The change record lists
 every release.
@@ -572,8 +573,8 @@ December 2026 audit started the day it was prepared. The work since
 2.25.0 is the pull requests #424, #427 to #429 and #431 to #447, and
 the release pull request:
 - **The December 2026 audit** (`docs/audit/2026-12/AUDIT.md`): 79 of 81
-  findings fixed in full and 2 in part (CQ-04 and CQ-10, each with a
-  test that lets the rest only shrink). Fix threads F1 to F13 and the
+  findings fixed in full and 2 in part (CQ-04 and CQ-10). For each of
+  the two, a test lets the rest only shrink. Fix threads F1 to F13 and the
   deferred items (#427 to #429, #431 to #447). The decisions are in
   `docs/DECISIONS.md`, and every changed result is in `docs/changes.md`.
 - **The density timestamp** (SIM-06, decision SIM6-1), in the release
