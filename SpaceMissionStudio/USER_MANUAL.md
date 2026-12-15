@@ -3352,6 +3352,18 @@ It shows each of these on its own tab:
 **Show on 3D View** colours the spacecraft in **Results › 3D View** by
 the temperatures of a case.
 
+**Solve** solves the thermal model as the editor has it now. After a
+run, you can change coatings, conductors, heaters and cases and press
+**Solve** again. You do not need a re-run: the run does not use the
+thermal model. The status line then says "with the thermal model as
+edited after the run".
+
+Did something else change after the run, such as the orbit, the
+attitude or the 3D model? Then **Solve** is off, and its tooltip says
+to re-run first. Did you edit the thermal model after the result on
+screen? Then the status line says so. With nothing solved, the page has
+**Open the thermal model** and **Run** buttons.
+
 The limit violations go to the **Timeline**. The findings and checks go
 to the **Problems** panel. These include the faces that other parts can
 shade, which the model does not include.
