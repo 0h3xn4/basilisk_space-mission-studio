@@ -12471,3 +12471,56 @@ which includes this change of public behaviour. Decision IDs are TS-n.
   (`show_field`, path `thermal`).** The hint texts now say
   "Spacecraft › Thermal model", the place that slice R2a gives the
   editor.
+
+## SIL rebuilds, refusals and readable names (review FSW-UX, slices SW-01, SW-02, SW-05, 2026-12-15)
+
+Burki chose "Wave 1 plus Software area" on 2026-12-15 (the flight
+software and SIL review of December 2026). These are the
+choices made in the three GUI slices. No file format, CLI or result
+changes: the report, its JSON and CSV keep the raw signal names.
+
+- **SWX-1. Run hashes the program again and asks in place.** On Run,
+  `SilRunDialog.refusal` hashes the chosen program. A new hash after the
+  tick shows "Rebuilt" with the file's modification time (UTC) and the
+  new SHA-256, and clears the tick. **Why:** the consent (security
+  analysis S-15) is for the bytes the user saw; asking again keeps it,
+  and the user stays on the form. The runner keeps its own check just
+  before launch, for a rebuild in the moment between Run and the start;
+  its message ("start the run again") is now true, because the next Run
+  asks in place.
+- **SWX-2. The form watches the export folder, its `build` folder and
+  the program** (`QFileSystemWatcher`, 250 ms debounce) and looks again
+  when its page is shown. A program the user chose stays: only an empty
+  field, or the old export's own build after a new export folder, is
+  replaced. **Why:** the form is kept while the spacecraft list stays
+  the same, so the program lookup ran only once (FSW-UX-03).
+- **SWX-3. Refusals are worded without a page name** ("Not built yet:
+  build the export in <folder>/build", "The program cannot be run: ...",
+  "Tick ... to run it") and show in the comparison panel as
+  "<spacecraft>: SIL run not started". A runner refusal that comes
+  before any report shows there too. **Why:** the same text appears in
+  a toast on Run › Run and in the panel on Flight Software.
+- **SWX-4. "Not saved" is a line of its own on the card**, kept until
+  any path to a clean state (`_mark_clean`: save, open, new, undo back to
+  the saved state). **Why:** the 300 ms refresh rewrites the detail
+  line; a separate line in the caution tone survives it.
+- **SWX-5. The SIL panel names the program's origin** from the report's
+  binary path: inside the spacecraft's recorded export folder gives
+  "Built from the export in <folder> (exported <time>, <state>)",
+  anything else "Not built from ...". **Why:** the path is all the
+  report holds; a hash of the export's build would need a build record
+  (FIL-05, later).
+- **SWX-6. Readable names come from a table, then the payload header,
+  else the raw name** (`sil/names.py`). The table holds the fields that
+  the exported attitude flight software writes most, with their element
+  kind (x/y/z, σ1..σ3, "wheel n") and plot unit; the header description
+  is used only when the export's `manifest.json` gives the message type.
+  **Why:** the header descriptions have typos and long sentences; an
+  unknown field is not guessed at. Names that would read the same get
+  their port in brackets. Kept out of `sil/report.py`, which slice SW-03
+  changes in parallel.
+- **SWX-7. A plot group "Flight software"** before "Other" in the
+  Results catalog, for `<spacecraft>.sil_residual.<port>` series; its
+  axis unit is the fields' shared unit, else "see Signals". **Why:** the
+  residuals were in "Other" with the raw series name as title.
+

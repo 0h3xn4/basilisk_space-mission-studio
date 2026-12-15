@@ -38,8 +38,8 @@ _CLI_ONLY: dict[str, str] = {}
 # "Scenario fields without a form" says the same to a reader).
 _WITHOUT_FORM = {
     # A record the flight-software export writes, not an input.
-    ("FswExportRecord", "config_digest"), ("FswExportRecord", "exported_utc"),
-    ("FswExportRecord", "basilisk_revision"),
+    # (exported_utc came off: the SIL panel names the export's time, review FSW-UX-17.)
+    ("FswExportRecord", "config_digest"), ("FswExportRecord", "basilisk_revision"),
     # The Navigation error group makes its fields from the channel list (schema.scenario._NAV_CHANNELS).
     ("NavigationErrorConfig", "attitude_step_deg"), ("NavigationErrorConfig", "rate_step_deg_s"),
     ("NavigationErrorConfig", "sun_step_deg"), ("NavigationErrorConfig", "sun_bound_deg"),
