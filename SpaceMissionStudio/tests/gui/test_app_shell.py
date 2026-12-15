@@ -158,21 +158,29 @@ def test_a_narrow_top_bar_leaves_out_the_source_and_save_state_before_it_cuts_th
     assert label.shown_text().startswith("Run 1") and label.shown_text().endswith("…")
 
 
-def test_the_run_phase_shows_a_mission_sequence_step_whole(window):
+def test_the_run_phase_shows_a_mission_sequence_step_whole(qtbot):
     """Audit 2026-12 VC-12: the status bar's run phase was held to 320 px,
     so "Step 1 of 5: Propagate until smallsat-1's next pass over berlin-gs
-    starts" (431 px) was cut while the status bar had room. A window wide
-    enough for the status bar's other items on every platform's fonts."""
+    starts" (431 px) was cut while the status bar had room. The progress
+    strip with that room shows it whole; with less it gives way first."""
     from PySide6.QtWidgets import QApplication
 
-    window.resize(1600, 900)
-    window.show()
-    strip = window.run_progress
+    from spacemissionstudio.gui.app_shell import RunProgressStrip
+
+    strip = RunProgressStrip()
+    qtbot.addWidget(strip)
     phase = "Step 1 of 5: Propagate until smallsat-1's next pass over berlin-gs starts"
     strip.start(phase)
-    for _ in range(5):
+    label = strip.phase_label
+    room = strip.sizeHint().width() - label.sizeHint().width()  # [px] the bar, the time and Cancel
+    strip.resize(room + label.fontMetrics().horizontalAdvance(phase) + 24, 30)  # [px]
+    strip.show()
+    for _ in range(3):
         QApplication.processEvents()
-    assert strip.phase_label.shown_text() == phase
+    assert label.shown_text() == phase
+    strip.resize(room + 200, 30)  # [px]
+    QApplication.processEvents()
+    assert label.shown_text().endswith("…") and label.width() >= 80
     strip.finish()
 
 
