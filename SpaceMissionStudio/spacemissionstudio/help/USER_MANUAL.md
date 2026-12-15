@@ -3238,6 +3238,12 @@ In the editor, you build the spacecraft from boxes, prisms (an
 octagonal bus), cylinders, cones, spheres and panels. Or you import an
 `.obj` from a CAD or modelling tool. Then you give each part its mass.
 
+You can undo every edit in the editor. `Ctrl+Z` takes it back, and
+`Ctrl+Y` (or `Ctrl+Shift+Z`) makes it again. The Undo and Redo buttons
+above the parts do the same. **Delete** (or the `Delete` key in the
+parts list) removes a part at once; `Ctrl+Z` brings it back. `Ctrl+D`
+duplicates the selected part and `Ctrl+N` opens the **Add** menu.
+
 **Export .obj...** writes the model as an `.obj` file. On the **3D
 model** page, **Apply the model** writes the mass properties and the
 facets of the model into the spacecraft. **Remove the model** keeps the

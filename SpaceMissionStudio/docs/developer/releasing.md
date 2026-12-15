@@ -41,15 +41,31 @@ The `.deb` reads `spacemissionstudio.__version__`, so it needs no change.
 
 ## 3. Update the records
 
-- [`CHANGELOG.md`](../../CHANGELOG.md): move the "Unreleased" entries
-  under a new `## X.Y.Z (date)` heading. The release notes are built from
-  this section (section 5). Thus write it for a person who decides
-  whether to download:
-  - Start with one or two paragraphs that say what the release is for.
-    They become the summary of the notes. The first paragraph is also
-    the text of the release in software centres (the AppStream metadata
-    of the `.deb`, `packaging/metainfo.py`). Thus it must stand alone.
-  - Then write the list of changes, which becomes "What's new".
+- [`CHANGELOG.md`](../../CHANGELOG.md), `docs/DECISIONS.md` and
+  `docs/ui/TEST_CHANGES.md`: pull requests leave their records as files
+  in [`changes/`](../../changes/README.md) (decision REC-1). Put them in
+  with one command:
+
+  ```bash
+  python packaging/records.py release X.Y.Z --summary-file summary.md
+  ```
+
+  It moves the waiting CHANGELOG entries under a new
+  `## X.Y.Z (date)` heading (today, UTC; `--date` for another day),
+  after the summary, sorted by heading; appends the waiting decisions
+  and test changes to their files; deletes the files it used; and
+  regenerates the listings `compliance/docs/SUITP_test_cases.md`,
+  `SVS_test_cases.md` and `SDD_components.md`, which pull requests do
+  not commit (decision REC-4). `git add -A` takes the deleted files.
+  The release notes are built from the CHANGELOG section (section 5).
+  Thus write it for a person who decides whether to download:
+  - The summary file: one or two paragraphs that say what the release
+    is for. They become the summary of the notes. The first paragraph
+    is also the text of the release in software centres (the AppStream
+    metadata of the `.deb`, `packaging/metainfo.py`). Thus it must
+    stand alone.
+  - The list of changes, which becomes "What's new", comes from the
+    files. Edit the section afterwards where entries overlap.
   - After the list, you can add `### Who should update` and
     `### Known limits`. Each runs to the next `###` heading and gets a
     section of its own. The known limits follow the standing ones (the
@@ -88,10 +104,11 @@ The `.deb` reads `spacemissionstudio.__version__`, so it needs no change.
 cd SpaceMissionStudio
 python -m ruff check spacemissionstudio tests scripts compliance/tools
 QT_QPA_PLATFORM=offscreen python -m pytest tests -q -n auto
-for t in check_drds build_icd_schema build_sdd_components build_test_specs build_traceability; do
+for t in build_icd_schema build_sdd_components build_test_specs build_traceability check_drds; do
   python compliance/tools/$t.py
 done
-git diff --exit-code -- compliance/docs
+git diff --exit-code -- compliance/docs   # at the release, all of it is current
+python packaging/records.py check          # and nothing waits in changes/
 ```
 
 ## 5. Build
@@ -183,7 +200,10 @@ what has been verified where.
     advisories);
   - the version files agree;
   - the newest section of the CHANGELOG is that version, dated today;
-  - no Unreleased entries are left out;
+  - no Unreleased entries are left out and no record file waits in
+    `changes/`;
+  - the listings the release refreshes (SUITP, SVS test cases, SDD
+    components) are current;
   - the tag does not exist yet;
   - the notes render (`packaging/release_check.py`, which also runs on
     your computer).

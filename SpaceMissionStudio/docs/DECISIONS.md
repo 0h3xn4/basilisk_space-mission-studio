@@ -12482,41 +12482,53 @@ changes: the report, its JSON and CSV keep the raw signal names.
   axis unit is the fields' shared unit, else "see Signals". **Why:** the
   residuals were in "Other" with the raw series name as title.
 
-## Typed units in number fields (model editor review ME-01, slice S3, 2026-12-15)
+## 3D model editor: form fixes and undo (model editor review slices S1 and S2, 2026-12-15)
 
-Burki chose all of wave 1 of the model editor review (card 2026-12-15
-13:41 UTC), including S3, knowing that it changes every number field of
-the app.
+The December 2026 model editor review (`docs/reviews` copy in the
+project files, findings ME-02, ME-03, ME-04, ME-07, ME-14) found that
+the editor had no undo, deleted a part at once, had no shortcut, and
+that its part form broke while the Equipment tab was open. Burki chose
+wave 1 of the review on 2026-12-15. No file format and no result
+changes. Decision IDs are ME-Sn.
 
-- **UT-1 The field's suffix is its unit.** A field reads the unit it
-  shows (`units.suffix`: " m", "°", " kg·m²") as its own; a typed unit is
-  converted to it (`units.convert_typed`). Why: every form already puts
-  its unit in the suffix (M4a, `units_into_fields`), so no form changes.
-  A field without a suffix takes a number only, and says so.
-- **UT-2 The value is shown in the field's unit after the edit.** `12 mm`
-  becomes "0.012 m". Why: HF-14, one display unit per quantity; the file
-  keeps its unit. The optional mm display for the editor (review S3) is
-  left out: it is a setting and the editor is S1+S2's file.
-- **UT-3 Exact factors.** Factors are fractions and pi is kept apart, so
-  `3 ft` is 0.9144 (not 0.9144000000000001) and `10 RPM` is 60 °/s. Why:
-  the field shows the shortest exact text of the value it holds.
-- **UT-4 A unit the field cannot take is held, never dropped.** The box
-  shows the text, keeps the value from before the edit and is marked as
-  an error (the HF-03 and HF-04 mechanism), so Problems lists it and Run
-  stays off. The message names the quantities and the units the field
-  takes. While the text can still become a unit (`3 f` before `3 ft`) the
-  mark waits for the end of the edit.
-- **UT-5 Units are matched by quantity** (length, mass, time, angle,
-  temperature, current, data), so compound units convert (`g*cm^2` to
-  kg·m², `mN*m` to N·m). Temperatures with their own zero (°C, °F)
-  convert only as a unit alone. A name of two letters or more is read in
-  another letter case when that case names one unit only (`MM`, `KG`);
-  one letter is not (`k` is not K, `t` is not T).
-- **UT-6 Whole-number fields** take a converted value only when it is a
-  whole number (`1.5 min` is 90000 ms; `0.5 ms` is refused, not rounded).
-- **UT-7 What a held text with its own unit shows:** the box hides its
-  suffix while it shows "12 kg", so it does not read "12 kg m";
-  `suffix()` still gives the field's unit, and the suffix comes back when
-  the text is corrected or a value is set.
-- **Not changed:** files, results, `value()` of every field for numbers
-  typed without a unit, `6,928` refused (HF-04).
+- **ME-S1. One label column per area, not per window.** `finish_form`
+  runs on each bottom tab and on every part form the editor builds,
+  instead of once on the whole window. **Why:** `FormGrid` lined the
+  part form up with the Equipment tab's much wider label column, so the
+  part form's fields moved 168 px to the right (ME-03); and only the
+  first part's form got its units in the fields (ME-04). The fix stays
+  in `model_editor_dialog.py`; `gui/widgets.py` is unchanged.
+- **ME-S2. The x/y/z (roll/pitch/yaw) captions go under the three boxes,
+  and are the boxes' accessible names.** **Why:** beside the boxes they
+  pushed the boxes below their least width on a 1280 x 720 screen
+  (UI-28 test); under them the row keeps its width.
+- **ME-S3. Undo keeps whole snapshots of the model and the devices'
+  mounts (`gui/model_undo.py`), at most 200 steps.** **Why:** the
+  model is a small dataclass (paths and numbers, no mesh data), so a
+  deep copy per edit is cheap and no edit needs its own inverse. Edits
+  with one key (one field, one tab) join one step while the focus stays,
+  so typing "1.25" is one step. The selected part and the records of an
+  IDM-CIC import made in the window go with each step.
+- **ME-S4. Delete asks nothing; a toast says "Deleted bus. Undo:
+  Ctrl+Z."** **Why:** the review's fix and the app's rule (modal
+  dialogs only for destructive confirmations that cannot be undone);
+  the same wording as Budgets' "Removed ... Undo: Ctrl+Z.". Toasts are
+  not clickable in this app, so the toast names the key, and the parts
+  panel has Undo and Redo buttons.
+- **ME-S5. Shortcuts of the editor window: Ctrl+Z, Ctrl+Y and
+  Ctrl+Shift+Z (and the platform's Redo keys), Delete in the parts list
+  only, Ctrl+D Duplicate, Ctrl+N the Add menu.** **Why:** the review's
+  list, minus F (fit the view): the view has no fit yet, slice S4 adds
+  it with the view toolbar. A text field keeps Ctrl+Z for its own text
+  while it has text to undo; otherwise the editor's Undo runs (a field
+  took the key even with nothing to undo).
+- **ME-S6. Duplicate and Delete are off without a selected part, and
+  their tooltips say why; Add keeps its default masses.** **Why:** the
+  review's "start new parts at 0 kg" would change what Add gives and an
+  existing test's expectation (the hard rule: no weakened test); the
+  axis labels clipped in the view are in `model_view_widget.py`, which
+  slice S4 changes. Both stay open in the review.
+- **ME-S7. The hook for picking in the 3D view (slice S4):
+  `ModelEditorDialog.select_part(name)`, and a view with a
+  `part_picked(str)` signal is connected to it at start.** **Why:** S4
+  then needs no change in the dialog.

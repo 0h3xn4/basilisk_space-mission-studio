@@ -33,11 +33,17 @@ Give this information:
    ```bash
    python -m ruff check spacemissionstudio tests scripts compliance/tools
    QT_QPA_PLATFORM=offscreen python -m pytest tests -q -n auto
-   for t in check_drds build_icd_schema build_sdd_components build_test_specs; do
+   for t in build_icd_schema build_sdd_components build_test_specs check_drds; do
      python compliance/tools/$t.py
    done
-   git diff --exit-code -- compliance/docs
+   git diff --exit-code -- compliance/docs ':!compliance/docs/SUITP_test_cases.md' \
+     ':!compliance/docs/SVS_test_cases.md' ':!compliance/docs/SDD_components.md'
+   python packaging/records.py check
    ```
+
+   Do not commit the changes of `SUITP_test_cases.md`,
+   `SVS_test_cases.md` and `SDD_components.md`: the release refreshes
+   them (decision REC-4). `git checkout -- compliance/docs` drops them.
 
 7. Run `pre-commit run --files <changed files>` from the repository
    root. CI runs the same hooks on the changed files.
@@ -81,8 +87,13 @@ branches of this repository.
 - **No silent network access.** A download asks first.
 - **Documentation.** A change that a user can see updates the
   [User Manual](USER_MANUAL.md) or the
-  [how-to pages](docs/user-manual/README.md). It also adds a line to
-  [`CHANGELOG.md`](CHANGELOG.md) under "Unreleased".
+  [how-to pages](docs/user-manual/README.md). It also adds a CHANGELOG entry
+  as a new file in [`changes/changelog/`](changes/README.md), not in
+  `CHANGELOG.md` itself: the release moves it there.
+- **Records as new files.** Decisions and test changes are new files in
+  `changes/decisions/` and `changes/test-changes/` in the same way
+  ([`changes/README.md`](changes/README.md)), so that two pull requests
+  do not conflict.
   Write the text by the [writing style](docs/developer/writing-style.md).
   The command `python scripts/check_writing.py <file>` checks a page.
   A larger change also gets a [`HISTORY.md`](HISTORY.md) entry: what we
