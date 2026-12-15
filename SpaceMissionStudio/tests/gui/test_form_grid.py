@@ -477,7 +477,7 @@ def test_the_thermal_editor_fits_the_page(window, qtbot):
     _open(window, qtbot, "33_microsat_thermal.json")
     editor = window.scenario_editor
     tree = editor.page_tree
-    window._show_tree_item(dict(tree.paths())["Spacecraft > microsat-1 > 3D model"])
+    window._show_tree_item(dict(tree.paths())["Spacecraft > microsat-1 > Thermal model"])
     group = editor._spacecraft_nodes[0].form.thermal_group
     _settle(qtbot, group)
     bar = group.tabs.tabBar()

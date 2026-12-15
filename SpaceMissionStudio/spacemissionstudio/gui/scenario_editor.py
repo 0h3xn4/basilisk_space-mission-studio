@@ -85,7 +85,8 @@ from .monte_carlo_editor import MonteCarloGroupWidget, dispersion_nominals
 from .operations_editor import OperationsEditor, default_section
 from .problem_location import (GROUND_STATION, JSON_VIEW, MISSION_SEQUENCE, OPERATIONS, PROPAGATION, SCENARIO,
                                SPACECRAFT, locate)
-from .spacecraft_editor import SpacecraftEditorDialog, SpacecraftLabels, SpacecraftListWidget, tab_titles
+from .spacecraft_editor import (THERMAL_TAB, SpacecraftEditorDialog, SpacecraftLabels, SpacecraftListWidget,
+                                tab_titles)
 from .shell import INSET_INSIDE, inset_page, inset_stack
 from .theme import CONTENT_MAX_WIDTH_PX, set_role
 from .widgets import ComboBox, connect_while_alive, finish_form, out_of_range_boxes, typed_problem_boxes
@@ -679,6 +680,7 @@ class ScenarioEditorWidget(QWidget):
             form.value_computed.connect(lambda path, value, source, node=node:
                                         self._on_value_computed(node, path, value, source))
             form.reason_requested.connect(lambda path, node=node: self._on_reason_requested(node, path))
+            form.attitude_mode_requested.connect(self._on_attitude_mode_requested)
             self._show_value_marks(self._draft_scenario())
         if out_of_range_boxes(form):  # a value from the file outside its box's range: say so now
             self.revalidate()
@@ -969,6 +971,32 @@ class ScenarioEditorWidget(QWidget):
 
     def show_station(self, row: int) -> None:
         self._show_node(self._station_nodes, row)
+
+    def show_thermal_model(self, name: str) -> bool:
+        """Spacecraft ``name``'s Thermal model section (thermal review
+        TH-02): the tree's node and the editor. False for no such
+        spacecraft."""
+        rows = [node.config.name for node in self._spacecraft_nodes]
+        if name not in rows:
+            return False
+        node = self._spacecraft_nodes[rows.index(name)]
+        if not self.page_tree.show_section(node.item, THERMAL_TAB):
+            self._show_node(self._spacecraft_nodes, rows.index(name))
+        return True
+
+    def _on_attitude_mode_requested(self) -> None:
+        """A spacecraft's Thermal model section in orbit-only mode asked for
+        Full attitude (thermal review TH-03). After the click: the new mode
+        rebuilds the spacecraft's node and its form, the button's own."""
+        QTimer.singleShot(0, self, self._switch_to_full_attitude)
+
+    def _switch_to_full_attitude(self) -> None:
+        combo = self.simulation_mode_combo
+        if combo.currentData() == "full_attitude":
+            return
+        combo.setCurrentIndex(combo.findData("full_attitude"))
+        show_toast(self.window(), "Simulation mode: Full attitude. The thermal model can be edited now "
+                                  "(Undo brings Orbit only back).", kind="info")
 
     def show_spacecraft_problem(self, name: str, path: str = "", message: str = "") -> None:
         """The page of spacecraft ``name``, at the problem ``message`` about

@@ -62,6 +62,29 @@ def timing_summary(values: Sequence[int]) -> dict[str, float]:
 
 
 @dataclass
+class SilFailure:
+    """Where and how a run failed (FSW-UX-08): the step, the program's
+    exit, the inputs it was sent last, and where its whole output is."""
+    phase: str  # "start" (before the RESET: start, connection, handshake), "reset" or "step"
+    step: int | None = None  # the step that failed, counted from 1; None before the first
+    time_s: float | None = None  # [s] simulation time of that step (or of the RESET)
+    exit_status: int | None = None  # the program's exit status; None while it still ran
+    exit_text: str = ""  # "segmentation fault (SIGSEGV, signal 11)", "status 3"; "" while it still ran
+    # (name, value, unit) of each scalar of the inputs sent last; value None for a port not written
+    last_inputs: list[tuple[str, float | None, str]] = field(default_factory=list)
+    log_path: str = ""  # the program's whole output; "" when it went to the terminal (a wrapper)
+    message: str = ""  # the reason, as SilRunError says it
+
+    def where(self) -> str:
+        """"at t = 100.1 s, step 1001", "at the RESET (t = 0 s)" or ""."""
+        if self.phase == "step" and self.step is not None:
+            return f"at t = {self.time_s:.9g} s, step {self.step}"
+        if self.phase == "reset":
+            return f"at the RESET (t = {self.time_s:.9g} s)"
+        return ""
+
+
+@dataclass
 class SilReport:
     spacecraft: str
     binary: str
@@ -91,6 +114,9 @@ class SilReport:
     # run flown, once it ended (transparency audit, Phase 2g). Empty in a
     # report written by 1.3.1 or earlier.
     provenance: dict = field(default_factory=dict)
+    # Where and how a failed run stopped (sil.runner fills it), for the CLI and the comparison page. Not a
+    # key of the JSON (no format change, decision SW03-1): to_json writes it as the first warning.
+    failure: SilFailure | None = None
 
     @property
     def max_abs_error(self) -> float:
@@ -154,6 +180,9 @@ class SilReport:
         """Strict JSON (for jq, browsers, CI): NaN as null, infinities as
         "inf"/"-inf"; :meth:`from_json` reads them back."""
         data = asdict(self)
+        del data["failure"]
+        if self.failure is not None and self.failure.message:
+            data["warnings"] = [f"failed: {self.failure.message}"] + data["warnings"]
         for stats in data["signals"]:  # a signal's unit is written only when it has one: a report is as before
             if not stats["unit"]:
                 del stats["unit"]

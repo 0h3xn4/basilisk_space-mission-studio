@@ -306,7 +306,9 @@ _TOP_FIELDS = frozenset(f.name for f in dataclasses.fields(SpacecraftConfig))  #
 # The editor's tabs, in order. The Scenario Editor's tree shows each as a
 # node under the spacecraft (its sections) before the form is built.
 TAB_TITLES = ("Orbit / mass", "Sensors / actuators", "Attitude control", "Power / propulsion / link budget",
-              "3D model", "Budget (AD10)")
+              "3D model", "Thermal model", "Budget (AD10)")
+THERMAL_TAB = "Thermal model"  # the thermal model's own section (thermal review TH-02): a node of the tree too
+SWITCH_TO_ATTITUDE = "Switch to Full attitude"
 _ATTITUDE_TABS = ("Sensors / actuators", "Attitude control")  # hidden in orbit_only mode
 
 
@@ -534,6 +536,9 @@ class SpacecraftEditorDialog(QDialog):
     # An edit no field shows: the 3D model removed (Remove the model). A spacecraft's page applies it
     # as any edit (FA-25: it applied only with the next other edit).
     model_edited = Signal()
+    # The Thermal model section's "Switch to Full attitude" in orbit-only mode (thermal review TH-03): a
+    # spacecraft's page sets the scenario's mode; a dialog has no such button.
+    attitude_mode_requested = Signal()
 
     def __init__(self, config: SpacecraftConfig | None = None, parent: QWidget | None = None,
                  other_spacecraft_names: list[str] | None = None, simulation_mode: str = "full_attitude",
@@ -612,7 +617,7 @@ class SpacecraftEditorDialog(QDialog):
             ("Orbit / mass", self._build_orbit_section), ("Sensors / actuators", self._build_sensors_section),
             ("Attitude control", self._build_attitude_section),
             ("Power / propulsion / link budget", self._build_power_section),
-            ("3D model", self._build_model_tab),
+            ("3D model", self._build_model_tab), (THERMAL_TAB, self._build_thermal_section),
             ("Budget (AD10)", self._build_budget_section)]
         if self._orbit_only:
             tabs.setTabVisible(self._sensors_tab_index, False)
@@ -2442,15 +2447,42 @@ class SpacecraftEditorDialog(QDialog):
         config = self._init_config
         self.model_analyses_group = ModelAnalysesGroup(config.model_analyses if config else None)
         layout.addWidget(self.model_analyses_group)
-        from .thermal_editor import ThermalGroup
-
-        self.thermal_group = ThermalGroup(config.thermal if config else None,
-                                          lambda: SimpleNamespace(name=self.name_edit.text().strip(),
-                                                                  model=self._model),
-                                          self._base_dir)
-        layout.addWidget(self.thermal_group)
         layout.addStretch(1)
         self._refresh_model_tab()
+
+    def _build_thermal_section(self, tab: QWidget) -> None:
+        """The Thermal model section (thermal review TH-02, TH-03): the
+        thermal model's editor; in orbit-only mode, why it is off and the
+        action that turns the attitude on."""
+        layout = QVBoxLayout(tab)
+        # Orbit only simulates no attitude, and the thermal cases are solved on the run's attitude: the group
+        # is off and hidden there (_ORBIT_ONLY_GROUPS), so the section says why and offers the way out (TH-03).
+        self.thermal_needs_attitude = EmptyState(
+            "Thermal needs the attitude",
+            "The thermal model is solved on the run's attitude, which Orbit only does not simulate. Switch the "
+            "scenario's simulation mode to Full attitude to add or edit the thermal model.",
+            action=SWITCH_TO_ATTITUDE if self._embedded else None, compact=True)
+        self.thermal_needs_attitude.button.setToolTip(
+            "Set Scenario › General › Simulation mode to Full attitude (Undo brings Orbit only back).")
+        self.thermal_needs_attitude.button.clicked.connect(self.attitude_mode_requested)
+        self.thermal_needs_attitude.setVisible(self._orbit_only)
+        layout.addWidget(self.thermal_needs_attitude)
+        from .thermal_editor import ThermalGroup
+
+        config = self._init_config
+        self.thermal_group = ThermalGroup(config.thermal if config else None, self._thermal_target, self._base_dir)
+        layout.addWidget(self.thermal_group)
+        layout.addStretch(1)
+
+    def _thermal_target(self) -> SimpleNamespace:
+        """What the thermal model reads of this spacecraft: its name, its
+        3D model and its flexible solar arrays (each a node of its own, so
+        the editor shows their capacitance)."""
+        try:
+            arrays = [] if self._orbit_only else self.solar_array_table.to_list()
+        except ValueError:  # a cell that does not read: the arrays' own section says so
+            arrays = []
+        return SimpleNamespace(name=self.name_edit.text().strip(), model=self._model, solar_arrays=arrays)
 
     def _model_target(self):
         """What model3d.applied_values needs of this spacecraft: its model

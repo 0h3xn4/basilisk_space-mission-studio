@@ -49,7 +49,8 @@
 - **Dialogs fit the screen at every UI scale and cut off no text**
   (VC-02 to VC-04): the Walker constellation, ROE formation, IDM import,
   project import report, phasing, propagation setup, startup fetch and
-  other dialogs scroll their body instead.
+  other dialogs scroll their body instead. The 3D model editor's view
+  bar wraps onto a second line in a narrow view.
 - Compact empty states (the Trace and Inspector panels) show all their
   lines in a narrow panel (VC-08).
 - The top bar leaves out the source, then the save state, before it cuts
