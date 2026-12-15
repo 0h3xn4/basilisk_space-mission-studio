@@ -25393,3 +25393,50 @@ source changed. Outside `SpaceMissionStudio/`, the workflows
 `spacemissionstudio-licences.yml` and
 `spacemissionstudio-windows-installer.yml` changed (#401, #419), and
 the front-page `README.md` (#408).
+
+## Release 2.26.0 prepared (2026-12-15)
+
+A minor release: it adds features and moves the scenario file to schema
+version 10 with a migration. 2.25.0 was prepared on 2026-12-11 (#430)
+but never tagged: the December 2026 audit started that day, and the
+owner wanted its fixes in the next release. 2.26.0 therefore holds
+everything since the 2.24.0 tag: the work of 2.25.0 (the entry above)
+and the audit's fix pull requests.
+
+Contents since 2.25.0 (`git log 496a23a..develop`):
+- the December 2026 audit, fix threads F1 to F13 and the deferred
+  items: #427 to #429, #431 to #447 (without #430). 79 of the 81
+  findings are fixed in full and 2 in part (CQ-04, CQ-10). The record
+  is `docs/audit/2026-12/AUDIT.md`, added by the release pull request
+  from the audit's working copy;
+- #424: firmware in the loop, slice FIL-02, the C compiler setting
+  (not a finished feature: nothing builds firmware yet);
+- in the release pull request: SIM-06's last part, the atmosphere
+  density stamped with its state's time (decision SIM6-1, the owner's
+  choice of 2026-12-15).
+
+The audit's fixes have no entries of their own here. Their story is in
+`docs/DECISIONS.md` (one section per fix thread), in `docs/changes.md`
+(every changed result) and in the descriptions of the pull requests.
+
+A release check of `develop` at `1cb3eaa` before the release pull
+request: the full suite in 12 shards on Linux, in a cloud container.
+The SIM-06 assessment checked the four series that F9 left open
+against the module order of `spacemissionstudio pipeline`: only the
+density lagged. A test reproduced it on template 28 on an eccentric
+orbit (9.6 % at a 30 s step) before the fix.
+
+Prepared by `docs/developer/releasing.md` sections 1 to 4. The version
+is 2.26.0 in `pyproject.toml`, `__init__.py` and the Inno Setup script.
+The CHANGELOG's Unreleased entries are under 2.26.0, with an
+introduction, Who should update and Known limits; the 2.25.0 section
+stays as it was prepared. The CHANGELOG lacked the entries of #437
+(SIM-04, SIM-05, SIM-06, SIM-08, HF-15); the release adds them. SRelD
+issue 75 records the release. The SDP, SRS, ICD (a change record row),
+CSD (a change record row), SUM, `releasing.md` and
+`SpaceMissionStudio/README.md` name 2.26.0.
+
+The space weather is not refreshed: since #440 (Q-02) no package
+carries CelesTrak's or NASA MSFC's files, and the app fetches them on
+its first start. The repository's copies are test fixtures; a new copy
+would change the golden files.

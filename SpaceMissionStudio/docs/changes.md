@@ -17,6 +17,28 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-15: the atmosphere density is stamped with its state's time (audit 2026-12 SIM-06)
+
+**Timestamps change; no force or trajectory changes.** The atmosphere
+runs before the spacecraft in the dynamics task, so at tick t it reads
+the state of t − step, like the eclipse and the solar panels (restamped
+on 2026-12-12). The `<sc>.atmosphere.density` series is now stamped one
+step earlier (decision SIM6-1, Burki's choice of 2026-12-15). Recording
+every step, it starts at 0 and ends one step before the run, so it is one
+sample shorter than the other series. The drag force uses the same
+density as before.
+Outputs affected: the density series, which a run records only with the
+3D model's surface exposure analysis on, and the atomic-oxygen flux and
+fluence of that analysis, which read it. No template turns the analysis
+on, so no golden file changes. Before and after, for template 28 on an
+eccentric orbit (perigee 300 km, e = 0.02, 30 s step, recorded every
+step): the density at t = 600 s reads 3.8713e-14 kg/m^3 (before:
+4.1614e-14 kg/m^3, the value of t = 570 s); at t = 1200 s it reads
+1.4941e-14 kg/m^3 (before: 1.5393e-14 kg/m^3).
+Checked with `tests/test_state_timing.py`: at a 30 s step the density at
+t is within 1 % of the same run's at a 2 s step (before: 9.6 % off; it
+matched the 2 s run's density at t − 30 s).
+
 ## 2026-12-14: one format for every length of time shown (audit 2026-12 CQ-12)
 
 **No number changes.** Every length of time now reads as its largest

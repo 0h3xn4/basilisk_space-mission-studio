@@ -1,12 +1,15 @@
 # SpaceMissionStudio: Software Release Document (SRelD)
 
 DRD: ECSS-E-ST-40C Annex G
-Document: SMS-SRelD, issue 74, 2026-12-11. Remediation R14.
+Document: SMS-SRelD, issue 75, 2026-12-15. Remediation R14.
 
-**Status:** release **2.25.0**, prepared 2026-12-11, not yet
+**Status:** release **2.26.0**, prepared 2026-12-15, not yet
 published. It is to be tagged with the tag workflow after its release
-pull request is merged. 2.25.0 is a minor release: it adds features.
-The scenario file stays at schema version 9, and a spacecraft's budgets
+pull request is merged and the owner agrees. 2.26.0 is a minor release:
+it adds features. It holds the fixes of the December 2026 audit and the
+work prepared for 2.25.0, which was never tagged or published.
+
+The scenario file moves to schema version 10, and a spacecraft's budgets
 section stays at its own version 3. The record of this release is in
 section 8, with those of the earlier releases. The change record lists
 every release.
@@ -18,7 +21,8 @@ has the record of each.
 
 | Release | Published |
 |---|---|
-| 2.25.0 | Not yet (prepared 2026-12-11) |
+| 2.26.0 | Not yet (prepared 2026-12-15) |
+| 2.25.0 | Never (prepared 2026-12-11; released in 2.26.0) |
 | 2.24.0 | 2026-12-09 (11:34 UTC) |
 | 2.23.0 | 2026-12-08 (23:08 UTC) |
 | 2.22.0 | 2026-12-08 (17:15 UTC) |
@@ -56,7 +60,7 @@ has the record of each.
 
 ## 1 Introduction (G.2.1<1>)
 
-This SRelD describes release 2.25.0 of SpaceMissionStudio in
+This SRelD describes release 2.26.0 of SpaceMissionStudio in
 `0h3xn4/basilisk_space-mission-studio`. It says what the release
 contains, what changed since 2.24.0 (commit `12cc900`), what is known to
 be wrong, and how to use it.
@@ -83,17 +87,20 @@ be wrong, and how to use it.
 | Item | Value |
 |---|---|
 | Configuration item | SpaceMissionStudio (`SpaceMissionStudio/` in the repository) |
-| Baseline | `develop` after the 2.25.0 release pull request (the changes since the 2.24.0 tag: #400, the build journal of the whole build; #401, CI once per commit, in shards; #402, the `pipeline` command, `pipeline.json`, the field-usage map, the Run › Pipeline table, Explain's Simulation section and the Inspector's Used by table; #403, the timing tests; #404, "Configured by" from the build journal; #408, the record of the 2.24.0 publication; #413 with #423, the User Manual in 18 chapters; #414, #417 and #420, the designs of firmware in the loop and NEPTUNE (parked); #419, the lane graph, the module inspector, the build before a run, the manual window and the PDF editions in the installers; #421 and #426, the records of R2; #422, the documents of R2; #425, the help window's screenshots; and the release's records), to be tagged `spacemissionstudio-v2.25.0` with the tag workflow. |
+| Baseline | `develop` after the 2.26.0 release pull request: the fixes of the December 2026 audit (#427 to #447, without #430; the record is `docs/audit/2026-12/AUDIT.md`), firmware in the loop slice FIL-02 (#424, the compiler setting only), the density timestamp of SIM-06 and the release's records, on top of the work prepared for 2.25.0 (#430). To be tagged `spacemissionstudio-v2.26.0` with the tag workflow. |
+|  | 2.25.0 was prepared on `develop` after its release pull request #430 (the changes since the 2.24.0 tag: #400, the build journal of the whole build; #401, CI once per commit, in shards; #402, the `pipeline` command, `pipeline.json`, the field-usage map, the Run › Pipeline table, Explain's Simulation section and the Inspector's Used by table; #403, the timing tests; #404, "Configured by" from the build journal; #408, the record of the 2.24.0 publication; #413 with #423, the User Manual in 18 chapters; #414, #417 and #420, the designs of firmware in the loop and NEPTUNE (parked); #419, the lane graph, the module inspector, the build before a run, the manual window and the PDF editions in the installers; #421 and #426, the records of R2; #422, the documents of R2; #425, the help window's screenshots; and the release's records), and never tagged. |
 |  | Previous release: 2.24.0, commit `12cc900` (`12cc9007aaf81ac4bca3b1eebc01f86261b54f94`), tagged `spacemissionstudio-v2.24.0`. |
 | Reused software baseline | Basilisk 2.12.0 (PyPI), numpy, sgp4, pyerfa, PySide6, plotly (RD3); the tested versions are pinned in `packaging/constraints.txt`. |
 |  | Bundled with the GUI as files, not packages: Inter 4.1 and JetBrains Mono 2.304 (SIL OFL 1.1), 47 Lucide icons from lucide-static 1.52.0 (ISC), and for the 3D View three.js 0.187.0 (MIT, one bundle built from the pinned npm packages) and resized copies of NASA's Blue Marble (also under the 2D map and in the app icon) and Deep Star Maps 2020 (public domain), with versions, sources and checksums in `docs/THIRD_PARTY_ASSETS.md`. |
 |  | The installers also carry CPython 3.14.8 (python-build-standalone 20261013, SHA-256 pinned) with every installed package and the reference data; each build lists them in its `SPACEMISSIONSTUDIO_RUNTIME.json`, and `docs/THIRD_PARTY_ASSETS.md` ("In the installers") gives their licences |
 | Platform | The installers: Linux x86_64 with glibc 2.34 or newer (`.deb`), Windows 10/11 x64; no Python needed. From source: Python 3.14 (3.11 to 3.13 are no longer supported; Basilisk 2.12.0 and PySide6 6.11 do not install on 3.15 yet) |
-| Delivery | Attached to the GitHub release by the release workflow (`.github/workflows/spacemissionstudio-release.yml`): the wheel and sdist, the Debian package `spacemissionstudio_2.25.0_amd64.deb`, the Windows setup program `spacemissionstudio-2.25.0-setup.exe` (not signed, D-13), each installer's bill of materials (`spacemissionstudio_2.25.0_amd64.cdx.json`, `spacemissionstudio-2.25.0-setup.cdx.json`, CycloneDX 1.6), `SHA256SUMS-linux` and `SHA256SUMS-windows`; since 2.7.0, the complete source of the LGPL-3.0 Qt libraries the installers carry (`qt-everywhere-src-6.11.2.tar.xz`, `pyside-setup-everywhere-src-6.11.2.tar.xz`, checked against the size and SHA-256 Qt publishes, `packaging/legal/qt-sources.json`) with `SHA256SUMS-sources`, and a Sigstore-signed build provenance of every built file (`gh attestation verify`); 11 files in all. From 2.21.0 to 2.24.0 the release also attached the 22 PDF editions of `docs/pdf/` (decisions PDF-23 to PDF-25), 33 files in all. From 2.25.0 no PDF is attached (decision PDF-29, the owner, 2026-12-09): the installers carry the 22 PDF editions (the `.deb` in `/usr/share/doc/spacemissionstudio/pdf/`, the Windows setup in the `docs` folder of the installation), and the release workflow stops when an installer lacks one or holds one that differs from `docs/pdf/` |
+| Delivery | Attached to the GitHub release by the release workflow (`.github/workflows/spacemissionstudio-release.yml`): the wheel and sdist, the Debian package `spacemissionstudio_2.26.0_amd64.deb`, the Windows setup program `spacemissionstudio-2.26.0-setup.exe` (not signed, D-13), each installer's bill of materials (`spacemissionstudio_2.26.0_amd64.cdx.json`, `spacemissionstudio-2.26.0-setup.cdx.json`, CycloneDX 1.6), `SHA256SUMS-linux` and `SHA256SUMS-windows`; since 2.7.0, the complete source of the LGPL-3.0 Qt libraries the installers carry (`qt-everywhere-src-6.11.2.tar.xz`, `pyside-setup-everywhere-src-6.11.2.tar.xz`, checked against the size and SHA-256 Qt publishes, `packaging/legal/qt-sources.json`) with `SHA256SUMS-sources`, and a Sigstore-signed build provenance of every built file (`gh attestation verify`); 11 files in all. From 2.21.0 to 2.24.0 the release also attached the 22 PDF editions of `docs/pdf/` (decisions PDF-23 to PDF-25), 33 files in all. From 2.25.0 no PDF is attached (decision PDF-29, the owner, 2026-12-09): the installers carry the 22 PDF editions (the `.deb` in `/usr/share/doc/spacemissionstudio/pdf/`, the Windows setup in the `docs` folder of the installation), and the release workflow stops when an installer lacks one or holds one that differs from `docs/pdf/` |
 | Documentation | SUM and `USER_MANUAL.md`; the documents in `compliance/docs/` |
 | Basilisk framework | No Basilisk source, module or test changed. |
 |  | Since 2.24.0 these files changed outside `SpaceMissionStudio/` (`git diff --name-only 12cc900`): `.github/workflows/spacemissionstudio.yml`, which runs once per commit of a branch, runs pre-commit and splits the tests into shards (#401, decisions CI-1 and CI-3); `spacemissionstudio-licences.yml`, whose push runs are on `develop` only (CI-1); `spacemissionstudio-release.yml` and `spacemissionstudio-windows-installer.yml`, which check that each installer holds the PDF editions and attach no PDF (#419, PDF-29); and the front-page `README.md`, whose version badge and Version line the record of the 2.24.0 publication (#408) set to 2.24.0. Basilisk's own "Pull Request" workflow is turned off in the repository settings, not in its file (CI-2); "Nightly Wheels" stays on. |
-|  | The 2.25.0 release pull request changes no file outside `SpaceMissionStudio/`. The record of the 2.25.0 publication sets the front-page `README.md`'s version badge and Version line to 2.25.0, which the owner allows. |
+|  | Since 2.25.0 was prepared, the audit fixes changed these files outside `SpaceMissionStudio/`: every workflow and composite action that uses a GitHub Action now pins it to a commit (BLD-07, #440), `.github/dependabot.yml` updates them weekly, and three workflows are new: `spacemissionstudio-crash-loop.yml` (CQ-01, #427), `spacemissionstudio-install-scripts.yml` (BLD-05) and `spacemissionstudio-latest-deps.yml` (BLD-02, #440). No Basilisk source, module or test changed. |
+|  | The 2.26.0 release pull request changes no file outside `SpaceMissionStudio/`. The record of the 2.26.0 publication sets the front-page `README.md`'s version badge and Version line to 2.26.0, which the owner allows. |
+|  | 2.26.0 adds one Basilisk interface use that changes a run: each ground station's `groundLocation` has `minimumElevation` −90 deg, and the app's module `engine/geodetic_access.py` publishes its access messages again with `hasAccess` from the geodetic elevation (SIM-08). The other fields stay Basilisk's. The eclipse, solar-panel, battery net-power and atmosphere-density series are stamped one step earlier from the recorders' times (SIM-06); the module order and the forces do not change. The golden outputs of the 47 templates change by the decisions in `docs/changes.md` (2026-12-12 to 2026-12-15). |
 |  | 2.25.0 adds no Basilisk interface that changes a run: the golden outputs of the 47 templates are unchanged. The build journal still calls no Basilisk function. It copies the values that the build sets, now on every module that a template builds (3311 of 3311 attributes in the 46 templates that build, TR-96). The app's run, the `run` command and `api.run` now build with it on (TR-99); a Monte Carlo case and a long run's segments build without it. |
 |  | The pipeline snapshot reads the same connection graph (`GetMessageConnectionGraph`) once per run, now at the end of `initialize()`, before the run starts, so that the build summary is logged (TR-97). The command `pipeline` and Run › Pipeline's build before a run build the simulation with `build(initialize=False)` and read the graph without `InitializeSimulation` and without a run (TR-97). Run › Pipeline does this in a spawned child process, because Basilisk is not thread-safe and the SPICE kernel pool is one per process (TR-106). |
 |  | The module inspector and the Inspector's Used by table read the `pipeline.json` record and the field-usage map, not the simulation (TR-102, TR-105). |
@@ -121,8 +128,11 @@ be wrong, and how to use it.
 
 ### 5.1 Evolution since previous version (G.2.1<5.1>)
 
-`CHANGELOG.md` 2.25.0 lists the changes since 2.24.0 (commit `12cc900`).
-RD1 runs from "Release 2.24.0 published" to "Release 2.25.0 prepared".
+`CHANGELOG.md` 2.26.0 and 2.25.0 list the changes since 2.24.0 (commit
+`12cc900`). RD1 runs from "Release 2.24.0 published" to "Release 2.26.0
+prepared". The audit's 81 findings, each with its status and pull
+request, are in `docs/audit/2026-12/AUDIT.md`; `docs/changes.md` gives
+every change of a computed result with its values before and after.
 The R2 slices have no entries of their own in RD1. Their story is in
 `docs/DECISIONS.md` (TR-92 to TR-107), in `BACKLOG.md` ("Done") and in
 the descriptions of the pull requests. In summary:
@@ -551,10 +561,46 @@ once a qualified Basilisk release fixes F-01 and F-07 (H10).
 
 The record of each release, newest first: what it holds, and how it was tagged and published.
 
+### Release 2.26.0
+
+Prepared 2026-12-15, not yet published. It is to be tagged with the tag
+workflow after its release pull request is merged and the owner agrees.
+2.26.0 is a minor release: it adds features and moves the scenario file
+to schema version 10 with a migration. It holds the work merged into
+`develop` since the 2.24.0 tag, so also everything that 2.25.0 was
+prepared with (its record follows). 2.25.0 was never tagged: the
+December 2026 audit started the day it was prepared. The work since
+2.25.0 is the pull requests #424, #427 to #429 and #431 to #447, and
+the release pull request:
+- **The December 2026 audit** (`docs/audit/2026-12/AUDIT.md`): 79 of 81
+  findings fixed in full and 2 in part (CQ-04 and CQ-10). For each of
+  the two, a test lets the rest only shrink. Fix threads F1 to F13 and the
+  deferred items (#427 to #429, #431 to #447). The decisions are in
+  `docs/DECISIONS.md`, and every changed result is in `docs/changes.md`.
+- **The density timestamp** (SIM-06, decision SIM6-1), in the release
+  pull request: the atmosphere density series is stamped with its
+  state's time. The owner chose it on 2026-12-15.
+- **Firmware in the loop, slice FIL-02** (#424): the C compiler setting.
+  Nothing builds or runs firmware yet; it is not a finished feature.
+
+The file formats change:
+- the scenario file moves to schema version 10: a `scenario_id` written
+  at the first save (HF-06). 2.26.0 opens every older file; 2.24.0 does
+  not open a file of version 10.
+- Exported series CSV files start with `#` comment lines (HF-15).
+- The golden files of the 47 templates change by the owner's decisions
+  (SIM-05, SIM-06, SIM-08, HF-09, CQ-12 and others, `docs/changes.md`).
+
+Basilisk is unchanged, and `packaging/constraints.txt` and
+`packaging/constraints-dev.txt` are unchanged since 2.24.0. The build
+tools are pinned with hashes in `packaging/constraints-build*.txt`
+(BLD-06). NEPTUNE stays parked and is not in this release.
+
 ### Release 2.25.0
 
-Prepared 2026-12-11, not yet published. It is to be tagged with the tag
-workflow after its release pull request is merged. 2.25.0 is a minor
+Prepared 2026-12-11, never tagged or published: its work is released
+in 2.26.0. It was to be tagged with the tag workflow after its release
+pull request (#430) was merged. 2.25.0 is a minor
 release: it adds features. With it, release R2, "See the pipeline", is
 complete, and by decision CI-4 this is its one release. It holds the
 work merged into `develop` since the 2.24.0 tag. This is the pull

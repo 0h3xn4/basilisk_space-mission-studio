@@ -1177,7 +1177,8 @@ class SimulationService:
     def _state_times(self, times_ns) -> tuple[np.ndarray, np.ndarray]:
         """``(t [s], kept)`` of a recorder of a module that runs before the
         spacecraft in the dynamics task (the eclipse, the solar panels, the
-        battery's power): :func:`state_sample_times` with this run's step."""
+        battery's power, the atmosphere's density): :func:`state_sample_times`
+        with this run's step."""
         return state_sample_times(times_ns, macros.sec2nano(self.scenario.sim_settings.dynamics_task_rate_s))
 
     def record_impulsive_burn(self, spacecraft: str, r_m, v_before_m_s, delta_v_m_s) -> None:
@@ -3681,8 +3682,11 @@ class SimulationService:
                                               dtype=float).reshape(-1)[kept], units="-"))
 
         if handle.density_recorder is not None:
-            result.add(TimeSeries(f"{name}.atmosphere.density", handle.density_recorder.times() * macros.NANO2SEC,
-                                   ("density",), handle.density_recorder.neutralDensity, units="kg/m^3"))
+            # The atmosphere runs before the spacecraft: stamped with the time of the state it read (SIM-06).
+            density_t_s, kept = self._state_times(handle.density_recorder.times())
+            result.add(TimeSeries(f"{name}.atmosphere.density", density_t_s, ("density",),
+                                   np.asarray(handle.density_recorder.neutralDensity,
+                                              dtype=float).reshape(-1, 1)[kept], units="kg/m^3"))
         if handle.disturbance_recorder is not None:
             for series in disturbance_recorder.series(name, handle.disturbance_recorder):
                 result.add(series)
