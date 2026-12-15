@@ -357,7 +357,7 @@ See [Orbit files](orbit-files.md).
 |---|---|
 | `export-fsw scenario.json --spacecraft sat-1 --out dir` | Writes the attitude flight software as a C project. `--steps N`: the flight-software steps to record for its tests (200 by default). `--overwrite` replaces an earlier export. `--record` records the export in the scenario file |
 | `fsw-status scenario.json` | Tells whether the recorded exports are up to date |
-| `sil scenario.json --spacecraft sat-1 --binary prog` | Runs an external flight-software program in the loop. Options: `--transport auto\|unix\|tcp`; `--deadline-ms` (a later answer counts as a dropped step); `--step-timeout` (default 10 s) and `--handshake-timeout` (default 30 s); `--report`; `--residuals-csv`; `--max-error` |
+| `sil scenario.json --spacecraft sat-1 --binary prog` | Runs an external flight-software program in the loop. Options: `--transport auto\|unix\|tcp`; `--deadline-ms` (a later answer counts as a dropped step); `--step-timeout` (default 10 s) and `--handshake-timeout` (default 30 s); `--report` and `--residuals-csv` (also written when the run fails); `--max-error`; `--debug` (no time limits, the process ID and an attach command); `--wrapper "gdb --args"` (start the program through a debugger or checker) |
 
 The `sil --report` file also has a `provenance` section. It holds the
 tool and Basilisk versions, the SHA-256 of the scenario, the time, and

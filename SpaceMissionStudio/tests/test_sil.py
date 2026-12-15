@@ -318,3 +318,80 @@ def test_a_link_that_cannot_be_opened_is_a_sil_error(tmp_path, monkeypatch):
     monkeypatch.setattr(runner, "Listener", no_socket)
     with pytest.raises(SilError, match="could not open the link for the flight software"):
         run_sil(_template("07", 1), "sat-1", SilOptions(str(script)))
+
+
+def _crash_at_30_s(export: Path):
+    """fsw_step writes through a null pointer from t = 30 s on."""
+    scheduler = export / "generated" / "fsw_scheduler.c"
+    text = scheduler.read_text()
+    head = "void fsw_step(uint64_t timeNs)\n{\n"
+    assert head in text
+    scheduler.write_text(text.replace(head, head + "    if (timeNs >= 30000000000ULL) {\n"
+                                                   "        *(volatile int *)0 = 0;\n    }\n"))
+
+
+def test_a_crash_names_the_signal_the_step_and_its_inputs_and_the_cli_keeps_the_report(tmp_path, capsys):
+    """FSW-UX-08: a crash said "status -11" and nothing else, and the CLI
+    wrote no report. It now names the signal (or Windows exception), the
+    time and step of the failure and the inputs sent then, keeps the
+    program's whole output, and the CLI writes the partial report and
+    residual CSV it was asked for."""
+    from spacemissionstudio import cli
+    from spacemissionstudio.sil.report import SilReport
+    from spacemissionstudio.sil.runner import SilOptions, SilRunError, run_sil
+
+    scenario = _template("07", 1)
+    build = _export_and_build(scenario, "sat-1", tmp_path, edit=_crash_at_30_s)
+    program = _program(build, "fsw_host")
+    crash = "access violation \\(0xC0000005\\)" if sys.platform == "win32" else "segmentation fault \\(SIGSEGV, signal 11\\)"
+    with pytest.raises(SilRunError, match=f"{crash}.*at t = 30 s, step 31") as failed:
+        run_sil(scenario, "sat-1", SilOptions(str(program)))
+    failure, report = failed.value.failure, failed.value.report
+    assert failure.phase == "step" and failure.step == 31 and failure.time_s == 30.0
+    time_tag = next(row for row in failure.last_inputs if row[0] == "simpleNav_attOutMsg.timeTag")
+    assert time_tag[1] == pytest.approx(30.0) and time_tag[2] == "s"  # the navigation input of that step
+    assert Path(failure.log_path).is_file()
+    assert not report.completed and report.steps == 30
+
+    scenario_path, report_path, csv_path = tmp_path / "s.json", tmp_path / "sil.json", tmp_path / "r.csv"
+    scenario.save(scenario_path)
+    assert cli.main(["sil", str(scenario_path), "--spacecraft", "sat-1", "--binary", str(program),
+                     "--report", str(report_path), "--residuals-csv", str(csv_path)]) == 1
+    captured = capsys.readouterr()
+    assert "inputs sent at step 31:" in captured.err and "simpleNav_attOutMsg.timeTag" in captured.err
+    assert "the program's whole output: " in captured.err
+    assert "did not complete" in captured.out and "(partial: the run did not complete)" in captured.out
+    written = SilReport.from_json(report_path.read_text())
+    assert not written.completed and written.steps == 30 and written.warnings[0].startswith("failed: ")
+    assert len(csv_path.read_text().splitlines()) == 31  # the header and the 30 steps answered
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the wrapper is a shell script")
+def test_debug_mode_runs_the_program_through_a_wrapper_and_says_how_to_attach(built_07, tmp_path, capsys):
+    """FSW-UX-16: with a wrapper (``gdb --args``, ``valgrind``) the program
+    is started through it, without time limits, and the run says so; debug
+    mode without one gives the process id and an attach command; a deadline
+    is refused in debug mode."""
+    from spacemissionstudio import cli
+    from spacemissionstudio.sil.runner import SilOptions, run_sil
+
+    marker = tmp_path / "wrapped"
+    wrapper = tmp_path / "wrap.sh"
+    wrapper.write_text(f'#!/bin/sh\necho "$@" > {marker}\nexec "$@"\n')
+    wrapper.chmod(0o755)
+    program = _program(built_07, "fsw_host")
+    started = []
+    _, report = run_sil(_template("07", 1), "sat-1", SilOptions(str(program), wrapper=[str(wrapper)]),
+                        on_started=lambda pid, text: started.append((pid, text)))
+    assert report.completed and report.max_abs_error == 0.0
+    assert marker.read_text().split()[:2] == [str(program), "sil"]
+    assert started[0][0] > 0 and f"runs through {wrapper} as process {started[0][0]}" in started[0][1]
+    assert any(w.startswith("debug mode: no handshake or step time limit") for w in report.warnings)
+
+    scenario_path = tmp_path / "s.json"
+    _template("07", 1).save(scenario_path)
+    base = ["sil", str(scenario_path), "--spacecraft", "sat-1", "--binary", str(program)]
+    assert cli.main(base + ["--debug"]) == 0
+    assert "debug mode: the flight software is process " in capsys.readouterr().out
+    assert cli.main(base + ["--debug", "--deadline-ms", "5"]) == 2
+    assert "--deadline-ms cannot be used in debug mode" in capsys.readouterr().err
