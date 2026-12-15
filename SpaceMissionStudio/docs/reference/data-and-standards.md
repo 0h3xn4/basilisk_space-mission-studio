@@ -147,18 +147,21 @@ two values:
 
 | `source` | The data |
 |---|---|
-| `"bundled"` (the default) | CelesTrak's SW-All file in `spacemissionstudio/data/spaceweather/`, or a newer copy that the reference-data card on **Home** downloaded |
+| `"bundled"` (the default) | CelesTrak's SW-All file that the reference-data card on **Home**, **Download...** or `spaceweather-download` got. A source checkout also has a copy in `spacemissionstudio/data/spaceweather/` |
 | `"local_file"` | Your own CelesTrak file |
 
-The file in the package (updated 2026-11-19; <https://celestrak.org/SpaceData/>)
-holds the observed daily F10.7 and Ap from 1957-10-01, and CelesTrak's
-45-day forecast.
+The file (<https://celestrak.org/SpaceData/>) holds the observed daily
+F10.7 and Ap from 1957-10-01, and CelesTrak's 45-day forecast. The
+packages do not carry it, because its licence does not clearly permit
+redistribution (audit 2026-12 Q-02). On the first start, the app asks
+to download it. The copy in a source checkout is from 2026-11-19.
 
 After that, solar activity comes from NASA MSFC's December 2026
 prediction, as ESA's AD10 guideline (EOP-FM/2024-07-177, Sec. 5.9)
-specifies. The package also includes this prediction: F10.7 and Ap at
-the 95th, 50th and 5th percentiles, from 2026-06 to 2041-10. After
-2041-10, the last 132 months repeat.
+specifies. The prediction gives F10.7 and Ap at the 95th, 50th and 5th
+percentiles, from 2026-06 to 2041-10. After 2041-10, the last 132
+months repeat. The packages do not carry it either: the space-weather
+download also gets the newest issue from NASA's page.
 
 "Solar activity" selects the column:
 
@@ -185,7 +188,7 @@ used only in these places, and you start each one:
 
 | Where | What it fetches | How it asks |
 |---|---|---|
-| A source installation | Basilisk and the Python packages (PyPI). The install scripts then download the support data and the Earth orientation files once. The installers download nothing: they contain the data | You run `pip` or the install script |
+| A source installation | Basilisk and the Python packages (PyPI). The install scripts then download the support data and the Earth orientation files once. The installers contain most of the data. The data whose licence does not clearly permit redistribution (the space weather, two gravity fields, the albedo maps and the atmosphere tables) comes from the start-up card | You run `pip` or the install script |
 | The **Fetch or update reference data?** card on Home at each GUI start (`gui.startup_fetch_dialog.ReferenceDataCard`) | Support data, CelesTrak space weather, Earth orientation files: what you tick | Shown every time; **Not now** touches no network; no "don't ask again" |
 | **Download...** in the **Reference data** window (**Settings › Reference data**, or the status bar) | Support data, space weather, Earth orientation, small bodies (433 Eros) or gaseous attenuation (ITU-R P.676-13 Part 1) | Names the source, the files and the size; default No |
 | Commands you type | `kernels-status` (missing support data), `earth-orientation --fetch`, `small-bodies --fetch`, `gaseous-attenuation --fetch`, `spaceweather-download` | Running the command is the request |

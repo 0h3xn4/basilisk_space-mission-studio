@@ -34,9 +34,10 @@ time.
 ## What you see
 
 Each script first prints a line `INFO ... Logging to ...`. This line is
-normal. The scripts that run Basilisk also give a note: the space
-weather uses NASA MSFC's prediction, because the templates are in 2030.
-Your values can differ in the last digit.
+normal. The scripts that run Basilisk also give two notes, because
+the templates are in 2030. The space weather uses NASA MSFC's
+prediction, and the Earth orientation is predicted. Your values can differ in
+the last digit.
 
 **`build_a_scenario.py my_first_mission.json`** prints the summary and
 saves the file:
@@ -44,12 +45,12 @@ saves the file:
 ```text
 My first mission
   Spacecraft: 1
-  Duration: 24 h
+  Duration: 1 d
   Gravity: Degree-10 Earth + Sun/Moon
   Orbit: SSO 97.59 deg, 550 km alt
   ...
   Ground stations: berlin-gs
-    berlin-gs: 4 passes, first at 10 min for 8 min (peak 60 deg)
+    berlin-gs: 5 passes, first at 10 min 30 s for 7 min 30 s (peak 67 deg)
 Saved my_first_mission.json
 ```
 
@@ -57,8 +58,8 @@ Saved my_first_mission.json
 series, then the events:
 
 ```text
-event: pass over berlin-gs (my-sat) 10.5-18.0 min
-event: eclipse (umbra) (my-sat) 24.0-58.5 min
+event: pass over berlin-gs (my-sat) 10.2-18.2 min
+event: eclipse (umbra) (my-sat) 23.2-58.2 min
 ...
 my-sat: distance from Earth's centre 6920.4-6928.5 km
 ```
@@ -92,7 +93,7 @@ random but repeatable:
 20 runs; drag coefficients drawn between 2.22 and 2.98
 day  1.00: 1-sigma   150.2 km along track,  1.03 km radial,  0.70 km cross-track
 day  2.00: 1-sigma   298.7 km along track,  1.32 km radial,  1.38 km cross-track
-day  3.00: 1-sigma   448.0 km along track,  0.78 km radial,  2.00 km cross-track
+day  3.00: 1-sigma   447.9 km along track,  0.78 km radial,  2.00 km cross-track
 ```
 
 ## Where things are

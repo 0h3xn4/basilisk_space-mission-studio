@@ -49,6 +49,13 @@ fixes bugs.
   0"; when every step missed the deadline, it says so. The exit status
   without `--max-error` is unchanged.
 
+- **The documentation matches 2.26.0.** The guides and the manual give
+  the exit codes 5 and 6, schema version 10, the comment lines of the
+  exported CSV files, the OEM segments at burns, the data that the
+  packages leave out, Settings › Firmware and Help › PDF Documents. The
+  console and Python examples were run again, and the manual's
+  screenshots show the current window. No behaviour changes.
+
 ## 2.26.0 (2026-12-15)
 
 SpaceMissionStudio 2.26.0 is the release of the December 2026 audit. A

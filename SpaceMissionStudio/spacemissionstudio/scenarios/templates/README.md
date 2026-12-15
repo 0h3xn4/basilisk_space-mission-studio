@@ -47,7 +47,7 @@ Starting points for your own mission, and the simplest orbits.
 | # | File | Teaches |
 |---|------|---------|
 | 22 | `22_starter_first_leo_satellite.json` | **Start here.** One 150 kg satellite at 550 km, Sun-synchronous, with gravity, Sun, Moon, drag and the Berlin station. One day runs in seconds. |
-| 23 | `23_starter_complete_small_satellite.json` | **Start here.** A complete small satellite: the 150 kg microsatellite preset in Sun-safe pointing, with power and a radio link to Berlin. |
+| 23 | `23_starter_complete_small_satellite.json` | **Start here.** A complete small satellite: the 150 kg microsatellite preset in Sun-safe pointing, with power and a radio link to Berlin. Its mass and power budgets list 14 items of equipment in three system modes. |
 | 01 | `01_two_body_circular_orbit.json` | One circular orbit around a point-mass Earth: no perturbations, no attitude. The baseline for the other templates. |
 | 02 | `02_elliptical_orbit_with_perturbations.json` | An eccentric orbit with Earth's oblateness and Sun and Moon gravity: nodal regression and apsidal rotation. |
 
