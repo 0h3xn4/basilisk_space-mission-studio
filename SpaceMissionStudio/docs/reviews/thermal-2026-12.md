@@ -425,8 +425,10 @@ first results-changing slice, opt-in.
 **Overlap with running threads:** the visual comfort fixes touch theme
 and sizing (possible conflicts in `gui/main_window.py` for R2a; rebase
 before merging). The 3D models thread changes the templates' models and
-facets (R8 and R9 depend on it). The 3D model editor review covers face
-picking and STEP import, which R4 and the gap table point to.
+facets (R8 and R9 depend on it). The 3D model editor review (`model-editor-2026-12.md`) covers face
+picking (its S4), STEP import (wave 3), articulation (wave 4) and per-face
+optics shared with thermal (wave 4). Face picking for thermal optics should
+reuse its S4 rather than build a second picker.
 
 ### Decisions needed
 
