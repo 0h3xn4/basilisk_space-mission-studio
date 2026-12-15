@@ -22,16 +22,17 @@ pytestmark = pytest.mark.requires_gui
 
 
 def test_dialog_default_spacecraft(qtbot):
-    """A new dialog gives sat-1 on classical elements with a 10 kg*m^2 diagonal
-    inertia."""
+    """A new dialog gives sat-1 on classical elements with the stock 3D
+    model's inertia (decision MDL-3; it was a 10 kg*m^2 diagonal)."""
     from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
+    from spacemissionstudio.model3d.stock import default_spacecraft_values
 
     dialog = SpacecraftEditorDialog()
     qtbot.addWidget(dialog)
     sc = dialog.to_dataclass()
     assert sc.name == "sat-1"
     assert sc.orbit.type == "classical_elements"
-    assert sc.inertia_kg_m2 == [10.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 10.0]
+    assert sc.inertia_kg_m2 == pytest.approx(default_spacecraft_values()["inertia_kg_m2"])
 
 
 def test_dialog_every_tab_is_independently_scrollable(qtbot):
@@ -2043,20 +2044,22 @@ def test_dialog_round_trips_navigation_error(qtbot):
 def test_unticked_control_gains_show_the_gains_the_engine_applies(qtbot):
     """Transparency audit 3.4: the form showed K 3.5 and P 30 for unticked
     gains, while the engine applies them scaled by the mean moment of
-    inertia / 900 kg*m^2 (0.0389 and 0.333 for the default 10 kg*m^2). The
-    form now shows the applied gains, and follows an inertia edit; a ticked
-    gain is the user's and is left alone, and unticked gains still stay out
-    of the file."""
+    inertia / 900 kg*m^2 (0.0544 and 0.466 for the stock 3D model's mean
+    13.99 kg*m^2 of a new spacecraft, decision MDL-3). The form now shows
+    the applied gains, and follows an inertia edit; a ticked gain is the
+    user's and is left alone, and unticked gains still stay out of the
+    file."""
     from spacemissionstudio.engine import control_gains
     from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
 
     dialog = SpacecraftEditorDialog()
     qtbot.addWidget(dialog)
     form = dialog.control_param_form
-    assert form.widget("K").value() == pytest.approx(3.5 * 10.0 / 900.0, rel=1e-3)
-    assert form.widget("P").value() == pytest.approx(30.0 * 10.0 / 900.0, rel=1e-3)
+    mean = 13.988  # [kg*m^2] the stock model's mean moment of inertia
+    assert form.widget("K").value() == pytest.approx(3.5 * mean / 900.0, rel=1e-3)
+    assert form.widget("P").value() == pytest.approx(30.0 * mean / 900.0, rel=1e-3)
     assert (dialog.control_legend.value("Attitude gain K"), dialog.control_legend.value("Rate gain P")) == (
-        "0.03889", "0.3333")
+        "0.0544", "0.4663")
     assert len(dialog.control_legend.text()) <= 160  # the GUI's help-label limit (test_label_text)
     form.set_value("P", 2.0)  # ticked: the user's own
     for box in (dialog.ixx, dialog.iyy, dialog.izz):

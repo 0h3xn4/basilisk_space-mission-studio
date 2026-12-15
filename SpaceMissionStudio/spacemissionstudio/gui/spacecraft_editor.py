@@ -517,6 +517,19 @@ _FIELD_SCOPES = {
 }
 
 
+def _parts_note(names: list[str], limit: int = 100) -> str:
+    """"Parts: bus, wing +y, ..." with as many names as fit in about
+    ``limit`` characters, then "and N more", so that a stock model's many
+    parts keep the help label short."""
+    shown = []
+    for name in names:
+        if shown and len(", ".join([*shown, name])) > limit:
+            break
+        shown.append(name)
+    rest = len(names) - len(shown)
+    return "Parts: " + ", ".join(shown) + (f" and {rest} more" if rest else "")
+
+
 class SpacecraftEditorDialog(QDialog):
     """Edits one :class:`SpacecraftConfig` in place. Construct with an
     existing config to edit it, or ``None`` for a fresh default.
@@ -2467,7 +2480,7 @@ class SpacecraftEditorDialog(QDialog):
             return
         derived = model3d.derive(self._model, self._base_dir())
         rows = [("Parts", f"{len(self._model.parts)}", "")]
-        note = "Parts: " + ", ".join(p.name for p in self._model.parts)
+        note = _parts_note([p.name for p in self._model.parts])
         if derived.mass_properties is not None:
             props = model3d.tidy(derived.mass_properties)
             com = props.center_of_mass_m
