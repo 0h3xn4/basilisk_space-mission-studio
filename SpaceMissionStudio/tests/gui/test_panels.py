@@ -145,10 +145,12 @@ def test_a_refused_run_opens_a_hidden_problems_panel(window):
     assert window._run_worker is None and window.problems_dock.isVisibleTo(window)
 
 
-def test_an_edit_that_makes_the_scenario_invalid_opens_the_problems_panel(window):
-    """G8: a new window starts without the Problems panel. An edit that
-    makes a valid scenario invalid opens it; warnings, an edit while it is
-    invalid and a scenario opened with an error leave it as it is."""
+def test_an_edit_that_makes_the_scenario_invalid_leaves_the_problems_panel_closed(window):
+    """G8, changed by audit 2026-12 VC-06 (Burki's decision 2026-12-15): a
+    new window starts without the Problems panel, and an edit that makes a
+    valid scenario invalid no longer opens it; the counts say it. Warnings,
+    an edit while it is invalid and a scenario opened with an error leave it
+    as it is, as before; a refused Run still opens it (the test above)."""
     from spacemissionstudio.gui.load_scenario_widget import TEMPLATES_DIR
 
     assert not window.problems_dock.isVisibleTo(window)  # the blank scenario's error does not open it
@@ -158,18 +160,19 @@ def test_an_edit_that_makes_the_scenario_invalid_opens_the_problems_panel(window
     assert not window.problems_dock.isVisibleTo(window)
     editor = window.scenario_editor
     editor.epoch_edit.setText("2030-13-45T99:00:00")
-    assert window.problems_dock.isVisibleTo(window)
-    window.problems_dock.hide()
+    assert window.status_items.problems_button.text().endswith(("error", "errors"))
+    assert not window.problems_dock.isVisibleTo(window)  # VC-06: the counts say it, the panel stays closed
+    window.problems_dock.show()
     editor.name_edit.setText("")  # another edit while invalid: the panel stays as the user left it
     assert window.status_items.problems_button.text().endswith(("error", "errors"))
-    assert not window.problems_dock.isVisibleTo(window)
+    assert window.problems_dock.isVisibleTo(window)
+    window.problems_dock.hide()
     editor.name_edit.setText("named")
     editor.epoch_edit.setText("2030-01-01T00:00:00")
     assert not window.status_items.problems_button.text().endswith(("error", "errors"))
     editor.epoch_edit.setText("2030-13-45T99:00:00")
-    assert window.problems_dock.isVisibleTo(window)
+    assert not window.problems_dock.isVisibleTo(window)
 
-    window.problems_dock.hide()
     window.on_new()  # a blank scenario: an error, but not an edit's
     assert window.status_items.problems_button.text() == "1 error"
     assert not window.problems_dock.isVisibleTo(window)

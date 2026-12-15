@@ -1765,11 +1765,10 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
 
     def _on_problem_counts(self, errors: int, warnings: int) -> None:
         """The counts on the panel's title, in the status bar and the top
-        bar. An edit that makes a valid scenario invalid opens the Problems
-        panel (G8); warnings, and the problems of a scenario just opened,
-        only count."""
-        if errors and self._error_count == 0 and not self.scenario_editor.opening:
-            self.problems_dock.show()
+        bar. An edit that makes the scenario invalid no longer opens the
+        Problems panel (audit 2026-12 VC-06, Burki's decision 2026-12-15,
+        replacing G8's "opens it"): the field, the page's banner and these
+        counts say it, and a refused Run opens the panel."""
         self._error_count = errors
         count = errors + warnings
         self.problems_dock.setWindowTitle(f"Problems ({count})" if count else "Problems")

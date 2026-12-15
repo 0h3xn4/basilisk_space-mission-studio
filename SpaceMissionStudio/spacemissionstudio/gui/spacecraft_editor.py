@@ -585,12 +585,15 @@ class SpacecraftEditorDialog(QDialog):
             outer_layout.setContentsMargins(0, 0, 0, 0)
         # What is wrong, when the dialog is opened at a problem or OK finds one (U-12).
         self.problem_banner = ProblemBanner()
-        outer_layout.addWidget(self.problem_banner)
+        if not embedded:
+            outer_layout.addWidget(self.problem_banner)
         self.other_titles = None  # code -> title for the scenario's other fields (the Scenario Editor's)
         self._problem_field = None
         tabs = TabWidget()
         self.tabs = tabs
         outer_layout.addWidget(tabs)
+        if embedded:  # a page's form: the banner at its foot, so showing it never moves the field typed in (VC-06)
+            outer_layout.addWidget(self.problem_banner)
 
         # The sections, a page each, in their tab order. A page's form (the
         # Scenario Editor's) builds them a section at a time: Orbit / mass
@@ -2179,16 +2182,19 @@ class SpacecraftEditorDialog(QDialog):
             self._problem_field = None
         self.problem_banner.hide()
 
-    def show_problem(self, path: str, message: str, focus: bool = True) -> None:
+    def show_problem(self, path: str, message: str, focus: bool = True, banner: bool = True) -> None:
         """Opens at a problem: the banner says what is wrong, and the field
         at ``path`` (when there is one) is marked, and shown and focused
         when ``focus`` (not while the user types in the form: a live form
-        in the Scenario Editor marks a problem where it is, U-01)."""
+        in the Scenario Editor marks a problem where it is, U-01).
+        ``banner`` False: the field only, while the user is still typing in
+        it (audit 2026-12 VC-06); the banner keeps what it showed."""
         if self._problem_field is not None:
             clear_field_error(self._problem_field)
             self._problem_field = None
         message = self.problem_text(message)
-        self.problem_banner.show_problem(message)
+        if banner:
+            self.problem_banner.show_problem(message)
         widget = self.field_widget(path)
         if widget is None:
             return
