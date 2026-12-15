@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 207 |
+| OK | 209 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 226 |
+| All | 228 |
 
 The audit fixed these items:
 
@@ -197,6 +197,7 @@ targets from a CSV or GeoJSON file.
 | Solve on the last run | Run › Thermal (`analyses.thermal`) › Solve | [§15](../../USER_MANUAL.md#thermal-analysis) | `tests/gui/test_thermal_pages.py::test_run_thermal_solves_shows_and_saves` | OK |
 | Sweep, sensitivity, thermal Monte Carlo | **Run › Thermal** › Studies | [Thermal](../user-manual/thermal.md) | `tests/gui/test_thermal_views.py` | OK |
 | Temperatures on the 3D View | **Run › Thermal** › Show on 3D View | [§15](../../USER_MANUAL.md#thermal-analysis) | `tests/gui/test_thermal_views.py` | OK |
+| The thermal area: each spacecraft's model, the analysis | Go › Go to Thermal (`go.thermal`, `Ctrl+8`) › Thermal model, Analysis | [§15](../../USER_MANUAL.md#thermal-analysis) | `tests/gui/test_workspaces.py` | OK |
 | Thermal in a window of its own | View › Own Windows › Open Thermal in Own Window (`view.window.thermal`) | [§4](../../USER_MANUAL.md#open-a-view-in-its-own-window) | `tests/gui/test_own_windows.py` | OK |
 
 ## Operations
@@ -288,7 +289,8 @@ targets from a CSV or GeoJSON file.
 | Starting orbits as CCSDS OPM or OMM | File › Export Orbits as CCSDS... (`tools.ccsds_export`) | [Orbit files](../user-manual/orbit-files.md) | `tests/gui/test_ccsds_gui.py::test_export_orbits_writes_a_conforming_opm_per_spacecraft` | OK |
 | Check a CCSDS file | Tools › Check a CCSDS File... (`tools.ccsds_check`) | [Orbit files](../user-manual/orbit-files.md) | `tests/gui/test_ccsds_gui.py::test_the_check_dialog_lists_each_issue` | OK |
 | Events, mission output | **Timeline** › Export CSV...; **Results › Output** › Export CSV... | [§7](../../USER_MANUAL.md#export-the-results) | `tests/gui/test_export_files.py` | OK |
-| Flight software project | Tools › Flight Software (`tools.flight_software`) › Export... | [§16](../../USER_MANUAL.md#exporting-the-flight-software) | `tests/gui/test_fsw_workbench_widget.py` | OK |
+| The software area: the projects and the SIL runs | Go › Go to Software (`go.software`, `Ctrl+9`) › Projects, SIL runs | [§16](../../USER_MANUAL.md#16-flight-software-and-software-in-the-loop) | `tests/gui/test_workspaces.py` | OK |
+| Flight software project | Tools › Flight Software (`tools.flight_software`) › Software › Projects › Export... | [§16](../../USER_MANUAL.md#exporting-the-flight-software) | `tests/gui/test_fsw_workbench_widget.py` | OK |
 | A run comparison as JSON | File › Export Run Comparison... (`file.export_comparison`); **Results › Compare** › Export JSON...; Exports › All exports › Run comparison | [§7](../../USER_MANUAL.md#compare-runs) | `tests/gui/test_cli_features_gui.py::test_compare_export_writes_what_compare_out_writes` | OK |
 | A project file (.smsproj): the scenarios of a folder, their files and histories, the last runs on request | File › Export Project... (`file.export_project`) | [Send or receive a project](../user-manual/project-file.md#export-a-project) | `tests/gui/test_project_file_gui.py::test_export_project_writes_the_file_project_export_writes` | OK |
 | Read a project file into a folder, with its report | File › Import Project... (`file.import_project`) | [Send or receive a project](../user-manual/project-file.md#import-a-project) | `tests/gui/test_project_file_gui.py::test_import_project_reads_the_file_and_shows_its_report_as_a_note_list` | OK |
@@ -388,9 +390,9 @@ result in another way. No command is CLI only (FA-15).
 | `ccsds-import` | `--spacecraft` `--set-epoch` `--out` | **Orbit / mass** › Import CCSDS OPM/OMM... (asks before it moves the scenario epoch) | `tests/gui/test_ccsds_gui.py` | OK |
 | `idm-info` | `--configuration` `--body-element` | 3D Model... › Import IDM-CIC model... (the dialog lists the elements and configurations) | `tests/test_idm_import.py` | OK |
 | `idm-import` | `--spacecraft` `--configuration` `--stowed-configuration` `--body-element` `--apply-facets` `--origin` `--devices` `--bus-load` `--solar-panels` `--property-map` `--battery` `--budgets` `--out` | 3D Model... › Import IDM-CIC model...: each option in the dialog | `tests/gui/test_idm_import_dialog.py` | OK |
-| `export-fsw` | `--spacecraft` `--out` `--steps` `--overwrite` `--record` | **Exports › Flight Software** › Export... (recorded in the scenario) | `tests/gui/test_fsw_workbench_widget.py` | OK |
-| `fsw-status` | none | **Exports › Flight Software**: each card's status (up to date, stale) | `tests/gui/test_fsw_workbench_widget.py` | OK |
-| `sil` | `--spacecraft` `--binary` `--transport` `--deadline-ms` `--step-timeout` `--handshake-timeout` `--report` `--residuals-csv` `--max-error` `--debug` `--wrapper` | Run Mode › SIL; **Run › Run** (spacecraft, program, options); Exports › Flight Software › Save report...; debug mode (`--debug`, `--wrapper`) comes to the Run SIL dialog with SW-07's GUI part | `tests/gui/test_sil_widgets.py` | OK |
+| `export-fsw` | `--spacecraft` `--out` `--steps` `--overwrite` `--record` | **Software › Projects** › Export... (recorded in the scenario) | `tests/gui/test_fsw_workbench_widget.py` | OK |
+| `fsw-status` | none | **Software › Projects**: each card's status (up to date, stale) | `tests/gui/test_fsw_workbench_widget.py` | OK |
+| `sil` | `--spacecraft` `--binary` `--transport` `--deadline-ms` `--step-timeout` `--handshake-timeout` `--report` `--residuals-csv` `--max-error` `--debug` `--wrapper` | Run Mode › SIL; **Run › Run** (spacecraft, program, options); Software › SIL runs › Save report...; debug mode (`--debug`, `--wrapper`) comes to the Run SIL dialog with SW-07's GUI part | `tests/gui/test_sil_widgets.py` | OK |
 | `spaceweather-resolve` | none | **Scenario › Environment**: the file the run reads, its days, the data file and the notes (Tools › Space-Weather File of the Run) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
 | `spaceweather-download` | `--dataset` | Tools › Reference Data... › Download... › Space weather (the full file) | `tests/test_spaceweather.py` | OK |
 | `generate-constellation` | `--out` `--template-spacecraft` `--total-satellites` `--planes` `--phasing-factor` `--altitude-km` `--inclination-deg` `--pattern` `--eccentricity` `--arg-periapsis-deg` `--raan-offset-deg` `--name-prefix` `--phasing-keeping` `--phasing-control-law` `--append` | Tools › Scenario › Generate Walker Constellation...: each option in the dialog | `tests/gui/test_constellation_dialog.py` | OK |
@@ -425,7 +427,7 @@ reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 | `schema_version`, and `version` of the thermal, budgets and operations sections | The format version: written on save, one value | OK |
 | `configuration` | Not in the file: read from the file that `config_file` names | OK |
 | `config_file` | Scenario › Assumptions picks the file in a file dialog | OK |
-| `fsw_exports[]` (`spacecraft`, `path`, `config_digest`, `exported_utc`, `basilisk_revision`, `parts`) | Written by Exports › Flight Software › Export...; a record, not an input | OK |
+| `fsw_exports[]` (`spacecraft`, `path`, `config_digest`, `exported_utc`, `basilisk_revision`, `parts`) | Written by Software › Projects › Export...; a record, not an input | OK |
 | `value_marks[]` (7 fields) | Written by a form's compute buttons and Give a reason... | OK |
 | `presets[]` (4 fields) | Written by New from template... | OK |
 | `imports[]` (9 fields) | Written by an import from a CCSDS or IDM-CIC file | OK |
