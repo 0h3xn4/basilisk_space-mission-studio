@@ -3824,3 +3824,5 @@ is needed.
 | Test | Before | After |
 |---|---|---|
 | `gui/test_thermal_pages.py::test_the_conductance_button_shows_the_selected_conductors_value` | select the strap row, `group._on_conductance()`, read `group.conductance_label` | `group.refresh_computed()`, read the strap row's cell of the `=conductance` column (`table.model_.computed`) |
+| `gui/test_field_editability.py::test_a_thermal_cell_offers_its_choices` | the faces' Radiator column by its index, 7 | by its name, `faces.column("radiator")`: the α used and ε used columns come before it |
+| `field_probe.py` (`_table`, used by `test_each_field_a_page_claims_is_changed_through_its_widget`) | a cell editor that is not a combo, spin, line or check box is "not probed" | a composite editor with `set_text`/`text` (the range picker, TE-6) is probed with a range one degree narrower (`ranges_near`); the field still changes through the editor a user gets |

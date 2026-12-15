@@ -186,8 +186,8 @@ class TemperatureTableEditor(QWidget):
         symbol, value_label, self._first_value = TABLES[field]
         self.field = field
         self.title.setText(f"{symbol} of {owner}")
-        self.intro.setText(f"{symbol}: one row per temperature. The solve reads the table linearly between the "
-                           "rows and holds the end values beyond them. No row: no table.")
+        self.intro.setText(f"{symbol}: one row per temperature, linear between the rows and held beyond the "
+                           "ends. No row: no table.")
         self.value_heading.setText(value_label)
         self._loading = True
         while self.rows:

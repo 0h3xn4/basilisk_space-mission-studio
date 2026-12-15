@@ -192,19 +192,18 @@ TAB_OF = {"nodes": "Nodes", "faces": "Faces", "conductors": "Couplings", "heat_p
 TAB_TITLES = ("Nodes", "Faces", "Couplings", "Heat loads", "Cases", "Solver")
 _NUMERIC_KINDS = ("f", "f?", "i")
 _TIPS = {
-    "nodes": "One isothermal node per row: the parts it is made of, and its capacitance (or mass and specific heat, "
-             "or the material's). C used is the value the solver takes; double-click cp(T) to give a table.",
+    "nodes": "One isothermal node per row: its parts and capacitance (or mass and specific heat). C used is what "
+             "the solver takes; double-click cp(T) for a table.",
     "faces": "Optics per face ('part', face blank for all of the part's faces): a coating from the library or the "
              "model, or absorptance and emissivity; MLI e* puts a blanket on it; a radiator is reported.",
-    "conductors": "Kind 'value' (the conductance), 'material' (k, length, section: k·A/L) or 'contact' (area × "
-                  "coefficient). Select a row to give its kind's inputs below; G used is the value the solver "
-                  "takes.",
+    "conductors": "Kind 'value' (a conductance), 'material' (k·A/L) or 'contact' (area × coefficient). Select a row "
+                  "to give its inputs below; G used is what the solver takes.",
     "heat_pipes": "High conductance within its operating range, the small one outside it.",
     "radiative_links": "An optional radiative exchange between two nodes (effective area, view factor included).",
     "dissipations": "Heat a node dissipates: a constant power, or a load of the power budget by name.",
     "heaters": "Thermostatic heaters: on below 'on', off above 'off'. Run › Thermal sizes them for the cold case.",
-    "cases": "Cases with a preset (nominal, hot, cold) and overrides of the model's parameters: select a case to "
-             "edit its overrides below. None: nominal, hot and cold.",
+    "cases": "Cases with a preset (nominal, hot, cold) and overrides: select a case to edit its overrides below. "
+             "None: nominal, hot and cold.",
 }
 
 
@@ -686,6 +685,9 @@ def _capacitances(nodes: list, parts: dict, materials, name: str, model) -> list
             out.append((_NONE, node))
             continue
         missing = [part for part in node.parts if part not in parts]
+        if node.specific_heat_table is not None and not _is_table(node.specific_heat_table):
+            out.append((_NONE, "cp(T) is not a table [[°C, J/(kg·K)], ...]: edit it under the table."))
+            continue
         try:
             value, how, _table = network.node_capacitance(node, parts, materials, name)
         except network.ThermalModelError as exc:
@@ -696,6 +698,14 @@ def _capacitances(nodes: list, parts: dict, materials, name: str, model) -> list
             continue
         out.append((_shown(value), f"{_shown(value)} J/K: {how}" + _missing_parts(missing)))
     return out
+
+
+def _is_table(value) -> bool:
+    """Whether ``value`` has the shape of a temperature table, [[°C, value], ...] of numbers (the schema checks
+    the rest), so that the computation can read it."""
+    return isinstance(value, list) and bool(value) and all(
+        isinstance(row, list) and len(row) == 2
+        and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in row) for row in value)
 
 
 def _missing_parts(missing: list[str]) -> str:
@@ -718,6 +728,9 @@ def _conductances(items: list, materials) -> list[tuple[str, str]]:
     for item in items:
         if isinstance(item, str):
             out.append((_NONE, item))
+            continue
+        if item.conductivity_table is not None and not _is_table(item.conductivity_table):
+            out.append((_NONE, "k(T) is not a table [[°C, W/(m·K)], ...]: edit it in the form under the table."))
             continue
         try:
             value = conductors.conductance(item, materials)
@@ -931,7 +944,7 @@ def _table_summary(text: str) -> str:
         rows = None
     if not rows:
         return "Add a k(T) table..."
-    return f"Edit k(T): {len(rows)} rows..."
+    return f"Edit k(T): {len(rows)} rows..." if isinstance(rows, list) else "Edit k(T)..."
 
 
 def _section(title: str) -> QLabel:

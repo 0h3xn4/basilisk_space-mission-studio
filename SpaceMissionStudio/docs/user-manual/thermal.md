@@ -65,9 +65,8 @@ each part its material.
    are `specific_heat_table` (`[[degC, J/(kg K)], ...]`) and
    `conductivity_table` (`[[degC, W/(m K)], ...]`).
 7. On the tab **Couplings**, under **Conductors**, replace the contacts
-   that are not bolted joints. Choose the **Kind** in the table, then
-   select the row: the form under the table shows the inputs of that
-   kind only.
+   that are not bolted joints. Choose the **Kind** in the table. Then
+   select the row: the form under it shows the inputs of that kind.
 
    | Kind | What it takes |
    |---|---|
@@ -121,8 +120,10 @@ a case: its overrides show under the table, one row each. Pick the
 **Other parameter, by its path** for a parameter that is not in the
 list. The editor reads the value by the parameter's type (a number, yes
 or no, text) and says which row is wrong; the case keeps its last valid
-overrides until then. An override is any value of the thermal model, by
-its path. On the JSON page the safe-mode case of template 33 is:
+overrides until then.
+
+An override is any value of the thermal model, by its path. On the JSON
+page the safe-mode case of template 33 is:
 
 ```json
 {"name": "cold safe mode", "preset": "cold",

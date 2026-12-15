@@ -220,8 +220,8 @@ class CaseOverridesEditor(QWidget):
         layout.setContentsMargins(0, SPACE["sm"], 0, 0)
         self.title = set_role(QLabel(""), role="heading")
         layout.addWidget(self.title)
-        self.note = set_role(QLabel("Each override sets one parameter of the thermal model for this case; the "
-                                    "rest keeps the model's value and the preset's environment."), tone="secondary")
+        self.note = set_role(QLabel("Each override sets one parameter for this case; the rest keeps the model's "
+                                    "value and the preset's environment."), tone="secondary")
         self.note.setWordWrap(True)
         layout.addWidget(self.note)
         self.grid = QGridLayout()
