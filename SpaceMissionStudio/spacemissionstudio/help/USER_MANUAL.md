@@ -3659,7 +3659,8 @@ each step. On Linux with GCC and Clang, the exports of all templates
 give the same results as the simulation.
 
 **Staying in step.** The scenario remembers each export. Save the
-scenario to keep this record. The card then shows a badge:
+scenario to keep this record: until you save, the card says "Not saved".
+The card then shows a badge:
 
 | Badge | Meaning |
 |---|---|
@@ -3712,23 +3713,33 @@ To run in the loop, do these steps:
 3. If more than one spacecraft is in the list, choose one.
 4. Keep the `fsw_host` of the export that the page finds, or choose
    another program.
-   The page shows the SHA-256 of the program.
+   The page shows the SHA-256 of the program. It finds a new build
+   when the `build` folder changes, and each time you open the page.
 5. Tick that you trust the program. It runs with the rights of your
    user.
 6. Press **Run**.
-   Until you choose and confirm the program, **Run** says so and does
-   not start. The run then goes as each other run: the progress in the
-   status bar, the live plots, **Cancel**. At the end, the **Flight
-   Software** page shows the comparison.
+   Until you choose and confirm the program, **Run** does not start.
+   It tells why: not built yet, not a program, or not ticked. The
+   **Flight Software** page shows the same reason as "SIL run not
+   started".
+7. The run then goes as each other run: the progress in the status bar,
+   the live plots, **Cancel**. At the end, the **Flight Software** page
+   shows the comparison. A line tells if the program came from the
+   export of the spacecraft.
+
+**After a rebuild.** **Run** reads the program again. If it changed
+after you ticked the box, the page says "Rebuilt". It shows the time of
+the new file and its new SHA-256, and clears the box. Tick it again for
+the new build, then press **Run**.
 
 | In the comparison | What it is |
 |---|---|
 | Steps, Dropped steps | Steps run; steps whose answer missed the deadline |
-| Max \|residual\| | The largest difference between the program's and the modules' values (external - reference), over every signal and step, with that signal's unit and name: the signals' units differ |
+| Max \|residual\| | The largest difference between the program's and the modules' values (external - reference), over every signal and step, with that signal's unit; the signal's name is on the line under it: the signals' units differ |
 | Round trip p99, Jitter | The time from sending a step to its answer, 99th percentile and standard deviation |
 | Flight-software step | The program's own time per step, as it reports it |
-| Signals | Every output and telemetry value: largest and RMS residual, when, the reference's size, steps not written, and its **Unit**, as Basilisk's message header writes it ("-" where it gives none) |
-| Residuals | The residuals over time, one plot per message |
+| Signals | Every output and telemetry value: largest and RMS residual, when, the reference's size, steps not written, and its **Unit**, as Basilisk's message header writes it ("-" where it gives none). A signal that the app knows has a name in words ("Commanded torque, body x"); its message name (`mrpFeedback_cmdTorqueOutMsg.torqueRequestBody[0]`) is in its tooltip. **Ctrl+C** copies the selected rows with both names |
+| Residuals | The residuals over time, one plot per message, in the plot group **Flight software** |
 | Program output | What the program printed |
 
 **Save report...** writes the full report (JSON) and the sampled

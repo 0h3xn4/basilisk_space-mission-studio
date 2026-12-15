@@ -129,7 +129,7 @@ def test_the_comparison_panel_shows_the_numbers_and_saves_the_report(qtbot, tmp_
     tiles = [tile for tile in layout_item_widgets(panel.tiles_row) if tile is not None]
     texts = [label.text() for tile in tiles for label in tile.findChildren(type(panel.title_label))]
     assert "3" in texts and "Max |residual|" in texts and "Round trip p99" in texts
-    assert "2 (rw_torqueOutMsg.torque[0])" in texts  # the worst signal named: the signals' units differ
+    assert "2" in texts and "rw_torqueOutMsg.torque[0]" in texts  # the worst signal named: the signals' units differ
     assert panel.table.item(0, 0).text() == "rw_torqueOutMsg.torque[0]" and panel.table.item(0, 2).text() == "2"
     assert panel.table.rowCount() == 2 and panel.log_view.toPlainText() == "fsw_host: connected\n"
     assert panel.title_label.text() == "sat-1 in the loop with fsw_host"
@@ -179,4 +179,151 @@ def test_the_comparison_table_shows_each_signals_unit(qtbot):
     assert units[report.signals[0].name] == "Nm" and set(units.values()) <= {"Nm", "-"}
     tiles = [tile for tile in layout_item_widgets(panel.tiles_row) if tile is not None]
     texts = [label.text() for tile in tiles for label in tile.findChildren(type(panel.title_label))]
-    assert f"2 Nm ({report.signals[0].name})" in texts
+    assert "2 Nm" in texts and report.signals[0].name in texts
+
+
+def _sil_page(qtbot, folder):
+    """Run › Run in SIL mode for sat-1, its export in ``folder``."""
+    from spacemissionstudio.gui.run_page import RunPage
+
+    page = RunPage()
+    qtbot.addWidget(page)
+    page.show_mode("sil")
+    page.set_sil_spacecraft(["sat-1"], lambda _name: folder)
+    return page
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX executable bit")
+def test_a_rebuilt_program_is_asked_about_in_place_and_then_runs(qtbot, tmp_path):
+    """Review FSW-UX-01 (slice SW-01): the program is replaced after the
+    user confirmed it (a rebuild). Run hashes it again: the first press
+    names the rebuild and clears the tick, in the form; it never says
+    "start the run again". After a new tick, Run gives the options with
+    the new build's hash, which the runner's check accepts."""
+    from spacemissionstudio.sil.runner import file_sha256
+
+    export = tmp_path / "export"
+    (export / "build").mkdir(parents=True)
+    program = _program(export / "build")
+    page = _sil_page(qtbot, export)
+    form = page.sil_form
+    assert form.path_edit.text() == str(program)
+    form.consent_check.setChecked(True)
+    program.write_bytes(b"#!/bin/sh\necho rebuilt\nexit 0\n")  # the user rebuilds
+    name, why = page.sil_choice()
+    assert name is None and "rebuilt" in why.lower() and "start the run again" not in why
+    assert not form.consent_check.isChecked() and "rebuilt" in form.problem_label.text().lower()
+    assert form.hash_label.text() == file_sha256(program)
+    name, why = page.sil_choice()  # pressed again without the tick: the reason, not the same dead end
+    assert name is None and "tick" in why.lower()
+    form.consent_check.setChecked(True)
+    name, options = page.sil_choice()
+    assert name == "sat-1" and options.expected_sha256 == file_sha256(program)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX executable bit")
+def test_the_run_page_finds_a_program_built_after_it_was_shown(qtbot, tmp_path):
+    """Review FSW-UX-03 (slice SW-01): the export is built while Run › Run
+    is open. The form finds the program when its build folder changes,
+    and when the page is shown again, without a rebuild of the form."""
+    export = tmp_path / "export"
+    export.mkdir()
+    page = _sil_page(qtbot, export)
+    page.show()
+    qtbot.waitExposed(page)
+    form = page.sil_form
+    assert form.path_edit.text() == ""
+    (export / "build").mkdir()
+    program = _program(export / "build")
+    qtbot.waitUntil(lambda: form.path_edit.text() == str(program), timeout=5000)
+    assert page.sil_form is form
+    page.hide()
+    other = tmp_path / "export2"
+    (other / "build").mkdir(parents=True)
+    second = _program(other / "build")
+    page.set_sil_spacecraft(["sat-1"], lambda _name: other)  # the spacecraft exported to another folder
+    page.show()
+    assert page.sil_form.path_edit.text() == str(second)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX executable bit")
+def test_each_sil_refusal_names_its_own_cause(qtbot, tmp_path):
+    """Review FSW-UX-04 (slice SW-01): Run in SIL mode says why it does not
+    start, one reason per case, and none sends the user to the page they
+    are on: not built yet (with the folder), not a program, not ticked."""
+    export = tmp_path / "export"
+    export.mkdir()
+    page = _sil_page(qtbot, export)
+    name, why = page.sil_choice()
+    assert name is None and why.startswith("Not built yet") and str(export / "build") in why
+    assert "Run › Run" not in why
+    plain = tmp_path / "notes.txt"
+    plain.write_text("not a program")
+    page.sil_form.path_edit.setText(str(plain))
+    name, why = page.sil_choice()
+    assert name is None and "not executable" in why and "Run › Run" not in why
+    page.sil_form.path_edit.setText(str(_program(tmp_path)))
+    name, why = page.sil_choice()
+    assert name is None and why.startswith("Tick") and "Run › Run" not in why
+
+
+def test_a_refused_sil_run_shows_in_the_comparison_panel(qtbot):
+    """Review FSW-UX-09 (slice SW-01): a SIL run refused before it started
+    shows in the comparison panel as "not started", with the full reason,
+    not "No SIL run yet"; a later report replaces it."""
+    from spacemissionstudio.gui.sil_comparison_widget import SilComparisonWidget
+
+    panel = SilComparisonWidget()
+    qtbot.addWidget(panel)
+    reason = "Tick \"I trust this program\" under the program to run it."
+    panel.show_refusal("sat-1", reason)
+    assert panel.title_label.text() == "sat-1: SIL run not started"
+    assert reason in panel.status_label.text() and panel.status_label.property("tone") == "critical"
+    assert not panel.views.isVisibleTo(panel) and not panel.save_button.isEnabled()
+    panel.show_report(_report())
+    assert panel.title_label.text() == "sat-1 in the loop with fsw_host"
+
+
+def test_the_comparison_shows_readable_signal_names_with_the_raw_ones_at_hand(qtbot):
+    """Review FSW-UX-11 and -12 (slice SW-05): a signal the ICD knows reads
+    as words ("Commanded torque, body x"), its raw name in its tooltip and
+    in Copy; the headline tile holds the value and unit, the signal on a
+    line of its own."""
+    from spacemissionstudio.gui.sil_comparison_widget import SilComparisonWidget
+    from spacemissionstudio.sil.report import SignalStats
+
+    report = _report()
+    report.signals = [SignalStats(f"mrpFeedback_cmdTorqueOutMsg.torqueRequestBody[{i}]", "mrpFeedback_cmdTorqueOutMsg",
+                                  "output", max_abs_error=0.5 * i, max_abs_reference=1.0, unit="Nm") for i in range(3)]
+    report.residuals = {s.name: [0.0, 0.0, 0.0] for s in report.signals}
+    panel = SilComparisonWidget()
+    qtbot.addWidget(panel)
+    panel.show_report(report)
+    raw = "mrpFeedback_cmdTorqueOutMsg.torqueRequestBody[2]"
+    assert panel.table.item(0, 0).text() == "Commanded torque, body z"
+    assert raw in panel.table.item(0, 0).toolTip()
+    panel.table.selectRow(0)
+    copied = panel.copy_text()
+    assert raw in copied and "Commanded torque, body z" in copied and copied.splitlines()[0].startswith("Signal\t")
+    tiles = [tile for tile in layout_item_widgets(panel.tiles_row) if tile is not None]
+    texts = [label.text() for tile in tiles for label in tile.findChildren(type(panel.title_label))]
+    assert "1 Nm" in texts and "Commanded torque, body z" in texts
+    assert not any("\n" in text or "(" in text for text in texts if "Nm" in text)
+
+
+def test_the_residual_plots_are_in_the_flight_software_group_with_readable_titles():
+    """Slice SW-05: the residual series are in the plot catalog's "Flight
+    software" group, titled by what they hold, each column named."""
+    import numpy as np
+
+    from spacemissionstudio import plot_categories
+    from spacemissionstudio.engine.results import TimeSeries
+
+    name = "sat-1.sil_residual.mrpFeedback_cmdTorqueOutMsg"
+    series = TimeSeries(name, np.zeros(0), [f"torqueRequestBody[{i}]" for i in range(3)], np.zeros((0, 3)))
+    assert plot_categories.plot_group(name, series) == "Flight software" in plot_categories.PLOT_GROUPS
+    display = plot_categories.categorize(name, series)
+    assert display is not None and "Commanded torque, body" in display.title
+    assert display.columns == {"torqueRequestBody[0]": "Commanded torque, body x",
+                               "torqueRequestBody[1]": "Commanded torque, body y",
+                               "torqueRequestBody[2]": "Commanded torque, body z"}
