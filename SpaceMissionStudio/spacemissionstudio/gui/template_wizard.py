@@ -84,7 +84,8 @@ from PySide6.QtWidgets import (
 from .. import constants
 from ..schema.scenario import Scenario, SimSettings
 from .theme import set_role
-from .widgets import PreciseDoubleSpinBox, RowHeightDelegate, style_number
+from .widgets import (PreciseDoubleSpinBox, RowHeightDelegate, layout_item_widgets, read_layout_item,
+                      style_number)
 from .wizard_settings import build_all_settings_pages, setting_paths, get_setting
 
 # SpacecraftConfig.orbit.semi_major_axis_km (OrbitIC, "classical_elements")
@@ -2542,8 +2543,9 @@ class _WizardRow(QWidget):
         layout = self.layout()
         if self.hint is None:
             return
-        lead = sum(layout.itemAt(i).sizeHint().width() + layout.spacing() for i in range(layout.count())
-                   if layout.itemAt(i).widget() is not self.hint)  # [px] the field(s) and the gap
+        lead = sum(read_layout_item(layout, lambda item: item.sizeHint().width(), index) + layout.spacing()
+                   for index, widget in enumerate(layout_item_widgets(layout))
+                   if widget is not self.hint)  # [px] the field(s) and the gap
         room = event.size().width() - lead  # [px] beside the field
         text = self.hint.fontMetrics().horizontalAdvance(self.hint.text())  # [px] on one line
         across, down = QBoxLayout.Direction.LeftToRight, QBoxLayout.Direction.TopToBottom

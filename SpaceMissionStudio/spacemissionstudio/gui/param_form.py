@@ -56,6 +56,7 @@ from PySide6.QtWidgets import (
     QLayout,
     QPlainTextEdit,
     QPushButton,
+    QSizePolicy,
     QStyle,
     QToolButton,
     QVBoxLayout,
@@ -133,6 +134,8 @@ class _VectorRow(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("vectorRow")
+        # The row takes the form's width, as the line with a stretch at its end did; resizeEvent then knows the room.
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         grid = QGridLayout(self)
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)  # narrower than one line: see resizeEvent
@@ -142,11 +145,17 @@ class _VectorRow(QWidget):
 
     def add(self, widget: QWidget) -> None:
         """The next widget of the first line."""
-        grid = self.layout()
-        grid.setColumnStretch(len(self._items), 0)
-        grid.addWidget(widget, 0, len(self._items))
+        self.layout().addWidget(widget, 0, len(self._items))
         self._items.append(widget)
-        grid.setColumnStretch(len(self._items) + 1, 1)  # the line keeps to the left
+        self._keep_left()
+
+    def _keep_left(self) -> None:
+        """Only the column after Normalize's stretches: the line keeps to the
+        left, and no widget of it is stretched."""
+        grid = self.layout()
+        for column in range(grid.columnCount() + 1):
+            grid.setColumnStretch(column, 0)
+        grid.setColumnStretch(len(self._items) + 1, 1)
 
     def set_extra(self, widget: QWidget) -> None:
         """Normalize: beside the line where it fits, else under it."""
