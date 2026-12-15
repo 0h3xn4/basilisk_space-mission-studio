@@ -3827,3 +3827,18 @@ follows the new wording.
 | `gui/test_sil_widgets.py::test_the_comparison_table_shows_each_signals_unit` | tile text "2 Nm (rw_torqueOutMsg.torque[0])" | tile texts "2 Nm" and "rw_torqueOutMsg.torque[0]" |
 | `gui/test_run_page.py::test_sil_without_a_program_says_what_to_do` | toast contains "Run › Run" | toast contains "Browse..." |
 | `test_feature_access.py` (`_WITHOUT_FORM`) | lists `FswExportRecord.exported_utc` | not listed | the SIL panel now names the export's time (FSW-UX-17); the test says a field the GUI names comes off the list |
+
+## The thermal editor shows what the solver uses (thermal review R4, 2026-12-15)
+
+The **Conductance** button and its label are gone: the conductors table's
+read-only column **G used [W/K]** shows the same value and how for every
+row (`docs/DECISIONS.md` TE-5). The test reads the value there; what it
+checks (the strap's 0.1367 W/K from 410 W/(m K) × 1e-4 m² / 0.3 m) is the
+same. The "Select a conductor." message has no counterpart: no selection
+is needed.
+
+| Test | Before | After |
+|---|---|---|
+| `gui/test_thermal_pages.py::test_the_conductance_button_shows_the_selected_conductors_value` | select the strap row, `group._on_conductance()`, read `group.conductance_label` | `group.refresh_computed()`, read the strap row's cell of the `=conductance` column (`table.model_.computed`) |
+| `gui/test_field_editability.py::test_a_thermal_cell_offers_its_choices` | the faces' Radiator column by its index, 7 | by its name, `faces.column("radiator")`: the α used and ε used columns come before it |
+| `field_probe.py` (`_table`, used by `test_each_field_a_page_claims_is_changed_through_its_widget`) | a cell editor that is not a combo, spin, line or check box is "not probed" | a composite editor with `set_text`/`text` (the range picker, TE-6) is probed with a range one degree narrower (`ranges_near`); the field still changes through the editor a user gets |
