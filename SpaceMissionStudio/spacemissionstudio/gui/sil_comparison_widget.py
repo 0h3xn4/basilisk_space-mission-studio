@@ -173,6 +173,7 @@ class SilComparisonWidget(QWidget):
         self.views.addTab(self._plots_placeholder, "Residuals")
         # A failed run (review FSW-UX-08, slice SW-03): the inputs the program was sent at the step it failed.
         self.inputs_sheet = ValueSheet("", empty="No inputs were sent: the run stopped before the first step.")
+        self.inputs_sheet.layout().setContentsMargins(0, 4, 0, 0)  # as the Signals page
         inputs_scroll = QScrollArea()
         inputs_scroll.setWidgetResizable(True)
         inputs_scroll.setWidget(self.inputs_sheet)
