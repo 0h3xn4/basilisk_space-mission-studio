@@ -47,14 +47,7 @@ now. No file format, no computed value and no command line changes.
   options stay on Run › Run (one Run, U-18); **Prepare a SIL Run** goes
   there in SIL mode. Exports keeps its rows for the flight software
   project and the SIL report, which now name and open these pages.
-- **WS-6. The rail's least height is that of its buttons with icons
-  only (`NavRail.minimumSizeHint`).** **Why:** nine areas with their
-  names need about 590 px and would make the window's least height
-  680 px. The rail already shows icons only when the names do not fit
-  (B-19), so the names need not set the least height. The window's
-  least height is now about 470 px offscreen. The visual comfort work's
-  rail scroll area (VC-01) keeps working with it.
-- **WS-7. Two Lucide icons are added from the pinned `lucide-static`
+- **WS-6. Two Lucide icons are added from the pinned `lucide-static`
   1.52.0 package (checksum as recorded): `thermometer` (Thermal) and
   `cpu` (Software).** **Why:** the bundled set had no icon for either
   subject. Same package, same licence, so no new dependency.

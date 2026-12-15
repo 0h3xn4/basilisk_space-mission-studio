@@ -19,7 +19,3 @@
   and a SIL run ends on Software › SIL runs. Exports › All exports names
   the new places of the flight software and SIL report exports, and
   opens them. Ctrl+1 to Ctrl+7 keep their areas.
-- **The navigation rail no longer sets the window's least height with
-  its names**: it shows its icons only when the names do not fit, so its
-  least height is that of the icons. With the two new areas the names
-  need about 590 px.

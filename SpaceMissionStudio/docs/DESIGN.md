@@ -291,8 +291,7 @@ The app shell (`gui/shell.py`, `gui/app_shell.py`; M2a) has a menu bar
   the bottom; icon and label, or icons only (its last button). A rail too
   short for the names (a 720 px window with the Problems panel open) shows
   icons only until there is room again; the tooltips and accessible names
-  keep the names (decision B-19). The rail's least height is that of its
-  icons, so the names never set the window's least height (decision WS-6).
+  keep the names (decision B-19).
 - **Workspaces** (`gui/workspace_area.py`): Thermal and Software are an
   area each with a side list of pages, the Scenario area's tree
   (`gui/page_tree.py`). A tabbed view can also be in other areas (the

@@ -45,7 +45,6 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
-    QLayout,
     QScrollArea,
     QSizePolicy,
     QStackedWidget,
@@ -300,8 +299,6 @@ class NavRail(QFrame):
         self.setObjectName("navRail")
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
         self._layout = QVBoxLayout(self)
-        # Its least height is :meth:`minimumSizeHint`'s (the icons'), not the layout's (the names').
-        self._layout.setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
         self._layout.setContentsMargins(SPACE["xs"], SPACE["sm"], SPACE["xs"], SPACE["sm"])
         self._layout.setSpacing(SPACE["xs"])
         self._top = QVBoxLayout()
@@ -327,7 +324,6 @@ class NavRail(QFrame):
         # ``collapsed`` stays as it is, and the names come back when there is room.
         self.squeezed = False
         self._named_height = 0  # [px] the rail's height with the names, when it was squeezed
-        self._icon_height: int | None = None  # [px] a button's height with its icon only (_icon_only_height)
         self._show_collapse_state()
 
     def add_area(self, area: Area, keys: str = "", index: int = -1) -> QToolButton:
@@ -369,37 +365,6 @@ class NavRail(QFrame):
         self._show_collapse_state()
         self.collapsed_changed.emit(collapsed)
         self._fit_names()
-
-    def minimumSizeHint(self) -> QSize:  # noqa: N802 -- Qt API name
-        """As short as the buttons with their icons only: the rail shows
-        only the icons when the names do not fit (``squeezed``), so the
-        names do not set the window's least height. Nine areas with their
-        names need about 590 px (the Thermal and Software areas)."""
-        hint = super().minimumSizeHint()
-        if self.collapsed or self.squeezed or not self.buttons:
-            return hint
-        saved = sum(max(0, button.sizeHint().height() - self._icon_only_height()) for button in self.buttons.values())
-        return QSize(hint.width(), hint.height() - saved)
-
-    def _icon_only_height(self) -> int:
-        """[px] a rail button's height with its icon only (a stand-in
-        button, styled as the rail's; again after a style or font change)."""
-        if self._icon_height is None:
-            probe = QToolButton(self)
-            probe.setObjectName("railButton")
-            probe.setIconSize(QSize(ICON_SIZE["rail"], ICON_SIZE["rail"]))
-            probe.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
-            probe.setIcon(icon("house", "text.secondary"))
-            probe.hide()
-            probe.ensurePolished()
-            self._icon_height = probe.sizeHint().height()
-            probe.deleteLater()
-        return self._icon_height
-
-    def changeEvent(self, event) -> None:  # noqa: N802 -- Qt API name
-        if event.type() in (QEvent.Type.StyleChange, QEvent.Type.FontChange):
-            self._icon_height = None
-        super().changeEvent(event)
 
     def resizeEvent(self, event) -> None:  # noqa: N802 -- Qt API name
         super().resizeEvent(event)
