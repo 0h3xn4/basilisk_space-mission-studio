@@ -2812,10 +2812,34 @@ class TemplateCustomizeWizard(QDialog):
         layout.addWidget(buttons)
 
         list_width = min(self._sections.sizeHintForColumn(0) + 40, 260)
+        self._list_width = list_width  # [px] the section list's width when there is room (_fit_list)
         self._sections.setFixedWidth(list_width)
         self._filter.setFixedWidth(list_width)
         widest = max((p.sizeHint().width() for p in self._field_pages), default=0)
         self.resize(min(max(760, list_width + widest + 70), 1100), 680)
+
+    _LIST_MIN_WIDTH = 160  # [px] the narrowest the section list gets, its names elided
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 -- Qt API name
+        super().resizeEvent(event)
+        self._fit_list()
+
+    def showEvent(self, event) -> None:  # noqa: N802 -- Qt API name
+        super().showEvent(event)
+        self._fit_list()  # polished now: the fields' own minimum is final, and the screen fit is done
+
+    def _fit_list(self) -> None:
+        """A dialog narrowed to fit the screen (audit 2026-12 VC-02) takes
+        the room from the section list first, down to _LIST_MIN_WIDTH, so the
+        fields keep the width they need and do not scroll sideways (K-10)."""
+        for _ in range(3):  # measured, not estimated: the scroll bar and the margins come from the style
+            self.layout().activate()
+            lack = self._scroll.widget().minimumSizeHint().width() - self._scroll.viewport().width()  # [px]
+            width = max(self._LIST_MIN_WIDTH, min(self._list_width, self._sections.width() - lack))
+            if width == self._sections.width():
+                return
+            self._sections.setFixedWidth(width)
+            self._filter.setFixedWidth(width)
 
     # -- section access (kept small and explicit for callers/tests) ------
     def pageIds(self) -> list[int]:  # noqa: N802 -- mirrors the old QWizard API
