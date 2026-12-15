@@ -77,7 +77,7 @@ from .mission_output_widget import MissionOutputWidget
 from .monte_carlo_results_widget import RUN_CASE_TIP, MonteCarloResultsWidget
 from .results_widget import ResultsWidget
 from .problem_location import (GROUND_STATION, JSON_VIEW, MISSION_SEQUENCE, OPERATIONS, PROPAGATION, SCENARIO,
-                               SPACECRAFT, ProblemLocation, locate, locate_field)
+                               SPACECRAFT, locate, locate_field)
 from .run_worker import MonteCarloWorker, RunWorker
 from .scenario_editor import ScenarioEditorWidget
 from .budget_widget import BudgetWidget
@@ -1587,19 +1587,6 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         if name in names:
             spacecraft_list.open_model_editor(names.index(name))
 
-    def open_thermal_model(self, name: str = "") -> None:
-        """The thermal model of the spacecraft named ``name`` in the Scenario
-        Editor; without such a spacecraft, the first one that has a thermal
-        model, else the first one (Run › Thermal's empty state, thermal
-        review TH-08)."""
-        configs = self.scenario_editor.spacecraft_list.to_list()
-        names = [config.name for config in configs]
-        if name not in names:
-            name = next((config.name for config in configs if config.thermal is not None), names[0] if names else "")
-        self._show_scenario_editor()
-        if name:
-            self.scenario_editor.show_field(ProblemLocation(SPACECRAFT, name=name, path="thermal"))
-
     def _on_problem_activated(self, text: str) -> None:
         """A double-clicked problem opens where it is fixed (U-12): the
         Scenario Editor at the scenario's own field; the propagation setup,
@@ -1928,9 +1915,15 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                                     keywords=f"{keywords} results"))
         return entries
 
-    def open_thermal_model(self, name: str) -> None:
+    def open_thermal_model(self, name: str = "") -> None:
         """Spacecraft ``name``'s thermal model: Scenario › Spacecraft ›
-        (name) › Thermal model."""
+        (name) › Thermal model. Without such a spacecraft (Run › Thermal's
+        empty state before a run, TH-08): the first one that has a thermal
+        model, else the first one."""
+        configs = self.scenario_editor.spacecraft_list.to_list()
+        names = [config.name for config in configs]
+        if name not in names:
+            name = next((config.name for config in configs if config.thermal is not None), names[0] if names else "")
         self.shell.show_area("scenario")
         self.scenario_editor.show_thermal_model(name)
 

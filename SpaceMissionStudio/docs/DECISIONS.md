@@ -12468,7 +12468,7 @@ which includes this change of public behaviour. Decision IDs are TS-n.
 - **TS-7. The empty state's buttons are "Open the thermal model" (the
   spacecraft shown, else the first with a thermal model) and "Run";
   "Open the thermal model" uses the Scenario Editor's field navigation
-  (`show_field`, path `thermal`).** The hint texts now say
+  (R2a's `show_thermal_model`, after #461).** The hint texts now say
   "Spacecraft › Thermal model", the place that slice R2a gives the
   editor.
 
