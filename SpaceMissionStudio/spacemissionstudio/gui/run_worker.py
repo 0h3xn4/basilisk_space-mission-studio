@@ -250,15 +250,30 @@ class RunWorker(QThread):
         from ..sil.runner import SilCancelled, SilRunError, run_sil
 
         name, options = self.sil
+        doing = [f"Propagating with {name}'s flight software in the loop"]
+
+        def on_started(pid: int, hint: str) -> None:
+            """Debug mode (review FSW-UX-16): the process ID and how to
+            attach stay on the progress strip for the whole run."""
+            from ..sil.runner import attach_command
+
+            if not hint:
+                return
+            _logger.info("SIL %s", hint)
+            doing[0] = (f"Debug mode: {name}'s flight software runs through {options.wrapper[0]}, process {pid}"
+                        if options.wrapper else
+                        f"Debug mode: {name}'s flight software is process {pid}, attach with {attach_command(pid)}")
+            self.phase.emit(doing[0])
 
         def on_progress(partial, fraction):
-            self._report(fraction, f"Propagating with {name}'s flight software in the loop")
+            self._report(fraction, doing[0])
             if self.live:
                 self.progress.emit(partial, fraction)
 
         try:
             result, report = run_sil(self.scenario, name, options, model_base_dir=self.model_base_dir,
-                                     on_progress=on_progress, should_cancel=self._should_cancel)
+                                     on_progress=on_progress, should_cancel=self._should_cancel,
+                                     on_started=on_started)
         except SilCancelled as exc:
             self.sil_report.emit(exc.report, "")
             self.cancelled.emit(exc.partial_result, None)

@@ -13,4 +13,7 @@
   stays 1. When the program wrote no output at all, the summary says "no
   output written by the flight software" instead of "largest |residual|
   0"; when every step missed the deadline, it says so. The exit status
-  without `--max-error` is unchanged.
+  without `--max-error` is unchanged. In the app, the comparison on
+  Exports › Flight Software shows the step the run stopped at, a **Last
+  inputs** tab and where the whole output is; **Save report...** writes
+  the reason as the report's first warning too.

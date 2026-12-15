@@ -60,7 +60,7 @@ from collections.abc import Callable
 from ..hashing import file_sha256  # sil.runner.file_sha256, as callers import it
 from .. import output_provenance
 from .contract import CONTRACT_VERSION, SESSION_VARIABLE, UNKNOWN_DIGEST, PortSpec, SilError
-from .report import Comparator, SilReport, payload_values, timing_summary
+from .report import Comparator, SilFailure, SilReport, payload_values, timing_summary
 from .session import Expected, SimulationSide, Timeouts
 from .transport import Listener
 
@@ -86,28 +86,6 @@ class SilOptions:
     @property
     def debugging(self) -> bool:
         return self.debug or bool(self.wrapper)
-
-
-@dataclass
-class SilFailure:
-    """Where and how a run failed (FSW-UX-08): the step, the program's
-    exit, the inputs it was sent last, and where its whole output is."""
-    phase: str  # "start" (before the RESET: start, connection, handshake), "reset" or "step"
-    step: int | None = None  # the step that failed, counted from 1; None before the first
-    time_s: float | None = None  # [s] simulation time of that step (or of the RESET)
-    exit_status: int | None = None  # the program's exit status; None while it still ran
-    exit_text: str = ""  # "segmentation fault (SIGSEGV, signal 11)", "status 3"; "" while it still ran
-    # (name, value, unit) of each scalar of the inputs sent last; value None for a port not written
-    last_inputs: list[tuple[str, float | None, str]] = field(default_factory=list)
-    log_path: str = ""  # the program's whole output; "" when it went to the terminal (a wrapper)
-
-    def where(self) -> str:
-        """"at t = 100.1 s, step 1001", "at the RESET (t = 0 s)" or ""."""
-        if self.phase == "step" and self.step is not None:
-            return f"at t = {self.time_s:.9g} s, step {self.step}"
-        if self.phase == "reset":
-            return f"at the RESET (t = {self.time_s:.9g} s)"
-        return ""
 
 
 class SilCancelled(Exception):
@@ -191,6 +169,13 @@ def attach_hint(pid: int, wrapper: list[str] | None = None, platform: str = sys.
     if wrapper:
         return (f"debug mode: the flight software runs through {shlex.join(wrapper)} as process {pid}; no time "
                 "limits")
+    return f"debug mode: the flight software is process {pid}; attach with: {attach_command(pid, platform, ptrace_scope)}. " \
+        "No time limits."
+
+
+def attach_command(pid: int, platform: str = sys.platform, ptrace_scope: str | None = None) -> str:
+    """The command (or the place) that attaches a debugger to process
+    ``pid`` on ``platform`` (FSW-UX-16)."""
     if platform == "win32":
         attach = f"Visual Studio (Debug > Attach to Process), or windbg -p {pid}"
     elif platform == "darwin":
@@ -203,7 +188,7 @@ def attach_hint(pid: int, wrapper: list[str] | None = None, platform: str = sys.
                 ptrace_scope = "0"
         attach = f"gdb -p {pid}" if ptrace_scope in ("", "0") else \
             f"sudo gdb -p {pid} (this system lets only root attach: kernel.yama.ptrace_scope is {ptrace_scope})"
-    return f"debug mode: the flight software is process {pid}; attach with: {attach}. No time limits."
+    return attach
 
 
 
@@ -555,6 +540,8 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
         failure = _failure(bridge, program, graph, layouts)
         message = _failure_message(str(exc), failure, program)
         failure.log_path = program.close(keep_log=True)
+        failure.message = message
+        report.failure = failure  # in memory only: the report's JSON has it as its first warning
         raise SilRunError(message, report, failure) from None
     finally:
         program.stop(0.5)

@@ -327,3 +327,80 @@ def test_the_residual_plots_are_in_the_flight_software_group_with_readable_title
     assert display.columns == {"torqueRequestBody[0]": "Commanded torque, body x",
                                "torqueRequestBody[1]": "Commanded torque, body y",
                                "torqueRequestBody[2]": "Commanded torque, body z"}
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX executable bit")
+def test_debug_mode_lifts_the_time_limits_and_can_start_through_a_debugger(qtbot, tmp_path):
+    """Review FSW-UX-16 (slice SW-07): the Run SIL form has a Debug mode.
+    Ticked, the deadline and the timeout do not apply (greyed), "Start
+    through" shows, and the options carry debug mode and the wrapper; a
+    wrapper that is not installed, or cannot be read, is refused with its
+    reason before the run."""
+    from spacemissionstudio.gui.sil_dialog import SilRunDialog
+
+    export = tmp_path / "export"
+    (export / "build").mkdir(parents=True)
+    _program(export / "build")
+    dialog = SilRunDialog("sat-1", export)
+    qtbot.addWidget(dialog)
+    dialog.show()
+    dialog.consent_check.setChecked(True)
+    assert not dialog.wrapper_edit.isVisibleTo(dialog) and dialog.timeout_spin.isEnabled()
+    options = dialog.to_options()
+    assert not options.debug and options.wrapper == []
+    dialog.debug_check.setChecked(True)
+    assert dialog.wrapper_edit.isVisibleTo(dialog)
+    assert not dialog.timeout_spin.isEnabled() and not dialog.deadline_spin.isEnabled()
+    dialog.wrapper_edit.setText("sh -c 'exec \"$@\"' wrap")
+    assert dialog.refusal() == ""
+    options = dialog.to_options()
+    assert options.debug and options.wrapper == ["sh", "-c", 'exec "$@"', "wrap"] and options.debugging
+    dialog.wrapper_edit.setText("no-such-debugger-here --args")
+    assert dialog.refusal() == "\"Start through\": no-such-debugger-here was not found. Give its full path, or " \
+                               "install it."
+    dialog.wrapper_edit.setText("gdb 'unclosed")
+    assert dialog.refusal().startswith("\"Start through\" cannot be read (")
+    dialog.debug_check.setChecked(False)  # without debug mode the field is not used
+    assert dialog.refusal() == "" and dialog.to_options().wrapper == []
+
+
+def test_a_failed_run_shows_where_it_stopped_its_last_inputs_and_its_output_file(qtbot, tmp_path):
+    """Review FSW-UX-08 (slice SW-03): a crash showed "status -11" and
+    "1001 steps" only. The panel now leads with the step it stopped at,
+    lists the inputs of that step (equal array slots folded), and says
+    where the program's whole output is kept; the saved report has the
+    reason as its first warning. A run that did not fail shows none of
+    it."""
+    from spacemissionstudio.gui.sil_comparison_widget import SilComparisonWidget
+    from spacemissionstudio.sil.report import SilFailure
+
+    panel = SilComparisonWidget()
+    qtbot.addWidget(panel)
+    panel.show()
+    report = _report()
+    report.completed = False
+    message = "the flight software closed the link: the program ended with segmentation fault (SIGSEGV, signal 11)"
+    report.failure = SilFailure(phase="step", step=31, time_s=30.0, exit_status=-11,
+                                exit_text="segmentation fault (SIGSEGV, signal 11)",
+                                last_inputs=[("nav.timeTag", 30.0, "s"), ("rw.speeds[0]", 2.5, "r/s")]
+                                + [(f"rw.speeds[{i}]", 0.0, "r/s") for i in range(1, 36)] + [("eph", None, "")],
+                                log_path=str(tmp_path / "fsw.log"), message=message)
+    panel.show_report(report, failure=message)
+    tiles = [tile for tile in layout_item_widgets(panel.tiles_row) if tile is not None]
+    first = [label.text() for label in tiles[0].findChildren(type(panel.title_label))]
+    assert "Stopped at step 31" in first and "30" in first
+    inputs = panel.views.indexOf(panel._inputs_page)
+    assert panel.views.isTabVisible(inputs) and panel.views.tabText(inputs) == "Last inputs"
+    assert panel.inputs_sheet.title_label.text() == "Inputs sent at step 31, t = 30 s"
+    assert panel.inputs_sheet.rows == [("nav.timeTag", "30", "s"), ("rw.speeds[0]", "2.5", "r/s"),
+                                       ("rw.speeds[1..35]", "0", "r/s"), ("eph", "not written", "")]
+    assert not panel.output_path_label.isHidden()  # on the Program output tab, not the one shown
+    assert str(tmp_path / "fsw.log") in panel.output_path_label.text()
+    panel.choose_report_path = lambda: tmp_path / "sil.json"
+    panel.save_button.click()
+    saved = json.loads((tmp_path / "sil.json").read_text())
+    assert saved["warnings"][0] == f"failed: {message}" and "failure" not in saved and not saved["completed"]
+    panel.show_report(_report())
+    assert not panel.views.isTabVisible(inputs) and panel.output_path_label.isHidden()
+    assert "Stopped at step" not in " ".join(label.text() for tile in layout_item_widgets(panel.tiles_row)
+                                             if tile is not None for label in tile.findChildren(type(panel.title_label)))

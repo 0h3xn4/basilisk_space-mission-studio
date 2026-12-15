@@ -25,7 +25,9 @@ Signals read as words where the ICD knows them (``sil.names``), the raw
 name in the tooltip and in Copy (review FSW-UX-11, slice SW-05). The
 panel names where the run's program came from (FSW-UX-17, SW-02), and a
 run refused before it started shows here with its reason (FSW-UX-09,
-SW-01)."""
+SW-01). A run that failed shows the step it stopped at, the inputs of
+that step and where the program's whole output is (FSW-UX-08, SW-03).
+"""
 
 from __future__ import annotations
 
@@ -34,7 +36,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QGuiApplication, QKeySequence
-from PySide6.QtWidgets import (QAbstractItemView, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout,
+from PySide6.QtWidgets import (QAbstractItemView, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QPlainTextEdit, QPushButton, QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout,
                                QWidget)
 
 from . import export_log
@@ -42,6 +44,7 @@ from .app_shell import ElidedLabel
 from .scenario_explainer_widget import _stat_tile
 from .feedback import report
 from .theme import set_role
+from .value_sheet import ValueSheet
 from .widgets import TabWidget, set_table_look
 
 # "Unit": the signal's, as Basilisk's payload header writes it (SignalStats.unit); the residual, RMS and
@@ -168,10 +171,28 @@ class SilComparisonWidget(QWidget):
         self.plots = None
         self._plots_placeholder = QWidget()
         self.views.addTab(self._plots_placeholder, "Residuals")
+        # A failed run (review FSW-UX-08, slice SW-03): the inputs the program was sent at the step it failed.
+        self.inputs_sheet = ValueSheet("", empty="No inputs were sent: the run stopped before the first step.")
+        self.inputs_sheet.layout().setContentsMargins(0, 4, 0, 0)  # as the Signals page
+        inputs_scroll = QScrollArea()
+        inputs_scroll.setWidgetResizable(True)
+        inputs_scroll.setWidget(self.inputs_sheet)
+        self._inputs_page = inputs_scroll
+        self.views.addTab(inputs_scroll, "Last inputs")
+        output_page = QWidget()
+        output_layout = QVBoxLayout(output_page)
+        output_layout.setContentsMargins(0, 4, 0, 0)
+        # Where the program's whole output is kept when the run failed (the tab shows its end only).
+        self.output_path_label = QLabel("")
+        self.output_path_label.setWordWrap(True)
+        self.output_path_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        set_role(self.output_path_label, tone="secondary")
+        output_layout.addWidget(self.output_path_label)
         self.log_view = QPlainTextEdit()
         self.log_view.setTabChangesFocus(True)  # Tab leaves it (M9)
         self.log_view.setReadOnly(True)
-        self.views.addTab(self.log_view, "Program output")
+        output_layout.addWidget(self.log_view, 1)
+        self.views.addTab(output_page, "Program output")
         layout.addWidget(self.views, 1)
         layout.addStretch(0)  # keeps the empty state at the top
         self.show_report(None)
@@ -199,6 +220,7 @@ class SilComparisonWidget(QWidget):
         self._set_tiles([])
         self.origin_label.setText(origin if has else "")
         self.origin_label.setVisible(has and bool(origin))
+        self._show_failure(report.failure if has else None)
         if not has:
             self.title_label.setText("No SIL run yet")
             self.status_label.setText("A run in SIL mode shows its comparison here.")
@@ -227,7 +249,9 @@ class SilComparisonWidget(QWidget):
         types = message_types or {}
         readable = signal_names([s.name for s in report.signals], types,
                                 _message_descriptions(types) if types else None)
-        self._set_tiles([
+        stopped = report.failure
+        self._set_tiles(([(f"Stopped at step {stopped.step}", f"{stopped.time_s:.9g}", "s")]
+                         if stopped is not None and stopped.step is not None else []) + [
             ("Steps", f"{report.steps}"),
             ("Dropped steps", f"{report.dropped_steps}"),
             _worst_tile(report, readable),
@@ -239,6 +263,25 @@ class SilComparisonWidget(QWidget):
         result = report.to_result_set()
         self._ensure_plots().set_result(result if result.series else None)
         self.log_view.setPlainText(report.log_tail or "(the program wrote nothing)")
+
+    def _show_failure(self, failure) -> None:
+        """The Last inputs tab and the whole output's path of a failed run
+        (a sil.report.SilFailure); hidden for a run that did not fail."""
+        from ..sil.report import fold_repeats
+
+        has_inputs = failure is not None and failure.phase in ("reset", "step")
+        self.views.setTabVisible(self.views.indexOf(self._inputs_page), has_inputs)
+        if has_inputs:
+            self.inputs_sheet.title_label.setText("Inputs sent at the RESET" if failure.phase == "reset" else
+                                                  f"Inputs sent at step {failure.step}, t = {failure.time_s:.9g} s")
+            self.inputs_sheet.title_label.setVisible(True)
+            self.inputs_sheet.set_rows([(name, "not written" if value is None else f"{value:.9g}", unit)
+                                        for name, value, unit in fold_repeats(failure.last_inputs)])
+        else:
+            self.inputs_sheet.set_rows([])
+        path = failure.log_path if failure is not None else ""
+        self.output_path_label.setText(f"The program's whole output is kept in {path}" if path else "")
+        self.output_path_label.setVisible(bool(path))
 
     def _set_tiles(self, tiles) -> None:
         while self.tiles_row.count():
