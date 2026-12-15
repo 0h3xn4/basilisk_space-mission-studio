@@ -25440,3 +25440,30 @@ The space weather is not refreshed: since #440 (Q-02) no package
 carries CelesTrak's or NASA MSFC's files, and the app fetches them on
 its first start. The repository's copies are test fixtures; a new copy
 would change the golden files.
+
+## Release 2.26.0 published (2026-12-15)
+
+2.26.0 is published:
+<https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.26.0>.
+
+- The release pull request #448 was merged at 09:54:30 UTC as
+  `29b6ae2`, with a merge commit. On its head `72f1f6d`, the pull
+  request's runs of "SpaceMissionStudio" (run 49500463467) and "Canary
+  Build" (run 49500463471) passed.
+- CI on `29b6ae2` (run 49512714095) passed at the first attempt, at
+  10:33 UTC.
+- The tag workflow (run 49520667857) passed the release check and
+  tagged `spacemissionstudio-v2.26.0` on `29b6ae2` at 10:39:10 UTC. The
+  tag is annotated and not signed (tag object `336e2f4`).
+- The release workflow (run 49520817362) passed at the first attempt.
+  It attached the 11 files and published the release at 11:27:05 UTC.
+  It was never public without its files.
+
+The release was checked after the publication: all 11 files were
+downloaded into an empty folder, each size and SHA-256 equals GitHub's,
+and `sha256sum -c` passed for `SHA256SUMS-linux` (4 files),
+`SHA256SUMS-windows` (2) and `SHA256SUMS-sources` (2).
+
+The records: SRelD issue 76 ("How 2.26.0 was tagged and published", the
+change record), `compliance/human_actions.md` H05, the SDP,
+`releasing.md` and the front-page `README.md` (2.26.0).

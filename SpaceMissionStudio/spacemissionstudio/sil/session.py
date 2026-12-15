@@ -35,10 +35,20 @@ from .transport import SilLinkClosed, SilTimeout, Transport
 
 @dataclass
 class Timeouts:
-    handshake_s: float = 30.0  # [s] to connect and send HELLO
-    step_s: float = 10.0  # [s] without any answer: the run fails
+    handshake_s: float | None = 30.0  # [s] to connect and send HELLO; None: no limit (debug mode)
+    step_s: float | None = 10.0  # [s] without any answer: the run fails; None: no limit (debug mode)
     deadline_s: float | None = None  # [s] an OUTPUT later than this is a dropped step; None: no deadline
     bye_s: float = 5.0  # [s] for the BYE answer, then the program is stopped
+
+    @classmethod
+    def debug(cls) -> Timeouts:
+        """Debug mode (FSW-UX-16): no handshake or step time limit and no
+        deadline, so the program can sit at a breakpoint for as long as the
+        engineer looks at it."""
+        return cls(handshake_s=None, step_s=None, deadline_s=None)
+
+
+_POLL_S = 0.25  # [s] how often a wait without a time limit asks whether to stop
 
 
 @dataclass
@@ -63,7 +73,7 @@ class SimulationSide:
     message says what happened; the caller then stops the program."""
 
     def __init__(self, transport: Transport, token: str, expected: Expected, timeouts: Timeouts,
-                 describe_exit=lambda: ""):
+                 describe_exit=lambda: "", should_stop=lambda: False):
         self.transport = transport
         self.token = token
         self.expected = expected
@@ -74,6 +84,9 @@ class SimulationSide:
         self._last_heard = time.perf_counter()
         self._header = None
         self._describe_exit = describe_exit  # e.g. "the program exited with status 70: <stderr>"
+        # Asked while a wait without a time limit goes on (debug mode): True ends it with SilError, so a
+        # program held at a breakpoint never holds a run that the user stopped.
+        self._should_stop = should_stop
 
     # ------------------------------------------------------------------ frames
 
@@ -97,7 +110,16 @@ class SimulationSide:
         return SilError(f"{exc}{': ' + detail if detail else ''}")
 
     def _receive(self, timeout_s: float | None) -> Frame:
-        """One frame; a broken frame is answered with ERROR and raised."""
+        """One frame; a broken frame is answered with ERROR and raised.
+        ``None``: no time limit, but ``should_stop`` is asked every
+        :data:`_POLL_S`."""
+        if timeout_s is None:
+            while True:
+                try:
+                    return self._receive(_POLL_S)
+                except SilTimeout:
+                    if self._should_stop():
+                        raise SilError("stopped while waiting for the flight software") from None
         start = time.perf_counter()
         try:
             if self._header is None:  # a header whose payload timed out is kept for the next call
@@ -160,16 +182,16 @@ class SimulationSide:
         self.hello = hello
         return hello
 
-    def _await_reply(self, kind: FrameType, seq: int, time_ns: int, timeout_s: float,
+    def _await_reply(self, kind: FrameType, seq: int, time_ns: int, timeout_s: float | None,
                      while_answering: bool = False) -> Frame:
         """The answer to frame ``seq``. ``while_answering``: ``timeout_s``
         counts from the last frame heard, so late answers to earlier steps
         keep the wait going (the step timeout is "no answer at all")."""
-        end = time.perf_counter() + timeout_s
+        end = None if timeout_s is None else time.perf_counter() + timeout_s
         while True:
-            frame = self._receive(max(0.0, end - time.perf_counter()))
+            frame = self._receive(None if end is None else max(0.0, end - time.perf_counter()))
             if frame.type == FrameType.OUTPUT and frame.seq < seq:
-                if while_answering:
+                if while_answering and timeout_s is not None:
                     end = time.perf_counter() + timeout_s
                 continue  # a step answered after its deadline: already counted as dropped
             if frame.type != kind or frame.seq != seq:
@@ -199,7 +221,7 @@ class SimulationSide:
                                       while_answering=self.timeouts.deadline_s is None)
         except SilTimeout:
             silent = time.perf_counter() - self._last_heard
-            if self.timeouts.deadline_s is None or silent >= self.timeouts.step_s:
+            if self.timeouts.deadline_s is None or (self.timeouts.step_s is not None and silent >= self.timeouts.step_s):
                 raise SilError(f"the flight software did not answer for {silent:.3g} s (step at "
                                f"t = {time_ns * 1e-9:.9g} s)") from None
             self.late_replies += 1

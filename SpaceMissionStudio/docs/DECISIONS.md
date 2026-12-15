@@ -12407,3 +12407,74 @@ models of their own and keep them unchanged.
   user turns facets on in the model editor. **Why:** a new spacecraft is
   the first thing a user sees in the 3D view; a box there is what Burki
   asked to remove.
+
+## SIL failure reports and debug mode (FSW review slices SW-03 and SW-07, 2026-12-15)
+
+The December 2026 flight software review (FSW-UX-08, -13, -16) found
+that a crash said "status -11" and nothing else, that the command line
+wrote no report on failure, that "largest |residual| 0" was printed when
+the program wrote nothing, and that a debugger could not be used: the
+session ended 10 s after a breakpoint. Burki chose wave 1 of the review
+on 2026-12-15, which includes these CLI changes. Decision IDs are
+SW03-n and SW07-n, after the slice, so they do not clash with the FIL
+decisions.
+
+- **SW03-1. The report keeps its keys: a failed run's report has
+  `"completed": false` and the reason as its first warning, `failed:
+  <reason>`.** **Why:** no file-format change, so no schema step; a
+  reader of the JSON (CI, jq) finds the reason without a new key. The
+  step, the exit and the last inputs are in `SilRunError.failure`
+  (`sil.runner.SilFailure`) for the CLI and the GUI, not in the file.
+- **SW03-2. `sil --report` and `--residuals-csv` are written on
+  failure too, marked "(partial: the run did not complete)"; the exit
+  status stays 1.** A run that did not start (refused program, no
+  socket) writes nothing and says so. **Why:** the review's proposed
+  fix; CI keeps its artifact. The exit status is unchanged (ICD-02: 1
+  for a failed input).
+- **SW03-3. An exit status is named: POSIX signals by name and number
+  ("segmentation fault (SIGSEGV, signal 11)"), Windows exception codes
+  by name and hex ("access violation (0xC0000005)"), and status 128 + N
+  as a shell's way to report signal N.** The signal numbers that Linux
+  and macOS share are a fixed table, so the text does not depend on the
+  machine that reads the number. A program killed by the simulation at
+  the end gets no signal text: that signal is ours.
+- **SW03-4. The program's whole output goes to a temporary file that is
+  kept when the run fails (its path is printed) and deleted when the run
+  succeeds; `SilOptions.log_path` keeps it at a chosen path.** No new
+  CLI flag. **Why:** the report kept only the last 4000 characters; a
+  flag beyond `--debug` and `--wrapper` was not part of the approved
+  slice.
+- **SW03-5. The inputs of the step that failed are printed on stderr, as
+  the residuals are named, with units; three or more equal neighbours of
+  one array are one row (`wheelSpeeds[3..35]  0`).** **Why:** the
+  review's "last inputs"; a 36-slot wheel array is noise otherwise.
+- **SW03-6. "no output written by the flight software" replaces
+  "largest |residual| 0" when no signal was written at any answered
+  step; "every step was dropped" when no step was answered in time; a
+  failed run's first line says "did not complete".** The exit status
+  without `--max-error` is unchanged: FSW-UX-13 names exit 5 there as a
+  behaviour change for the owner.
+- **SW07-1. Debug mode (`--debug`, `SilOptions.debug`) removes the
+  handshake and step time limits and the deadline (`Timeouts.debug()`);
+  `--deadline-ms` with debug mode is a usage error (exit 2).** **Why:**
+  a step held at a breakpoint would count as dropped. A wait without a
+  limit asks `should_cancel` every 0.25 s, so the GUI's Cancel still
+  ends it. The report warns that the timing is not representative.
+- **SW07-2. Without a wrapper, debug mode gives the process ID and an
+  attach command for the platform; on Linux with
+  `kernel.yama.ptrace_scope` above 0 it says `sudo gdb -p`. In a
+  terminal, the CLI waits for Enter before the run.** **Why:** the
+  program waits for its HELLO answer meanwhile, so the first step is
+  not missed.
+- **SW07-3. `--wrapper COMMAND` implies debug mode; the command (split
+  as a shell would) gets this terminal, so its output is not kept; at
+  the end the run waits for it to exit instead of killing it after
+  5 s; the CLI ignores Ctrl+C for itself while it runs.** **Why:** an
+  interactive debugger needs the terminal; gdb stays at its prompt after
+  the program ends; Ctrl+C is the debugger's way to stop the program. A
+  Python handler, not `SIG_IGN`, so the wrapper starts with the default
+  action. A wrapper that is not found is refused before the run.
+- **SW07-4. The exported `SIL_CONTRACT.md` is unchanged.** Debug mode
+  lifts only the simulation side's limits; the program side has none
+  during a session, and the export's files (and their golden copies)
+  stay as they are.

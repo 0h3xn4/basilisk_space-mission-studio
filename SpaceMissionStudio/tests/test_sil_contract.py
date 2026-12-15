@@ -569,3 +569,74 @@ def test_a_program_swapped_while_the_simulation_is_built_is_refused(tmp_path, mo
     with pytest.raises(c.SilError, match="changed after you confirmed it"):
         runner.run_sil(scenario, "sat-1", runner.SilOptions(str(program), expected_sha256=confirmed))
     assert not marker.exists()
+
+
+def test_debug_mode_waits_for_a_slow_answer_until_told_to_stop():
+    """FSW-UX-16: a program held at a breakpoint lost its session after the
+    10 s step timeout. Without time limits (Timeouts.debug) a step waits
+    for a slow answer longer than the 0.25 s between should_stop calls, a
+    silent program is waited for until should_stop says so, and accept()
+    without a limit still ends when the program exits."""
+    assert Timeouts.debug() == Timeouts(handshake_s=None, step_s=None, deadline_s=None)
+    listener, fake, side = _session(KINDS[0], {"delay_s": 0.5}, Timeouts.debug())
+    try:
+        side.handshake()
+        side.reset(0, [None, None])
+        assert side.step(0, [struct.pack("<d", 1.0), bytes(4)]).outputs == [struct.pack("<d", 1.0)]
+        assert side.bye()
+    finally:
+        side.transport.close()
+        listener.close()
+
+    asked = []
+    listener, fake, side = _session(KINDS[0], {"silent_after": 0}, Timeouts.debug())
+    side._should_stop = lambda: asked.append(1) or len(asked) >= 3
+    try:
+        side.handshake()
+        side.reset(0, [None, None])
+        start = time.perf_counter()
+        with pytest.raises(c.SilError, match="stopped while waiting for the flight software"):
+            side.step(0, [bytes(8), bytes(4)])
+        assert len(asked) == 3 and time.perf_counter() - start >= 0.5  # asked every 0.25 s, not given up
+    finally:
+        side.transport.close()
+        listener.close()
+
+    listener = Listener("tcp")
+    try:
+        with pytest.raises(c.SilError, match="exited with status 1"):
+            listener.accept(None, lambda: "the program exited with status 1")
+    finally:
+        listener.close()
+
+
+@pytest.mark.parametrize("code, platform, text", [
+    (3, "linux", "status 3"),
+    (-11, "linux", "segmentation fault (SIGSEGV, signal 11)"),
+    (-6, "linux", "abort (a failed assert or abort()) (SIGABRT, signal 6)"),
+    (-8, "darwin", "arithmetic exception (SIGFPE, signal 8)"),
+    (139, "linux", "status 139 (how a shell reports segmentation fault, SIGSEGV, in a program it ran)"),
+    (3221225477, "win32", "access violation (0xC0000005)"),
+    (-1073741819, "win32", "access violation (0xC0000005)"),
+    (3221225725, "win32", "stack overflow (0xC00000FD)"),
+    (3, "win32", "status 3"),
+    (None, "linux", ""),
+])
+def test_a_crash_is_named_by_its_signal_or_exception_not_a_bare_number(code, platform, text):
+    """FSW-UX-08: a crash said "status -11" and nothing else."""
+    from spacemissionstudio.sil.runner import describe_exit_status
+
+    assert describe_exit_status(code, platform) == text
+
+
+def test_debug_mode_tells_how_to_attach_a_debugger():
+    """FSW-UX-16: the process id and the attach command of the platform;
+    root when Linux lets only root attach; the wrapper when there is one."""
+    from spacemissionstudio.sil.runner import attach_hint
+
+    assert "attach with: gdb -p 42." in attach_hint(42, platform="linux", ptrace_scope="0")
+    assert "sudo gdb -p 42 (this system lets only root attach" in attach_hint(42, platform="linux", ptrace_scope="1")
+    assert "lldb -p 42" in attach_hint(42, platform="darwin")
+    assert "windbg -p 42" in attach_hint(42, platform="win32")
+    assert attach_hint(42, ["gdb", "--args"]).startswith("debug mode: the flight software runs through gdb --args as "
+                                                         "process 42")

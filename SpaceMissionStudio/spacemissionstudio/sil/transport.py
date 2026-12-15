@@ -208,15 +208,16 @@ class Listener:
             raise ValueError(f"unknown transport kind {kind!r}")
         self._sock.listen(1)
 
-    def accept(self, timeout_s: float, gone: Callable[[], str | None] = lambda: None) -> SocketTransport:
-        """The first connection within ``timeout_s``. ``gone()`` is asked
-        between waits; a reason from it (the program exited) ends the wait."""
-        end = time.perf_counter() + timeout_s
+    def accept(self, timeout_s: float | None, gone: Callable[[], str | None] = lambda: None) -> SocketTransport:
+        """The first connection within ``timeout_s`` (None: no limit, debug
+        mode). ``gone()`` is asked between waits; a reason from it (the
+        program exited) ends the wait."""
+        end = None if timeout_s is None else time.perf_counter() + timeout_s
         while True:
             reason = gone()
             if reason:
                 raise SilLinkClosed(reason)
-            remaining = end - time.perf_counter()
+            remaining = 0.1 if end is None else end - time.perf_counter()
             if remaining <= 0.0:
                 raise SilTimeout(f"the flight software did not connect within {timeout_s:.3g} s")
             self._sock.settimeout(min(0.1, remaining))

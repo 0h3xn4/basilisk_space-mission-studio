@@ -315,7 +315,7 @@ From Python, `api.monte_carlo_case(scenario, "mc", 7)` returns the
 results of the run.
 
 The example prints the spread day by day. It ends with a line like
-`day 3.00: 1-sigma 448.0 km along track`. Its 20 runs took 2 to 3
+`day 3.00: 1-sigma 447.9 km along track`. Its 20 runs took 2 to 3
 minutes in our clean-install tests.
 
 ## Templates

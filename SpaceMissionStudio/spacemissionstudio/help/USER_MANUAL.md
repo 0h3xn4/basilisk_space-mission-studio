@@ -290,8 +290,12 @@ or saved, newest first. A template opens as an unsaved scenario. It
 goes into the list when you save it (`Ctrl+S` asks where). Its card
 stays on Home. When there is no file, the list says so.
 
+- Each entry shows the file name, and under it the folder and the last
+  save ("~/studies/a · saved 12 Dec 2026 14:03"). So two files with the
+  same name in two folders do not look the same. **File › Open Recent**
+  adds the folder to a name that is in the list twice.
 - `Enter` or a double-click opens an entry.
-- Hold the pointer on an entry to see its folder.
+- Hold the pointer on an entry to see its full path.
 - A file that was moved or deleted shows **(missing)** with a warning
   icon.
 - `Delete` removes the selected entry from the list. The file stays
@@ -530,6 +534,7 @@ it.
 | **Reference data** | The reference data files |
 | **Network** | **Work offline: no downloads**: no download can start. It is locked, with the reason, when your administrator or the `SPACEMISSIONSTUDIO_OFFLINE` environment variable sets it. The hosts that each download can contact. **Open the network log**: each network use, allowed or refused ([Network use and offline mode](docs/reference/network.md)) |
 | **Change history** | **Author**: the name that each save records in the change history of the scenario. The command line uses it too. Empty: your user name |
+| **Firmware** | **C compiler**: the compiler for firmware in the loop. Type or browse to one, or leave it empty for automatic. **Find Compilers** lists the C compilers of the computer and tests each one with a small C file. A compiler that fails tells why. Firmware in the loop is not finished: the app does not build your firmware yet |
 | **Layout** | Check boxes: **Panels** (the menu bar, the **Inspector** and **Problems** panels), **Status bar** (all details), **Navigation rail** (icons only). Each does what its **View** menu item and shortcut do. Then **Reset Layout** |
 | **Keyboard** | Each shortcut, by category. `Ctrl+C` copies the rows that you select |
 | **About** | The version and the licence. **Third-Party Licences...** shows the EUPL-1.2 text and the licences of all that the package contains |
@@ -608,7 +613,8 @@ The **status bar** at the bottom shows the run in progress:
 
 When no run is in progress, a tag in the status bar tells how the last
 run ended. The tag is **No run yet**, **Run 2: done in 6 s**,
-**Failed** or **Run 2: cancelled**. While a scenario is open, the status bar shows
+**Run 2: done with problems in 6 s**, **Failed** or **Run 2:
+cancelled**. While a scenario is open, the status bar shows
 the problems ("1 error · 2 warnings", or "No problems"). Click them to
 open **Problems**. While no scenario is open, it shows neither the tag
 nor the problems.
@@ -641,7 +647,7 @@ The **menu bar** at the top holds every command:
 | **Go** | The seven areas (`Ctrl+1` to `Ctrl+7`) and the **Time Cursor** commands of the **Results** area |
 | **Run** | **Run**, **Cancel Run**, **Run Mode**, **Live plot**, **End of Life**, **Budget**, **Design Checks**, **Thermal**, **Plan**, **Open Monte Carlo Results...** and **Run This Case** (`Ctrl+Shift+R`, [Run one case again](#run-one-case-again)) |
 | **Tools** | **3D Model...**, **Flight Software**, three submenus (below), **Link Budget at a Geometry...** ([Data handling and the downlink](#data-handling-and-the-downlink)), **Check a CCSDS File...**, **Reference Data...**, **Check Reference Data** and **Space-Weather File of the Run** ([Environment](#environment)) |
-| **Help** | **User Manual**, **How SpaceMissionStudio Computes** (the way from a scenario to a number), **Keyboard Shortcuts**, **Third-Party Licences...** and **About SpaceMissionStudio** (a small window with the version, the Basilisk version, the licence, and buttons for the third-party licences and this manual) |
+| **Help** | **User Manual**, **How SpaceMissionStudio Computes** (the way from a scenario to a number), **PDF Documents** (the folder of the PDF editions that the installer put on this computer), **Keyboard Shortcuts**, **Third-Party Licences...** and **About SpaceMissionStudio** (a small window with the version, the Basilisk version, the licence, and buttons for the third-party licences and this manual) |
 
 The submenus of **Tools**:
 
@@ -1416,6 +1422,12 @@ the scroll wheel to zoom, and drag to pan.
 
 * **Export CSV...** saves each series (not only the shown ones) to
   `.csv` files in SI units, for a spreadsheet or another tool.
+
+  Each file starts with lines that begin with `#`. They give the series
+  and its unit, the time scale and the frame (EME2000). `time_s` is TDB
+  seconds since t0, with t0 in UTC. A program that reads the files must
+  skip these lines.
+
   **Export all...** saves into one folder:
 
   * each shown plot as a PNG or SVG image, numbered in grid order;
@@ -1718,9 +1730,14 @@ it to check that a scenario that you made does what you intended.
 
 Explain also checks the scenario before you run it:
 
+* **To check** shows at the top when the epoch or the duration has the
+  start value of a new scenario (2030-01-01 00:00 UTC, 1 day).
+  Nobody chose these values. Eclipses, the beta angle, the space weather
+  and the lifetime depend on the date, so set the values of your
+  mission.
 * **Ground stations** lists the predicted passes of each station in
-  this run, for example "berlin-gs: 2 passes, first at 10 min (peak
-  61 deg)". The prediction uses the initial orbit of each spacecraft,
+  this run. An example is "berlin-gs: 5 passes, first at 10 min 30 s
+  for 7 min 30 s (peak 67 deg)". The prediction uses the initial orbit of each spacecraft,
   with the J2 drift of Earth when the gravity model includes it. So it
   does not include maneuvers and drag.
 * **Check before running** shows at the top when an item cannot work as
@@ -3707,7 +3724,28 @@ spacemissionstudio sil scenario.json --spacecraft sat-1 --binary <folder>/build/
 ```
 
 With `--max-error`, the exit status is 5 when a residual is larger, or
-when the program never wrote a command. Use it as a check in CI.
+when the program never wrote a command. Use it as a check in CI. When
+the program wrote no command at all, the summary says "no output written
+by the flight software", not a residual of 0.
+
+When a run fails, `sil` still writes the `--report` and
+`--residuals-csv` files, for the steps run before the failure. The
+report then has `"completed": false`, and its first warning gives the
+reason. The error names a crash by its signal or exception, such as
+"segmentation fault (SIGSEGV, signal 11)" or "access violation
+(0xC0000005)". It gives the time and the step ("at t = 30 s, step 31").
+It lists the inputs of that step and the file with the program's whole
+output.
+
+**Debug the program.** `--debug` removes the handshake and step time
+limits and the deadline, so the program can stop at a breakpoint for as
+long as you need. It prints the process ID and a command to attach a
+debugger (`gdb -p <pid>` on Linux, `lldb -p <pid>` on macOS, Visual
+Studio or `windbg -p <pid>` on Windows). In a terminal, it waits for
+Enter before the run starts. `--wrapper "gdb --args"` (or `"lldb --"`,
+`"valgrind"`) starts the program through that command, in your terminal.
+Debug mode cannot use `--deadline-ms`, and its timing is not
+representative.
 
 **Options.**
 
@@ -3784,12 +3822,18 @@ have not worked with spacecraft:
 
 ## 18. Where to go next
 
-The documents below are in the source repository of SpaceMissionStudio.
-Read them online, on its GitHub page
-(<https://github.com/0h3xn4/basilisk_space-mission-studio>). The app does
-not open them: it works offline. The links to other documents in the
-chapters of this manual also open online only. The installers also put
-this manual and the other documents on the computer as PDF files.
+The documents below are in the source repository of SpaceMissionStudio,
+on its GitHub page
+(<https://github.com/0h3xn4/basilisk_space-mission-studio>). The
+installers also put this manual and most of the other documents on the
+computer as PDF files. In **Help › User Manual**, a link to another
+document works in this way:
+
+- a page of a PDF edition opens that PDF in your PDF viewer. The note
+  under the page names the document, the chapter and the section;
+- a model page of the app opens in the Help window;
+- a page that is in no PDF edition shows its address on GitHub. The app
+  does not open it, because it works offline.
 
 | To do this | Read |
 |---|---|

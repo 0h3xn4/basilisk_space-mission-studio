@@ -142,6 +142,28 @@ simpler IAU model. Do one of these:
 - In the **Reference data** window, click **Download...**, then **Earth
   orientation**.
 
+### `no space-weather data is installed (this package does not ship CelesTrak's file); fetch the space-weather data once: ...`
+
+The installers and the wheel do not carry the space weather, because its
+licence does not clearly permit redistribution. The message
+`this run needs solar activity from ... on and no NASA MSFC prediction is
+installed` has the same cause. Do one of these:
+
+- On **Home**, tick the space weather on the card **Fetch or update
+  reference data?** and click **Fetch now**.
+- In the **Reference data** window (**Tools › Reference Data...**),
+  click **Download...**, then **Space weather**. It also gets NASA
+  MSFC's prediction.
+- Type `spacemissionstudio spaceweather-download`.
+
+### `WARN  de430.bsp is not the file NAIF published (SHA-256 ..., expected ...)`
+
+`kernels-status` compares the four SPICE kernels with the files that
+NAIF published. This file is different: it is damaged, or it came from
+another source. Delete it, then type `spacemissionstudio
+kernels-status` to download it again. Check where the old file came
+from.
+
 ## Running a scenario
 
 ### `ERROR: Basilisk is not installed/built (No module named 'Basilisk') -- see SpaceMissionStudio/README.md`
@@ -184,6 +206,15 @@ Set **Record every** on the **Scenario › Environment** page, for example
 
 The Mission Sequence of the scenario contains Python code. Read the
 code. If you trust it, add `--allow-scripts`. The GUI asks you instead.
+
+### `RESULTS AFFECTED: ...`, exit status 6
+
+The run wrote its files, but a finding makes its results invalid or
+partial: a spacecraft re-entered, or hit a small body. In the app, the
+run is **Done with problems** and a banner names the finding. Check the
+initial orbit (for example, an altitude typed as the semi-major axis),
+the duration and the drag inputs. See
+[A run that is done with problems](../USER_MANUAL.md#a-run-that-is-done-with-problems).
 
 ## Scenario files
 

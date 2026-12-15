@@ -22,6 +22,16 @@ fixes bugs.
   give different attitude results** (inertia, control gains, lifetime
   area; `docs/changes.md`). Orbit-only templates give the same results.
 
+- **Debug your flight software in the loop** (FSW review SW-07,
+  FSW-UX-16). `spacemissionstudio sil --debug` removes the handshake
+  and step time limits and the deadline, so a program can stop at a
+  breakpoint for as long as you need, and prints its process ID with a
+  command to attach a debugger (`gdb -p`, `lldb -p`, Visual Studio or
+  `windbg`). In a terminal it waits for Enter before the run starts.
+  `--wrapper "gdb --args"` (or `"lldb --"`, `"valgrind"`) starts the
+  program through that command, in your terminal. Debug mode refuses
+  `--deadline-ms`. The Run SIL dialog gets the option in a later change.
+
 - **For developers: a prepared release can no longer be left
   untagged without notice** (2.25.0 was merged on 2026-12-11 and never
   tagged). The workflow "SpaceMissionStudio release guard" checks that
@@ -31,6 +41,30 @@ fixes bugs.
   and the issue gets a daily reminder. A release that will never be
   tagged is listed with its reason in `packaging/withdrawn_releases.txt`.
   The guard never tags or publishes, and the app is unchanged.
+
+### Changed
+
+- **A failed SIL run says where, how and with which inputs** (FSW
+  review SW-03, FSW-UX-08 and FSW-UX-13). A crash is named by its
+  signal or Windows exception ("segmentation fault (SIGSEGV, signal
+  11)", "access violation (0xC0000005)"), not "status -11", with the
+  time and the step ("at t = 30 s, step 31"). `sil` lists the inputs the
+  program received at that step and the file that keeps the program's
+  whole output (kept when a run fails). `sil --report` and
+  `--residuals-csv` are now written when the run fails too, for the
+  steps run before it: the report has `"completed": false` and its first
+  warning gives the reason. Its keys are unchanged. The exit status
+  stays 1. When the program wrote no output at all, the summary says "no
+  output written by the flight software" instead of "largest |residual|
+  0"; when every step missed the deadline, it says so. The exit status
+  without `--max-error` is unchanged.
+
+- **The documentation matches 2.26.0.** The guides and the manual give
+  the exit codes 5 and 6, schema version 10, the comment lines of the
+  exported CSV files, the OEM segments at burns, the data that the
+  packages leave out, Settings › Firmware and Help › PDF Documents. The
+  console and Python examples were run again, and the manual's
+  screenshots show the current window. No behaviour changes.
 
 ## 2.26.0 (2026-12-15)
 
