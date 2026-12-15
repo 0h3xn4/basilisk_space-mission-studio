@@ -501,11 +501,25 @@ integrators, and more Monte Carlo data for each run.
 
 ## Known limits of this version
 
-* **The bundled space weather has observations to 2026-12-07 and
-  CelesTrak's daily forecast to 2027-01-21.** Before a drag study,
-  download the current file. Use the **Fetch or update reference
+* **The packages carry no space weather** (audit 2026-12 Q-02). On the
+  first start, the app asks to download it. Before a drag study,
+  download the current file again. Use the **Fetch or update reference
   data?** card on **Home**, **Settings › Reference data**, or
-  `spacemissionstudio spaceweather-download`.
+  `spacemissionstudio spaceweather-download`. The copy in a source
+  checkout has observations to 2026-12-07.
+* **Firmware in the loop is not finished.** **Settings › Firmware**
+  finds and tests a C compiler, but the app does not build or run your
+  firmware yet.
+* **A Monte Carlo batch has no signature.** `--case`, `--summarize` and
+  `--add-cases` read only the pickle-free summary of a batch, never its
+  `.data` pickle files (audit 2026-12 BLD-01). But it cannot tell if someone changed the summary of
+  a batch that you received. A signature (HMAC) is not done yet.
+* **The orbit elements around Mars, the Moon or Eros are Earth-equator
+  (EME2000) elements** (SIM-07). The Orbit page says so. An element
+  frame on the equator of the central body is not done yet.
+* **The coarse sun sensors and the thermal sensor read the eclipse of
+  the step before** (decision SIM6-1). Their output is different only in
+  the one step at a shadow entry or exit.
 * **Some actions hold the window for longer than the 50 ms that the
   interface aims at** (SRelD K-19, K-23). These are a change of the
   theme (about 0.4 s), the first visit to a spacecraft page and the
