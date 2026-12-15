@@ -25,8 +25,8 @@ each part its material.
    (**Scenario › Spacecraft ›** the name **› Thermal model**). In the
    command palette (`Ctrl+K`), type `thermal` and choose
    **Thermal › Edit Thermal Model of** the name.
-   In a scenario in **Orbit only** mode, the page says that thermal needs
-   the attitude: click **Switch to Full attitude** (Undo goes back).
+   In **Orbit only** mode, the page says that thermal needs the
+   attitude. Click **Switch to Full attitude** (Undo goes back).
 2. Tick the group **Thermal model**.
 3. Click **Generate from the 3D model**.
    You should see the tables filled in:

@@ -76,8 +76,8 @@
   "scenario_sha256": "627fcb46a7f7e421fc2fcab74b35d67f4d49f3cc72f6600bf0007f0ea6cd439b"
  },
  "20_thermal_simulation": {
-  "saved_text_sha256": "2fa1a5f2471c1d13dd991523bbcf7c1c8680976bd661f710a9a4afe4c7399fde",
-  "scenario_sha256": "5eba15ff50adb22cfee9b6a5b1ff2d48bc09700deace6657d4c7912ed305fd2c"
+  "saved_text_sha256": "ad541d8ee76d1887fd85e6ab63c41c2ba1017e3afb2e52f333ed929c96da084a",
+  "scenario_sha256": "efb8f0785749dbd35bba06edfd6bbe48eb7924d376bb1a783cffb6be4fa95afd"
  },
  "21_disturbance_torques": {
   "saved_text_sha256": "2772b5e13d8e7f9e73b8d96e29f4e91597ceadf7f84e9c748522236f837002fa",

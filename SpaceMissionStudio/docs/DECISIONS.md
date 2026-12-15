@@ -12476,4 +12476,3 @@ changes.
   arrays (`SpacecraftEditorDialog._thermal_target`).** **Why:** an array
   node's capacitance comes from the array (thread R4's follow-up); a
   cell that does not read gives no arrays rather than an error there.
-

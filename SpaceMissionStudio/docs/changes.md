@@ -26,7 +26,7 @@ its heaters (Spacecraft > microsat-1 > Thermal model > Heaters).
 | File | Before | After |
 |---|---|---|
 | `tests/golden/20_thermal_simulation.json`, `explain.explanation.headline` | "20 - Thermal simulation: sensor heating/cooling + reaction-wheel motor heat" | "20 - Sensor and wheel-motor temperatures" |
-| `tests/data/scenario_hashes.json`, 20 (saved text, scenario) | 4103028460bb..., 9e83b6043eeb... | 2fa1a5f2471c..., 5eba15ff50ad... |
+| `tests/data/scenario_hashes.json`, 20 (saved text, scenario) | 4103028460bb..., 9e83b6043eeb... | ad541d8ee76d..., efb8f0785749... |
 | `tests/data/scenario_hashes.json`, 33 (saved text, scenario) | 142cf216265f..., 09eb43c7f5c4... | 3faeece85819..., 07eb8ad92c68... |
 
 Checked: `tests/test_scenario_hashes.py` and the golden test of template 20

@@ -3328,11 +3328,12 @@ example, a node has 1000 J/K and a heater has 0 W. Change the values
 that you need. If the row needs a node that is not there, the status line
 tells you what to add first.
 
-After a run, **Run › Thermal** (the same page is **Results › Thermal**) solves the model in a nominal, a hot and
+After a run, **Run › Thermal** solves the model in a nominal, a hot and
 a cold case (NASA/TM-2001-211221), or in the cases that you define. It
 uses the orbit, the attitude and the eclipses of the run. It applies
 sunlight, the albedo of the planet (Basilisk's `albedo` module) and its
 infrared on each face.
+**Results › Thermal** shows the same page.
 
 It shows each of these on its own tab:
 

@@ -330,9 +330,8 @@ that works hard.
 
 Limitations:
 - The thermal sensor's power draw is constant (no on/off duty cycle yet).
-- These are two sensor and wheel temperatures, not a thermal analysis of the spacecraft: for a thermal \
-model with nodes, heaters, a radiator and hot and cold cases, open templates 33 and 34 \
-(Spacecraft > (name) > Thermal model).""",
+- Only two temperatures, no thermal model: templates 33 and 34 show the thermal analysis (nodes, heaters, \
+hot and cold cases).""",
 
     "21": """\
 Two copies of one 300 kg Sun-pointing spacecraft, each built from flat plates (facets): its box and a \
