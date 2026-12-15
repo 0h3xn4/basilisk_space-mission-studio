@@ -30,11 +30,15 @@ in SIL mode (docs/ux-audit.md U-18: one way to run): the main window asks
 for the program through :meth:`FlightSoftwareWidget.ask_sil_options`
 (:class:`.sil_dialog.SilRunDialog`), and the comparison comes back to
 :meth:`FlightSoftwareWidget.show_sil_report` (User Manual, "Running the
-flight software in the loop").
+flight software in the loop"), with a line that says where its program
+came from (review FSW-UX-17). After an export the card says "Not saved"
+until the scenario is saved (:meth:`FlightSoftwareWidget.mark_saved`,
+review FSW-UX-05): the record lives in the scenario file.
 """
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from PySide6.QtCore import QThread, QTimer, QUrl, Signal
@@ -50,6 +54,8 @@ from .sil_comparison_widget import SilComparisonWidget
 from .theme import set_role
 from .widgets import set_off_reason
 from .background_threads import start_detached
+
+_UNSAVED_TEXT = "Not saved: Save the scenario to keep this export's record."
 
 _STATE_BADGES = {
     "current": ("Up to date", SUCCESS),
@@ -109,6 +115,10 @@ class _SpacecraftCard(QFrame):
         self.detail.setWordWrap(True)
         set_role(self.detail, tone="secondary")
         self.folder = QLabel()  # the folder's name; the full path is its tooltip
+        # After an export, until the next save (review FSW-UX-05): the 300 ms refresh rewrote the detail line.
+        self.unsaved = set_role(QLabel(_UNSAVED_TEXT), tone="caution")
+        self.unsaved.setWordWrap(True)
+        self.unsaved.setVisible(False)
         self.export_button = QPushButton("Export...")
         self.open_button = QPushButton("Open folder")
         buttons = QHBoxLayout()
@@ -119,7 +129,8 @@ class _SpacecraftCard(QFrame):
         layout.addWidget(self.badge, 0, 1)
         layout.addWidget(self.folder, 1, 0, 1, 2)
         layout.addWidget(self.detail, 2, 0, 1, 2)
-        layout.addLayout(buttons, 3, 0, 1, 2)
+        layout.addWidget(self.unsaved, 3, 0, 1, 2)
+        layout.addLayout(buttons, 4, 0, 1, 2)
         layout.setColumnStretch(0, 1)
 
     def set_folder(self, path: str | None) -> None:
@@ -146,6 +157,7 @@ class FlightSoftwareWidget(QWidget):
         self._busy: str | None = None
         self._export_scenario = None  # the scenario an export in progress started from
         self._sil_running: str | None = None
+        self._unsaved: set[str] = set()  # spacecraft whose new export record is not in the file yet
         outer = QVBoxLayout(self)
         intro = QLabel("Export each spacecraft's attitude flight software as a standalone C project "
                        "(User Manual, \"Exporting the flight software\").")
@@ -212,6 +224,7 @@ class FlightSoftwareWidget(QWidget):
                            f"Off: {reason}." if reason is not None else "Off: an export is running.")
             set_off_reason(card.open_button, record is not None, "Off: no export yet. Press Export... first.")
             card.set_folder(record.path if record is not None else None)
+            card.unsaved.setVisible(record is not None and spacecraft.name in self._unsaved)
             card.detail.setToolTip("")
             if self._busy == spacecraft.name:
                 card.set_badge("Exporting...", ACCENT)
@@ -257,9 +270,51 @@ class FlightSoftwareWidget(QWidget):
         self._sil_running = name
         self._refresh()
 
+    def mark_saved(self) -> None:
+        """The scenario was saved (or another one opened): the export
+        records are in the file, so no card says "Not saved"."""
+        self._unsaved.clear()
+        for card in self._cards.values():
+            card.unsaved.setVisible(False)
+
+    def _sil_origin(self, report) -> tuple[str, dict[str, str]]:
+        """Where the report's program came from, as a line for the panel
+        (review FSW-UX-17), and the export's ``{port: message type}`` when
+        it came from the export (for the signal names)."""
+        from ..fsw_export.records import export_status
+
+        name = report.spacecraft
+        folder = self._folder_of(name)
+        record = next((r for r in self._scenario.fsw_exports if r.spacecraft == name), None) \
+            if self._scenario is not None else None
+        try:
+            inside = folder is not None and Path(report.binary).resolve().is_relative_to(folder.resolve())
+        except (OSError, ValueError):
+            inside = False
+        if record is None or not inside:
+            where = f"the export of {name} in {folder.name}" if folder is not None else f"an export of {name}"
+            return f"Not built from {where}: the export's state above is not this program's.", {}
+        status = export_status(self._scenario, record, base_dir=self._base_dir)
+        state = _STATE_BADGES.get(status.state, (status.state, MUTED))[0].lower()
+        try:
+            manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+            types = {port["name"]: port["message_type"] for ports in manifest.get("ports", {}).values()
+                     for port in ports}
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            types = {}
+        return (f"Built from the export in {folder.name} (exported {record.exported_utc or 'at an unknown time'}, "
+                f"{state}).", types)
+
     def show_sil_report(self, report, failure: str = "") -> None:
         self._sil_running = None
-        self.comparison.show_report(report, failure)
+        origin, types = self._sil_origin(report) if report is not None else ("", {})
+        self.comparison.show_report(report, failure, origin=origin, message_types=types)
+        self._refresh()
+
+    def show_sil_refusal(self, name: str, reason: str) -> None:
+        """A SIL run that did not start, with its reason (review FSW-UX-09)."""
+        self._sil_running = None
+        self.comparison.show_refusal(name, reason)
         self._refresh()
 
     def _on_open(self, name: str) -> None:
@@ -313,13 +368,14 @@ class FlightSoftwareWidget(QWidget):
             return
         records = with_record(scenario, record)
         scenario.fsw_exports = records
+        self._unsaved.add(record.spacecraft)
         self.exports_changed.emit(records)
         self._refresh()
         card = self._cards.get(record.spacecraft)
         if card is not None:
             manifest = result.manifest
             card.detail.setText(f"Exported {len(manifest['modules'])} modules and {manifest['recorded_steps']} "
-                                "recorded steps. Save the scenario to keep the record.")
+                                "recorded steps.")
 
     def _on_export_failed(self, message: str) -> None:
         name, self._busy = self._busy, None
