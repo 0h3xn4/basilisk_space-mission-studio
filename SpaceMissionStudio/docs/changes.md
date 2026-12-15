@@ -17,6 +17,53 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-15: every template spacecraft has a 3D model that sets its mass properties (decisions MDL-1 to MDL-3)
+
+**Numbers change in 20 of the 47 templates.** The 41 templates that drew
+their spacecraft as a 1 m cube now carry a 3D model of their own (MDL-1).
+Burki chose on 2026-12-15 that the models drive the geometry, not only
+the picture (MDL-2): each model applies its mass properties, and its
+facets where drag or SRP is on. The parts add up to the dry mass the
+template stated, so no dry mass changes, and the centre of mass stays at
+the origin. The inertia now follows the model's shape: a hidden block of
+internal equipment is sized and placed to keep it close to the inertia
+the template stated, but deployed arrays move it. Templates 28, 32, 33,
+34, 38 and 43 had a model already and are unchanged.
+
+Outputs affected:
+
+- **Orbit-only templates** (01 to 05, 08, 09, 16, 18, 22, 24, 25, 29 to
+  31, 37, 39, 40, 42, 45, 46): only the explainer's badge
+  `<spacecraft>: 3D model, N parts`. The inertia they store changes, but
+  an orbit-only run does not use it, and they keep their typed drag area
+  (the model's facets are not applied there).
+- **Attitude templates**: the inertia, so the default control gains
+  (`default_mrp_gains_for_inertia`) and every attitude, rate, torque and
+  wheel series. Template 06: inertia diagonal [92.2, 92.2, 72.0] kg m^2
+  becomes [112.0, 117.3, 52.4]; K 0.3324 becomes 0.3651 and P 2.849
+  becomes 3.130. Templates 07, 14, 19, 20 and 41: [20.5, 20.5, 16.0]
+  becomes [19.73, 19.73, 15.4]; K 0.07389 becomes 0.07112. The largest
+  change of a diagonal term is 36 % (templates 11, 12, 17, whose wings
+  lower the moment about the wing axis); the smallest 3.7 % (10).
+- **Lifetime areas** from the facets (total area / 4): template 07 1.0 m^2
+  becomes 1.12 m^2 (it had no facets; its model has six); template 27
+  5.17 m^2 becomes 4.92 m^2 (twelve typed facets become ten from the
+  model). Template 23's facets go from eight to ten; 21, 26, 35 and 36
+  keep eight, rebuilt from the model at the stated areas.
+- **Events**: template 11 records 20 thruster firings (before: 16),
+  template 17 records 6 (before: 7).
+- **Monte Carlo**: template 44 disperses the inertia around a new nominal
+  value, so every run's numbers change; it keeps its cannonball SRP,
+  because it disperses the SRP coefficient (MDL-2).
+
+Facets are not applied where drag and SRP are both off, so no template
+gains the warning "facets are unused".
+Checked with `tests/test_template_claims.py` (44 passed; template 41
+first missed its 0.01 deg pointing claim with deployed wings, and now
+keeps body-mounted cells as its description says), with
+`tests/test_stock_models.py`, and with `scripts/update_golden_outputs.py`,
+which listed every difference before writing the 44 golden files.
+
 ## 2026-12-15: the atmosphere density is stamped with its state's time (audit 2026-12 SIM-06)
 
 **Timestamps change; no force or trajectory changes.** The atmosphere

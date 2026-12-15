@@ -12358,3 +12358,48 @@ that this cannot happen again.
   tags from 1.0.0 to 2.24.0 have a published release; 2.25.0 is the only
   dated section without a tag. So the guard starts quiet, and its first
   issue is the next real one.
+
+## Spacecraft 3D models for every scenario (2026-12-15)
+
+Burki asked that every template, example and new scenario shows a real
+spacecraft, not a box, and that existing models are kept. 41 templates
+(55 spacecraft) were drawn as a 1 m cube; 28, 32, 33, 34, 38 and 43 had
+models of their own and keep them unchanged.
+
+- **MDL-1. Stock models are built from the app's own shapes, in the
+  scenario file.** `spacemissionstudio/model3d/stock.py` (`StockModel`)
+  puts a bus, wings, antennas, sensors and thrusters together from boxes,
+  panels, cylinders and cones; `scripts/_template_models.py` gives each
+  template a model that matches what it describes (thrusters where it
+  has thrusters, a dish for a comms link, a camera for imaging, flexible
+  wings for 27). **Why:** shapes need no mesh files, so the models are our
+  own work and redistributable (Q-02), stay small, and the model editor
+  can change every part. The generator `_generate_templates.py` attaches
+  them, and a test checks that it reproduces the template files.
+- **MDL-2. The models drive the geometry: they apply their mass
+  properties, and their facets where drag or SRP is on.** Burki chose
+  "Models drive the geometry" on 2026-12-15 (the other option was a
+  picture only, which left every result unchanged). The parts add up to
+  the stated dry mass, with the remainder in the bus and a hidden block
+  of internal equipment, which is sized and placed so that the centre of
+  mass stays at the origin and the inertia stays as close to the stated
+  one as the shape allows. Surface parts carry the template's drag
+  coefficient and the optical properties of `engine/facets.py`.
+  **Why:** a model that shows deployed arrays but leaves a cube's inertia
+  and facets would contradict its own picture, and `model.stale` would
+  warn on every template. **Exceptions:** orbit-only templates keep their
+  typed drag area (an orbit-only scenario never applies facets);
+  facets stay off where drag and SRP are both off (else the check
+  "facets are unused" warns); template 44 keeps its cannonball SRP,
+  because it disperses the SRP coefficient; template 41 keeps
+  body-mounted cells instead of wings, because wings moved its pointing
+  error past the 0.01 deg its description claims. The changed numbers
+  are in `docs/changes.md`.
+- **MDL-3. A new spacecraft starts with a model.** Add spacecraft, the
+  constellation generator without a template, the four spacecraft
+  presets and the examples (`build_a_scenario.py`, `hohmann_transfer.py`)
+  start with a stock model and its mass properties applied (100 kg for a
+  new spacecraft). Its facets start off: drag and SRP start off, and the
+  user turns facets on in the model editor. **Why:** a new spacecraft is
+  the first thing a user sees in the 3D view; a box there is what Burki
+  asked to remove.
