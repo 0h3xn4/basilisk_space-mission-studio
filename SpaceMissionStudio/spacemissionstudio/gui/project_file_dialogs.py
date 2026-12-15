@@ -45,6 +45,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog
 from .feedback import clear_dialog_error, show_dialog_error
 from .theme import SPACE, set_role
 from .value_sheet import NoteList, ValueSheet
+from .widgets import ScrollBody
 
 RESULTS_TIP = ("Also put each scenario's last saved run (Run › History) in the file. Off by default: the "
                "runs can be large, and the receiver can run the scenarios again.")
@@ -218,7 +219,12 @@ class ProjectImportReport(QDialog):
         super().__init__(parent)
         self.setWindowTitle("Project imported")
         self.folder = Path(report.folder)
-        layout = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        # The report scrolls on a small screen, the buttons stay (audit 2026-12 VC-02: 517 px of height, more
+        # than a 1280 x 720 screen has at UI scale 150 %, and its note lists were squeezed until cut off).
+        body = QWidget()
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(SPACE["md"])
         self.sheet = ValueSheet("The import", [
             ("Project file", Path(source).name if source is not None else "", ""),
@@ -236,6 +242,8 @@ class ProjectImportReport(QDialog):
         self.moved = NoteList("note", [f"from outside the folder, now in it: {line}" for line in report.retargeted])
         layout.addWidget(self.moved)
         layout.addStretch(1)
+        outer.addWidget(ScrollBody(body), 1)
+        layout = outer
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         self.open_button = buttons.addButton("Open Scenario...", QDialogButtonBox.ButtonRole.ActionRole)
         self.open_button.clicked.connect(self._on_open)

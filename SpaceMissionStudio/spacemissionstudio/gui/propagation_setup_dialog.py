@@ -596,9 +596,11 @@ class PropagationSetupDialog(QDialog):
         local_file_row.addWidget(self.local_file_browse_button)
         form.addRow("Local file", local_file_row)
 
-        self._forecast_items = [("Nominal: MSFC 50th percentile (AD10 end of life)", 50.0),
-                                ("Conservative: MSFC 95th percentile (AD10 operations)", 95.0),
-                                ("Low: MSFC 5th percentile", 5.0)]
+        # The field's tooltip names MSFC: the entries leave it out, so the longest fits the field whole
+        # (audit 2026-12 VC-12: "Nominal: MSFC 50th percentile (AD10 end of life)" ended in "…").
+        self._forecast_items = [("Nominal: 50th percentile (AD10 end of life)", 50.0),
+                                ("Conservative: 95th percentile (AD10 operations)", 95.0),
+                                ("Low: 5th percentile", 5.0)]
         self.forecast_percentile_combo = ComboBox()
         for label, _value in self._forecast_items:
             self.forecast_percentile_combo.addItem(label)

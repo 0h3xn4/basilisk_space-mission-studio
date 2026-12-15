@@ -29,6 +29,7 @@ know engine/ imports Basilisk" split used elsewhere).
 
 from __future__ import annotations
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -41,6 +42,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSpinBox,
     QVBoxLayout,
+    QWidget,
 )
 
 from ..engine.constellation import CENTRAL_BODY_EQUATORIAL_RADIUS_KM, WALKER_PATTERNS, WalkerConstellationRequest
@@ -48,16 +50,21 @@ from ..engine.orbit_design import sun_synchronous_inclination_deg
 from ..schema.scenario import ScenarioValidationError
 from .feedback import show_dialog_error
 from .field_text import attribute_title, labelled
-from .widgets import ComboBox, precise_spin, SpinBox, finish_form
+from .widgets import ComboBox, ScrollBody, SpinBox, finish_form, precise_spin
 
 # The phasing-keeping laws, as the phasing formation dialog names them.
 _PHASING_LAWS = (("Drift orbit (occasional burns)", "drift_orbit"),
                  ("Mean orbital elements (Basilisk)", "mean_oe"),
                  ("Hill-frame PD (Basilisk, close formations)", "hill_pd"))
 
+# Short enough to show whole in the field (audit 2026-12 VC-12); the tooltip of each entry says more.
 _PATTERN_LABELS = {
-    "delta": "Walker-Delta (planes spread over 360°, e.g. GPS)",
-    "star": "Walker-Star (planes spread over 180°, e.g. Iridium – near-polar)",
+    "delta": "Walker-Delta (planes over 360°, e.g. GPS)",
+    "star": "Walker-Star (planes over 180°, e.g. Iridium)",
+}
+_PATTERN_TIPS = {
+    "delta": "The planes' ascending nodes are spread over 360° of RAAN, as for GPS or Galileo.",
+    "star": "The planes' ascending nodes are spread over 180° of RAAN, near-polar, as for Iridium.",
 }
 
 
@@ -105,7 +112,12 @@ class WalkerConstellationDialog(QDialog):
         # copy-pasted top-description-QLabel shape, same missing
         # word-wrap) for the real screenshot that found this bug.
         description_label.setWordWrap(True)
-        layout.addWidget(description_label)
+        # The description and the form scroll on a small screen, the buttons stay (audit 2026-12 VC-02: the
+        # dialog needed 563 px of height, more than a 1280 x 720 screen has at UI scale 150 %).
+        body = QWidget()
+        body_layout = QVBoxLayout(body)
+        body_layout.setContentsMargins(0, 0, 0, 0)
+        body_layout.addWidget(description_label)
 
         form = QFormLayout()
         form.addRow("Central body (from this scenario)", QLabel(central_body))
@@ -129,6 +141,8 @@ class WalkerConstellationDialog(QDialog):
         self.pattern_combo = ComboBox()
         for pattern in WALKER_PATTERNS:
             self.pattern_combo.addItem(_PATTERN_LABELS[pattern], userData=pattern)
+            self.pattern_combo.setItemData(self.pattern_combo.count() - 1, _PATTERN_TIPS[pattern],
+                                           Qt.ItemDataRole.ToolTipRole)
         self.raan_offset_deg = _double_spin(0.0, 360.0, 4, 1.0, 0.0)
         self.name_prefix_edit = QLineEdit("sat")
 
@@ -158,7 +172,9 @@ class WalkerConstellationDialog(QDialog):
                                           "plane's first satellite. See User Manual, 'Formation control laws'.")
         form.addRow("Phasing-keeping", self.phasing_check)
         form.addRow("Phasing control law", self.phasing_law_combo)
-        layout.addLayout(form)
+        body_layout.addLayout(form)
+        body_layout.addStretch(1)
+        layout.addWidget(ScrollBody(body), 1)
         self.phasing_check.toggled.connect(self._update_phasing)
         self.template_combo.currentIndexChanged.connect(self._update_phasing)
         self._update_phasing()

@@ -320,3 +320,70 @@ def test_the_customize_dialog_lines_up_its_labels(qtbot, screen_1280, template):
     assert all(sections.visualItemRect(sections.item(row)).height() >= ROW_HEIGHT for row in range(sections.count()))
     widths = {label.width() for page in wizard._field_pages for label in page.labels() if label.isVisible()}
     assert len(widths) == 1, sorted(widths)
+
+
+# The screens at the larger UI scales, in logical pixels (Settings > UI scale sets QT_SCALE_FACTOR, which
+# divides the screen): 1280 x 720 at 150 % and 1920 x 1080 at 200 % (audit 2026-12 VC-01, VC-02).
+_SCALED_SCREENS = {"1280x720 at 100 %": (1280, 720), "1280x720 at 150 %": (853, 480),
+                   "1920x1080 at 200 %": (960, 540)}
+
+
+def _hidden(dialog):
+    """Hide ``dialog`` while its fields are whole: its focused field loses
+    the focus now, not while Qt deletes it after the test (a spin box's
+    focus-out then ran on a half-deleted Python object, in the next test)."""
+    from PySide6.QtWidgets import QApplication
+
+    dialog.hide()
+    QApplication.processEvents()
+
+
+@pytest.fixture(params=sorted(_SCALED_SCREENS))
+def scaled_screen(request, monkeypatch, restored_theme):
+    """The application's theme on each screen of :data:`_SCALED_SCREENS`;
+    returns the room a window has there."""
+    from PySide6.QtCore import QRect
+
+    from spacemissionstudio.gui.theme import apply_theme, dialogs
+
+    apply_theme(restored_theme, "light")
+    monkeypatch.setattr(dialogs, "available", lambda _widget: QRect(0, 0, *_SCALED_SCREENS[request.param]))
+    yield dialogs.room(None)
+    restored_theme.setStyle("Fusion")
+
+
+@pytest.mark.parametrize("name", sorted(_FACTORIES))
+def test_every_dialog_fits_the_screen_at_every_ui_scale(qtbot, tmp_path, scaled_screen, name):
+    """VC-02: at UI scale 150 % on 1280 x 720 and 200 % on 1920 x 1080 no
+    dialog is wider or taller than the screen, so OK and Cancel are on it;
+    tall or wide content scrolls."""
+    dialog = _shown(qtbot, _FACTORIES[name](tmp_path))
+    if hasattr(dialog, "busy"):
+        qtbot.waitUntil(lambda: not dialog.busy(), timeout=30000)
+    minimum = dialog.minimumSize().expandedTo(dialog.minimumSizeHint())
+    assert minimum.width() <= scaled_screen.width() and minimum.height() <= scaled_screen.height(), (
+        f"{name}: minimum {minimum.toTuple()} px, room {scaled_screen.toTuple()} px")
+    size = dialog.size()
+    _hidden(dialog)
+    assert size.width() <= scaled_screen.width() and size.height() <= scaled_screen.height(), (
+        f"{name}: opens at {size.toTuple()} px, room {scaled_screen.toTuple()} px")
+
+
+@pytest.mark.parametrize("name", sorted(_FACTORIES))
+def test_no_dialog_cuts_off_or_overlaps_its_text(qtbot, tmp_path, scaled_screen, name):
+    """VC-03, VC-04, VC-12: as it opens, at every UI scale, no dialog cuts
+    off a label, a button or a choice, and no two of its widgets overlap
+    (the ROE dialog's rows did at 150 %; the data-fetch prompt cut its
+    first and last line everywhere)."""
+    from layout_checks import cut_off_text, overlaps
+
+    dialog = _shown(qtbot, _FACTORIES[name](tmp_path))
+    if hasattr(dialog, "busy"):
+        qtbot.waitUntil(lambda: not dialog.busy(), timeout=30000)
+    try:  # the form grid lines up its labels on the next turns of the event loop: a moment to settle
+        qtbot.waitUntil(lambda: not cut_off_text(dialog) and not overlaps(dialog), timeout=1000)
+    except qtbot.TimeoutError:
+        pass
+    found = cut_off_text(dialog), overlaps(dialog)
+    _hidden(dialog)
+    assert found == ([], [])
