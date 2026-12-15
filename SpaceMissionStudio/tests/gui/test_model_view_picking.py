@@ -259,3 +259,23 @@ def test_the_display_menu_switches_projection_wireframe_and_normals(qtbot):
     assert "bus edges" in names and "facet normals" in names
     view.wireframe_action.trigger()
     assert "bus edges" not in [trace.name for trace in view.figure.data]
+
+
+def test_a_part_picked_in_the_editors_view_is_selected_in_its_list(qtbot):
+    """ME-05 end to end: a click on a part in the model editor's view
+    selects that part in the list, so its form shows."""
+    from spacemissionstudio.gui.model_editor_dialog import ModelEditorDialog
+
+    dialog = ModelEditorDialog(_model(), spacecraft_name="sat-1")
+    qtbot.addWidget(dialog)
+    dialog.show()
+    dialog.parts_list.setCurrentRow(0)
+    view = dialog.view
+    qtbot.waitUntil(lambda: view._ready, timeout=30000)
+    qtbot.waitUntil(lambda: _js(qtbot, view, "!!(document.getElementById('model-view').data || []).length"),
+                    timeout=30000)
+    index = [trace.name for trace in view.figure.data].index("mast")
+    _js(qtbot, view, "var gd = document.getElementById('model-view'); "
+                     f"gd.emit('plotly_click', {{points: [{{data: gd.data[{index}]}}]}}); 1")
+    qtbot.waitUntil(lambda: dialog.selected_part() is not None and dialog.selected_part().name == "mast",
+                    timeout=10000)
