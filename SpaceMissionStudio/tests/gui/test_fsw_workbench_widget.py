@@ -141,22 +141,37 @@ def test_an_export_ending_while_the_scenario_is_mid_edit_keeps_its_record(qtbot,
     assert [r.spacecraft for r in signal.args[0]] == ["sat-1"] and widget._busy is None
 
 
-def test_the_card_keeps_saying_the_export_is_not_saved_until_the_next_save(qtbot, tmp_path):
+def test_the_card_keeps_saying_the_export_is_not_saved_until_the_next_save(qtbot, tmp_path, monkeypatch):
     """Review FSW-UX-05 (slice SW-02): after an export, the card says that
     the record is not saved yet, also after the page's own refresh (it
     went 300 ms later), until the scenario is saved."""
     from types import SimpleNamespace
 
+    from PySide6.QtCore import QObject, Signal
+
+    from spacemissionstudio.gui import fsw_workbench_widget
     from spacemissionstudio.gui.fsw_workbench_widget import FlightSoftwareWidget
 
     scenario = _scenario()
     _, record = _record(tmp_path, scenario)
+
+    class _Worker(QObject):  # the export worker, without the short run it records
+        finished_ok = Signal(object, object)
+        failed = Signal(str)
+
+        def __init__(self, _scenario, _name, folder, _overwrite):
+            super().__init__()
+            self._folder = folder
+
+    result = SimpleNamespace(manifest={"modules": [1, 2], "recorded_steps": 5})
+    monkeypatch.setattr(fsw_workbench_widget, "_ExportWorker", _Worker)
+    monkeypatch.setattr(fsw_workbench_widget, "start_detached", lambda worker: worker.finished_ok.emit(result, record))
     widget = FlightSoftwareWidget()
     qtbot.addWidget(widget)
     widget.set_scenario(scenario)
     widget._refresh()
-    widget._busy, widget._export_scenario = "sat-1", scenario
-    widget._on_export_done(SimpleNamespace(manifest={"modules": [1, 2], "recorded_steps": 5}), record)
+    widget.choose_folder = lambda name: tmp_path / "new_export"
+    widget.card("sat-1").export_button.click()
     card = widget.card("sat-1")
     widget.set_scenario(scenario)  # the editor hands the scenario back, with the record
     widget._refresh()

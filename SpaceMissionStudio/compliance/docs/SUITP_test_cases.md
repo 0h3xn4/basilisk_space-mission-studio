@@ -2457,7 +2457,7 @@ Levels: *unit* runs without Basilisk or Qt; *integration* runs a Basilisk simula
 | `test_the_monte_carlo_folder_is_used_without_asking_and_remembered_per_scenario` | A folder in the field starts the batch without the folder picker; it is remembered for that scenario, not for another one. | - | integration |
 | `test_an_empty_monte_carlo_folder_falls_back_to_the_picker` | With no folder on the page, Run asks for one, and the page keeps it. | - | integration |
 | `test_sil_without_a_program_says_what_to_do` | A SIL run whose program is not chosen and confirmed does not start; a toast says where to choose it and the page shows the form. | - | integration |
-| `test_a_refused_sil_run_shows_its_reason_on_the_flight_software_page` | Review FSW-UX-09 (slice SW-01): a SIL run refused on Run or by the runner before it started shows in the comparison panel with its full reason, not "No SIL run yet". | - | integration |
+| `test_a_refused_sil_run_shows_its_reason_on_the_flight_software_page` | Review FSW-UX-09 (slice SW-01): a SIL run refused on Run, or by the runner before it started (its worker fails before any report), shows in the comparison panel with its full reason, not "No SIL run yet". | - | integration |
 | `test_saving_ends_the_not_saved_line_of_an_export` | Review FSW-UX-05 (slice SW-02): a save (every path to a clean state) tells the Flight Software page that its records are saved. | - | integration |
 
 ### `tests/gui/test_run_record.py`

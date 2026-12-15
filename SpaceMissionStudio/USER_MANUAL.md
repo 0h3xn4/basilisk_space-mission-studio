@@ -3680,26 +3680,24 @@ To run in the loop, do these steps:
 3. If more than one spacecraft is in the list, choose one.
 4. Keep the `fsw_host` of the export that the page finds, or choose
    another program.
-   The page shows the SHA-256 of the program. It finds a build that you
-   make while the app is open: when the `build` folder changes, and each
-   time you open the page.
+   The page shows the SHA-256 of the program. It finds a new build
+   when the `build` folder changes, and each time you open the page.
 5. Tick that you trust the program. It runs with the rights of your
    user.
 6. Press **Run**.
-   Until you choose and confirm the program, **Run** says why and does
-   not start: not built yet (with the folder to build), the file is not
-   a program, or the box is not ticked. The **Flight Software** page
-   shows the same reason as "SIL run not started". The run then goes as
-   each other run: the progress in the status bar, the live plots,
-   **Cancel**. At the end, the **Flight Software** page shows the
-   comparison, and a line that tells whether the program was built from
-   the export of the spacecraft (with the time and state of the export)
-   or not.
+   Until you choose and confirm the program, **Run** does not start.
+   It tells why: not built yet, not a program, or not ticked. The
+   **Flight Software** page shows the same reason as "SIL run not
+   started".
+7. The run then goes as each other run: the progress in the status bar,
+   the live plots, **Cancel**. At the end, the **Flight Software** page
+   shows the comparison. A line tells if the program came from the
+   export of the spacecraft.
 
-**After a rebuild.** **Run** reads the program again. When it changed
-after you ticked the box, the page says "Rebuilt", with the time of the
-new file and its new SHA-256, and clears the box. Tick it again for the
-new build, then press **Run**.
+**After a rebuild.** **Run** reads the program again. If it changed
+after you ticked the box, the page says "Rebuilt". It shows the time of
+the new file and its new SHA-256, and clears the box. Tick it again for
+the new build, then press **Run**.
 
 | In the comparison | What it is |
 |---|---|

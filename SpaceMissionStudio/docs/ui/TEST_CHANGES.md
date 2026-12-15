@@ -3826,3 +3826,4 @@ follows the new wording.
 | `gui/test_sil_widgets.py::test_the_comparison_panel_shows_the_numbers_and_saves_the_report` | tile text "2 (rw_torqueOutMsg.torque[0])" | tile texts "2" and "rw_torqueOutMsg.torque[0]" |
 | `gui/test_sil_widgets.py::test_the_comparison_table_shows_each_signals_unit` | tile text "2 Nm (rw_torqueOutMsg.torque[0])" | tile texts "2 Nm" and "rw_torqueOutMsg.torque[0]" |
 | `gui/test_run_page.py::test_sil_without_a_program_says_what_to_do` | toast contains "Run › Run" | toast contains "Browse..." |
+| `test_feature_access.py` (`_WITHOUT_FORM`) | lists `FswExportRecord.exported_utc` | not listed | the SIL panel now names the export's time (FSW-UX-17); the test says a field the GUI names comes off the list |
