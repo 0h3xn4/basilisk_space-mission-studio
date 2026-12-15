@@ -12393,8 +12393,12 @@ models of their own and keep them unchanged.
   "facets are unused" warns); template 44 keeps its cannonball SRP,
   because it disperses the SRP coefficient; template 41 keeps
   body-mounted cells instead of wings, because wings moved its pointing
-  error past the 0.01 deg its description claims. The changed numbers
-  are in `docs/changes.md`.
+  error past the 0.01 deg its description claims; template 23 keeps
+  its equipment list as its mass budget (audit 2026-12 UX-18), so its
+  model's parts carry no mass and the model types the spacecraft's mass
+  properties (else the budget would count the dry mass twice; the mass
+  budget then says "the 3D model's parts carry no mass: the budget is the
+  equipment list"). The changed numbers are in `docs/changes.md`.
 - **MDL-3. A new spacecraft starts with a model.** Add spacecraft, the
   constellation generator without a template, the four spacecraft
   presets and the examples (`build_a_scenario.py`, `hohmann_transfer.py`)

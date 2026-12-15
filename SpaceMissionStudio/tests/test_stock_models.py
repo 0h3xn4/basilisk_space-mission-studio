@@ -85,7 +85,9 @@ def test_stock_models_keep_the_dry_mass_and_the_centre_of_mass(path):
     arrays excepted) and its centre of mass is the body origin B. In a
     full-attitude template, where the inertia matters, its moments stay
     within 40 % of the bus's own (the typed inertia it replaced): wings
-    add to two moments and take from the third."""
+    add to two moments and take from the third. Where the equipment list
+    holds the mass (template 23), the parts carry none and the model types
+    the spacecraft's mass properties."""
     import sys
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -93,6 +95,10 @@ def test_stock_models_keep_the_dry_mass_and_the_centre_of_mass(path):
 
     scenario, crafts = _spacecraft(path)
     for sc in crafts:
+        if _template_models._mass_from_equipment_list(sc):  # template 23: the equipment list holds the mass
+            assert not any(part.counts_toward_mass for part in sc.model.parts)
+            assert sc.model.mass_properties_source == "typed" and sc.model.mass_properties.mass_kg == sc.dry_mass_kg
+            continue
         hub = sc.dry_mass_kg - sum(array.mass_kg for array in sc.solar_arrays)
         mass = sum(part.mass_kg for part in sc.model.parts if part.counts_toward_mass)
         assert mass == pytest.approx(hub, abs=1e-6)

@@ -27,7 +27,9 @@ facets where drag or SRP is on. The parts add up to the dry mass the
 template stated, so no dry mass changes, and the centre of mass stays at
 the origin. The inertia now follows the model's shape: a hidden block of
 internal equipment is sized and placed to keep it close to the inertia
-the template stated, but deployed arrays move it. Templates 28, 32, 33,
+the template stated, but deployed arrays move it. Template 23 keeps its
+mass properties: its equipment list holds the mass, so its model's parts
+carry none. Templates 28, 32, 33,
 34, 38 and 43 had a model already and are unchanged.
 
 Outputs affected:
@@ -48,7 +50,8 @@ Outputs affected:
 - **Lifetime areas** from the facets (total area / 4): template 07 1.0 m^2
   becomes 1.12 m^2 (it had no facets; its model has six); template 27
   5.17 m^2 becomes 4.92 m^2 (twelve typed facets become ten from the
-  model). Template 23's facets go from eight to ten; 21, 26, 35 and 36
+  model). Template 23's facets go from eight to ten (its control torque
+moves by up to 1.3 % of its range); 21, 26, 35 and 36
   keep eight, rebuilt from the model at the stated areas.
 - **Events**: template 11 records 20 thruster firings (before: 16),
   template 17 records 6 (before: 7).

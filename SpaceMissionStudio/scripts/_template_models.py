@@ -39,8 +39,11 @@ import math
 import sys
 from pathlib import Path
 
+import numpy as np
+
 from spacemissionstudio.model3d import model as model3d
 from spacemissionstudio.model3d.stock import StockModel
+from spacemissionstudio.schema.model import ModelMassPropertiesConfig
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "spacemissionstudio" / "scenarios" / "templates"
 
@@ -444,10 +447,30 @@ def model_for(number: str, sc):
     builder = builders.get(sc.name, builders.get("*"))
     if builder is None:
         return None
-    model = builder(sc).build(sc.inertia_kg_m2)
+    if _mass_from_equipment_list(sc):
+        model = builder(sc).build()
+        model.parts = [part for part in model.parts if part.visible]  # no hidden mass to place
+        for part in model.parts:
+            part.counts_toward_mass = False
+            part.mass_kg = 0.0
+        model.mass_properties_source = "typed"
+        model.mass_properties = ModelMassPropertiesConfig(
+            mass_kg=sc.dry_mass_kg, center_of_mass_b_m=list(sc.center_of_mass_b_m),
+            inertia_kg_m2=list(np.ravel(sc.inertia_kg_m2)))
+    else:
+        model = builder(sc).build(sc.inertia_kg_m2)
     if number in KEEP_CANNONBALL or not (sc.enable_drag or sc.enable_srp):
         model.apply_facets = False  # nothing for facets to shape: they would only be unused (facets.unused)
     return model
+
+
+def _mass_from_equipment_list(sc) -> bool:
+    """True when ``sc``'s equipment list holds its mass (items with
+    ``mass_in_model`` off, template 23, audit 2026-12 UX-18): its model then
+    carries no mass, so the mass budget does not count it twice, and it
+    types the spacecraft's mass properties (decision MDL-2)."""
+    section = getattr(sc, "budgets", None)
+    return section is not None and any(not item.mass_in_model for item in section.equipment)
 
 
 def attach(scenario, filename: str) -> list[str]:

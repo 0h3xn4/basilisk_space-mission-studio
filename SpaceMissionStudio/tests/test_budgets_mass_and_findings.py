@@ -43,8 +43,9 @@ def test_no_template_gives_a_budget_finding_or_an_equipment_list_line(path):
     """No template gives a ``budget.*`` finding in its warnings (so the
     golden texts are unchanged), and none but template 23 has a line of
     kind "equipment list" in its mass budget. Template 23 has budgets and
-    no 3D model (audit 2026-12 UX-18): its equipment list is its budget
-    and adds up to the dry mass the run uses."""
+    a 3D model whose parts carry no mass (audit 2026-12 UX-18, decision
+    MDL-2): its equipment list is its budget and adds up to the dry mass
+    the run uses."""
     scenario = load_scenario(path)
     warnings = scenario_checks.plausibility_warnings(scenario, path.parent) + scenario_checks.scenario_warnings(
         scenario)
@@ -301,7 +302,9 @@ def test_the_mass_traces_name_the_fields_and_traces_they_use():
             if quantity.source.startswith("trace: "):
                 assert quantity.source[len("trace: "):] in ids, (trace.id, quantity.source)
     assert any("harness" in note for note in budget.traces["basic_dry"].notes)
-    starter = mass_budget.mass_budget(load_scenario(fx.STARTER).spacecraft[0])
+    starter_sc = load_scenario(fx.STARTER).spacecraft[0]
+    starter_sc.model = None  # without its stock 3D model: the budget is the dry mass
+    starter = mass_budget.mass_budget(starter_sc)
     assert starter.traces["basic_dry"].inputs[0].source == "scenario: dry_mass_kg"
     assert [q.source for q in starter.traces["propellant"].inputs] == [
         f"scenario: {path}" for _, path, _ in starter.propellant_sources]

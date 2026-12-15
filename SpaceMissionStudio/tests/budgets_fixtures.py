@@ -74,8 +74,14 @@ def section(**changes) -> dict:
 
 
 def scenario_data(budgets=None, template: Path = STARTER) -> dict:
-    """The template's JSON with ``budgets`` on its first spacecraft."""
+    """The template's JSON with ``budgets`` on its first spacecraft (for
+    the starter template, without its 3D model)."""
     data = json.loads(template.read_text(encoding="utf-8"))
+    if template == STARTER:
+        # Template 22 without its stock 3D model (decision MDL-1), so that
+        # the equipment list stands alone; MODEL_TEMPLATE is the case with
+        # a model.
+        data["spacecraft"][0].pop("model", None)
     data["spacecraft"][0]["budgets"] = copy.deepcopy(SECTION if budgets is None else budgets)
     return data
 
