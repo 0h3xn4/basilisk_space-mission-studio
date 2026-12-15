@@ -855,18 +855,20 @@ value. The field shows what you typed, keeps its value from before, and
 says the two readings. Type `6928` or `6.928`.
 
 You can type a unit after the number. The field converts the value to
-its own unit and then shows it in that unit. Examples: `12 mm` in a
-field in metres gives 0.012 m, `3 ft` gives 0.9144 m, `1 rad` in a field
-in degrees gives about 57.3°, `300 K` in a field in °C gives 26.85 °C, and
-`1.5 min` in a field in ms gives 90000 ms. The field reads lengths (`mm`,
-`cm`, `m`, `km`, `in`, `ft`), masses (`g`, `kg`, `lb`), times (`ms`, `s`,
-`min`, `h`, `days`), angles (`deg`, `rad`, `arcmin`, `arcsec`),
-temperatures (`K`, `°C`, `°F`) and the units made of them (`g*cm^2`,
-`km/s`, `RPM`, `mN*m`). The field does not take a unit of another
-quantity (`12 kg` in a length) or a unit that it does not know. It shows
-what you typed, keeps its value from before, is marked as an error and
-says which units it takes. While you type a unit (`3 f` before `3 ft`),
-the mark waits until you leave the field.
+its own unit and then shows it in that unit. In a field in metres,
+`12 mm` gives 0.012 m and `3 ft` gives 0.9144 m. In a field in degrees,
+`1 rad` gives about 57.3°. A field in °C reads `300 K` as 26.85 degrees.
+
+The field reads lengths (`mm`, `cm`, `m`, `km`, `in`, `ft`) and masses
+(`g`, `kg`, `lb`). It reads times (`ms`, `s`, `min`, `h`, `days`) and
+angles (`deg`, `rad`, `arcmin`, `arcsec`). It also reads temperatures
+(`K`, `°C`, `°F`) and the units made of them (`g*cm^2`, `km/s`, `RPM`).
+
+The field does not take a unit of another quantity (`12 kg` in a
+length) or a unit that it does not know. It shows what you typed, keeps
+its value from before, is marked as an error and says which units it
+takes. While you type a unit (`3 f` before `3 ft`), the mark waits until
+you leave the field.
 
 ### The scenario tree
 

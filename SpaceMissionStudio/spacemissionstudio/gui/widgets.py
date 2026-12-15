@@ -249,13 +249,8 @@ class _KeepsOutOfRange:
     def suffix(self) -> str:
         """The box's unit suffix, also while a held text with its own unit hides it."""
         hidden = getattr(self, "_sms_hidden_suffix", None)
-        return hidden if hidden is not None else super().suffix()
-
-    def setSuffix(self, suffix: str) -> None:  # noqa: N802 -- Qt API name
-        if getattr(self, "_sms_hidden_suffix", None) is not None:
-            self._sms_hidden_suffix = suffix  # shown again when the held text goes
-        else:
-            super().setSuffix(suffix)
+        shown = super().suffix()
+        return hidden if hidden is not None and not shown else shown
 
     def _sms_hide_suffix(self) -> None:
         """Show a held text that has its own unit ("12 kg") without the field's
@@ -267,10 +262,11 @@ class _KeepsOutOfRange:
             super().setSuffix("")
 
     def _sms_show_suffix(self) -> None:
-        hidden = getattr(self, "_sms_hidden_suffix", None)
-        if hidden is not None:
+        """The hidden suffix back, unless a new one was set meanwhile."""
+        if getattr(self, "_sms_hidden_suffix", None) is not None:
+            if not super().suffix():
+                super().setSuffix(self.suffix())
             self._sms_hidden_suffix = None
-            super().setSuffix(hidden)
 
     def _sms_drop_typed(self) -> None:
         if getattr(self, "_sms_typed", None) is not None:
