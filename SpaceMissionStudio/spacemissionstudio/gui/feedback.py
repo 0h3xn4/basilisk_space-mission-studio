@@ -110,6 +110,19 @@ class _Toast(QLabel):
         self.resize(width, self.heightForWidth(width))
 
 
+def _attend(window: QWidget, message: str, kind: str, duration_ms: int, logged: bool) -> int:
+    """An error or a warning: at least :data:`ATTENTION_TOAST_MS` [ms], and
+    unless ``logged``, written to the Log and a main window's status bar
+    (VC-05). Returns the toast's duration [ms]."""
+    if kind not in _ATTENTION_KINDS:
+        return duration_ms
+    if not logged:
+        _logger.log(_REPORT_LOG_LEVELS[kind], "%s", message)
+        if isinstance(window, QMainWindow):
+            show_status(window, message.strip().splitlines()[0] if message.strip() else message)
+    return max(duration_ms, ATTENTION_TOAST_MS)
+
+
 def show_toast(window: QWidget, message: str, kind: str = "success", duration_ms: int = 2600,
                logged: bool = False) -> QLabel:
     """Shows ``message`` in a small notification anchored to the
@@ -137,12 +150,7 @@ def show_toast(window: QWidget, message: str, kind: str = "success", duration_ms
     a shared base class). Returns the created ``QLabel`` -- mainly useful
     for tests; normal callers can ignore the return value.
     """
-    if kind in _ATTENTION_KINDS:
-        duration_ms = max(duration_ms, ATTENTION_TOAST_MS)
-        if not logged:
-            _logger.log(_REPORT_LOG_LEVELS[kind], "%s", message)
-            if isinstance(window, QMainWindow):
-                show_status(window, message.strip().splitlines()[0] if message.strip() else message)
+    duration_ms = _attend(window, message, kind, duration_ms, logged)
     stack: list[QLabel] = getattr(window, _TOAST_STACK_ATTR, None)
     if stack is None:
         stack = []

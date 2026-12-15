@@ -12400,3 +12400,44 @@ audit branch, 14 findings). Burki approved the three decisions on
   **Not changed:** the light canvas against the surface (1.07:1) and
   `border.subtle` (1.2:1). They are area edges, not text or controls,
   and changing them would change the light theme's look.
+- **VC-8. A compact empty state is as tall as its lines at its current
+  width (VC-08).** Its size hint follows its width (`EmptyState.sizeHint`)
+  and is renewed when the width changes. **Why:** its vertical policy is
+  Maximum, so it kept the height of its lines at their preferred width,
+  and in the 277 px Trace panel its last line was cut off.
+- **VC-9. Unticked attitude gains show four significant figures
+  (VC-11),** as the legend beside them does. **Why:** the field showed
+  `0.07388888888888889` and cut off its unit. An unticked gain is not
+  written to the file, so the engine still applies the exact value; a
+  gain the user ticks is the value shown.
+- **VC-10. Shorter versions before a cut, and room where there is room
+  (VC-12).** The top bar leaves out the source, then the save state's
+  word (its icon still shows it), before it cuts the run state
+  (`ElidedLabel.set_variants`); the whole text stays its tooltip. The
+  run phase in the status bar may take 480 px (was 320) while the bar has
+  room. Home's category and text filters go under the "Templates" title
+  in a narrow column, and one under the other in a narrower one. The
+  Walker and solar activity choices are shorter (VC-2). **Not changed:**
+  the order of the top bar's text (save state, run, source), which tests
+  and HF-17 rely on.
+- **VC-11. Budgets › Equipment: the lower tables are tabs, a shared
+  source is said once (VC-13).** The power modes, system modes and power
+  settings are tabs below the equipment list, each at the full width.
+  When every item (two or more) has the same mass source, a note above
+  the list says it and the Mass source column is hidden; **Edit Sources**
+  shows the column until another spacecraft is shown. **Why:** at
+  1280 x 720 the page had four scroll regions, one scrolled sideways and
+  one cut a row, and template 23 repeated its source in all 14 rows. The
+  side-by-side widths of UI audit B12 (`fit_lower`) went with the
+  splitter.
+- **VC-12. Reduce motion follows the system until the user sets it, and
+  stills busy bars (VC-14).** Unset, it reads the system's setting once
+  (`theme.system_reduces_motion`): Windows "Show animations in Windows"
+  (`SPI_GETCLIENTAREAANIMATION`), GNOME's `enable-animations`
+  (gsettings) and macOS "Reduce motion" (`defaults`), each with a 2 s
+  limit; anything else is "animations on". With it on, a progress bar
+  that does not know how long a task takes is hidden while it would
+  only move (the run's, until the run reports a fraction, and the
+  reference data fetch's); the words beside it say what runs. GUI tests
+  pin the system setting to "animations on" (`tests/gui/conftest.py`),
+  since a Windows runner may have animations off.

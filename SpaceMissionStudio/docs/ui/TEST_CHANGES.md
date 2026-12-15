@@ -3822,3 +3822,5 @@ Burki approved VC-06 (an error being typed shows at the field only; the Problems
 | `gui/test_theme.py::test_both_themes_have_the_same_tokens_and_the_selected_tint` | `SELECTED_SHARE == {"light": 0.10, "dark": 0.16}` | the same plus `"dim": 0.16` (VC-07) |
 | `gui/test_settings_page.py::test_the_theme_is_a_segmented_control` | segments System, Light, Dark (three checked states) | System, Light, Dark, Dim (four checked states, VC-07) |
 | `gui/test_dark_theme.py::test_item_colours_follow_a_theme_change` | light `status.critical.text` `#DA2331` | `#D9053F` (VC-10) |
+
+`tests/gui/conftest.py` gains the autouse fixture `_system_animations_on`: Reduce motion now follows the system's animation setting while unset (VC-14), and a CI runner may have animations off, which would turn toast fades off in tests that expect them. No test's assertions change.
