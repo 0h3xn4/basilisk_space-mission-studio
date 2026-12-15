@@ -1,0 +1,61 @@
+{
+ "A_name_geom_before": [
+  true,
+  359,
+  0
+ ],
+ "A_name_geom_equipment": [
+  true,
+  274,
+  772,
+  343,
+  480,
+  813
+ ],
+ "A_after_back": [
+  0,
+  470
+ ],
+ "B_delete": {
+  "parts_before": 6,
+  "after_delete": 5,
+  "after_ctrl_z": 5,
+  "modal_seen": [],
+  "mass_after_kg": 68.0
+ },
+ "B_shortcuts": [],
+ "C_rename_dup": {
+  "names": [
+   "bus",
+   "panel +y",
+   "panel -y",
+   "dish",
+   "star tracker",
+   "battery"
+  ],
+  "messages": null
+ },
+ "D_obj": {
+  "triangles": 388800,
+  "bytes": 14074354
+ },
+ "D_times_s": {
+  "import_obj": 1.508,
+  "first_recompute": 3.305,
+  "recompute_after_mass_edit": 0.314
+ },
+ "D_messages": [],
+ "E_mesh_import": {
+  "parts": [
+   "camera_body",
+   "camera_hood"
+  ],
+  "masses": [
+   0.0,
+   0.0
+  ],
+  "notes": [
+   "no part has a mass that counts toward the spacecraft's mass"
+  ]
+ }
+}
