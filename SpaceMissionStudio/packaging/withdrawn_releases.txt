@@ -1,0 +1,9 @@
+# Prepared releases that will never be tagged (packaging/release_guard.py;
+# docs/developer/releasing.md, section 6, "Unfinished releases").
+#
+# One line each: the version, then why it is withdrawn. The release guard
+# reports every CHANGELOG section "## X.Y.Z (date)" whose tag does not exist
+# or whose GitHub release is not published, unless it is listed here. A
+# version listed here must have a dated CHANGELOG section and no tag.
+
+2.25.0  Merged on 2026-12-11 (#430), never tagged; its changes ship in 2.26.0 (#448), whose summary says so.
