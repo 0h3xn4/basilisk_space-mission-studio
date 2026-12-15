@@ -81,6 +81,7 @@ from .shell import INSET_INSIDE
 from .theme import PAGE_INSET, SPACE, set_role
 from .value_sheet import NoteList, ValueSheet, ValueTable
 from .widgets import set_table_look
+from .workspace_panels import window_path
 from .background_threads import start_detached
 
 _LOG = logging.getLogger(__name__)
@@ -503,10 +504,11 @@ class ScenarioExplainerWidget(QWidget):
                 section_layout.addWidget(badges_box)
 
             for note in section.notes:
-                note_label = QLabel(note)
+                note_label = QLabel(window_path(note))
                 note_label.setWordWrap(True)
                 set_role(note_label, tone="secondary")
-                rule = "\n".join(explanation_lines(note))  # a warning's rule (engine.findings), on hover
+                # a warning's rule (engine.findings), on hover, its paths written with "›" (UI-23)
+                rule = window_path("\n".join(explanation_lines(note)))
                 if rule:
                     note_label.setToolTip(rule)
                     note_label.setAccessibleDescription(rule)
