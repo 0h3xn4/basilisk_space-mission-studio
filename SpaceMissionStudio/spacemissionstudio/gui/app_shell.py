@@ -94,11 +94,33 @@ def clock_text(seconds: float) -> str:
 
 class ElidedLabel(QLabel):
     """One line that ends in "..." when there is no room for all of it,
-    instead of holding the window wider; the whole text is its tooltip."""
+    instead of holding the window wider; the whole text is its tooltip.
+
+    :meth:`set_variants` gives shorter versions to show, in order, before
+    one is cut: a version that leaves out the least needed part reads
+    better than the whole text cut in the middle (audit 2026-12 VC-12)."""
 
     def setText(self, text: str) -> None:  # noqa: N802 -- Qt API name
         super().setText(text)
         self.setToolTip(text)
+        self._variants = [text]
+
+    def set_variants(self, texts: list[str]) -> None:
+        """The whole text first, then shorter versions; the first that fits
+        is shown, else the last, cut."""
+        self.setText(texts[0])
+        self._variants = list(texts)
+        self.update()
+
+    def shown_text(self) -> str:
+        """What the label shows at its width now."""
+        room = self.contentsRect().width()  # [px]
+        metrics = self.fontMetrics()
+        variants = getattr(self, "_variants", None) or [self.text()]
+        for text in variants:
+            if metrics.horizontalAdvance(text) <= room:
+                return text
+        return metrics.elidedText(variants[-1], Qt.TextElideMode.ElideRight, room)
 
     def minimumSizeHint(self) -> QSize:  # noqa: N802 -- Qt API name
         return QSize(0, super().minimumSizeHint().height())
@@ -108,8 +130,7 @@ class ElidedLabel(QLabel):
         painter.setPen(self.palette().color(self.foregroundRole()))
         painter.setFont(self.font())
         room = self.contentsRect()  # inside its margins
-        shown = self.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideRight, room.width())
-        painter.drawText(room, int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), shown)
+        painter.drawText(room, int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), self.shown_text())
 
 
 _CANCEL_TIP = "Cancel (Esc): the run stops at its next checkpoint and keeps what it has"
@@ -137,7 +158,9 @@ class RunProgressStrip(QFrame):
         self.phase_label = ElidedLabel()
         self.phase_label.setObjectName("runPhase")
         self.phase_label.setMinimumWidth(80)  # [px] never squeezed out of sight
-        self.phase_label.setMaximumWidth(320)  # [px]
+        # [px] room for a mission sequence step ("Step 1 of 5: Propagate until smallsat-1's next pass over
+        # berlin-gs starts" is 431 px; 320 cut it, audit 2026-12 VC-12) while the status bar has it.
+        self.phase_label.setMaximumWidth(480)
         self.bar = QProgressBar()
         self.bar.setTextVisible(False)  # the percentage is in the time label and the status chip
         self.bar.setFixedWidth(72)  # [px]
@@ -441,11 +464,15 @@ class TopBar(QWidget):
             state = "Not saved yet"
         # The run state before the source: on a narrow bar the end elides, and
         # which run is shown matters more than the file (audit 2026-12 HF-17).
-        parts = [state, (self._last_run or "not run yet")
-                 + (" (older than the scenario)" if self._run_stale and self._last_run else "")]
+        run = ((self._last_run or "not run yet")
+               + (" (older than the scenario)" if self._run_stale and self._last_run else ""))
+        parts = [state, run]
         if self._source:
             parts.append(f"from {self._source}")
-        self.detail_label.setText(" · ".join(parts))
+        # Short of room it leaves out the source, then the save state (its
+        # icon still shows it), before it cuts the run state (VC-12: at 150 %
+        # it read "Unchanged · Run ...").
+        self.detail_label.set_variants([" · ".join(parts), f"{state} · {run}", run])
         self._show_state(state)
 
     # The save state's icon: a dot for changes to save, a tick for nothing to save, a new file for a

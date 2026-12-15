@@ -120,6 +120,25 @@ def test_a_page_larger_than_the_window_scrolls(window):
     assert page.scroll.horizontalScrollBar().maximum() > 0
 
 
+@pytest.mark.parametrize("size", [(853, 416), (1280, 656)])
+def test_home_shows_the_template_filters_whole(window, size):
+    """Audit 2026-12 VC-12: at UI scale 150 % Home's category filter showed
+    only "..." and the text filter was cut by the next column. In a narrow
+    column the filters go under the title, and nothing is cut."""
+    from PySide6.QtWidgets import QApplication
+
+    from layout_checks import cut_off_text
+
+    window.shell.show_area("home")
+    window.resize(*size)
+    for _ in range(5):
+        QApplication.processEvents()
+    home = window.load_scenario_widget
+    assert cut_off_text(home) == []
+    combo = home.category_combo
+    assert combo.width() >= combo.fontMetrics().horizontalAdvance(combo.currentText()) + 32
+
+
 @pytest.mark.parametrize(("screen", "largest"), [((1280, 720), 150), ((1366, 768), 150), ((1920, 1080), 200),
                                                  ((1024, 600), 125)])
 def test_the_largest_ui_scale_that_fits_a_screen(screen, largest):

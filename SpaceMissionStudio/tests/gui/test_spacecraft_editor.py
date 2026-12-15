@@ -2066,3 +2066,28 @@ def test_unticked_control_gains_show_the_gains_the_engine_applies(qtbot):
     assert applied["K"] == pytest.approx(3.5 * 40.0 / 900.0)
     assert form.widget("P").value() == 2.0
     assert dialog.to_dataclass().control_params == {"P": 2.0}
+
+
+def test_unticked_control_gains_show_four_significant_figures_and_their_unit(qtbot):
+    """Audit 2026-12 VC-11: the unticked K field showed
+    0.07388888888888889 and cut off its unit, beside a legend that said
+    0.07389. The fields show the legend's four significant figures, whole,
+    with the unit; the engine still applies the exact gains."""
+    from PySide6.QtWidgets import QApplication
+
+    from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
+
+    dialog = SpacecraftEditorDialog()
+    qtbot.addWidget(dialog)
+    for box in (dialog.ixx, dialog.iyy, dialog.izz):
+        box.setValue(19.0)  # [kg*m^2] K = 3.5 * 19 / 900 = 0.073888...
+    dialog.show()
+    QApplication.processEvents()
+    form = dialog.control_param_form
+    for key, legend in (("K", "Attitude gain K"), ("P", "Rate gain P")):
+        field = form.widget(key)
+        assert field.cleanText() == dialog.control_legend.value(legend), key
+        shown = field.lineEdit()
+        assert shown.fontMetrics().horizontalAdvance(shown.text()) <= shown.width(), key
+    assert form.widget("K").cleanText() == "0.07389"
+    assert "K" not in dialog.to_dataclass().control_params

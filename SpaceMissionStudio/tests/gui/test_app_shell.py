@@ -112,6 +112,47 @@ def test_the_chip_follows_a_finished_run(window):
     assert ", done, 1 min 5 s" in window.top_bar.detail_label.text()
 
 
+def test_a_narrow_top_bar_leaves_out_the_source_and_save_state_before_it_cuts_the_run(window):
+    """Audit 2026-12 VC-12: at UI scale 150 % on a 1280 x 720 screen the
+    top bar read "Unchanged · Run ...". Short of room it now leaves out the
+    source, then the save state (its icon still shows it), and shows the
+    run state whole; the whole text stays its text and tooltip."""
+    from spacemissionstudio.engine.results import ResultSet
+
+    window._last_run_scenario = window.scenario_editor.to_scenario()
+    window._run_started_s = time.monotonic() - 7.0  # [s]
+    window._on_run_finished(ResultSet(scenario_name=window._last_run_scenario.name))
+    label = window.top_bar.detail_label
+    whole = label.text()
+    state, run, source = whole.split(" · ")
+    assert run.startswith("Run 1 at ") and ", done, " in run and source.startswith("from ")
+    metrics = label.fontMetrics()
+    margins = label.contentsMargins().left() + label.contentsMargins().right()  # [px]
+    for shown in (whole, f"{state} · {run}", run):
+        label.setFixedWidth(metrics.horizontalAdvance(shown) + margins)
+        assert label.shown_text() == shown
+        assert label.text() == label.toolTip() == whole
+    label.setFixedWidth(metrics.horizontalAdvance(run) // 2)
+    assert label.shown_text().startswith("Run 1") and label.shown_text().endswith("…")
+
+
+def test_the_run_phase_shows_a_mission_sequence_step_whole(window):
+    """Audit 2026-12 VC-12: the status bar's run phase was held to 320 px,
+    so "Step 1 of 5: Propagate until smallsat-1's next pass over berlin-gs
+    starts" (431 px) was cut while the status bar had room."""
+    from PySide6.QtWidgets import QApplication
+
+    window.resize(1280, 720)
+    window.show()
+    strip = window.run_progress
+    phase = "Step 1 of 5: Propagate until smallsat-1's next pass over berlin-gs starts"
+    strip.start(phase)
+    for _ in range(5):
+        QApplication.processEvents()
+    assert strip.phase_label.shown_text() == phase
+    strip.finish()
+
+
 def test_the_chip_shows_a_live_run_percentage(window):
     """A run that reports progress shows its percentage on the chip."""
     window._start_busy("Running", determinate=True)

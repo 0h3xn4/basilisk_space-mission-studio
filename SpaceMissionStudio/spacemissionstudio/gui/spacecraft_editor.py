@@ -2382,13 +2382,16 @@ class SpacecraftEditorDialog(QDialog):
         """The gains the engine applies when K or P is unticked: the
         reference gains scaled by this spacecraft's inertia
         (engine.control_gains), in the legend and in the unticked fields.
-        Transparency audit 3.4: the form showed the unscaled 3.5 and 30."""
+        Transparency audit 3.4: the form showed the unscaled 3.5 and 30.
+        The fields show four significant figures, as the legend does
+        (audit 2026-12 VC-11: 0.07388888888888889 cut off its unit); an
+        unticked gain is not written, so the engine applies the exact one."""
         inertia = self._inertia_from_form()
         self.control_legend.set_rows(units.display_rows(control_gains.default_gains_rows(inertia)))
         for key, value in control_gains.default_mrp_gains_for_inertia(inertia).items():
             box = self.control_param_form.include_box(key)
             if box is not None and not box.isChecked():
-                self.control_param_form.set_value(key, value, include=False)
+                self.control_param_form.set_value(key, float(f"{value:.4g}"), include=False)
 
     def _inertia_from_form(self) -> list:
         """The moments from the form; the products of inertia as loaded or
