@@ -3830,3 +3830,19 @@ Burki approved VC-06 (an error being typed shows at the field only; the Problems
 | `gui/test_help.py::test_the_reading_column_is_centred_and_never_wider_than_its_measure` | a 1600 px manual window on the 800 px offscreen screen | the same window on a stand-in 1920 x 1080 screen: a dialog now stays within the screen (VC-02), so the window shrank when the theme's dialog filter was active (test order) |
 
 `tests/gui/conftest.py` gains the autouse fixture `_system_animations_on`: Reduce motion now follows the system's animation setting while unset (VC-14), and a CI runner may have animations off, which would turn toast fades off in tests that expect them. No test's assertions change.
+
+### SIL refusals and signal names (review FSW-UX, slices SW-01 and SW-05, 2026-12-15)
+
+Burki chose the review's wave 1 (2026-12-15). Two texts the tests read
+changed with it: the largest residual's tile puts the signal on a line
+of its own (FSW-UX-12), and the refusal without a program names the
+field to use instead of "Run › Run", the page the user is on
+(FSW-UX-04). The tests check the same things; only the text they expect
+follows the new wording.
+
+| Test | Before | After |
+|---|---|---|
+| `gui/test_sil_widgets.py::test_the_comparison_panel_shows_the_numbers_and_saves_the_report` | tile text "2 (rw_torqueOutMsg.torque[0])" | tile texts "2" and "rw_torqueOutMsg.torque[0]" |
+| `gui/test_sil_widgets.py::test_the_comparison_table_shows_each_signals_unit` | tile text "2 Nm (rw_torqueOutMsg.torque[0])" | tile texts "2 Nm" and "rw_torqueOutMsg.torque[0]" |
+| `gui/test_run_page.py::test_sil_without_a_program_says_what_to_do` | toast contains "Run › Run" | toast contains "Browse..." |
+| `test_feature_access.py` (`_WITHOUT_FORM`) | lists `FswExportRecord.exported_utc` | not listed | the SIL panel now names the export's time (FSW-UX-17); the test says a field the GUI names comes off the list |

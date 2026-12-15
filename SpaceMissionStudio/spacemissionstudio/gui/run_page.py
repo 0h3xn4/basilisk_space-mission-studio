@@ -257,6 +257,8 @@ class RunPage(QWidget):
         """The spacecraft that can run SIL; ``folder_of(name)`` their export folder."""
         self._sil_folder = folder_of
         if names == self._sil_names and self.sil_form is not None:
+            # The form stays (its choices with it); a new export folder is looked at (review FSW-UX-03).
+            self.sil_form.set_export_folder(folder_of(self.sil_combo.currentText()))
             return
         self._sil_names = list(names)
         current = self.sil_combo.currentText()
@@ -286,11 +288,21 @@ class RunPage(QWidget):
         self.sil_form = form
         finish_form(self.pages["sil"])  # the spacecraft and the program's form on one label column, fields at width
 
+    def showEvent(self, event):  # noqa: N802 -- Qt API name
+        """Shown: the SIL form looks for a new build or a rebuild (review
+        FSW-UX-03: a build made while another page was shown)."""
+        super().showEvent(event)
+        if self.sil_form is not None:
+            self.sil_form.refresh_program()
+
     def sil_choice(self):
-        """(spacecraft, options) for Run, or (None, why not)."""
+        """(spacecraft, options) for Run, or (None, why not): one reason
+        per case, from the form, which hashes the program again first
+        (review FSW-UX-01, -04)."""
         name = self.sil_combo.currentText()
         if not name or self.sil_form is None:
             return None, "SIL needs a spacecraft whose flight software can be exported: see Flight Software"
-        if not self.sil_form.run_button.isEnabled():
-            return None, "Choose the flight software program and confirm it on Run › Run before a SIL run"
+        why = self.sil_form.refusal()
+        if why or not self.sil_form.run_button.isEnabled():
+            return None, why or "The program cannot be run yet: see the form under Spacecraft."
         return name, self.sil_form.to_options()

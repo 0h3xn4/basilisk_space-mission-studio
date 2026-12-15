@@ -376,9 +376,14 @@ class RunMixin:
         if name is None:
             if not self.run_page.sil_combo.count():
                 self.show_view(self.flight_software_widget)  # it says why none can be exported
+            else:  # the form says why, in place; so does the comparison panel, in full (review FSW-UX-09)
+                self.flight_software_widget.show_sil_refusal(self.run_page.sil_combo.currentText(), options)
             show_toast(self, options, kind="error")
             return
         self.on_run_sil(name, options)
+
+    def _on_sil_report_arrived(self, *_args) -> None:
+        self._sil_reported = None
 
     def on_run_sil(self, spacecraft_name: str, options) -> None:
         """Run in SIL mode: the scenario with that spacecraft's flight
@@ -506,8 +511,11 @@ class RunMixin:
         self._last_run_case = case
         _run_logger.info("Run %d started: %s (%s)", self.run_history.next_number, scenario.name,
                          "SIL" if sil is not None else f"Monte Carlo case {case[1]}" if case is not None else "Single")
+        self._sil_reported = None  # SIL: the spacecraft until its report comes (a failure without one: a refusal)
         if sil is not None:
+            self._sil_reported = sil[0]
             self.flight_software_widget.set_sil_running(sil[0])
+            self._run_worker.sil_report.connect(self._on_sil_report_arrived)
             self._run_worker.sil_report.connect(self.flight_software_widget.show_sil_report)
         self._run_worker.progress.connect(self._on_run_progress)
         self._run_worker.phase.connect(self.run_progress.set_phase)
@@ -699,6 +707,9 @@ class RunMixin:
         self._add_history_extra("failed", "SIL" if getattr(self, "_last_run_sil", False)
                                 else f"Monte Carlo case {case[1]}" if case is not None else "Single", message)
         if getattr(self, "_last_run_sil", False):
+            refused = getattr(self, "_sil_reported", None)
+            if refused:  # stopped before a report: the comparison panel says why, not "No SIL run yet" (FSW-UX-09)
+                self.flight_software_widget.show_sil_refusal(refused, message.removeprefix("SIL run failed: "))
             self.flight_software_widget.set_sil_running(None)
             self.show_view(self.flight_software_widget)
         else:
