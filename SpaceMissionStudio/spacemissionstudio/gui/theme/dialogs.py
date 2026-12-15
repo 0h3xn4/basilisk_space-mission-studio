@@ -107,7 +107,7 @@ def keep_on_screen(dialog: QDialog) -> None:
     manual (1200 px) and the change history (1100 px) put OK and Cancel
     off the screen."""
     space = room(dialog)
-    if space is None:
+    if space is None or not dialog.isWindow():  # a dialog embedded in a page (page_tree.embed_dialog): its page sizes it
         return
     width = max(min(dialog.width(), space.width()), dialog.minimumWidth())
     height = max(min(dialog.height(), space.height()), dialog.minimumHeight())
@@ -133,7 +133,7 @@ class _FitFilter(QObject):
             keep_on_screen(dialog)
         elif kind == QEvent.Type.Resize and dialog.property(_WIDTH) != dialog.width():
             fit(dialog)
-        elif kind == QEvent.Type.LayoutRequest and dialog.isVisible():
+        elif kind == QEvent.Type.LayoutRequest and dialog.isVisible() and dialog.isWindow():
             # Its content changed size after it was shown (a form grid lined up its labels, VC-02): once the
             # layout has its new minimum, a dialog wider or taller than the screen shrinks to it.
             QTimer.singleShot(0, lambda: keep_on_screen(dialog) if isValid(dialog) and dialog.isVisible() else None)

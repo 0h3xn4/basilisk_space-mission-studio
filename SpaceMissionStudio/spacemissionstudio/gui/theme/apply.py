@@ -40,7 +40,7 @@ from .style import AppStyle
 from . import state
 from .fonts import load_fonts, ui_font
 from .qss import stylesheet
-from .typography import UI_FONT_FAMILY
+from .typography import UI_FONT_FAMILY, WINDOW_MIN_SIZE
 
 THEMES = ("system", "light", "dark")  # the Settings > Appearance choices
 
@@ -87,6 +87,20 @@ def ui_scale_setting() -> int:
     except (TypeError, ValueError):
         return 100
     return value if value in UI_SCALES else 100
+
+
+def largest_fitting_ui_scale(screen: tuple[int, int]) -> int:
+    """The largest UI scale [%] at which the main window fits a screen whose
+    available area is ``screen`` (width, height) [px] at 100 %: its minimum
+    (``WINDOW_MIN_SIZE``) and a title bar fit (audit 2026-12 VC-01). The
+    smallest scale when none fits."""
+    from .dialogs import TITLE_BAR_ROOM
+
+    width, height = screen  # [px]
+    fitting = [percent for percent in UI_SCALES
+               if width * 100 / percent >= WINDOW_MIN_SIZE[0]
+               and height * 100 / percent - TITLE_BAR_ROOM >= WINDOW_MIN_SIZE[1]]
+    return max(fitting, default=UI_SCALES[0])
 
 
 def set_ui_scale_setting(percent: int) -> None:
