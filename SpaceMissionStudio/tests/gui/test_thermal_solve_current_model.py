@@ -231,14 +231,10 @@ def test_the_window_feeds_the_editors_scenario_and_the_empty_page_buttons(window
     outside the thermal model turns it off with the reason; the empty
     page's "Open the thermal model" opens the spacecraft's thermal model
     in the Scenario Editor, and its Run runs."""
-    from spacemissionstudio.engine.results import ResultSet
+    from test_run_state import _finish_a_run  # what a finished run leaves behind, without Basilisk
 
     page = window.thermal_widget
-    window._start_busy("Running...")
-    window._last_run_scenario = window.scenario_editor.to_scenario()
-    window._last_run_epoch_utc = window._last_run_scenario.epoch_utc
-    window._on_run_finished(ResultSet(scenario_name=window._last_run_scenario.name))
-    window.finish_run_end()
+    _finish_a_run(window)
     assert page.solve_button.isEnabled() and "on Run 1" in page.empty_state.text()
     window.scenario_editor.name_edit.setText("edited")  # outside every thermal model: the run is older
     assert not page.solve_button.isEnabled() and "Re-run first" in page.solve_button.toolTip()
