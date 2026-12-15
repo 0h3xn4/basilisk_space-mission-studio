@@ -1363,7 +1363,7 @@ def build_23_starter_complete_small_satellite() -> Scenario:
     from spacemissionstudio.schema.command import Command
 
     preset = next(t for t in SPACECRAFT_TEMPLATES if t.name == "Microsatellite (150 kg)")
-    spacecraft = preset.build()
+    spacecraft = preset.build(with_model=False)  # its 3D model: _template_models
     spacecraft.name = "smallsat-1"
     spacecraft.orbit = _starter_orbit()
     spacecraft.sigma_bn_init = [0.1, 0.2, -0.15]  # [-] MRP, tipped away from the Sun
@@ -1556,7 +1556,7 @@ def build_26_earth_observation_data_downlink() -> Scenario:
     from spacemissionstudio.engine.spacecraft_templates import SPACECRAFT_TEMPLATES
 
     preset = next(t for t in SPACECRAFT_TEMPLATES if t.name == "Microsatellite (150 kg)")
-    spacecraft = preset.build()
+    spacecraft = preset.build(with_model=False)  # its 3D model: _template_models
     spacecraft.name = "eo-sat"
     spacecraft.orbit = _starter_orbit()
     spacecraft.fsw_mode = "hillPoint"
@@ -1602,7 +1602,7 @@ def build_27_flexible_solar_arrays() -> Scenario:
     from spacemissionstudio.engine.spacecraft_templates import SPACECRAFT_TEMPLATES
 
     preset = next(t for t in SPACECRAFT_TEMPLATES if t.name == "Small satellite (300 kg)")
-    spacecraft = preset.build()
+    spacecraft = preset.build(with_model=False)  # its 3D model: _template_models
     spacecraft.name = "flex-sat"
     spacecraft.orbit = _starter_orbit()
     spacecraft.sigma_bn_init = [0.1, 0.2, -0.15]  # [-] MRP, tipped away from the Sun

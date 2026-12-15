@@ -61,6 +61,7 @@ from dataclasses import dataclass
 from collections.abc import Callable
 
 from .facets import box_facets
+from ..model3d.stock import sun_safe_model
 from ..schema.scenario import (
     ActuatorConfig,
     MagneticMomentumManagementConfig,
@@ -108,7 +109,8 @@ def _box_inertia(mass_kg: float, x_m: float, y_m: float, z_m: float) -> list[flo
 
 
 def _sun_safe_bus(mass_kg: float, size_m: tuple, wheel_params: dict, rod_dipole_a_m2: float,
-                  drag_area_m2: float, srp_area_m2: float, power: PowerConfig) -> SpacecraftConfig:
+                  drag_area_m2: float, srp_area_m2: float, power: PowerConfig,
+                  with_model: bool = True) -> SpacecraftConfig:
     """A three-axis-stabilized bus in Sun-safe pointing: star tracker, IMU,
     a coarse sun sensor and the solar array all on +Z, the axis
     ``sunSafePoint`` turns to the Sun, and three orthogonal wheels. Three
@@ -116,7 +118,7 @@ def _sun_safe_bus(mass_kg: float, size_m: tuple, wheel_params: dict, rod_dipole_
     against Earth's field (``mtbMomentumManagement``), as on most LEO
     spacecraft of this class, so their momentum never builds up."""
     axes = (("x", [1.0, 0.0, 0.0]), ("y", [0.0, 1.0, 0.0]), ("z", [0.0, 0.0, 1.0]))
-    return SpacecraftConfig(
+    spacecraft = SpacecraftConfig(
         name="template",
         orbit=_placeholder_orbit(),
         dry_mass_kg=mass_kg,
@@ -144,14 +146,30 @@ def _sun_safe_bus(mass_kg: float, size_m: tuple, wheel_params: dict, rod_dipole_
         power=power,
         # The bus and its +Z array as flat plates: drag and SRP follow the
         # attitude. The array sits on the +Z face, so it adds no torque
-        # until it is moved off to one side.
+        # until it is moved off to one side. The 3D model below replaces
+        # them with its own.
         facets=box_facets(size_m, power.panel_area_m2, power.panel_normal_b),
         fsw_mode="sunSafePoint",
         fsw_params={"sHatBdyCmd": [0.0, 0.0, 1.0]},
     )
+    if not with_model:
+        return spacecraft
+    return _with_model(spacecraft, sun_safe_model(size_m, mass_kg, power.panel_area_m2,
+                                                  inertia_kg_m2=spacecraft.inertia_kg_m2))
 
 
-def _build_microsat_150() -> SpacecraftConfig:
+def _with_model(spacecraft: SpacecraftConfig, model) -> SpacecraftConfig:
+    """``spacecraft`` with its 3D model (decision MDL-3), applied as the 3D
+    model editor's OK does: the model gives its centre of mass, inertia and
+    facets."""
+    from ..model3d import model as model3d
+
+    spacecraft.model = model
+    model3d.apply(spacecraft, model3d.derive(model))
+    return spacecraft
+
+
+def _build_microsat_150(with_model: bool = True) -> SpacecraftConfig:
     # 0.8 x 0.8 x 1.0 m -> I = 20.5, 20.5, 16.0 kg*m^2. Wheels the size of
     # the catalog's VRW-D-6; "custom" derives the rotor inertia from
     # maxMomentum/Omega_max.
@@ -162,10 +180,11 @@ def _build_microsat_150() -> SpacecraftConfig:
         drag_area_m2=0.8, srp_area_m2=1.5,
         power=PowerConfig(panel_area_m2=1.0, panel_efficiency=0.29, panel_normal_b=[0.0, 0.0, 1.0],
                           bus_idle_power_w=60.0, battery_capacity_wh=300.0, battery_initial_soc=0.9),
+        with_model=with_model,
     )
 
 
-def _build_smallsat_300() -> SpacecraftConfig:
+def _build_smallsat_300(with_model: bool = True) -> SpacecraftConfig:
     # 1.2 x 1.2 x 1.5 m -> I = 92.3, 92.3, 72.0 kg*m^2; 12 N*m*s Honeywell HR12 wheels.
     return _sun_safe_bus(
         300.0, (1.2, 1.2, 1.5),  # [kg], [m]
@@ -174,10 +193,11 @@ def _build_smallsat_300() -> SpacecraftConfig:
         drag_area_m2=1.8, srp_area_m2=4.0,
         power=PowerConfig(panel_area_m2=2.5, panel_efficiency=0.29, panel_normal_b=[0.0, 0.0, 1.0],
                           bus_idle_power_w=150.0, battery_capacity_wh=700.0, battery_initial_soc=0.9),
+        with_model=with_model,
     )
 
 
-def _build_smallsat_500() -> SpacecraftConfig:
+def _build_smallsat_500(with_model: bool = True) -> SpacecraftConfig:
     # 1.2 x 1.2 x 1.6 m -> I = 166.7, 166.7, 120.0 kg*m^2; 25 N*m*s Honeywell HR12 wheels.
     return _sun_safe_bus(
         500.0, (1.2, 1.2, 1.6),  # [kg], [m]
@@ -186,14 +206,15 @@ def _build_smallsat_500() -> SpacecraftConfig:
         drag_area_m2=2.0, srp_area_m2=6.0,
         power=PowerConfig(panel_area_m2=4.0, panel_efficiency=0.29, panel_normal_b=[0.0, 0.0, 1.0],
                           bus_idle_power_w=250.0, battery_capacity_wh=1200.0, battery_initial_soc=0.9),
+        with_model=with_model,
     )
 
 
-def _build_smallsat_espa() -> SpacecraftConfig:
+def _build_smallsat_espa(with_model: bool = True) -> SpacecraftConfig:
     # ESPA-class smallsat, ~100 kg -- inertia is an illustrative
     # order-of-magnitude figure for a roughly 0.5 m bus, not derived from a
     # specific vehicle's mass properties.
-    return SpacecraftConfig(
+    spacecraft = SpacecraftConfig(
         name="template",
         orbit=_placeholder_orbit(),
         dry_mass_kg=100.0,
@@ -216,13 +237,21 @@ def _build_smallsat_espa() -> SpacecraftConfig:
         enable_drag=True,  # SpacecraftConfig's own drag_coeff/drag_area_m2 defaults (2.2, 1.0 m^2) are already
         enable_srp=True,   # a reasonable order-of-magnitude fit for a ~100 kg, ~1 m-class bus -- left as-is.
     )
+    if not with_model:
+        return spacecraft
+    # A 0.85 x 0.85 x 1.04 m bus has the inertia above at 100 kg.
+    return _with_model(spacecraft, sun_safe_model((0.85, 0.85, 1.04), 100.0, 1.0,  # [m], [kg], [m^2]
+                                                  inertia_kg_m2=spacecraft.inertia_kg_m2))
 
 
 @dataclass(frozen=True)
 class SpacecraftTemplate:
     name: str
     description: str
-    build: Callable[[], SpacecraftConfig]
+    # build() gives the preset with its 3D model, applied (decision MDL-3);
+    # build(with_model=False) gives it as the templates were made from it,
+    # with its typed mass properties and flat-plate facets.
+    build: Callable[..., SpacecraftConfig]
 
 
 SPACECRAFT_TEMPLATES: list[SpacecraftTemplate] = [

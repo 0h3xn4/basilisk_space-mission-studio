@@ -396,7 +396,9 @@ class StockModel:
         fraction = 0.5
         if inertia_kg_m2 is not None:
             target = np.diag(np.asarray(inertia_kg_m2, dtype=float).reshape(3, 3))  # [kg*m^2]
-            candidates = np.linspace(0.05, 0.95, 91)
+            # The block must stay heavy enough to balance the other parts within its limit.
+            least_core = float(np.max(np.abs(moment) / limit))  # [kg]
+            candidates = [f for f in np.linspace(0.05, 0.95, 91) if (1.0 - f) * remainder >= least_core] or [0.05]
             errors = [float(np.max(np.abs(np.diag(assembled(f)[0].inertia_kg_m2) - target) / target))
                       for f in candidates]
             fraction = float(candidates[int(np.argmin(errors))])
@@ -433,3 +435,39 @@ def default_model(dry_mass_kg: float = DEFAULT_DRY_MASS_KG) -> SpacecraftModelCo
     m.boom("+x", 0.5, offset=(0.0, -0.25))
     m.whip("+z", 0.3, offset=(0.3, 0.3))
     return m.build()
+
+
+def default_spacecraft_values(orbit_only: bool = False) -> dict:
+    """What a new spacecraft starts with (the spacecraft editor's fresh
+    default): ``model``, :func:`default_model`, and the fields applying it
+    writes (``dry_mass_kg``, ``center_of_mass_b_m``, ``inertia_kg_m2`` and,
+    unless ``orbit_only``, ``facets``)."""
+    from types import SimpleNamespace
+
+    from . import model as model3d
+
+    built = default_model()
+    values = model3d.applied_values(SimpleNamespace(model=built, solar_arrays=[]), model3d.derive(built),
+                                    orbit_only=orbit_only)
+    values["model"] = built
+    return values
+
+
+def sun_safe_model(size_m, dry_mass_kg: float, array_area_m2: float, *, inertia_kg_m2=None,
+                   drag_coeff: float = DRAG_COEFF) -> SpacecraftModelConfig:
+    """A three-axis bus in Sun-safe pointing (the spacecraft presets of
+    ``engine.spacecraft_templates``): its ``array_area_m2`` of cells facing
+    +z as two wings hinged at the top (+z) edges along y, a coarse sun
+    sensor and a star tracker, an S-band patch and a whip on -z. The
+    inertia comes close to ``inertia_kg_m2`` when given."""
+    m = StockModel(size_m, dry_mass_kg, drag_coeff=drag_coeff)
+    x, y, z = m.size_m
+    length = 0.5 * array_area_m2 / x  # [m] each wing along y, as wide as the bus
+    m.wings(length, x, panels=1 if length < 1.0 else 2, root_gap_m=0.02, offset_m=0.5 * z,
+            mass_kg=round(1.5 * 0.5 * array_area_m2, 3))  # [kg] about 1.5 kg/m^2 each
+    m.sun_sensor("css-1", (0.0, 0.0, 1.0), at=m.on_face("+z", (0.35 * x, 0.35 * y)))
+    m.star_tracker("+x", offset=(0.25 * y, -0.3 * z), boresight=(0.6, 0.0, -0.8))
+    m.radiator("-x", 0.6)
+    m.patch("-z", 0.15, offset=(0.25 * x, 0.25 * y))
+    m.whip("-z", 0.3, offset=(-0.3 * x, 0.3 * y))
+    return m.build(inertia_kg_m2)
