@@ -25510,3 +25510,31 @@ SRS, ICD (a change record row), CSD, SUM, `releasing.md` and
 
 The space weather is not refreshed: no package carries it since #440,
 and the app fetches it on its first start.
+
+## Release 2.27.0 published (2026-12-16)
+
+2.27.0 is published:
+<https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.27.0>.
+
+- The release pull request #466 was merged at 05:41:29 UTC as
+  `7fb5fe2`, with a merge commit. On its head `f007239`, the pull
+  request's runs of "SpaceMissionStudio" (run 49722971223) and "Canary
+  Build" (run 49722971169) passed.
+- CI on `7fb5fe2` (run 49728498120) passed at its third attempt, at
+  07:31 UTC. Each failed attempt stopped on one Windows test race
+  (SRelD issue 78 names both); their fix follows the release.
+- The tag workflow (run 49746984030) passed the release check and
+  tagged `spacemissionstudio-v2.27.0` on `7fb5fe2` at 07:48:45 UTC. The
+  tag is annotated and not signed (tag object `0ab852f`).
+- The release workflow (run 49747163107) passed at the first attempt.
+  It attached the 11 files and published the release at 08:33:50 UTC.
+  It was never public without its files.
+
+The release was checked after the publication: all 11 files were
+downloaded into an empty folder, each size and SHA-256 equals GitHub's,
+and `sha256sum -c` passed for `SHA256SUMS-linux` (4 files),
+`SHA256SUMS-windows` (2) and `SHA256SUMS-sources` (2).
+
+The records: SRelD issue 78 ("How 2.27.0 was tagged and published", the
+change record), `compliance/human_actions.md` H05, the SDP,
+`releasing.md` and the front-page `README.md` (2.27.0).

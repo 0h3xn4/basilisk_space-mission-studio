@@ -1219,6 +1219,18 @@ is the first release whose records `packaging/records.py release` put
 together from `changes/` (decision REC-1). The space weather is not
 refreshed: no package carries it since #440.
 
+2.27.0 was published on 2026-12-16. Its release pull request #466 was
+merged at 05:41:29 UTC as `7fb5fe2`. CI on `7fb5fe2`
+([run 49728498120](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/49728498120)) passed at the third
+attempt, at 07:31; each failed attempt stopped on one Windows test race.
+The tag workflow
+([run 49746984030](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/49746984030)) passed the release
+check and tagged `7fb5fe2` at 07:48:45. The release workflow
+([run 49747163107](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/49747163107)) passed at the first
+attempt, attached the 11 files and published the release at 08:33:50.
+The record of the publication sets the front-page `README.md` to
+2.27.0.
+
 <!-- check-writing: on -->
 
 ---
