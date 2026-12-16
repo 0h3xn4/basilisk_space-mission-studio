@@ -415,9 +415,15 @@ def capture(out: Path, theme: str) -> int:
 
     dialog_shot(BoxFacetDialog(window), "dialog_box_facets", size=(640, 420))
     dialog_shot(_ImportOptionsDialog(Path("bus.obj"), True, window), "dialog_obj_import_options", size=(560, 320))
-    dialog_shot(OrbitSwitchDialog(window, "Classical elements", "Cartesian state", "a 6928.000 km, e 0.000000",
-                                  "r (6928.0, 0.0, 0.0) km, v (0.0, -1.0, 7.5) km/s", "r (7000.0, 0.0, 0.0) km",
-                                  ""), "dialog_orbit_type_switch", size=(640, 300))
+    from spacemissionstudio.schema.scenario import OrbitIC
+
+    # The dialog takes orbits since its value sheets (it took the values as text before).
+    elements = OrbitIC(type="classical_elements", semi_major_axis_km=6928.0, eccentricity=0.0, inclination_deg=97.59,
+                       raan_deg=0.0, arg_periapsis_deg=0.0, true_anomaly_deg=0.0)
+    converted = OrbitIC(type="cartesian", position_km=[6928.0, 0.0, 0.0], velocity_km_s=[0.0, -1.0, 7.5])
+    own = OrbitIC(type="cartesian", position_km=[7000.0, 0.0, 0.0], velocity_km_s=[0.0, 0.0, 7.5])
+    dialog_shot(OrbitSwitchDialog(window, "Classical elements", "Cartesian state", elements, converted, own, ""),
+                "dialog_orbit_type_switch", size=(640, 300))
     modal_shot(window.on_about, "dialog_about")
     window.scenario_editor.name_edit.setText("unsaved edit")
     spin(0.5)  # [s]

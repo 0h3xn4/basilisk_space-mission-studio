@@ -98,7 +98,7 @@ from .feedback import clear_invalid, mark_invalid, show_dialog_error, show_toast
 from .field_paths import tag
 from .inline_form import InlineForm
 from .param_form import ParamForm
-from .theme import on_change, set_role
+from .theme import SPACE, on_change, set_role
 from .theme.richtext import css, status_css
 from .widgets import ComboBox
 
@@ -496,7 +496,7 @@ class _ItemEditorDialog(QDialog):
         self.setWindowTitle(f"Edit {label}" if item is not None else f"New {label}")
 
         layout = QVBoxLayout(self)
-        layout.setSpacing(10)
+        layout.setSpacing(SPACE["sm"])
         top = QFormLayout()
         self.kind_combo = ComboBox()
         self.kind_combo.setToolTip("Which kind of hardware this is: it sets the parameters below.")
@@ -519,7 +519,7 @@ class _ItemEditorDialog(QDialog):
         layout.addWidget(self.hint_label)
 
         body = QHBoxLayout()
-        body.setSpacing(14)
+        body.setSpacing(SPACE["md"])
 
         # Left: the catalog picker and the selected device's card.
         self._catalog_container = QWidget()
@@ -544,7 +544,7 @@ class _ItemEditorDialog(QDialog):
         self.catalog_info_label.setOpenExternalLinks(True)
         on_change(self._restyle)
         self.catalog_info_label.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
-        self.catalog_info_label.setContentsMargins(10, 8, 10, 8)
+        self.catalog_info_label.setContentsMargins(SPACE["md"], SPACE["sm"], SPACE["md"], SPACE["sm"])
         card = QFrame()
         card.setObjectName("deviceCard")
         set_role(card, role="card")
@@ -586,7 +586,7 @@ class _ItemEditorDialog(QDialog):
         tag(self.name_edit, "name")
         form_holder = QWidget()
         holder_layout = QVBoxLayout(form_holder)
-        holder_layout.setContentsMargins(4, 4, 4, 4)
+        holder_layout.setContentsMargins(SPACE["xs"], SPACE["xs"], SPACE["xs"], SPACE["xs"])
         holder_layout.addWidget(self.param_form)
         holder_layout.addStretch(1)
         form_scroll = QScrollArea()

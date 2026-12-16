@@ -157,3 +157,43 @@ def test_every_graphics_scene_restyles_on_a_theme_change():
             assert "theme.on_change(" in source, path.name
             assert "theme.TOKENS[" in source, path.name
     assert "pipeline_view.py" in found
+
+
+_SPACING_CALLS = {"addSpacing", "setSpacing", "setHorizontalSpacing", "setVerticalSpacing", "setContentsMargins"}
+
+
+def _bare_number(node) -> bool:
+    """A literal pixel count other than 0 (``8``, ``-4``), not one worked
+    out from a token (``SPACE["xs"] // 2``)."""
+    import ast
+
+    if isinstance(node, ast.UnaryOp):
+        node = node.operand
+    return (isinstance(node, ast.Constant) and isinstance(node.value, (int, float))
+            and not isinstance(node.value, bool) and node.value != 0)
+
+
+def test_layout_gaps_come_from_the_spacing_tokens():
+    """Every gap and margin a GUI layout sets outside gui/theme/ comes from
+    the spacing tokens (theme.SPACE, theme.FORM_SPACING and the tokens built
+    on them), never a bare number: the 4 px grid of CLAUDE.md's design rule
+    3 holds, and one change in typography.py moves every page at once
+    (UX/UI review 2026-12). 0 is allowed: no gap is not a size."""
+    import ast
+
+    found = []
+    for path in sorted(_GUI.rglob("*.py")):
+        if path.relative_to(_GUI).parts[0] == "theme":
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                    and node.func.attr in _SPACING_CALLS and any(_bare_number(arg) for arg in node.args)):
+                found.append(f"{path.relative_to(_GUI).as_posix()}:{node.lineno}: {ast.unparse(node)}")
+    assert found == []
+
+
+def test_every_spacing_token_is_on_the_grid():
+    """The spacing scale and the form gaps are multiples of 4 px."""
+    from spacemissionstudio.gui.theme import FORM_SPACING, SPACE
+
+    assert all(value % 4 == 0 for value in (*SPACE.values(), *FORM_SPACING.values()))

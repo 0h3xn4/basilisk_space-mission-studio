@@ -72,7 +72,7 @@ from .monte_carlo_insight import (NO_VALUE, InsightComputer, InsightPlot, Report
 from .results_widget import ResultsWidget
 from .scenario_explainer_widget import _stat_tile
 from .feedback import report
-from .theme import icon, set_role
+from .theme import SPACE, icon, set_role
 from .value_sheet import NoteList
 from .widgets import ComboBox, TabWidget, connect_while_alive
 
@@ -203,7 +203,7 @@ class MonteCarloResultsWidget(QWidget):
         self.views.addTab(self._plots_placeholder, "Plots")
         runs_page = QWidget()
         runs_layout = QVBoxLayout(runs_page)
-        runs_layout.setContentsMargins(0, 4, 0, 0)
+        runs_layout.setContentsMargins(0, SPACE["xs"], 0, 0)
         runs_hint = QLabel("What each run drew, and where it ended against the batch mean. Click a column to sort; "
                            "pick a run and Run This Case to open it as a plain run.")
         runs_hint.setWordWrap(True)
@@ -252,7 +252,7 @@ class MonteCarloResultsWidget(QWidget):
         connect_while_alive(self.views.currentChanged, self._on_view_changed)
         requirements_page = QWidget()
         requirements_layout = QVBoxLayout(requirements_page)
-        requirements_layout.setContentsMargins(0, 4, 0, 0)
+        requirements_layout.setContentsMargins(0, SPACE["xs"], 0, 0)
         self.requirements_hint = QLabel(_REQUIREMENTS_HINT)
         self.requirements_hint.setWordWrap(True)
         set_role(self.requirements_hint, tone="secondary")
@@ -263,7 +263,7 @@ class MonteCarloResultsWidget(QWidget):
         self.views.addTab(requirements_page, "Requirements")
         limits_page = QWidget()
         limits_layout = QVBoxLayout(limits_page)
-        limits_layout.setContentsMargins(0, 4, 0, 0)
+        limits_layout.setContentsMargins(0, SPACE["xs"], 0, 0)
         self.node_limits_hint = QLabel(_NODE_LIMITS_HINT)
         self.node_limits_hint.setWordWrap(True)
         set_role(self.node_limits_hint, tone="secondary")
@@ -281,7 +281,7 @@ class MonteCarloResultsWidget(QWidget):
         """A tab of a hint, a table and, under it, its plot."""
         page = QWidget()
         page_layout = QVBoxLayout(page)
-        page_layout.setContentsMargins(0, 4, 0, 0)
+        page_layout.setContentsMargins(0, SPACE["xs"], 0, 0)
         hint.setWordWrap(True)
         set_role(hint, tone="secondary")
         page_layout.addWidget(hint)

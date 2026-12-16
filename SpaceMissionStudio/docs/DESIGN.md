@@ -755,6 +755,7 @@ The app shell (`gui/shell.py`, `gui/app_shell.py`; M2a) has a menu bar
 | Measure | Value | Where |
 |---|---|---|
 | Grid | 4 px: 4, 8, 12, 16, 24, 32 | `theme.SPACE` |
+| Form gaps | 12 px between a label and its field, 8 px between rows, in every form | `theme.FORM_SPACING` |
 | Control height | 32 px (28 px compact: header and top-bar buttons) | `theme.CONTROL_HEIGHT` |
 | Table rows | 26 px | `theme.ROW_HEIGHT` |
 | Corner radius | 6 px controls, 8 px panels, popovers and dialogs | `theme.RADIUS` |
@@ -1288,4 +1289,6 @@ Where the app does not meet `docs/ui/UI_OVERHAUL.md` after the overhaul
   They have the DataTable look (`set_table_look`, UI
   audit B9), but not its copy, column menu or fitting.
 - **Spacing:** the 4 px grid is in the style sheet and the theme's
-  `SPACE`; some layouts built in code still set their own margins.
+  `SPACE` and `FORM_SPACING`; since the UX/UI review of 2026-12 every
+  layout built in code takes its gaps from them too
+  (`tests/gui/test_design_rules.py`, decision UXP-1).

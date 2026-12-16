@@ -69,7 +69,7 @@ from .badges import ACCENT as _ACCENT_BADGE, DANGER as _DANGER_BADGE, MUTED as _
 from .badges import SUCCESS as _SUCCESS_BADGE, set_badge
 from . import trace_affordance
 from .calculation_panel import Explanation
-from .theme import set_role
+from .theme import FORM_SPACING, SPACE, set_role
 from .widgets import EmptyState
 
 
@@ -137,8 +137,8 @@ def _card_form(box: QGroupBox) -> QFormLayout:
     form = QFormLayout(box)
     form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.FieldsStayAtSizeHint)
     form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-    form.setHorizontalSpacing(14)
-    form.setVerticalSpacing(6)
+    form.setHorizontalSpacing(FORM_SPACING["label"])
+    form.setVerticalSpacing(FORM_SPACING["row"])
     return form
 
 
@@ -184,8 +184,8 @@ class MissionDashboardWidget(QWidget):
         # (real user feedback on clutter: the cards used to stretch to the
         # full tab height, ~85% empty).
         self._panels_grid = QGridLayout()
-        self._panels_grid.setHorizontalSpacing(12)
-        self._panels_grid.setVerticalSpacing(12)
+        self._panels_grid.setHorizontalSpacing(SPACE["md"])
+        self._panels_grid.setVerticalSpacing(SPACE["md"])
         self._cards = QWidget()  # the cards and the spare height below them; hidden with the empty state
         cards = QVBoxLayout(self._cards)
         cards.setContentsMargins(0, 0, 0, 0)
@@ -329,7 +329,7 @@ class MissionDashboardWidget(QWidget):
             stack = QWidget()
             stack_layout = QVBoxLayout(stack)
             stack_layout.setContentsMargins(0, 0, 0, 0)
-            stack_layout.setSpacing(12)
+            stack_layout.setSpacing(SPACE["md"])
             for card in cards:
                 stack_layout.addWidget(card)
             stack_layout.addStretch(1)

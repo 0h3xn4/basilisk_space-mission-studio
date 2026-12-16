@@ -105,6 +105,10 @@ PAGE_INSET = SPACE["lg"]  # [px]
 # on a narrow page) and a choice is as wide as a long entry, never across
 # the page. Text fields (a name, a path) keep the form's width.
 FIELD_WIDTH = {"number": 224, "vector": 128, "vector_min": 72, "choice": 320}  # [px]
+# A form's gaps (UX/UI review 2026-12): between a label and its field, and
+# between two rows. The same in every form of the app, so a field sits at
+# the same place on every page.
+FORM_SPACING = {"label": SPACE["md"], "row": SPACE["sm"]}  # [px]
 # The widest a form's label column grows (UI audit UI-26): a longer label
 # wraps onto a second line, so one long name does not push every field of
 # the page to the right.

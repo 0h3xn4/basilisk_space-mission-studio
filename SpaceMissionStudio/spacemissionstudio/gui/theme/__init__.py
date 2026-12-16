@@ -52,7 +52,7 @@ from .icons import action_icon, icon, step_icon
 from .qss import stylesheet
 from .state import DARK, DIM, LIGHT, PALETTE, ROLES, SERIES_COLORS, TOKENS, current as current_theme
 from .state import select as select_palette
-from .typography import (AREA_HEADER_HEIGHT, CONTENT_MAX_WIDTH_PX, CONTROL_HEIGHT, DIALOG_WIDTH, DOCK_TITLE_HEIGHT,
+from .typography import (AREA_HEADER_HEIGHT, CONTENT_MAX_WIDTH_PX, CONTROL_HEIGHT, DIALOG_WIDTH, DOCK_TITLE_HEIGHT, FORM_SPACING,
                          FIELD_WIDTH, HELP_NAV_WIDTH_PX, ICON_SIZE, INSPECTOR_MIN_WINDOW_PX, INSPECTOR_SHARE, INSPECTOR_WIDTH,
                          LABEL_COLUMN_MAX_PX,
                          MONO_FONT_FAMILY, PAGE_INSET, PAGE_SCROLL_MIN, PAGE_TREE_WIDTH, RADIUS, READING_WIDTH_PX, ROW_HEIGHT, SIZE, SPACE, TOAST,
@@ -95,7 +95,7 @@ __all__ = [
     "FIELD_WIDTH", "FONTS_DIR", "HELP_NAV_WIDTH_PX",
     "ICON_SIZE", "INSPECTOR_MIN_WINDOW_PX", "INSPECTOR_SHARE", "INSPECTOR_WIDTH", "LABEL_COLUMN_MAX_PX", "LIGHT",
     "MONO_FONT_FAMILY", "PAGE_INSET", "PAGE_SCROLL_MIN", "PAGE_TREE_WIDTH", "PALETTE", "RADIUS", "READING_WIDTH_PX", "ROLES", "ROW_HEIGHT", "SERIES_COLORS",
-    "SIZE", "SPACE", "THEMES", "TOAST", "TOKENS", "TOP_BAR_COMPACT_BELOW", "WINDOW_MIN_SIZE",
+    "FORM_SPACING", "SIZE", "SPACE", "THEMES", "TOAST", "TOKENS", "TOP_BAR_COMPACT_BELOW", "WINDOW_MIN_SIZE",
     "UI_FONT_FAMILY", "UI_SCALES", "WEB_FONT_STACK", "WEB_MONO_STACK", "WEIGHT", "action_icon", "apply_theme",
     "colour", "current_theme", "follow_system", "icon", "last_apply_ms", "load_fonts", "mono_font",
     "numeric_font", "on_change", "palettes", "plotly_template", "reduce_motion", "resolve_theme",

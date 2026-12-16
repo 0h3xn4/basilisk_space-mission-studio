@@ -83,7 +83,7 @@ from PySide6.QtWidgets import (
 
 from .. import constants
 from ..schema.scenario import Scenario, SimSettings
-from .theme import set_role
+from .theme import FORM_SPACING, SPACE, set_role
 from .widgets import (PreciseDoubleSpinBox, RowHeightDelegate, layout_item_widgets, read_layout_item,
                       style_number)
 from .wizard_settings import build_all_settings_pages, setting_paths, get_setting
@@ -2573,8 +2573,8 @@ class _WizardFieldPage(QFrame):
         self._labels: list[QLabel] = []  # each field row's label (the dialog gives them one width)
 
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(12, 10, 12, 10)
-        outer.setSpacing(4)
+        outer.setContentsMargins(SPACE["md"], SPACE["sm"], SPACE["md"], SPACE["sm"])
+        outer.setSpacing(SPACE["xs"])
         heading = QLabel(heading_text or page_spec.title)
         set_role(heading, role="section-title")
         outer.addWidget(heading)
@@ -2586,11 +2586,11 @@ class _WizardFieldPage(QFrame):
         self._form = QFormLayout()
         self._form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
         self._form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        self._form.setHorizontalSpacing(16)
+        self._form.setHorizontalSpacing(FORM_SPACING["label"])
         # A row too wide for the dialog puts its field under the label instead of
         # forcing sideways scrolling (large fonts, high DPI, the Windows CI).
         self._form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
-        self._form.setVerticalSpacing(6)
+        self._form.setVerticalSpacing(FORM_SPACING["row"])
         outer.addLayout(self._form)
 
         group = None
@@ -2659,7 +2659,7 @@ class _WizardFieldPage(QFrame):
                     help_label.setMinimumHeight(box.sizeHint().height())
                     help_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
                     set_role(help_label, tone="secondary")
-                    row_box_layout.addSpacing(12)
+                    row_box_layout.addSpacing(SPACE["md"])
                     row_box_layout.addWidget(help_label, 1)
                     holder.hint = help_label
                 self._form.addRow(label, holder)
@@ -2768,8 +2768,8 @@ class TemplateCustomizeWizard(QDialog):
 
         sections_widget = QWidget()
         self._sections_layout = QVBoxLayout(sections_widget)
-        self._sections_layout.setContentsMargins(0, 0, 8, 0)
-        self._sections_layout.setSpacing(10)
+        self._sections_layout.setContentsMargins(0, 0, SPACE["sm"], 0)
+        self._sections_layout.setSpacing(SPACE["md"])
 
         def add_heading(text: str) -> None:
             self._groups.append((self._sections.count(), []))
