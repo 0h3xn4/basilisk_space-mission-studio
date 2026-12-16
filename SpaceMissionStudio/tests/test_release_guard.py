@@ -25,7 +25,9 @@ releases, writes one issue for the owner and never tags or publishes."""
 
 import importlib.util
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -171,7 +173,9 @@ def test_the_workflow_runs_daily_and_after_pushes_tags_and_releases():
 @pytest.mark.skipif(not _WORKFLOW.exists(), reason="the repository's workflows are not here")
 def test_the_workflow_only_reads_the_repository_and_writes_issues():
     """Its token can write issues and nothing else: it cannot tag, push or
-    publish, and no step tries to. The issue goes to the repository's owner."""
+    publish, and no step tries to. The issue goes to the repository's owner,
+    only where Issues are on, and a failed write does not decide the run
+    (GUARD-6, GUARD-7)."""
     workflow = _workflow()
     assert workflow["permissions"] == {"contents": "read"}
     job = workflow["jobs"]["guard"]
@@ -180,5 +184,180 @@ def test_the_workflow_only_reads_the_repository_and_writes_issues():
     text = _WORKFLOW.read_text(encoding="utf-8")
     assert not re.search(r"git (tag|push)|gh release|dispatches|/releases(?![?.])", text)
     issue_step = next(s for s in job["steps"] if s.get("name") == "The issue")
-    assert issue_step["if"] == "github.event_name != 'pull_request'"
+    assert issue_step["if"] == "github.event_name != 'pull_request' && steps.issues.outputs.on == 'true'"
+    assert issue_step["continue-on-error"] is True
     assert "assignees: [$o]" in issue_step["run"] and "state=closed" in issue_step["run"]
+
+
+# The steps after "Unfinished releases" are run as GitHub runs them (bash
+# -eo pipefail, one step after another, ``if`` and ``continue-on-error``
+# honoured) against a stand-in ``gh`` that answers like GitHub: with Issues
+# off, every call under /issues and /labels is HTTP 410. On 2026-12-16 the
+# real guard failed this way on develop (runs 49728498107, 49747178121).
+
+_FAKE_GH = """import os, sys
+args = sys.argv[1:]
+assert args[0] == "api", args
+rest = args[1:]
+method = rest[rest.index("-X") + 1] if "-X" in rest else ("POST" if ("-f" in rest or "--input" in rest) else "GET")
+path = next(a for i, a in enumerate(rest) if not a.startswith("-") and (i == 0 or rest[i - 1] not in ("-X", "-f", "--jq", "--input")))
+if "--input" in rest:
+    sys.stdin.read()
+with open(os.environ["FAKE_LOG"], "a", encoding="utf-8") as log:
+    log.write(f"{method} {path}\\n")
+issues = os.environ["FAKE_ISSUES"]
+repo = "repos/" + os.environ["GITHUB_REPOSITORY"]
+if path == repo:
+    if issues == "error":
+        sys.exit("gh: Bad credentials (HTTP 401)")
+    print(issues.split("-")[0])  # "true-then-410": on when asked, refused when written
+elif "/issues" in path or "/labels" in path:
+    if issues != "true":
+        sys.exit("gh: Issues has been disabled in this repository. (HTTP 410)")
+    if path.endswith("/labels/release-unfinished"):
+        sys.exit("gh: Not Found (HTTP 404)")
+    if method == "POST" and path == repo + "/issues":
+        print(7)
+    elif "/comments?" in path:
+        print(0)
+    elif "/issues?" in path:
+        print(os.environ.get("FAKE_OPEN_ISSUE", ""))
+else:
+    sys.exit(f"gh: unexpected call {method} {path}")
+"""
+
+
+def _expression(text: str, event: str, steps: dict) -> str:
+    """``${{ ... }}`` and ``if:`` expressions of the kinds this workflow uses."""
+    def value(name: str) -> str:
+        if name == "github.event_name":
+            return event
+        if name in ("github.token", "github.repository_owner"):
+            return {"github.token": "t", "github.repository_owner": "owner"}[name]
+        parts = name.split(".")  # steps.<id>.outputs.<key> or steps.<id>.outcome
+        step = steps.get(parts[1], {"outcome": "", "outputs": {}})
+        return step["outputs"].get(parts[3], "") if parts[2] == "outputs" else step["outcome"]
+    return re.sub(r"\$\{\{\s*([\w.]+)\s*\}\}", lambda m: value(m.group(1)), text), value
+
+
+def _condition(text: str | None, event: str, steps: dict) -> bool:
+    if text is None:
+        return True
+    _, value = _expression("", event, steps)
+    code = re.sub(r"(steps|github)\.[\w.]+", lambda m: repr(value(m.group(0))), text)
+    return eval(code.replace("&&", " and ").replace("||", " or "))  # noqa: S307 - our own workflow file
+
+
+def _run_steps(tmp_path: Path, *, today: str, issues: str, changelog: str = _CHANGELOG,
+               event: str = "schedule", open_issue: str = "") -> dict:
+    """Runs the steps after the guard's check of ``changelog`` on ``today``
+    (2.25.0's case by default); returns the job's result."""
+    unfinished, problems = release_guard.check(changelog, _TAGS, _RELEASES, "", today)
+    status = 2 if problems else 1 if any(i.overdue for i in unfinished) else 0
+    text = release_guard.report(unfinished, problems, today)
+    temp = tmp_path / "temp"
+    temp.mkdir()
+    (temp / "report.md").write_text(text, encoding="utf-8")
+    (temp / "guard.json").write_text(json.dumps(release_guard.result(unfinished, problems, text)), encoding="utf-8")
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    gh = bindir / "gh"
+    gh.write_text(f"#!{sys.executable}\n" + _FAKE_GH, encoding="utf-8")
+    gh.chmod(0o755)
+    summary, log = tmp_path / "summary.md", tmp_path / "gh.log"
+    summary.write_text("", encoding="utf-8")
+    log.write_text("", encoding="utf-8")
+    job = _workflow()["jobs"]["guard"]
+    names = [s.get("name") for s in job["steps"]]
+    steps = {"guard": {"outcome": "success", "outputs": {"status": str(status)}}}
+    failed, output, ran = False, "", []
+    for step in job["steps"][names.index("Unfinished releases") + 1:]:
+        if failed or not _condition(step.get("if"), event, steps):
+            if "id" in step:
+                steps[step["id"]] = {"outcome": "skipped", "outputs": {}}
+            continue
+        out_file = tmp_path / f"out-{len(ran)}"
+        out_file.write_text("", encoding="utf-8")
+        env = {"PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}", "HOME": str(tmp_path), "RUNNER_TEMP": str(temp),
+               "GITHUB_OUTPUT": str(out_file), "GITHUB_STEP_SUMMARY": str(summary),
+               "GITHUB_REPOSITORY": "owner/repo", "FAKE_ISSUES": issues, "FAKE_LOG": str(log),
+               "FAKE_OPEN_ISSUE": open_issue}
+        for key, val in {**job["env"], **step.get("env", {})}.items():
+            env[key] = _expression(str(val), event, steps)[0]
+        proc = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step["run"]],
+                              env=env, capture_output=True, text=True, timeout=60)
+        output += proc.stdout + proc.stderr
+        outcome = "success" if proc.returncode == 0 else "failure"
+        outputs = dict(line.split("=", 1) for line in out_file.read_text(encoding="utf-8").splitlines() if "=" in line)
+        if "id" in step:
+            steps[step["id"]] = {"outcome": outcome, "outputs": outputs}
+        ran.append((step["name"], outcome))
+        if outcome == "failure" and not step.get("continue-on-error"):
+            failed = True
+    return {"green": not failed, "ran": ran, "output": output, "summary": summary.read_text(encoding="utf-8"),
+            "calls": log.read_text(encoding="utf-8").splitlines()}
+
+
+_needs_bash = pytest.mark.skipif(
+    not _WORKFLOW.exists() or sys.platform == "win32" or not shutil.which("bash") or not shutil.which("jq"),
+    reason="runs the workflow's bash steps (Linux or macOS, with jq)")
+
+
+@_needs_bash
+def test_with_issues_off_a_clean_develop_is_green_and_writes_nothing(tmp_path):
+    """Nothing unfinished, Issues off: the run passes, quietly, without a
+    call that GitHub would refuse."""
+    clean = _CHANGELOG.replace("## 2.25.0 (2026-12-11)", "## Notes")
+    job = _run_steps(tmp_path, today="2026-12-20", issues="false", changelog=clean)
+    assert job["green"], job
+    assert job["calls"] == ["GET repos/owner/repo"]
+    assert "::" not in job["output"] and "No issue" not in job["summary"]
+
+
+@_needs_bash
+def test_with_issues_off_a_release_on_its_day_is_a_warning_and_the_summary_says_why(tmp_path):
+    """2.25.0 on its day, Issues off (develop on 2026-12-16 failed here on
+    HTTP 410): green, a warning annotation, and a summary that says there
+    is no issue and why."""
+    job = _run_steps(tmp_path, today="2026-12-11", issues="false")
+    assert job["green"], job
+    assert job["calls"] == ["GET repos/owner/repo"]
+    assert "::warning::Release 2.25.0 is not tagged (not overdue yet" in job["output"]
+    assert "**No issue:** Issues are turned off in this repository" in job["summary"]
+
+
+@_needs_bash
+def test_with_issues_off_an_overdue_release_fails_the_run_with_its_name(tmp_path):
+    """The day after: the run fails on the overdue release itself, with an
+    error annotation naming it, and not on HTTP 410."""
+    job = _run_steps(tmp_path, today="2026-12-12", issues="false")
+    assert not job["green"]
+    assert job["ran"][-1] == ("Result", "failure")
+    assert "::error::Release 2.25.0 is not tagged: overdue." in job["output"]
+    assert "HTTP 410" not in job["output"]
+    assert "**No issue:**" in job["summary"]
+
+
+@_needs_bash
+def test_with_issues_on_the_issue_is_opened_and_a_failed_write_does_not_decide_the_run(tmp_path):
+    """Issues on: the issue is opened for the owner as before. If Issues
+    are refused anyway (turned off between two calls), the run warns and
+    its result is still the guard's: green on the release's day."""
+    job = _run_steps(tmp_path, today="2026-12-11", issues="true")
+    assert job["green"], job
+    assert "POST repos/owner/repo/issues" in job["calls"] and "Opened #7: Release 2.25.0 is not tagged" in job["output"]
+    (tmp_path / "again").mkdir()
+    job = _run_steps(tmp_path / "again", today="2026-12-11", issues="true-then-410")
+    assert job["green"], job
+    assert ("The issue", "failure") in job["ran"]
+    assert "::warning::The release guard could not write its issue" in job["output"]
+
+
+@_needs_bash
+def test_when_github_cannot_say_whether_issues_are_on_the_run_still_reports(tmp_path):
+    """A failed read of the repository is not a failed guard: no issue, the
+    summary says why, and the result is the guard's."""
+    job = _run_steps(tmp_path, today="2026-12-12", issues="error")
+    assert job["ran"][0] == ("Issues on or off", "success")
+    assert "could not read whether Issues are on" in job["summary"]
+    assert not job["green"] and "::error::Release 2.25.0 is not tagged: overdue." in job["output"]

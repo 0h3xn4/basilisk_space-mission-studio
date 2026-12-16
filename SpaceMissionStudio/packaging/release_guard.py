@@ -152,7 +152,7 @@ def title(unfinished: list[Unfinished]) -> str:
 
 
 def report(unfinished: list[Unfinished], problems: list[str], today: str) -> str:
-    """The result as Markdown: the issue's body and the workflow's summary."""
+    """The result as Markdown: the workflow's summary and, where Issues are on, the issue's body."""
     lines = [MARKER, f"# Unfinished releases on {today}", ""]
     if unfinished:
         lines += ["A release is finished when its tag exists and its GitHub release is published. "
@@ -176,6 +176,17 @@ def report(unfinished: list[Unfinished], problems: list[str], today: str) -> str
     return "\n".join(lines) + "\n"
 
 
+def result(unfinished: list[Unfinished], problems: list[str], text: str) -> dict:
+    """What ``--json`` writes; the workflow's steps read it with ``jq``."""
+    return {
+        "title": title(unfinished) if unfinished else "",
+        "body": text,
+        "unfinished": [asdict(i) | {"overdue": i.overdue, "state": i.state} for i in unfinished],
+        "overdue": sum(i.overdue for i in unfinished),
+        "problems": problems,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--tags", default="", help="the existing tags: git ls-remote --tags output, or names")
@@ -195,13 +206,7 @@ def main(argv: list[str] | None = None) -> int:
     text = report(unfinished, problems, today)
     sys.stdout.write(text)
     if args.json:
-        args.json.write_text(json.dumps({
-            "title": title(unfinished) if unfinished else "",
-            "body": text,
-            "unfinished": [asdict(i) | {"overdue": i.overdue, "state": i.state} for i in unfinished],
-            "overdue": sum(i.overdue for i in unfinished),
-            "problems": problems,
-        }, indent=2) + "\n", encoding="utf-8")
+        args.json.write_text(json.dumps(result(unfinished, problems, text), indent=2) + "\n", encoding="utf-8")
     if problems:
         return 2
     return 1 if any(i.overdue for i in unfinished) else 0
