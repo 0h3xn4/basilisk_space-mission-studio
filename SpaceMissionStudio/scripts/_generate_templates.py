@@ -1389,6 +1389,8 @@ def build_23_starter_complete_small_satellite() -> Scenario:
     spacecraft.rf_link = RFLinkConfig(tx_power_w=5.0, frequency_hz=2.2e9, data_rate_bps=5.0e6,  # [W], [Hz], [bit/s]
                                       tx_antenna_gain_dbi=6.0, required_ebno_db=10.0)  # [dBi], [dB]
     spacecraft.budgets = _t23_budgets()  # audit 2026-12 UX-18: the "complete" starter had an empty Budgets area
+    # Template detail wave 3 (TD-W3-1): its radiator on -x, away from the Sun; the wings' cells on +z.
+    spacecraft.thermal = _platform_thermal(spacecraft, ("-x",), {"wing +y": ("+z", 5.0), "wing -y": ("+z", 5.0)})
     return Scenario(
         name="23 - Starter: complete small-satellite mission",
         description=DESCRIPTIONS["23"],
@@ -1626,6 +1628,8 @@ def build_26_earth_observation_data_downlink(detailed: bool = True) -> Scenario:
     )
     if detailed:
         spacecraft.budgets = _t23_budgets(_T26_EQUIPMENT, _T26_MODES, mass_in_model=True)
+        # Template detail wave 3 (TD-W3-1): radiators on the +-y faces, the array's cells to the zenith.
+        spacecraft.thermal = _platform_thermal(spacecraft, ("+y", "-y"), {"array": ("+z", 10.0)}, camera=True)
     return Scenario(
         name="26 - Earth observation: data and its downlink",
         description=DESCRIPTIONS["26"],
@@ -1982,6 +1986,88 @@ def _microsat_150_thermal(spacecraft):
                      ThermalCaseConfig("cold", "cold"),
                      ThermalCaseConfig("cold safe mode", "cold", {"dissipations[avionics].source": "",
                                                                   "dissipations[avionics].power_w": 15.0})]  # [W]
+    return thermal
+
+
+# Template detail wave 3 (decisions TD-W3-1 to TD-W3-3): a compact
+# thermal model for the platforms of templates 23, 26, 35 and 36, in the
+# manner of template 33's. Each node's mass is its share of 23's equipment
+# list; the bus is under MLI, its radiator faces are silvered Teflon, the
+# arrays carry cells on their Sun side and black paint behind. Values are
+# typical of a microsatellite, not a design's: see template 48 for a
+# detailed model.
+_PLATFORM_NODE_LIMITS = {  # [degC] operating, survival
+    "structure": ([-30.0, 50.0], [-40.0, 60.0]),
+    "battery": ([10.0, 30.0], [-5.0, 40.0]),
+    "avionics": ([-20.0, 50.0], [-40.0, 70.0]),
+    "camera": ([0.0, 30.0], [-20.0, 50.0]),
+    "array": ([-100.0, 110.0], None),
+}
+
+
+def _platform_thermal(spacecraft, radiator_faces: tuple, arrays: dict, camera: bool = False):
+    """A thermal model of 23's platform on ``spacecraft``'s stock 3D model:
+    the structure (the bus part), a radiator node owning the bus faces
+    ``radiator_faces``, a node per array (``arrays``: part name -> (cells
+    face, mass [kg])), the battery and the avionics inside, and the camera
+    when ``camera``. The avionics dissipate the bus load and reach the
+    radiator through a heat pipe; the battery has two thermostats; the
+    camera dissipates its instrument load."""
+    from spacemissionstudio.schema.thermal import (ThermalCaseConfig, ThermalConductorConfig, ThermalConfig,
+                                                   ThermalDissipationConfig, ThermalFaceConfig, ThermalHeaterConfig,
+                                                   ThermalHeatPipeConfig, ThermalNodeConfig, ThermalSolverConfig)
+
+    def limits(kind):
+        operating, survival = _PLATFORM_NODE_LIMITS[kind]
+        return {"operating_c": list(operating), "survival_c": None if survival is None else list(survival)}
+
+    nodes = [ThermalNodeConfig("structure", ["bus"], mass_kg=50.0, material="aluminium_6061_t6",  # [kg]
+                               **limits("structure")),
+             ThermalNodeConfig("radiator", mass_kg=2.5, material="aluminium_6061_t6"),  # [kg] face sheets
+             *[ThermalNodeConfig(part, [part], mass_kg=mass, specific_heat_j_kg_k=900.0, **limits("array"))
+               for part, (_face, mass) in arrays.items()],  # [kg], [J/(kg*K)] honeycomb panel
+             ThermalNodeConfig("battery", mass_kg=8.0, specific_heat_j_kg_k=1000.0,  # [kg], [J/(kg*K)] Li-ion
+                               **limits("battery")),
+             ThermalNodeConfig("avionics", mass_kg=10.0, material="aluminium_6061_t6",  # [kg] boxes and boards
+                               **limits("avionics"))]
+    # A radiator face is the stock model's 0.6 x 0.48 m silvered-Teflon panel (0.08, 0.81) on the 0.8 m^2
+    # bus face, the rest of that face under the bus's MLI (its outer layer 0.38, 0.67 behind e* 0.03, as the
+    # solver scales it): its optics are the two areas' weighted mean, so the face rejects what the panel would.
+    share = 0.6 * 0.48 / 0.8  # [-] of the face
+    radiator = dict(absorptance=round(share * 0.08 + (1.0 - share) * 0.38 * 0.03 / (0.67 + 0.03), 3),
+                    emissivity=round(share * 0.81 + (1.0 - share) * 0.67 * 0.03 / (0.67 + 0.03), 3))
+    faces = [ThermalFaceConfig("bus", coating="mli_kapton_aluminised_1mil", mli_effective_emittance=0.03),
+             *[ThermalFaceConfig("bus", face, node="radiator", radiator=True, **radiator)
+               for face in radiator_faces]]
+    for part, (cells, _mass) in arrays.items():
+        back = ("-" if cells[0] == "+" else "+") + cells[1:]
+        faces += [ThermalFaceConfig(part, cells, coating="solar_cell_triple_junction"),
+                  ThermalFaceConfig(part, back, coating="black_paint_z306")]
+    conductors = [ThermalConductorConfig("radiator mounts", "structure", "radiator", "value", conductance_w_k=1.0),
+                  ThermalConductorConfig("battery isolators", "structure", "battery", "value", conductance_w_k=0.15),
+                  ThermalConductorConfig("avionics mounts", "structure", "avionics", "value", conductance_w_k=2.0),
+                  *[ThermalConductorConfig(f"{part} hinge", "structure", part, "value", conductance_w_k=0.1)
+                    for part in arrays]]  # [W/K] each
+    dissipations = [ThermalDissipationConfig("avionics", "avionics", source="bus"),
+                    ThermalDissipationConfig("battery", "battery", power_w=3.0)]  # [W]
+    if camera:
+        nodes.append(ThermalNodeConfig("camera", ["camera"], mass_kg=6.0, material="aluminium_6061_t6",  # [kg]
+                                       **limits("camera")))
+        conductors.append(ThermalConductorConfig("camera mounts", "structure", "camera", "value",
+                                                 conductance_w_k=2.0))  # [W/K] its electronics' heat to the bus
+        dissipations += [ThermalDissipationConfig("camera", "camera", source="instrument:camera"),
+                         ThermalDissipationConfig("transmitter", "avionics", source="transmitter")]
+    thermal = ThermalConfig(
+        nodes=nodes, faces=faces, conductors=conductors,
+        heat_pipes=[ThermalHeatPipeConfig("avionics heat pipe", "avionics", "radiator", 8.0,  # [W/K]
+                                          [-40.0, 80.0], 0.01)],  # [degC], [W/K]
+        dissipations=dissipations,
+        heaters=[ThermalHeaterConfig("battery heater A", "battery", 8.0, 12.0, 15.0),  # [W], [degC]
+                 ThermalHeaterConfig("battery heater B", "battery", 8.0, 10.0, 12.0)],  # the backup, lower
+        cases=[ThermalCaseConfig("nominal", "nominal"), ThermalCaseConfig("hot", "hot"),
+               ThermalCaseConfig("cold", "cold")],
+    )
+    thermal.solver = ThermalSolverConfig(time_step_s=10.0, tolerance_k=0.02, max_orbits=100)  # [s], [K]
     return thermal
 
 

@@ -209,6 +209,32 @@ def test_a_template_steered_by_large_navigation_errors_compares_its_attitude_by_
     assert golden_capture.compare(golden, on_linux)
 
 
+def test_a_steered_template_holds_its_thermal_numbers_to_one_percent_or_a_floor_on_another_library():
+    """Templates 23, 26, 35 and 36 carry a thermal model (template detail
+    wave 3); its temperatures follow the attitude that another library's
+    navigation errors move. There a thermal number may move by 1 % or
+    0.05 K, whichever is larger; its texts still match, and on the
+    recording library every number is held as before."""
+    golden = _fingerprint({})
+    golden["template"] = "26_earth_observation_data_downlink.json"
+    golden["thermal"] = {"eo-sat": {"thermal_summary": [{"case": "nominal", "node": "avionics",
+                                                          "min_c": -3.0, "max_c": -0.3}]}}
+    other = copy.deepcopy(golden)
+    other["rng_library"] = "another library"
+
+    def moved(fingerprint, max_c, node="avionics"):
+        changed = copy.deepcopy(fingerprint)
+        changed["thermal"]["eo-sat"]["thermal_summary"][0].update(max_c=max_c, node=node)
+        return golden_capture.compare(fingerprint, changed)
+
+    assert moved(golden, -0.31)
+    assert moved(other, -0.31) == []
+    assert moved(other, -0.4)
+    assert moved(other, -0.3, node="camera")
+    not_listed = copy.deepcopy(other)
+    not_listed["template"] = "33_microsat_thermal.json"
+    assert moved(not_listed, -0.31)
+
 def test_on_another_library_numbers_are_held_to_one_percent():
     """Off the recording platform every number of a template listed at
     1 % (template 21: switching controllers turn last bits into shifted

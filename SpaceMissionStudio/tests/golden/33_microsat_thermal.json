@@ -2928,7 +2928,7 @@
    {
     "decimals": 3,
     "key": "microsat-1.mean_sma_change",
-    "label": "microsat-1: Mean semi-major axis change",
+    "label": "Mean semi-major axis change",
     "note": "",
     "unit": "km",
     "value": -0.0018698373427614569
@@ -2936,7 +2936,7 @@
    {
     "decimals": 2,
     "key": "microsat-1.lowest_battery_charge",
-    "label": "microsat-1: Lowest battery charge",
+    "label": "Lowest battery charge",
     "note": "",
     "unit": "W*h",
     "value": 265.1847330727751
@@ -2944,7 +2944,7 @@
    {
     "decimals": 0,
     "key": "microsat-1.eclipses",
-    "label": "microsat-1: Eclipses",
+    "label": "Eclipses",
     "note": "",
     "unit": "-",
     "value": 3.0
@@ -2952,7 +2952,7 @@
    {
     "decimals": 1,
     "key": "microsat-1.eclipse_time",
-    "label": "microsat-1: Eclipse time",
+    "label": "Eclipse time",
     "note": "each eclipse edge \u00b115 s",
     "unit": "min",
     "value": 71.75

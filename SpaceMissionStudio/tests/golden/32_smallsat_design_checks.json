@@ -3929,7 +3929,7 @@
    {
     "decimals": 3,
     "key": "smallsat-1.delta_v",
-    "label": "smallsat-1: Delta-V",
+    "label": "Delta-V",
     "note": "",
     "unit": "m/s",
     "value": 0.0
@@ -3937,7 +3937,7 @@
    {
     "decimals": 3,
     "key": "smallsat-1.propellant_used",
-    "label": "smallsat-1: Propellant used",
+    "label": "Propellant used",
     "note": "",
     "unit": "kg",
     "value": 0.0
@@ -3945,7 +3945,7 @@
    {
     "decimals": 2,
     "key": "smallsat-1.lowest_battery_charge",
-    "label": "smallsat-1: Lowest battery charge",
+    "label": "Lowest battery charge",
     "note": "",
     "unit": "W*h",
     "value": 612.8174280409445
@@ -3953,7 +3953,7 @@
    {
     "decimals": 0,
     "key": "smallsat-1.eclipses",
-    "label": "smallsat-1: Eclipses",
+    "label": "Eclipses",
     "note": "",
     "unit": "-",
     "value": 1.0
@@ -3961,7 +3961,7 @@
    {
     "decimals": 1,
     "key": "smallsat-1.eclipse_time",
-    "label": "smallsat-1: Eclipse time",
+    "label": "Eclipse time",
     "note": "each eclipse edge \u00b15 s",
     "unit": "min",
     "value": 35.166666666666664

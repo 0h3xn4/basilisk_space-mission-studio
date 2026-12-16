@@ -1309,6 +1309,234 @@
             "specular_coeff": 0.0
           }
         ]
+      },
+      "thermal": {
+        "version": 1,
+        "nodes": [
+          {
+            "name": "structure",
+            "parts": [
+              "bus"
+            ],
+            "mass_kg": 50.0,
+            "material": "aluminium_6061_t6",
+            "operating_c": [
+              -30.0,
+              50.0
+            ],
+            "survival_c": [
+              -40.0,
+              60.0
+            ]
+          },
+          {
+            "name": "radiator",
+            "parts": [],
+            "mass_kg": 2.5,
+            "material": "aluminium_6061_t6"
+          },
+          {
+            "name": "array",
+            "parts": [
+              "array"
+            ],
+            "mass_kg": 10.0,
+            "specific_heat_j_kg_k": 900.0,
+            "operating_c": [
+              -100.0,
+              110.0
+            ]
+          },
+          {
+            "name": "battery",
+            "parts": [],
+            "mass_kg": 8.0,
+            "specific_heat_j_kg_k": 1000.0,
+            "operating_c": [
+              10.0,
+              30.0
+            ],
+            "survival_c": [
+              -5.0,
+              40.0
+            ]
+          },
+          {
+            "name": "avionics",
+            "parts": [],
+            "mass_kg": 10.0,
+            "material": "aluminium_6061_t6",
+            "operating_c": [
+              -20.0,
+              50.0
+            ],
+            "survival_c": [
+              -40.0,
+              70.0
+            ]
+          },
+          {
+            "name": "camera",
+            "parts": [
+              "camera"
+            ],
+            "mass_kg": 6.0,
+            "material": "aluminium_6061_t6",
+            "operating_c": [
+              0.0,
+              30.0
+            ],
+            "survival_c": [
+              -20.0,
+              50.0
+            ]
+          }
+        ],
+        "faces": [
+          {
+            "part": "bus",
+            "coating": "mli_kapton_aluminised_1mil",
+            "mli_effective_emittance": 0.03,
+            "radiator": false
+          },
+          {
+            "part": "bus",
+            "face": "+y",
+            "node": "radiator",
+            "absorptance": 0.039,
+            "emissivity": 0.31,
+            "radiator": true
+          },
+          {
+            "part": "bus",
+            "face": "-y",
+            "node": "radiator",
+            "absorptance": 0.039,
+            "emissivity": 0.31,
+            "radiator": true
+          },
+          {
+            "part": "array",
+            "face": "+z",
+            "coating": "solar_cell_triple_junction",
+            "radiator": false
+          },
+          {
+            "part": "array",
+            "face": "-z",
+            "coating": "black_paint_z306",
+            "radiator": false
+          }
+        ],
+        "conductors": [
+          {
+            "name": "radiator mounts",
+            "a": "structure",
+            "b": "radiator",
+            "kind": "value",
+            "conductance_w_k": 1.0
+          },
+          {
+            "name": "battery isolators",
+            "a": "structure",
+            "b": "battery",
+            "kind": "value",
+            "conductance_w_k": 0.15
+          },
+          {
+            "name": "avionics mounts",
+            "a": "structure",
+            "b": "avionics",
+            "kind": "value",
+            "conductance_w_k": 2.0
+          },
+          {
+            "name": "array hinge",
+            "a": "structure",
+            "b": "array",
+            "kind": "value",
+            "conductance_w_k": 0.1
+          },
+          {
+            "name": "camera mounts",
+            "a": "structure",
+            "b": "camera",
+            "kind": "value",
+            "conductance_w_k": 2.0
+          }
+        ],
+        "heat_pipes": [
+          {
+            "name": "avionics heat pipe",
+            "a": "avionics",
+            "b": "radiator",
+            "conductance_w_k": 8.0,
+            "operating_c": [
+              -40.0,
+              80.0
+            ],
+            "off_conductance_w_k": 0.01
+          }
+        ],
+        "dissipations": [
+          {
+            "name": "avionics",
+            "node": "avionics",
+            "source": "bus"
+          },
+          {
+            "name": "battery",
+            "node": "battery",
+            "power_w": 3.0
+          },
+          {
+            "name": "camera",
+            "node": "camera",
+            "source": "instrument:camera"
+          },
+          {
+            "name": "transmitter",
+            "node": "avionics",
+            "source": "transmitter"
+          }
+        ],
+        "heaters": [
+          {
+            "name": "battery heater A",
+            "node": "battery",
+            "power_w": 8.0,
+            "on_c": 12.0,
+            "off_c": 15.0,
+            "enabled": true
+          },
+          {
+            "name": "battery heater B",
+            "node": "battery",
+            "power_w": 8.0,
+            "on_c": 10.0,
+            "off_c": 12.0,
+            "enabled": true
+          }
+        ],
+        "cases": [
+          {
+            "name": "nominal",
+            "preset": "nominal"
+          },
+          {
+            "name": "hot",
+            "preset": "hot"
+          },
+          {
+            "name": "cold",
+            "preset": "cold"
+          }
+        ],
+        "solver": {
+          "time_step_s": 10.0,
+          "tolerance_k": 0.02,
+          "max_orbits": 100
+        }
       }
     }
   ],
@@ -1365,7 +1593,7 @@
   },
   "mission_sequence": [],
   "fsw_exports": [],
-  "description": "A week of operations for the 150 kg imager: twenty targets around the world, stations at 78 N, 52 N and 33 S, a daily star-tracker calibration and 40 min of contacts a day. Run > Plan makes the week's plan in about a minute.\n\nWhat to look at:\n- Run > Plan: about 18 of the 23 images wanted, 7 calibrations and 37 contacts, most over Svalbard.\n- The memory chart climbs to 2.6 of 3 Gbit by the end: the booked contacts cannot empty it.\n- Requests not placed: Rotterdam's second image loses to the passes over Europe; Kilimanjaro and the Danube delta have no lit window within 30 deg off nadir.\n- Fly and verify flies the plan in the simulation and compares it with the plan.\n\nTry changing:\n- The daily contact time (operations, spacecraft, max_contact_s_per_day) to 3600 s.\n- Lose a Svalbard pass (select a contact, Lose this pass) and see what the replan moves.",
+  "description": "A week of operations for the 150 kg imager: twenty targets around the world, stations at 78 N, 52 N and 33 S, a daily star-tracker calibration and 40 min of contacts a day. Run > Plan makes the week's plan in about a minute.\n\nWhat to look at:\n- Run > Plan: about 18 of the 23 images wanted, 7 calibrations and 37 contacts, most over Svalbard.\n- The memory chart climbs to 2.6 of 3 Gbit by the end: the booked contacts cannot empty it.\n- Requests not placed: Rotterdam's second image loses to the passes over Europe; Kilimanjaro and the Danube delta have no lit window within 30 deg off nadir.\n- Fly and verify flies the plan in the simulation and compares it with the plan.\n- Run > Thermal: 26's thermal model, with the 25 W camera at 15 to 18 degC.\n\nTry changing:\n- The daily contact time (operations, spacecraft, max_contact_s_per_day) to 3600 s.\n- Lose a Svalbard pass (select a contact, Lose this pass) and see what the replan moves.",
   "schema_version": 10,
   "operations": {
     "version": 1,

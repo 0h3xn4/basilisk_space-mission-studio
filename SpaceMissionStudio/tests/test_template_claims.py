@@ -336,6 +336,40 @@ def test_26_the_memory_overflows_between_berlin_pass_groups_and_the_patch_link_h
     assert np.array_equal(result.series[f"{pair}.link_closed"].data[:, 0], access)
 
 
+@pytest.mark.slow
+def test_23_and_26_thermal_models_keep_every_unit_within_its_limits():
+    """Template detail wave 3: 23's six-node thermal model on its own run
+    (under an orbit, so solved from the steady state) keeps the battery at
+    16 to 20 degC and the avionics at -1 to 5 degC; 26's on a quarter day
+    keeps the camera at 5 to 9 degC, the avionics at -4 to 2 degC and the
+    battery at 18 to 21 degC. No case leaves a limit; the heaters stay
+    off."""
+    from spacemissionstudio import api
+    from spacemissionstudio.engine.mission_engine import MissionEngine
+
+    def ranges(analysis):
+        assert [c.name for c in analysis.cases] == ["nominal", "hot", "cold"]
+        for case in analysis.cases:
+            assert not [f for f in case.findings if "operating range" in f], case.findings
+            assert all(h.duty == 0.0 for h in case.heaters)
+        return {name: (min(n.min_c for c in analysis.cases for n in c.summary if n.name == name),
+                       max(n.max_c for c in analysis.cases for n in c.summary if n.name == name))
+                for name in {n.name for n in analysis.cases[0].summary}}
+
+    scenario = _template("23")
+    result, _ = MissionEngine(scenario).run()
+    analysis = api.thermal(scenario, result, size_heaters=False)
+    assert any("shorter than an orbit" in f for f in analysis.cases[0].findings)
+    found = ranges(analysis)
+    assert 15.5 < found["battery"][0] and found["battery"][1] < 20.5  # [degC] "16 to 20 degC"
+    assert -1.5 < found["avionics"][0] and found["avionics"][1] < 5.5  # [degC] "-1 to 5 degC"
+
+    scenario = _template("26")
+    found = ranges(api.thermal(scenario, _run(scenario, duration_days=0.25), size_heaters=False))
+    assert 4.5 < found["camera"][0] and found["camera"][1] < 9.5  # [degC] "5 to 9 degC"
+    assert -4.5 < found["avionics"][0] and found["avionics"][1] < 2.0  # [degC] "-4 to 2 degC"
+    assert 17.5 < found["battery"][0] and found["battery"][1] < 21.5  # [degC] "18 to 21 degC"
+
 def test_27_the_wings_ring_at_their_coupled_mode_and_the_pointing_settles():
     """The turn to the Sun swings each wing ~0.07 deg, ringing at ~0.26 Hz
     (above its hub-fixed 0.2 Hz) and below 0.001 deg within ~4.3 min; the

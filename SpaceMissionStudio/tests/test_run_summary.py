@@ -104,6 +104,16 @@ def test_several_spacecraft_name_theirs():
     assert figures["sat-2.delta_v"].label == "sat-2: Delta-V" and figures["sat.delta_v"].label == "sat: Delta-V"
 
 
+def test_a_bodys_ephemeris_is_not_a_spacecraft():
+    """A thermal model records the Sun's and the Earth's positions
+    ("ephemeris.sun.position_N"): one spacecraft's figures still carry no
+    name (template detail wave 3; templates 33 and 48 were named)."""
+    result = _run()
+    _add(result, "ephemeris.sun.position_N", ("x", "y", "z"), np.ones((_N, 3)), "m")
+    _add(result, "ephemeris.earth.position_N", ("x", "y", "z"), np.zeros((_N, 3)), "m")
+    figures = run_summary.by_key(run_summary.summarize(result))
+    assert figures["sat.delta_v"].label == "Delta-V"
+
 def test_the_event_table_counts_each_kind_with_its_total_time():
     """The event table gives each kind's count and total minutes."""
     from spacemissionstudio.engine import events

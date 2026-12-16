@@ -172,8 +172,11 @@ def summarize(result: ResultSet | None, events: list[event_model.Event] | None =
     if result is None:
         return []
     events = event_model.extract_events(result) if events is None else events
+    # A body's ephemeris ("ephemeris.earth.position_N", recorded for a
+    # thermal model) is not a spacecraft: it named a single one's figures.
     spacecraft = sorted({e.spacecraft for e in events} | {
-        name[:-len(".position_N")] for name in result.series if name.endswith(".position_N")})
+        name[:-len(".position_N")] for name in result.series
+        if name.endswith(".position_N") and not name.startswith("ephemeris.")})
     several = len(spacecraft) > 1
     figures: list[Figure] = []
 

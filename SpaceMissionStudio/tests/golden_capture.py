@@ -87,7 +87,11 @@ computer that wrote the baseline disagreed on 22 templates, Windows on all
   draws move every attitude-driven output by more than 1 %. There those
   outputs follow the sensor rule too, and only the orbit and pass
   geometry is compared value by value. Their run-summary figures (the
-  lowest link margin moved by 7.8e-5 of itself) are held to 1 %.
+  lowest link margin moved by 7.8e-5 of itself) are held to 1 %. Their
+  thermal analysis (template detail wave 3: 23, 26, 35 and 36 carry a
+  thermal model) follows the attitude, so its numbers are held to 1 % or
+  :data:`STEERED_THERMAL_FLOOR` (0.05 K, W, Wh or duty), whichever is
+  larger; its texts still match exactly.
 - Template 27's reaction wheels are driven through two flexible arrays
   whose hinge mode is barely damped (0.2 Hz, damping ratio 0.005), which
   amplifies last-bit differences: its wheel speeds moved by 1.04e-6 of
@@ -182,6 +186,10 @@ NAVIGATION_STEERED = {"07_attitude_pointing_with_adcs_hardware", "23_starter_com
                       "26_earth_observation_data_downlink",
                       # 26's spacecraft and errors, flown by a plan (template detail wave 2)
                       "35_eo_operations_week", "36_constellation_operations"}
+# [K, W, Wh, -] absolute floor of a NAVIGATION_STEERED template's thermal
+# numbers on another library (module docstring): a temperature near 0 C
+# held to 1 % of itself would be held to millikelvin.
+STEERED_THERMAL_FLOOR = 0.05
 # Outputs of the orbit, not of the attitude: the last part of a series name.
 _ORBIT_OUTPUTS = {"position_N", "velocity_N", "has_access", "slant_range", "elevation", "azimuth"}
 CROSS_LIBRARY_TOLERANCES: dict[str, float] = {
@@ -571,6 +579,10 @@ def compare(golden, actual, path: str = "", rule: _Rule | None = None,
                                                         base))
             elif key == "monte_carlo":
                 problems.extend(_compare_monte_carlo(golden[key], actual[key], f"{path}/{key}", base))
+            elif key == "thermal" and other_library and Path(template).stem in NAVIGATION_STEERED:
+                steered = dataclasses.replace(base, relative=max(base.relative, CROSS_LIBRARY_RELATIVE_TOLERANCE),
+                                              floor=STEERED_THERMAL_FLOOR)
+                problems.extend(compare(golden[key], actual[key], f"{path}/{key}", steered))
             else:
                 problems.extend(compare(golden[key], actual[key], f"{path}/{key}", base))
         return problems
