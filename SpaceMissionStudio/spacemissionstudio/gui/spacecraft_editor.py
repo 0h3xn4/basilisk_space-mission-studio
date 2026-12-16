@@ -121,7 +121,7 @@ from . import units
 from .display_units import RAD_TO_DEG, file_value, set_file_value
 from .value_sheet import NoteList, ValueSheet
 from .widgets import (ComboBox, EmptyStack, EmptyState, precise_spin, SpinBox, TabWidget, connect_while_alive,
-                      finish_form, flow_row, set_off_reason)
+                      NUMBER_FIELD_MAX_WIDTH_PX, finish_form, flow_row, set_off_reason)
 
 _FSW_MODE_NONE_LABEL = "(none – no attitude control)"
 
@@ -686,6 +686,13 @@ class SpacecraftEditorDialog(QDialog):
         tabs.tabBar().ensurePolished()
         tab_bar_width = tabs.tabBar().sizeHint().width()
         finish_form(self)  # units in the fields, optional groups collapse (M4a)
+        # A rate converted from rad/s shows every digit with its unit
+        # ("0.057295779513082325°/s"): the three fields go under their label,
+        # each as wide as a single number, so the value is not cut (visual
+        # sweep VS-03).
+        self._attitude_form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
+        for box in (self.omega1, self.omega2, self.omega3):
+            box.setMaximumWidth(NUMBER_FIELD_MAX_WIDTH_PX)
         self.resize(max(650, widest_tab_content + 40, tab_bar_width + 40), 700)
 
     def _build_orbit_section(self, orbit_tab: QWidget) -> None:
@@ -855,6 +862,7 @@ class SpacecraftEditorDialog(QDialog):
             "'Orbit only' mode, so these fields are ignored there)."
         )
         attitude_form = QFormLayout(attitude_group)
+        self._attitude_form = attitude_form
         sigma0 = config.sigma_bn_init if config else [0.0, 0.0, 0.0]
         omega0 = config.omega_bn_b_init_rad_s if config else [0.0, 0.0, 0.0]
         self.sigma1 = _spin(-1.0, 1.0, decimals=6, step=0.01, value=sigma0[0])

@@ -490,3 +490,36 @@ def test_the_primary_run_button_draws_its_icon_on_the_fill(qtbot, restored_theme
     image = button.icon().pixmap(32, 32).toImage()
     ink = max((image.pixelColor(x, y) for x in range(32) for y in range(32)), key=lambda c: c.alpha())
     assert ink.name().upper() == TOKENS["text.on_accent"]
+
+
+def test_a_long_plain_tooltip_wraps_like_a_rich_one(qtbot, app_look):
+    """A plain tooltip of 101 characters, narrower than the screen, shows
+    wrapped at about 80 average characters like a rich one, not as one long
+    line (visual sweep VS-04); a short one and a rich one are shown as they
+    are."""
+    from PySide6.QtCore import QEvent
+    from PySide6.QtGui import QHelpEvent
+    from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QToolTip
+
+    from spacemissionstudio.gui.theme.tooltips import wrapped as wrapped_tooltip
+
+    assert wrapped_tooltip("Short.") == "Short."
+    assert wrapped_tooltip("<b>Rich</b> " + "x " * 60) == "<b>Rich</b> " + "x " * 60
+    assert wrapped_tooltip("a < b & c\n" + "word " * 30).startswith("<qt>a &lt; b &amp; c<br>word")
+
+    button = QPushButton("Tip")
+    qtbot.addWidget(button)
+    button.setToolTip(" ".join(["The plain words of a long tooltip"] * 3))  # 101 characters
+    button.show()
+    centre = button.rect().center()
+    QApplication.sendEvent(button, QHelpEvent(QEvent.Type.ToolTip, centre, button.mapToGlobal(centre)))
+    try:
+        tips = [label for label in QApplication.topLevelWidgets()
+                if isinstance(label, QLabel) and label.objectName() == "qtooltip_label" and label.isVisible()]
+        assert tips, "no tooltip shown"
+        tip = tips[0]
+        assert tip.wordWrap()
+        assert tip.width() <= 80 * tip.fontMetrics().averageCharWidth() + 40
+        assert tip.height() >= 2 * tip.fontMetrics().height()  # two lines or more
+    finally:
+        QToolTip.hideText()
