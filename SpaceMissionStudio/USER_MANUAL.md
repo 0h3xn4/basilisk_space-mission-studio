@@ -356,7 +356,7 @@ show. Each group goes from simple to advanced.
 The numbers in the names only identify the templates. They show the
 order in which the templates were added, not an order to use them.
 The number beside **Templates** is the number of templates. While a
-filter hides some, it says "6 of 47".
+filter hides some, it says "6 of 48".
 
 Each card shows these items, all read from the template file:
 
