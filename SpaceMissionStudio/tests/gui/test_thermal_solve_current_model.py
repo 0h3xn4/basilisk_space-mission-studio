@@ -162,7 +162,7 @@ def test_the_empty_page_leads_to_the_thermal_model_and_to_run(qtbot, page):
     opened, runs = [], []
     widget.thermal_model_requested.connect(opened.append)
     widget.run_requested.connect(lambda: runs.append(True))
-    assert widget.empty_state.button.text() == "Open the thermal model"
+    assert widget.empty_state.button.text() == "Edit thermal model"
     widget.empty_state.button.click()
     widget.empty_run_button.click()
     assert opened == ["microsat-1"] and runs == [True]
@@ -229,7 +229,7 @@ def window(qtbot, monkeypatch, tmp_path):
 def test_the_window_feeds_the_editors_scenario_and_the_empty_page_buttons(window):
     """In the window: after a run Solve is on and names the run; an edit
     outside the thermal model turns it off with the reason; the empty
-    page's "Open the thermal model" opens the spacecraft's thermal model
+    page's "Edit thermal model" opens the spacecraft's thermal model
     in the Scenario Editor, and its Run runs."""
     from test_run_state import _finish_a_run  # what a finished run leaves behind, without Basilisk
 

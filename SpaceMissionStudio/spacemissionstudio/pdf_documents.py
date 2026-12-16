@@ -15,7 +15,7 @@
 #
 #
 """Where the installers put the PDF editions of the documents, for
-Help › PDF Documents (decision PDF-29).
+Help › PDF documents (decision PDF-29).
 
 The files are found, not written: the Windows setup puts them in the
 ``docs`` folder beside its bundled Python (``{app}\\docs``, and
@@ -31,7 +31,7 @@ from pathlib import Path
 
 #: Where the .deb installs the PDF editions (``packaging/build_deb.sh``).
 DEB_FOLDER = Path("/usr/share/doc/spacemissionstudio/pdf")
-#: Why Help › PDF Documents is off when no folder is found.
+#: Why Help › PDF documents is off when no folder is found.
 NOT_INSTALLED = ("Off: this installation has no PDF documents. The .deb and the Windows setup carry them; "
                  "a source checkout has them in docs/pdf/.")
 

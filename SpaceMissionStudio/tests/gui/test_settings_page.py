@@ -272,7 +272,7 @@ def test_the_keyboard_table_fills_the_width(window, qtbot):
     assert font is not None and font.family() == MONO_FONT_FAMILY
     assert view.verticalScrollBar().maximum() == 0 and view.horizontalScrollBar().maximum() == 0
     rows = {table.cell(r, 1): table.cell(r, 2) for r in range(table.row_count())}
-    assert rows["Save"] == "Ctrl+S" and rows["Command Palette..."] == "Ctrl+K"
+    assert rows["Save"] == "Ctrl+S" and rows["Command palette..."] == "Ctrl+K"
 
 
 # -- B6's form grid on the Settings page --------------------------------------------------------
@@ -385,7 +385,7 @@ def test_find_compilers_searches_in_a_worker_and_lists_each_with_its_probe(windo
     assert model.text(0, 3) == "Passed in 0.12 s"
     assert model.text(1, 3) == "Failed: the C library headers are not installed (no stdint.h)"
     assert page.compiler_status.text() == "Builds use GCC 13.3.0 (PATH)."
-    assert page.compiler_search_button.text() == "Find Compilers"
+    assert page.compiler_search_button.text() == "Find compilers"
 
 
 def test_a_compiler_search_can_be_cancelled(window, qtbot, monkeypatch):
@@ -408,7 +408,7 @@ def test_a_compiler_search_can_be_cancelled(window, qtbot, monkeypatch):
     qtbot.mouseClick(page.compiler_search_button, Qt.MouseButton.LeftButton)
     qtbot.waitUntil(lambda: page._compiler_search is None, timeout=10000)
     assert page.compiler_status.text() == "Search cancelled."
-    assert page.compiler_search_button.text() == "Find Compilers"
+    assert page.compiler_search_button.text() == "Find compilers"
 
 
 def test_closing_during_a_compiler_search_stops_the_compiler_at_once(window, qtbot, monkeypatch, tmp_path):

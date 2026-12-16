@@ -209,7 +209,7 @@ def test_learn_hides_and_settings_shows_it_again(window, qtbot):
     assert learn.isVisible() and not learn.is_open()
     learn.toggle.click()
     assert [button.text() for button in learn.buttons] == [
-        "User Manual", "How SpaceMissionStudio Computes", "Keyboard Shortcuts", "Command Palette"]
+        "User Manual", "How SpaceMissionStudio Computes", "Keyboard shortcuts", "Command palette"]
     learn.hide_button.click()
     assert not learn.isVisible() and home_settings.learn_hidden()
     assert not window.settings_page.learn_check.isChecked()

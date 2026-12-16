@@ -28,7 +28,7 @@ One mechanism for every view that can open in its own window:
   the time cursor keep working, and the view keeps receiving its data.
 * :class:`BreakoutPlaceholder` -- what the view's place in the main window
   shows while the view is away: the tab keeps its index and its text, and
-  **Bring Back** and **Show Window** are its actions.
+  **Bring back** and **Show window** are its actions.
 * :class:`BreakoutButton` -- the icon button in the view's own toolbar.
 
 The view keeps its parent: it leaves its tab (``QTabWidget.removeTab``
@@ -83,8 +83,8 @@ from .widgets import WINDOW_FLAGS, EmptyState, show_window
 
 #: The command that opens the view shown in its own window, or brings it back.
 SHORTCUT = "Ctrl+Shift+D"
-OPEN_TEXT = "Open in Own Window"
-BACK_TEXT = "Bring Back"
+OPEN_TEXT = "Open in own window"
+BACK_TEXT = "Bring back"
 OPEN_ICON = "external-link"
 BACK_ICON = "square-arrow-down-left"
 APP_NAME = "SpaceMissionStudio"
@@ -153,7 +153,7 @@ class _CloseWatcher(QObject):
 
 class BreakoutPlaceholder(EmptyState):
     """The view's place while it is in its own window: "<view> is in its
-    own window", **Bring Back** and **Show Window** (secondary: the top
+    own window", **Bring back** and **Show window** (secondary: the top
     bar's Run is the one accent, UI audit UI-03)."""
 
     bring_back_requested = Signal(str)
@@ -161,13 +161,13 @@ class BreakoutPlaceholder(EmptyState):
 
     def __init__(self, view_id: str, title: str, parent: QWidget | None = None) -> None:
         super().__init__(f"{title} is in its own window",
-                         f"It keeps working there, with its data. Bring Back ({SHORTCUT}) or closing its window "
+                         f"It keeps working there, with its data. Bring back ({SHORTCUT}) or closing its window "
                          "puts it here again.", action=BACK_TEXT, parent=parent)  # secondary: Run is the accent
         self.view_id = view_id
         self.setObjectName("breakoutPlaceholder")
         self.button.setToolTip(f"{BACK_TEXT} ({SHORTCUT})\nMove {title} back into this window.")
         self.button.setAccessibleName(f"{BACK_TEXT}: {title}")
-        self.show_button = set_role(self.add_action("Show Window"), variant="ghost")  # beside Bring Back
+        self.show_button = set_role(self.add_action("Show window"), variant="ghost")  # beside Bring back
         self.show_button.setToolTip(f"Bring the window of {title} to the front.")
         self.show_button.setAccessibleName(f"Show the window of {title}")
         self.button.clicked.connect(self._on_bring_back)
@@ -181,8 +181,8 @@ class BreakoutPlaceholder(EmptyState):
 
 
 class BreakoutButton(QToolButton):
-    """The icon button in a view's own toolbar: Open in Own Window, or
-    Bring Back while the view is away; its tooltip gives the shortcut."""
+    """The icon button in a view's own toolbar: Open in own window, or
+    Bring back while the view is away; its tooltip gives the shortcut."""
 
     toggle_requested = Signal(str)
 

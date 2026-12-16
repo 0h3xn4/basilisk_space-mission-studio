@@ -298,7 +298,7 @@ class RunViewsMixin:
             self.time_cursor_label.setText("Cursor " + describe_time(time_s, self._last_run_epoch_utc))
 
     def _refresh_clear_cursor(self) -> None:
-        """Clear Time Cursor only while a cursor is set (UI audit UI-41), in
+        """Clear time cursor only while a cursor is set (UI audit UI-41), in
         the menu, the palette and the Results and Timeline headers."""
         if not hasattr(self, "commands"):
             return  # still being built

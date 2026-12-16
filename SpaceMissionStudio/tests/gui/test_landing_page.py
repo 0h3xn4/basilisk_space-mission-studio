@@ -137,7 +137,7 @@ def test_the_scenario_commands_are_disabled_until_a_scenario_is_open(window):
 
     entries = {entry.label: entry for entry in window.palette_entries()}
     assert not entries["File > Save"].enabled and not entries["Run > Run"].enabled
-    assert entries["File > New Scenario"].enabled and "Go to > Home" in entries and "Go to > Results" in entries
+    assert entries["File > New scenario"].enabled and "Go to > Home" in entries and "Go to > Results" in entries
     assert not any(label.startswith(("Go to > Scenario >", "Go to > Results >", "Show series >"))
                    for label in entries)
     window.commands.action("file.save").trigger()  # a disabled command does nothing (no file dialog)
@@ -145,7 +145,7 @@ def test_the_scenario_commands_are_disabled_until_a_scenario_is_open(window):
 
 
 def test_new_scenario_opens_one_and_enables_its_commands(window):
-    """New Scenario (here the Run area's empty state's button) opens a
+    """New scenario (here the Run area's empty state's button) opens a
     scenario: the areas show their content, the commands are enabled, the
     title names it and it has nothing unsaved."""
     window.show()

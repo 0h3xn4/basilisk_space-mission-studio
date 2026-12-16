@@ -456,7 +456,7 @@ def test_a_chapter_is_built_in_short_steps(qtbot):
 
 
 def test_help_pdf_documents_opens_the_installed_folder_or_says_why_it_is_off(qtbot, monkeypatch, tmp_path):
-    """Help › PDF Documents (decision PDF-29): off, with the reason in its
+    """Help › PDF documents (decision PDF-29): off, with the reason in its
     tooltip, where no installer put the PDF editions (a source checkout);
     on, and it opens the folder in the file manager, where one did. It is
     in the Help menu, after How SpaceMissionStudio Computes."""

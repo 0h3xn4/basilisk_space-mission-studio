@@ -203,7 +203,7 @@ Basilisk draws its noise from the C++ standard library.
 
 The app writes the same bundle from **File › Export Reproduction
 Bundle...**, or **Results › Plots › Export... › Export all › Reproduction
-bundle...**. **Exports › Reproduce a Bundle...** runs a bundle again in
+bundle...**. **Exports › Reproduce a bundle...** runs a bundle again in
 the app and shows the same report
 ([Reproduce a bundle](read-the-results.md#reproduce-a-bundle)).
 
@@ -218,7 +218,7 @@ the app and shows the same report
 | `budget scenario.json --altitudes 400,450,500` | The altitude that the tank permits |
 | `budget scenario.json --launch-delays --out sweep.json` | Writes each launch date's budget as JSON, with its provenance. `--altitudes` writes the altitude trade in the same way |
 | `budgets scenario.json` | The static power budget of the `budgets` section of a spacecraft, for each system mode, without a run. Options: `--spacecraft`, `--csv`, `--explain`, `--pointing` (the pointing error budget), `--run N` and `--store` (with `--pointing`: the errors measured from saved run N). See [Equipment list and power budget](budgets.md) |
-| `link-budget scenario.json` | The Eb/N0 budget of the downlink at the longest range of a pass. Options: `--spacecraft`, `--station`, `--range-km`, `--elevation-deg` (for the default range), `--pointing-deg`, `--explain`, `--out`. In the app: **Tools › Link Budget at a Geometry...** |
+| `link-budget scenario.json` | The Eb/N0 budget of the downlink at the longest range of a pass. Options: `--spacecraft`, `--station`, `--range-km`, `--elevation-deg` (for the default range), `--pointing-deg`, `--explain`, `--out`. In the app: **Tools › Link budget at a geometry...** |
 | `check-design scenario.json` | The design checks of a 3D model, without a run: field-of-view obstruction, thruster authority and plumes, mass budget, launcher envelope. Options: `--spacecraft`, `--samples` (rays per cone), `--explain`, `--out` (the record), `--tables DIR` (the CSV tables). See [Analyses built on the 3D model](model-analyses.md) |
 | `model-analyses scenario.json` | Runs the scenario and reports its model analyses: disturbance torques with the wheel and magnetorquer sizing, blinding, antenna obstruction, array shading, exposure and brightness. Options: `--spacecraft`, `--out`, `--tables DIR` |
 | `thermal scenario.json` | Runs the scenario and solves the thermal model of each spacecraft: the temperatures of each case, the heaters (with their sized power), the radiators and the findings. Options: `--spacecraft`, `--case NAME` (repeatable), `--no-sizing`, `--out` (the record), `--tables DIR` (the tables and series as CSV, the plots as SVG). See [Thermal analysis](thermal.md) |

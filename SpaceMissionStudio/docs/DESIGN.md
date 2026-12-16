@@ -45,9 +45,9 @@ from the table (`tokens.tokens(mode)`).
 - **Accent:** the primary action, the selection and the focus ring only.
   **One accent button per view** (UI audit B2): the top bar's Run, while
   a run can start. A page's own buttons are secondary (the Run area's
-  Run, Check, Estimate, the empty states' Run and Add, Bring Back). Two
+  Run, Check, Estimate, the empty states' Run and Add, Bring back). Two
   exceptions, both while Run cannot start because no scenario is open:
-  Home's Open template and the work areas' New Scenario. A disabled Run
+  Home's Open template and the work areas' New scenario. A disabled Run
   is grey, so such a view has no second accent
   (`tests/gui/test_primary_action.py` walks every area, tab and Scenario
   page).
@@ -444,7 +444,7 @@ The app shell (`gui/shell.py`, `gui/app_shell.py`; M2a) has a menu bar
   - **Network**: Network use, its note, the hosts, Open the network log;
   - **Change history**: Author;
   - **Layout**: Panels, Status bar and Navigation rail as check boxes;
-    Reset Layout;
+    Reset layout;
   - **Keyboard**: a `DataTable`. The last column takes the width left,
     the keys are in the monospace font, and the rows are at
     `ROW_HEIGHT`, as tall as its rows;
@@ -693,7 +693,7 @@ The app shell (`gui/shell.py`, `gui/app_shell.py`; M2a) has a menu bar
   Cancel) while a run goes, the run state chip otherwise. Then the
   problem count (it opens Problems). The entries for the Basilisk
   version, the reference data, the Earth orientation data and the frames
-  show only when they need attention. **View › Status Bar: All Details**
+  show only when they need attention. **View › Status bar: all details**
   shows them always (`app_shell`, kept with the layout). The run state
   chip and the problem
   count show only while a scenario is open. "No run yet" and "No
@@ -719,7 +719,7 @@ The app shell (`gui/shell.py`, `gui/app_shell.py`; M2a) has a menu bar
   on the title still moves or floats the panel. The layout version is 6:
   a layout saved with Qt's title bars (version 5) opens the default
   layout.
-- **Layout memory:** **Settings › Layout** › **Reset Layout** restores
+- **Layout memory:** **Settings › Layout** › **Reset layout** restores
   the panels and the rail. The layout (docks, rail, the main splitters) is kept per
   scenario file, and for the window between sessions (`layout.ini`).
 - **Commands:** every command is in one registry (`gui/actions.py`).
@@ -731,7 +731,7 @@ The app shell (`gui/shell.py`, `gui/app_shell.py`; M2a) has a menu bar
   menu item, its shortcut and its buttons share one text and one enabled
   state. Every command is in exactly one menu
   (`tests/gui/test_menu_bar.py`). **File › Open Recent** reads the same
-  list as Home. **View › Menu Bar** hides it (kept with the layout); the
+  list as Home. **View › Menu bar** hides it (kept with the layout); the
   shortcuts and the palette work without it.
 - **Dialogs fit their text:** every dialog is at least as tall as its
   layout needs at its width (`gui/theme/dialogs.py`, applied by the
@@ -848,7 +848,7 @@ popovers, tooltips) are `bg.raised` with a 1 px border instead.
 | Elided label | `app_shell.ElidedLabel` | One line that ends in "..." rather than widening the window; the whole text is its tooltip |
 | SVG plot | `svg_plot.SvgPlotView`: `set_image(svg, image)`, `load(svg)`, `target_rect()`, `size_settled`; `svg_plot.render_image` in a worker | A plot made as SVG (the thermal plots): drawn at its own aspect ratio, made again at the view's size once a resize ends |
 | Event table | `EventTimelineWidget.table`, a `DataTable` over `event_timeline_widget._EventRows` | Events, sortable; Ctrl+C copies the selection as TSV |
-| Own window | `breakout.Breakouts`: `register(id, widget, title)`, `button(id)` for the view's row of buttons, `detach`, `attach`, `toggle`, `attach_all`; `breakout.BreakoutPlaceholder` | A bigger view in a window of its own and back (3D View, Thermal, Budgets, the 3D View's map): the same widget, so nothing is built twice; its place shows the placeholder with Bring Back; Ctrl+Shift+D, **View › Own Windows** and the palette |
+| Own window | `breakout.Breakouts`: `register(id, widget, title)`, `button(id)` for the view's row of buttons, `detach`, `attach`, `toggle`, `attach_all`; `breakout.BreakoutPlaceholder` | A bigger view in a window of its own and back (3D View, Thermal, Budgets, the 3D View's map): the same widget, so nothing is built twice; its place shows the placeholder with Bring back; Ctrl+Shift+D, **View › Own Windows** and the palette |
 | Ground map | `ground_map_widget.GroundMapWidget`: `set_scene`, `extend`, `set_frame`, `set_live`; `ground_map_widget.MapRenderer` and `render_map` in a worker; the look in `theme/ground_map_style.py` | Ground tracks, stations and visibility circles on a flat Earth (Results › 3D View's Map), painted by a worker into a `QImage`; the GUI thread draws only that image and the markers; an `EmptyState` without a run |
 | Help page | `help_dialog.ManualDialog(parent, manual, title)`: `load(path)`, `show_section(slug)`; the look in `theme/manual_style.py` (`style_steps`, `add_pager`, `PAIRS`) | The user manual and the model pages: the contents and one search field at the left, one chapter at a time in a column of `theme.READING_WIDTH_PX` on `bg.canvas`; Qt's Markdown import restyled from the tokens (body 13 px at 150 %, headings 22/18/15 px, tables without a grid, code on `bg.raised`, lists at most two levels, screenshots decoded in a worker); Ctrl+F finds in the page, Alt+Left and Alt+Right go back and forward |
 
@@ -967,7 +967,7 @@ under it (`WA_TransparentForMouseEvents`): a toast has nothing to click.
 ### Keyboard
 
 Every command is in the action registry, and every command with a
-shortcut shows it in its tooltip. Keyboard Shortcuts (Ctrl+/,
+shortcut shows it in its tooltip. Keyboard shortcuts (Ctrl+/,
 **Settings › Keyboard**) lists them all. The command palette (Ctrl+K, the top bar's
 search) finds, by name or an older name ("events" finds the Timeline):
 
@@ -985,11 +985,11 @@ Examples:
 
 - Run with no scenario, with an error in the scenario or while a run
   goes;
-- Clear Time Cursor while no cursor is set (UI audit B2);
+- Clear time cursor while no cursor is set (UI audit B2);
 - the scenario's commands with no scenario open;
 - Undo and Redo with nothing to change back;
-- Cancel Run with no run going;
-- Open in Own Window on a view without a window of its own (UI audit
+- Cancel run with no run going;
+- Open in own window on a view without a window of its own (UI audit
   B12).
 
 A palette row (UI audit UI-40) shows:
@@ -1025,34 +1025,34 @@ writing check does not read the table.
 
 | Command | Keys | Standard key |
 |---|---|---|
-| File > New Scenario | Ctrl+N | New |
+| File > New scenario | Ctrl+N | New |
 | File > Open... | Ctrl+O | Open |
-| File > Continue Last Scenario | Ctrl+Shift+O | - |
+| File > Continue last scenario | Ctrl+Shift+O | - |
 | File > Save | Ctrl+S | Save |
-| File > Save As... | Ctrl+Shift+S | SaveAs |
+| File > Save as... | Ctrl+Shift+S | SaveAs |
 | File > Quit | none | Quit |
 | Edit > Undo | Ctrl+Z | Undo |
 | Edit > Redo | Ctrl+Y | Redo |
 | Edit > Settings... | Ctrl+, | - |
 | Run > Run | Ctrl+R | - |
-| Run > Cancel Run | Esc | - |
-| Run > Run This Case | Ctrl+Shift+R | - |
-| Run > Clear Time Cursor | Alt+Backspace | - |
+| Run > Cancel run | Esc | - |
+| Run > Run this case | Ctrl+Shift+R | - |
+| Run > Clear time cursor | Alt+Backspace | - |
 | View > Inspector | Ctrl+I | - |
 | View > Problems | Ctrl+J | - |
-| View > How Was This Computed? | Ctrl+Shift+I | - |
-| Own Windows > Open in Own Window | Ctrl+Shift+D | - |
-| Time Cursor > Next Sample | Alt+Right | - |
-| Time Cursor > Previous Sample | Alt+Left | - |
-| Time Cursor > Ten Samples On | Alt+Shift+Right | - |
-| Time Cursor > Ten Samples Back | Alt+Shift+Left | - |
-| Time Cursor > Next Event | Alt+PgDown | - |
-| Time Cursor > Previous Event | Alt+PgUp | - |
-| Time Cursor > Start of the Run | Alt+Home | - |
-| Time Cursor > End of the Run | Alt+End | - |
+| View > How was this computed? | Ctrl+Shift+I | - |
+| Own Windows > Open in own window | Ctrl+Shift+D | - |
+| Time Cursor > Next sample | Alt+Right | - |
+| Time Cursor > Previous sample | Alt+Left | - |
+| Time Cursor > Ten samples on | Alt+Shift+Right | - |
+| Time Cursor > Ten samples back | Alt+Shift+Left | - |
+| Time Cursor > Next event | Alt+PgDown | - |
+| Time Cursor > Previous event | Alt+PgUp | - |
+| Time Cursor > Start of the run | Alt+Home | - |
+| Time Cursor > End of the run | Alt+End | - |
 | Help > User Manual | F1 | - |
-| Help > Keyboard Shortcuts | Ctrl+/ | - |
-| Help > Command Palette... | Ctrl+K | - |
+| Help > Keyboard shortcuts | Ctrl+/ | - |
+| Help > Command palette... | Ctrl+K | - |
 | Go > Go to Home | Ctrl+1 | - |
 | Go > Go to Scenario | Ctrl+2 | - |
 | Go > Go to Run | Ctrl+3 | - |
@@ -1062,22 +1062,22 @@ writing check does not read the table.
 | Go > Go to Exports | Ctrl+7 | - |
 | Go > Go to Thermal | Ctrl+8 | - |
 | Go > Go to Software | Ctrl+9 | - |
-| Budgets > Add Equipment Item | Ctrl+Shift+N | - |
-| Budgets > Remove Equipment Item | Ctrl+Del | - |
+| Budgets > Add equipment item | Ctrl+Shift+N | - |
+| Budgets > Remove equipment item | Ctrl+Del | - |
 | Budgets > Copy as CSV | Ctrl+Shift+C | - |
-| Budgets > Add Pointing Requirement | Ctrl+Shift+E | - |
-| Budgets > Add Pointing Contributor | Ctrl+Shift+T | - |
+| Budgets > Add pointing requirement | Ctrl+Shift+E | - |
+| Budgets > Add pointing contributor | Ctrl+Shift+T | - |
 
 <!-- check-writing: on -->
 
 The view shown moves into a window of its own with **Open in Own
 Window** (in **View › Own Windows**). The views: **Results › 3D View**,
-**Run › Thermal**, **Budgets**. In that window, or on its placeholder, it reads Bring Back. A view's window carries the global
+**Run › Thermal**, **Budgets**. In that window, or on its placeholder, it reads Bring back. A view's window carries the global
 commands and those of its area, so their shortcuts work there too.
 
-Run This Case acts on the run picked in Results › Monte Carlo › Runs;
+Run this case acts on the run picked in Results › Monte Carlo › Runs;
 with none picked it is disabled and says so. The Time Cursor commands
-work while Results has the focus. Remove Equipment Item and Copy as CSV
+work while Results has the focus. Remove equipment item and Copy as CSV
 act on the Budgets page shown; from another area they show the Budgets
 area first. The table is
 checked against the registry by `tests/gui/test_design_rules.py`; a
@@ -1193,7 +1193,7 @@ An empty view says why it is empty and what fills it, for example:
   a problem (see Problems): fix it to see its summary here."
 - **A work area with no scenario open** (Scenario, Run, Results,
   Timeline, Reports; the window starts so): "No scenario is open", what
-  the area works on, and New Scenario (the primary action), Open... and
+  the area works on, and New scenario (the primary action), Open... and
   Go to Home (`gui.app_shell.NoScenarioState`, under the area's title in
   place of its commands and content: `AreaPage.show_empty`).
 
@@ -1206,8 +1206,8 @@ A bigger view can open in a window of its own (`gui/breakout.py`,
 decision "Breakout windows" in `docs/DECISIONS.md`):
 
 - **The same widget moves.** Its tab or slot shows a
-  `BreakoutPlaceholder`: "<view> is in its own window", **Bring Back**
-  and **Show Window**. **Bring Back** is secondary: the top bar's Run is
+  `BreakoutPlaceholder`: "<view> is in its own window", **Bring back**
+  and **Show window**. **Bring back** is secondary: the top bar's Run is
   the accent. The tab keeps its index and its text.
 - **Every view opens docked** at start ("Calm by default"); no window
   opens by itself. Closing the window brings the view back; so do Bring

@@ -338,7 +338,7 @@ def test_a_thermal_batch_after_one_with_requirements_shows_none(qtbot, tmp_path)
     assert widget.requirements_table.stack.currentWidget() is widget.requirements_table.empty
 
 
-# -- Run This Case (Monte Carlo plan A3) --------------------------------------
+# -- Run this case (Monte Carlo plan A3) --------------------------------------
 
 
 def _pick_rows(widget, *rows):
@@ -353,7 +353,7 @@ def _pick_rows(widget, *rows):
 
 
 def test_run_this_case_is_there_and_disabled_without_a_picked_run(qtbot, tmp_path):
-    """The Runs page has Run This Case (a button, the right-click menu, the
+    """The Runs page has Run this case (a button, the right-click menu, the
     shortcut in its tooltip). It is disabled until one run is picked, and
     then asks for that run's case, also after a sort; two runs picked, or
     a thermal batch, disable it again."""
@@ -430,7 +430,7 @@ def _short_template_25(path):
 
 @pytest.mark.requires_basilisk
 def test_the_main_window_runs_a_case_again_or_says_why_not(qtbot, tmp_path, monkeypatch):
-    """Monte Carlo plan A3 in the window: Run This Case (the window's
+    """Monte Carlo plan A3 in the window: Run this case (the window's
     command, in the palette) runs the picked case in the run worker and
     shows it as a run, with a toast; its provenance names the case. With a
     batch of another scenario, the case is refused before a run starts: the
@@ -807,7 +807,7 @@ def test_a_batch_of_another_scenario_says_so(qtbot, tmp_path):
 
 
 def test_the_main_window_compares_an_opened_batch_with_the_open_scenario(qtbot, tmp_path, monkeypatch):
-    """Open Monte Carlo Results... next to another scenario: the view says
+    """Open Monte Carlo results... next to another scenario: the view says
     the batch is of another scenario."""
     import json as json_module
 
@@ -1098,7 +1098,7 @@ def test_a_thermal_batchs_tiles_have_their_traces(qtbot, tmp_path):
 def test_a_run_input_opens_the_runs_row_with_run_this_case(qtbot, tmp_path):
     """TR-R1b-12: Go to on a run of a statistic's trace (Trace panel) sends
     its run_input ref; the window shows Results › Monte Carlo › Runs with
-    that run picked, so Run This Case acts on it, and names run<N>.json in
+    that run picked, so Run this case acts on it, and names run<N>.json in
     the status bar. A run the batch shown does not have is said so."""
     from spacemissionstudio.engine.trace import Ref
     from spacemissionstudio.gui import trace_affordance
@@ -1121,7 +1121,7 @@ def test_a_run_input_opens_the_runs_row_with_run_this_case(qtbot, tmp_path):
     panel.go_buttons[3].click()
     assert sent == [Ref("run_input", "run3.json", index=3)]
     assert window.current_view() is widget and widget.views.currentWidget() is widget._runs_page
-    # The page's Run This Case can act on it (the window adds its own check: here no scenario is open).
+    # The page's Run this case can act on it (the window adds its own check: here no scenario is open).
     assert widget.picked_case() == 3 and widget.case_unavailable() == ""
     assert "run3.json" in window.statusBar().currentMessage()
     window.open_source(Ref("run_input", "run42.json", index=42))

@@ -166,7 +166,7 @@ While no scenario is open:
 
 - the title says "no scenario open";
 - the areas **Scenario**, **Run**, **Results**, **Timeline** and
-  **Exports** show "No scenario is open", with **New Scenario**,
+  **Exports** show "No scenario is open", with **New scenario**,
   **Open...** and **Go to Home**;
 - the commands that need a scenario (**Save**, **Run**, the exports)
   are off;
@@ -214,7 +214,7 @@ app uses. To open it, use one of these:
 
 - the reference data entry of the status bar;
 - **Settings › Reference data**;
-- **Check Reference Data** (the **Run** area or the **Tools** menu);
+- **Check reference data** (the **Run** area or the **Tools** menu);
 - **Tools › Reference Data...**.
 
 The files are the SPICE kernels, the gravity field, the magnetic model,
@@ -300,7 +300,7 @@ At the left of Home is the **Start** column:
   when no scenario is in the list. It shows the starter template **22 -
   Starter: your first LEO satellite** and one instruction: open it,
   then press **Run** (`Ctrl+R`).
-- **New blank scenario** does what **New Scenario** (`Ctrl+N`) does. It
+- **New blank scenario** does what **New scenario** (`Ctrl+N`) does. It
   makes an empty mission, with a guide on its Scenario page
   ([Building your own scenario, step by step](#building-your-own-scenario-step-by-step)).
 - **Open a scenario file...** (`Ctrl+O`).
@@ -417,7 +417,7 @@ category, or choose the template that you need:
    - **22**: a realistic satellite, orbit only;
    - **23**: a complete small satellite with hardware, a radio link and
      a Mission Sequence.
-2. Click **File › Save As...** (`Ctrl+Shift+S`).
+2. Click **File › Save as...** (`Ctrl+Shift+S`).
 3. Change it one step at a time ([chapter 5](#5-build-and-edit-a-scenario)).
 
 ### Change a template with the Customize dialog
@@ -484,8 +484,8 @@ The sections below tell what each area holds.
 
 ### The Run area
 
-At the top of the **Run** area are **Run** and **Cancel Run**. Then
-come **Open Monte Carlo Results** and **Check Reference Data**. You
+At the top of the **Run** area are **Run** and **Cancel run**. Then
+come **Open Monte Carlo Results** and **Check reference data**. You
 choose the run mode (**Single run**, **Monte Carlo** or **SIL**) in one
 place: the mode button beside **Run** in the top bar. The **Run** tab
 names the mode. Under them are these tabs:
@@ -569,10 +569,10 @@ it.
 | **Reference data** | The reference data files |
 | **Network** | **Work offline: no downloads**: no download can start. It is locked, with the reason, when your administrator or the `SPACEMISSIONSTUDIO_OFFLINE` environment variable sets it. The hosts that each download can contact. **Open the network log**: each network use, allowed or refused ([Network use and offline mode](docs/reference/network.md)) |
 | **Change history** | **Author**: the name that each save records in the change history of the scenario. The command line uses it too. Empty: your user name |
-| **Firmware** | **C compiler**: the compiler for firmware in the loop. Type or browse to one, or leave it empty for automatic. **Find Compilers** lists the C compilers of the computer and tests each one with a small C file. A compiler that fails tells why. Firmware in the loop is not finished: the app does not build your firmware yet |
-| **Layout** | Check boxes: **Panels** (the menu bar, the **Inspector** and **Problems** panels), **Status bar** (all details), **Navigation rail** (icons only). Each does what its **View** menu item and shortcut do. **At start**: **Show Home** or **Open the last scenario again**. **Home**: the **Learn** section on or off. Then **Reset Layout** |
+| **Firmware** | **C compiler**: the compiler for firmware in the loop. Type or browse to one, or leave it empty for automatic. **Find compilers** lists the C compilers of the computer and tests each one with a small C file. A compiler that fails tells why. Firmware in the loop is not finished: the app does not build your firmware yet |
+| **Layout** | Check boxes: **Panels** (the menu bar, the **Inspector** and **Problems** panels), **Status bar** (all details), **Navigation rail** (icons only). Each does what its **View** menu item and shortcut do. **At start**: **Show Home** or **Open the last scenario again**. **Home**: the **Learn** section on or off. Then **Reset layout** |
 | **Keyboard** | Each shortcut, by category. `Ctrl+C` copies the rows that you select |
-| **About** | The version and the licence. **Third-Party Licences...** shows the EUPL-1.2 text and the licences of all that the package contains |
+| **About** | The version and the licence. **Third-party licences...** shows the EUPL-1.2 text and the licences of all that the package contains |
 
 **Plot units** sets the units of the plots, of the run comparison and
 of the time axis of the Thermal plots:
@@ -590,7 +590,7 @@ example to report a problem. In a terminal, `spacemissionstudio
 
 SpaceMissionStudio has the EUPL-1.2 licence from the release after
 2.6.0 (earlier releases: ISC). Basilisk keeps its own ISC licence.
-**Settings › About › Third-Party Licences...** shows the texts.
+**Settings › About › Third-party licences...** shows the texts.
 
 ### The top bar
 
@@ -661,7 +661,7 @@ end. Hold the pointer on the bar to see all of it.
 The status bar always shows the frames that runs use (EME2000 for
 orbits and results, ITRF93 or IAU_EARTH for ground stations, UTC for
 dates). These entries show only when they need your attention. **View ›
-Status Bar: All Details** shows them always:
+Status bar: all details** shows them always:
 
 * the Basilisk version ("(not qualified)" when it is not the verified
   2.12.0);
@@ -676,24 +676,24 @@ The **menu bar** at the top holds every command:
 
 | Menu | Items |
 |---|---|
-| **File** | **New Scenario**, **Open...**, **Open Recent** (the recent scenarios of Home), **Continue Last Scenario** (`Ctrl+Shift+O`), **Save**, **Save As...**, **Change History...**, **Export Orbits as CCSDS...**, **Export Ephemeris as CCSDS OEM...** and **Export Reproduction Bundle...** (of the run shown, as **Results › Plots › Export... › Export all** does), **Export Run Comparison...** (the **Export JSON...** of **Results › Compare**), **Reproduce a Bundle...** ([Reproduce a bundle](#reproduce-a-bundle)) and **Quit** |
+| **File** | **New scenario**, **Open...**, **Open Recent** (the recent scenarios of Home), **Continue last scenario** (`Ctrl+Shift+O`), **Save**, **Save as...**, **Change History...**, **Export orbits as CCSDS...**, **Export ephemeris as CCSDS OEM...** and **Export reproduction bundle...** (of the run shown, as **Results › Plots › Export... › Export all** does), **Export run comparison...** (the **Export JSON...** of **Results › Compare**), **Reproduce a bundle...** ([Reproduce a bundle](#reproduce-a-bundle)) and **Quit** |
 | **Edit** | **Undo**, **Redo** and **Settings...** (`Ctrl+,`) |
-| **View** | The **Inspector**, **Trace** and **Problems** panels, **How Was This Computed?**, **Explain**, **Own Windows** (a view in a window of its own, below), **3D View** (**Show Globe**, **Show Map**, **Show Globe and Map**), **Menu Bar**, **Status Bar: All Details**, **Navigation: Icons Only**, the four theme choices, **Reset Layout** and **Command Palette...** |
+| **View** | The **Inspector**, **Trace** and **Problems** panels, **How was this computed?**, **Explain**, **Own Windows** (a view in a window of its own, below), **3D View** (**Show globe**, **Show map**, **Show globe and map**), **Menu bar**, **Status bar: all details**, **Navigation: icons only**, the four theme choices, **Reset layout** and **Command palette...** |
 | **Go** | The nine areas (`Ctrl+1` to `Ctrl+9`) and the **Time Cursor** commands of the **Results** area |
-| **Run** | **Run**, **Cancel Run**, **Run Mode**, **Live plot**, **End of Life**, **Budget**, **Design Checks**, **Thermal**, **Plan**, **Open Monte Carlo Results...** and **Run This Case** (`Ctrl+Shift+R`, [Run one case again](#run-one-case-again)) |
-| **Tools** | **3D Model...**, **Flight Software**, three submenus (below), **Link Budget at a Geometry...** ([Data handling and the downlink](#data-handling-and-the-downlink)), **Check a CCSDS File...**, **Reference Data...**, **Check Reference Data** and **Space-Weather File of the Run** ([Environment](#environment)) |
-| **Help** | **User Manual**, **How SpaceMissionStudio Computes** (the way from a scenario to a number), **PDF Documents** (the folder of the PDF editions that the installer put on this computer), **Keyboard Shortcuts**, **Third-Party Licences...** and **About SpaceMissionStudio** (a small window with the version, the Basilisk version, the licence, and buttons for the third-party licences and this manual) |
+| **Run** | **Run**, **Cancel run**, **Run Mode**, **Live plot**, **End of Life**, **Budget**, **Design Checks**, **Thermal**, **Plan**, **Open Monte Carlo results...** and **Run this case** (`Ctrl+Shift+R`, [Run one case again](#run-one-case-again)) |
+| **Tools** | **3D Model...**, **Flight Software**, three submenus (below), **Link budget at a geometry...** ([Data handling and the downlink](#data-handling-and-the-downlink)), **Check a CCSDS file...**, **Reference Data...**, **Check reference data** and **Space-weather file of the run** ([Environment](#environment)) |
+| **Help** | **User Manual**, **How SpaceMissionStudio Computes** (the way from a scenario to a number), **PDF documents** (the folder of the PDF editions that the installer put on this computer), **Keyboard shortcuts**, **Third-party licences...** and **About SpaceMissionStudio** (a small window with the version, the Basilisk version, the licence, and buttons for the third-party licences and this manual) |
 
 The submenus of **Tools**:
 
 | Submenu | Items |
 |---|---|
-| **Scenario** | **Add Spacecraft**, **New Spacecraft from Template...**, **Generate Walker Constellation...**, **Generate Phasing Formation...**, **Generate ROE Formation...**, **Add Ground Station**, **Add Operations Section**, **Add Activity Type**, **Add Target**, **Add Request** and **Add What-if Event**. Each command shows its page and does what the button on that page does |
-| **Budgets** | **Add Equipment Item** (`Ctrl+Shift+N`), **Remove Equipment Item** (`Ctrl+Del`) and **Copy as CSV** (`Ctrl+Shift+C`) |
+| **Scenario** | **Add spacecraft**, **New spacecraft from template...**, **Generate Walker constellation...**, **Generate phasing formation...**, **Generate ROE formation...**, **Add ground station**, **Add operations section**, **Add activity type**, **Add target**, **Add request** and **Add what-if event**. Each command shows its page and does what the button on that page does |
+| **Budgets** | **Add equipment item** (`Ctrl+Shift+N`), **Remove equipment item** (`Ctrl+Del`) and **Copy as CSV** (`Ctrl+Shift+C`) |
 | **Pointing Budget** | The commands of the pointing budget ([The pointing error budget](#the-pointing-error-budget)) |
 
 A menu item shows its shortcut. It is off when its command is off.
-**View › Menu Bar** hides the menu bar, and the window remembers this.
+**View › Menu bar** hides the menu bar, and the window remembers this.
 All shortcuts and the command palette continue to work. To show the
 menu bar again, use **Settings › Layout** or the palette ("menu bar").
 
@@ -774,7 +774,7 @@ buttons:
 `Tab` goes to the buttons and `Space` presses them. Hold the pointer
 on a button to read what it does. To move a panel, drag it by its
 title. To put all panels back as a new window has them, use
-**Settings › Layout › Reset Layout**.
+**Settings › Layout › Reset layout**.
 
 The app remembers the layout (the panels, the rail, the positions of the dividers) for each
 scenario file. When you open the file again, its layout comes back. A
@@ -788,17 +788,17 @@ the main window or on a second screen. The 2D map of the 3D View can also open a
 ([The 2D map](#the-2d-map)).
 
 1. Show the view.
-2. Press `Ctrl+Shift+D`. Or click **Open in Own Window**, the last
+2. Press `Ctrl+Shift+D`. Or click **Open in own window**, the last
    button of the row above the view.
    For Budgets, the button is at the right of the tabs.
 
 **View › Own Windows** has the same commands:
 
-- **Open in Own Window**: the view shown;
-- **Open 3D View in Own Window**;
-- **Open Thermal in Own Window**;
-- **Open Budgets in Own Window**;
-- **Open Map in Own Window**.
+- **Open in own window**: the view shown;
+- **Open 3D View in own window**;
+- **Open Thermal in own window**;
+- **Open Budgets in own window**;
+- **Open map in own window**.
 
 The command palette (`Ctrl+K`, type "own window") has them too.
 
@@ -806,10 +806,10 @@ The command palette (`Ctrl+K`, type "own window") has them too.
   playback, its tables and what you typed. A run shown live continues
   in the window.
 * In the main window, the tab of the view says "3D View is in its own
-  window", with **Bring Back** and **Show Window**.
+  window", with **Bring back** and **Show window**.
 * To bring the view back, do one of these steps:
   * press `Ctrl+Shift+D` in its window;
-  * click **Bring Back**, in the main window or in the row above the
+  * click **Bring back**, in the main window or in the row above the
     view;
   * close the window.
 * The window remembers its size and position for the next time. If that
@@ -817,12 +817,12 @@ The command palette (`Ctrl+K`, type "own window") has them too.
   the main window. On Wayland the desktop puts the window in position.
   Only its size stays.
 * The window has the same theme. The main shortcuts work there too:
-  `Ctrl+K`, `Ctrl+S`, `Ctrl+R`, `Esc` (**Cancel Run**) and, for Budgets,
+  `Ctrl+K`, `Ctrl+S`, `Ctrl+R`, `Esc` (**Cancel run**) and, for Budgets,
   the Budgets keys.
 * Each view starts in the main window. When no scenario is open, and
   when you quit, each view goes back.
 * Budgets in its own window counts as shown. The app computes it after
-  each edit, and **Remove Equipment Item** and **Copy as CSV** act on
+  each edit, and **Remove equipment item** and **Copy as CSV** act on
   it. Its **Spacecraft** list goes with it.
 
 | Keys | Does |
@@ -936,9 +936,9 @@ At the top of the area:
 ### Building your own scenario, step by step
 
 The quickest way to a mission of your own is a starter template (22 or
-23) and **Save As...**. To start from an empty scenario, do these steps:
+23) and **Save as...**. To start from an empty scenario, do these steps:
 
-1. Click **File › New Scenario** (`Ctrl+N`), or **New blank scenario**
+1. Click **File › New scenario** (`Ctrl+N`), or **New blank scenario**
    on **Home**.
    The Scenario page opens with **Build your mission**. It lists the
    steps below, each with its state (*Needed*, *Optional*, *Done*,
@@ -999,7 +999,7 @@ The quickest way to a mission of your own is a starter template (22 or
 17. Look at **Overview** (Explain), the first node of the tree.
     Before a run, it already shows the orbit type, the ground passes and
     what the environment includes.
-18. Click **File › Save As...** (`Ctrl+Shift+S`).
+18. Click **File › Save as...** (`Ctrl+Shift+S`).
 19. Click **Run** (`Ctrl+R`).
 20. Add to the scenario one step at a time, and run after each step:
     - change to *Full attitude* and select a pointing mode on **Attitude
@@ -1117,7 +1117,7 @@ after you pause in your typing.
 - **Undo** and **Redo** name the edit that they change back ("Undo
   dry_mass_kg (sat-1)"). Their tooltip has the old and the new value.
   The status bar tells what the app cancelled.
-- **New Scenario**, **Open...** and a template start a new history.
+- **New scenario**, **Open...** and a template start a new history.
 
 ## 6. Run a simulation
 
@@ -1141,7 +1141,7 @@ When the run ends, the app shows its results
 ### Cancel a run
 
 **A simulation takes too long, or you started the wrong one.** Click
-**Cancel** in the status bar (`Esc`, or **Cancel Run**). The run stops
+**Cancel** in the status bar (`Esc`, or **Cancel run**). The run stops
 safely at the next checkpoint, not immediately. The app keeps the
 partial results that the run already made. It is always safe to use,
 and it never kills the process.
@@ -1298,7 +1298,7 @@ positions), the gravity fields, the magnetic model and the albedo maps. The inst
 downloads them once. If they are missing (a development checkout, a
 cleared cache), do these steps:
 
-1. Open the **Reference data** window: **Check Reference Data** (in the
+1. Open the **Reference data** window: **Check reference data** (in the
    **Run** area or the **Tools** menu).
 2. Choose **Download... › Support data**.
    The window asks before it downloads.
@@ -1514,7 +1514,7 @@ runs side by side.
 - The app saves each run when it ends, in `~/.spacemissionstudio/runs`.
 - When you open a scenario, the list also shows its runs of earlier
   sessions ("Run 7, 13 Oct 17:30"). These are the saved runs of that
-  file. **New Scenario** starts with none.
+  file. **New scenario** starts with none.
 - The app writes a scenario ID into the file when you first save it.
   Each run records the ID and the file. A copy made with **Save As** is
   a study of its own, with a new ID. Two studies made from one template
@@ -1548,7 +1548,7 @@ When the run shown and one other run are ticked, **Results** draws that
 other run dashed. When you choose a run under **Compare with**, the app
 ticks the pair here.
 
-**Export JSON...** (also **File › Export Run Comparison...**) saves the
+**Export JSON...** (also **File › Export run comparison...**) saves the
 comparison of two ticked runs to a JSON file.
 
 - The older run is `a`.
@@ -1648,12 +1648,12 @@ keys move the cursor:
 
 | Keys | Command (**Go › Time Cursor**) |
 |---|---|
-| `Alt+Right`, `Alt+Left` | **Next Sample**, **Previous Sample** |
-| `Alt+Shift+Right`, `Alt+Shift+Left` | **Ten Samples On**, **Ten Samples Back** |
-| `Alt+PgDown`, `Alt+PgUp` | **Next Event**, **Previous Event** |
-| `Alt+Home`, `Alt+End` | **Start of the Run**, **End of the Run** |
+| `Alt+Right`, `Alt+Left` | **Next sample**, **Previous sample** |
+| `Alt+Shift+Right`, `Alt+Shift+Left` | **Ten samples on**, **Ten samples back** |
+| `Alt+PgDown`, `Alt+PgUp` | **Next event**, **Previous event** |
+| `Alt+Home`, `Alt+End` | **Start of the run**, **End of the run** |
 
-The status bar shows the time of the cursor. **Clear Time Cursor** at
+The status bar shows the time of the cursor. **Clear time cursor** at
 the top of **Results** and the **Timeline** clears it (`Alt+Backspace`,
 or `Esc` in the **Timeline**). It is on only while a cursor is set. A
 saved PNG or SVG includes the line if it shows.
@@ -1822,7 +1822,7 @@ the app computed a number. These open it:
   slant range open the recorded sample that they show;
 * a card of the **Overview** of the run;
 * the **Link Budget at a Geometry** window;
-* **View › How Was This Computed?** (`Ctrl+Shift+I`) on the number
+* **View › How was this computed?** (`Ctrl+Shift+I`) on the number
   that has the focus, or **How was this computed?** in its context
   menu (the cards of the **Overview**). When the pointer is on a card,
   or the card has the focus, a small calculator icon shows in its
@@ -1902,7 +1902,7 @@ A sample of a Basilisk series can go one step deeper. **Trace inputs
 at this time**, under the series' lineage, runs the scenario again up
 to that sample. It then shows each message that fed the module, field
 by field. A Monte Carlo statistic lists the value of each run. **Go
-to** on a run picks it on the **Runs** tab, ready for **Run This Case**.
+to** on a run picks it on the **Runs** tab, ready for **Run this case**.
 The tiles of **Scenario › Overview** have their traces too.
 
 For a field of the scenario, the **Inspector** shows its unit, default,
@@ -1922,11 +1922,11 @@ to a number.
 | Command | What it does |
 |---|---|
 | **Save** (`Ctrl+S`, or the **Save** button of the top bar) | Writes the current scenario to a `.json` file that you choose |
-| **Save As...** (`Ctrl+Shift+S`) | Writes it to a new file or place |
+| **Save as...** (`Ctrl+Shift+S`) | Writes it to a new file or place |
 | **Open...** (`Ctrl+O`) | Opens a scenario file |
-| **New Scenario** (`Ctrl+N`) | Closes the scenario and starts a new, empty one |
-| **Export Project...** | Writes all the scenarios of a folder, with the files they name, to one `.smsproj` file |
-| **Import Project...** | Reads a `.smsproj` file into a folder, after it checks each file |
+| **New scenario** (`Ctrl+N`) | Closes the scenario and starts a new, empty one |
+| **Export project...** | Writes all the scenarios of a folder, with the files they name, to one `.smsproj` file |
+| **Import project...** | Reads a `.smsproj` file into a folder, after it checks each file |
 
 When you start from a template or its **Customize** dialog, **Save**
 asks where to keep your copy. The dialog starts in your home folder,
@@ -1937,7 +1937,7 @@ again from a clean copy.
 ### Save into another folder
 
 A scenario can name files relative to its folder: a 3D model's mesh
-(`.obj`) and the project configuration file. When **Save As...** writes
+(`.obj`) and the project configuration file. When **Save as...** writes
 the scenario into another folder, the app copies these files with it.
 Each copy goes to the same relative path in the new folder. The same
 occurs for a template, and for a **Customize** result. So the saved
@@ -1966,13 +1966,13 @@ command, and it saves nothing.
 
 ### Send or receive a project
 
-**File › Export Project...** puts all the scenarios of a folder in one
+**File › Export project...** puts all the scenarios of a folder in one
 project file (`.smsproj`). The file also holds the change histories,
 each file that a scenario names, and a manifest with the SHA-256 of each
 file. Select **Include the last run of each scenario** to add the runs.
 It is off by default. The reference data is not in the file.
 
-**File › Import Project...** reads a project file into a folder that you
+**File › Import project...** reads a project file into a folder that you
 choose. The app checks the whole file first and writes nothing if a
 check fails. Then the window **Project imported** lists the scenarios.
 Under **Needs a look** it lists the notes: older scenarios, plugins,
@@ -1998,7 +1998,7 @@ and the reason of an override. The scenario file itself does not change
 
 ### Reproduce a bundle
 
-**Exports › Reproduce a Bundle** (also **File › Reproduce a Bundle...**)
+**Exports › Reproduce a Bundle** (also **File › Reproduce a bundle...**)
 runs a reproduction bundle again on this computer and compares the
 results, as `spacemissionstudio reproduce` does:
 
@@ -2011,7 +2011,7 @@ results, as `spacemissionstudio reproduce` does:
    line). **No** stops here.
 3. The scenario runs again, with the progress at the bottom of the
    window.
-   **Cancel Run** (`Esc`) stops it at the next step. The app keeps
+   **Cancel run** (`Esc`) stops it at the next step. The app keeps
    nothing.
 
 **Results › Compare** then opens. The run of the bundle (the base) and
@@ -2135,8 +2135,8 @@ The map follows **Play**,
 the slider and the time cursor. The app draws it live while a run is in
 progress. A worker thread draws it, so the window does not stop.
 
-**Open in Own Window** on the bar of the map puts the map in a window of
-its own. **View › Own Windows › Open Map in Own Window** does the same. Put the
+**Open in own window** on the bar of the map puts the map in a window of
+its own. **View › Own Windows › Open map in own window** does the same. Put the
 window beside the globe or on another screen. It has its own **Play**
 (`Space`), the time and **Go live** (`End`). Bring it back as each view
 ([Open a view in its own window](#open-a-view-in-its-own-window)). It
@@ -2280,7 +2280,7 @@ batch is open:
   * Click a column to sort. For example, see which drawn value goes with
     the largest offset or the lowest altitude.
   * **Export table CSV...** saves the table.
-  * **Run This Case** runs the selected run again alone (below).
+  * **Run this case** runs the selected run again alone (below).
 * **Statistics:** each outcome of the batch (where each run ended
   against the mean, and its Overview figures). Each row has N (the runs
   that recorded it; a crashed run has none), the minimum, the
@@ -2451,7 +2451,7 @@ person's batch in other tools, such as Basilisk's or pandas.
 ### Run one case again
 
 1. Select one run in the **Runs** table.
-2. Choose **Run This Case**: the button under the table, the
+2. Choose **Run this case**: the button under the table, the
    right-click menu, `Ctrl+Shift+R`, or **Run** in the command palette.
    The case runs again as a normal run. It uses exactly the values and
    random seeds that it drew in the batch. So its outcomes are the
@@ -3122,7 +3122,7 @@ the station.
 
 - **Show calculation** beside it opens how the app computed the margin.
   The range and the pointing error come from the run.
-- **What if...** beside it opens **Tools › Link Budget at a Geometry...**
+- **What if...** beside it opens **Tools › Link budget at a geometry...**
   at the range, elevation and pointing error of the cursor.
 - The **Show calculation** of the **Power** card opens how the app read
   its figures. These are the battery series and the sample at the
@@ -3207,7 +3207,7 @@ a page for each part.
 - A scenario without the section gets one from **Add Operations
   Section**, on **Run › Plan** or in **Tools › Scenario**. The empty
   **Run › Plan** page also has **Open Template 35**.
-- **Remove Operations Section**, on the **Operations** page, removes the
+- **Remove operations section**, on the **Operations** page, removes the
   section. **Undo** puts it back.
 - The **JSON** page shows the same section as text.
 
@@ -3344,7 +3344,7 @@ thermal work of the scenario. Its list at the left has two pages:
 
 | Page | What it holds |
 |---|---|
-| **Thermal model** | A row for each spacecraft: the state of its thermal model, its nodes, conductors, radiative links, heaters and cases. **Edit Thermal Model** opens the model of the spacecraft that you pick |
+| **Thermal model** | A row for each spacecraft: the state of its thermal model, its nodes, conductors, radiative links, heaters and cases. **Edit thermal model** opens the model of the spacecraft that you pick |
 | **Analysis** | The thermal analysis of the last run. The list shows its tabs, from **Temperatures** to **Notes** |
 
 A spacecraft with a 3D model can have a thermal model. It is on the
@@ -3423,7 +3423,7 @@ Did something else change after the run, such as the orbit, the
 attitude or the 3D model? Then **Solve** is off, and its tooltip says
 to re-run first. Did you edit the thermal model after the result on
 screen? Then the status line says so. With nothing solved, the page has
-**Open the thermal model** and **Run** buttons.
+**Edit thermal model** and **Run** buttons.
 
 The limit violations go to the **Timeline**. The findings and checks go
 to the **Problems** panel. These include the faces that other parts can
@@ -3495,11 +3495,11 @@ It needs no run. The ideas are the public ideas of the ECSS control
 performance standard (ECSS-E-ST-60-10C), in the words of this app. Each
 number has a source or reads **TBD**. The app guesses no number.
 
-- **Add Pointing Budget** starts a budget. If the spacecraft has no
+- **Add pointing budget** starts a budget. If the spacecraft has no
   budgets section, the new section holds only the pointing budget.
 - **Tools › Pointing Budget** and the command palette ("pointing") have
-  each command of this page. **Add Pointing Requirement** has
-  `Ctrl+Shift+E`. **Add Pointing Contributor** has `Ctrl+Shift+T`. From
+  each command of this page. **Add pointing requirement** has
+  `Ctrl+Shift+E`. **Add pointing contributor** has `Ctrl+Shift+T`. From
   another area, a command opens this page first.
 - **Add Scenario Sensors** adds the star trackers, gyroscopes and sun
   sensors of the spacecraft as knowledge contributors. It adds their
@@ -3805,7 +3805,7 @@ To run in the loop, do these steps:
 
 **SIL runs** lists each SIL run of this session: when it ended, the
 spacecraft, the outcome and the steps. Pick a row to see the
-comparison of that run again. **Prepare a SIL Run** chooses **SIL**
+comparison of that run again. **Prepare a SIL run** chooses **SIL**
 beside **Run** and opens **Run › Run**.
 
 **After a rebuild.** **Run** reads the program again. If it changed
@@ -3956,7 +3956,7 @@ document works in this way:
 | Use a terminal | [Use the command line](docs/user-manual/command-line.md) lists each command |
 | Install it on another computer, or fix an installation that does not work | [Getting started](docs/getting-started.md) and [Troubleshooting](docs/troubleshooting.md) |
 | Do one task ("How do I…?") | [How-to guides](docs/user-manual/README.md) |
-| Read or print a document as a PDF | **Help › PDF Documents** opens the folder of the PDF editions the installer put on this computer (Linux: `/usr/share/doc/spacemissionstudio/pdf/`; Windows: the `docs` folder of the installation, also Start Menu › SpaceMissionStudio Documents (PDF)). The command is off in a source checkout; the [PDF editions](docs/pdf/README.md) are in `docs/pdf/` there |
+| Read or print a document as a PDF | **Help › PDF documents** opens the folder of the PDF editions the installer put on this computer (Linux: `/usr/share/doc/spacemissionstudio/pdf/`; Windows: the `docs` folder of the installation, also Start Menu › SpaceMissionStudio Documents (PDF)). The command is off in a source checkout; the [PDF editions](docs/pdf/README.md) are in `docs/pdf/` there |
 | See the full list of features, their verification status and the technical details | [Capabilities and verification](docs/reference/capabilities.md) |
 | Read how a feature or a fix came to be, with the real bugs found and fixed | [`HISTORY.md`](HISTORY.md) |
 | Find any document | [Documentation index](docs/README.md) |

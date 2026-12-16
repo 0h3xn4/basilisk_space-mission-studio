@@ -316,7 +316,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # The Requirements tab's empty state opens Scenario › Monte Carlo, where requirements are added
         # (a bound method: a lambda that holds the window would keep a closed window alive).
         self.monte_carlo_results_widget.edit_requirements_requested.connect(self._show_monte_carlo_settings)
-        # Run This Case (plan A3): the case runs in the run worker and opens like any run.
+        # Run this case (plan A3): the case runs in the run worker and opens like any run.
         self.monte_carlo_results_widget.case_requested.connect(self.on_run_monte_carlo_case)
         self.monte_carlo_results_widget.case_changed.connect(self._refresh_run_case_command)
         self.monte_carlo_results_widget.problems_changed.connect(self._on_plan_problems_changed)
@@ -480,8 +480,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self._about_dialog = None  # Help > About's window, once opened
         self._history_window = None  # File > Change History's window, once opened
         self._link_budget_window = None  # Tools > Link Budget at a Geometry's window, once opened (FA-13)
-        self._reproduction = None  # Exports > Reproduce a Bundle...: the one going (gui.reproduce_bundle, FA-14)
-        self._project_job = None  # File > Export Project... or Import Project...: the one going (PROJ-04)
+        self._reproduction = None  # Exports > Reproduce a bundle...: the one going (gui.reproduce_bundle, FA-14)
+        self._project_job = None  # File > Export project... or Import project...: the one going (PROJ-04)
         self._project_report = None  # the last import's report window
         self.mission_dashboard_widget.what_if_requested.connect(self.on_link_budget_what_if)
         self.compare_widget.export_changed.connect(self._refresh_comparison_command)
@@ -581,7 +581,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self._on_problems_changed(self.scenario_editor.problem_rows())
         self.time_cursor_label = QLabel()
         self.time_cursor_label.setToolTip("The shared time cursor. Click a plot or the Timeline to move it; "
-                                          "Clear Time Cursor (Alt+Backspace) clears it.")
+                                          "Clear time cursor (Alt+Backspace) clears it.")
         self.time_cursor_label.setVisible(False)
         self.statusBar().addPermanentWidget(self.time_cursor_label)
         self.time_cursor.changed.connect(self._on_time_cursor_changed)
@@ -654,7 +654,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         add = registry.add
 
         self.new_action = add(
-            "file.new", "&New Scenario", self.on_new, category="File", area="home",
+            "file.new", "&New scenario", self.on_new, category="File", area="home",
             shortcut=QKeySequence.StandardKey.New, qicon=toolbar_icon("new"),
             tip="Discards the scenario open (asking to save first if it has unsaved changes) and starts an "
                 "empty one.", keywords=("blank", "from scratch"))
@@ -664,7 +664,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             tip="Loads a saved .json scenario, replacing the one open (asking to save first if it has unsaved "
                 "changes).")
         self.continue_action = add(
-            "file.continue", "&Continue Last Scenario", self.on_continue, category="File", area="home",
+            "file.continue", "&Continue last scenario", self.on_continue, category="File", area="home",
             shortcut="Ctrl+Shift+O", qicon=icon("history", "text.secondary"),
             tip="Opens the scenario you opened or saved last (Home's Continue), asking to save the one open "
                 "first if it has unsaved changes.", keywords=("reopen", "last", "resume", "recent"))
@@ -673,7 +673,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             shortcut=QKeySequence.StandardKey.Save, qicon=toolbar_icon("save"),
             tip="Writes the scenario to its file; a scenario never saved asks where, as Save As does.")
         self.save_as_action = add(
-            "file.save_as", "Save &As...", self.on_save_as, category="File", area="global",
+            "file.save_as", "Save &as...", self.on_save_as, category="File", area="global",
             shortcut=QKeySequence.StandardKey.SaveAs,
             tip="Saves the scenario to a file you choose; later saves go there. Use it to branch off a variant.")
         self.change_history_action = add(
@@ -683,11 +683,11 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                 "reason; filter by spacecraft or field. Read from the history file beside the scenario.",
             keywords=("history", "audit trail", "changes"))
         # The project file (.smsproj) of the command line's project export and import (PROJ-04).
-        add("file.export_project", "Export &Project...", self.on_export_project, category="File", area="home",
+        add("file.export_project", "Export &project...", self.on_export_project, category="File", area="home",
             keywords=("project export", "smsproj", "share", "archive", "send the scenarios"),
             tip="Writes every scenario of a folder, the files they name and their change histories to one "
                 ".smsproj file; a check box adds each scenario's last run.")
-        add("file.import_project", "&Import Project...", self.on_import_project, category="File", area="home",
+        add("file.import_project", "&Import project...", self.on_import_project, category="File", area="home",
             keywords=("project import", "smsproj", "unpack", "receive"),
             tip="Reads a .smsproj file into a folder you choose, after it checks every file in it; then it shows "
                 "what needs a look. It runs nothing.")
@@ -696,7 +696,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             tip="Closes SpaceMissionStudio, asking to save first if the scenario has unsaved changes.")
 
         # The platform's Undo keys, but Alt+Backspace (in them on Linux): it is
-        # Clear Time Cursor's, and a key bound twice fires neither.
+        # Clear time cursor's, and a key bound twice fires neither.
         undo_keys = [keys for keys in QKeySequence.keyBindings(QKeySequence.StandardKey.Undo)
                      if keys != QKeySequence("Alt+Backspace")]
         self.undo_action = add("edit.undo", "&Undo", self.on_undo, category="Edit", area="global",
@@ -748,7 +748,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # only worker with a request_cancel() to call (see its module
         # docstring for the cooperative-cancellation design; Monte Carlo
         # batches have no equivalent hook and are out of scope here).
-        self.abort_action = add("run.cancel", "&Cancel Run", self.on_abort_run, category="Run", area="run",
+        self.abort_action = add("run.cancel", "&Cancel run", self.on_abort_run, category="Run", area="run",
                                 shortcut=QKeySequence(Qt.Key.Key_Escape), qicon=toolbar_icon("abort"),
                                 tip="It stops at the next checkpoint, keeping what was computed.")
         self.commands.set_available("run.cancel", _NO_RUN_GOING)  # enabled only while a run can be cancelled
@@ -759,22 +759,22 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             qicon=toolbar_icon("live-plot"), checkable=True, checked=True,
             tip="Update the Results plot as the simulation runs, instead of only once it finishes.")
         self.check_kernels_action = add(
-            "run.check_data", "&Check Reference Data", self._show_data_panel, category="Run", area="settings",
+            "run.check_data", "&Check reference data", self._show_data_panel, category="Run", area="settings",
             qicon=toolbar_icon("check-kernels"),
             tip="Shows every reference data file (SPICE kernels, gravity field, magnetic model, space weather, "
                 "Earth orientation) with its source, dates and checksum. No network: downloads start only from "
                 "the Download... button of the Reference data window, after asking.")
         self.open_monte_carlo_results_action = add(
-            "run.open_monte_carlo", "Open Monte Carlo &Results...", self.on_open_monte_carlo_results,
+            "run.open_monte_carlo", "Open Monte Carlo &results...", self.on_open_monte_carlo_results,
             category="Run", area="run", qicon=toolbar_icon("open-monte-carlo"),
             tip="Show the batch an earlier Monte Carlo run saved in a folder.")
         # The Monte Carlo view's own action (its button and right-click menu); its shortcut is the window's.
         self.run_case_action = add(
-            "run.monte_carlo_case", "Run This Case", None, category="Run", area="results",
+            "run.monte_carlo_case", "Run this case", None, category="Run", area="results",
             action=self.monte_carlo_results_widget.run_case_action, tip=RUN_CASE_TIP,
             keywords=("Monte Carlo case", "replay", "reproduce a case", "rerun"))
         self.clear_cursor_action = add(
-            "run.clear_cursor", "Clear &Time Cursor", self.time_cursor.clear, category="Run", area="results",
+            "run.clear_cursor", "Clear &time cursor", self.time_cursor.clear, category="Run", area="results",
             shortcut="Alt+Backspace", qicon=toolbar_icon("clear-cursor"), tip="Clears the shared time cursor; the views show the end of the run again.")
 
         # The analyses and tools, by their old menu names too (§5.2).
@@ -785,12 +785,12 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                 "inertia, and its drag and solar pressure surfaces.")
         # CCSDS orbit data messages (CCSDS 502.0-B-3), as the command line's ccsds-export and ccsds-validate.
         self.ccsds_export_action = add(
-            "tools.ccsds_export", "Export Orbits as &CCSDS...", self.on_export_ccsds_orbits, category="Tools",
+            "tools.ccsds_export", "Export orbits as &CCSDS...", self.on_export_ccsds_orbits, category="Tools",
             area="scenario", keywords=("OPM", "OMM", "orbit file"),
             tip="Write each spacecraft's starting orbit as a CCSDS OPM (an OMM for a TLE spacecraft), for another "
                 "flight-dynamics tool.")
         self.ccsds_check_action = add(
-            "tools.ccsds_check", "Check a CCSDS &File...", self.on_check_ccsds_file, category="Tools",
+            "tools.ccsds_check", "Check a CCSDS &file...", self.on_check_ccsds_file, category="Tools",
             area="reports", keywords=("OPM", "OMM", "OEM", "validate"),
             tip="Check an OPM, OMM or OEM against CCSDS 502.0-B-3: each issue with its line and clause.")
         for command_id, category, label, widget, area, tip in (
@@ -826,19 +826,19 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # from the scenario when shown), then do the page's own action. The page's buttons show the keys too.
         pointing = self.budgets_views.pointing_page
         for command_id, label, page_action, keys, tip in (
-                ("budgets.pointing.add_budget", "Add Pointing Budget", pointing.add_pointing_action, None,
+                ("budgets.pointing.add_budget", "Add pointing budget", pointing.add_pointing_action, None,
                  "Give the spacecraft shown an empty pointing error budget (Budgets › Pointing)."),
-                ("budgets.pointing.add_requirement", "Add Pointing Requirement", pointing.add_requirement_action,
+                ("budgets.pointing.add_requirement", "Add pointing requirement", pointing.add_requirement_action,
                  "Ctrl+Shift+E", "Add a requirement to the pointing budget: its index, axis, limit and probability."),
-                ("budgets.pointing.remove_requirement", "Remove Pointing Requirement",
+                ("budgets.pointing.remove_requirement", "Remove pointing requirement",
                  pointing.remove_requirement_action, None,
                  "Remove the requirement picked in Budgets › Pointing (Undo brings it back)."),
-                ("budgets.pointing.add_contributor", "Add Pointing Contributor", pointing.add_contributor_action,
+                ("budgets.pointing.add_contributor", "Add pointing contributor", pointing.add_contributor_action,
                  "Ctrl+Shift+T", "Add a source of pointing error to the budget, with its behaviour and spread."),
-                ("budgets.pointing.remove_contributor", "Remove Pointing Contributor",
+                ("budgets.pointing.remove_contributor", "Remove pointing contributor",
                  pointing.remove_contributor_action, None,
                  "Remove the contributor picked in Budgets › Pointing (Undo brings it back)."),
-                ("budgets.pointing.add_sensors", "Add Scenario Sensors to Pointing Budget", pointing.add_sensors_action,
+                ("budgets.pointing.add_sensors", "Add scenario sensors to pointing budget", pointing.add_sensors_action,
                  None, "Add the spacecraft's star trackers, gyroscopes and sun sensors as knowledge contributors, "
                        "with their noise and its source.")):
             add(command_id, label, self._on_pointing_command, category="Budgets", area="budgets", shortcut=keys,
@@ -850,35 +850,35 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # then its button is clicked, so the command does what the button does, with its rules.
         spacecraft = self.scenario_editor.spacecraft_list
         for command_id, label, button, tip in (
-                ("scenario.add_spacecraft", "Add Spacecraft", spacecraft.add_button,
+                ("scenario.add_spacecraft", "Add spacecraft", spacecraft.add_button,
                  "Add a spacecraft built from scratch (Scenario › Spacecraft › Add)."),
-                ("scenario.spacecraft_from_template", "New Spacecraft from Template...",
+                ("scenario.spacecraft_from_template", "New spacecraft from template...",
                  spacecraft.new_from_template_button, "Add a spacecraft from a ready-made one: a CubeSat, a smallsat, "
                                                       "an Earth observation satellite, ..."),
-                ("scenario.generate_constellation", "Generate Walker Constellation...",
+                ("scenario.generate_constellation", "Generate Walker constellation...",
                  spacecraft.generate_constellation_button,
                  "Add a Walker delta or star constellation of copies of a spacecraft."),
-                ("scenario.generate_phasing_formation", "Generate Phasing Formation...",
+                ("scenario.generate_phasing_formation", "Generate phasing formation...",
                  spacecraft.generate_phasing_formation_button,
                  "Add a follower that flies at a set along-track distance behind a chosen spacecraft."),
-                ("scenario.generate_roe_formation", "Generate ROE Formation...",
+                ("scenario.generate_roe_formation", "Generate ROE formation...",
                  spacecraft.generate_roe_formation_button,
                  "Add a follower set by relative orbital elements, for example a passively safe helix."),
-                ("scenario.add_ground_station", "Add Ground Station", self.scenario_editor.ground_station_list.add_button,
+                ("scenario.add_ground_station", "Add ground station", self.scenario_editor.ground_station_list.add_button,
                  "Add a ground station and open its page (Scenario › Ground stations › Add).")):
             add(command_id, label, self._on_scenario_button_command, category="Scenario", area="scenario", tip=tip,
                 keywords=("spacecraft", "constellation", "formation", "ground station")).setData(button)
         # Scenario › Operations (decision FA-21): the section, and a record of its lists, each shown on its page.
         for command_id, label, page, tip in (
-                ("scenario.add_operations", "Add Operations Section", "",
+                ("scenario.add_operations", "Add operations section", "",
                  "Add an operations section, the input of Run › Plan, and open Scenario › Operations."),
-                ("scenario.add_activity_type", "Add Activity Type", "activity_types",
+                ("scenario.add_activity_type", "Add activity type", "activity_types",
                  "Add an activity type of the operations section and open its form."),
-                ("scenario.add_target", "Add Target", "targets",
+                ("scenario.add_target", "Add target", "targets",
                  "Add a target to image to the operations section and open its form."),
-                ("scenario.add_request", "Add Request", "requests",
+                ("scenario.add_request", "Add request", "requests",
                  "Add a request (a calibration, a maneuver, ...) to the operations section and open its form."),
-                ("scenario.add_what_if", "Add What-if Event", "what_if",
+                ("scenario.add_what_if", "Add what-if event", "what_if",
                  "Add a what-if event (a lost pass, an outage, ...) that Replan applies, and open its form.")):
             add(command_id, label, self._on_operations_command, category="Scenario", area="scenario", tip=tip,
                 keywords=("operations", "plan", "activity", "target", "request", "what-if")).setData(page)
@@ -886,10 +886,10 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # Results › Plots › Export... › Export all's run exports, also in File (decision FA-4): window actions that do the
         # view's own actions, on whenever the view's Export all is.
         for command_id, label, view_action, tip in (
-                ("file.export_bundle", "Export Reproduction Bundle...", self.results_widget.export_bundle_action,
+                ("file.export_bundle", "Export reproduction bundle...", self.results_widget.export_bundle_action,
                  "The run shown as a folder that 'spacemissionstudio reproduce' runs again and compares: every "
                  "series as CSV, the provenance, the scenario as run and copies of the files it refers to."),
-                ("file.export_oem", "Export Ephemeris as CCSDS OEM...", self.results_widget.export_oem_action,
+                ("file.export_oem", "Export ephemeris as CCSDS OEM...", self.results_widget.export_oem_action,
                  "Each spacecraft's recorded states in the run shown as a CCSDS OEM, for another flight-dynamics "
                  "tool.")):
             add(command_id, label, self._on_view_action_command, category="File", area="results", tip=tip,
@@ -898,20 +898,20 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.results_widget.run_exports_changed.connect(self._refresh_run_export_commands)
         # The command line's compare --out, reproduce, link-budget and spaceweather-resolve in the app (FA-11 to
         # FA-14). None is frequent enough for keys of its own.
-        add("file.export_comparison", "Export Run Comparison...", self.on_export_comparison, category="File",
+        add("file.export_comparison", "Export run comparison...", self.on_export_comparison, category="File",
             area="results", keywords=("compare --out", "comparison JSON", "export"),
             tip="The comparison of the two runs ticked in Results › Compare as JSON, as 'spacemissionstudio compare "
                 "--out' writes it: the scenario differences, the figures, the events and both provenances.")
         self.reproduce_bundle_action = add(
-            "file.reproduce_bundle", "Reproduce a Bundle...", self.on_reproduce_bundle, category="File",
+            "file.reproduce_bundle", "Reproduce a bundle...", self.on_reproduce_bundle, category="File",
             area="reports", qicon=icon("repeat"), keywords=("reproduce", "reproduction bundle", "run again"),
             tip="Run a reproduction bundle again and compare every series with the bundle's, as "
                 "'spacemissionstudio reproduce' does; then the two runs side by side in Results › Compare.")
-        add("tools.link_budget", "Link Budget at a Geometry...", self.on_link_budget, category="Tools",
+        add("tools.link_budget", "Link budget at a geometry...", self.on_link_budget, category="Tools",
             area="results", keywords=("link-budget", "what if", "link margin", "slant range", "downlink"),
             tip="The downlink's budget at a range, elevation and pointing error you choose, as "
                 "'spacemissionstudio link-budget' gives it, with Show calculation.")
-        add("tools.space_weather_file", "Space-Weather File of the Run", self.on_space_weather_file,
+        add("tools.space_weather_file", "Space-weather file of the run", self.on_space_weather_file,
             category="Tools", area="scenario", keywords=("spaceweather-resolve", "space weather", "F10.7", "Ap"),
             tip="Scenario › Environment: the space-weather file the run will read and its days, as "
                 "'spacemissionstudio spaceweather-resolve' finds it.")
@@ -930,7 +930,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             keywords=("how computed", "calculation", "why", "equation", "source", "provenance"),
             tip="Show or hide the Trace panel: how a computed number was reached.").triggered.connect(
                 self._on_dock_toggled)
-        add("view.how_computed", "How Was This &Computed?", self.explain_focused, category="View", area="global",
+        add("view.how_computed", "How was this &computed?", self.explain_focused, category="View", area="global",
             shortcut=trace_affordance.SHORTCUT,
             keywords=("why", "trace", "how computed", "equation", "source", "provenance", "calculation"),
             tip="How the focused number was computed: its trace in the Trace panel.")
@@ -952,7 +952,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                     f"{BREAKOUT_SHORTCUT} does it for the view shown.").setData(view_id)
         # Results › 3D View: the globe, the 2D map or both (G, M and B in the view; its segmented control).
         for key, label, keys in MAP_LAYOUTS:
-            add(f"view.3d_view.{key}", {"globe": "Show Globe", "map": "Show Map", "both": "Show Globe and Map"}[key],
+            add(f"view.3d_view.{key}", {"globe": "Show globe", "map": "Show map", "both": "Show globe and map"}[key],
                 self._on_3d_layout_command, category="3D View", area="results",
                 keywords=("ground track", "2D map", "globe", label.lower()),
                 tip={"globe": "Results › 3D View shows the globe only.",
@@ -960,19 +960,19 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                      "both": "Results › 3D View shows the globe and the 2D map side by side."}[key]
                     + f" Key in the 3D View: {keys}.").setData(key)
         self.menu_bar_action = add(
-            "view.menu_bar", "&Menu Bar", self._on_menu_bar_toggled, category="View", area="global",
+            "view.menu_bar", "&Menu bar", self._on_menu_bar_toggled, category="View", area="global",
             checkable=True, checked=True, keywords=("menus", "File Edit View"),
             tip="Show or hide the menu bar (File, Edit, View, Go, Run, Tools, Help). Hidden, every command "
                 "keeps its shortcut and stays in the command palette (Ctrl+K).")
         self.status_details_action = add(
-            "view.status_details", "Status Bar: All Details", self._on_status_details_toggled, category="View",
+            "view.status_details", "Status bar: all details", self._on_status_details_toggled, category="View",
             area="global", checkable=True, keywords=("Basilisk version", "reference data", "Earth orientation"),
             tip="Show every status-bar entry (the Basilisk version, reference data, Earth orientation), or only "
                 "those that need attention. The frames always show.")
-        self.reset_layout_action = add("view.reset_layout", "&Reset Layout", self.reset_layout, category="View",
+        self.reset_layout_action = add("view.reset_layout", "&Reset layout", self.reset_layout, category="View",
                                        area="settings", tip="Put the panels back where they start.")
         self.rail_collapse_action = add(
-            "view.rail_icons", "Navigation: Icons Only", self._on_rail_icons_toggled, category="View",
+            "view.rail_icons", "Navigation: icons only", self._on_rail_icons_toggled, category="View",
             area="global", checkable=True, tip="Show the navigation rail's areas as icons only, or with names.")
         # The theme: a choice applies at once, to every open view (gui/theme/).
         self.theme_group = QActionGroup(self)
@@ -1004,20 +1004,20 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             area="help", keywords=("why", "trace", "how computed", "equation", "source", "provenance", "model"),
             tip="The way from a scenario to a number: the scenario, the build, the run, the results (a help page).")
         # The PDF editions the installers carry (decision PDF-29); off where none are installed.
-        add("help.pdf_documents", "&PDF Documents", self.on_pdf_documents, category="Help", area="help",
+        add("help.pdf_documents", "&PDF documents", self.on_pdf_documents, category="Help", area="help",
             keywords=("PDF", "print", "manual", "ECSS", "documents folder"),
             tip="Opens the folder of the PDF editions the installer put on this computer: the User Manual, the "
                 "guides and the ECSS documents.")
         self._refresh_pdf_documents()
-        self.shortcuts_action = add("help.shortcuts", "&Keyboard Shortcuts", self.on_keyboard_shortcuts,
+        self.shortcuts_action = add("help.shortcuts", "&Keyboard shortcuts", self.on_keyboard_shortcuts,
                                     category="Help", area="settings", shortcut="Ctrl+/",
                                     tip="Lists the keyboard shortcuts (Settings › Keyboard).")
-        self.palette_action = add("help.palette", "&Command Palette...", self.on_command_palette, category="Help",
+        self.palette_action = add("help.palette", "&Command palette...", self.on_command_palette, category="Help",
                                   area="global", shortcut="Ctrl+K",
                                   tip="Find any command, area, page or object by typing part of its name.")
         self.about_action = add("help.about", "&About SpaceMissionStudio", self.on_about, category="Help",
                                 area="settings", tip="Shows the installed version and licensing information.")
-        self.licences_action = add("help.licences", "Third-Party &Licences...", self.on_licences, category="Help",
+        self.licences_action = add("help.licences", "Third-party &licences...", self.on_licences, category="Help",
                                    area="settings",
                                    tip="Shows the app's licence (EUPL-1.2) and the licences of everything it bundles.")
 
@@ -1103,12 +1103,12 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             self.shell.page(area_id).add_command(self.clear_cursor_action)
         # Budgets: the spacecraft picker (shown when there are several) in the header.
         self.shell.page("budgets").add_widget(self.budgets_views.selector)
-        # Exports: Reproduce a Bundle... (FA-14), the command line's reproduce.
+        # Exports: Reproduce a bundle... (FA-14), the command line's reproduce.
         self.shell.page("reports").add_command(self.reproduce_bundle_action)
 
         self.shell.area_changed.connect(self._on_area_changed)
         self.shell.area_changed.connect(self.budgets_views.refresh_if_stale)  # computed when shown
-        # View > Own Windows > Open in Own Window follows the view shown.
+        # View > Own Windows > Open in own window follows the view shown.
         self.shell.area_changed.connect(self._refresh_breakout_commands)
         for tabs in (self.results_views, self.run_views):
             connect_while_alive(tabs.currentChanged, self._refresh_breakout_commands)
@@ -1139,7 +1139,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
     # The areas that work on an open scenario: an empty state while none is.
     _SCENARIO_AREAS = ("scenario", "run", "results", "budgets", "timeline", "reports", "thermal", "software")
     # The commands that need an open scenario: disabled while none is (Settings, Help, New and Open stay).
-    # Run and Clear Time Cursor have their own rules too (_refresh_run_command, _refresh_clear_cursor).
+    # Run and Clear time cursor have their own rules too (_refresh_run_command, _refresh_clear_cursor).
     _SCENARIO_COMMANDS = ("file.save", "file.save_as", "file.change_history", "run.run", "run.mode.single",
                           "run.mode.monte_carlo", "run.mode.sil", "run.live_plot", "run.open_monte_carlo",
                           "tools.model_3d", "tools.ccsds_export",
@@ -1392,7 +1392,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         return (self.side_dock, self.problems_dock, self.calculation_dock)
 
     def explain_focused(self) -> None:
-        """How Was This Computed? (Ctrl+Shift+I): the trace of the focused
+        """How was this computed? (Ctrl+Shift+I): the trace of the focused
         number (gui.trace_affordance), else the Calculation panel as it is."""
         if not trace_affordance.request(QApplication.focusWidget()):
             self._show_trace_panel()
@@ -1435,7 +1435,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                 self.show_view(widget)
                 folder = f" in {widget.folder}" if widget.folder is not None else ""
                 self.statusBar().showMessage(f"Monte Carlo run {ref.index}: its row holds its drawn values; "
-                                             f"{ref.name}{folder} holds them with its seeds. Run This Case "
+                                             f"{ref.name}{folder} holds them with its seeds. Run this case "
                                              "(Ctrl+Shift+R) runs it again.")
             else:
                 self.statusBar().showMessage(f"Monte Carlo run {ref.index}: the batch shown has no such run. Open "
@@ -1759,7 +1759,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         if not page.spacecraft_name:
             show_toast(self, "No spacecraft: add one in Scenario › Spacecraft first.", kind="info")
         elif page_action is not page.add_pointing_action and page.pointing is None:
-            show_toast(self, f"{page.spacecraft_name} has no pointing budget yet: Add Pointing Budget first.",
+            show_toast(self, f"{page.spacecraft_name} has no pointing budget yet: Add pointing budget first.",
                        kind="info")
         elif page_action is page.add_pointing_action and page.pointing is not None:
             show_toast(self, f"{page.spacecraft_name} has a pointing budget already.", kind="info")
@@ -1782,7 +1782,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                             "scenario.add_request", "scenario.add_what_if")
 
     def _refresh_operations_commands(self, *_args) -> None:
-        """Add Operations Section while the scenario has none; the commands
+        """Add operations section while the scenario has none; the commands
         that add to it while it has one (each says why it is off)."""
         has = self.scenario_editor.has_operations()
         for command_id in self._OPERATIONS_COMMANDS:
@@ -1793,7 +1793,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                     else ""
             else:
                 reason = "" if has else ("The scenario has no operations section: Tools › Scenario › Add "
-                                         "Operations Section adds one.")
+                                         "operations section adds one.")
             self.commands.set_available(command_id, reason)
 
     def _on_add_operations_section(self) -> None:
@@ -1810,7 +1810,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         editor = self.scenario_editor
         self.show_view(editor)
         if not editor.show_operations(page):
-            show_toast(self, "The scenario has no operations section: Add Operations Section adds one.", kind="info")
+            show_toast(self, "The scenario has no operations section: Add operations section adds one.", kind="info")
             return
         button = editor.operations_editor.list_pages[page].add_button
         if button.isEnabled():
@@ -1959,7 +1959,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         of the result shown."""
         from .command_palette import PaletteEntry, command_entries
 
-        entries = [e for e in command_entries(self.commands) if e.label != "Help > Command Palette..."]
+        entries = [e for e in command_entries(self.commands) if e.label != "Help > Command palette..."]
         for area in self.shell.page_areas():
             if area.id == "scenario":
                 continue  # its tree's paths below
@@ -2016,7 +2016,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
 
         keywords = "thermal analysis temperatures heaters radiator nodes conductors cases"
         names = [config.name for config in self.scenario_editor.spacecraft_list.to_list()]
-        entries = [PaletteEntry(f"Thermal > Edit Thermal Model of {name}",
+        entries = [PaletteEntry(f"Thermal > Edit thermal model of {name}",
                                 lambda name=name: self.open_thermal_model(name), keywords=keywords)
                    for name in names]
         entries.append(PaletteEntry("Thermal > Solve Thermal Model", self._solve_thermal_from_palette,
@@ -2031,7 +2031,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.thermal_tab.move_to(self.thermal_workspace.analysis_holder)
 
     def _prepare_sil_run(self) -> None:
-        """Software › SIL runs › Prepare a SIL Run: SIL beside Run, and Run ›
+        """Software › SIL runs › Prepare a SIL run: SIL beside Run, and Run ›
         Run, where its program is picked (one Run, ux-audit U-18)."""
         self.set_run_mode("sil")
         self.show_view(self.run_page)
@@ -2092,7 +2092,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         show_window(self._about_dialog)
 
     def _refresh_pdf_documents(self):
-        """Enable Help › PDF Documents when the installed folder exists (a
+        """Enable Help › PDF documents when the installed folder exists (a
         few file-system checks, no worker needed); its folder or None."""
         from ..pdf_documents import NOT_INSTALLED, installed_folder
 
@@ -2101,7 +2101,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         return folder
 
     def on_pdf_documents(self) -> bool:
-        """Help › PDF Documents: the installed folder of the PDF editions in
+        """Help › PDF documents: the installed folder of the PDF editions in
         the system's file manager; False, with a status message, when it is
         gone."""
         from PySide6.QtCore import QUrl

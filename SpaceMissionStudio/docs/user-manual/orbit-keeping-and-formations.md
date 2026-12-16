@@ -42,7 +42,7 @@ the inclination. Template **03** holds 10 deg E within 0.05 deg.
 ### With the generator
 
 1. Under the **Spacecraft** list, click **Generate phasing formation...**
-   (or **Tools › Scenario › Generate Phasing Formation...**).
+   (or **Tools › Scenario › Generate phasing formation...**).
 2. Choose the **Chief (orbit source)**.
 3. Choose a **Template (everything else)** for the follower.
 4. Type a **New follower name**.
@@ -85,7 +85,7 @@ template **29**.
 
 1. Under the **Spacecraft** list, click
    **Generate Walker constellation...** (or
-   **Tools › Scenario › Generate Walker Constellation...**).
+   **Tools › Scenario › Generate Walker constellation...**).
 2. Choose the **Template spacecraft** to copy.
 3. Set the pattern:
 

@@ -18,9 +18,9 @@
 
 """CCSDS orbit data message files for a scenario: what the command line's
 ``ccsds-validate``, ``ccsds-export``, ``ccsds-import`` and ``run --oem``
-do with files, shared with the GUI (Scenario › Export Orbits as CCSDS...,
+do with files, shared with the GUI (Scenario › Export orbits as CCSDS...,
 the Orbit section's **Import CCSDS OPM/OMM...**, Results › Plots ›
-Export... › Export all › CCSDS ephemeris (OEM)..., Tools › Check a CCSDS File...).
+Export... › Export all › CCSDS ephemeris (OEM)..., Tools › Check a CCSDS file...).
 The messages themselves are :mod:`engine.ccsds_odm`'s.
 
 * :func:`read_message` reads a message, refusing a file too large to be one.

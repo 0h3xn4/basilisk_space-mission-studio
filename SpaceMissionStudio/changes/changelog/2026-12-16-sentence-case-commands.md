@@ -1,0 +1,3 @@
+### Changed
+
+- **Commands are named in sentence case** (UX/UI review 2026-12, decision UXP-8). Menus, the command palette, the area headers, the keyboard shortcut list and the buttons that run a command now read like the rest of the app: **New scenario**, **Save as...**, **Cancel run**, **Clear time cursor**, **Add spacecraft**, **Open in own window**, **Bring back**. Names of places keep their capitals (**Design Checks**, **3D View**, **Reference Data...**, **User Manual**), and so do proper names (Monte Carlo, Walker, CCSDS, ROE). An action has one name everywhere: Results › Thermal's empty page says **Edit thermal model**, as the Thermal area does. Shortcuts and command IDs do not change. The manual, the guides and the reference pages use the new names.

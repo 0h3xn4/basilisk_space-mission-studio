@@ -160,18 +160,18 @@ _ROWS = {
     "Run › Run mode (Single, Monte Carlo, SIL)": lambda w: (
         _command(w, "run.mode.single", "run.mode.monte_carlo", "run.mode.sil"),
         _button(w, w.run_mode_button, w.shell.current_area(), lambda: None)),
-    "Run › Cancel Run (Esc)": lambda w: (_command(w, "run.cancel"), _shown(w, w.shell.page("run").buttons[
+    "Run › Cancel run (Esc)": lambda w: (_command(w, "run.cancel"), _shown(w, w.shell.page("run").buttons[
         w.abort_action], "run")),
     "Run › Live plot": lambda w: (_command(w, "run.live_plot"),
                                   _shown(w, w.run_page.live_plot_check, "run")),
-    "Run › Check Reference Data": lambda w: (_command(w, "run.check_data"),
+    "Run › Check reference data": lambda w: (_command(w, "run.check_data"),
                                              _status(w, w.status_items.data_button)),
     "Run › Open Monte Carlo Results…": lambda w: (_command(w, "run.open_monte_carlo"), _shown(
         w, w.shell.page("run").buttons[w.open_monte_carlo_results_action], "run")),
     # M5b: the folder is a field of Run > Run in Monte Carlo mode, remembered per scenario.
     "Monte Carlo archive-folder picker (modal, every batch)": lambda w: (
         _command(w, "run.mode.monte_carlo"), _archive_field(w)),
-    "Run › Clear Time Cursor": lambda w: (_command(w, "run.clear_cursor"), _shown(
+    "Run › Clear time cursor": lambda w: (_command(w, "run.clear_cursor"), _shown(
         w, w.shell.page("results").buttons[w.clear_cursor_action], "results")),
     "**Analyses** › End of Life, Budget": lambda w: (_command(w, "analyses.end_of_life", "analyses.budget"),
                                                     _shown(w, w.lifetime_widget, "run"),
@@ -185,7 +185,7 @@ _ROWS = {
     "**View** › Side Panel, Inspector, Explain, Problems": lambda w: (
         _command(w, "view.inspector", "view.explain", "view.problems"),
         _toggles(w, "view.inspector", w.side_dock, "Ctrl+I"), _toggles(w, "view.problems", w.problems_dock, "Ctrl+J")),
-    "View › Reset Layout": lambda w: (_command(w, "view.reset_layout"),
+    "View › Reset layout": lambda w: (_command(w, "view.reset_layout"),
                                       _shown(w, w.settings_page.buttons["view.reset_layout"], "settings")),
     "View › Time Cursor ▸": lambda w: _command(w, *(c.id for c in w.commands if c.category == "Time Cursor")),
     "View › Theme ▸": lambda w: (_command(w, "view.theme.system", "view.theme.light", "view.theme.dark"),
@@ -373,7 +373,7 @@ def test_every_row_is_reachable_in_the_shell(window, row):
 
 
 def test_how_was_this_computed_is_in_the_view_menu_the_palette_and_on_its_key(window):
-    """TR-R1a-14: View › How Was This Computed? is a command of the
+    """TR-R1a-14: View › How was this computed? is a command of the
     registry, in the View menu and the palette (also as "why" and
     "trace"), on Ctrl+Shift+I, and the window's own action."""
     from spacemissionstudio.gui.command_palette import matches
@@ -384,11 +384,11 @@ def test_how_was_this_computed_is_in_the_view_menu_the_palette_and_on_its_key(wi
     view = next(a.menu() for a in window.menuBar().actions() if a.text().replace("&", "") == "View")
     assert command.action in view.actions()
     for words in ("why", "trace", "how computed", "provenance"):
-        assert "View > How Was This Computed?" in [e.label for e in matches(words, window.palette_entries())]
+        assert "View > How was this computed?" in [e.label for e in matches(words, window.palette_entries())]
 
 
 def test_each_word_for_a_trace_finds_the_action_and_the_trace_panel_and_its_help(window):
-    """TR-R1a-26: Ctrl+K finds How Was This Computed? with each of "why",
+    """TR-R1a-26: Ctrl+K finds How was this computed? with each of "why",
     "trace", "how computed", "equation", "source" and "provenance"; the
     panel is View › Trace (decision TR-22), and Help › How
     SpaceMissionStudio Computes is in the Help menu and the palette."""
@@ -398,7 +398,7 @@ def test_each_word_for_a_trace_finds_the_action_and_the_trace_panel_and_its_help
     assert window.commands["view.calculation"].label == "Trace" and window.calculation_dock.windowTitle() == "Trace"
     for words in ("why", "trace", "how computed", "equation", "source", "provenance"):
         found = [e.label for e in matches(words, window.palette_entries())]
-        assert "View > How Was This Computed?" in found, words
+        assert "View > How was this computed?" in found, words
         assert "Help > How SpaceMissionStudio Computes" in found, words
     assert "View > Trace" in [e.label for e in matches("calculation", window.palette_entries())]
     help_menu = next(a.menu() for a in window.menuBar().actions() if a.text().replace("&", "") == "Help")

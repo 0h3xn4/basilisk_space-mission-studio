@@ -82,7 +82,7 @@ def test_every_command_is_in_exactly_one_menu(window):
 
 def test_the_menus_put_the_commands_where_people_look_for_them(window):
     file_items = [text for text, _action in _items(window.menus["File"])]
-    assert file_items[:3] == ["New Scenario", "Open...", "Open Recent"] and file_items[-1] == "Quit"
+    assert file_items[:3] == ["New scenario", "Open...", "Open Recent"] and file_items[-1] == "Quit"
     assert [text for text, _action in _items(window.menus["Edit"])] == ["Undo", "Redo", "Settings..."]
     assert "Time Cursor" in [text for text, _action in _items(window.menus["Go"])]
     assert [text for text, _action in _items(window.menus["Run Mode"])] == [
@@ -110,8 +110,8 @@ def test_edit_settings_opens_the_settings_area(window):
 
 
 def test_the_menu_bar_can_be_hidden_and_the_choice_is_kept(window, qtbot, monkeypatch):
-    """View > Menu Bar hides it; the shortcuts still work (they are the
-    window's); the layout keeps the choice; Reset Layout shows it again."""
+    """View > Menu bar hides it; the shortcuts still work (they are the
+    window's); the layout keeps the choice; Reset layout shows it again."""
     toggle = window.commands.action("view.menu_bar")
     assert toggle.isChecked()
     toggle.setChecked(False)

@@ -555,7 +555,7 @@ class GroundMapWidget(QWidget):
 
     def add_tool_button(self, button: QWidget) -> None:
         """A button of the window's at the end of the map's bar (Open in
-        Own Window: it moves with the map, gui.breakout)."""
+        own window: it moves with the map, gui.breakout)."""
         self._bar.addWidget(button)
 
     # -- the data --------------------------------------------------------------------------------------

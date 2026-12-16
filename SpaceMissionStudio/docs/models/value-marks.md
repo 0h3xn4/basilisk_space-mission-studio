@@ -155,7 +155,7 @@ scenario without marks has no `value_marks`.
   - It does not write a field that you do not change, so that field gets
     no mark.
 - **Generate Walker constellation...** (on the **Spacecraft** page, or
-  **Tools › Scenario › Generate Walker Constellation...**):
+  **Tools › Scenario › Generate Walker constellation...**):
   - It marks these values of each satellite:
     - the semi-major axis (the equatorial radius of the body plus the
       altitude);
@@ -171,7 +171,7 @@ scenario without marks has no `value_marks`.
 ## Spacecraft made from a preset
 
 **New from template...** (on the **Spacecraft** page, or **Tools ›
-Scenario › New Spacecraft from Template...**) records the preset one time
+Scenario › New spacecraft from template...**) records the preset one time
 per spacecraft, in the `presets` of the scenario (`PresetRecord`). The
 record holds:
 

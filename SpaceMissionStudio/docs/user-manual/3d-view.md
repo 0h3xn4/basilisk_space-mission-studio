@@ -36,7 +36,7 @@ nothing and sends nothing.
 | **Globe** (`G`), **Map** (`M`), **Both** (`B`) | Shows the globe, the [2D map](#the-2d-map) or both side by side. Also **View › 3D View**. The app keeps your choice |
 | **Show** | Shows or hides each item, and sets **Reduced quality**. The app keeps your choice |
 | The colours list | **Model colours**, or **Temperature:** and a case after **Run › Thermal** solved the run |
-| **Open in Own Window** (`Ctrl+Shift+D`) | Moves the view to a window of its own |
+| **Open in own window** (`Ctrl+Shift+D`) | Moves the view to a window of its own |
 
 ## What the view shows
 
@@ -64,12 +64,12 @@ choice.
 
 ## Open the view in its own window
 
-1. Click **Open in Own Window**, the last button of the row, or press
+1. Click **Open in own window**, the last button of the row, or press
    `Ctrl+Shift+D`.
    You should see the same view in a window of its own, with its run,
    camera and playback. A live run continues there.
 2. To bring it back, press `Ctrl+Shift+D` in that window, click
-   **Bring Back**, or close the window.
+   **Bring back**, or close the window.
 
 See [Open a view in its own window](../../USER_MANUAL.md#open-a-view-in-its-own-window).
 
@@ -95,8 +95,8 @@ or a GPS.
   your choice.
 - The map follows **Play**, the slider and the time cursor. It is drawn
   live during a run.
-- To show the map in a window of its own, click **Open in Own Window**
-  on its bar. Or click **View › Own Windows › Open Map in Own Window**.
+- To show the map in a window of its own, click **Open in own window**
+  on its bar. Or click **View › Own Windows › Open map in own window**.
   The window has its own **Play** (`Space`) and the time, and
   **Go live** (`End`). When you bring it back, it shows beside the globe.
 
@@ -116,7 +116,7 @@ or a GPS.
    cursor. The run continues.
 6. To go back to the newest state, click **Go live** (`End`).
 
-At the end of the run, or after **Cancel Run**, the result of the run
+At the end of the run, or after **Cancel run**, the result of the run
 replaces the live drawing in the same view.
 
 The live view works for normal runs, Mission Sequences and runs longer

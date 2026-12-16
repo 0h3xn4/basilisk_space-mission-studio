@@ -38,7 +38,7 @@ moves the inclination vector and the along-track offset. So a phase of
 ## The quick way: the generator
 
 1. Under the **Spacecraft** list, click **Generate ROE formation...**
-   (or **Tools › Scenario › Generate ROE Formation...**).
+   (or **Tools › Scenario › Generate ROE formation...**).
 2. Choose the **Chief (orbit source)** and a
    **Template (everything else)**.
    The template must have station keeping: the formation fires that

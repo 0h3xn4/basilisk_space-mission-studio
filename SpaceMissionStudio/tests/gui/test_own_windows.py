@@ -18,7 +18,7 @@
 
 """The windows the user reads beside the main window are windows of their
 own (``widgets.make_window`` and ``widgets.show_window``): the user manual,
-File › Change History, Reference data, Tools › Check a CCSDS File..., a
+File › Change History, Reference data, Tools › Check a CCSDS file..., a
 run's full record and Compare's input differences. None is modal or
 attached to the main window (a window manager moves a modal dialog with
 its parent), none keeps the application running, and they close with the
@@ -125,7 +125,7 @@ def test_the_change_history_is_one_window_per_scenario(window, tmp_path):
 
 
 def test_a_ccsds_check_is_a_window_of_its_own(window, tmp_path, monkeypatch):
-    """Tools › Check a CCSDS File... shows its result in a window of its
+    """Tools › Check a CCSDS file... shows its result in a window of its
     own, so the main window stays usable while it is open."""
     from PySide6.QtWidgets import QFileDialog
 

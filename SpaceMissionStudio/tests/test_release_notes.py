@@ -210,4 +210,4 @@ def test_the_notes_list_no_pdf_download_and_say_the_installers_carry_them(tmp_pa
     assert len(release_notes.pdf_editions()) == 22
     assert "- **Documents:** the 22 PDF editions, from the User Manual to the ECSS documents" in contents
     assert "`/usr/share/doc/spacemissionstudio/pdf/`" in contents
-    assert "SpaceMissionStudio Documents (PDF)" in contents and "Help › **PDF Documents**" in contents
+    assert "SpaceMissionStudio Documents (PDF)" in contents and "Help › **PDF documents**" in contents

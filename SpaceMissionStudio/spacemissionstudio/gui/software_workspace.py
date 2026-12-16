@@ -24,7 +24,7 @@ features in one place, with the side list of :mod:`gui.workspace_area`
 * **SIL runs**: the SIL runs of this session, newest first, and the
   comparison of the one picked (:class:`.sil_comparison_widget.SilComparisonWidget`).
   A SIL run still starts from Run in SIL mode (one Run, ux-audit U-18):
-  **Prepare a SIL Run** opens it.
+  **Prepare a SIL run** opens it.
 
 Build, Tests and Report (the firmware-in-the-loop plan, decision FIL-6)
 come as further pages.
@@ -91,7 +91,7 @@ class SilRunsPage(QWidget):
     newest run is listed and shown as it ends; picking an earlier one shows
     its comparison again."""
 
-    setup_requested = Signal()  # Prepare a SIL Run: Run › Run in SIL mode
+    setup_requested = Signal()  # Prepare a SIL run: Run › Run in SIL mode
 
     def __init__(self, comparison: QWidget, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -105,7 +105,7 @@ class SilRunsPage(QWidget):
         intro.setWordWrap(True)
         set_role(intro, tone="secondary")
         commands.addWidget(intro, 1)
-        self.setup_button = QPushButton("Prepare a SIL Run")
+        self.setup_button = QPushButton("Prepare a SIL run")
         self.setup_button.setToolTip("Choose SIL beside Run and open Run › Run, where its program is picked.")
         self.setup_button.clicked.connect(self.setup_requested)
         commands.addWidget(self.setup_button)

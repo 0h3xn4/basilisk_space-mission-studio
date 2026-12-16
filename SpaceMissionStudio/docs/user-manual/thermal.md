@@ -24,8 +24,8 @@ each part its material.
 1. Open the spacecraft's **Thermal model** page in the scenario tree
    (**Scenario › Spacecraft ›** the name **› Thermal model**). Or click
    **Thermal** on the navigation rail, pick the spacecraft and click
-   **Edit Thermal Model**. In the command palette (`Ctrl+K`), type
-   `thermal` and choose **Thermal › Edit Thermal Model of** the name.
+   **Edit thermal model**. In the command palette (`Ctrl+K`), type
+   `thermal` and choose **Thermal › Edit thermal model of** the name.
    In **Orbit only** mode, the page says that thermal needs the
    attitude. Click **Switch to Full attitude** (Undo goes back).
 2. Tick the group **Thermal model**.
@@ -180,9 +180,9 @@ A node outside its range shows on the **Timeline** as a `thermal limit`
 event (the check box **Thermal limits**).
 
 To show the **Thermal** page in a window of its own, press
-`Ctrl+Shift+D`. Or click **Open in Own Window**, the last button of the
+`Ctrl+Shift+D`. Or click **Open in own window**, the last button of the
 top row. To bring it back, press `Ctrl+Shift+D` there, click
-**Bring Back** or close the window
+**Bring back** or close the window
 ([Open a view in its own window](../../USER_MANUAL.md#open-a-view-in-its-own-window)).
 
 ### When the checks find a problem

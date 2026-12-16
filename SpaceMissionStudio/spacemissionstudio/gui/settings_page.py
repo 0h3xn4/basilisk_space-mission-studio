@@ -92,7 +92,7 @@ _SECTIONS: tuple[tuple[str, str, str], ...] = (
                                   "it too. Empty: your user name."),
     ("firmware", "Firmware", "The C compiler that builds your firmware for firmware in the loop (FIL). "
                              "Automatic: the first compiler that passes the probe, in the order of the manual."),
-    ("layout", "Layout", "The navigation rail, the inspector and the Problems panel; Reset Layout puts them "
+    ("layout", "Layout", "The navigation rail, the inspector and the Problems panel; Reset layout puts them "
                          "back as a new window has them."),
     ("keyboard", "Keyboard", "Every command with a shortcut. Ctrl+K finds any command by name."),
     ("about", "About", ""),
@@ -498,7 +498,7 @@ class SettingsPage(QScrollArea):
         self.compiler_note = self._note(form)
         row = QHBoxLayout()
         row.setSpacing(SPACE["sm"])
-        self.compiler_search_button = QPushButton("Find Compilers")
+        self.compiler_search_button = QPushButton("Find compilers")
         self.compiler_search_button.setToolTip("List the C compilers of this computer and probe each "
                                                "(compile and link a small C file)")
         self.compiler_search_button.clicked.connect(self._on_compiler_search)
@@ -507,8 +507,8 @@ class SettingsPage(QScrollArea):
         row.addWidget(self.compiler_status)
         row.addStretch(1)
         self._layout.addLayout(row)
-        # No button of its own: Find Compilers is right above (visual sweep VS-09).
-        self.compilers_table = DataTable("No search yet. Find Compilers lists the C compilers of this computer "
+        # No button of its own: Find compilers is right above (visual sweep VS-09).
+        self.compilers_table = DataTable("No search yet. Find compilers lists the C compilers of this computer "
                                          "and probes each.")
         self._layout.addWidget(self.compilers_table)
         self.compiler_finding = None
@@ -527,7 +527,7 @@ class SettingsPage(QScrollArea):
             self.compiler_note.setText(f"Could not keep the choice: {exc}")
             return
         set_role(self.compiler_note, tone="secondary")
-        self.compiler_note.setText("Builds use this compiler once it passes the probe. Find Compilers probes it."
+        self.compiler_note.setText("Builds use this compiler once it passes the probe. Find compilers probes it."
                                    if text else "Automatic: builds use the first compiler that passes the probe.")
 
     def _browse_compiler(self) -> None:
@@ -537,7 +537,7 @@ class SettingsPage(QScrollArea):
             self._on_compiler()
 
     def _on_compiler_search(self) -> None:
-        """Find Compilers; while a search runs, the button cancels it."""
+        """Find compilers; while a search runs, the button cancels it."""
         if self._compiler_search is not None:
             self._compiler_search.cancel()
             self.compiler_status.setText("Cancelling...")
@@ -559,7 +559,7 @@ class SettingsPage(QScrollArea):
 
     def _compiler_search_done(self) -> None:
         self._compiler_search = None  # background_threads lets the worker go
-        self.compiler_search_button.setText("Find Compilers")
+        self.compiler_search_button.setText("Find compilers")
         self.compiler_search_button.setToolTip("List the C compilers of this computer and probe each "
                                                "(compile and link a small C file)")
 

@@ -59,7 +59,7 @@ it: **Power modes**, **System modes** and **Power settings**.
 
 When every item has the same mass source, the source is shown once
 above the list, and the **Mass source** column is hidden. To give an
-item a source of its own, choose **Edit Sources**. The column then
+item a source of its own, choose **Edit sources**. The column then
 shows until you choose another spacecraft.
 
 1. To change a cell, double-click it, or select it and type.
@@ -109,9 +109,9 @@ Budget**, and in the command palette (`Ctrl+K`, type "budget").
 
 ### Open the area in its own window
 
-Click **Open in Own Window** at the right of the tabs, or press
+Click **Open in own window** at the right of the tabs, or press
 `Ctrl+Shift+D`. You can also use
-**View › Own Windows › Open Budgets in Own Window**
+**View › Own Windows › Open Budgets in own window**
 ([Open a view in its own window](../../USER_MANUAL.md#open-a-view-in-its-own-window)).
 In its own window, the area counts as shown: the app computes it after
 each edit, and the keys above act on it. Its **Spacecraft** list goes

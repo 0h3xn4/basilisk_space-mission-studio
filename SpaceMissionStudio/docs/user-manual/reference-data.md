@@ -38,8 +38,8 @@ tells you how to get it.
    | Other ways to open it |
    |---|
    | **Settings › Reference data › Reference Data...** |
-   | **Tools › Check Reference Data**, or **Check Reference Data** in the **Run** area |
-   | The reference data entry of the status bar (**View › Status Bar: All Details** shows it always) |
+   | **Tools › Check reference data**, or **Check reference data** in the **Run** area |
+   | The reference data entry of the status bar (**View › Status bar: all details** shows it always) |
 
 2. Read the status of each file:
 
@@ -69,7 +69,7 @@ spacemissionstudio spaceweather-resolve scenario.json   # which space-weather da
 In the app, **Scenario › Environment** shows the space-weather file that
 the run will read. It is under the space-weather fields: the file and
 its days, the data file and its days, and the MSFC prediction. **Tools ›
-Space-Weather File of the Run** opens it. It changes when you change the
+Space-weather file of the run** opens it. It changes when you change the
 source, a file, the solar activity, the duration or the epoch.
 
 ## Update

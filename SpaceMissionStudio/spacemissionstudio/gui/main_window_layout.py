@@ -43,11 +43,11 @@ class LayoutMixin:
 
     def _breakout_text(self, view_id: str) -> str:
         title = self.breakouts.title(view_id)
-        return f"Bring Back {title}" if self.breakouts.is_detached(view_id) else f"Open {title} in Own Window"
+        return f"Bring back {title}" if self.breakouts.is_detached(view_id) else f"Open {title} in own window"
 
     def _breakout_actions(self, view_id: str) -> list:
         """The commands a view's window carries, so their shortcuts work there
-        too: the global ones, Run and Cancel Run, and those of the view's
+        too: the global ones, Run and Cancel run, and those of the view's
         area (not Go to: they show an area of this window)."""
         area = self._BREAKOUT_AREAS.get(view_id)
         own = set(self.actions())
@@ -71,17 +71,17 @@ class LayoutMixin:
         return self.breakouts.view_at(self.current_view())
 
     def _on_breakout_command(self) -> None:
-        """View > Own Windows > Open in Own Window, or Bring Back (Ctrl+Shift+D)."""
+        """View > Own Windows > Open in own window, or Bring back (Ctrl+Shift+D)."""
         view_id = self._breakout_target()
         if view_id is not None:
             self.breakouts.toggle(view_id)
 
     def _on_window_command(self) -> None:
-        """View > Own Windows > Open <view> in Own Window, or Bring Back <view>."""
+        """View > Own Windows > Open <view> in own window, or Bring back <view>."""
         self.breakouts.toggle(self.sender().data())
 
     def _on_3d_layout_command(self) -> None:
-        """View > 3D View > Show Globe, Show Map or Show Globe and Map."""
+        """View > 3D View > Show globe, Show map or Show globe and map."""
         self.mission_view_widget.set_layout(self.sender().data())
         self.show_view(self.mission_view_widget)
 
@@ -218,7 +218,7 @@ class LayoutMixin:
         report(self, f"Theme: {value}. It is the theme shown now.", kind="info")
 
     def reset_layout(self) -> None:
-        """Reset Layout: the panels and the rail as a new window has them."""
+        """Reset layout: the panels and the rail as a new window has them."""
         self.restoreState(self._default_layout, _LAYOUT_VERSION)
         self._inspector_width = None  # fitted to the window again
         for dock in self._docks():

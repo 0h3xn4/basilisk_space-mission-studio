@@ -21,7 +21,7 @@ is not in the file. It is large, and each computer has its own copy.
 
 ## Export a project
 
-1. Click **File › Export Project...**, or type `export project` in the
+1. Click **File › Export project...**, or type `export project` in the
    command palette (`Ctrl+K`).
    You should see the window **Export Project**. It starts at the folder
    of the open scenario.
@@ -41,7 +41,7 @@ then tells how many, and the **Log** names each one.
 
 ## Import a project
 
-1. Click **File › Import Project...**, or type `import project` in the
+1. Click **File › Import project...**, or type `import project` in the
    command palette.
 2. Choose the `.smsproj` file.
 3. Choose the folder for the project. Use an empty folder.

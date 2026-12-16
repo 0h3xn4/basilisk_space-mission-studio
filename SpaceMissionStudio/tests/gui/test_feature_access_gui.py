@@ -213,7 +213,7 @@ def test_the_feature_access_page_names_every_command_with_its_keys(window):
 # -- the paths this audit added ----------------------------------------------------------------------------------
 
 def test_the_pointing_commands_show_the_page_and_act(window, qapp, quiet_dialogs):
-    """Tools › Pointing Budget › Add Pointing Requirement (Ctrl+Shift+E) and Add
+    """Tools › Pointing Budget › Add pointing requirement (Ctrl+Shift+E) and Add
     Pointing Contributor (Ctrl+Shift+T) show Budgets › Pointing and add a
     row; with no pointing budget they say so and change nothing, and Add
     Pointing Budget makes one (FA-2). The page's buttons show the keys."""
@@ -250,7 +250,7 @@ def _menu_ids(menu):
 
 
 def test_the_scenario_commands_click_the_pages_buttons(window, qapp, quiet_dialogs, monkeypatch):
-    """Tools › Scenario › Add Spacecraft and Add Ground Station add one
+    """Tools › Scenario › Add spacecraft and Add ground station add one
     and show its list (FA-3); the generators open their dialog."""
     _open(window, qapp, _TEMPLATE_23)
     editor = window.scenario_editor
@@ -274,7 +274,7 @@ def test_the_scenario_commands_click_the_pages_buttons(window, qapp, quiet_dialo
 
 
 def test_the_run_exports_are_in_the_file_menu_while_a_run_is_shown(window, qapp, monkeypatch):
-    """File › Export Reproduction Bundle... and Export Ephemeris as CCSDS
+    """File › Export reproduction bundle... and Export Ephemeris as CCSDS
     OEM... are off, with the reason, until a run is shown; then they do
     Results › Plots › Export... › Export all's own actions (FA-4)."""
     from spacemissionstudio.engine.results import ResultSet, TimeSeries
@@ -351,7 +351,7 @@ def test_a_long_palette_entry_neither_scrolls_sideways_nor_hides_the_keys(qtbot)
 
     long_name = "Open template > 19 sun pointing comms link (Power, communications and data and more words)"
     palette = CommandPalette([PaletteEntry(long_name, lambda: None),
-                              PaletteEntry("Budgets > Add Pointing Requirement", lambda: None, "Ctrl+Shift+E")])
+                              PaletteEntry("Budgets > Add pointing requirement", lambda: None, "Ctrl+Shift+E")])
     qtbot.addWidget(palette)
     palette.show()
     qtbot.waitExposed(palette)

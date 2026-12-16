@@ -409,7 +409,7 @@ class ThermalWidget(QWidget):
     show_in_3d_view = Signal(str)  # a case to show on Results › 3D View
     calculation_requested = Signal(object)  # "How was this computed?" (gui.calculation_panel.Explanation)
     run_requested = Signal()  # the empty state's Run (thermal review TH-08)
-    thermal_model_requested = Signal(str)  # the empty state's "Open the thermal model": the spacecraft, or ""
+    thermal_model_requested = Signal(str)  # the empty state's "Edit thermal model": the spacecraft, or ""
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -477,7 +477,7 @@ class ThermalWidget(QWidget):
         self.save_button.setMenu(self.save_menu)
         top.addWidget(self.save_button)
         top.addStretch(1)
-        self._toolbar = top  # add_tool_button: the window's Open in Own Window button goes last
+        self._toolbar = top  # add_tool_button: the window's Open in own window button goes last
         layout.addLayout(top)
 
         # The case and node every tab shows, then one short status line and the findings (UI audit UI-07, UI-44).
@@ -521,7 +521,7 @@ class ThermalWidget(QWidget):
         layout.addLayout(status)
 
         self.stack = QStackedWidget()
-        self.empty_state = EmptyState("No thermal result", action="Open the thermal model")
+        self.empty_state = EmptyState("No thermal result", action="Edit thermal model")
         self.empty_state.button.setToolTip("The spacecraft's thermal model in the Scenario Editor")
         self.empty_state.button.clicked.connect(
             lambda: self.thermal_model_requested.emit(self.spacecraft_combo.currentText()))
@@ -620,7 +620,7 @@ class ThermalWidget(QWidget):
     # -- the tabs -----------------------------------------------------------------
     def add_tool_button(self, button: QWidget) -> None:
         """A button of the window's at the end of the page's top row (Open in
-        Own Window: it moves with the page, gui.breakout)."""
+        own window: it moves with the page, gui.breakout)."""
         self._toolbar.addWidget(button)
 
     def _build_temperatures(self) -> None:
@@ -1034,14 +1034,14 @@ class ThermalWidget(QWidget):
         self.status_label.setText("")  # the empty state says what to do
         if ready and self._off_reason:
             self.empty_state.set_text("No thermal result", self._off_reason.removeprefix("Off: "),
-                                      "Open the thermal model")
+                                      "Edit thermal model")
         elif ready:
             on = f" on {self._run_name}" if self._run_name else " on this run"
             self.empty_state.set_text("No thermal result", "Press Solve to solve the thermal cases of "
-                                      f"{self.spacecraft_combo.currentText()}{on}.", "Open the thermal model")
+                                      f"{self.spacecraft_combo.currentText()}{on}.", "Edit thermal model")
         else:
             self.empty_state.set_text("No thermal result", "Give a spacecraft a thermal model (Spacecraft › Thermal "
-                                      "model) and run the scenario, then solve it here.", "Open the thermal model")
+                                      "model) and run the scenario, then solve it here.", "Edit thermal model")
         self.stack.setCurrentWidget(self.empty_state)
         self.choices.setVisible(False)
         for group, _table in self.tables.values():

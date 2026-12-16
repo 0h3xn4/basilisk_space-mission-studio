@@ -115,7 +115,7 @@ EXPORTS = (
            "Folder chosen", "manifest.json", "manifest.json in the folder"),
     Export("sil_report", "SIL report", "JSON, residuals CSV", "Software › SIL runs › Save report...",
            "File chosen", "In the report", "In the report: the binary's and the configurations' SHA-256"),
-    Export("ccsds_orbits", "Starting orbits", "CCSDS OPM, or OMM for a TLE", "File › Export Orbits as CCSDS...",
+    Export("ccsds_orbits", "Starting orbits", "CCSDS OPM, or OMM for a TLE", "File › Export orbits as CCSDS...",
            "Folder chosen", "In the file", "COMMENT lines: the scenario's name and hash"),
     Export("ccsds_oem", "Ephemeris", "CCSDS OEM, a file a spacecraft",
            "Results › Plots › Export... › Export all › CCSDS ephemeris (OEM)...", "Folder chosen", "In the file",

@@ -18,7 +18,7 @@
 scenario in one place, with the side list of :mod:`gui.workspace_area`.
 
 * **Thermal model**: each spacecraft's model at a glance (nodes,
-  conductors, heaters, cases) and **Edit Thermal Model**, which opens it
+  conductors, heaters, cases) and **Edit thermal model**, which opens it
   in Scenario › Spacecraft › <name> › Thermal model. The model is an input
   of the scenario, so its one editor stays there (decision WS-4).
 * **Analysis**: the thermal page (Solve, the cases' temperatures, heat
@@ -58,11 +58,11 @@ def model_rows(scenario) -> list[Row]:
         if orbit_only:
             rows.append(Row([spacecraft.name, NEEDS_ATTITUDE, "", "", "", "", ""],
                             tooltips={1: "Orbit only simulates no attitude, which the thermal cases are solved on. "
-                                         "Edit Thermal Model says how to switch."}, muted=frozenset({1})))
+                                         "Edit thermal model says how to switch."}, muted=frozenset({1})))
             continue
         if thermal is None:
             rows.append(Row([spacecraft.name, NO_MODEL, "", "", "", "", ""],
-                            tooltips={1: "Edit Thermal Model adds one."}, muted=frozenset({1})))
+                            tooltips={1: "Edit thermal model adds one."}, muted=frozenset({1})))
             continue
         cases = cases_of(thermal)
         rows.append(Row([spacecraft.name, MODELLED, str(len(thermal.nodes)),
@@ -83,13 +83,13 @@ class ThermalModelsPage(QWidget):
         super().__init__(parent)
         self._names: list[str] = []
         layout = QVBoxLayout(self)
-        intro = QLabel("The thermal model of each spacecraft. The model is part of the scenario: Edit Thermal Model "
+        intro = QLabel("The thermal model of each spacecraft. The model is part of the scenario: Edit thermal model "
                        "opens it in the Scenario area. Solve it and read its results under Analysis.")
         intro.setWordWrap(True)
         set_role(intro, tone="secondary")
         layout.addWidget(intro)
         commands = QHBoxLayout()
-        self.edit_button = QPushButton("Edit Thermal Model")
+        self.edit_button = QPushButton("Edit thermal model")
         self.edit_button.clicked.connect(self._on_edit)
         commands.addWidget(self.edit_button)
         commands.addStretch(1)

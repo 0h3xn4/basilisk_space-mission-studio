@@ -1106,7 +1106,7 @@ def test_a_batch_seed_gives_other_draws_and_the_same_draws_again(tmp_path):
 
 
 def test_a_case_of_a_seeded_batch_runs_again_as_the_batch_ran(tmp_path):
-    """Run This Case (A3) on a seeded batch: each case, run again from its
+    """Run this case (A3) on a seeded batch: each case, run again from its
     run<N>.json, agrees with the batch summary's position at every kept
     sample to 1e-6 m and has the batch's outcomes; its provenance names the
     batch seed. The global generators are not reseeded for it (MC-18)."""

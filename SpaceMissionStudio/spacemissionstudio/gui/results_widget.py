@@ -627,7 +627,7 @@ class ResultsWidget(QWidget):
     # The shown run's warnings changed: the Problems panel lists them (run_warning_rows, UI audit UI-37).
     run_warnings_changed = Signal()
     # Whether the run exports (reproduction bundle, OEM) can start: a run is shown and no export goes. The
-    # window's File › Export Reproduction Bundle... and Export Ephemeris as CCSDS OEM... follow it (FA-4).
+    # window's File › Export reproduction bundle... and Export ephemeris as CCSDS OEM... follow it (FA-4).
     run_exports_changed = Signal(bool)
     run_requested = Signal()  # the empty state's Run, before the first run (FA-6)
     # "Why this value?" on a readout row (gui.trace_affordance, slice TR-R1a-16): a
@@ -1892,15 +1892,15 @@ class ResultsWidget(QWidget):
     # The time cursor from the keyboard (docs/ux-standard.md, keyboard-only
     # use): a step is one sample of the selected plot's series.
     _CURSOR_KEYS = (
-        ("Next Sample", "Alt+Right", "step_cursor", 1),
-        ("Previous Sample", "Alt+Left", "step_cursor", -1),
-        ("Ten Samples On", "Alt+Shift+Right", "step_cursor", 10),
-        ("Ten Samples Back", "Alt+Shift+Left", "step_cursor", -10),
-        ("Next Event", "Alt+PgDown", "cursor_to_event", 1),
-        ("Previous Event", "Alt+PgUp", "cursor_to_event", -1),
-        ("Start of the Run", "Alt+Home", "cursor_to_end", -1),
-        ("End of the Run", "Alt+End", "cursor_to_end", 1),
-    )  # Clear Time Cursor (Alt+Backspace, MainWindow) clears it
+        ("Next sample", "Alt+Right", "step_cursor", 1),
+        ("Previous sample", "Alt+Left", "step_cursor", -1),
+        ("Ten samples on", "Alt+Shift+Right", "step_cursor", 10),
+        ("Ten samples back", "Alt+Shift+Left", "step_cursor", -10),
+        ("Next event", "Alt+PgDown", "cursor_to_event", 1),
+        ("Previous event", "Alt+PgUp", "cursor_to_event", -1),
+        ("Start of the run", "Alt+Home", "cursor_to_end", -1),
+        ("End of the run", "Alt+End", "cursor_to_end", 1),
+    )  # Clear time cursor (Alt+Backspace, MainWindow) clears it
 
     def _build_cursor_actions(self) -> list:
         """The time cursor's keyboard commands: shortcuts while Results has

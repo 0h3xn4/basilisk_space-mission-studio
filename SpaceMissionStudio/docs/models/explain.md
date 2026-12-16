@@ -151,7 +151,7 @@ would tune.
   - the one-run limit of 100 days. One Basilisk run keeps time in
     nanoseconds and fails past about 104 days.
 - **Cancel granularity:** the app runs a long propagate in about 60
-  pieces, so **Cancel Run** takes effect soon.
+  pieces, so **Cancel run** takes effect soon.
 
 Some defaults are fields of a mission sequence command. Examples: a
 Lambert transfer's 1000 m maximum distance from the target, and its 0 m

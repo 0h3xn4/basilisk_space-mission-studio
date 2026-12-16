@@ -18,7 +18,7 @@
 
 """CCSDS orbit data messages in the GUI, as on the command line: the
 Orbit section's Import CCSDS OPM/OMM... (``ccsds-import``), Tools ›
-Export Orbits as CCSDS... (``ccsds-export``), Results › Plots › Export... ›
+Export orbits as CCSDS... (``ccsds-export``), Results › Plots › Export... ›
 Export all › CCSDS ephemeris (OEM)... (``run --oem``) and Tools › Check a
 CCSDS File... (``ccsds-validate``)."""
 
@@ -181,7 +181,7 @@ def test_an_import_on_a_spacecraft_page_reaches_the_scenario(window, tmp_path):
 
 @pytest.mark.requires_basilisk
 def test_export_orbits_writes_a_conforming_opm_per_spacecraft(window, tmp_path):
-    """File › Export Orbits as CCSDS... writes each spacecraft's starting
+    """File › Export orbits as CCSDS... writes each spacecraft's starting
     state as an OPM that conforms, and Exports › All exports records it."""
     from spacemissionstudio.gui import export_log
 
@@ -196,7 +196,7 @@ def test_export_orbits_writes_a_conforming_opm_per_spacecraft(window, tmp_path):
 
 
 def test_the_check_dialog_lists_each_issue(window, tmp_path):
-    """Tools › Check a CCSDS File...: a conforming OPM says so with no
+    """Tools › Check a CCSDS file...: a conforming OPM says so with no
     issue; a broken one lists its errors with their clauses."""
     good = window.check_ccsds_file(_opm(tmp_path))
     assert good.kind == "OPM" and _errors(good.issues) == []
@@ -259,5 +259,5 @@ def test_reports_exports_lists_the_ccsds_files(qtbot):
     from spacemissionstudio.gui.exports_page import EXPORTS
 
     keys = {export.key: export for export in EXPORTS}
-    assert keys["ccsds_orbits"].made_in == "File › Export Orbits as CCSDS..."
+    assert keys["ccsds_orbits"].made_in == "File › Export orbits as CCSDS..."
     assert keys["ccsds_oem"].made_in == "Results › Plots › Export... › Export all › CCSDS ephemeris (OEM)..."

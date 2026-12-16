@@ -16,7 +16,7 @@
 #
 #
 
-"""Tools › Link Budget at a Geometry... (decision FA-13): the downlink's
+"""Tools › Link budget at a geometry... (decision FA-13): the downlink's
 budget at one range, elevation and pointing error, as the command line's
 ``link-budget`` gives it, in a window of its own.
 

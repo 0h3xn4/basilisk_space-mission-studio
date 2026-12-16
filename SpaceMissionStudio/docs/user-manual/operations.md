@@ -26,13 +26,13 @@ was checked, and how well it agrees.
 The **Scenario** area shows the section as the node **Operations**. Each
 part of the section has a page under it. A scenario without the section
 has no **Operations** node. To add a section, click
-**Add Operations Section** on **Run › Plan**. You can also use
-**Tools › Scenario › Add Operations Section**. The new section plans each
+**Add operations section** on **Run › Plan**. You can also use
+**Tools › Scenario › Add operations section**. The new section plans each
 spacecraft for one day from the scenario epoch.
 
 | Page | What you edit |
 |---|---|
-| **Operations** | The horizon (start and end, in UTC) and the geometry (source and step). **Remove Operations Section** removes the section |
+| **Operations** | The horizon (start and end, in UTC) and the geometry (source and step). **Remove operations section** removes the section |
 | **Activity types** | Each kind of activity: kind, pointing, duration, setup and teardown, the pointed equipment or a boresight, the instruments, the transmitter and the load. A maneuver also has its impulse and frame |
 | **Targets** | Each place to image: a point or a polygon, the priority, the activity type, the off-nadir limit, the band of Sun elevation and the spacecraft. **Import...** reads targets from a CSV or GeoJSON file |
 | **Requests** | Each calibration, maneuver or other activity: the activity type, the spacecraft, the priority, the count in each period, and a window or a fixed time |
@@ -64,8 +64,8 @@ When you rename an activity type, a target or a request, the new name
 goes into each item that uses it. These items are targets, requests,
 locks and what-if events.
 
-**Tools › Scenario** also has **Add Activity Type**, **Add Target**,
-**Add Request** and **Add What-if Event**. The command palette (`Ctrl+K`)
+**Tools › Scenario** also has **Add activity type**, **Add target**,
+**Add request** and **Add what-if event**. The command palette (`Ctrl+K`)
 finds each of them. **Run › Plan** locks, unlocks and moves activities
 (`operations.locked`). The **Operations** page shows how many activities
 are locked.

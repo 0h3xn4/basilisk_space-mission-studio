@@ -102,7 +102,7 @@ def cmd_monte_carlo(args: argparse.Namespace) -> int:
         return 2
 
     # --runs and --processes change this batch only: the scenario object and its file stay as they are, so its
-    # hash (and Run This Case) is the file's; the provenance records both values (decision MC-33).
+    # hash (and Run this case) is the file's; the provenance records both values (decision MC-33).
     mc_config = dataclasses.replace(
         scenario.monte_carlo, num_runs=args.runs if args.runs is not None else scenario.monte_carlo.num_runs,
         thread_count=args.processes if args.processes is not None else scenario.monte_carlo.thread_count)

@@ -149,7 +149,7 @@ def test_the_pointing_tab_follows_mass_and_offers_to_add_a_budget(unopened, tmp_
     page = _page(unopened)
     assert page.stack.currentWidget() is page.empty_state
     assert page.empty_state.title_label.text() == "No pointing budget"
-    assert page.empty_state.button.text() == "Add Pointing Budget" and page.empty_state.button.isVisibleTo(page)
+    assert page.empty_state.button.text() == "Add pointing budget" and page.empty_state.button.isVisibleTo(page)
     assert page.empty_state.button.property("variant") != "primary"  # the top bar's Run is the accent (UI-03)
     page.empty_state.button.click()
     assert _pointing(unopened) is not None and _pointing(unopened).requirements == []

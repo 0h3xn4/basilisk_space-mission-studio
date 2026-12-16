@@ -118,12 +118,12 @@ def test_the_palette_finds_the_thermal_model_before_the_templates(qtbot, monkeyp
 
     window = _window(qtbot, monkeypatch, "33_microsat_thermal.json")
     found = [entry.label for entry in matches("thermal", window.palette_entries())]
-    for label in ("Thermal > Edit Thermal Model of microsat-1", "Thermal > Solve Thermal Model",
+    for label in ("Thermal > Edit thermal model of microsat-1", "Thermal > Solve Thermal Model",
                   "Thermal > Thermal Results", "Go to > Results > Thermal"):
         assert label in found
     first_template = next(i for i, label in enumerate(found) if label.startswith("Open template >"))
-    assert found.index("Thermal > Edit Thermal Model of microsat-1") < first_template
-    entry = next(e for e in window.palette_entries() if e.label == "Thermal > Edit Thermal Model of microsat-1")
+    assert found.index("Thermal > Edit thermal model of microsat-1") < first_template
+    entry = next(e for e in window.palette_entries() if e.label == "Thermal > Edit thermal model of microsat-1")
     entry.run()
     tree = window.scenario_editor.page_tree
     assert tree.section_key(tree.tree.currentItem()) == "Thermal model"
@@ -152,7 +152,7 @@ def test_results_shows_the_thermal_page_too(qtbot, monkeypatch):
 
 def test_the_thermal_page_moves_while_in_its_own_window(qtbot, monkeypatch):
     """With the thermal page in its own window, its placeholder moves
-    between Run and Results; Bring Back puts the page in the area that
+    between Run and Results; Bring back puts the page in the area that
     holds the placeholder."""
     window = _window(qtbot, monkeypatch, "33_microsat_thermal.json")
     page, results = window.thermal_widget, window.results_views

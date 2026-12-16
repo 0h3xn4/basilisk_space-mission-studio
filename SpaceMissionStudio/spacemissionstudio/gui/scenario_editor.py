@@ -1204,7 +1204,7 @@ class ScenarioEditorWidget(QWidget):
 
     def set_operations(self, section) -> None:
         """Replaces the operations planner's section (Run › Plan: a lock, an
-        unlock; Add and Remove Operations Section). Scenario › Operations
+        unlock; Add and Remove operations section). Scenario › Operations
         shows it."""
         self.flush_forms()
         self._operations = copy.deepcopy(section)
@@ -1219,7 +1219,7 @@ class ScenarioEditorWidget(QWidget):
         return self._operations is not None
 
     def add_operations_section(self) -> bool:
-        """Add Operations Section: a new section (a day from the epoch, every
+        """Add operations section: a new section (a day from the epoch, every
         spacecraft planned) and its page. False when there is one already."""
         if self._operations is not None:
             self.operations_editor.show()
@@ -1229,7 +1229,7 @@ class ScenarioEditorWidget(QWidget):
         return True
 
     def remove_operations_section(self) -> None:
-        """Remove Operations Section (Undo brings it back)."""
+        """Remove operations section (Undo brings it back)."""
         if self._operations is not None:
             self.set_operations(None)
             show_toast(self.window(), "Removed the operations section (Undo brings it back)", kind="info")

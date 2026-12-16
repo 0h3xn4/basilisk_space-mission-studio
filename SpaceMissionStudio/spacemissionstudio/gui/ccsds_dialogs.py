@@ -19,13 +19,13 @@
 """CCSDS orbit data messages in the GUI (CCSDS 502.0-B-3, KVN; the
 files are :mod:`spacemissionstudio.ccsds_files`'s, as on the command line):
 
-* :class:`CcsdsCheckDialog`: Tools › Check a CCSDS File... shows whether an
+* :class:`CcsdsCheckDialog`: Tools › Check a CCSDS file... shows whether an
   OPM, OMM or OEM conforms, each issue with its line and clause
   (``ccsds-validate``);
 * :class:`OemOptionsDialog`: the stride and suggested interpolation of
   Results › Plots › Export... › Export all › CCSDS ephemeris (OEM)...
   (``run --oem``);
-* :func:`write_initial_states`: Scenario › Export Orbits as CCSDS...
+* :func:`write_initial_states`: Scenario › Export orbits as CCSDS...
   (``ccsds-export``);
 * :data:`FILE_FILTER`, :data:`ORBIT_FILTER`: the file dialogs' filters.
 """

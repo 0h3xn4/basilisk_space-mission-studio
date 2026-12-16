@@ -593,13 +593,13 @@ def window(qtbot, monkeypatch):
 
 
 def test_the_view_menu_and_the_palette_switch_globe_map_and_both(window):
-    """View > 3D View and the palette have Show Globe, Show Map and Show Globe and Map."""
+    """View > 3D View and the palette have Show globe, Show map and Show globe and map."""
     view = window.mission_view_widget
     menu = window.menus["3D View"]
     assert menu.menuAction() in window.menus["View"].actions()
-    assert [a.text() for a in menu.actions()] == ["Show Globe", "Show Map", "Show Globe and Map"]
+    assert [a.text() for a in menu.actions()] == ["Show globe", "Show map", "Show globe and map"]
     labels = {entry.label for entry in window.palette_entries()}
-    assert {"3D View > Show Globe", "3D View > Show Map", "3D View > Show Globe and Map"} <= labels
+    assert {"3D View > Show globe", "3D View > Show map", "3D View > Show globe and map"} <= labels
     window.commands.action("view.3d_view.map").trigger()
     assert view.layout_mode() == "map" and window.shell.current_area() == "results"
     window.commands.action("view.3d_view.both").trigger()
@@ -616,7 +616,7 @@ def test_the_map_opens_in_its_own_window_and_comes_back_beside_the_globe(window,
     window.show_view(view)
     qtbot.waitUntil(lambda: view.scene is not None, timeout=30000)
     (button,) = [b for b in gmap.findChildren(BreakoutButton) if b.view_id == "map"]
-    assert button.accessibleName() == "Open in Own Window: Map"
+    assert button.accessibleName() == "Open in own window: Map"
     window.breakouts.detach("map")
     assert gmap.isWindow() and gmap.isVisible() and window.breakouts.is_detached("map")
     assert gmap.play_button.isVisibleTo(gmap) and gmap.time_label.isVisibleTo(gmap)  # its own playback

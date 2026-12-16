@@ -87,8 +87,8 @@ Thus the app and the command line write the same bytes:
 | Task | In the app |
 |---|---|
 | Import an orbit | **Import CCSDS OPM/OMM...** on the **Orbit / mass** page of a spacecraft |
-| Export the starting orbits | **File › Export Orbits as CCSDS...** |
-| Check a file | **Tools › Check a CCSDS File...** |
+| Export the starting orbits | **File › Export orbits as CCSDS...** |
+| Check a file | **Tools › Check a CCSDS file...** |
 | Export the ephemeris of a run | **Results › Plots › Export... › Export all › CCSDS ephemeris (OEM)...** |
 
 The command palette (`Ctrl+K`) also has each of these commands.

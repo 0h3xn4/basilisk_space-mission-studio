@@ -665,7 +665,7 @@ class OperationsEditor(QObject):
     edited = Signal(object)
     form_error_changed = Signal(str)
     presence_changed = Signal(bool)
-    remove_requested = Signal()  # the Operations page's Remove Operations Section
+    remove_requested = Signal()  # the Operations page's Remove operations section
 
     def __init__(self, page_tree, context: Callable[[], tuple], anchor: Callable, parent: QObject | None = None):
         super().__init__(parent)
@@ -779,7 +779,7 @@ class OperationsEditor(QObject):
         page.layout.addWidget(page.locks_label)
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
-        self.remove_section_button = QPushButton("Remove Operations Section")
+        self.remove_section_button = QPushButton("Remove operations section")
         self.remove_section_button.setToolTip("Remove the scenario's operations section and its pages (Undo "
                                               "brings it back).")
         self.remove_section_button.clicked.connect(self.remove_section)

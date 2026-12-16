@@ -146,7 +146,7 @@ class PlanWidget(QWidget):
     problems_changed = Signal()  # problem_rows() changed
     monte_carlo_saved = Signal(str)  # the folder a robustness batch was saved in
     template_requested = Signal(str)  # the empty state's Open Template 35: the template's file name
-    add_section_requested = Signal()  # the empty state's Add Operations Section (Scenario › Operations)
+    add_section_requested = Signal()  # the empty state's Add operations section (Scenario › Operations)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -205,7 +205,7 @@ class PlanWidget(QWidget):
         # No plan yet: what a plan is, and how to start one (UI audit UI-22).
         self.empty_state = EmptyState("No plan yet", "")
         self.empty_state.button.clicked.connect(self._on_empty_action)
-        self.add_section_button = self.empty_state.add_action("Add Operations Section")
+        self.add_section_button = self.empty_state.add_action("Add operations section")
         self.add_section_button.setToolTip("Add an operations section to this scenario and edit it in Scenario › "
                                            "Operations.")
         self.add_section_button.clicked.connect(self.add_section_requested)
@@ -486,7 +486,7 @@ class PlanWidget(QWidget):
     def _planned_scenario(self):
         scenario = self.scenario()
         if getattr(scenario, "operations", None) is None:
-            raise ValueError("the scenario has no 'operations' section: Add Operations Section adds one, and "
+            raise ValueError("the scenario has no 'operations' section: Add operations section adds one, and "
                              "Scenario › Operations edits it")
         return scenario
 

@@ -82,14 +82,14 @@ their path in the app (decisions FA-11 to FA-14):
 - `compare --out`: **Results › Compare › Export JSON...**;
 - `spaceweather-resolve`: **Scenario › Environment**, the file that the
   run reads;
-- `link-budget`: **Tools › Link Budget at a Geometry...**;
-- `reproduce`: **Exports › Reproduce a Bundle...**.
+- `link-budget`: **Tools › Link budget at a geometry...**;
+- `reproduce`: **Exports › Reproduce a bundle...**.
 
 "Backlog" has no rows. `pipeline` (TR-R2-12) has its page in the app,
 **Run › Pipeline** (TR-R2-13 to TR-R2-17).
 
 `project export` and
-`project import` (PROJ-03) got **File › Export Project...** and **Import Project...** with the
+`project import` (PROJ-03) got **File › Export project...** and **Import project...** with the
 backlog item PROJ-04 (decisions PROJ-14 to PROJ-17). The operations section has its form,
 **Scenario › Operations** (decisions FA-17 to FA-24). The form imports
 targets from a CSV or GeoJSON file.
@@ -98,12 +98,12 @@ targets from a CSV or GeoJSON file.
 
 | Feature | GUI path | Manual | Test | Status |
 |---|---|---|---|---|
-| New scenario | File › New Scenario (`file.new`, `Ctrl+N`) | [§2](../../USER_MANUAL.md#start-the-app) | `tests/gui/test_menu_bar.py::test_menu_items_follow_their_commands_state` | OK |
+| New scenario | File › New scenario (`file.new`, `Ctrl+N`) | [§2](../../USER_MANUAL.md#start-the-app) | `tests/gui/test_menu_bar.py::test_menu_items_follow_their_commands_state` | OK |
 | Open a scenario file | File › Open... (`file.open`, `Ctrl+O`) | [§2](../../USER_MANUAL.md#start-the-app) | `tests/gui/test_main_window.py` | OK |
 | Open a recent file | File › Open Recent; Home's recent list | [§3](../../USER_MANUAL.md#home-recent-scenarios-and-templates) | `tests/gui/test_menu_bar.py::test_open_recent_lists_the_recent_files_and_opens_one` | OK |
-| Continue the last scenario, pin recent scenarios | File › Continue Last Scenario (`file.continue`, `Ctrl+Shift+O`); Home's Continue card and pins | [§3](../../USER_MANUAL.md#home-recent-scenarios-and-templates) | `tests/gui/test_home_start.py` | OK |
+| Continue the last scenario, pin recent scenarios | File › Continue last scenario (`file.continue`, `Ctrl+Shift+O`); Home's Continue card and pins | [§3](../../USER_MANUAL.md#home-recent-scenarios-and-templates) | `tests/gui/test_home_start.py` | OK |
 | Save | File › Save (`file.save`, `Ctrl+S`) | [§9](../../USER_MANUAL.md#save-and-open-a-scenario) | `tests/gui/test_main_window.py` | OK |
-| Save as, with the files the scenario names (a mesh, the project configuration) | File › Save As... (`file.save_as`, `Ctrl+Shift+S`) | [§9](../../USER_MANUAL.md#save-into-another-folder) | `tests/gui/test_main_window.py`, `tests/gui/test_save_as_own_files.py` | OK |
+| Save as, with the files the scenario names (a mesh, the project configuration) | File › Save as... (`file.save_as`, `Ctrl+Shift+S`) | [§9](../../USER_MANUAL.md#save-into-another-folder) | `tests/gui/test_main_window.py`, `tests/gui/test_save_as_own_files.py` | OK |
 | Change history | File › Change History... (`file.change_history`) | [Change history](../user-manual/change-history.md) | `tests/gui/test_feature_access_gui.py::test_every_command_is_in_the_palette_and_runs_from_it` | OK |
 | Undo | Edit › Undo (`edit.undo`, `Ctrl+Z`) | [§5](../../USER_MANUAL.md#undo-and-redo) | `tests/gui/test_undo_history.py` | OK |
 | Redo | Edit › Redo (`edit.redo`, `Ctrl+Y`) | [§5](../../USER_MANUAL.md#undo-and-redo) | `tests/gui/test_undo_history.py` | OK |
@@ -111,10 +111,10 @@ targets from a CSV or GeoJSON file.
 | Customize a template | **Home** › a template › Customize and open... | [§3](../../USER_MANUAL.md#change-a-template-with-the-customize-dialog) | `tests/gui/test_template_wizard.py` | OK |
 | General settings (name, epoch, duration, mode) | **Scenario › General** | [§12](../../USER_MANUAL.md#general) | `tests/gui/test_scenario_editor.py` | OK |
 | Environment (gravity, space weather, atmosphere) | **Scenario › Environment** | [§12](../../USER_MANUAL.md#environment) | `tests/gui/test_propagation_setup_dialog.py` | OK |
-| The space-weather file the run reads, before the run | Tools › Space-Weather File of the Run (`tools.space_weather_file`); **Scenario › Environment** (under the space-weather fields) | [§12](../../USER_MANUAL.md#environment) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
+| The space-weather file the run reads, before the run | Tools › Space-weather file of the run (`tools.space_weather_file`); **Scenario › Environment** (under the space-weather fields) | [§12](../../USER_MANUAL.md#environment) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
 | Mission sequence | **Scenario › Mission sequence** | [Mission sequence](../user-manual/mission-sequence.md) | `tests/gui/test_mission_sequence_editor.py` | OK |
 | Ground stations | **Scenario › Ground stations** | [§12](../../USER_MANUAL.md#ground-stations) | `tests/gui/test_ground_station_editor.py` | OK |
-| Add a ground station | Tools › Scenario › Add Ground Station (`scenario.add_ground_station`) | [§12](../../USER_MANUAL.md#ground-stations) | `tests/gui/test_feature_access_gui.py::test_the_scenario_commands_click_the_pages_buttons` | Fixed (FA-3) |
+| Add a ground station | Tools › Scenario › Add ground station (`scenario.add_ground_station`) | [§12](../../USER_MANUAL.md#ground-stations) | `tests/gui/test_feature_access_gui.py::test_the_scenario_commands_click_the_pages_buttons` | Fixed (FA-3) |
 | Project configuration and parameters | **Scenario › Assumptions** | [Project configuration](../user-manual/project-configuration.md) | `tests/gui/test_assumptions_page.py` | OK |
 | Plugins loaded | **Scenario › Assumptions** (the plugins line) | [Plugins](../user-manual/plugins.md) | `tests/gui/test_assumptions_page.py` | OK |
 | The scenario as text (code editor) | **Scenario** › Form · JSON; palette "Go to › Scenario › JSON" | [§5](../../USER_MANUAL.md#edit-the-scenario-as-text-the-json-page) | `tests/gui/test_json_editor.py` | OK |
@@ -128,21 +128,21 @@ targets from a CSV or GeoJSON file.
 | How the run integrates, its tasks and modules, and what it does not model | View › Explain (`view.explain`); **Scenario › Overview**: the Simulation section | [Explain](../models/explain.md#the-simulation-section) | `tests/gui/test_scenario_explainer_widget.py::test_the_simulation_section_shows_values_tables_and_notes` | OK |
 | A run's calculation report (Markdown and HTML) | **Exports › All exports › Calculation report...**; `run --out-dir DIR --explain` | [Trace a number](../user-manual/trace-a-number.md#keep-the-traces-of-a-run) | `tests/test_trace_report.py`; `tests/gui/test_exports_page.py` | OK |
 | A run's traces and series' lineage as a file (`trace.json`) | Written with every run folder, saved run and **Export all** | [Trace a number](../user-manual/trace-a-number.md#keep-the-traces-of-a-run) | `tests/test_trace_export.py` | OK |
-| How the focused number was computed; why a plotted value is what it is | View › How Was This Computed? (`view.how_computed`, `Ctrl+Shift+I`); the context menu's How was this computed? (Overview cards) and Why this value? (the readout of **Results › Plots**) | [§8](../../USER_MANUAL.md#the-trace-panel) | `tests/gui/test_trace_affordance.py` | OK |
+| How the focused number was computed; why a plotted value is what it is | View › How was this computed? (`view.how_computed`, `Ctrl+Shift+I`); the context menu's How was this computed? (Overview cards) and Why this value? (the readout of **Results › Plots**) | [§8](../../USER_MANUAL.md#the-trace-panel) | `tests/gui/test_trace_affordance.py` | OK |
 | Operations section: horizon, geometry, activity types, targets, requests, station and spacecraft planning, scheduler, what-if events, verification | **Scenario › Operations** and its pages, while the scenario has the section; the table pages have Add, Duplicate and Remove | [Operations](../user-manual/operations.md#edit-the-operations-section) | `tests/gui/test_operations_form.py::test_every_page_of_an_operations_template_saves_it_byte_for_byte` | OK |
-| Add or remove the operations section | Tools › Scenario › Add Operations Section (`scenario.add_operations`); **Run › Plan**: the empty state's Add Operations Section; **Scenario › Operations** › Remove Operations Section | [Operations](../user-manual/operations.md#edit-the-operations-section) | `tests/gui/test_operations_form.py::test_a_scenario_without_the_section_has_no_node_and_run_plan_adds_one` | OK |
-| Add an activity type, a target, a request or a what-if event | Tools › Scenario › Add Activity Type (`scenario.add_activity_type`), Add Target (`scenario.add_target`), Add Request (`scenario.add_request`), Add What-if Event (`scenario.add_what_if`); each page's Add | [Operations](../user-manual/operations.md#edit-the-operations-section) | `tests/gui/test_operations_form.py::test_the_operations_commands_run_from_the_palette` | OK |
+| Add or remove the operations section | Tools › Scenario › Add operations section (`scenario.add_operations`); **Run › Plan**: the empty state's Add operations section; **Scenario › Operations** › Remove operations section | [Operations](../user-manual/operations.md#edit-the-operations-section) | `tests/gui/test_operations_form.py::test_a_scenario_without_the_section_has_no_node_and_run_plan_adds_one` | OK |
+| Add an activity type, a target, a request or a what-if event | Tools › Scenario › Add activity type (`scenario.add_activity_type`), Add target (`scenario.add_target`), Add request (`scenario.add_request`), Add what-if event (`scenario.add_what_if`); each page's Add | [Operations](../user-manual/operations.md#edit-the-operations-section) | `tests/gui/test_operations_form.py::test_the_operations_commands_run_from_the_palette` | OK |
 | Import targets from a CSV or GeoJSON file | **Scenario › Operations › Targets** › Import... | [Operations](../user-manual/operations.md#edit-the-operations-section) | `tests/gui/test_operations_form.py::test_import_reads_the_targets_of_a_csv_file` | Fixed (FA-23) |
 
 ## Spacecraft
 
 | Feature | GUI path | Manual | Test | Status |
 |---|---|---|---|---|
-| Add a spacecraft | Tools › Scenario › Add Spacecraft (`scenario.add_spacecraft`); **Scenario › Spacecraft** › Add | [§5](../../USER_MANUAL.md#building-your-own-scenario-step-by-step) | `tests/gui/test_feature_access_gui.py::test_the_scenario_commands_click_the_pages_buttons` | Fixed (FA-3) |
-| A spacecraft from a ready-made one | Tools › Scenario › New Spacecraft from Template... (`scenario.spacecraft_from_template`) | [§5](../../USER_MANUAL.md#building-your-own-scenario-step-by-step) | `tests/gui/test_spacecraft_template_dialog.py` | Fixed (FA-3) |
-| Walker constellation | Tools › Scenario › Generate Walker Constellation... (`scenario.generate_constellation`) | [Orbit keeping and formations](../user-manual/orbit-keeping-and-formations.md) | `tests/gui/test_constellation_dialog.py` | Fixed (FA-3) |
-| Phasing formation | Tools › Scenario › Generate Phasing Formation... (`scenario.generate_phasing_formation`) | [§13](../../USER_MANUAL.md#formation-control-laws) | `tests/gui/test_phasing_formation_dialog.py` | Fixed (FA-3) |
-| ROE formation | Tools › Scenario › Generate ROE Formation... (`scenario.generate_roe_formation`) | [§13](../../USER_MANUAL.md#formations-in-relative-orbital-elements) | `tests/gui/test_roe_formation_dialog.py` | Fixed (FA-3) |
+| Add a spacecraft | Tools › Scenario › Add spacecraft (`scenario.add_spacecraft`); **Scenario › Spacecraft** › Add | [§5](../../USER_MANUAL.md#building-your-own-scenario-step-by-step) | `tests/gui/test_feature_access_gui.py::test_the_scenario_commands_click_the_pages_buttons` | Fixed (FA-3) |
+| A spacecraft from a ready-made one | Tools › Scenario › New spacecraft from template... (`scenario.spacecraft_from_template`) | [§5](../../USER_MANUAL.md#building-your-own-scenario-step-by-step) | `tests/gui/test_spacecraft_template_dialog.py` | Fixed (FA-3) |
+| Walker constellation | Tools › Scenario › Generate Walker constellation... (`scenario.generate_constellation`) | [Orbit keeping and formations](../user-manual/orbit-keeping-and-formations.md) | `tests/gui/test_constellation_dialog.py` | Fixed (FA-3) |
+| Phasing formation | Tools › Scenario › Generate phasing formation... (`scenario.generate_phasing_formation`) | [§13](../../USER_MANUAL.md#formation-control-laws) | `tests/gui/test_phasing_formation_dialog.py` | Fixed (FA-3) |
+| ROE formation | Tools › Scenario › Generate ROE formation... (`scenario.generate_roe_formation`) | [§13](../../USER_MANUAL.md#formations-in-relative-orbital-elements) | `tests/gui/test_roe_formation_dialog.py` | Fixed (FA-3) |
 | Orbit (Keplerian, Cartesian, TLE, mean elements) | **Scenario › Spacecraft › (name) › Orbit / mass** | [§12](../../USER_MANUAL.md#spacecraft) | `tests/gui/test_orbit_ic_widget.py` | OK |
 | Orbit from a CCSDS OPM or OMM | **Orbit / mass** › Import CCSDS OPM/OMM... | [Orbit files](../user-manual/orbit-files.md) | `tests/gui/test_ccsds_gui.py::test_an_import_on_a_spacecraft_page_reaches_the_scenario` | OK |
 | Sensors and actuators, faults | **Sensors / actuators** | [Attitude and hardware](../user-manual/attitude-and-hardware.md) | `tests/gui/test_sensor_actuator_editor.py` | OK |
@@ -174,20 +174,20 @@ targets from a CSV or GeoJSON file.
 | Feature | GUI path | Manual | Test | Status |
 |---|---|---|---|---|
 | The Budgets area | Go › Go to Budgets (`go.budgets`, `Ctrl+5`) | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
-| Add an equipment item | Tools › Budgets › Add Equipment Item (`budgets.add_item`, `Ctrl+Shift+N`) | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
-| Remove an equipment item | Tools › Budgets › Remove Equipment Item (`budgets.remove_item`, `Ctrl+Del`) | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
+| Add an equipment item | Tools › Budgets › Add equipment item (`budgets.add_item`, `Ctrl+Shift+N`) | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
+| Remove an equipment item | Tools › Budgets › Remove equipment item (`budgets.remove_item`, `Ctrl+Del`) | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
 | Copy a budget as CSV | Tools › Budgets › Copy as CSV (`budgets.copy_csv`, `Ctrl+Shift+C`) | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
 | Power budget per system mode | **Budgets › Power** | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
 | Mass budget | **Budgets › Mass** | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
-| Add a pointing budget | Tools › Pointing Budget › Add Pointing Budget (`budgets.pointing.add_budget`) | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_feature_access_gui.py::test_the_pointing_commands_show_the_page_and_act` | Fixed (FA-2) |
-| Add a pointing requirement | Tools › Pointing Budget › Add Pointing Requirement (`budgets.pointing.add_requirement`, `Ctrl+Shift+E`) | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_feature_access_gui.py::test_the_pointing_commands_show_the_page_and_act` | Fixed (FA-2) |
-| Remove a pointing requirement | Tools › Pointing Budget › Remove Pointing Requirement (`budgets.pointing.remove_requirement`) | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_feature_access_gui.py::test_every_command_is_in_the_palette_and_runs_from_it` | Fixed (FA-2) |
-| Add a pointing contributor | Tools › Pointing Budget › Add Pointing Contributor (`budgets.pointing.add_contributor`, `Ctrl+Shift+T`) | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_feature_access_gui.py::test_the_pointing_commands_show_the_page_and_act` | Fixed (FA-2) |
-| Remove a pointing contributor | Tools › Pointing Budget › Remove Pointing Contributor (`budgets.pointing.remove_contributor`) | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_feature_access_gui.py::test_every_command_is_in_the_palette_and_runs_from_it` | Fixed (FA-2) |
-| The scenario's sensors as contributors | Tools › Pointing Budget › Add Scenario Sensors to Pointing Budget (`budgets.pointing.add_sensors`) | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_budgets_pointing.py` | Fixed (FA-2) |
+| Add a pointing budget | Tools › Pointing Budget › Add pointing budget (`budgets.pointing.add_budget`) | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_feature_access_gui.py::test_the_pointing_commands_show_the_page_and_act` | Fixed (FA-2) |
+| Add a pointing requirement | Tools › Pointing Budget › Add pointing requirement (`budgets.pointing.add_requirement`, `Ctrl+Shift+E`) | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_feature_access_gui.py::test_the_pointing_commands_show_the_page_and_act` | Fixed (FA-2) |
+| Remove a pointing requirement | Tools › Pointing Budget › Remove pointing requirement (`budgets.pointing.remove_requirement`) | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_feature_access_gui.py::test_every_command_is_in_the_palette_and_runs_from_it` | Fixed (FA-2) |
+| Add a pointing contributor | Tools › Pointing Budget › Add pointing contributor (`budgets.pointing.add_contributor`, `Ctrl+Shift+T`) | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_feature_access_gui.py::test_the_pointing_commands_show_the_page_and_act` | Fixed (FA-2) |
+| Remove a pointing contributor | Tools › Pointing Budget › Remove pointing contributor (`budgets.pointing.remove_contributor`) | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_feature_access_gui.py::test_every_command_is_in_the_palette_and_runs_from_it` | Fixed (FA-2) |
+| The scenario's sensors as contributors | Tools › Pointing Budget › Add scenario sensors to pointing budget (`budgets.pointing.add_sensors`) | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_budgets_pointing.py` | Fixed (FA-2) |
 | Delta-V and propellant budget | Run › Budget (`analyses.budget`); **Budgets › Propellant** | [Lifetime and budget](../user-manual/lifetime-and-budget.md) | `tests/gui/test_budget_widget.py` | OK |
 | Launch delays and altitude trade | **Budgets › Propellant** › Launch delays, Altitude trade | [Lifetime and budget](../user-manual/lifetime-and-budget.md) | `tests/gui/test_budget_widget.py` | OK |
-| Budgets in a window of its own | View › Own Windows › Open Budgets in Own Window (`view.window.budgets`) | [§4](../../USER_MANUAL.md#open-a-view-in-its-own-window) | `tests/gui/test_own_windows.py` | OK |
+| Budgets in a window of its own | View › Own Windows › Open Budgets in own window (`view.window.budgets`) | [§4](../../USER_MANUAL.md#open-a-view-in-its-own-window) | `tests/gui/test_own_windows.py` | OK |
 
 ## Thermal
 
@@ -199,7 +199,7 @@ targets from a CSV or GeoJSON file.
 | Sweep, sensitivity, thermal Monte Carlo | **Run › Thermal** › Studies | [Thermal](../user-manual/thermal.md) | `tests/gui/test_thermal_views.py` | OK |
 | Temperatures on the 3D View | **Run › Thermal** › Show on 3D View | [§15](../../USER_MANUAL.md#thermal-analysis) | `tests/gui/test_thermal_views.py` | OK |
 | The thermal area: each spacecraft's model, the analysis | Go › Go to Thermal (`go.thermal`, `Ctrl+8`) › Thermal model, Analysis | [§15](../../USER_MANUAL.md#thermal-analysis) | `tests/gui/test_workspaces.py` | OK |
-| Thermal in a window of its own | View › Own Windows › Open Thermal in Own Window (`view.window.thermal`) | [§4](../../USER_MANUAL.md#open-a-view-in-its-own-window) | `tests/gui/test_own_windows.py` | OK |
+| Thermal in a window of its own | View › Own Windows › Open Thermal in own window (`view.window.thermal`) | [§4](../../USER_MANUAL.md#open-a-view-in-its-own-window) | `tests/gui/test_own_windows.py` | OK |
 
 ## Operations
 
@@ -210,7 +210,7 @@ targets from a CSV or GeoJSON file.
 | Lose a pass, replan, compare plans | **Run › Plan** › Lose this pass, Replan, Compare with... | [Operations](../user-manual/operations.md) | `tests/gui/test_plan_page.py::test_lose_a_pass_replans_and_compares` | OK |
 | Fly and verify | **Run › Plan** › Fly and verify | [Operations](../user-manual/operations.md) | `tests/gui/test_plan_page.py::test_fly_and_verify_from_the_page` | OK |
 | Robustness batch, export, save and open a plan | **Run › Plan** › Run robustness, Export..., Save plan..., Open plan... | [Operations](../user-manual/operations.md) | `tests/gui/test_plan_page.py::test_robustness_export_save_and_open` | OK |
-| A scenario without an operations section | **Run › Plan**: the empty state's Open Template 35 and Add Operations Section | [§14](../../USER_MANUAL.md#operations-planning) | `tests/gui/test_empty_states.py::test_the_plan_page_says_what_a_plan_is_and_offers_the_template` | OK |
+| A scenario without an operations section | **Run › Plan**: the empty state's Open Template 35 and Add operations section | [§14](../../USER_MANUAL.md#operations-planning) | `tests/gui/test_empty_states.py::test_the_plan_page_says_what_a_plan_is_and_offers_the_template` | OK |
 | Edit the activities, requests, scheduler and what-if events | **Scenario › Operations** › Activity types, Requests, Scheduler, What-if events (the **JSON** page shows the same text) | [Operations](../user-manual/operations.md#edit-the-operations-section) | `tests/gui/test_operations_form.py::test_a_form_edit_reaches_the_json_page_and_back` | OK |
 | Plan with the section as edited in the form | **Scenario › Operations**, then **Run › Plan** › Plan | [Operations](../user-manual/operations.md#edit-the-operations-section) | `tests/gui/test_operations_form.py::test_a_request_edited_in_the_form_changes_the_plan` | OK |
 
@@ -219,13 +219,13 @@ targets from a CSV or GeoJSON file.
 | Feature | GUI path | Manual | Test | Status |
 |---|---|---|---|---|
 | Run | Run › Run (`run.run`, `Ctrl+R`); the top bar's Run | [§6](../../USER_MANUAL.md#start-a-run) | `tests/gui/test_home_palette_run.py` | OK |
-| Cancel a run | Run › Cancel Run (`run.cancel`, `Esc`) | [§6](../../USER_MANUAL.md#cancel-a-run) | `tests/gui/test_run_feedback.py` | OK |
+| Cancel a run | Run › Cancel run (`run.cancel`, `Esc`) | [§6](../../USER_MANUAL.md#cancel-a-run) | `tests/gui/test_run_feedback.py` | OK |
 | Single run | Run › Run Mode › Single run (`run.mode.single`) | [§6](../../USER_MANUAL.md#start-a-run) | `tests/gui/test_run_page.py` | OK |
 | Monte Carlo batch | Run › Run Mode › Monte Carlo (`run.mode.monte_carlo`) | [§11](../../USER_MANUAL.md#run-a-batch) | `tests/gui/test_run_page.py` | OK |
 | Software in the loop | Run › Run Mode › SIL (`run.mode.sil`) | [§16](../../USER_MANUAL.md#running-the-flight-software-in-the-loop) | `tests/gui/test_sil_widgets.py` | OK |
 | Live plot while running | Run › Live plot (`run.live_plot`) | [§10](../../USER_MANUAL.md#while-it-runs) | `tests/gui/test_run_page.py` | OK |
 | The 3D View while running | **Run › Run** › Show in 3D View while running | [§10](../../USER_MANUAL.md#while-it-runs) | `tests/gui/test_live_run_3d.py` | OK |
-| Reference data check | Tools › Check Reference Data (`run.check_data`) | [Reference data](../user-manual/reference-data.md) | `tests/gui/test_data_panel_widget.py` | OK |
+| Reference data check | Tools › Check reference data (`run.check_data`) | [Reference data](../user-manual/reference-data.md) | `tests/gui/test_data_panel_widget.py` | OK |
 | Reference data downloads and imports | Tools › Reference Data... (`tools.reference_data`) | [Reference data](../user-manual/reference-data.md) | `tests/gui/test_data_panel_widget.py` | OK |
 | The modules of the scenario in execution order: sort, filter, copy | **Run › Pipeline** (Go to › Run › Pipeline in the palette) | [See the pipeline](../user-manual/see-the-pipeline.md#read-the-table) | `tests/gui/test_pipeline_view.py::test_run_pipeline_is_reachable_from_the_palette` | OK |
 | The pipeline as a lane graph, with zoom | **Run › Pipeline** › Graph | [See the pipeline](../user-manual/see-the-pipeline.md#read-the-graph) | `tests/gui/test_pipeline_view.py::test_graph_shows_the_lane_graph_in_place_of_the_table` | OK |
@@ -246,26 +246,26 @@ targets from a CSV or GeoJSON file.
 | Every recorded series as a plot | **Results › Plots**; palette "Show series" | [§7](../../USER_MANUAL.md#plots) | `tests/gui/test_command_palette.py::test_the_palette_shows_a_series_of_the_result` | OK |
 | Run from an empty run view | **Results › Plots**, **3D View**, the map, **Timeline**, **Compare**, **Dashboard**: the empty state's Run | [§7](../../USER_MANUAL.md#open-the-results-of-a-run) | `tests/gui/test_feature_access_gui.py::test_the_run_views_empty_states_lead_to_their_action` | Fixed (FA-6) |
 | 3D View | **Results › 3D View** | [§10](../../USER_MANUAL.md#the-3d-view) | `tests/gui/test_mission_view.py` | OK |
-| Show the globe | View › 3D View › Show Globe (`view.3d_view.globe`) | [§10](../../USER_MANUAL.md#the-2d-map) | `tests/gui/test_ground_map.py` | OK |
-| Show the 2D map | View › 3D View › Show Map (`view.3d_view.map`) | [§10](../../USER_MANUAL.md#the-2d-map) | `tests/gui/test_ground_map.py` | OK |
-| Show the globe and the map | View › 3D View › Show Globe and Map (`view.3d_view.both`) | [§10](../../USER_MANUAL.md#the-2d-map) | `tests/gui/test_ground_map.py` | OK |
-| The 3D View in its own window | View › Own Windows › Open 3D View in Own Window (`view.window.3d_view`) | [§4](../../USER_MANUAL.md#open-a-view-in-its-own-window) | `tests/gui/test_own_windows.py` | OK |
-| The map in its own window | View › Own Windows › Open Map in Own Window (`view.window.map`) | [§4](../../USER_MANUAL.md#open-a-view-in-its-own-window) | `tests/gui/test_own_windows.py` | OK |
+| Show the globe | View › 3D View › Show globe (`view.3d_view.globe`) | [§10](../../USER_MANUAL.md#the-2d-map) | `tests/gui/test_ground_map.py` | OK |
+| Show the 2D map | View › 3D View › Show map (`view.3d_view.map`) | [§10](../../USER_MANUAL.md#the-2d-map) | `tests/gui/test_ground_map.py` | OK |
+| Show the globe and the map | View › 3D View › Show globe and map (`view.3d_view.both`) | [§10](../../USER_MANUAL.md#the-2d-map) | `tests/gui/test_ground_map.py` | OK |
+| The 3D View in its own window | View › Own Windows › Open 3D View in own window (`view.window.3d_view`) | [§4](../../USER_MANUAL.md#open-a-view-in-its-own-window) | `tests/gui/test_own_windows.py` | OK |
+| The map in its own window | View › Own Windows › Open map in own window (`view.window.map`) | [§4](../../USER_MANUAL.md#open-a-view-in-its-own-window) | `tests/gui/test_own_windows.py` | OK |
 | Live status readouts | **Results › Dashboard**; empty: Run, Open Template 19 | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_mission_dashboard_widget.py` | Fixed (FA-6) |
-| The link budget at a chosen geometry | Tools › Link Budget at a Geometry... (`tools.link_budget`); **Results › Dashboard** › What if...; its Show calculation | [§14](../../USER_MANUAL.md#data-handling-and-the-downlink) | `tests/gui/test_cli_features_gui.py::test_the_link_budget_window_gives_link_budgets_numbers` | OK |
+| The link budget at a chosen geometry | Tools › Link budget at a geometry... (`tools.link_budget`); **Results › Dashboard** › What if...; its Show calculation | [§14](../../USER_MANUAL.md#data-handling-and-the-downlink) | `tests/gui/test_cli_features_gui.py::test_the_link_budget_window_gives_link_budgets_numbers` | OK |
 | Mission output (Report steps) | **Results › Output**; empty: Go to Mission Sequence | [§7](../../USER_MANUAL.md#the-output-view) | `tests/gui/test_feature_access_gui.py::test_the_run_views_empty_states_lead_to_their_action` | Fixed (FA-6) |
 | Compare runs | **Results › Compare** | [§7](../../USER_MANUAL.md#compare-runs) | `tests/gui/test_compare_tab.py` | OK |
 | Events: passes, eclipses, burns | Go › Go to Timeline (`go.timeline`, `Ctrl+6`) | [§7](../../USER_MANUAL.md#the-timeline) | `tests/gui/test_event_timeline_widget.py` | OK |
 | Results shown are from an older scenario | the banner over the run views, with Re-run | [§6](../../USER_MANUAL.md#when-the-scenario-changed-after-a-run) | `tests/gui/test_stale_results_and_window_size.py` | OK |
-| Next sample | Go › Time Cursor › Next Sample (`cursor.next_sample`, `Alt+Right`) | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_keyboard_cursor.py` | OK |
-| Previous sample | Go › Time Cursor › Previous Sample (`cursor.previous_sample`, `Alt+Left`) | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_keyboard_cursor.py` | OK |
-| Ten samples on | Go › Time Cursor › Ten Samples On (`cursor.ten_samples_on`, `Alt+Shift+Right`) | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_keyboard_cursor.py` | OK |
-| Ten samples back | Go › Time Cursor › Ten Samples Back (`cursor.ten_samples_back`, `Alt+Shift+Left`) | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_keyboard_cursor.py` | OK |
-| Next event | Go › Time Cursor › Next Event (`cursor.next_event`, `Alt+PgDown`) | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_keyboard_cursor.py` | OK |
-| Previous event | Go › Time Cursor › Previous Event (`cursor.previous_event`, `Alt+PgUp`) | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_keyboard_cursor.py` | OK |
-| Start of the run | Go › Time Cursor › Start of the Run (`cursor.start_of_the_run`, `Alt+Home`) | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_keyboard_cursor.py` | OK |
-| End of the run | Go › Time Cursor › End of the Run (`cursor.end_of_the_run`, `Alt+End`) | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_keyboard_cursor.py` | OK |
-| Clear the time cursor | Go › Time Cursor › Clear Time Cursor (`run.clear_cursor`, `Alt+Backspace`) | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_results_cursor.py` | OK |
+| Next sample | Go › Time Cursor › Next sample (`cursor.next_sample`, `Alt+Right`) | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_keyboard_cursor.py` | OK |
+| Previous sample | Go › Time Cursor › Previous sample (`cursor.previous_sample`, `Alt+Left`) | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_keyboard_cursor.py` | OK |
+| Ten samples on | Go › Time Cursor › Ten samples on (`cursor.ten_samples_on`, `Alt+Shift+Right`) | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_keyboard_cursor.py` | OK |
+| Ten samples back | Go › Time Cursor › Ten samples back (`cursor.ten_samples_back`, `Alt+Shift+Left`) | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_keyboard_cursor.py` | OK |
+| Next event | Go › Time Cursor › Next event (`cursor.next_event`, `Alt+PgDown`) | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_keyboard_cursor.py` | OK |
+| Previous event | Go › Time Cursor › Previous event (`cursor.previous_event`, `Alt+PgUp`) | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_keyboard_cursor.py` | OK |
+| Start of the run | Go › Time Cursor › Start of the run (`cursor.start_of_the_run`, `Alt+Home`) | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_keyboard_cursor.py` | OK |
+| End of the run | Go › Time Cursor › End of the run (`cursor.end_of_the_run`, `Alt+End`) | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_keyboard_cursor.py` | OK |
+| Clear the time cursor | Go › Time Cursor › Clear time cursor (`run.clear_cursor`, `Alt+Backspace`) | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_results_cursor.py` | OK |
 
 ## Monte Carlo
 
@@ -273,8 +273,8 @@ targets from a CSV or GeoJSON file.
 |---|---|---|---|---|
 | Dispersions, runs, processes, seed, requirements | **Scenario › Monte Carlo** | [§11](../../USER_MANUAL.md#run-a-batch) | `tests/gui/test_monte_carlo_editor.py` | OK |
 | Run the batch | Run › Run Mode › Monte Carlo, then Run | [§11](../../USER_MANUAL.md#run-a-batch) | `tests/gui/test_run_page.py` | OK |
-| Open a saved batch | Run › Open Monte Carlo Results... (`run.open_monte_carlo`) | [§11](../../USER_MANUAL.md#open-earlier-results) | `tests/gui/test_monte_carlo_results_widget.py::test_a_saved_batch_shows_tiles_plots_and_a_sortable_run_table` | OK |
-| Run one case again | Run › Run This Case (`run.monte_carlo_case`, `Ctrl+Shift+R`) | [§11](../../USER_MANUAL.md#run-one-case-again) | `tests/gui/test_monte_carlo_results_widget.py::test_the_main_window_runs_a_case_again_or_says_why_not` | OK |
+| Open a saved batch | Run › Open Monte Carlo results... (`run.open_monte_carlo`) | [§11](../../USER_MANUAL.md#open-earlier-results) | `tests/gui/test_monte_carlo_results_widget.py::test_a_saved_batch_shows_tiles_plots_and_a_sortable_run_table` | OK |
+| Run one case again | Run › Run this case (`run.monte_carlo_case`, `Ctrl+Shift+R`) | [§11](../../USER_MANUAL.md#run-one-case-again) | `tests/gui/test_monte_carlo_results_widget.py::test_the_main_window_runs_a_case_again_or_says_why_not` | OK |
 | Requirements, statistics, sensitivity | **Results › Monte Carlo** › Requirements, Statistics, Sensitivity | [§11](../../USER_MANUAL.md#the-monte-carlo-view) | `tests/gui/test_monte_carlo_results_widget.py::test_the_sensitivity_tab_sorts_the_correlations_by_size` | OK |
 | The batch report and the runs table | **Results › Monte Carlo** › Export report..., Export table CSV... | [§11](../../USER_MANUAL.md#the-report-of-a-batch) | `tests/gui/test_monte_carlo_results_widget.py::test_export_report_asks_for_the_file_and_its_format` | OK |
 
@@ -285,17 +285,17 @@ targets from a CSV or GeoJSON file.
 | Every export in one table | Go › Go to Exports (`go.reports`, `Ctrl+7`) › **All exports** | [§4](../../USER_MANUAL.md#the-timeline-and-exports-areas) | `tests/gui/test_reports_and_settings.py::test_a_row_opens_the_view_that_makes_it` | OK |
 | Every export by name in the palette | palette "Export › (name)": the view that makes it | [§4](../../USER_MANUAL.md#the-command-palette) | `tests/gui/test_feature_access_gui.py::test_every_page_settings_section_and_export_of_the_palette_opens` | Fixed (FA-5) |
 | Plot data, images, every shown plot | **Results › Plots** › Export... › Export CSV..., Save PNG..., Save SVG..., Export all | [§7](../../USER_MANUAL.md#export-the-results) | `tests/gui/test_export_files.py` | OK |
-| Reproduction bundle | File › Export Reproduction Bundle... (`file.export_bundle`); **Results › Plots** › Export... › Export all | [§7](../../USER_MANUAL.md#export-the-results) | `tests/gui/test_feature_access_gui.py::test_the_run_exports_are_in_the_file_menu_while_a_run_is_shown` | Fixed (FA-4) |
-| Ephemeris as CCSDS OEM | File › Export Ephemeris as CCSDS OEM... (`file.export_oem`); **Results › Plots** › Export... › Export all | [Orbit files](../user-manual/orbit-files.md) | `tests/gui/test_ccsds_gui.py::test_the_shown_run_exports_its_ephemeris_as_oem` | Fixed (FA-4) |
-| Starting orbits as CCSDS OPM or OMM | File › Export Orbits as CCSDS... (`tools.ccsds_export`) | [Orbit files](../user-manual/orbit-files.md) | `tests/gui/test_ccsds_gui.py::test_export_orbits_writes_a_conforming_opm_per_spacecraft` | OK |
-| Check a CCSDS file | Tools › Check a CCSDS File... (`tools.ccsds_check`) | [Orbit files](../user-manual/orbit-files.md) | `tests/gui/test_ccsds_gui.py::test_the_check_dialog_lists_each_issue` | OK |
+| Reproduction bundle | File › Export reproduction bundle... (`file.export_bundle`); **Results › Plots** › Export... › Export all | [§7](../../USER_MANUAL.md#export-the-results) | `tests/gui/test_feature_access_gui.py::test_the_run_exports_are_in_the_file_menu_while_a_run_is_shown` | Fixed (FA-4) |
+| Ephemeris as CCSDS OEM | File › Export ephemeris as CCSDS OEM... (`file.export_oem`); **Results › Plots** › Export... › Export all | [Orbit files](../user-manual/orbit-files.md) | `tests/gui/test_ccsds_gui.py::test_the_shown_run_exports_its_ephemeris_as_oem` | Fixed (FA-4) |
+| Starting orbits as CCSDS OPM or OMM | File › Export orbits as CCSDS... (`tools.ccsds_export`) | [Orbit files](../user-manual/orbit-files.md) | `tests/gui/test_ccsds_gui.py::test_export_orbits_writes_a_conforming_opm_per_spacecraft` | OK |
+| Check a CCSDS file | Tools › Check a CCSDS file... (`tools.ccsds_check`) | [Orbit files](../user-manual/orbit-files.md) | `tests/gui/test_ccsds_gui.py::test_the_check_dialog_lists_each_issue` | OK |
 | Events, mission output | **Timeline** › Export CSV...; **Results › Output** › Export CSV... | [§7](../../USER_MANUAL.md#export-the-results) | `tests/gui/test_export_files.py` | OK |
 | The software area: the projects and the SIL runs | Go › Go to Software (`go.software`, `Ctrl+9`) › Projects, SIL runs | [§16](../../USER_MANUAL.md#16-flight-software-and-software-in-the-loop) | `tests/gui/test_workspaces.py` | OK |
 | Flight software project | Tools › Flight Software (`tools.flight_software`) › Software › Projects › Export... | [§16](../../USER_MANUAL.md#exporting-the-flight-software) | `tests/gui/test_fsw_workbench_widget.py` | OK |
-| A run comparison as JSON | File › Export Run Comparison... (`file.export_comparison`); **Results › Compare** › Export JSON...; Exports › All exports › Run comparison | [§7](../../USER_MANUAL.md#compare-runs) | `tests/gui/test_cli_features_gui.py::test_compare_export_writes_what_compare_out_writes` | OK |
-| A project file (.smsproj): the scenarios of a folder, their files and histories, the last runs on request | File › Export Project... (`file.export_project`) | [Send or receive a project](../user-manual/project-file.md#export-a-project) | `tests/gui/test_project_file_gui.py::test_export_project_writes_the_file_project_export_writes` | OK |
-| Read a project file into a folder, with its report | File › Import Project... (`file.import_project`) | [Send or receive a project](../user-manual/project-file.md#import-a-project) | `tests/gui/test_project_file_gui.py::test_import_project_reads_the_file_and_shows_its_report_as_a_note_list` | OK |
-| Run a reproduction bundle again and compare | File › Reproduce a Bundle... (`file.reproduce_bundle`); **Exports** › Reproduce a Bundle...; the report and both runs in **Results › Compare** | [§9](../../USER_MANUAL.md#reproduce-a-bundle) | `tests/gui/test_cli_features_gui.py::test_reproduce_a_bundle_prints_reproduces_lines_and_compares_the_runs` | OK |
+| A run comparison as JSON | File › Export run comparison... (`file.export_comparison`); **Results › Compare** › Export JSON...; Exports › All exports › Run comparison | [§7](../../USER_MANUAL.md#compare-runs) | `tests/gui/test_cli_features_gui.py::test_compare_export_writes_what_compare_out_writes` | OK |
+| A project file (.smsproj): the scenarios of a folder, their files and histories, the last runs on request | File › Export project... (`file.export_project`) | [Send or receive a project](../user-manual/project-file.md#export-a-project) | `tests/gui/test_project_file_gui.py::test_export_project_writes_the_file_project_export_writes` | OK |
+| Read a project file into a folder, with its report | File › Import project... (`file.import_project`) | [Send or receive a project](../user-manual/project-file.md#import-a-project) | `tests/gui/test_project_file_gui.py::test_import_project_reads_the_file_and_shows_its_report_as_a_note_list` | OK |
+| Run a reproduction bundle again and compare | File › Reproduce a bundle... (`file.reproduce_bundle`); **Exports** › Reproduce a bundle...; the report and both runs in **Results › Compare** | [§9](../../USER_MANUAL.md#reproduce-a-bundle) | `tests/gui/test_cli_features_gui.py::test_reproduce_a_bundle_prints_reproduces_lines_and_compares_the_runs` | OK |
 
 ## Settings
 
@@ -310,9 +310,9 @@ targets from a CSV or GeoJSON file.
 | Work offline, the network log | **Settings › Network**; `SPACEMISSIONSTUDIO_OFFLINE` | [Network](network.md) | `tests/gui/test_network_gui.py` | OK |
 | The change history's author | **Settings › Change history** | [Change history](../user-manual/change-history.md) | `tests/gui/test_settings_page.py` | OK |
 | Reference data | **Settings › Reference data** | [Reference data](../user-manual/reference-data.md) | `tests/gui/test_data_panel_widget.py` | OK |
-| The C compiler of firmware in the loop: the choice, Find Compilers and each probe | **Settings › Firmware** | [Firmware in the loop, 10.1](../developer/firmware-in-the-loop-design.md#101-the-order) (the User Manual's chapter comes with slice FIL-24) | `tests/gui/test_settings_page.py::test_find_compilers_searches_in_a_worker_and_lists_each_with_its_probe` | OK |
+| The C compiler of firmware in the loop: the choice, Find compilers and each probe | **Settings › Firmware** | [Firmware in the loop, 10.1](../developer/firmware-in-the-loop-design.md#101-the-order) (the User Manual's chapter comes with slice FIL-24) | `tests/gui/test_settings_page.py::test_find_compilers_searches_in_a_worker_and_lists_each_with_its_probe` | OK |
 | Layout check boxes | **Settings › Layout** | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_settings_page.py::test_a_layout_check_box_follows_its_command` | OK |
-| Reset the layout | View › Reset Layout (`view.reset_layout`) | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_panels.py` | OK |
+| Reset the layout | View › Reset layout (`view.reset_layout`) | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_panels.py` | OK |
 | Plugins off | `SPACEMISSIONSTUDIO_PLUGINS=0` (no setting: it is for an administrator) | [Plugins](../user-manual/plugins.md) | `tests/test_plugins.py` | OK |
 
 ## Help
@@ -321,11 +321,11 @@ targets from a CSV or GeoJSON file.
 |---|---|---|---|---|
 | The User Manual, offline | Help › User Manual (`help.manual`, `F1`); the rail's Help | [§18](../../USER_MANUAL.md#18-where-to-go-next) | `tests/gui/test_help.py` | OK |
 | How the app computes, from scenario to number | Help › How SpaceMissionStudio Computes (`help.how_computes`) | [§4](../../USER_MANUAL.md#menus) | `tests/gui/test_help.py::test_how_spacemissionstudio_computes_opens_its_page_with_links_to_the_models` | OK |
-| The PDF editions of the documents (installers only) | Help › PDF Documents (`help.pdf_documents`); off, with the reason, where none are installed | [§18](../../USER_MANUAL.md#18-where-to-go-next) | `tests/gui/test_help.py::test_help_pdf_documents_opens_the_installed_folder_or_says_why_it_is_off` | OK |
-| Keyboard shortcuts | Help › Keyboard Shortcuts (`help.shortcuts`, `Ctrl+/`) | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_settings_page.py::test_the_keyboard_table_fills_the_width` | OK |
-| The command palette | View › Command Palette... (`help.palette`, `Ctrl+K`) | [§4](../../USER_MANUAL.md#the-command-palette) | `tests/gui/test_command_palette.py` | OK |
+| The PDF editions of the documents (installers only) | Help › PDF documents (`help.pdf_documents`); off, with the reason, where none are installed | [§18](../../USER_MANUAL.md#18-where-to-go-next) | `tests/gui/test_help.py::test_help_pdf_documents_opens_the_installed_folder_or_says_why_it_is_off` | OK |
+| Keyboard shortcuts | Help › Keyboard shortcuts (`help.shortcuts`, `Ctrl+/`) | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_settings_page.py::test_the_keyboard_table_fills_the_width` | OK |
+| The command palette | View › Command palette... (`help.palette`, `Ctrl+K`) | [§4](../../USER_MANUAL.md#the-command-palette) | `tests/gui/test_command_palette.py` | OK |
 | About | Help › About SpaceMissionStudio (`help.about`) | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_feature_access_gui.py::test_every_command_is_in_the_palette_and_runs_from_it` | OK |
-| Third-party licences | Help › Third-Party Licences... (`help.licences`) | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_licences_dialog.py` | OK |
+| Third-party licences | Help › Third-party licences... (`help.licences`) | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_licences_dialog.py` | OK |
 | A field's help | the Inspector; hover in **Scenario › JSON** | [§4](../../USER_MANUAL.md#fields-and-drop-down-lists) | `tests/gui/test_json_editor.py` | OK |
 
 ## Window and keyboard
@@ -335,10 +335,10 @@ targets from a CSV or GeoJSON file.
 | Home | Go › Go to Home (`go.home`, `Ctrl+1`) | [§4](../../USER_MANUAL.md#the-navigation-rail) | `tests/gui/test_shell.py` | OK |
 | Scenario | Go › Go to Scenario (`go.scenario`, `Ctrl+2`) | [§4](../../USER_MANUAL.md#the-navigation-rail) | `tests/gui/test_shell.py` | OK |
 | Run | Go › Go to Run (`go.run`, `Ctrl+3`) | [§4](../../USER_MANUAL.md#the-navigation-rail) | `tests/gui/test_shell.py` | OK |
-| The view shown in its own window | View › Own Windows › Open in Own Window (`view.breakout`, `Ctrl+Shift+D`) | [§4](../../USER_MANUAL.md#open-a-view-in-its-own-window) | `tests/gui/test_breakout.py` | OK |
-| The menu bar shown or hidden | View › Menu Bar (`view.menu_bar`) | [§4](../../USER_MANUAL.md#menus) | `tests/gui/test_menu_bar.py::test_the_menu_bar_can_be_hidden_and_the_choice_is_kept` | OK |
-| Every status-bar entry | View › Status Bar: All Details (`view.status_details`) | [§4](../../USER_MANUAL.md#notes-and-the-status-bar) | `tests/gui/test_shell_chrome.py` | OK |
-| The rail as icons only | View › Navigation: Icons Only (`view.rail_icons`) | [§4](../../USER_MANUAL.md#the-navigation-rail) | `tests/gui/test_shell.py` | OK |
+| The view shown in its own window | View › Own Windows › Open in own window (`view.breakout`, `Ctrl+Shift+D`) | [§4](../../USER_MANUAL.md#open-a-view-in-its-own-window) | `tests/gui/test_breakout.py` | OK |
+| The menu bar shown or hidden | View › Menu bar (`view.menu_bar`) | [§4](../../USER_MANUAL.md#menus) | `tests/gui/test_menu_bar.py::test_the_menu_bar_can_be_hidden_and_the_choice_is_kept` | OK |
+| Every status-bar entry | View › Status bar: all details (`view.status_details`) | [§4](../../USER_MANUAL.md#notes-and-the-status-bar) | `tests/gui/test_shell_chrome.py` | OK |
+| The rail as icons only | View › Navigation: icons only (`view.rail_icons`) | [§4](../../USER_MANUAL.md#the-navigation-rail) | `tests/gui/test_shell.py` | OK |
 | Quit | File › Quit (`file.quit`; the platform's keys) | [§4](../../USER_MANUAL.md#menus) | `tests/gui/test_main_window.py` | OK |
 | Every command runs from the palette | `Ctrl+K`, then its name | [§4](../../USER_MANUAL.md#the-command-palette) | `tests/gui/test_feature_access_gui.py::test_every_command_is_in_the_palette_and_runs_from_it` | OK |
 
@@ -358,10 +358,10 @@ result in another way. No command is CLI only (FA-15).
 | `run` | `--out-dir` `--oem` `--oem-stride` `--oem-interpolation` `--allow-scripts` `--bundle` `--explain` `--save` `--store` | Run (`Ctrl+R`); Results › Plots › Export... › Export all (CSV, bundle, OEM with its stride and interpolation); the run's script steps ask first; Show calculation; every run is kept (Run › History). `--store` (another run store) is for scripts | `tests/test_cli.py` | OK |
 | `pipeline` | `--format` | **Run › Pipeline**: the table (`text`), the graph (`dot`), and the module inspector's parameters as built (the journal of `json`). Run › Log shows the build summary of each run | `tests/test_cli.py` | OK |
 | `runs` | `--store` | **Run › History** | `tests/test_cli.py` | OK |
-| `compare` | `--store` `--out` | **Results › Compare**; Export JSON... (File › Export Run Comparison...) writes the `--out` file. `--store` (another run store) is for scripts | `tests/gui/test_cli_features_gui.py::test_compare_export_writes_what_compare_out_writes` | OK |
+| `compare` | `--store` `--out` | **Results › Compare**; Export JSON... (File › Export run comparison...) writes the `--out` file. `--store` (another run store) is for scripts | `tests/gui/test_cli_features_gui.py::test_compare_export_writes_what_compare_out_writes` | OK |
 | `assumptions` | `--area` `--changed` `--yaml` | **Scenario › Assumptions** (the areas, the changed ones in bold, New... writes a configuration file) | `tests/test_cli.py` | OK |
-| `reproduce` | `--out-dir` `--rtol` `--allow-scripts` | Exports › Reproduce a Bundle... (File menu): the check, the run with progress and Cancel, the report, both runs in Results › Compare; script blocks run only after the dialog (`--allow-scripts`). The new run is kept in Run › History, not in a folder (`--out-dir`); the tolerance is the default 1e-6 (`--rtol` is for scripts) | `tests/gui/test_cli_features_gui.py::test_reproduce_a_bundle_prints_reproduces_lines_and_compares_the_runs` | OK |
-| `monte-carlo` | `--archive-dir` `--overwrite` `--allow-scripts` `--case` `--out-dir` `--runs` `--processes` `--add-cases` `--summarize` `--csv` `--report` | Run Mode › Monte Carlo (archive folder on **Run › Run**, runs and processes in **Scenario › Monte Carlo**); Run This Case; Open Monte Carlo Results...; Export table CSV..., Export report...; `--add-cases` is for the command line only (decision MC-49) | `tests/test_monte_carlo_report.py` | OK |
+| `reproduce` | `--out-dir` `--rtol` `--allow-scripts` | Exports › Reproduce a bundle... (File menu): the check, the run with progress and Cancel, the report, both runs in Results › Compare; script blocks run only after the dialog (`--allow-scripts`). The new run is kept in Run › History, not in a folder (`--out-dir`); the tolerance is the default 1e-6 (`--rtol` is for scripts) | `tests/gui/test_cli_features_gui.py::test_reproduce_a_bundle_prints_reproduces_lines_and_compares_the_runs` | OK |
+| `monte-carlo` | `--archive-dir` `--overwrite` `--allow-scripts` `--case` `--out-dir` `--runs` `--processes` `--add-cases` `--summarize` `--csv` `--report` | Run Mode › Monte Carlo (archive folder on **Run › Run**, runs and processes in **Scenario › Monte Carlo**); Run this case; Open Monte Carlo results...; Export table CSV..., Export report...; `--add-cases` is for the command line only (decision MC-49) | `tests/test_monte_carlo_report.py` | OK |
 | `lifetime` | `--spacecraft` `--deorbit-perigee-km` `--max-years` `--forecast-percentile` `--drag-coeff` `--out` `--explain` | **Run › End of Life**: its fields, Export JSON..., Show calculation | `tests/test_lifetime.py` | OK |
 | `model` | `--spacecraft` `--apply` `--export-obj` | Tools › 3D Model...; Apply the model; Export .obj... | `tests/test_model3d.py` | OK |
 | `check-design` | `--spacecraft` `--samples` `--explain` `--out` `--tables` | **Run › Design Checks**: Check, Save...; each finding's rule; the samples are the parameter in **Scenario › Assumptions** | `tests/test_design_checks.py` | OK |
@@ -377,29 +377,29 @@ result in another way. No command is CLI only (FA-15).
 | `plan compare` | `--out` | **Run › Plan** › Compare with... | `tests/test_operations_phase3.py` | OK |
 | `reentry` | `--spacecraft` `--population-density` `--out` | **Run › End of Life › Re-entry casualty (preliminary)**: Population density, Save... | `tests/test_reentry.py` | OK |
 | `budget` | `--spacecraft` `--run` `--launch-delays` `--altitudes` `--out` `--explain` | **Budgets › Propellant**: Compute budget (after a run for orbit control), Launch delays, Altitude trade, Show calculation, Copy as CSV. `--out` (JSON) is for scripts | `tests/test_propellant_budget.py` | OK |
-| `link-budget` | `--spacecraft` `--station` `--range-km` `--elevation-deg` `--pointing-deg` `--explain` `--out` | Tools › Link Budget at a Geometry... (Results › Dashboard › What if...): Spacecraft, Ground station, Range or the orbit's slant range, Elevation, Pointing error; Show calculation (`--explain`). `--out` (JSON) is for scripts | `tests/gui/test_cli_features_gui.py::test_the_link_budget_window_gives_link_budgets_numbers` | OK |
+| `link-budget` | `--spacecraft` `--station` `--range-km` `--elevation-deg` `--pointing-deg` `--explain` `--out` | Tools › Link budget at a geometry... (Results › Dashboard › What if...): Spacecraft, Ground station, Range or the orbit's slant range, Elevation, Pointing error; Show calculation (`--explain`). `--out` (JSON) is for scripts | `tests/gui/test_cli_features_gui.py::test_the_link_budget_window_gives_link_budgets_numbers` | OK |
 | `network` | `--offline` | **Settings › Network** › Work offline | `tests/test_network.py` | OK |
-| `kernels-status` | none | Tools › Check Reference Data; Tools › Reference Data... › Download... | `tests/test_cli.py` | OK |
+| `kernels-status` | none | Tools › Check reference data; Tools › Reference Data... › Download... | `tests/test_cli.py` | OK |
 | `earth-orientation` | `--fetch` `--import` `--rollback` | Tools › Reference Data... › Download..., Import..., Roll back | `tests/gui/test_data_panel_widget.py` | OK |
 | `plugins` | none | **Scenario › Assumptions** (the plugins loaded) | `tests/test_plugins.py` | OK |
 | `history` | `--spacecraft` `--field` | File › Change History... (its spacecraft and field filters) | `tests/test_history.py` | OK |
-| `project export` | `--out` `--results` | File › Export Project...: Scenarios in, Project file (`--out`), Include the last run of each scenario (`--results`) | `tests/test_cli.py`, `tests/gui/test_project_file_gui.py::test_export_project_writes_the_file_project_export_writes` | OK |
-| `project import` | none | File › Import Project...: the file, the folder, then the report window | `tests/test_cli.py`, `tests/gui/test_project_file_gui.py::test_import_project_reads_the_file_and_shows_its_report_as_a_note_list` | OK |
+| `project export` | `--out` `--results` | File › Export project...: Scenarios in, Project file (`--out`), Include the last run of each scenario (`--results`) | `tests/test_cli.py`, `tests/gui/test_project_file_gui.py::test_export_project_writes_the_file_project_export_writes` | OK |
+| `project import` | none | File › Import project...: the file, the folder, then the report window | `tests/test_cli.py`, `tests/gui/test_project_file_gui.py::test_import_project_reads_the_file_and_shows_its_report_as_a_note_list` | OK |
 | `small-bodies` | `--fetch` `--import` | Tools › Reference Data... › Download..., Import... | `tests/gui/test_data_panel_widget.py` | OK |
 | `gaseous-attenuation` | `--fetch` `--import` | Tools › Reference Data... › Download..., Import... | `tests/test_gaseous_attenuation.py` | OK |
-| `ccsds-validate` | none | Tools › Check a CCSDS File... | `tests/test_ccsds_files.py` | OK |
-| `ccsds-export` | `--out` | File › Export Orbits as CCSDS... | `tests/test_ccsds_files.py` | OK |
+| `ccsds-validate` | none | Tools › Check a CCSDS file... | `tests/test_ccsds_files.py` | OK |
+| `ccsds-export` | `--out` | File › Export orbits as CCSDS... | `tests/test_ccsds_files.py` | OK |
 | `ccsds-import` | `--spacecraft` `--set-epoch` `--out` | **Orbit / mass** › Import CCSDS OPM/OMM... (asks before it moves the scenario epoch) | `tests/gui/test_ccsds_gui.py` | OK |
 | `idm-info` | `--configuration` `--body-element` | 3D Model... › Import IDM-CIC model... (the dialog lists the elements and configurations) | `tests/test_idm_import.py` | OK |
 | `idm-import` | `--spacecraft` `--configuration` `--stowed-configuration` `--body-element` `--apply-facets` `--origin` `--devices` `--bus-load` `--solar-panels` `--property-map` `--battery` `--budgets` `--out` | 3D Model... › Import IDM-CIC model...: each option in the dialog | `tests/gui/test_idm_import_dialog.py` | OK |
 | `export-fsw` | `--spacecraft` `--out` `--steps` `--overwrite` `--record` | **Software › Projects** › Export... (recorded in the scenario) | `tests/gui/test_fsw_workbench_widget.py` | OK |
 | `fsw-status` | none | **Software › Projects**: each card's status (up to date, stale) | `tests/gui/test_fsw_workbench_widget.py` | OK |
 | `sil` | `--spacecraft` `--binary` `--transport` `--deadline-ms` `--step-timeout` `--handshake-timeout` `--report` `--residuals-csv` `--max-error` `--debug` `--wrapper` | Run Mode › SIL; **Run › Run** (spacecraft, program, options); Software › SIL runs › Save report...; **Run › Run** › Debug mode and Start through (`--debug`, `--wrapper`) | `tests/gui/test_sil_widgets.py` | OK |
-| `spaceweather-resolve` | none | **Scenario › Environment**: the file the run reads, its days, the data file and the notes (Tools › Space-Weather File of the Run) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
+| `spaceweather-resolve` | none | **Scenario › Environment**: the file the run reads, its days, the data file and the notes (Tools › Space-weather file of the run) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
 | `spaceweather-download` | `--dataset` | Tools › Reference Data... › Download... › Space weather (the full file) | `tests/test_spaceweather.py` | OK |
-| `generate-constellation` | `--out` `--template-spacecraft` `--total-satellites` `--planes` `--phasing-factor` `--altitude-km` `--inclination-deg` `--pattern` `--eccentricity` `--arg-periapsis-deg` `--raan-offset-deg` `--name-prefix` `--phasing-keeping` `--phasing-control-law` `--append` | Tools › Scenario › Generate Walker Constellation...: each option in the dialog | `tests/gui/test_constellation_dialog.py` | OK |
-| `generate-phasing-formation` | `--out` `--chief` `--follower-name` `--template-spacecraft` `--radial-km` `--along-track-km` `--cross-track-km` `--reconfiguration-interval-days` `--tolerance-fraction` `--restore-tolerance-fraction` `--correction-window-days` `--max-drift-days` `--max-delta-semi-major-axis-km` `--station-keeping-target-altitude-km` `--station-keeping-deadband-km` `--thrust-n` `--isp-s` `--propellant-kg` `--eclipse-sunlit-threshold` `--min-on-time-s` `--eccentricity-neutral-burns` `--control-law` | Tools › Scenario › Generate Phasing Formation...: each option in the dialog | `tests/gui/test_phasing_formation_dialog.py` | OK |
-| `generate-roe-formation` | `--out` `--chief` `--follower-name` `--template-spacecraft` `--roe` `--safe` `--control-law` | Tools › Scenario › Generate ROE Formation...: each option in the dialog | `tests/gui/test_roe_formation_dialog.py` | OK |
+| `generate-constellation` | `--out` `--template-spacecraft` `--total-satellites` `--planes` `--phasing-factor` `--altitude-km` `--inclination-deg` `--pattern` `--eccentricity` `--arg-periapsis-deg` `--raan-offset-deg` `--name-prefix` `--phasing-keeping` `--phasing-control-law` `--append` | Tools › Scenario › Generate Walker constellation...: each option in the dialog | `tests/gui/test_constellation_dialog.py` | OK |
+| `generate-phasing-formation` | `--out` `--chief` `--follower-name` `--template-spacecraft` `--radial-km` `--along-track-km` `--cross-track-km` `--reconfiguration-interval-days` `--tolerance-fraction` `--restore-tolerance-fraction` `--correction-window-days` `--max-drift-days` `--max-delta-semi-major-axis-km` `--station-keeping-target-altitude-km` `--station-keeping-deadband-km` `--thrust-n` `--isp-s` `--propellant-kg` `--eclipse-sunlit-threshold` `--min-on-time-s` `--eccentricity-neutral-burns` `--control-law` | Tools › Scenario › Generate phasing formation...: each option in the dialog | `tests/gui/test_phasing_formation_dialog.py` | OK |
+| `generate-roe-formation` | `--out` `--chief` `--follower-name` `--template-spacecraft` `--roe` `--safe` `--control-law` | Tools › Scenario › Generate ROE formation...: each option in the dialog | `tests/gui/test_roe_formation_dialog.py` | OK |
 | `gui` | none | the app itself | `tests/gui/test_app.py` | OK |
 
 Some flags are for scripts only. The rows above name them:

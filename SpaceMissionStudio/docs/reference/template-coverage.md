@@ -47,7 +47,7 @@ Every other feature has a template.
 | Orbit as a Cartesian state vector | Orbit / mass | 39 |
 | Orbit as a TLE | Orbit / mass | 39 |
 | Orbit from a CCSDS OPM or OMM | Import CCSDS OPM/OMM..., `ccsds-import` | 39 (its description points to it) |
-| Orbits written as CCSDS OPM, OMM and OEM | Export Orbits as CCSDS..., `ccsds-export`, `run --oem` | any template |
+| Orbits written as CCSDS OPM, OMM and OEM | Export orbits as CCSDS..., `ccsds-export`, `run --oem` | any template |
 | A Sun-synchronous orbit | Orbit / mass, Compute inclination | 01, 05-10, 12, 15, 18-29, 32-37, 39-45 |
 | Walker constellation generator | Generate Walker constellation... | 04 |
 | Phasing formation generator | Generate phasing formation... | 05 |
