@@ -418,13 +418,17 @@ class EditableTable(QWidget):
     def set_rows(self, rows: Sequence, columns: Sequence[Column] | None = None) -> None:
         current = self.current_row()
         self.model.set_rows(rows, columns)
+        for column in range(self.model.columnCount()):  # a hidden column is measured too: Qt sizes it 0 px, and
+            self.view.setColumnHidden(column, False)  # shown later it stayed 0-39 px wide (visual sweep VS-11)
         if len(self.model.columns) <= _SIZED_COLUMNS:
             self.view.resizeColumnsToContents()
         else:
             for column in range(2):
                 self.view.resizeColumnToContents(column)
         header = self.view.horizontalHeader()
-        self._natural = [self.view.columnWidth(column) for column in range(self.model.columnCount())]
+        # Qt sizes a column to its widest text exactly: the cell padding keeps
+        # neighbouring texts apart ("platform" ran into "released", VS-11).
+        self._natural = [self.view.columnWidth(column) + SPACE["md"] for column in range(self.model.columnCount())]
         self._floors = [min(header.sectionSizeHint(column), natural) for column, natural in enumerate(self._natural)]
         for column in range(self.model.columnCount()):
             self.view.setColumnHidden(column, column in self._hidden)

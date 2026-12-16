@@ -116,11 +116,15 @@ class SilRunsPage(QWidget):
         self.table.setMaximumHeight(ROW_HEIGHT * (_LISTED_ROWS + 2))
         layout.addWidget(self.table)
         layout.addWidget(comparison, 1)
+        # Until the first SIL run the table's empty state says it all: the
+        # comparison's own "No SIL run yet" said it twice (visual sweep VS-08).
+        comparison.setVisible(False)
         self.table.set_table(_HEADERS, [], numeric=_NUMERIC)
 
     def add_run(self, run: SilRun) -> None:
         """A SIL run that ended or was refused (the comparison shows it already)."""
         self.runs.insert(0, run)
+        self.comparison.setVisible(True)
         self._listing = True
         try:
             self.table.set_table(_HEADERS, [entry.row() for entry in self.runs], numeric=_NUMERIC)

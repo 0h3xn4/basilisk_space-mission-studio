@@ -730,6 +730,9 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             action = add(command_id, label, None, category="Run mode", area="run", qicon=qicon, checkable=True,
                          tip=tip)
             action.setData(mode)
+            # The menu's check column shows the mode chosen; an icon there beside
+            # one mode of three read as a second mark (visual sweep VS-13).
+            action.setIconVisibleInMenu(False)
             self.run_mode_group.addAction(action)
             self.run_mode_menu.addAction(action)
         self.single_run_action = registry.action("run.mode.single")
