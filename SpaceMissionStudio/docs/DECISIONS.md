@@ -12676,3 +12676,493 @@ Decision IDs are S4-n.
   grid, a larger default share of the editor for the view and folding
   the bottom tabs (`model_editor_dialog.py`), move and rotate handles
   (S5).
+
+## Records as one file per change (2026-12-15)
+
+The owner asked for faster work. Almost every pair of parallel pull
+requests conflicted on the same records: `CHANGELOG.md`,
+`docs/DECISIONS.md`, `docs/ui/TEST_CHANGES.md`,
+`compliance/docs/SUITP_test_cases.md` and `SDD_components.md`. Thus
+every merge into `develop` made each open pull request merge `develop`,
+regenerate and run CI (about 50 minutes) again.
+
+- **Decision REC-1: records are new files in `changes/`, put together
+  at the release** (`changes/changelog/`, `changes/decisions/`,
+  `changes/test-changes/`; `packaging/records.py release`). Why: two
+  pull requests that add different files never conflict, in a local
+  merge and on GitHub alike, and the documents read as before once
+  released.
+- **Decision REC-2: not `.gitattributes` `merge=union`.** Why: GitHub's
+  pull request merge does not apply merge drivers (GitHub community
+  discussion 9288), so the pull requests would still show conflicts; and
+  a union merge keeps both sides of an edited line without a warning.
+- **Decision REC-3: names `<YYYY-MM-DD>-<topic>.md`, put in in the order
+  of their names; CHANGELOG files use the headings Added, Changed,
+  Fixed, Removed, Deprecated, Security, Documentation.** The four
+  Unreleased entries moved into files; the Unreleased section keeps a
+  note, and `tests/test_records.py` fails when an entry is written into
+  it. Why: a fixed order without a merge tool, and the release still
+  takes an entry written the old way, so none is lost.
+- **Decision REC-4: the SUITP and SVS test-case lists and the SDD
+  component table are regenerated at the release, not in each pull
+  request.** CI still runs their generators and `check_drds.py` on the
+  fresh output; the release check runs their new `--check`. Why: their
+  totals and line counts change with nearly every pull request. The
+  baseline that is tagged is the one that must be current, as for the
+  PDF editions (PDF-22). The ICD files stay current in every pull
+  request: they describe interfaces that a reviewer must see, and they
+  seldom change.
+- **Decision REC-5: the release check refuses a release while a record
+  file waits in `changes/` or a refreshed listing is out of date.** Why:
+  the release pull request cannot forget a record.
+- **Decision REC-6: `HISTORY.md`, `docs/changes.md`, the user manual and
+  the F12 ratchet files stay shared files.** Why: their changes are the
+  content of the pull request, not a record of it, and they conflict
+  seldom; a pull request merges `develop` when one does.
+
+## SIL failure reports and debug mode in the app (FSW review slices SW-03 and SW-07, GUI part, 2026-12-15)
+
+The engine and CLI part is in `docs/DECISIONS.md`, "SIL failure reports
+and debug mode" (SW03-1 to SW03-6, SW07-1 to SW07-4).
+
+- **SW03-7 (GUI part). The failure travels with the report in memory:
+  `SilReport.failure` (a `SilFailure`, now in `sil.report`, with the
+  message). `to_json` leaves it out and writes its message as the first
+  warning**, so the CLI and **Save report...** write the same file, and
+  the JSON keys stay as they were (SW03-1). **Why:** the run worker's
+  `sil_report` signal and its slots keep their two arguments.
+- **SW03-8. The comparison page shows a failed run's step as the first
+  tile ("Stopped at step 31", t in s), its inputs on a **Last inputs**
+  tab (a value sheet, equal array slots folded), and the path of the
+  whole output above the program's output.** The tab is hidden for a run
+  that did not fail, or that failed before the RESET.
+- **SW07-5. In the app, Debug mode is a tick on the Run SIL form; it greys
+  the deadline and the timeout and shows "Start through" (a command
+  split as a shell would).** A wrapper that is not installed, or whose
+  quotes do not close, is refused by Run with its reason. The process ID
+  and the attach command stay on the progress strip for the whole run
+  ("Debug mode: sat-1's flight software is process N, attach with gdb -p
+  N"). **Why:** the app has no terminal for an interactive debugger, so
+  the field's example starts one in its own window (`xterm -e gdb
+  --args`); unlike the CLI, the app does not wait before the first step
+  (a modal question from the run's thread would block it).
+
+## Thermal and Software areas (thermal review R2, FSW review SW-10, 2026-12-15)
+
+Burki chose "Wave 1 plus Software area" on the FSW review's card
+(2026-12-15 12:48 UTC): one Software area on the rail, built with the
+thermal review's R2 workspace in one design. This also answers the FSW
+review's D2: decision FIL-6's "Reports › Firmware" is the Software area
+now. No file format, no computed value and no command line changes.
+
+- **WS-1. One workspace design: an area whose page is a side list of
+  pages, the Scenario area's tree (`gui/workspace_area.Workspace`, a
+  `PageTree`).** **Why:** the Scenario area already works this way, with
+  its keys, problem counts and `MainWindow.show_view`; a second kind of
+  side list would be one more thing to learn. A later page (Build,
+  Tests, Report of FIL; Cases of R6) is one more `add_page`.
+- **WS-2. Thermal and Software come after Exports on the rail, with
+  Ctrl+8 and Ctrl+9.** **Why:** Ctrl+1 to Ctrl+7 keep their areas, so no
+  shortcut that users know changes. Their commands' area ids are
+  `thermal` and `software` (`gui.actions.AREAS`).
+- **WS-3. Thermal › Analysis is the same thermal page as Run › Thermal
+  and Results › Thermal: a third place of its `SharedTab`. The page's
+  tabs are the list's sections there, and its own tab bar is hidden
+  while the area holds it.** **Why:** one page, one set of results and
+  workers (TF-3). Run › Thermal and Results › Thermal stay, because the
+  manual and users find the page there. `SharedTab.moved` and the
+  breakout's `changed` show the tab bar again when the page is in
+  another place or its own window.
+- **WS-4. The thermal model is edited where it was, in Scenario ›
+  Spacecraft › name › Thermal model; Thermal › Thermal model lists each
+  spacecraft's model and opens it there (Edit Thermal Model, or a
+  double-click).** **Why:** the model is an input of the scenario, and
+  its form belongs to the spacecraft's form, which the scenario editor
+  builds again on Undo, a list change or a mode change. Moving the live
+  form to another area would leave it stale after such a rebuild. The
+  table gives the overview R2 asked for (state, nodes, conductors with
+  heat pipes, radiative links, heaters, cases; the three presets when
+  the model names no case), and in Orbit only mode says that thermal
+  needs Full attitude.
+- **WS-5. Software › Projects is the Flight Software page as it was,
+  without the comparison; Software › SIL runs holds the comparison and a
+  list of this session's SIL runs (finished time in UTC, spacecraft,
+  outcome, steps, dropped steps). Picking a row shows its comparison
+  again. A run that did not start is a row too ("Not started").**
+  **Why:** the review puts SIL results with the runs, not under the
+  exports (FSW-UX-06). The list is for this session only, as the run
+  history's failed runs are: the app keeps no SIL report on disk unless
+  the user saves it, and a stored list would be a new file. The SIL
+  options stay on Run › Run (one Run, U-18); **Prepare a SIL Run** goes
+  there in SIL mode. Exports keeps its rows for the flight software
+  project and the SIL report, which now name and open these pages.
+- **WS-6. Two Lucide icons are added from the pinned `lucide-static`
+  1.52.0 package (checksum as recorded): `thermometer` (Thermal) and
+  `cpu` (Software).** **Why:** the bundled set had no icon for either
+  subject. Same package, same licence, so no new dependency.
+- **WS-7. The rail's least height is its buttons' own height
+  (`NavRail.minimumSizeHint`), so the rail scroll area (VC-01) scrolls
+  instead of cutting the buttons.** **Why:** a rail button's least
+  height is the style's 32 px control height, under its 37 px icon
+  height. With eleven buttons at 1280 x 720 and the Problems panel open
+  (464 px of room for 498 px), the layout cut each button to 35 px. Now
+  the rail scrolls by 34 px there; the window's least height does not
+  change, because the scroll area's least height is still 120 px.
+
+## Thermal easy to find (thermal review slices R2a and R3: TH-02, TH-03, TH-11, 2026-12-15)
+
+Burki approved wave 1 of the thermal review on its decision card
+(2026-12-15 12:59 UTC). No file format and no computed temperature
+changes.
+
+- **TF-1. The thermal model is a section of the spacecraft of its own,
+  "Thermal model", after "3D model" (`spacecraft_editor.TAB_TITLES`), so
+  the tree has a node for it under each spacecraft.** **Why:** the tree's
+  nodes are the editor's sections; a node that showed a group inside
+  another section would scroll to it and still be "3D model". The group
+  itself, its fields and its paths (`thermal...`) are unchanged.
+- **TF-2. In orbit-only mode the section stays in the tree and says
+  "Thermal needs the attitude", with "Switch to Full attitude"; the
+  group stays off and hidden as before.** **Why:** the cases are solved
+  on the run's attitude. The switch sets the scenario's mode (one edit,
+  undone by Undo) after the click, because the new mode rebuilds the
+  form that holds the button. The spacecraft editor as a dialog shows
+  the reason without the button (no scenario to switch). An assumed
+  attitude for orbit-only thermal (the review's later option) is not
+  built.
+- **TF-3. Results › Thermal is the same page as Run › Thermal, not a
+  copy: the one `ThermalWidget` moves to the tab picked
+  (`gui/shared_tab.py`); the other tab holds an empty stand-in.**
+  **Why:** a second page would solve and hold results twice. A move is
+  about 5 ms (268 widgets). While the page is in its own window, its
+  placeholder moves instead. The module keeps the page's places in one
+  registration, so the Thermal workspace (review slice R2) can take it.
+- **TF-4. Palette: "Thermal › Edit Thermal Model of <name>" per
+  spacecraft, "Thermal › Solve Thermal Model" (shows the page and
+  presses Solve when it is on) and "Thermal › Thermal Results"; the
+  palette ranks entries whose category starts with the first word after
+  those whose name does.** **Why:** "thermal" listed six templates before
+  any way to the editor (TH-02). The order of every other query whose
+  matches have no such category is unchanged.
+- **TF-5. Template 20 is named "20 - Sensor and wheel-motor
+  temperatures", and its description points to templates 33 and 34;
+  the file name stays.** **Why:** it has thermal sensors and a wheel
+  motor, no thermal model (TH-11). File names are identifiers
+  (`scenarios/catalog.py`). Its scenario hash and its golden file's
+  headline change (`docs/changes.md`). Template 33's description names
+  the new place of the heaters (its hash changes, no output does).
+- **TF-6. The thermal editor's spacecraft carries the flexible solar
+  arrays (`SpacecraftEditorDialog._thermal_target`).** **Why:** an array
+  node's capacitance comes from the array (thread R4's follow-up); a
+  cell that does not read gives no arrays rather than an error there.
+
+## The thermal editor shows what the solver uses (thermal review slice R4: TH-06, TH-07, 2026-12-15)
+
+The December 2026 thermal review (`reviews/thermal-2026-12.md`) found that
+the thermal model editor hid the values the solver uses (C, mass and cp
+blank on generated nodes; a conductance only on a button; face optics only
+as a coating name, TH-06), and that structured data was typed as text
+(ranges "low, high", cp(T), k(T) and case overrides as JSON, a conductor
+table of 12 columns, TH-07). Burki chose wave 1 of the review on
+2026-12-15 (R1, R2a+R3, R4). This slice is R4. No file format and no
+computed temperature changes: the editor writes the same JSON.
+
+- **TE-1. Computed columns are read-only columns of the same tables
+  ("C used [J/K]", "G used [W/K]", "α used", "ε used"), grey, with the
+  source on hover; a value that cannot be computed shows "—" and why.**
+  **Why:** the review's proposed fix; beside the inputs, the engineer sees
+  input and result on one row. A column kind "c" that `records()` skips
+  keeps the round trip exact.
+- **TE-2. The values come from `thermal.network`: `build` now calls two
+  new functions, `node_capacitance` and `facet_optics`, which the editor
+  calls too.** **Why:** one code path, so the editor cannot drift from
+  the solver. The move is exact (same operations, same order); the golden
+  files and the thermal V&V tests are unchanged.
+- **TE-3. A cp(T) node shows C at 20 °C and a k(T) conductor shows G at
+  the table's first temperature, as `network.build` reports them; the
+  hover says that the solve reads the table at the node temperatures.**
+  **Why:** no temperature is known before a solve.
+- **TE-4. The columns are computed 150 ms after the last edit and when
+  the group shows, on the GUI thread; the model's thermal geometry is
+  cached (four models).** **Why:** about 10 ms for template 32 after the
+  first build (27 ms), below the 50 ms rule; a worker is not needed.
+- **TE-5. A conductor's kind-specific inputs move from the table to a
+  form under it, which shows the selected conductor's kind only; the
+  table keeps name, nodes, kind and G used.** The columns stay in the
+  table model, hidden, so the record and the tests reach them as before.
+  The **Conductance** button and its label are gone: G used shows the same
+  value and how for every row. **Why:** the review's "form per conductor
+  kind"; 12 columns, most of them empty, made the wrong column easy to
+  fill.
+- **TE-6. A range cell is edited with two number fields (lowest,
+  highest) and, for an optional range, a box for none. A highest below
+  the lowest is marked out of range, never changed (HF-04).** **Why:**
+  the review's range picker; a swapped range was a likely error.
+- **TE-7. cp(T), k(T) and a case's overrides are edited under their
+  table, not in a dialog** (CLAUDE.md: modal dialogs only for destructive
+  confirmations and wizards). Each valid change is written to the cell at
+  once; until the editor's content is valid it says what is wrong and the
+  cell keeps its last valid value. A JSON cell no longer opens a line of
+  JSON: a double-click or F2 opens its editor. **Why:** no OK button to
+  forget, and no invalid JSON in the model.
+- **TE-8. The case editor lists the parameters a case can change (the
+  environment, then each record's fields by kind; a conductor's of its
+  kind) by the Studies picker's labels, with "Other parameter, by its
+  path"; a value is read by the field's type, and `thermal.cases.apply`
+  checks the set.** **Why:** the review's parameter picker; a misspelt
+  path or a wrong type is refused at its row, not as a validation error
+  at Solve. The JSON page still takes any override.
+- **TE-9. Not in this slice:** picking faces in the 3D view (the model
+  editor review's S4 builds the picker; thermal reuses it later); the
+  form's view of the spacecraft has no flexible solar arrays, so an array
+  node's C shows "—" in the editor until R2a passes the arrays (the solve
+  is not affected).
+
+## Typed units in number fields (model editor review ME-01, slice S3, 2026-12-15)
+
+Burki chose all of wave 1 of the model editor review (card 2026-12-15
+13:41 UTC), including S3, knowing that it changes every number field of
+the app.
+
+- **UT-1 The field's suffix is its unit.** A field reads the unit it
+  shows (`units.suffix`: " m", "°", " kg·m²") as its own; a typed unit is
+  converted to it (`units.convert_typed`). Why: every form already puts
+  its unit in the suffix (M4a, `units_into_fields`), so no form changes.
+  A field without a suffix takes a number only, and says so.
+- **UT-2 The value is shown in the field's unit after the edit.** `12 mm`
+  becomes "0.012 m". Why: HF-14, one display unit per quantity; the file
+  keeps its unit. The optional mm display for the editor (review S3) is
+  left out: it is a setting and the editor is S1+S2's file.
+- **UT-3 Exact factors.** Factors are fractions and pi is kept apart, so
+  `3 ft` is 0.9144 (not 0.9144000000000001) and `10 RPM` is 60 °/s. Why:
+  the field shows the shortest exact text of the value it holds.
+- **UT-4 A unit the field cannot take is held, never dropped.** The box
+  shows the text, keeps the value from before the edit and is marked as
+  an error (the HF-03 and HF-04 mechanism), so Problems lists it and Run
+  stays off. The message names the quantities and the units the field
+  takes. While the text can still become a unit (`3 f` before `3 ft`) the
+  mark waits for the end of the edit.
+- **UT-5 Units are matched by quantity** (length, mass, time, angle,
+  temperature, current, data), so compound units convert (`g*cm^2` to
+  kg·m², `mN*m` to N·m). Temperatures with their own zero (°C, °F)
+  convert only as a unit alone. A name of two letters or more is read in
+  another letter case when that case names one unit only (`MM`, `KG`);
+  one letter is not (`k` is not K, `t` is not T).
+- **UT-6 Whole-number fields** take a converted value only when it is a
+  whole number (`1.5 min` is 90000 ms; `0.5 ms` is refused, not rounded).
+- **UT-7 What a held text with its own unit shows:** the box hides its
+  suffix while it shows "12 kg", so it does not read "12 kg m";
+  `suffix()` still gives the field's unit, and the suffix comes back when
+  the text is corrected or a value is set.
+- **Not changed:** files, results, `value()` of every field for numbers
+  typed without a unit, `6,928` refused (HF-04).
+
+## Visual comfort and layout (audit 2026-12 VC-01 to VC-14, 2026-12-15)
+
+The visual comfort audit (`docs/audit/visual-comfort-2026-12.md` on the
+audit branch, 14 findings). Burki approved the three decisions on
+2026-12-15 ("All three as recommended"): VC-06, VC-07 and VC-09.
+
+- **VC-1. The main window fits the screen at UI scale 150 % and 200 %
+  (VC-01).** Every area page sits in a scroll area (`shell.PageScroll`)
+  whose minimum is `PAGE_SCROLL_MIN` (320 x 120 px), the navigation rail
+  scrolls (`shell.RailScroll`), and the window's minimum stays within
+  `WINDOW_MIN_SIZE` (560 x 384 px) whatever area, tab or panel is open.
+  Settings › Appearance names the largest UI scale at which the window
+  fits this screen (`largest_fitting_ui_scale`: 150 % on 1280 x 720 and
+  1366 x 768, 200 % on 1920 x 1080). **Why:** at 150 % on a 1280 x 720
+  screen the window was 1054 px wide (the 3D View's toolbar) and 923 px
+  (the Timeline), its status bar and right edge off the screen. A page
+  that needs more room now scrolls inside the window.
+- **VC-2. Dialogs fit the screen at every UI scale and cut off no text
+  (VC-02, VC-03, VC-04).** A dialog's body is a `ScrollBody`; the fit
+  filter keeps a shown dialog on the screen when its content grows; side
+  by side forms of a `FormGrid` align their label columns separately (the
+  phasing dialog was 860 px wide); the Walker pattern and solar activity
+  choices are shorter, with the detail in a tooltip; the startup fetch
+  dialog's text is no longer held to 420 px. `tests/gui/layout_checks.py`
+  finds cut-off text (a label, button, check box or drop-down narrower
+  than its text) and overlapping siblings; every dialog is checked at
+  1280 x 720 at 100 % and 150 % and at 1920 x 1080 at 200 %.
+- **VC-3. Error and warning toasts stay at least 10 s, wait while the
+  mouse is over them and leave a trace (VC-05).** Each is logged
+  (`spacemissionstudio.gui`, ERROR or WARNING) and shown in the status
+  bar, once (a toast from `report()` is already logged). **Why:** a
+  6 s toast that vanished under the mouse left no record of what failed.
+- **VC-4. An error the user is still typing shows at the field only
+  (VC-06, Burki's decision).** The field's own message shows at once;
+  the banner and the Problems counts follow once the user leaves the
+  field, pauses typing for `SETTLE_MS` (1 s), or the form is flushed. The
+  Problems panel no longer opens by itself: its count in the status bar
+  shows the change (rule G8 changed; `tests/gui/test_panels.py`). In the
+  embedded editors the banner sits below the form, so the field being
+  typed into does not move.
+- **VC-5. A third theme, Dim (VC-07, Burki's decision).** Canvas
+  `#1B1E23`, surface `#212429`, raised `#272B31`, hover `#2D3239`,
+  borders `#353B44` and `#434A55`, text `#CDD1D7` (10.2:1 on the
+  surface, 10.9:1 on the canvas), secondary `#A7AEB8`, muted `#9AA1AC`,
+  accent `#6FA0F7`, text on the accent the canvas. Its shares are the
+  dark theme's except the control border and disabled text (0.51) and
+  the shadow (0.40). One status word changes, `status.critical.text`
+  `#FF817A` (the brief's red was 3.6:1 on a selected row). Its plot
+  colours are its own (VC-6). Light and Dark keep their look; System
+  still follows the platform's light or dark setting, so Dim is chosen
+  by hand (View › Theme › Dim, Settings › Appearance). **Why:** in the
+  dark theme 93 % of the screen is near black and body text is 16:1,
+  which makes text bleed for many readers with astigmatism; the light
+  theme is 93 % near white. Dim is for long sessions in a dim room.
+  `BRIEF["dim"]` is this app's own, not part of the shared brief.
+- **VC-6. Every dark plot colour is 4.5:1 on the surface (VC-09,
+  Burki's decision).** The dark palette is now `#7766FF #9CA30D #B66776
+  #36A9A3 #DE28BA #CC8FED #7E75B8 #C742D0` (was `#5B4AEA #929D03
+  #9D4B46 #15A8AE #BE1099 #B76CE9 #72579D #C642D0`); the dim palette
+  `#787BFF #9DA303 #C67181 #3BA99E #F333C3 #D797FC #8584C2 #D255DC`, also
+  4.5:1 on its surface. Same order and hue families. **Why:** slot 1
+  (every single-series plot) was 3.18:1, slots 3, 5 and 7 3.1 to 3.3:1.
+  Raising only those four broke the colour-vision floors (indigo and
+  magenta moved onto violet, brick onto olive under deuteranopia), so
+  the search (OKLCH, every slot free within 12 degrees of its hue) kept
+  all the existing rules: CIEDE2000 floors on the first six slots
+  (measured dark, dim: normal 19.1, 18.6; protan 10.7, 10.3; deutan 10.7,
+  10.4; tritan 9.1, 9.2), OKLab 15 between neighbours, 9 from every
+  status colour and the accent (a closer one at least 15 degrees of hue
+  away), OKLCH chroma 0.09 or more, and as little change as possible.
+  The 3D View and the live map take the new dark steps (5.1:1 or more on
+  black). The light palette is unchanged.
+- **VC-7. Hovered and selected rows and disabled text are checked
+  (VC-10).** `CONTRAST_PAIRS` gains the status icons (3:1) and words
+  (4.5:1) on `bg.hover` and `bg.selected`, `text.link` on `bg.selected`,
+  and `text.disabled` at 3:1 on the canvas, surfaces and hover fill.
+  Light changes, each moved in OKLab lightness steps of 0.005 until it
+  passed: `status.critical` `#F94749` (was `#FF4D4F`), `status.serious`
+  `#DB690E`, `status.caution` `#B57E03` (2.86:1 on a hovered row),
+  `status.normal` `#069E5B`, `status.standby` `#2E90CF`;
+  `status.critical.text` `#D9053F` (hue moved 5 degrees so it stays 15
+  OKLab from the brick plot colour), `status.serious.text` `#B64B02`,
+  `status.caution.text` `#956102`, `status.normal.text` `#037D3D`,
+  `status.standby.text` `#0572AC`; `text.link` `#2461E9` (4.49:1 on a
+  selected row). `DISABLED_SHARE` is now per theme, the control border's
+  share (light 0.51, 2.41:1 before; dark 0.42, 2.73:1 on hover before).
+  **Not changed:** the light canvas against the surface (1.07:1) and
+  `border.subtle` (1.2:1). They are area edges, not text or controls,
+  and changing them would change the light theme's look.
+- **VC-8. A compact empty state is as tall as its lines at its current
+  width (VC-08).** Its size hint follows its width (`EmptyState.sizeHint`)
+  and is renewed when the width changes. **Why:** its vertical policy is
+  Maximum, so it kept the height of its lines at their preferred width,
+  and in the 277 px Trace panel its last line was cut off.
+- **VC-9. Unticked attitude gains show four significant figures
+  (VC-11),** as the legend beside them does. **Why:** the field showed
+  `0.07388888888888889` and cut off its unit. An unticked gain is not
+  written to the file, so the engine still applies the exact value; a
+  gain the user ticks is the value shown.
+- **VC-10. Shorter versions before a cut, and room where there is room
+  (VC-12).** The top bar leaves out the source, then the save state's
+  word (its icon still shows it), before it cuts the run state
+  (`ElidedLabel.set_variants`); the whole text stays its tooltip. The
+  run phase in the status bar may take 480 px (was 320) while the bar has
+  room. Home's category and text filters go under the "Templates" title
+  in a narrow column, and one under the other in a narrower one. The
+  Walker and solar activity choices are shorter (VC-2). **Not changed:**
+  the order of the top bar's text (save state, run, source), which tests
+  and HF-17 rely on.
+- **VC-11. Budgets › Equipment: the lower tables are tabs, a shared
+  source is said once (VC-13).** The power modes, system modes and power
+  settings are tabs below the equipment list, each at the full width.
+  When every item (two or more) has the same mass source, a note above
+  the list says it and the Mass source column is hidden; **Edit Sources**
+  shows the column until another spacecraft is shown. **Why:** at
+  1280 x 720 the page had four scroll regions, one scrolled sideways and
+  one cut a row, and template 23 repeated its source in all 14 rows. The
+  side-by-side widths of UI audit B12 (`fit_lower`) went with the
+  splitter.
+- **VC-12. Reduce motion follows the system until the user sets it, and
+  stills busy bars (VC-14).** Unset, it reads the system's setting once
+  (`theme.system_reduces_motion`): Windows "Show animations in Windows"
+  (`SPI_GETCLIENTAREAANIMATION`), GNOME's `enable-animations`
+  (gsettings) and macOS "Reduce motion" (`defaults`), each with a 2 s
+  limit; anything else is "animations on". With it on, a progress bar
+  that does not know how long a task takes is hidden while it would
+  only move (the run's, until the run reports a fraction, and the
+  reference data fetch's); the words beside it say what runs. GUI tests
+  pin the system setting to "animations on" (`tests/gui/conftest.py`),
+  since a Windows runner may have animations off.
+- **VC-13. In a window narrower than 1455 px the Inspector opens at
+  `theme.INSPECTOR_SHARE` (22 %) of its width.** Before VC-01 the area
+  stack was as wide as its largest page, hidden or not, which squeezed
+  the Inspector to about 277 px at 1280 px; every layout beside it was
+  made and tested at that width. With the pages scrolling (VC-01) it
+  opened at its full 320 px, and on Windows' fonts the Attitude control
+  page, the sensor and actuator forms and Budgets › Power's tables
+  scrolled sideways. **Why 22 %:** 282 px at 1280 px keeps the room those
+  pages had, and from 1455 px it is `INSPECTOR_WIDTH` as UI-56 chose. A
+  width the user drags it to, or a saved layout's, is kept; Reset Layout
+  fits it again.
+- **VC-14. Rows that keep to their room.** A vector's Normalize goes
+  under its x, y and z boxes when the line has no room, so the row is no
+  wider than its boxes and unit; the template wizard's hint goes under its
+  field where beside it would take more than two lines (an 800 px screen
+  gave it 64 px, seven lines, once the dialog stayed on the screen); the
+  pointing parameters' legend and the space-weather sheet's note wrap; the
+  project import report cuts a long folder in its middle (whole in its
+  tooltip). Two event filters (main window, Home) read their widgets with
+  `getattr`: a window that Python's garbage collector frees has its
+  attributes cleared while Qt still deletes its children, whose last
+  events still reach the filter.
+- **VC-15. The 3D view bar wraps.** The model view's bar (standard
+  views, Fit, Display) is a flow layout that goes onto a second line in a
+  narrow view. On one line its 476 px held the model editor 1156 px wide
+  at UI scale 150 %, against 853 px of room on 1280 x 720 (the
+  dialogs-fit test, once the S4 picking bar merged). Its least width is
+  now the widest button.
+
+## The Visual Studio lookup says why it found nothing (CI watch, 2026-12-15)
+
+On 2026-12-15 the test
+`test_msvc_is_found_through_vswhere_and_passes_the_probe` failed once on
+GitHub's `windows-2025-vs2026` runner (CI run 49648864439, job
+152917139786) with "vswhere.exe found no Visual Studio with the C++ x64
+tools", and passed on the same image in five other jobs that hour. The
+lookup returned `None` on six different paths without saying which, so
+the log could not tell why. The five passing jobs measured the lookup at
+5.45, 5.67, 6.80, 6.89 and **55.41 s**; the time limit of each step was
+60 s. The failing job's test session took as long as the 55 s one's
+(about 24 min), and this change's own CI run measured 41.32 s. A
+timeout is thus the likely cause, not a proven one; the next failure
+names its cause itself.
+
+- **MSVC-1. `fil.compilers.visual_studio_lookup()` returns a
+  `VisualStudioLookup`: the candidate or `None`, an outcome word
+  (`found`, `not-windows`, `no-installer`, `no-c++-tools`,
+  `vswhere-failed`, `vswhere-timeout`, `no-vcvars64.bat`,
+  `vcvars64.bat-failed`, `vcvars64.bat-timeout`, `no-cl.exe`), a reason,
+  and per program run its exit code (or that it was stopped), its time
+  and the last 600 characters of its output.** `describe()` puts them on
+  a few lines; the Windows test uses it as its failure message and
+  writes it into the test report (`msvc_lookup`).
+  `_visual_studio_candidate()` stays as the candidate of the lookup.
+  **Why:** a CI failure must explain itself without a re-run.
+- **MSVC-2. `vcvars64.bat`'s own output is no longer thrown away:
+  `cmd.exe` runs `"vcvars64.bat" 2>&1 && echo SMS-VCVARS64-ENVIRONMENT&&
+  set`, and the lines before the mark are the batch file's output, the
+  lines after it its environment.** The step now runs through
+  `fil.compilers._run` (which takes a whole command line as a string on
+  Windows), so at the time limit the batch file and every program it
+  started are stopped (`taskkill /T`), not only `cmd.exe`. **Why:** the
+  batch file's `[ERROR:...]` lines say why it failed; one pipe and one
+  mark need no temporary file.
+- **MSVC-3. The time limit of `vswhere.exe` and of `vcvars64.bat`
+  (`VISUAL_STUDIO_TIMEOUT_S`) is 180 s instead of 60 s, and Cancel
+  stops the Visual Studio step (`candidates(cancelled=...)`, passed on
+  by `find_compilers`).** This replaces the sentence of decision FIL-19
+  that the Visual Studio step is not stopped. **Why:** 55 s was measured
+  on a passing runner; a limit three times the slowest measurement
+  leaves room for a busy machine. A longer limit is only acceptable when
+  Cancel and a closing window need not wait for it (FIL-19).
+- **MSVC-4. An installed Visual Studio whose C++ compiler cannot be set
+  up (every outcome but found, not-windows, no-installer and
+  no-c++-tools) adds a note to the search: "Visual Studio's C++
+  compiler could not be set up: <reason>".** Settings › Firmware shows
+  the notes after the summary. **Why:** before, such a Visual Studio was
+  left out of the list without a word. No Visual Studio, or one without
+  the C++ tools, is a normal machine and gets no note.

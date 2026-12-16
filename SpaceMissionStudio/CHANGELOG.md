@@ -12,6 +12,303 @@ fixes bugs.
 
 The entries of the next release are files in [`changes/changelog/`](changes/changelog/), one per change ([`changes/README.md`](changes/README.md)). The release puts them here.
 
+## 2.27.0 (2026-12-16)
+
+SpaceMissionStudio 2.27.0 makes thermal analysis, flight software and the
+3D model editor easier to use. Thermal and Software now have their own
+areas on the navigation rail. Run › Thermal solves the thermal model you
+edited, and the thermal editor shows the values the solver uses. A failed
+SIL run says where, how and with which inputs it failed, and you can debug
+your flight software in the loop. The 3D model editor has undo and redo,
+part picking and standard views, and every number field reads a typed
+unit. Every template spacecraft now has a real 3D model, and the app is
+easier to read at large UI scales and in the new Dim theme.
+
+The 3D models set the mass properties of the templates, so 20 templates
+give different attitude results (inertia, control gains, lifetime area);
+orbit-only templates give the same results. `docs/changes.md` gives each
+change with its values before and after. The scenario file stays at
+schema version 10.
+
+### Added
+
+- **Undo and redo in the 3D model editor** (model editor review ME-02).
+  Ctrl+Z takes back the last edit in the editor window, Ctrl+Y or
+  Ctrl+Shift+Z makes it again, and the parts panel has Undo and Redo
+  buttons that name the edit. Typing a value is one step. Delete (the
+  key, in the parts list, or the button) removes the part at once and a
+  toast says "Deleted bus. Undo: Ctrl+Z.". Ctrl+D duplicates the part
+  and Ctrl+N opens the Add menu; the tooltips name the keys.
+- **Pick parts and use standard views in the 3D model editor** (model
+  editor review ME-05, ME-08). Click a part in the 3D view to select
+  it. The bar above the view looks from each body axis (+X to −Z) or
+  isometric (keys 1 to 7), and **Fit** (key F) shows the full model
+  again. **Display** switches to an orthographic projection, a
+  wireframe of each part's edges, and the outward normal of each facet
+  that drag and sunlight act on. A hidden part that you select shows
+  as a dashed box.
+- **For developers: a prepared release can no longer be left
+  untagged without notice** (2.25.0 was merged on 2026-12-11 and never
+  tagged). The workflow "SpaceMissionStudio release guard" checks that
+  each dated CHANGELOG section has its tag and a published release. It
+  runs every day and after each push, tag and release. Until then one
+  issue names the release for the owner; from the next day the run fails
+  and the issue gets a daily reminder. A release that will never be
+  tagged is listed with its reason in `packaging/withdrawn_releases.txt`.
+  The guard never tags or publishes, and the app is unchanged.
+- **Debug your flight software in the loop** (FSW review SW-07,
+  FSW-UX-16). `spacemissionstudio sil --debug` removes the handshake
+  and step time limits and the deadline, so a program can stop at a
+  breakpoint for as long as you need, and prints its process ID with a
+  command to attach a debugger (`gdb -p`, `lldb -p`, Visual Studio or
+  `windbg`). In a terminal it waits for Enter before the run starts.
+  `--wrapper "gdb --args"` (or `"lldb --"`, `"valgrind"`) starts the
+  program through that command, in your terminal. Debug mode refuses
+  `--deadline-ms`. In the app, tick **Debug mode** on Run › Run (SIL);
+  **Start through** takes a debugger in a terminal window, such as
+  `xterm -e gdb --args`. The progress strip names the process to attach
+  to.
+- **Every scenario shows a real spacecraft, not a box.** The 41
+  templates that drew a 1 m cube now have a 3D model of their own, made
+  from simple shapes to match what each one describes (arrays, antennas,
+  sensors, thrusters). A new spacecraft, the spacecraft presets and the
+  examples start with one too. Templates that already had a model keep
+  it. The models set the mass properties, and the surface model where
+  drag or SRP is on, so **the template files change and 20 templates
+  give different attitude results** (inertia, control gains, lifetime
+  area; `docs/changes.md`). Orbit-only templates give the same results.
+- **Thermal and Software areas on the navigation rail** (thermal review
+  R2, FSW review SW-10). The two areas share one design: a list of
+  pages at the left, as in the Scenario area. **Thermal** (`Ctrl+8`)
+  has **Thermal model**, a row per spacecraft with its model's state,
+  nodes, conductors, radiative links, heaters and cases, and **Edit
+  Thermal Model**. It also has **Analysis**, the thermal page with its
+  tabs in the list. Run › Thermal and Results › Thermal stay, as the
+  same page. **Software** (`Ctrl+9`) has **Projects**, the flight
+  software export cards, and **SIL runs**. That page lists the SIL runs
+  of this session, newest first, over the comparison of the run picked.
+  Its **Prepare a SIL Run** chooses SIL and opens Run › Run.
+- **Thermal analysis is easy to find** (thermal review TH-02, TH-03,
+  TH-11). Each spacecraft has a **Thermal model** node in the scenario
+  tree (Scenario › Spacecraft › name › Thermal model), its own section
+  with the thermal editor, which was at the bottom of the 3D model
+  section. In Orbit only mode that section says that thermal needs the
+  attitude and offers **Switch to Full attitude** (Undo goes back). The
+  command palette has **Thermal › Edit Thermal Model of** each
+  spacecraft, **Solve Thermal Model** and **Thermal Results**; typing
+  `thermal` lists them before the templates. **Results › Thermal** shows
+  the same page as Run › Thermal: the one page moves to the area you
+  open. Template 20 is now "Sensor and wheel-motor temperatures" and
+  points to templates 33 and 34. The thermal editor now knows the
+  flexible solar arrays, so their nodes can show a capacitance.
+- **The thermal model editor shows the values the solver uses**
+  (thermal review TH-06). The tables have read-only columns **C used**
+  (nodes), **G used** (conductors), **α used** and **ε used** (faces),
+  computed as the solver computes them, with their source on hover. A
+  value that cannot be computed shows "—" and why. The **Conductance**
+  button is gone: **G used** shows every conductor's value.
+- **Structured inputs in the thermal model editor** (TH-07). A
+  conductor shows only the inputs of its kind, in a form under the
+  table. A range is two numbers (lowest, highest). cp(T) and k(T) are
+  tables with a plot, under their table. A case's overrides are rows
+  with a parameter picker, the value and the model's value; a wrong
+  value or path is refused at its row. The scenario file does not change.
+- **Number fields read a typed unit** (model editor review ME-01).
+  `12 mm` typed into a field in metres was taken as 12 m, because the
+  field refused the keys " mm" one by one without a sign. Now every
+  number field converts a unit typed after the number to its own unit
+  and shows the value in that unit: `12 mm` is 0.012 m, `3 ft` is
+  0.9144 m, `1 rad` is about 57.3°, `300 K` is 26.85 °C, `1.5 min` is
+  90000 ms. A unit of another quantity (`12 kg` in a length) or an
+  unknown unit is kept as typed, the field keeps its value from before
+  and is marked as an error that says which units it takes, and
+  Problems lists it. `6,928` is still refused (HF-04). Files and results
+  are unchanged.
+- **A Dim theme** (VC-07). View › Theme › Dim and Settings › Appearance
+  offer a calm low-light theme beside Light and Dark: grey surfaces
+  (#212429) and body text at about 11:1 instead of 16:1, with its own
+  plot colours. Light and Dark keep their look; System still picks light
+  or dark.
+- **Settings › Appearance names the largest UI scale at which the
+  window fits this screen** (VC-01): 150 % on 1280 x 720, 200 % on
+  1920 x 1080.
+
+### Changed
+
+- **The documentation matches 2.26.0.** The guides and the manual give
+  the exit codes 5 and 6, schema version 10, the comment lines of the
+  exported CSV files, the OEM segments at burns, the data that the
+  packages leave out, Settings › Firmware and Help › PDF Documents. The
+  console and Python examples were run again, and the manual's
+  screenshots show the current window. No behaviour changes.
+- **The 3D model editor's part form stays readable** (model editor
+  review ME-03, ME-04, ME-07, ME-14). With the Equipment tab open, the
+  part form's fields no longer move off to the right. Every part's form
+  has its units in the fields, not only the first part's. The position
+  and rotation boxes are captioned x, y, z and roll, pitch, yaw.
+  Duplicate and Delete are off while no part is selected.
+- **For developers: records no longer make pull requests conflict.**
+  A pull request writes its CHANGELOG entry, decisions and test changes
+  as new files in `changes/` (`changes/README.md`), not by editing `CHANGELOG.md`, `docs/DECISIONS.md` and
+  `docs/ui/TEST_CHANGES.md`. `python packaging/records.py release X.Y.Z`
+  puts them into the documents at the release. The SUITP and SVS
+  test-case lists and the SDD component table are regenerated at the
+  release, not in each pull request. The release check refuses a release
+  while a record file waits or a listing is out of date. The app is
+  unchanged.
+- **A failed SIL run says where, how and with which inputs** (FSW
+  review SW-03, FSW-UX-08 and FSW-UX-13). A crash is named by its
+  signal or Windows exception ("segmentation fault (SIGSEGV, signal
+  11)", "access violation (0xC0000005)"), not "status -11", with the
+  time and the step ("at t = 30 s, step 31"). `sil` lists the inputs the
+  program received at that step and the file that keeps the program's
+  whole output (kept when a run fails). `sil --report` and
+  `--residuals-csv` are now written when the run fails too, for the
+  steps run before it: the report has `"completed": false` and its first
+  warning gives the reason. Its keys are unchanged. The exit status
+  stays 1. When the program wrote no output at all, the summary says "no
+  output written by the flight software" instead of "largest |residual|
+  0"; when every step missed the deadline, it says so. The exit status
+  without `--max-error` is unchanged. In the app, the comparison on
+  Software › SIL runs shows the step the run stopped at, a **Last
+  inputs** tab and where the whole output is; **Save report...** writes
+  the reason as the report's first warning too.
+- **SIL signals have names in words** (review FSW-UX-11, -12):
+  "Commanded torque, body x" instead of
+  `mrpFeedback_cmdTorqueOutMsg.torqueRequestBody[0]`, which stays in the
+  tooltip and in **Ctrl+C**. The residual plots are in a new plot group,
+  **Flight software**, with titled axes and named lines. The largest
+  residual's tile shows the value and unit, and the signal on its own
+  line. The report, its JSON and its CSV keep the message names.
+- **The flight software left Exports** (FSW review SW-10, FSW-UX-06,
+  decision FIL-6). Exports › Flight Software is now Software › Projects,
+  and a SIL run ends on Software › SIL runs. Exports › All exports names
+  the new places of the flight software and SIL report exports, and
+  opens them. Ctrl+1 to Ctrl+7 keep their areas.
+- **The navigation rail scrolls when its buttons do not fit**, rather
+  than cutting each button a little (decision WS-7).
+- **An error you are still typing shows at the field only** (VC-06,
+  rule G8). The banner and the problem counts follow when you leave the
+  field, pause for a second or save. The Problems panel no longer opens
+  by itself; the status bar's count shows the problem. In the spacecraft,
+  ground station and propagation forms the banner sits below the form,
+  so the field you type in does not move.
+- **Every plot colour of the dark theme is 4.5:1 on the plot background**
+  (VC-09; slot 1, which draws every single-series plot, was 3.2:1). The
+  order and hue families stay, and the colour-vision checks still pass.
+  The 3D View and the live map take the new colours too.
+- **Status colours of the light theme are a little darker**, so they
+  pass on a hovered or selected row too (VC-10; a warning icon on a
+  hovered row was 2.86:1). Links on a selected row and disabled text
+  (now 3:1) are checked as well.
+- **Error and warning notifications stay at least 10 s, wait while the
+  mouse is over them, and are logged and shown in the status bar**
+  (VC-05).
+- **Budgets › Equipment shows the power modes, system modes and power
+  settings as tabs** below the equipment list (VC-13). A mass source that
+  every item shares is shown once above the list; **Edit Sources** shows
+  the column.
+- **Reduce motion follows the system's animation setting** until you set
+  it, and with it on the busy bars stand still (VC-14).
+- Unticked attitude gains show four significant figures, as the legend
+  beside them does (VC-11).
+
+### Fixed
+
+- **The body axis labels in the 3D model view are no longer cut**
+  ("_B", "y_") when the model has no parts (review ME-14).
+- **A rebuilt flight-software program no longer blocks every SIL run**
+  (review FSW-UX-01, -03, -04, -09). Before, after a rebuild, **Run**
+  said "start the run again" each time, and the only way out was to
+  pick the file again. Now **Run** reads the program again: a rebuild
+  shows "Rebuilt" with the new file's time and SHA-256 in the form and
+  clears the trust tick; tick it and run. **Run › Run** finds a build
+  made while the app is open (when the `build` folder changes, and when
+  the page is shown). Each refusal says its own cause (not built yet,
+  not a program, not ticked) and shows on Software › SIL runs
+  as "SIL run not started" with the full reason.
+- **The export card keeps saying "Not saved" until you save** (review
+  FSW-UX-05). The hint "save the scenario to keep the record" went away
+  after a third of a second. The SIL panel now also says whether its
+  program was built from the export, with the export's time and state
+  (FSW-UX-17).
+- **Run › Thermal solves the thermal model you edited** (thermal review
+  TH-01, High). Solve used the thermal model of the last run, so after an
+  edit it showed the old temperatures: in template 33 a battery that
+  reaches 31 °C with a degraded radiator showed 22 °C, within limits.
+  Now Solve solves the editor's thermal model on the last run when only
+  thermal models changed after it, and the status line says "with the
+  thermal model as edited after the run". After any other change (orbit,
+  attitude, 3D model, other settings), Solve is off and says to re-run
+  first. A solve on screen says when the editor's model changed after
+  it. The empty Thermal page now has **Open the thermal model** and
+  **Run** buttons (TH-08). A model that you do not edit gives the same
+  temperatures as before; no file format changes.
+- **The main window no longer grows past the screen** at UI scale 150 %
+  or 200 % (VC-01): a page that needs more room scrolls inside the
+  window, and so does the navigation rail.
+- **The Inspector leaves the page its room in a window narrower than
+  1455 px**: it opens at 22 % of the window (282 px at 1280 px) and keeps
+  a width you drag it to. Normalize goes under a vector's boxes, and the
+  template wizard's hints under their fields, when the line has no room.
+- **Dialogs fit the screen at every UI scale and cut off no text**
+  (VC-02 to VC-04): the Walker constellation, ROE formation, IDM import,
+  project import report, phasing, propagation setup, startup fetch and
+  other dialogs scroll their body instead. The 3D model editor's view
+  bar wraps onto a second line in a narrow view.
+- Compact empty states (the Trace and Inspector panels) show all their
+  lines in a narrow panel (VC-08).
+- The top bar leaves out the source, then the save state, before it cuts
+  the run state; the run phase in the status bar has room for a mission
+  sequence step; Home's template filters go under the title in a narrow
+  column (VC-12).
+- An edit still waiting in a spacecraft's or ground station's form when
+  the list changed elsewhere (a rename, Add, Undo) no longer raises an
+  error.
+- **Windows: Visual Studio is no longer left out of the compiler list
+  when it is slow to set up** (Settings › Firmware, Find Compilers).
+  Setting up MSVC's environment (`vcvars64.bat`) usually takes about
+  6 s, but took 55 s once on a busy machine, close to the old limit of
+  60 s. The limit is now 180 s, and Cancel stops this step as it stops
+  the others. When Visual Studio is installed but its C++ compiler
+  cannot be set up, the search now says why in its notes, for example
+  "Visual Studio's C++ compiler could not be set up: vcvars64.bat did
+  not finish in 180 s", instead of leaving it out without a word.
+
+### Who should update
+
+- **Everyone who uses thermal analysis:** Run › Thermal in 2.26.0 can
+  show the temperatures of the thermal model of the last run, not the
+  one you edited after it (TH-01). Solve again with 2.27.0.
+- **Users of attitude templates:** the 20 templates whose spacecraft
+  now has a 3D model give other inertia, control gains and attitude
+  series (`docs/changes.md`).
+- **Flight software and SIL users:** a rebuilt program no longer blocks
+  SIL runs, a failed run says why, and `sil --debug` lets you attach a
+  debugger.
+- **Compatibility:** the scenario file stays at schema version 10. The
+  templates' golden outputs changed only as `docs/changes.md` lists.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.27.0_amd64.deb` replaces 2.26.0; on Windows, run
+  the 2.27.0 setup over 2.26.0. Check each file against `SHA256SUMS-linux`
+  or `SHA256SUMS-windows`, or its signed provenance with `gh attestation
+  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`.
+
+### Known limits
+
+- **Firmware in the loop is not finished.** Settings › Firmware finds
+  and tests a C compiler, but nothing builds or runs your firmware on
+  hardware yet. Software in the loop (SIL) works.
+- **Two audit findings are fixed in part.** Some import cycles are left
+  (CQ-04) and some GUI tests still call handlers directly (CQ-10). These
+  do not change what the app does.
+- **The coarse sun sensors and the thermal sensor read the eclipse of
+  the step before.** Their output differs only in the one step at a
+  shadow entry or exit (decision SIM6-1).
+- **Not yet done from the audit's decisions:** a signature (HMAC) on
+  Monte Carlo batches (BLD-01) and an element frame on the central
+  body's equator (SIM-07).
+
 ## 2.26.0 (2026-12-15)
 
 SpaceMissionStudio 2.26.0 is the release of the December 2026 audit. A
