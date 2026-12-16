@@ -37,6 +37,7 @@ from spacemissionstudio.engine.constellation import WalkerConstellationRequest, 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _template_descriptions import DESCRIPTIONS  # noqa: E402 -- short, user-facing; see that module
+from _template_models import attach as attach_stock_models  # noqa: E402 -- the stock 3D models
 from spacemissionstudio.engine.facets import box_facets
 from spacemissionstudio.config import registry
 from spacemissionstudio.engine.orbit_design import (
@@ -212,6 +213,7 @@ def _real_space_weather() -> SpaceWeatherConfig:
 
 
 def _save(scenario: Scenario, filename: str) -> None:
+    attach_stock_models(scenario, filename)  # every spacecraft gets a 3D model (decisions MDL-1, MDL-2)
     scenario.validate()  # fail loudly here, not for whoever opens the file later
     path = OUT_DIR / filename
     scenario.save(path)
@@ -1361,7 +1363,7 @@ def build_23_starter_complete_small_satellite() -> Scenario:
     from spacemissionstudio.schema.command import Command
 
     preset = next(t for t in SPACECRAFT_TEMPLATES if t.name == "Microsatellite (150 kg)")
-    spacecraft = preset.build()
+    spacecraft = preset.build(with_model=False)  # its 3D model: _template_models
     spacecraft.name = "smallsat-1"
     spacecraft.orbit = _starter_orbit()
     spacecraft.sigma_bn_init = [0.1, 0.2, -0.15]  # [-] MRP, tipped away from the Sun
@@ -1554,7 +1556,7 @@ def build_26_earth_observation_data_downlink() -> Scenario:
     from spacemissionstudio.engine.spacecraft_templates import SPACECRAFT_TEMPLATES
 
     preset = next(t for t in SPACECRAFT_TEMPLATES if t.name == "Microsatellite (150 kg)")
-    spacecraft = preset.build()
+    spacecraft = preset.build(with_model=False)  # its 3D model: _template_models
     spacecraft.name = "eo-sat"
     spacecraft.orbit = _starter_orbit()
     spacecraft.fsw_mode = "hillPoint"
@@ -1600,7 +1602,7 @@ def build_27_flexible_solar_arrays() -> Scenario:
     from spacemissionstudio.engine.spacecraft_templates import SPACECRAFT_TEMPLATES
 
     preset = next(t for t in SPACECRAFT_TEMPLATES if t.name == "Small satellite (300 kg)")
-    spacecraft = preset.build()
+    spacecraft = preset.build(with_model=False)  # its 3D model: _template_models
     spacecraft.name = "flex-sat"
     spacecraft.orbit = _starter_orbit()
     spacecraft.sigma_bn_init = [0.1, 0.2, -0.15]  # [-] MRP, tipped away from the Sun

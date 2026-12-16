@@ -45,7 +45,7 @@ from spacemissionstudio.idm_properties import Mapping
 from spacemissionstudio.schema import load_scenario
 
 _TEMPLATE = Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates" / \
-    "06_attitude_pointing_basic.json"  # one spacecraft, sat-1, no devices
+    "06_attitude_pointing_basic.json"  # one spacecraft, sat-1, no devices, its stock 3D model
 
 _HALF_ANGLE = math.degrees(math.atan(0.1 / 0.2))  # [deg] 26.5651
 _PLUME_SHAPE = '''<Position fullId="el.1_ss.AOCS_eq.8_sh.1_pos">
@@ -174,7 +174,7 @@ def test_a_spacecraft_without_a_model_cannot_take_a_thruster(tmp_path):
     out of range for the model's validation."""
     scenario = load_scenario(_scenario(tmp_path))
     sat = scenario.spacecraft[0]
-    assert sat.model is None
+    sat.model = None  # template 06's stock 3D model taken off
     _plan, thruster = _thruster(tmp_path)
     built = idm_devices.build_devices([thruster], idm_devices.default_choices([thruster]), set())
     kept = idm_devices.keep_fitting(sat, built)

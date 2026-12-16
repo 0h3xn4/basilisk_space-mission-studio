@@ -97,6 +97,7 @@ def test_ok_applies_to_the_spacecraft_as_it_is_then(window):
     main window: the editor follows the name, and its OK writes the model
     into the renamed spacecraft, keeping the other edit."""
     spacecraft_list = window.scenario_editor.spacecraft_list
+    stock = len(spacecraft_list.to_list()[0].model.parts)  # template 22's stock 3D model
     editor = spacecraft_list.open_model_editor(0)
     editor.add_part("box")
     edited = dataclasses.replace(spacecraft_list.to_list()[0], name="renamed", drag_coeff=2.5)  # [-]
@@ -105,8 +106,9 @@ def test_ok_applies_to_the_spacecraft_as_it_is_then(window):
     editor._on_ok()
     after = spacecraft_list.to_list()[0]
     assert after.name == "renamed" and after.drag_coeff == pytest.approx(2.5)  # [-]
-    assert [part.shape for part in after.model.parts] == ["box"]
-    assert after.dry_mass_kg == pytest.approx(after.model.parts[0].mass_kg)  # [kg]
+    assert len(after.model.parts) == stock + 1 and after.model.parts[-1].shape == "box"
+    assert after.dry_mass_kg == pytest.approx(sum(part.mass_kg for part in after.model.parts
+                                                  if part.counts_toward_mass))  # [kg]
     assert not editor.isVisible() and spacecraft_list.model_editors() == []
 
 
@@ -135,6 +137,7 @@ def test_closing_an_edited_editor_asks_first(window, answers):
     from PySide6.QtWidgets import QMessageBox
 
     spacecraft_list = window.scenario_editor.spacecraft_list
+    stock = spacecraft_list.to_list()[0].model  # template 22's stock 3D model
     editor = spacecraft_list.open_model_editor(0)
     editor.close()
     assert answers.asked == [] and not editor.isVisible()
@@ -145,7 +148,7 @@ def test_closing_an_edited_editor_asks_first(window, answers):
     editor.close()
     assert answers.asked == ["Discard the changes?"] and editor.isVisible()
     editor.reject()  # the next answer is Discard
-    assert not editor.isVisible() and spacecraft_list.to_list()[0].model is None
+    assert not editor.isVisible() and spacecraft_list.to_list()[0].model == stock
 
 
 def test_replacing_the_scenario_asks_about_an_edited_editor(window, answers):

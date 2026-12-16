@@ -144,6 +144,16 @@
        "kind": "accent",
        "label": "Drag",
        "spacecraft": ""
+      },
+      {
+       "kind": "neutral",
+       "label": "ep-sat: 3D model, 12 parts",
+       "spacecraft": "ep-sat"
+      },
+      {
+       "kind": "neutral",
+       "label": "twin-sat: 3D model, 11 parts",
+       "spacecraft": "twin-sat"
       }
      ],
      "notes": [

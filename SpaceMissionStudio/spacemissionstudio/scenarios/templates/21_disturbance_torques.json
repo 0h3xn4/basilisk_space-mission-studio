@@ -31,15 +31,15 @@
       },
       "dry_mass_kg": 300.0,
       "inertia_kg_m2": [
-        92.2,
+        100.3244973,
         0.0,
         0.0,
         0.0,
-        92.2,
+        80.34876529,
+        -10.02739726,
         0.0,
-        0.0,
-        0.0,
-        72.0
+        -10.02739726,
+        80.85466536
       ],
       "center_of_mass_b_m": [
         0.0,
@@ -64,8 +64,8 @@
       "srp_area_m2": 1.0,
       "facets": [
         {
-          "name": "bus +x",
-          "area_m2": 1.8,
+          "name": "bus: +x",
+          "area_m2": 1.7999999999999998,
           "normal_b": [
             1.0,
             0.0,
@@ -81,8 +81,8 @@
           "diffuse_coeff": 0.139
         },
         {
-          "name": "bus -x",
-          "area_m2": 1.8,
+          "name": "bus: -x",
+          "area_m2": 1.7999999999999998,
           "normal_b": [
             -1.0,
             0.0,
@@ -98,8 +98,8 @@
           "diffuse_coeff": 0.139
         },
         {
-          "name": "bus +y",
-          "area_m2": 1.8,
+          "name": "bus: +y",
+          "area_m2": 1.7999999999999998,
           "normal_b": [
             0.0,
             1.0,
@@ -115,8 +115,8 @@
           "diffuse_coeff": 0.139
         },
         {
-          "name": "bus -y",
-          "area_m2": 1.8,
+          "name": "bus: -y",
+          "area_m2": 1.7999999999999998,
           "normal_b": [
             0.0,
             -1.0,
@@ -132,7 +132,7 @@
           "diffuse_coeff": 0.139
         },
         {
-          "name": "bus +z",
+          "name": "bus: +z",
           "area_m2": 1.44,
           "normal_b": [
             0.0,
@@ -149,7 +149,7 @@
           "diffuse_coeff": 0.139
         },
         {
-          "name": "bus -z",
+          "name": "bus: -z",
           "area_m2": 1.44,
           "normal_b": [
             0.0,
@@ -166,7 +166,7 @@
           "diffuse_coeff": 0.139
         },
         {
-          "name": "array front",
+          "name": "array: +z",
           "area_m2": 2.5,
           "normal_b": [
             0.0,
@@ -176,24 +176,24 @@
           "location_b": [
             0.0,
             1.5,
-            0.75
+            0.765
           ],
           "drag_coeff": 3.0,
           "specular_coeff": 0.16,
           "diffuse_coeff": 0.16
         },
         {
-          "name": "array back",
+          "name": "array: -z",
           "area_m2": 2.5,
           "normal_b": [
-            -0.0,
-            -0.0,
+            0.0,
+            0.0,
             -1.0
           ],
           "location_b": [
             0.0,
             1.5,
-            0.75
+            0.735
           ],
           "drag_coeff": 3.0,
           "specular_coeff": 0.0,
@@ -281,7 +281,365 @@
       "navigation_error": null,
       "fuel_tank": null,
       "propellant_budget": null,
-      "model": null
+      "model": {
+        "parts": [
+          {
+            "name": "bus",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 1.2,
+              "y": 1.2,
+              "z": 1.5
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.85,
+              0.7,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 221.92,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 3.0,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139
+          },
+          {
+            "name": "array boom",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.04,
+              "height": 0.11875
+            },
+            "sides": 8,
+            "segments": 8,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.659375,
+              0.72
+            ],
+            "rotation_deg": [
+              -90.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "array",
+            "shape": "panel",
+            "dimensions_m": {
+              "width": 1.6,
+              "length": 1.5625,
+              "thickness": 0.03
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              1.5,
+              0.75
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.15,
+              0.2,
+              0.45
+            ],
+            "visible": true,
+            "mass_kg": 8.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 3.0,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139
+          },
+          {
+            "name": "css-1",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.04,
+              "y": 0.04,
+              "z": 0.015
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.4,
+              -0.4,
+              0.758
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "patch antenna",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.2,
+              "y": 0.2,
+              "z": 0.02
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.3,
+              0.3,
+              -0.762
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.92,
+              0.92,
+              0.9
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "star tracker",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.1,
+              "y": 0.1,
+              "z": 0.1
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.65,
+              -0.3,
+              0.3
+            ],
+            "rotation_deg": [
+              0.0,
+              -90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "star tracker baffle",
+            "shape": "cone",
+            "dimensions_m": {
+              "base_diameter": 0.07,
+              "height": 0.12
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.71,
+              -0.3,
+              0.38
+            ],
+            "rotation_deg": [
+              0.0,
+              143.130102354,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.08,
+              0.08,
+              0.1
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "internal equipment",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.6,
+              "y": 0.6,
+              "z": 0.75
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              -0.171232877,
+              -0.085616438
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": false,
+            "mass_kg": 70.08,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          }
+        ],
+        "meshes": [],
+        "mass_properties_source": "computed",
+        "mass_properties": null,
+        "apply_mass_properties": true,
+        "apply_facets": true,
+        "face_properties": [
+          {
+            "part": "array",
+            "face": "+z",
+            "material": "",
+            "diffuse_coeff": 0.16,
+            "specular_coeff": 0.16
+          },
+          {
+            "part": "array",
+            "face": "-z",
+            "material": "",
+            "diffuse_coeff": 0.56,
+            "specular_coeff": 0.0
+          }
+        ]
+      }
     },
     {
       "name": "rods-on",
@@ -302,15 +660,15 @@
       },
       "dry_mass_kg": 300.0,
       "inertia_kg_m2": [
-        92.2,
+        100.3244973,
         0.0,
         0.0,
         0.0,
-        92.2,
+        80.34876529,
+        -10.02739726,
         0.0,
-        0.0,
-        0.0,
-        72.0
+        -10.02739726,
+        80.85466536
       ],
       "center_of_mass_b_m": [
         0.0,
@@ -335,8 +693,8 @@
       "srp_area_m2": 1.0,
       "facets": [
         {
-          "name": "bus +x",
-          "area_m2": 1.8,
+          "name": "bus: +x",
+          "area_m2": 1.7999999999999998,
           "normal_b": [
             1.0,
             0.0,
@@ -352,8 +710,8 @@
           "diffuse_coeff": 0.139
         },
         {
-          "name": "bus -x",
-          "area_m2": 1.8,
+          "name": "bus: -x",
+          "area_m2": 1.7999999999999998,
           "normal_b": [
             -1.0,
             0.0,
@@ -369,8 +727,8 @@
           "diffuse_coeff": 0.139
         },
         {
-          "name": "bus +y",
-          "area_m2": 1.8,
+          "name": "bus: +y",
+          "area_m2": 1.7999999999999998,
           "normal_b": [
             0.0,
             1.0,
@@ -386,8 +744,8 @@
           "diffuse_coeff": 0.139
         },
         {
-          "name": "bus -y",
-          "area_m2": 1.8,
+          "name": "bus: -y",
+          "area_m2": 1.7999999999999998,
           "normal_b": [
             0.0,
             -1.0,
@@ -403,7 +761,7 @@
           "diffuse_coeff": 0.139
         },
         {
-          "name": "bus +z",
+          "name": "bus: +z",
           "area_m2": 1.44,
           "normal_b": [
             0.0,
@@ -420,7 +778,7 @@
           "diffuse_coeff": 0.139
         },
         {
-          "name": "bus -z",
+          "name": "bus: -z",
           "area_m2": 1.44,
           "normal_b": [
             0.0,
@@ -437,7 +795,7 @@
           "diffuse_coeff": 0.139
         },
         {
-          "name": "array front",
+          "name": "array: +z",
           "area_m2": 2.5,
           "normal_b": [
             0.0,
@@ -447,24 +805,24 @@
           "location_b": [
             0.0,
             1.5,
-            0.75
+            0.765
           ],
           "drag_coeff": 3.0,
           "specular_coeff": 0.16,
           "diffuse_coeff": 0.16
         },
         {
-          "name": "array back",
+          "name": "array: -z",
           "area_m2": 2.5,
           "normal_b": [
-            -0.0,
-            -0.0,
+            0.0,
+            0.0,
             -1.0
           ],
           "location_b": [
             0.0,
             1.5,
-            0.75
+            0.735
           ],
           "drag_coeff": 3.0,
           "specular_coeff": 0.0,
@@ -595,7 +953,365 @@
       "navigation_error": null,
       "fuel_tank": null,
       "propellant_budget": null,
-      "model": null
+      "model": {
+        "parts": [
+          {
+            "name": "bus",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 1.2,
+              "y": 1.2,
+              "z": 1.5
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.85,
+              0.7,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 221.92,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 3.0,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139
+          },
+          {
+            "name": "array boom",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.04,
+              "height": 0.11875
+            },
+            "sides": 8,
+            "segments": 8,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.659375,
+              0.72
+            ],
+            "rotation_deg": [
+              -90.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "array",
+            "shape": "panel",
+            "dimensions_m": {
+              "width": 1.6,
+              "length": 1.5625,
+              "thickness": 0.03
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              1.5,
+              0.75
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.15,
+              0.2,
+              0.45
+            ],
+            "visible": true,
+            "mass_kg": 8.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 3.0,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139
+          },
+          {
+            "name": "css-1",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.04,
+              "y": 0.04,
+              "z": 0.015
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.4,
+              -0.4,
+              0.758
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "patch antenna",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.2,
+              "y": 0.2,
+              "z": 0.02
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.3,
+              0.3,
+              -0.762
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.92,
+              0.92,
+              0.9
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "star tracker",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.1,
+              "y": 0.1,
+              "z": 0.1
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.65,
+              -0.3,
+              0.3
+            ],
+            "rotation_deg": [
+              0.0,
+              -90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "star tracker baffle",
+            "shape": "cone",
+            "dimensions_m": {
+              "base_diameter": 0.07,
+              "height": 0.12
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.71,
+              -0.3,
+              0.38
+            ],
+            "rotation_deg": [
+              0.0,
+              143.130102354,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.08,
+              0.08,
+              0.1
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "internal equipment",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.6,
+              "y": 0.6,
+              "z": 0.75
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              -0.171232877,
+              -0.085616438
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": false,
+            "mass_kg": 70.08,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          }
+        ],
+        "meshes": [],
+        "mass_properties_source": "computed",
+        "mass_properties": null,
+        "apply_mass_properties": true,
+        "apply_facets": true,
+        "face_properties": [
+          {
+            "part": "array",
+            "face": "+z",
+            "material": "",
+            "diffuse_coeff": 0.16,
+            "specular_coeff": 0.16
+          },
+          {
+            "part": "array",
+            "face": "-z",
+            "material": "",
+            "diffuse_coeff": 0.56,
+            "specular_coeff": 0.0
+          }
+        ]
+      }
     }
   ],
   "ground_stations": [],

@@ -629,7 +629,7 @@ def test_the_model_field_offers_only_basilisks_own_models(qtbot, kind, key, name
     assert [field.itemText(i) for i in range(field.count())] == list(getattr(scenario, names))
 
 
-def test_normalize_goes_under_the_boxes_when_the_line_has_no_room(qtbot):
+def test_normalize_goes_under_the_boxes_when_the_line_has_no_room(qtbot, monkeypatch):
     """Audit 2026-12 VC-01 (Windows CI): Normalize beside a direction's x,
     y and z boxes held the Attitude control page and this form wider than
     the room the Inspector leaves at 1280 x 720. The row's least width is
@@ -638,8 +638,13 @@ def test_normalize_goes_under_the_boxes_when_the_line_has_no_room(qtbot):
     from PySide6.QtWidgets import QApplication, QPushButton
 
     from spacemissionstudio.gui.sensor_actuator_editor import _ItemEditorDialog
+    from spacemissionstudio.gui.theme import dialogs as theme_dialogs
     from spacemissionstudio.schema.scenario import SUPPORTED_ACTUATOR_KINDS, ActuatorConfig
 
+    # A themed application (an earlier test's apply_theme) keeps a dialog on the screen
+    # (theme.dialogs.keep_on_screen): on the 800 px offscreen screen that would cap the
+    # sizes tried below, which this test does not check.
+    monkeypatch.setattr(theme_dialogs, "room", lambda _widget: None)
     dialog = _ItemEditorDialog(ActuatorConfig, SUPPORTED_ACTUATOR_KINDS)
     qtbot.addWidget(dialog)
     dialog.kind_combo.setCurrentIndex(dialog.kind_combo.findData("thruster"))
@@ -649,6 +654,7 @@ def test_normalize_goes_under_the_boxes_when_the_line_has_no_room(qtbot):
     line = row.sizeHint().width()  # [px] boxes, unit and Normalize on one line
     assert row.minimumSizeHint().width() <= line - normalize.sizeHint().width()
     dialog.show()
+    dialog.resize(dialog.width(), 1500)  # [px] tall enough for no scroll bar beside the form
     QApplication.processEvents()
     around = dialog.width() - row.width()  # [px] the dialog's width beside the row
     for width, beside in ((line + 40, True), (line - 20, False), (line + 40, True)):  # [px] the row's

@@ -129,6 +129,19 @@
      ],
      "notes": [],
      "title": "Formation / orbit maintenance"
+    },
+    {
+     "badges": [
+      {
+       "kind": "neutral",
+       "label": "raise-sat: 3D model, 12 parts",
+       "spacecraft": "raise-sat"
+      }
+     ],
+     "notes": [
+      "Earth orientation: IAU rotation model, no IERS data installed"
+     ],
+     "title": "Environment"
     }
    ],
    "spacecraft_table": [],

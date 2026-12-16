@@ -125,6 +125,7 @@ def test_each_triangle_of_the_scene_names_its_part():
 
 def test_a_spacecraft_without_a_model_has_no_parts():
     sc = api.load(api.template("01_two_body_circular_orbit")).spacecraft[0]
+    sc.model = None  # template 01's stock model taken off: drawn as the 1 m cube
     *_mesh, names, owner = scene3d.spacecraft_mesh_parts(sc)
     assert names == [] and owner.tolist() == [-1] * 12
 

@@ -42,6 +42,7 @@ def _run(stations: bool = False):
     from spacemissionstudio.schema.scenario import GroundStationConfig
 
     scenario = api.load(api.template("01_two_body_circular_orbit"))
+    scenario.spacecraft[0].model = None  # drawn as the 1 m cube, whose size and colour these tests use
     if stations:
         scenario.ground_stations = [GroundStationConfig(name="equator-gs", latitude_deg=0.0, longitude_deg=0.0)]
     name = scenario.spacecraft[0].name

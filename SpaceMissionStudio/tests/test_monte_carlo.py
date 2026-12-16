@@ -152,13 +152,17 @@ _TEMPLATE_07 = "07_attitude_pointing_with_adcs_hardware.json"
 
 
 def _template_07_with(dispersions, num_runs=3, duration_s=120.0):
-    """Template 07 (full attitude, sphere drag and SRP), shortened."""
+    """Template 07 (full attitude, sphere drag and SRP), shortened. Its 3D
+    model's facets are left off (decision MDL-2), so that the drag and SRP
+    coefficients can be dispersed."""
     import json
     from pathlib import Path
 
     path = Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates" / _TEMPLATE_07
     data = json.loads(path.read_text(encoding="utf-8"))
     name = data["spacecraft"][0]["name"]
+    data["spacecraft"][0].update(facets=[])
+    data["spacecraft"][0]["model"]["apply_facets"] = False
     data["sim_settings"]["duration_days"] = duration_s / 86400.0
     data["monte_carlo"].update(enabled=True, num_runs=num_runs,
                                dispersions=[dict(d, spacecraft=name) for d in dispersions])

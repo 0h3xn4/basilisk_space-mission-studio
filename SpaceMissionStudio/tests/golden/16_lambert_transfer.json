@@ -9,7 +9,21 @@
    "formation_diagrams": [],
    "headline": "16 - Lambert transfer: solving for a point-to-point delta-V",
    "roe_diagrams": [],
-   "sections": [],
+   "sections": [
+    {
+     "badges": [
+      {
+       "kind": "neutral",
+       "label": "sat-1: 3D model, 17 parts",
+       "spacecraft": "sat-1"
+      }
+     ],
+     "notes": [
+      "Earth orientation: IAU rotation model, no IERS data installed"
+     ],
+     "title": "Environment"
+    }
+   ],
    "spacecraft_table": [],
    "stat_tiles": [
     {

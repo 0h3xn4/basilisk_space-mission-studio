@@ -136,6 +136,11 @@
        "kind": "accent",
        "label": "Solar radiation pressure",
        "spacecraft": ""
+      },
+      {
+       "kind": "neutral",
+       "label": "geo-sat-1: 3D model, 25 parts",
+       "spacecraft": "geo-sat-1"
       }
      ],
      "notes": [
