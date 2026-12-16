@@ -258,7 +258,7 @@ def test_recovered_work_is_a_card_on_home_not_a_box(window, qtbot, monkeypatch):
     assert home.start_card.button.property("variant") == "secondary"
     assert window.open_path(_TEMPLATES / "18_leo_station_keeping.json")  # other work first
     window._mark_dirty()
-    window._on_autosave_tick()  # its autosave replaces the crash's file
+    window._autosave_timer.timeout.emit()  # its autosave replaces the crash's file
     assert autosave.read_recovery_file().scenario.name == window.scenario_editor.name_edit.text()
     card.discard_button.click()
     assert not card.isVisible() and autosave.read_recovery_file() is not None  # this session's copy stays

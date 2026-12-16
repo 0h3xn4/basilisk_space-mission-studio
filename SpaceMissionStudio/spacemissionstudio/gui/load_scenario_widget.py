@@ -941,7 +941,7 @@ class LoadScenarioWidget(QWidget):
         self.refresh_recent()
 
     def _on_recent_menu(self, position) -> None:
-        item = self.recent_list.itemAt(position)
+        item = self.recent_list.itemFromIndex(self.recent_list.indexAt(position))
         if item is None:
             return
         from PySide6.QtWidgets import QMenu
@@ -1050,7 +1050,7 @@ class LoadScenarioWidget(QWidget):
         if (recent is not None and watched is recent.viewport() and event.type() == QEvent.Type.MouseButtonRelease
                 and event.button() == Qt.MouseButton.LeftButton):
             # One click opens a recent scenario (rule 2 of the review); a click on its pin pins or unpins it.
-            item = recent.itemAt(event.position().toPoint())
+            item = recent.itemFromIndex(recent.indexAt(event.position().toPoint()))
             if item is not None:
                 if is_pin_click(self.recent_delegate, recent.visualItemRect(item), event):
                     self.toggle_pin(item)
