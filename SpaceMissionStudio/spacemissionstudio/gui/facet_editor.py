@@ -23,7 +23,7 @@ the usual starting point."""
 
 from __future__ import annotations
 
-
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
@@ -46,7 +46,7 @@ from .widgets import PreciseDoubleSpinBox, precise_spin, finish_form, set_table_
 _COLUMNS = [
     ("Name", "name", None),
     ("Area [m^2]", "area_m2", None),
-    ("Normal x", "normal_b", 0), ("Normal y", "normal_b", 1), ("Normal z", "normal_b", 2),
+    ("Normal x [-]", "normal_b", 0), ("Normal y [-]", "normal_b", 1), ("Normal z [-]", "normal_b", 2),
     ("CoP x [m]", "location_b", 0), ("CoP y [m]", "location_b", 1), ("CoP z [m]", "location_b", 2),
     ("Cd [-]", "drag_coeff", None),
     ("Specular [-]", "specular_coeff", None),
@@ -112,6 +112,17 @@ def _number_text(value: float) -> str:
     return text[:-2] if text.endswith(".0") else text
 
 
+def _shown_text(value: float) -> str:
+    """The number as the table shows it: at most 12 significant digits, so
+    floating-point noise ("0.6400000000000001") reads "0.64" (visual sweep
+    VS-02). The cell keeps :func:`_number_text` as its data, so an
+    unedited cell saves every digit."""
+    return format(float(value), ".12g")
+
+
+_EXACT = Qt.ItemDataRole.UserRole  # a number cell's (shown text, exact text)
+
+
 class FacetTableWidget(QWidget):
     """Table of facets with Add / Remove / Box + solar array... buttons."""
 
@@ -123,7 +134,8 @@ class FacetTableWidget(QWidget):
         self.table.setHorizontalHeaderLabels([header for header, _, _ in _COLUMNS])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         self.table.verticalHeader().setVisible(False)
-        set_table_look(self.table)  # the DataTable look (UI audit B9)
+        # The DataTable look (UI audit B9), numbers on the right (design rule 4).
+        set_table_look(self.table, numeric=range(1, len(_COLUMNS)))
         layout.addWidget(self.table)
         buttons = QHBoxLayout()
         self.add_button = QPushButton("Add")
@@ -151,6 +163,9 @@ class FacetTableWidget(QWidget):
             for column, (header, attribute, index) in enumerate(_COLUMNS):
                 item = self.table.item(row, column)
                 text = item.text().strip() if item is not None else ""
+                exact = item.data(_EXACT) if item is not None else None
+                if exact and exact[0] == text:
+                    text = exact[1]  # not edited: the value as it was, every digit
                 if attribute == "name":
                     values["name"] = text
                     continue
@@ -172,8 +187,13 @@ class FacetTableWidget(QWidget):
             value = getattr(facet, attribute)
             if index is not None:
                 value = value[index]
-            text = value if isinstance(value, str) else _number_text(value)
-            self.table.setItem(row, column, QTableWidgetItem(text))
+            if isinstance(value, str):
+                self.table.setItem(row, column, QTableWidgetItem(value))
+                continue
+            item = QTableWidgetItem(_shown_text(value))
+            item.setData(_EXACT, (item.text(), _number_text(value)))
+            item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            self.table.setItem(row, column, item)
 
     def _on_add(self) -> None:
         existing = {self.table.item(r, 0).text() for r in range(self.table.rowCount()) if self.table.item(r, 0)}
