@@ -61,7 +61,6 @@ from spacemissionstudio.schema.scenario import (
     MomentumDumpingConfig,
     MonteCarloConfig,
     MonteCarloRequirementConfig,
-    NavigationErrorConfig,
     LandmarkNavigationConfig,
     OpticalNavigationConfig,
     OrbitIC,
