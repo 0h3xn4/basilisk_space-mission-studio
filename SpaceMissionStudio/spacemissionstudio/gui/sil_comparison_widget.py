@@ -43,7 +43,7 @@ from . import export_log
 from .app_shell import ElidedLabel
 from .scenario_explainer_widget import _stat_tile
 from .feedback import report
-from .theme import set_role
+from .theme import SPACE, set_role
 from .value_sheet import ValueSheet
 from .widgets import TabWidget, set_table_look
 
@@ -118,7 +118,7 @@ class SilComparisonWidget(QWidget):
         super().__init__(parent)
         self.report = None
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 8, 0, 0)
+        layout.setContentsMargins(0, SPACE["sm"], 0, 0)
         header = QHBoxLayout()
         self.title_label = QLabel("No SIL run yet")
         set_role(self.title_label, role="section-title")
@@ -143,7 +143,7 @@ class SilComparisonWidget(QWidget):
         self.views = TabWidget()
         signals_page = QWidget()
         signals_layout = QVBoxLayout(signals_page)
-        signals_layout.setContentsMargins(0, 4, 0, 0)
+        signals_layout.setContentsMargins(0, SPACE["xs"], 0, 0)
         self.table = QTableWidget(0, len(_COLUMNS))
         self.table.setTabKeyNavigation(False)  # read-only: Tab leaves the table; the arrows move in it (M9)
         self.table.setHorizontalHeaderLabels(list(_COLUMNS))
@@ -173,7 +173,7 @@ class SilComparisonWidget(QWidget):
         self.views.addTab(self._plots_placeholder, "Residuals")
         # A failed run (review FSW-UX-08, slice SW-03): the inputs the program was sent at the step it failed.
         self.inputs_sheet = ValueSheet("", empty="No inputs were sent: the run stopped before the first step.")
-        self.inputs_sheet.layout().setContentsMargins(0, 4, 0, 0)  # as the Signals page
+        self.inputs_sheet.layout().setContentsMargins(0, SPACE["xs"], 0, 0)  # as the Signals page
         inputs_scroll = QScrollArea()
         inputs_scroll.setWidgetResizable(True)
         inputs_scroll.setWidget(self.inputs_sheet)
@@ -181,7 +181,7 @@ class SilComparisonWidget(QWidget):
         self.views.addTab(inputs_scroll, "Last inputs")
         output_page = QWidget()
         output_layout = QVBoxLayout(output_page)
-        output_layout.setContentsMargins(0, 4, 0, 0)
+        output_layout.setContentsMargins(0, SPACE["xs"], 0, 0)
         # Where the program's whole output is kept when the run failed (the tab shows its end only).
         self.output_path_label = QLabel("")
         self.output_path_label.setWordWrap(True)

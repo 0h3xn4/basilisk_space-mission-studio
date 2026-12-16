@@ -57,7 +57,7 @@ from .background_threads import start_detached
 from .calculation_panel import Explanation
 from .flow_layout import FlowLayout
 from .run_history_view import ProvenancePopover, provenance_text
-from .theme import CONTENT_MAX_WIDTH_PX, icon, numeric_font, set_role
+from .theme import CONTENT_MAX_WIDTH_PX, SPACE, icon, numeric_font, set_role
 from .widgets import EmptyState
 
 CARD_WIDTH_PX = 216  # [px] a card, on the 4 px grid: four in a row at 1280 px with the side panel open
@@ -139,18 +139,19 @@ class MetricCard(QFrame):
             self.setAccessibleName(f"{figure.label}: {figure.text()} {figure.unit}")
             self.setAccessibleDescription("Press Enter to show how this was computed")
         layout = QVBoxLayout(self)
-        layout.setSpacing(4)  # [px]
+        layout.setSpacing(SPACE["xs"])
         self.label = set_role(QLabel(figure.label), tone="secondary")
         self.label.setWordWrap(True)
         layout.addWidget(self.label)
         row = QHBoxLayout()
-        row.setSpacing(4)  # [px]
+        row.setSpacing(SPACE["xs"])
         self.value = QLabel(figure.text())
         self.value.setFont(numeric_font("page"))
         self.value.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        row.addWidget(self.value)
+        # The value and its unit on one baseline, not the unit dropped below it like a subscript.
+        row.addWidget(self.value, 0, Qt.AlignmentFlag.AlignBaseline)
         self.unit = set_role(QLabel(units.shown(figure.unit)), tone="secondary")  # "W*h" reads "Wh" (UI-20)
-        row.addWidget(self.unit, 0, Qt.AlignmentFlag.AlignBottom)
+        row.addWidget(self.unit, 0, Qt.AlignmentFlag.AlignBaseline)
         row.addStretch(1)
         layout.addLayout(row)
         # The figure's note, e.g. Contact time's timing resolution (audit 2026-12 SIM-05).
@@ -162,7 +163,7 @@ class MetricCard(QFrame):
         self.status_row = QWidget()
         status_layout = QHBoxLayout(self.status_row)
         status_layout.setContentsMargins(0, 0, 0, 0)
-        status_layout.setSpacing(4)  # [px]
+        status_layout.setSpacing(SPACE["xs"])
         self.status_icon = QLabel()
         self.status_label = set_role(QLabel(self.status or ""), tone="critical")
         if self.status:
@@ -173,6 +174,9 @@ class MetricCard(QFrame):
         status_layout.addWidget(self.status_label, 1)
         self.status_row.setVisible(self.status is not None)
         layout.addWidget(self.status_row)
+        # A card as tall as its row's tallest keeps its label at the top, so
+        # the labels of a row start on one line (not centred, each at its own height).
+        layout.addStretch(1)
 
     def mouseReleaseEvent(self, event) -> None:
         if (self.figure.trace is not None and event.button() == Qt.MouseButton.LeftButton

@@ -51,7 +51,7 @@ from .badges import ACCENT, DANGER, MUTED, SUCCESS, WARNING, set_badge
 from .field_text import mode_label
 from .run_worker import failure_text
 from .sil_comparison_widget import SilComparisonWidget
-from .theme import set_role
+from .theme import SPACE, set_role
 from .widgets import set_off_reason
 from .background_threads import start_detached
 
@@ -106,7 +106,7 @@ class _SpacecraftCard(QFrame):
         self.setObjectName("fswCard")
         set_role(self, role="card")
         layout = QGridLayout(self)
-        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setContentsMargins(SPACE["md"], SPACE["sm"], SPACE["md"], SPACE["sm"])
         self.title = QLabel(name)
         set_role(self.title, role="strong")
         self.badge = QLabel()

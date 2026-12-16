@@ -83,7 +83,7 @@ from .feedback import ProblemBanner, show_dialog_error, show_toast
 from .field_paths import scope, tag, tag_fields
 from .icons import step_icon
 from .page_tree import embed_dialog, watch_edits
-from .theme import on_change, set_role
+from .theme import ICON_SIZE, on_change, set_role
 from .theme.items import retint, tint
 from .widgets import ComboBox, EmptyStack, EmptyState, PreciseDoubleSpinBox, SpinBox, finish_form
 
@@ -723,7 +723,7 @@ class _StepTree(QTreeWidget):
         self.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         self.setDefaultDropAction(Qt.DropAction.MoveAction)
         self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self.setIconSize(QSize(18, 18))  # [px]
+        self.setIconSize(QSize(ICON_SIZE["ui"], ICON_SIZE["ui"]))  # one icon size in the UI
 
     def dropEvent(self, event) -> None:  # noqa: N802 -- Qt override
         item = self.currentItem()
