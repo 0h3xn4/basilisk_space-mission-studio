@@ -153,6 +153,10 @@ def test_a_runs_record_is_a_window_of_its_own(window, qtbot):
 def test_the_input_differences_are_a_window_of_their_own(window, monkeypatch):
     """Compare's input differences open in a window of their own, beside
     the plots they explain."""
+    # The window lists the earlier sessions' runs in a worker. Its result,
+    # if it came after the stand-in run below, would pass the stand-in to
+    # set_runs, which reads a real run's name (Windows CI, 2026-12-16).
+    window.run_history.wait_loaded()
     results = window.results_widget
     results._current_run = SimpleNamespace(number=1)
     monkeypatch.setattr(results, "comparison_run", lambda: SimpleNamespace(number=2))

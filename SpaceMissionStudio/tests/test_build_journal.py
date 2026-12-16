@@ -1313,6 +1313,11 @@ def _coverage_child() -> None:
         import time
 
         time.sleep(spec["hang_s"])
+    if spec.get("crash_once_before_read"):  # only the test of a crash in the imports: once, then the run goes on
+        marker = spec["crash_once_before_read"]
+        if not os.path.exists(marker):
+            open(marker, "w").close()
+            os.abort()  # a crash, as _crashed() reads it: SIGABRT on POSIX, exit code 3 on Windows
     skip = {tuple(entry) for entry in spec["skip"]}
     where = os.open(spec["where"], os.O_WRONLY | getattr(os, "O_BINARY", 0))  # Windows: no "\r\n"
     # The JSON lines get their own copy of the output; the output itself
@@ -1504,6 +1509,7 @@ def _in_child(mode: str, spec: dict, tmp_path, skip: list, stall_s: float = _CHI
     code = (f"import faulthandler; faulthandler.dump_traceback_later({stall_s / 2.0!r}, repeat=True); "
             f"import sys; sys.path.insert(0, {str(Path(__file__).parent)!r}); "
             "import test_build_journal; test_build_journal._coverage_child()")
+    restarted_before_read = False
     for _ in range(200):
         where.write_bytes(b" " * 2048)
         payload = json.dumps({**spec, "mode": mode, "skip": skip, "where": str(where),
@@ -1534,8 +1540,14 @@ def _in_child(mode: str, spec: dict, tmp_path, skip: list, stall_s: float = _CHI
                                      f"it last read {read or 'nothing'}:\n{stderr[-6000:]}")
             warnings.warn(f"the coverage child ({mode}) {stalled} reading {read}; that path is left out",
                           stacklevel=2)
-        else:
-            assert len(location) > 2, f"the child stopped before it read a value:\n{stderr[-3000:]}"
+        elif len(location) <= 2:
+            # A crash before the first read blames no path. A child stopped
+            # in its imports on a loaded Windows runner (2026-12-16, while it
+            # compiled a module): it starts again once; a second one fails.
+            assert _crashed(returncode, sys.platform) and not restarted_before_read, (
+                f"the child stopped ({returncode}) before it read a value:\n{stderr[-3000:]}")
+            restarted_before_read = True
+            continue
         key, path = location[:2]
         assert (stalled is not None or _crashed(returncode, sys.platform)) and [key, path] not in skip, (
             f"the coverage child stopped ({returncode}) at {key} {path}:\n{stderr[-3000:]}")
@@ -1689,6 +1701,17 @@ def test_a_coverage_call_has_a_time_limit_in_all(tmp_path):
         _in_child("templates", {"templates": [str(_TEMPLATES[0])], "hang_s": 120}, tmp_path, [], stall_s=60.0,
                   timeout_s=5.0)
     assert time.monotonic() - start < 60.0  # [s]
+
+
+@pytest.mark.requires_basilisk
+def test_a_crash_before_the_first_read_starts_the_child_again_once(tmp_path):
+    """A coverage child that crashes before its first read (in its imports,
+    as on a loaded Windows runner on 2026-12-16) blames no path: it starts
+    again once, and the second child reads every value."""
+    marker = tmp_path / "crashed-once"
+    lines = _in_child("fresh", {"classes": [["Basilisk.architecture.sysModel", "SysModel"]],
+                                "crash_once_before_read": str(marker)}, tmp_path, [])
+    assert marker.exists() and [line[:2] for line in lines] == [["Basilisk.architecture.sysModel", "SysModel"]]
 
 
 @pytest.mark.requires_basilisk
