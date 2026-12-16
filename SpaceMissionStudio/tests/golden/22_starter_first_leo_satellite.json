@@ -140,6 +140,11 @@
        "kind": "accent",
        "label": "Solar radiation pressure",
        "spacecraft": ""
+      },
+      {
+       "kind": "neutral",
+       "label": "my-sat: 3D model, 11 parts",
+       "spacecraft": "my-sat"
       }
      ],
      "notes": [

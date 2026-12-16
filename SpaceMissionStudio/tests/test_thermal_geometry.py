@@ -118,6 +118,7 @@ def test_generation_on_the_300_kg_template():
 
 def test_generation_needs_a_model():
     sc = load_scenario(_TEMPLATES / "01_two_body_circular_orbit.json").spacecraft[0]
+    sc.model = None  # template 01's stock 3D model taken off
     with pytest.raises(ValueError, match="has no 3D model"):
         generate.generate(sc)
 

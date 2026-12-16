@@ -3812,6 +3812,23 @@ Burki chose one format for every length of time shown: the largest unit and the 
 | `gui/test_app_shell.py::test_the_chip_follows_a_finished_run` | "done in 1 min 05 s" | "done in 1 min 5 s" |
 | `gui/test_scenario_editor.py::test_the_duration_says_when_the_mission_sequence_decides` | "58 min + 2 event ...", "is: 12.0 h." | "57 min 36 s + 2 event ...", "is: 12 h." |
 
+### Stock 3D models for every scenario (decisions MDL-1 to MDL-3, 2026-12-15)
+
+Every template, a new spacecraft, the presets and the examples now carry a 3D model. Tests that relied on a spacecraft without a model take the model off where the cube or the typed fields are what they check; the others expect the model's values.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `test_scenario_hashes.py` (41 templates) | recorded hashes | new hashes in `tests/data/scenario_hashes.json` | the template files changed on purpose |
+| `budgets_fixtures.scenario_data`, `test_budgets_mass_and_findings.py::test_the_mass_traces_name_the_fields_and_traces_they_use` | template 22 as it was | template 22 without its model | the equipment list or the dry mass stands alone, as before |
+| `test_budgets_mass_and_findings.py::test_no_template_gives_a_budget_finding_or_an_equipment_list_line` | "template 23 has no 3D model" | its model's parts carry no mass | docstring only; the assertions are unchanged |
+| `gui/test_mission_view.py` (`_run`), `test_scene3d.py::test_a_run_is_placed_from_its_own_series`, `test_thermal_plot_style.py`, `test_thermal_geometry.py::test_generation_needs_a_model`, `test_idm_thrusters.py::test_a_spacecraft_without_a_model_cannot_take_a_thruster` | template 01 or 06 as it was | its model taken off | they check the 1 m cube or a spacecraft without a model |
+| `test_scene3d.py::test_the_scene_carries_what_the_page_draws` | 12 face colours | one per triangle of the model | the model's faces |
+| `gui/test_workspace.py` (2 tests), `gui/test_model_editor_window.py` (2 tests) | the spacecraft has no model before, and none after Undo or Discard | it has template 22's model before, and that one after | the stock model is the starting state |
+| `gui/test_json_editor.py::test_the_scenario_s_problem_is_marked_at_its_value` | the one mark that names `dry_mass_kg` | the error mark that names it | the model's "model.stale" warning names it too |
+| `gui/test_spacecraft_editor.py` (2 tests), `gui/test_value_sheets.py::test_the_control_gains_are_a_value_sheet` | inertia 10 kg·m² diagonal, K 0.03889, P 0.3333 | the stock model's inertia (mean 13.99), K 0.0544, P 0.4663 | a new spacecraft starts with the model |
+| `gui/test_field_editability.py` (page `spacecraft_23`) | template 23 | template 23 without its model | the mass, inertia and facets are typed in on that page |
+| `test_monte_carlo.py` (`_template_07_with`) | template 07 | template 07 with its model's facets off | drag and SRP coefficients can only be dispersed on the sphere |
+
 ### SIL refusals and signal names (review FSW-UX, slices SW-01 and SW-05, 2026-12-15)
 
 Burki chose the review's wave 1 (2026-12-15). Two texts the tests read

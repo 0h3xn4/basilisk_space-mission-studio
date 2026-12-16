@@ -33,7 +33,8 @@ they replace the parts', are noted: the budget is always of the parts.
 The spacecraft's equipment list (its ``budgets`` section, ``schema.budgets``)
 adds a line, of kind "equipment list", for each item whose mass the 3D
 model does not hold (``mass_in_model`` false); its ``mass_column`` picks
-the policy's column. Without a 3D model those items replace the one line of
+the policy's column. Without a 3D model, or with one whose parts carry no
+mass (template 23, decision MDL-2), those items replace the one line of
 ``dry_mass_kg``, which the run still uses (a note compares the two). An
 item whose mass is a placeholder has a line with no mass: the totals leave
 it out and are incomplete (:attr:`MassBudget.unknown`). A spacecraft
@@ -170,6 +171,7 @@ def mass_budget(sc) -> MassBudget:
     section = getattr(sc, "budgets", None)
     listed = [item for item in section.equipment if not item.mass_in_model] if section is not None else []
 
+    model_mass = False  # the model holds mass of its own (parts or equipment)
     if sc.model is not None:
         for part in sc.model.parts:
             if part.counts_toward_mass and part.mass_kg > 0.0:
@@ -179,7 +181,8 @@ def mass_budget(sc) -> MassBudget:
             if item.mass_kg > 0.0:
                 line(item.name, "equipment", item.subsystem, item.maturity, item.mass_kg,
                      f"model.equipment[{item.name}].mass_kg")
-        if sc.model.mass_properties_source != "computed":
+        model_mass = bool(budget.lines)
+        if sc.model.mass_properties_source != "computed" and (model_mass or not listed):
             budget.notes.append(f"the model's mass properties are {sc.model.mass_properties_source}: the budget is "
                                 "of its parts, which the run does not use")
     elif not listed:
@@ -202,8 +205,9 @@ def mass_budget(sc) -> MassBudget:
             budget.propellant_kg += float(mass)
             budget.propellant_sources.append((name, f"{key}.{attribute}", float(mass)))
             budget.notes.append(f"propellant: {mass:g} kg in {name}")
-    if listed and sc.model is None:
-        budget.notes.append(f"no 3D model: the budget is the equipment list, basic dry mass {budget.basic_dry_kg:g} "
+    if listed and not model_mass:
+        budget.notes.append(("no 3D model" if sc.model is None else "the 3D model's parts carry no mass")
+                            + f": the budget is the equipment list, basic dry mass {budget.basic_dry_kg:g} "
                             f"kg; the run uses dry_mass_kg, {sc.dry_mass_kg:g} kg")
     elif listed:
         budget.notes.append(f"{len(listed)} equipment list item(s) are not in the 3D model (mass_in_model false): "

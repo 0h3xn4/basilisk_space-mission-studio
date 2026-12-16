@@ -519,6 +519,19 @@ _FIELD_SCOPES = {
 }
 
 
+def _parts_note(names: list[str], limit: int = 100) -> str:
+    """"Parts: bus, wing +y, ..." with as many names as fit in about
+    ``limit`` characters, then "and N more", so that a stock model's many
+    parts keep the help label short."""
+    shown = []
+    for name in names:
+        if shown and len(", ".join([*shown, name])) > limit:
+            break
+        shown.append(name)
+    rest = len(names) - len(shown)
+    return "Parts: " + ", ".join(shown) + (f" and {rest} more" if rest else "")
+
+
 class SpacecraftEditorDialog(QDialog):
     """Edits one :class:`SpacecraftConfig` in place. Construct with an
     existing config to edit it, or ``None`` for a fresh default.
@@ -566,11 +579,19 @@ class SpacecraftEditorDialog(QDialog):
         # inertia: the form shows only the moments, and the products (from a
         # file or the model) must survive a re-edit.
         self._model = copy.deepcopy(config.model) if config is not None else None
+        # A fresh spacecraft starts with the stock 3D model, applied (decision MDL-3): its mass properties
+        # and facets fill the form below.
+        self._fresh = None
+        if config is None:
+            from ..model3d.stock import default_spacecraft_values
+
+            self._fresh = default_spacecraft_values(orbit_only=simulation_mode == "orbit_only")
+            self._model = self._fresh["model"]
         # The budgets section (equipment list, system modes): no form edits it
         # here, so a re-edit keeps it as it was.
         self._budgets = copy.deepcopy(config.budgets) if config is not None else None
-        self._full_inertia = list(config.inertia_kg_m2) if config is not None else [
-            10.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 10.0]
+        self._full_inertia = list(config.inertia_kg_m2) if config is not None else list(
+            self._fresh["inertia_kg_m2"])
         self._other_spacecraft_names = other_spacecraft_names or []
         # Used only to populate comms_pointing_group's target_ground_station
         # combo below -- same "provider-fed, not cross-checked here"
@@ -677,7 +698,7 @@ class SpacecraftEditorDialog(QDialog):
         self.name_edit = QLineEdit(config.name if config else "sat-1")
         self.name_edit.textChanged.connect(self._on_name_changed)
         top_form.addRow("Name", self.name_edit)
-        self.dry_mass_kg = _spin(0.001, 1.0e6, decimals=3, step=10.0, value=config.dry_mass_kg if config else 100.0)
+        self.dry_mass_kg = _spin(0.001, 1.0e6, decimals=3, step=10.0, value=config.dry_mass_kg if config else self._fresh["dry_mass_kg"])
         self.dry_mass_kg.setToolTip(
             "Spacecraft mass WITHOUT propellant (propellant for any thruster below is tracked "
             "separately). Affects acceleration from any force (thrust, drag, SRP) – a heavier "
@@ -716,13 +737,13 @@ class SpacecraftEditorDialog(QDialog):
             "no cross-coupling terms) – the common simplifying assumption for a simple-shaped bus."
         )
         inertia_form = QFormLayout(inertia_group)
-        com0 = config.center_of_mass_b_m if config else [0.0, 0.0, 0.0]
+        com0 = config.center_of_mass_b_m if config else self._fresh["center_of_mass_b_m"]
         self.com_x, self.com_y, self.com_z = (_spin(-100.0, 100.0, decimals=4, step=0.01, value=v) for v in com0)
         for box in (self.com_x, self.com_y, self.com_z):
             box.setToolTip("Where the center of mass is, from body point B [m]. Facets, thrusters and sensors are "
                            "placed from B, so an offset gives drag, solar pressure and thrust a torque.")
         inertia_form.addRow("Center of mass [m] (x, y, z from B)", _hbox(self.com_x, self.com_y, self.com_z))
-        inertia0 = config.inertia_kg_m2 if config else [10.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 10.0]
+        inertia0 = config.inertia_kg_m2 if config else self._fresh["inertia_kg_m2"]
         self.ixx = _spin(0.001, 1.0e8, decimals=3, step=1.0, value=inertia0[0])
         self.iyy = _spin(0.001, 1.0e8, decimals=3, step=1.0, value=inertia0[4])
         self.izz = _spin(0.001, 1.0e8, decimals=3, step=1.0, value=inertia0[8])
@@ -810,7 +831,7 @@ class SpacecraftEditorDialog(QDialog):
         facet_hint.setWordWrap(True)
         facet_layout.addWidget(facet_hint)
         self.facet_table = FacetTableWidget()
-        self.facet_table.from_list(config.facets if config else [])
+        self.facet_table.from_list(config.facets if config else self._fresh.get("facets", []))
         facet_layout.addWidget(self.facet_table)
         layout.addWidget(facet_group)
 
@@ -2503,7 +2524,7 @@ class SpacecraftEditorDialog(QDialog):
             return
         derived = model3d.derive(self._model, self._base_dir())
         rows = [("Parts", f"{len(self._model.parts)}", "")]
-        note = "Parts: " + ", ".join(p.name for p in self._model.parts)
+        note = _parts_note([p.name for p in self._model.parts])
         if derived.mass_properties is not None:
             props = model3d.tidy(derived.mass_properties)
             com = props.center_of_mass_m
@@ -3898,10 +3919,13 @@ class SpacecraftListWidget(QWidget):
         if template_name is not None:
             template = next(c for c in self._configs if c.name == template_name)
         else:
+            from ..model3d.stock import default_spacecraft_values
+
+            fresh = default_spacecraft_values(orbit_only=self._simulation_mode() == "orbit_only")
             template = SpacecraftConfig(name="template", orbit=OrbitIC(
                 type="classical_elements", semi_major_axis_km=7000.0, eccentricity=0.0,
                 inclination_deg=0.0, raan_deg=0.0, arg_periapsis_deg=0.0, true_anomaly_deg=0.0,
-            ))
+            ), **fresh)  # the stock 3D model, applied (decision MDL-3)
 
         try:
             generated = generate_walker_constellation(request, template, j2=self._simulated_j2(central_body))

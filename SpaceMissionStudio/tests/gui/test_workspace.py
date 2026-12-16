@@ -325,7 +325,7 @@ def test_the_3d_model_entry_applies_the_model(window, monkeypatch):
     window._history_timer.stop()
     window._record_history()  # as the settle timer would
     window.undo_action.trigger()
-    assert window.scenario_editor.spacecraft_list.to_list()[0].model is None
+    assert window.scenario_editor.spacecraft_list.to_list()[0].model == before.model  # template 22's stock model
 
 
 def test_the_3d_model_entry_asks_which_spacecraft(window, monkeypatch):
@@ -335,7 +335,7 @@ def test_the_3d_model_entry_asks_which_spacecraft(window, monkeypatch):
     from PySide6.QtWidgets import QInputDialog
 
     spacecraft_list = window.scenario_editor.spacecraft_list
-    first = spacecraft_list.to_list()[0]
+    first = dataclasses.replace(spacecraft_list.to_list()[0], model=None)  # template 22 has a stock model
     spacecraft_list.from_list([first, dataclasses.replace(first, name="sat-b")])
     opened = _accept_the_model_editor(monkeypatch, _box_model())
 

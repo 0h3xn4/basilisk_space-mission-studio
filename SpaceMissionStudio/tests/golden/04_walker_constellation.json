@@ -36,6 +36,36 @@
        "kind": "accent",
        "label": "Solar radiation pressure",
        "spacecraft": ""
+      },
+      {
+       "kind": "neutral",
+       "label": "leo-01-01: 3D model, 13 parts",
+       "spacecraft": "leo-01-01"
+      },
+      {
+       "kind": "neutral",
+       "label": "leo-01-02: 3D model, 13 parts",
+       "spacecraft": "leo-01-02"
+      },
+      {
+       "kind": "neutral",
+       "label": "leo-01-03: 3D model, 13 parts",
+       "spacecraft": "leo-01-03"
+      },
+      {
+       "kind": "neutral",
+       "label": "leo-02-01: 3D model, 13 parts",
+       "spacecraft": "leo-02-01"
+      },
+      {
+       "kind": "neutral",
+       "label": "leo-02-02: 3D model, 13 parts",
+       "spacecraft": "leo-02-02"
+      },
+      {
+       "kind": "neutral",
+       "label": "leo-02-03: 3D model, 13 parts",
+       "spacecraft": "leo-02-03"
       }
      ],
      "notes": [

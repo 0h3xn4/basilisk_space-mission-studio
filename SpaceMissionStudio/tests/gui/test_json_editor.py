@@ -180,8 +180,9 @@ def test_the_scenario_s_problem_is_marked_at_its_value(qtbot, monkeypatch):
     view.edit.setPlainText(json.dumps(data, indent=2))
     view.flush()
     editor.revalidate()
-    [(severity, message, marked)] = [m for m in view.problem_marks() if "dry_mass_kg" in m[1]]
-    assert severity == "error" and marked == "-1.0"
+    # the error; the stock 3D model's "model.stale" warning names dry_mass_kg too
+    [(severity, message, marked)] = [m for m in view.problem_marks() if "dry_mass_kg" in m[1] and m[0] == "error"]
+    assert marked == "-1.0"
     cursor = view.edit.textCursor()
     cursor.setPosition(view.edit.diagnostics[[d.message for d in view.edit.diagnostics].index(message)]
                        .cursor.selectionStart() + 1)

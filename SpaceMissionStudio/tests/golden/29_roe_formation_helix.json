@@ -295,6 +295,16 @@
        "kind": "accent",
        "label": "Solar radiation pressure",
        "spacecraft": ""
+      },
+      {
+       "kind": "neutral",
+       "label": "chief-1: 3D model, 13 parts",
+       "spacecraft": "chief-1"
+      },
+      {
+       "kind": "neutral",
+       "label": "follower-1: 3D model, 13 parts",
+       "spacecraft": "follower-1"
       }
      ],
      "notes": [

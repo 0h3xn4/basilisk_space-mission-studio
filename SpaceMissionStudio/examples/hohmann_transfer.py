@@ -43,6 +43,8 @@ import math
 import numpy as np
 
 from spacemissionstudio.schema.command import Command
+from spacemissionstudio.model3d import model as model3d
+from spacemissionstudio.model3d.stock import default_model
 from spacemissionstudio.schema.scenario import GravityConfig, OrbitIC, Scenario, SimSettings, SpacecraftConfig
 
 MU_EARTH_M3_S2 = 3.986004415e14  # [m^3/s^2] Basilisk's Earth gravitational parameter
@@ -64,6 +66,14 @@ def build_scenario(from_km: float, to_km: float, j2: bool = False) -> Scenario:
     dv1, dv2, _coast_s = hohmann(r1_m, r2_m)
     final_period_days = 2.0 * math.pi * math.sqrt(r2_m ** 3 / MU_EARTH_M3_S2) / 86400.0  # [day]
     sat = "sat-1"
+    spacecraft = SpacecraftConfig(
+        name=sat,
+        orbit=OrbitIC(type="classical_elements", semi_major_axis_km=r1_m / 1e3, eccentricity=0.0,
+                      inclination_deg=51.6, raan_deg=0.0, arg_periapsis_deg=0.0, true_anomaly_deg=0.0),  # [deg]
+        dry_mass_kg=150.0,  # [kg]
+        model=default_model(150.0),  # [kg] a 3D model to draw, applied: its inertia (unused in orbit only)
+    )
+    model3d.apply(spacecraft, model3d.derive(spacecraft.model), orbit_only=True)
     return Scenario(
         name="Hohmann transfer",
         description="Built with examples/hohmann_transfer.py.",
@@ -71,12 +81,7 @@ def build_scenario(from_km: float, to_km: float, j2: bool = False) -> Scenario:
         simulation_mode="orbit_only",
         gravity=GravityConfig(central_body="earth", central_body_degree=2 if j2 else 0),
         sim_settings=SimSettings(duration_days=1.0, dynamics_task_rate_s=10.0),  # [day], [s] (the sequence sets the length)
-        spacecraft=[SpacecraftConfig(
-            name=sat,
-            orbit=OrbitIC(type="classical_elements", semi_major_axis_km=r1_m / 1e3, eccentricity=0.0,
-                          inclination_deg=51.6, raan_deg=0.0, arg_periapsis_deg=0.0, true_anomaly_deg=0.0),  # [deg]
-            dry_mass_kg=150.0,  # [kg]
-        )],
+        spacecraft=[spacecraft],
         mission_sequence=[
             # "vnb": x along the velocity, so [dv, 0, 0] is a prograde burn.
             Command(kind="maneuver", label="Burn 1: raise apoapsis",
