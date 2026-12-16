@@ -2004,10 +2004,13 @@ class SpacecraftEditorDialog(QDialog):
     # flexing moves the attitude, which orbit_only does not simulate;
     # facets follow the attitude too (Scenario.validate() rejects them),
     # and a spacecraft preset (New from template...) brings a facet model
-    # along.
+    # along. Navigation errors also live on the FSW tab and perturb only
+    # attitude flight software; the presets bring them along since the
+    # template detail wave 1 (decision TD-W1-1).
     _ORBIT_ONLY_GROUPS = (("power_group", True, True), ("momentum_dumping_group", True, True),
                           ("magnetic_momentum_management_group", True, True), ("fuel_tank_group", True, True),
-                          ("comms_pointing_group", True, False), ("solar_array_group", False, True),
+                          ("comms_pointing_group", True, False), ("navigation_error_group", True, False),
+                          ("solar_array_group", False, True),
                           ("facet_group", False, True), ("model_analyses_group", True, True),
                           ("thermal_group", True, True))
 
@@ -2386,7 +2389,7 @@ class SpacecraftEditorDialog(QDialog):
             constant_thrust=self._constant_thrust_to_dataclass(),
             momentum_dumping=self._momentum_dumping_to_dataclass(),
             magnetic_momentum_management=self._magnetic_momentum_management_to_dataclass(),
-            navigation_error=self._navigation_error_to_dataclass(),
+            navigation_error=None if self._orbit_only else self._navigation_error_to_dataclass(),
             fuel_tank=self._fuel_tank_to_dataclass(),
             propellant_budget=self.budget_group.to_config(),
             model_analyses=None if self._orbit_only else self.model_analyses_group.to_config(),

@@ -15,3 +15,12 @@
 - `tests/test_preset_records.py::test_the_numbers_of_a_record_by_field_names`
   expects the ESPA preset's star tracker noise of 8 arcsec (was 5): the
   presets now take the ASTRO APS datasheet value from the device catalog.
+- `tests/test_navigation_error.py`: its `_template` helper clears the
+  navigation errors template 07 now flies before it adds a test's own.
+  The tests keep comparing the true attitude with their errors.
+- `tests/test_monte_carlo.py`: the wheel friction and bias tests expect
+  four wheels in template 07, so eight drawn values instead of six.
+- `tests/gui/test_spacecraft_editor.py::test_every_spacecraft_preset_is_valid_in_an_orbit_only_scenario`
+  is unchanged. It failed because the editor kept a preset's navigation
+  errors in an orbit-only scenario; the editor now clears them there, as
+  it clears comms pointing.
