@@ -182,7 +182,7 @@ def test_the_toolbar_is_one_row_when_the_pane_is_wide(widget, qtbot):
     widget.set_result(_result())
     widget.resize(1900, 700)
     qtbot.waitUntil(lambda: widget.toolbar.height() <= widget.layout_combo.sizeHint().height() + 8)
-    widget.resize(700, 700)
+    widget.resize(480, 700)  # narrower since the exports are one Export... menu (UXP-5)
     qtbot.waitUntil(lambda: widget.toolbar.height() > widget.layout_combo.sizeHint().height() + 8)
 
 

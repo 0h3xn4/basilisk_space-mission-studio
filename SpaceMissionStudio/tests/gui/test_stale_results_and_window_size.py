@@ -153,7 +153,7 @@ def test_the_window_fits_1280_by_720_after_a_comparison(app_theme, window, qtbot
     window.run_history.add({"name": name}, result, "2030-01-01T08:30:00")
     second = window.run_history.add({"name": name}, result, "2030-01-01T08:30:00")
     window.results_widget.set_runs(window.run_history.runs, second)
-    assert window.results_widget.compare_combo.isVisible() and window.results_widget.export_button.isVisible()
+    assert window.results_widget.compare_combo.isVisible() and window.results_widget.export_menu_button.isVisible()
     qtbot.wait(100)  # [ms] let the layouts take in the new widgets before measuring
 
     hint = window.minimumSizeHint()

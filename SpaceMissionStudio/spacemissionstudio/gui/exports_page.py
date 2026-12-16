@@ -60,17 +60,17 @@ class Export(NamedTuple):
 
 
 EXPORTS = (
-    Export("plot_csv", "Plot data", "CSV, a file a series", "Results › Plots › Export CSV...", "Folder chosen",
+    Export("plot_csv", "Plot data", "CSV, a file a series", "Results › Plots › Export... › Export CSV...", "Folder chosen",
            "provenance.json", "provenance.json in the folder"),
-    Export("plot_png", "Plot image", "PNG", "Results › Plots › Save PNG...", "<series>.png", "In the file",
+    Export("plot_png", "Plot image", "PNG", "Results › Plots › Export... › Save PNG...", "<series>.png", "In the file",
            "In the image, as a PNG text chunk"),
-    Export("plot_svg", "Plot image", "SVG", "Results › Plots › Save SVG...", "<series>.svg", "In the file",
+    Export("plot_svg", "Plot image", "SVG", "Results › Plots › Export... › Save SVG...", "<series>.svg", "In the file",
            "In the image, as SVG metadata"),
-    Export("plots_all", "Every shown plot", "PNG or SVG, CSV", "Results › Plots › Export all...", "Folder chosen",
+    Export("plots_all", "Every shown plot", "PNG or SVG, CSV", "Results › Plots › Export... › Export all", "Folder chosen",
            "In each image; provenance.json, trace.json", "In each image, and provenance.json in the folder, with "
            "trace.json: how the run's numbers were computed and what made each series"),
     Export("bundle", "Reproduction bundle", "CSV, JSON and the files referred to",
-           "Results › Plots › Export all... › Reproduction bundle...", "Empty folder chosen",
+           "Results › Plots › Export... › Export all › Reproduction bundle...", "Empty folder chosen",
            "provenance.json, bundle.json, trace.json", "provenance.json, trace.json (how the run's numbers were "
            "computed), and bundle.json listing each file copied with its SHA-256"),
     Export("events_csv", "Events", "CSV", "Timeline › Export CSV...", "events.csv", "<file>.provenance.json",
@@ -118,7 +118,7 @@ EXPORTS = (
     Export("ccsds_orbits", "Starting orbits", "CCSDS OPM, or OMM for a TLE", "File › Export Orbits as CCSDS...",
            "Folder chosen", "In the file", "COMMENT lines: the scenario's name and hash"),
     Export("ccsds_oem", "Ephemeris", "CCSDS OEM, a file a spacecraft",
-           "Results › Plots › Export all... › CCSDS ephemeris (OEM)...", "Folder chosen", "In the file",
+           "Results › Plots › Export... › Export all › CCSDS ephemeris (OEM)...", "Folder chosen", "In the file",
            "COMMENT lines: the run's provenance"),
     Export("calculation_report", "Calculation report", "Markdown and HTML",
            "Exports › All exports › Calculation report...", "Folder chosen", "In the report",

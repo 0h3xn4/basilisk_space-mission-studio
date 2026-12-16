@@ -210,8 +210,9 @@ overlays (the time panel and the labels) are floating panels on
 Mono for the time, and restyle with the theme.
 
 **Temperatures on a 3D model** take `palettes.TEMPERATURE_STOPS`. That
-is ColorBrewer's diverging RdBu, reversed, cold blue to hot red, the same
-in both themes. They show on the 3D model tab of **Run › Thermal** and in
+is the sequential, perceptually uniform plasma scale, cold deep blue to
+hot yellow (decision UXP-6; it was the diverging RdBu), the same in both
+themes. They show on the 3D model tab of **Run › Thermal** and in
 the Colours list of **Results › 3D View**. A part in no thermal node is
 `palettes.NO_TEMPERATURE_COLOUR` grey. Each
 view shows a colour bar with the values and the unit (thermal decision

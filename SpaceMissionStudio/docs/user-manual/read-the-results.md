@@ -186,11 +186,11 @@ one line always has a legend, so colour is never the only sign.
 
 | Where | Button | Writes |
 |---|---|---|
-| **Results › Plots** | **Export CSV...** | Every series, in SI units, one `.csv` for each series |
-| **Results › Plots** | **Save PNG...**, **Save SVG...** | The selected plot (click a plot to select it) |
-| **Results › Plots** | **Export all...** | Every shown plot as PNG or SVG, with its data as CSV and `provenance.json` |
-| **Results › Plots** | **Export all... › Reproduction bundle...** (or **File › Export Reproduction Bundle...**) | The shown run as a folder that `spacemissionstudio reproduce` runs again and compares: each series, the provenance, the scenario as run and copies of the files that it refers to |
-| **Results › Plots** | **Export all... › CCSDS ephemeris (OEM)...** (or **File › Export Ephemeris as CCSDS OEM...**) | The trajectory of each spacecraft as a CCSDS OEM, for GMAT, STK or another tool ([Exchange orbits with other tools](orbit-files.md#in-the-app)) |
+| **Results › Plots** | **Export... › Export CSV...** | Every series, in SI units, one `.csv` for each series |
+| **Results › Plots** | **Export... › Save PNG...**, **Save SVG...** | The selected plot (click a plot to select it) |
+| **Results › Plots** | **Export... › Export all** | Every shown plot as PNG or SVG, with its data as CSV and `provenance.json` |
+| **Results › Plots** | **Export... › Export all › Reproduction bundle...** (or **File › Export Reproduction Bundle...**) | The shown run as a folder that `spacemissionstudio reproduce` runs again and compares: each series, the provenance, the scenario as run and copies of the files that it refers to |
+| **Results › Plots** | **Export... › Export all › CCSDS ephemeris (OEM)...** (or **File › Export Ephemeris as CCSDS OEM...**) | The trajectory of each spacecraft as a CCSDS OEM, for GMAT, STK or another tool ([Exchange orbits with other tools](orbit-files.md#in-the-app)) |
 | **Timeline** | **Export CSV...** | The events shown, in seconds and UTC, one column for each measured value |
 | **Timeline** | `Ctrl+C` | The selected rows, as tab-separated text |
 | **Results › Output** | **Export CSV...** | Every report, in SI units |

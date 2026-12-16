@@ -145,7 +145,7 @@ triangle (`mission_view_widget.py:129`), but `scene3d.spacecraft_mesh` drops eac
 Change: `spacecraft_mesh` also returns `part_of_triangle` (display data). The 3D View gets a Colour
 list "Model | Temperature: <case>", enabled when `ThermalWidget.analysis` belongs to the run shown.
 A worker resamples each node to the scene's frame times. It maps it to RGB on a fixed scale for each
-case (stops in `theme/palettes.py`, the diverging scale of `TEMPERATURE_SCALE`). The page gets the
+case (stops in `theme/palettes.py`, the sequential scale of `TEMPERATURE_SCALE`). The page gets the
 table once; `MV.setFrame` writes the colour attribute. A colour bar overlay shows degC.
 
 ## 5. App icon barely visible on Ubuntu (defect)
