@@ -253,7 +253,8 @@ def test_the_lookup_finds_cl_and_keeps_the_environment_of_vcvars(tmp_path):
                     compilers._Ran(0, f"{banner}\nSMS-VCVARS64-ENVIRONMENT\nPATH={cl.parent}\nINCLUDE=C:\\VS\n"))
     lookup = _lookup(environ, run)
     assert lookup.outcome == compilers.VS_FOUND and not lookup.failed, lookup.describe()
-    assert lookup.candidate.command == (str(cl.absolute()),)
+    # Windows' which() spells the extension as PATHEXT does (cl.CMD): compare as the file system does.
+    assert [os.path.normcase(word) for word in lookup.candidate.command] == [os.path.normcase(str(cl.absolute()))]
     assert lookup.candidate.environment == {"PATH": str(cl.parent), "INCLUDE": "C:\\VS"}  # not the banner
     assert [step.program for step in lookup.steps] == ["vswhere.exe", "vcvars64.bat"]
     assert lookup.steps[1].output_tail == banner  # the batch file's own output, without the environment

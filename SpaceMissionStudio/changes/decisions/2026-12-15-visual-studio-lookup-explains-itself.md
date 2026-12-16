@@ -9,8 +9,9 @@ lookup returned `None` on six different paths without saying which, so
 the log could not tell why. The five passing jobs measured the lookup at
 5.45, 5.67, 6.80, 6.89 and **55.41 s**; the time limit of each step was
 60 s. The failing job's test session took as long as the 55 s one's
-(about 24 min). A timeout is thus the likely cause, not a proven one; the next
-failure names its cause itself.
+(about 24 min), and this change's own CI run measured 41.32 s. A
+timeout is thus the likely cause, not a proven one; the next failure
+names its cause itself.
 
 - **MSVC-1. `fil.compilers.visual_studio_lookup()` returns a
   `VisualStudioLookup`: the candidate or `None`, an outcome word
