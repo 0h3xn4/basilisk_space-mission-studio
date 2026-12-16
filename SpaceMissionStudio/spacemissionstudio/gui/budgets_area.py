@@ -418,6 +418,8 @@ class EditableTable(QWidget):
     def set_rows(self, rows: Sequence, columns: Sequence[Column] | None = None) -> None:
         current = self.current_row()
         self.model.set_rows(rows, columns)
+        for column in range(self.model.columnCount()):  # a hidden column is measured too: Qt sizes it 0 px, and
+            self.view.setColumnHidden(column, False)  # shown later it stayed 0-39 px wide (visual sweep VS-11)
         if len(self.model.columns) <= _SIZED_COLUMNS:
             self.view.resizeColumnsToContents()
         else:

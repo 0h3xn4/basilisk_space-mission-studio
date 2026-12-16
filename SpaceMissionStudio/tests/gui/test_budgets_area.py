@@ -561,5 +561,31 @@ def test_the_lower_tables_are_tabs_and_a_shared_source_is_said_once(unopened):
     assert items.view.isColumnHidden(column)
     page.edit_sources_button.click()
     assert not items.view.isColumnHidden(column) and not page.source_row.isVisible()
+
+
+
+def test_a_source_column_shown_after_an_added_item_has_its_width(unopened):
+    """Visual sweep VS-11: the list was rebuilt while the shared Mass source
+    column was hidden, Qt measured it 0 px, and the new item's own source
+    then showed the column a few pixels wide. It is now as wide as its
+    heading at least."""
+    from PySide6.QtWidgets import QApplication
+
+    from spacemissionstudio.gui.load_scenario_widget import TEMPLATES_DIR
+
+    window = unopened
+    assert window.open_path(TEMPLATES_DIR / "23_starter_complete_small_satellite.json")
+    window.resize(1280, 720)
+    window.show()
+    window.show_budgets()
+    page = window.budgets_views.equipment_page
+    items = page.items_table
+    column = items.headers().index("Mass source")
+    assert items.view.isColumnHidden(column)
+    page.add_item()  # its source differs from the shared one: the column shows
+    for _ in range(5):
+        QApplication.processEvents()
+    assert not items.view.isColumnHidden(column)
+    assert items.view.columnWidth(column) >= items.view.horizontalHeader().sectionSizeHint(column) - 1
     assert items.edit_cell(0, column, "Data sheet DS-1, rev. B")
     assert not items.view.isColumnHidden(column) and not page.source_row.isVisible()
