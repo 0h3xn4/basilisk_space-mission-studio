@@ -1,11 +1,10 @@
 # SpaceMissionStudio: Software Release Document (SRelD)
 
 DRD: ECSS-E-ST-40C Annex G
-Document: SMS-SRelD, issue 77, 2026-12-16. Remediation R14.
+Document: SMS-SRelD, issue 78, 2026-12-16. Remediation R14.
 
-**Status:** release **2.27.0**, prepared 2026-12-16, not yet
-published. It is to be tagged with the tag workflow after its release
-pull request is merged. 2.27.0 is a minor release: it adds features.
+**Status:** release **2.27.0**, published 2026-12-16 (08:33 UTC), tag
+`spacemissionstudio-v2.27.0` on `7fb5fe2`. 2.27.0 is a minor release: it adds features.
 It holds the thermal, flight software and 3D model editor work after the
 reviews of December 2026, and the visual comfort fixes.
 
@@ -21,7 +20,7 @@ has the record of each.
 
 | Release | Published |
 |---|---|
-| 2.27.0 | Not yet (prepared 2026-12-16) |
+| 2.27.0 | 2026-12-16 (08:33 UTC) |
 | 2.26.0 | 2026-12-15 (11:27 UTC) |
 | 2.25.0 | Never (prepared 2026-12-11; released in 2.26.0) |
 | 2.24.0 | 2026-12-09 (11:34 UTC) |
@@ -88,7 +87,7 @@ be wrong, and how to use it.
 | Item | Value |
 |---|---|
 | Configuration item | SpaceMissionStudio (`SpaceMissionStudio/` in the repository) |
-| Baseline | `develop` after the 2.27.0 release pull request: the changes since the 2.26.0 tag, #449 to #465 (the release guard, the records of the 2.26.0 publication, the documentation for 2.26.0, records as files, the SIL fixes, the thermal fixes and the Thermal and Software areas, the 3D model editor's undo, forms, typed units and picking, a 3D model for every template, the visual comfort fixes and the Visual Studio lookup), and the release's records. To be tagged `spacemissionstudio-v2.27.0` with the tag workflow. |
+| Baseline | `develop` after the 2.27.0 release pull request: the changes since the 2.26.0 tag, #449 to #465 (the release guard, the records of the 2.26.0 publication, the documentation for 2.26.0, records as files, the SIL fixes, the thermal fixes and the Thermal and Software areas, the 3D model editor's undo, forms, typed units and picking, a 3D model for every template, the visual comfort fixes and the Visual Studio lookup), and the release's records. Tagged `spacemissionstudio-v2.27.0` on `7fb5fe2` (`7fb5fe25dcf706190743782826f283c40f54a144`) with the tag workflow. |
 |  | 2.26.0's baseline was `develop` after its release pull request #448: the fixes of the December 2026 audit (#427 to #447, without #430; the record is `docs/audit/2026-12/AUDIT.md`), firmware in the loop slice FIL-02 (#424, the compiler setting only), the density timestamp of SIM-06 and the release's records, on top of the work prepared for 2.25.0 (#430). Tagged `spacemissionstudio-v2.26.0` on `29b6ae2` (`29b6ae2db8e92229830783d4e37796f77bf4c100`) with the tag workflow. |
 |  | 2.25.0 was prepared on `develop` after its release pull request #430 (the changes since the 2.24.0 tag: #400, the build journal of the whole build; #401, CI once per commit, in shards; #402, the `pipeline` command, `pipeline.json`, the field-usage map, the Run › Pipeline table, Explain's Simulation section and the Inspector's Used by table; #403, the timing tests; #404, "Configured by" from the build journal; #408, the record of the 2.24.0 publication; #413 with #423, the User Manual in 18 chapters; #414, #417 and #420, the designs of firmware in the loop and NEPTUNE (parked); #419, the lane graph, the module inspector, the build before a run, the manual window and the PDF editions in the installers; #421 and #426, the records of R2; #422, the documents of R2; #425, the help window's screenshots; and the release's records), and never tagged. |
 |  | Previous release: 2.26.0, commit `29b6ae2` (`29b6ae2db8e92229830783d4e37796f77bf4c100`), tagged `spacemissionstudio-v2.26.0`. |
@@ -574,8 +573,8 @@ The record of each release, newest first: what it holds, and how it was tagged a
 
 ### Release 2.27.0
 
-Prepared 2026-12-16, not yet published. It is to be tagged with the tag
-workflow after its release pull request is merged. 2.27.0 is a minor
+Published 2026-12-16 (08:33 UTC), tagged 2026-12-16 (07:48 UTC).
+2.27.0 is a minor
 release: it adds features. It holds the work merged into `develop`
 since the 2.26.0 tag, the pull requests #449 to #465, and the release
 pull request:
@@ -610,6 +609,48 @@ the explainer's badge of the model. Template 20's name changes
 Basilisk is unchanged, and `packaging/constraints.txt` and
 `packaging/constraints-dev.txt` are unchanged since 2.26.0. NEPTUNE
 stays parked and is not in this release.
+
+#### How 2.27.0 was tagged and published
+
+- The release pull request #466 was merged at 05:41:29 UTC on
+  2026-12-16 as `7fb5fe2`, with a merge commit. Its last head was
+  `f007239`. There, "SpaceMissionStudio" (run 49722971223), "Canary
+  Build" (run 49722971169), the licences, the install scripts and the
+  Windows installer passed.
+- Before the merge, the full suite passed in 6 shards in a cloud
+  container: 8611 tests on the branch. A `.deb` built from the branch
+  installed and ran template 01.
+- CI ("SpaceMissionStudio") on `develop`'s head `7fb5fe2`
+  ([run 49728498120](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/49728498120))
+  passed at its third attempt, at 07:31 UTC. Each failed attempt
+  stopped on one Windows test that passed on the same tree in the pull
+  request.
+- The first was `test_the_input_differences_are_a_window_of_their_own`:
+  its stand-in run has no name, and a list of runs arrived during the
+  test. The second was `test_a_read_that_runs_on_is_left_out_like_a_crash`:
+  its child process stopped during its imports. Both are test races,
+  and their fix follows the release.
+- The tag workflow ([run 49746984030](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/49746984030))
+  ran from 07:47:38 to 07:48:53 UTC. It ran the release check on
+  `7fb5fe2` and passed. Nothing else was merged into `develop` before
+  the tag.
+- The tag workflow (github-actions) tagged `spacemissionstudio-v2.27.0`
+  (annotated, not signed, D-13; tag object `0ab852f`,
+  `0ab852ffa35afef27aff80a213d00373a0c7f43f`) on commit `7fb5fe2`
+  (`7fb5fe25dcf706190743782826f283c40f54a144`) at 07:48:45 UTC on
+  2026-12-16, the day of the CHANGELOG heading.
+- The release workflow ([run 49747163107](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/49747163107))
+  passed at the first attempt. The Windows tests took 28 to 34 minutes
+  in three shards, and the Linux tests 23 and 40 minutes in two. It
+  attached the 11 files and published the release at 08:33:50 UTC. It
+  was never public without its files.
+- After the publication, the 11 files were downloaded into an empty
+  folder. Each size and SHA-256 equals GitHub's. `sha256sum -c` passed
+  for `SHA256SUMS-linux` (4 files), `SHA256SUMS-windows` (2) and
+  `SHA256SUMS-sources` (2).
+- The release guard failed on `7fb5fe2` because the repository's
+  issues are turned off (HTTP 410). It could not open its issue. This
+  did not stop the tag or the release.
 
 ### Release 2.26.0
 
