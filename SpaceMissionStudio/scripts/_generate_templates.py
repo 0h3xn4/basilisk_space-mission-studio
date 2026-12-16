@@ -39,7 +39,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _template_descriptions import DESCRIPTIONS  # noqa: E402 -- short, user-facing; see that module
 from _template_models import attach as attach_stock_models  # noqa: E402 -- the stock 3D models
 from spacemissionstudio.engine.facets import box_facets
-from spacemissionstudio.engine.spacecraft_templates import flight_navigation_error, flight_sensors, pyramid_wheels
+from spacemissionstudio.engine.spacecraft_templates import (add_flight_detail, flight_navigation_error, flight_sensors,
+                                                             pyramid_wheels)
 from spacemissionstudio.config import registry
 from spacemissionstudio.engine.orbit_design import (
     DEFAULT_LTAN_HOUR,
@@ -60,7 +61,6 @@ from spacemissionstudio.schema.scenario import (
     MomentumDumpingConfig,
     MonteCarloConfig,
     MonteCarloRequirementConfig,
-    NavigationErrorConfig,
     LandmarkNavigationConfig,
     OpticalNavigationConfig,
     OrbitIC,
@@ -331,9 +331,13 @@ def build_04_walker_constellation() -> Scenario:
         ),
         epoch_utc="2030-01-01T00:00:00",
         simulation_mode="orbit_only",
-        gravity=GravityConfig(central_body="earth", central_body_degree=10, third_body_perturbers=["sun", "moon"]),
+        gravity=GravityConfig(central_body="earth", central_body_degree=_DETAILED_GRAVITY_DEGREE,
+                              third_body_perturbers=["sun", "moon"]),
         sim_settings=SimSettings(duration_days=1.0, dynamics_task_rate_s=30.0, integrator="rkf78"),
         space_weather=_real_space_weather(),
+        # Two of the operations templates' stations, one in each hemisphere
+        # (template detail wave 2, TD-07): the constellation's coverage.
+        ground_stations=[_station(*item) for item in _OPS_STATIONS if item[0] in ("berlin-gs", "santiago-gs")],
         spacecraft=spacecraft,
     )
 
@@ -1447,11 +1451,36 @@ _T23_MODES = {
                        "payload allocation": "off"}),
 }
 
+# Template 26's imager (template detail wave 2, decision TD-W2-3): 23's
+# platform, with the payload allocation split into its camera (15 W while
+# imaging, as the run's instrument draws) and a mass memory for the 3 Gbit;
+# the rest stays an allocation. Still 150 kg.
+_T26_EQUIPMENT = {
+    **{name: item for name, item in _T23_EQUIPMENT.items() if name != "payload allocation"},
+    "camera": ("payload", "instrumentation", "pre_release", 6.0, (("off", 0.0, None, 1.0),
+                                                                  ("imaging", 15.0, 18.0, 1.0))),
+    "mass memory": ("payload", "electronics", "existing", 0.5, (("on", 3.0, 4.0, 1.0),)),
+    "payload allocation": ("payload", "instrumentation", "estimated", 43.0, ()),
+}
+_T26_ALWAYS_ON = {**_T23_ALWAYS_ON, "mass memory": "on"}
+_T26_MODES = {
+    "safe": (0.1, {**_T26_ALWAYS_ON, "reaction wheels (4)": "idle", "S-band transceiver": "receive",
+                   "camera": "off"}),
+    "imaging": (0.8, {**_T26_ALWAYS_ON, "reaction wheels (4)": "idle", "S-band transceiver": "receive",
+                      "camera": "imaging"}),
+    "downlink": (0.1, {**_T26_ALWAYS_ON, "reaction wheels (4)": "slewing", "S-band transceiver": "transmit",
+                       "camera": "off"}),
+}
 
-def _t23_budgets():
+
+def _t23_budgets(equipment_list=None, system_modes=None, mass_in_model=False):
     """Template 23's budgets section: the equipment list of the microsatellite
     preset with three system modes and a power budget, each number with its
-    source (audit 2026-12 UX-18)."""
+    source (audit 2026-12 UX-18). Template 26 passes its own list and
+    modes, with ``mass_in_model``: its 3D model's parts hold the mass, so
+    the list must not add it a second time."""
+    equipment_list = _T23_EQUIPMENT if equipment_list is None else equipment_list
+    system_modes = _T23_MODES if system_modes is None else system_modes
     from spacemissionstudio.schema.budgets import (BudgetBusConfig, BudgetEquipmentConfig, BudgetModeConfig,
                                                    BudgetPowerModeConfig, BudgetsConfig, PowerMarginConfig,
                                                    SourcedValue)
@@ -1461,10 +1490,10 @@ def _t23_budgets():
 
     equipment = [BudgetEquipmentConfig(
         name=name, subsystem=subsystem, mass_column=column, bus="platform" if modes else "", maturity=maturity,
-        mass_kg=sourced(mass),
+        mass_kg=sourced(mass), mass_in_model=mass_in_model,
         power_modes=[BudgetPowerModeConfig(mode, sourced(average), None if peak is None else sourced(peak), duty)
                      for mode, average, peak, duty in modes])
-        for name, (subsystem, column, maturity, mass, modes) in _T23_EQUIPMENT.items()]
+        for name, (subsystem, column, maturity, mass, modes) in equipment_list.items()]
     return BudgetsConfig(
         buses=[BudgetBusConfig("platform", sourced(0.92))],  # [-] converter efficiency
         distribution_loss=sourced(0.02),  # [-]
@@ -1472,7 +1501,7 @@ def _t23_budgets():
                        for maturity, percent in _T38_POWER_MARGINS.items()],
         system_power_margin_percent=sourced(12.0),  # [%]
         equipment=equipment,
-        modes=[BudgetModeConfig(name, duty, dict(units)) for name, (duty, units) in _T23_MODES.items()],
+        modes=[BudgetModeConfig(name, duty, dict(units)) for name, (duty, units) in system_modes.items()],
     )
 
 
@@ -1563,17 +1592,15 @@ def build_37_monte_carlo_requirements_and_sensitivity() -> Scenario:
     return scenario
 
 
-def build_26_earth_observation_data_downlink(detailed: bool = True) -> Scenario:
+def build_26_earth_observation_data_downlink() -> Scenario:
     # The microsatellite preset turned to nadir (hillPoint: body x up, so
     # the camera and the S-band patch antenna sit on the -x face), with a
     # camera and housekeeping filling a 3 Gbit memory that Berlin's passes
     # empty at 5 Mbit/s whenever the patch's link closes.
-    # detailed=False gives the spacecraft as 35 and 36 still fly it (their
-    # wave comes later, decision TD-W1-1).
     from spacemissionstudio.engine.spacecraft_templates import SPACECRAFT_TEMPLATES
 
     preset = next(t for t in SPACECRAFT_TEMPLATES if t.name == "Microsatellite (150 kg)")
-    spacecraft = preset.build(with_model=False, detailed=detailed)  # its 3D model: _template_models
+    spacecraft = preset.build(with_model=False)  # its 3D model: _template_models
     spacecraft.name = "eo-sat"
     spacecraft.orbit = _starter_orbit()
     spacecraft.fsw_mode = "hillPoint"
@@ -1595,13 +1622,14 @@ def build_26_earth_observation_data_downlink(detailed: bool = True) -> Scenario:
                      InstrumentConfig("housekeeping", data_rate_bps=4.0e3)],  # [bit/s]
         transmitter_power_w=12.0,  # [W] DC while sending
     )
+    spacecraft.budgets = _t23_budgets(_T26_EQUIPMENT, _T26_MODES, mass_in_model=True)
     return Scenario(
         name="26 - Earth observation: data and its downlink",
         description=DESCRIPTIONS["26"],
         epoch_utc=_STARTER_EPOCH_UTC,
         simulation_mode="full_attitude",
-        gravity=GravityConfig(central_body="earth", central_body_degree=_DETAILED_GRAVITY_DEGREE if detailed else 10,
-                              third_body_perturbers=["sun", "moon"], albedo=detailed),
+        gravity=GravityConfig(central_body="earth", central_body_degree=_DETAILED_GRAVITY_DEGREE,
+                              third_body_perturbers=["sun", "moon"], albedo=True),
         sim_settings=SimSettings(duration_days=2.0, dynamics_task_rate_s=1.0, integrator="rkf78",
                                  record_interval_s=10.0),  # [day], [s], [s]
         space_weather=_real_space_weather(),
@@ -1623,7 +1651,11 @@ def build_27_flexible_solar_arrays() -> Scenario:
     from spacemissionstudio.engine.spacecraft_templates import SPACECRAFT_TEMPLATES
 
     preset = next(t for t in SPACECRAFT_TEMPLATES if t.name == "Small satellite (300 kg)")
-    spacecraft = preset.build(with_model=False, detailed=False)  # its 3D model: _template_models
+    spacecraft = preset.build(with_model=False)  # its 3D model: _template_models
+    # Its datasheet sensors and four-wheel pyramid, but the true attitude
+    # (decision TD-W2-2): the sun sensors' errors move the pointing by
+    # about a degree, which would bury the wings' 0.001 deg ringing.
+    spacecraft.navigation_error = None
     spacecraft.name = "flex-sat"
     spacecraft.orbit = _starter_orbit()
     spacecraft.sigma_bn_init = [0.1, 0.2, -0.15]  # [-] MRP, tipped away from the Sun
@@ -1656,7 +1688,8 @@ def build_27_flexible_solar_arrays() -> Scenario:
         description=DESCRIPTIONS["27"],
         epoch_utc=_STARTER_EPOCH_UTC,
         simulation_mode="full_attitude",
-        gravity=GravityConfig(central_body="earth", central_body_degree=10, third_body_perturbers=["sun", "moon"]),
+        gravity=GravityConfig(central_body="earth", central_body_degree=_DETAILED_GRAVITY_DEGREE,
+                              third_body_perturbers=["sun", "moon"]),
         sim_settings=SimSettings(duration_days=_FLEX_DURATION_DAYS, dynamics_task_rate_s=0.5, integrator="rkf78"),
         space_weather=_real_space_weather(),
         spacecraft=[spacecraft],
@@ -1747,7 +1780,8 @@ def build_28_octagonal_bus_3d_model() -> Scenario:
         description=DESCRIPTIONS["28"],
         epoch_utc=_STARTER_EPOCH_UTC,
         simulation_mode="full_attitude",
-        gravity=GravityConfig(central_body="earth", central_body_degree=10, third_body_perturbers=["sun", "moon"]),
+        gravity=GravityConfig(central_body="earth", central_body_degree=_DETAILED_GRAVITY_DEGREE,
+                              third_body_perturbers=["sun", "moon"]),
         sim_settings=SimSettings(duration_days=0.2, dynamics_task_rate_s=1.0, integrator="rkf78",
                                  record_interval_s=10.0),  # [day], [s], [s]
         space_weather=_real_space_weather(),
@@ -1861,7 +1895,8 @@ def build_32_smallsat_design_checks() -> Scenario:
         description=DESCRIPTIONS["32"],
         epoch_utc=_STARTER_EPOCH_UTC,
         simulation_mode="full_attitude",
-        gravity=GravityConfig(central_body="earth", central_body_degree=10, third_body_perturbers=["sun", "moon"]),
+        gravity=GravityConfig(central_body="earth", central_body_degree=_DETAILED_GRAVITY_DEGREE,
+                              third_body_perturbers=["sun", "moon"]),
         sim_settings=SimSettings(duration_days=0.07, dynamics_task_rate_s=1.0, integrator="rkf78",
                                  record_interval_s=10.0),  # [day], [s], [s]
         space_weather=_real_space_weather(),
@@ -2221,7 +2256,11 @@ def _ops_spacecraft(name: str, raan_offset_deg: float = 0.0):
     """Template 26's microsatellite as an imager flown by a plan: a camera
     that sends 40 Mbit/s while it images (25 W), a 3 Gbit memory, stiffer
     attitude gains so a 30 deg slew settles in about half a minute."""
-    spacecraft = build_26_earth_observation_data_downlink(detailed=False).spacecraft[0]
+    # Template detail wave 2 (decision TD-W2-4): 26's detailed spacecraft,
+    # with its datasheet sensors, four wheels and navigation errors. Its
+    # equipment list stays with 26: this camera draws 25 W, not 15 W.
+    spacecraft = build_26_earth_observation_data_downlink().spacecraft[0]
+    spacecraft.budgets = None
     spacecraft.name = name
     spacecraft.comms_pointing = None  # the plan points the spacecraft
     spacecraft.orbit.raan_deg = (spacecraft.orbit.raan_deg + raan_offset_deg) % 360.0  # [deg]
@@ -2249,7 +2288,8 @@ def build_35_eo_operations_week() -> Scenario:
         description=DESCRIPTIONS["35"],
         epoch_utc=_OPS_EPOCH_UTC,
         simulation_mode="full_attitude",
-        gravity=GravityConfig(central_body="earth", central_body_degree=10, third_body_perturbers=["sun", "moon"]),
+        gravity=GravityConfig(central_body="earth", central_body_degree=_DETAILED_GRAVITY_DEGREE,
+                              third_body_perturbers=["sun", "moon"]),
         sim_settings=SimSettings(duration_days=7.0, dynamics_task_rate_s=1.0, integrator="rkf78",
                                  record_interval_s=10.0),  # [day], [s], [s]
         space_weather=_real_space_weather(),
@@ -2286,7 +2326,8 @@ def build_36_constellation_operations() -> Scenario:
         description=DESCRIPTIONS["36"],
         epoch_utc=_OPS_EPOCH_UTC,
         simulation_mode="full_attitude",
-        gravity=GravityConfig(central_body="earth", central_body_degree=10, third_body_perturbers=["sun", "moon"]),
+        gravity=GravityConfig(central_body="earth", central_body_degree=_DETAILED_GRAVITY_DEGREE,
+                              third_body_perturbers=["sun", "moon"]),
         sim_settings=SimSettings(duration_days=2.0, dynamics_task_rate_s=1.0, integrator="rkf78",
                                  record_interval_s=10.0),  # [day], [s], [s]
         space_weather=_real_space_weather(),
@@ -2519,7 +2560,8 @@ def build_38_budgets_equipment_power_mass_propellant() -> Scenario:
         description=DESCRIPTIONS["38"],
         epoch_utc=_STARTER_EPOCH_UTC,
         simulation_mode="orbit_only",
-        gravity=GravityConfig(central_body="earth", central_body_degree=10, third_body_perturbers=["sun", "moon"]),
+        gravity=GravityConfig(central_body="earth", central_body_degree=_DETAILED_GRAVITY_DEGREE,
+                              third_body_perturbers=["sun", "moon"]),
         sim_settings=SimSettings(duration_days=1.0, dynamics_task_rate_s=30.0, integrator="rkf78"),
         space_weather=_real_space_weather(),
         ground_stations=[_berlin_ground_station()],
@@ -2640,26 +2682,27 @@ def build_40_continuous_low_thrust() -> Scenario:
     )
 
 
-# Navigation errors (Basilisk's simpleNav random walk), ILLUSTRATIVE values
-# of the order a star tracker, a gyro and a GNSS receiver give: attitude
-# 0.002 deg a step within 0.02 deg per axis, rate 0.0001 deg/s within
-# 0.001 deg/s, position 1 m within 10 m, velocity 1 cm/s within 0.1 m/s. No
-# Sun-heading error: velocity pointing does not use the Sun.
-_NAV_ERRORS = dict(attitude_step_deg=0.002, attitude_bound_deg=0.02, rate_step_deg_s=0.0001,  # [deg], [deg/s]
-                   rate_bound_deg_s=0.001, position_step_m=1.0, position_bound_m=10.0,  # [deg/s], [m]
-                   velocity_step_m_s=0.01, velocity_bound_m_s=0.1, seed=41)  # [m/s]
-
-
 def build_41_velocity_pointing_with_navigation_errors() -> Scenario:
-    # 07's 150 kg microsatellite, wheels and star tracker, turned to fly its
-    # body y axis along the velocity (velocityPoint: y along v, z along the
-    # orbit normal, x completing the frame), with a magnetometer (the MM200 of
-    # the device catalogue) and errors on what the flight software is told.
-    # 2027: inside the World Magnetic Model 2025's five years.
+    # 07's 150 kg microsatellite turned to fly its body y axis along the
+    # velocity (velocityPoint: y along v, z along the orbit normal, x
+    # completing the frame), with errors on what the flight software is
+    # told. Template detail wave 2 (decision TD-W2-1): the presets'
+    # datasheet sensors (ASTRO APS star tracker, ARIETIS-NS gyro, six SS200
+    # sun sensors for a Sun vector, the MM200 magnetometer), four wheels in a
+    # pyramid, and the navigation errors those sensors give (they replace
+    # the illustrative 0.02 deg / 0.001 deg/s of before). 2027: inside the
+    # World Magnetic Model 2025's five years.
     epoch_utc = "2027-03-01T00:00:00"
-    from spacemissionstudio.engine.device_catalog import CATALOG
-
-    mm200 = next(entry for entry in CATALOG if entry.product_name == "MM200")
+    spacecraft = SpacecraftConfig(
+        name="sat-1",
+        orbit=_starter_orbit(epoch_utc=epoch_utc),
+        dry_mass_kg=_MICROSAT_MASS_KG,
+        inertia_kg_m2=_box_inertia(_MICROSAT_MASS_KG, _MICROSAT_SIZE_M),
+        sigma_bn_init=[0.1, 0.2, -0.15],
+        omega_bn_b_init_rad_s=[0.001, -0.001, 0.0005],
+        fsw_mode="velocityPoint",
+    )
+    add_flight_detail(spacecraft, wheel_params=_MICROSAT_WHEEL, navigation_seed=41)
     return Scenario(
         name="41 - Velocity pointing with a magnetometer and navigation errors",
         description=DESCRIPTIONS["41"],
@@ -2667,28 +2710,7 @@ def build_41_velocity_pointing_with_navigation_errors() -> Scenario:
         simulation_mode="full_attitude",
         gravity=GravityConfig(central_body="earth", central_body_degree=10, third_body_perturbers=["sun", "moon"]),
         sim_settings=SimSettings(duration_days=0.07, dynamics_task_rate_s=1.0, integrator="rkf78"),
-        spacecraft=[
-            SpacecraftConfig(
-                name="sat-1",
-                orbit=_starter_orbit(epoch_utc=epoch_utc),
-                dry_mass_kg=_MICROSAT_MASS_KG,
-                inertia_kg_m2=_box_inertia(_MICROSAT_MASS_KG, _MICROSAT_SIZE_M),
-                sigma_bn_init=[0.1, 0.2, -0.15],
-                omega_bn_b_init_rad_s=[0.001, -0.001, 0.0005],
-                sensors=[
-                    SensorConfig(kind="star_tracker", name="st-1", params={"noise_arcsec": 5.0}),
-                    SensorConfig(kind="imu", name="imu-1", params={"gyro_noise_rad_s": 1e-5}),
-                    SensorConfig(kind="magnetometer", name="mag-1", params=dict(mm200.params)),
-                ],
-                actuators=[
-                    ActuatorConfig(kind="reaction_wheel", name=f"rw-{k + 1}",
-                                   params={"gsHat_B": axis, **_MICROSAT_WHEEL})
-                    for k, axis in enumerate(([1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]))
-                ],
-                fsw_mode="velocityPoint",
-                navigation_error=NavigationErrorConfig(**_NAV_ERRORS),
-            ),
-        ],
+        spacecraft=[spacecraft],
     )
 
 
@@ -2826,7 +2848,8 @@ def build_43_3d_model_cylinders_spheres_and_mesh() -> Scenario:
         description=DESCRIPTIONS["43"],
         epoch_utc=_STARTER_EPOCH_UTC,
         simulation_mode="full_attitude",
-        gravity=GravityConfig(central_body="earth", central_body_degree=10, third_body_perturbers=["sun", "moon"]),
+        gravity=GravityConfig(central_body="earth", central_body_degree=_DETAILED_GRAVITY_DEGREE,
+                              third_body_perturbers=["sun", "moon"]),
         sim_settings=SimSettings(duration_days=0.1, dynamics_task_rate_s=1.0, integrator="rkf78",
                                  record_interval_s=10.0),  # [day], [s], [s]
         space_weather=_real_space_weather(),

@@ -976,7 +976,7 @@ def test_each_random_model_records_its_seed_and_where_it_comes_from():
 
     for prefix, classes in (("14_", {"CoarseSunSensor", "SimpleNav"}),
                             ("47_", {"CoarseSunSensor", "Magnetometer", "TempMeasurement", "SimpleNav"}),
-                            ("41_", {"StarTracker", "ImuSensor", "Magnetometer", "SimpleNav"})):
+                            ("41_", {"StarTracker", "ImuSensor", "CoarseSunSensor", "Magnetometer", "SimpleNav"})):
         service = _built(prefix)
         service.initialize()
         journal, base = service.journal, service.scenario.sim_settings.seed

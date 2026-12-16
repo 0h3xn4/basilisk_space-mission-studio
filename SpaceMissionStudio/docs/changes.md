@@ -17,6 +17,64 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-16: templates 04, 26, 27, 28, 32, 35, 36, 38, 41 and 43 in more detail (decisions TD-W2-1 to TD-W2-4)
+
+**Numbers change in templates 04, 27, 28, 32, 35, 36, 38, 41 and 43.**
+This is wave 2 of Burki's "Enrich in place, in waves" (see the wave 1
+entry below).
+
+What changed:
+
+- **Gravity degree 80** in 04, 27, 28, 32, 35, 36, 38 and 43 (was 10),
+  as in wave 1.
+- **Flight hardware** in 27, 35, 36 and 41: the presets' datasheet sensors
+  and four wheels in a pyramid. 35, 36 and 41 also take the sensors'
+  navigation errors; 27 keeps the true attitude (TD-W2-2).
+- **41's navigation errors** are the datasheet ones: attitude 8 arcsec a
+  step within 24 arcsec, rate 1.5e-6 rad/s within 4.5e-6 rad/s.
+- **04** has stations in Berlin and Santiago de Chile.
+- **26** has an equipment list (TD-W2-3). No computed output of its run
+  changes.
+
+Outputs affected, before and after (golden spans):
+
+| Template, output | Before | After |
+|---|---|---|
+| 04 `leo-01-01.position_N` last x, y, z [m] | -4155890.2751, -3395605.7096, -4599754.1531 | -4155892.1969, -3395606.8062, -4599769.7422 |
+| 27 `flex-sat.position_N` last x, y, z [m] | 1295453.8694, 6792837.0124, -288223.6608 | 1295454.6225, 6792828.9689, -288258.0961 |
+| 27 `flex-sat.rw_speeds` | 3 wheels | 4 wheels |
+| 28 `octa-sat.position_N` last x, y, z [m] | -1319010.213, -6777164.0245, 574559.9736 | -1319011.8433, -6777151.225, 574636.8206 |
+| 32 `smallsat-1.position_N` last x, y, z [m] | -1489246.5053, -6379019.9159, 2254051.1646 | -1489253.1559, -6379014.3551, 2254082.0611 |
+| 35 `eo-micro.position_N` last x, y, z [m] | 765093.3023, -881707.3885, -6822674.9449 | 765100.943, -881492.3531, -6822743.0979 |
+| 35 `eo-micro.rw_speeds` | 3 wheels | 4 wheels |
+| 36 `eo-b.position_N` last x, y, z [m] | 1103355.4025, -380597.3456, -6822803.1387 | 1103255.343, -380399.4158, -6822815.6636 |
+| 38 `eo-sat.position_N` last x, y, z [m] | 764544.9548, -882400.4267, -6822934.0951 | 764512.7509, -882528.7388, -6822927.3867 |
+| 41 `sat-1.rw_speeds` last [rad/s] | 1.5726, -1.6301, 0.2366 (3 wheels) | 0.0789, -1.277, 0.1376, 1.4934 (4 wheels) |
+| 43 `cyl-sat.position_N` last x, y, z [m] | 1295453.3382, 6792837.4952, -288219.1587 | 1295454.0913, 6792829.4517, -288253.5937 |
+
+41's true pointing after 10 min stays within 0.015 deg of the velocity
+frame (0.07 deg before). With the wider rate error of its "Try changing"
+it reaches 0.24 deg (0.25 before). The plans of 35 and 36 keep the
+numbers their descriptions give.
+
+| File | Before | After |
+|---|---|---|
+| `tests/data/scenario_hashes.json`, 04 | 14a5a37ae99e..., 91cb95ca891b... | 752b02691d0a..., a064516c51bf... |
+| `tests/data/scenario_hashes.json`, 26 | 03ccc4fa4dac..., c43baf29f939... | 8691eacb7cab..., 33c95ef4884e... |
+| `tests/data/scenario_hashes.json`, 27 | b1fe936f0271..., 743857aff74b... | e1f244ba32c6..., c617b9464745... |
+| `tests/data/scenario_hashes.json`, 28 | 3459d9114c71..., 80a892139a0d... | 72a5efbe8156..., 32e67e8f9852... |
+| `tests/data/scenario_hashes.json`, 32 | 3f5c87228b16..., 3981df9f8214... | 9591819a5000..., 508125b9dd5b... |
+| `tests/data/scenario_hashes.json`, 35 | a659563d5596..., e05ea9a98fd4... | 873390d30ef3..., 4876bafa1535... |
+| `tests/data/scenario_hashes.json`, 36 | 5bd3756cdaab..., 25a842f313f5... | 8c9b0478efcd..., 5797ca88ba81... |
+| `tests/data/scenario_hashes.json`, 38 | e5aa699b5738..., ff3c2fd3bbcf... | 61972adea994..., 1d9a87d7b16e... |
+| `tests/data/scenario_hashes.json`, 41 | a7d204cbe29d..., cd3ffea55fb1... | 695645d92cea..., ff569e9e5b4c... |
+| `tests/data/scenario_hashes.json`, 43 | 3108897323d7..., eb3b95a6ff36... | 75e9bd5b2810..., bea83ce6dcff... |
+
+Checked: the claims tests of each template (`tests/test_template_claims.py`)
+pass, including the new one for 04's stations. The golden outputs were
+rewritten (`scripts/update_golden_outputs.py --write 04 26 27 28 32 35 36
+38 41 43`); 26's are unchanged.
+
 ## 2026-12-16: templates 07, 19, 22, 23 and 26 in more detail (decisions TD-W1-1 to TD-W1-5)
 
 **Numbers change in templates 07, 19, 22, 23 and 26.** Burki asked for
