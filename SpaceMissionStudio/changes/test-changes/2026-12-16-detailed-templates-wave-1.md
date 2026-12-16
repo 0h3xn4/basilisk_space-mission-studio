@@ -24,3 +24,9 @@
   is unchanged. It failed because the editor kept a preset's navigation
   errors in an orbit-only scenario; the editor now clears them there, as
   it clears comms pointing.
+- `tests/gui/test_template_wizard.py::test_reaction_wheel_max_momentum_applies_to_every_wheel_uniformly`
+  expects template 07's four wheels to take the typed momentum.
+- `tests/test_effective_config.py::test_a_run_records_the_defaults_it_applied_and_its_wheels_values`
+  removes the typed field of view from one of 07's sun sensors first.
+  The SS200 now types its datasheet 110 deg, and the test still checks
+  that an untyped field records the 90 deg default.
