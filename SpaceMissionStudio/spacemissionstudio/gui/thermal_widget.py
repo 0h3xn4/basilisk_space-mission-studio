@@ -432,6 +432,8 @@ class ThermalWidget(QWidget):
         self.spacecraft_combo = ComboBox()
         self.spacecraft_combo.setSizeAdjustPolicy(ComboBox.SizeAdjustPolicy.AdjustToContents)
         self.spacecraft_combo.setMaximumWidth(FIELD_WIDTH["choice"])  # a drop-down list's width (UI audit UI-26)
+        self.spacecraft_combo.setPlaceholderText("No run yet")  # off while empty (VS-05)
+        self.spacecraft_combo.setEnabled(False)
         self.spacecraft_combo.currentTextChanged.connect(lambda _name: self._clear())
         top.addWidget(self.spacecraft_combo)
         self.size_check = QCheckBox("Size the heaters")
@@ -924,10 +926,7 @@ class ThermalWidget(QWidget):
         self._run_name = run_name if scenario is not None else ""
         self._run_sha = output_provenance.scenario_sha256_except_thermal(scenario) if scenario is not None else None
         self._compare()
-        self.spacecraft_combo.blockSignals(True)
-        self.spacecraft_combo.clear()
-        self.spacecraft_combo.addItems(self._names())
-        self.spacecraft_combo.blockSignals(False)
+        self._fill_spacecraft(self._names())
         self._clear()
 
     def set_scenario(self, scenario) -> None:
@@ -941,12 +940,7 @@ class ThermalWidget(QWidget):
         current = [self.spacecraft_combo.itemText(i) for i in range(self.spacecraft_combo.count())]
         if names != current:  # a thermal model added or removed: keep the spacecraft chosen when it stays
             chosen = self.spacecraft_combo.currentText()
-            self.spacecraft_combo.blockSignals(True)
-            self.spacecraft_combo.clear()
-            self.spacecraft_combo.addItems(names)
-            if chosen in names:
-                self.spacecraft_combo.setCurrentText(chosen)
-            self.spacecraft_combo.blockSignals(False)
+            self._fill_spacecraft(names, chosen)
             if self.spacecraft_combo.currentText() != chosen or self.analysis is None:
                 self._clear()
                 return
@@ -981,6 +975,21 @@ class ThermalWidget(QWidget):
         else:
             self._off_reason = ("Off: the run is older than the scenario. The orbit, the attitude, the 3D model or "
                                 "another setting changed after it. Re-run first, then solve.")
+
+    def _fill_spacecraft(self, names: list[str], chosen: str = "") -> None:
+        """The Spacecraft choice holds ``names`` (``chosen`` selected when it
+        is one of them, else the first), without a change signal. Empty, it
+        is off and says why instead of showing a blank field (visual sweep
+        VS-05)."""
+        combo = self.spacecraft_combo
+        combo.blockSignals(True)
+        combo.clear()
+        combo.addItems(names)
+        if names:  # with a placeholder, Qt selects no first entry by itself
+            combo.setCurrentIndex(names.index(chosen) if chosen in names else 0)
+        combo.setPlaceholderText("No run yet" if self._scenario is None else "No thermal model")
+        combo.setEnabled(bool(names))
+        combo.blockSignals(False)
 
     def _names(self) -> list[str]:
         """The spacecraft with a thermal model, in the scenario Solve solves

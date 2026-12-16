@@ -505,9 +505,9 @@ class SettingsPage(QScrollArea):
         row.addWidget(self.compiler_status)
         row.addStretch(1)
         self._layout.addLayout(row)
+        # No button of its own: Find Compilers is right above (visual sweep VS-09).
         self.compilers_table = DataTable("No search yet. Find Compilers lists the C compilers of this computer "
-                                         "and probes each.", action="Find Compilers")
-        self.compilers_table.action_requested.connect(self._on_compiler_search)
+                                         "and probes each.")
         self._layout.addWidget(self.compilers_table)
         self.compiler_finding = None
         self._compiler_search: _CompilerSearch | None = None

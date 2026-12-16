@@ -40,8 +40,6 @@ from PySide6.QtWidgets import (
     QGroupBox,
     QLabel,
     QLineEdit,
-    QSizePolicy,
-    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -50,7 +48,7 @@ from ..engine.roe import ROE_LABELS, min_radial_normal_separation, safe_formatio
 from ..schema.scenario import SpacecraftConfig
 from .feedback import show_dialog_error
 from .theme import set_role
-from .widgets import ComboBox, ScrollBody, finish_form, precise_spin
+from .widgets import ComboBox, CurrentPageStack, ScrollBody, finish_form, precise_spin
 
 # Each element by what it does to the formation, its symbol after it: the
 # symbols alone ("a·δex [m]") said nothing to most readers (the owner,
@@ -151,7 +149,7 @@ class RoeFormationDialog(QDialog):
                                    "Relative orbital elements: type all six.")
         formation_form.addRow("Specify as", self.mode_combo)
 
-        self._pages = QStackedWidget()
+        self._pages = CurrentPageStack()  # as tall as the page shown (VS-16)
         safe_page = QWidget()
         safe_form = QFormLayout(safe_page)
         safe_form.setContentsMargins(0, 0, 0, 0)
@@ -220,12 +218,9 @@ class RoeFormationDialog(QDialog):
         self._show_margin()
 
     def _show_page(self, index: int) -> None:
-        """Show page ``index``, sized to it alone: a stacked widget
-        otherwise keeps room for its tallest page (a gap under the safe
+        """Show page ``index``, sized to it alone (:class:`CurrentPageStack`:
+        a stacked widget kept room for its tallest page, a gap under the safe
         formation's four rows)."""
-        for k in range(self._pages.count()):
-            policy = QSizePolicy.Policy.Preferred if k == index else QSizePolicy.Policy.Ignored
-            self._pages.widget(k).setSizePolicy(policy, policy)
         self._pages.setCurrentIndex(index)
         self._pages.adjustSize()
         self.adjustSize()

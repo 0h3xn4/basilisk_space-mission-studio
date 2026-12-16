@@ -43,7 +43,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog
                                QLineEdit, QPushButton, QVBoxLayout, QWidget)
 
 from .feedback import clear_dialog_error, show_dialog_error
-from .theme import SPACE, set_role
+from .theme import FIELD_WIDTH, SPACE, set_role
 from .value_sheet import NoteList, ValueSheet
 from .widgets import ScrollBody
 
@@ -113,7 +113,20 @@ class ProjectJob(QThread):
             self.finished_ok.emit(report)
 
 
+PATH_FIELD_MIN_PX = FIELD_WIDTH["choice"] * 3 // 2  # [px] room for a usual path (visual sweep VS-15)
+
+
+def _show_path_start(edit: QLineEdit, text: str) -> None:
+    """A path set from outside shows its start ("/home/...", not
+    "cemissionstudio/..."); the whole path is the tooltip (VS-15)."""
+    edit.setToolTip(text)
+    if not edit.hasFocus():
+        edit.setCursorPosition(0)
+
+
 def _path_row(edit: QLineEdit, browse) -> QHBoxLayout:
+    edit.setMinimumWidth(PATH_FIELD_MIN_PX)
+    edit.textChanged.connect(lambda text: _show_path_start(edit, text))
     row = QHBoxLayout()
     row.setSpacing(SPACE["sm"])
     row.addWidget(edit, 1)

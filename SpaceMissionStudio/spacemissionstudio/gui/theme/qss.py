@@ -86,7 +86,7 @@ def stylesheet(t: dict[str, str], series: Sequence[str] = ()) -> str:
         for name in _STATUSES)
     swatches = "\n".join(
         f'QCheckBox[series="{index}"] {{ border-left: {px(SPACE["md"] - 2)} solid {colour}; '
-        f'padding-left: {px(SPACE["xs"])}; }}' for index, colour in enumerate(series))
+        f'padding-left: {px(SPACE["sm"])}; }}' for index, colour in enumerate(series))  # apart from the box (VS-12)
     chips = "\n".join(
         f'QLabel#statusChip[state="{state}"] {{ background-color: {t[f"status.{name}.soft"]}; '
         f'color: {t[f"status.{name}.text"] if name != "off" else t["text.secondary"]}; }}'
@@ -521,6 +521,7 @@ QScrollBar::handle:horizontal {{ min-width: {px(SPACE['xl'])}; }}
 QScrollBar::handle:vertical:hover, QScrollBar::handle:horizontal:hover {{ background: {t['text.muted']}; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ width: 0px; height: 0px; }}
 QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
+QAbstractScrollArea::corner {{ background: transparent; border: none; }}  /* no base-style mark (VS-07) */
 
 /* ---- menus, toolbars, status bar, splitters -------------------------------- */
 QMenuBar {{

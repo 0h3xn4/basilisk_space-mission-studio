@@ -387,6 +387,11 @@ class ScenarioEditorWidget(QWidget):
         self.description_edit.textChanged.connect(self.changed)
         form.addRow("Description", self.description_edit)
         finish_form(group)  # the choice at its width, one label column (UI audit UI-26)
+        # Two long entries that say what each mode allows: the whole entry,
+        # not "…, FSW, po…" beside a wider Name field (visual sweep VS-14).
+        self.simulation_mode_combo.ensurePolished()
+        self.simulation_mode_combo.setMaximumWidth(
+            max(self.simulation_mode_combo.maximumWidth(), self.simulation_mode_combo.sizeHint().width()))
         return group
 
     def _build_propagation_group(self) -> QWidget:
