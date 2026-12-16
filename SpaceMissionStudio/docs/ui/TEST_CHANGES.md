@@ -3859,3 +3859,79 @@ is needed.
 | `gui/test_thermal_pages.py::test_the_conductance_button_shows_the_selected_conductors_value` | select the strap row, `group._on_conductance()`, read `group.conductance_label` | `group.refresh_computed()`, read the strap row's cell of the `=conductance` column (`table.model_.computed`) |
 | `gui/test_field_editability.py::test_a_thermal_cell_offers_its_choices` | the faces' Radiator column by its index, 7 | by its name, `faces.column("radiator")`: the α used and ε used columns come before it |
 | `field_probe.py` (`_table`, used by `test_each_field_a_page_claims_is_changed_through_its_widget`) | a cell editor that is not a combo, spin, line or check box is "not probed" | a composite editor with `set_text`/`text` (the range picker, TE-6) is probed with a range one degree narrower (`ranges_near`); the field still changes through the editor a user gets |
+
+## Records as one file per change (decisions REC-1 to REC-6, 2026-12-15)
+
+No GUI test changed. No golden or output file changed.
+
+| Test | Before | Now | Why |
+|---|---|---|---|
+| `tests/test_release_check.py` (seven calls of `release_check.check` on a made-up tree) | `check(root, ...)` | `check(root, ..., stale=[])` | The check now also asks the generators whether the SUITP, SVS and SDD listings are current (REC-4); a made-up tree has none, so the tests say that none is stale. Every assertion is kept |
+| `tests/test_release_check.py::test_a_ready_commit_passes_and_gets_the_commands_to_tag_it` | 6 checks passed | 8 checks passed | The two new checks (no record file waits, the listings are current) also pass |
+
+Added: `tests/test_records.py` and two tests in
+`tests/test_release_check.py`. They show that two branches that add
+records merge without a conflict, that the release keeps every record,
+and that the old way conflicted. Malformed files are named. Waiting
+record files and out-of-date listings block the release.
+
+## Thermal and Software areas (decisions WS-1 to WS-7, 2026-12-15)
+
+Burki chose the Software area (FSW review SW-10) on the review's card.
+It moves the flight software out of Exports, so tests that named
+Exports › Flight Software now name the new place. No assertion was
+removed or weakened.
+
+| Test | Before | Now | Why |
+|---|---|---|---|
+| `tests/gui/test_workspace.py::test_the_areas_and_what_they_hold` | areas end "Exports", "Settings"; Exports tabs "All exports", "Flight Software" | areas end "Exports", "Thermal", "Software", "Settings"; Exports tab "All exports"; the two new areas' contents checked | WS-2, WS-5 |
+| `tests/gui/test_shell_reachability.py` rows "Tools › Flight Software" and "Scenario › Analyses › Flight Software" | the page shown in area `reports` | in area `software` | WS-5 |
+| `tests/gui/test_reports_and_settings.py::test_a_row_opens_the_view_that_makes_it` | the SIL report row opens the Flight Software page; it is Exports' current tab | it opens Software › SIL runs; the Flight Software page is Software's current page | WS-5 |
+| `tests/gui/test_run_page.py::test_a_refused_sil_run_shows_its_reason_on_the_flight_software_page` | the view shown at the end is the Flight Software page | it is Software › SIL runs (the reason is checked on the same comparison panel as before) | WS-5 |
+| `tests/gui/test_budgets_area.py::test_the_budgets_area_follows_results_with_its_four_pages` | the rail's area ids end at "reports" | they end "reports", "thermal", "software" (Budgets still fifth, Ctrl+5) | WS-2 |
+| `tests/gui/test_primary_action.py::test_every_area_shows_its_title_in_a_header_of_one_height` | eight areas | ten areas (Thermal, Software) | WS-2 |
+| `tests/gui/test_primary_action.py::test_the_breadcrumb_names_the_page_in_every_area` | "Exports › Flight Software" | "Software › Projects" | WS-5 |
+| `tests/gui/test_field_editability.py` (`fsw_exports` reason text) | "Exports › Flight Software › Export..." | "Software › Projects › Export..." | text of a reason, no assertion |
+
+Added: `tests/gui/test_workspaces.py` (8 tests; all fail before the
+change). `docs/DESIGN.md`'s shortcut table has Ctrl+8 and Ctrl+9, which
+`tests/gui/test_design_rules.py` checks against the registry.
+
+## Thermal model section (thermal review TH-02, 2026-12-15)
+
+The thermal editor moved from the 3D model section to a section of its
+own, "Thermal model" (DECISIONS TF-1). These tests check the same thing
+as before; only the way they reach the editor, or the list of sections
+they expect, changes.
+
+| Test | Before | After |
+|---|---|---|
+| `gui/test_form_grid.py::test_the_thermal_editor_fits_the_page` | opened "Spacecraft > microsat-1 > 3D model" | opens "Spacecraft > microsat-1 > Thermal model" |
+| `gui/test_tables.py` (the thermal editor's tables) | opened "Spacecraft > microsat-1 > 3D model" | opens "Spacecraft > microsat-1 > Thermal model" |
+| `gui/test_tree_sections.py::test_a_spacecraft_has_a_node_per_tab_of_its_mode` | orbit-only sections without "Thermal model" | with "Thermal model" after "3D model" |
+| `gui/test_workspace.py::test_the_areas_and_what_they_hold` | spacecraft sections without "Thermal model"; Results tabs without "Thermal" | with "Thermal model" after "3D model"; "Thermal" before "Compare" (TF-3) |
+
+## Visual comfort and layout (audit 2026-12 VC-01 to VC-14, 2026-12-15)
+
+Burki approved VC-06 (an error being typed shows at the field only; the Problems panel no longer opens by itself), VC-07 (a Dim theme) and VC-09 (brighter dark plot colours) on 2026-12-15. VC-10 changed the light status colours, the light link colour and the disabled text share (DECISIONS VC-4 to VC-7). These tests check the same thing as before; only what they expect follows the approved change.
+
+| Test | Before | After |
+|---|---|---|
+| `gui/test_panels.py::test_an_edit_that_makes_the_scenario_invalid_opens_the_problems_panel` | renamed `..._leaves_the_problems_panel_closed`; expected the panel to open | expects the panel to stay closed while the status bar count shows the error (rule G8 changed, VC-06) |
+| `gui/test_theme.py::test_both_themes_have_the_same_tokens_and_the_selected_tint` | `SELECTED_SHARE == {"light": 0.10, "dark": 0.16}` | the same plus `"dim": 0.16` (VC-07) |
+| `gui/test_settings_page.py::test_the_theme_is_a_segmented_control` | segments System, Light, Dark (three checked states) | System, Light, Dark, Dim (four checked states, VC-07) |
+| `gui/test_dark_theme.py::test_item_colours_follow_a_theme_change` | light `status.critical.text` `#DA2331` | `#D9053F` (VC-10) |
+| `gui/test_home_palette_run.py::test_the_budgets_grids_fit_their_width` | the four Equipment grids visible at once | the list, then each lower grid on its tab (VC-13); the same checks on each |
+| `gui/test_thermal_page_audit.py::test_the_sweep_table_fits_the_page_at_1280` (and its app-look variant) | with the Inspector open, the sweep table never scrolls sideways | with the Inspector open it may scroll inside itself (by 2 px in the app's look), the page never does; headings and values stay whole. Before VC-01 a hidden Timeline page's minimum squeezed the Inspector to 161 px, which made the room |
+| `gui/test_panels.py::test_the_status_bar_job_does_not_widen_the_window` | the run phase at most 400 px wide | at most 480 px: a mission-sequence step such as "Step 1 of 5: Propagate until smallsat-1's next pass over berlin-gs starts" (431 px) was cut while the status bar had room (VC-12). The window still does not widen; that check is unchanged |
+| `gui/test_event_timeline_widget.py::test_a_filter_shown_on_the_hidden_timeline_page_lays_the_window_out_at_once` | the filter shown on the hidden Timeline page widened the area stack at once, and the window then narrowed the Inspector | renamed `..._leaves_the_inspector_its_width`: a page's content scrolls inside it since VC-01, so its least width is at most `PAGE_SCROLL_MIN`; the test checks that the area stack stays laid out, is no wider than before and the Inspector keeps its width |
+| `gui/test_workspace.py::test_the_view_analyses_and_tools_commands` | the View commands end with Theme: System, Light, Dark | the same plus Theme: Dim (VC-07) |
+| `gui/test_help.py::test_the_reading_column_is_centred_and_never_wider_than_its_measure` | a 1600 px manual window on the 800 px offscreen screen | the same window on a stand-in 1920 x 1080 screen: a dialog now stays within the screen (VC-02), so the window shrank when the theme's dialog filter was active (test order) |
+
+`tests/gui/conftest.py` gains the autouse fixture `_system_animations_on`: Reduce motion now follows the system's animation setting while unset (VC-14), and a CI runner may have animations off, which would turn toast fades off in tests that expect them. No test's assertions change.
+
+## A layout test independent of an earlier themed test (2026-12-16)
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `gui/test_sensor_actuator_editor.py::test_normalize_goes_under_the_boxes_when_the_line_has_no_room` | sized the dialog as shown | `theme.dialogs.room` patched to None, and the dialog 1500 px tall | after a test that applied the theme, `keep_on_screen` held the dialog to the 800 px offscreen screen (row 440 px, not 557 px), and a scroll bar took 10 px from the form; the row's own behaviour is checked as before |

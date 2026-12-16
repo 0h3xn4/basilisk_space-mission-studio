@@ -1207,6 +1207,18 @@ attempt, attached the 11 files and published the release at 11:27:05.
 The record of the publication sets the front-page `README.md` to
 2.26.0.
 
+2.27.0 was prepared on 2026-12-16 by this checklist, on the release
+pull request's branch from `develop` at `f2b5e35`: the work since the
+2.26.0 tag, #449 to #465 (the release guard, records as files, the SIL
+and thermal fixes with the Thermal and Software areas, the 3D model
+editor's undo, typed units and picking, a 3D model for every template
+and the visual comfort fixes). It is a minor release because it adds
+features. The scenario file stays at schema version 10. The golden files
+changed by the owner's decision on the 3D models (`docs/changes.md`). It
+is the first release whose records `packaging/records.py release` put
+together from `changes/` (decision REC-1). The space weather is not
+refreshed: no package carries it since #440.
+
 <!-- check-writing: on -->
 
 ---

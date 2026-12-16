@@ -25467,3 +25467,46 @@ and `sha256sum -c` passed for `SHA256SUMS-linux` (4 files),
 The records: SRelD issue 76 ("How 2.26.0 was tagged and published", the
 change record), `compliance/human_actions.md` H05, the SDP,
 `releasing.md` and the front-page `README.md` (2.26.0).
+
+## Release 2.27.0 prepared (2026-12-16)
+
+A minor release: it adds features. The scenario file stays at schema
+version 10, and no field is added.
+
+Contents since 2.26.0 (`git log 29b6ae2..develop`), the pull requests
+#449 to #465:
+- the release guard (#449) and the record of the 2.26.0 publication
+  (#450); the documentation brought up to date with 2.26.0 (#451);
+- records as one file per change in `changes/` (#458, REC-1 to REC-6),
+  so this is the first release whose CHANGELOG section, decisions and
+  test changes `packaging/records.py release` put together;
+- the visual comfort fixes VC-01 to VC-14 with a Dim theme (#452);
+- a 3D model for every template spacecraft, which sets its mass
+  properties (#453, decisions MDL-1 to MDL-3, the owner's choice of
+  2026-12-15);
+- flight software and SIL: the rebuild dead end and readable names
+  (#454), failure reports and debug mode (#455, #462), the Software area
+  (#465);
+- thermal: the editor's computed columns and structured inputs (#456),
+  Solve on the edited thermal model (#457), the Thermal model node and
+  Results › Thermal (#461), the Thermal area (#465);
+- the 3D model editor: undo and the form fixes (#460), typed units in
+  every number field (#459), picking and standard views (#463);
+- the Visual Studio lookup that explains itself on Windows (#464).
+
+These have no entries of their own here. Their story is in
+`docs/DECISIONS.md`, in `docs/changes.md` (every changed result) and in
+the descriptions of the pull requests.
+
+Prepared by `docs/developer/releasing.md` sections 1 to 4. The version
+is 2.27.0 in `pyproject.toml`, `__init__.py` and the Inno Setup script.
+`packaging/records.py release 2.27.0` moved the waiting entries under
+2.27.0, appended the decisions and test changes, and regenerated the
+SUITP, SVS and SDD listings. The section has an introduction, Who should
+update and Known limits; two SIL entries name Software › SIL runs, where
+#465 moved the comparison. SRelD issue 77 records the release. The SDP,
+SRS, ICD (a change record row), CSD, SUM, `releasing.md` and
+`SpaceMissionStudio/README.md` name 2.27.0. The PDF editions are rebuilt.
+
+The space weather is not refreshed: no package carries it since #440,
+and the app fetches it on its first start.
