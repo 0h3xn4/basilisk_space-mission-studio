@@ -281,21 +281,27 @@ workflows, and each published release:
 - Each CHANGELOG section `## X.Y.Z (date)` on `develop` is a prepared
   release. It is finished when the tag `spacemissionstudio-vX.Y.Z`
   exists and its release is published (not a draft).
-- While one is not finished, an open issue with the label
-  `release-unfinished`, assigned to the repository's owner, names it.
-  The issue closes itself when every release is finished or withdrawn.
-  If someone closes it by hand, the next run opens a new one.
+- While one is not finished, the run's summary names it, and the run
+  has a warning annotation.
+- Where the repository has Issues turned on, an open issue with the
+  label `release-unfinished`, assigned to the repository's owner, also
+  names it. The issue closes itself when every release is finished or
+  withdrawn. If someone closes it by hand, the next run opens a new one.
+  Where Issues are off, as in this fork, the summary says that there is
+  no issue. A failure to write the issue never fails the run (decisions
+  GUARD-6 and GUARD-7).
 - From the day after the heading's date (UTC), the release is overdue.
-  Then the run fails, and the issue gets one comment a day that mentions
-  the owner. The release check wants the tag on the heading's date, so an
+  Then the run fails with an error annotation that names the release.
+  The issue, if there is one, gets one comment a day that mentions the
+  owner. The release check wants the tag on the heading's date, so an
   overdue release also needs its heading dated again before the tag.
 - A prepared release that will never be tagged (for example, because a
   later release includes it) is withdrawn with a line `X.Y.Z  reason`
   in `packaging/withdrawn_releases.txt`. 2.25.0 is listed there: its
   changes ship in 2.26.0.
 
-The guard only reads the repository and writes the issue. It never tags,
-builds or publishes. It does not stop a tag or a merge.
+The guard only reads the repository and writes the issue (where Issues
+are on). It never tags, builds or publishes. It does not stop a tag or a merge.
 
 **Tag name: use `spacemissionstudio-vX.Y.Z`, not `vX.Y.Z`.** This fork
 keeps Basilisk's own workflows, and a `v*` tag starts two of them:

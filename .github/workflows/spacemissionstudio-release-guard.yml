@@ -11,14 +11,20 @@
 #     "## X.Y.Z (date)" is a prepared release. It is finished when the tag
 #     spacemissionstudio-vX.Y.Z exists and its release is published, or
 #     withdrawn when packaging/withdrawn_releases.txt lists it with a reason.
-#   - While a release is not finished, one open issue (label
-#     release-unfinished) names it and is assigned to the repository's
-#     owner, from the merge on. It closes itself when every release is
-#     finished or withdrawn. An issue closed by hand opens again on the
-#     next run.
+#   - The run's summary always holds the report, and an unfinished
+#     release is an annotation on the run: a warning on the heading's
+#     date, an error from the next day.
+#   - Where the repository has Issues turned on, one open issue (label
+#     release-unfinished) also names it and is assigned to the
+#     repository's owner, from the merge on. It closes itself when every
+#     release is finished or withdrawn. An issue closed by hand opens
+#     again on the next run. Where Issues are off (this fork, 2026-12-16),
+#     the run says so in its summary and reports without the issue
+#     (decisions GUARD-6, GUARD-7); writing the issue never decides the result.
 #   - From the day after the heading's date (UTC) the release is overdue:
-#     the run fails (a red mark on develop and in Actions) and the issue
-#     gets one comment a day that mentions the owner.
+#     the run fails (a red mark on develop and in Actions, and GitHub's
+#     failed-run mail) and the issue, if there is one, gets one comment a
+#     day that mentions the owner.
 #
 # It runs every day, after each push to develop, after a tag, after the tag
 # and release workflows, and when a release is published. A pull request
@@ -97,8 +103,29 @@ jobs:
             --releases "$RUNNER_TEMP/releases.json" --json "$RUNNER_TEMP/guard.json" > "$RUNNER_TEMP/report.md"
           echo "status=$?" >> "$GITHUB_OUTPUT"
           cat "$RUNNER_TEMP/report.md" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: The issue
+      # Issues can be turned off (Settings > General > Features); then
+      # GitHub answers 410 to every write. The report then stays in the
+      # summary and the annotations, and the run's result is the same.
+      - name: Issues on or off
+        id: issues
         if: github.event_name != 'pull_request'
+        run: |
+          on=$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_issues) || on=unknown
+          echo "on=$on" >> "$GITHUB_OUTPUT"
+          guard="$RUNNER_TEMP/guard.json"
+          if [ "$on" != true ] && [ "$(jq '(.unfinished | length) + (.problems | length)' "$guard")" -gt 0 ]; then
+            if [ "$on" = false ]; then why="Issues are turned off in this repository"; else why="The guard could not read whether Issues are on"; fi
+            {
+              echo
+              echo "> **No issue:** $why, so this summary and the annotations of this run are the report." \
+                "From the day after a release's heading date the run fails." \
+                "Turn Issues on (Settings > General > Features) to get an issue assigned to the owner as well."
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: The issue
+        id: issue
+        if: github.event_name != 'pull_request' && steps.issues.outputs.on == 'true'
+        continue-on-error: true  # the Result step decides the run, not the issue
         run: |
           repo="repos/$GITHUB_REPOSITORY"
           today=$(date -u +%F)
@@ -145,7 +172,11 @@ jobs:
         env:
           STATUS: ${{ steps.guard.outputs.status }}
           EVENT: ${{ github.event_name }}
+          ISSUE: ${{ steps.issue.outcome }}
         run: |
+          if [ "$ISSUE" = failure ]; then
+            echo "::warning::The release guard could not write its issue (see the step \"The issue\"); the summary has the report."
+          fi
           case "$STATUS" in
             0)
               if [ "$(jq '.unfinished | length' "$RUNNER_TEMP/guard.json")" -gt 0 ]; then
@@ -155,7 +186,7 @@ jobs:
               if [ "$EVENT" = pull_request ]; then
                 echo "::warning::A release on this branch's CHANGELOG is overdue; develop's guard reports it."
               else
-                echo "::error::$(jq -r .title "$RUNNER_TEMP/guard.json"): overdue. See the summary and the issue."
+                echo "::error::$(jq -r .title "$RUNNER_TEMP/guard.json"): overdue. See the summary (and the issue, where Issues are on)."
                 exit 1
               fi ;;
             *)
