@@ -31,10 +31,13 @@ surfaces off black and body text at about 11:1.
 
 from __future__ import annotations
 
+import gc
 import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt, QThread, Signal
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication, QWidget
 
@@ -207,8 +210,59 @@ def _palette(app: QApplication) -> QPalette:
     return palette
 
 
+@contextmanager
+def widgets_kept_alive(app: QApplication) -> Iterator[Callable[..., None]]:
+    """No widget is deleted while Qt restyles ``app`` in this block (SRelD
+    K-44, decision K44-13). The block makes each app-wide change through
+    the function it is given: ``restyle(app.setStyleSheet, sheet)``.
+
+    Qt restyles the whole application from a copy of the list of all
+    widgets that it makes before it starts (``QApplication::setStyle``,
+    under ``setStyleSheet``). A widget deleted while Qt works through
+    that copy stays in it, and Qt reads it later: an access violation in
+    ``QPalette::operator=`` under ``QStyleSheetStyle::polish`` (Windows CI,
+    PR #474, job 153691360173) or a segmentation fault in
+    ``QWidget::style()`` (Linux). Python code runs during the restyle (the
+    app's style polishes every widget, event filters see the style and
+    palette changes), and Python can delete a widget there. So:
+
+    - widgets handed to ``deleteLater`` are deleted first, when no event
+      loop runs on this thread (start-up, scripts, tests; Qt WebEngine
+      does the same for its own widgets). Inside a running event loop the
+      loop deletes them after the current event, and a delete here could
+      reach an object whose code is still running;
+    - the automatic garbage collection waits until the end of the block:
+      it frees a dropped widget at any allocation of Python code. It is
+      given back as it was;
+    - each change holds a Python reference to every widget there is when
+      it starts (the widgets Qt's copy holds), so a widget that Python
+      owns, and whose last other reference goes meanwhile, is deleted
+      only after that change. A widget made during one change is held by
+      the next.
+    """
+    if QThread.currentThread().loopLevel() == 0:
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    collecting = gc.isenabled()
+    gc.disable()
+
+    def restyle(change: Callable[..., None], *args) -> None:
+        alive = app.allWidgets()
+        try:
+            change(*args)
+        finally:
+            del alive  # a widget that Python dropped meanwhile goes now, after the change
+
+    try:
+        yield restyle
+    finally:
+        if collecting:
+            gc.enable()
+
+
 def set_app_style_sheet(app: QApplication, sheet: str) -> None:
-    """Set ``app``'s style sheet to ``sheet``, clearing the old one first.
+    """Set ``app``'s style sheet to ``sheet``, clearing the old one first,
+    with every widget kept alive while Qt restyles
+    (:func:`widgets_kept_alive`).
 
     Never one sheet straight over another (SRelD K-44, audit 2026-12
     CQ-01). Qt then re-polishes every object in its style-rule cache
@@ -222,9 +276,10 @@ def set_app_style_sheet(app: QApplication, sheet: str) -> None:
     letting Qt compare every widget's old and new rules (measured on the
     main window).
     """
-    if app.styleSheet():  # also for the same sheet: Qt re-polishes from its cache then too
-        app.setStyleSheet("")
-    app.setStyleSheet(sheet)
+    with widgets_kept_alive(app) as restyle:
+        if app.styleSheet():  # also for the same sheet: Qt re-polishes from its cache then too
+            restyle(app.setStyleSheet, "")
+        restyle(app.setStyleSheet, sheet)
 
 
 def apply_theme(app: QApplication, theme: str | None = None) -> str:
@@ -234,7 +289,8 @@ def apply_theme(app: QApplication, theme: str | None = None) -> str:
     "Fusion" is the base style (:class:`theme.style.AppStyle` on top): the one built-in Qt style that renders the
     same on Linux and Windows and that style sheets restyle
     predictably. The sheet is cleared before the new one is set
-    (:func:`set_app_style_sheet`).
+    (:func:`set_app_style_sheet`), and no widget is deleted while Qt
+    restyles (:func:`widgets_kept_alive`).
     """
     started = time.perf_counter()
     mode = theme or resolve_theme(theme_setting(), app)
@@ -242,12 +298,14 @@ def apply_theme(app: QApplication, theme: str | None = None) -> str:
     # Once a sheet is set, app.style() is Qt's style-sheet style, whose
     # name() is empty: checked then, every switch set Fusion again, a second
     # restyle of every widget. The sheet only ever goes on top of Fusion.
-    if not app.styleSheet() and not isinstance(app.style(), AppStyle):
-        app.setStyle(AppStyle())  # Fusion, with readable combo-box lists and dialogs (theme/style.py)
-    if UI_FONT_FAMILY in load_fonts() and app.font().family() != UI_FONT_FAMILY:
-        app.setFont(ui_font())
-    app.setPalette(_palette(app))
-    set_app_style_sheet(app, stylesheet(state.TOKENS, state.SERIES_COLORS))
+    sheet = stylesheet(state.TOKENS, state.SERIES_COLORS)
+    with widgets_kept_alive(app) as restyle:  # style, font and palette reach every widget too
+        if not app.styleSheet() and not isinstance(app.style(), AppStyle):
+            restyle(app.setStyle, AppStyle())  # Fusion, with readable combo-box lists and dialogs (theme/style.py)
+        if UI_FONT_FAMILY in load_fonts() and app.font().family() != UI_FONT_FAMILY:
+            restyle(app.setFont, ui_font())
+        restyle(app.setPalette, _palette(app))
+        set_app_style_sheet(app, sheet)
     if theme is None:
         follow_system(app)
     last_apply_ms[0] = (time.perf_counter() - started) * 1e3
