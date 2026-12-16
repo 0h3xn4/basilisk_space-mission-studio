@@ -57,3 +57,6 @@
   the run state; the run phase in the status bar has room for a mission
   sequence step; Home's template filters go under the title in a narrow
   column (VC-12).
+- An edit still waiting in a spacecraft's or ground station's form when
+  the list changed elsewhere (a rename, Add, Undo) no longer raises an
+  error.

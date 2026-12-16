@@ -783,6 +783,8 @@ class ScenarioEditorWidget(QWidget):
         ``typing``: a pause in the user's typing, not a save or a run (VC-06)."""
         nodes, config_list, area = ((self._spacecraft_nodes, self.spacecraft_list, SPACECRAFT) if kind == "spacecraft"
                                     else (self._station_nodes, self.ground_station_list, GROUND_STATION))
+        if node not in nodes:  # its list was rebuilt while an edit waited: the node and its form are gone
+            return
         form, row = node.form, nodes.index(node)
         name = form.name_edit.text().strip()
         others = {c.name for i, c in enumerate(config_list.to_list()) if i != row}
