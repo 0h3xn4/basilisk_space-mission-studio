@@ -50,3 +50,20 @@ Basilisk's `mtbMomentumManagement` prints "no convergence in 30 svdcmp
 iterations" once in a run of 23 now, as template 33 already did four
 times before this change: its SVD of the field-rod matrix gets an
 ill-conditioned field at one step. The dipole commands stay finite.
+
+**Decision TD-W1-6: the regression baseline of 07, 23 and 26 checks
+their attitude value by value only on Linux.** The baseline is recorded
+on Linux. Windows draws other navigation errors from the same seed
+(`std::normal_distribution` is left to the standard library). With the
+datasheet errors, a Sun heading within 0.9 deg, those draws moved the
+attitude, wheels and power of 07, 23 and 26 by up to 0.30, 1.64 and
+3.5e-3 of scale on Windows CI. No tolerance up to the 1 % cap covers
+that. On another library these templates' attitude-driven outputs now
+follow the sensor rule: only their counts are compared. Their orbit and
+pass geometry is still compared value by value, and Linux CI still
+checks every value at 1e-6. A second, Windows baseline was not recorded:
+the baseline is one file per template, and the Windows numbers would be
+another random draw, not a reference. Template 23's wheel speeds also
+moved by 2.6e-6 of scale between Linux CI and a development machine.
+Its rods' momentum management solves an ill-conditioned system, as 33's
+does, so it gets 33's 1e-5 for its wheel speeds.

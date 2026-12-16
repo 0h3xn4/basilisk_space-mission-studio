@@ -42,3 +42,10 @@
 - `tests/test_operations_schema.py::test_planned_spacecraft_settings_are_checked_against_the_spacecraft`
   also clears the preset's navigation errors when it takes the attitude
   control away, so the check it tests is the one that fails.
+- `tests/golden_capture.py`: templates 07, 23 and 26 compare their
+  attitude-driven outputs by count only on another standard library
+  (`NAVIGATION_STEERED`, decision TD-W1-6). Template 23's wheel speeds
+  are held to 1e-5 (`AMPLIFIED_SERIES`). The new
+  `test_a_template_steered_by_large_navigation_errors_compares_its_attitude_by_shape_on_another_library`
+  checks the rule. It still catches an orbit change, and a template not
+  listed is still held to its tolerance.
