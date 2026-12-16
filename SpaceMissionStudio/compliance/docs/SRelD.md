@@ -134,10 +134,10 @@ be wrong, and how to use it.
 
 `CHANGELOG.md` 2.27.0 lists the changes since 2.26.0 (commit
 `29b6ae2`). RD1 runs from "Release 2.26.0 published" to "Release 2.27.0
-prepared". The reviews of December 2026 that led to them (thermal, the
-3D model editor, flight software and SIL, visual comfort) give their
-findings in their decisions in `docs/DECISIONS.md`; `docs/changes.md`
-gives every change of a computed result with its values before and after.
+prepared". Four reviews of December 2026 led to them: thermal, the 3D
+model editor, flight software and SIL, and visual comfort. Their
+decisions are in `docs/DECISIONS.md`. `docs/changes.md` gives every
+change of a computed result with its values before and after.
 
 `CHANGELOG.md` 2.26.0 and 2.25.0 list the changes from 2.24.0 (commit
 `12cc900`) to 2.26.0. RD1 runs from "Release 2.24.0 published" to "Release 2.26.0
@@ -588,17 +588,18 @@ pull request:
   rebuilt program no longer blocks SIL runs; failure reports, readable
   signal names and `sil --debug` (SW-01 to SW-03, SW-05, SW-07); the
   Software area on the navigation rail (SW-10).
-- **The 3D model editor** (model editor review, #459, #460, #463):
-  undo and redo, the form fixes, typed units in every number field,
-  part picking and standard views (ME-01 to ME-05, ME-07, ME-08, ME-14).
-- **A 3D model for every template spacecraft** (#453): the models set
-  the mass properties, and the facets where drag or SRP is on
-  (decisions MDL-1 to MDL-3, the owner's choice of 2026-12-15).
+- **The 3D model editor** (model editor review, #459, #460, #463).
+  It has undo and redo, the form fixes, typed units in every number
+  field, part picking and standard views (ME-01 to ME-05, ME-07, ME-08,
+  ME-14).
+- **A 3D model for every template spacecraft** (#453). The models set
+  the mass properties, and the facets where drag or SRP is on. The owner
+  chose this on 2026-12-15 (decisions MDL-1 to MDL-3).
 - **Visual comfort** (#452, VC-01 to VC-14), with a Dim theme.
-- **Records and releases** (#449, #450, #451, #458, #464): the release
-  guard, the record of the 2.26.0 publication, the documentation for
-  2.26.0, records as one file per change, and the Visual Studio lookup
-  that explains itself.
+- **Records and releases** (#449, #450, #451, #458, #464). These are
+  the release guard, the record of the 2.26.0 publication and the
+  documentation for 2.26.0. Records are now one file per change, and the
+  Visual Studio lookup explains itself.
 
 The file formats do not change: the scenario file stays at schema
 version 10, and no field is added. The golden files change with the
