@@ -10,3 +10,5 @@
   from the template's own errors.
 - `tests/test_build_journal.py::test_each_random_model_records_its_seed_and_where_it_comes_from`
   expects a seed for 41's sun sensors too, now that it carries six.
+- `tests/test_budgets_schema.py`: template 26 joins the templates made
+  to show a budgets section.
