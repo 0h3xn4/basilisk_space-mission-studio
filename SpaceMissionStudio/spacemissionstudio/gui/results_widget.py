@@ -752,31 +752,42 @@ class ResultsWidget(QWidget):
         # characters in the Results pane (a real regression, from a
         # screenshot).
         button_row = group()
-        self.export_button = QPushButton("Export CSV...")
+        # One Export... button with a menu for every file the tab writes (UX/UI review 2026-12, decision UXP-5;
+        # as Run › Thermal's Save..., UI-44): four buttons took a toolbar row. The entries keep their names.
+        self.export_menu_button = QPushButton("Export...")
+        self.export_menu_button.setToolTip("Save the series as CSV, the selected plot as an image, or every shown "
+                                           "plot and the run's files")
+        self.export_menu = QMenu(self.export_menu_button)
+        self.export_menu.setToolTipsVisible(True)
+        self.export_button = QAction("Export CSV...", self.export_menu)
         self.export_button.setToolTip("Export every series in this result as CSV files (SI units)")
-        self.export_button.clicked.connect(self._on_export)
+        self.export_button.triggered.connect(self._on_export)
         self.export_button.setEnabled(False)
-        button_row.addWidget(self.export_button)
-        self.save_png_button = QPushButton("Save PNG...")
+        self.export_menu.addAction(self.export_button)
+        self.export_menu.addSeparator()
+        self.save_png_button = QAction("Save PNG...", self.export_menu)
         self.save_png_button.setToolTip("Save the selected plot (click a plot to select it) as a PNG image")
         # Not _on_save_plot_png itself: Qt gives a slot with a parameter the button's
         # ``checked`` (False), which arrived as the format (audit 2026-12 UX-03).
-        self.save_png_button.clicked.connect(self._on_save_png_clicked)
+        self.save_png_button.triggered.connect(self._on_save_png_clicked)
         self.save_png_button.setEnabled(False)
-        button_row.addWidget(self.save_png_button)
+        self.export_menu.addAction(self.save_png_button)
         # A vector export alongside the raster one, for a plot dropped into
         # a paper or report at any scale. Shares _on_save_plot_png's
         # dialog/kickoff/poll machinery via its ``fmt`` parameter.
-        self.save_svg_button = QPushButton("Save SVG...")
+        self.save_svg_button = QAction("Save SVG...", self.export_menu)
         self.save_svg_button.setToolTip("Save the selected plot as a scalable vector (SVG) image")
-        self.save_svg_button.clicked.connect(self._on_save_plot_svg)
+        self.save_svg_button.triggered.connect(lambda _checked=False: self._on_save_plot_svg())
         self.save_svg_button.setEnabled(False)
-        button_row.addWidget(self.save_svg_button)
-        # Every shown plot at once (U-29), with its data and the provenance.
-        self.export_all_button = QPushButton("Export all...")
+        self.export_menu.addAction(self.save_svg_button)
+        # Every shown plot at once (U-29), with its data and the provenance: the menu's Export all
+        # submenu, on and off as a whole (``export_all_button`` is its menu action).
+        export_all_menu = self.export_menu.addMenu("Export all")
+        export_all_menu.setToolTipsVisible(True)
+        self.export_all_button = export_all_menu.menuAction()
         self.export_all_button.setToolTip("Every shown plot as an image, with its data as CSV and the run's "
                                           "provenance, into one folder")
-        export_menu = QMenu(self.export_all_button)
+        export_menu = export_all_menu
         for fmt, text in (("png", "PNG images and CSV..."), ("svg", "SVG images and CSV...")):
             action = QAction(text, export_menu)
             action.triggered.connect(lambda _checked=False, f=fmt: self._on_export_all(f))
@@ -798,9 +809,9 @@ class ResultsWidget(QWidget):
         # The scenario file's folder at the last run start (gui.main_window):
         # a model's relative mesh paths are read from it.
         self.scenario_folder: Path | None = None
-        self.export_all_button.setMenu(export_menu)
         self.export_all_button.setEnabled(False)
-        button_row.addWidget(self.export_all_button)
+        self.export_menu_button.setMenu(self.export_menu)
+        button_row.addWidget(self.export_menu_button)
         # An export in progress: how far, and Cancel (audit G2).
         self.export_progress_label = set_role(QLabel(""), tone="secondary")
         self.export_progress_label.hide()
@@ -2297,7 +2308,7 @@ class ResultsWidget(QWidget):
             self._export_worker.wait()
 
     def _on_export_bundle(self) -> None:
-        """Results › Plots › Export all... › Reproduction bundle...: the shown
+        """Results › Plots › Export... › Export all › Reproduction bundle...: the shown
         run as a reproduction bundle (``reproduction.export_bundle``), into
         an empty folder."""
         if self._result is None or self._current_run is None or self._export_worker is not None:
@@ -2337,7 +2348,7 @@ class ResultsWidget(QWidget):
                            str(folder))
 
     def _on_export_oem(self) -> None:
-        """Results › Plots › Export all... › CCSDS ephemeris (OEM)...: the
+        """Results › Plots › Export... › Export all › CCSDS ephemeris (OEM)...: the
         stride and interpolation, then a folder."""
         from .ccsds_dialogs import OemOptionsDialog
 

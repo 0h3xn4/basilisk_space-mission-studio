@@ -87,7 +87,7 @@ def test_a_click_on_save_png_saves_the_plot(plots, qtbot, tmp_path, monkeypatch,
         plots.set_result(_result())
     path = tmp_path / "plot.png"
     _save_to(monkeypatch, path)
-    plots.save_png_button.click()
+    plots.save_png_button.trigger()
     qtbot.waitUntil(path.exists, timeout=_SAVE_TIMEOUT_MS)
     assert path.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
     qtbot.waitUntil(lambda: (f"Saved the plot to {path}", "success") in reported, timeout=5000)
@@ -98,7 +98,7 @@ def test_a_click_on_save_svg_saves_the_plot(plots, qtbot, tmp_path, monkeypatch)
         plots.set_result(_result())
     path = tmp_path / "plot.svg"
     _save_to(monkeypatch, path)
-    plots.save_svg_button.click()
+    plots.save_svg_button.trigger()
     qtbot.waitUntil(path.exists, timeout=_SAVE_TIMEOUT_MS)
     assert "<svg" in path.read_text(encoding="utf-8")
 
@@ -317,14 +317,14 @@ def test_a_saved_png_has_a_visible_footer_by_default(plots, qtbot, tmp_path, mon
     assert export_settings.plot_footer() is True
     with_footer = tmp_path / "with.png"
     _save_to(monkeypatch, with_footer)
-    plots.save_png_button.click()
+    plots.save_png_button.trigger()
     qtbot.waitUntil(with_footer.exists, timeout=_SAVE_TIMEOUT_MS)
     qtbot.waitUntil(lambda: plots._png_poll_state is None, timeout=5000)
 
     export_settings.set_plot_footer(False)
     without = tmp_path / "without.png"
     _save_to(monkeypatch, without)
-    plots.save_png_button.click()
+    plots.save_png_button.trigger()
     qtbot.waitUntil(without.exists, timeout=_SAVE_TIMEOUT_MS)
 
     (w1, h1), (w2, h2) = _png_size(with_footer.read_bytes()), _png_size(without.read_bytes())
@@ -342,7 +342,7 @@ def test_a_saved_svg_carries_the_footer_as_text(plots, qtbot, tmp_path, monkeypa
         plots.set_result(result)
     path = tmp_path / "plot.svg"
     _save_to(monkeypatch, path)
-    plots.save_svg_button.click()
+    plots.save_svg_button.trigger()
     qtbot.waitUntil(path.exists, timeout=_SAVE_TIMEOUT_MS)
     svg = path.read_text(encoding="utf-8")
     body = svg.split("</metadata>", 1)[-1]  # the drawing, not the hidden record
@@ -370,7 +370,7 @@ def test_the_shown_plot_is_unchanged_by_a_footer_export(plots, qtbot, tmp_path, 
         plots.set_result(result)
     path = tmp_path / "plot.png"
     _save_to(monkeypatch, path)
-    plots.save_png_button.click()
+    plots.save_png_button.trigger()
     qtbot.waitUntil(path.exists, timeout=_SAVE_TIMEOUT_MS)
     shown = []
     plots.web_view.page().runJavaScript(

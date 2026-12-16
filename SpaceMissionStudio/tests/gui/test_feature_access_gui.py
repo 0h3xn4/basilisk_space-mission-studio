@@ -276,7 +276,7 @@ def test_the_scenario_commands_click_the_pages_buttons(window, qapp, quiet_dialo
 def test_the_run_exports_are_in_the_file_menu_while_a_run_is_shown(window, qapp, monkeypatch):
     """File › Export Reproduction Bundle... and Export Ephemeris as CCSDS
     OEM... are off, with the reason, until a run is shown; then they do
-    Results › Plots › Export all...'s own actions (FA-4)."""
+    Results › Plots › Export... › Export all's own actions (FA-4)."""
     from spacemissionstudio.engine.results import ResultSet, TimeSeries
     from spacemissionstudio.gui.run_history import RunRecord
 

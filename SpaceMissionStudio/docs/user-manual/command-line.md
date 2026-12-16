@@ -202,7 +202,7 @@ Basilisk draws its noise from the C++ standard library.
 | 1 | A file in the bundle is not the file that it was made with |
 
 The app writes the same bundle from **File › Export Reproduction
-Bundle...**, or **Results › Plots › Export all... › Reproduction
+Bundle...**, or **Results › Plots › Export... › Export all › Reproduction
 bundle...**. **Exports › Reproduce a Bundle...** runs a bundle again in
 the app and shows the same report
 ([Reproduce a bundle](read-the-results.md#reproduce-a-bundle)).

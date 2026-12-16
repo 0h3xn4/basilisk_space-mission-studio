@@ -1535,7 +1535,7 @@ def test_a_run_warning_gets_the_drift_explanation_only_when_it_is_a_drift_warnin
 
 
 def test_the_shown_run_exports_as_a_reproduction_bundle(widget, tmp_path, reported, qtbot):
-    """Transparency audit, Phase 2h: Export all... › Reproduction bundle...
+    """Transparency audit, Phase 2h: Export... › Export all › Reproduction bundle...
     writes the shown run's series, its scenario as run, and copies of the
     files the scenario refers to, listed in bundle.json; a file that
     cannot be found is listed and reported as missing. A folder that is

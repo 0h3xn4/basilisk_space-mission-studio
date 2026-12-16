@@ -883,8 +883,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             add(command_id, label, self._on_operations_command, category="Scenario", area="scenario", tip=tip,
                 keywords=("operations", "plan", "activity", "target", "request", "what-if")).setData(page)
         self.scenario_editor.operations_presence_changed.connect(self._refresh_operations_commands)
-        # Results › Plots › Export all...'s run exports, also in File (decision FA-4): window actions that do the
-        # view's own actions, on whenever the view's Export all... is.
+        # Results › Plots › Export... › Export all's run exports, also in File (decision FA-4): window actions that do the
+        # view's own actions, on whenever the view's Export all is.
         for command_id, label, view_action, tip in (
                 ("file.export_bundle", "Export Reproduction Bundle...", self.results_widget.export_bundle_action,
                  "The run shown as a folder that 'spacemissionstudio reproduce' runs again and compares: every "

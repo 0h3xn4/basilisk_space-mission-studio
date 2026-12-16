@@ -130,7 +130,7 @@ def test_a_spacecraft_without_a_model_has_no_parts():
     assert names == [] and owner.tolist() == [-1] * 12
 
 
-def test_the_temperature_scale_is_plotly_s_rdbu_reversed():
+def test_the_temperature_scale_is_plotly_s_plasma():
     """theme.palettes' scale is the one the Thermal page's 3D model takes
     by name, so the two views agree colour for colour."""
     pytest.importorskip("PySide6")
@@ -139,6 +139,6 @@ def test_the_temperature_scale_is_plotly_s_rdbu_reversed():
     from spacemissionstudio.gui.theme.palettes import temperature_rgb
 
     for fraction in np.linspace(0.0, 1.0, 41):
-        expected = [float(v) for v in sample_colorscale("RdBu_r", [fraction])[0][4:-1].split(",")]
+        expected = [float(v) for v in sample_colorscale("Plasma", [fraction])[0][4:-1].split(",")]
         np.testing.assert_allclose(temperature_rgb(fraction), expected, atol=0.51)
     assert temperature_rgb(np.array([[-1.0, 2.0]])).shape == (1, 2, 3)  # clipped, any shape

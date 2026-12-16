@@ -553,7 +553,7 @@ again, for example after a lost pass.
 
 **Reproduction bundle:** a folder with the results of a run, its
 provenance, the scenario as run and copies of the files that it uses.
-Make it with `run --bundle`, or with **Results › Plots › Export all... ›
+Make it with `run --bundle`, or with **Results › Plots › Export... › Export all ›
 Reproduction bundle...**. `spacemissionstudio reproduce` runs it again
 and shows the differences.
 

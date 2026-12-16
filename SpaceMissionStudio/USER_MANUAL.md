@@ -676,7 +676,7 @@ The **menu bar** at the top holds every command:
 
 | Menu | Items |
 |---|---|
-| **File** | **New Scenario**, **Open...**, **Open Recent** (the recent scenarios of Home), **Continue Last Scenario** (`Ctrl+Shift+O`), **Save**, **Save As...**, **Change History...**, **Export Orbits as CCSDS...**, **Export Ephemeris as CCSDS OEM...** and **Export Reproduction Bundle...** (of the run shown, as **Results › Plots › Export all...** does), **Export Run Comparison...** (the **Export JSON...** of **Results › Compare**), **Reproduce a Bundle...** ([Reproduce a bundle](#reproduce-a-bundle)) and **Quit** |
+| **File** | **New Scenario**, **Open...**, **Open Recent** (the recent scenarios of Home), **Continue Last Scenario** (`Ctrl+Shift+O`), **Save**, **Save As...**, **Change History...**, **Export Orbits as CCSDS...**, **Export Ephemeris as CCSDS OEM...** and **Export Reproduction Bundle...** (of the run shown, as **Results › Plots › Export... › Export all** does), **Export Run Comparison...** (the **Export JSON...** of **Results › Compare**), **Reproduce a Bundle...** ([Reproduce a bundle](#reproduce-a-bundle)) and **Quit** |
 | **Edit** | **Undo**, **Redo** and **Settings...** (`Ctrl+,`) |
 | **View** | The **Inspector**, **Trace** and **Problems** panels, **How Was This Computed?**, **Explain**, **Own Windows** (a view in a window of its own, below), **3D View** (**Show Globe**, **Show Map**, **Show Globe and Map**), **Menu Bar**, **Status Bar: All Details**, **Navigation: Icons Only**, the four theme choices, **Reset Layout** and **Command Palette...** |
 | **Go** | The nine areas (`Ctrl+1` to `Ctrl+9`) and the **Time Cursor** commands of the **Results** area |
@@ -1408,11 +1408,11 @@ JSON** copies the record as `provenance.json` holds it.
   The app keeps the layout and the plots shown for each
   scenario, and shows them after the next run.
 * **The row of controls** above the plots (**Layout**, **X-axis**,
-  **Events**, the exports, **Compare with**) is one row in a wide
+  **Events**, **Export...**, **Compare with**) is one row in a wide
   window. It goes onto a second row only when the pane is narrow.
-* **Click a plot** to select it (a blue frame). **Save PNG...** and
-  **Save SVG...** save the selected plot. A click also sets the time
-  cursor.
+* **Click a plot** to select it (a blue frame). **Export... › Save
+  PNG...** and **Save SVG...** save the selected plot. A click also sets
+  the time cursor.
 
   An exported image has a footer that names its run. A copy in a slide
   still shows where it came from. **Settings › Appearance › Exported
@@ -1471,6 +1471,8 @@ the scroll wheel to zoom, and drag to pan.
 
 ### Export the results
 
+Every file of the tab is in the menu of its **Export...** button.
+
 * **Export CSV...** saves each series (not only the shown ones) to
   `.csv` files in SI units, for a spreadsheet or another tool.
 
@@ -1479,7 +1481,7 @@ the scroll wheel to zoom, and drag to pan.
   seconds since t0, with t0 in UTC. A program that reads the files must
   skip these lines.
 
-  **Export all...** saves into one folder:
+  **Export all** saves into one folder:
 
   * each shown plot as a PNG or SVG image, numbered in grid order;
   * the series of each plot as CSV;
