@@ -117,6 +117,30 @@ def test_03_geo_slot_is_held_in_longitude_and_inclination():
     assert starts == [3, 2]  # [east-west, north-south]
 
 
+def test_04_two_stations_see_the_constellation_about_33_times_a_day():
+    """Template 04's stations in Berlin and Santiago de Chile (template
+    detail wave 2): about 33 passes a day at each, a satellite in view about
+    a fifth of the day, the longest wait about 3 h."""
+    result = _run(_template("04"))
+    for station in ("berlin-gs", "santiago-gs"):
+        in_view = np.array([result.series[key].data[:, 0] > 0.5 for key in result.series
+                            if key.startswith(f"{station}.access_to_") and key.endswith(".has_access")])
+        assert len(in_view) == 6
+        passes = sum(int(np.count_nonzero(np.diff(row.astype(int)) == 1) + row[0]) for row in in_view)
+        assert 28 <= passes <= 38
+        any_in_view = in_view.any(axis=0)
+        assert 0.15 < any_in_view.mean() < 0.25  # about a fifth of the day
+        time_s = result.series[f"{station}.access_to_leo-01-01.has_access"].time_s
+        waits, start = [], None
+        for t, seen in zip(time_s, any_in_view):
+            if not seen and start is None:
+                start = t
+            elif seen and start is not None:
+                waits.append(t - start)
+                start = None
+        assert 2.5 * 3600.0 < max(waits) < 3.5 * 3600.0  # [s] the longest wait, about 3 h
+
+
 def test_10_uncontrolled_spacecraft_drifts_under_gravity_gradient():
     """Its attitude used to be unrecorded."""
     result = _run(_template("10"), duration_days=2.0 / 24.0)  # [day]
@@ -949,9 +973,10 @@ def test_41_velocity_pointing_stays_within_what_the_navigation_errors_imply():
 
     scenario = _template("41")
     sc = scenario.spacecraft[0]
-    assert sc.fsw_mode == "velocityPoint" and {s.kind for s in sc.sensors} == {"star_tracker", "imu", "magnetometer"}
+    kinds = {s.kind for s in sc.sensors}
+    assert sc.fsw_mode == "velocityPoint" and kinds == {"star_tracker", "imu", "magnetometer", "coarse_sun_sensor"}
     errors = sc.navigation_error
-    assert errors.any_error and errors.sun_step_deg == 0.0
+    assert errors.any_error  # its Sun-heading error is there but unused: velocity pointing does not use the Sun
     result = _run(scenario)
 
     def rotation_deg(bound_deg):  # each MRP component held within tan(bound/4)

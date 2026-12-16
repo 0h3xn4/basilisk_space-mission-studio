@@ -4,7 +4,7 @@
   "simulation_mode": "full_attitude",
   "gravity": {
     "central_body": "earth",
-    "central_body_degree": 10,
+    "central_body_degree": 80,
     "third_body_perturbers": [
       "sun",
       "moon"
@@ -241,14 +241,14 @@
           "kind": "star_tracker",
           "name": "st-1",
           "params": {
-            "noise_arcsec": 5.0
+            "noise_arcsec": 8.0
           }
         },
         {
           "kind": "imu",
           "name": "imu-1",
           "params": {
-            "gyro_noise_rad_s": 1e-05
+            "gyro_noise_rad_s": 1.5e-06
           }
         },
         {
@@ -259,6 +259,84 @@
               0.0,
               0.0,
               1.0
+            ],
+            "fov_deg": 110.0,
+            "noise_std": 0.004
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-2",
+          "params": {
+            "nHat_B": [
+              0.0,
+              0.0,
+              -1.0
+            ],
+            "fov_deg": 110.0,
+            "noise_std": 0.004
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-3",
+          "params": {
+            "nHat_B": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "fov_deg": 110.0,
+            "noise_std": 0.004
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-4",
+          "params": {
+            "nHat_B": [
+              -1.0,
+              0.0,
+              0.0
+            ],
+            "fov_deg": 110.0,
+            "noise_std": 0.004
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-5",
+          "params": {
+            "nHat_B": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "fov_deg": 110.0,
+            "noise_std": 0.004
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-6",
+          "params": {
+            "nHat_B": [
+              0.0,
+              -1.0,
+              0.0
+            ],
+            "fov_deg": 110.0,
+            "noise_std": 0.004
+          }
+        },
+        {
+          "kind": "magnetometer",
+          "name": "mag-1",
+          "params": {
+            "noise_std_tesla": [
+              1.18e-09,
+              1.18e-09,
+              1.18e-09
             ]
           }
         }
@@ -266,41 +344,54 @@
       "actuators": [
         {
           "kind": "reaction_wheel",
-          "name": "rw-x",
+          "name": "rw-1",
           "params": {
-            "gsHat_B": [
-              1.0,
-              0.0,
-              0.0
-            ],
             "rw_type": "Honeywell_HR12",
-            "maxMomentum": 12.0
+            "maxMomentum": 12.0,
+            "gsHat_B": [
+              0.57735,
+              0.57735,
+              0.57735
+            ]
           }
         },
         {
           "kind": "reaction_wheel",
-          "name": "rw-y",
+          "name": "rw-2",
           "params": {
-            "gsHat_B": [
-              0.0,
-              1.0,
-              0.0
-            ],
             "rw_type": "Honeywell_HR12",
-            "maxMomentum": 12.0
+            "maxMomentum": 12.0,
+            "gsHat_B": [
+              -0.57735,
+              0.57735,
+              0.57735
+            ]
           }
         },
         {
           "kind": "reaction_wheel",
-          "name": "rw-z",
+          "name": "rw-3",
           "params": {
-            "gsHat_B": [
-              0.0,
-              0.0,
-              1.0
-            ],
             "rw_type": "Honeywell_HR12",
-            "maxMomentum": 12.0
+            "maxMomentum": 12.0,
+            "gsHat_B": [
+              -0.57735,
+              -0.57735,
+              0.57735
+            ]
+          }
+        },
+        {
+          "kind": "reaction_wheel",
+          "name": "rw-4",
+          "params": {
+            "rw_type": "Honeywell_HR12",
+            "maxMomentum": 12.0,
+            "gsHat_B": [
+              0.57735,
+              -0.57735,
+              0.57735
+            ]
           }
         },
         {
@@ -428,6 +519,7 @@
       "momentum_dumping": null,
       "magnetic_momentum_management": {
         "wheel_speed_biases_rad_s": [
+          0.0,
           0.0,
           0.0,
           0.0
@@ -763,6 +855,299 @@
               0.92,
               0.92,
               0.9
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "css-2",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.04,
+              "y": 0.04,
+              "z": 0.015
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.42,
+              -0.42,
+              -0.758
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "css-3",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.04,
+              "y": 0.04,
+              "z": 0.015
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.608,
+              -0.42,
+              0.525
+            ],
+            "rotation_deg": [
+              0.0,
+              90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "css-4",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.04,
+              "y": 0.04,
+              "z": 0.015
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.608,
+              0.42,
+              0.525
+            ],
+            "rotation_deg": [
+              0.0,
+              -90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "css-5",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.04,
+              "y": 0.04,
+              "z": 0.015
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.42,
+              0.608,
+              -0.525
+            ],
+            "rotation_deg": [
+              -90.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "css-6",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.04,
+              "y": 0.04,
+              "z": 0.015
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.42,
+              -0.608,
+              -0.525
+            ],
+            "rotation_deg": [
+              90.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "magnetometer boom",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.02,
+              "height": 0.4
+            },
+            "sides": 8,
+            "segments": 8,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.8,
+              0.3,
+              -0.375
+            ],
+            "rotation_deg": [
+              0.0,
+              90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "magnetometer",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.06,
+              "y": 0.06,
+              "z": 0.06
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              1.03,
+              0.3,
+              -0.375
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
             ],
             "visible": true,
             "mass_kg": 0.0,

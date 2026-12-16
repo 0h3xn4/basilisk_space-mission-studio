@@ -34,7 +34,7 @@ Every other feature has a template.
 | Solar activity at the 95th or 5th percentile, or a local space-weather file | Scenario › Environment | 45 (the 95th percentile; the 5th and a local file in its "Try changing") |
 | Solar radiation pressure | Orbit / mass | 03-05, 07, 08, 21-24, 26-29, 32-36, 43, 44 |
 | Sunlight that Earth reflects onto the sun sensors (albedo) | Scenario › Environment | 07, 23, 26; 14 in its "Try changing" |
-| Ground stations and passes | Ground stations | 19, 22, 23, 26, 35, 36 |
+| Ground stations and passes | Ground stations | 04, 19, 22, 23, 26, 35, 36 |
 | Random seed of the noise | Scenario › Environment | 41 (navigation error seed), 47 (seed 47: the magnetometer's spikes); the other templates with sensors use the default |
 | Long runs chained past Basilisk's 104 days | Scenario › Environment, Duration | 45 (110 days: 90 and 20) |
 
@@ -78,11 +78,11 @@ Every other feature has a template.
 | `locationPointing` at a body | Attitude control | 15 |
 | Sun pointing that turns to a ground station in a pass | Attitude control, Comms pointing | 19 |
 | Control gains set by hand | Attitude control | 35, 36 |
-| Navigation error | Attitude control | 07, 23, 26, 41 |
+| Navigation error | Attitude control | 07, 23, 26, 35, 36, 41 |
 | Star tracker | Sensors / actuators | 07, 20, 23, 26-28, 32-36, 41 |
 | IMU | Sensors / actuators | 07, 20, 23, 26-28, 32-36, 41 |
 | Coarse sun sensors, and the Sun heading estimated from them | Sensors / actuators | 07, 14, 20, 21, 23, 26-28, 32-36, 47 (the sensors) |
-| Magnetometer | Sensors / actuators | 07, 23, 26, 41, 47 |
+| Magnetometer | Sensors / actuators | 07, 23, 26, 27, 35, 36, 41, 47 |
 | Thermal sensor | Sensors / actuators | 20, 47 |
 | Sensor faults | Sensors / actuators | 47 (a sun sensor stuck at its largest output, a spiking magnetometer axis, a thermal reading stuck at a value) |
 | Reaction wheels | Sensors / actuators | 07, 12-14, 20, 21, 23, 26-28, 32-36, 41, 44, 47 |
@@ -101,7 +101,7 @@ Every other feature has a template.
 | Radio link margin | Power / propulsion / link budget | 19, 23, 26, 35, 36 |
 | Instruments, memory and downlink | Data handling | 26, 35, 36 |
 | Operations planning (targets, passes, scheduler, flying the plan) | Run › Plan | 35, 36 |
-| Equipment list and power budget (the Budgets area) | Budgets | 38 |
+| Equipment list and power budget (the Budgets area) | Budgets | 23, 26, 38 |
 
 ## The spacecraft as designed
 
