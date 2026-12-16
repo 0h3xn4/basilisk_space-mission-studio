@@ -179,7 +179,9 @@ CROSS_LIBRARY_DEFAULT_TOLERANCE = 1e-5  # [-]
 # those outputs are compared by shape only, as sensor outputs are; their
 # orbit and pass geometry still is value by value (:func:`_steered`).
 NAVIGATION_STEERED = {"07_attitude_pointing_with_adcs_hardware", "23_starter_complete_small_satellite",
-                      "26_earth_observation_data_downlink"}
+                      "26_earth_observation_data_downlink",
+                      # 26's spacecraft and errors, flown by a plan (template detail wave 2)
+                      "35_eo_operations_week", "36_constellation_operations"}
 # Outputs of the orbit, not of the attitude: the last part of a series name.
 _ORBIT_OUTPUTS = {"position_N", "velocity_N", "has_access", "slant_range", "elevation", "azimuth"}
 CROSS_LIBRARY_TOLERANCES: dict[str, float] = {
