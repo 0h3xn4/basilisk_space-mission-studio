@@ -39,3 +39,6 @@
 - `tests/test_long_run.py::test_wheels_attitude_and_battery_carry_on_across_segments`
   clears the preset's navigation errors. They restart at each segment, as
   the run warns, and this test checks the state the run carries on.
+- `tests/test_operations_schema.py::test_planned_spacecraft_settings_are_checked_against_the_spacecraft`
+  also clears the preset's navigation errors when it takes the attitude
+  control away, so the check it tests is the one that fails.
