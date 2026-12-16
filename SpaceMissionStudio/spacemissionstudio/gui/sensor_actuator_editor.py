@@ -558,6 +558,9 @@ class _ItemEditorDialog(QDialog):
         self._card_scroll = card_scroll
         self._card, self._catalog_layout = card, catalog_layout
         catalog_layout.addWidget(card_scroll, 1)
+        # While no device is picked the card is hidden: this takes the room it
+        # leaves, so the choice and its button stay under the heading (VS-10).
+        catalog_layout.addStretch(0)
         self._catalog_container.setFixedWidth(340)
         body.addWidget(self._catalog_container)
 

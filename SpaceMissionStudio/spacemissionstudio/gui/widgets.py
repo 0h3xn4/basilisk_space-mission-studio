@@ -1352,6 +1352,50 @@ def connect_while_alive(signal, method, sender: QObject | None = None) -> None:
     signal.connect(call)
 
 
+class CurrentPageStack(QWidget):
+    """Pages of which one shows, the stack as tall as that page. A
+    ``QStackedWidget`` keeps room for its tallest page, also through
+    height-for-width (a form whose long rows wrap) that a hidden page's
+    Ignored size policy does not stop: the ROE dialog's note sat far under
+    the safe formation's four rows (visual sweep VS-16). Here the other
+    pages are hidden, so the layout leaves them out. The part of
+    ``QStackedWidget``'s interface that a page switch needs."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._layout = QVBoxLayout(self)
+        self._layout.setContentsMargins(0, 0, 0, 0)
+        self._pages: list[QWidget] = []
+        self._current = -1
+
+    def addWidget(self, page: QWidget) -> int:  # noqa: N802 -- QStackedWidget's name
+        self._pages.append(page)
+        self._layout.addWidget(page)
+        if self._current < 0:
+            self._current = 0
+        page.setVisible(len(self._pages) - 1 == self._current)
+        return len(self._pages) - 1
+
+    def count(self) -> int:
+        return len(self._pages)
+
+    def widget(self, index: int) -> QWidget | None:
+        return self._pages[index] if 0 <= index < len(self._pages) else None
+
+    def currentIndex(self) -> int:  # noqa: N802 -- QStackedWidget's name
+        return self._current
+
+    def currentWidget(self) -> QWidget | None:  # noqa: N802 -- QStackedWidget's name
+        return self.widget(self._current)
+
+    def setCurrentIndex(self, index: int) -> None:  # noqa: N802 -- QStackedWidget's name
+        if not 0 <= index < len(self._pages):
+            return
+        self._current = index
+        for k, page in enumerate(self._pages):
+            page.setVisible(k == index)
+
+
 class EmptyStack(QStackedWidget):
     """A list, tree or table view, or its :class:`EmptyState` while the
     view has no row (UI audit UI-05): never a blank box over the buttons.

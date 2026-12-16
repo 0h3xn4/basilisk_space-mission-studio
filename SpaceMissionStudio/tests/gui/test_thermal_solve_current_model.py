@@ -248,3 +248,21 @@ def test_the_window_feeds_the_editors_scenario_and_the_empty_page_buttons(window
     item = editor.page_tree.tree.currentItem()
     assert item is node.item or item.parent() is node.item  # the spacecraft's page, at the section with the model
     assert node.form.thermal_group.isVisibleTo(window)
+
+
+def test_the_spacecraft_choice_is_off_and_says_why_while_empty(qtbot):
+    """Before a run and on a run without a thermal model the Spacecraft
+    choice is off with a placeholder that says why, not a blank enabled
+    field (visual sweep VS-05); a run with a model selects its spacecraft."""
+    from spacemissionstudio.gui import thermal_widget
+
+    widget = thermal_widget.ThermalWidget()
+    qtbot.addWidget(widget)
+    combo = widget.spacecraft_combo
+    assert not combo.isEnabled() and combo.placeholderText() == "No run yet"
+    scenario = load_scenario(_TEMPLATE)
+    widget.set_run(_without_thermal(scenario), object(), _TEMPLATE.parent, "Run 1")
+    assert not combo.isEnabled() and combo.count() == 0
+    assert combo.placeholderText() == "No thermal model"
+    widget.set_run(scenario, object(), _TEMPLATE.parent, "Run 2")
+    assert combo.isEnabled() and combo.currentText() == "microsat-1"

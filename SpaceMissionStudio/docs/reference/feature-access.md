@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 210 |
+| OK | 211 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 229 |
+| All | 230 |
 
 The audit fixed these items:
 
@@ -101,6 +101,7 @@ targets from a CSV or GeoJSON file.
 | New scenario | File › New Scenario (`file.new`, `Ctrl+N`) | [§2](../../USER_MANUAL.md#start-the-app) | `tests/gui/test_menu_bar.py::test_menu_items_follow_their_commands_state` | OK |
 | Open a scenario file | File › Open... (`file.open`, `Ctrl+O`) | [§2](../../USER_MANUAL.md#start-the-app) | `tests/gui/test_main_window.py` | OK |
 | Open a recent file | File › Open Recent; Home's recent list | [§3](../../USER_MANUAL.md#home-recent-scenarios-and-templates) | `tests/gui/test_menu_bar.py::test_open_recent_lists_the_recent_files_and_opens_one` | OK |
+| Continue the last scenario, pin recent scenarios | File › Continue Last Scenario (`file.continue`, `Ctrl+Shift+O`); Home's Continue card and pins | [§3](../../USER_MANUAL.md#home-recent-scenarios-and-templates) | `tests/gui/test_home_start.py` | OK |
 | Save | File › Save (`file.save`, `Ctrl+S`) | [§9](../../USER_MANUAL.md#save-and-open-a-scenario) | `tests/gui/test_main_window.py` | OK |
 | Save as, with the files the scenario names (a mesh, the project configuration) | File › Save As... (`file.save_as`, `Ctrl+Shift+S`) | [§9](../../USER_MANUAL.md#save-into-another-folder) | `tests/gui/test_main_window.py`, `tests/gui/test_save_as_own_files.py` | OK |
 | Change history | File › Change History... (`file.change_history`) | [Change history](../user-manual/change-history.md) | `tests/gui/test_feature_access_gui.py::test_every_command_is_in_the_palette_and_runs_from_it` | OK |

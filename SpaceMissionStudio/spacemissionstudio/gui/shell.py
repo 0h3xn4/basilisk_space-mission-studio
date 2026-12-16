@@ -159,12 +159,15 @@ class AreaPage(QWidget):
         # page, made the main window larger than the screen. A holder keeps the content in a layout, so a
         # view can still move to its own window (gui.breakout).
         self.scroll = PageScroll()
+        layout.addWidget(self.scroll, 1)
         holder = QWidget()
         holder_layout = QVBoxLayout(holder)
         holder_layout.setContentsMargins(0, 0, 0, 0)
-        holder_layout.addWidget(content)
         self.scroll.setWidget(holder)
-        layout.addWidget(self.scroll, 1)
+        # The content last, into a parent already in place: a reparent walks the whole content (its fonts,
+        # palettes and style), so content that moved holder > scroll > page > stack was walked four times
+        # at start-up, about 1 s of the window's 2.5 s (home screen review 2026-12, HOME-9).
+        holder_layout.addWidget(content)
         self._inset_content()
         self.empty_state: QWidget | None = None
         self.showing_empty = False
@@ -527,7 +530,8 @@ class Shell(QWidget):
         ``keys`` is the shortcut shown in its tooltip."""
         if area_id in self.areas:
             raise ValueError(f"area {area_id!r} is registered twice")
-        page = AreaPage(area_id, label, content) if content is not None else None
+        # The page made in the stack, before its content is put in it (HOME-9: one reparent of the content).
+        page = AreaPage(area_id, label, content, parent=self.stack) if content is not None else None
         area = Area(area_id, label, icon_name, order, page, bottom, action)
         self.areas[area_id] = area
         if page is not None:

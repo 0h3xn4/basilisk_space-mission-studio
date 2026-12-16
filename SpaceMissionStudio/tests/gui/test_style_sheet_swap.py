@@ -30,9 +30,9 @@ and not the test worker. With ``app.setStyleSheet(before)`` in place of
 the helper, the child crashes (SIGSEGV, every time, Linux, 2026-12-12)."""
 
 import os
-import subprocess
 import sys
 
+import marker_child
 import pytest
 
 pytestmark = pytest.mark.requires_gui
@@ -59,34 +59,22 @@ QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)  # deleted n
 set_app_style_sheet(app, before)
 assert app.styleSheet() == before
 print("restyled", flush=True)
-# The restyle is what this checks. At interpreter exit on Windows, Qt
-# WebEngine's teardown (DLL detach) crashed at times on the CrBrowserMain
-# thread after the line above (access violation, no Python frame; SIL stress
-# job 151391700981, 2026-12-14). TerminateProcess skips that teardown, as
-# os._exit does on Linux (F10 did the same for the release GUI smoke test).
-if sys.platform == "win32":
-    import ctypes
-    kernel32 = ctypes.windll.kernel32
-    kernel32.TerminateProcess(kernel32.GetCurrentProcess(), 0)
-os._exit(0)
-"""
+# The restyle is what this checks, so the test stops this process now
+# (marker_child, F12-21). At interpreter exit on Windows, Qt WebEngine's
+# teardown crashed at times after the line above, and so did this child's
+# own TerminateProcess call (F12-13, 2026-12-16).
+""" + marker_child.WAIT_TO_BE_STOPPED
 
 
 def test_a_sheet_put_back_after_a_theme_switch_does_not_crash(tmp_path):
     """Putting the earlier sheet back after a theme switch that deleted
-    widgets finishes without a crash; the child then ends without Qt
-    WebEngine's exit teardown, which is not what this checks (F12-13)."""
+    widgets finishes without a crash. The test then stops the child, so
+    Qt WebEngine's exit teardown, which is not what this checks, never
+    runs (F12-13, F12-21)."""
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=str(tmp_path), USERPROFILE=str(tmp_path))
-    try:
-        child = subprocess.run([sys.executable, "-X", "faulthandler", "-c", _CHILD], cwd=tmp_path, env=env,
-                               capture_output=True, text=True, timeout=300)  # [s]
-    except subprocess.TimeoutExpired as hung:  # once, on a loaded Windows runner at 300 s (2026-12-14)
-        output = [text.decode("utf-8", "replace") if isinstance(text, bytes) else text or ""
-                  for text in (hung.stdout, hung.stderr)]
-        raise AssertionError(f"the child ran longer than {hung.timeout:g} s; it printed {output[0]!r}; "
-                             f"its stacks (every 60 s):\n{output[1][-6000:]}") from None
-    assert "restyled" in child.stdout, child.stderr[-4000:]
-    assert child.returncode == 0, child.stderr[-4000:]
+    child = marker_child.run_until_marker([sys.executable, "-X", "faulthandler", "-c", _CHILD], "restyled",
+                                          timeout=300, cwd=tmp_path, env=env)  # [s]
+    assert child.marker_seen, child.describe()
 
 
 def test_set_app_style_sheet_sets_the_sheet(qapp, restored_theme):

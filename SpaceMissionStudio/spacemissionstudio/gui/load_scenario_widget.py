@@ -22,9 +22,13 @@ Above them, while it asks, the reference-data card: it replaced the
 start-up dialog (``gui.startup_fetch_dialog.ReferenceDataCard``). Then
 three columns:
 
-* **Start**: "New blank scenario", "Open a scenario file..." and the
-  recent scenarios (``gui.recent_files``: the last 10, a missing file
-  marked).
+* **Start** (home screen review 2026-12, ``gui.home_start``): after a
+  crash the Recovered work card; **Continue** with the scenario opened
+  or saved last, or at first start **Start here** with the starter
+  template, its button the one accent; "New blank scenario" and "Open a
+  scenario file..." as secondary buttons; the recent scenarios
+  (``gui.recent_files``: the pinned ones, then the last 10, a missing
+  file marked), each opened by one click, with a filter; Learn, folded.
 * **Templates**: a card per built-in template
   (``spacemissionstudio/scenarios/templates/``) with its mission type,
   orbit summary and one line, all three read from the template file
@@ -63,10 +67,11 @@ from __future__ import annotations
 import html
 import logging
 import re
+import time
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QRect, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QTextLayout
+from PySide6.QtCore import QEvent, QRect, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QKeySequence, QPainter, QShortcut, QTextLayout
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QBoxLayout,
@@ -94,9 +99,11 @@ from ..engine import small_bodies
 from ..engine.scenario_explainer import _BODY_RADIUS_KM, _EARTH_REQUATOR_KM, _is_sun_synchronous, _mode_name
 from ..scenarios import catalog
 from ..schema import load_scenario
-from . import recent_files
+from . import home_settings, recent_files
 from .feedback import report
 from .flow_layout import FlowLayout
+from .home_start import (MISSING_ROLE, PATH_ROLE, PINNED_ROLE, STARTER_TEMPLATE, SUMMARY_ROLE, LearnSection,
+                         RecentDelegate, RecoveredWorkCard, StartCard, is_pin_click)
 from .mission_guide import StartFromScratchCard
 from .startup_fetch_dialog import ReferenceDataCard
 from .template_wizard import TemplateCustomizeWizard, get_wizard_spec
@@ -124,12 +131,14 @@ _FILE_FILTER = "SpaceMissionStudio scenario (*.json)"
 
 CARD_MIN_WIDTH_PX = 264  # [px] a card's least width; the columns follow the pane
 _CARD_LINES = 4  # the one line wraps to at most this many lines, then elides
-_START_WIDTH_PX = 280  # [px] the Start column's width in a new window
+_START_WIDTH_PX = 360  # [px] the Start column's width in a new window (review 2026-12: names not cut)
 _DETAILS_WIDTH_PX = 320  # [px] the details column's width in a new window
 # Home's recent list while it is empty: the rule of what it lists (UI audit UI-32, decision B12-2).
 RECENT_EMPTY = ("No recent scenario files",
                 "A scenario file you open or save is listed here. A template opens unsaved: save it "
                 "(Ctrl+S) to list it.")
+_FILTER_FROM = 3  # [-] the recent scenarios' filter shows when more than this many are listed
+_REPEAT_S = 0.6  # [s] a second open of the same file within this is the double-click's, not a new one
 _CIRCULAR_BELOW = 0.01  # [-] an eccentricity below this is shown as a circular orbit
 
 # A double hyphen on its own, between spaces or at a line's ends, is a dash; "bus--avionics" and "--out" are not.
@@ -236,6 +245,17 @@ def orbit_summary(scenario) -> str:
     if _is_sun_synchronous(orbit, gravity):
         parts.append("Sun-synchronous")
     return " · ".join(parts)
+
+
+def scenario_summary(path: Path) -> str:
+    """What the scenario file ``path`` is, as a template card says it: its
+    mode and spacecraft, then its orbit; "" when the file does not read."""
+    try:
+        scenario = load_scenario(path)
+    except Exception:  # noqa: BLE001 -- a recent file that does not read is still listed, without a summary
+        _logger.info("Could not read %s for its summary on Home", path, exc_info=True)
+        return ""
+    return f"{mission_type(scenario)} · {orbit_summary(scenario)}"
 
 
 # -- the cards -------------------------------------------------------------------
@@ -649,6 +669,7 @@ class LoadScenarioWidget(QWidget):
     path_chosen = Signal(object)  # pathlib.Path
     scenario_customized = Signal(object)  # schema.scenario.Scenario, built by TemplateCustomizeWizard
     blank_requested = Signal()  # "New blank scenario": MainWindow.on_new
+    learn_hidden = Signal()  # Learn's Hide: Settings › Layout follows
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -657,6 +678,14 @@ class LoadScenarioWidget(QWidget):
         self._template_files: list[Path] = []
         self.cards: list[TemplateCard] = []  # in file order; grid.cards in the order shown
         self._selected: TemplateCard | None = None
+        self._primary = True  # no scenario open: Home's start action is the accent
+        self._summaries: dict[tuple[str, int], str] = {}  # (file, mtime) -> what it is
+        self._summary_queue: list[Path] = []
+        self._summary_timer = QTimer(self)
+        self._summary_timer.setSingleShot(True)
+        self._summary_timer.setInterval(0)
+        self._summary_timer.timeout.connect(self._fill_summaries)
+        self._last_open: tuple[Path, float] | None = None  # the file a click opened, and when [s]
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -688,51 +717,89 @@ class LoadScenarioWidget(QWidget):
 
         self._populate_templates()
         self.refresh_recent()
+        self.set_primary(True)
 
-    # -- Start: reference data, new, open, recent ------------------------------
+    # -- Start: continue, new, open, recent, learn -----------------------------
     def _build_start(self) -> QWidget:
+        """The Start column (home screen review 2026-12): after a crash the
+        recovered work; Continue (or, with no recent scenario, Start here);
+        New blank scenario and Open as secondary buttons; the recent
+        scenarios, pinned first, with a filter; Learn, folded, at the foot."""
         body = QWidget()
         column = QVBoxLayout(body)
         column.setContentsMargins(PAGE_INSET, PAGE_INSET, SPACE["sm"], PAGE_INSET)
         column.setSpacing(SPACE["md"])
-        # The first choice: a mission from scratch (the user: "one of the
-        # most important features to have"; it was File > New only).
-        self.start_from_scratch = StartFromScratchCard()
+        self.recovered_card = RecoveredWorkCard()
+        column.addWidget(self.recovered_card)
+        self.start_card = StartCard()
+        self.start_card.open_requested.connect(self._on_start_card)
+        # Enter on Home continues: the button has the focus when Home shows (showEvent).
+        column.addWidget(self.start_card)
+        # The secondary start actions, side by side while they fit.
+        actions = QWidget()
+        actions_flow = FlowLayout(actions, spacing=SPACE["xs"])
+        # A blank mission (the user: "one of the most important features to have"; it was File > New only).
+        self.start_from_scratch = StartFromScratchCard(compact=True)
         self.start_from_scratch.requested.connect(self.blank_requested)
-        column.addWidget(self.start_from_scratch)
+        actions_flow.addWidget(self.start_from_scratch)
+        self.browse_button = QPushButton("Open a scenario file...")
+        self.browse_button.setIcon(icon("folder-open", "text.secondary"))
+        self.browse_button.setToolTip("Open Scenario (Ctrl+O)")
+        self.browse_button.clicked.connect(self._on_browse_clicked)
+        actions_flow.addWidget(self.browse_button)
+        column.addWidget(actions)
 
         header = QHBoxLayout()
         header.addWidget(set_role(QLabel("Recent scenarios"), role="section-title"), 1)
         self.clear_recent_button = QPushButton("Clear")
         set_role(self.clear_recent_button, variant="ghost")
-        self.clear_recent_button.setToolTip("Empty the list; the files stay where they are.")
+        self.clear_recent_button.setToolTip("Empty the list but the pinned scenarios; the files stay where they are.")
         self.clear_recent_button.clicked.connect(self._on_clear_recent)
         header.addWidget(self.clear_recent_button)
         column.addLayout(header)
+        self.recent_filter = QLineEdit()
+        self.recent_filter.setPlaceholderText("Filter recent scenarios")
+        self.recent_filter.setAccessibleName("Filter recent scenarios")
+        self.recent_filter.setToolTip("Every word must be in the name, the folder or what the scenario is "
+                                      "(Ctrl+F on Home)")
+        self.recent_filter.setClearButtonEnabled(True)
+        self.recent_filter.textChanged.connect(self._apply_recent_filter)
+        column.addWidget(self.recent_filter)
         self.recent_list = QListWidget()
         self.recent_list.setObjectName("recentScenarios")
         self.recent_list.setAccessibleName("Recent scenarios")
         self.recent_list.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         self.recent_list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.recent_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.recent_list.setToolTip("Enter or a double-click opens a scenario; Delete takes it off the list.")
+        self.recent_list.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.recent_list.setMouseTracking(True)  # the pin shows under the pointer
+        self.recent_list.setToolTip("A click opens a scenario, and so do Enter and Alt+1 to Alt+9; the pin keeps it "
+                                    "on top; Delete takes it off the list.")
+        self.recent_delegate = RecentDelegate(self.recent_list)
+        self.recent_list.setItemDelegate(self.recent_delegate)
         self.recent_list.itemActivated.connect(self._on_recent_activated)
+        self.recent_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.recent_list.customContextMenuRequested.connect(self._on_recent_menu)
         self.recent_list.installEventFilter(self)
+        self.recent_list.viewport().installEventFilter(self)
         column.addWidget(self.recent_list)
-        # The empty state; its action, Open, is the button under it (CLAUDE.md, "Shell"). What it
-        # says is the rule (decision B12-2): a file opened or saved is listed, a template once saved.
+        self.recent_no_match = set_role(QLabel("No recent scenario matches the filter."), tone="secondary")
+        self.recent_no_match.setWordWrap(True)
+        column.addWidget(self.recent_no_match)
+        # The empty state (CLAUDE.md, "Shell"): what it says is the rule (decision B12-2): a file opened or
+        # saved is listed, a template once saved. Its actions are the buttons above it.
         self.recent_empty = EmptyState(*RECENT_EMPTY, compact=True)
         self.recent_empty.layout().setContentsMargins(0, 0, 0, 0)  # at the column's inset, as its title
         # As tall as its wrapped lines at the column's width: the compact form's Maximum height is its
         # height at its preferred, wider width, which cut the last line in this narrow column.
         self.recent_empty.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
         column.addWidget(self.recent_empty)
-        self.browse_button = QPushButton("Open a scenario file...")
-        self.browse_button.setIcon(icon("folder-open", "text.secondary"))
-        self.browse_button.setToolTip("Open Scenario (Ctrl+O)")
-        self.browse_button.clicked.connect(self._on_browse_clicked)
-        column.addWidget(self.browse_button, 0, Qt.AlignmentFlag.AlignLeft)
         column.addStretch(1)
+        # Tutorials and help, out of the way (rule 3); MainWindow gives it its commands (set_learn_actions).
+        self.learn = LearnSection()
+        self.learn.hide_requested.connect(self._on_hide_learn)
+        self.learn.setVisible(not home_settings.learn_hidden())
+        column.addWidget(self.learn)
 
         self.start_scroll = QScrollArea()
         self.start_scroll.setObjectName("homeStart")
@@ -741,20 +808,45 @@ class LoadScenarioWidget(QWidget):
         self.start_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.start_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.start_scroll.setWidget(body)
-        self.start_scroll.setMinimumWidth(220)  # [px]
+        self.start_scroll.setMinimumWidth(260)  # [px]
+
+        # Keys on Home (rule 3): Alt+1 to Alt+9 open the recent scenarios shown, Ctrl+F goes to a filter.
+        self.recent_shortcuts = []
+        for number in range(1, 10):
+            shortcut = QShortcut(QKeySequence(f"Alt+{number}"), self)
+            shortcut.activated.connect(lambda row=number - 1: self.open_recent_row(row))
+            self.recent_shortcuts.append(shortcut)
+        self.filter_shortcut = QShortcut(QKeySequence("Ctrl+F"), self)
+        self.filter_shortcut.activated.connect(self.focus_filter)
         return self.start_scroll
+
+    def set_learn_actions(self, actions) -> None:
+        """Learn's commands (the manual, the shortcuts, the palette): MainWindow's."""
+        self.learn.set_actions(list(actions))
+
+    def show_learn(self, shown: bool) -> None:
+        """Show or hide Learn, and keep the choice (Settings › Layout)."""
+        home_settings.set_learn_hidden(not shown)
+        self.learn.setVisible(shown)
+
+    def _on_hide_learn(self) -> None:
+        self.show_learn(False)
+        self.learn_hidden.emit()
 
     def refresh_recent(self) -> None:
         """The list again from the settings, each file checked for whether
-        it is still there."""
+        it is still there; then the start card follows."""
         self.recent_list.clear()
         for path in recent_files.recent():
             missing = not path.is_file()
-            # Two lines: the name, then the folder and the last save (audit UX-17).
+            # Two lines of text: the name, then the folder and the last save (audit UX-17); the delegate
+            # draws what the scenario is under them, once read (_fill_summaries).
             item = QListWidgetItem((f"{path.name} (missing)" if missing else path.name) + "\n"
                                    + recent_files.describe(path))
-            item.setData(Qt.ItemDataRole.UserRole, str(path))
-            item.setData(Qt.ItemDataRole.UserRole + 1, missing)
+            item.setData(PATH_ROLE, str(path))
+            item.setData(MISSING_ROLE, missing)
+            item.setData(PINNED_ROLE, recent_files.is_pinned(path))
+            item.setData(SUMMARY_ROLE, "" if missing else self._summaries.get(self._summary_key(path), ""))
             item.setToolTip(f"{path}\nMissing: it was moved or deleted. Delete takes it off the list."
                             if missing else str(path))
             if missing:
@@ -765,28 +857,165 @@ class LoadScenarioWidget(QWidget):
             self.recent_list.addItem(item)
         count = self.recent_list.count()
         self.recent_list.setVisible(count > 0)
-        self.clear_recent_button.setVisible(count > 0)
+        self.clear_recent_button.setVisible(bool(recent_files.unpinned()))
+        self.recent_filter.setVisible(count > _FILTER_FROM)
         self.recent_empty.setVisible(count == 0)
+        self._apply_recent_filter()
+        self._refresh_start_card()
+        self._queue_summaries()
+
+    def _fit_recent_height(self) -> None:
+        """As tall as the rows shown: the column scrolls, not the list."""
+        rows = [row for row in range(self.recent_list.count()) if not self.recent_list.item(row).isHidden()]
+        height = sum(self.recent_list.sizeHintForRow(row) for row in rows) + 2 * self.recent_list.frameWidth()
+        self.recent_list.setFixedHeight(max(height, 2 * self.recent_list.frameWidth()))
+
+    def _apply_recent_filter(self, _text: str = "") -> None:
+        words = self.recent_filter.text().lower().split() if self.recent_filter.isVisibleTo(self) else []
+        shown = 0
+        for row in range(self.recent_list.count()):
+            item = self.recent_list.item(row)
+            haystack = f"{item.text()} {item.data(SUMMARY_ROLE) or ''}".lower()
+            hidden = not all(word in haystack for word in words)
+            item.setHidden(hidden)
+            shown += not hidden
+        count = self.recent_list.count()
+        self.recent_no_match.setVisible(count > 0 and shown == 0)
+        self.recent_list.setVisible(shown > 0)
         if count:
-            rows = self.recent_list.sizeHintForRow(0) * count + 2 * self.recent_list.frameWidth()
-            self.recent_list.setFixedHeight(rows)
+            self._fit_recent_height()
 
     def recent_paths(self) -> list[Path]:
-        return [Path(self.recent_list.item(row).data(Qt.ItemDataRole.UserRole))
-                for row in range(self.recent_list.count())]
+        return [Path(self.recent_list.item(row).data(PATH_ROLE)) for row in range(self.recent_list.count())]
+
+    def shown_recent_items(self) -> list[QListWidgetItem]:
+        """The recent scenarios the filter shows, in order: what Alt+1 to Alt+9 open."""
+        return [self.recent_list.item(row) for row in range(self.recent_list.count())
+                if not self.recent_list.item(row).isHidden()]
+
+    def open_recent_row(self, row: int) -> None:
+        """Alt+1 to Alt+9: the recent scenario shown at ``row``."""
+        shown = self.shown_recent_items()
+        if 0 <= row < len(shown):
+            self._on_recent_activated(shown[row])
+
+    def focus_filter(self) -> None:
+        """Ctrl+F on Home: the recent scenarios' filter when it shows, else the templates'."""
+        target = self.recent_filter if self.recent_filter.isVisibleTo(self) else self.filter_edit
+        target.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        target.selectAll()
 
     def _on_recent_activated(self, item: QListWidgetItem) -> None:
-        path = Path(item.data(Qt.ItemDataRole.UserRole))
+        path = Path(item.data(PATH_ROLE))
+        now = time.monotonic()  # [s]
+        if self._last_open is not None and self._last_open[0] == path and now - self._last_open[1] < _REPEAT_S:
+            return  # the double-click after the click that opened it
         if not path.is_file():
             self.refresh_recent()
             report(self, f"{path} is missing: it was moved or deleted. Delete takes it off the list.",
                    kind="warning")
             return
+        self._last_open = (path, now)
         self.path_chosen.emit(path)
+
+    def _on_start_card(self, path: Path) -> None:
+        """Continue (a recent scenario, checked as the list checks it) or Start here (the starter template)."""
+        if self.start_card.mode == "continue":
+            if not Path(path).is_file():
+                self.refresh_recent()
+                report(self, f"{path} is missing: it was moved or deleted.", kind="warning")
+                return
+        self.path_chosen.emit(Path(path))
+
+    def continue_last(self) -> bool:
+        """Continue (Ctrl+Shift+O): open the last scenario. False when there is none."""
+        last = recent_files.last()
+        if last is None:
+            return False
+        self.path_chosen.emit(last)
+        return True
+
+    def toggle_pin(self, item: QListWidgetItem) -> None:
+        path = Path(item.data(PATH_ROLE))
+        recent_files.set_pinned(path, not recent_files.is_pinned(path))
+        self.refresh_recent()
+
+    def _on_recent_menu(self, position) -> None:
+        item = self.recent_list.itemFromIndex(self.recent_list.indexAt(position))
+        if item is None:
+            return
+        from PySide6.QtWidgets import QMenu
+
+        menu = QMenu(self.recent_list)
+        pinned = bool(item.data(PINNED_ROLE))
+        menu.addAction(icon("pin-off" if pinned else "pin", "text.secondary"),
+                       "Unpin" if pinned else "Pin to the top", lambda: self.toggle_pin(item))
+        menu.addAction("Remove from the list", lambda: self._forget(item))
+        menu.popup(self.recent_list.viewport().mapToGlobal(position))
+
+    def _forget(self, item: QListWidgetItem) -> None:
+        row = self.recent_list.row(item)
+        recent_files.forget(Path(item.data(PATH_ROLE)))
+        self.refresh_recent()
+        if self.recent_list.count():
+            self.recent_list.setCurrentRow(min(row, self.recent_list.count() - 1))
+        else:
+            self.browse_button.setFocus()
 
     def _on_clear_recent(self) -> None:
         recent_files.clear()
         self.refresh_recent()
+
+    # -- what each recent scenario is: read one file per turn of the event loop --------
+    @staticmethod
+    def _summary_key(path: Path) -> tuple[str, int]:
+        try:
+            return str(path), Path(path).stat().st_mtime_ns
+        except OSError:
+            return str(path), -1
+
+    def _queue_summaries(self) -> None:
+        self._summary_queue = [Path(self.recent_list.item(row).data(PATH_ROLE))
+                               for row in range(self.recent_list.count())
+                               if not self.recent_list.item(row).data(MISSING_ROLE)
+                               and not self.recent_list.item(row).data(SUMMARY_ROLE)]
+        if self._summary_queue:
+            self._summary_timer.start()
+
+    def _fill_summaries(self) -> None:
+        """One file read per call (design rule 6: the GUI thread is never held
+        long); the timer calls again while files wait."""
+        if not self._summary_queue:
+            return
+        path = self._summary_queue.pop(0)
+        key = self._summary_key(path)
+        if key not in self._summaries:
+            self._summaries[key] = scenario_summary(path)
+        summary = self._summaries[key]
+        for row in range(self.recent_list.count()):
+            item = self.recent_list.item(row)
+            if item.data(PATH_ROLE) == str(path):
+                item.setData(SUMMARY_ROLE, summary)
+        if self.start_card.mode == "continue" and self.start_card.path == path:
+            self.start_card.set_summary(summary)
+        if self.recent_list.count():
+            self._apply_recent_filter()
+        if self._summary_queue:
+            self._summary_timer.start()
+
+    def _refresh_start_card(self) -> None:
+        """Continue with the last scenario, else Start here with the starter template."""
+        last = recent_files.last()
+        if last is not None:
+            self.start_card.show_continue(last, recent_files.describe(last),
+                                          self._summaries.get(self._summary_key(last), ""))
+        else:
+            starter = next((card for card in self.cards if card.path.name == STARTER_TEMPLATE), None)
+            if starter is not None:
+                self.start_card.show_starter(starter.path, starter.name,
+                                             f"{starter.type_label.text()} · {starter.orbit_label.text()}")
+            self.start_card.setVisible(starter is not None)
+        self._apply_primary()
 
     def _fit_template_header(self) -> None:
         """The filters beside the title when the column has room for all
@@ -815,19 +1044,44 @@ class LoadScenarioWidget(QWidget):
                 and event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace)):
             item = self.recent_list.currentItem()
             if item is not None:
-                row = self.recent_list.row(item)
-                recent_files.forget(Path(item.data(Qt.ItemDataRole.UserRole)))
-                self.refresh_recent()
-                if self.recent_list.count():
-                    self.recent_list.setCurrentRow(min(row, self.recent_list.count() - 1))
-                else:
-                    self.browse_button.setFocus()
+                self._forget(item)
             return True
+        recent = getattr(self, "recent_list", None)
+        if (recent is not None and watched is recent.viewport() and event.type() == QEvent.Type.MouseButtonRelease
+                and event.button() == Qt.MouseButton.LeftButton):
+            # One click opens a recent scenario (rule 2 of the review); a click on its pin pins or unpins it.
+            item = recent.itemFromIndex(recent.indexAt(event.position().toPoint()))
+            if item is not None:
+                if is_pin_click(self.recent_delegate, recent.visualItemRect(item), event):
+                    self.toggle_pin(item)
+                else:
+                    self._on_recent_activated(item)
+                return True
         return super().eventFilter(watched, event)
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
         self.refresh_recent()  # a file may have gone since the list was drawn
+        # Enter continues (rule 3 of the review): the start action has the focus, unless Home already has it.
+        focus = self.focusWidget()
+        if self.start_card.isVisible() and (focus is None or not self.isAncestorOf(focus)):
+            QTimer.singleShot(0, self, self._focus_start)
+
+    def _focus_start(self) -> None:
+        window = self.window()
+        focus = window.focusWidget() if window is not None else None
+        if self.isVisible() and (focus is None or not self.isAncestorOf(focus)):
+            self.start_card.button.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    # -- after a crash: the recovered work ------------------------------------------
+    def show_recovery(self, label: str, saved_at_utc: str) -> None:
+        """The Recovered work card (it replaced the box at start-up): its Restore is the accent."""
+        self.recovered_card.show_recovery(label, saved_at_utc)
+        self._apply_primary()
+
+    def hide_recovery(self) -> None:
+        self.recovered_card.setVisible(False)
+        self._apply_primary()
 
     # -- the templates -----------------------------------------------------------
     def _build_templates(self) -> QWidget:
@@ -964,10 +1218,21 @@ class LoadScenarioWidget(QWidget):
         return self._selected
 
     def set_primary(self, primary: bool) -> None:
-        """Open template is Home's primary action, in the accent, while no
-        scenario is open; with one open, the top bar's Run is the one
-        accent and Open template is secondary (UI audit UI-03)."""
-        set_role(self.open_template_button, variant="primary" if primary else "secondary")
+        """Home's own primary action is the accent while no scenario is open;
+        with one open, the top bar's Run is the one accent (UI audit UI-03).
+        That action is Restore while there is recovered work, else
+        Continue or Start here (home screen review 2026-12, rule 4). Open
+        template is always secondary: the start card is the one accent."""
+        self._primary = primary
+        self._apply_primary()
+
+    def _apply_primary(self) -> None:
+        if not hasattr(self, "open_template_button"):
+            return  # the details are built after the Start column
+        recovering = not self.recovered_card.isHidden()
+        self.recovered_card.set_primary(self._primary and recovering)
+        self.start_card.set_primary(self._primary and not recovering)
+        set_role(self.open_template_button, variant="secondary")
 
     def _select_card(self, card: TemplateCard) -> None:
         if card is self._selected:
@@ -998,7 +1263,6 @@ class LoadScenarioWidget(QWidget):
         button_row = QWidget()
         buttons = FlowLayout(button_row, spacing=SPACE["xs"])
         self.open_template_button = QPushButton("Open template")
-        self.set_primary(True)
         self.open_template_button.setEnabled(False)
         self.open_template_button.clicked.connect(self._on_open_template_clicked)
         # What it does differently from Open template is in its name (UI audit UI-38).

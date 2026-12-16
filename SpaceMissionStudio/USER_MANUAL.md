@@ -147,14 +147,20 @@ and what to do when it does not work. An installation from source needs Python 3
 | An installer or the install script | Open **SpaceMissionStudio** from your application menu (the Start Menu on Windows) |
 | The source | Open a terminal in the project folder and run `spacemissionstudio gui` (or `python3 -m spacemissionstudio.gui.app`) |
 
-The window opens on **Home**, with no scenario open. The app does not
-open the scenario of the last session again, and it does not list its
-runs. On Home, choose one of these:
+The window opens on **Home**, with no scenario open. On Home, choose
+one of these:
 
-- **New blank scenario**;
-- **Open a scenario file...**;
-- a recent scenario;
+- **Continue** (`Enter` on Home, `Ctrl+Shift+O` anywhere): the
+  scenario that you opened or saved last. On the first start, **Start
+  here** takes its place: it opens the starter template;
+- **New blank scenario** (`Ctrl+N`);
+- **Open a scenario file...** (`Ctrl+O`);
+- a recent scenario (one click, or `Alt+1` to `Alt+9`);
 - a template.
+
+To skip Home, set **Settings › Layout › At start** to **Open the last
+scenario again**. The app then opens the scenario that you opened or
+saved last when it starts.
 
 While no scenario is open:
 
@@ -168,21 +174,27 @@ While no scenario is open:
 
 The window keeps its size, its position and its panels from the last
 session. The app saves the unsaved changes of a scenario every 30 s
-while you edit. If the app did not close correctly the last time, it
-first asks to restore these changes:
+while you edit. If the app did not close correctly the last time, Home
+shows the card **Recovered work** at the top. It does not stop you:
 
-- **Open** restores and opens that scenario;
-- **Discard** starts on Home as usual.
+- **Restore** opens the recovered changes as an unsaved scenario. Save
+  them to keep them;
+- **Discard** deletes the recovered copy.
+
+If you start other work first, the card stays until you choose.
 
 Home looks like this:
 
-![Home: the navigation rail on the left; Start from scratch, Open and the recent scenarios; the template cards in groups by category, with the category list and the filter above them; template 22 selected and its description on the right](docs/images/load_scenario_tab.png)
+![Home: the navigation rail on the left; Continue, New blank scenario, Open and the recent scenarios; the template cards in groups by category, with the category list and the filter above them; template 22 selected and its description on the right](docs/images/load_scenario_tab.png)
 
 ### Fetch or update the reference data
 
-Each time the app starts, the card **Fetch or update reference data?**
-at the top of Home asks to look for newer reference data (support data,
-space weather, Earth orientation).
+A reference data file can need attention: it is missing or out of
+date. The status bar then says "Reference data: n of N need
+attention". In that case, at the start the card **Fetch or update
+reference data?** at the top of Home asks to fetch the data (support
+data, space weather, Earth orientation). When all files are in order,
+the card does not show.
 
 1. Tick the data that you want.
 2. Press **Fetch now**.
@@ -274,33 +286,57 @@ tells you this clearly. It does not fail without a message.
 ### Home: recent scenarios and templates
 
 The app opens on **Home** because the first step for all users is to
-choose a start point. You can use a template as it is, or edit it into
-a new mission. The first choice on Home, **Start from scratch** (**New
-blank scenario**), does what **New Scenario** (`Ctrl+N`) does. It makes
-an empty mission, with a guide on its Scenario page
-([Building your own scenario, step by step](#building-your-own-scenario-step-by-step)).
+choose a start point. You can go back to your last work, or use a
+template as it is, or edit it into a new mission.
 
-At the left of Home are **Start from scratch** (**New blank
-scenario**), **Open a scenario file...** and your **Recent scenarios**.
+At the left of Home is the **Start** column:
+
+- **Continue**, the one blue button. It opens the scenario that you
+  opened or saved last. The card shows its folder, its last save and
+  what it is (the mode, the spacecraft and the orbit). `Enter` on Home
+  does the same. So does `Ctrl+Shift+O` in any area (**File › Continue
+  Last Scenario**).
+- **Start here** takes the place of **Continue** on the first start,
+  when no scenario is in the list. It shows the starter template **22 -
+  Starter: your first LEO satellite** and one instruction: open it,
+  then press **Run** (`Ctrl+R`).
+- **New blank scenario** does what **New Scenario** (`Ctrl+N`) does. It
+  makes an empty mission, with a guide on its Scenario page
+  ([Building your own scenario, step by step](#building-your-own-scenario-step-by-step)).
+- **Open a scenario file...** (`Ctrl+O`).
+- your **Recent scenarios**;
+- **Learn**, folded: the user manual, how the app computes, the
+  keyboard shortcuts and the command palette. **Hide** removes it from
+  Home; **Settings › Layout › Home** shows it again.
+
 In the middle is one card for each template. At the right is the
 description of the selected template.
 
 **Recent scenarios** lists the last 10 scenario files that you opened
-or saved, newest first. A template opens as an unsaved scenario. It
-goes into the list when you save it (`Ctrl+S` asks where). Its card
-stays on Home. When there is no file, the list says so.
+or saved, newest first, and your pinned scenarios above them. A
+template opens as an unsaved scenario. It goes into the list when you
+save it (`Ctrl+S` asks where). Its card stays on Home. When there is no
+file, the list says so.
 
-- Each entry shows the file name, and under it the folder and the last
-  save ("~/studies/a · saved 12 Dec 2026 14:03"). So two files with the
-  same name in two folders do not look the same. **File › Open Recent**
-  adds the folder to a name that is in the list twice.
-- `Enter` or a double-click opens an entry.
+- Each entry shows the file name. Under it are the folder and the last
+  save ("~/studies/a · saved 12 Dec 2026 14:03"), then what the
+  scenario is. So two files with the same name in two folders do
+  not look the same. **File › Open Recent** adds the folder to a name
+  that is in the list twice.
+- One click opens an entry. So do `Enter` and `Alt+1` to `Alt+9` (the
+  entries shown, from the top).
+- The pin at the right of an entry (it shows under the pointer) keeps
+  the entry at the top. A pinned entry does not drop off the list.
+  Click the pin again, or use the right-click menu, to unpin it.
+- With more than three entries, a filter shows above the list
+  (`Ctrl+F` on Home). Each word must be in the name, the folder or what
+  the scenario is.
 - Hold the pointer on an entry to see its full path.
 - A file that was moved or deleted shows **(missing)** with a warning
   icon.
 - `Delete` removes the selected entry from the list. The file stays
   where it is.
-- **Clear** empties the list.
+- **Clear** empties the list, but for the pinned entries.
 
 **The template cards** are in groups by category, in this order:
 
@@ -534,7 +570,7 @@ it.
 | **Network** | **Work offline: no downloads**: no download can start. It is locked, with the reason, when your administrator or the `SPACEMISSIONSTUDIO_OFFLINE` environment variable sets it. The hosts that each download can contact. **Open the network log**: each network use, allowed or refused ([Network use and offline mode](docs/reference/network.md)) |
 | **Change history** | **Author**: the name that each save records in the change history of the scenario. The command line uses it too. Empty: your user name |
 | **Firmware** | **C compiler**: the compiler for firmware in the loop. Type or browse to one, or leave it empty for automatic. **Find Compilers** lists the C compilers of the computer and tests each one with a small C file. A compiler that fails tells why. Firmware in the loop is not finished: the app does not build your firmware yet |
-| **Layout** | Check boxes: **Panels** (the menu bar, the **Inspector** and **Problems** panels), **Status bar** (all details), **Navigation rail** (icons only). Each does what its **View** menu item and shortcut do. Then **Reset Layout** |
+| **Layout** | Check boxes: **Panels** (the menu bar, the **Inspector** and **Problems** panels), **Status bar** (all details), **Navigation rail** (icons only). Each does what its **View** menu item and shortcut do. **At start**: **Show Home** or **Open the last scenario again**. **Home**: the **Learn** section on or off. Then **Reset Layout** |
 | **Keyboard** | Each shortcut, by category. `Ctrl+C` copies the rows that you select |
 | **About** | The version and the licence. **Third-Party Licences...** shows the EUPL-1.2 text and the licences of all that the package contains |
 
@@ -640,7 +676,7 @@ The **menu bar** at the top holds every command:
 
 | Menu | Items |
 |---|---|
-| **File** | **New Scenario**, **Open...**, **Open Recent** (the recent scenarios of Home), **Save**, **Save As...**, **Change History...**, **Export Orbits as CCSDS...**, **Export Ephemeris as CCSDS OEM...** and **Export Reproduction Bundle...** (of the run shown, as **Results › Plots › Export all...** does), **Export Run Comparison...** (the **Export JSON...** of **Results › Compare**), **Reproduce a Bundle...** ([Reproduce a bundle](#reproduce-a-bundle)) and **Quit** |
+| **File** | **New Scenario**, **Open...**, **Open Recent** (the recent scenarios of Home), **Continue Last Scenario** (`Ctrl+Shift+O`), **Save**, **Save As...**, **Change History...**, **Export Orbits as CCSDS...**, **Export Ephemeris as CCSDS OEM...** and **Export Reproduction Bundle...** (of the run shown, as **Results › Plots › Export all...** does), **Export Run Comparison...** (the **Export JSON...** of **Results › Compare**), **Reproduce a Bundle...** ([Reproduce a bundle](#reproduce-a-bundle)) and **Quit** |
 | **Edit** | **Undo**, **Redo** and **Settings...** (`Ctrl+,`) |
 | **View** | The **Inspector**, **Trace** and **Problems** panels, **How Was This Computed?**, **Explain**, **Own Windows** (a view in a window of its own, below), **3D View** (**Show Globe**, **Show Map**, **Show Globe and Map**), **Menu Bar**, **Status Bar: All Details**, **Navigation: Icons Only**, the four theme choices, **Reset Layout** and **Command Palette...** |
 | **Go** | The nine areas (`Ctrl+1` to `Ctrl+9`) and the **Time Cursor** commands of the **Results** area |

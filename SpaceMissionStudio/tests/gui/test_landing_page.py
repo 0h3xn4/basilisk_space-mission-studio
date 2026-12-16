@@ -209,6 +209,7 @@ def test_a_template_and_a_restored_autosave_open_a_scenario(qtbot, monkeypatch):
     assert not restored.scenario_open
     monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.StandardButton.Open))
     restored._check_autosave_recovery()
+    restored.load_scenario_widget.recovered_card.restore_button.click()  # the card on Home, not a box (HOME-5)
     assert restored.scenario_open and restored._dirty
     assert restored.windowTitle().endswith("untitled*")
 
