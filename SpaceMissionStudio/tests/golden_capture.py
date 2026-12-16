@@ -86,7 +86,8 @@ computer that wrote the baseline disagreed on 22 templates, Windows on all
   of templates 07, 23 and 26, a sun heading within 0.9 deg), the other
   draws move every attitude-driven output by more than 1 %. There those
   outputs follow the sensor rule too, and only the orbit and pass
-  geometry is compared value by value.
+  geometry is compared value by value. Their run-summary figures (the
+  lowest link margin moved by 7.8e-5 of itself) are held to 1 %.
 - Template 27's reaction wheels are driven through two flexible arrays
   whose hinge mode is barely damped (0.2 Hz, damping ratio 0.005), which
   amplifies last-bit differences: its wheel speeds moved by 1.04e-6 of
@@ -628,7 +629,7 @@ def _compare_run(golden: dict, actual: dict, path: str, other_library: bool, bas
         elif key == "series":
             problems.extend(_compare_series(golden[key], actual[key], f"{path}/{key}", other_library, base))
         elif key == "summary":
-            problems.extend(_compare_figures(golden[key], actual[key], f"{path}/{key}", base))
+            problems.extend(_compare_figures(golden[key], actual[key], f"{path}/{key}", other_library, base))
         else:
             problems.extend(compare(golden[key], actual[key], f"{path}/{key}", base))
     return problems
@@ -656,10 +657,15 @@ def _compare_series(golden: dict, actual: dict, path: str, other_library: bool, 
     return problems
 
 
-def _compare_figures(golden: list, actual: list, path: str, base: _Rule) -> list[str]:
-    """Run-summary figures: each value held to its unit's floor."""
+def _compare_figures(golden: list, actual: list, path: str, other_library: bool, base: _Rule) -> list[str]:
+    """Run-summary figures: each value held to its unit's floor. On another
+    library a :data:`NAVIGATION_STEERED` template's figures, some of which
+    its attitude moves (the lowest link margin, the lowest battery charge),
+    are held to :data:`CROSS_LIBRARY_RELATIVE_TOLERANCE`."""
     if len(golden) != len(actual):
         return [f"{path}: {len(golden)} items -> {len(actual)}"]
+    if other_library and Path(base.template).stem in NAVIGATION_STEERED:
+        base = dataclasses.replace(base, relative=max(base.relative, CROSS_LIBRARY_RELATIVE_TOLERANCE))
     problems = []
     for i, (g, a) in enumerate(zip(golden, actual)):
         unit = g.get("unit", "") if isinstance(g, dict) else ""

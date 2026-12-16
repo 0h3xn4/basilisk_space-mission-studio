@@ -194,6 +194,18 @@ def test_a_template_steered_by_large_navigation_errors_compares_its_attitude_by_
     not_listed = copy.deepcopy(other)
     not_listed["template"] = "41_velocity_pointing_with_navigation_errors.json"
     assert _changed(not_listed, "sat-1.attitude_sigma_BN", steered)
+    figure = {"decimals": 2, "key": "sat-1.lowest_link_margin", "label": "Lowest link margin", "note": "",
+              "unit": "dB", "value": 3.7083}
+    for fingerprint in (golden, other):
+        fingerprint["run"]["summary"] = [dict(figure)]
+    nudged, moved = copy.deepcopy(other), copy.deepcopy(other)
+    nudged["run"]["summary"][0]["value"] = 3.7083 * (1 + 1e-4)
+    moved["run"]["summary"][0]["value"] = 3.7083 * 1.02
+    assert golden_capture.compare(other, nudged) == []
+    assert golden_capture.compare(other, moved)
+    on_linux = copy.deepcopy(golden)
+    on_linux["run"]["summary"][0]["value"] = 3.7083 * (1 + 1e-4)
+    assert golden_capture.compare(golden, on_linux)
 
 
 def test_on_another_library_numbers_are_held_to_one_percent():

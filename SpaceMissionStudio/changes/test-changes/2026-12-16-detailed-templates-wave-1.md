@@ -49,3 +49,6 @@
   `test_a_template_steered_by_large_navigation_errors_compares_its_attitude_by_shape_on_another_library`
   checks the rule. It still catches an orbit change, and a template not
   listed is still held to its tolerance.
+- The same templates' run-summary figures are held to 1 % on another
+  library: Windows moved 26's lowest link margin by 7.8e-5 of itself.
+  The same test checks this, and that Linux still holds them to 1e-6.
