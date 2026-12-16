@@ -68,6 +68,7 @@ def window(qtbot, monkeypatch, tmp_path):
 # -- the recent list's rules: pins, Clear, last ----------------------------------------------------------------------
 
 def test_a_pinned_scenario_stays_on_top_and_never_drops_off(tmp_path):
+    """A pinned file is listed first and stays when ten newer files push the others out."""
     from spacemissionstudio.gui import recent_files
 
     paths = [_scenario_file(tmp_path, f"s{index:02d}.json") for index in range(12)]
@@ -87,6 +88,7 @@ def test_a_pinned_scenario_stays_on_top_and_never_drops_off(tmp_path):
 
 
 def test_continue_is_the_file_opened_or_saved_last_even_when_another_is_pinned(tmp_path):
+    """Continue offers the file used last, not the pinned one, and skips a file that is gone."""
     from spacemissionstudio.gui import recent_files
 
     first, second = _scenario_file(tmp_path, "first.json"), _scenario_file(tmp_path, "second.json")
@@ -147,6 +149,7 @@ def home_roles():
 
 
 def test_one_click_opens_a_recent_scenario_and_its_pin_pins_it(home, qtbot, tmp_path):
+    """One click on a recent row opens it, and a click on its pin icon pins it instead."""
     from PySide6.QtCore import QPoint, Qt
 
     from spacemissionstudio.gui import recent_files
@@ -196,6 +199,7 @@ def test_the_filter_and_alt_numbers_open_what_is_shown(home, qtbot, tmp_path):
 
 
 def test_learn_hides_and_settings_shows_it_again(window, qtbot):
+    """Hide removes the Learn section, and the Settings check box brings it back."""
     from spacemissionstudio.gui import home_settings
 
     home = window.load_scenario_widget
@@ -216,6 +220,7 @@ def test_learn_hides_and_settings_shows_it_again(window, qtbot):
 # -- the window ----------------------------------------------------------------------------------------------------
 
 def test_ctrl_shift_o_continues_and_at_start_can_reopen_the_last(window, qtbot, tmp_path):
+    """Ctrl+Shift+O opens the last scenario, and "At start" can open it when the app starts."""
     from spacemissionstudio.gui import home_settings
 
     path = _scenario_file(tmp_path, "mine.json")
