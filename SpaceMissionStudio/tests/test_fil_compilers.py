@@ -207,6 +207,134 @@ def test_the_environment_that_vcvars_prints_is_read():
                                                  "LIB": ""}
 
 
+# ---- the Visual Studio lookup says which way it went (decision MSVC-1) ----------------------------------------
+
+def _studio(tmp_path, *, vcvars=True):
+    """A Visual Studio installer and installation under ``tmp_path``: the environment that points at them,
+    and the installation folder."""
+    installer = tmp_path / "x86" / "Microsoft Visual Studio" / "Installer"
+    installer.mkdir(parents=True)
+    (installer / "vswhere.exe").write_text("")
+    installation = tmp_path / "VS"
+    build = installation / "VC" / "Auxiliary" / "Build"
+    build.mkdir(parents=True)
+    if vcvars:
+        (build / "vcvars64.bat").write_text("")
+    return {"ProgramFiles(x86)": str(tmp_path / "x86"), "ComSpec": "cmd.exe"}, installation
+
+
+def _fake_run(vswhere, vcvars=None):
+    """A stand-in for ``compilers._run``: ``vswhere`` and ``vcvars`` are a ``_Ran`` or an exception for each
+    program (``vcvars64.bat`` runs as one command line, a string), and the calls are kept."""
+    calls = []
+
+    def run(command, *, timeout, cancelled=None):
+        calls.append((command, timeout))
+        answer = vcvars if isinstance(command, str) else vswhere
+        if isinstance(answer, BaseException):
+            raise answer
+        return answer
+
+    run.calls = calls
+    return run
+
+
+def _lookup(environ, run):
+    return compilers.visual_studio_lookup(windows=True, environ=environ, run=run)
+
+
+def test_the_lookup_finds_cl_and_keeps_the_environment_of_vcvars(tmp_path):
+    """vswhere.exe names the installation, vcvars64.bat prints its banner, the mark and the environment:
+    cl.exe is found on that PATH, and the banner is kept apart as the step's output."""
+    environ, installation = _studio(tmp_path)
+    cl = fake(tmp_path / "msvc", "cl", MSVC_BANNER, msvc=True)
+    banner = "** Visual Studio 2026 Developer Command Prompt v18.0\n[vcvarsall.bat] Environment initialized for: 'x64'"
+    run = _fake_run(compilers._Ran(0, f"{installation}\n"),
+                    compilers._Ran(0, f"{banner}\nSMS-VCVARS64-ENVIRONMENT\nPATH={cl.parent}\nINCLUDE=C:\\VS\n"))
+    lookup = _lookup(environ, run)
+    assert lookup.outcome == compilers.VS_FOUND and not lookup.failed, lookup.describe()
+    # Windows' which() spells the extension as PATHEXT does (cl.CMD): compare as the file system does.
+    assert [os.path.normcase(word) for word in lookup.candidate.command] == [os.path.normcase(str(cl.absolute()))]
+    assert lookup.candidate.environment == {"PATH": str(cl.parent), "INCLUDE": "C:\\VS"}  # not the banner
+    assert [step.program for step in lookup.steps] == ["vswhere.exe", "vcvars64.bat"]
+    assert lookup.steps[1].output_tail == banner  # the batch file's own output, without the environment
+    command_line, timeout = run.calls[1]
+    assert str(installation / "VC" / "Auxiliary" / "Build" / "vcvars64.bat") in command_line
+    assert timeout == compilers.VISUAL_STUDIO_TIMEOUT_S == 180.0
+
+
+@pytest.mark.parametrize(("vswhere", "vcvars", "outcome", "words"), [
+    (compilers._Ran(0, "\n"), None, compilers.VS_NO_CPP_TOOLS, "no Visual Studio has the C++ x64 tools"),
+    (compilers._Ran(87, "Error 0x57: bad argument"), None, compilers.VS_VSWHERE_FAILED, "exit 87"),
+    (OSError("access denied"), None, compilers.VS_VSWHERE_FAILED, "OSError: access denied"),
+    (compilers.subprocess.TimeoutExpired("vswhere", 180.0), None, compilers.VS_VSWHERE_TIMEOUT, "no exit (stopped)"),
+    (None, compilers._Ran(1, "[ERROR:vcvars64.bat] Invalid command line argument"), compilers.VS_VCVARS_FAILED,
+     "exit 1"),
+    (None, compilers._Ran(0, "no mark: the && chain stopped"), compilers.VS_VCVARS_FAILED, "no mark"),
+    (None, compilers.subprocess.TimeoutExpired("cmd", 180.0), compilers.VS_VCVARS_TIMEOUT,
+     "did not finish in 180 s"),
+    (None, OSError("no cmd.exe"), compilers.VS_VCVARS_FAILED, "OSError: no cmd.exe"),
+    (None, compilers._Ran(0, "SMS-VCVARS64-ENVIRONMENT\nPATH=C:\\nowhere\n"), compilers.VS_NO_CL, "no cl.exe"),
+])
+def test_each_way_the_lookup_fails_is_named_with_the_program_its_exit_and_its_output(
+        tmp_path, vswhere, vcvars, outcome, words):
+    """A lookup that finds no compiler says which step stopped it, with the exit code (or that the step was
+    stopped), the end of the output and the time, so a failed CI job explains itself (decision MSVC-1)."""
+    environ, installation = _studio(tmp_path)
+    lookup = _lookup(environ, _fake_run(compilers._Ran(0, f"{installation}\n") if vswhere is None else vswhere,
+                                        vcvars))
+    text = lookup.describe()
+    assert lookup.candidate is None
+    assert lookup.outcome == outcome, text
+    assert words in text
+    assert lookup.failed == (outcome != compilers.VS_NO_CPP_TOOLS)
+    assert text.startswith(f"Visual Studio lookup: {outcome} after ")
+
+
+def test_the_lookup_names_a_missing_installer_or_vcvars(tmp_path):
+    """No Visual Studio is not a failure; an installation without vcvars64.bat is one."""
+    assert compilers.visual_studio_lookup(windows=False).outcome == compilers.VS_NOT_WINDOWS
+    lookup = _lookup({"ProgramFiles(x86)": str(tmp_path / "none")}, _fake_run(None))
+    assert lookup.outcome == compilers.VS_NO_INSTALLER and not lookup.failed and lookup.steps == ()
+    environ, installation = _studio(tmp_path / "b", vcvars=False)
+    lookup = _lookup(environ, _fake_run(compilers._Ran(0, f"{installation}\n")))
+    assert lookup.outcome == compilers.VS_NO_VCVARS and lookup.failed
+    assert "vcvars64.bat does not exist" in lookup.describe()
+
+
+def test_a_long_output_is_kept_from_its_end():
+    """The end of an output holds the error: that end is kept."""
+    tail = compilers._tail("x" * 5000 + "the error")
+    assert tail.endswith("the error") and len(tail) == compilers._TAIL_CHARS + 3
+
+
+def test_a_visual_studio_that_could_not_be_set_up_is_a_note_of_the_search(tmp_path, monkeypatch):
+    """Settings › Firmware shows why an installed Visual Studio is not in the list."""
+    environ, installation = _studio(tmp_path)
+    run = _fake_run(compilers._Ran(0, f"{installation}\n"), compilers.subprocess.TimeoutExpired("cmd", 180.0))
+    real = compilers.visual_studio_lookup
+    monkeypatch.setattr(compilers, "visual_studio_lookup",
+                        lambda cancelled=None: real(windows=True, environ=environ, run=run))
+    _found, notes = compilers.candidates("", environ={"PATH": ""}, windows=True, bundled=lambda: None)
+    assert notes == ["Visual Studio's C++ compiler could not be set up: vcvars64.bat did not finish in 180 s"]
+
+
+def test_cancel_reaches_the_visual_studio_lookup(monkeypatch):
+    """Cancel can stop the Visual Studio step too (its limit is now 180 s)."""
+    seen = []
+
+    def lookup(cancelled=None):
+        seen.append(cancelled)
+        raise compilers.Cancelled
+
+    monkeypatch.setattr(compilers, "visual_studio_lookup", lookup)
+    monkeypatch.setattr(compilers.sys, "platform", "win32")
+    stop = lambda: False  # noqa: E731 -- the same object must arrive; the lookup itself raises Cancelled
+    with pytest.raises(compilers.Cancelled):
+        compilers.find_compilers("", probe=False, cancelled=stop)
+    assert seen == [stop]
+
+
 # ---- identify, probe and select ---------------------------------------------------------------------------------
 
 def test_fake_gcc_clang_msvc_and_zig_are_identified_and_probed(tmp_path):
@@ -381,10 +509,12 @@ def test_msvc_is_found_through_vswhere_and_passes_the_probe(record_property):
     if not compilers.vswhere_path().is_file():
         pytest.skip("no Visual Studio installer on this machine")
     start = time.perf_counter()
-    studio = compilers._visual_studio_candidate()
+    lookup = compilers.visual_studio_lookup()
     detection = time.perf_counter() - start  # [s]
     record_property("msvc_detection_s", f"{detection:.2f}")
-    assert studio is not None, "vswhere.exe found no Visual Studio with the C++ x64 tools"
+    record_property("msvc_lookup", lookup.describe())
+    studio = lookup.candidate
+    assert studio is not None, lookup.describe()  # which step failed, its exit code, output and time (MSVC-1)
     compiler = compilers.identify(studio)
     assert not isinstance(compiler, str), compiler
     assert compiler.kind == "msvc" and compiler.target == "x64"
