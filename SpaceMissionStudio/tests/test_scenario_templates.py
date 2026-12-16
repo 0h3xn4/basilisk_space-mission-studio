@@ -418,7 +418,7 @@ def test_the_complete_starter_has_budgets():
     scenario = load_scenario(_TEMPLATES_DIR / "23_starter_complete_small_satellite.json")
     spacecraft = scenario.spacecraft[0]
     budgets = spacecraft.budgets
-    assert budgets is not None and len(budgets.equipment) == 14
+    assert budgets is not None and len(budgets.equipment) == 16
     assert sum(item.mass_kg.value for item in budgets.equipment) == pytest.approx(spacecraft.dry_mass_kg)
     assert [mode.name for mode in budgets.modes] == ["safe", "nominal", "downlink"]
     assert sum(mode.duty_cycle for mode in budgets.modes) == pytest.approx(1.0)

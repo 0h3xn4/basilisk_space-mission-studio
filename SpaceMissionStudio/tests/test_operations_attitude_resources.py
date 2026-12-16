@@ -95,13 +95,17 @@ def test_the_controller_model_matches_the_linear_pd_response():
 
 def test_the_slew_model_of_the_template_spacecraft():
     """The 150 kg template flies MRP feedback with wheels: its gains, the
-    wheels' 0.05 N*m and 6 N*m*s, settled to half the 5 deg convergence
-    threshold the verification checks (decision O-25)."""
+    wheels' torque and momentum about the weakest body axis, settled to half
+    the 5 deg convergence threshold the verification checks (decision O-25).
+    Its four 0.05 N*m, 6 N*m*s wheels sit in a pyramid (decision TD-W1-1),
+    so each body axis gets 4/sqrt(3) of one wheel: 0.115 N*m, 13.9 N*m*s."""
     scenario = fixtures.scenario()
     model = attitude.slew_model(scenario.spacecraft[0], scenario.operations.planned("eo-sat").agility, scenario)
-    assert "0.05 N*m" in model.description and "settled within 2.5 deg" in model.description
+    assert "0.115 N*m" in model.description and "settled within 2.5 deg" in model.description
     assert 30.0 < model.time_s(30.0) < 120.0 and model.time_s(2.0) == 0.0 and model.time_s(3.0) > 0.0
-    assert attitude.wheel_limits(scenario.spacecraft[0]) == (pytest.approx(0.05), pytest.approx(6.0))
+    share = 4.0 / math.sqrt(3.0)  # four wheels, each 54.7 deg from every body axis
+    assert attitude.wheel_limits(scenario.spacecraft[0]) == (pytest.approx(0.05 * share, rel=1e-5),
+                                                             pytest.approx(6.0 * share, rel=1e-5))
 
 
 def test_clipped_sums_and_overlap():

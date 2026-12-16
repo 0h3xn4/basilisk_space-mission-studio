@@ -85,10 +85,13 @@ it, to ~+/-0.01 deg here and ~+/-0.03 deg after 3 months) is not controlled.""",
 
     "04": """\
 A 6-satellite Walker delta constellation (2 planes of 3, phasing factor 1) at 700 km and 53 deg, with full \
-perturbations: degree-10 gravity, Sun and Moon, drag and radiation pressure.
+perturbations: degree-80 gravity, Sun and Moon, drag and radiation pressure. Stations in Berlin and \
+Santiago de Chile.
 
 What to look at:
 - Results › 3D View: the planes and their satellites, or each satellite's position_N.
+- The Timeline: about 33 passes a day at each station, a satellite in view about a fifth of the day, the \
+longest wait about 3 h.
 - The planes are 180 deg apart in RAAN; satellites are evenly spaced in a plane, offset between planes by \
 the phasing factor.
 
@@ -131,16 +134,21 @@ Try changing:
 - The initial attitude tip.""",
 
     "07": """\
-The realistic counterpart to 06, on a 150 kg microsatellite: a star tracker, IMU and coarse sun sensor, \
-three 6 N*m*s reaction wheels, and a solar array with a battery. Sun-safe pointing, with full perturbations.
+The realistic counterpart to 06: a 150 kg microsatellite with catalog flight hardware (star tracker, \
+gyro, six sun sensors, magnetometer, four wheels in a pyramid, cells, battery). The flight software \
+sees the sensors' errors, not the truth. Sun-safe pointing, full perturbations and Earth's albedo.
 
 What to look at:
-- sat-1.rw_speeds as the wheels absorb the pointing manoeuvre.
-- sat-1.battery_charge and sat-1.battery_net_power: charging to full in sunlight, then draining at the \
-12 W bus load in eclipse.
+- Spacecraft > Edit > Sensors / actuators: the ASTRO APS, ARIETIS-NS, SS200, MM200 and VRW-D-6 values.
+- sat-1.rw_speeds: up to about 250 RPM as the four wheels absorb the turn to the Sun.
+- sat-1.sun_heading_body: +Z within about 1.2 deg of the Sun after 5 min. The rest is the sun \
+sensors' error that the flight software is given (sat-1.navigation_error.sun_heading).
+- sat-1.battery_charge and sat-1.battery_net_power: charging to full in sunlight, then about 20 Wh \
+used at the 35 W bus load in the 35 min eclipse.
 
 Try changing:
-- Reaction wheel limits, or pick real devices from the sensor/actuator catalog.
+- Untick Navigation error: the pointing becomes exact, which no real spacecraft is.
+- Remove one wheel: the other three still control all three axes.
 - Pointing mode locationPointing at a ground station (add a station first).""",
 
     "08": """\
@@ -354,9 +362,9 @@ Limitations:
 - Facets are fixed to the body: the array does not rotate to track the Sun.""",
 
     "22": """\
-Start here for your own mission: one 150 kg satellite in a 550 km Sun-synchronous orbit with what every \
-LEO mission needs -- fine gravity, Sun and Moon, drag (2030 space weather is NASA MSFC's prediction) \
-and solar pressure -- and the Berlin ground station. No attitude, so a day runs in seconds.
+Start here for your own mission: a 150 kg satellite in a 550 km Sun-synchronous orbit with what every \
+LEO mission needs -- degree-80 gravity, Sun and Moon, drag (2030 space weather is NASA MSFC's \
+prediction) and solar pressure -- and the Berlin ground station. No attitude, so a day runs in seconds.
 
 What to look at:
 - The Timeline: four Berlin passes (the first 10-18 min in) and 15 eclipses of about 35 min.
@@ -373,9 +381,9 @@ Try changing:
 - Spacecraft > New from template, for a satellite with hardware (see 23).""",
 
     "23": """\
-A complete small-satellite mission to copy and edit: the 150 kg microsatellite preset (star tracker, IMU, \
-sun sensor, wheels unloaded by torque rods, solar array, battery) in Sun-safe pointing, with a radio link \
-to Berlin. Its budgets list 14 items of equipment in three system modes.
+A complete small-satellite mission to copy and edit: the 150 kg microsatellite preset in Sun-safe \
+pointing, with a radio link to Berlin. Its datasheet hardware has six sun sensors, four wheels in a \
+pyramid and sensor errors the flight software sees. Its budgets list 16 items in three system modes.
 
 A Mission Sequence stops at the start and end of the first pass (about 10 and 18 min in), reports both, \
 then coasts on for an hour.
@@ -383,11 +391,12 @@ then coasts on for an hour.
 What to look at:
 - Results > Output: the two reports.
 - berlin-gs.access_to_smallsat-1.link_margin_db: 11 dB at the 10 deg edge of the pass, 21 dB at its peak.
-- smallsat-1.rw_speeds: up to ~300 RPM while turning to the Sun, then the torque rods bring them back \
+- smallsat-1.rw_speeds: up to ~250 RPM while turning to the Sun, then the torque rods bring them back \
 near zero.
+- smallsat-1.sun_heading_body: within about 1.2 deg of the Sun, the sun sensors' error.
+- smallsat-1.sensor.css-4.albedo: Earth's reflected light, up to a quarter of a full reading.
 - smallsat-1.battery_charge: full in sunlight, about 35 Wh used in the 35 min eclipse.
-- Budgets: the mass and power budgets of the equipment list (synthetic example values, each with its \
-source; template 38 shows the budgets in full).
+- Budgets: mass and power of the equipment list (example values, each with its source; see 38).
 
 Try changing:
 - Pointing mode locationPointing at berlin-gs, to aim at the station.
@@ -442,6 +451,7 @@ What to look at:
 - berlin-gs.access_to_eo-sat.link_margin_db: 16 dB at the best pass, 3.7 dB at the 10 deg edge, where \
 Berlin is 65 deg off the patch's boresight (.antenna_off_boresight).
 - The Timeline: each downlink and how much it sent.
+- Budgets: 23's equipment list with the camera and the mass memory, in safe, imaging and downlink modes.
 
 Try changing:
 - Memory capacity 8 Gbit (Data handling, Power/propulsion tab): nothing is lost.
@@ -708,22 +718,26 @@ Try changing:
 - A lower thrust, to find the level that only holds ep-sat's height against drag.""",
     "41": """\
 Velocity pointing with navigation errors. A 150 kg microsatellite on wheels keeps its body y axis along \
-the velocity and z along the orbit normal; it has a star tracker, a gyro and a magnetometer.
+the velocity and z along the orbit normal. Its datasheet hardware: a star tracker, a gyro, six sun sensors, \
+a magnetometer and four wheels in a pyramid.
 
 What to look at:
 - It starts tipped; the wheels turn it onto the velocity within about 10 minutes.
-- Navigation Error plots: each error random-walks within its bound (attitude 0.02 deg, rate 0.001 deg/s per axis).
-- The attitude plots show the truth: within about 0.07 deg of the velocity frame, more from the rate error than the attitude error.
+- Navigation Error plots: each error random-walks within its bound (attitude 24 arcsec, rate 4.5e-6 rad/s \
+per axis).
+- The attitude plots show the truth: within about 0.015 deg of the velocity frame, more from the rate error \
+than the attitude error.
 - The controller damps a rate that is not there: a rate error of w turns it by about 4 x P/K x w.
 - mag-1 (the MM200 of the device catalogue) reads the Earth's field, 19 to 50 uT over the orbit.
 
 Try changing:
 - Untick Navigation error: the pointing error drops below 0.01 deg.
-- Rate step 0.0005 and bound 0.005 deg/s: the pointing error grows to about 0.25 deg.
+- Rate step 0.0005 and bound 0.005 deg/s: the pointing error grows to about 0.24 deg.
 - Eccentricity 0.05: velocity pointing then leaves the local vertical by the flight-path angle.
 
 Note:
-- The errors are illustrative, of the order a star tracker, a gyro and a GNSS receiver give; seed 41 repeats them.""",
+- The errors are the datasheet ones: the ASTRO APS's 8 arcsec and the ARIETIS-NS's 1.5e-6 rad/s, bounded \
+at 3 sigma. Seed 41 repeats them.""",
     "42": """\
 Drag from a tabular atmosphere. A 150 kg satellite at 350 km reads NRLMSISE-00's nominal profile, a table of \
 density by altitude that Basilisk ships: no solar cycle, no day or night. Two days from 1 October 2024.
@@ -850,4 +864,25 @@ Note:
 - A fault also reaches the flight software where it reads these sensors: the Sun heading estimated from \
 sun sensors, and the magnetometer of the torque rods' momentum management.
 - Here the flight software reads the true state, so the faults change the readings only.""",
+    "48": """\
+A 150 kg Earth-observation microsatellite with a detailed thermal model: 39 nodes built from its 3D \
+model. It has bolted-joint and strap conductors, two heat pipes, radiation inside the bus, battery heaters, \
+and five cases from cold safe mode to hot end of life.
+
+What to look at:
+- Spacecraft > eo-thermal > Thermal model: every unit, panel, mirror and the tank is a node; conductors \
+come from contact coefficients and NIST aluminium data.
+- Run > Thermal, Solve (about 4 min; untick Size the heaters for about 30 s): the bus at 4 to 6 degC \
+in standby, 19 degC hot at begin of life and 27 degC at end of life.
+- Hot end of life: aged radiator paint and MLI lift every unit by about 8 K; the focal plane reaches 32 of \
+its 35 degC.
+- Cold safe mode: the bus falls to -8 degC; the mirror, focal plane and tank leave their ranges, and the \
+battery heaters run all the time (sized at about 6.2 W).
+- Run > Thermal, Studies: a Monte Carlo of hot end of life (20 runs) keeps every node in range; the focal \
+plane reaches about 34 degC.
+
+Try changing:
+- The battery heaters' power (Heat loads): 5 W now, the sizing asks for about 6.2 W.
+- The tank heater's power (Heat loads) in cold safe mode: 2 W keeps the tank at 3.7 degC, under its 5 degC.
+- The radiators' size in the 3D model, then run again and Solve the hot end-of-life case.""",
 }

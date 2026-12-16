@@ -85,6 +85,19 @@ def _sun_sensors(m: StockModel, sc) -> None:
             m.sun_sensor(sensor.name, sensor.params["nHat_B"])
 
 
+def _flight_detail(m: StockModel, sc, *, boom_face: str = "-y", boom_offset=(0.0, 0.0)) -> None:
+    """The flight detail's units on the model (template detail review,
+    decision TD-W1-1): the sun sensors css-2 to css-6 that the spacecraft
+    carries, near the corners of their faces, and a magnetometer on a boom
+    off ``boom_face`` when it carries one and the model has none yet. A
+    spacecraft without them gets nothing."""
+    cluster = [s.name for s in sc.sensors if s.kind == "coarse_sun_sensor" and s.name != "css-1"]
+    if cluster:
+        m.sun_sensor_cluster(cluster)
+    if any(s.kind == "magnetometer" for s in sc.sensors) and not any(p.name == "magnetometer" for p in m.parts):
+        m.boom(boom_face, 0.4, offset=boom_offset)  # [m]
+
+
 # -- the archetypes -----------------------------------------------------------------------------------------------
 def leo_classic(sc, *, engine: bool = False, thrusters: bool = False):
     """A LEO satellite of 300 to 500 kg: two three-panel wings along y,
@@ -219,6 +232,8 @@ def adcs_microsat(sc, *, thermal: bool = False):
     if thermal:
         m.add("therm-1", "box", {"x": 0.05, "y": 0.05, "z": 0.02}, m.on_face("+z", (-0.33, 0.33), 0.01),
               color=(0.22, 0.22, 0.25))  # [m]
+    x, y, z = m.size_m
+    _flight_detail(m, sc, boom_offset=(0.25 * x, -0.25 * z))
     return m
 
 
@@ -288,6 +303,7 @@ def complete_microsat(sc):
     m.wings(0.625, x, panels=1, root_gap_m=0.02, offset_m=0.5 * z, mass_kg=3.0)  # [m], [kg] each panel
     m.sun_sensor("css-1", (0.0, 0.0, 1.0), at=m.on_face("+z", (0.3, 0.3)))
     m.boom("-x", 0.4, offset=(0.0, 0.3))
+    _flight_detail(m, sc)
     return m
 
 
@@ -306,6 +322,7 @@ def eo_microsat(sc):
     m.sun_sensor("css-1", (0.0, 0.0, 1.0), at=m.on_face("+z", (0.3, 0.3)))
     m.radiator("+y", 0.6)
     m.radiator("-y", 0.6)
+    _flight_detail(m, sc, boom_face="-z", boom_offset=(0.25 * x, 0.25 * y))
     return m
 
 
@@ -322,6 +339,8 @@ def flexible_wings(sc):
     m.sun_sensor("css-1", (0.0, 0.0, 1.0), at=m.on_face("+z", (0.45, 0.45)))
     m.star_tracker("-x", offset=(-0.3, 0.4), boresight=(-0.6, 0.0, 0.8))
     m.patch("-z", 0.2, offset=(0.3, 0.3))
+    x, y, z = m.size_m
+    _flight_detail(m, sc, boom_face="+x", boom_offset=(0.25 * y, -0.25 * z))  # -y carries a wing
     return m
 
 
@@ -366,6 +385,9 @@ def velocity_microsat(sc):
     m.patch("-x", 0.15, offset=(0.2, 0.3))
     m.star_tracker("+x", offset=(0.25, 0.3), boresight=(0.8, 0.0, 0.6))
     m.boom("-y", 0.5, offset=(0.2, -0.3))
+    if any(s.name == "css-1" for s in sc.sensors):
+        m.sun_sensor("css-1", (0.0, 0.0, 1.0), at=m.on_face("+z", (0.35, 0.35)))
+    _flight_detail(m, sc)
     return m
 
 

@@ -131,6 +131,7 @@ def test_planned_spacecraft_settings_are_checked_against_the_spacecraft():
     data["spacecraft"][0]["fsw_mode"] = None
     data["spacecraft"][0]["actuators"] = []
     data["spacecraft"][0]["magnetic_momentum_management"] = None
+    data["spacecraft"][0]["navigation_error"] = None  # the preset's (TD-W1-1) needs attitude control too
     with pytest.raises(ScenarioValidationError, match="agility 'controller' needs fsw_mode"):
         Scenario.from_dict(data).validate()
 

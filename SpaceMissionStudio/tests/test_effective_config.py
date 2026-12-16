@@ -95,12 +95,13 @@ def test_a_run_records_the_defaults_it_applied_and_its_wheels_values():
 
     scenario = load_scenario(_TEMPLATES / "07_attitude_pointing_with_adcs_hardware.json")
     sc = scenario.spacecraft[0]
+    css = next(s for s in sc.sensors if s.kind == "coarse_sun_sensor")
+    del css.params["fov_deg"]  # 07's SS200 types its datasheet 110 deg (TD-W1-1); untyped, the default applies
     service = SimulationService(scenario)
     record = service.nominal_provenance()
     gains = default_mrp_gains_for_inertia(solar_arrays.fsw_inertia_kg_m2(sc))  # the inertia the engine scales by
     applied = record.effective_defaults[f"spacecraft[{sc.name}].control_params"]
     assert (applied["K"], applied["P"]) == pytest.approx((gains["K"], gains["P"]))
-    css = next(s for s in sc.sensors if s.kind == "coarse_sun_sensor" and "fov_deg" not in s.params)
     assert record.effective_defaults[f"spacecraft[{sc.name}].sensors[{css.name}].params"]["fov_deg"] == 90.0
     wheels = [a for a in sc.actuators if a.kind == "reaction_wheel"]
     assert {f"spacecraft[{sc.name}].actuators[{a.name}]" for a in wheels} == set(record.device_parameters)

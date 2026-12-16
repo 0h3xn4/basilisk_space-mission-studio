@@ -60,6 +60,22 @@ def test_build_a_scenario_writes_a_valid_scenario_file(tmp_path, capsys):
     assert "Sun-synchronous" in capsys.readouterr().out  # the Explain summary
 
 
+def test_build_a_scenario_with_hardware_builds_the_detailed_microsatellite(tmp_path, capsys):
+    """No Basilisk: ``--hardware`` saves the microsatellite preset with its
+    flight detail (template detail review, decision TD-W1-1) in full
+    attitude: datasheet sensors, four wheels, navigation errors, albedo."""
+    path = _example("build_a_scenario").main([str(tmp_path / "mission.json"), "--days", "0.05", "--hardware"])
+    scenario = load_scenario(path)
+    scenario.validate()
+    assert scenario.simulation_mode == "full_attitude"
+    assert scenario.gravity.central_body_degree == 80 and scenario.gravity.albedo
+    satellite = scenario.spacecraft[0]
+    assert [s.kind for s in satellite.sensors].count("coarse_sun_sensor") == 6
+    assert [a.kind for a in satellite.actuators].count("reaction_wheel") == 4
+    assert satellite.navigation_error.any_error and satellite.power is not None
+    assert "Navigation error" in capsys.readouterr().out  # the Explain summary
+
+
 def test_build_a_scenario_reports_an_invalid_setting_plainly(tmp_path, capsys):
     """A bad argument ends with the validation message, not a traceback."""
     with pytest.raises(SystemExit):

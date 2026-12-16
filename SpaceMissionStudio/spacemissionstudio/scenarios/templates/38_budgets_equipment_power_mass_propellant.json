@@ -4,7 +4,7 @@
   "simulation_mode": "orbit_only",
   "gravity": {
     "central_body": "earth",
-    "central_body_degree": 10,
+    "central_body_degree": 80,
     "third_body_perturbers": [
       "sun",
       "moon"

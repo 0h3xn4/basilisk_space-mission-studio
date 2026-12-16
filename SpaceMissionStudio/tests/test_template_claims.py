@@ -91,11 +91,12 @@ def test_20_thermal_sensor_heats_in_sunlight_and_cools_in_eclipse():
 
 
 def test_07_battery_charges_in_sunlight_and_drains_in_eclipse():
-    """Used to start full with a 0 W bus load: flat at 80 Wh all run."""
+    """Used to start full with a 0 W bus load: flat at 80 Wh all run. Now
+    the 35 W bus load uses about 20 Wh in the eclipse (decision TD-W1-5)."""
     result = _run(_template("07"), duration_days=60.0 / 1440.0)  # [day]
     charge = result.series["sat-1.battery_charge"]
     assert _at(charge, 20 * 60.0) > _at(charge, 0.0) + 5.0  # [Wh] charging
-    assert _at(charge, 55 * 60.0) < _at(charge, 25 * 60.0) - 3.0  # [Wh] eclipse at the 12 W bus load
+    assert _at(charge, 55 * 60.0) < _at(charge, 25 * 60.0) - 12.0  # [Wh] eclipse at the 35 W bus load
     sun = result.series["sat-1.sun_heading_body"]
     assert sun.data[-1, 2] > 0.99  # +Z settled on the Sun
 
@@ -114,6 +115,30 @@ def test_03_geo_slot_is_held_in_longitude_and_inclination():
     burns = result.series[prefix + "burn_on"].data > 0.5
     starts = [np.count_nonzero(np.diff(burns[:, col].astype(int)) == 1) for col in (0, 1)]
     assert starts == [3, 2]  # [east-west, north-south]
+
+
+def test_04_two_stations_see_the_constellation_about_33_times_a_day():
+    """Template 04's stations in Berlin and Santiago de Chile (template
+    detail wave 2): about 33 passes a day at each, a satellite in view about
+    a fifth of the day, the longest wait about 3 h."""
+    result = _run(_template("04"))
+    for station in ("berlin-gs", "santiago-gs"):
+        in_view = np.array([result.series[key].data[:, 0] > 0.5 for key in result.series
+                            if key.startswith(f"{station}.access_to_") and key.endswith(".has_access")])
+        assert len(in_view) == 6
+        passes = sum(int(np.count_nonzero(np.diff(row.astype(int)) == 1) + row[0]) for row in in_view)
+        assert 28 <= passes <= 38
+        any_in_view = in_view.any(axis=0)
+        assert 0.15 < any_in_view.mean() < 0.25  # about a fifth of the day
+        time_s = result.series[f"{station}.access_to_leo-01-01.has_access"].time_s
+        waits, start = [], None
+        for t, seen in zip(time_s, any_in_view):
+            if not seen and start is None:
+                start = t
+            elif seen and start is not None:
+                waits.append(t - start)
+                start = None
+        assert 2.5 * 3600.0 < max(waits) < 3.5 * 3600.0  # [s] the longest wait, about 3 h
 
 
 def test_10_uncontrolled_spacecraft_drifts_under_gravity_gradient():
@@ -274,7 +299,7 @@ def test_23_mission_sequence_reports_at_the_pass_and_the_wheels_unload():
     margin = summary.reports[0].values["berlin-gs.access_to_smallsat-1.link_margin_db"][0]  # [dB]
     assert 8.0 < margin < 14.0  # "11 dB at the 10 deg edge of the pass"
     rpm = np.abs(result.series["smallsat-1.rw_speeds"].data) * 30.0 / np.pi  # [RPM]
-    assert 200.0 < rpm.max() < 400.0  # "up to ~300 RPM"
+    assert 200.0 < rpm.max() < 300.0  # "up to ~250 RPM"
     assert rpm[-1].max() < 5.0  # [RPM] "back near zero"
     assert result.series["smallsat-1.sun_heading_body"].data[-1, 2] > 0.99  # Sun-pointed
 
@@ -948,9 +973,10 @@ def test_41_velocity_pointing_stays_within_what_the_navigation_errors_imply():
 
     scenario = _template("41")
     sc = scenario.spacecraft[0]
-    assert sc.fsw_mode == "velocityPoint" and {s.kind for s in sc.sensors} == {"star_tracker", "imu", "magnetometer"}
+    kinds = {s.kind for s in sc.sensors}
+    assert sc.fsw_mode == "velocityPoint" and kinds == {"star_tracker", "imu", "magnetometer", "coarse_sun_sensor"}
     errors = sc.navigation_error
-    assert errors.any_error and errors.sun_step_deg == 0.0
+    assert errors.any_error  # its Sun-heading error is there but unused: velocity pointing does not use the Sun
     result = _run(scenario)
 
     def rotation_deg(bound_deg):  # each MRP component held within tan(bound/4)
@@ -1274,3 +1300,59 @@ def test_47_each_faulty_sensor_reports_its_fault_and_the_attitude_is_the_same():
     assert healthy_temp.data[-1, 0] < healthy_temp.data[:, 0].max() - 20.0
     assert result.series["faulty-sat.attitude_sigma_BN"].data == pytest.approx(
         result.series["healthy-sat.attitude_sigma_BN"].data, abs=1e-12)
+
+
+@pytest.mark.slow
+def test_48_the_detailed_thermal_model_ages_warm_and_safe_mode_runs_cold():
+    """Template 48's detailed thermal model (39 nodes) on its run, its
+    heaters not sized (the golden file holds the sizing): every case
+    orbit-periodic, its energy balance closed to 1e-3 and a step check
+    under 0.5 K; the bus at 4 to 6 degC in standby, 19 degC hot at begin
+    of life and 27 degC at end of life, where the aged coatings lift every
+    unit by about 8 K and the focal plane reaches about 32 of its 35 degC;
+    in cold safe mode the bus at about -7.5 degC, both battery heaters on
+    all the time, and only the mirror, focal plane and tank below their
+    operating ranges (the tank at about 3.7 degC). The hot end-of-life
+    Monte Carlo (20 runs, seed 48) keeps every node in range, the focal
+    plane at about 34 degC at most."""
+    from spacemissionstudio import api
+
+    scenario = _template("48")
+    thermal = scenario.spacecraft[0].thermal
+    assert len(thermal.nodes) == 39
+    result = _run(scenario)
+    analysis = api.thermal(scenario, result, size_heaters=False)
+    by = {c.name: c for c in analysis.cases}
+    assert list(by) == ["nominal standby", "hot operational BOL", "hot operational EOL", "cold standby",
+                        "cold safe mode"]
+    for case in analysis.cases:
+        solution = case.solution
+        assert solution.periodic.converged
+        assert abs(solution.energy_residual_j) < 1.0e-3 * solution.energy_throughput_j
+        assert solution.step_check_k < 0.5
+
+    def node(case, name):
+        return next(n for n in by[case].summary if n.name == name)
+
+    structure = {case: node(case, "primary structure").mean_c for case in by}
+    assert structure["nominal standby"] == pytest.approx(5.8, abs=0.5)
+    assert structure["cold standby"] == pytest.approx(4.3, abs=0.5)
+    assert structure["hot operational BOL"] == pytest.approx(19.0, abs=0.5)
+    assert structure["hot operational EOL"] == pytest.approx(26.9, abs=0.5)
+    units = ("PCDU", "battery string 1", "payload electronics", "focal plane", "propellant tank")
+    for unit in units:
+        aged = node("hot operational EOL", unit).mean_c - node("hot operational BOL", unit).mean_c  # [K]
+        assert 7.0 < aged < 9.5, unit
+    assert node("hot operational EOL", "focal plane").max_c == pytest.approx(31.9, abs=0.5)
+    for case in ("nominal standby", "hot operational BOL", "hot operational EOL", "cold standby"):
+        assert all(h.duty == 0.0 for h in by[case].heaters)
+    safe = by["cold safe mode"]
+    assert structure["cold safe mode"] == pytest.approx(-7.5, abs=0.5)
+    assert [h.duty for h in safe.heaters] == [1.0, 1.0]
+    assert node("cold safe mode", "propellant tank").min_c == pytest.approx(3.6, abs=0.3)
+    assert sorted(e.label for e in analysis.events()) == [
+        "focal plane below operating", "primary mirror below operating", "propellant tank below operating"]
+    batch = api.thermal_monte_carlo(scenario, result)
+    assert len(batch.runs) == 20 and not batch.failed
+    assert all(row["outside"] == 0 for row in batch.node_limits)
+    assert batch.temperatures_c["focal plane"].max() == pytest.approx(33.7, abs=0.5)

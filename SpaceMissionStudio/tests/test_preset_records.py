@@ -53,7 +53,7 @@ def test_the_numbers_of_a_record_by_field_names():
     config = SPACECRAFT_TEMPLATES[0].build()
     fields = number_fields(config)
     assert fields["dry_mass_kg"] == config.dry_mass_kg and fields["inertia_kg_m2[0]"] == config.inertia_kg_m2[0]
-    assert fields["sensors[st-1].params.noise_arcsec"] == 5.0  # [arcsec]
+    assert fields["sensors[st-1].params.noise_arcsec"] == 8.0  # [arcsec] the ASTRO APS datasheet value
     values = preset_values(config)
     assert "orbit.semi_major_axis_km" in fields and not any(path.startswith("orbit") for path in values)
 

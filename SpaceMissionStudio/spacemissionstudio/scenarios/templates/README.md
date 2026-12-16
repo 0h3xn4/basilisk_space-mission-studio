@@ -1,7 +1,7 @@
 # Template missions
 
 Ready-to-run scenario files. Use them to learn the app and orbital
-mechanics, and as start points for your own missions. There are 47
+mechanics, and as start points for your own missions. There are 48
 templates in nine categories.
 
 **New here?** Run 22, then 01. Then continue down the catalog. For your
@@ -47,7 +47,7 @@ Starting points for your own mission, and the simplest orbits.
 | # | File | Teaches |
 |---|------|---------|
 | 22 | `22_starter_first_leo_satellite.json` | **Start here.** One 150 kg satellite at 550 km, Sun-synchronous, with gravity, Sun, Moon, drag and the Berlin station. One day runs in seconds. |
-| 23 | `23_starter_complete_small_satellite.json` | **Start here.** A complete small satellite: the 150 kg microsatellite preset in Sun-safe pointing, with power and a radio link to Berlin. Its mass and power budgets list 14 items of equipment in three system modes. |
+| 23 | `23_starter_complete_small_satellite.json` | **Start here.** A complete small satellite: the 150 kg microsatellite preset in Sun-safe pointing, with datasheet sensors, four wheels, navigation errors, power and a radio link to Berlin. Its mass and power budgets list 16 items of equipment in three system modes. |
 | 01 | `01_two_body_circular_orbit.json` | One circular orbit around a point-mass Earth: no perturbations, no attitude. The baseline for the other templates. |
 | 02 | `02_elliptical_orbit_with_perturbations.json` | An eccentric orbit with Earth's oblateness and Sun and Moon gravity: nodal regression and apsidal rotation. |
 
@@ -63,7 +63,7 @@ Orbit inputs, drag and solar activity, station keeping, low thrust, formations.
 | 18 | `18_leo_station_keeping.json` | LEO station keeping: a 400 km satellite holds its altitude against drag with a 1 km deadband. |
 | 03 | `03_geo_station_keeping.json` | GEO station keeping: east-west and north-south burns hold a 500 kg satellite in its 10 deg E slot. |
 | 40 | `40_continuous_low_thrust.json` | Continuous low thrust: a 1 mN electric thruster against drag, beside a twin with no thruster. |
-| 04 | `04_walker_constellation.json` | A Walker delta constellation: six satellites in two planes, with all perturbations. |
+| 04 | `04_walker_constellation.json` | A Walker delta constellation: six satellites in two planes, with all perturbations, seen from Berlin and Santiago de Chile. |
 | 05 | `05_formation_flying_phasing.json` | A formation: the follower holds a position 50 km ahead of the chief for 90 days. |
 | 24 | `24_formation_mean_element_control.json` | Template 05's formation, held by Basilisk's mean-element feedback (`meanOEFeedback`). Compare the two runs. |
 | 29 | `29_roe_formation_helix.json` | A formation set by relative orbital elements: an approach to a passively safe helix. |
@@ -85,7 +85,7 @@ Pointing, sensors and actuators, disturbance torques and wheel momentum.
 | # | File | Teaches |
 |---|------|---------|
 | 06 | `06_attitude_pointing_basic.json` | Nadir pointing with an ideal control torque: the pointing concept without hardware. |
-| 07 | `07_attitude_pointing_with_adcs_hardware.json` | Template 06 with real hardware: star tracker, IMU, sun sensor, three reaction wheels, solar array and battery. |
+| 07 | `07_attitude_pointing_with_adcs_hardware.json` | Template 06 with real hardware from the device catalog: star tracker, gyro, six sun sensors, magnetometer, four reaction wheels, body cells and battery, and the navigation errors they leave. |
 | 41 | `41_velocity_pointing_with_navigation_errors.json` | Velocity pointing with a star tracker, a gyro, a magnetometer and navigation errors. |
 | 15 | `15_celestial_body_pointing.json` | Pointing at a celestial body: the +Z axis stays on the Moon. |
 | 10 | `10_gravity_gradient_torque.json` | Gravity gradient torque on an elongated spacecraft with no attitude control. |
@@ -120,6 +120,7 @@ The spacecraft as designed: 3D model, equipment, flexible arrays, thermal and bu
 | 20 | `20_thermal_simulation.json` | Sensor and wheel-motor temperatures: a panel sensor that heats in the Sun and cools in eclipse, and a wheel motor model (no thermal model: see 33 and 34). |
 | 33 | `33_microsat_thermal.json` | A thermal model on a 3D model: hot, cold and nominal cases, heaters and a radiator. |
 | 34 | `34_microsat_flexible_thermal.json` | Template 33 with flexible arrays as thermal nodes, and thermal studies with a Monte Carlo. |
+| 48 | `48_eo_detailed_thermal.json` | A detailed thermal model (39 nodes): every unit a node, contact and strap conductors, heat pipes, battery heaters, begin- and end-of-life cases. |
 
 ### Operations planning
 

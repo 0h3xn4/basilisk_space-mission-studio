@@ -1714,6 +1714,21 @@ owner has answered the plan's open questions.
     sheet left set by an earlier test in the process. Fixed with
     `theme.set_app_style_sheet` (clears first); this also explains the
     `test_json_view.py` crash above.
+  - 2026-12-16, job 153691360173 (Windows 2/3, PR #474, run
+    49873785273):
+    `test_pipeline_view.py::test_graph_colours_are_theme_tokens_and_follow_a_theme_change`;
+    0xC0000005, an access violation in `apply_theme` at the new sheet
+    of `set_app_style_sheet` (after the clear); no Qt message. Native
+    stack: `QPalette::operator=` (a null palette, written) under two
+    unexported Qt6Widgets frames (`QStyleSheetStyle::polish` and its
+    palette step by their place) under `QApplication::setStyle`: Qt's
+    walk over its copy of all widgets reached one that was gone. The
+    Linux GUI suite with a probe that logged every widget destroyed
+    during an app-wide restyle found none, so the Windows trigger is not
+    known. Made impossible from Python's side the same day (decision
+    K44-13): `theme.widgets_kept_alive` deletes waiting `deleteLater`
+    widgets first (no event loop running), holds the automatic garbage
+    collection and a reference to every widget while Qt restyles.
   The other crashes of the audit's list (jobs 148774233369,
   148358077206, 148148334279, 147444611898) are in
   `docs/audit/2026-12/AUDIT.md`. From 2026-12-11 the log has a section

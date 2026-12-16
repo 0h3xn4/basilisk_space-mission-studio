@@ -81,18 +81,29 @@ computer that wrote the baseline disagreed on 22 templates, Windows on all
   navigation error (``navigation_error.``: what ``simpleNav`` adds to what
   the flight software is told) is drawn by the same GaussMarkov, so it
   follows the same rule; the attitude it steers is held to the other
-  library's tolerance below (template 41).
+  library's tolerance below (template 41). Where the errors are large
+  against the attitude (:data:`NAVIGATION_STEERED`: the datasheet errors
+  of templates 07, 23 and 26, a sun heading within 0.9 deg), the other
+  draws move every attitude-driven output by more than 1 %. There those
+  outputs follow the sensor rule too, and only the orbit and pass
+  geometry is compared value by value. Their run-summary figures (the
+  lowest link margin moved by 7.8e-5 of itself) are held to 1 %.
 - Template 27's reaction wheels are driven through two flexible arrays
   whose hinge mode is barely damped (0.2 Hz, damping ratio 0.005), which
   amplifies last-bit differences: its wheel speeds moved by 1.04e-6 of
   their scale between two CI runs of the same commit on Linux (PR #266),
   where every other output stays within 1e-6. They are held to
   :data:`AMPLIFIED_SERIES` (about ten times that).
+- Template 23's wheel speeds moved by 2.6e-6 of their scale between a
+  Linux CI run and a Linux development machine (PR #471). Its torque rods'
+  momentum management solves an ill-conditioned field-rod system (Basilisk
+  prints "no convergence in 30 svdcmp iterations"), as template 33's does.
+  It has the same tolerance as template 27's.
 - Template 33's wheel speeds moved by 1.19e-6 of their scale between a
   Linux CI run and a Linux development machine on the same commit (PR
   #372, with NASA MSFC's December 2026 prediction); one sample near
   0.54 mrad/s took the difference. They have the same tolerance as
-  template 27's, and no other series has a wider one.
+  template 27's, and no other series but 23's has a wider one.
 - On another standard library (another platform: the baseline is written
   on Linux), every number is held to :data:`CROSS_LIBRARY_DEFAULT_TOLERANCE`
   (1e-5, measured on Windows, audit CQ-06), and the templates in
@@ -145,6 +156,7 @@ RELATIVE_TOLERANCE = 1e-6  # [-] of each quantity's own scale
 AMPLIFIED_SERIES = {
     ("27_flexible_solar_arrays.json", "rw_speeds"): 1e-5,  # [-] 1.04e-6 measured
     ("33_microsat_thermal.json", "rw_speeds"): 1e-5,  # [-] 1.19e-6 measured
+    ("23_starter_complete_small_satellite.json", "rw_speeds"): 1e-5,  # [-] 2.6e-6 measured (PR #471)
 }
 # On another C++ standard library (platform) than the one that recorded the
 # baseline (module docstring): 7.6e-4 measured, in a switching controller.
@@ -160,6 +172,18 @@ CROSS_LIBRARY_RELATIVE_TOLERANCE = 1e-2  # [-]
 CROSS_LIBRARY_DEFAULT_TOLERANCE = 1e-5  # [-]
 # The templates held to more on another library: the measured spread on
 # Windows, about ten times, at most the 1 % above.
+# The templates whose attitude control flies on navigation errors drawn so
+# large against their attitude that the other library's draws move every
+# attitude-driven output beyond 1 % (template detail wave 1, PR #471,
+# Windows: 07 up to 0.30 of scale, 23 1.64, 26 3.5e-3). On another library
+# those outputs are compared by shape only, as sensor outputs are; their
+# orbit and pass geometry still is value by value (:func:`_steered`).
+NAVIGATION_STEERED = {"07_attitude_pointing_with_adcs_hardware", "23_starter_complete_small_satellite",
+                      "26_earth_observation_data_downlink",
+                      # 26's spacecraft and errors, flown by a plan (template detail wave 2)
+                      "35_eo_operations_week", "36_constellation_operations"}
+# Outputs of the orbit, not of the attitude: the last part of a series name.
+_ORBIT_OUTPUTS = {"position_N", "velocity_N", "has_access", "slant_range", "elevation", "azimuth"}
 CROSS_LIBRARY_TOLERANCES: dict[str, float] = {
     # switching magnetorquer controller: 7.6e-4 between two Windows commits (module docstring); 0 on PR #442
     "21_disturbance_torques": CROSS_LIBRARY_RELATIVE_TOLERANCE,
@@ -495,7 +519,17 @@ def _series_rule(name: str, series: dict, column: str, other_library: bool, base
     relative = max(base.relative, AMPLIFIED_SERIES.get((base.template, kind), 0.0))
     wraps = units in ("rad", "deg") and (column in WRAPPING_COLUMNS or kind in WRAPPING_SERIES)
     return dataclasses.replace(base, relative=relative, floor=floor, wraps=wraps, period=360.0 if units == "deg" else 2.0 * math.pi,
-                               noise_only_shape=other_library and _is_noise(kind))
+                               noise_only_shape=other_library and (_is_noise(kind)
+                                                                   or _steered(name, base.template)))
+
+
+def _steered(name: str, template: str) -> bool:
+    """An output of a :data:`NAVIGATION_STEERED` template that its attitude
+    moves: anything but its orbit and pass geometry."""
+    if Path(template).stem not in NAVIGATION_STEERED:
+        return False
+    kind = name.split(".", 1)[1] if "." in name else name
+    return kind.rsplit(".", 1)[-1] not in _ORBIT_OUTPUTS and not kind.startswith("orbit_elements")
 
 
 def _is_noise(name: str) -> bool:
@@ -597,7 +631,7 @@ def _compare_run(golden: dict, actual: dict, path: str, other_library: bool, bas
         elif key == "series":
             problems.extend(_compare_series(golden[key], actual[key], f"{path}/{key}", other_library, base))
         elif key == "summary":
-            problems.extend(_compare_figures(golden[key], actual[key], f"{path}/{key}", base))
+            problems.extend(_compare_figures(golden[key], actual[key], f"{path}/{key}", other_library, base))
         else:
             problems.extend(compare(golden[key], actual[key], f"{path}/{key}", base))
     return problems
@@ -625,10 +659,15 @@ def _compare_series(golden: dict, actual: dict, path: str, other_library: bool, 
     return problems
 
 
-def _compare_figures(golden: list, actual: list, path: str, base: _Rule) -> list[str]:
-    """Run-summary figures: each value held to its unit's floor."""
+def _compare_figures(golden: list, actual: list, path: str, other_library: bool, base: _Rule) -> list[str]:
+    """Run-summary figures: each value held to its unit's floor. On another
+    library a :data:`NAVIGATION_STEERED` template's figures, some of which
+    its attitude moves (the lowest link margin, the lowest battery charge),
+    are held to :data:`CROSS_LIBRARY_RELATIVE_TOLERANCE`."""
     if len(golden) != len(actual):
         return [f"{path}: {len(golden)} items -> {len(actual)}"]
+    if other_library and Path(base.template).stem in NAVIGATION_STEERED:
+        base = dataclasses.replace(base, relative=max(base.relative, CROSS_LIBRARY_RELATIVE_TOLERANCE))
     problems = []
     for i, (g, a) in enumerate(zip(golden, actual)):
         unit = g.get("unit", "") if isinstance(g, dict) else ""
@@ -657,7 +696,7 @@ def _compare_mission_output(golden, actual, path: str, other_library: bool, base
                             if name not in a[field] or name not in g[field]:
                                 problems.append(f"{where}/{name}: {'missing now' if name not in a[field] else 'new'}")
                                 continue
-                            noisy = other_library and _is_noise(name)
+                            noisy = other_library and (_is_noise(name) or _steered(name, base.template))
                             problems.extend(compare(g[field][name], a[field][name], f"{where}/{name}",
                                                     dataclasses.replace(base, noise_only_shape=noisy)))
                     else:

@@ -4,13 +4,13 @@
   "simulation_mode": "full_attitude",
   "gravity": {
     "central_body": "earth",
-    "central_body_degree": 10,
+    "central_body_degree": 80,
     "third_body_perturbers": [
       "sun",
       "moon"
     ],
     "polyhedral_gravity": false,
-    "albedo": false
+    "albedo": true
   },
   "spacecraft": [
     {
@@ -207,14 +207,14 @@
           "kind": "star_tracker",
           "name": "st-1",
           "params": {
-            "noise_arcsec": 5.0
+            "noise_arcsec": 8.0
           }
         },
         {
           "kind": "imu",
           "name": "imu-1",
           "params": {
-            "gyro_noise_rad_s": 1e-05
+            "gyro_noise_rad_s": 1.5e-06
           }
         },
         {
@@ -225,6 +225,84 @@
               0.0,
               0.0,
               1.0
+            ],
+            "fov_deg": 110.0,
+            "noise_std": 0.004
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-2",
+          "params": {
+            "nHat_B": [
+              0.0,
+              0.0,
+              -1.0
+            ],
+            "fov_deg": 110.0,
+            "noise_std": 0.004
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-3",
+          "params": {
+            "nHat_B": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "fov_deg": 110.0,
+            "noise_std": 0.004
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-4",
+          "params": {
+            "nHat_B": [
+              -1.0,
+              0.0,
+              0.0
+            ],
+            "fov_deg": 110.0,
+            "noise_std": 0.004
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-5",
+          "params": {
+            "nHat_B": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "fov_deg": 110.0,
+            "noise_std": 0.004
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-6",
+          "params": {
+            "nHat_B": [
+              0.0,
+              -1.0,
+              0.0
+            ],
+            "fov_deg": 110.0,
+            "noise_std": 0.004
+          }
+        },
+        {
+          "kind": "magnetometer",
+          "name": "mag-1",
+          "params": {
+            "noise_std_tesla": [
+              1.18e-09,
+              1.18e-09,
+              1.18e-09
             ]
           }
         }
@@ -232,47 +310,62 @@
       "actuators": [
         {
           "kind": "reaction_wheel",
-          "name": "rw-x",
+          "name": "rw-1",
           "params": {
-            "gsHat_B": [
-              1.0,
-              0.0,
-              0.0
-            ],
             "rw_type": "custom",
             "maxMomentum": 6.0,
             "Omega_max": 6000.0,
-            "u_max": 0.05
+            "u_max": 0.05,
+            "gsHat_B": [
+              0.57735,
+              0.57735,
+              0.57735
+            ]
           }
         },
         {
           "kind": "reaction_wheel",
-          "name": "rw-y",
+          "name": "rw-2",
           "params": {
-            "gsHat_B": [
-              0.0,
-              1.0,
-              0.0
-            ],
             "rw_type": "custom",
             "maxMomentum": 6.0,
             "Omega_max": 6000.0,
-            "u_max": 0.05
+            "u_max": 0.05,
+            "gsHat_B": [
+              -0.57735,
+              0.57735,
+              0.57735
+            ]
           }
         },
         {
           "kind": "reaction_wheel",
-          "name": "rw-z",
+          "name": "rw-3",
           "params": {
-            "gsHat_B": [
-              0.0,
-              0.0,
-              1.0
-            ],
             "rw_type": "custom",
             "maxMomentum": 6.0,
             "Omega_max": 6000.0,
-            "u_max": 0.05
+            "u_max": 0.05,
+            "gsHat_B": [
+              -0.57735,
+              -0.57735,
+              0.57735
+            ]
+          }
+        },
+        {
+          "kind": "reaction_wheel",
+          "name": "rw-4",
+          "params": {
+            "rw_type": "custom",
+            "maxMomentum": 6.0,
+            "Omega_max": 6000.0,
+            "u_max": 0.05,
+            "gsHat_B": [
+              0.57735,
+              -0.57735,
+              0.57735
+            ]
           }
         },
         {
@@ -376,11 +469,24 @@
         "wheel_speed_biases_rad_s": [
           0.0,
           0.0,
+          0.0,
           0.0
         ],
         "c_gain": 0.003
       },
-      "navigation_error": null,
+      "navigation_error": {
+        "attitude_step_deg": 0.00222,
+        "attitude_bound_deg": 0.00667,
+        "rate_step_deg_s": 8.59e-05,
+        "rate_bound_deg_s": 0.0002578,
+        "sun_step_deg": 0.1,
+        "sun_bound_deg": 0.9,
+        "position_step_m": 1.0,
+        "position_bound_m": 10.0,
+        "velocity_step_m_s": 0.01,
+        "velocity_bound_m_s": 0.1,
+        "seed": 23
+      },
       "fuel_tank": null,
       "propellant_budget": null,
       "model": {
@@ -844,6 +950,299 @@
             "diffuse_coeff": 0.1
           },
           {
+            "name": "css-2",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.04,
+              "y": 0.04,
+              "z": 0.015
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.28,
+              -0.28,
+              -0.508
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "css-3",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.04,
+              "y": 0.04,
+              "z": 0.015
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.408,
+              -0.28,
+              0.35
+            ],
+            "rotation_deg": [
+              0.0,
+              90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "css-4",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.04,
+              "y": 0.04,
+              "z": 0.015
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.408,
+              0.28,
+              0.35
+            ],
+            "rotation_deg": [
+              0.0,
+              -90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "css-5",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.04,
+              "y": 0.04,
+              "z": 0.015
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.28,
+              0.408,
+              -0.35
+            ],
+            "rotation_deg": [
+              -90.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "css-6",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.04,
+              "y": 0.04,
+              "z": 0.015
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.28,
+              -0.408,
+              -0.35
+            ],
+            "rotation_deg": [
+              90.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "magnetometer boom",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.02,
+              "height": 0.4
+            },
+            "sides": 8,
+            "segments": 8,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.2,
+              0.2,
+              -0.7
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "magnetometer",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.06,
+              "y": 0.06,
+              "z": 0.06
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.2,
+              0.2,
+              -0.93
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
             "name": "internal equipment",
             "shape": "box",
             "dimensions_m": {
@@ -907,6 +1306,512 @@
             "specular_coeff": 0.0
           }
         ]
+      },
+      "budgets": {
+        "version": 3,
+        "buses": [
+          {
+            "name": "platform",
+            "converter_efficiency": {
+              "value": 0.92,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            }
+          }
+        ],
+        "distribution_loss": {
+          "value": 0.02,
+          "source": "Synthetic example value; not from a data sheet or a standard."
+        },
+        "power_margins": [
+          {
+            "maturity": "estimated",
+            "percent": {
+              "value": 25.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            }
+          },
+          {
+            "maturity": "layout",
+            "percent": {
+              "value": 20.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            }
+          },
+          {
+            "maturity": "pre_release",
+            "percent": {
+              "value": 15.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            }
+          },
+          {
+            "maturity": "released",
+            "percent": {
+              "value": 8.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            }
+          },
+          {
+            "maturity": "existing",
+            "percent": {
+              "value": 4.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            }
+          },
+          {
+            "maturity": "measured",
+            "percent": {
+              "value": 2.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            }
+          }
+        ],
+        "system_power_margin_percent": {
+          "value": 12.0,
+          "source": "Synthetic example value; not from a data sheet or a standard."
+        },
+        "equipment": [
+          {
+            "name": "structure",
+            "subsystem": "structure",
+            "mass_column": "structure",
+            "maturity": "layout",
+            "mass_kg": {
+              "value": 45.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true
+          },
+          {
+            "name": "solar array",
+            "subsystem": "power",
+            "mass_column": "solar_array",
+            "maturity": "pre_release",
+            "mass_kg": {
+              "value": 10.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true
+          },
+          {
+            "name": "battery",
+            "subsystem": "power",
+            "mass_column": "battery",
+            "maturity": "existing",
+            "mass_kg": {
+              "value": 8.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true
+          },
+          {
+            "name": "PCDU",
+            "subsystem": "power",
+            "mass_column": "electronics",
+            "bus": "platform",
+            "maturity": "released",
+            "mass_kg": {
+              "value": 4.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true,
+            "power_modes": [
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 8.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 10.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "OBC",
+            "subsystem": "OBC",
+            "mass_column": "electronics",
+            "bus": "platform",
+            "maturity": "existing",
+            "mass_kg": {
+              "value": 2.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true,
+            "power_modes": [
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 6.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 8.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "star tracker",
+            "subsystem": "ADCS",
+            "mass_column": "electronics",
+            "bus": "platform",
+            "maturity": "existing",
+            "mass_kg": {
+              "value": 1.2,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true,
+            "power_modes": [
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 3.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 4.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "IMU",
+            "subsystem": "ADCS",
+            "mass_column": "electronics",
+            "bus": "platform",
+            "maturity": "existing",
+            "mass_kg": {
+              "value": 0.8,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true,
+            "power_modes": [
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 2.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "sun sensors (6)",
+            "subsystem": "ADCS",
+            "mass_column": "electronics",
+            "bus": "platform",
+            "maturity": "existing",
+            "mass_kg": {
+              "value": 0.3,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true,
+            "power_modes": [
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 0.2,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "magnetometer",
+            "subsystem": "ADCS",
+            "mass_column": "electronics",
+            "bus": "platform",
+            "maturity": "existing",
+            "mass_kg": {
+              "value": 0.2,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true,
+            "power_modes": [
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 0.5,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "GNSS receiver",
+            "subsystem": "OBC",
+            "mass_column": "electronics",
+            "bus": "platform",
+            "maturity": "existing",
+            "mass_kg": {
+              "value": 0.3,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true,
+            "power_modes": [
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 1.5,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 2.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "reaction wheels (4)",
+            "subsystem": "ADCS",
+            "mass_column": "mechanisms",
+            "bus": "platform",
+            "maturity": "existing",
+            "mass_kg": {
+              "value": 12.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true,
+            "power_modes": [
+              {
+                "name": "idle",
+                "average_w": {
+                  "value": 6.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 10.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              },
+              {
+                "name": "slewing",
+                "average_w": {
+                  "value": 20.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 40.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "torque rods",
+            "subsystem": "ADCS",
+            "mass_column": "mechanisms",
+            "bus": "platform",
+            "maturity": "existing",
+            "mass_kg": {
+              "value": 1.5,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true,
+            "power_modes": [
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 3.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 5.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "duty_cycle": 0.5
+              }
+            ]
+          },
+          {
+            "name": "S-band transceiver",
+            "subsystem": "comms",
+            "mass_column": "electronics",
+            "bus": "platform",
+            "maturity": "released",
+            "mass_kg": {
+              "value": 1.5,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true,
+            "power_modes": [
+              {
+                "name": "receive",
+                "average_w": {
+                  "value": 4.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 5.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              },
+              {
+                "name": "transmit",
+                "average_w": {
+                  "value": 20.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 24.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "harness",
+            "subsystem": "harness",
+            "mass_column": "wire_harness",
+            "maturity": "estimated",
+            "mass_kg": {
+              "value": 9.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true
+          },
+          {
+            "name": "thermal hardware",
+            "subsystem": "thermal",
+            "mass_column": "thermal",
+            "maturity": "layout",
+            "mass_kg": {
+              "value": 4.7,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true
+          },
+          {
+            "name": "camera",
+            "subsystem": "payload",
+            "mass_column": "instrumentation",
+            "bus": "platform",
+            "maturity": "pre_release",
+            "mass_kg": {
+              "value": 6.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true,
+            "power_modes": [
+              {
+                "name": "off",
+                "average_w": {
+                  "value": 0.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              },
+              {
+                "name": "imaging",
+                "average_w": {
+                  "value": 15.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 18.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "mass memory",
+            "subsystem": "payload",
+            "mass_column": "electronics",
+            "bus": "platform",
+            "maturity": "existing",
+            "mass_kg": {
+              "value": 0.5,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true,
+            "power_modes": [
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 3.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 4.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "payload allocation",
+            "subsystem": "payload",
+            "mass_column": "instrumentation",
+            "maturity": "estimated",
+            "mass_kg": {
+              "value": 43.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true
+          }
+        ],
+        "modes": [
+          {
+            "name": "safe",
+            "duty_cycle": 0.1,
+            "units": {
+              "PCDU": "on",
+              "OBC": "on",
+              "star tracker": "on",
+              "IMU": "on",
+              "sun sensors (6)": "on",
+              "magnetometer": "on",
+              "GNSS receiver": "on",
+              "torque rods": "on",
+              "mass memory": "on",
+              "reaction wheels (4)": "idle",
+              "S-band transceiver": "receive",
+              "camera": "off"
+            }
+          },
+          {
+            "name": "imaging",
+            "duty_cycle": 0.8,
+            "units": {
+              "PCDU": "on",
+              "OBC": "on",
+              "star tracker": "on",
+              "IMU": "on",
+              "sun sensors (6)": "on",
+              "magnetometer": "on",
+              "GNSS receiver": "on",
+              "torque rods": "on",
+              "mass memory": "on",
+              "reaction wheels (4)": "idle",
+              "S-band transceiver": "receive",
+              "camera": "imaging"
+            }
+          },
+          {
+            "name": "downlink",
+            "duty_cycle": 0.1,
+            "units": {
+              "PCDU": "on",
+              "OBC": "on",
+              "star tracker": "on",
+              "IMU": "on",
+              "sun sensors (6)": "on",
+              "magnetometer": "on",
+              "GNSS receiver": "on",
+              "torque rods": "on",
+              "mass memory": "on",
+              "reaction wheels (4)": "slewing",
+              "S-band transceiver": "transmit",
+              "camera": "off"
+            }
+          }
+        ]
       }
     }
   ],
@@ -945,6 +1850,6 @@
   },
   "mission_sequence": [],
   "fsw_exports": [],
-  "description": "An Earth-observation microsatellite and its data: a camera (80 kbit/s, orbit average) and housekeeping write into a 3 Gbit onboard memory, and an S-band patch antenna on the nadir face sends it to Berlin at 5 Mbit/s whenever the link closes. Two days, pointing at nadir.\n\nBerlin sees the satellite in two groups of passes a day, 9 to 11 h apart. Between them the camera fills the memory, and what no longer fits is lost.\n\nWhat to look at:\n- eo-sat.data_handling.stored: filling between passes, emptying in them, full in the long gaps.\n- eo-sat.data_handling.data_lost: 0.9 Gbit of the 14.5 Gbit generated; the memory is first full 12 h in.\n- berlin-gs.access_to_eo-sat.link_margin_db: 16 dB at the best pass, 3.7 dB at the 10 deg edge, where Berlin is 65 deg off the patch's boresight (.antenna_off_boresight).\n- The Timeline: each downlink and how much it sent.\n\nTry changing:\n- Memory capacity 8 Gbit (Data handling, Power/propulsion tab): nothing is lost.\n- Add a ground station on Svalbard (78.23 N, 15.39 E): everything generated is downlinked.\n- Data rate 10 Mbit/s: the edge margin falls to 0.6 dB.\n- Antenna pattern: a gain table from your patch's datasheet. The cos^n model is broader than most real patches.",
+  "description": "An Earth-observation microsatellite and its data: a camera (80 kbit/s, orbit average) and housekeeping write into a 3 Gbit onboard memory, and an S-band patch antenna on the nadir face sends it to Berlin at 5 Mbit/s whenever the link closes. Two days, pointing at nadir.\n\nBerlin sees the satellite in two groups of passes a day, 9 to 11 h apart. Between them the camera fills the memory, and what no longer fits is lost.\n\nWhat to look at:\n- eo-sat.data_handling.stored: filling between passes, emptying in them, full in the long gaps.\n- eo-sat.data_handling.data_lost: 0.9 Gbit of the 14.5 Gbit generated; the memory is first full 12 h in.\n- berlin-gs.access_to_eo-sat.link_margin_db: 16 dB at the best pass, 3.7 dB at the 10 deg edge, where Berlin is 65 deg off the patch's boresight (.antenna_off_boresight).\n- The Timeline: each downlink and how much it sent.\n- Budgets: 23's equipment list with the camera and the mass memory, in safe, imaging and downlink modes.\n\nTry changing:\n- Memory capacity 8 Gbit (Data handling, Power/propulsion tab): nothing is lost.\n- Add a ground station on Svalbard (78.23 N, 15.39 E): everything generated is downlinked.\n- Data rate 10 Mbit/s: the edge margin falls to 0.6 dB.\n- Antenna pattern: a gain table from your patch's datasheet. The cos^n model is broader than most real patches.",
   "schema_version": 10
 }

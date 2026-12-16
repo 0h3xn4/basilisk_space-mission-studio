@@ -70,14 +70,92 @@
           "kind": "star_tracker",
           "name": "st-1",
           "params": {
-            "noise_arcsec": 5.0
+            "noise_arcsec": 8.0
           }
         },
         {
           "kind": "imu",
           "name": "imu-1",
           "params": {
-            "gyro_noise_rad_s": 1e-05
+            "gyro_noise_rad_s": 1.5e-06
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-1",
+          "params": {
+            "nHat_B": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "fov_deg": 110.0,
+            "noise_std": 0.004
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-2",
+          "params": {
+            "nHat_B": [
+              0.0,
+              0.0,
+              -1.0
+            ],
+            "fov_deg": 110.0,
+            "noise_std": 0.004
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-3",
+          "params": {
+            "nHat_B": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "fov_deg": 110.0,
+            "noise_std": 0.004
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-4",
+          "params": {
+            "nHat_B": [
+              -1.0,
+              0.0,
+              0.0
+            ],
+            "fov_deg": 110.0,
+            "noise_std": 0.004
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-5",
+          "params": {
+            "nHat_B": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "fov_deg": 110.0,
+            "noise_std": 0.004
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-6",
+          "params": {
+            "nHat_B": [
+              0.0,
+              -1.0,
+              0.0
+            ],
+            "fov_deg": 110.0,
+            "noise_std": 0.004
           }
         },
         {
@@ -97,45 +175,60 @@
           "kind": "reaction_wheel",
           "name": "rw-1",
           "params": {
-            "gsHat_B": [
-              1.0,
-              0.0,
-              0.0
-            ],
             "rw_type": "custom",
             "maxMomentum": 6.0,
             "Omega_max": 6000.0,
-            "u_max": 0.05
+            "u_max": 0.05,
+            "gsHat_B": [
+              0.57735,
+              0.57735,
+              0.57735
+            ]
           }
         },
         {
           "kind": "reaction_wheel",
           "name": "rw-2",
           "params": {
-            "gsHat_B": [
-              0.0,
-              1.0,
-              0.0
-            ],
             "rw_type": "custom",
             "maxMomentum": 6.0,
             "Omega_max": 6000.0,
-            "u_max": 0.05
+            "u_max": 0.05,
+            "gsHat_B": [
+              -0.57735,
+              0.57735,
+              0.57735
+            ]
           }
         },
         {
           "kind": "reaction_wheel",
           "name": "rw-3",
           "params": {
-            "gsHat_B": [
-              0.0,
-              0.0,
-              1.0
-            ],
             "rw_type": "custom",
             "maxMomentum": 6.0,
             "Omega_max": 6000.0,
-            "u_max": 0.05
+            "u_max": 0.05,
+            "gsHat_B": [
+              -0.57735,
+              -0.57735,
+              0.57735
+            ]
+          }
+        },
+        {
+          "kind": "reaction_wheel",
+          "name": "rw-4",
+          "params": {
+            "rw_type": "custom",
+            "maxMomentum": 6.0,
+            "Omega_max": 6000.0,
+            "u_max": 0.05,
+            "gsHat_B": [
+              0.57735,
+              -0.57735,
+              0.57735
+            ]
           }
         }
       ],
@@ -157,12 +250,12 @@
       "momentum_dumping": null,
       "magnetic_momentum_management": null,
       "navigation_error": {
-        "attitude_step_deg": 0.002,
-        "attitude_bound_deg": 0.02,
-        "rate_step_deg_s": 0.0001,
-        "rate_bound_deg_s": 0.001,
-        "sun_step_deg": 0.0,
-        "sun_bound_deg": 0.0,
+        "attitude_step_deg": 0.00222,
+        "attitude_bound_deg": 0.00667,
+        "rate_step_deg_s": 8.59e-05,
+        "rate_bound_deg_s": 0.0002578,
+        "sun_step_deg": 0.1,
+        "sun_bound_deg": 0.9,
         "position_step_m": 1.0,
         "position_bound_m": 10.0,
         "velocity_step_m_s": 0.01,
@@ -466,6 +559,258 @@
             "diffuse_coeff": 0.1
           },
           {
+            "name": "css-1",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.04,
+              "y": 0.04,
+              "z": 0.015
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.35,
+              0.35,
+              0.508
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "css-2",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.04,
+              "y": 0.04,
+              "z": 0.015
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.28,
+              -0.28,
+              -0.508
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "css-3",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.04,
+              "y": 0.04,
+              "z": 0.015
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.408,
+              -0.28,
+              0.35
+            ],
+            "rotation_deg": [
+              0.0,
+              90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "css-4",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.04,
+              "y": 0.04,
+              "z": 0.015
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.408,
+              0.28,
+              0.35
+            ],
+            "rotation_deg": [
+              0.0,
+              -90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "css-5",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.04,
+              "y": 0.04,
+              "z": 0.015
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.28,
+              0.408,
+              -0.35
+            ],
+            "rotation_deg": [
+              -90.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "css-6",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.04,
+              "y": 0.04,
+              "z": 0.015
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.28,
+              -0.408,
+              -0.35
+            ],
+            "rotation_deg": [
+              90.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
             "name": "internal equipment",
             "shape": "box",
             "dimensions_m": {
@@ -541,6 +886,6 @@
   },
   "mission_sequence": [],
   "fsw_exports": [],
-  "description": "Velocity pointing with navigation errors. A 150 kg microsatellite on wheels keeps its body y axis along the velocity and z along the orbit normal; it has a star tracker, a gyro and a magnetometer.\n\nWhat to look at:\n- It starts tipped; the wheels turn it onto the velocity within about 10 minutes.\n- Navigation Error plots: each error random-walks within its bound (attitude 0.02 deg, rate 0.001 deg/s per axis).\n- The attitude plots show the truth: within about 0.07 deg of the velocity frame, more from the rate error than the attitude error.\n- The controller damps a rate that is not there: a rate error of w turns it by about 4 x P/K x w.\n- mag-1 (the MM200 of the device catalogue) reads the Earth's field, 19 to 50 uT over the orbit.\n\nTry changing:\n- Untick Navigation error: the pointing error drops below 0.01 deg.\n- Rate step 0.0005 and bound 0.005 deg/s: the pointing error grows to about 0.25 deg.\n- Eccentricity 0.05: velocity pointing then leaves the local vertical by the flight-path angle.\n\nNote:\n- The errors are illustrative, of the order a star tracker, a gyro and a GNSS receiver give; seed 41 repeats them.",
+  "description": "Velocity pointing with navigation errors. A 150 kg microsatellite on wheels keeps its body y axis along the velocity and z along the orbit normal. Its datasheet hardware: a star tracker, a gyro, six sun sensors, a magnetometer and four wheels in a pyramid.\n\nWhat to look at:\n- It starts tipped; the wheels turn it onto the velocity within about 10 minutes.\n- Navigation Error plots: each error random-walks within its bound (attitude 24 arcsec, rate 4.5e-6 rad/s per axis).\n- The attitude plots show the truth: within about 0.015 deg of the velocity frame, more from the rate error than the attitude error.\n- The controller damps a rate that is not there: a rate error of w turns it by about 4 x P/K x w.\n- mag-1 (the MM200 of the device catalogue) reads the Earth's field, 19 to 50 uT over the orbit.\n\nTry changing:\n- Untick Navigation error: the pointing error drops below 0.01 deg.\n- Rate step 0.0005 and bound 0.005 deg/s: the pointing error grows to about 0.24 deg.\n- Eccentricity 0.05: velocity pointing then leaves the local vertical by the flight-path angle.\n\nNote:\n- The errors are the datasheet ones: the ASTRO APS's 8 arcsec and the ARIETIS-NS's 1.5e-6 rad/s, bounded at 3 sigma. Seed 41 repeats them.",
   "schema_version": 10
 }
