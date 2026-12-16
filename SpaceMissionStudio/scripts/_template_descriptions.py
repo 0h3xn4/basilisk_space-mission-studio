@@ -85,10 +85,13 @@ it, to ~+/-0.01 deg here and ~+/-0.03 deg after 3 months) is not controlled.""",
 
     "04": """\
 A 6-satellite Walker delta constellation (2 planes of 3, phasing factor 1) at 700 km and 53 deg, with full \
-perturbations: degree-10 gravity, Sun and Moon, drag and radiation pressure.
+perturbations: degree-80 gravity, Sun and Moon, drag and radiation pressure. Stations in Berlin and \
+Santiago de Chile.
 
 What to look at:
 - Results › 3D View: the planes and their satellites, or each satellite's position_N.
+- The Timeline: about 33 passes a day at each station, a satellite in view about a fifth of the day, the \
+longest wait about 3 h.
 - The planes are 180 deg apart in RAAN; satellites are evenly spaced in a plane, offset between planes by \
 the phasing factor.
 
@@ -448,6 +451,7 @@ What to look at:
 - berlin-gs.access_to_eo-sat.link_margin_db: 16 dB at the best pass, 3.7 dB at the 10 deg edge, where \
 Berlin is 65 deg off the patch's boresight (.antenna_off_boresight).
 - The Timeline: each downlink and how much it sent.
+- Budgets: 23's equipment list with the camera and the mass memory, in safe, imaging and downlink modes.
 
 Try changing:
 - Memory capacity 8 Gbit (Data handling, Power/propulsion tab): nothing is lost.
@@ -714,22 +718,26 @@ Try changing:
 - A lower thrust, to find the level that only holds ep-sat's height against drag.""",
     "41": """\
 Velocity pointing with navigation errors. A 150 kg microsatellite on wheels keeps its body y axis along \
-the velocity and z along the orbit normal; it has a star tracker, a gyro and a magnetometer.
+the velocity and z along the orbit normal. Its datasheet hardware: a star tracker, a gyro, six sun sensors, \
+a magnetometer and four wheels in a pyramid.
 
 What to look at:
 - It starts tipped; the wheels turn it onto the velocity within about 10 minutes.
-- Navigation Error plots: each error random-walks within its bound (attitude 0.02 deg, rate 0.001 deg/s per axis).
-- The attitude plots show the truth: within about 0.07 deg of the velocity frame, more from the rate error than the attitude error.
+- Navigation Error plots: each error random-walks within its bound (attitude 24 arcsec, rate 4.5e-6 rad/s \
+per axis).
+- The attitude plots show the truth: within about 0.015 deg of the velocity frame, more from the rate error \
+than the attitude error.
 - The controller damps a rate that is not there: a rate error of w turns it by about 4 x P/K x w.
 - mag-1 (the MM200 of the device catalogue) reads the Earth's field, 19 to 50 uT over the orbit.
 
 Try changing:
 - Untick Navigation error: the pointing error drops below 0.01 deg.
-- Rate step 0.0005 and bound 0.005 deg/s: the pointing error grows to about 0.25 deg.
+- Rate step 0.0005 and bound 0.005 deg/s: the pointing error grows to about 0.24 deg.
 - Eccentricity 0.05: velocity pointing then leaves the local vertical by the flight-path angle.
 
 Note:
-- The errors are illustrative, of the order a star tracker, a gyro and a GNSS receiver give; seed 41 repeats them.""",
+- The errors are the datasheet ones: the ASTRO APS's 8 arcsec and the ARIETIS-NS's 1.5e-6 rad/s, bounded \
+at 3 sigma. Seed 41 repeats them.""",
     "42": """\
 Drag from a tabular atmosphere. A 150 kg satellite at 350 km reads NRLMSISE-00's nominal profile, a table of \
 density by altitude that Basilisk ships: no solar cycle, no day or night. Two days from 1 October 2024.

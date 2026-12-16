@@ -63,7 +63,7 @@ Orbit inputs, drag and solar activity, station keeping, low thrust, formations.
 | 18 | `18_leo_station_keeping.json` | LEO station keeping: a 400 km satellite holds its altitude against drag with a 1 km deadband. |
 | 03 | `03_geo_station_keeping.json` | GEO station keeping: east-west and north-south burns hold a 500 kg satellite in its 10 deg E slot. |
 | 40 | `40_continuous_low_thrust.json` | Continuous low thrust: a 1 mN electric thruster against drag, beside a twin with no thruster. |
-| 04 | `04_walker_constellation.json` | A Walker delta constellation: six satellites in two planes, with all perturbations. |
+| 04 | `04_walker_constellation.json` | A Walker delta constellation: six satellites in two planes, with all perturbations, seen from Berlin and Santiago de Chile. |
 | 05 | `05_formation_flying_phasing.json` | A formation: the follower holds a position 50 km ahead of the chief for 90 days. |
 | 24 | `24_formation_mean_element_control.json` | Template 05's formation, held by Basilisk's mean-element feedback (`meanOEFeedback`). Compare the two runs. |
 | 29 | `29_roe_formation_helix.json` | A formation set by relative orbital elements: an approach to a passively safe helix. |

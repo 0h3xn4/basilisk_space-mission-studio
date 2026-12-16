@@ -339,6 +339,8 @@ def flexible_wings(sc):
     m.sun_sensor("css-1", (0.0, 0.0, 1.0), at=m.on_face("+z", (0.45, 0.45)))
     m.star_tracker("-x", offset=(-0.3, 0.4), boresight=(-0.6, 0.0, 0.8))
     m.patch("-z", 0.2, offset=(0.3, 0.3))
+    x, y, z = m.size_m
+    _flight_detail(m, sc, boom_face="+x", boom_offset=(0.25 * y, -0.25 * z))  # -y carries a wing
     return m
 
 
@@ -383,6 +385,9 @@ def velocity_microsat(sc):
     m.patch("-x", 0.15, offset=(0.2, 0.3))
     m.star_tracker("+x", offset=(0.25, 0.3), boresight=(0.8, 0.0, 0.6))
     m.boom("-y", 0.5, offset=(0.2, -0.3))
+    if any(s.name == "css-1" for s in sc.sensors):
+        m.sun_sensor("css-1", (0.0, 0.0, 1.0), at=m.on_face("+z", (0.35, 0.35)))
+    _flight_detail(m, sc)
     return m
 
 
