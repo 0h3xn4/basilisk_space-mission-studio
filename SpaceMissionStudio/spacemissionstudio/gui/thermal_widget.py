@@ -390,6 +390,14 @@ class _PlotRenderer(QThread):
 _NO_EDITOR = object()  # ThermalWidget._editor before set_scenario: no editor feeds the page
 
 
+# Why the Spacecraft choice is off: {no run yet: ..., a run without a thermal model: ...} (VS-05).
+_NO_SPACECRAFT_TIPS = {
+    True: "Off: no run yet. Run the scenario, then pick the spacecraft to solve.",
+    False: "Off: no spacecraft of this run has a thermal model. Add one (the spacecraft's Thermal model), then "
+           "run again.",
+}
+
+
 class ThermalWidget(QWidget):
     """Run › Thermal."""
 
@@ -434,6 +442,7 @@ class ThermalWidget(QWidget):
         self.spacecraft_combo.setMaximumWidth(FIELD_WIDTH["choice"])  # a drop-down list's width (UI audit UI-26)
         self.spacecraft_combo.setPlaceholderText("No run yet")  # off while empty (VS-05)
         self.spacecraft_combo.setEnabled(False)
+        self.spacecraft_combo.setToolTip(_NO_SPACECRAFT_TIPS[True])
         self.spacecraft_combo.currentTextChanged.connect(lambda _name: self._clear())
         top.addWidget(self.spacecraft_combo)
         self.size_check = QCheckBox("Size the heaters")
@@ -989,6 +998,7 @@ class ThermalWidget(QWidget):
             combo.setCurrentIndex(names.index(chosen) if chosen in names else 0)
         combo.setPlaceholderText("No run yet" if self._scenario is None else "No thermal model")
         combo.setEnabled(bool(names))
+        combo.setToolTip("" if names else _NO_SPACECRAFT_TIPS[self._scenario is None])  # says why it is off (UI-42)
         combo.blockSignals(False)
 
     def _names(self) -> list[str]:

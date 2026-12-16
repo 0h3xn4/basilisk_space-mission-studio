@@ -74,6 +74,25 @@ def test_description_label_wraps(qtbot):
     assert dialog.sizeHint().width() < 150 * dialog.fontMetrics().averageCharWidth()
 
 
+def test_the_note_sits_under_the_fields_of_the_page_shown(qtbot, app_look):
+    """The closing note follows the four safe-formation rows, not the room
+    of the six typed elements' rows (visual sweep VS-16: a page stack kept
+    the tallest page's height for a width); switching shows the six rows
+    and the note moves under them."""
+    dialog = _dialog(qtbot)
+    dialog.show()
+    qtbot.wait(10)
+    pages, note = dialog._pages, dialog.margin_label
+    safe_bottom = dialog.safe_phase_deg.mapTo(dialog, dialog.safe_phase_deg.rect().bottomLeft()).y()
+    note_top = note.mapTo(dialog, note.rect().topLeft()).y()
+    assert 0 <= note_top - safe_bottom <= 3 * dialog.fontMetrics().height()
+    dialog.mode_combo.setCurrentIndex(dialog.mode_combo.findData("roe"))
+    qtbot.wait(10)
+    last = dialog.roe_spins[-1]
+    assert pages.currentWidget().isVisible() and not pages.widget(0).isVisible()
+    assert note.mapTo(dialog, note.rect().topLeft()).y() > last.mapTo(dialog, last.rect().bottomLeft()).y()
+
+
 def test_safe_formation_follows_the_fields(qtbot):
     """Each safe-formation field lands in the right element: along-track
     in δλ, the radial size in |δe|, the cross-track size in |δi|, the

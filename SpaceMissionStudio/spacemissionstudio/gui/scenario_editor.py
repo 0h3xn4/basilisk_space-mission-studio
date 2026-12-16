@@ -325,10 +325,10 @@ class ScenarioEditorWidget(QWidget):
         # remove, same "surface it, don't silently drop it" discipline as
         # everywhere else in this app.
         self.simulation_mode_combo = ComboBox()
-        self.simulation_mode_combo.addItem("Full attitude (sensors, actuators, FSW, power)",
-                                            userData="full_attitude")
-        self.simulation_mode_combo.addItem("Orbit only (cannonball – no attitude features)",
-                                            userData="orbit_only")
+        # Short enough for a choice field (UI-26), the detail in the tooltip: the
+        # longer entries ended in "…, FSW, po…" (visual sweep VS-14).
+        self.simulation_mode_combo.addItem("Full attitude (hardware, FSW, power)", userData="full_attitude")
+        self.simulation_mode_combo.addItem("Orbit only (cannonball, no attitude)", userData="orbit_only")
         self.simulation_mode_combo.setToolTip(
             "Full attitude: sensors, actuators, FSW pointing/control, and power budgets are all available.\n"
             "Orbit only: a simpler cannonball spacecraft (drag_area_m2/srp_area_m2 as its average cross-section) "
@@ -387,11 +387,6 @@ class ScenarioEditorWidget(QWidget):
         self.description_edit.textChanged.connect(self.changed)
         form.addRow("Description", self.description_edit)
         finish_form(group)  # the choice at its width, one label column (UI audit UI-26)
-        # Two long entries that say what each mode allows: the whole entry,
-        # not "…, FSW, po…" beside a wider Name field (visual sweep VS-14).
-        self.simulation_mode_combo.ensurePolished()
-        self.simulation_mode_combo.setMaximumWidth(
-            max(self.simulation_mode_combo.maximumWidth(), self.simulation_mode_combo.sizeHint().width()))
         return group
 
     def _build_propagation_group(self) -> QWidget:
