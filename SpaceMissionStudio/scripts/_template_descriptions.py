@@ -131,16 +131,21 @@ Try changing:
 - The initial attitude tip.""",
 
     "07": """\
-The realistic counterpart to 06, on a 150 kg microsatellite: a star tracker, IMU and coarse sun sensor, \
-three 6 N*m*s reaction wheels, and a solar array with a battery. Sun-safe pointing, with full perturbations.
+The realistic counterpart to 06: a 150 kg microsatellite with catalog flight hardware (star tracker, \
+gyro, six sun sensors, magnetometer, four wheels in a pyramid, cells, battery). The flight software \
+sees the sensors' errors, not the truth. Sun-safe pointing, full perturbations and Earth's albedo.
 
 What to look at:
-- sat-1.rw_speeds as the wheels absorb the pointing manoeuvre.
-- sat-1.battery_charge and sat-1.battery_net_power: charging to full in sunlight, then draining at the \
-12 W bus load in eclipse.
+- Spacecraft > Edit > Sensors / actuators: the ASTRO APS, ARIETIS-NS, SS200, MM200 and VRW-D-6 values.
+- sat-1.rw_speeds: up to about 250 RPM as the four wheels absorb the turn to the Sun.
+- sat-1.sun_heading_body: +Z within about 1.2 deg of the Sun after 5 min. The rest is the sun \
+sensors' error that the flight software is given (sat-1.navigation_error.sun_heading).
+- sat-1.battery_charge and sat-1.battery_net_power: charging to full in sunlight, then about 20 Wh \
+used at the 35 W bus load in the 35 min eclipse.
 
 Try changing:
-- Reaction wheel limits, or pick real devices from the sensor/actuator catalog.
+- Untick Navigation error: the pointing becomes exact, which no real spacecraft is.
+- Remove one wheel: the other three still control all three axes.
 - Pointing mode locationPointing at a ground station (add a station first).""",
 
     "08": """\
@@ -354,9 +359,9 @@ Limitations:
 - Facets are fixed to the body: the array does not rotate to track the Sun.""",
 
     "22": """\
-Start here for your own mission: one 150 kg satellite in a 550 km Sun-synchronous orbit with what every \
-LEO mission needs -- fine gravity, Sun and Moon, drag (2030 space weather is NASA MSFC's prediction) \
-and solar pressure -- and the Berlin ground station. No attitude, so a day runs in seconds.
+Start here for your own mission: a 150 kg satellite in a 550 km Sun-synchronous orbit with what every \
+LEO mission needs -- degree-80 gravity, Sun and Moon, drag (2030 space weather is NASA MSFC's \
+prediction) and solar pressure -- and the Berlin ground station. No attitude, so a day runs in seconds.
 
 What to look at:
 - The Timeline: four Berlin passes (the first 10-18 min in) and 15 eclipses of about 35 min.
@@ -373,9 +378,9 @@ Try changing:
 - Spacecraft > New from template, for a satellite with hardware (see 23).""",
 
     "23": """\
-A complete small-satellite mission to copy and edit: the 150 kg microsatellite preset (star tracker, IMU, \
-sun sensor, wheels unloaded by torque rods, solar array, battery) in Sun-safe pointing, with a radio link \
-to Berlin. Its budgets list 14 items of equipment in three system modes.
+A complete small-satellite mission to copy and edit: the 150 kg microsatellite preset in Sun-safe \
+pointing, with a radio link to Berlin. Its datasheet hardware has six sun sensors, four wheels in a \
+pyramid and sensor errors the flight software sees. Its budgets list 16 items in three system modes.
 
 A Mission Sequence stops at the start and end of the first pass (about 10 and 18 min in), reports both, \
 then coasts on for an hour.
@@ -383,11 +388,12 @@ then coasts on for an hour.
 What to look at:
 - Results > Output: the two reports.
 - berlin-gs.access_to_smallsat-1.link_margin_db: 11 dB at the 10 deg edge of the pass, 21 dB at its peak.
-- smallsat-1.rw_speeds: up to ~300 RPM while turning to the Sun, then the torque rods bring them back \
+- smallsat-1.rw_speeds: up to ~250 RPM while turning to the Sun, then the torque rods bring them back \
 near zero.
+- smallsat-1.sun_heading_body: within about 1.2 deg of the Sun, the sun sensors' error.
+- smallsat-1.sensor.css-4.albedo: Earth's reflected light, up to a quarter of a full reading.
 - smallsat-1.battery_charge: full in sunlight, about 35 Wh used in the 35 min eclipse.
-- Budgets: the mass and power budgets of the equipment list (synthetic example values, each with its \
-source; template 38 shows the budgets in full).
+- Budgets: mass and power of the equipment list (example values, each with its source; see 38).
 
 Try changing:
 - Pointing mode locationPointing at berlin-gs, to aim at the station.

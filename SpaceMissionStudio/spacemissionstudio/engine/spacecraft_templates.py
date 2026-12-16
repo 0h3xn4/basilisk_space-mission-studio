@@ -57,6 +57,7 @@ via the normal orbit editor, same as always.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from collections.abc import Callable
 
@@ -65,6 +66,7 @@ from ..model3d.stock import sun_safe_model
 from ..schema.scenario import (
     ActuatorConfig,
     MagneticMomentumManagementConfig,
+    NavigationErrorConfig,
     OrbitIC,
     PowerConfig,
     SensorConfig,
@@ -100,6 +102,94 @@ def _three_reaction_wheels() -> list[ActuatorConfig]:
     ]
 
 
+# -- Flight detail (template detail review TD-02..TD-04, decision TD-W1-1) ---
+# The units a flown spacecraft of this class carries, with the values of the
+# device catalog's datasheets (engine.device_catalog) instead of round
+# placeholders: what the sensors measure, where the wheels point and what the
+# flight software is told.
+
+# Six coarse sun sensors, one on each face: with the SS200's 110 deg field of
+# view every direction is seen by at least one of them. css-1 stays on +Z,
+# the Sun axis of Sun-safe pointing.
+_CSS_FACES = (("css-1", [0.0, 0.0, 1.0]), ("css-2", [0.0, 0.0, -1.0]), ("css-3", [1.0, 0.0, 0.0]),
+              ("css-4", [-1.0, 0.0, 0.0]), ("css-5", [0.0, 1.0, 0.0]), ("css-6", [0.0, -1.0, 0.0]))
+# Four wheels in a pyramid about +Z: each spin axis 35.26 deg above the XY
+# plane, 45 deg between the X and Y axes, so each wheel has the same 1/sqrt(3)
+# share on every body axis. Any three of the four still control all three
+# axes, which is why flown spacecraft carry the fourth.
+_PYRAMID_ELEVATION_RAD = math.atan(1.0 / math.sqrt(2.0))  # [rad] 35.26 deg
+PYRAMID_WHEEL_AXES = [
+    [round(math.cos(_PYRAMID_ELEVATION_RAD) * math.cos(azimuth), 6),
+     round(math.cos(_PYRAMID_ELEVATION_RAD) * math.sin(azimuth), 6),
+     round(math.sin(_PYRAMID_ELEVATION_RAD), 6)]
+    for azimuth in (math.radians(45.0), math.radians(135.0), math.radians(225.0), math.radians(315.0))
+]
+
+
+def _catalog_params(product_name: str) -> dict:
+    from .device_catalog import CATALOG
+
+    return dict(next(entry for entry in CATALOG if entry.product_name == product_name).params)
+
+
+def flight_navigation_error(seed: int = 23) -> NavigationErrorConfig:
+    """What the flight software is told, with the errors of the detailed
+    sensors: the ASTRO APS star tracker's 8 arcsec (1 sigma) as the attitude
+    step, bounded at 3 sigma; the ARIETIS-NS gyro's 1.5e-6 rad/s as the rate
+    step, bounded at 3 sigma; the SS200 sun sensors' 0.3 deg (1 sigma) as the
+    Sun-heading bound's third; and a GNSS receiver's 10 m and 0.1 m/s for
+    position and velocity (the values of template 41)."""
+    attitude_sigma_deg = 8.0 / 3600.0  # [deg] the star tracker's 8 arcsec
+    rate_sigma_deg_s = math.degrees(1.5e-6)  # [deg/s] the gyro's 1.5e-6 rad/s
+    return NavigationErrorConfig(
+        attitude_step_deg=round(attitude_sigma_deg, 5), attitude_bound_deg=round(3.0 * attitude_sigma_deg, 5),
+        rate_step_deg_s=round(rate_sigma_deg_s, 7), rate_bound_deg_s=round(3.0 * rate_sigma_deg_s, 7),
+        sun_step_deg=0.1, sun_bound_deg=0.9,  # [deg]
+        position_step_m=1.0, position_bound_m=10.0,  # [m]
+        velocity_step_m_s=0.01, velocity_bound_m_s=0.1,  # [m/s]
+        seed=seed,
+    )
+
+
+def flight_sensors() -> list[SensorConfig]:
+    """The detailed sensor suite: an ASTRO APS star tracker, an ARIETIS-NS
+    gyro, six SS200 coarse sun sensors (one per face) and an MM200
+    magnetometer, each with its catalog datasheet values."""
+    return [
+        SensorConfig(kind="star_tracker", name="st-1", params=_catalog_params("ASTRO APS")),
+        SensorConfig(kind="imu", name="imu-1", params=_catalog_params("ARIETIS-NS")),
+        *[SensorConfig(kind="coarse_sun_sensor", name=name, params={**_catalog_params("SS200"), "nHat_B": list(axis)})
+          for name, axis in _CSS_FACES],
+        SensorConfig(kind="magnetometer", name="mag-1", params=_catalog_params("MM200")),
+    ]
+
+
+def pyramid_wheels(wheel_params: dict) -> list[ActuatorConfig]:
+    """Four reaction wheels ``rw-1`` to ``rw-4`` on :data:`PYRAMID_WHEEL_AXES`."""
+    return [ActuatorConfig(kind="reaction_wheel", name=f"rw-{k + 1}", params={**wheel_params, "gsHat_B": list(axis)})
+            for k, axis in enumerate(PYRAMID_WHEEL_AXES)]
+
+
+def add_flight_detail(spacecraft: SpacecraftConfig, wheel_params: dict | None = None,
+                      navigation_seed: int = 23) -> SpacecraftConfig:
+    """``spacecraft`` with the detailed sensor suite (:func:`flight_sensors`),
+    its reaction wheels as a four-wheel pyramid (of ``wheel_params``, or of
+    its own wheels' parameters without their spin axes), and navigation
+    errors (:func:`flight_navigation_error`). Its torque rods stay; their
+    momentum management steers all four wheels toward rest. Returns it."""
+    wheels = [a for a in spacecraft.actuators if a.kind == "reaction_wheel"]
+    if wheel_params is None:
+        wheel_params = {k: v for k, v in wheels[0].params.items() if k != "gsHat_B"} if wheels else None
+    spacecraft.sensors = flight_sensors()
+    if wheel_params is not None:
+        others = [a for a in spacecraft.actuators if a.kind != "reaction_wheel"]
+        spacecraft.actuators = pyramid_wheels(wheel_params) + others
+        if spacecraft.magnetic_momentum_management is not None:
+            spacecraft.magnetic_momentum_management.wheel_speed_biases_rad_s = [0.0] * 4  # [rad/s]
+    spacecraft.navigation_error = flight_navigation_error(navigation_seed)
+    return spacecraft
+
+
 def _box_inertia(mass_kg: float, x_m: float, y_m: float, z_m: float) -> list[float]:
     """Row-major principal inertia [kg*m^2] of a uniform box: I_xx =
     m (y^2 + z^2) / 12, and so on."""
@@ -110,13 +200,19 @@ def _box_inertia(mass_kg: float, x_m: float, y_m: float, z_m: float) -> list[flo
 
 def _sun_safe_bus(mass_kg: float, size_m: tuple, wheel_params: dict, rod_dipole_a_m2: float,
                   drag_area_m2: float, srp_area_m2: float, power: PowerConfig,
-                  with_model: bool = True) -> SpacecraftConfig:
+                  with_model: bool = True, detailed: bool = True) -> SpacecraftConfig:
     """A three-axis-stabilized bus in Sun-safe pointing: star tracker, IMU,
     a coarse sun sensor and the solar array all on +Z, the axis
     ``sunSafePoint`` turns to the Sun, and three orthogonal wheels. Three
     orthogonal torque rods continuously steer the wheels back toward rest
     against Earth's field (``mtbMomentumManagement``), as on most LEO
-    spacecraft of this class, so their momentum never builds up."""
+    spacecraft of this class, so their momentum never builds up.
+
+    ``detailed`` (the default) gives it the flight detail of
+    :func:`add_flight_detail`: datasheet sensors, six sun sensors, a
+    magnetometer, four wheels in a pyramid and navigation errors.
+    ``detailed=False`` gives the bus as the templates of waves still to come
+    were made from it (template detail review, decision TD-W1-1)."""
     axes = (("x", [1.0, 0.0, 0.0]), ("y", [0.0, 1.0, 0.0]), ("z", [0.0, 0.0, 1.0]))
     spacecraft = SpacecraftConfig(
         name="template",
@@ -152,10 +248,12 @@ def _sun_safe_bus(mass_kg: float, size_m: tuple, wheel_params: dict, rod_dipole_
         fsw_mode="sunSafePoint",
         fsw_params={"sHatBdyCmd": [0.0, 0.0, 1.0]},
     )
+    if detailed:
+        add_flight_detail(spacecraft)
     if not with_model:
         return spacecraft
     return _with_model(spacecraft, sun_safe_model(size_m, mass_kg, power.panel_area_m2,
-                                                  inertia_kg_m2=spacecraft.inertia_kg_m2))
+                                                  inertia_kg_m2=spacecraft.inertia_kg_m2, detailed=detailed))
 
 
 def _with_model(spacecraft: SpacecraftConfig, model) -> SpacecraftConfig:
@@ -169,7 +267,7 @@ def _with_model(spacecraft: SpacecraftConfig, model) -> SpacecraftConfig:
     return spacecraft
 
 
-def _build_microsat_150(with_model: bool = True) -> SpacecraftConfig:
+def _build_microsat_150(with_model: bool = True, detailed: bool = True) -> SpacecraftConfig:
     # 0.8 x 0.8 x 1.0 m -> I = 20.5, 20.5, 16.0 kg*m^2. Wheels the size of
     # the catalog's VRW-D-6; "custom" derives the rotor inertia from
     # maxMomentum/Omega_max.
@@ -180,11 +278,11 @@ def _build_microsat_150(with_model: bool = True) -> SpacecraftConfig:
         drag_area_m2=0.8, srp_area_m2=1.5,
         power=PowerConfig(panel_area_m2=1.0, panel_efficiency=0.29, panel_normal_b=[0.0, 0.0, 1.0],
                           bus_idle_power_w=60.0, battery_capacity_wh=300.0, battery_initial_soc=0.9),
-        with_model=with_model,
+        with_model=with_model, detailed=detailed,
     )
 
 
-def _build_smallsat_300(with_model: bool = True) -> SpacecraftConfig:
+def _build_smallsat_300(with_model: bool = True, detailed: bool = True) -> SpacecraftConfig:
     # 1.2 x 1.2 x 1.5 m -> I = 92.3, 92.3, 72.0 kg*m^2; 12 N*m*s Honeywell HR12 wheels.
     return _sun_safe_bus(
         300.0, (1.2, 1.2, 1.5),  # [kg], [m]
@@ -193,11 +291,11 @@ def _build_smallsat_300(with_model: bool = True) -> SpacecraftConfig:
         drag_area_m2=1.8, srp_area_m2=4.0,
         power=PowerConfig(panel_area_m2=2.5, panel_efficiency=0.29, panel_normal_b=[0.0, 0.0, 1.0],
                           bus_idle_power_w=150.0, battery_capacity_wh=700.0, battery_initial_soc=0.9),
-        with_model=with_model,
+        with_model=with_model, detailed=detailed,
     )
 
 
-def _build_smallsat_500(with_model: bool = True) -> SpacecraftConfig:
+def _build_smallsat_500(with_model: bool = True, detailed: bool = True) -> SpacecraftConfig:
     # 1.2 x 1.2 x 1.6 m -> I = 166.7, 166.7, 120.0 kg*m^2; 25 N*m*s Honeywell HR12 wheels.
     return _sun_safe_bus(
         500.0, (1.2, 1.2, 1.6),  # [kg], [m]
@@ -206,11 +304,11 @@ def _build_smallsat_500(with_model: bool = True) -> SpacecraftConfig:
         drag_area_m2=2.0, srp_area_m2=6.0,
         power=PowerConfig(panel_area_m2=4.0, panel_efficiency=0.29, panel_normal_b=[0.0, 0.0, 1.0],
                           bus_idle_power_w=250.0, battery_capacity_wh=1200.0, battery_initial_soc=0.9),
-        with_model=with_model,
+        with_model=with_model, detailed=detailed,
     )
 
 
-def _build_smallsat_espa(with_model: bool = True) -> SpacecraftConfig:
+def _build_smallsat_espa(with_model: bool = True, detailed: bool = True) -> SpacecraftConfig:
     # ESPA-class smallsat, ~100 kg -- inertia is an illustrative
     # order-of-magnitude figure for a roughly 0.5 m bus, not derived from a
     # specific vehicle's mass properties.
@@ -237,11 +335,13 @@ def _build_smallsat_espa(with_model: bool = True) -> SpacecraftConfig:
         enable_drag=True,  # SpacecraftConfig's own drag_coeff/drag_area_m2 defaults (2.2, 1.0 m^2) are already
         enable_srp=True,   # a reasonable order-of-magnitude fit for a ~100 kg, ~1 m-class bus -- left as-is.
     )
+    if detailed:
+        add_flight_detail(spacecraft)
     if not with_model:
         return spacecraft
     # A 0.85 x 0.85 x 1.04 m bus has the inertia above at 100 kg.
     return _with_model(spacecraft, sun_safe_model((0.85, 0.85, 1.04), 100.0, 1.0,  # [m], [kg], [m^2]
-                                                  inertia_kg_m2=spacecraft.inertia_kg_m2))
+                                                  inertia_kg_m2=spacecraft.inertia_kg_m2, detailed=detailed))
 
 
 @dataclass(frozen=True)
@@ -257,26 +357,29 @@ class SpacecraftTemplate:
 SPACECRAFT_TEMPLATES: list[SpacecraftTemplate] = [
     SpacecraftTemplate(
         "ESPA-class smallsat (100 kg)",
-        "100 kg, star tracker + coarse sun sensor + 3 reaction wheels + inertial3D attitude control + a "
-        "~1 m-class power budget. Drag+SRP enabled.",
+        "100 kg. Datasheet star tracker, gyro and magnetometer, six sun sensors, four reaction wheels in a pyramid, "
+        "navigation errors, inertial3D attitude control and a ~1 m-class power budget. Drag+SRP enabled.",
         _build_smallsat_espa,
     ),
     SpacecraftTemplate(
         "Microsatellite (150 kg)",
-        "150 kg, 0.8 x 0.8 x 1.0 m. Star tracker, IMU, sun sensor, three 6 N*m*s wheels unloaded by 15 A*m^2 torque rods, a 1 m^2 array "
-        "and 300 Wh battery. Starts Sun-safe pointing. Drag+SRP enabled.",
+        "150 kg, 0.8 x 0.8 x 1.0 m. Datasheet star tracker, gyro and magnetometer, six sun sensors, four 6 N*m*s wheels "
+        "in a pyramid unloaded by 15 A*m^2 torque rods, navigation errors, a 1 m^2 array and 300 Wh battery. Starts "
+        "Sun-safe pointing. Drag+SRP enabled.",
         _build_microsat_150,
     ),
     SpacecraftTemplate(
         "Small satellite (300 kg)",
-        "300 kg, 1.2 x 1.2 x 1.5 m. Star tracker, IMU, sun sensor, three 12 N*m*s wheels unloaded by 30 A*m^2 torque rods, a 2.5 m^2 array "
-        "and 700 Wh battery. Starts Sun-safe pointing. Drag+SRP enabled.",
+        "300 kg, 1.2 x 1.2 x 1.5 m. Datasheet star tracker, gyro and magnetometer, six sun sensors, four 12 N*m*s wheels "
+        "in a pyramid unloaded by 30 A*m^2 torque rods, navigation errors, a 2.5 m^2 array and 700 Wh battery. Starts "
+        "Sun-safe pointing. Drag+SRP enabled.",
         _build_smallsat_300,
     ),
     SpacecraftTemplate(
         "Small satellite (500 kg)",
-        "500 kg, 1.2 x 1.2 x 1.6 m. Star tracker, IMU, sun sensor, three 25 N*m*s wheels unloaded by 50 A*m^2 torque rods, a 4 m^2 array "
-        "and 1.2 kWh battery. Starts Sun-safe pointing. Drag+SRP enabled.",
+        "500 kg, 1.2 x 1.2 x 1.6 m. Datasheet star tracker, gyro and magnetometer, six sun sensors, four 25 N*m*s wheels "
+        "in a pyramid unloaded by 50 A*m^2 torque rods, navigation errors, a 4 m^2 array and 1.2 kWh battery. Starts "
+        "Sun-safe pointing. Drag+SRP enabled.",
         _build_smallsat_500,
     ),
 ]

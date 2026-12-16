@@ -171,6 +171,43 @@ def test_a_navigation_error_compares_value_by_value_only_on_the_library_that_rec
     assert _changed(other, "sat-1.attitude_sigma_BN", [-0.2, 0.01 + 0.001, 0.2]) == []
     assert _changed(other, "sat-1.attitude_sigma_BN", [-0.2, 0.01 + 0.004, 0.2])
 
+def test_a_template_steered_by_large_navigation_errors_compares_its_attitude_by_shape_on_another_library():
+    """Templates 07, 23 and 26 fly the datasheet navigation errors (a sun
+    heading within 0.9 deg): another library's draws move their attitude,
+    wheels and power by more than 1 % (PR #471). There those outputs are
+    compared by count only; the orbit still is value by value. On the
+    recording library every value is."""
+    golden = _fingerprint({"sat-1.attitude_sigma_BN": _series("-", "s1", [-0.2, 0.01, 0.2]),
+                           "sat-1.position_N": _series("m", "x", [-7.0e6, 1.0, 7.0e6]),
+                           "berlin-gs.access_to_sat-1.link_margin_db": _series("dB", "margin", [3.0, 9.0, 16.0]),
+                           "berlin-gs.access_to_sat-1.elevation": _series("deg", "elevation", [10.0, 40.0, 80.0])})
+    golden["template"] = "07_attitude_pointing_with_adcs_hardware.json"
+    other = copy.deepcopy(golden)
+    other["rng_library"] = "another library"
+    steered = [-0.21, 0.05, 0.25]
+    assert _changed(golden, "sat-1.attitude_sigma_BN", steered)
+    assert _changed(other, "sat-1.attitude_sigma_BN", steered) == []
+    assert _changed(other, "sat-1.attitude_sigma_BN", steered[:2])
+    assert _changed(other, "berlin-gs.access_to_sat-1.link_margin_db", [3.5, 8.0, 16.2]) == []
+    assert _changed(other, "sat-1.position_N", [-7.0e6, 1.0 + 7.0e6 * 1e-3, 7.0e6])
+    assert _changed(other, "berlin-gs.access_to_sat-1.elevation", [10.0, 41.0, 80.0])
+    not_listed = copy.deepcopy(other)
+    not_listed["template"] = "41_velocity_pointing_with_navigation_errors.json"
+    assert _changed(not_listed, "sat-1.attitude_sigma_BN", steered)
+    figure = {"decimals": 2, "key": "sat-1.lowest_link_margin", "label": "Lowest link margin", "note": "",
+              "unit": "dB", "value": 3.7083}
+    for fingerprint in (golden, other):
+        fingerprint["run"]["summary"] = [dict(figure)]
+    nudged, moved = copy.deepcopy(other), copy.deepcopy(other)
+    nudged["run"]["summary"][0]["value"] = 3.7083 * (1 + 1e-4)
+    moved["run"]["summary"][0]["value"] = 3.7083 * 1.02
+    assert golden_capture.compare(other, nudged) == []
+    assert golden_capture.compare(other, moved)
+    on_linux = copy.deepcopy(golden)
+    on_linux["run"]["summary"][0]["value"] = 3.7083 * (1 + 1e-4)
+    assert golden_capture.compare(golden, on_linux)
+
+
 def test_on_another_library_numbers_are_held_to_one_percent():
     """Off the recording platform every number of a template listed at
     1 % (template 21: switching controllers turn last bits into shifted

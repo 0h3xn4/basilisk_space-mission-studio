@@ -271,8 +271,8 @@ def _rw_max_momentum(scenario: Scenario) -> float:
 
 
 def _set_rw_max_momentum(scenario: Scenario, value: float) -> None:
-    # Applied uniformly to every reaction wheel -- '07's own three wheels
-    # are built symmetrically (orthogonal spin axes, identical
+    # Applied uniformly to every reaction wheel -- '07's own four wheels
+    # are built symmetrically (a pyramid of spin axes, identical
     # maxMomentum), and keeping them identical here avoids the wizard
     # silently creating an asymmetric wheel set a user never asked for.
     for actuator in _sc(scenario).actuators:
@@ -923,7 +923,7 @@ _SPECS: dict[str, TemplateWizardSpec] = {
         pages=[
             WizardPageSpec(
                 title="Reaction wheels",
-                intro="Applied to all three (identical, orthogonal-axis) wheels together.",
+                intro="Applied to all four (identical, pyramid-mounted) wheels together.",
                 fields=[
                     WizardField(
                         "Max momentum", "Each wheel's momentum storage capacity before it saturates "

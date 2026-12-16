@@ -91,11 +91,12 @@ def test_20_thermal_sensor_heats_in_sunlight_and_cools_in_eclipse():
 
 
 def test_07_battery_charges_in_sunlight_and_drains_in_eclipse():
-    """Used to start full with a 0 W bus load: flat at 80 Wh all run."""
+    """Used to start full with a 0 W bus load: flat at 80 Wh all run. Now
+    the 35 W bus load uses about 20 Wh in the eclipse (decision TD-W1-5)."""
     result = _run(_template("07"), duration_days=60.0 / 1440.0)  # [day]
     charge = result.series["sat-1.battery_charge"]
     assert _at(charge, 20 * 60.0) > _at(charge, 0.0) + 5.0  # [Wh] charging
-    assert _at(charge, 55 * 60.0) < _at(charge, 25 * 60.0) - 3.0  # [Wh] eclipse at the 12 W bus load
+    assert _at(charge, 55 * 60.0) < _at(charge, 25 * 60.0) - 12.0  # [Wh] eclipse at the 35 W bus load
     sun = result.series["sat-1.sun_heading_body"]
     assert sun.data[-1, 2] > 0.99  # +Z settled on the Sun
 
@@ -274,7 +275,7 @@ def test_23_mission_sequence_reports_at_the_pass_and_the_wheels_unload():
     margin = summary.reports[0].values["berlin-gs.access_to_smallsat-1.link_margin_db"][0]  # [dB]
     assert 8.0 < margin < 14.0  # "11 dB at the 10 deg edge of the pass"
     rpm = np.abs(result.series["smallsat-1.rw_speeds"].data) * 30.0 / np.pi  # [RPM]
-    assert 200.0 < rpm.max() < 400.0  # "up to ~300 RPM"
+    assert 200.0 < rpm.max() < 300.0  # "up to ~250 RPM"
     assert rpm[-1].max() < 5.0  # [RPM] "back near zero"
     assert result.series["smallsat-1.sun_heading_body"].data[-1, 2] > 0.99  # Sun-pointed
 

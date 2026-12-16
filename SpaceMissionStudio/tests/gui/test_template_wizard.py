@@ -158,7 +158,7 @@ def test_leo_altitude_field_moves_both_target_altitude_and_orbit_semi_major_axis
 
 
 def test_reaction_wheel_max_momentum_applies_to_every_wheel_uniformly(qtbot):
-    """The wheel momentum typed applies to all three wheels."""
+    """The wheel momentum typed applies to all four wheels."""
     from spacemissionstudio.gui.load_scenario_widget import TEMPLATES_DIR
     from spacemissionstudio.gui.template_wizard import TemplateCustomizeWizard, get_wizard_spec
     from spacemissionstudio.schema import load_scenario
@@ -174,7 +174,7 @@ def test_reaction_wheel_max_momentum_applies_to_every_wheel_uniformly(qtbot):
     result = wizard.result_scenario()
     result.validate()
     wheel_momenta = [a.params["maxMomentum"] for a in result.spacecraft[0].actuators if a.kind == "reaction_wheel"]
-    assert wheel_momenta == [250.0, 250.0, 250.0]
+    assert wheel_momenta == [250.0, 250.0, 250.0, 250.0]
 
 
 @pytest.mark.parametrize("filename", _ALL_TEMPLATE_FILENAMES)

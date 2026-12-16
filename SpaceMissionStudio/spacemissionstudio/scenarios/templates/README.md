@@ -47,7 +47,7 @@ Starting points for your own mission, and the simplest orbits.
 | # | File | Teaches |
 |---|------|---------|
 | 22 | `22_starter_first_leo_satellite.json` | **Start here.** One 150 kg satellite at 550 km, Sun-synchronous, with gravity, Sun, Moon, drag and the Berlin station. One day runs in seconds. |
-| 23 | `23_starter_complete_small_satellite.json` | **Start here.** A complete small satellite: the 150 kg microsatellite preset in Sun-safe pointing, with power and a radio link to Berlin. Its mass and power budgets list 14 items of equipment in three system modes. |
+| 23 | `23_starter_complete_small_satellite.json` | **Start here.** A complete small satellite: the 150 kg microsatellite preset in Sun-safe pointing, with datasheet sensors, four wheels, navigation errors, power and a radio link to Berlin. Its mass and power budgets list 16 items of equipment in three system modes. |
 | 01 | `01_two_body_circular_orbit.json` | One circular orbit around a point-mass Earth: no perturbations, no attitude. The baseline for the other templates. |
 | 02 | `02_elliptical_orbit_with_perturbations.json` | An eccentric orbit with Earth's oblateness and Sun and Moon gravity: nodal regression and apsidal rotation. |
 
@@ -85,7 +85,7 @@ Pointing, sensors and actuators, disturbance torques and wheel momentum.
 | # | File | Teaches |
 |---|------|---------|
 | 06 | `06_attitude_pointing_basic.json` | Nadir pointing with an ideal control torque: the pointing concept without hardware. |
-| 07 | `07_attitude_pointing_with_adcs_hardware.json` | Template 06 with real hardware: star tracker, IMU, sun sensor, three reaction wheels, solar array and battery. |
+| 07 | `07_attitude_pointing_with_adcs_hardware.json` | Template 06 with real hardware from the device catalog: star tracker, gyro, six sun sensors, magnetometer, four reaction wheels, body cells and battery, and the navigation errors they leave. |
 | 41 | `41_velocity_pointing_with_navigation_errors.json` | Velocity pointing with a star tracker, a gyro, a magnetometer and navigation errors. |
 | 15 | `15_celestial_body_pointing.json` | Pointing at a celestial body: the +Z axis stays on the Moon. |
 | 10 | `10_gravity_gradient_torque.json` | Gravity gradient torque on an elongated spacecraft with no attitude control. |

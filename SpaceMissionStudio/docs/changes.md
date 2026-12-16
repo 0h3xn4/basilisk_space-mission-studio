@@ -17,6 +17,65 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-16: templates 07, 19, 22, 23 and 26 in more detail (decisions TD-W1-1 to TD-W1-5)
+
+**Numbers change in templates 07, 19, 22, 23 and 26.** Burki asked for
+more detailed templates and chose on 2026-12-16 to enrich the starter and
+showcase templates in place, in waves; the one-idea lesson templates stay
+as they are. This is wave 1.
+
+What changed:
+
+- **Gravity degree 80** in 07, 22, 23 and 26 (was 10). With degree 10 the
+  app's own Explain warned that the left-out field (~3e-05 m/s^2) is
+  larger than solar pressure (ECSS-E-ST-10-04C 4.2.1b). Template 22's
+  position moves about 400 m a day.
+- **Flight hardware** in 07, 23 and 26, and in the four spacecraft presets
+  (TD-W1-1). They carry datasheet values: a star tracker (ASTRO APS,
+  8 arcsec), a gyro (ARIETIS-NS), six SS200 sun sensors and an MM200
+  magnetometer. Four VRW-D-6 wheels sit in a pyramid. Navigation errors
+  let the flight software see the sensors' errors. Templates
+  27 and 33 to 36 keep the earlier bus (`detailed=False`) and do not
+  change.
+- **Earth's albedo** on in 07, 23 and 26.
+- **Power** (TD-W1-2): 07's bus load 12 W becomes 35 W, its battery 80 Wh
+  becomes 150 Wh, its array 0.3 m^2; 19's battery 40 Wh becomes 150 Wh,
+  its bus 35 W.
+- **26** keeps Berlin as its only station (TD-W1-3), so its data-loss
+  lesson holds.
+
+Outputs affected, before and after (golden spans):
+
+| Template, output | Before | After |
+|---|---|---|
+| 07 `battery_charge` last / min / max [Wh] | 80 / 64 / 80 | 148.76 / 120 / 150 |
+| 07 `rw_speeds` wheel 0 min [rad/s] | -27.37 (3 wheels) | -25.79 (4 wheels) |
+| 07 `position_N` last x, y, z [m] (0.05 d) | 869710.0091, -323541.2144, -6859084.2175 | 869714.0756, -323547.5437, -6859078.7212 |
+| 19 `battery_charge` last / min / max [Wh] | 37.835 / 35.34 / 40 | 140.519 / 129.61 / 150 |
+| 22 `position_N` last x, y, z [m] (0.25 d) | 764545.6383, -882396.7708, -6822934.5122 | 764513.4345, -882525.0827, -6822927.8039 |
+| 23 `rw_speeds` wheel 0 min [rad/s] | -27.43 (3 wheels) | -25.04 (4 wheels) |
+| 23 `position_N` last x, y, z [m] | 523244.5224, -2008733.3679, -6604236.1006 | 523240.6434, -2008781.6779, -6604220.5551 |
+| 26 `position_N` last x, y, z [m] (0.25 d) | 764545.3197, -882398.216, -6822934.2161 | 764513.1185, -882526.5216, -6822927.5097 |
+| 26 `rw_speeds` wheel 0 min [rad/s] | -58.28 (3 wheels) | -1.64 (4 wheels) |
+
+Template 19's orbit and passes, 23's battery (minimum 265.07 Wh) and 26's
+data loss over the golden span (0) do not change.
+
+| File | Before | After |
+|---|---|---|
+| `tests/data/scenario_hashes.json`, 07 (saved text, scenario) | 219e1441733f..., 920f8b6a8c18... | 8b87e1160fff..., e696072c5cf7... |
+| `tests/data/scenario_hashes.json`, 19 | e01c0f57a8eb..., bed6185e0528... | 52dbdae690e6..., b45738a2c2db... |
+| `tests/data/scenario_hashes.json`, 22 | 84a5f3039903..., 0139761a503b... | ada725ecb4c0..., 18f9c8e95f81... |
+| `tests/data/scenario_hashes.json`, 23 | 8d6f0c933b6b..., a687428df28a... | 027b80d2c1c3..., 7887fe47d73c... |
+| `tests/data/scenario_hashes.json`, 26 | 63e878b8d967..., 2983adf01ebe... | 03ccc4fa4dac..., c43baf29f939... |
+
+Checked: each template was run in full and its description's claims
+re-measured (`tests/test_template_claims.py`). 07's wheels reach about
+250 RPM. Its Sun is held within 1.23 deg after 5 min, the sun sensors'
+error; 23's within 1.14 deg. 26 still loses 0.886 Gbit over two days. The
+golden outputs of the five templates were rewritten
+(`scripts/update_golden_outputs.py --write 07 19 22 23 26`).
+
 ## 2026-12-15: template 20 renamed (thermal review TH-11)
 
 No computed output changes. Template 20's name and description change
