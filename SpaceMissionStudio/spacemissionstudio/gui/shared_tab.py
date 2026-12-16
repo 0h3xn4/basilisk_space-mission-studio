@@ -33,13 +33,13 @@ placeholder moves in its place, so **Bring Back** returns the view to the
 area shown last.
 
 Kept apart from the main window so that the view can move to another
-place (the planned Thermal workspace, review slice R2) by changing one
-registration.
+place by changing one registration: the Thermal area's Analysis page
+(review slice R2, :mod:`gui.thermal_workspace`) is a third place.
 """
 
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, QTimer
+from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtWidgets import QTabWidget, QWidget
 
 from .breakout import Breakouts, _swap, _tabs_of
@@ -76,7 +76,9 @@ class SharedTab(QObject):
     """``widget`` as a tab titled ``title`` in each of ``places`` (a tab
     widget and the index of the tab there). It starts in the first place;
     the others get a stand-in. ``breakouts`` and ``view_id``: the view can
-    also be in a window of its own."""
+    also be in a window of its own. :attr:`moved` is sent after each move."""
+
+    moved = Signal()
 
     def __init__(self, widget: QWidget, title: str, places: list[tuple[QTabWidget, int]],
                  breakouts: Breakouts | None = None, view_id: str = "", parent: QObject | None = None) -> None:
@@ -130,3 +132,4 @@ class SharedTab(QObject):
             _swap(self._stand_ins[id(tabs)], occupant)
         finally:
             self.moving = False
+        self.moved.emit()

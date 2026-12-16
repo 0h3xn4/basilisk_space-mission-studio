@@ -201,7 +201,8 @@ def test_every_area_shows_its_title_in_a_header_of_one_height(window, qtbot, ope
         assert page.title_bar.isVisible(), area.id
         assert page.title_label.isVisible() and page.title_label.text() == area.label
         seen[area.id] = page.title_bar.height()
-    assert set(seen) == {"home", "scenario", "run", "results", "budgets", "timeline", "reports", "settings"}
+    assert set(seen) == {"home", "scenario", "run", "results", "budgets", "timeline", "reports", "thermal", "software",
+                         "settings"}
     assert set(seen.values()) == {AREA_HEADER_HEIGHT}
 
 
@@ -258,13 +259,13 @@ def test_a_crowded_header_keeps_its_height(qtbot, restored_theme):
 
 
 def test_the_breadcrumb_names_the_page_in_every_area(window, qtbot):
-    """Exports › All exports and Exports › Flight Software, as Run and Results
-    name their tab."""
+    """Exports › All exports, as Run and Results name their tab, and
+    Software › Projects, the page picked in the Software area's list."""
     assert window.open_path(_T01)
     window.show_view(window.exports_page)
     assert window.top_bar.breadcrumb_label.text() == "Exports › All exports"
     window.show_view(window.flight_software_widget)
-    assert window.top_bar.breadcrumb_label.text() == "Exports › Flight Software"
+    assert window.top_bar.breadcrumb_label.text() == "Software › Projects"
     window.show_view(window.history_view)
     assert window.top_bar.breadcrumb_label.text() == "Run › History"
 

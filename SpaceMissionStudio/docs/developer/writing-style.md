@@ -121,7 +121,7 @@ here and in every document of the list in `tests/test_writing_style.py`.
 | **File** | **New Scenario** (`Ctrl+N`), **Open...** (`Ctrl+O`), **Open Recent**, **Save** (`Ctrl+S`), **Save As...** (`Ctrl+Shift+S`), **Change History...**, **Export Orbits as CCSDS...**, **Export Ephemeris as CCSDS OEM...**, **Export Reproduction Bundle...**, **Export Run Comparison...**, **Reproduce a Bundle...**, **Quit** |
 | **Edit** | **Undo** (`Ctrl+Z`), **Redo** (`Ctrl+Shift+Z`; `Ctrl+Y` on Windows), **Settings...** (`Ctrl+,`) |
 | **View** | **Inspector**, **Calculation**, **Problems**, **Explain**, **Own Windows**, **3D View**, **Menu Bar**, **Status Bar: All Details**, **Navigation: Icons Only**, the three themes, **Reset Layout**, **Command Palette...** (`Ctrl+K`) |
-| **Go** | **Go to Home** to **Go to Exports** (`Ctrl+1` to `Ctrl+7`), **Time Cursor** |
+| **Go** | **Go to Home** to **Go to Software** (`Ctrl+1` to `Ctrl+9`), **Time Cursor** |
 | **Run** | **Run** (`Ctrl+R`), **Cancel Run** (`Esc`), **Run Mode**, **Live plot**, **End of Life**, **Budget**, **Design Checks**, **Thermal**, **Plan**, **Open Monte Carlo Results...**, **Run This Case** (`Ctrl+Shift+R`) |
 | **Tools** | **3D Model...**, **Flight Software**, **Scenario** (add a spacecraft or a ground station, the generators, add an operations section, an activity type, a target, a request or a what-if event), **Budgets**, **Pointing Budget**, **Link Budget at a Geometry...**, **Check a CCSDS File...**, **Reference Data...**, **Check Reference Data**, **Space-Weather File of the Run** |
 | **Help** | **User Manual** (`F1`), **Keyboard Shortcuts** (`Ctrl+/`), **Third-Party Licences...**, **About SpaceMissionStudio** |

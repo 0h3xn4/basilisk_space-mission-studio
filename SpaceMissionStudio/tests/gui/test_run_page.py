@@ -168,7 +168,7 @@ def test_a_refused_sil_run_shows_its_reason_on_the_flight_software_page(window, 
     window._run_worker.failed.emit(f"SIL run failed: {program} is not executable")  # as the runner refuses
     assert panel.title_label.text() == "my-sat: SIL run not started"
     assert panel.status_label.text() == f"{program} is not executable."
-    assert window.current_view() is window.flight_software_widget
+    assert window.current_view() is window.software_workspace.sil_runs_page  # Software › SIL runs (SW-10)
 
 
 def test_saving_ends_the_not_saved_line_of_an_export(window, tmp_path):

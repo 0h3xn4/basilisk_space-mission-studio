@@ -116,7 +116,7 @@ class ExportsMixin:
                  "design_checks": self.design_checks_widget, "reentry_json": self.lifetime_widget,
                  "model_analyses": self.model_analyses_scroll, "thermal": self.thermal_widget,
                  "plan": self.plan_scroll, "operations": self.plan_scroll, "operations_robustness": self.plan_scroll,
-                 "fsw_project": self.flight_software_widget, "sil_report": self.flight_software_widget,
+                 "fsw_project": self.flight_software_widget, "sil_report": self.software_workspace.sil_runs_page,
                  "comparison_json": self.compare_widget}
         self.show_view(views.get(key, self.results_widget))  # the plot exports: Results › Plots
 

@@ -287,12 +287,17 @@ is on its own named row.
 The app shell (`gui/shell.py`, `gui/app_shell.py`; M2a) has a menu bar
 (`gui/menu_bar.py`, since 2.8.0) and no other bar of buttons:
 
-- **Navigation rail:** Home, Scenario, Run, Results, Budgets, Timeline
-  and Reports (Ctrl+1 to Ctrl+7), Settings and Help at the bottom; icon
-  and label, or icons only (its last button). A rail too short for the
-  names (a 720 px window with the Problems panel open) shows icons only
-  until there is room again; the tooltips and accessible names keep the
-  names (decision B-19).
+- **Navigation rail:** Home, Scenario, Run, Results, Budgets, Timeline,
+  Exports, Thermal and Software (Ctrl+1 to Ctrl+9), Settings and Help at
+  the bottom; icon and label, or icons only (its last button). A rail too
+  short for the names (a 720 px window with the Problems panel open) shows
+  icons only until there is room again; the tooltips and accessible names
+  keep the names (decision B-19).
+- **Workspaces** (`gui/workspace_area.py`): Thermal and Software are an
+  area each with a side list of pages, the Scenario area's tree
+  (`gui/page_tree.py`). A tabbed view can also be in other areas (the
+  thermal page, `gui/shared_tab.py`). Its tabs are then the list's
+  sections, and its own tab bar is hidden there (decisions WS-1 to WS-5).
 - **Area header:** the area's title and its commands as buttons (Run's
   run controls, Scenario's 3D Model...). A command there is a secondary
   button with an edge and a surface (`variant="secondary"`, the push
@@ -1052,6 +1057,8 @@ writing check does not read the table.
 | Go > Go to Budgets | Ctrl+5 | - |
 | Go > Go to Timeline | Ctrl+6 | - |
 | Go > Go to Exports | Ctrl+7 | - |
+| Go > Go to Thermal | Ctrl+8 | - |
+| Go > Go to Software | Ctrl+9 | - |
 | Budgets > Add Equipment Item | Ctrl+Shift+N | - |
 | Budgets > Remove Equipment Item | Ctrl+Del | - |
 | Budgets > Copy as CSV | Ctrl+Shift+C | - |

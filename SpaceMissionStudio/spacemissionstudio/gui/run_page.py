@@ -210,8 +210,8 @@ class RunPage(QWidget):
         row.addRow(self.sil_label, self.sil_combo)
         layout.addWidget(self.sil_row)
         self.sil_row.setVisible(False)  # until set_sil_spacecraft gives it names
-        self.sil_none_label = set_role(QLabel("No spacecraft's flight software can be exported: Exports › Flight "
-                                              "Software says why."), tone="secondary")
+        self.sil_none_label = set_role(QLabel("No spacecraft's flight software can be exported: Software › "
+                                              "Projects says why."), tone="secondary")
         self.sil_none_label.setWordWrap(True)
         layout.addWidget(self.sil_none_label)
         self.sil_holder = QVBoxLayout()
