@@ -46,7 +46,7 @@ from PySide6.QtWidgets import (QCheckBox, QFileDialog, QFormLayout, QHBoxLayout,
                                QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
 from .. import history, network
-from . import export_settings, units, webengine_setup
+from . import export_settings, home_settings, units, webengine_setup
 from .background_threads import start_detached
 from .data_table import DataTable, Row
 from .theme import (CONTENT_MAX_WIDTH_PX, ROW_HEIGHT, SPACE, UI_SCALES, largest_fitting_ui_scale, reduce_motion,
@@ -212,6 +212,8 @@ def ui_scale_fit_text(widget: QWidget) -> str:
 
 class SettingsPage(QScrollArea):
     """The settings, one section under the other."""
+
+    learn_shown_changed = Signal(bool)  # Layout › Home › Learn: MainWindow shows or hides it on Home
 
     def __init__(self, commands, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -601,7 +603,33 @@ class SettingsPage(QScrollArea):
         for label, boxes in _LAYOUT_ROWS:
             form.addRow(label, self._holder(*(self._check_box(command_id, text) for command_id, text in boxes),
                                             row=False))
+        # Home (home screen review 2026-12, rule 3): skip it at start, and show or hide its Learn section.
+        self.at_start = ComboBox()  # the wheel does not change it
+        for value, text in home_settings.START_CHOICES:
+            self.at_start.addItem(text, value)
+        self.at_start.setAccessibleName("At start")
+        self.at_start.setToolTip("What SpaceMissionStudio shows when it starts: Home, or the scenario you opened or "
+                                 "saved last, opened again. A file given on the command line always opens.")
+        self.at_start.currentIndexChanged.connect(self._on_at_start)
+        form.addRow("At start", self._holder(self.at_start))
+        self.learn_check = QCheckBox("Learn (the manual, shortcuts and palette)")
+        self.learn_check.setToolTip("Home's folded Learn section at the foot of its Start column")
+        self.learn_check.toggled.connect(self.learn_shown_changed)
+        form.addRow("Home", self._holder(self.learn_check, row=False))
+        self.refresh_home_choices()
         self._row(("view.reset_layout",))
+
+    def refresh_home_choices(self) -> None:
+        """The two Home rows from the settings (Learn's Hide on Home changes one)."""
+        self.at_start.blockSignals(True)
+        self.at_start.setCurrentIndex(max(0, self.at_start.findData(home_settings.at_start())))
+        self.at_start.blockSignals(False)
+        self.learn_check.blockSignals(True)
+        self.learn_check.setChecked(not home_settings.learn_hidden())
+        self.learn_check.blockSignals(False)
+
+    def _on_at_start(self, _index: int) -> None:
+        home_settings.set_at_start(self.at_start.currentData())
 
     def _build_keyboard(self) -> None:
         # A DataTable (UI-33): the columns fill the width, the last one the

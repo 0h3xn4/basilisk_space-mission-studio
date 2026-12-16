@@ -203,6 +203,11 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.load_scenario_widget.path_chosen.connect(self._on_load_scenario_path_chosen)
         self.load_scenario_widget.scenario_customized.connect(self._on_load_scenario_customized)
         self.load_scenario_widget.blank_requested.connect(self.on_new)
+        # After a crash, Home's Recovered work card (home screen review 2026-12, rule 5): no box at start-up.
+        self._recovery_info = None  # an autosave.RecoveryInfo while the card waits for Restore or Discard
+        self._recovery_on_disk = False
+        self.load_scenario_widget.recovered_card.restore_requested.connect(self._restore_recovery)
+        self.load_scenario_widget.recovered_card.discard_requested.connect(self._discard_recovery)
 
         self.results_widget = ResultsWidget()
         self.mission_dashboard_widget = MissionDashboardWidget()
@@ -625,7 +630,10 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             # constructing MainWindow headlessly) opt out of it -- see
             # tests/gui/test_main_window.py's own `window` fixture. Since
             # M3 the question is a card on Home, not a modal dialog.
-            QTimer.singleShot(0, self.load_scenario_widget.reference_card.ask)
+            # Since the home screen review (2026-12, rule 5) it asks only when something needs it: once the
+            # files are read (_on_reference_data_read), if one needs attention or they could not be read.
+            self._ask_reference_data = True
+            self.data_panel_widget.read_failed.connect(self._ask_reference_data_now)
 
     def apply_network_policy(self) -> None:
         """After Settings > Network changed: the downloads follow the policy."""
@@ -655,6 +663,11 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             shortcut=QKeySequence.StandardKey.Open, qicon=toolbar_icon("open"),
             tip="Loads a saved .json scenario, replacing the one open (asking to save first if it has unsaved "
                 "changes).")
+        self.continue_action = add(
+            "file.continue", "&Continue Last Scenario", self.on_continue, category="File", area="home",
+            shortcut="Ctrl+Shift+O", qicon=icon("history", "text.secondary"),
+            tip="Opens the scenario you opened or saved last (Home's Continue), asking to save the one open "
+                "first if it has unsaved changes.", keywords=("reopen", "last", "resume", "recent"))
         self.save_action = add(
             "file.save", "&Save", self.on_save, category="File", area="global",
             shortcut=QKeySequence.StandardKey.Save, qicon=toolbar_icon("save"),
@@ -1110,6 +1123,12 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.breakouts.changed.connect(self.thermal_workspace.refresh_tab_bars)
         # The menu bar: the same commands, by menu (gui.menu_bar).
         self.menus = build_menu_bar(self.menuBar(), self.commands, self._on_recent_menu)
+        # Home's Learn (home screen review 2026-12, rule 3): the help commands, folded at the Start column's foot.
+        self.load_scenario_widget.set_learn_actions(
+            [self.commands.action(command_id) for command_id in ("help.manual", "help.how_computes",
+                                                                  "help.shortcuts", "help.palette")])
+        self.load_scenario_widget.learn_hidden.connect(self.settings_page.refresh_home_choices)
+        self.settings_page.learn_shown_changed.connect(self.load_scenario_widget.show_learn)
         self.shell.show_area("home")  # a new user's first move is picking a template or a file
         self._refresh_breadcrumbs()
         self._on_run_mode_changed()  # the Run area's mode button has its text too
@@ -1307,7 +1326,44 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         panel = self.data_panel_widget
         version = None if panel.basilisk_version is NOT_READ else panel.basilisk_version
         self.status_items.refresh(panel.files, version)
+        if getattr(self, "_ask_reference_data", False):
+            from ..engine import reference_data
+
+            if any(reference_data.needs_attention(item) for item in panel.files):
+                self._ask_reference_data_now()
+            self._ask_reference_data = False
         prepare_labels(self)  # start-up has settled: the messages' titles, a section per turn (once per process)
+
+    def _ask_reference_data_now(self, *_args) -> None:
+        """The start-up question on Home (once per start): a file a run needs is missing or out of date."""
+        self._ask_reference_data = False
+        self.load_scenario_widget.reference_card.ask()
+
+    def on_continue(self) -> None:
+        """File › Continue (Ctrl+Shift+O, Enter on Home): open the scenario
+        opened or saved last (home screen review 2026-12, rule 1)."""
+        from . import recent_files
+
+        last = recent_files.last()
+        if last is None:
+            self.statusBar().showMessage("No recent scenario to continue: open one or start from a template.")
+            return
+        self._on_load_scenario_path_chosen(last)
+
+    def start_up(self, scenario: Path | None = None) -> None:
+        """What the window opens once shown: ``scenario`` (the command
+        line's file), else, when Settings › Layout › At start says so and
+        no recovered work waits, the last scenario; else it stays on Home."""
+        from . import home_settings, recent_files
+
+        if scenario is not None:
+            self.open_path(Path(scenario))
+            return
+        if home_settings.at_start() != home_settings.START_LAST or self._recovery_info is not None:
+            return
+        last = recent_files.last()
+        if last is not None:
+            self.open_path(last)
 
     # -- workspace: tabs, docks and their layout ---------------------------------
     def menuBar(self) -> QMenuBar:  # noqa: N802 -- Qt API name
