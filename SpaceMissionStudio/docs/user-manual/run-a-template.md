@@ -50,7 +50,7 @@ The folder `out/` holds:
 ## Which template next?
 
 The [template catalog](../../spacemissionstudio/scenarios/templates/README.md)
-lists the 47 templates in the nine categories of **Home**, with what each
+lists the 48 templates in the nine categories of **Home**, with what each
 one teaches. Start with 22, then 01 (the simplest orbit). The number
 tells the order in which the templates were added, not an order to read
 them in.

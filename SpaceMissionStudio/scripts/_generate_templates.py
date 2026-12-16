@@ -3038,6 +3038,33 @@ def build_47_sensor_faults() -> Scenario:
         spacecraft=[spacecraft("healthy-sat", False), spacecraft("faulty-sat", True)],
     )
 
+def build_48_eo_detailed_thermal() -> Scenario:
+    # Template 26's 150 kg imager in nadir pointing, with a 39-node thermal
+    # model built from its 3D model (scripts/_template_detailed_thermal.py):
+    # every panel, unit and radiator a node, five cases with begin- and
+    # end-of-life coatings, after a run of a little over two orbits.
+    from _template_detailed_thermal import model as detailed_model
+    from _template_detailed_thermal import thermal as detailed_thermal
+
+    from spacemissionstudio.model3d import model as model3d
+
+    scenario = build_26_earth_observation_data_downlink()
+    spacecraft = scenario.spacecraft[0]
+    spacecraft.name = "eo-thermal"
+    spacecraft.model = detailed_model(spacecraft)
+    derived = model3d.derive(spacecraft.model)
+    if derived.errors or derived.warnings:
+        raise ValueError(f"template 48's model: {derived.errors + derived.warnings}")
+    model3d.apply(spacecraft, derived)
+    spacecraft.thermal = detailed_thermal(spacecraft)
+    scenario.name = "48 - Earth observation microsatellite: detailed thermal model"
+    scenario.description = DESCRIPTIONS["48"]
+    # Two orbits and a bit: the thermal cases are orbit-periodic, so a longer run adds orbits, not accuracy.
+    scenario.sim_settings = SimSettings(duration_days=0.15, dynamics_task_rate_s=1.0, integrator="rkf78",
+                                        record_interval_s=30.0)  # [day], [s], [s]
+    return scenario
+
+
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     _save(build_01_two_body_circular_orbit(), "01_two_body_circular_orbit.json")
@@ -3089,6 +3116,7 @@ def main() -> None:
     _save(build_45_solar_activity_past_104_days(), "45_solar_activity_past_104_days.json")
     _save(build_46_mission_sequence_control_flow(), "46_mission_sequence_control_flow.json")
     _save(build_47_sensor_faults(), "47_sensor_faults.json")
+    _save(build_48_eo_detailed_thermal(), "48_eo_detailed_thermal.json")
 
 
 if __name__ == "__main__":

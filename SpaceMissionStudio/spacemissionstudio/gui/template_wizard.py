@@ -230,6 +230,24 @@ def _conductor(scenario, name: str):
     return next(c for c in scenario.spacecraft[0].thermal.conductors if c.name == name)
 
 
+_BATTERY_HEATERS = ("battery string 1 heater", "battery string 2 heater")
+
+
+def _battery_heater_w(scenario) -> float:
+    """Template 48's battery heaters: one power for both strings [W]."""
+    return _heater(scenario, _BATTERY_HEATERS[0]).power_w
+
+
+def _set_battery_heater_w(scenario, value: float) -> None:
+    for name in _BATTERY_HEATERS:
+        _heater(scenario, name).power_w = value
+
+
+def _dissipation(scenario, name: str):
+    """Template 48's dissipation ``name``."""
+    return next(d for d in scenario.spacecraft[0].thermal.dissipations if d.name == name)
+
+
 def _tracker_tilt_deg(scenario) -> float:
     """Template 32's st-1: how far below level its boresight looks [deg]."""
     boresight = scenario.spacecraft[0].sensors[0].mount.boresight
@@ -2511,6 +2529,30 @@ _SPECS: dict[str, TemplateWizardSpec] = {
                 ],
             ),
             _short_duration_page("Shadow starts at about minute 25; an orbit is about 0.07 days."),
+        ],
+    ),
+    "48_eo_detailed_thermal.json": TemplateWizardSpec(
+        template_filename="48_eo_detailed_thermal.json",
+        pages=[
+            WizardPageSpec(
+                title="Thermal",
+                intro="Run › Thermal solves the five cases on the run; the cold safe mode tests these.",
+                fields=[
+                    WizardField(
+                        "Battery heaters", "The power of each battery string's thermostatic heater.",
+                        _battery_heater_w, _set_battery_heater_w,
+                        0.0, 50.0, decimals=1, step=0.5, suffix=" W", hint="Run › Thermal sizes them",
+                    ),
+                    WizardField(
+                        "Tank heater", "The constant power of the propellant tank's heater.",
+                        lambda s: _dissipation(s, "tank heater").power_w,
+                        lambda s, v: setattr(_dissipation(s, "tank heater"), "power_w", v),
+                        0.0, 20.0, decimals=1, step=0.5, suffix=" W", hint="2 W leaves the tank cold in safe mode",
+                    ),
+                ],
+            ),
+            _duration_page("The thermal cases are orbit-periodic: a longer run adds orbits, not accuracy.",
+                           SimSettings._MAX_SINGLE_RUN_DAYS),
         ],
     ),
 }

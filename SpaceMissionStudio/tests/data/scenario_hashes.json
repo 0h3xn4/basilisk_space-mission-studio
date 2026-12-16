@@ -186,5 +186,9 @@
  "47_sensor_faults": {
   "saved_text_sha256": "d059e13ddcc33a58e6b2a1f4e37e16b230b53b9e62361c303935b3ee890c82b5",
   "scenario_sha256": "aea115813311ca0e678ea068f53d8cdb1c8c5e897596779bb8983d4fc5d87f87"
+ },
+ "48_eo_detailed_thermal": {
+  "saved_text_sha256": "faf0333639effe71d52c1c80291e0dcd35557fae6aac96092c662a7546c8fbc9",
+  "scenario_sha256": "46f55a68904041d43263e701d8d3f1960523965beb4deea8f4b208554e3b33e8"
  }
 }
