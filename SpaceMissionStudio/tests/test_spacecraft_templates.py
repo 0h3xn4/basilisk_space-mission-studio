@@ -70,11 +70,12 @@ def test_presets_cover_the_100_to_500_kg_class_with_fitting_inertias():
 
 
 def test_sun_safe_presets_put_array_sensor_and_sun_axis_on_the_same_face():
-    """Every Sun-safe preset has its array, a sun sensor and the Sun axis on
+    """Every Sun-safe preset, as the templates of later waves were made from
+    it (``detailed=False``), has its array, a sun sensor and the Sun axis on
     one face, three wheels and three torque rods with zero bias, and drag and
     SRP on."""
     for template in SPACECRAFT_TEMPLATES:
-        config = template.build()
+        config = template.build(detailed=False)
         if config.fsw_mode != "sunSafePoint":
             continue
         sun_axis = config.fsw_params["sHatBdyCmd"]
@@ -83,6 +84,39 @@ def test_sun_safe_presets_put_array_sensor_and_sun_axis_on_the_same_face():
         assert [a.kind for a in config.actuators] == ["reaction_wheel"] * 3 + ["magnetic_torque_rod"] * 3
         assert config.magnetic_momentum_management.wheel_speed_biases_rad_s == [0.0, 0.0, 0.0]
         assert config.enable_drag and config.enable_srp
+
+
+def test_detailed_presets_carry_the_flight_detail():
+    """Built as offered (template detail review, decision TD-W1-1), every
+    preset carries the catalog's datasheet sensors (a star tracker, a gyro, a
+    sun sensor on each of the six faces, a magnetometer), four wheels in a
+    pyramid that reach every axis alike, and navigation errors; a Sun-safe
+    preset still has its sun sensor and array on the Sun axis, and its torque
+    rods steer all four wheels."""
+    import numpy as np
+
+    from spacemissionstudio.engine.device_catalog import CATALOG
+
+    datasheet = {entry.product_name: entry.params for entry in CATALOG}
+    for template in SPACECRAFT_TEMPLATES:
+        config = template.build()
+        sensors = {s.name: s for s in config.sensors}
+        assert sensors["st-1"].params == datasheet["ASTRO APS"]
+        assert sensors["imu-1"].params == datasheet["ARIETIS-NS"]
+        assert sensors["mag-1"].params == datasheet["MM200"]
+        normals = sorted(tuple(s.params["nHat_B"]) for s in config.sensors if s.kind == "coarse_sun_sensor")
+        assert normals == sorted([(0.0, 0.0, 1.0), (0.0, 0.0, -1.0), (1.0, 0.0, 0.0), (-1.0, 0.0, 0.0),
+                                  (0.0, 1.0, 0.0), (0.0, -1.0, 0.0)])
+        axes = np.array([a.params["gsHat_B"] for a in config.actuators if a.kind == "reaction_wheel"])
+        assert axes.shape == (4, 3)
+        np.testing.assert_allclose(np.abs(axes), 1.0 / np.sqrt(3.0), atol=1e-6)  # [-] every axis alike
+        assert np.linalg.matrix_rank(axes[:3]) == 3  # any three wheels still control all axes
+        nav = config.navigation_error
+        assert nav.any_error and nav.attitude_bound_deg == pytest.approx(3 * 8.0 / 3600.0, abs=1e-5)  # [deg]
+        if config.magnetic_momentum_management is not None:
+            assert config.magnetic_momentum_management.wheel_speed_biases_rad_s == [0.0] * 4  # [rad/s]
+        if config.fsw_mode == "sunSafePoint":
+            assert config.power.panel_normal_b == config.fsw_params["sHatBdyCmd"] == sensors["css-1"].params["nHat_B"]
 
 
 @pytest.mark.requires_basilisk

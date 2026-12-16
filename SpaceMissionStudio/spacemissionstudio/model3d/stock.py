@@ -321,6 +321,18 @@ class StockModel:
         self.add(name, "box", {"x": 0.04, "y": 0.04, "z": 0.015}, [a + 0.008 * u for a, u in zip(at, unit)],
                  direction=unit, color=DARK)
 
+    def sun_sensor_cluster(self, names=("css-2", "css-3", "css-4", "css-5", "css-6")) -> None:
+        """Coarse sun sensors on the bus faces -z, +x, -x, +y and -y, in the
+        order of ``names`` (the flight detail of
+        ``engine.spacecraft_templates.flight_sensors``; css-1, on +z, is drawn
+        by the caller), each near a corner of its face, clear of the face's
+        centre."""
+        x, y, z = self.size_m
+        places = (("-z", (-0.35 * x, -0.35 * y)), ("+x", (-0.35 * y, 0.35 * z)), ("-x", (0.35 * y, 0.35 * z)),
+                  ("+y", (0.35 * x, -0.35 * z)), ("-y", (-0.35 * x, -0.35 * z)))  # [m] offsets on each face
+        for name, (face, offset) in zip(names, places):
+            self.sun_sensor(name, axis(face), at=self.on_face(face, offset))
+
     def thruster(self, name: str, position, thrust_direction, *, size_m: float = 0.06) -> None:
         """A thruster nozzle at ``position`` [m]: its exhaust leaves
         opposite ``thrust_direction``."""
@@ -459,12 +471,14 @@ def default_spacecraft_values(orbit_only: bool = False) -> dict:
 
 
 def sun_safe_model(size_m, dry_mass_kg: float, array_area_m2: float, *, inertia_kg_m2=None,
-                   drag_coeff: float = DRAG_COEFF) -> SpacecraftModelConfig:
+                   drag_coeff: float = DRAG_COEFF, detailed: bool = False) -> SpacecraftModelConfig:
     """A three-axis bus in Sun-safe pointing (the spacecraft presets of
     ``engine.spacecraft_templates``): its ``array_area_m2`` of cells facing
     +z as two wings hinged at the top (+z) edges along y, a coarse sun
     sensor and a star tracker, an S-band patch and a whip on -z. The
-    inertia comes close to ``inertia_kg_m2`` when given."""
+    inertia comes close to ``inertia_kg_m2`` when given. ``detailed`` adds
+    the presets' flight detail: a coarse sun sensor on each of the other
+    five faces (css-2 to css-6) and a magnetometer on a boom off -y."""
     m = StockModel(size_m, dry_mass_kg, drag_coeff=drag_coeff)
     x, y, z = m.size_m
     length = 0.5 * array_area_m2 / x  # [m] each wing along y, as wide as the bus
@@ -475,4 +489,7 @@ def sun_safe_model(size_m, dry_mass_kg: float, array_area_m2: float, *, inertia_
     m.radiator("-x", 0.6)
     m.patch("-z", 0.15, offset=(0.25 * x, 0.25 * y))
     m.whip("-z", 0.3, offset=(-0.3 * x, 0.3 * y))
+    if detailed:
+        m.sun_sensor_cluster()
+        m.boom("-y", 0.4, offset=(0.25 * x, -0.25 * z))  # [m]
     return m.build(inertia_kg_m2)

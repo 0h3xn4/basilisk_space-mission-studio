@@ -78,8 +78,8 @@
           0.0,
           1.0
         ],
-        "bus_idle_power_w": 8.0,
-        "battery_capacity_wh": 40.0,
+        "bus_idle_power_w": 35.0,
+        "battery_capacity_wh": 150.0,
         "battery_initial_soc": 0.9
       },
       "rf_link": {
