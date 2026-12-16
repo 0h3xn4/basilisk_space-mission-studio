@@ -177,7 +177,7 @@ class RecoveredWorkCard(QFrame):
 
     def show_recovery(self, label: str, saved_at_utc: str) -> None:
         self.text_label.setText(f"SpaceMissionStudio did not close cleanly. Unsaved changes to {label} were "
-                                f"autosaved at {saved_at_utc} (UTC).")
+                                f"autosaved at {saved_at_utc}.")
         self.setVisible(True)
 
     def set_primary(self, primary: bool) -> None:

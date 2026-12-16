@@ -42,6 +42,19 @@ from .widgets import show_window
 from .main_window_support import (_FILE_FILTER, _NO_SCENARIO_OPEN, _is_template, _logger)
 
 
+
+def _utc_text(stamp: str) -> str:
+    """An autosave time as the GUI writes times: ISO 8601 UTC with ``Z``, to the second."""
+    from datetime import UTC, datetime
+
+    try:
+        when = datetime.fromisoformat(stamp)
+    except (TypeError, ValueError):
+        return stamp
+    if when.tzinfo is not None:
+        when = when.astimezone(UTC)
+    return when.strftime("%Y-%m-%dT%H:%M:%SZ")
+
 class DocumentMixin:
     """The open scenario as a document: new, open, save, autosave, change history, undo and redo."""
 
@@ -95,8 +108,12 @@ class DocumentMixin:
             return
         self._recovery_info = info
         self._recovery_on_disk = True  # until this session's own autosave writes the file
-        label = str(info.original_path) if info.original_path is not None else "a new, never-yet-saved scenario"
-        self.load_scenario_widget.show_recovery(label, info.saved_at_utc)
+        from . import recent_files
+
+        original = info.original_path
+        label = (f"{Path(original).name} in {recent_files.folder_text(Path(original))}" if original is not None
+                 else "a new, never-yet-saved scenario")
+        self.load_scenario_widget.show_recovery(label, _utc_text(info.saved_at_utc))
         self.shell.show_area("home")
 
     def _discard_recovery(self) -> None:
