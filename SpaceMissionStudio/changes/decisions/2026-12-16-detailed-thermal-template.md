@@ -51,3 +51,17 @@ called by `scripts/_generate_templates.py` (`build_48_eo_detailed_thermal`).
   (`white_paint_a276_uv_1036esh`), the MLI's outer layer
   `kapton_al_siox_1mil_uv_2400esh`. **Why:** the begin- and end-of-life
   hot cases side by side show what ageing does (about 8 K on every unit).
+- **DT-7. Template 48 flies template 26's spacecraft without the flight
+  detail of templates wave 1 (`build_26_earth_observation_data_downlink(detailed=False)`,
+  as 35 and 36 do): degree-10 gravity, no albedo, three wheels and no
+  navigation errors.** **Why:** built on the detailed 26, template 48's
+  attitude, wheel speeds and torque-rod dipoles on Windows were about
+  1e-4 of their scale off the Linux baseline (largest 0.216, 1736 numbers
+  beyond 1e-6; the same on a re-run), while template 26 itself matched bit
+  for bit. On Linux the same run is not sensitive: a change of 1e-10 in
+  the inertia or 1e-12 in the orbit moves its outputs by the same order,
+  and the same CI shard passes. The cause was not found. Without the
+  flight detail, 48 matched on Windows bit for bit (CI on f6d3036 and
+  a37b7bd). The thermal results are the same with and without it (to
+  0.1 K, checked on Linux), and the attitude is only the thermal model's
+  input here. A later wave that details 48 must find the cause first.

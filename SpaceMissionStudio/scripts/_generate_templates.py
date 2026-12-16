@@ -3063,13 +3063,17 @@ def build_48_eo_detailed_thermal() -> Scenario:
     # Template 26's 150 kg imager in nadir pointing, with a 39-node thermal
     # model built from its 3D model (scripts/_template_detailed_thermal.py):
     # every panel, unit and radiator a node, five cases with begin- and
-    # end-of-life coatings, after a run of a little over two orbits.
+    # end-of-life coatings, after a run of a little over two orbits. It
+    # flies 26's spacecraft without the flight detail of templates wave 1
+    # (detailed=False, as 35 and 36 do; decision DT-7): with it, 48's
+    # attitude on Windows was about 1e-4 of scale off Linux's, though 26's
+    # was bit for bit the same.
     from _template_detailed_thermal import model as detailed_model
     from _template_detailed_thermal import thermal as detailed_thermal
 
     from spacemissionstudio.model3d import model as model3d
 
-    scenario = build_26_earth_observation_data_downlink()
+    scenario = build_26_earth_observation_data_downlink(detailed=False)
     spacecraft = scenario.spacecraft[0]
     spacecraft.name = "eo-thermal"
     spacecraft.model = detailed_model(spacecraft)

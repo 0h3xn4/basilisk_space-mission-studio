@@ -4,13 +4,13 @@
   "simulation_mode": "full_attitude",
   "gravity": {
     "central_body": "earth",
-    "central_body_degree": 80,
+    "central_body_degree": 10,
     "third_body_perturbers": [
       "sun",
       "moon"
     ],
     "polyhedral_gravity": false,
-    "albedo": true
+    "albedo": false
   },
   "spacecraft": [
     {
@@ -1805,14 +1805,14 @@
           "kind": "star_tracker",
           "name": "st-1",
           "params": {
-            "noise_arcsec": 8.0
+            "noise_arcsec": 5.0
           }
         },
         {
           "kind": "imu",
           "name": "imu-1",
           "params": {
-            "gyro_noise_rad_s": 1.5e-06
+            "gyro_noise_rad_s": 1e-05
           }
         },
         {
@@ -1823,84 +1823,6 @@
               0.0,
               0.0,
               1.0
-            ],
-            "fov_deg": 110.0,
-            "noise_std": 0.004
-          }
-        },
-        {
-          "kind": "coarse_sun_sensor",
-          "name": "css-2",
-          "params": {
-            "nHat_B": [
-              0.0,
-              0.0,
-              -1.0
-            ],
-            "fov_deg": 110.0,
-            "noise_std": 0.004
-          }
-        },
-        {
-          "kind": "coarse_sun_sensor",
-          "name": "css-3",
-          "params": {
-            "nHat_B": [
-              1.0,
-              0.0,
-              0.0
-            ],
-            "fov_deg": 110.0,
-            "noise_std": 0.004
-          }
-        },
-        {
-          "kind": "coarse_sun_sensor",
-          "name": "css-4",
-          "params": {
-            "nHat_B": [
-              -1.0,
-              0.0,
-              0.0
-            ],
-            "fov_deg": 110.0,
-            "noise_std": 0.004
-          }
-        },
-        {
-          "kind": "coarse_sun_sensor",
-          "name": "css-5",
-          "params": {
-            "nHat_B": [
-              0.0,
-              1.0,
-              0.0
-            ],
-            "fov_deg": 110.0,
-            "noise_std": 0.004
-          }
-        },
-        {
-          "kind": "coarse_sun_sensor",
-          "name": "css-6",
-          "params": {
-            "nHat_B": [
-              0.0,
-              -1.0,
-              0.0
-            ],
-            "fov_deg": 110.0,
-            "noise_std": 0.004
-          }
-        },
-        {
-          "kind": "magnetometer",
-          "name": "mag-1",
-          "params": {
-            "noise_std_tesla": [
-              1.18e-09,
-              1.18e-09,
-              1.18e-09
             ]
           }
         }
@@ -1908,62 +1830,47 @@
       "actuators": [
         {
           "kind": "reaction_wheel",
-          "name": "rw-1",
+          "name": "rw-x",
           "params": {
+            "gsHat_B": [
+              1.0,
+              0.0,
+              0.0
+            ],
             "rw_type": "custom",
             "maxMomentum": 6.0,
             "Omega_max": 6000.0,
-            "u_max": 0.05,
-            "gsHat_B": [
-              0.57735,
-              0.57735,
-              0.57735
-            ]
+            "u_max": 0.05
           }
         },
         {
           "kind": "reaction_wheel",
-          "name": "rw-2",
+          "name": "rw-y",
           "params": {
+            "gsHat_B": [
+              0.0,
+              1.0,
+              0.0
+            ],
             "rw_type": "custom",
             "maxMomentum": 6.0,
             "Omega_max": 6000.0,
-            "u_max": 0.05,
-            "gsHat_B": [
-              -0.57735,
-              0.57735,
-              0.57735
-            ]
+            "u_max": 0.05
           }
         },
         {
           "kind": "reaction_wheel",
-          "name": "rw-3",
+          "name": "rw-z",
           "params": {
+            "gsHat_B": [
+              0.0,
+              0.0,
+              1.0
+            ],
             "rw_type": "custom",
             "maxMomentum": 6.0,
             "Omega_max": 6000.0,
-            "u_max": 0.05,
-            "gsHat_B": [
-              -0.57735,
-              -0.57735,
-              0.57735
-            ]
-          }
-        },
-        {
-          "kind": "reaction_wheel",
-          "name": "rw-4",
-          "params": {
-            "rw_type": "custom",
-            "maxMomentum": 6.0,
-            "Omega_max": 6000.0,
-            "u_max": 0.05,
-            "gsHat_B": [
-              0.57735,
-              -0.57735,
-              0.57735
-            ]
+            "u_max": 0.05
           }
         },
         {
@@ -2067,24 +1974,11 @@
         "wheel_speed_biases_rad_s": [
           0.0,
           0.0,
-          0.0,
           0.0
         ],
         "c_gain": 0.003
       },
-      "navigation_error": {
-        "attitude_step_deg": 0.00222,
-        "attitude_bound_deg": 0.00667,
-        "rate_step_deg_s": 8.59e-05,
-        "rate_bound_deg_s": 0.0002578,
-        "sun_step_deg": 0.1,
-        "sun_bound_deg": 0.9,
-        "position_step_m": 1.0,
-        "position_bound_m": 10.0,
-        "velocity_step_m_s": 0.01,
-        "velocity_bound_m_s": 0.1,
-        "seed": 23
-      },
+      "navigation_error": null,
       "fuel_tank": null,
       "propellant_budget": null,
       "model": {
