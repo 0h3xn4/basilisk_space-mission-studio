@@ -33,3 +33,9 @@
 - `tests/gui/test_spacecraft_editor.py::test_list_widget_new_from_template`
   expects the 150 kg preset's four wheels and checks that its navigation
   errors survive the editor's OK.
+- `tests/test_operations_attitude_resources.py::test_the_slew_model_of_the_template_spacecraft`
+  expects the pyramid's torque and momentum about the weakest body axis:
+  4/sqrt(3) of one wheel, so 0.115 N*m and 13.9 N*m*s.
+- `tests/test_long_run.py::test_wheels_attitude_and_battery_carry_on_across_segments`
+  clears the preset's navigation errors. They restart at each segment, as
+  the run warns, and this test checks the state the run carries on.
