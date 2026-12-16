@@ -45,17 +45,19 @@ from shiboken6 import isValid
 
 from . import palettes, plotly_template, tokens
 from .apply import (THEMES, UI_SCALES, apply_theme, follow_system, last_apply_ms, reduce_motion, resolve_theme,
-                    set_app_style_sheet, set_reduce_motion, set_role, set_theme_setting, set_ui_scale_setting,
-                    signals, theme_setting, ui_scale_setting)
+                    largest_fitting_ui_scale, set_app_style_sheet, set_reduce_motion, set_role, set_theme_setting,
+                    set_ui_scale_setting, signals, system_reduces_motion, theme_setting, ui_scale_setting)
 from .fonts import FONTS_DIR, load_fonts, mono_font, numeric_font, tabular_figures_supported, ui_font
 from .icons import action_icon, icon, step_icon
 from .qss import stylesheet
-from .state import DARK, LIGHT, PALETTE, ROLES, SERIES_COLORS, TOKENS, current as current_theme
+from .state import DARK, DIM, LIGHT, PALETTE, ROLES, SERIES_COLORS, TOKENS, current as current_theme
 from .state import select as select_palette
 from .typography import (AREA_HEADER_HEIGHT, CONTENT_MAX_WIDTH_PX, CONTROL_HEIGHT, DIALOG_WIDTH, DOCK_TITLE_HEIGHT,
-                         FIELD_WIDTH, HELP_NAV_WIDTH_PX, ICON_SIZE, INSPECTOR_MIN_WINDOW_PX, INSPECTOR_WIDTH, LABEL_COLUMN_MAX_PX,
-                         MONO_FONT_FAMILY, PAGE_INSET, PAGE_TREE_WIDTH, RADIUS, READING_WIDTH_PX, ROW_HEIGHT, SIZE, SPACE, TOAST,
-                         TOP_BAR_COMPACT_BELOW, UI_FONT_FAMILY, WEB_FONT_STACK, WEB_MONO_STACK, WEIGHT)
+                         FIELD_WIDTH, HELP_NAV_WIDTH_PX, ICON_SIZE, INSPECTOR_MIN_WINDOW_PX, INSPECTOR_SHARE, INSPECTOR_WIDTH,
+                         LABEL_COLUMN_MAX_PX,
+                         MONO_FONT_FAMILY, PAGE_INSET, PAGE_SCROLL_MIN, PAGE_TREE_WIDTH, RADIUS, READING_WIDTH_PX, ROW_HEIGHT, SIZE, SPACE, TOAST,
+                         TOP_BAR_COMPACT_BELOW, UI_FONT_FAMILY, WEB_FONT_STACK, WEB_MONO_STACK, WEIGHT,
+                         WINDOW_MIN_SIZE)
 
 _listeners: list = []  # weak references to the callbacks of on_change
 
@@ -89,15 +91,16 @@ def colour(token: str) -> str:
 
 
 __all__ = [
-    "AREA_HEADER_HEIGHT", "CONTENT_MAX_WIDTH_PX", "CONTROL_HEIGHT", "DARK", "DIALOG_WIDTH", "DOCK_TITLE_HEIGHT",
+    "AREA_HEADER_HEIGHT", "CONTENT_MAX_WIDTH_PX", "CONTROL_HEIGHT", "DARK", "DIALOG_WIDTH", "DIM", "DOCK_TITLE_HEIGHT",
     "FIELD_WIDTH", "FONTS_DIR", "HELP_NAV_WIDTH_PX",
-    "ICON_SIZE", "INSPECTOR_MIN_WINDOW_PX", "INSPECTOR_WIDTH", "LABEL_COLUMN_MAX_PX", "LIGHT",
-    "MONO_FONT_FAMILY", "PAGE_INSET", "PAGE_TREE_WIDTH", "PALETTE", "RADIUS", "READING_WIDTH_PX", "ROLES", "ROW_HEIGHT", "SERIES_COLORS",
-    "SIZE", "SPACE", "THEMES", "TOAST", "TOKENS", "TOP_BAR_COMPACT_BELOW",
+    "ICON_SIZE", "INSPECTOR_MIN_WINDOW_PX", "INSPECTOR_SHARE", "INSPECTOR_WIDTH", "LABEL_COLUMN_MAX_PX", "LIGHT",
+    "MONO_FONT_FAMILY", "PAGE_INSET", "PAGE_SCROLL_MIN", "PAGE_TREE_WIDTH", "PALETTE", "RADIUS", "READING_WIDTH_PX", "ROLES", "ROW_HEIGHT", "SERIES_COLORS",
+    "SIZE", "SPACE", "THEMES", "TOAST", "TOKENS", "TOP_BAR_COMPACT_BELOW", "WINDOW_MIN_SIZE",
     "UI_FONT_FAMILY", "UI_SCALES", "WEB_FONT_STACK", "WEB_MONO_STACK", "WEIGHT", "action_icon", "apply_theme",
     "colour", "current_theme", "follow_system", "icon", "last_apply_ms", "load_fonts", "mono_font",
     "numeric_font", "on_change", "palettes", "plotly_template", "reduce_motion", "resolve_theme",
-    "select_palette", "set_app_style_sheet", "set_reduce_motion", "set_role", "set_theme_setting", "set_ui_scale_setting", "signals",
+    "largest_fitting_ui_scale", "select_palette", "set_app_style_sheet", "set_reduce_motion", "set_role", "set_theme_setting", "set_ui_scale_setting", "signals",
+    "system_reduces_motion",
     "step_icon", "stylesheet", "tabular_figures_supported", "theme_setting", "tokens", "ui_font",
     "ui_scale_setting",
 ]

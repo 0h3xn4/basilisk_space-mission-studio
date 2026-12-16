@@ -35,14 +35,16 @@ screen. A dialog is never made taller than :func:`room` (the screen
 less its panels and the title bar), and a dialog shown taller than that
 shrinks to it. Only the layout's own minimum can make it taller: tall
 content goes in a scroll area, and ``tests/gui/test_dialogs_fit_the_screen.py``
-checks every dialog at 1280 x 720.
+checks every dialog at 1280 x 720 at UI scales 100 and 150 %, and at
+1920 x 1080 at 200 %.
 """
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QObject, QRect, QSize
+from PySide6.QtCore import QEvent, QObject, QRect, QSize, QTimer
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QDialog, QWidget
+from shiboken6 import isValid
 
 from .typography import SPACE
 
@@ -98,16 +100,19 @@ def fit(dialog: QDialog) -> None:
 
 
 def keep_on_screen(dialog: QDialog) -> None:
-    """Make ``dialog`` no taller than the screen allows (:func:`room`) when
-    its code made it taller, never below its minimum height. The width
-    stays: the window manager places a wide window, and a dialog laid out
-    for its width (the Customize dialog's cards) keeps it."""
+    """Make ``dialog`` no larger than the screen allows (:func:`room`) when
+    its code made it larger, never below its minimum size. Width as well
+    as height (audit 2026-12 VC-02): at UI scale 150 % a 1280 x 720 screen
+    is 853 x 480 logical pixels, and the spacecraft editor (1046 px), the
+    manual (1200 px) and the change history (1100 px) put OK and Cancel
+    off the screen."""
     space = room(dialog)
-    if space is None:
+    if space is None or not dialog.isWindow():  # a dialog embedded in a page (page_tree.embed_dialog): its page sizes it
         return
+    width = max(min(dialog.width(), space.width()), dialog.minimumWidth())
     height = max(min(dialog.height(), space.height()), dialog.minimumHeight())
-    if height != dialog.height():
-        dialog.resize(dialog.width(), height)
+    if (width, height) != (dialog.width(), dialog.height()):
+        dialog.resize(width, height)
 
 
 class _FitFilter(QObject):
@@ -128,4 +133,8 @@ class _FitFilter(QObject):
             keep_on_screen(dialog)
         elif kind == QEvent.Type.Resize and dialog.property(_WIDTH) != dialog.width():
             fit(dialog)
+        elif kind == QEvent.Type.LayoutRequest and dialog.isVisible() and dialog.isWindow():
+            # Its content changed size after it was shown (a form grid lined up its labels, VC-02): once the
+            # layout has its new minimum, a dialog wider or taller than the screen shrinks to it.
+            QTimer.singleShot(0, lambda: keep_on_screen(dialog) if isValid(dialog) and dialog.isVisible() else None)
         return False

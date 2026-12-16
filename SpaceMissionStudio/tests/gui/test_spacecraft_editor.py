@@ -2069,3 +2069,48 @@ def test_unticked_control_gains_show_the_gains_the_engine_applies(qtbot):
     assert applied["K"] == pytest.approx(3.5 * 40.0 / 900.0)
     assert form.widget("P").value() == 2.0
     assert dialog.to_dataclass().control_params == {"P": 2.0}
+
+
+def test_unticked_control_gains_show_four_significant_figures_and_their_unit(qtbot):
+    """Audit 2026-12 VC-11: the unticked K field showed
+    0.07388888888888889 and cut off its unit, beside a legend that said
+    0.07389. The fields show the legend's four significant figures, whole,
+    with the unit; the engine still applies the exact gains."""
+    from PySide6.QtWidgets import QApplication
+
+    from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
+
+    dialog = SpacecraftEditorDialog()
+    qtbot.addWidget(dialog)
+    for box in (dialog.ixx, dialog.iyy, dialog.izz):
+        box.setValue(19.0)  # [kg*m^2] K = 3.5 * 19 / 900 = 0.073888...
+    dialog.show()
+    QApplication.processEvents()
+    form = dialog.control_param_form
+    for key, legend in (("K", "Attitude gain K"), ("P", "Rate gain P")):
+        field = form.widget(key)
+        assert field.cleanText() == dialog.control_legend.value(legend), key
+        shown = field.lineEdit()
+        assert shown.fontMetrics().horizontalAdvance(shown.text()) <= shown.width(), key
+    assert form.widget("K").cleanText() == "0.07389"
+    assert "K" not in dialog.to_dataclass().control_params
+
+
+def test_the_pointing_parameters_legend_wraps_rather_than_widen_the_page(qtbot):
+    """Audit 2026-12 VC-01 (Windows CI): with the Inspector at its full
+    320 px, the Attitude control page scrolled sideways at 1280 x 720. Its
+    "Unticked parameters use the default..." legend kept one line beside
+    Reset to template, which held the page wider than the room left. The
+    legend wraps now; the group is no wider than its fields need."""
+    from PySide6.QtWidgets import QApplication, QLabel
+
+    from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
+
+    dialog = SpacecraftEditorDialog()
+    qtbot.addWidget(dialog)
+    dialog.show()
+    QApplication.processEvents()
+    group = dialog.fsw_params_group
+    legend = next(label for label in group.findChildren(QLabel) if label.text().startswith("Unticked parameters"))
+    one_line = legend.fontMetrics().horizontalAdvance(legend.text())  # [px]
+    assert group.minimumSizeHint().width() < one_line + dialog.fsw_reset_template_button.sizeHint().width()

@@ -59,6 +59,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .. import output_provenance
 from . import export_log, trace_affordance, units
 from .badges import StatusBadge
 from .data_table import DataTable, Row
@@ -386,6 +387,9 @@ class _PlotRenderer(QThread):
         self.rendered.emit(self._number, pictures)
 
 
+_NO_EDITOR = object()  # ThermalWidget._editor before set_scenario: no editor feeds the page
+
+
 class ThermalWidget(QWidget):
     """Run › Thermal."""
 
@@ -396,10 +400,22 @@ class ThermalWidget(QWidget):
     problems_requested = Signal()  # "Show in Problems": the main window shows the Problems panel
     show_in_3d_view = Signal(str)  # a case to show on Results › 3D View
     calculation_requested = Signal(object)  # "How was this computed?" (gui.calculation_panel.Explanation)
+    run_requested = Signal()  # the empty state's Run (thermal review TH-08)
+    thermal_model_requested = Signal(str)  # the empty state's "Open the thermal model": the spacecraft, or ""
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self._scenario = self._result = self._base_dir = None
+        self._run_name = ""  # "Run 4": the status line names the run solved on
+        self._run_sha = None  # output_provenance.scenario_sha256_except_thermal of the run's scenario
+        # The editor's scenario (set_scenario): None while it does not validate; _NO_EDITOR when no editor
+        # feeds the page (a test, a script), and then the run's own scenario is solved.
+        self._editor = _NO_EDITOR
+        self._solvable = None  # the scenario Solve solves: the editor's when only thermal models differ (TH-01)
+        self._off_reason = ""  # why Solve is off when the editor's scenario cannot be solved on the run
+        self._edited = False  # the solvable scenario's thermal models differ from the run's
+        self._solved_sha = None  # output_provenance.scenario_sha256 of the scenario the analysis shown solved
+        self._solving_edited = self._solved_edited = False  # that scenario's thermal models were edited after the run
         self.analysis = None
         self._worker: _ThermalWorker | None = None
         self._study_worker: _StudyWorker | None = None
@@ -424,7 +440,8 @@ class ThermalWidget(QWidget):
                                    "every case (takes longer)")
         top.addWidget(self.size_check)
         self.solve_button = QPushButton("Solve")
-        self.solve_button.setToolTip("Solve the spacecraft's thermal cases on the last run")
+        self.solve_button.setToolTip("Solve the thermal cases of the spacecraft's thermal model as the editor "
+                                     "has it, on the orbit and attitude of the last run")
         self.solve_button.clicked.connect(self.solve)
         top.addWidget(self.solve_button)
         # One entry point for every file the page writes (UI audit UI-44): it had three buttons.
@@ -493,7 +510,13 @@ class ThermalWidget(QWidget):
         layout.addLayout(status)
 
         self.stack = QStackedWidget()
-        self.empty_state = EmptyState("No thermal result")
+        self.empty_state = EmptyState("No thermal result", action="Open the thermal model")
+        self.empty_state.button.setToolTip("The spacecraft's thermal model in the Scenario Editor")
+        self.empty_state.button.clicked.connect(
+            lambda: self.thermal_model_requested.emit(self.spacecraft_combo.currentText()))
+        self.empty_run_button = self.empty_state.add_action("Run")
+        self.empty_run_button.setToolTip("Run the scenario: Solve then solves its thermal model on that run")
+        self.empty_run_button.clicked.connect(self.run_requested)
         self.stack.addWidget(self.empty_state)
         self.tabs = TabWidget()
         self.tabs.setObjectName("thermalViews")
@@ -661,7 +684,7 @@ class ThermalWidget(QWidget):
             layout.addWidget(self.tables[key][0], 1)
         self.heaters_empty = EmptyState("No heaters or radiators",
                                         "The thermal model has no heater and no face marked as a radiator (Spacecraft "
-                                        "› 3D model › Thermal model).")
+                                        "› Thermal model).")
         layout.addWidget(self.heaters_empty, 1)
         self.heaters_page = page
         self.tabs.addTab(page, TABS[3])
@@ -894,15 +917,94 @@ class ThermalWidget(QWidget):
     def has_thermal(scenario) -> bool:
         return scenario is not None and any(getattr(sc, "thermal", None) is not None for sc in scenario.spacecraft)
 
-    def set_run(self, scenario, result, base_dir=None) -> None:
-        """The run whose spacecraft can be solved (None: nothing)."""
+    def set_run(self, scenario, result, base_dir=None, run_name: str = "") -> None:
+        """The run whose spacecraft can be solved (None: nothing); ``run_name``
+        ("Run 4") is named on the status line."""
         self._scenario, self._result, self._base_dir = scenario, result, base_dir
-        names = [sc.name for sc in scenario.spacecraft if sc.thermal is not None] if scenario else []
+        self._run_name = run_name if scenario is not None else ""
+        self._run_sha = output_provenance.scenario_sha256_except_thermal(scenario) if scenario is not None else None
+        self._compare()
         self.spacecraft_combo.blockSignals(True)
         self.spacecraft_combo.clear()
-        self.spacecraft_combo.addItems(names)
+        self.spacecraft_combo.addItems(self._names())
         self.spacecraft_combo.blockSignals(False)
         self._clear()
+
+    def set_scenario(self, scenario) -> None:
+        """The scenario in the editor, after each change (None while it does
+        not validate). Solve solves its thermal models on the run when they
+        are all that changed since the run, and is off with the reason
+        otherwise (thermal review TH-01: Solve solved the run's old model)."""
+        self._editor = scenario
+        self._compare()
+        names = self._names()
+        current = [self.spacecraft_combo.itemText(i) for i in range(self.spacecraft_combo.count())]
+        if names != current:  # a thermal model added or removed: keep the spacecraft chosen when it stays
+            chosen = self.spacecraft_combo.currentText()
+            self.spacecraft_combo.blockSignals(True)
+            self.spacecraft_combo.clear()
+            self.spacecraft_combo.addItems(names)
+            if chosen in names:
+                self.spacecraft_combo.setCurrentText(chosen)
+            self.spacecraft_combo.blockSignals(False)
+            if self.spacecraft_combo.currentText() != chosen or self.analysis is None:
+                self._clear()
+                return
+        self._enable_solve()
+        if self.analysis is None:
+            self._clear()  # the empty state says what Solve needs now
+        else:
+            self.status_label.setText(self._solved_text())
+
+    def _compare(self) -> None:
+        """What Solve solves now (``_solvable``), or why it cannot
+        (``_off_reason``), from the run's and the editor's scenarios."""
+        self._solvable, self._off_reason, self._edited = self._scenario, "", False
+        if self._scenario is None or self._editor is _NO_EDITOR:
+            return
+        if self._editor is None:
+            self._solvable = None
+            self._off_reason = ("Off: the scenario in the editor has errors. Fix them (Problems, Ctrl+J), then "
+                                "solve.")
+            return
+        if output_provenance.scenario_sha256_except_thermal(self._editor) == self._run_sha:
+            self._solvable = self._editor
+            self._edited = (output_provenance.scenario_sha256(self._editor)
+                            != output_provenance.scenario_sha256(self._scenario))
+            return
+        self._solvable = None
+        with_model = [[sc.name for sc in s.spacecraft if sc.thermal is not None] for s in (self._scenario, self._editor)]
+        if with_model[0] != with_model[1] and [sc.name for sc in self._scenario.spacecraft] == \
+                [sc.name for sc in self._editor.spacecraft]:
+            self._off_reason = ("Off: a thermal model was added or removed after the run. Re-run first: a run "
+                                "records what a thermal model needs only when the scenario has one.")
+        else:
+            self._off_reason = ("Off: the run is older than the scenario. The orbit, the attitude, the 3D model or "
+                                "another setting changed after it. Re-run first, then solve.")
+
+    def _names(self) -> list[str]:
+        """The spacecraft with a thermal model, in the scenario Solve solves
+        (the run's while the editor's cannot be solved on it)."""
+        scenario = self._solvable if self._solvable is not None else self._scenario
+        return [sc.name for sc in scenario.spacecraft if sc.thermal is not None] if scenario is not None else []
+
+    def _solved_text(self) -> str:
+        """The status line of the analysis shown: how many cases, on which
+        run, with which thermal model, and whether the editor's model is
+        still the one solved."""
+        count = len(self.analysis.cases)
+        text = f"Solved {count} case{'' if count == 1 else 's'}"
+        if self._run_name:
+            text += f" on {self._run_name}"
+        if self._solved_edited:
+            text += " with the thermal model as edited after the run"
+        text += "."
+        if self._editor is not _NO_EDITOR and self._solved_sha is not None and (
+                self._editor is None or output_provenance.scenario_sha256(self._editor) != self._solved_sha):
+            text += (" The thermal model in the editor changed after this solve: these are not its temperatures. "
+                     "Press Solve again." if self._solvable is not None and self._solvable is self._editor else
+                     " The scenario in the editor changed after this solve: these are not its temperatures.")
+        return text
 
     def _clear(self) -> None:
         had = self.analysis is not None
@@ -911,12 +1013,16 @@ class ThermalWidget(QWidget):
         self._plot_number += 1  # a picture still being made is not wanted
         ready = self._result is not None and self.spacecraft_combo.count() > 0
         self.status_label.setText("")  # the empty state says what to do
-        if ready:
+        if ready and self._off_reason:
+            self.empty_state.set_text("No thermal result", self._off_reason.removeprefix("Off: "),
+                                      "Open the thermal model")
+        elif ready:
+            on = f" on {self._run_name}" if self._run_name else " on this run"
             self.empty_state.set_text("No thermal result", "Press Solve to solve the thermal cases of "
-                                      f"{self.spacecraft_combo.currentText()} on this run.")
+                                      f"{self.spacecraft_combo.currentText()}{on}.", "Open the thermal model")
         else:
-            self.empty_state.set_text("No thermal result", "Run a scenario whose spacecraft has a thermal model "
-                                      "(Spacecraft › 3D model › Thermal model), then solve it here.")
+            self.empty_state.set_text("No thermal result", "Give a spacecraft a thermal model (Spacecraft › Thermal "
+                                      "model) and run the scenario, then solve it here.", "Open the thermal model")
         self.stack.setCurrentWidget(self.empty_state)
         self.choices.setVisible(False)
         for group, _table in self.tables.values():
@@ -944,7 +1050,11 @@ class ThermalWidget(QWidget):
         name = self.spacecraft_combo.currentText()
         if self._worker is not None or self._result is None or not name:
             return
-        self._worker = worker = _ThermalWorker(self._scenario, self._result, name, self._base_dir,
+        if self._solvable is None:
+            return  # the editor's scenario cannot be solved on this run: Solve is off and says why
+        self._solved_sha = output_provenance.scenario_sha256(self._solvable)
+        self._solving_edited = self._edited
+        self._worker = worker = _ThermalWorker(self._solvable, self._result, name, self._base_dir,
                                                self.size_check.isChecked())
         connect_while_alive(worker.progress, self._on_progress)
         connect_while_alive(worker.finished_ok, self.show_analysis)
@@ -995,7 +1105,7 @@ class ThermalWidget(QWidget):
         monte_carlo = solved and self.analysis.prepared.spacecraft.thermal.monte_carlo is not None
         set_off_reason(self.monte_carlo_button, monte_carlo,
                        "Off: the thermal model has no Monte Carlo section. Add its runs and dispersions in "
-                       "Spacecraft › 3D model › Thermal model › Cases, then run and solve again." if solved else
+                       "Spacecraft › Thermal model › Cases, then solve again." if solved else
                        "Off: nothing is solved yet. Press Solve first.")
 
     def _case_config(self):
@@ -1098,7 +1208,9 @@ class ThermalWidget(QWidget):
             set_off_reason(self.solve_button, False, "Off: the cases are being solved.")
         elif self._result is None or self.spacecraft_combo.count() == 0:
             set_off_reason(self.solve_button, False, "Off: there is no run of a spacecraft with a thermal model. "
-                           "Run a scenario whose spacecraft has one (Spacecraft › 3D model › Thermal model).")
+                           "Run a scenario whose spacecraft has one (Spacecraft › Thermal model).")
+        elif self._off_reason:
+            set_off_reason(self.solve_button, False, self._off_reason)
         else:
             set_off_reason(self.solve_button, True, "")
 
@@ -1113,7 +1225,8 @@ class ThermalWidget(QWidget):
         self._export_cache = (None, "", "")
         cases = analysis.cases
         # One short line (UI audit UI-07): each case's start and checks are on Notes, the findings in Problems.
-        self.status_label.setText(f"Solved {len(cases)} case{'' if len(cases) == 1 else 's'}.")
+        self._solved_edited = self._solving_edited
+        self.status_label.setText(self._solved_text())
         env = analysis.prepared.environment
         headers, rows = summary_rows(analysis)
         self.summary_table.set_table(headers, rows, numeric=range(2, 8), stretch=len(headers) - 1)
@@ -1292,7 +1405,7 @@ class ThermalWidget(QWidget):
     def _record(self) -> dict:
         from ..thermal import records
 
-        return records.record(self._scenario, self.analysis, self._result)
+        return records.record(self.analysis.prepared.scenario, self.analysis, self._result)
 
     def _save_clicked(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, "Save the thermal analysis to a folder")

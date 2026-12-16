@@ -36,6 +36,7 @@ from datetime import UTC, datetime
 import shiboken6
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
+    QApplication,
     QButtonGroup,
     QFormLayout,
     QFrame,
@@ -171,7 +172,13 @@ class _Debounce(QObject):
         """Apply now, if an edit is waiting."""
         if self._timer.isActive():
             self._timer.stop()
-            self.settled.emit()
+            self.flushing = True
+            try:
+                self.settled.emit()
+            finally:
+                self.flushing = False
+
+    flushing = False  # settled because of flush() (a save, a run), not a pause in typing
 
 
 class _FormNode:
@@ -690,13 +697,60 @@ class ScenarioEditorWidget(QWidget):
 
     def _on_form_settled(self) -> None:
         debounce = self.sender()
+        typing = not debounce.flushing
         if debounce.kind == "environment":
-            self._apply_environment(debounce.form)
+            self._apply_environment(debounce.form, typing=typing)
         elif debounce.node is not None and debounce.node.form is debounce.form:
-            self._apply_node(debounce.node, debounce.kind)
+            self._apply_node(debounce.node, debounce.kind, typing=typing)
 
-    def _apply_environment(self, form) -> None:
-        """The Environment form's values, when they validate."""
+    # -- an error while the user is still typing (audit 2026-12 VC-06) ---------------------
+    # One transient edit (a name cleared before the new one is typed) set off six error signals: the
+    # field's message, a banner that moved the field down, the Problems panel, red tree badges, the top
+    # bar and the status bar. While the field with the error has the focus, only the field shows it; the
+    # rest follows once the user pauses (SETTLE_MS) or leaves the field, or before a save or a run.
+    SETTLE_MS = 1000  # [ms]
+
+    def _typing_in(self, form) -> bool:
+        """Whether the focus is in ``form``: the user is typing there."""
+        focus = QApplication.focusWidget()
+        return focus is not None and form is not None and form.isAncestorOf(focus)
+
+    def _hold(self, form, apply) -> None:
+        """Show ``form``'s error everywhere only when the user pauses or
+        leaves it: ``apply`` then applies the form again, not typing."""
+        self._held = (form, apply)
+        if not hasattr(self, "_settle_timer"):
+            self._settle_timer = QTimer(self)
+            self._settle_timer.setSingleShot(True)
+            self._settle_timer.timeout.connect(self.settle_held)
+            connect_while_alive(QApplication.instance().focusChanged, self._on_app_focus_changed)
+        self._settle_timer.start(self.SETTLE_MS)
+
+    def _drop_held(self, form) -> None:
+        """``form`` applied without an error, or with it shown: nothing waits."""
+        held = getattr(self, "_held", None)
+        if held is not None and held[0] is form:
+            self._held = None
+            self._settle_timer.stop()
+
+    def settle_held(self) -> None:
+        """Show the error held while the user typed: in the banner, the
+        tree, the counts and the Problems list."""
+        held = getattr(self, "_held", None)
+        if held is None:
+            return
+        self._held = None
+        self._settle_timer.stop()
+        held[1]()
+
+    def _on_app_focus_changed(self, _old, _new) -> None:
+        held = getattr(self, "_held", None)
+        if held is not None and not self._typing_in(held[0]):  # the user left the form
+            self.settle_held()
+
+    def _apply_environment(self, form, typing: bool = False) -> None:
+        """The Environment form's values, when they validate. ``typing``:
+        a pause in the user's typing, not a save or a run (VC-06)."""
         try:
             gravity, sim_settings, space_weather = form.to_gravity(), form.to_sim_settings(), form.to_space_weather()
             gravity.validate()
@@ -704,11 +758,17 @@ class ScenarioEditorWidget(QWidget):
             space_weather.validate()
         except (ScenarioValidationError, ValueError) as exc:
             location = locate(str(exc))
-            form.show_problem(location.path if location is not None and location.area == PROPAGATION else "",
-                              str(exc), focus=False)
+            path = location.path if location is not None and location.area == PROPAGATION else ""
+            if typing and self._typing_in(form) and id(form) not in self._form_errors:
+                form.show_problem(path, str(exc), focus=False, banner=False)  # the field only, for now
+                self._hold(form, lambda: self._apply_environment(form))
+                return
+            self._drop_held(form)
+            form.show_problem(path, str(exc), focus=False)
             self._form_errors[id(form)] = str(exc)
             self.revalidate()
             return
+        self._drop_held(form)
         form.clear_problem()
         self._form_errors.pop(id(form), None)
         if (gravity, sim_settings, space_weather) == (self._gravity, self._sim_settings, self._space_weather):
@@ -717,11 +777,14 @@ class ScenarioEditorWidget(QWidget):
         self._gravity, self._sim_settings, self._space_weather = gravity, sim_settings, space_weather
         self.changed.emit()
 
-    def _apply_node(self, node: _FormNode, kind: str) -> None:
+    def _apply_node(self, node: _FormNode, kind: str, typing: bool = False) -> None:
         """A spacecraft's or station's form's values, when they validate:
-        written into its list, and the node renamed when the name changed."""
+        written into its list, and the node renamed when the name changed.
+        ``typing``: a pause in the user's typing, not a save or a run (VC-06)."""
         nodes, config_list, area = ((self._spacecraft_nodes, self.spacecraft_list, SPACECRAFT) if kind == "spacecraft"
                                     else (self._station_nodes, self.ground_station_list, GROUND_STATION))
+        if node not in nodes:  # its list was rebuilt while an edit waited: the node and its form are gone
+            return
         form, row = node.form, nodes.index(node)
         name = form.name_edit.text().strip()
         others = {c.name for i, c in enumerate(config_list.to_list()) if i != row}
@@ -741,10 +804,17 @@ class ScenarioEditorWidget(QWidget):
                 locate(error, station_names=[name, node.config.name])
             path = location.path if location is not None and location.area == area else ""
             before_dash = re.split(" (?:–|--) ", error, maxsplit=1)[0]  # the form's en dash, or a message's "--"
-            form.show_problem(path or ("name" if "name" in before_dash else ""), error, focus=False)
+            path = path or ("name" if "name" in before_dash else "")
+            if typing and self._typing_in(form) and id(node) not in self._form_errors:
+                form.show_problem(path, error, focus=False, banner=False)  # the field only, for now
+                self._hold(form, lambda: self._apply_node(node, kind))
+                return
+            self._drop_held(form)
+            form.show_problem(path, error, focus=False)
             self._form_errors[id(node)] = error
             self.revalidate()
             return
+        self._drop_held(form)
         form.clear_problem()
         self._form_errors.pop(id(node), None)
         if config == node.config:
@@ -776,7 +846,9 @@ class ScenarioEditorWidget(QWidget):
             self.spacecraft_list.open_model_editor(self._spacecraft_nodes.index(node))
 
     def flush_forms(self) -> None:
-        """Apply every live form's waiting edit now (before a save or a run)."""
+        """Apply every live form's waiting edit now (before a save or a run),
+        and show an error held while the user typed."""
+        self.settle_held()
         if hasattr(self, "json_view") and not self._applying_json:
             self.json_view.flush()
         forms = [getattr(self, "_environment_form", None)]

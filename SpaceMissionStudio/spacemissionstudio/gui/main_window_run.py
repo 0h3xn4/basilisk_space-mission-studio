@@ -199,7 +199,7 @@ class RunMixin:
         first = text.strip().splitlines()[0] if text.strip() else text
         short = first if len(first) <= 160 else first[:157] + "..."
         kind = "error" if level >= logging.ERROR else "warning" if level >= logging.WARNING else "info"
-        show_toast(self, short, kind=kind, duration_ms=6000)
+        show_toast(self, short, kind=kind, duration_ms=6000, logged=True)  # logged above, the status bar below
         self.statusBar().showMessage(first)
         if view is not None:
             self.show_view(view)
@@ -666,7 +666,7 @@ class RunMixin:
             self.budget_widget.set_last_run(self._last_run_scenario, result)
             self.budgets_views.pointing_page.set_last_run(result, f"Run {number}")
             self._set_model_analyses_tab(self._last_run_scenario, result)
-            self.thermal_widget.set_run(self._last_run_scenario, result, self._scenario_dir())
+            self.thermal_widget.set_run(self._last_run_scenario, result, self._scenario_dir(), f"Run {number}")
             self.plan_widget.set_run(self._last_run_scenario, result, self._scenario_dir())
             # Trace inputs at this time (TR-R1b-16): the run again needs the scenario as run.
             self.calculation_panel.set_run(self._last_run_scenario, result, self._scenario_dir())

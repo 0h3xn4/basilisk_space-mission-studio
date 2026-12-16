@@ -12479,6 +12479,48 @@ decisions.
   during a session, and the export's files (and their golden copies)
   stay as they are.
 
+## Thermal Solve uses the current thermal model (thermal review slice R1: TH-01, TH-08, 2026-12-15)
+
+The December 2026 thermal review (TH-01, High, reproduced) found that
+Run › Thermal's Solve solved the thermal model of the last run, not the
+one in the editor: after a radiator edit a battery at 31.08 °C showed
+22.47 °C, "Within limits". Burki approved thermal wave 1 on 2026-12-15,
+which includes this change of public behaviour. Decision IDs are TS-n.
+
+- **TS-1. Solve solves the editor's scenario when it differs from the
+  run's scenario only in the content of thermal models; otherwise Solve
+  is off with the reason ("Re-run first").** **Why:** the run does not
+  read a thermal model, so the run's orbit, attitude, eclipses and 3D
+  model are those of the editor; any other difference would mix a run
+  with a scenario it was not made from.
+- **TS-2. The test is a hash, `output_provenance.scenario_sha256_except_thermal`:
+  the run provenance's canonical JSON with each spacecraft's `thermal`
+  replaced by `true`.** Whether a spacecraft has a thermal model stays
+  in, because a run records the Sun's and the central body's positions
+  only then (`engine.series_names`). It is in `output_provenance.py`
+  next to `scenario_sha256`, so both hash the same form. About 2 ms per
+  edit for the largest template.
+- **TS-3. A thermal model added or removed after the run, an editor that
+  does not validate, and any other change each have their own off
+  reason.**
+- **TS-4. The page keeps a solve on screen after an edit and says in the
+  status line that the editor's model changed after it, instead of
+  clearing it.** **Why:** clearing on each keystroke loses the
+  comparison the engineer is making; the line names the risk (TH-01's
+  wrong reading) in words. The run-level stale banner still shows over
+  the page after any edit.
+- **TS-5. The record (`thermal.json`) gets the scenario that was solved
+  (the editor's) and the run's provenance, as before.** No format
+  change.
+- **TS-6. A page that no editor feeds (a test, a script) solves the
+  run's own scenario, as before.**
+- **TS-7. The empty state's buttons are "Open the thermal model" (the
+  spacecraft shown, else the first with a thermal model) and "Run";
+  "Open the thermal model" uses the Scenario Editor's field navigation
+  (R2a's `show_thermal_model`, after #461).** The hint texts now say
+  "Spacecraft › Thermal model", the place that slice R2a gives the
+  editor.
+
 ## SIL rebuilds, refusals and readable names (review FSW-UX, slices SW-01, SW-02, SW-05, 2026-12-15)
 
 Burki chose "Wave 1 plus Software area" on 2026-12-15 (the flight

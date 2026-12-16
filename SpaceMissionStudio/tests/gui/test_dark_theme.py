@@ -185,7 +185,7 @@ def test_item_colours_follow_a_theme_change(qtbot, restored_theme):
     light = item.foreground().color().name().upper()
     apply_theme(restored_theme, "dark")
     retint(view)
-    assert light == "#DA2331" and item.foreground().color().name().upper() == TOKENS["status.critical.text"] != light
+    assert light == "#D9053F" and item.foreground().color().name().upper() == TOKENS["status.critical.text"] != light
 
 
 def test_a_deleted_view_is_not_called_on_a_theme_change(qtbot, restored_theme):

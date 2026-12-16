@@ -56,9 +56,10 @@ from PySide6.QtGui import QAction, QKeySequence
 from .. import temp_folders
 from . import webengine_setup  # sets the Chromium flags, before QtWebEngine is imported
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWidgets import QHBoxLayout, QMenu, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QMenu, QToolButton, QVBoxLayout, QWidget
 
 from .background_threads import wait_for_pandas
+from .flow_layout import FlowLayout
 from .results_widget import _plotlyjs_path
 from .theme import SPACE, TOKENS, on_change, set_role
 from .theme.palettes import AXIS_COLOURS
@@ -412,7 +413,12 @@ class ModelViewWidget(QWidget):
         self._camera: dict | None = None  # the view shown: the last one asked for or turned to
         self._revision = 0
         self._orthographic = self._wireframe = self._normals = False
-        layout.addLayout(self._build_bar())
+        # The bar wraps onto a second line rather than hold the editor wider than the screen at UI scale
+        # 150 % (audit 2026-12 VC-01: 476 px of buttons on one line).
+        self.view_bar = QWidget()
+        self.view_bar.setObjectName("modelViewBar")
+        self._build_bar(FlowLayout(self.view_bar, spacing=SPACE["xs"]))
+        layout.addWidget(self.view_bar)
         webengine_setup.guard_profile()  # the app's own pages only (network.md)
         self.web_view = QWebEngineView()
         layout.addWidget(self.web_view, 1)
@@ -446,10 +452,7 @@ class ModelViewWidget(QWidget):
         self.addAction(action)
         return action
 
-    def _build_bar(self) -> QHBoxLayout:
-        bar = QHBoxLayout()
-        bar.setContentsMargins(0, 0, 0, 0)
-        bar.setSpacing(0)
+    def _build_bar(self, bar: FlowLayout) -> None:
         self.view_actions: dict[str, QAction] = {}
         for number, (name, (text, axis)) in enumerate(_VIEW_LABELS.items(), start=1):
             tip = (f"Look from {axis}_B towards the model" if axis is not None
@@ -458,10 +461,8 @@ class ModelViewWidget(QWidget):
             self.view_actions[name] = action
             bar.addWidget(self._button(action, f"View from {axis}" if axis is not None else "Isometric view",
                                        frameless=True))
-        bar.addSpacing(SPACE["sm"])
         self.fit_action = self._action("Fit", "Show the whole model, in the same direction", self.fit_view, "F")
         bar.addWidget(self._button(self.fit_action, "Fit the model in the view"))
-        bar.addStretch(1)
         self.orthographic_action = self._action("Orthographic", "Orthographic projection: parallel lines stay parallel",
                                                 self.set_orthographic, checkable=True)
         self.wireframe_action = self._action("Wireframe", "Each part's edges over faint faces",
@@ -480,9 +481,7 @@ class ModelViewWidget(QWidget):
         self.display_button.setMenu(self.display_menu)
         self.display_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.display_button.setProperty("tertiary", True)  # a secondary button with room for its arrow (theme/qss.py)
-        bar.addSpacing(SPACE["xs"])
         bar.addWidget(self.display_button)
-        return bar
 
     @staticmethod
     def _button(action: QAction, name: str, frameless: bool = False) -> QToolButton:

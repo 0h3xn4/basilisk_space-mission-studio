@@ -529,8 +529,8 @@ def _heading_cut(view) -> list[str]:
 def test_the_budgets_grids_fit_their_width(window, qtbot, tmp_path, inspector):
     """At 1280 x 720 without the Inspector, no grid of Budgets › Equipment
     and no table of Budgets › Power scrolls sideways, and no heading is cut:
-    the columns fit each grid's width, the three lower grids share their row
-    by what each needs, and long headings are two lines. With the Inspector
+    the columns fit each grid's width, the three lower grids are tabs at
+    the full width, and long headings are two lines. With the Inspector
     open no heading is cut either and the page itself never scrolls
     sideways; a grid whose headings alone are wider than its share can
     scroll inside itself (Budgets › Power's tables beside the Inspector:
@@ -545,9 +545,17 @@ def test_the_budgets_grids_fit_their_width(window, qtbot, tmp_path, inspector):
     page = views.equipment_page
     views.setCurrentWidget(page)
     _settle(qtbot, page.items_table.view)
-    grids = [table for table in page.findChildren(EditableTable) if table.view.isVisible()]
+    # The three lower grids are tabs below the list (audit 2026-12 VC-13): each is checked on its tab.
+    grids = []
+    for index in range(page.lower.count()):
+        page.lower.setCurrentIndex(index)
+        _settle(qtbot, page.lower.widget(index).view)
+        grids += [table for table in page.findChildren(EditableTable) if table.view.isVisible() and table not in grids]
     assert len(grids) == 4
     for grid in grids:
+        if grid is not page.items_table:
+            page.lower.setCurrentWidget(grid)
+        _settle(qtbot, grid.view)
         assert _heading_cut(grid.view) == [], grid.title_label.text()
         if not inspector:
             assert grid.view.horizontalScrollBar().maximum() == 0, grid.title_label.text()

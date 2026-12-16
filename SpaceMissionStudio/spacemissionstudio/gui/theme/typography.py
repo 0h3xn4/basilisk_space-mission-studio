@@ -54,6 +54,15 @@ ICON_SIZE = {"ui": 16, "rail": 20}  # [px]
 # controls with a small inset above and below, the same in every area, so
 # the tab rows under it start at one height (UI audit UI-17).
 AREA_HEADER_HEIGHT = CONTROL_HEIGHT["default"] + 2 * SPACE["sm"]  # [px]
+# The most an area page's content asks of the window as its minimum
+# (gui.shell.PageScroll): more scrolls. So the main window fits a 1280 x 720
+# screen at UI scale 150 % (853 x 480 logical px) and a 1920 x 1080 screen
+# at 200 %, whatever page it shows (audit 2026-12 VC-01).
+PAGE_SCROLL_MIN = (320, 120)  # [px] width, height
+# The most the main window asks of the screen as its minimum, with every
+# area and panel shown (tests/gui/test_window_fits_the_screen.py checks it):
+# Settings > Appearance names the largest UI scale at which it fits.
+WINDOW_MIN_SIZE = (560, 384)  # [px] width, height
 # The top bar narrower than this: its search field shows its icon and key
 # only, so the subtitle keeps room for the save state (UI audit UI-36).
 # About a scenario name, the state and the commands with the whole search
@@ -66,6 +75,9 @@ TOP_BAR_COMPACT_BELOW = 1040  # [px]
 # so it never squeezes a 1280 px window.
 INSPECTOR_WIDTH = 320  # [px]
 INSPECTOR_MIN_WINDOW_PX = 1440  # [px]
+# Opened in a narrower window, the Inspector takes at most this share of its width (audit 2026-12 VC-01):
+# 282 px at 1280 px, so the pages beside it keep the room they had; INSPECTOR_WIDTH from 1455 px.
+INSPECTOR_SHARE = 0.22
 # A small dialog's width (About, UI audit UI-48): room for its licence lines at a readable measure.
 DIALOG_WIDTH = {"small": 480}  # [px]
 # A dock's title bar (UI audit UI-39): its title and its Float and Close

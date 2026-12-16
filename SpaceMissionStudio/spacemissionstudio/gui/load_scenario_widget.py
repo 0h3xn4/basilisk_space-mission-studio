@@ -69,6 +69,7 @@ from PySide6.QtCore import QEvent, QRect, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QTextLayout
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QBoxLayout,
     QComboBox,
     QFileDialog,
     QFrame,
@@ -787,8 +788,27 @@ class LoadScenarioWidget(QWidget):
         recent_files.clear()
         self.refresh_recent()
 
+    def _fit_template_header(self) -> None:
+        """The filters beside the title when the column has room for all
+        three whole, else under it; the category and the text filter one
+        under the other when even they do not fit side by side."""
+        margins = self._templates_holder.layout().contentsMargins()
+        width = self._templates_holder.width() - margins.left() - margins.right()  # [px]
+        gap = SPACE["sm"]
+        filters = self.category_combo.sizeHint().width() + gap + self.filter_edit.minimumWidth()  # [px]
+        title = self.templates_title.sizeHint().width() + gap + self.templates_count.sizeHint().width()  # [px]
+        across, down = QBoxLayout.Direction.LeftToRight, QBoxLayout.Direction.TopToBottom
+        self._template_header.setDirection(across if width >= title + gap + filters else down)
+        self._template_filters.setDirection(across if width >= filters else down)
+
     def eventFilter(self, watched, event) -> bool:
-        if watched is self.reference_card and event.type() in (QEvent.Type.ShowToParent, QEvent.Type.HideToParent):
+        if watched is getattr(self, "_templates_holder", None) and event.type() == QEvent.Type.Resize:
+            self._fit_template_header()
+            return False
+        # getattr: a card's events come before the reference card exists, and after Python's garbage collector
+        # cleared this widget's attributes while Qt still deletes its children (the style-sheet test, Linux CI).
+        if (watched is getattr(self, "reference_card", None)
+                and event.type() in (QEvent.Type.ShowToParent, QEvent.Type.HideToParent)):
             self.reference_band.setVisible(event.type() == QEvent.Type.ShowToParent)
             return False
         if (watched is getattr(self, "recent_list", None) and event.type() == QEvent.Type.KeyPress
@@ -815,12 +835,22 @@ class LoadScenarioWidget(QWidget):
         column = QVBoxLayout(holder)
         column.setContentsMargins(SPACE["sm"], PAGE_INSET, SPACE["sm"], 0)
         column.setSpacing(SPACE["sm"])
-        header = QHBoxLayout()
+        # The title and the two filters on one row, or the filters under
+        # the title in a narrow column (audit 2026-12 VC-12: at 150 % the
+        # category showed only "..."): _fit_template_header.
+        header = QBoxLayout(QBoxLayout.Direction.LeftToRight)
         header.setSpacing(SPACE["sm"])
+        self._template_header = header
+        title_row = QHBoxLayout()
+        title_row.setSpacing(SPACE["sm"])
         self.templates_title = set_role(QLabel("Templates"), role="section-title")
-        header.addWidget(self.templates_title)
+        title_row.addWidget(self.templates_title)
         self.templates_count = set_role(QLabel(), tone="secondary")
-        header.addWidget(self.templates_count, 1)
+        title_row.addWidget(self.templates_count, 1)
+        header.addLayout(title_row, 1)
+        filters = QBoxLayout(QBoxLayout.Direction.LeftToRight)
+        filters.setSpacing(SPACE["sm"])
+        self._template_filters = filters
         # The category filter beside the text filter (decision TC-2): a
         # card shows when it passes both. Filled by _populate_templates.
         self.category_combo = ComboBox()  # the wheel scrolls the page, not the category
@@ -829,7 +859,7 @@ class LoadScenarioWidget(QWidget):
         # As wide as its longest category, so the one picked is never cut short.
         self.category_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         self.category_combo.currentIndexChanged.connect(self._on_category_changed)
-        header.addWidget(self.category_combo)
+        filters.addWidget(self.category_combo)
         self.filter_edit = QLineEdit()
         self.filter_edit.setPlaceholderText("Filter templates")
         self.filter_edit.setAccessibleName("Filter templates")
@@ -837,8 +867,11 @@ class LoadScenarioWidget(QWidget):
         self.filter_edit.setMinimumWidth(160)  # [px]
         self.filter_edit.setMaximumWidth(240)  # [px]
         self.filter_edit.textChanged.connect(self._on_filter_changed)
-        header.addWidget(self.filter_edit)
+        filters.addWidget(self.filter_edit, 1)
+        header.addLayout(filters)
         column.addLayout(header)
+        holder.installEventFilter(self)
+        self._templates_holder = holder
         self.grid = TemplateGrid()
         self.grid.empty_label.button.clicked.connect(self.clear_filters)
         self.grid_scroll = QScrollArea()

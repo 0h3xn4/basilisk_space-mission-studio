@@ -50,7 +50,7 @@ from ..engine.roe import ROE_LABELS, min_radial_normal_separation, safe_formatio
 from ..schema.scenario import SpacecraftConfig
 from .feedback import show_dialog_error
 from .theme import set_role
-from .widgets import ComboBox, precise_spin, finish_form
+from .widgets import ComboBox, ScrollBody, finish_form, precise_spin
 
 # Each element by what it does to the formation, its symbol after it: the
 # symbols alone ("a·δex [m]") said nothing to most readers (the owner,
@@ -104,7 +104,12 @@ class RoeFormationDialog(QDialog):
             "cross-track even if the along-track spacing is lost. Hover any field for details."
         )
         description_label.setWordWrap(True)  # see phasing_formation_dialog.py: a one-line label widens the dialog
-        layout.addWidget(description_label)
+        # The description and the two groups scroll on a small screen, the buttons stay (audit 2026-12 VC-03:
+        # at UI scale 150 % the form was squeezed, its rows overlapped and the Phase field was cut in half).
+        body = QWidget()
+        body_layout = QVBoxLayout(body)
+        body_layout.setContentsMargins(0, 0, 0, 0)
+        body_layout.addWidget(description_label)
 
         spacecraft_group, spacecraft_form = _form_group("Spacecraft")
         spacecraft_form.addRow("Central body", QLabel(central_body))
@@ -136,7 +141,7 @@ class RoeFormationDialog(QDialog):
             "Continuous: Basilisk's meanOEFeedback thrusts whenever the error asks for it. Tolerances and gain "
             "keep their defaults and can be changed on the follower's page, Scenario › Spacecraft › (name).")
         spacecraft_form.addRow("Control law", self.control_law_combo)
-        layout.addWidget(spacecraft_group)
+        body_layout.addWidget(spacecraft_group)
 
         formation_group, formation_form = _form_group("Formation")
         self.mode_combo = ComboBox()
@@ -189,7 +194,9 @@ class RoeFormationDialog(QDialog):
         self.margin_label = QLabel("")
         self.margin_label.setWordWrap(True)
         formation_form.addRow(self.margin_label)
-        layout.addWidget(formation_group)
+        body_layout.addWidget(formation_group)
+        body_layout.addStretch(1)
+        layout.addWidget(ScrollBody(body), 1)
 
         self.mode_combo.currentIndexChanged.connect(self._on_mode_changed)
         for box in (self.safe_along_m, self.safe_radial_m, self.safe_cross_m, self.safe_phase_deg, *self.roe_spins):

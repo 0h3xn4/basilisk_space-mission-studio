@@ -255,19 +255,22 @@ def test_arrow_keys_on_the_table_move_the_cursor_and_ctrl_f_finds(qtbot):
     assert widget.focusWidget() is widget.search
 
 
-def test_a_filter_shown_on_the_hidden_timeline_page_lays_the_window_out_at_once(qtbot, qapp):
+def test_a_filter_shown_on_the_hidden_timeline_page_leaves_the_inspector_its_width(qtbot, qapp):
     """Run › Thermal's limit events show the "Thermal limits" filter on the
     Timeline page while that page is hidden. Qt neither counted the filter
     in the page's least width nor laid the window out again: the window
     kept the Inspector wide until some other change came, at a random
     moment (the sweep table scrolled sideways beside the Inspector on
-    Windows CI, PR #384). Now the area stack takes the page's new least
-    width at once and the window lays out on the next event."""
+    Windows CI, PR #384). Since audit 2026-12 VC-01 a page's content
+    scrolls inside the page, whose least width is at most PAGE_SCROLL_MIN:
+    the filter neither widens the area stack nor squeezes the Inspector,
+    and the Timeline page shows it whole once it is shown."""
     from PySide6.QtWidgets import QDockWidget, QLabel, QMainWindow
 
     from spacemissionstudio.engine.events import THERMAL_LIMIT, Event
     from spacemissionstudio.gui.event_timeline_widget import THERMAL_BOX
     from spacemissionstudio.gui.shell import AreaPage, AreaStack
+    from spacemissionstudio.gui.theme import PAGE_SCROLL_MIN
 
     window = QMainWindow()
     qtbot.addWidget(window)
@@ -290,7 +293,8 @@ def test_a_filter_shown_on_the_hidden_timeline_page_lays_the_window_out_at_once(
     timeline.set_extra_events([Event(THERMAL_LIMIT, "sat", 0.0, 60.0, "avionics below its operating range")])
     box = timeline.kind_boxes[THERMAL_BOX]
     assert not box.isHidden()
-    assert stack.minimumSizeHint().width() >= before + box.sizeHint().width()  # counted at once, hidden page or not
+    assert timeline.minimumSizeHint().width() >= box.sizeHint().width()
+    assert stack.minimumSizeHint().width() <= max(before, PAGE_SCROLL_MIN[0])  # a hidden page holds nobody wider
     QApplication.processEvents()  # one pass: the window lays out
     assert stack.width() >= stack.minimumSizeHint().width(), (stack.width(), stack.minimumSizeHint().width())
-    assert dock.width() < 420
+    assert dock.width() >= 400  # [px] the Inspector keeps its width

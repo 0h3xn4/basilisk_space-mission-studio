@@ -49,8 +49,8 @@ from .. import history, network
 from . import export_settings, units, webengine_setup
 from .background_threads import start_detached
 from .data_table import DataTable, Row
-from .theme import (CONTENT_MAX_WIDTH_PX, ROW_HEIGHT, SPACE, UI_SCALES, reduce_motion, set_reduce_motion, set_role,
-                    set_ui_scale_setting, ui_scale_setting)
+from .theme import (CONTENT_MAX_WIDTH_PX, ROW_HEIGHT, SPACE, UI_SCALES, largest_fitting_ui_scale, reduce_motion,
+                    set_reduce_motion, set_role, set_ui_scale_setting, ui_scale_setting)
 from .value_sheet import ValueTable
 from .widgets import ActionButton, ActionCheckBox, ComboBox, SegmentedControl, connect_while_alive, finish_form
 
@@ -99,7 +99,8 @@ _SECTIONS: tuple[tuple[str, str, str], ...] = (
 )
 
 # The theme's segments: (command, label)
-_THEMES = (("view.theme.system", "System"), ("view.theme.light", "Light"), ("view.theme.dark", "Dark"))
+_THEMES = (("view.theme.system", "System"), ("view.theme.light", "Light"), ("view.theme.dark", "Dark"),
+           ("view.theme.dim", "Dim"))
 
 # Settings › Layout: (row label, ((command, check box label), ...))
 _LAYOUT_ROWS = (
@@ -188,6 +189,25 @@ class _Note(QLabel):
         super().resizeEvent(event)
         if event.oldSize().width() != event.size().width():
             self.updateGeometry()
+
+
+def ui_scale_fit_text(widget: QWidget) -> str:
+    """The largest UI scale at which the main window fits the screen that
+    ``widget`` is on, as a sentence; "" without a screen."""
+    import os
+
+    from PySide6.QtGui import QGuiApplication
+
+    screen = widget.screen() or QGuiApplication.primaryScreen()
+    if screen is None:
+        return ""
+    try:
+        factor = float(os.environ.get("QT_SCALE_FACTOR", "1"))  # the scale this app runs at
+    except ValueError:
+        factor = 1.0
+    area = screen.availableGeometry()
+    largest = largest_fitting_ui_scale((round(area.width() * factor), round(area.height() * factor)))
+    return f"On this screen the window fits up to {largest} %."
 
 
 class SettingsPage(QScrollArea):
@@ -311,8 +331,13 @@ class SettingsPage(QScrollArea):
         self.restart_button.setVisible(False)
         self.restart_button.clicked.connect(self.restart_now)
         form.addRow("UI scale", self._holder(self.ui_scale, self.restart_button, self.ui_scale_note))
+        # The largest scale at which the window fits this screen (audit 2026-12 VC-01): a larger one leaves
+        # the window larger than the screen, its status bar and right edge off it.
+        self.ui_scale_fit = set_role(QLabel(ui_scale_fit_text(self)), tone="secondary")
+        form.addRow("", self.ui_scale_fit)
         self.reduce_motion = QCheckBox("Reduce motion")
-        self.reduce_motion.setToolTip("Notifications appear and go at once, without fading")
+        self.reduce_motion.setToolTip("Notifications appear and go at once, without fading, and busy bars stand "
+                                      "still. Until you set it, it follows the system's animation setting.")
         self.reduce_motion.setChecked(reduce_motion())
         self.reduce_motion.toggled.connect(set_reduce_motion)
         form.addRow("Motion", self.reduce_motion)

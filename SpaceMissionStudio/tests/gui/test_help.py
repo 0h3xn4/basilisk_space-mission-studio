@@ -189,11 +189,16 @@ def test_one_chapter_at_a_time_with_its_sections_in_the_contents(qtbot):
     assert dialog.chapter_label.text() == dialog.chapters[row].title
 
 
-def test_the_reading_column_is_centred_and_never_wider_than_its_measure(qtbot):
+def test_the_reading_column_is_centred_and_never_wider_than_its_measure(qtbot, monkeypatch):
     """At a wide window the page keeps READING_WIDTH_PX and sits in the
     middle of the space beside the contents; at a narrow one it fills it."""
-    from spacemissionstudio.gui.theme import READING_WIDTH_PX, SPACE
+    from PySide6.QtCore import QRect
 
+    from spacemissionstudio.gui.theme import READING_WIDTH_PX, SPACE, dialogs
+
+    # A screen the 1600 px window fits on: a dialog is kept within the screen (audit 2026-12 VC-02), and the
+    # offscreen screen is 800 px wide.
+    monkeypatch.setattr(dialogs, "available", lambda _widget: QRect(0, 0, 1920, 1080))
     dialog = _shown(qtbot, 1600)
     root = dialog.browser.document().rootFrame().frameFormat()
     width = dialog.browser.viewport().width()

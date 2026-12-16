@@ -530,7 +530,7 @@ it.
 
 | Section | What it holds |
 |---|---|
-| **Appearance** | **Theme**: **System** (light or dark, as your desktop; the default), **Light** or **Dark**. A new theme applies at once to each open view. **View › Theme** is the same choice. **UI scale**: 90, 100, 110, 125, 150, 175 or 200 %, from the next start, unless the `QT_SCALE_FACTOR` environment variable sets one. **Restart now**, shown after a change, closes the app (it asks about unsaved changes first) and starts it again with the new scale. **Reduce motion**: notifications come and go without a fade. **Plot units**: see below. **Exported plots**: a footer under each exported PNG or SVG plot that names the scenario and its file, the run and when it ran (UTC), the app and Basilisk versions and the start of the scenario's SHA-256 (on by default). **Draw plots without GPU compositing**: for a computer on which the plots stay blank, from the next start ([Troubleshooting](docs/troubleshooting.md#the-results-plot-stays-blank)) |
+| **Appearance** | **Theme**: **System** (light or dark, as your desktop; the default), **Light**, **Dark** or **Dim** (grey surfaces and softer text, for long sessions in a dim room). A new theme applies at once to each open view. **View › Theme** is the same choice. **UI scale**: 90, 100, 110, 125, 150, 175 or 200 %, from the next start, unless the `QT_SCALE_FACTOR` environment variable sets one. **Restart now**, shown after a change, closes the app (it asks about unsaved changes first) and starts it again with the new scale. **Reduce motion**: notifications come and go without a fade, and a busy bar that cannot tell how long a task takes is hidden (the words beside it say what runs). Until you set it, it follows your system's animation setting. **Plot units**: see below. **Exported plots**: a footer under each exported PNG or SVG plot that names the scenario and its file, the run and when it ran (UTC), the app and Basilisk versions and the start of the scenario's SHA-256 (on by default). **Draw plots without GPU compositing**: for a computer on which the plots stay blank, from the next start ([Troubleshooting](docs/troubleshooting.md#the-results-plot-stays-blank)) |
 | **Reference data** | The reference data files |
 | **Network** | **Work offline: no downloads**: no download can start. It is locked, with the reason, when your administrator or the `SPACEMISSIONSTUDIO_OFFLINE` environment variable sets it. The hosts that each download can contact. **Open the network log**: each network use, allowed or refused ([Network use and offline mode](docs/reference/network.md)) |
 | **Change history** | **Author**: the name that each save records in the change history of the scenario. The command line uses it too. Empty: your user name |
@@ -643,7 +643,7 @@ The **menu bar** at the top holds every command:
 |---|---|
 | **File** | **New Scenario**, **Open...**, **Open Recent** (the recent scenarios of Home), **Save**, **Save As...**, **Change History...**, **Export Orbits as CCSDS...**, **Export Ephemeris as CCSDS OEM...** and **Export Reproduction Bundle...** (of the run shown, as **Results › Plots › Export all...** does), **Export Run Comparison...** (the **Export JSON...** of **Results › Compare**), **Reproduce a Bundle...** ([Reproduce a bundle](#reproduce-a-bundle)) and **Quit** |
 | **Edit** | **Undo**, **Redo** and **Settings...** (`Ctrl+,`) |
-| **View** | The **Inspector**, **Trace** and **Problems** panels, **How Was This Computed?**, **Explain**, **Own Windows** (a view in a window of its own, below), **3D View** (**Show Globe**, **Show Map**, **Show Globe and Map**), **Menu Bar**, **Status Bar: All Details**, **Navigation: Icons Only**, the three themes, **Reset Layout** and **Command Palette...** |
+| **View** | The **Inspector**, **Trace** and **Problems** panels, **How Was This Computed?**, **Explain**, **Own Windows** (a view in a window of its own, below), **3D View** (**Show Globe**, **Show Map**, **Show Globe and Map**), **Menu Bar**, **Status Bar: All Details**, **Navigation: Icons Only**, the four theme choices, **Reset Layout** and **Command Palette...** |
 | **Go** | The seven areas (`Ctrl+1` to `Ctrl+7`) and the **Time Cursor** commands of the **Results** area |
 | **Run** | **Run**, **Cancel Run**, **Run Mode**, **Live plot**, **End of Life**, **Budget**, **Design Checks**, **Thermal**, **Plan**, **Open Monte Carlo Results...** and **Run This Case** (`Ctrl+Shift+R`, [Run one case again](#run-one-case-again)) |
 | **Tools** | **3D Model...**, **Flight Software**, three submenus (below), **Link Budget at a Geometry...** ([Data handling and the downlink](#data-handling-and-the-downlink)), **Check a CCSDS File...**, **Reference Data...**, **Check Reference Data** and **Space-Weather File of the Run** ([Environment](#environment)) |
@@ -853,6 +853,22 @@ also a decimal sign (`6928,5`), except when it can also be a thousands
 separator: `6,928` can be 6928 or 6.928. The app does not read such a
 value. The field shows what you typed, keeps its value from before, and
 says the two readings. Type `6928` or `6.928`.
+
+You can type a unit after the number. The field converts the value to
+its own unit and then shows it in that unit. In a field in metres,
+`12 mm` gives 0.012 m and `3 ft` gives 0.9144 m. In a field in degrees,
+`1 rad` gives about 57.3°. A field in °C reads `300 K` as 26.85 degrees.
+
+The field reads lengths (`mm`, `cm`, `m`, `km`, `in`, `ft`) and masses
+(`g`, `kg`, `lb`). It reads times (`ms`, `s`, `min`, `h`, `days`) and
+angles (`deg`, `rad`, `arcmin`, `arcsec`). It also reads temperatures
+(`K`, `°C`, `°F`) and the units made of them (`g*cm^2`, `km/s`, `RPM`).
+
+The field does not take a unit of another quantity (`12 kg` in a
+length) or a unit that it does not know. It shows what you typed, keeps
+its value from before, is marked as an error and says which units it
+takes. While you type a unit (`3 f` before `3 ft`), the mark waits until
+you leave the field.
 
 ### The scenario tree
 
@@ -3352,6 +3368,18 @@ It shows each of these on its own tab:
 **Show on 3D View** colours the spacecraft in **Results › 3D View** by
 the temperatures of a case.
 
+**Solve** solves the thermal model as the editor has it now. After a
+run, you can change coatings, conductors, heaters and cases and press
+**Solve** again. You do not need a re-run: the run does not use the
+thermal model. The status line then says "with the thermal model as
+edited after the run".
+
+Did something else change after the run, such as the orbit, the
+attitude or the 3D model? Then **Solve** is off, and its tooltip says
+to re-run first. Did you edit the thermal model after the result on
+screen? Then the status line says so. With nothing solved, the page has
+**Open the thermal model** and **Run** buttons.
+
 The limit violations go to the **Timeline**. The findings and checks go
 to the **Problems** panel. These include the faces that other parts can
 shade, which the model does not include.
@@ -3403,7 +3431,7 @@ With more than one spacecraft, choose one at the top.
 
 | Tab | What it holds |
 |---|---|
-| **Equipment** | Tables of the equipment list, the power modes, the system modes and the power settings, which you edit |
+| **Equipment** | Tables of the equipment list and, in tabs below it, the power modes, the system modes and the power settings, which you edit |
 | **Power** | The power budget for each system mode |
 | **Mass** | The mass budget |
 | **Pointing** | The pointing error budget ([The pointing error budget](#the-pointing-error-budget)) |

@@ -103,7 +103,7 @@ from ..engine.live_view import LiveFeed
 from .mission_view_widget import LAYOUTS as MAP_LAYOUTS, MissionViewWidget
 from .run_page import RunPage
 from .widgets import TabWidget, connect_while_alive, make_window, show_window
-from .theme import (CONTENT_MAX_WIDTH_PX, INSPECTOR_WIDTH, icon, theme_setting)
+from .theme import (CONTENT_MAX_WIDTH_PX, INSPECTOR_SHARE, INSPECTOR_WIDTH, icon, theme_setting)
 from .compare_widget import CompareWidget
 from .workspace_panels import InspectorWidget, LogViewWidget, ProblemsWidget, install_log_view
 from .main_window_layout import LayoutMixin
@@ -264,6 +264,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.thermal_widget.monte_carlo_saved.connect(self._show_thermal_monte_carlo)
         self.thermal_widget.problems_changed.connect(self._on_plan_problems_changed)
         self.thermal_widget.problems_requested.connect(self.show_problems)
+        self.thermal_widget.thermal_model_requested.connect(self.open_thermal_model)  # its empty state (TH-08)
         self.plan_scroll = QScrollArea()
         self.plan_scroll.setWidgetResizable(True)
         self.plan_scroll.setWidget(self.plan_widget)
@@ -337,7 +338,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.pipeline_view.model_page_requested.connect(self.open_model_page)  # its module inspector (TR-R2-16)
         # The run views' empty states lead to what fills them (FA-6): Run, the Mission Sequence, a template.
         for view in (self.results_widget, self.mission_view_widget, self.mission_view_widget.ground_map,
-                     self.event_timeline_widget, self.compare_widget, self.mission_dashboard_widget):
+                     self.event_timeline_widget, self.compare_widget, self.mission_dashboard_widget,
+                     self.thermal_widget):
             view.run_requested.connect(self.on_run)
         self.mission_output_widget.sequence_requested.connect(self._show_mission_sequence)
         self.mission_dashboard_widget.template_requested.connect(self._open_template_named)
@@ -511,6 +513,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self._build_areas()
         self._set_scenario_open(False)  # the landing page: Home, with nothing open
         self.resizeDocks([self.side_dock], [INSPECTOR_WIDTH], Qt.Orientation.Horizontal)  # [px] UI-56
+        self._inspector_width: int | None = None  # [px] the width _fit_inspector gave it; -1: the user's own
+        self.side_dock.visibilityChanged.connect(self._fit_inspector)
         self.resizeDocks([self.problems_dock], [140], Qt.Orientation.Vertical)  # [px] about four rows
         self._hide_default_panels()
         self._default_layout = self.saveState(_LAYOUT_VERSION)
@@ -946,11 +950,12 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.theme_group = QActionGroup(self)
         self.theme_actions = {}
         chosen = theme_setting()
-        for value, label in (("system", "&System"), ("light", "&Light"), ("dark", "&Dark")):
+        tips = {"system": "Follow the system's light or dark setting.", "light": "The light theme.",
+                "dark": "The dark theme.",
+                "dim": "A calm low-light theme for long sessions: grey surfaces and softer text."}
+        for value, label in (("system", "&System"), ("light", "&Light"), ("dark", "&Dark"), ("dim", "D&im")):
             action = add(f"view.theme.{value}", f"Theme: {label}", None, category="View", area="settings",
-                         checkable=True, checked=value == chosen,
-                         tip="Follow the system's light or dark setting." if value == "system"
-                         else f"The {value} theme.")
+                         checkable=True, checked=value == chosen, tip=tips[value])
             action.setData(value)
             action.triggered.connect(self._on_theme_chosen)
             self.theme_group.addAction(action)
@@ -1771,11 +1776,10 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
 
     def _on_problem_counts(self, errors: int, warnings: int) -> None:
         """The counts on the panel's title, in the status bar and the top
-        bar. An edit that makes a valid scenario invalid opens the Problems
-        panel (G8); warnings, and the problems of a scenario just opened,
-        only count."""
-        if errors and self._error_count == 0 and not self.scenario_editor.opening:
-            self.problems_dock.show()
+        bar. An edit that makes the scenario invalid no longer opens the
+        Problems panel (audit 2026-12 VC-06, Burki's decision 2026-12-15,
+        replacing G8's "opens it"): the field, the page's banner and these
+        counts say it, and a refused Run opens the panel."""
         self._error_count = errors
         count = errors + warnings
         self.problems_dock.setWindowTitle(f"Problems ({count})" if count else "Problems")
@@ -1816,8 +1820,31 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         if self._compare_stale and self.compare_widget.isVisibleTo(self):
             self._refresh_compare_tab()
 
+    def _fit_inspector(self, *_args) -> None:
+        """The Inspector at :data:`theme.INSPECTOR_WIDTH`, or at
+        :data:`theme.INSPECTOR_SHARE` of a narrower window (audit 2026-12
+        VC-01): at 1280 px its 320 px took the room that the editor's pages
+        and Budgets' tables had beside it. A width the user dragged it to,
+        or a saved layout's, is kept."""
+        dock = self.side_dock
+        if not dock.isVisible() or dock.isFloating() or self._inspector_width == -1:
+            return
+        if self._inspector_width is not None and abs(dock.width() - self._inspector_width) > 2:  # [px]
+            self._inspector_width = -1  # dragged: the user's width from now on
+            return
+        width = min(INSPECTOR_WIDTH, round(self.width() * INSPECTOR_SHARE))  # [px]
+        if width != dock.width():
+            self.resizeDocks([dock], [width], Qt.Orientation.Horizontal)
+        self._inspector_width = width
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 -- Qt API name
+        super().resizeEvent(event)
+        self._fit_inspector()
+
     def eventFilter(self, watched, event):  # noqa: N802 -- Qt API name
-        if watched is self.compare_widget and event.type() == QEvent.Type.Show and self._compare_stale:
+        # getattr: a window that Python's garbage collector frees has its attributes cleared before Qt deletes
+        # its children, and their last events still come here (the style-sheet test, Linux CI).
+        if watched is getattr(self, "compare_widget", None) and event.type() == QEvent.Type.Show and self._compare_stale:
             QTimer.singleShot(0, self, self._refresh_compare_if_shown)
         return super().eventFilter(watched, event)
 
@@ -1913,9 +1940,15 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                                     keywords=f"{keywords} results"))
         return entries
 
-    def open_thermal_model(self, name: str) -> None:
+    def open_thermal_model(self, name: str = "") -> None:
         """Spacecraft ``name``'s thermal model: Scenario › Spacecraft ›
-        (name) › Thermal model."""
+        (name) › Thermal model. Without such a spacecraft (Run › Thermal's
+        empty state before a run, TH-08): the first one that has a thermal
+        model, else the first one."""
+        configs = self.scenario_editor.spacecraft_list.to_list()
+        names = [config.name for config in configs]
+        if name not in names:
+            name = next((config.name for config in configs if config.thermal is not None), names[0] if names else "")
         self.shell.show_area("scenario")
         self.scenario_editor.show_thermal_model(name)
 
@@ -2041,6 +2074,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self._refresh_top_bar()
         self.lifetime_widget.set_scenario(scenario)
         self.plan_widget.set_scenario(scenario)
+        self.thermal_widget.set_scenario(scenario)  # Solve solves the editor's thermal model (thermal review TH-01)
         self.budget_widget.set_scenario(scenario)
         # The Budgets area edits the section of a scenario that does not validate too.
         self.budgets_views.set_scenario(scenario, scenario if scenario is not None

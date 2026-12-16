@@ -196,3 +196,102 @@ def test_repeated_mark_invalid_does_not_save_its_own_error_message_as_the_toolti
     clear_invalid(field)
 
     assert field.toolTip() == "units: km"
+
+
+# -- an error or a warning stays and leaves a trace (audit 2026-12 VC-05) -------------------
+
+@pytest.fixture
+def main_window(qtbot):
+    from PySide6.QtWidgets import QMainWindow, QWidget
+
+    w = QMainWindow()
+    w.setCentralWidget(QWidget())
+    w.resize(800, 500)  # [px]
+    qtbot.addWidget(w)
+    w.show()
+    return w
+
+
+def test_a_failed_calculation_report_leaves_its_error_in_the_log_and_the_status_bar(main_window, qtbot, caplog,
+                                                                                    monkeypatch, tmp_path):
+    """VC-05: Exports' calculation report failed. The toast said so for
+    2.6 s, and then nothing in the app did: now its text is in the Log and
+    in the status bar, where it stays."""
+    import logging
+
+    from test_plot_workspace import _result
+
+    from spacemissionstudio.engine import trace_report
+    from spacemissionstudio.gui.exports_page import ExportsPage
+
+    def refused(*args, **kwargs):
+        raise PermissionError("Permission denied: /reports")
+
+    monkeypatch.setattr(trace_report, "write", refused)
+    page = ExportsPage()
+    main_window.setCentralWidget(page)
+    page.set_run(_result(), "Run 1")
+    with caplog.at_level(logging.WARNING, logger="spacemissionstudio.gui"):
+        assert page.write_report(tmp_path)
+        qtbot.waitUntil(page.report_button.isEnabled, timeout=30000)
+    assert any("Calculation report not written: Permission denied" in record.getMessage()
+               for record in caplog.records if record.levelno == logging.ERROR)
+    assert "Calculation report not written" in main_window.statusBar().currentMessage()
+
+
+@pytest.mark.parametrize("kind", ["error", "warning"])
+def test_an_error_or_warning_toast_stays_at_least_ten_seconds(main_window, monkeypatch, kind):
+    """VC-05: an error or a warning stays at least ATTENTION_TOAST_MS
+    (10 s), whatever duration the caller asked for; a success keeps its own."""
+    from spacemissionstudio.gui import feedback
+
+    pending = []
+
+    class _Timers:
+        @staticmethod
+        def singleShot(ms, callback):  # noqa: N802 -- Qt API name
+            pending.append(ms)
+
+    monkeypatch.setattr(feedback, "QTimer", _Timers)
+    feedback.show_toast(main_window, "Export failed", kind=kind)  # the default duration: 2.6 s
+    assert max(pending) >= feedback.ATTENTION_TOAST_MS - feedback.TOAST_FADE_MS
+    pending.clear()
+    feedback.show_toast(main_window, "Saved")
+    assert max(pending) < feedback.ATTENTION_TOAST_MS - feedback.TOAST_FADE_MS
+
+
+def test_an_error_toast_waits_while_the_mouse_is_over_it(main_window, qtbot, monkeypatch):
+    """VC-05: an error toast that is due to go stays while the mouse is
+    over it, and goes once the mouse has left."""
+    from PySide6.QtCore import QPoint
+
+    from spacemissionstudio.gui import feedback
+
+    monkeypatch.setattr(feedback, "ATTENTION_TOAST_MS", 100)  # [ms]
+    monkeypatch.setattr(feedback, "_HOVER_CHECK_MS", 50)  # [ms]
+    monkeypatch.setattr(feedback, "reduce_motion", lambda: True)
+    toast = feedback.show_toast(main_window, "Export failed", kind="error", duration_ms=100)
+    over = [True]
+
+    class _Cursor:
+        @staticmethod
+        def pos():  # over the toast wherever it moved to, or far from it
+            return toast.mapToGlobal(toast.rect().center()) if over[0] else QPoint(-1000, -1000)
+
+    monkeypatch.setattr(feedback, "QCursor", _Cursor)
+    qtbot.wait(400)
+    assert toast.isVisible()
+    over[0] = False
+    qtbot.waitUntil(lambda: not toast.isVisible(), timeout=2000)
+
+
+def test_a_reported_error_is_logged_once(main_window, caplog):
+    """report() writes the Log and the status bar itself: its toast does
+    not write the Log a second time."""
+    import logging
+
+    from spacemissionstudio.gui import feedback
+
+    with caplog.at_level(logging.WARNING, logger="spacemissionstudio.gui"):
+        feedback.report(main_window, "Could not read a.json", "error")
+    assert [record.getMessage() for record in caplog.records].count("Could not read a.json") == 1
