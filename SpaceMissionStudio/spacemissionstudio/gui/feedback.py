@@ -59,6 +59,7 @@ import logging
 import re
 
 from PySide6.QtCore import QEasingCurve, QEvent, QObject, QPoint, QPropertyAnimation, QRect, Qt, QTimer, Signal
+from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import (QAbstractButton, QAbstractSlider, QAbstractSpinBox, QBoxLayout, QComboBox,
                                QDialogButtonBox, QFormLayout, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel,
                                QLayout, QLineEdit, QMainWindow, QPushButton, QScrollArea, QScrollBar, QStackedWidget,
@@ -73,7 +74,12 @@ _TOAST_KIND_TONES = {"success": "normal", "error": "critical", "info": "standby"
 _logger = logging.getLogger("spacemissionstudio.gui")
 _REPORT_LOG_LEVELS = {"error": logging.ERROR, "warning": logging.WARNING, "info": logging.INFO,
                       "success": logging.INFO}
-_REPORT_TOAST_MS = {"error": 6000, "warning": 6000, "info": 4500, "success": 3000}  # [ms]
+# An error or a warning stays at least this long, and while the mouse is over it (audit 2026-12 VC-05: an
+# export error went after 2.6 s and left nothing behind). report() also puts it in the Log and the status bar.
+ATTENTION_TOAST_MS = 10000  # [ms]
+_ATTENTION_KINDS = ("error", "warning")
+_HOVER_CHECK_MS = 500  # [ms] how often a toast due to go checks that the mouse has left it
+_REPORT_TOAST_MS = {"error": ATTENTION_TOAST_MS, "warning": ATTENTION_TOAST_MS, "info": 4500, "success": 3000}  # [ms]
 _TOAST_STACK_ATTR = "_spacemissionstudio_active_toasts"
 _TOAST_FILTER_ATTR = "_spacemissionstudio_toast_filter"
 _TOAST_WATCH_MS = 150  # [ms] how often shown toasts check that they cover no control (UI audit UI-54)
@@ -104,10 +110,30 @@ class _Toast(QLabel):
         self.resize(width, self.heightForWidth(width))
 
 
-def show_toast(window: QWidget, message: str, kind: str = "success", duration_ms: int = 2600) -> QLabel:
+def _attend(window: QWidget, message: str, kind: str, duration_ms: int, logged: bool) -> int:
+    """An error or a warning: at least :data:`ATTENTION_TOAST_MS` [ms], and
+    unless ``logged``, written to the Log and a main window's status bar
+    (VC-05). Returns the toast's duration [ms]."""
+    if kind not in _ATTENTION_KINDS:
+        return duration_ms
+    if not logged:
+        _logger.log(_REPORT_LOG_LEVELS[kind], "%s", message)
+        if isinstance(window, QMainWindow):
+            show_status(window, message.strip().splitlines()[0] if message.strip() else message)
+    return max(duration_ms, ATTENTION_TOAST_MS)
+
+
+def show_toast(window: QWidget, message: str, kind: str = "success", duration_ms: int = 2600,
+               logged: bool = False) -> QLabel:
     """Shows ``message`` in a small notification anchored to the
     bottom-right corner of ``window`` (the app's top-level window, or any
-    dialog), auto-dismissing after ``duration_ms``. In a main window it
+    dialog), auto-dismissing after ``duration_ms``; an error or a warning
+    after at least :data:`ATTENTION_TOAST_MS`, and not while the mouse is
+    over it.
+    An error or a warning is also written to the Log and, in a main window,
+    to its status bar, where it stays after the toast has gone (audit
+    2026-12 VC-05: an export error went after 2.6 s and left no trace);
+    ``logged``: the caller did both (:func:`report`). In a main window it
     sits in the central area, above the status bar and beside or above any
     panel, and moves up past a control it would cover (UI audit UI-54):
     see :func:`toast_area`. A click on it reaches what is under it.
@@ -124,6 +150,7 @@ def show_toast(window: QWidget, message: str, kind: str = "success", duration_ms
     a shared base class). Returns the created ``QLabel`` -- mainly useful
     for tests; normal callers can ignore the return value.
     """
+    duration_ms = _attend(window, message, kind, duration_ms, logged)
     stack: list[QLabel] = getattr(window, _TOAST_STACK_ATTR, None)
     if stack is None:
         stack = []
@@ -142,7 +169,15 @@ def show_toast(window: QWidget, message: str, kind: str = "success", duration_ms
     if fades:
         _fade(toast, 0.0, 1.0, keep=False)
 
+    def _hovered() -> bool:
+        """An error or a warning under the mouse waits until it leaves."""
+        return (kind in _ATTENTION_KINDS and isValid(toast) and toast.isVisible()
+                and toast.rect().contains(toast.mapFromGlobal(QCursor.pos())))
+
     def _fade_out() -> None:
+        if _hovered():
+            QTimer.singleShot(_HOVER_CHECK_MS, _fade_out)
+            return
         if isValid(toast) and toast.isVisible():
             _fade(toast, 1.0, 0.0, keep=True)
         QTimer.singleShot(TOAST_FADE_MS, _dismiss)
@@ -157,6 +192,9 @@ def show_toast(window: QWidget, message: str, kind: str = "success", duration_ms
         # before touching it; skipping silently here is correct -- there
         # is nothing left to dismiss.
         if not isValid(toast):
+            return
+        if _hovered():
+            QTimer.singleShot(_HOVER_CHECK_MS, _dismiss)
             return
         if toast in stack:
             stack.remove(toast)
@@ -209,7 +247,7 @@ def report(widget: QWidget | None, text: str, kind: str = "error") -> None:
         return
     window = widget.window()
     shown = first + (" (more in the Log)" if "\n" in text.strip() and kind in ("error", "warning") else "")
-    show_toast(window, shown, kind=kind, duration_ms=_REPORT_TOAST_MS.get(kind, 3000))
+    show_toast(window, shown, kind=kind, duration_ms=_REPORT_TOAST_MS.get(kind, 3000), logged=True)
     if isinstance(window, QMainWindow):
         show_status(window, first)
 
@@ -241,7 +279,7 @@ def _report_uncaught(exc_type, exc_value, _exc_traceback) -> None:
     _uncaught_last_shown[0] = now
     detail = str(exc_value).strip().splitlines()[0] if str(exc_value).strip() else ""
     text = f"Something went wrong: {exc_type.__name__}{': ' + detail if detail else ''}. The details are in the Log."
-    show_toast(window, text, kind="error", duration_ms=_REPORT_TOAST_MS["error"])
+    show_toast(window, text, kind="error", duration_ms=_REPORT_TOAST_MS["error"], logged=True)  # logging_setup logged it
     if isinstance(window, QMainWindow):
         show_status(window, text)
 

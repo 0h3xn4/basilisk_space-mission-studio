@@ -529,3 +529,37 @@ def test_the_window_fits_1280_by_720_with_the_budgets_area(window, restored_them
     qtbot.wait(50)
     if rail.height() >= rail._named_height:
         assert not rail.squeezed
+
+
+def test_the_lower_tables_are_tabs_and_a_shared_source_is_said_once(unopened):
+    """Audit 2026-12 VC-13: at 1280 x 720 the Equipment page showed four
+    scrolling tables at once, one scrolled sideways and one cut a row, and
+    template 23 repeated "Synthetic example value; ..." in every Mass source
+    cell. The power modes, system modes and power settings are tabs below
+    the list; a source every item shares is said once above it, its column
+    hidden until Edit Sources shows it."""
+    from PySide6.QtWidgets import QApplication, QTabWidget
+
+    from spacemissionstudio.gui.load_scenario_widget import TEMPLATES_DIR
+
+    window = unopened
+    assert window.open_path(TEMPLATES_DIR / "23_starter_complete_small_satellite.json")
+    window.resize(1280, 720)
+    window.show()
+    window.show_budgets()
+    for _ in range(5):
+        QApplication.processEvents()
+    page = window.budgets_views.equipment_page
+    assert isinstance(page.lower, QTabWidget)
+    assert [page.lower.tabText(i) for i in range(page.lower.count())] == ["Power modes", "System modes",
+                                                                          "Power settings"]
+    items = page.items_table
+    column = items.headers().index("Mass source")
+    sources = {items.cell(row, column) for row in range(items.model.rowCount())}
+    assert len(sources) == 1 and items.model.rowCount() > 1
+    assert page.source_row.isVisible() and next(iter(sources)) in page.source_note.text()
+    assert items.view.isColumnHidden(column)
+    page.edit_sources_button.click()
+    assert not items.view.isColumnHidden(column) and not page.source_row.isVisible()
+    assert items.edit_cell(0, column, "Data sheet DS-1, rev. B")
+    assert not items.view.isColumnHidden(column) and not page.source_row.isVisible()

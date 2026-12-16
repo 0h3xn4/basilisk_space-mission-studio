@@ -54,7 +54,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .theme import AREA_HEADER_HEIGHT, ICON_SIZE, PAGE_INSET, SPACE, icon, set_role
+from .theme import AREA_HEADER_HEIGHT, ICON_SIZE, PAGE_INSET, PAGE_SCROLL_MIN, SPACE, icon, set_role
 from .widgets import connect_while_alive, layout_item_widgets
 
 
@@ -154,7 +154,17 @@ class AreaPage(QWidget):
         self.header.setVisible(False)
         self.squeezed = False
         layout.addWidget(self.title_bar)
-        layout.addWidget(content, 1)
+        # The content scrolls when the window is smaller than it needs (audit 2026-12 VC-01): at UI scale
+        # 150 % a 1280 x 720 screen is 853 x 480 logical pixels, and the area stack, as large as its largest
+        # page, made the main window larger than the screen. A holder keeps the content in a layout, so a
+        # view can still move to its own window (gui.breakout).
+        self.scroll = PageScroll()
+        holder = QWidget()
+        holder_layout = QVBoxLayout(holder)
+        holder_layout.setContentsMargins(0, 0, 0, 0)
+        holder_layout.addWidget(content)
+        self.scroll.setWidget(holder)
+        layout.addWidget(self.scroll, 1)
         self._inset_content()
         self.empty_state: QWidget | None = None
         self.showing_empty = False
@@ -239,6 +249,7 @@ class AreaPage(QWidget):
         self.showing_empty = empty and self.empty_state is not None
         self.header.setVisible(self._has_commands and not self.showing_empty)
         self.content.setVisible(not self.showing_empty)
+        self.scroll.setVisible(not self.showing_empty)
         if self.empty_state is not None:
             self.empty_state.setVisible(self.showing_empty)
         self._fit_commands()
@@ -282,6 +293,29 @@ class AreaPage(QWidget):
         for button in self.buttons.values():
             button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly if squeezed
                                       else Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+
+
+class PageScroll(QScrollArea):
+    """An area page's content, scrolled when the window is smaller than the
+    content needs (audit 2026-12 VC-01). It asks for the content's size,
+    so a window with room shows the content as before; its minimum is at
+    most :data:`theme.PAGE_SCROLL_MIN`, so the main window fits the screen
+    at every UI scale whatever page it holds."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+
+    def sizeHint(self) -> QSize:  # noqa: N802 -- Qt API name
+        widget = self.widget()
+        return super().sizeHint() if widget is None else widget.sizeHint()
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 -- Qt API name
+        widget = self.widget()
+        if widget is None:
+            return super().minimumSizeHint()
+        return widget.minimumSizeHint().boundedTo(QSize(*PAGE_SCROLL_MIN))
 
 
 class AreaStack(QStackedWidget):
@@ -380,7 +414,7 @@ class NavRail(QFrame):
         if self.collapsed or not self.isVisible() or not self.buttons:
             return
         needed = self._named_height if self.squeezed else self.sizeHint().height()
-        short = self.height() < needed
+        short = self._room() < needed
         if short == self.squeezed:
             return
         if short:
@@ -388,6 +422,13 @@ class NavRail(QFrame):
         self.squeezed = short
         for area_id in self.buttons:
             self._show_label(area_id)
+
+    def _room(self) -> int:
+        """[px] the height the rail has: its scroll area's (:class:`RailScroll`),
+        where it scrolls when even its icons do not fit (audit 2026-12 VC-01)."""
+        viewport = self.parentWidget()
+        area = viewport.parentWidget() if viewport is not None else None
+        return area.viewport().height() if isinstance(area, RailScroll) else self.height()
 
     def _show_label(self, area_id: str) -> None:
         button, label, keys = self.buttons[area_id], self._labels[area_id], self._keys[area_id]
@@ -405,6 +446,47 @@ class NavRail(QFrame):
         self.collapse_button.setAccessibleName(text)
 
 
+class RailScroll(QScrollArea):
+    """The navigation rail, scrolled up and down when the window is too
+    short for even its icons (audit 2026-12 VC-01: with the Problems panel
+    open at UI scale 150 % on a 1280 x 720 screen). Its minimum height is
+    small, so the rail never makes the window taller than the screen; its
+    width is the rail's, and the scroll bar's while one shows."""
+
+    MIN_HEIGHT = 120  # [px]
+
+    def __init__(self, rail: NavRail, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
+        self.setWidget(rail)
+        rail.installEventFilter(self)
+        self.verticalScrollBar().rangeChanged.connect(lambda *_: self.updateGeometry())
+
+    def _bar(self) -> int:
+        bar = self.verticalScrollBar()
+        return bar.sizeHint().width() if bar.maximum() > 0 else 0
+
+    def sizeHint(self) -> QSize:  # noqa: N802 -- Qt API name
+        hint = self.widget().sizeHint()
+        return QSize(hint.width() + self._bar(), hint.height())
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 -- Qt API name
+        hint = self.widget().minimumSizeHint().expandedTo(self.widget().minimumSize())
+        return QSize(hint.width() + self._bar(), min(hint.height(), self.MIN_HEIGHT))
+
+    def eventFilter(self, watched, event) -> bool:  # noqa: N802 -- Qt API name
+        if watched is self.widget() and event.type() == QEvent.Type.LayoutRequest:
+            self.updateGeometry()  # the rail's width follows its names: collapsed, squeezed or not
+        return super().eventFilter(watched, event)
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 -- Qt API name
+        super().resizeEvent(event)
+        self.widget()._fit_names()
+
+
 class Shell(QWidget):
     """The rail and the areas. ``area_changed`` says which is shown."""
 
@@ -417,7 +499,8 @@ class Shell(QWidget):
         layout.setSpacing(0)
         self.rail = NavRail()
         self.stack = AreaStack()
-        layout.addWidget(self.rail)
+        self.rail_scroll = RailScroll(self.rail)
+        layout.addWidget(self.rail_scroll)
         self.work = QWidget()  # the window puts its top bar and banners above the stack
         self.work_layout = QVBoxLayout(self.work)
         self.work_layout.setContentsMargins(0, 0, 0, 0)

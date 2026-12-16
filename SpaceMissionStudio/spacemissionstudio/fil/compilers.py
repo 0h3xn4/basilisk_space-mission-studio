@@ -90,8 +90,9 @@ IDENTIFY_TIMEOUT_S = 20.0  # [s]
 PROBE_TIMEOUT_S = 60.0  # [s] the design's limit for one compile (section 11.1)
 #: zig builds its C runtime at the first use and keeps it in its cache; FIL-03 measures that time.
 ZIG_PROBE_TIMEOUT_S = 300.0  # [s]
-#: ``vswhere.exe`` and ``vcvars64.bat`` together.
-VISUAL_STUDIO_TIMEOUT_S = 60.0  # [s]
+#: The time limit of ``vswhere.exe`` and, apart, of ``vcvars64.bat``. The lookup takes about 6 s on
+#: GitHub's Windows runner, but 55 s once on a busy one, close to the old limit of 60 s (decision MSVC-1).
+VISUAL_STUDIO_TIMEOUT_S = 180.0  # [s]
 
 #: The probe: the headers, the C library and the maths library that a firmware uses, compiled and linked.
 PROBE_SOURCE = """\
@@ -245,9 +246,11 @@ class _Ran:
 CANCEL_POLL_S = 0.1  # [s]
 
 
-def _run(command: Sequence[str], *, timeout: float, env: Mapping[str, str] | None = None,
+def _run(command: Sequence[str] | str, *, timeout: float, env: Mapping[str, str] | None = None,
          cwd: Path | None = None, cancelled: Callable[[], bool] | None = None) -> _Ran:
     """Run ``command`` without a shell; standard output and error together.
+    A string is a whole Windows command line (``cmd.exe`` for
+    ``vcvars64.bat``), given to the program as it is.
     At the time limit the program and every program it started are
     stopped (a compiler driver starts ``cc1``, ``as`` and ``ld``, which
     would hold the output open), then ``subprocess.TimeoutExpired`` is
@@ -258,7 +261,8 @@ def _run(command: Sequence[str], *, timeout: float, env: Mapping[str, str] | Non
     options: dict = {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)} if sys.platform == "win32" else {
         "start_new_session": True}
     process = subprocess.Popen(  # noqa: S603 -- a compiler found or chosen by the user, a fixed argument list, no shell
-        list(command), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        command if isinstance(command, str) else list(command), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
         env=dict(env) if env is not None else None, cwd=cwd, **options)
     deadline = time.monotonic() + timeout
     while True:
@@ -273,7 +277,8 @@ def _run(command: Sequence[str], *, timeout: float, env: Mapping[str, str] | Non
                 raise Cancelled from None
             if time.monotonic() >= deadline:
                 _stop_tree(process)
-                raise subprocess.TimeoutExpired(list(command), timeout) from None
+                raise subprocess.TimeoutExpired(command if isinstance(command, str) else list(command),
+                                                timeout) from None
     return _Ran(process.returncode, output.decode("utf-8", errors="replace"))
 
 
@@ -362,10 +367,13 @@ def bundled_zig(prefix: str | None = None) -> str | None:
 
 def candidates(chosen: str = "", *, environ: Mapping[str, str] | None = None, windows: bool | None = None,
                visual_studio: Callable[[], Candidate | None] | None = None,
-               bundled: Callable[[], str | None] = bundled_zig) -> tuple[list[Candidate], list[str]]:
+               bundled: Callable[[], str | None] = bundled_zig,
+               cancelled: Callable[[], bool] | None = None) -> tuple[list[Candidate], list[str]]:
     """The candidates in the order of decision FIL-1, each executable once
     (``cc`` and ``gcc`` are often one program: the first name stays), and
-    the notes of names that do not resolve. ``windows``, ``environ``,
+    the notes of names that do not resolve and of a Visual Studio that is
+    installed but could not be set up. ``cancelled`` stops the Visual
+    Studio step (:class:`Cancelled`). ``windows``, ``environ``,
     ``visual_studio`` and ``bundled`` are for the tests."""
     environ = os.environ if environ is None else environ
     windows = sys.platform == "win32" if windows is None else windows
@@ -387,7 +395,13 @@ def candidates(chosen: str = "", *, environ: Mapping[str, str] | None = None, wi
         else:
             add(_command_for(path), SOURCE_CHOSEN)
     if windows:
-        studio = visual_studio() if visual_studio is not None else _visual_studio_candidate()
+        if visual_studio is not None:
+            studio = visual_studio()
+        else:
+            lookup = visual_studio_lookup(cancelled=cancelled)
+            studio = lookup.candidate
+            if lookup.failed:
+                notes.append(lookup.note)
         if studio is not None:
             add(studio.command, studio.source, studio.environment)
         names: Sequence[str] = WINDOWS_NAMES
@@ -433,40 +447,176 @@ def _parse_set_output(text: str) -> dict[str, str]:
     return env
 
 
-def _visual_studio_candidate() -> Candidate | None:
+#: What :func:`visual_studio_lookup` found, as one word each (decision MSVC-1).
+VS_FOUND = "found"
+VS_NOT_WINDOWS = "not-windows"
+VS_NO_INSTALLER = "no-installer"  # no vswhere.exe: no Visual Studio
+VS_NO_CPP_TOOLS = "no-c++-tools"  # vswhere.exe knows no Visual Studio with the C++ x64 tools
+VS_VSWHERE_FAILED = "vswhere-failed"
+VS_VSWHERE_TIMEOUT = "vswhere-timeout"
+VS_NO_VCVARS = "no-vcvars64.bat"
+VS_VCVARS_FAILED = "vcvars64.bat-failed"
+VS_VCVARS_TIMEOUT = "vcvars64.bat-timeout"
+VS_NO_CL = "no-cl.exe"  # vcvars64.bat ran, but its PATH has no cl.exe
+#: The outcomes that are not "Visual Studio is not there": something installed did not work.
+VS_FAILURES = (VS_VSWHERE_FAILED, VS_VSWHERE_TIMEOUT, VS_NO_VCVARS, VS_VCVARS_FAILED, VS_VCVARS_TIMEOUT, VS_NO_CL)
+
+#: The line that ``cmd.exe`` prints between the output of ``vcvars64.bat`` and its environment.
+_ENVIRONMENT_MARK = "SMS-VCVARS64-ENVIRONMENT"
+#: How much of a program's output a lookup keeps, from the end.
+_TAIL_CHARS = 600
+
+
+def _tail(text: str) -> str:
+    text = text.strip()
+    return text if len(text) <= _TAIL_CHARS else "..." + text[-_TAIL_CHARS:]
+
+
+@dataclass(frozen=True)
+class VisualStudioStep:
+    """One program of the lookup: what ran, its exit code (``None`` when
+    it did not finish), its time and the end of its output."""
+
+    program: str
+    returncode: int | None
+    seconds: float
+    output_tail: str = ""
+
+    def describe(self) -> str:
+        """One line: "vcvars64.bat: exit 1 in 3.20 s, output: ..."."""
+        result = "no exit (stopped)" if self.returncode is None else f"exit {self.returncode}"
+        text = f"{self.program}: {result} in {self.seconds:.2f} s"  # [s]
+        return f"{text}, output: {self.output_tail!r}" if self.output_tail else text
+
+
+@dataclass(frozen=True)
+class VisualStudioLookup:
+    """The result of :func:`visual_studio_lookup`: the candidate (or
+    ``None``), the ``outcome`` (one of the ``VS_*`` words), a sentence
+    that says why, each program run and the time of the whole lookup.
+    :meth:`describe` is for a log and a test's failure message."""
+
+    candidate: Candidate | None
+    outcome: str
+    reason: str
+    steps: tuple[VisualStudioStep, ...] = ()
+    seconds: float = 0.0
+
+    @property
+    def failed(self) -> bool:
+        """Visual Studio is installed, but its C++ compiler could not be set up."""
+        return self.outcome in VS_FAILURES
+
+    @property
+    def note(self) -> str:
+        """The note of a search: the reason as a person reads it."""
+        return f"Visual Studio's C++ compiler could not be set up: {self.reason}"
+
+    def describe(self) -> str:
+        """Every detail on a few lines."""
+        lines = [f"Visual Studio lookup: {self.outcome} after {self.seconds:.2f} s: {self.reason}",  # [s]
+                 *(f"  {step.describe()}" for step in self.steps)]
+        return "\n".join(lines)
+
+
+def _vcvars_command_line(comspec: str, vcvars: Path) -> str:
+    """``cmd.exe`` runs ``vcvars64.bat``, then prints the mark and the
+    environment that it set. The batch file's own output comes first,
+    for the failure message. A batch file runs only in ``cmd.exe``; the
+    path comes from ``vswhere.exe``, not from a user."""
+    return f'"{comspec}" /d /s /c ""{vcvars}" 2>&1 && echo {_ENVIRONMENT_MARK}&& set"'
+
+
+def _split_vcvars_output(text: str) -> tuple[str, dict[str, str] | None]:
+    """The output of ``vcvars64.bat`` and the environment after the mark
+    (``None`` without the mark: the batch file failed)."""
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        if line.strip() == _ENVIRONMENT_MARK:
+            return "\n".join(lines[:index]), _parse_set_output("\n".join(lines[index + 1:]))
+    return text, None
+
+
+def visual_studio_lookup(*, cancelled: Callable[[], bool] | None = None, windows: bool | None = None,
+                         environ: Mapping[str, str] | None = None,
+                         run: Callable[..., _Ran] = _run) -> VisualStudioLookup:
     """MSVC ``cl.exe`` with the environment of ``vcvars64.bat`` of the
-    newest Visual Studio that has the C++ x64 tools; ``None`` if there is
-    none, or this is not Windows."""
-    vswhere = vswhere_path()
-    if sys.platform != "win32" or not vswhere.is_file():
-        return None
-    try:
-        ran = _run([str(vswhere), "-latest", "-products", "*", "-requires",
-                    "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath", "-utf8"],
-                   timeout=VISUAL_STUDIO_TIMEOUT_S)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
+    newest Visual Studio that has the C++ x64 tools, and why there is
+    none when there is none (decision MSVC-1). ``cancelled`` stops a
+    running step (:class:`Cancelled`). ``windows``, ``environ`` and
+    ``run`` are for the tests."""
+    environ = os.environ if environ is None else environ
+    windows = sys.platform == "win32" if windows is None else windows
+    start = time.perf_counter()
+    steps: list[VisualStudioStep] = []
+
+    def result(outcome: str, reason: str, candidate: Candidate | None = None) -> VisualStudioLookup:
+        return VisualStudioLookup(candidate, outcome, reason, tuple(steps), time.perf_counter() - start)
+
+    def step(program: str, command: Sequence[str] | str) -> _Ran | str:
+        """Run ``command``; its result, or the outcome word when it did not finish."""
+        began = time.perf_counter()
+        try:
+            ran = run(command, timeout=VISUAL_STUDIO_TIMEOUT_S, cancelled=cancelled)
+        except subprocess.TimeoutExpired:
+            steps.append(VisualStudioStep(program, None, time.perf_counter() - began))
+            return "timeout"
+        except OSError as exc:
+            steps.append(VisualStudioStep(program, None, time.perf_counter() - began, f"{type(exc).__name__}: {exc}"))
+            return "oserror"
+        steps.append(VisualStudioStep(program, ran.returncode, time.perf_counter() - began, _tail(ran.output)))
+        return ran
+
+    if not windows:
+        return result(VS_NOT_WINDOWS, "this is not Windows")
+    vswhere = vswhere_path(environ)
+    if not vswhere.is_file():
+        return result(VS_NO_INSTALLER, f"{vswhere} does not exist")
+    ran = step("vswhere.exe", [str(vswhere), "-latest", "-products", "*", "-requires",
+                               "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath",
+                               "-utf8"])
+    if ran == "timeout":
+        return result(VS_VSWHERE_TIMEOUT, f"vswhere.exe did not answer in {VISUAL_STUDIO_TIMEOUT_S:.0f} s")
+    if isinstance(ran, str):
+        return result(VS_VSWHERE_FAILED, "vswhere.exe could not be started")
+    if ran.returncode != 0:
+        return result(VS_VSWHERE_FAILED, f"vswhere.exe failed (exit {ran.returncode})")
     lines = [line.strip() for line in ran.output.splitlines() if line.strip()]
-    if ran.returncode != 0 or not lines:
-        return None
+    if not lines:
+        return result(VS_NO_CPP_TOOLS, "no Visual Studio has the C++ x64 tools")
     vcvars = Path(lines[0]) / "VC" / "Auxiliary" / "Build" / "vcvars64.bat"
     if not vcvars.is_file():
-        return None
-    comspec = os.environ.get("ComSpec", r"C:\Windows\System32\cmd.exe")
-    try:
-        # A batch file runs only in cmd.exe. The path comes from vswhere.exe, not from a user.
-        done = subprocess.run(  # noqa: S603 -- cmd.exe with a fixed command line and vswhere's path
-            f'"{comspec}" /d /s /c ""{vcvars}" >nul 2>&1 && set"', stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=VISUAL_STUDIO_TIMEOUT_S, check=False,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    env = _parse_set_output(done.stdout.decode("utf-8", errors="replace"))
+        return result(VS_NO_VCVARS, f"{vcvars} does not exist")
+    comspec = environ.get("ComSpec", r"C:\Windows\System32\cmd.exe")
+    ran = step("vcvars64.bat", _vcvars_command_line(comspec, vcvars))
+    if ran == "timeout":
+        return result(VS_VCVARS_TIMEOUT, f"vcvars64.bat did not finish in {VISUAL_STUDIO_TIMEOUT_S:.0f} s")
+    if isinstance(ran, str):
+        return result(VS_VCVARS_FAILED, "cmd.exe could not run vcvars64.bat")
+    output, env = _split_vcvars_output(ran.output)
+    steps[-1] = VisualStudioStep(steps[-1].program, steps[-1].returncode, steps[-1].seconds, _tail(output))
+    return result(*_cl_of_vcvars(ran.returncode, env, lines[0]))
+
+
+def _cl_of_vcvars(returncode: int, env: dict[str, str] | None,
+                  installation: str) -> tuple[str, str, Candidate | None]:
+    """The outcome, the reason and the candidate after ``vcvars64.bat``
+    ended with ``returncode`` and printed ``env``."""
+    if returncode != 0:
+        return VS_VCVARS_FAILED, f"vcvars64.bat failed (exit {returncode})", None
+    if env is None:
+        return VS_VCVARS_FAILED, "vcvars64.bat printed no environment", None
     search_path = next((value for name, value in env.items() if name.upper() == "PATH"), None)
     cl = shutil.which("cl", path=search_path) if search_path else None
-    if done.returncode != 0 or cl is None:
-        return None
-    return Candidate((str(Path(cl).absolute()),), SOURCE_VISUAL_STUDIO, env)
+    if cl is None:
+        return VS_NO_CL, "the PATH that vcvars64.bat set has no cl.exe", None
+    return VS_FOUND, f"cl.exe of {installation}", Candidate((str(Path(cl).absolute()),), SOURCE_VISUAL_STUDIO, env)
+
+
+def _visual_studio_candidate(cancelled: Callable[[], bool] | None = None) -> Candidate | None:
+    """The candidate of :func:`visual_studio_lookup`; ``None`` if there is
+    none, or this is not Windows."""
+    return visual_studio_lookup(cancelled=cancelled).candidate
 
 
 # ---- identification ----------------------------------------------------------------------------------------
@@ -719,7 +869,7 @@ def find_compilers(chosen: str | None = None, *, probe: bool = True,
             progress(text)
 
     step("Looking for C compilers")
-    found, notes = candidate_list if candidate_list is not None else candidates(chosen)
+    found, notes = candidate_list if candidate_list is not None else candidates(chosen, cancelled=cancelled)
     cache = _load_cache()
     compilers: list[Compiler] = []
     for candidate in found:

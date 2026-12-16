@@ -590,12 +590,15 @@ class SpacecraftEditorDialog(QDialog):
             outer_layout.setContentsMargins(0, 0, 0, 0)
         # What is wrong, when the dialog is opened at a problem or OK finds one (U-12).
         self.problem_banner = ProblemBanner()
-        outer_layout.addWidget(self.problem_banner)
+        if not embedded:
+            outer_layout.addWidget(self.problem_banner)
         self.other_titles = None  # code -> title for the scenario's other fields (the Scenario Editor's)
         self._problem_field = None
         tabs = TabWidget()
         self.tabs = tabs
         outer_layout.addWidget(tabs)
+        if embedded:  # a page's form: the banner at its foot, so showing it never moves the field typed in (VC-06)
+            outer_layout.addWidget(self.problem_banner)
 
         # The sections, a page each, in their tab order. A page's form (the
         # Scenario Editor's) builds them a section at a time: Orbit / mass
@@ -926,6 +929,9 @@ class SpacecraftEditorDialog(QDialog):
         fsw_params_header = QHBoxLayout()
         fsw_params_legend = QLabel("Unticked parameters use the default. Hover a name for details.")
         set_role(fsw_params_legend, tone="secondary")
+        # It wraps: on one line beside the button it held the Attitude control page wider than the room left
+        # by the Inspector at 1280 x 720, and the page scrolled sideways (Windows fonts, audit 2026-12 VC-01).
+        fsw_params_legend.setWordWrap(True)
         fsw_params_header.addWidget(fsw_params_legend, 1)
         self.fsw_reset_template_button = QPushButton("Reset to template")
         self.fsw_reset_template_button.setToolTip("Put this mode's parameters back to a working example.")
@@ -2184,16 +2190,19 @@ class SpacecraftEditorDialog(QDialog):
             self._problem_field = None
         self.problem_banner.hide()
 
-    def show_problem(self, path: str, message: str, focus: bool = True) -> None:
+    def show_problem(self, path: str, message: str, focus: bool = True, banner: bool = True) -> None:
         """Opens at a problem: the banner says what is wrong, and the field
         at ``path`` (when there is one) is marked, and shown and focused
         when ``focus`` (not while the user types in the form: a live form
-        in the Scenario Editor marks a problem where it is, U-01)."""
+        in the Scenario Editor marks a problem where it is, U-01).
+        ``banner`` False: the field only, while the user is still typing in
+        it (audit 2026-12 VC-06); the banner keeps what it showed."""
         if self._problem_field is not None:
             clear_field_error(self._problem_field)
             self._problem_field = None
         message = self.problem_text(message)
-        self.problem_banner.show_problem(message)
+        if banner:
+            self.problem_banner.show_problem(message)
         widget = self.field_widget(path)
         if widget is None:
             return
@@ -2381,13 +2390,16 @@ class SpacecraftEditorDialog(QDialog):
         """The gains the engine applies when K or P is unticked: the
         reference gains scaled by this spacecraft's inertia
         (engine.control_gains), in the legend and in the unticked fields.
-        Transparency audit 3.4: the form showed the unscaled 3.5 and 30."""
+        Transparency audit 3.4: the form showed the unscaled 3.5 and 30.
+        The fields show four significant figures, as the legend does
+        (audit 2026-12 VC-11: 0.07388888888888889 cut off its unit); an
+        unticked gain is not written, so the engine applies the exact one."""
         inertia = self._inertia_from_form()
         self.control_legend.set_rows(units.display_rows(control_gains.default_gains_rows(inertia)))
         for key, value in control_gains.default_mrp_gains_for_inertia(inertia).items():
             box = self.control_param_form.include_box(key)
             if box is not None and not box.isChecked():
-                self.control_param_form.set_value(key, value, include=False)
+                self.control_param_form.set_value(key, float(f"{value:.4g}"), include=False)
 
     def _inertia_from_form(self) -> list:
         """The moments from the form; the products of inertia as loaded or

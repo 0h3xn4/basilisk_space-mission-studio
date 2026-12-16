@@ -62,7 +62,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QDialog, QDialogBut
 from . import units
 from .theme import SPACE, set_role
 from .value_sheet import NoteList, ValueSheet
-from .widgets import ComboBox, EmptyStack, EmptyState, set_table_look
+from .widgets import ComboBox, EmptyStack, EmptyState, ScrollBody, set_table_look
 from .background_threads import start_detached
 
 CREDIT = ("Reads IDM-CIC models (IDM-CIC is © CNES) with SpaceMissionStudio's own reader. SpaceMissionStudio "
@@ -129,7 +129,12 @@ class IdmImportDialog(QDialog):
         self._plan = None
         self._worker: _Worker | None = None
         self._again = False
-        layout = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        # Everything but the status line and the buttons scrolls on a small screen (audit 2026-12 VC-02: the
+        # dialog needed 564 px of height, more than a 1280 x 720 screen has at UI scale 150 %).
+        body = QWidget()
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(0, 0, 0, 0)
         self.credit = set_role(QLabel(CREDIT), tone="secondary")
         self.credit.setWordWrap(True)
         layout.addWidget(self.credit)
@@ -264,6 +269,8 @@ class IdmImportDialog(QDialog):
         power_form.addRow(self.battery_check, self.battery_label)
         power_layout.addLayout(power_form)
         power_layout.addStretch(1)
+        outer.addWidget(ScrollBody(body), 1)
+        layout = outer
         self.status = set_role(QLabel(""), tone="caution")
         self.status.setWordWrap(True)
         layout.addWidget(self.status)

@@ -77,14 +77,15 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
-    QListWidgetItem, QScrollArea, QVBoxLayout, QWidget,
+    QBoxLayout, QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+    QListWidgetItem, QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
 )
 
 from .. import constants
 from ..schema.scenario import Scenario, SimSettings
 from .theme import set_role
-from .widgets import PreciseDoubleSpinBox, RowHeightDelegate, style_number
+from .widgets import (PreciseDoubleSpinBox, RowHeightDelegate, layout_item_widgets, read_layout_item,
+                      style_number)
 from .wizard_settings import build_all_settings_pages, setting_paths, get_setting
 
 # SpacecraftConfig.orbit.semi_major_axis_km (OrbitIC, "classical_elements")
@@ -2523,6 +2524,37 @@ def get_wizard_spec(template_filename: str) -> TemplateWizardSpec | None:
     return _SPECS.get(template_filename)
 
 
+class _WizardRow(QWidget):
+    """A field and its one-line hint beside it. Where the hint would wrap
+    to more than two lines beside the field, it goes under the field: on
+    a screen 800 px wide the dialog now stays on the screen (audit 2026-12
+    VC-02), and beside the field the hint had 64 px, seven lines."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        QBoxLayout(QBoxLayout.Direction.LeftToRight, self)
+        # Expanding: the form (ExpandingFieldsGrow) gives the row the whole field column, under the field too,
+        # so the row learns when there is room beside the field again.
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        self.hint: QLabel | None = None
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 -- Qt API name
+        super().resizeEvent(event)
+        layout = self.layout()
+        if self.hint is None:
+            return
+        lead = sum(read_layout_item(layout, lambda item: item.sizeHint().width(), index) + layout.spacing()
+                   for index, widget in enumerate(layout_item_widgets(layout))
+                   if widget is not self.hint)  # [px] the field(s) and the gap
+        room = event.size().width() - lead  # [px] beside the field
+        text = self.hint.fontMetrics().horizontalAdvance(self.hint.text())  # [px] on one line
+        across, down = QBoxLayout.Direction.LeftToRight, QBoxLayout.Direction.TopToBottom
+        direction = across if text <= 2 * room else down
+        if layout.direction() != direction:
+            layout.setDirection(direction)
+            layout.setGeometry(self.rect())  # the hint at its new width now; activate() here re-entered the dialog's resize
+
+
 class _WizardFieldPage(QFrame):
     """One section's fields (a curated page, or a generated one), drawn
     as a compact card on the dialog's single scrolling page."""
@@ -2607,12 +2639,12 @@ class _WizardFieldPage(QFrame):
                 # The field, then (for curated fields) its help text to the
                 # RIGHT on the same row, using the width instead of a
                 # narrow wrapped column underneath.
-                holder = QWidget()
+                holder = _WizardRow()
                 # Scoped to the holder itself: an unscoped rule cascaded to
                 # the spin box inside and erased its border, so the values
                 # no longer looked editable (real user feedback).
                 holder.setObjectName("wizardRow")
-                row_box_layout = QHBoxLayout(holder)
+                row_box_layout = holder.layout()
                 row_box_layout.setContentsMargins(0, 0, 0, 0)
                 row_box_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
                 row_box_layout.addWidget(box)
@@ -2629,6 +2661,7 @@ class _WizardFieldPage(QFrame):
                     set_role(help_label, tone="secondary")
                     row_box_layout.addSpacing(12)
                     row_box_layout.addWidget(help_label, 1)
+                    holder.hint = help_label
                 self._form.addRow(label, holder)
             previous_vector = field_spec.vector_key or None
             self._rows.append((field_row, help_row))
@@ -2812,10 +2845,34 @@ class TemplateCustomizeWizard(QDialog):
         layout.addWidget(buttons)
 
         list_width = min(self._sections.sizeHintForColumn(0) + 40, 260)
+        self._list_width = list_width  # [px] the section list's width when there is room (_fit_list)
         self._sections.setFixedWidth(list_width)
         self._filter.setFixedWidth(list_width)
         widest = max((p.sizeHint().width() for p in self._field_pages), default=0)
         self.resize(min(max(760, list_width + widest + 70), 1100), 680)
+
+    _LIST_MIN_WIDTH = 160  # [px] the narrowest the section list gets, its names elided
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 -- Qt API name
+        super().resizeEvent(event)
+        self._fit_list()
+
+    def showEvent(self, event) -> None:  # noqa: N802 -- Qt API name
+        super().showEvent(event)
+        self._fit_list()  # polished now: the fields' own minimum is final, and the screen fit is done
+
+    def _fit_list(self) -> None:
+        """A dialog narrowed to fit the screen (audit 2026-12 VC-02) takes
+        the room from the section list first, down to _LIST_MIN_WIDTH, so the
+        fields keep the width they need and do not scroll sideways (K-10)."""
+        for _ in range(3):  # measured, not estimated: the scroll bar and the margins come from the style
+            self.layout().activate()
+            lack = self._scroll.widget().minimumSizeHint().width() - self._scroll.viewport().width()  # [px]
+            width = max(self._LIST_MIN_WIDTH, min(self._list_width, self._sections.width() - lack))
+            if width == self._sections.width():
+                return
+            self._sections.setFixedWidth(width)
+            self._filter.setFixedWidth(width)
 
     # -- section access (kept small and explicit for callers/tests) ------
     def pageIds(self) -> list[int]:  # noqa: N802 -- mirrors the old QWizard API

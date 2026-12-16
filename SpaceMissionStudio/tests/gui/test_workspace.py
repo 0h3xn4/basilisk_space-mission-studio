@@ -253,7 +253,8 @@ def test_the_view_analyses_and_tools_commands(window):
     opens the dialog."""
     view = [command.label for command in window.commands if command.category == "View"]
     assert view == ["Inspector", "Explain", "Trace", "How Was This Computed?", "Problems", "Menu Bar",
-                    "Status Bar: All Details", "Reset Layout", "Navigation: Icons Only", "Theme: System", "Theme: Light", "Theme: Dark"]
+                    "Status Bar: All Details", "Reset Layout", "Navigation: Icons Only", "Theme: System", "Theme: Light", "Theme: Dark",
+                    "Theme: Dim"]
 
     def trigger(category, label):
         next(c for c in window.commands if c.category == category and c.label == label).action.trigger()

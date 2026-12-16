@@ -58,7 +58,7 @@ MENUS: tuple[tuple[str, tuple[Entry, ...]], ...] = (
                                  "view.window.budgets", "view.window.map")),
                ("&3D View", ("view.3d_view.globe", "view.3d_view.map", "view.3d_view.both")), "-",
                "view.menu_bar", "view.status_details", "view.rail_icons", "-",
-               "view.theme.system", "view.theme.light", "view.theme.dark", "-",
+               "view.theme.system", "view.theme.light", "view.theme.dark", "view.theme.dim", "-",
                "view.reset_layout", "-",
                "help.palette")),
     ("&Go", ("go.home", "go.scenario", "go.run", "go.results", "go.budgets", "go.timeline", "go.reports",

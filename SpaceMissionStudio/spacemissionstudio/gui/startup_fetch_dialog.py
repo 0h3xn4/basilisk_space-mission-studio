@@ -85,7 +85,7 @@ from PySide6.QtWidgets import (
 )
 
 from .feedback import report
-from .theme import SPACE, set_role
+from .theme import SPACE, reduce_motion, set_role
 from .background_threads import start_detached
 
 _logger = logging.getLogger(__name__)
@@ -242,7 +242,9 @@ class StartupFetchDialog(QDialog):
             "agree again next time. This requires internet access."
         )
         label.setWordWrap(True)
-        label.setMaximumWidth(420)
+        # No maximum width (audit 2026-12 VC-04): a label narrower than the dialog needs more lines than
+        # theme.dialogs.fit sizes the dialog for, which cut its first and last line at every size. It takes
+        # the width of the check boxes below it.
         layout.addWidget(label)
 
         self.kernels_checkbox, self.space_weather_checkbox, self.earth_orientation_checkbox = choice_boxes()
@@ -499,7 +501,7 @@ class ReferenceDataCard(QFrame):
         for widget in (*self.checkboxes, self.fetch_button, self.skip_button):
             widget.setEnabled(not running)
         self.progress_label.setVisible(running)
-        self.progress.setVisible(running)
+        self.progress.setVisible(running and not reduce_motion())  # reduce motion: no moving bar (VC-14)
         self.cancel_button.setVisible(running)
         self.cancel_button.setEnabled(running)
         if running:

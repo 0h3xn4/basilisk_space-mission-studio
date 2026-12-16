@@ -131,6 +131,9 @@ class GroundStationEditorDialog(QDialog):
         )
         form.addRow("System noise temperature [K] (for a link budget)", self.system_noise_temp_k)
         layout.addLayout(form)
+        if embedded:  # a page's form: the banner under it, so showing it never moves the field typed in (VC-06)
+            layout.removeWidget(self.problem_banner)
+            layout.addWidget(self.problem_banner)
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self._on_accept)
@@ -217,16 +220,19 @@ class GroundStationEditorDialog(QDialog):
             self._problem_field = None
         self.problem_banner.hide()
 
-    def show_problem(self, path: str, message: str, focus: bool = True) -> None:
+    def show_problem(self, path: str, message: str, focus: bool = True, banner: bool = True) -> None:
         """Opens at a problem: the banner says what is wrong, and the field
         at ``path`` (when there is one) is marked, and shown and focused
         when ``focus`` (not while the user types in the form: a live form
-        in the Scenario Editor marks a problem where it is, U-01)."""
+        in the Scenario Editor marks a problem where it is, U-01).
+        ``banner`` False: the field only, while the user is still typing in
+        it (audit 2026-12 VC-06); the banner keeps what it showed."""
         if self._problem_field is not None:
             clear_field_error(self._problem_field)
             self._problem_field = None
         message = self.problem_text(message)
-        self.problem_banner.show_problem(message)
+        if banner:
+            self.problem_banner.show_problem(message)
         widget = self.field_widget(path)
         if widget is not None:
             show_field_error(widget, message)

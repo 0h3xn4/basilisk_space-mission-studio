@@ -155,6 +155,9 @@ class SpaceWeatherFileView(QWidget):
         self.sheet = ValueSheet(TITLE, empty="Finding the file...",
                                 note="As 'spacemissionstudio spaceweather-resolve' finds it, for the epoch and "
                                      "the duration of the scenario.")
+        # The note wraps: on one line it set the Environment page's least width to the room the Inspector
+        # leaves at 1280 x 720, so a wider font scrolled the page sideways (audit 2026-12 VC-01).
+        self.sheet.note_label.setWordWrap(True)
         layout.addWidget(self.sheet)
         self.notes = NoteList("note")
         layout.addWidget(self.notes)

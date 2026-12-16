@@ -148,17 +148,17 @@ def test_the_theme_is_a_segmented_control(window, qtbot):
     page = _settings(window, qtbot)
     control = page.theme_control
     assert isinstance(control, SegmentedControl) and control.objectName() == "segmentedControl"
-    assert [segment.text() for segment in control.segments] == ["System", "Light", "Dark"]
+    assert [segment.text() for segment in control.segments] == ["System", "Light", "Dark", "Dim"]
     assert control.accessibleName() == "Theme"
     try:
         qtbot.mouseClick(page.buttons["view.theme.dark"], Qt.MouseButton.LeftButton)
         assert current_theme() == "dark" and window.theme_actions["dark"].isChecked()
-        assert [segment.isChecked() for segment in control.segments] == [False, False, True]
+        assert [segment.isChecked() for segment in control.segments] == [False, False, True, False]
         qtbot.mouseClick(page.buttons["view.theme.dark"], Qt.MouseButton.LeftButton)  # chosen again: stays
-        assert [segment.isChecked() for segment in control.segments] == [False, False, True]
+        assert [segment.isChecked() for segment in control.segments] == [False, False, True, False]
         window.theme_actions["light"].trigger()  # the menu or the palette: the control follows
         assert current_theme() == "light"
-        assert [segment.isChecked() for segment in control.segments] == [False, True, False]
+        assert [segment.isChecked() for segment in control.segments] == [False, True, False, False]
     finally:
         window.theme_actions["light"].trigger()
         _theme(QApplication.instance(), "light")

@@ -174,6 +174,28 @@ def test_an_invalid_environment_edit_leaves_state_unchanged(widget, monkeypatch)
         widget.to_scenario()
 
 
+def test_an_edit_still_waiting_in_a_dropped_spacecraft_form_is_ignored(widget):
+    """CI 2026-12-16 (template 36's pages): a spacecraft form's edit settled
+    after the list was rebuilt (a spacecraft renamed or added elsewhere),
+    and applying it looked its node up in the new nodes: ValueError in
+    the event loop. A node the tree no longer has gets nothing applied."""
+    from spacemissionstudio.gui.scenario_editor import _Debounce
+    from spacemissionstudio.schema.scenario import OrbitIC, SpacecraftConfig
+
+    _one_spacecraft(widget)
+    widget.show_spacecraft(0)
+    old = widget._spacecraft_nodes[0]
+    old.form.name_edit.setText("sat-1b")  # an edit waiting for the pause
+    debounce = old.form.findChild(_Debounce)
+    widget.spacecraft_list.from_list([
+        SpacecraftConfig(name="sat-2", orbit=OrbitIC(type="cartesian", position_km=[7000, 0, 0],
+                                                       velocity_km_s=[0, 7.5, 0]))
+    ])
+    assert old not in widget._spacecraft_nodes
+    debounce.flush()  # the old form's edit settles now
+    assert [sc.name for sc in widget.spacecraft_list.to_list()] == ["sat-2"]
+
+
 def test_third_body_perturbers_round_trip(widget):
     """The Sun and Moon as third bodies come back from the editor."""
     from spacemissionstudio.schema.scenario import GravityConfig, OrbitIC, Scenario, SpacecraftConfig
