@@ -189,11 +189,12 @@ Home looks like this:
 
 ### Fetch or update the reference data
 
-When the app starts and a reference data file needs attention (it is
-missing or out of date: the status bar says "Reference data: n of N
-need attention"), the card **Fetch or update reference data?** at the
-top of Home asks to fetch it (support data, space weather, Earth
-orientation). When all files are in order, the card does not show.
+A reference data file can need attention: it is missing or out of
+date. The status bar then says "Reference data: n of N need
+attention". In that case, at the start the card **Fetch or update
+reference data?** at the top of Home asks to fetch the data (support
+data, space weather, Earth orientation). When all files are in order,
+the card does not show.
 
 1. Tick the data that you want.
 2. Press **Fetch now**.
@@ -290,13 +291,15 @@ template as it is, or edit it into a new mission.
 
 At the left of Home is the **Start** column:
 
-- **Continue**, the one blue button: the scenario that you opened or
-  saved last, its folder, its last save and what it is (the mode, the
-  spacecraft and the orbit). `Enter` on Home, or `Ctrl+Shift+O` in any
-  area (**File › Continue Last Scenario**), does the same. On the first
-  start, when no scenario is in the list, **Start here** shows the
-  starter template **22 - Starter: your first LEO satellite** and one
-  instruction: open it, then press **Run** (`Ctrl+R`).
+- **Continue**, the one blue button. It opens the scenario that you
+  opened or saved last. The card shows its folder, its last save and
+  what it is (the mode, the spacecraft and the orbit). `Enter` on Home
+  does the same. So does `Ctrl+Shift+O` in any area (**File › Continue
+  Last Scenario**).
+- **Start here** takes the place of **Continue** on the first start,
+  when no scenario is in the list. It shows the starter template **22 -
+  Starter: your first LEO satellite** and one instruction: open it,
+  then press **Run** (`Ctrl+R`).
 - **New blank scenario** does what **New Scenario** (`Ctrl+N`) does. It
   makes an empty mission, with a guide on its Scenario page
   ([Building your own scenario, step by step](#building-your-own-scenario-step-by-step)).
@@ -315,9 +318,9 @@ template opens as an unsaved scenario. It goes into the list when you
 save it (`Ctrl+S` asks where). Its card stays on Home. When there is no
 file, the list says so.
 
-- Each entry shows the file name, under it the folder and the last
-  save ("~/studies/a · saved 12 Dec 2026 14:03"), and under that what
-  the scenario is. So two files with the same name in two folders do
+- Each entry shows the file name. Under it are the folder and the last
+  save ("~/studies/a · saved 12 Dec 2026 14:03"), then what the
+  scenario is. So two files with the same name in two folders do
   not look the same. **File › Open Recent** adds the folder to a name
   that is in the list twice.
 - One click opens an entry. So do `Enter` and `Alt+1` to `Alt+9` (the

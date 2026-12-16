@@ -6,9 +6,8 @@ Run a ready-made mission (a template) and look at its results.
 
 1. Start the app: type `spacemissionstudio gui`, or use the application
    menu after an install.
-   You should see **Home**: **Continue** (or, on the first start, **Start
-   here**), **New blank scenario**, **Open a scenario file...**, your
-   recent scenarios and the template cards.
+   You should see **Home** with the template cards. On the first start,
+   **Start here** is at the top left.
 2. Click the card **22 - Starter: your first LEO satellite**, the first
    card under **Getting started**.
    The card's details show what the template does and what to look at.
