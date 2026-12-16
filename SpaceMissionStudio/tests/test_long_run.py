@@ -149,6 +149,9 @@ def test_wheels_attitude_and_battery_carry_on_across_segments(monkeypatch):
 
     spacecraft = next(t for t in SPACECRAFT_TEMPLATES if "150" in t.name).build()
     spacecraft.name = "sat-1"
+    # The preset's navigation errors restart at each segment (the run warns,
+    # test_navigation_error); this test checks the state the run carries on.
+    spacecraft.navigation_error = None
     spacecraft.orbit = OrbitIC(type="classical_elements", semi_major_axis_km=6928.0, eccentricity=0.0,  # [km]
                                inclination_deg=97.6, raan_deg=raan_for_ltan_deg("2030-01-01T00:00:00"),
                                arg_periapsis_deg=0.0, true_anomaly_deg=0.0)

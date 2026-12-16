@@ -44,8 +44,9 @@ _ERRORS = dict(attitude_step_deg=0.002, attitude_bound_deg=0.02, rate_step_deg_s
 def _template(prefix, minutes, **errors):
     scenario = load_scenario(next(_TEMPLATES.glob(f"{prefix}_*.json")))
     scenario.sim_settings.duration_days = minutes / 1440.0  # [day]
-    if errors:
-        scenario.spacecraft[0].navigation_error = NavigationErrorConfig(**errors)
+    # Template 07 flies its sensors' navigation errors (decision TD-W1-1):
+    # the tests start from the true attitude and add only their own errors.
+    scenario.spacecraft[0].navigation_error = NavigationErrorConfig(**errors) if errors else None
     scenario.validate()
     return scenario
 

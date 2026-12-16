@@ -24,8 +24,8 @@
   "scenario_sha256": "ec513b94ffa48201187cf36fe5f41bd1bf59e2904074888e5851ab409353c483"
  },
  "07_attitude_pointing_with_adcs_hardware": {
-  "saved_text_sha256": "219e1441733fcf2112b96596938b96e3e334d681c423189f7a83fdbb2e300c95",
-  "scenario_sha256": "920f8b6a8c18a4b1f3dc15a98159fd7c27c176ddc9796965c4bc6d39fb4be586"
+  "saved_text_sha256": "8b87e1160fff63497a4a8361d49303b8e1c434f55e757d6864b2f1bf1c6c36ad",
+  "scenario_sha256": "e696072c5cf7007c8f8231763696d02262e8808561f2217784e8a57a51a47b12"
  },
  "08_mission_sequence_orbit_raise": {
   "saved_text_sha256": "bdc1db0ecc49b872227bd5b39a65cd8b5dab995a922b6c9de5e6f3ec10a1b08e",
@@ -72,8 +72,8 @@
   "scenario_sha256": "6f153faaaf3b6e17b97c791ee07821cd3f9174dea4b90b08617e02611ca3ea4d"
  },
  "19_sun_pointing_comms_link": {
-  "saved_text_sha256": "e01c0f57a8ebdc7dfa892325f65d3f519383fc98ec858c7670e3de1ee8ad4483",
-  "scenario_sha256": "bed6185e0528332e90ef8f5d8bfa8f2b318139f210a92e8c46b8df96b71bc7a4"
+  "saved_text_sha256": "52dbdae690e60281d32f787a16e12ee92bec5b652619331eb377297ad78a2d65",
+  "scenario_sha256": "b45738a2c2db495c7ab126a0b3e2dc0c7da693053518cfa3ad4f32fa470d185b"
  },
  "20_thermal_simulation": {
   "saved_text_sha256": "6c940b5118c8e467da04e7cf5cfcfe43db373a3b32e66075107b8dd2bc1c8bc6",
@@ -84,12 +84,12 @@
   "scenario_sha256": "a6d92ff25ae78d789300069ede6d0be8649134616c6c25d663e528889cac6aa1"
  },
  "22_starter_first_leo_satellite": {
-  "saved_text_sha256": "84a5f3039903494ca42607000f48e73b0374dcf6aac992ea846b7119a0f5d243",
-  "scenario_sha256": "0139761a503b452f52c62b9265a9d64d4774a8df72dbdcbff944952ea11e745a"
+  "saved_text_sha256": "ada725ecb4c0f69171a484b96a5502e04432ee838dd14edbae56c3b17b419ad0",
+  "scenario_sha256": "18f9c8e95f815d0d33c5b39f0a2a45674875e628d5e5cfec02a20de0da751d09"
  },
  "23_starter_complete_small_satellite": {
-  "saved_text_sha256": "8d6f0c933b6b794944913acde5caa6f715e3be3c4d93bf5c4470bfaa6c40ed6d",
-  "scenario_sha256": "a687428df28a2bbfb5a80a36142d50513e7dd29d769d8e24201d3624ec3b25d7"
+  "saved_text_sha256": "027b80d2c1c3c264fd77cda41bd82bded2956e950e059f51e8b5403862fa8c70",
+  "scenario_sha256": "7887fe47d73ca52af824a1f66ede79bf09ee9ec88fde931a693a9f9911c292b4"
  },
  "24_formation_mean_element_control": {
   "saved_text_sha256": "868d942b5b4a0c2281b21f7f741bb7fd16dc73a676cb4ba80697c893236217e7",
@@ -100,8 +100,8 @@
   "scenario_sha256": "b34040dbd8bafb0433ec44120ed48dc63194cfe49656577d8d946c444c1ff64f"
  },
  "26_earth_observation_data_downlink": {
-  "saved_text_sha256": "63e878b8d9679a03a1100cfaae49c184f0bfc4ebdefce1ccce4236a0a195827a",
-  "scenario_sha256": "2983adf01ebe3534bef2051fd432a464dc954881b7f9b30c6350697b82c0074e"
+  "saved_text_sha256": "03ccc4fa4dac00e1c03fbc90bf343b6c7a8eb88df5727975ef30f44fe5f85079",
+  "scenario_sha256": "c43baf29f939dd893b454a3870feabe55122e6e7985acd4ee0c57076c1ea70c8"
  },
  "27_flexible_solar_arrays": {
   "saved_text_sha256": "b1fe936f02719bd88dc06e595be4b267983048bdb71c4943dfc281d29fc9aea7",
@@ -188,7 +188,7 @@
   "scenario_sha256": "aea115813311ca0e678ea068f53d8cdb1c8c5e897596779bb8983d4fc5d87f87"
  },
  "48_eo_detailed_thermal": {
-  "saved_text_sha256": "faf0333639effe71d52c1c80291e0dcd35557fae6aac96092c662a7546c8fbc9",
-  "scenario_sha256": "46f55a68904041d43263e701d8d3f1960523965beb4deea8f4b208554e3b33e8"
+  "saved_text_sha256": "e69b1eb4e26ee95682373281383711e0fba2dc0681085c6f76f11779180d5965",
+  "scenario_sha256": "45f6f74c49030216fa9aa34c84ac5996206150680d7d71c3fa91d8a1147b4fb2"
  }
 }

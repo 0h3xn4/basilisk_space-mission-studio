@@ -4,13 +4,13 @@
   "simulation_mode": "full_attitude",
   "gravity": {
     "central_body": "earth",
-    "central_body_degree": 10,
+    "central_body_degree": 80,
     "third_body_perturbers": [
       "sun",
       "moon"
     ],
     "polyhedral_gravity": false,
-    "albedo": false
+    "albedo": true
   },
   "spacecraft": [
     {
@@ -173,14 +173,14 @@
           "kind": "star_tracker",
           "name": "st-1",
           "params": {
-            "noise_arcsec": 5.0
+            "noise_arcsec": 8.0
           }
         },
         {
           "kind": "imu",
           "name": "imu-1",
           "params": {
-            "gyro_noise_rad_s": 1e-05
+            "gyro_noise_rad_s": 1.5e-06
           }
         },
         {
@@ -191,6 +191,84 @@
               0.0,
               0.0,
               1.0
+            ],
+            "fov_deg": 110.0,
+            "noise_std": 0.004
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-2",
+          "params": {
+            "nHat_B": [
+              0.0,
+              0.0,
+              -1.0
+            ],
+            "fov_deg": 110.0,
+            "noise_std": 0.004
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-3",
+          "params": {
+            "nHat_B": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "fov_deg": 110.0,
+            "noise_std": 0.004
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-4",
+          "params": {
+            "nHat_B": [
+              -1.0,
+              0.0,
+              0.0
+            ],
+            "fov_deg": 110.0,
+            "noise_std": 0.004
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-5",
+          "params": {
+            "nHat_B": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "fov_deg": 110.0,
+            "noise_std": 0.004
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-6",
+          "params": {
+            "nHat_B": [
+              0.0,
+              -1.0,
+              0.0
+            ],
+            "fov_deg": 110.0,
+            "noise_std": 0.004
+          }
+        },
+        {
+          "kind": "magnetometer",
+          "name": "mag-1",
+          "params": {
+            "noise_std_tesla": [
+              1.18e-09,
+              1.18e-09,
+              1.18e-09
             ]
           }
         }
@@ -200,45 +278,60 @@
           "kind": "reaction_wheel",
           "name": "rw-1",
           "params": {
-            "gsHat_B": [
-              1.0,
-              0.0,
-              0.0
-            ],
             "rw_type": "custom",
             "maxMomentum": 6.0,
             "Omega_max": 6000.0,
-            "u_max": 0.05
+            "u_max": 0.05,
+            "gsHat_B": [
+              0.57735,
+              0.57735,
+              0.57735
+            ]
           }
         },
         {
           "kind": "reaction_wheel",
           "name": "rw-2",
           "params": {
-            "gsHat_B": [
-              0.0,
-              1.0,
-              0.0
-            ],
             "rw_type": "custom",
             "maxMomentum": 6.0,
             "Omega_max": 6000.0,
-            "u_max": 0.05
+            "u_max": 0.05,
+            "gsHat_B": [
+              -0.57735,
+              0.57735,
+              0.57735
+            ]
           }
         },
         {
           "kind": "reaction_wheel",
           "name": "rw-3",
           "params": {
-            "gsHat_B": [
-              0.0,
-              0.0,
-              1.0
-            ],
             "rw_type": "custom",
             "maxMomentum": 6.0,
             "Omega_max": 6000.0,
-            "u_max": 0.05
+            "u_max": 0.05,
+            "gsHat_B": [
+              -0.57735,
+              -0.57735,
+              0.57735
+            ]
+          }
+        },
+        {
+          "kind": "reaction_wheel",
+          "name": "rw-4",
+          "params": {
+            "rw_type": "custom",
+            "maxMomentum": 6.0,
+            "Omega_max": 6000.0,
+            "u_max": 0.05,
+            "gsHat_B": [
+              0.57735,
+              -0.57735,
+              0.57735
+            ]
           }
         }
       ],
@@ -253,8 +346,8 @@
           0.0,
           1.0
         ],
-        "bus_idle_power_w": 12.0,
-        "battery_capacity_wh": 80.0,
+        "bus_idle_power_w": 35.0,
+        "battery_capacity_wh": 150.0,
         "battery_initial_soc": 0.8
       },
       "rf_link": null,
@@ -270,7 +363,19 @@
       "constant_thrust": null,
       "momentum_dumping": null,
       "magnetic_momentum_management": null,
-      "navigation_error": null,
+      "navigation_error": {
+        "attitude_step_deg": 0.00222,
+        "attitude_bound_deg": 0.00667,
+        "rate_step_deg_s": 8.59e-05,
+        "rate_bound_deg_s": 0.0002578,
+        "sun_step_deg": 0.1,
+        "sun_bound_deg": 0.9,
+        "position_step_m": 1.0,
+        "position_bound_m": 10.0,
+        "velocity_step_m_s": 0.01,
+        "velocity_bound_m_s": 0.1,
+        "seed": 7
+      },
       "fuel_tank": null,
       "propellant_budget": null,
       "model": {
@@ -610,6 +715,299 @@
             "diffuse_coeff": 0.1
           },
           {
+            "name": "css-2",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.04,
+              "y": 0.04,
+              "z": 0.015
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.28,
+              -0.28,
+              -0.508
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "css-3",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.04,
+              "y": 0.04,
+              "z": 0.015
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.408,
+              -0.28,
+              0.35
+            ],
+            "rotation_deg": [
+              0.0,
+              90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "css-4",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.04,
+              "y": 0.04,
+              "z": 0.015
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.408,
+              0.28,
+              0.35
+            ],
+            "rotation_deg": [
+              0.0,
+              -90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "css-5",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.04,
+              "y": 0.04,
+              "z": 0.015
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.28,
+              0.408,
+              -0.35
+            ],
+            "rotation_deg": [
+              -90.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "css-6",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.04,
+              "y": 0.04,
+              "z": 0.015
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.28,
+              -0.408,
+              -0.35
+            ],
+            "rotation_deg": [
+              90.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "magnetometer boom",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.02,
+              "height": 0.4
+            },
+            "sides": 8,
+            "segments": 8,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.2,
+              -0.6,
+              -0.25
+            ],
+            "rotation_deg": [
+              90.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "magnetometer",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.06,
+              "y": 0.06,
+              "z": 0.06
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.2,
+              -0.83,
+              -0.25
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
             "name": "internal equipment",
             "shape": "box",
             "dimensions_m": {
@@ -685,6 +1083,6 @@
   },
   "mission_sequence": [],
   "fsw_exports": [],
-  "description": "The realistic counterpart to 06, on a 150 kg microsatellite: a star tracker, IMU and coarse sun sensor, three 6 N*m*s reaction wheels, and a solar array with a battery. Sun-safe pointing, with full perturbations.\n\nWhat to look at:\n- sat-1.rw_speeds as the wheels absorb the pointing manoeuvre.\n- sat-1.battery_charge and sat-1.battery_net_power: charging to full in sunlight, then draining at the 12 W bus load in eclipse.\n\nTry changing:\n- Reaction wheel limits, or pick real devices from the sensor/actuator catalog.\n- Pointing mode locationPointing at a ground station (add a station first).",
+  "description": "The realistic counterpart to 06: a 150 kg microsatellite with catalog flight hardware (star tracker, gyro, six sun sensors, magnetometer, four wheels in a pyramid, cells, battery). The flight software sees the sensors' errors, not the truth. Sun-safe pointing, full perturbations and Earth's albedo.\n\nWhat to look at:\n- Spacecraft > Edit > Sensors / actuators: the ASTRO APS, ARIETIS-NS, SS200, MM200 and VRW-D-6 values.\n- sat-1.rw_speeds: up to about 250 RPM as the four wheels absorb the turn to the Sun.\n- sat-1.sun_heading_body: +Z within about 1.2 deg of the Sun after 5 min. The rest is the sun sensors' error that the flight software is given (sat-1.navigation_error.sun_heading).\n- sat-1.battery_charge and sat-1.battery_net_power: charging to full in sunlight, then about 20 Wh used at the 35 W bus load in the 35 min eclipse.\n\nTry changing:\n- Untick Navigation error: the pointing becomes exact, which no real spacecraft is.\n- Remove one wheel: the other three still control all three axes.\n- Pointing mode locationPointing at a ground station (add a station first).",
   "schema_version": 10
 }
