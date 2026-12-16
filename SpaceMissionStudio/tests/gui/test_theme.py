@@ -29,19 +29,27 @@ pytestmark = pytest.mark.requires_gui
 _ROOT = Path(__file__).resolve().parents[2]
 _BRIEF = _ROOT / "docs" / "ui" / "UI_OVERHAUL.md"
 _DECISIONS = _ROOT / "docs" / "DECISIONS.md"
+_NEXT_DECISIONS = _ROOT / "changes" / "decisions"  # the next release's decisions, one file each (REC-1)
+
+
+def _decisions_text() -> str:
+    """docs/DECISIONS.md and the decisions waiting in changes/decisions/."""
+    files = [_DECISIONS, *sorted(_NEXT_DECISIONS.glob("*.md"))]
+    return "\n".join(path.read_text(encoding="utf-8") for path in files)
 
 
 
 def test_the_tokens_are_the_briefs_table_or_a_recorded_adjustment():
     """Every row of the brief's token table is a token of the same value,
     except where tokens.ADJUSTED changes it to pass WCAG AA, and each
-    adjusted token is named in docs/DECISIONS.md."""
+    adjusted token is named in docs/DECISIONS.md or in a decision waiting in
+    changes/decisions/."""
     from spacemissionstudio.gui.theme import tokens
 
     table = re.findall(r"^\| ([a-z]+\.[a-z]+|accent) \| (#[0-9A-F]{6})[^|]*\| (#[0-9A-F]{6})[^|]*\|$",
                        _BRIEF.read_text(encoding="utf-8"), re.MULTILINE)
     assert len(table) == 10  # bg.selected is derived; the other ten rows carry values
-    decisions = _DECISIONS.read_text(encoding="utf-8")
+    decisions = _decisions_text()
     for name, dark, light in table:
         assert tokens.BRIEF["dark"][name] == dark and tokens.BRIEF["light"][name] == light, name
         for mode in tokens.MODES:
@@ -65,7 +73,7 @@ def test_both_themes_have_the_same_tokens_and_the_selected_tint():
     for mode, values in (("light", light), ("dark", dark)):
         assert values["bg.selected"] == tokens.mix(values["accent"], values["bg.surface"],
                                                    tokens.SELECTED_SHARE[mode])
-    assert tokens.SELECTED_SHARE == {"light": 0.10, "dark": 0.16}
+    assert tokens.SELECTED_SHARE == {"light": 0.10, "dark": 0.16, "dim": 0.16}
     with pytest.raises(ValueError):
         tokens.tokens("sepia")
 

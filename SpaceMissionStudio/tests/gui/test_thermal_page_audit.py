@@ -503,7 +503,12 @@ def test_the_sweep_table_fits_the_page_at_1280(qtbot, monkeypatch, solved, inspe
     try:
         qtbot.waitUntil(lambda: view.horizontalScrollBar().maximum() == 0, timeout=3000)
     except qtbot.TimeoutError:  # say what was measured, so a failure on a CI runner explains itself
-        pytest.fail(f"the sweep table scrolls sideways: {_sweep_widths(window, page)}")
+        if not inspector:
+            pytest.fail(f"the sweep table scrolls sideways: {_sweep_widths(window, page)}")
+        # Beside the Inspector the table may scroll inside itself, as Budgets' grids may; the page never
+        # does (audit 2026-12 VC-01: before, a hidden Timeline page's minimum squeezed the Inspector to
+        # 161 px, which made room for the table).
+        assert window.shell.page("run").scroll.horizontalScrollBar().maximum() == 0, _sweep_widths(window, page)
     header = view.horizontalHeader()
     assert [table.header_text(c) for c in range(table.column_count())
             if header.sectionSize(c) < header.sectionSizeHint(c)] == []
@@ -514,12 +519,11 @@ def test_the_sweep_table_fits_the_page_at_1280(qtbot, monkeypatch, solved, inspe
 
 @pytest.mark.requires_basilisk
 def test_the_sweep_table_fits_beside_the_inspector_in_the_app_s_look(qtbot, monkeypatch, solved, app_look):
-    """The test above, in the look the app shows. There the Timeline page
-    becomes wider once the analysis has limit events (its "Thermal
-    limits" filter): the window then gives the Inspector less room and
-    the page the room its sweep table needs. The window laid out for it
-    only when some other change came, at a random moment; the table
-    scrolled sideways on Windows CI (PR #384) whenever that came late.
-    Now the window lays out on the next event after the analysis is
-    shown (test_event_timeline_widget.py)."""
+    """The test above, in the look the app shows. Before audit 2026-12
+    VC-01 the Timeline page became wider once the analysis had limit
+    events and squeezed the Inspector, which gave the sweep table its
+    room (and scrolled sideways on Windows CI when that came late, PR
+    #384). Pages now scroll inside the window, so the Inspector keeps its
+    width and the table may scroll inside itself, its headings and values
+    whole."""
     test_the_sweep_table_fits_the_page_at_1280(qtbot, monkeypatch, solved, True)

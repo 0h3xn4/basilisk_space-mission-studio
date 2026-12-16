@@ -172,6 +172,9 @@ class PropagationSetupDialog(QDialog):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setWidget(content)
         layout.addWidget(scroll)
+        if embedded:  # the Environment page: the banner under the form, so it never moves the field typed in (VC-06)
+            layout.removeWidget(self.problem_banner)
+            layout.addWidget(self.problem_banner)
 
         intro_label = QLabel(
             "Gravity, perturbations, integrator and space weather for every orbit in this scenario."
@@ -596,9 +599,11 @@ class PropagationSetupDialog(QDialog):
         local_file_row.addWidget(self.local_file_browse_button)
         form.addRow("Local file", local_file_row)
 
-        self._forecast_items = [("Nominal: MSFC 50th percentile (AD10 end of life)", 50.0),
-                                ("Conservative: MSFC 95th percentile (AD10 operations)", 95.0),
-                                ("Low: MSFC 5th percentile", 5.0)]
+        # The field's tooltip names MSFC: the entries leave it out, so the longest fits the field whole
+        # (audit 2026-12 VC-12: "Nominal: MSFC 50th percentile (AD10 end of life)" ended in "…").
+        self._forecast_items = [("Nominal: 50th percentile (AD10 end of life)", 50.0),
+                                ("Conservative: 95th percentile (AD10 operations)", 95.0),
+                                ("Low: 5th percentile", 5.0)]
         self.forecast_percentile_combo = ComboBox()
         for label, _value in self._forecast_items:
             self.forecast_percentile_combo.addItem(label)
@@ -814,16 +819,19 @@ class PropagationSetupDialog(QDialog):
             self._problem_field = None
         self.problem_banner.hide()
 
-    def show_problem(self, path: str, message: str, focus: bool = True) -> None:
+    def show_problem(self, path: str, message: str, focus: bool = True, banner: bool = True) -> None:
         """Opens at a problem: the banner says what is wrong, and the field
         at ``path`` (when there is one) is marked, and shown and focused
         when ``focus`` (not while the user types in the form: a live form
-        in the Scenario Editor marks a problem where it is, U-01)."""
+        in the Scenario Editor marks a problem where it is, U-01).
+        ``banner`` False: the field only, while the user is still typing in
+        it (audit 2026-12 VC-06); the banner keeps what it showed."""
         if self._problem_field is not None:
             clear_field_error(self._problem_field)
             self._problem_field = None
         message = self.problem_text(message)
-        self.problem_banner.show_problem(message)
+        if banner:
+            self.problem_banner.show_problem(message)
         widget = self.field_widget(path)
         if widget is not None:
             show_field_error(widget, message)

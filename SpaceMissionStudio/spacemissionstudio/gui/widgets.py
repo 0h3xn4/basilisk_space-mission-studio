@@ -954,7 +954,8 @@ def grid_labels(form: QFormLayout) -> list:
 class FormGrid(QObject):
     """One label column for every form on a page (UI audit UI-26): the
     fields of all the forms under ``root`` start at one x, whatever group
-    or section a form sits in. The column is as wide as the page's longest
+    or section a form sits in (forms side by side each keep their own
+    column, :meth:`columns`). The column is as wide as the page's longest
     label needs; each form's labels are widened to reach it. It follows
     the page: a section built, a group opened or a row shown lines up again
     (on the next turn of the event loop, after the layouts have settled).
@@ -993,11 +994,12 @@ class FormGrid(QObject):
             return label.sizeHint().width()
         return min(label.fontMetrics().horizontalAdvance(label.text()) + 2 * label.margin() + 1, LABEL_COLUMN_MAX_PX)
 
-    def column_x(self) -> int | None:
-        """[px] where the fields start, in ``root``'s coordinates; None
-        without a shown form row."""
+    def column_x(self, forms: list | None = None) -> int | None:
+        """[px] where the fields of ``forms`` (default: every form under
+        ``root``) start, in ``root``'s coordinates; None without a shown
+        form row."""
         needed = None
-        for form in grid_forms(self.root):
+        for form in grid_forms(self.root) if forms is None else forms:
             labels = grid_labels(form)
             if not labels:
                 continue
@@ -1006,6 +1008,28 @@ class FormGrid(QObject):
             x = left + widest + max(form.horizontalSpacing(), 0)
             needed = x if needed is None else max(needed, x)
         return needed
+
+    def columns(self, forms: list) -> list[list]:
+        """``forms`` in groups that share one label column: forms whose
+        widths overlap, one above the other. Forms side by side (a dialog's
+        two columns of groups) line up each in its own column: one column
+        for both widened the left column's labels to the right column's
+        x, and the dialog grew wider than the screen (audit 2026-12 VC-02)."""
+        spans = []
+        for form in forms:
+            left = _form_left(form, self.root)
+            spans.append((left, left + form.contentsRect().width(), form))
+        spans.sort(key=lambda span: span[0])
+        groups: list[list] = []
+        right = None
+        for left, end, form in spans:
+            if right is None or left >= right:
+                groups.append([form])
+                right = end
+            else:
+                groups[-1].append(form)
+                right = max(right, end)
+        return groups
 
     def outer(self) -> bool:
         """Whether no widget above ``root`` has a grid of its own: a grid
@@ -1025,7 +1049,12 @@ class FormGrid(QObject):
         forms = grid_forms(self.root)
         for form in forms:
             self._watch(form.parentWidget())
-        column = self.column_x()
+        for group in self.columns(forms):
+            self._align_column(group)
+
+    def _align_column(self, forms: list) -> None:
+        """Widen the labels of ``forms`` so that their fields start at one x."""
+        column = self.column_x(forms)
         if column is None:
             return
         for form in forms:
@@ -1231,6 +1260,24 @@ class EmptyState(QWidget):
         layout.addStretch(1)  # compact: the lines stay at the top when a stack gives it more room
         if compact:
             self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+        self._hint_width = -1  # [px] the width the compact size hint was given for
+
+    def sizeHint(self) -> QSize:
+        """Compact: as tall as its wrapped lines at its current width, not at
+        its preferred width. Its vertical policy is Maximum, so a hint for a
+        wider panel cut off its last lines in a narrow one (audit 2026-12
+        VC-08: the Trace panel at 277 px)."""
+        hint = super().sizeHint()
+        layout = self.layout()
+        if self.compact and self.width() > 0 and layout is not None and layout.hasHeightForWidth():
+            hint.setHeight(max(hint.height(), layout.totalHeightForWidth(self.width())))
+        return hint
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if self.compact and event.size().width() != self._hint_width:
+            self._hint_width = event.size().width()
+            self.updateGeometry()  # a new width: new line breaks, a new height
 
     def set_text(self, title: str, text: str = "", action: str | None = None) -> None:
         """A new title and text; ``action`` names the button, None hides it."""
@@ -1393,6 +1440,15 @@ class ScrollBody(QScrollArea):
         self.setFrameShape(QScrollArea.Shape.NoFrame)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setWidget(widget)
+        widget.installEventFilter(self)
+
+    def eventFilter(self, watched, event) -> bool:  # noqa: N802 -- Qt's name
+        """The content's sizes changed (a form grid lined up its labels, a
+        group opened): the dialog asks this body again, so a minimum width
+        measured before is not kept (audit 2026-12 VC-02)."""
+        if watched is self.widget() and event.type() == QEvent.Type.LayoutRequest:
+            self.updateGeometry()
+        return super().eventFilter(watched, event)
 
     def _bar_width(self) -> int:
         return self.verticalScrollBar().sizeHint().width() + 2 * self.frameWidth()

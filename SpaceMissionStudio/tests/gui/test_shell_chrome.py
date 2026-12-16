@@ -212,6 +212,33 @@ def test_a_window_narrower_than_1440_px_starts_without_the_inspector(window, qtb
 
 # -- UI-56: the Inspector's width, no strip between the page and the Inspector --------------------
 
+def test_in_a_narrower_window_the_inspector_takes_its_share_and_a_dragged_width_stays(window, qtbot):
+    """Audit 2026-12 VC-01: with the pages no longer as wide as the largest
+    hidden one, the Inspector opened at its full 320 px in a 1280 px window
+    and took the room the editor's pages and Budgets' tables had beside it
+    (they scrolled sideways on Windows). It now takes INSPECTOR_SHARE of a
+    window narrower than 1455 px, INSPECTOR_WIDTH of a wider one, and keeps
+    a width the user dragged it to."""
+    from PySide6.QtCore import Qt
+
+    from spacemissionstudio.gui.theme import INSPECTOR_SHARE, INSPECTOR_WIDTH
+
+    window.reset_layout()
+    for width in (1280, 1920, 1280):  # [px]
+        window.resize(width, 900)
+        window.side_dock.show()
+        _settle(qtbot)
+        assert abs(window.side_dock.width() - min(INSPECTOR_WIDTH, round(width * INSPECTOR_SHARE))) <= 2, width
+    window.resizeDocks([window.side_dock], [360], Qt.Orientation.Horizontal)  # as the user drags it
+    _settle(qtbot)
+    window.resize(1400, 900)
+    window.side_dock.hide()
+    window.side_dock.show()
+    _settle(qtbot)
+    assert abs(window.side_dock.width() - 360) <= 2
+    window.reset_layout()
+
+
 def test_the_inspector_has_the_theme_width_and_the_page_reaches_it(window, qtbot):
     """At 1920 x 1080 the Inspector opens at ``theme.INSPECTOR_WIDTH`` (it
     was 380 px for one line of placeholder text), and Scenario ›

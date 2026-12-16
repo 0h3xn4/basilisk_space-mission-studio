@@ -331,3 +331,18 @@ def test_update_values_keeps_the_labels_when_only_values_change(qtbot):
     sheet.update_values([("Task", "fswTask", ""), ("Rate", "-", "Hz")])  # a number turns to text: drawn again
     assert sheet.value_labels != labels and sheet.value("Rate") == "-"
     assert sheet.value_labels[1].text() == "-"
+
+
+def test_the_space_weather_file_note_wraps_rather_than_widen_the_environment_page(qtbot):
+    """Audit 2026-12 VC-01: with the Inspector at its full 320 px, the
+    Environment page's least width was exactly the room left at 1280 x
+    720 (582 px): its sheet's note "As 'spacemissionstudio
+    spaceweather-resolve' finds it..." kept one line. A slightly wider
+    font scrolled the page sideways. The note wraps now."""
+    from spacemissionstudio.gui.space_weather_file import SpaceWeatherFileView
+
+    view = SpaceWeatherFileView()
+    qtbot.addWidget(view)
+    view.show()
+    note = view.sheet.note_label
+    assert view.minimumSizeHint().width() < note.fontMetrics().horizontalAdvance(note.text())  # [px]

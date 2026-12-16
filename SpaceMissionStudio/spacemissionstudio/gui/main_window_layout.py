@@ -178,7 +178,8 @@ class LayoutMixin:
         geometry = settings.value("window/geometry")
         if geometry is not None:
             self.restoreGeometry(geometry)
-        self._read_layout(settings, "window")
+        if self._read_layout(settings, "window"):
+            self._inspector_width = -1  # the saved layout's Inspector width
         self.breakouts.read_geometry(settings)  # the views' own windows, used when one opens
 
     def _save_layout(self) -> None:
@@ -219,6 +220,7 @@ class LayoutMixin:
     def reset_layout(self) -> None:
         """Reset Layout: the panels and the rail as a new window has them."""
         self.restoreState(self._default_layout, _LAYOUT_VERSION)
+        self._inspector_width = None  # fitted to the window again
         for dock in self._docks():
             dock.show()
         self._hide_default_panels()

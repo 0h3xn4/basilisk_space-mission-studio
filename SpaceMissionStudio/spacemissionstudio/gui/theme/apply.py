@@ -22,9 +22,11 @@ its one style sheet, and then emits :data:`signals`'s ``changed``. Widgets
 styled by the sheet restyle themselves; what paints colours itself (plots,
 diagrams, item colours in lists) connects to ``changed`` and redraws.
 
-The choice (Settings > Appearance: System, Light or Dark) is kept in
+The choice (Settings > Appearance: System, Light, Dark or Dim) is kept in
 ``~/.spacemissionstudio/settings.ini``. With System, the theme follows the
-platform's colour scheme, also when it changes while the app runs.
+platform's colour scheme, also when it changes while the app runs. Dim
+(audit 2026-12 VC-07) is a calm low-light theme for long sessions: the
+surfaces off black and body text at about 11:1.
 """
 
 from __future__ import annotations
@@ -40,13 +42,13 @@ from .style import AppStyle
 from . import state
 from .fonts import load_fonts, ui_font
 from .qss import stylesheet
-from .typography import UI_FONT_FAMILY
+from .typography import UI_FONT_FAMILY, WINDOW_MIN_SIZE
 
-THEMES = ("system", "light", "dark")  # the Settings > Appearance choices
+THEMES = ("system", "light", "dark", "dim")  # the Settings > Appearance choices
 
 
 class _Signals(QObject):
-    changed = Signal(str)  # "light" or "dark", after the new theme is in place
+    changed = Signal(str)  # "light", "dark" or "dim", after the new theme is in place
 
 
 signals = _Signals()
@@ -61,7 +63,7 @@ def _settings():
 
 
 def theme_setting() -> str:
-    """The theme choice: ``"system"`` (the default), ``"light"`` or ``"dark"``."""
+    """The theme choice: ``"system"`` (the default), ``"light"``, ``"dark"`` or ``"dim"``."""
     value = str(_settings().value("appearance/theme", "system"))
     return value if value in THEMES else "system"
 
@@ -89,6 +91,20 @@ def ui_scale_setting() -> int:
     return value if value in UI_SCALES else 100
 
 
+def largest_fitting_ui_scale(screen: tuple[int, int]) -> int:
+    """The largest UI scale [%] at which the main window fits a screen whose
+    available area is ``screen`` (width, height) [px] at 100 %: its minimum
+    (``WINDOW_MIN_SIZE``) and a title bar fit (audit 2026-12 VC-01). The
+    smallest scale when none fits."""
+    from .dialogs import TITLE_BAR_ROOM
+
+    width, height = screen  # [px]
+    fitting = [percent for percent in UI_SCALES
+               if width * 100 / percent >= WINDOW_MIN_SIZE[0]
+               and height * 100 / percent - TITLE_BAR_ROOM >= WINDOW_MIN_SIZE[1]]
+    return max(fitting, default=UI_SCALES[0])
+
+
 def set_ui_scale_setting(percent: int) -> None:
     """Remember the UI scale [%], for the next start (``QT_SCALE_FACTOR`` is read before the window exists)."""
     if percent not in UI_SCALES:
@@ -99,8 +115,56 @@ def set_ui_scale_setting(percent: int) -> None:
 
 
 def reduce_motion() -> bool:
-    """Reduce motion: toasts appear and go without fading."""
-    return str(_settings().value("appearance/reduce_motion", "false")).lower() == "true"
+    """Reduce motion: toasts appear and go without fading, and a busy bar
+    that does not know how long it takes stands still (it is hidden; the
+    words beside it say what runs). Until the user sets it, it follows the
+    system's own setting (:func:`system_reduces_motion`, audit 2026-12
+    VC-14)."""
+    value = _settings().value("appearance/reduce_motion", None)
+    if value is None:
+        return system_reduces_motion()
+    return str(value).lower() == "true"
+
+
+_system_motion: list[bool] = []  # the system's setting, read once per process
+
+
+def system_reduces_motion() -> bool:
+    """Whether the system asks for less motion: Windows "Show animations in
+    Windows" off, GNOME's ``enable-animations`` off or macOS "Reduce
+    motion" on. False where it cannot tell. Read once, then kept."""
+    if not _system_motion:
+        _system_motion.append(_read_system_motion())
+    return _system_motion[0]
+
+
+def _read_system_motion() -> bool:
+    import shutil
+    import subprocess
+    import sys
+
+    try:
+        if sys.platform == "win32":
+            import ctypes
+
+            animated = ctypes.c_int(1)
+            spi_getclientareaanimation = 0x1042
+            if ctypes.windll.user32.SystemParametersInfoW(spi_getclientareaanimation, 0, ctypes.byref(animated), 0):
+                return not animated.value
+            return False
+        if sys.platform == "darwin":
+            command = ["defaults", "read", "com.apple.universalaccess", "reduceMotion"]
+            on = "1"
+        elif shutil.which("gsettings"):
+            command = ["gsettings", "get", "org.gnome.desktop.interface", "enable-animations"]
+            on = "false"
+        else:
+            return False
+        # A fixed argument list naming the platform's own settings tool, no shell.
+        result = subprocess.run(command, capture_output=True, text=True, timeout=2, check=False)  # noqa: S603
+        return result.returncode == 0 and result.stdout.strip() == on
+    except (OSError, ValueError, subprocess.SubprocessError, AttributeError):
+        return False
 
 
 def set_reduce_motion(on: bool) -> None:
@@ -110,9 +174,9 @@ def set_reduce_motion(on: bool) -> None:
 
 
 def resolve_theme(setting: str, app: QApplication | None = None) -> str:
-    """``"light"`` or ``"dark"`` for the setting: ``"system"`` follows the
-    platform's colour scheme (light when it does not say)."""
-    if setting in ("light", "dark"):
+    """``"light"``, ``"dark"`` or ``"dim"`` for the setting: ``"system"``
+    follows the platform's colour scheme (light when it does not say)."""
+    if setting in ("light", "dark", "dim"):
         return setting
     app = app or QApplication.instance()
     if app is not None and app.styleHints().colorScheme() == Qt.ColorScheme.Dark:
@@ -164,7 +228,7 @@ def set_app_style_sheet(app: QApplication, sheet: str) -> None:
 
 
 def apply_theme(app: QApplication, theme: str | None = None) -> str:
-    """Apply ``theme`` (``"light"`` or ``"dark"``; None: the theme
+    """Apply ``theme`` (``"light"``, ``"dark"`` or ``"dim"``; None: the theme
     setting) to ``app``, live. Returns the theme applied.
 
     "Fusion" is the base style (:class:`theme.style.AppStyle` on top): the one built-in Qt style that renders the

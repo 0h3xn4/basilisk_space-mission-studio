@@ -112,6 +112,80 @@ def test_the_chip_follows_a_finished_run(window):
     assert ", done, 1 min 5 s" in window.top_bar.detail_label.text()
 
 
+def test_a_narrow_top_bar_leaves_out_the_source_and_save_state_before_it_cuts_the_run(window, qtbot, monkeypatch):
+    """Audit 2026-12 VC-12: at UI scale 150 % on a 1280 x 720 screen the
+    top bar read "Unchanged · Run ...". Short of room it now leaves out the
+    source, then the save state (its icon still shows it), and shows the
+    run state whole; the whole text stays its text and tooltip."""
+    from PySide6.QtCore import QThread, Signal
+
+    from spacemissionstudio.engine.results import ResultSet
+    from spacemissionstudio.gui import main_window_run
+
+    class _DoneWorker(QThread):
+        """A run worker whose run ends at once with an empty result."""
+
+        progress = Signal(object, float)
+        phase = Signal(str)
+        fraction = Signal(float)
+        finished_ok = Signal(object, object)
+        failed = Signal(str)
+        cancelled = Signal(object, object)
+        refused = Signal(str)
+        sil_report = Signal(object, str)
+
+        def __init__(self, scenario, *args, **kwargs):
+            super().__init__()
+            self.scenario = scenario
+
+        def run(self):
+            self.finished_ok.emit(ResultSet(scenario_name=self.scenario.name), None)
+
+    monkeypatch.setattr(main_window_run, "RunWorker", _DoneWorker)
+    window.on_run()
+    qtbot.waitUntil(lambda: not window._running, timeout=10000)  # [ms]
+    label = window.top_bar.detail_label
+    whole = label.text()
+    state, run, source = whole.split(" · ")
+    assert run.startswith("Run 1 at ") and ", done, " in run and source.startswith("from ")
+    metrics = label.fontMetrics()
+    margins = label.contentsMargins().left() + label.contentsMargins().right()  # [px]
+    for shown in (whole, f"{state} · {run}", run):
+        label.setFixedWidth(metrics.horizontalAdvance(shown) + margins)
+        assert label.shown_text() == shown
+        assert label.text() == label.toolTip() == whole
+    label.setFixedWidth(metrics.horizontalAdvance(run) // 2)
+    assert label.shown_text().startswith("Run 1") and label.shown_text().endswith("…")
+
+
+def test_the_run_phase_shows_a_mission_sequence_step_whole(qtbot, app_look):
+    """Audit 2026-12 VC-12: the status bar's run phase was held to 320 px,
+    so "Step 1 of 5: Propagate until smallsat-1's next pass over berlin-gs
+    starts" (431 px) was cut while the status bar had room. The progress
+    strip at its own width shows it whole; with less it gives way first.
+    Measured in the app's own look: the font earlier tests in the worker
+    left is not the one the app shows (Windows CI)."""
+    from PySide6.QtWidgets import QApplication
+
+    from spacemissionstudio.gui.app_shell import RunProgressStrip
+
+    strip = RunProgressStrip()
+    qtbot.addWidget(strip)
+    phase = "Step 1 of 5: Propagate until smallsat-1's next pass over berlin-gs starts"
+    strip.start(phase)
+    label = strip.phase_label
+    for _ in range(3):
+        QApplication.processEvents()
+    strip.resize(strip.sizeHint())  # the width it asks the status bar for (adjustSize caps a window)
+    QApplication.processEvents()
+    advance = label.fontMetrics().horizontalAdvance(phase)  # [px]
+    assert label.shown_text() == phase, (label.width(), advance, label.font().toString())
+    strip.resize(strip.width() - advance // 2, strip.height())  # [px]
+    QApplication.processEvents()
+    assert label.shown_text().endswith("…") and label.width() >= 80
+    strip.finish()
+
+
 def test_the_chip_shows_a_live_run_percentage(window):
     """A run that reports progress shows its percentage on the chip."""
     window._start_busy("Running", determinate=True)

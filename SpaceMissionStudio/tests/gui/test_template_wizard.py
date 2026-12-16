@@ -465,3 +465,38 @@ def test_lambert_wizard_time_of_flight_moves_the_arrival_coast_not_the_pre_burn_
     assert lambert.params["time_of_flight_s"] == 3000.0
     assert after.params["duration_days"] * 86400.0 == pytest.approx(3000.0)
     assert before.params["duration_days"] * 86400.0 == pytest.approx(1200.0)
+
+
+def test_a_hint_goes_under_its_field_rather_than_wrap_to_many_lines(qtbot, monkeypatch):
+    """Audit 2026-12 VC-02: a dialog now stays on the screen. On an 800 px
+    screen the wizard is 800 px wide, and a hint beside its field had
+    64 px: seven lines. Where it would take more than two lines beside the
+    field, it goes under the field; with room it stays beside it."""
+    from PySide6.QtCore import QRect, Qt
+    from PySide6.QtWidgets import QApplication, QLabel
+
+    from spacemissionstudio.gui.load_scenario_widget import TEMPLATES_DIR
+    from spacemissionstudio.gui.template_wizard import _SPECS, TemplateCustomizeWizard
+    from spacemissionstudio.gui.theme import dialogs
+    from spacemissionstudio.schema import load_scenario
+
+    # A screen with room for 1000 px whether or not an earlier test left the theme's dialog filter on.
+    monkeypatch.setattr(dialogs, "available", lambda _widget: QRect(0, 0, 1920, 1080))
+    filename = "05_formation_flying_phasing.json"
+    wizard = TemplateCustomizeWizard(load_scenario(TEMPLATES_DIR / filename), _SPECS[filename])
+    qtbot.addWidget(wizard)
+    wizard.show()
+    hint = next(label for label in wizard.findChildren(QLabel)
+                if label.text() == "Distance the follower holds ahead of the chief")
+    metrics = hint.fontMetrics()
+
+    def lines() -> float:
+        QApplication.processEvents()
+        rect = metrics.boundingRect(QRect(0, 0, hint.contentsRect().width(), 0), int(Qt.TextFlag.TextWordWrap),
+                                    hint.text())
+        return rect.height() / metrics.height()
+
+    for width in (800, 1000):  # [px]
+        wizard.resize(width, 680)
+        assert lines() < 2.6, width
+    assert hint.geometry().left() > 0  # wide: beside the field again

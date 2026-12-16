@@ -28,24 +28,29 @@ back to a slot already in use. It was searched for in OKLCH (UI audit B10,
   10 under simulated protanopia and deuteranopia and 7.5 under
   tritanopia (Machado, Oliveira and Fernandes 2009, severity 1). The
   first three slots (x, y, z) are at least 30 apart, and 20 under each
-  simulation. Measured: normal 25.1 (light) and 19.1 (dark), protan and
-  deutan 12.3 and 10.4, tritan 10.3 and 8.1;
+  simulation. Measured (light, dark, dim): normal 25.1, 19.1 and 18.6;
+  protan 12.3, 10.7 and 10.3; deutan 14.5, 10.7 and 10.4; tritan 10.3,
+  9.1 and 9.2;
 * neighbouring slots of all eight are at least OKLab Delta E 15 apart;
-* the data-visualisation validator passes in both themes, for adjacent
-  pairs (all eight) and for all pairs of the first six;
-* every colour is at least 3:1 against ``bg.surface`` (light #FFFFFF, dark
-  #111418), inside the validator's lightness band and chroma floor;
+* the data-visualisation validator passed for the light palette and the
+  first dark one (UI audit B10), for adjacent pairs (all eight) and for
+  all pairs of the first six; the dark and dim palettes of audit 2026-12
+  VC-09 were searched with the rules of this list;
+* every colour is at least 3:1 against ``bg.surface`` (light #FFFFFF), and
+  at least 4.5:1 in the dark (#111418) and dim (#212429) themes, where a
+  thin line on a dark ground needs more (VC-09); every colour has an
+  OKLCH chroma of 0.09 or more;
 * every colour is at least OKLab Delta E 9 from every status colour (icon
   and text values) and from the accent, and one closer than 15 has a hue
   at least 15 degrees away, so a series is never read as a status.
 
-Each slot keeps its hue family in both themes: indigo, olive, brick,
+Each slot keeps its hue family in every theme: indigo, olive, brick,
 teal, magenta, violet, plum, orchid. Slots 7 and 8 are checked for
 adjacent pairs only; a plot with more than six series keeps its legend,
 so colour is never the only cue.
 
 What is drawn on black space or on the Earth's image (Results › 3D View,
-the live map) takes the dark theme's steps in both themes
+the live map) takes the dark theme's steps in every theme
 (:func:`depicted`): the light steps are made for a white surface.
 """
 
@@ -56,7 +61,11 @@ from __future__ import annotations
 # 345, violet 295, plum 310, orchid 330.
 CATEGORICAL: dict[str, list[str]] = {
     "light": ["#4C32D4", "#839A0D", "#922116", "#0AA39C", "#B40677", "#9780F7", "#7D4E9D", "#D042C9"],
-    "dark": ["#5B4AEA", "#929D03", "#9D4B46", "#15A8AE", "#BE1099", "#B76CE9", "#72579D", "#C642D0"],
+    # Every slot 4.5:1 or more on the surface (audit 2026-12 VC-09: slots
+    # 1, 3, 5 and 7 were 3.1-3.3:1, and slot 1 draws every single-series plot).
+    "dark": ["#7766FF", "#9CA30D", "#B66776", "#36A9A3", "#DE28BA", "#CC8FED", "#7E75B8", "#C742D0"],
+    # The Dim theme's (VC-07): the dark steps lightened to 4.5:1 on its surface.
+    "dim": ["#787BFF", "#9DA303", "#C67181", "#3BA99E", "#F333C3", "#D797FC", "#8584C2", "#D255DC"],
 }
 # The most series a standard plot shows together, each in its own colour:
 # every pair of these first slots is checked, not only neighbours.
@@ -70,7 +79,7 @@ def categorical(mode: str) -> list[str]:
 
 def depicted() -> list[str]:
     """The categorical palette for things drawn on black space or the
-    Earth's image (the 3D View, the live map), in both themes: the dark
+    Earth's image (the 3D View, the live map), in every theme: the dark
     steps, made for a dark surface. A copy."""
     return list(CATEGORICAL["dark"])
 
@@ -78,7 +87,7 @@ def depicted() -> list[str]:
 # The application icon (gui/icons.py): a mission scene on a dark
 # rounded-square plate with a light rim. The Earth, its orbit, a satellite
 # on the orbit with a link beam to a ground station, and the Sun. One icon
-# for both themes: the taskbar's background is the platform's, not ours.
+# for every theme: the taskbar's background is the platform's, not ours.
 # The plate gives the icon 3 : 1 or more against light panels, the rim
 # against dark panels (Windows 10 and 11, Ubuntu's dock and top bar)
 # (docs/developer/windows-views-design.md, section 5; tests/gui/test_icons.py).
@@ -101,7 +110,7 @@ APP_ICON = {
 AXIS_COLOURS = ("#D62728", "#2CA02C", "#1F77B4")
 
 # The 3D mission view (gui/mission_view_widget.py): depicted things, not
-# status, so the same in both themes. Space is black behind the stars;
+# status, so the same in every theme. Space is black behind the stars;
 # the Sun's glow and arrow; a body without a texture (the Moon, Mars);
 # the Earth's atmosphere rim; the nadir and velocity arrows; a ground
 # station's marker and its line of sight to a spacecraft it sees.
@@ -118,10 +127,10 @@ LINE_OF_SIGHT_COLOUR = "#5BD27A"
 # the night side alike (2.12.0, decision "Ground tracks, stations and the
 # live map"). Its visibility circle takes the station's colour, and the
 # line-of-sight colour while a spacecraft is in view: depicted things, not
-# status, the same in both themes.
+# status, the same in every theme.
 STATION_OUTLINE_COLOUR = "#0B0D10"
 # The live 2D map (gui/ground_map_widget.py), over NASA's Blue Marble in
-# both themes: the night side's shade (drawn translucent) and the latitude
+# every theme: the night side's shade (drawn translucent) and the latitude
 # and longitude grid (drawn translucent).
 NIGHT_COLOUR = "#000814"
 MAP_GRID_COLOUR = "#FFFFFF"
@@ -131,7 +140,7 @@ MAP_GRID_COLOUR = "#FFFFFF"
 # reversed, so cold is blue and hot is red; the same stops as Plotly's
 # "RdBu_r", which the Thermal page's 3D model takes by name. It stays
 # readable with red-green colour-vision deficiency. Data, not status, and
-# the same in both themes; every view that uses it shows a colour bar with
+# the same in every theme; every view that uses it shows a colour bar with
 # the values and the unit, so colour is never the only cue. A part in no
 # thermal node is a neutral grey.
 TEMPERATURE_STOPS = ("#053061", "#2166AC", "#4393C3", "#92C5DE", "#D1E5F0", "#F7F7F7", "#FDDBC7", "#F4A582",

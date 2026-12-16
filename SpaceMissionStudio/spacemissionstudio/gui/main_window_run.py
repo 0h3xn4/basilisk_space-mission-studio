@@ -199,7 +199,7 @@ class RunMixin:
         first = text.strip().splitlines()[0] if text.strip() else text
         short = first if len(first) <= 160 else first[:157] + "..."
         kind = "error" if level >= logging.ERROR else "warning" if level >= logging.WARNING else "info"
-        show_toast(self, short, kind=kind, duration_ms=6000)
+        show_toast(self, short, kind=kind, duration_ms=6000, logged=True)  # logged above, the status bar below
         self.statusBar().showMessage(first)
         if view is not None:
             self.show_view(view)
