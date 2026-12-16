@@ -90,10 +90,11 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QEvent, QPointF, QSettings, QThread, QTimer, QUrl, Qt, Signal
+from PySide6.QtCore import QEvent, QPointF, QSettings, QSize, QThread, QTimer, QUrl, Qt, Signal
 from PySide6.QtGui import QAction, QColor, QKeySequence, QLinearGradient, QPainter, QPen, QShortcut
-from PySide6.QtWidgets import (QButtonGroup, QComboBox, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QSlider,
-                               QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QBoxLayout, QButtonGroup, QComboBox, QFrame, QHBoxLayout, QLabel, QLayout, QMenu,
+                               QPushButton, QSizePolicy, QSlider, QSplitter, QStackedWidget, QToolButton, QVBoxLayout,
+                               QWidget)
 
 from ..constants import CENTRAL_BODY_EQUATORIAL_RADIUS_KM
 from ..engine import live_view, scene3d
@@ -399,6 +400,68 @@ def grouped_notes(notes: list[str]) -> tuple[list[str], list[str]]:
     return short, full
 
 
+class _TwoGroupBar(QWidget):
+    """A bar of two groups of controls (:attr:`first`, :attr:`second`, each a
+    ``QHBoxLayout``): in one row when the bar is wide enough for both, the
+    second under the first when it is not. Its minimum width is the wider
+    group's, so the bar never makes its page wider than the window."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._box = QBoxLayout(QBoxLayout.Direction.LeftToRight, self)
+        self._box.setContentsMargins(0, 0, 0, 0)  # the page inset is the area's (UI audit UI-16)
+        self._box.setSpacing(SPACE["sm"])
+        self._box.setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
+        self._groups = []
+        for stretch in (1, 0):
+            group = QWidget()
+            row = QHBoxLayout(group)
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(SPACE["sm"])
+            if not stretch:  # the second group keeps its own width, also on a line of its own
+                group.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
+            self._box.addWidget(group, stretch, Qt.AlignmentFlag(0) if stretch else Qt.AlignmentFlag.AlignLeft)
+            self._groups.append(group)
+        self.first, self.second = (group.layout() for group in self._groups)
+
+    def _one_row_width(self) -> int:
+        return sum(group.minimumSizeHint().width() for group in self._groups if not group.isHidden()) \
+            + self._box.spacing()
+
+    def stacked(self) -> bool:
+        """True while the second group is under the first."""
+        return self._box.direction() == QBoxLayout.Direction.TopToBottom
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 -- Qt API name
+        widths = [group.minimumSizeHint().width() for group in self._groups if not group.isHidden()]
+        heights = [group.minimumSizeHint().height() for group in self._groups if not group.isHidden()]
+        if not widths:
+            return QSize(0, 0)
+        height = sum(heights) + self._box.spacing() * (len(heights) - 1) if self.stacked() else max(heights)
+        return QSize(max(widths), height)
+
+    def sizeHint(self) -> QSize:  # noqa: N802 -- Qt API name
+        hint = self._box.sizeHint()
+        return QSize(max(self.minimumSizeHint().width(), min(hint.width(), self._one_row_width())),
+                     self.minimumSizeHint().height())
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 -- Qt API name
+        self._arrange(event.size().width())
+        super().resizeEvent(event)
+
+    def event(self, event) -> bool:
+        if event.type() == QEvent.Type.LayoutRequest:  # a control shown, hidden or resized
+            self._arrange(self.width())
+        return super().event(event)
+
+    def _arrange(self, width: int) -> None:
+        direction = (QBoxLayout.Direction.LeftToRight if width >= self._one_row_width()
+                     else QBoxLayout.Direction.TopToBottom)
+        if direction != self._box.direction():
+            self._box.setDirection(direction)
+            self.updateGeometry()
+
+
 class MissionViewWidget(QWidget):
     """Results › 3D View. :meth:`set_run` gives it a run; the view is built
     when the tab is shown. ``run_requested``: the empty state's Run."""
@@ -435,9 +498,11 @@ class MissionViewWidget(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(SPACE["sm"])
-        controls = QHBoxLayout()
-        controls.setContentsMargins(0, 0, 0, 0)  # the page inset is the area's (UI audit UI-16)
-        controls.setSpacing(SPACE["sm"])
+        # Two groups, side by side when the page is wide enough, one above the
+        # other when it is not (visual sweep VS-01: in one row the bar needed
+        # 1054 px after a run, and every Results tab scrolled sideways).
+        self.controls_bar = _TwoGroupBar()
+        controls = self.controls_bar.first
         self.play_button = QPushButton(icon("play"), "Play")
         self.play_button.setToolTip("Play the run (Space)")
         self.play_button.clicked.connect(self.toggle_play)
@@ -461,6 +526,7 @@ class MissionViewWidget(QWidget):
             self.speed_combo.addItem(_speed_text(speed), speed)
         self.speed_combo.currentIndexChanged.connect(lambda _index: self._send_playback())
         controls.addWidget(self.speed_combo)
+        controls = self.controls_bar.second
         self.layout_control = QFrame()  # Globe | Map | Both (a segmented control, as Run's mode)
         self.layout_control.setObjectName("segmentedControl")
         self.layout_control.setAccessibleName("Globe, map or both")
@@ -491,6 +557,7 @@ class MissionViewWidget(QWidget):
         controls.addWidget(self.colour_combo)
         self.view_combo = QComboBox()
         self.view_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.view_combo.setPlaceholderText("Camera")  # empty until a run is shown (VS-06)
         self.view_combo.setToolTip("The camera: whole orbit, following a spacecraft, Earth-fixed, or from a "
                                    "spacecraft along an axis or an instrument ([ and ] to step; Home or a "
                                    "double-click resets it)")
@@ -526,7 +593,7 @@ class MissionViewWidget(QWidget):
         self.show_button.setMenu(self.show_menu)
         controls.addWidget(self.show_button)
         self._controls = controls  # add_tool_button: the window's Open in Own Window button goes last
-        layout.addLayout(controls)
+        layout.addWidget(self.controls_bar)
         # One muted line, where it helps (UI audit UI-51): the scale in the
         # whole-orbit views, the axis colours when following; the scene's
         # notes after it, all of it in the tooltip.
@@ -843,6 +910,8 @@ class MissionViewWidget(QWidget):
         self.view_combo.clear()
         for text, spec in views(scene):
             self.view_combo.addItem(text, spec)
+        if self.view_combo.currentIndex() < 0 and self.view_combo.count():
+            self.view_combo.setCurrentIndex(0)  # with a placeholder, Qt picks no first entry by itself
         if restore is not None:
             index = self.view_combo.findText(restore[0])
             if index >= 0:

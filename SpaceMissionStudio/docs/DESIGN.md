@@ -210,8 +210,9 @@ overlays (the time panel and the labels) are floating panels on
 Mono for the time, and restyle with the theme.
 
 **Temperatures on a 3D model** take `palettes.TEMPERATURE_STOPS`. That
-is ColorBrewer's diverging RdBu, reversed, cold blue to hot red, the same
-in both themes. They show on the 3D model tab of **Run › Thermal** and in
+is the sequential, perceptually uniform plasma scale, cold deep blue to
+hot yellow (decision UXP-6; it was the diverging RdBu), the same in both
+themes. They show on the 3D model tab of **Run › Thermal** and in
 the Colours list of **Results › 3D View**. A part in no thermal node is
 `palettes.NO_TEMPERATURE_COLOUR` grey. Each
 view shows a colour bar with the values and the unit (thermal decision
@@ -755,6 +756,7 @@ The app shell (`gui/shell.py`, `gui/app_shell.py`; M2a) has a menu bar
 | Measure | Value | Where |
 |---|---|---|
 | Grid | 4 px: 4, 8, 12, 16, 24, 32 | `theme.SPACE` |
+| Form gaps | 12 px between a label and its field, 8 px between rows, in every form | `theme.FORM_SPACING` |
 | Control height | 32 px (28 px compact: header and top-bar buttons) | `theme.CONTROL_HEIGHT` |
 | Table rows | 26 px | `theme.ROW_HEIGHT` |
 | Corner radius | 6 px controls, 8 px panels, popovers and dialogs | `theme.RADIUS` |
@@ -1025,6 +1027,7 @@ writing check does not read the table.
 |---|---|---|
 | File > New Scenario | Ctrl+N | New |
 | File > Open... | Ctrl+O | Open |
+| File > Continue Last Scenario | Ctrl+Shift+O | - |
 | File > Save | Ctrl+S | Save |
 | File > Save As... | Ctrl+Shift+S | SaveAs |
 | File > Quit | none | Quit |
@@ -1287,4 +1290,6 @@ Where the app does not meet `docs/ui/UI_OVERHAUL.md` after the overhaul
   They have the DataTable look (`set_table_look`, UI
   audit B9), but not its copy, column menu or fitting.
 - **Spacing:** the 4 px grid is in the style sheet and the theme's
-  `SPACE`; some layouts built in code still set their own margins.
+  `SPACE` and `FORM_SPACING`; since the UX/UI review of 2026-12 every
+  layout built in code takes its gaps from them too
+  (`tests/gui/test_design_rules.py`, decision UXP-1).

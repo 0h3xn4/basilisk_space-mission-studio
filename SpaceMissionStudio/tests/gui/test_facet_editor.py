@@ -40,8 +40,10 @@ def test_table_keeps_every_digit(qtbot):
     """A facet computed from a 3D model (here a curved face's area and a
     tilted normal) reads back exactly: the table used to write 6
     significant digits, so an open-and-OK of the spacecraft editor
-    rounded 1.1929350596345136 m^2 to 1.19294. Whole numbers still show
-    without a trailing ".0"."""
+    rounded 1.1929350596345136 m^2 to 1.19294. The cell shows 12
+    significant digits, so floating-point noise such as 0.6400000000000001
+    reads 0.64 (visual sweep VS-02), and an unedited cell still saves every
+    digit. Whole numbers still show without a trailing ".0"."""
     from spacemissionstudio.gui.facet_editor import FacetTableWidget
     from spacemissionstudio.schema.scenario import FacetConfig
 
@@ -52,8 +54,29 @@ def test_table_keeps_every_digit(qtbot):
     qtbot.addWidget(table)
     table.from_list([facet])
     assert table.to_list() == [facet]
-    assert table.table.item(0, 1).text() == "1.1929350596345136"
+    assert table.table.item(0, 1).text() == "1.19293505963"
     assert table.table.item(0, 4).text() == "0"
+
+
+def test_float_noise_is_not_shown_and_an_edit_wins(qtbot):
+    """A centre of pressure of 0.8 * 0.8 m shows "0.64", right-aligned, and
+    a typed value replaces the exact one (visual sweep VS-02)."""
+    from PySide6.QtCore import Qt
+
+    from spacemissionstudio.gui.facet_editor import FacetTableWidget
+    from spacemissionstudio.schema.scenario import FacetConfig
+
+    facet = FacetConfig(name="side", area_m2=0.8 * 0.8, normal_b=[1.0, 0.0, 0.0],  # [m^2], [-]
+                        location_b=[0.4, 0.0, 0.0])  # [m]
+    table = FacetTableWidget()
+    qtbot.addWidget(table)
+    table.from_list([facet])
+    cell = table.table.item(0, 1)
+    assert cell.text() == "0.64"
+    assert cell.textAlignment() & Qt.AlignmentFlag.AlignRight
+    assert table.to_list()[0].area_m2 == 0.8 * 0.8
+    cell.setText("0.5")
+    assert table.to_list()[0].area_m2 == 0.5
 
 
 def test_add_remove_and_a_bad_number_is_named(qtbot):

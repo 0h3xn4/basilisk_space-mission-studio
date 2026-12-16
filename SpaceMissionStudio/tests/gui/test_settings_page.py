@@ -315,7 +315,7 @@ def test_the_settings_forms_share_one_label_column(window, qtbot):
     assert {"Theme", "UI scale", "Motion", "Plot units", "Network use", "Author", "Panels"} <= set(labels)
     assert len(columns) == 1, columns
     combos = [combo for combo in body.findChildren(ComboBox) if combo.isVisible()]
-    assert len(combos) == 2
+    assert len(combos) == 3  # UI scale, plot units and Layout › At start (HOME-6)
     for combo in combos:
         for index in range(combo.count()):
             combo.setCurrentIndex(index)
@@ -323,6 +323,7 @@ def test_the_settings_forms_share_one_label_column(window, qtbot):
             assert combo.width() <= FIELD_WIDTH["choice"]
     page.ui_scale.setCurrentIndex(page.ui_scale.findData(100))
     page.plot_units.setCurrentIndex(0)
+    page.at_start.setCurrentIndex(0)
 
 
 # -- Settings › Firmware: the C compiler of firmware in the loop (FIL-02) ------------------------

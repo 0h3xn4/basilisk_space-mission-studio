@@ -24,7 +24,9 @@ style sheet:
 
 - every :class:`QComboBox`: a readable, filterable list (theme/combo.py);
 - every :class:`QDialog`: as tall as its wrapped text needs, so nothing
-  is cut off (theme/dialogs.py).
+  is cut off (theme/dialogs.py);
+- Qt's tooltip label: a long plain text wraps like a rich one
+  (theme/tooltips.py).
 
 and it gives a message box the theme's status icons (UI audit UI-48):
 a confirmation (Qt's question box) shows the caution sign, the theme's
@@ -37,9 +39,9 @@ Set by :func:`theme.apply_theme`; the style sheet goes on top of it.
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QComboBox, QDialog, QProxyStyle, QStyle
+from PySide6.QtWidgets import QComboBox, QDialog, QLabel, QProxyStyle, QStyle
 
-from . import combo, dialogs
+from . import combo, dialogs, tooltips
 from .icons import icon
 from .typography import SPACE
 
@@ -66,6 +68,8 @@ class AppStyle(QProxyStyle):
             combo.prepare(arg)
         elif isinstance(arg, QDialog):
             dialogs.prepare(arg)
+        elif isinstance(arg, QLabel):
+            tooltips.prepare(arg)
         return result
 
     def standardIcon(self, standard_icon, option=None, widget=None):  # noqa: N802 -- Qt's name

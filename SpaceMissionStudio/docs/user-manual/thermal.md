@@ -203,7 +203,7 @@ override its absorptance in a case.
 ## Colour the 3D model by temperature
 
 1. Open the tab **3D model** of the **Thermal** page.
-   Each part takes the colour of its node: blue is cold, red is warm.
+   Each part takes the colour of its node: dark blue is cold, yellow is warm.
 2. Choose **Colour by**: **Hottest over the run**,
    **Coldest over the run**, **Mean over the run**, or **At a time**.
 3. With **At a time**, move the slider.

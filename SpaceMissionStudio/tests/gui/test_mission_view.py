@@ -106,6 +106,25 @@ def test_without_a_run_the_view_says_what_to_do(qtbot):
     assert view.stack.currentWidget() is view.empty
 
 
+def test_the_control_bar_wraps_instead_of_widening_the_results(shown, qtbot, app_look):
+    """With a run shown, the bar's least width is its wider group's, not
+    both groups side by side (1054 px, which made every Results page scroll
+    sideways with the Inspector open, visual sweep VS-01). Narrow, the view
+    group goes under the playback group and no control is cut; wide, they
+    share one row. The camera choice says "Camera" before a run (VS-06) and
+    selects the first view once the run is shown."""
+    view, _cursor = shown
+    bar = view.controls_bar
+    assert view.minimumSizeHint().width() <= 700
+    assert view.view_combo.currentIndex() == 0 and view.view_combo.placeholderText() == "Camera"
+    view.resize(bar.minimumSizeHint().width() + 20, 600)
+    qtbot.waitUntil(lambda: bar.stacked())
+    for control in (view.play_button, view.speed_combo, view.view_combo, view.show_button):
+        assert control.width() >= control.minimumSizeHint().width(), control.objectName()
+    view.resize(1600, 600)
+    qtbot.waitUntil(lambda: not bar.stacked())
+
+
 def test_the_run_is_drawn_in_the_app_s_own_page(shown, qtbot):
     """The Earth (textured, turning, with its atmosphere), the stars, the
     Moon, the spacecraft with its path, trail, body axes and arrows: drawn

@@ -267,7 +267,7 @@ def _normal_traces(faces, length_m: float) -> list:
     return traces
 
 
-TEMPERATURE_SCALE = "RdBu_r"  # cold blue to hot red (a diverging scale readable with colour-vision deficiency)
+TEMPERATURE_SCALE = "Plasma"  # cold blue to hot yellow, sequential and perceptually uniform (theme.palettes, UXP-6)
 _NO_TEMPERATURE_COLOR = "rgb(160,160,160)"  # a part in no thermal node
 
 

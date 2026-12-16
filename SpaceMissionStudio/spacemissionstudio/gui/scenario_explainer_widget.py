@@ -120,8 +120,8 @@ def _stat_tile(label: str, value: str, unit: str = "") -> QFrame:
     frame.setFrameShape(QFrame.Shape.NoFrame)
     set_role(frame, role="card")
     layout = QVBoxLayout(frame)
-    layout.setContentsMargins(10, 6, 10, 6)
-    layout.setSpacing(2)
+    layout.setContentsMargins(SPACE["md"], SPACE["sm"], SPACE["md"], SPACE["sm"])
+    layout.setSpacing(SPACE["xs"])
     row = QHBoxLayout()
     row.setContentsMargins(0, 0, 0, 0)
     row.setSpacing(SPACE["xs"])
@@ -275,7 +275,7 @@ class ScenarioExplainerWidget(QWidget):
         self._to_check_box.setObjectName("explainSection")
         to_check_layout = QVBoxLayout(self._to_check_box)
         to_check_layout.setContentsMargins(0, 0, 0, SPACE["sm"])
-        to_check_layout.setSpacing(4)
+        to_check_layout.setSpacing(SPACE["xs"])
         to_check_layout.addWidget(set_role(QLabel(TO_CHECK_TITLE), role="heading"))
         self._to_check_label = QLabel()
         self._to_check_label.setWordWrap(True)
@@ -285,7 +285,7 @@ class ScenarioExplainerWidget(QWidget):
         self._content_layout.addWidget(self._to_check_box)
 
         self._sections_layout = QVBoxLayout()
-        self._sections_layout.setSpacing(10)
+        self._sections_layout.setSpacing(SPACE["md"])
         self._content_layout.addLayout(self._sections_layout)
 
         self._simulation_layout = QVBoxLayout()
@@ -482,7 +482,7 @@ class ScenarioExplainerWidget(QWidget):
             section_widget.setObjectName("explainSection")
             section_layout = QVBoxLayout(section_widget)
             section_layout.setContentsMargins(0, 0, 0, 0)
-            section_layout.setSpacing(4)
+            section_layout.setSpacing(SPACE["xs"])
 
             title_label = QLabel(section.title)
             set_role(title_label, role="heading")

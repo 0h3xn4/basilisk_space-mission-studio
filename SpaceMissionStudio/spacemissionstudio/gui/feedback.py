@@ -729,7 +729,7 @@ class ProblemBanner(QFrame):
         super().__init__(parent)
         self.setObjectName("problemBanner")
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(12, 6, 8, 6)  # [px]
+        layout.setContentsMargins(SPACE["md"], SPACE["sm"], SPACE["sm"], SPACE["sm"])
         self.label = QLabel()
         self.label.setWordWrap(True)
         layout.addWidget(self.label, 1)
@@ -765,7 +765,7 @@ class StaleResultsBanner(QFrame):
         super().__init__(parent)
         self.setObjectName("staleResultsBanner")
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(12, 6, 8, 6)  # [px]
+        layout.setContentsMargins(SPACE["md"], SPACE["sm"], SPACE["sm"], SPACE["sm"])  # [px]
         self.label = QLabel()
         self.label.setWordWrap(True)
         layout.addWidget(self.label, 1)
@@ -802,7 +802,7 @@ class RunProblemsBanner(QFrame):
         super().__init__(parent)
         self.setObjectName("runProblemsBanner")
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(12, 6, 8, 6)  # [px]
+        layout.setContentsMargins(SPACE["md"], SPACE["sm"], SPACE["sm"], SPACE["sm"])  # [px]
         self.label = QLabel()
         self.label.setWordWrap(True)
         self.label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)

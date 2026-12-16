@@ -64,7 +64,7 @@ from PySide6.QtWidgets import (
 )
 
 from .field_paths import scope, tag
-from .theme import set_role
+from .theme import FORM_SPACING, set_role
 from . import units
 from .display_units import RAD_TO_DEG, file_value, set_file_value
 from .widgets import VECTOR_FIELD_MAX_WIDTH_PX, ComboBox, PreciseDoubleSpinBox, style_number
@@ -210,12 +210,12 @@ class ParamForm(QWidget):
         scope(self, path)  # the dict this form edits (gui.field_paths)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(6)
+        layout.setSpacing(FORM_SPACING["row"])
         self.form = QFormLayout()
         self.form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self.form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.FieldsStayAtSizeHint)
-        self.form.setVerticalSpacing(6)
-        self.form.setHorizontalSpacing(16)
+        self.form.setVerticalSpacing(FORM_SPACING["row"])
+        self.form.setHorizontalSpacing(FORM_SPACING["label"])
         layout.addLayout(self.form)
 
         self.advanced_toggle = QToolButton()
@@ -302,7 +302,11 @@ class ParamForm(QWidget):
             # x/y/z boxes on their own indented line under the label, so a
             # vector never widens the whole form's field column.
             self.form.addRow(label)
-            widget.setContentsMargins(26, 0, 0, 0)  # [px] line up under the label text
+            # Line up under the label text: past a check box's indicator and its gap.
+            indent = 0 if include is None else (
+                include.style().pixelMetric(QStyle.PixelMetric.PM_IndicatorWidth, None, include)
+                + include.style().pixelMetric(QStyle.PixelMetric.PM_CheckBoxLabelSpacing, None, include))
+            widget.setContentsMargins(indent, 0, 0, 0)
             self.form.addRow(widget)
         else:
             self.form.addRow(label, widget)

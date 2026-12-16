@@ -18,8 +18,8 @@
 
 """CCSDS orbit data messages in the GUI, as on the command line: the
 Orbit section's Import CCSDS OPM/OMM... (``ccsds-import``), Tools ›
-Export Orbits as CCSDS... (``ccsds-export``), Results › Plots › Export
-all... › CCSDS ephemeris (OEM)... (``run --oem``) and Tools › Check a
+Export Orbits as CCSDS... (``ccsds-export``), Results › Plots › Export... ›
+Export all › CCSDS ephemeris (OEM)... (``run --oem``) and Tools › Check a
 CCSDS File... (``ccsds-validate``)."""
 
 from datetime import datetime, UTC
@@ -224,7 +224,7 @@ def test_the_oem_options_keep_enough_states_for_the_interpolation(qtbot):
 
 
 def test_the_shown_run_exports_its_ephemeris_as_oem(qtbot, tmp_path, reported):
-    """Results › Plots › Export all... › CCSDS ephemeris (OEM)...: one OEM
+    """Results › Plots › Export... › Export all › CCSDS ephemeris (OEM)...: one OEM
     per spacecraft that conforms, every stride-th state and the last."""
     from spacemissionstudio.engine.results import ResultSet, TimeSeries
     from spacemissionstudio.gui import export_log
@@ -260,4 +260,4 @@ def test_reports_exports_lists_the_ccsds_files(qtbot):
 
     keys = {export.key: export for export in EXPORTS}
     assert keys["ccsds_orbits"].made_in == "File › Export Orbits as CCSDS..."
-    assert keys["ccsds_oem"].made_in == "Results › Plots › Export all... › CCSDS ephemeris (OEM)..."
+    assert keys["ccsds_oem"].made_in == "Results › Plots › Export... › Export all › CCSDS ephemeris (OEM)..."

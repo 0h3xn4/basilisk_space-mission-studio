@@ -153,8 +153,8 @@ class RunProgressStrip(QFrame):
         # Its own width in the status bar: the entries that elide give way.
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(4, 0, 4, 0)  # [px]
-        layout.setSpacing(8)  # [px]
+        layout.setContentsMargins(SPACE["xs"], 0, SPACE["xs"], 0)
+        layout.setSpacing(SPACE["sm"])
         # In the status bar beside its other items: the phase gives way first.
         self.phase_label = ElidedLabel()
         self.phase_label.setObjectName("runPhase")
@@ -284,8 +284,8 @@ class TopBar(QWidget):
         super().__init__(parent)
         self.setObjectName("topBar")
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(12, 6, 12, 6)  # [px]
-        layout.setSpacing(12)  # [px]
+        layout.setContentsMargins(SPACE["md"], SPACE["xs"], SPACE["md"], SPACE["xs"])
+        layout.setSpacing(SPACE["md"])
         # Each gives way before the commands do: the window fits 1280 px.
         self.name_label = ElidedLabel()
         self.name_label.setObjectName("topBarName")
@@ -300,7 +300,7 @@ class TopBar(QWidget):
         self.breadcrumb_label.setObjectName("topBarBreadcrumbs")
         self.breadcrumb_label.setAccessibleName("Where you are")
         title_row = QHBoxLayout()
-        title_row.setSpacing(12)  # [px]
+        title_row.setSpacing(SPACE["md"])
         title_row.addWidget(self.name_label)
         detail_row = QHBoxLayout()
         detail_row.setSpacing(SPACE["xs"])
@@ -313,7 +313,7 @@ class TopBar(QWidget):
         left.addWidget(self.breadcrumb_label)
         layout.addLayout(left, 1)
         self.commands = QHBoxLayout()
-        self.commands.setSpacing(4)  # [px]
+        self.commands.setSpacing(SPACE["xs"])
         layout.addLayout(self.commands)
         self.save_button: QToolButton | None = None
         self.search_button: QToolButton | None = None
@@ -358,7 +358,7 @@ class TopBar(QWidget):
         self.save_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.save_button.clicked.connect(save.trigger)
         self.commands.addWidget(self.save_button)
-        self.commands.addSpacing(8)  # [px]
+        self.commands.addSpacing(SPACE["sm"])
         self.run_button = QToolButton()
         self.run_button.setObjectName("primaryToolButton")
         self.run_button.setDefaultAction(run)
@@ -366,7 +366,7 @@ class TopBar(QWidget):
         keep_icon(self.run_button, icon("play", "text.on_accent"))  # the accent icon would vanish on the fill
         self.commands.addWidget(self.run_button)
         self.commands.addWidget(mode_button)
-        self.commands.addSpacing(8)  # [px]
+        self.commands.addSpacing(SPACE["sm"])
         self.search_button = QToolButton()
         self.search_button.setObjectName("topBarSearch")
         self._search_texts = (f"Search...  {palette.shortcut().toString()}", palette.shortcut().toString())

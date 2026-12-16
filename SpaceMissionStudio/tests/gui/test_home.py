@@ -434,15 +434,19 @@ def test_the_start_up_question_is_a_card_on_home_not_a_dialog(qtbot):
     from spacemissionstudio.gui import startup_fetch_dialog
     from spacemissionstudio.gui.main_window import MainWindow
 
+    from spacemissionstudio.engine import reference_data
+
     started = []
     real_start = startup_fetch_dialog.StartupFetchWorker.start
+    real_needs = reference_data.needs_attention
     startup_fetch_dialog.StartupFetchWorker.start = lambda self: started.append(self)
+    reference_data.needs_attention = lambda _item: True  # a file a run needs is missing: it asks (HOME-4)
     try:
         window = MainWindow(prompt_startup_fetch=True, check_autosave_recovery=False)
         qtbot.addWidget(window)
         window.show()
         card = window.load_scenario_widget.reference_card
-        qtbot.waitUntil(card.isVisible)
+        qtbot.waitUntil(card.isVisible, timeout=60000)  # [ms] after the files are read (HOME-4)
         assert window.shell.current_area() == "home"
         assert len(card.checkboxes) == 3 and card.fetch_button.isEnabled()
         card.skip_button.click()
@@ -450,6 +454,7 @@ def test_the_start_up_question_is_a_card_on_home_not_a_dialog(qtbot):
         assert not card.isVisible() and started == []
     finally:
         startup_fetch_dialog.StartupFetchWorker.start = real_start
+        reference_data.needs_attention = real_needs
 
 
 def test_the_card_offers_what_the_dialog_offered(home):

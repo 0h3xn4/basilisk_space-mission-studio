@@ -117,13 +117,13 @@ keys. **Exports › All exports** lists each export and where you make it.
 | File | Format | Where in the app, and the command |
 |---|---|---|
 | Scenario | JSON | **File › Save** (`Ctrl+S`), **File › Save As...** (`Ctrl+Shift+S`) |
-| Results | CSV, one file for each series, SI units, time in seconds | **Results › Plots › Export CSV...**; `run --out-dir` |
+| Results | CSV, one file for each series, SI units, time in seconds | **Results › Plots › Export... › Export CSV...**; `run --out-dir` |
 | Events | CSV (seconds and UTC) | **Timeline › Export CSV...**; `run` (`events.csv`) |
 | Mission output | CSV | **Results › Output › Export CSV...** |
 | Provenance | JSON: the versions and checksums of each input | Beside or in every export |
 | Scenario as run | JSON (`scenario_as_run.json`) | `run --out-dir`, beside the results |
-| Reproduction bundle | A folder: results, provenance, the scenario as run, copies of its files (`bundle.json`) | **Results › Plots › Export all... › Reproduction bundle...**; `run --bundle` |
-| Plots | PNG, SVG | **Results › Plots › Save PNG...**, **Save SVG...**; **Export all...** (each plot that shows, with CSV) |
+| Reproduction bundle | A folder: results, provenance, the scenario as run, copies of its files (`bundle.json`) | **Results › Plots › Export... › Export all › Reproduction bundle...**; `run --bundle` |
+| Plots | PNG, SVG | **Results › Plots › Export... › Save PNG...**, **Save SVG...**; **Export all** (each plot that shows, with CSV) |
 | Lifetime | JSON with the inputs, the traces and the provenance | **Run › End of Life › Export JSON...**; `lifetime --out` |
 | Propellant budget | CSV on the clipboard | **Budgets › Propellant › Copy as CSV**; `budget --out` (JSON) |
 | Power and mass budgets, equipment list | CSV on the clipboard | **Budgets › Power**, **Mass** or **Equipment**, **Copy as CSV** (`Ctrl+Shift+C`) |
@@ -133,7 +133,7 @@ keys. **Exports › All exports** lists each export and where you make it.
 | Re-entry estimate | JSON with the provenance | **Run › End of Life › Re-entry casualty › Save...**; `reentry --out` |
 | Operations plan and products | JSON; CSV, iCalendar, CCSDS OEM and AEM, Markdown | **Run › Plan › Save plan...**, **Run › Plan › Export...** |
 | Change history | `mission.history.jsonl` beside `mission.json` | Each save; **File › Change History...** |
-| Orbit messages | CCSDS OPM, OMM, OEM (KVN text) | **File › Export Orbits as CCSDS...**; **Results › Plots › Export all... › CCSDS ephemeris (OEM)...**; `ccsds-export`, `run --oem` |
+| Orbit messages | CCSDS OPM, OMM, OEM (KVN text) | **File › Export Orbits as CCSDS...**; **Results › Plots › Export... › Export all › CCSDS ephemeris (OEM)...**; `ccsds-export`, `run --oem` |
 | Monte Carlo batch | `batch_results.npz` and `.json`, and Basilisk's archive | A run in **Monte Carlo** mode; `monte-carlo --archive-dir` |
 | Monte Carlo table and report | CSV; Markdown or JSON | **Results › Monte Carlo › Export table CSV...**, **Export report...** |
 | 3D model | Wavefront OBJ and `.mtl` | 3D model editor, **Export .obj...**; `model --export-obj` |

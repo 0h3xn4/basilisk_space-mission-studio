@@ -136,15 +136,19 @@ NIGHT_COLOUR = "#000814"
 MAP_GRID_COLOUR = "#FFFFFF"
 
 # Temperatures on a 3D model (Run › Thermal's 3D model and Results › 3D
-# View): ColorBrewer's diverging "RdBu" (Brewer, colorbrewer2.org),
-# reversed, so cold is blue and hot is red; the same stops as Plotly's
-# "RdBu_r", which the Thermal page's 3D model takes by name. It stays
-# readable with red-green colour-vision deficiency. Data, not status, and
-# the same in every theme; every view that uses it shows a colour bar with
-# the values and the unit, so colour is never the only cue. A part in no
-# thermal node is a neutral grey.
-TEMPERATURE_STOPS = ("#053061", "#2166AC", "#4393C3", "#92C5DE", "#D1E5F0", "#F7F7F7", "#FDDBC7", "#F4A582",
-                     "#D6604D", "#B2182B", "#67001F")
+# View): the sequential, perceptually uniform "plasma" scale (van der Walt
+# and Smith, matplotlib), cold deep blue through magenta and orange to hot
+# yellow; the same stops as Plotly's "Plasma", which the Thermal page's 3D
+# model takes by name. Equal steps in temperature look like equal steps in
+# colour, lightness rises with temperature, and it stays readable with
+# colour-vision deficiency and in grey (UX/UI review 2026-12, decision
+# UXP-6; it was the diverging RdBu, which puts a false middle at the
+# scale's centre). Data, not status, and the same in every theme; every
+# view that uses it shows a colour bar with the values and the unit, so
+# colour is never the only cue. A part in no thermal node is a neutral grey,
+# a colour the scale does not hold.
+TEMPERATURE_STOPS = ("#0D0887", "#46039F", "#7201A8", "#9C179E", "#BD3786", "#D8576B", "#ED7953", "#FB9F3A",
+                     "#FDCA26", "#F0F921")
 NO_TEMPERATURE_COLOUR = "#A0A0A0"
 
 

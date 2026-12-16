@@ -42,6 +42,19 @@ from .widgets import show_window
 from .main_window_support import (_FILE_FILTER, _NO_SCENARIO_OPEN, _is_template, _logger)
 
 
+
+def _utc_text(stamp: str) -> str:
+    """An autosave time as the GUI writes times: ISO 8601 UTC with ``Z``, to the second."""
+    from datetime import UTC, datetime
+
+    try:
+        when = datetime.fromisoformat(stamp)
+    except (TypeError, ValueError):
+        return stamp
+    if when.tzinfo is not None:
+        when = when.astimezone(UTC)
+    return when.strftime("%Y-%m-%dT%H:%M:%SZ")
+
 class DocumentMixin:
     """The open scenario as a document: new, open, save, autosave, change history, undo and redo."""
 
@@ -78,32 +91,52 @@ class DocumentMixin:
         except ScenarioValidationError:
             return
         autosave.write_recovery_file(scenario, self._current_path)
+        self._recovery_on_disk = False  # the file is this session's now; a pending card keeps its copy in memory
 
     def _check_autosave_recovery(self) -> None:
         """Startup offer to restore a previous session's crash-recovery
-        file -- see ``gui.autosave``'s own module docstring. Declining
-        is treated the same as an explicit discard (the recovery copy
-        is cleared immediately, not left to prompt again next launch);
-        accepting loads it into the editor and marks the window DIRTY,
-        not clean -- the recovered content is exactly the UNSAVED state
-        from before the crash, so it still needs an explicit Save (to
-        ``original_path``, or Save As if there wasn't one yet) before
-        it's actually safe on disk again.
+        file -- see ``gui.autosave``'s own module docstring. Since the home
+        screen review (2026-12, rule 5) the offer is the Recovered work card
+        on Home, not a modal box: the window is usable at once, and the card
+        waits for Restore or Discard (:meth:`_restore_recovery`,
+        :meth:`_discard_recovery`). The recovered scenario is read now and
+        kept in memory, so this session's own autosave can write its file
+        meanwhile (decision HOME-5).
         """
         info = autosave.read_recovery_file()
         if info is None:
             return
-        label = str(info.original_path) if info.original_path is not None else "a new, never-yet-saved scenario"
-        response = QMessageBox.question(
-            self, "Restore unsaved changes?",
-            f"SpaceMissionStudio did not close cleanly last time. Unsaved changes to {label} were "
-            f"autosaved at {info.saved_at_utc} (UTC). Restore them?",
-            QMessageBox.StandardButton.Open | QMessageBox.StandardButton.Discard,
-            QMessageBox.StandardButton.Discard,
-        )
-        if response != QMessageBox.StandardButton.Open:
+        self._recovery_info = info
+        self._recovery_on_disk = True  # until this session's own autosave writes the file
+        from . import recent_files
+
+        original = info.original_path
+        label = (f"{Path(original).name} in {recent_files.folder_text(Path(original))}" if original is not None
+                 else "a new, never-yet-saved scenario")
+        self.load_scenario_widget.show_recovery(label, _utc_text(info.saved_at_utc))
+        self.shell.show_area("home")
+
+    def _discard_recovery(self) -> None:
+        """Recovered work › Discard: the copy goes (its file too, while it is still the crash's)."""
+        if getattr(self, "_recovery_on_disk", False):
             autosave.clear_recovery_file()
+        self._recovery_info = None
+        self._recovery_on_disk = False
+        self.load_scenario_widget.hide_recovery()
+
+    def _restore_recovery(self) -> None:
+        """Recovered work › Restore: loads it into the editor and marks the
+        window DIRTY, not clean -- the recovered content is exactly the
+        UNSAVED state from before the crash, so it still needs an explicit
+        Save (to ``original_path``, or Save As if there wasn't one yet)
+        before it's actually safe on disk again."""
+        info = getattr(self, "_recovery_info", None)
+        if info is None:
             return
+        if self._scenario_open and not self._confirm_discard_unsaved():
+            return
+        self._recovery_info = None
+        self.load_scenario_widget.hide_recovery()
         self.scenario_editor.from_scenario(info.scenario)
         self._reset_history()
         self._refresh_scenario_explainer()
