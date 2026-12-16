@@ -8,3 +8,5 @@
   requires a zero Sun-heading error: the error is there, and velocity
   pointing does not use it. Its bounds are unchanged and still derived
   from the template's own errors.
+- `tests/test_build_journal.py::test_each_random_model_records_its_seed_and_where_it_comes_from`
+  expects a seed for 41's sun sensors too, now that it carries six.
