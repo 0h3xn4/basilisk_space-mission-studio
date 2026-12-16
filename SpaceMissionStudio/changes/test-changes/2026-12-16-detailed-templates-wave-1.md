@@ -30,3 +30,6 @@
   removes the typed field of view from one of 07's sun sensors first.
   The SS200 now types its datasheet 110 deg, and the test still checks
   that an untyped field records the 90 deg default.
+- `tests/gui/test_spacecraft_editor.py::test_list_widget_new_from_template`
+  expects the 150 kg preset's four wheels and checks that its navigation
+  errors survive the editor's OK.
