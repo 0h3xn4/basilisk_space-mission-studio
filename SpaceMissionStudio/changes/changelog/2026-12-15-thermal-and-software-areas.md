@@ -19,3 +19,5 @@
   and a SIL run ends on Software › SIL runs. Exports › All exports names
   the new places of the flight software and SIL report exports, and
   opens them. Ctrl+1 to Ctrl+7 keep their areas.
+- **The navigation rail scrolls when its buttons do not fit**, rather
+  than cutting each button a little (decision WS-7).

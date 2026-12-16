@@ -400,6 +400,15 @@ class NavRail(QFrame):
         self.collapsed_changed.emit(collapsed)
         self._fit_names()
 
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 -- Qt API name
+        """As tall as its buttons at their own height: a button's least
+        height (32 px, the style's control height) is under its icon's
+        (37 px), and the layout cut the buttons to it rather than let
+        :class:`RailScroll` scroll (eleven buttons at 1280 x 720 with the
+        Problems panel open, decision WS-7)."""
+        hint = super().minimumSizeHint()
+        return QSize(hint.width(), max(hint.height(), self.sizeHint().height()))
+
     def resizeEvent(self, event) -> None:  # noqa: N802 -- Qt API name
         super().resizeEvent(event)
         self._fit_names()

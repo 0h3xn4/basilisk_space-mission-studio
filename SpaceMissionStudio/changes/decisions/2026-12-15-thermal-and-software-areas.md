@@ -51,3 +51,11 @@ now. No file format, no computed value and no command line changes.
   1.52.0 package (checksum as recorded): `thermometer` (Thermal) and
   `cpu` (Software).** **Why:** the bundled set had no icon for either
   subject. Same package, same licence, so no new dependency.
+- **WS-7. The rail's least height is its buttons' own height
+  (`NavRail.minimumSizeHint`), so the rail scroll area (VC-01) scrolls
+  instead of cutting the buttons.** **Why:** a rail button's least
+  height is the style's 32 px control height, under its 37 px icon
+  height. With eleven buttons at 1280 x 720 and the Problems panel open
+  (464 px of room for 498 px), the layout cut each button to 35 px. Now
+  the rail scrolls by 34 px there; the window's least height does not
+  change, because the scroll area's least height is still 120 px.

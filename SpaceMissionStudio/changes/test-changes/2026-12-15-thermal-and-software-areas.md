@@ -1,4 +1,4 @@
-## Thermal and Software areas (decisions WS-1 to WS-6, 2026-12-15)
+## Thermal and Software areas (decisions WS-1 to WS-7, 2026-12-15)
 
 Burki chose the Software area (FSW review SW-10) on the review's card.
 It moves the flight software out of Exports, so tests that named
