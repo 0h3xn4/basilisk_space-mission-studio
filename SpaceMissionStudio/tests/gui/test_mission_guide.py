@@ -59,7 +59,9 @@ def test_the_templates_page_offers_a_blank_scenario_first(window, qtbot):
     assert page.splitter.widget(0) is page.start_scroll
     from spacemissionstudio.gui.widgets import layout_item_widget
 
-    assert layout_item_widget(layout, 0) is page.start_from_scratch
+    # Since the home screen review (HOME-1) Continue or Start here comes first, then New blank scenario.
+    widgets = [layout_item_widget(layout, index) for index in range(layout.count())]
+    assert widgets.index(page.start_card) < widgets.index(page.start_from_scratch.parentWidget())
     window.scenario_editor.simulation_mode_combo.setCurrentIndex(
         window.scenario_editor.simulation_mode_combo.findData("full_attitude"))
     page.start_from_scratch.button.click()

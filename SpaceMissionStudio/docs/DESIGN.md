@@ -1025,6 +1025,7 @@ writing check does not read the table.
 |---|---|---|
 | File > New Scenario | Ctrl+N | New |
 | File > Open... | Ctrl+O | Open |
+| File > Continue Last Scenario | Ctrl+Shift+O | - |
 | File > Save | Ctrl+S | Save |
 | File > Save As... | Ctrl+Shift+S | SaveAs |
 | File > Quit | none | Quit |

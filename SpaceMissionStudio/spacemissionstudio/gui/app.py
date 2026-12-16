@@ -169,6 +169,9 @@ def main(argv: list | None = None, scenario: Path | None = None) -> int:
     window.show()
     if scenario is not None:
         window.open_path(Path(scenario))
+    else:
+        # Settings › Layout › At start (home screen review 2026-12): after the recovery check, queued first.
+        QTimer.singleShot(0, window.start_up)
     QTimer.singleShot(0, freeze_start_up_objects)  # once the window is up
     return app.exec()
 

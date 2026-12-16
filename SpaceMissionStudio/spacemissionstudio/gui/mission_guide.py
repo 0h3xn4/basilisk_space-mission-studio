@@ -115,11 +115,22 @@ class StartFromScratchCard(QFrame):
 
     requested = Signal()
 
-    def __init__(self, parent: QWidget | None = None):
+    def __init__(self, parent: QWidget | None = None, compact: bool = False):
         super().__init__(parent)
+        self.button = QPushButton("New blank scenario")
+        self.button.setIcon(icon("file-plus", "text.secondary"))
+        self.button.clicked.connect(self.requested)
+        layout = QVBoxLayout(self)
+        if compact:
+            # Home (home screen review 2026-12, rule 4): a secondary button under Continue, no card; what a
+            # blank scenario starts as is in its tooltip.
+            layout.setContentsMargins(0, 0, 0, 0)
+            self.button.setToolTip("An empty mission you build step by step, guided on its Scenario page. It "
+                                   "starts in Orbit only. New blank scenario (Ctrl+N)")
+            layout.addWidget(self.button)
+            return
         set_role(self, role="card")
         # Text over the button: the card sits in Home's narrow Start column.
-        layout = QVBoxLayout(self)
         layout.setSpacing(SPACE["xs"])
         layout.addWidget(_label("Start from scratch", role="heading"))
         layout.addWidget(_label("An empty mission you build step by step, guided on its Scenario page.",
@@ -127,10 +138,7 @@ class StartFromScratchCard(QFrame):
         layout.addWidget(_label("It starts in Orbit only, the simplest mode; Full attitude adds attitude, sensors, "
                                 "actuators and power.", tone="secondary"))
         layout.addSpacing(SPACE["xs"])
-        self.button = QPushButton("New blank scenario")
-        self.button.setIcon(icon("file-plus", "text.secondary"))
         self.button.setToolTip("New Scenario (Ctrl+N)")
-        self.button.clicked.connect(self.requested)
         layout.addWidget(self.button, 0, Qt.AlignmentFlag.AlignLeft)
 
 

@@ -1536,6 +1536,7 @@ def test_check_autosave_recovery_user_accepts_restores_and_marks_dirty(window, m
                          staticmethod(lambda *a, **k: QMessageBox.StandardButton.Open))
 
     window._check_autosave_recovery()
+    window.load_scenario_widget.recovered_card.restore_button.click()  # the card on Home, not a box (HOME-5)
 
     assert window.scenario_editor.spacecraft_list.to_list()[0].name == "recovered-sat"
     assert window._current_path == original_path
@@ -1561,6 +1562,7 @@ def test_check_autosave_recovery_user_declines_clears_file_and_leaves_editor_unt
                          staticmethod(lambda *a, **k: QMessageBox.StandardButton.Discard))
 
     window._check_autosave_recovery()
+    window.load_scenario_widget.recovered_card.discard_button.click()  # the card on Home, not a box (HOME-5)
 
     assert window.scenario_editor.spacecraft_list.to_list() == []
     assert not window._dirty

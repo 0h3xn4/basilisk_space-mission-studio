@@ -173,7 +173,7 @@ def test_home_has_its_own_primary_only_while_nothing_is_open(window, qtbot):
     qtbot.waitExposed(window)
     home.select(0)
     _settle(qtbot)
-    assert _accent_buttons(window) == [home.open_template_button]
+    assert _accent_buttons(window) == [home.start_card.button]  # Start here, not Open template (HOME-2)
     assert window.open_path(_T01)
     window.shell.show_area("home")
     home.select(1)
